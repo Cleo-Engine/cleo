@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useEngineViewport } from '@cleo/app-kit/engine/useEngineViewport';
 import { useCleoEngine } from "./EngineContext";
-import { Raycaster, Node, Vec, Logger, SequenceNode } from "cleo";
+import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode } from "cleo";
 import TransformGizmo from "./gizmo/TransformGizmo";
 import CollisionGizmo from "./gizmo/CollisionGizmo";
 import BoxVolumeGizmo from "./gizmo/BoxVolumeGizmo";
@@ -32,7 +32,11 @@ import DebugAnimationOverlay from "./DebugAnimationOverlay";
 import { useStateMachine } from "./animation/StateMachineContext";
 import { SegmentedControl, Select } from "@cleo/app-kit/ui";
 import { instantiateTemplate, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
-import { instantiateModelAsset, adoptModelMaterial } from "../utils/models";
+import { placeAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky } from "./viewportPlacement";
+import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
+import { useSourceIngest, type IngestResult } from "./assetSources/useSourceIngest";
+import { PLACE_SOURCE_ASSET, type SourceDragPayload } from "./assetSources/dragPayload";
+import { toast } from "@cleo/app-kit/feedback/toastStore";
 import { NEW_NODE_MIME, addItemTo, findAddItem } from "./sceneInspector/addCatalog";
 import { captureViewport, releaseViewport } from "@cleo/app-kit/utils/pointerCapture";
 import { GizmoMode, GizmoSpace, MODE_RENDERS_VIEWPORT, EditorMode } from "./EngineContext";
@@ -49,10 +53,15 @@ export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, viewDimension, setViewDimension, isSceneReady,
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
-            mainScene, openSceneId } = useCleoEngine();
+            mainScene, openSceneId, activeTabId } = useCleoEngine();
+    // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
+    const ensureSourceAsset = useSourceIngest();
+    // What a drop reads after its download: the state as it is then, not as it was when the drop began.
+    const liveRef = useRef({ editorScene, editorMode, activeTabId, isPlayMode: false, models, materials, animations });
     const { selectedNode, isGizmoDragging, gizmoMode, setGizmoMode, gizmoSpace, setGizmoSpace } = useSelection();
     const { isPlayMode, isSimulating } = usePlayback();
     const { graphView, setGraphView } = useStateMachine();
+    liveRef.current = { editorScene, editorMode, activeTabId, isPlayMode, models, materials, animations };
 
     // The animation state machine's graph covers the canvas, so viewport chrome (gizmo modes, 2D/3D,
     // the eye menu) has nothing to act on. The AI graphs need no equivalent: they live in their own
@@ -304,7 +313,11 @@ export default function EngineViewport() {
 
     // The world-space point under the cursor, used to place anything dropped into the viewport:
     // terrain → scene geometry → the ground plane → a fixed distance ahead when the ray hits the sky.
-    const dropPointAt = (clientX: number, clientY: number): Vec.vec3 | null => {
+    const dropPointAt = (clientX: number, clientY: number): Vec.vec3 | null => dropHitAt(clientX, clientY)?.point ?? null;
+
+    // dropPointAt, and the scene node under the cursor when the point is on one (with the triangle hit, for a
+    // material dropped on one submesh of a model).
+    const dropHitAt = (clientX: number, clientY: number): { point: Vec.vec3; node?: Node; triangle?: number } | null => {
         const cam = instance?.scene?.activeCamera?.camera;
         if (!cam || !viewportRef.current) return null;
         const rect = viewRectOf(instance, viewportRef.current)!;
@@ -312,7 +325,7 @@ export default function EngineViewport() {
 
         for (const landscape of Array.from(editorScene.landscapes) as any[]) {
             const p = landscape.terrain?.raycast(ray.origin, ray.direction);
-            if (p) return p as Vec.vec3;
+            if (p) return { point: p as Vec.vec3 };
         }
 
         // A tilemap's plane is the drop surface in a 2D scene, the way terrain is in a 3D one.
@@ -322,12 +335,16 @@ export default function EngineViewport() {
             if (Math.abs(dz) < 1e-6) continue;
             const t = (planeZ - ray.origin[2]) / dz;
             if (t <= 0) continue;
-            return Vec.vec3.scaleAndAdd(Vec.vec3.create(), ray.origin, ray.direction, t);
+            return { point: Vec.vec3.scaleAndAdd(Vec.vec3.create(), ray.origin, ray.direction, t) };
         }
 
         // Raycaster already skips the __editor__/__debug__ helpers; drop the gizmo too, as click-select does.
-        const hits = Raycaster.raycast(ray, Array.from(editorScene.nodes).filter(n => !(n as any).isGizmo));
-        if (hits.length > 0) return hits[0].point as Vec.vec3;
+        // Surfaces only: a mesh (its triangles, or a skinned one's bounds). Anything else is picked by its bounding box,
+        // so a group (the scene root included), a light or a camera would catch the drop on the face of a box nobody
+        // sees, in mid-air; the ground plane below takes it instead.
+        const hits = Raycaster.raycast(ray, Array.from(editorScene.nodes).filter(n => !(n as any).isGizmo))
+            .filter(h => h.node instanceof ModelNode || h.triangle !== undefined);
+        if (hits.length > 0) return { point: hits[0].point as Vec.vec3, node: hits[0].node, triangle: hits[0].triangle };
 
         // The fallback plane follows the RIG IN USE, not how the scene is authored: under the 2D camera
         // the world you are looking at lies on z = 0, so intersecting y = 0 would put every drop behind
@@ -335,17 +352,89 @@ export default function EngineViewport() {
         const axis = viewDimension === '2D' ? 2 : 1;
         const t = -ray.origin[axis] / ray.direction[axis];
         const distance = (Number.isFinite(t) && t > 0) ? t : 10;
-        return Vec.vec3.scaleAndAdd(Vec.vec3.create(), ray.origin, ray.direction, distance);
+        return { point: Vec.vec3.scaleAndAdd(Vec.vec3.create(), ray.origin, ray.direction, distance) };
     };
 
-    // setPosition is parent-local, and a template drop parent can carry a transform of its own.
-    const placeAt = (node: Node, worldPoint: Vec.vec3, parent: Node) => {
-        const toLocal = Vec.mat4.invert(Vec.mat4.create(), parent.worldTransform);
-        const local = toLocal
-            ? Vec.vec3.transformMat4(Vec.vec3.create(), worldPoint, toLocal)
-            : worldPoint;
-        node.setPosition([local[0], local[1], local[2]]);
+    /**
+     * Place what an asset source's download made, once it is in: a model at the drop point, a material on the
+     * submesh it was dropped on, a sky as the scene's. The download can take a while, so the editor is checked
+     * again first: the same tab, the drop's parent still there, not playing. When anything changed the asset
+     * stays in the library and the user is told where.
+     */
+    const placeSourceResult = (result: IngestResult, drop: {
+        tabId: string; parent: Node; point: Vec.vec3 | null; hit: { node?: Node; triangle?: number } | null;
+    }) => {
+        const live = liveRef.current;
+        const scene = live.editorScene;
+        const parentThere = drop.parent === scene.root || !!scene.getNodeById(drop.parent.id);
+        const where = result.kind === 'model' ? 'the model library' : result.kind === 'material' ? 'the material library' : 'the Assets explorer';
+        if (live.isPlayMode || live.activeTabId !== drop.tabId || !parentThere) {
+            toast.info(`It is in ${where}: the editor moved on while it downloaded, so it was not placed.`);
+            return;
+        }
+        if (result.kind === 'model') {
+            const models = [...live.models, ...result.models.filter(m => !live.models.some(x => x.id === m.id))];
+            const materials = [...live.materials, ...result.materials.filter(m => !live.materials.some(x => x.id === m.id))];
+            let first: string | null = null;
+            for (const asset of result.models) {
+                const id = placeModelAsset({ editorScene: scene, editorMode: live.editorMode, eventEmitter, materials, models,
+                    animations: live.animations, adoptRigController }, asset, drop.parent, drop.point);
+                first ??= id;
+            }
+            if (first) eventEmitter.emit('SELECT_NODE', first);
+            return;
+        }
+        if (result.kind === 'material') {
+            const target = materialDropTarget(drop.hit?.node, drop.hit?.triangle);
+            if (!target) { toast.info(`"${result.material.name}" is in the material library. Drop it on a model to apply it.`); return; }
+            applyDroppedMaterial(target, result.material, eventEmitter);
+            return;
+        }
+        if (live.editorMode !== 'scene') {
+            toast.info(`"${result.name}" is in the Assets explorer. A sky can only be set on a scene: drop it there.`);
+            return;
+        }
+        setSceneSky({ editorScene: scene, eventEmitter }, result.name, result.faces);
     };
+
+    // In a template tab the editable subtree is rooted at the template root (a child of the scene root); drops must
+    // parent there so they show in the hierarchy and save with the template. A model tab likewise parents drops
+    // under the ACTIVE LOD level's root, which is refused unless that is level 0, the only one a save writes.
+    const currentDropParent = (): Node => (editorMode === 'template' && templateRootId)
+        ? (editorScene.getNodeById(templateRootId) ?? editorScene.root)
+        : (editorMode === 'model' && modelEditTargetId)
+            ? (editorScene.getNodeById(modelEditTargetId) ?? editorScene.root)
+            : editorScene.root;
+
+    // The asset-source browser's place button (PLACE_SOURCE_ASSET): what a drop does, aimed at the middle of the
+    // view, and a material onto the selected model (every one of its submeshes) rather than the one under a cursor.
+    const placeRequestRef = useRef<(payload: SourceDragPayload) => void>(() => {});
+    placeRequestRef.current = (payload: SourceDragPayload) => {
+        if (!editorScene || isPlayMode || editorMode === 'sequence') { Logger.warn('Stop the game to place assets', 'Editor'); return; }
+        if (payload.kind === 'hdri' && editorMode !== 'scene') { Logger.warn('A sky can only be set on a scene: open a scene tab', 'Editor'); return; }
+        const dropParent = currentDropParent();
+        if (dropParent.isEditorOwned) { Logger.warn('LOD previews are read-only: switch to LOD 0 to add to this model', 'Editor'); return; }
+        const rect = viewportRef.current ? viewRectOf(instance, viewportRef.current) : null;
+        const hit = rect ? dropHitAt(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
+        const selected = selectedNode ? editorScene.getNodeById(selectedNode) : null;
+        const tabId = activeTabId;
+        void ensureSourceAsset(payload).then(result => {
+            if (!result) return;
+            if (result.kind === 'material') {
+                const first = materialDropTarget(selected, undefined);
+                if (!first) { Logger.info(`"${result.material.name}" is in the material library. Select a model to apply it to.`, 'Editor'); return; }
+                const count = Math.max(1, first.node.model.submeshes.length);
+                for (let submesh = 0; submesh < count; submesh++) applyDroppedMaterial({ node: first.node, submesh }, result.material, eventEmitter);
+                return;
+            }
+            placeSourceResult(result, { tabId, parent: dropParent, point: hit?.point ?? null, hit });
+        });
+    };
+    useEffect(() => {
+        const onPlace = (payload: SourceDragPayload) => placeRequestRef.current(payload);
+        eventEmitter.on(PLACE_SOURCE_ASSET, onPlace);
+        return () => { eventEmitter.off(PLACE_SOURCE_ASSET, onPlace); };
+    }, [eventEmitter]);
 
     // Drop a template (Templates panel), a model (Assets panel) or a new node (the Scene panel's Add
     // section) into the viewport; it is instantiated under the cursor.
@@ -354,8 +443,10 @@ export default function EngineViewport() {
         if (editorMode === 'sequence') return;
         const types = Array.from(e.dataTransfer.types);
         if (types.includes('text/cleo-template') || types.includes('text/cleo-model') || types.includes(NEW_NODE_MIME)
-            || types.includes('text/cleo-sequence'))
+            || types.includes('text/cleo-sequence') || types.includes('text/cleo-material') || types.includes(SOURCE_ASSET_MIME)) {
             e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        }
     };
     const onViewportDrop = (e: React.DragEvent) => {
         if (!editorScene) return;
@@ -365,15 +456,7 @@ export default function EngineViewport() {
             return;
         }
 
-        // In a template tab the editable subtree is rooted at the template root (a child of the scene
-        // root); drops must parent there so they show in the hierarchy and save with the template. A
-        // model tab likewise parents drops under the ACTIVE LOD level's root, which is refused below unless
-        // that is level 0, the only one a save writes.
-        const dropParent = (editorMode === 'template' && templateRootId)
-            ? (editorScene.getNodeById(templateRootId) ?? editorScene.root)
-            : (editorMode === 'model' && modelEditTargetId)
-                ? (editorScene.getNodeById(modelEditTargetId) ?? editorScene.root)
-                : editorScene.root;
+        const dropParent = currentDropParent();
         // A model tab's LOD levels 1..N are read-only previews of other assets: a save writes level 0 only,
         // and a drop under an editor-owned preview would be neither undoable nor saved.
         if (dropParent.isEditorOwned) {
@@ -383,7 +466,35 @@ export default function EngineViewport() {
         }
         // A drop lands in the pane it is aimed at: that pane becomes the editing one first.
         panes.focusPaneAt(e.clientX, e.clientY);
-        const point = dropPointAt(e.clientX, e.clientY);
+        const hit = dropHitAt(e.clientX, e.clientY);
+        const point = hit?.point ?? null;
+
+        // An asset-source card: download it (or reuse what the project has of it), import it (a model through the
+        // import wizard), then place it where it was dropped, if the editor is still where it was.
+        if (Array.from(e.dataTransfer.types).includes(SOURCE_ASSET_MIME)) {
+            e.preventDefault();
+            const payload = decodeSourceDrag(e.dataTransfer);
+            if (!payload) return;
+            if (payload.kind === 'hdri' && editorMode !== 'scene') {
+                Logger.warn('A sky can only be set on a scene: drop it in a scene tab', 'Editor');
+                return;
+            }
+            const drop = { tabId: activeTabId, parent: dropParent, point, hit };
+            void ensureSourceAsset(payload).then(result => { if (result) placeSourceResult(result, drop); });
+            return;
+        }
+
+        // A material asset dropped on a model links to the submesh under the cursor.
+        const materialId = e.dataTransfer.getData('text/cleo-material');
+        if (materialId) {
+            e.preventDefault();
+            const asset = materials.find(m => m.id === materialId);
+            const target = materialDropTarget(hit?.node, hit?.triangle);
+            if (!asset) return;
+            if (!target) { Logger.info('Drop a material on a model to apply it', 'Editor'); return; }
+            applyDroppedMaterial(target, asset, eventEmitter);
+            return;
+        }
 
         const newNodeId = e.dataTransfer.getData(NEW_NODE_MIME);
         if (newNodeId) {
@@ -419,30 +530,10 @@ export default function EngineViewport() {
             e.preventDefault();
             const asset = models.find(m => m.id === modelId);
             if (!asset) return;
-            // A LOD-bearing asset instantiates as a LodGroupNode; nesting one inside a model being edited
-            // would bake a renderer-driven group into the asset. Keep model assets LodGroup-free inside.
-            if (editorMode === 'model' && (asset.lods?.length || (asset.cullDistance ?? 0) > 0)) {
-                Logger.warn('Models with LOD levels or a cull distance cannot be added as parts of another model', 'Editor');
-                return;
-            }
             try {
-                const newId = instantiateModelAsset(asset, dropParent, materials, models, animations);
-                const node = editorScene.getNodeById(newId);
-                if (node && point) placeAt(node, point, dropParent);
-                // A dropped character has no state machine of its own; give it its rig's controller, or it
-                // stands in its bind pose when it walks.
-                if (node && editorMode !== 'model') adoptRigController(asset.id, node);
-                // A model is one Geometry + one Material, and the renderer draws in material batches — so
-                // every part of a model must share its material for the whole asset to batch as one. In the
-                // model editor the edited model's material therefore wins: the dropped part adopts it.
-                if (editorMode === 'model' && node) {
-                    const adopted = adoptModelMaterial(node, dropParent, materials);
-                    if (adopted)
-                        Logger.info(`"${asset.name}" adopted the model's material ("${adopted}") so the model stays a single material batch`, 'Editor');
-                }
-                eventEmitter.emit('TEXTURES_CHANGED');
-                eventEmitter.emit('SCENE_CHANGED');
-                eventEmitter.emit('SELECT_NODE', newId);
+                const newId = placeModelAsset({ editorScene, editorMode, eventEmitter, materials, models, animations, adoptRigController },
+                    asset, dropParent, point);
+                if (newId) eventEmitter.emit('SELECT_NODE', newId);
             } catch (err) {
                 console.error('Failed to instantiate model:', err);
             }

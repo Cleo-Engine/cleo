@@ -174,3 +174,23 @@ export const ImageIcon = (props: IconProps) => (
 export const HashIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16' /></Glyph>
 );
+
+/** An arrow down onto a tray: download into the project. */
+export const DownloadIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M12 4v11' /><path d='M7.5 10.5 12 15l4.5-4.5' /><path d='M4.5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3' /></Glyph>
+);
+
+/** A crosshair over a point: place in the scene. */
+export const PlaceIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='6.5' /><path d='M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4' /><circle cx='12' cy='12' r='1.6' fill='currentColor' stroke='none' /></Glyph>
+);
+
+/** A box with an arrow leaving its corner: open in the browser. */
+export const ExternalLinkIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M13.5 4.5h6v6' /><path d='M19.5 4.5 11 13' /><path d='M17.5 13.5v4.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 6 6.5h4.5' /></Glyph>
+);
+
+/** A tick in a circle: done, or already here. */
+export const CheckCircleIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M8 12.5l2.7 2.7L16.5 9.5' /></Glyph>
+);

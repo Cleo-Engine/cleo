@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { AssetSource } from '../assetSources/types'
 
 // The editor's addon contract. An addon is an editor extension a project turns on in Project ▸ Addons (stored
 // in its Project Settings, so it travels with the project, as Godot's editor plugins do). It is loaded only
@@ -17,9 +18,21 @@ export type AddonSlotName =
   /** Mounted once, rendering nothing: a background service with access to the editor's contexts. */
   | 'background'
 
+/** What an addon's dock panel is handed: whether its tab is the one showing in its group. */
+export interface AddonPanelProps {
+  readonly active: boolean
+}
+
 /** What an activated addon puts into the editor. */
 export interface AddonContributions {
   slots?: Partial<Record<AddonSlotName, ComponentType>>
+  /**
+   * The components of the dock panels its manifest declares (AddonManifest.panels), by panel id. A declared
+   * panel without one shows a placeholder.
+   */
+  panels?: Record<string, ComponentType<AddonPanelProps>>
+  /** Online asset libraries it brings (features/assetSources): their browser, drops and downloads. */
+  assetSources?: readonly AssetSource[]
 }
 
 /** What an addon is handed when it is turned on. */
@@ -50,6 +63,26 @@ export interface AddonModule {
   deactivate?(reason: AddonStopReason): void | Promise<void>
 }
 
+/** The groups Project ▸ Addons lists addons under (registry.ts ADDON_CATEGORIES). */
+export type AddonCategory = 'editor' | 'ai'
+
+/**
+ * A dock panel an addon brings. Declared on the manifest, not by the module, so the dock can keep the panel's
+ * place (and its tab title) in a stored layout without loading an addon that is off.
+ */
+export interface AddonPanelSpec {
+  /** Unique within the addon. The dock panel's id is `addon:<addon id>:<id>` (layout/addonPanels.ts). */
+  readonly id: string
+  /** Its tab title, which also names its docs entry in docs/editor/interface.md's panel table. */
+  readonly title: string
+  /** The docs page its contents are scoped to (docs/<page>.md). */
+  readonly docPage: string
+  /** Where it opens the first time: tabbed with the Logger (bottom), the Scene tree (left) or the Inspector (right). */
+  readonly dock: 'bottom' | 'left' | 'right'
+  /** `always` keeps it mounted while another tab shows (its state, and a drag that starts in it). */
+  readonly renderer?: 'always'
+}
+
 /** An addon as the editor lists it, before it is loaded. */
 export interface AddonManifest {
   readonly id: string
@@ -57,6 +90,8 @@ export interface AddonManifest {
   readonly description: string
   readonly version: string
   readonly author: string
+  /** Which group Project ▸ Addons lists it under. */
+  readonly category: AddonCategory
   /** Its docs page (docs/<page>.md). */
   readonly docPage: string
   /** On in a new project unless the new-project dialog says otherwise. */
@@ -70,5 +105,7 @@ export interface AddonManifest {
    * off too (dependencies.ts).
    */
   readonly requires?: readonly string[]
+  /** The dock panels it brings while it runs. */
+  readonly panels?: readonly AddonPanelSpec[]
   load(): Promise<AddonModule>
 }

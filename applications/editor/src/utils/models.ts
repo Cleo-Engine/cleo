@@ -5,6 +5,7 @@ import { parseByType, stripDebug, collectTextureIds, regenerateIds } from './nod
 import { resolveMaterialRefs, applyMaterialAsset, applyMaterialAssets, serializedVar, getMaterialIdsOf, MATERIAL_ID_VAR, MATERIAL_IDS_VAR, LOD_MATERIAL_ID_VAR, LOD_MATERIAL_IDS_VAR, LOD_LEVEL_VAR, MaterialAsset } from './materials'
 import { skinnedModelJsonOf as skinnedJson, flattenModelAsset, nodeJsonTrs, modelTransformDelta, carryModelAssetFields } from './modelClips'
 import type { AnimationAsset } from './animationAssets'
+import type { AssetProvenance } from '../features/assetSources/types'
 import { applyModelAnimations, modelAnimationIds } from './animationResolve'
 import { deepClone } from '@cleo/app-kit/utils/deepClone'
 
@@ -302,6 +303,12 @@ export type ModelAsset = {
    * starts with it as its billboard (foliageRules.ts), so the tree needs no bake in the editor.
    */
   impostor?: { distance: number; textureId: string; normalId: string; octahedral: unknown; size: number }
+  /**
+   * Where it was downloaded from, when an asset source brought it (features/assetSources): the source, the
+   * asset's id there, the license and the authors. Shown in its inspector; a drop of the same source asset places
+   * this one again instead of downloading it twice.
+   */
+  provenance?: AssetProvenance
 }
 
 /**

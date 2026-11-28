@@ -14,6 +14,8 @@ import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader'
 import type { Animation, Skin } from 'cleo/animation/animatedModel'
 import { Geometry } from 'cleo/core/geometry'
 import { readFbxSource, bindEmbeddedImages, slotsFromFbx, decodeDataUriImages } from 'cleo/graphics/utils/fbxEmbedded'
+import { decodeRadianceHdr } from '../utils/hdri/rgbe'
+import { equirectToCubeFaces } from '../utils/hdri/equirectToCube'
 
 /** Non-glTF formats (.obj/.fbx/.glb) — assimp's WASM converter. */
 export interface ParseModelJob {
@@ -55,7 +57,19 @@ export interface ParseAnimationsJob {
   files: File[]
 }
 
-export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob
+/**
+ * An HDRI sky (a Radiance .hdr equirectangular panorama) cut into a Skybox's six faces (utils/hdri). A 2k panorama
+ * is a few seconds of arithmetic, which is why it is a job here and not a call on the main thread.
+ */
+export interface HdriToCubeJob {
+  kind: 'hdriToCube'
+  file: File
+  /** Each face's size in pixels; default the panorama's width / 4, at most 2048. */
+  faceSize?: number
+  exposureEv?: number
+}
+
+export type ImportJob = ParseModelJob | ParseGltfJob | ParseModelAsGltfJob | ParseAnimationsJob | HdriToCubeJob
 
 export interface ParseModelResult {
   kind: 'parseModel'
@@ -78,7 +92,17 @@ export interface ParseGltfResult {
   recovered?: AssimpTextureSlots[]
 }
 
-export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult
+export interface HdriToCubeResult {
+  kind: 'hdriToCube'
+  /** The panorama's size. */
+  width: number
+  height: number
+  /** Each face's size, and the six faces' RGBA8 pixels in +X, -X, +Y, -Y, +Z, -Z order, row 0 at the top. */
+  size: number
+  faces: Uint8ClampedArray[]
+}
+
+export type ImportJobResult = ParseModelResult | ParseGltfResult | ParseAnimationsResult | HdriToCubeResult
 
 export interface ImportJobOutcome {
   result: ImportJobResult
@@ -91,6 +115,18 @@ export type ProgressSink = (fraction: number, stage: string) => void
 
 export async function runImportJob(job: ImportJob, onProgress: ProgressSink = () => {}): Promise<ImportJobOutcome> {
   switch (job.kind) {
+    case 'hdriToCube': {
+      onProgress(0.05, 'Reading the HDRI')
+      const image = decodeRadianceHdr(new Uint8Array(await job.file.arrayBuffer()))
+      onProgress(0.3, 'Building the sky')
+      const faceSize = job.faceSize ?? Math.min(2048, Math.max(16, Math.round(image.width / 4)))
+      const { size, faces } = equirectToCubeFaces(image, { faceSize, exposureEv: job.exposureEv })
+      onProgress(0.95, 'Built')
+      return {
+        result: { kind: 'hdriToCube', width: image.width, height: image.height, size, faces },
+        transfer: faces.map(f => f.buffer),
+      }
+    }
     case 'parseModel': {
       onProgress(0.05, 'Reading model')
       const parsed = await parseAssimpFiles(job.files)

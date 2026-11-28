@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ProvenanceSection from '../assetSources/ProvenanceSection'
 import { TextureManager } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
@@ -91,6 +92,8 @@ export default function ModelInspector() {
           value={activeTab.title}
           onChange={setActiveModelName} />
       </div>
+
+      {asset?.provenance && <div className='p-2 border-b border-border'><ProvenanceSection provenance={asset.provenance} className='mb-0' /></div>}
 
       <ModelPartsSection />
 

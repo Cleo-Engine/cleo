@@ -2186,3 +2186,95 @@ export function quatSwingTwistTuple(q: ArrayLike<number>, axis: ArrayLike<number
     ];
     return { swing, twist: [tx, ty, tz, tw], angle };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Cube maps and equirectangular panoramas (the HDRI sky conversion, editor utils/hdri).
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The six faces of a cubemap, in the order it holds them: +X, -X, +Y, -Y, +Z, -Z. */
+export const CUBE_FACES = ['+X', '-X', '+Y', '-Y', '+Z', '-Z'] as const;
+
+/**
+ * The direction (not normalised) through the point (s, t) of cube face `face` (an index into CUBE_FACES), with s
+ * and t in [0, 1] and t = 0 the face image's top row. The GL / WebGPU cubemap convention, which the Skybox samples
+ * with its cube's local position: s = (sc / |ma| + 1) / 2, t = (tc / |ma| + 1) / 2 for the major axis ma.
+ */
+export function cubeFaceTexelDirection(face: number, s: number, t: number, out: number[] | Float32Array = [0, 0, 0]): number[] | Float32Array {
+    const sc = 2 * s - 1;
+    const tc = 2 * t - 1;
+    switch (face) {
+        case 0: out[0] = 1; out[1] = -tc; out[2] = -sc; break;   // +X
+        case 1: out[0] = -1; out[1] = -tc; out[2] = sc; break;   // -X
+        case 2: out[0] = sc; out[1] = 1; out[2] = tc; break;     // +Y
+        case 3: out[0] = sc; out[1] = -1; out[2] = -tc; break;   // -Y
+        case 4: out[0] = sc; out[1] = -tc; out[2] = 1; break;    // +Z
+        default: out[0] = -sc; out[1] = -tc; out[2] = -1; break; // -Z
+    }
+    return out;
+}
+
+/** The cube face and face point (s, t in [0, 1], t = 0 at the top) a direction looks through: cubeFaceTexelDirection's inverse. */
+export function directionToCubeFaceTexel(x: number, y: number, z: number): { face: number; s: number; t: number } {
+    const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+    let face: number, sc: number, tc: number, ma: number;
+    if (ax >= ay && ax >= az) {
+        ma = ax;
+        if (x >= 0) { face = 0; sc = -z; tc = -y; } else { face = 1; sc = z; tc = -y; }
+    } else if (ay >= az) {
+        ma = ay;
+        if (y >= 0) { face = 2; sc = x; tc = z; } else { face = 3; sc = x; tc = -z; }
+    } else {
+        ma = az;
+        if (z >= 0) { face = 4; sc = x; tc = -y; } else { face = 5; sc = -x; tc = -y; }
+    }
+    const inv = ma > 0 ? 1 / ma : 0;
+    return { face, s: (sc * inv + 1) / 2, t: (tc * inv + 1) / 2 };
+}
+
+/**
+ * Where a direction falls on an equirectangular (lat/long) panorama: u across in [0, 1), v down from the top row in
+ * [0, 1]. The engine's convention (panoramaCube.wgsl, shProject.ts): the centre column looks down -Z, u grows
+ * towards +X (to the right of a viewer looking down -Z), and the top row is straight up.
+ */
+export function directionToEquirect(x: number, y: number, z: number): [number, number] {
+    const len = Math.hypot(x, y, z) || 1;
+    const lon = Math.atan2(x, -z);
+    const lat = Math.asin(Math.max(-1, Math.min(1, y / len)));
+    let u = lon / (2 * Math.PI) + 0.5;
+    if (u >= 1) u -= 1;
+    return [u, 0.5 - lat / Math.PI];
+}
+
+/** The unit direction through panorama point (u, v), v down from the top row: directionToEquirect's inverse. */
+export function equirectToDirection(u: number, v: number, out: number[] | Float32Array = [0, 0, 0]): number[] | Float32Array {
+    const lon = (u - 0.5) * 2 * Math.PI;
+    const lat = (0.5 - v) * Math.PI;
+    const c = Math.cos(lat);
+    out[0] = c * Math.sin(lon);
+    out[1] = Math.sin(lat);
+    out[2] = -c * Math.cos(lon);
+    return out;
+}
+
+/**
+ * What an RGBE (Radiance .hdr) pixel's mantissas are multiplied by for its exponent byte: a channel is
+ * (m + 0.5) · rgbeScale(e). 0 for the exponent 0, which encodes black.
+ */
+export function rgbeScale(exponent: number): number {
+    return exponent === 0 ? 0 : Math.pow(2, exponent - 136);
+}
+
+/**
+ * A soft ceiling at 1: unchanged up to `knee`, then easing towards 1 without ever reaching it, continuous in value and
+ * slope at the knee. Keeps an HDR sky's bright clouds from flattening into one white when it is stored in 8 bits.
+ */
+export function softClip(x: number, knee = 0.8): number {
+    if (!(x > knee)) return Math.max(0, x);
+    const room = 1 - knee;
+    return knee + room * (1 - Math.exp(-(x - knee) / room));
+}
+
+/** Linear to gamma-encoded, the inverse of the shaders' `toLinear` (pow 2.2). */
+export function gammaEncode(x: number, gamma = 2.2): number {
+    return x <= 0 ? 0 : Math.pow(x, 1 / gamma);
+}

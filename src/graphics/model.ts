@@ -44,6 +44,16 @@ function requireModelFileImporter(): ModelFileImporter {
 /** One slice of a model's index buffer, drawn with `materials[i]`. */
 export type Submesh = { start: number; count: number };
 
+/** The index of the submesh whose index range holds `triangle`'s first index, or 0 when none does (see Model.submeshOfTriangle). */
+export function submeshOfTriangle(submeshes: readonly Submesh[], triangle: number): number {
+    const first = triangle * 3;
+    for (let i = 0; i < submeshes.length; i++) {
+        const s = submeshes[i];
+        if (first >= s.start && first < s.start + s.count) return i;
+    }
+    return 0;
+}
+
 /**
  * A geometry's buffers as they go into a serialized model — **typed arrays, copied**.
  *
@@ -207,4 +217,13 @@ export class Model {
     public get submeshes(): Submesh[] { return this._submeshes; }
     /** True when this model needs one draw call per material rather than a single whole-buffer draw. */
     public get hasSubmeshes(): boolean { return this._submeshes.length > 1; }
+
+    /**
+     * Which submesh (material slot) holds `triangle`, a triangle index into the geometry (a raycast hit's
+     * `triangle`): the slot whose index range covers its first index. 0 for a single-draw model, and for a
+     * triangle no range covers.
+     */
+    public submeshOfTriangle(triangle: number): number {
+        return submeshOfTriangle(this._submeshes, triangle);
+    }
 }

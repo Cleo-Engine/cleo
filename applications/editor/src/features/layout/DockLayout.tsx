@@ -15,6 +15,12 @@ import { useEditorPrefs } from '../options/editorPrefs';
 import { scriptDebugger } from '../scriptDebugger/debugSession';
 import { useWindowPlay } from '../playWindow/windowPlay';
 import { scheduleProjectWrite } from '../../utils/projectLifecycle';
+import { activeAddons } from '../addons/dependencies';
+import { addonById } from '../addons/registry';
+import {
+  ADDON_DOCK_ANCHOR, ADDON_PANEL_COMPONENT, addonPanelPlan, isAddonPanelId, parseAddonPanelId, wantedAddonPanels,
+  type WantedAddonPanel,
+} from './addonPanels';
 
 // Per-project. Both live keys resolve through lsScope, so deleting a project takes them with it.
 const dockLayoutKey = () => lsKey(LS_KEYS.dockLayout);
@@ -61,6 +67,9 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // tree stored at 27 has nowhere for it.
 // 29: the rig mode gained a Reactions tab (how the skeleton reacts when hit, pushed or falling); a tree stored at
 // 28 has nowhere for it.
+// Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
+// Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
+// holding one still resolves whether or not its addon is on.
 const LAYOUT_VERSION = 29;
 
 /**
@@ -75,12 +84,17 @@ type LayoutStore = { version: typeof LAYOUT_VERSION; layouts: Partial<Record<Edi
  */
 const bottomTabKey = () => lsKey(LS_KEYS.dockBottomTab);
 const BOTTOM_PANELS = ['logger', 'assets', 'sequencer', 'debugger', 'saves'] as const;
-type BottomPanel = (typeof BOTTOM_PANELS)[number];
+/** A bottom tab: one of the editor's, or an addon's dock tab (`addon:<addon>:<panel>`) wherever it sits. */
+type BottomPanel = (typeof BOTTOM_PANELS)[number] | `addon:${string}`;
+
+function isBottomPanel(id: string): id is BottomPanel {
+  return (BOTTOM_PANELS as readonly string[]).includes(id) || isAddonPanelId(id);
+}
 
 function loadBottomTab(): BottomPanel {
   try {
     const v = localStorage.getItem(bottomTabKey());
-    if (v && (BOTTOM_PANELS as readonly string[]).includes(v)) return v as BottomPanel;
+    if (v && isBottomPanel(v)) return v;
   } catch { /* ignore */ }
   return 'logger';
 }
@@ -93,7 +107,7 @@ function loadBottomTab(): BottomPanel {
 function activeBottomTab(dock: DockviewApi): BottomPanel | null {
   for (const id of BOTTOM_PANELS) {
     const selected = dock.getPanel(id)?.group?.activePanel?.id;
-    if (selected && (BOTTOM_PANELS as readonly string[]).includes(selected)) return selected as BottomPanel;
+    if (selected && isBottomPanel(selected)) return selected;
   }
   return null;
 }
@@ -286,6 +300,81 @@ function assertRenderers(api: DockviewApi) {
     const panel = api.getPanel(id);
     if (panel && panel.api.renderer !== 'always') panel.api.setRenderer('always');
   }
+  // And the addon tabs that ask for it (AddonPanelSpec.renderer).
+  for (const panel of api.panels) {
+    const ref = parseAddonPanelId(panel.id);
+    const spec = ref && addonById(ref.addonId)?.panels?.find(p => p.id === ref.panelId);
+    if (spec?.renderer === 'always' && panel.api.renderer !== 'always') panel.api.setRenderer('always');
+  }
+}
+
+/**
+ * Open and close the addons' dock tabs so the dock holds those of the addons that are on, minus the ones this mode
+ * hides (addonPanelPlan). A new tab joins its anchor's group, inactive, so whatever tab is showing stays.
+ * `wanted` is null until the project's settings are read: a stored tab then stays as it is.
+ */
+function syncAddonPanels(api: DockviewApi, wanted: readonly WantedAddonPanel[] | null, hidden: readonly string[]) {
+  const plan = addonPanelPlan({ wanted, present: api.panels.map(p => p.id), hidden });
+  for (const id of plan.close) api.getPanel(id)?.api.close();
+  for (const w of plan.add) {
+    api.addPanel({
+      id: w.id, component: ADDON_PANEL_COMPONENT, title: w.spec.title,
+      params: { addonId: w.addonId, panelId: w.spec.id },
+      renderer: w.spec.renderer,
+      position: { referencePanel: ADDON_DOCK_ANCHOR[w.spec.dock], direction: 'within' }, inactive: true,
+    });
+  }
+}
+
+/** How long a drag must hover a dock tab before that tab comes up (useDragHoverActivatesTabs). */
+const DRAG_HOVER_ACTIVATE_MS = 500;
+
+/**
+ * A drag of an asset or of files that hovers a dock tab for a moment brings that tab's panel up, as tabs do in a
+ * browser, so an asset can be carried from one tab of a group to another: a Poly Haven card onto the Assets
+ * explorer tabbed beside it. dockview's own tab drags carry none of these types, so moving a tab is untouched.
+ */
+function useDragHoverActivatesTabs(api: DockviewApi | null) {
+  useEffect(() => {
+    if (!api) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let pending: string | null = null;
+    const cancel = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      pending = null;
+    };
+    const carriesAsset = (e: DragEvent) => {
+      const types = Array.from(e.dataTransfer?.types ?? []);
+      // An explorer card moving between folders is not something to carry to another panel.
+      if (types.includes('text/cleo-fm-path')) return false;
+      return types.includes('Files') || types.some(t => t.startsWith('text/cleo-'));
+    };
+    const onOver = (e: DragEvent) => {
+      if (!carriesAsset(e)) { cancel(); return; }
+      const tab = (e.target as Element | null)?.closest?.('[data-dock-panel-id]');
+      const id = tab?.getAttribute('data-dock-panel-id') ?? null;
+      if (!id) { cancel(); return; }
+      if (id === pending) return;
+      cancel();
+      const panel = api.getPanel(id);
+      if (!panel || panel.group?.activePanel?.id === id) return;
+      pending = id;
+      timer = setTimeout(() => {
+        timer = null;
+        api.getPanel(id)?.api.setActive();
+      }, DRAG_HOVER_ACTIVATE_MS);
+    };
+    document.addEventListener('dragover', onOver, true);
+    document.addEventListener('drop', cancel, true);
+    document.addEventListener('dragend', cancel, true);
+    return () => {
+      cancel();
+      document.removeEventListener('dragover', onOver, true);
+      document.removeEventListener('drop', cancel, true);
+      document.removeEventListener('dragend', cancel, true);
+    };
+  }, [api]);
 }
 
 /**
@@ -461,7 +550,7 @@ export function hiddenPanelIds(
 }
 
 export default function DockLayout() {
-  const { eventEmitter, editorMode, isPlayMode, isSimulating, tabs } = useCleoEngine();
+  const { eventEmitter, editorMode, isPlayMode, isSimulating, tabs, projectSettings, projectSettingsReady } = useCleoEngine();
   const { pinPerformanceInPlay } = useEditorPrefs();
   const windowPlaying = useWindowPlay().active;
   const showDebugger = windowPlaying || tabs.some(t => t.kind === 'script');
@@ -469,6 +558,12 @@ export default function DockLayout() {
   // the effect after applyRestriction adds or closes that one panel.
   const showDebuggerRef = useRef(showDebugger);
   showDebuggerRef.current = showDebugger;
+  // The dock tabs of the addons the project has on, null until its settings are read. Through a ref for the same
+  // reason as the Debugger's: turning an addon on or off adds or closes its tabs alone (the effect below).
+  const enabledAddons = projectSettings.addons.enabled;
+  const addonPanelsKey = projectSettingsReady ? enabledAddons.join('|') : null;
+  const wantedAddonPanelsRef = useRef<readonly WantedAddonPanel[] | null>(null);
+  wantedAddonPanelsRef.current = projectSettingsReady ? wantedAddonPanels(activeAddons(enabledAddons)) : null;
   const [api, setApi] = useState<DockviewApi | null>(null);
   // The controller's own memory of the last commit, not derived state: the effect needs the OUTGOING mode
   // to know which key to save the tree under before it swaps trees.
@@ -552,6 +647,7 @@ export default function DockLayout() {
     const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current);
     for (const id of hidden) dock.getPanel(id)?.api.close();
     syncDebugger(dock, !hidden.includes('debugger'));
+    syncAddonPanels(dock, wantedAddonPanelsRef.current, hidden);
   }, [editorMode, isPlayMode, isSimulating, pinPerformanceInPlay]);
 
   // The Debugger comes and goes with window play and the script tabs, whatever the mode: add or close just that
@@ -566,6 +662,22 @@ export default function DockLayout() {
     // Only the flip: a mode change runs applyRestriction, which reads the same value through the ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, showDebugger]);
+
+  // An addon turned on or off (or the project's settings read at last): open or close its tabs alone, then put the
+  // remembered bottom tab back in case it is one of them.
+  useEffect(() => {
+    if (!api || addonPanelsKey === null) return;
+    withProgrammaticLayout(() => {
+      const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current);
+      syncAddonPanels(api, wantedAddonPanelsRef.current, hidden);
+      assertRenderers(api);
+      restoreBottomTab(api);
+    });
+    // Only the addon set: a mode change runs applyRestriction, which reads the same list through the ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, addonPanelsKey]);
+
+  useDragHoverActivatesTabs(api);
 
   // Mode/play controller. One path serves mode->mode, mode->play and play->mode: bank the outgoing mode's
   // arrangement, put the incoming mode's tree up, then restrict it. applyRestriction must run even on a
@@ -658,7 +770,9 @@ export default function DockLayout() {
     if (!api) return;
     const onFocus = (tab: unknown) => {
       // A programmatic focus is still the tab the user ends up on, so it becomes the remembered one.
-      const id: BottomPanel = tab === 'Logger' ? 'logger' : tab === 'Sequencer' ? 'sequencer' : tab === 'Debugger' ? 'debugger' : tab === 'Saves' ? 'saves' : 'assets';
+      // An addon's tab is asked for by its dock id (layout/addonPanels.ts addonPanelId).
+      const id: BottomPanel = typeof tab === 'string' && isAddonPanelId(tab) ? tab as BottomPanel
+        : tab === 'Logger' ? 'logger' : tab === 'Sequencer' ? 'sequencer' : tab === 'Debugger' ? 'debugger' : tab === 'Saves' ? 'saves' : 'assets';
       bottomTabRef.current = id;
       try { localStorage.setItem(bottomTabKey(), id); } catch { /* ignore */ }
       api.getPanel(id)?.api.setActive();

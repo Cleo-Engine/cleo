@@ -447,6 +447,12 @@ type ReconcileOpts = {
    * Raw-byte kinds go into its `Source` subfolder, as they do under the landing folder.
    */
   pinnedFolder?: (kind: AssetKind, assetId: string) => string | undefined
+  /**
+   * The folder a NEW asset lands in when something asked for one (an asset source's download goes to the folder
+   * it was dropped on, or `/Poly Haven/Models/…`). Only for an asset with no entry yet: once indexed it stays
+   * wherever the user moves it, unlike a pin. Raw-byte kinds go into its `Source` subfolder.
+   */
+  placeFolder?: (kind: AssetKind, assetId: string) => string | undefined
 }
 
 /**
@@ -480,6 +486,11 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
     return pin && isRawByteKind(kind) ? joinPath(pin, SOURCE_FOLDER) : pin
   }
 
+  const placeOf = (kind: AssetKind, assetId: string): string | undefined => {
+    const place = opts.placeFolder?.(kind, assetId)
+    return place && isRawByteKind(kind) ? joinPath(place, SOURCE_FOLDER) : place
+  }
+
   const visit = (kind: AssetKind, assetId: string, name: string) => {
     const ext = isRawByteKind(kind) ? extOf(name) : KIND_EXT[kind]
     const existing = byAsset.get(assetKey(kind, assetId))
@@ -487,7 +498,7 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
 
     if (!existing) {
       const stem = isRawByteKind(kind) ? stemOf(name) : name
-      const path = uniquePath(taken, pin ?? landingFor(kind), stem, ext)
+      const path = uniquePath(taken, pin ?? placeOf(kind, assetId) ?? landingFor(kind), stem, ext)
       taken.add(path)
       entries.push({ path, kind, assetId, created: Date.now(), size: opts.sizeOf?.(kind, assetId) })
       changed = true
@@ -599,6 +610,9 @@ export type MissingAsset = {
 export function findMissingFromExplorer(vfs: VfsIndex, libs: LibSnapshot, treeIds?: Set<string>): MissingAsset[] {
   const byAsset = indexByAsset(vfs)
   const out: MissingAsset[] = []
+  // An image a texture is made from is left out of the tree on purpose (buildFileManagerData): not a desync.
+  const alive = aliveIds(libs)
+  const textured = new Set(vfs.entries.filter(e => e.kind === 'texture' && alive.texture.has(e.assetId)).map(e => e.assetId))
 
   const check = (kind: AssetKind, assetId: string, name: string) => {
     const entry = byAsset.get(assetKey(kind, assetId))
@@ -606,6 +620,7 @@ export function findMissingFromExplorer(vfs: VfsIndex, libs: LibSnapshot, treeId
       out.push({ kind, assetId, name, reason: 'no-entry' })
       return
     }
+    if (kind === 'image' && textured.has(assetId)) return
     if (treeIds && !treeIds.has(entry.path))
       out.push({ kind, assetId, name, reason: 'not-in-tree', path: entry.path })
   }

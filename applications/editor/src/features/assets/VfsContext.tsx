@@ -15,6 +15,8 @@ import { isLodTextureId } from '../../utils/lodTextures'
 import type { LiveTexture } from '../../utils/textureAssets'
 import { reconcileSoundAssets } from '../../utils/soundSamples'
 import type { LiveSound } from '../../utils/soundSamples'
+import { placementFor } from '../../utils/vfsPlacements'
+import { withTextureHint } from '../assetSources/textureHints'
 
 // Owns the asset explorer's virtual filesystem: the folder layout, persisted to IndexedDB under
 // `cleo_vfs`, and the reconciliation that keeps it in step with the five flat asset libraries.
@@ -141,7 +143,8 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     // Added one at a time through the library actions rather than by replacing the arrays: those actions
     // are what the persistence hook and the live-GPU retune are wired to.
     for (const image of next.images) if (!images.some(i => i.id === image.id)) addImage(image)
-    for (const texture of next.textures) if (!textures.some(t => t.id === texture.id)) addTextureAsset(texture)
+    // A texture an asset source downloaded carries where it came from (assetSources/textureHints.ts).
+    for (const texture of next.textures) if (!textures.some(t => t.id === texture.id)) addTextureAsset(withTextureHint(texture))
   }, [assetsLoaded, texturesPreloaded, isSceneReady, vfsLoaded, textureIds, images, textures, addImage, addTextureAsset])
 
   // Sounds live in the AudioManager singleton, not React state; mirror their ids here and refresh on the
@@ -326,6 +329,8 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
         sizeOf: (kind: AssetKind, assetId: string) => sizeOfAsset(kind, assetId, depsRef.current),
         // The Creator sync's assets live in /Creator/<Kind>/<Name> (creator/creatorPins.ts).
         pinnedFolder: (kind: AssetKind, assetId: string) => creatorPins.folders.get(pinKey(kind, assetId)),
+        // A new asset whose maker asked for a folder (an asset-source download, utils/vfsPlacements.ts).
+        placeFolder: placementFor,
       })
       return changed ? next : prev
     })

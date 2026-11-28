@@ -23,7 +23,8 @@ export default function ModelImportModal() {
     setExtraFiles([])
     setResolved(new Set())
     setIgnoredCount(0)
-    setNormalize(true)
+    // A source that says its model is in metres (an asset source's download) starts with it off.
+    setNormalize(pendingModelImport?.normalizeByDefault ?? true)
     setTargetSize(2)
     setSeparate(false)
     setMerge(false)
@@ -91,6 +92,11 @@ export default function ModelImportModal() {
             <div className='flex gap-4 text-ui text-muted'>
               <span>{info.subMeshCount} part{info.subMeshCount === 1 ? '' : 's'}</span>
               <span>{info.materialCount} material{info.materialCount === 1 ? '' : 's'}</span>
+              {info.provenance && (
+                <span className='ml-auto truncate' title={`${info.provenance.name}, ${info.provenance.license.name}`}>
+                  From {info.provenance.sourceName} · {info.provenance.license.id === 'CC0-1.0' ? 'CC0' : info.provenance.license.name}
+                </span>
+              )}
             </div>
 
             {/* Missing textures */}

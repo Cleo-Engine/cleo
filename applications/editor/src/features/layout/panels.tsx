@@ -64,6 +64,10 @@ import { DocHover } from '@cleo/app-kit/ui/DocTooltip';
 import { DocScope, useDocEntry } from '@cleo/app-kit/docs/DocScope';
 import { useDocTargetRef } from '@cleo/app-kit/docs/docTargets';
 import { PANEL_TAB_DOC_PAGE, PANEL_TAB_DOC_SECTION, panelDocPage } from './panelTitles';
+import type { AddonPanelParams } from './addonPanels';
+import ProvenanceSection from '../assetSources/ProvenanceSection';
+import { useAddonPanel } from '../addons/AddonHost';
+import { addonById } from '../addons/registry';
 
 // The wrapper must stay `relative` so UIOverlay/StateGraph/LoadingScreen (absolute inset-0) and the
 // data-cleo-overlay HUD anchor to the viewport, not the dock. Its group is locked and headerless. It is also what
@@ -136,8 +140,10 @@ function UIAddPanel(_: IDockviewPanelProps) {
 
 // Material editor mode: the panel focuses on the preview sphere's material only (name + controls).
 function MaterialPanel() {
-  const { editingMaterialName, setActiveMaterialName, eventEmitter } = useCleoEngine();
+  const { editingMaterialName, setActiveMaterialName, eventEmitter, materials, activeTab } = useCleoEngine();
   const { node } = useSelectedNode();
+  // Where the material was downloaded from, when an asset source brought it.
+  const provenance = activeTab.materialId ? materials.find(m => m.id === activeTab.materialId)?.provenance : undefined;
   return (
     <div className='flex flex-col text-fg bg-surface-raised w-full h-full overflow-y-auto'>
       <div className='p-2 border-b border-border'>
@@ -146,6 +152,7 @@ function MaterialPanel() {
           value={editingMaterialName ?? ''}
           onChange={(v) => setActiveMaterialName(v)} />
       </div>
+      {provenance && <div className='p-2 border-b border-border'><ProvenanceSection provenance={provenance} className='mb-0' /></div>}
       {/* Any edit inside the material controls marks the tab dirty (drives the unsaved dot / close guard). */}
       {node && node.nodeType === 'model' &&
         <div onChange={() => eventEmitter.emit('SCENE_CHANGED')}>
@@ -351,6 +358,27 @@ function EngineOptionsDockPanel(props: IDockviewPanelProps) {
 function EditorOptionsDockPanel(_: IDockviewPanelProps) { return <OptionsDockFrame><EditorOptionsPanel /></OptionsDockFrame>; }
 function ProjectOptionsDockPanel(_: IDockviewPanelProps) { return <OptionsDockFrame><ProjectOptionsPanel /></OptionsDockFrame>; }
 
+/**
+ * An addon's dock panel (AddonManifest.panels, layout/addonPanels.ts): whatever the running addon renders for it,
+ * or a placeholder while the addon loads. One component for every addon, told which one by its params, so a stored
+ * layout never names a component that does not exist.
+ */
+function AddonDockPanel(props: IDockviewPanelProps<AddonPanelParams>) {
+  const { addonId, panelId } = props.params ?? ({} as Partial<AddonPanelParams>);
+  const active = useIsSelectedTab(props.api);
+  const Component = useAddonPanel(addonId, panelId);
+  const addon = addonId ? addonById(addonId) : undefined;
+  const spec = addon?.panels?.find(p => p.id === panelId);
+  return (
+    <DocScope page={spec?.docPage ?? 'editor/addons'}>
+      <div className="flex flex-col h-full w-full min-h-0 text-fg bg-surface-raised overflow-hidden">
+        {Component ? <Component active={active} />
+          : <div className="m-auto text-ui-sm text-dim">{addon ? `Starting ${addon.name}…` : 'This addon is not available.'}</div>}
+      </div>
+    </DocScope>
+  );
+}
+
 // Panels are movable but not closable, so the tab renders the title only; dockview's tab wrapper still
 // owns drag behavior and colors. The title's card is that panel's row in the docs' "Every panel" table.
 export function PanelTab(props: IDockviewPanelHeaderProps) {
@@ -359,7 +387,8 @@ export function PanelTab(props: IDockviewPanelHeaderProps) {
   // The whole tab answers What's This? / F1, its padding included, not only the title text.
   const targetRef = useDocTargetRef<HTMLDivElement>(entry);
   return (
-    <div ref={targetRef} className="flex items-center h-full px-2 text-ui whitespace-nowrap select-none">
+    // data-dock-panel-id: a drag of an asset hovering the tab brings its panel up (DockLayout's useDragHoverActivatesTabs).
+    <div ref={targetRef} data-dock-panel-id={props.api.id} className="flex items-center h-full px-2 text-ui whitespace-nowrap select-none">
       <DocHover entry={entry}>{title}</DocHover>
     </div>
   );
@@ -407,6 +436,7 @@ const panelComponents = {
   optionsEngine: EngineOptionsDockPanel,
   optionsEditor: EditorOptionsDockPanel,
   optionsProject: ProjectOptionsDockPanel,
+  addonPanel: AddonDockPanel,
 };
 
 export const dockComponents = Object.fromEntries(

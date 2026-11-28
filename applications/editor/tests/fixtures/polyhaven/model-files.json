@@ -1,0 +1,71 @@
+{
+ "gltf": {
+  "2k": {
+   "gltf": {
+    "include": {
+     "textures/wooden_stool_02_arm_2k.jpg": {
+      "size": 2644593,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wooden_stool_02/wooden_stool_02_arm_2k.jpg",
+      "md5": "10768ae0b2416374d2dfe16ee6aa931b"
+     },
+     "textures/wooden_stool_02_diff_2k.jpg": {
+      "size": 3208072,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wooden_stool_02/wooden_stool_02_diff_2k.jpg",
+      "md5": "5cec478bd65892ba3e54c71f15bbf004"
+     },
+     "textures/wooden_stool_02_nor_gl_2k.jpg": {
+      "size": 3572381,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/wooden_stool_02/wooden_stool_02_nor_gl_2k.jpg",
+      "md5": "fea2fa7077a1f624161a0aa56a40ab65"
+     },
+     "wooden_stool_02.bin": {
+      "size": 268448,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_stool_02/wooden_stool_02.bin",
+      "md5": "ea27eb52e71c40319d9ca108843b19a0"
+     }
+    },
+    "size": 4077,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/wooden_stool_02/wooden_stool_02_2k.gltf",
+    "md5": "89a8f4b5332181ba4a5ed24e7b218fa0"
+   }
+  },
+  "1k": {
+   "gltf": {
+    "include": {
+     "textures/wooden_stool_02_diff_1k.jpg": {
+      "size": 829284,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_02/wooden_stool_02_diff_1k.jpg",
+      "md5": "5a4c15920d70db2a54f98160bf65b32b"
+     },
+     "textures/wooden_stool_02_nor_gl_1k.jpg": {
+      "size": 854910,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_02/wooden_stool_02_nor_gl_1k.jpg",
+      "md5": "0ca081d4d50b73f0e4e02b8586c7638d"
+     },
+     "textures/wooden_stool_02_arm_1k.jpg": {
+      "size": 699298,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_02/wooden_stool_02_arm_1k.jpg",
+      "md5": "09abba658e10d55597bde0b7a1cd6912"
+     },
+     "wooden_stool_02.bin": {
+      "size": 268448,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/wooden_stool_02/wooden_stool_02.bin",
+      "md5": "ea27eb52e71c40319d9ca108843b19a0"
+     }
+    },
+    "size": 4077,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_stool_02/wooden_stool_02_1k.gltf",
+    "md5": "44db244a27f82a7a8536c689e2995e79"
+   }
+  }
+ },
+ "Diffuse": {
+  "1k": {
+   "jpg": {
+    "size": 829284,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_stool_02/wooden_stool_02_diff_1k.jpg",
+    "md5": "5a4c15920d70db2a54f98160bf65b32b"
+   }
+  }
+ }
+}

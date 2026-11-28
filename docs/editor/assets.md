@@ -155,6 +155,7 @@ to acquire either.
 | A model | Viewport or tree | Places it |
 | A template | Viewport or tree | Places an instance |
 | A material | A model node's material slot | Assigns it |
+| A material | A model in the viewport | Assigns it to the material slot under the cursor |
 | A texture | A texture slot | Assigns it |
 | A script | A node in the tree | Attaches it |
 | A tileset | A sprite node's slot | Assigns it |
@@ -166,6 +167,8 @@ to acquire either.
 | A bone mask | A controller layer's or action slot's **Mask** row | Sets the mask |
 | A pose asset | A state's **Plays** row | Makes the state hold that asset's first pose |
 | A scene node | The Assets panel | Saves it as a template |
+| An asset-source card (Poly Haven) | The Assets panel, or a folder in it | Downloads and imports it into that folder. See [Asset sources](asset-sources.md) |
+| An asset-source card | The viewport | Downloads, imports and places it |
 
 Hovering a script card highlights every node using it, which is the quickest way to answer "what is
 this script attached to".

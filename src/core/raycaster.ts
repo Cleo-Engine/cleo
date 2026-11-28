@@ -14,6 +14,11 @@ export interface RaycastHit {
     node: Node;
     distance: number;
     point: vec3;
+    /**
+     * The triangle hit, as an index into the node's geometry (its index buffer / 3), when the hit was refined
+     * against the mesh's BVH. Absent for an AABB-granularity hit. `Model.submeshOfTriangle` names its submesh.
+     */
+    triangle?: number;
 }
 
 export class Raycaster {
@@ -131,11 +136,13 @@ export class Raycaster {
 
             const bvh = precise ? node.getBVH() : null;
             if (bvh) {
-                const preciseDistance = this.raycastBVH(ray, node, bvh);
-                if (preciseDistance === null || preciseDistance >= maxDistance) continue;
+                const precise = this.raycastBVH(ray, node, bvh);
+                if (precise === null || precise.t >= maxDistance) continue;
                 const hitPoint = vec3.create();
-                vec3.scaleAndAdd(hitPoint, ray.origin, ray.direction, preciseDistance);
-                hits.push({ node, distance: preciseDistance, point: hitPoint });
+                vec3.scaleAndAdd(hitPoint, ray.origin, ray.direction, precise.t);
+                hits.push(precise.triangle === undefined
+                    ? { node, distance: precise.t, point: hitPoint }
+                    : { node, distance: precise.t, point: hitPoint, triangle: precise.triangle });
             } else {
                 const hitPoint = vec3.create();
                 vec3.scaleAndAdd(hitPoint, ray.origin, ray.direction, distance);
@@ -149,14 +156,15 @@ export class Raycaster {
 
     /**
      * Refines a hit against a node's object-space BVH. Returns the world-space distance of the nearest
-     * triangle hit, or null when the ray misses the geometry.
+     * triangle hit and that triangle, or null when the ray misses the geometry.
      */
-    private static raycastBVH(ray: Ray, node: Node, bvh: BVH): number | null {
+    private static raycastBVH(ray: Ray, node: Node, bvh: BVH): { t: number; triangle?: number } | null {
         const inv = mat4.create();
         // Singular transform (e.g. zero scale) → can't invert; fall back to the AABB distance.
         if (!mat4.invert(inv, node.worldTransform)) {
             const box = node.getBoundingBox();
-            return rayBoxIntersection(ray.origin, ray.direction, box.min, box.max);
+            const t = rayBoxIntersection(ray.origin, ray.direction, box.min, box.max);
+            return t === null ? null : { t };
         }
 
         // Origin transforms as a point, direction as a vector with translation stripped but scale KEPT
@@ -169,6 +177,6 @@ export class Raycaster {
         const hit = bvh.raycast(localOrigin, localDir);
         if (!hit) return null;
 
-        return hit.t;
+        return { t: hit.t, triangle: hit.triangle };
     }
 }

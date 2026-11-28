@@ -161,6 +161,16 @@ export async function parseModelAsGltfFiles(files: File[], animated: boolean, on
 }
 
 /**
+ * Cut an HDRI sky (a Radiance .hdr panorama) into a Skybox's six faces, off the main thread when possible.
+ * Rejects with `ImportCancelled` when `cancelAllImports()` fires.
+ */
+export async function convertHdriToCube(file: File, options: { faceSize?: number; exposureEv?: number } = {}, onProgress?: ProgressSink) {
+  const result = await dispatch({ kind: 'hdriToCube', file, ...options }, onProgress)
+  if (result.kind !== 'hdriToCube') throw new Error('Unexpected import job result')
+  return result
+}
+
+/**
  * Parse animation clips (+ the source skeleton) out of any model file, off the main thread when possible.
  *
  * Rejects with `ImportCancelled` when `cancelAllImports()` fires.

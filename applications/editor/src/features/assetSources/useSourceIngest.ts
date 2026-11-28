@@ -1,0 +1,262 @@
+import { useCallback, useRef } from 'react'
+import { Logger, TextureManager, uniqueTextureId } from 'cleo'
+import type { CubemapFaces } from 'cleo/graphics/texture'
+import { CUBE_FACES } from 'cleo/core/math'
+import { startTask, type StepStatus } from '@cleo/app-kit/feedback/progressStore'
+import { toast } from '@cleo/app-kit/feedback/toastStore'
+import { useCleoEngine } from '../EngineContext'
+import { buildMaterialAsset, type MaterialAsset } from '../../utils/materials'
+import type { ModelAsset } from '../../utils/models'
+import { renderMaterialAssetThumbnail, renderModelAssetThumbnail } from '../../utils/modelThumbnails'
+import { awaitTextureImage, awaitTexturesReady } from '../../utils/textureReady'
+import { normalizeFolder, placeAssetsIn } from '../../utils/vfsPlacements'
+import { defaultIngestFolder } from './ingestFolders'
+import { convertHdriToCube } from '../../workers/importClient'
+import { assetSourceById } from './registry'
+import { findSourceAssets, type SourceLibraries } from './provenance'
+import { hintTexture } from './textureHints'
+import { materialFromMaps, type MaterialMapIds } from './materialFromMaps'
+import type { SourceDragPayload } from './dragPayload'
+import type { AssetProvenance, MaterialMapSlot, SourceAssetKind } from './types'
+
+// Getting a source asset into the project: what a drop on the viewport or the Assets explorer, and the browser's
+// Add button, all run. It reuses what the project already holds of it (matched by provenance), and otherwise
+// downloads it with a progress card that can cancel, then imports it:
+//  - a model through the model import wizard (importModelFiles: the review modal opens, normalize off, since a
+//    source's models are in metres);
+//  - a material as a PBR material asset over its maps (materialFromMaps);
+//  - an HDRI cut into six sky faces, kept as textures (utils/hdri, in the import worker).
+// Everything it makes carries the download's provenance and lands in one folder: the one asked for, or
+// `/<Source>/<Models|Materials|HDRIs>/<Name>`. Placing the result is the caller's.
+
+export type IngestResult =
+  | { kind: 'model'; models: ModelAsset[]; materials: MaterialAsset[]; reused: boolean }
+  | { kind: 'material'; material: MaterialAsset; reused: boolean }
+  | { kind: 'hdri'; name: string; faces: CubemapFaces; faceTextureIds: string[]; reused: boolean }
+
+export interface IngestOptions {
+  /** The explorer folder it lands in. Default `/<Source>/<Kind>/<Name>`. */
+  folder?: string
+}
+
+const KIND_NOUN: Record<SourceAssetKind, string> = { model: 'model', material: 'material', hdri: 'sky' }
+
+const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError'
+
+const FACE_KEYS: (keyof CubemapFaces)[] = ['posX', 'negX', 'posY', 'negY', 'posZ', 'negZ']
+
+/** An RGBA8 face as a PNG file. */
+async function facePng(pixels: Uint8ClampedArray, size: number, name: string): Promise<File> {
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('No 2D canvas to encode the sky faces with')
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0)
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw new Error('Could not encode a sky face')
+  return new File([blob], name, { type: 'image/png' })
+}
+
+/** The six decoded faces of an HDRI sky the project holds, or null when one is missing. */
+async function facesOf(ids: readonly string[]): Promise<CubemapFaces | null> {
+  const images = await Promise.all(ids.map(id => awaitTextureImage(id)))
+  if (images.some(i => !i)) return null
+  return Object.fromEntries(FACE_KEYS.map((k, i) => [k, images[i]!])) as unknown as CubemapFaces
+}
+
+/**
+ * The hook. Returns `ensure(payload, options)`, which resolves to what the project now holds for the payload, or
+ * null when nothing came of it (cancelled, failed: the user has been told).
+ */
+export function useSourceIngest(): (payload: SourceDragPayload, options?: IngestOptions) => Promise<IngestResult | null> {
+  const engine = useCleoEngine()
+  const { instance, eventEmitter, importModelFiles, addMaterial, updateMaterial, updateModel, models, materials, textures } = engine
+  // The libraries as of the last render: a drop reads them after awaits, when the closure's copies are stale.
+  const libsRef = useRef<SourceLibraries>({ models, materials, textures })
+  libsRef.current = { models, materials, textures }
+  const callsRef = useRef({ instance, eventEmitter, importModelFiles, addMaterial, updateMaterial, updateModel })
+  callsRef.current = { instance, eventEmitter, importModelFiles, addMaterial, updateMaterial, updateModel }
+
+  return useCallback(async (payload: SourceDragPayload, options: IngestOptions = {}) => {
+    const key = `${payload.sourceId}:${payload.kind}:${payload.itemId}:${payload.variant}`
+    const running = inFlight.get(key)
+    if (running) return running
+    const run = ingest(payload, options)
+    inFlight.set(key, run)
+    try { return await run } finally { inFlight.delete(key) }
+  }, [])
+
+  async function ingest(payload: SourceDragPayload, options: IngestOptions): Promise<IngestResult | null> {
+    const source = assetSourceById(payload.sourceId)
+    if (!source) {
+      toast.warning(`"${payload.name}" comes from an asset source that is not on in this project (Project ▸ Addons).`)
+      return null
+    }
+    const reuse = await reused(payload)
+    if (reuse) return reuse
+
+    const abort = new AbortController()
+    const noun = KIND_NOUN[payload.kind]
+    const task = startTask({
+      title: `${source.name}: ${payload.name}`,
+      steps: [
+        { name: 'Download', status: 'running' as StepStatus, detail: 'Starting' },
+        { name: payload.kind === 'model' ? 'Import' : payload.kind === 'hdri' ? 'Build the sky' : 'Build the material', status: 'pending' as StepStatus },
+      ],
+      cancellable: true,
+      onCancel: () => abort.abort(),
+    })
+    const mb = (n: number) => `${(n / 1048576).toFixed(n >= 10485760 ? 0 : 1)} MB`
+    try {
+      const details = await source.details(payload.kind, payload.itemId, abort.signal)
+      const download = await source.download(
+        { kind: payload.kind, itemId: payload.itemId, variant: payload.variant },
+        (loaded, total) => task.setStep(0, {
+          status: 'running',
+          progress: total > 0 ? Math.min(1, loaded / total) : undefined,
+          detail: total > 0 ? `${mb(loaded)} of ${mb(total)}` : mb(loaded),
+        }),
+        abort.signal,
+      )
+      task.setStep(0, { status: 'done', progress: 1, detail: 'Downloaded' })
+      const provenance: AssetProvenance = {
+        sourceId: source.id,
+        sourceName: source.name,
+        kind: payload.kind,
+        assetId: payload.itemId,
+        name: details.name,
+        variant: download.variant ?? payload.variant,
+        pageUrl: details.pageUrl,
+        license: details.license,
+        authors: details.authors,
+        downloadedAt: Date.now(),
+      }
+      const folder = options.folder ? normalizeFolder(options.folder) : defaultIngestFolder(source.name, payload.kind, details.name)
+      task.setStep(1, { status: 'running', detail: payload.kind === 'model' ? 'Waiting for the import' : 'Working' })
+
+      if (download.kind === 'model') {
+        // The model's textures are registered under their file names where those are free; say where they go
+        // before the importer registers them (the import also places what it ends up making).
+        const images = download.files.filter(f => /\.(png|jpe?g|webp)$/i.test(f.name)).map(f => f.name)
+        placeAssetsIn(folder, 'texture', images)
+        // And where they came from, for the texture records minted for them.
+        for (const name of images) hintTexture(name, provenance)
+        task.setStep(1, { status: 'paused', detail: 'In the import window' })
+        const made = await callsRef.current.importModelFiles([...download.files], {
+          provenance, name: details.name, normalizeByDefault: false, folder,
+        })
+        if (!made.models.length) {
+          task.setStep(1, { status: 'skipped', detail: 'Not imported' })
+          return null
+        }
+        task.setStep(1, { status: 'done', detail: `${made.models.length} model${made.models.length === 1 ? '' : 's'}` })
+        thumbnailModels(made.models)
+        return { kind: 'model', models: made.models, materials: made.materials, reused: false }
+      }
+
+      if (download.kind === 'material') {
+        const material = await addSourceMaterial(download.maps, download.sizeMetres, details.name, provenance, folder)
+        task.setStep(1, { status: 'done', detail: 'Added' })
+        return { kind: 'material', material, reused: false }
+      }
+
+      const sky = await addSourceSky(download.file, download.exposureEv, details.name, provenance, folder,
+        (fraction, stage) => task.setStep(1, { status: 'running', progress: fraction, detail: stage || 'Working' }))
+      task.setStep(1, { status: 'done', detail: 'Sky built' })
+      return sky
+    } catch (e) {
+      if (isAbort(e) || abort.signal.aborted) {
+        task.setStep(0, { status: 'skipped', detail: 'Cancelled' })
+        task.setStep(1, { status: 'skipped' })
+        return null
+      }
+      const message = (e as Error)?.message ?? String(e)
+      Logger.error(`Could not bring in "${payload.name}" from ${source.name}: ${message}`, 'Asset sources')
+      task.setStep(1, { status: 'failed', error: message })
+      toast.error(`The ${noun} "${payload.name}" could not be brought in: ${message}`)
+      return null
+    } finally {
+      task.finish()
+    }
+  }
+
+  async function reused(payload: SourceDragPayload): Promise<IngestResult | null> {
+    const found = findSourceAssets(libsRef.current, { sourceId: payload.sourceId, kind: payload.kind, assetId: payload.itemId, variant: payload.variant })
+    if (!found) return null
+    if (found.kind === 'model') return { kind: 'model', models: found.models, materials: found.materials, reused: true }
+    if (found.kind === 'material') return { kind: 'material', material: found.material, reused: true }
+    const faces = await facesOf(found.faceTextureIds)
+    return faces ? { kind: 'hdri', name: found.name, faces, faceTextureIds: found.faceTextureIds, reused: true } : null
+  }
+
+  function thumbnailModels(made: readonly ModelAsset[]) {
+    const engine = callsRef.current.instance
+    if (!engine) return
+    // After the fact: the wizard is done and the asset is in; the explorer card updates when its preview lands.
+    void (async () => {
+      for (const asset of made) {
+        try {
+          const thumbnail = await renderModelAssetThumbnail(engine, asset)
+          const current = libsRef.current.models.find(m => m.id === asset.id) ?? asset
+          if (thumbnail) callsRef.current.updateModel(asset.id, { ...current, thumbnail })
+        } catch { /* a thumbnail is cosmetic */ }
+      }
+    })()
+  }
+
+  async function addSourceMaterial(maps: Partial<Record<MaterialMapSlot, File>>, size: readonly [number, number] | undefined,
+                                   name: string, provenance: AssetProvenance, folder: string): Promise<MaterialAsset> {
+    const ids: MaterialMapIds = {}
+    const registered: string[] = []
+    for (const [slot, file] of Object.entries(maps) as [MaterialMapSlot, File][]) {
+      if (!file) continue
+      const id = uniqueTextureId(file.name)
+      // Before registering: the record minted for it reads both (textureHints, vfsPlacements).
+      hintTexture(id, { ...provenance, part: slot })
+      placeAssetsIn(folder, 'texture', [id])
+      TextureManager.Instance.addTextureFromFile(file, { wrapping: 'repeat' }, id)
+      ids[slot] = id
+      registered.push(id)
+    }
+    await awaitTexturesReady(registered)
+    let asset: MaterialAsset = { ...buildMaterialAsset(materialFromMaps(ids, size), name, ''), provenance }
+    placeAssetsIn(folder, 'material', [asset.id])
+    callsRef.current.addMaterial(asset)
+    callsRef.current.eventEmitter.emit('TEXTURES_CHANGED')
+    const engine = callsRef.current.instance
+    if (engine) {
+      try {
+        const thumbnail = await renderMaterialAssetThumbnail(engine, asset)
+        if (thumbnail) {
+          const current = libsRef.current.materials.find(m => m.id === asset.id) ?? asset
+          asset = { ...current, thumbnail }
+          callsRef.current.updateMaterial(asset.id, asset)
+        }
+      } catch { /* a thumbnail is cosmetic */ }
+    }
+    return asset
+  }
+
+  async function addSourceSky(file: File, exposureEv: number | undefined, name: string, provenance: AssetProvenance, folder: string,
+                              onProgress: (fraction: number, stage: string) => void): Promise<IngestResult> {
+    const cube = await convertHdriToCube(file, { exposureEv }, onProgress)
+    const ids: string[] = []
+    for (let i = 0; i < CUBE_FACES.length; i++) {
+      const face = CUBE_FACES[i]
+      const png = await facePng(cube.faces[i], cube.size, `${name} ${provenance.variant} ${face}.png`)
+      const id = uniqueTextureId(png.name)
+      hintTexture(id, { ...provenance, part: face })
+      placeAssetsIn(folder, 'texture', [id])
+      TextureManager.Instance.addTextureFromFile(png, { wrapping: 'clamp' }, id)
+      ids.push(id)
+    }
+    callsRef.current.eventEmitter.emit('TEXTURES_CHANGED')
+    const faces = await facesOf(ids)
+    if (!faces) throw new Error('the sky faces did not decode')
+    return { kind: 'hdri', name, faces, faceTextureIds: ids, reused: false }
+  }
+}
+
+/** Downloads under way, so a second drop of the same asset waits for the first instead of fetching it twice. */
+const inFlight = new Map<string, Promise<IngestResult | null>>()

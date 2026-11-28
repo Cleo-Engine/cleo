@@ -1,6 +1,7 @@
 import { Node, Material, TextureManager, Logger } from 'cleo'
 import { cryptoRandomId } from './ids'
 import { lodLevelMaterial } from './lodTextures'
+import type { AssetProvenance } from '../features/assetSources/types'
 
 // Node variable linking a node's mesh material to a shared material asset.
 export const MATERIAL_ID_VAR = '__materialId'
@@ -31,6 +32,23 @@ export type MaterialAsset = {
   /** Legacy: textures embedded as base64 ([{ id, data, config }]). Still read; never written. */
   textures?: any[]
   thumbnail: string      // base64 PNG data URL (empty until first save)
+  /** Where it was downloaded from, when an asset source brought it (features/assetSources); see ModelAsset. */
+  provenance?: AssetProvenance
+}
+
+/**
+ * Fields of a material asset that {@link buildMaterialAsset} cannot derive from a live Material, so a save that
+ * rebuilds the record must carry them over from the one it replaces (EngineContext's updateMaterial does).
+ */
+export const MATERIAL_ASSET_PRESERVED_KEYS = ['provenance'] as const
+
+/** `next` with each preserved field `prev` has and `next` does not (see carryModelAssetFields). */
+export function carryMaterialAssetFields(next: MaterialAsset, prev: MaterialAsset | undefined | null): MaterialAsset {
+  if (!prev) return next
+  let out = next
+  for (const key of MATERIAL_ASSET_PRESERVED_KEYS)
+    if (out[key] === undefined && prev[key] !== undefined) out = { ...out, [key]: prev[key] }
+  return out
 }
 
 /** The material asset id a node currently references, or undefined. */

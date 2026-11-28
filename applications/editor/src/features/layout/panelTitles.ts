@@ -83,6 +83,8 @@ const PANEL_DOC_PAGE: Record<string, string> = {
   rigFootPlacement: 'editor/animation', rigRagdoll: 'editor/physics', rigReactions: 'editor/reactions', rigBoneMasks: 'editor/animation',
   optionsEngine: 'editor/options', optionsEditor: 'editor/options', optionsProject: 'editor/options',
   sequencer: 'editor/sequencer',
+  // Each addon panel narrows this to its own page (AddonPanelSpec.docPage).
+  addonPanel: 'editor/addons',
 };
 
 /** The docs page a panel's content is described on, in a mode. */
