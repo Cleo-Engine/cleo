@@ -15,12 +15,12 @@ does. It can:
 - crouch and walk crouched in eight directions, its capsule shorter, standing up only where there is room
   (see [Crouching](#crouching));
 - get into a car by its door, drive it, and get out again (see [The car](#the-car));
-- carry Firing Line's pistol, AK-47 rifle and SAPS-12 shotgun, and move with each on motion capture made for it:
+- carry a pistol, an AK-47 rifle and a SAPS-12 shotgun, and move with each on motion capture made for it:
   the rifle's walks, jogs, sprint, crouch, turns and jumps, the pistol's walks, jogs, kneel and jumps (see
   [Moving armed](#moving-armed));
 - aim them where the camera looks, fire them, the body taking each shot's recoil, and reload them, their shots
   raycasts that push what they hit (see [The weapons](#the-weapons));
-- switch to first person and back: Firing Line's viewmodels and its shooter's mechanics, the body still casting its
+- switch to first person and back: viewmodel arms and weapons and a shooter's mechanics, the body still casting its
   shadow (see [First person](#first-person));
 - share the course with people on the same body: six blue **civilians** who wander it, stop to look at things, look
   at you and move on, and run from shots and from the car, and four red **enemies** who patrol it in pairs with
@@ -792,7 +792,7 @@ anything the brain should read (a parameter whose source is **Builtin** names on
 
 ## The weapons
 
-Three weapons, Firing Line's: its pistol, its AK-47 rifle and its SAPS-12 shotgun, carried in the right hand.
+Three weapons: a pistol, an AK-47 rifle and a SAPS-12 shotgun, carried in the right hand.
 Holding **Q** (RB on a pad) opens the **weapon wheel** (`/UI`: SandboxWeaponWheel on the HUD's Weapon Wheel): the game
 slows to a third, the camera stops turning, and the mouse or the right stick points at none (at the top), the pistol,
 the rifle or the shotgun, each slot showing the weapon's side and what it has left; letting go takes out the one
@@ -800,7 +800,7 @@ pointed at. A tap of Q swaps back to the last weapon. Not aimed, the weapon is h
 Holding the **right mouse button** aims it (LT). Aiming, the character faces the camera and strafes, turns in place
 as soon as the camera is 45 degrees round (`aimTurnThreshold`), and the camera moves in over the shoulder and zooms in,
 with a hard depth of field (see [Aiming in third person](#aiming-in-third-person)). Sprinting carries the weapon as
-the sprint clip does; getting into the car puts it away. In first person they are Firing Line's viewmodels instead (see [First person](#first-person)):
+the sprint clip does; getting into the car puts it away. In first person they are viewmodels instead (see [First person](#first-person)):
 the same weapons, the same magazines.
 
 ```
@@ -835,7 +835,7 @@ is where it was, its butt at the shoulder. Three more sockets on the right hand,
 Support**, mark where the left hand holds each weapon: the pistol's grip from below, the AK-47's handguard, the
 SAPS-12's pump. The left hand goes there by IK (see the layers below), whatever the clip's own left hand did.
 
-**The models.** The third person's weapons are Firing Line's viewmodels' own: each one's weapon parts (not the
+**The models.** The third person's weapons are the first-person viewmodels' own: each one's weapon parts (not the
 arms, not the shotgun's ejected shell), as its viewmodel's Idle clip holds them, laid out in weapon space. The grip
 is the middle of the part the viewmodel's right fist closes round, on the weapon's midplane; the bore is the
 weapon's own (its rig's weapon bone). They wear the viewmodels' materials, which cast shadows (a viewmodel never
@@ -966,8 +966,7 @@ The crosshair's spread is drawn at the lens it is seen through, so its ticks sta
 
 ### Firing
 
-**The weapons' numbers are Firing Line's** (its `FpsShared` table), set on each holder's SandboxGun in the Sandbox
-Character template, but for the AK-47's rate, slowed from Firing Line's 600 a minute:
+**The weapons' numbers** are set on each holder's SandboxGun in the Sandbox Character template:
 
 | | Pistol | AK-47 | SAPS-12 |
 |---|---|---|---|
@@ -999,7 +998,7 @@ holder), each its own way inside the spread. In third person a pellet is two ray
 2. From the Muzzle to that point: what the bullet meets on its way there. A corner the camera sees past but the gun
    does not stops the shot.
 
-In first person the camera's alone, as Firing Line fires. None meets the shooter's own body, the trigger zones or
+In first person the camera's alone. None meets the shooter's own body, the trigger zones or
 the **Stair Ramp** layer (`passThroughLayers`: the ramps are there to be walked on, not seen), so a shot hits the
 steps.
 
@@ -1018,12 +1017,12 @@ Player's **Sounds**); in first person the viewmodel's fire clip does both, throu
 Each shot cue has 16 [voices](audio.md#overlap) (a new shot steals the quietest), half a semitone of random pitch
 and a tenth of random volume, so a held AK-47 rings on without cutting its 4.5 s shot short or repeating one sound.
 These four are templates in `/Weapons/Effects`, each with its own script (`SandboxShotFx`, `SandboxBulletHole`,
-`SandboxTracer`); the flash and the impact are the Firing Line's effects. Their glows (the flash, the sparks) take
+`SandboxTracer`). Their glows (the flash, the sparks) take
 only a tenth of the camera's exposure (`exposureWeight` 0.1): the Sandbox goes from day to night, and a glow tuned
 for one blazes white in the other. Their smoke and dust are lit, and exposed like the scene. Each gun keeps its last
-`maxHoles` (60) holes. Firing Line has one shot recorded: the three weapons fire it.
+`maxHoles` (60) holes.
 
-**Spread** is Firing Line's: a cone round the crosshair, from the hip spread to the aimed one as the weapon aims,
+**Spread** is a cone round the crosshair, from the hip spread to the aimed one as the weapon aims,
 half again moving (2.2 times at a sprint), 0.7 times crouched, 2.5 times in the air, and wider the longer it fires
 (bloom: an eighth of the hip spread a shot, up to 1.6 times it, settling at 5 degrees a second). The Player's HUD's
 **Crosshair** shows it: a dot and four ticks, as far out as the shot spreads, shown with a weapon out and brighter
@@ -1053,7 +1052,7 @@ weapon appears in the hand).
 **V** (the d-pad's down on a pad) switches to first person and back. The Camera Rig folds in to the character's
 eyes over `viewSeconds` (0.3 s): no arm, no shoulder offset, `eyeHeight` over the feet (`eyeStand` 1.62 m, or
 `eyeCrouch` 1.1 m crouched, eased), no follow damping and no collision (the camera is inside the capsule), the pitch
-free to 85 degrees up and down, and Firing Line's lens: 78 degrees, 5 more at a sprint.
+free to 85 degrees up and down, and a 78 degree lens, 5 more at a sprint.
 
 **The body** stays: once the camera is in at the head, the Mannequin and the weapon in its hands are drawn into the
 shadows alone ([`Node.shadowOnly`](../scripting/node-api.md#shadow-only)). No camera sees them, but they keep
@@ -1061,7 +1060,7 @@ animating and their shadow stays on the ground. The body faces the camera at onc
 place), and sprints only ahead (within `sprintAngle`, 50 degrees). In the car it is third person whatever you
 chose: the car's camera sees the driver.
 
-**The viewmodels** are Firing Line's: the arms and each weapon, with their own clips and animators (Idle, Walk, Run,
+**The viewmodels** are the arms and each weapon, with their own clips and animators (Idle, Walk, Run,
 IdleAim, WalkAim, and the one-shots Equip, Fire, AimFire, Reload, and the shotgun's Pump, ReloadStart and ReloadEnd),
 in `/Weapons/Viewmodels`. They hang under the camera, drawn as viewmodels: through a 58 degree lens
 (`viewmodelFov`), and pulled clear of a wall in front of the camera (`viewmodelReach`). The one of the weapon in the

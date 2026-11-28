@@ -16,6 +16,9 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 ### Features
 
+- **The Firing Line example is gone.** Its shooter lives on in the Sandbox (the pistol, the AK-47 and the SAPS-12, in
+  first or third person); the docs that pointed at it point at the Sandbox, and Multiplayer's walk to a VPS is for
+  any online game.
 - **Asset sources, and Poly Haven as the first.** An online asset library in a dock tab, the way Unreal's Bridge and
   Fab work. Drag a card onto the viewport or the Assets explorer and it is downloaded, imported and placed.
   - A model goes through the model import wizard, with Normalize size off: a source's models are in metres.

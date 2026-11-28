@@ -7,7 +7,6 @@ Each folder here is a Cleo project folder, the same kind the desktop editor crea
 |---|---|
 | `valley/` | Valley: a 2 km mountain valley with a day and night cycle, a cinematic tour and a free camera |
 | `dungeon/` | Dungeon: a souls-like in a three-level dungeon ([docs/SOULS_DEMO.md](dungeon/docs/SOULS_DEMO.md)) |
-| `firing-line/` | Firing Line: a first-person shooter against bots, online too |
 | `duskwell/` | Duskwell: a small 2D metroidvania |
 | `island/` | Island: a World Creator island with lakes and rivers |
 | `sandbox/` | Sandbox: ALS-style locomotion, a car, and three guns in first or third person |

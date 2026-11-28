@@ -92,8 +92,7 @@ this.shoot(origin, dir, this.net.viewTick)
 }
 ```
 
-The host goes back at most a second. Offline and on a peer `rewound` simply runs the function. Firing Line's
-player script does exactly this ([its online notes](../editor/fps-example.md#online)).
+The host goes back at most a second. Offline and on a peer `rewound` simply runs the function.
 
 ## Events: `Net.emit`
 

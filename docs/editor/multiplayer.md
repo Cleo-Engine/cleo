@@ -60,22 +60,19 @@ While it runs, the dialog shows the **NetSync readings**:
 
 **Stop** closes the windows and the host's game. A change in the editor reaches the game on the next Start.
 
-## Firing Line online, from the example to a VPS
+## From the editor to a VPS
 
-The Firing Line example is an online game already (see [its notes](fps-example.md#online)). To play it with
-friends on a server of your own:
+To play an online game with friends on a server of your own:
 
-1. **Open it**: the projects list › Examples › Firing Line.
+1. **Turn it on**: Options › Project › NetSync › **Online play** (see [Turning it on](#turning-it-on)).
 2. **Try it here**: Play's menu › **Multiplayer…** (in a browser, start the dev host first:
-   `npm run host -- --dev`) with two
-   players or more. Set **Options › Project › NetSync › Game mode** to `coop` (the players against a horde of
-   bots) or `deathmatch` (eight against eight, bots in the empty seats) first.
+   `npm run host -- --dev`) with two players or more.
 3. **Name the allocator**: Options › Project › NetSync › **Allocator** `https://play.example.com` (your domain).
 4. **Publish › Web**, then publish the host from the same build:
-   `npm run publish-host -- --game <the web build's folder> --out firing-line-host`.
+   `npm run publish-host -- --game <the web build's folder> --out <folder>`.
 5. **Deploy** the host folder on a VPS: [Hosting › One VPS, step by step](../reference/netsync-hosting.md#one-vps-step-by-step).
 6. **Play**: put the web build online and open it. Every player who opens it is sent to a session of the
-   project's game mode; add `?mode=deathmatch` (or `coop`) to the address to choose, and `?name=…` for a name.
+   project's **Game mode**; add `?mode=…` to the address to choose another, and `?name=…` for a name.
 
 ## Publishing
 
