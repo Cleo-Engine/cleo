@@ -8,7 +8,7 @@ import { ADD_ITEMS } from '../src/features/sceneInspector/addCatalog';
 import { toggleFeature, presetChoice } from '../src/features/projectFeatures/FeaturePicker';
 import { detectedDisabled } from '../src/features/projectFeatures/detect';
 import { featureSizesFrom, engineEstimate } from '../src/features/projectFeatures/featureSizes';
-import { BUILT_IN_ADDONS } from '../src/features/addons/registry';
+import { ADDON_CATEGORIES, BUILT_IN_ADDONS, addonsByCategory } from '../src/features/addons/registry';
 import type { PlayerBuild } from '../src/features/publish/playerManifest';
 
 // Project ▸ Features and Project ▸ Addons in the editor: the settings they write, where each feature shows in
@@ -145,5 +145,22 @@ describe('the built-in addons', () => {
     // Every requirement names a built-in addon.
     for (const a of BUILT_IN_ADDONS) for (const r of a.requires ?? []) expect(BUILT_IN_ADDONS.some(b => b.id === r), `${a.id} requires ${r}`).toBe(true);
     expect(BUILT_IN_ADDONS.find(a => a.id === 'claude-code')?.requires).toEqual(['mcp-server']);
+  });
+
+  it('each sit in a known category, listed under a heading of the addons page', () => {
+    const page = readFileSync(path.join(DOCS, 'editor/addons.md'), 'utf8');
+    for (const a of BUILT_IN_ADDONS) expect(ADDON_CATEGORIES.some(c => c.id === a.category), `${a.id}: ${a.category}`).toBe(true);
+    for (const c of ADDON_CATEGORIES) expect(page, c.label).toMatch(new RegExp(`^### ${c.label}$`, 'm'));
+    // Grouped in category order, every addon once.
+    const grouped = addonsByCategory();
+    expect(grouped.flatMap(g => g.addons).length).toBe(BUILT_IN_ADDONS.length);
+    expect(grouped.map(g => g.id)).toEqual(ADDON_CATEGORIES.map(c => c.id).filter(id => BUILT_IN_ADDONS.some(a => a.category === id)));
+  });
+
+  it('keeps Poly Haven an experimental Editor addon that a new project leaves off', () => {
+    const ph = BUILT_IN_ADDONS.find(a => a.id === 'poly-haven');
+    expect(ph).toMatchObject({ category: 'editor', experimental: true, defaultOn: false });
+    expect(LEGACY_ADDONS).not.toContain('poly-haven');
+    expect(ph?.panels?.map(p => p.title)).toEqual(['Poly Haven']);
   });
 });

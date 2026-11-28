@@ -8,7 +8,8 @@ import { openProject } from './projectSwitch'
 import { DEFAULT_PROJECT_SETTINGS, newAppId, parseProjectSettings, PROJECT_SETTINGS_VERSION } from '../options/projectSettings'
 import FeaturePicker, { presetChoice, type FeatureChoice } from '../projectFeatures/FeaturePicker'
 import { useFeatureSizes } from '../projectFeatures/featureSizes'
-import { BUILT_IN_ADDONS } from '../addons/registry'
+import { BUILT_IN_ADDONS, addonsByCategory } from '../addons/registry'
+import ExperimentalTag from '../projectFeatures/ExperimentalTag'
 import { missingRequirements, withAddon, withoutAddon } from '../addons/dependencies'
 
 // The new-project dialog: a name, the engine features its games ship (a preset to start from, every box
@@ -69,7 +70,7 @@ export default function NewProjectModal({ onClose, onCreated }: { onClose: () =>
           <FeaturePicker value={choice} onChange={setChoice} sizes={sizes} compact />
           <div className='flex flex-col gap-1'>
             <SectionTitle title='Addons' doc='editor/addons' />
-            {BUILT_IN_ADDONS.map(a => {
+            {addonsByCategory().flatMap(group => group.addons).map(a => {
               // One whose requirement is off is off too, and greyed until that one is on (addons/dependencies.ts).
               const missing = missingRequirements(a.id, addons)
               return (
@@ -78,7 +79,7 @@ export default function NewProjectModal({ onClose, onCreated }: { onClose: () =>
                     title={missing.length > 0 ? `Needs the ${missing.map(m => m.name).join(' and ')} addon` : a.description}
                     onChange={on => setAddons(list => on ? withAddon(list, a.id) : withoutAddon(list, a.id))} />
                   <div className='min-w-0'>
-                    <div className='text-ui text-fg'>{a.name}</div>
+                    <div className='flex items-center gap-1.5 text-ui text-fg'>{a.name}{a.experimental && <ExperimentalTag variant='icon' />}</div>
                     <div className='text-ui-xs text-muted'>{a.description}</div>
                     {missing.length > 0 && <div className='text-ui-xs text-dim'>Needs the {missing.map(m => m.name).join(' and ')} addon.</div>}
                   </div>

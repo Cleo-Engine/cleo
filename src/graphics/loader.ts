@@ -40,7 +40,7 @@ function textureBaseName(path: string): string {
 }
 
 /** An id like `base`, or `base (2)` if that is already registered. Ids are user-visible names here. */
-function uniqueTextureId(base: string): string {
+export function uniqueTextureId(base: string): string {
     const taken = TextureManager.Instance.textures;
     if (!taken.has(base)) return base;
     for (let n = 2; ; n++) {

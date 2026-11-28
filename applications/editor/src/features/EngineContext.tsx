@@ -43,7 +43,7 @@ import { cryptoRandomId } from "../utils/ids";
 import { Template, buildTemplateFromNode, instantiateTemplate, TEMPLATE_ID_VAR, templateInstanceRootOf } from "../utils/templates";
 import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVariant, rebaseVariant, revertInDiff, saveVariant, variantFromContent, type TemplateDiff } from "../utils/templateVariants";
 import { clearOverride, writeOverrides, pathOf, nodeAtPath, OVERRIDES_VAR } from "../utils/templateOverrides";
-import { MaterialAsset, buildMaterialAsset, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
+import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
 import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMaterials";
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
@@ -75,7 +75,8 @@ import type { ControllerNode, ParticleSystemNode, SequenceNode } from "cleo";
 import type { ImageAsset } from "../utils/images";
 import type { AudioSourceAsset } from "../utils/audioSources";
 import type { SoundSampleAsset } from "../utils/soundSamples";
-import { toTextureConfig } from "../utils/textureAssets";
+import { toTextureConfig, carryTextureAssetFields } from "../utils/textureAssets";
+import { placeAssetsIn } from "../utils/vfsPlacements";
 import type { TextureAsset } from "../utils/textureAssets";
 import { groupImportFiles } from "../utils/importGrouping";
 import {
@@ -161,7 +162,7 @@ import {
   KIND_LABEL, TAB_EDITOR_MODE, MODE_SHOWS_SCENE_HELPERS,
 } from './engineContextTypes';
 import type {
-  PendingModelImportView, ModelImportDecision, PendingAnimationImportView, PendingRigPickView,
+  PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, PendingAnimationImportView, PendingRigPickView,
   AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace,
   SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, TilemapBrushState,
 } from './engineContextTypes';
@@ -175,7 +176,7 @@ export {
   SCENE_TAB_ID, KIND_LABEL,
 } from './engineContextTypes';
 export type {
-  PendingModelImportView, ModelImportDecision, RetargetBoneOption, PendingAnimationImportView,
+  PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, RetargetBoneOption, PendingAnimationImportView,
   PendingRigPickView, AnimationImportDecision, ShapeDescription,
   EditorMode, GizmoMode, GizmoSpace, SavingState, TabKind, ModelEditSession, EditorTab,
   TerrainBrushState, TilemapTool, TilemapBrushState,
@@ -587,7 +588,11 @@ const EngineContext = createContext<{
   setModelLodDistance: (level: number, distance: number) => void;
   setModelCullDistance: (distance: number) => void;
   setActiveModelLevel: (level: number) => void;
-  importModelFiles: (files: File[]) => Promise<void>;
+  /**
+   * Import model files (and folders) into the library through the review modal. Resolves to what it added, once
+   * every bundle is done; imports run one at a time, so a second waits for the first's review.
+   */
+  importModelFiles: (files: File[], options?: ModelImportOptions) => Promise<ModelImportResult>;
   // True once every IndexedDB-backed asset library has finished its initial read.
   assetsLoaded: boolean;
   pendingModelImport: PendingModelImportView | null;
@@ -886,7 +891,7 @@ const EngineContext = createContext<{
     setModelLodDistance: () => {},
     setModelCullDistance: () => {},
     setActiveModelLevel: () => {},
-    importModelFiles: async () => {},
+    importModelFiles: async () => ({ models: [], materials: [] }),
     assetsLoaded: false,
     pendingModelImport: null,
     resolveModelImport: () => {},
@@ -1287,7 +1292,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   usePersistedLibrary(libKey('materials'), materials, materialsLoadedRef);
 
   const addMaterial = (m: MaterialAsset) => setMaterials(prev => [...prev, m]);
-  const updateMaterial = (id: string, m: MaterialAsset) => setMaterials(prev => prev.map(x => x.id === id ? m : x));
+  // A save rebuilds the record from the live material (buildMaterialAsset), which knows nothing of what it was
+  // downloaded from: carry that over (carryMaterialAssetFields).
+  const updateMaterial = (id: string, m: MaterialAsset) => setMaterials(prev => prev.map(x => x.id === id ? carryMaterialAssetFields(m, x) : x));
 
   // Reusable terrain-material assets: a Basic/Blinn/PBR surface plus terrain blend + foliage rules,
   // persisted to IndexedDB. Terrain paint layers reference one via the layer's materialId.
@@ -2088,7 +2095,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   const addTextureAsset = (t: TextureAsset) => setTextures(prev => [...prev, t]);
   const updateTextureAsset = (id: string, t: TextureAsset) => {
-    setTextures(prev => prev.map(x => x.id === id ? t : x));
+    setTextures(prev => prev.map(x => x.id === id ? carryTextureAssetFields(t, x) : x));
     // Sampling is a property of the LIVE texture, so an edit has to reach the GPU as well as the record —
     // otherwise the viewport keeps showing the old wrap mode until the next reload.
     TextureManager.Instance.getTexture(id)?.applySettings(toTextureConfig(t.settings));
@@ -5147,12 +5154,29 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   // Import one or more model files (and folders) into the mesh library: one bundle per model file, each
   // parsed, reviewed in the import modal (missing textures + scale normalization), then normalized, its
-  // materials registered as MaterialAssets linked via __materialId, and stored. Placement is drag-only.
-  const importModelFiles = async (files: File[]) => {
+  // materials registered as MaterialAssets linked via __materialId, and stored. Resolves to what it stored;
+  // placing it is the caller's (a drop from an asset source places what it gets back).
+  //
+  // One at a time: the review modal holds a single pending import (pendingResolverRef), so a second import that
+  // started while the first awaits review would take the modal from it.
+  const importChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const importModelFiles = (files: File[], options?: ModelImportOptions): Promise<ModelImportResult> => {
+    const run = importChainRef.current.then(() => runModelImport(files, options));
+    importChainRef.current = run.catch(() => {});
+    return run;
+  };
+  const runModelImport = async (files: File[], options?: ModelImportOptions): Promise<ModelImportResult> => {
+    const result: ModelImportResult = { models: [], materials: [] };
     const engine = instanceRef.current;
-    if (!engine) { Logger.error('Engine not ready for import', 'Editor'); return; }
-    const bundles = groupImportFiles(files);
-    if (bundles.length === 0) { Logger.warn('No model files (.gltf/.glb/.obj/.fbx) found in the selection', 'Editor'); return; }
+    if (!engine) { Logger.error('Engine not ready for import', 'Editor'); return result; }
+    let bundles = groupImportFiles(files);
+    if (bundles.length === 0) { Logger.warn('No model files (.gltf/.glb/.obj/.fbx) found in the selection', 'Editor'); return result; }
+    // A source's name for its one model ("Wooden Stool 02"), in place of the file's ("wooden_stool_02_1k").
+    if (options?.name && bundles.length === 1) bundles = [{ ...bundles[0], name: options.name }];
+    const provenance = options?.provenance;
+    // Asked for a folder: say so before each asset reaches its library, whose reconcile indexes it next render.
+    const folder = options?.folder;
+    const placeTextures = (ids: readonly string[] | undefined) => { if (folder && ids?.length) placeAssetsIn(folder, 'texture', ids); };
 
     const task = startTask({
       title: 'Importing models',
@@ -5202,7 +5226,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           animationsRef.current = animLib;
           setAnimations(animLib);
         }
-        addModel(rig ? { ...model, rigId: rig.id } : model);
+        const stored: ModelAsset = { ...(rig ? { ...model, rigId: rig.id } : model), ...(provenance ? { provenance } : {}) };
+        if (folder) placeAssetsIn(folder, 'model', [stored.id]);
+        placeTextures(stored.textureIds);
+        addModel(stored);
+        result.models.push(stored);
       }
     };
 
@@ -5298,6 +5326,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             unloadable,
             sizeRadius,
             parts,
+            normalizeByDefault: options?.normalizeByDefault,
+            provenance,
           });
         });
         if (!decision) {
@@ -5337,8 +5367,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           let asset = assetByKey.get(key);
           if (!asset) {
             asset = buildMaterialAsset(mat, `${bundle.name} ${mat.type}`, '');
+            if (provenance) asset = { ...asset, provenance };
+            if (folder) placeAssetsIn(folder, 'material', [asset.id]);
+            placeTextures(asset.textureIds);
             assetByKey.set(key, asset);
             addMaterial(asset);
+            result.materials.push(asset);
             materialIds.push(asset.id);
             setStage(i, 'materials', `Registering material ${materialIds.length} of ${matKeys.length}`);
           }
@@ -5414,6 +5448,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
 
     task.finish();
+    return result;
   };
 
   // --- Cleo Creator ---------------------------------------------------------------------------------

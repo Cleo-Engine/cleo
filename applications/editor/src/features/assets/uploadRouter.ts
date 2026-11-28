@@ -54,7 +54,7 @@ function addSound(file: File, onRegistered: () => void): void {
 }
 
 export type UploadDeps = {
-  importModelFiles: (files: File[]) => Promise<void>
+  importModelFiles: (files: File[]) => Promise<unknown>
   emit: (event: string) => void
 }
 

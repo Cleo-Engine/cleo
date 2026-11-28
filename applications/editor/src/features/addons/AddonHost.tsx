@@ -4,21 +4,30 @@ import { useCleoEngine } from '../EngineContext'
 import { activeProjectId } from '../../utils/projectScope'
 import { addonById } from './registry'
 import { activeAddons } from './dependencies'
-import type { AddonContributions, AddonModule, AddonSlotName } from './types'
+import { registerAssetSource } from '../assetSources/registry'
+import type { AddonContributions, AddonModule, AddonPanelProps, AddonSlotName } from './types'
 
 // Runs the project's addons (Project ▸ Addons): loads each one it turns on, activates it, and lays its
 // components out in the editor's slots (AddonSlot). One turned off in a running session is deactivated and its
 // components unmounted. Waits for the project's stored settings: activating on the defaults first would start
-// an addon the project has off.
+// an addon the project has off. Its dock panels (AddonManifest.panels) are the dock's to place (DockLayout);
+// what goes inside them comes from here (useAddonPanel), and so do its asset sources (assetSources/registry).
 
 type Mounted = { id: string; Component: ComponentType }
 const SlotsContext = createContext<Partial<Record<AddonSlotName, Mounted[]>>>({})
+const PanelsContext = createContext<ReadonlyMap<string, ComponentType<AddonPanelProps>>>(new Map())
 
 export function AddonHost({ children }: { children: ReactNode }) {
   const { projectSettings, projectSettingsReady, setProjectSettings } = useCleoEngine()
   const enabled = projectSettings.addons.enabled
   const [active, setActive] = useState<Record<string, AddonContributions>>({})
   const modules = useRef(new Map<string, AddonModule>())
+  // What each running addon registered outside React (its asset sources), taken away when it stops.
+  const registrations = useRef(new Map<string, (() => void)[]>())
+  const unregister = (id: string) => {
+    for (const off of registrations.current.get(id) ?? []) off()
+    registrations.current.delete(id)
+  }
   const loading = useRef(new Set<string>())
   const settingsRef = useRef(projectSettings.addons.settings)
   settingsRef.current = projectSettings.addons.settings
@@ -42,7 +51,13 @@ export function AddonHost({ children }: { children: ReactNode }) {
             get settings() { return settingsRef.current[id] },
             saveSettings: next => setProjectSettings(prev => ({ ...prev, addons: { ...prev.addons, settings: { ...prev.addons.settings, [id]: next } } })),
           })
+          // Turned off (or the project closed) while it was activating: stop it again at once.
+          if (!wanted.current.has(id)) {
+            Promise.resolve(mod.deactivate?.('off')).catch(() => {})
+            return
+          }
           modules.current.set(id, mod)
+          registrations.current.set(id, (contributions?.assetSources ?? []).map(registerAssetSource))
           setActive(prev => ({ ...prev, [id]: contributions ?? {} }))
         })
         .catch(e => Logger.error(`The ${manifest.name} addon could not start: ${e?.message ?? e}`, 'Addons'))
@@ -51,6 +66,7 @@ export function AddonHost({ children }: { children: ReactNode }) {
     for (const [id, mod] of [...modules.current]) {
       if (want.has(id)) continue
       modules.current.delete(id)
+      unregister(id)
       Promise.resolve(mod.deactivate?.('off')).catch(e => Logger.warn(`The ${id} addon did not stop cleanly: ${e?.message ?? e}`, 'Addons'))
       setActive(prev => { const { [id]: _gone, ...rest } = prev; return rest })
     }
@@ -63,6 +79,7 @@ export function AddonHost({ children }: { children: ReactNode }) {
     wanted.current = new Set()
     for (const [id, mod] of [...modules.current]) {
       modules.current.delete(id)
+      unregister(id)
       Promise.resolve(mod.deactivate?.('unload')).catch(e => Logger.warn(`The ${id} addon did not stop cleanly: ${e?.message ?? e}`, 'Addons'))
     }
   }, [])
@@ -75,7 +92,24 @@ export function AddonHost({ children }: { children: ReactNode }) {
     return out
   }, [active])
 
-  return <SlotsContext.Provider value={slots}>{children}</SlotsContext.Provider>
+  const panels = useMemo(() => {
+    const out = new Map<string, ComponentType<AddonPanelProps>>()
+    for (const [id, c] of Object.entries(active))
+      for (const [panelId, Component] of Object.entries(c.panels ?? {})) out.set(`${id}:${panelId}`, Component)
+    return out
+  }, [active])
+
+  return (
+    <SlotsContext.Provider value={slots}>
+      <PanelsContext.Provider value={panels}>{children}</PanelsContext.Provider>
+    </SlotsContext.Provider>
+  )
+}
+
+/** What a running addon renders in its dock panel `panelId`, or undefined while it is off or still loading. */
+export function useAddonPanel(addonId: string | undefined, panelId: string | undefined): ComponentType<AddonPanelProps> | undefined {
+  const panels = useContext(PanelsContext)
+  return addonId && panelId ? panels.get(`${addonId}:${panelId}`) : undefined
 }
 
 /** Where the active addons' components for `name` go. */

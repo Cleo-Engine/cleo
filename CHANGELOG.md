@@ -16,6 +16,19 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 ### Features
 
+- **Asset sources, and Poly Haven as the first.** An online asset library in a dock tab, the way Unreal's Bridge and
+  Fab work. Drag a card onto the viewport or the Assets explorer and it is downloaded, imported and placed.
+  - A model goes through the model import wizard, with Normalize size off: a source's models are in metres.
+  - A material lands on the part of the model it is dropped on.
+  - An HDRI is cut into a Skybox's six faces and becomes the scene's sky and reflections.
+  - Everything a download makes keeps its provenance (source, license, authors), shown in its inspector. A second
+    drop of the same asset reuses the copy in the project, with no second download.
+  - The **Poly Haven** addon (CC0 models, materials and HDRI skies) is experimental and off by default.
+- **Addons are grouped into Editor and AI in Project ▸ Addons, and an addon can bring a dock tab of its own.**
+- **A material from the Assets explorer can be dropped onto a model in the viewport**, on the part under the cursor.
+- **Fix: a viewport drop could land in mid-air.** The drop point came from any bounding box under the cursor: the
+  scene root's, a light's, a camera's. It now comes from a mesh surface, or the ground.
+- **Fix: the Assets explorer's audit counted every image behind a texture as out of step.**
 - **Fix: shooting in the Sandbox logged WebGPU errors and showed black frames.** Once a bullet hole existed, every
   frame failed validation ("Attachment state of decalResolve is not compatible with decals.resolve") and was dropped.
   The decal pipelines were asked for before their passes opened, so they were built for the previous pass's

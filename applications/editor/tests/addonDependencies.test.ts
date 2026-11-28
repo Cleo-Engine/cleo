@@ -8,7 +8,7 @@ import type { AddonManifest } from '../src/features/addons/types';
 const ids = (list: readonly AddonManifest[]) => list.map(a => a.id);
 
 const addon = (id: string, extra: Partial<AddonManifest> = {}): AddonManifest => ({
-  id, name: id.toUpperCase(), description: '', version: '1', author: '', docPage: '', defaultOn: true,
+  id, name: id.toUpperCase(), description: '', version: '1', author: '', category: 'editor', docPage: '', defaultOn: true,
   load: async () => ({ activate: () => ({}) }), ...extra,
 });
 

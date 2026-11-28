@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import ProvenanceSection from '../assetSources/ProvenanceSection'
 import { DocScope, Field, Section, SegmentedControl, TextInput, Toggle, hintClass } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useTexture } from './TextureContext'
@@ -61,6 +62,8 @@ export default function TextureSettingsPanel() {
         <Field label='Name'>
           <TextInput value={asset.name} onChange={rename} />
         </Field>
+
+        <ProvenanceSection provenance={asset.provenance} className='mb-0' />
 
         <Section title='Source' className='mb-0'>
           <div className={hintClass}>

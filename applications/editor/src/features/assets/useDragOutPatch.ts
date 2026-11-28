@@ -26,6 +26,29 @@ function readId(el: Element): string | null {
   return raw.startsWith(':') ? raw.slice(1) : raw
 }
 
+/**
+ * The explorer folder a drop at `target` goes into: a folder card, row or tree node, or the ".." link (the browsed
+ * folder's parent). Null anywhere else. `currentPath` is the browsed folder.
+ */
+export function folderDropTarget(target: HTMLElement | null, isFolder: (path: string) => boolean,
+                                 currentPath: () => string | null): { el: HTMLElement; path: string } | null {
+  if (!target) return null
+  const back = target.closest<HTMLElement>(BACK)
+  if (back) {
+    const path = currentPath()
+    if (!path || path === '/') return null
+    const parent = path.slice(0, path.lastIndexOf('/')) || '/'
+    return { el: back, path: parent }
+  }
+  const el = target.closest<HTMLElement>(`${CARD}, ${ROW}, ${TREE}`)
+  if (!el || el.closest('.wx-breadcrumbs')) return null
+  const path = readId(el)
+  return path && isFolder(path) ? { el, path } : null
+}
+
+/** The class a folder under a drag carries. */
+export const DROP_TARGET_CLASS = HIGHLIGHT
+
 export function useDragOutPatch(
   wrapperRef: React.RefObject<HTMLElement>,
   vfsRef: React.MutableRefObject<VfsIndex>,
@@ -135,22 +158,7 @@ export function useDragOutPatch(
     }
 
     /** The folder path an element represents as a drop target, or null. */
-    const folderTargetOf = (target: HTMLElement | null): { el: HTMLElement; path: string } | null => {
-      if (!target) return null
-
-      const back = target.closest<HTMLElement>(BACK)
-      if (back) {
-        const path = currentPath()
-        if (!path || path === '/') return null
-        const parent = path.slice(0, path.lastIndexOf('/')) || '/'
-        return { el: back, path: parent }
-      }
-
-      const el = target.closest<HTMLElement>(`${CARD}, ${ROW}, ${TREE}`)
-      if (!el) return null
-      const path = resolve(el)
-      return path && isFolder(path) ? { el, path } : null
-    }
+    const folderTargetOf = (target: HTMLElement | null) => folderDropTarget(target, isFolder, currentPath)
 
     const currentPath = (): string | null => {
       const state = apiRef.current?.getState()

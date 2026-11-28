@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog, protocol, net, shell, screen, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, protocol, net, shell, screen, utilityProcess, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -374,8 +374,22 @@ ipcMain.handle('project:take-launch-request', () => {
   return request;
 });
 
+// The online asset libraries the editor's asset-source addons read (features/assetSources). Poly Haven's API terms
+// ask that every call name the software making it, by User-Agent or Referer. A page served from app:// sends no
+// Referer a server can use, and a page cannot set its own User-Agent, so the shell names Cleo for those hosts.
+const ASSET_SOURCE_HOSTS = ['https://*.polyhaven.com/*', 'https://*.polyhaven.org/*'];
+
+function installAssetSourceHeaders() {
+  const agent = `CleoEngine/${app.getVersion()} (+https://cleoengine.com)`;
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ASSET_SOURCE_HOSTS }, (details, callback) => {
+    details.requestHeaders['User-Agent'] = agent;
+    callback({ requestHeaders: details.requestHeaders });
+  });
+}
+
 app.whenReady().then(() => {
   if (!gotSingleInstance) return;
+  installAssetSourceHeaders();
   if (!isDev) registerAppProtocol();
   installAppMenu();
   createWindow();

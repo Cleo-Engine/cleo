@@ -3,6 +3,9 @@ import type { UnresolvedTexture } from "../utils/modelImport";
 import type { PartInfo, PartGroup } from "../utils/submeshGroups";
 import type { ModelLodDef } from "../utils/models";
 import type { AssetKind } from "../utils/vfs";
+import type { AssetProvenance } from "./assetSources/types";
+import type { ModelAsset } from "../utils/models";
+import type { MaterialAsset } from "../utils/materials";
 
 // A mesh awaiting user review in the import modal (parsed but not yet committed to the library).
 export type PendingModelImportView = {
@@ -19,6 +22,34 @@ export type PendingModelImportView = {
   sizeRadius: number;     // combined bounding radius at scale 1 (diameter = 2*radius)
   /** One entry per sub-mesh, in parse order — what the modal's grouping editor lists and drags. */
   parts: PartInfo[];
+  /**
+   * Whether "Normalize size" starts on. On for a file of unknown scale; off for one an asset source says is
+   * already in metres (ModelImportOptions.normalizeByDefault).
+   */
+  normalizeByDefault?: boolean;
+  /** Where the files were downloaded from, when an asset source sent them (features/assetSources). */
+  provenance?: AssetProvenance;
+};
+
+/** What an import is told about the files beyond the files themselves (an asset source's download). */
+export type ModelImportOptions = {
+  /** Kept on every model and material asset the import makes. */
+  provenance?: AssetProvenance;
+  /** The name for the asset(s) of a single-model import, in place of the file's. */
+  name?: string;
+  /** Whether the review modal's "Normalize size" starts on (default on). */
+  normalizeByDefault?: boolean;
+  /**
+   * The asset-explorer folder the import's models, materials and textures first appear in, in place of the one
+   * being browsed (utils/vfsPlacements.ts).
+   */
+  folder?: string;
+};
+
+/** What an import made: the model assets and material assets it added to the library, in order. */
+export type ModelImportResult = {
+  models: ModelAsset[];
+  materials: MaterialAsset[];
 };
 // The user's decision from the import modal.
 export type ModelImportDecision = {

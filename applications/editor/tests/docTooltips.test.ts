@@ -7,6 +7,7 @@ import {
 import { MODE_DOC_PAGE, MODE_PANEL_TITLES, PANEL_TAB_DOC_PAGE, PANEL_TAB_DOC_SECTION, PANEL_TITLES } from '../src/features/layout/panelTitles';
 import { EDITOR_SRC, loadDocIndex, resolveSite, scanSource } from './support/docCoverage';
 import { PANE_CULLING_KEYS, paneCullingDoc } from '../src/features/viewportPanes/paneState';
+import { BUILT_IN_ADDONS } from '../src/features/addons/registry';
 import { sectionRows } from '@cleo/app-kit/docs/parseDocs';
 
 /**
@@ -221,7 +222,9 @@ describe('the real docs describe every editor title', () => {
 
   it('every dock tab title has a row in the "Every panel" table', () => {
     const frame = [{ page: PANEL_TAB_DOC_PAGE, section: PANEL_TAB_DOC_SECTION }];
-    const titles = [...new Set([...Object.values(PANEL_TITLES), ...MODE_PANEL_TITLES])];
+    // The addons' dock tabs too (AddonManifest.panels), whether or not a project has them on.
+    const addonTitles = BUILT_IN_ADDONS.flatMap(a => a.panels ?? []).map(p => p.title);
+    const titles = [...new Set([...Object.values(PANEL_TITLES), ...MODE_PANEL_TITLES, ...addonTitles])];
     const misses = titles.filter(t => !resolveDocKey(index, frame, `${PANEL_TAB_DOC_PAGE}#${PANEL_TAB_DOC_SECTION}::${t}`));
     expect(misses).toEqual([]);
   });

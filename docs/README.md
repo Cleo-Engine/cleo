@@ -79,7 +79,9 @@ After that the two halves are independent, and you can read either first:
 | [Saves](editor/saves.md) | The Saves panel: a project's Play saves, to inspect, export, import and play from |
 | [Publishing](editor/publishing.md) | Exporting a playable game |
 | [Project features](editor/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
-| [Addons](editor/addons.md) | Editor addons a project turns on, such as Claude Code |
+| [Addons](editor/addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
+| [Asset sources](editor/asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
+| [Poly Haven](editor/poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
 
 ## The scripting guide
 

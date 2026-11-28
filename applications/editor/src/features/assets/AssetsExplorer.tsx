@@ -10,7 +10,10 @@ import { useCleoEngine } from '../EngineContext'
 import { useProjectFeatures, featureOfNewAsset } from '../projectFeatures/featureUi'
 import { useVfs } from './VfsContext'
 import { useFileManagerBridge, FM_MODE_KEY } from './useFileManagerBridge'
-import { useDragOutPatch } from './useDragOutPatch'
+import { useDragOutPatch, folderDropTarget, DROP_TARGET_CLASS } from './useDragOutPatch'
+import { SOURCE_ASSET_MIME, decodeSourceDrag } from '../assetSources/dragPayload'
+import { useSourceIngest } from '../assetSources/useSourceIngest'
+import { isCreatorPath } from '../creator/creatorPins'
 import { runUpload } from './uploadRouter'
 import { badgeStyles, folderIconFor, iconFor, thumbnailOf } from './assetKinds'
 import MissingAssetsPopover from './MissingAssetsPopover'
@@ -75,6 +78,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
 
   const { init, apiRef } = useFileManagerBridge()
   useDragOutPatch(wrapperRef, vfsRef, pathIndexRef, apiRef)
+  // An asset-source card dropped here is downloaded and imported into the folder it is dropped on.
+  const ensureSourceAsset = useSourceIngest()
 
   const [importing, setImporting] = useState(false)
   const importingRef = useRef(false)
@@ -153,17 +158,40 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     const el = wrapperRef.current
     if (!el) return
 
-    const hint = (kind: 'file' | 'node' | null) => {
-      el.classList.toggle('is-file-drag', kind === 'file')
+    const hint = (kind: 'file' | 'node' | 'source' | null) => {
+      el.classList.toggle('is-file-drag', kind === 'file' || kind === 'source')
       el.classList.toggle('is-node-drag', kind === 'node')
       if (kind === 'file') el.setAttribute('data-drop-hint', 'Drop models, folders or images to import')
+      else if (kind === 'source') el.setAttribute('data-drop-hint', 'Drop to download and import, here or into a folder')
       else if (kind === 'node') el.setAttribute('data-drop-hint', 'Drop to save this node as a template')
       else el.removeAttribute('data-drop-hint')
+      if (kind !== 'source') highlight(null)
     }
 
-    const kindOfDrag = (e: DragEvent): 'file' | 'node' | null => {
+    // The folder card, row or tree node an asset-source drag is over, lit the way a folder is when a card moves.
+    let lit: HTMLElement | null = null
+    const highlight = (next: HTMLElement | null) => {
+      if (lit === next) return
+      lit?.classList.remove(DROP_TARGET_CLASS)
+      lit = next
+      lit?.classList.add(DROP_TARGET_CLASS)
+    }
+    const isFolder = (path: string) => path === '/' || vfsRef.current.folders.includes(path)
+    const browsedPath = (): string | null => {
+      const state = apiRef.current?.getState()
+      return state?.panels?.[state.activePanel ?? 0]?.path ?? null
+    }
+    /** Where a source asset dropped at `target` lands: the folder under it, else the folder being browsed. */
+    const sourceFolderAt = (target: EventTarget | null): { el: HTMLElement | null; path: string } => {
+      const hit = folderDropTarget(target as HTMLElement | null, isFolder, browsedPath)
+      if (hit) return hit
+      return { el: null, path: browsedPath() ?? landingFolderRef.current ?? '/' }
+    }
+
+    const kindOfDrag = (e: DragEvent): 'file' | 'node' | 'source' | null => {
       const types = e.dataTransfer?.types ?? []
       if (types.includes('text/cleo-fm-path')) return null // an internal move; useDragOutPatch owns it
+      if (types.includes(SOURCE_ASSET_MIME)) return 'source'
       if (types.includes('Files')) return 'file'
       // Only the scene tree's dedicated MIME counts as a node: dock-panel and doc-tab drags also carry
       // text/plain-ish payloads and must not light up "save as template".
@@ -178,6 +206,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       e.stopPropagation()
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
       hint(kind)
+      if (kind === 'source') highlight(sourceFolderAt(e.target).el)
     }
 
     const onDragLeave = (e: DragEvent) => {
@@ -190,7 +219,18 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       if (!kind || !e.dataTransfer) return
       e.preventDefault()
       e.stopPropagation()
+      const sourceFolder = kind === 'source' ? sourceFolderAt(e.target).path : null
       hint(null)
+
+      if (kind === 'source') {
+        const payload = decodeSourceDrag(e.dataTransfer)
+        if (!payload || !sourceFolder) return
+        // /Creator mirrors Cleo Creator's library and is read-only: such a drop lands in the source's own folder.
+        void ensureSourceAsset(payload, isCreatorPath(sourceFolder) ? {} : { folder: sourceFolder }).then(result => {
+          if (result?.reused) Logger.info(`"${payload.name}" is already in the project`, 'Asset sources')
+        })
+        return
+      }
 
       if (kind === 'file') {
         const files = await readDroppedEntries(e.dataTransfer) // preserves each file's folder path
@@ -227,7 +267,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       el.removeEventListener('dragleave', onDragLeave, true)
       el.removeEventListener('drop', onDrop, true)
     }
-  }, [runImport, editorScene, scripts, addTemplate, scriptAssets])
+  }, [runImport, editorScene, scripts, addTemplate, scriptAssets, ensureSourceAsset, apiRef, landingFolderRef])
 
   // Hovering a script card highlights every node icon in the scene tree that references it. Delegated over
   // the SVAR DOM: cards are `.wx-item[data-id]` / `.wx-row[data-id]` and data-id is the VFS path
