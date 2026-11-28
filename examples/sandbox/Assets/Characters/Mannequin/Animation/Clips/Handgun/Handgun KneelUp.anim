@@ -696,6 +696,12 @@
           "targetNodeIndex": 102,
           "targetPath": "rotation"
         }
+      ],
+      "events": [
+        {
+          "time": 0.55,
+          "name": "footstep"
+        }
       ]
     }
   ],

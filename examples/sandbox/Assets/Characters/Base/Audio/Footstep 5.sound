@@ -1,0 +1,28 @@
+{
+  "id": "Footstep 5.wav",
+  "name": "Footstep 5",
+  "version": 1,
+  "source": {
+    "kind": "audio",
+    "audioId": "Footstep 5.wav"
+  },
+  "settings": {
+    "volume": 1,
+    "rate": 1,
+    "pan": 0,
+    "loop": false,
+    "loopStart": 0,
+    "loopEnd": 0,
+    "fadeIn": 0,
+    "fadeOut": 0,
+    "bus": "sfx",
+    "preload": true,
+    "effects": []
+  },
+  "soundIds": [
+    "Footstep 5.wav"
+  ],
+  "audioIds": [
+    "Footstep 5.wav"
+  ]
+}

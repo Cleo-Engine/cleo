@@ -1,0 +1,28 @@
+{
+  "id": "Footstep 6.wav",
+  "name": "Footstep 6",
+  "version": 1,
+  "source": {
+    "kind": "audio",
+    "audioId": "Footstep 6.wav"
+  },
+  "settings": {
+    "volume": 1,
+    "rate": 1,
+    "pan": 0,
+    "loop": false,
+    "loopStart": 0,
+    "loopEnd": 0,
+    "fadeIn": 0,
+    "fadeOut": 0,
+    "bus": "sfx",
+    "preload": true,
+    "effects": []
+  },
+  "soundIds": [
+    "Footstep 6.wav"
+  ],
+  "audioIds": [
+    "Footstep 6.wav"
+  ]
+}

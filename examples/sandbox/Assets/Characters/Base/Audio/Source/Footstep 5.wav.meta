@@ -1,0 +1,20 @@
+{
+  "cleo": 1,
+  "guid": "Footstep 5.wav",
+  "kind": "audioSource",
+  "created": 1795882832929,
+  "record": {
+    "id": "Footstep 5.wav",
+    "name": "Footstep 5.wav",
+    "mime": "audio/wav",
+    "duration": 0,
+    "sampleRate": 0,
+    "channels": 0,
+    "byteSize": 0,
+    "origin": "import",
+    "created": 1795882832822
+  },
+  "importer": {
+    "mime": "audio/wav"
+  }
+}

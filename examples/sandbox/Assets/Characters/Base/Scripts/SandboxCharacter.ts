@@ -1,6 +1,6 @@
 import { CharacterNode, MathUtils } from 'cleo'
-import type { Animator, CameraRigNode, ColliderNode, ControllerNode, LayerName, Node, TriggerName } from 'cleo'
-import { animTrigger, attribute, eventListener, observable } from 'cleo/decorators'
+import type { Animator, CameraRigNode, ColliderNode, ControllerNode, LayerName, Node, SoundNode, TriggerName } from 'cleo'
+import { animTrigger, attribute, eventListener, observable, onClipEvent } from 'cleo/decorators'
 
 /**
  * A Sandbox character's body: everything the Mannequin's animator is told, whoever drives it. The base of the player
@@ -11,7 +11,8 @@ import { animTrigger, attribute, eventListener, observable } from 'cleo/decorato
  *   └─ Character        THIS script (or a subclass), on a Character node
  *      ├─ Mannequin     the animated model: its Animator decides every pose
  *      ├─ Weapons       the pistol, the rifle and the shotgun, each on its grip socket on the right hand (SandboxGun)
- *      └─ Sounds        the shots
+ *      ├─ Sounds        the shots (an unarmed variant, a civilian, has none)
+ *      └─ Footsteps     one spatial sound per step sample, at the feet
  *
  * A Controller (the player's, or an AI one) writes this frame's intent; the Character turns it into velocity, facing,
  * the jump and the turn-in-place request; the Mannequin's Animator reads all of that by itself (Linked parameters,
@@ -65,7 +66,9 @@ import { animTrigger, attribute, eventListener, observable } from 'cleo/decorato
  *   - the REACTIONS: hit (unless shots do not move it: `reactsToShots`), shoved or run over (`struckByVehicle`, its
  *     reactions' `impact`), the body is its reactions' (physics/reactive/): it stumbles, staggers, falls and gets up,
  *     and nothing it is asked does anything meanwhile;
- *   - the TEAM (`team`): who it is to the others (the player, a civilian, an enemy), what an NPC's senses filter on.
+ *   - the TEAM (`team`): who it is to the others (the player, a civilian, an enemy), what an NPC's senses filter on;
+ *   - its FOOTSTEPS: every clip it walks, runs, crouches, turns, climbs and lands on has a `footstep` marker where a
+ *     foot strikes the ground; each plays one of its Footsteps, as loud as the gait (`_footstep`).
  *
  * It names no clip, no state and no key, and plays no animation (a car is got into by firing a trigger by name).
  *
@@ -230,6 +233,23 @@ export default class SandboxCharacterNode extends CharacterNode {
     /** Seconds a weapon takes to come up into the hands, and to go down out of them. */
     @attribute('Weapons', { min: 0.05, max: 2, step: 0.05 })
     protected equipSeconds: number = 0.3
+
+    /**
+     * Footsteps: how loud a step is at `loudStepSpeed` (m/s, a sprint) and above, the share of that a step standing
+     * still makes (a turn in place; it grows with the speed in between), and the share a crouched step keeps. A
+     * landing is as loud as a sprint's step. The character's own, so public.
+     */
+    @attribute('Footsteps', { min: 0, max: 1, step: 0.05 })
+    public footstepVolume: number = 1
+
+    @attribute('Footsteps', { min: 0.5, max: 12, step: 0.25 })
+    public loudStepSpeed: number = 6
+
+    @attribute('Footsteps', { min: 0, max: 1, step: 0.05 })
+    public quietStep: number = 0.35
+
+    @attribute('Footsteps', { min: 0, max: 1, step: 0.05 })
+    public crouchStep: number = 0.55
 
     /** Seconds the aim takes to come up, and to go down. */
     @attribute('Weapons', { min: 0.02, max: 1, step: 0.01 })
@@ -1084,6 +1104,40 @@ export default class SandboxCharacterNode extends CharacterNode {
         this._carPhase = 'none'
         this.inVehicle = false
         this.seated = false
+    }
+
+    // ----- footsteps ------------------------------------------------------------------------------------------------
+
+    /** Its Footsteps (the sounds under the Footsteps node), resolved once, and the one played last (the next is another). */
+    private _footstepCues: SoundNode[] | null = null
+    private _lastFootstep: number = -1
+
+    /**
+     * A foot strikes the ground: a clip's `footstep` marker (on every clip the body walks, runs, crouches, turns,
+     * climbs and lands on, where each foot comes down). One of its Footsteps sounds plays, at random and never the
+     * one before, as loud as the gait: `quietStep` of `footstepVolume` standing still, all of it at `loudStepSpeed`;
+     * crouched, `crouchStep` of that; landing (a Land clip), all of it. Not in a car, nor while its reactions have
+     * it down (a body falling or lying is the physics', not its feet's).
+     */
+    @onClipEvent('footstep')
+    protected _footstep(info: { clip?: string }) {
+        if (this._carPhase !== 'none' || this.reactions?.isDown) return
+        if (!this._footstepCues) {
+            const group = this.getChildByName('Footsteps')[0]
+            this._footstepCues = (group?.children ?? []).filter(c => c.nodeType === 'sound') as SoundNode[]
+        }
+        const cues = this._footstepCues
+        if (!cues.length) return
+        let k = Math.floor(Math.random() * cues.length)
+        if (k === this._lastFootstep && cues.length > 1) k = (k + 1 + Math.floor(Math.random() * (cues.length - 1))) % cues.length
+        this._lastFootstep = k
+        const landing = /Land/.test(info?.clip ?? '')
+        const pace = Math.min(1, Math.max(0, this.planarSpeed / Math.max(0.1, this.loudStepSpeed)))
+        let level = landing ? 1 : this.quietStep + (1 - this.quietStep) * pace
+        if (this.crouched && !landing) level *= this.crouchStep
+        const cue = cues[k]
+        cue.gain = Math.max(0, Math.min(1, level * this.footstepVolume))
+        cue.play()
     }
 
     // ----- reactions ------------------------------------------------------------------------------------------------

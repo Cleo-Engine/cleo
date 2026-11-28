@@ -813,7 +813,21 @@
           "targetPath": "rotation"
         }
       ],
-      "rootMotion": true
+      "rootMotion": true,
+      "events": [
+        {
+          "time": 0.4333,
+          "name": "footstep"
+        },
+        {
+          "time": 1.0167,
+          "name": "footstep"
+        },
+        {
+          "time": 1.45,
+          "name": "footstep"
+        }
+      ]
     }
   ],
   "rigId": "1ca1de6215e2febc1b4ec0cb651189eb",

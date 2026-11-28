@@ -545,7 +545,17 @@
         "foot.R": [
           [0.1833, 0.3]
         ]
-      }
+      },
+      "events": [
+        {
+          "time": 0,
+          "name": "footstep"
+        },
+        {
+          "time": 0.1833,
+          "name": "footstep"
+        }
+      ]
     }
   ],
   "rigId": "1ca1de6215e2febc1b4ec0cb651189eb",

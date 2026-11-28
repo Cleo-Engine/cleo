@@ -811,7 +811,17 @@
           [0, 0.2333],
           [0.7833, 1.0333]
         ]
-      }
+      },
+      "events": [
+        {
+          "time": 0.25,
+          "name": "footstep"
+        },
+        {
+          "time": 0.7833,
+          "name": "footstep"
+        }
+      ]
     }
   ],
   "rigId": "1ca1de6215e2febc1b4ec0cb651189eb",

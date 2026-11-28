@@ -724,7 +724,17 @@
       "footLocks": {
         "foot.L": [],
         "foot.R": []
-      }
+      },
+      "events": [
+        {
+          "time": 0.1667,
+          "name": "footstep"
+        },
+        {
+          "time": 0.4333,
+          "name": "footstep"
+        }
+      ]
     }
   ],
   "rigId": "1ca1de6215e2febc1b4ec0cb651189eb",

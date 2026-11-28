@@ -1830,6 +1830,42 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(lift(), 'looks down').toBeLessThan(-0.3);
     });
 
+    // ----- footsteps --------------------------------------------------------------------------------
+
+    it('marks where each foot strikes on the clips it walks on, and plays a footstep at each, a different one each time', () => {
+        // Every gait's clip has its feet's strikes (two a cycle on a loop); an idle has none.
+        const clips = new Map(library('animations').map(a => [a.clips[0].name, a.clips[0]]));
+        const steps = (name: string) => (clips.get(name)?.events ?? []).filter((e: any) => e.name === 'footstep');
+        for (const name of ['WalkF', 'JogF', 'SprintF', 'CrouchF', 'Rifle WalkF', 'Rifle RunF', 'Handgun RunF', 'StairsUpWalk', 'StairsDownRun']) {
+            expect(steps(name).length, name).toBe(2);
+        }
+        for (const name of ['Idle', 'CrouchIdle', 'Fall', 'JumpAir']) expect(steps(name), name).toEqual([]);
+        // A landing strikes as it starts.
+        expect(steps('LandSoft')[0].time).toBe(0);
+        // Played: standing still, none; jogging, one each strike (a jog's cycle is 0.7 s), never the same twice running.
+        const p = play(OPEN);
+        p.run(0.5);
+        const cues = (p.player.getChildByName('Footsteps')[0] as Node).children as (Node & Record<string, any>)[];
+        expect(cues.map(c => [c.name, c.nodeType])).toEqual([1, 2, 3, 4, 5, 6].map(k => [`Footstep ${k}`, 'sound']));
+        const played: { name: string, gain: number }[] = [];
+        for (const c of cues) {
+            const own = c.play.bind(c);
+            c.play = (...args: any[]) => { played.push({ name: c.name, gain: c.gain }); return own(...args); };
+        }
+        p.run(1);
+        expect(played, 'standing still').toEqual([]);
+        input.setMove(0, 1);
+        p.run(2.8);
+        input.setMove(0, 0);
+        expect(played.length).toBeGreaterThanOrEqual(6);
+        expect(played.length).toBeLessThanOrEqual(10);
+        for (let k = 1; k < played.length; k++) expect(played[k].name, `step ${k}`).not.toBe(played[k - 1].name);
+        // A jog's steps are quieter than a sprint's (all of `footstepVolume`).
+        const jog = played[played.length - 1].gain;
+        expect(jog).toBeGreaterThan(0.5);
+        expect(jog).toBeLessThan(0.95);
+    });
+
     // ----- the weapons ------------------------------------------------------------------------------
 
     /** A joint's model matrix (the joints are unit scale), as posed this frame. */

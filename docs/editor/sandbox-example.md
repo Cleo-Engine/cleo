@@ -423,6 +423,23 @@ With the camera turning, most of what still slides is the push-off: past heel-of
 clip does not turn with the body. A window drawn longer, toward toe-off, holds it there too, at the cost of the
 foot sticking to the floor.
 
+### Footsteps
+
+Every clip the body walks, runs, crouches, turns, climbs or lands on carries a **`footstep`** event marker where a
+foot strikes the ground (on its Events track in the clip player and the Animator's transport): 97 clips, two markers a
+cycle on a walk or a run. They were placed from each foot's planted spans, detected from the clip (where the ball of
+the foot comes down and stays down; a brief dip mid-swing and a shuffle under 0.12 s are not steps, a landing strikes
+as it starts), so a marker moved or added by hand is kept like any other event. Idles, the air, falls and the car's
+clips have none.
+
+`SandboxCharacter` hears them with `@onClipEvent('footstep')` and plays one of its **Footsteps**: six spatial Sound
+nodes under the Character, at its feet, each a step cut from the recording in `/Characters/Base/Audio` (voices stay
+where they started, up to a semitone and a half either way of pitch, up to a fifth quieter), never the same one twice in a
+row. How loud follows the gait: `quietStep` of `footstepVolume` standing still (a turn in place), all of it at
+`loudStepSpeed` (6 m/s, a sprint), `crouchStep` of that crouched, and all of it landing. Not in a car, and not while
+the body's reactions have it down. Every character has them, the player and the NPCs: an NPC's steps come from where
+it walks and fade with the distance.
+
 ### The script
 
 The Character's script is two classes. `SandboxCharacter.ts` is the body every Sandbox character shares: everything
@@ -1134,8 +1151,8 @@ fork on Stance.
 
 ## Limits
 
-- **The NPCs** have no health and do not die, and no hearing but of shots: footsteps and the car's engine go
-  unheard. Their sight is the AI Controller's, a ray to each character every few frames, so a crowd costs. A cover
+- **The NPCs** have no health and do not die, and no hearing but of shots: the player's footsteps and the car's
+  engine go unheard. Their sight is the AI Controller's, a ray to each character every few frames, so a crowd costs. A cover
   spot is good against one shooter only, and the probes find none where the course has nothing to crouch behind.
 
 - **No stride or orientation warping.** The forward diagonals are blends, and their feet slide more than the
