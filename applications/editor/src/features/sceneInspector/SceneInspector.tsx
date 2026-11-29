@@ -13,10 +13,12 @@ import { validateNodeName } from '../../utils/nodeNames';
 import { useElementSize } from '@cleo/app-kit/utils/useElementSize';
 import { useScopedDndManager } from '../../utils/treeDnd';
 import { useTreeFocusGuard } from '../../utils/treeFocusGuard';
-import { Button, TextInput } from '@cleo/app-kit/ui';
+import { Button, TextInput, useContextMenu } from '@cleo/app-kit/ui';
 import { filterSceneTree, nameMatches, type NodeDescription } from './sceneGraphLayout';
 import { Chevron, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField } from './sceneNodeParts';
 import SceneGraphView, { type GraphMove } from './SceneGraphView';
+import { useSceneNodeActions } from './useSceneNodeActions';
+import { setPanelSelection } from './panelSelection';
 
 /** The panel's two views of one hierarchy. The choice is kept across sessions. */
 type SceneView = 'tree' | 'graph';
@@ -322,13 +324,19 @@ export default function SceneInspector() {
 
   const handleSelect = (selection: { id: string }[]) => {
     if (treeMountingRef.current && !selection.length) return;
+    setPanelSelection(selection.map(s => s.id));
     selectNode(selection.length ? selection[selection.length - 1].id : null);
   };
 
   const handleGraphSelect = (ids: string[], primary: string | null) => {
     setGraphSelected(new Set(ids));
+    setPanelSelection(ids);
     selectNode(primary);
   };
+
+  /** The panel's selection, in whichever view is showing. */
+  const panelSelected = (): string[] =>
+    viewRef.current === 'graph' ? [...graphSelectedRef.current] : Array.from(treeRef.current?.selectedIds ?? []);
 
   // --- moving nodes ---------------------------------------------------------------------------------
 
@@ -340,7 +348,9 @@ export default function SceneInspector() {
     if (isPlayMode || structureLocked) return;
     const parent = parentId ? editorScene?.getNodeById(parentId) : undefined;
     if (!parent) return; // a drop past the root row would make a sibling of the scene root
-    if (editorMode === 'scene' && isWithinTemplateInstance(parent)) {
+    // Dropped ONTO a placed copy: offered to its template (every copy gets it), after the user agrees.
+    const ontoCopy = editorMode === 'scene' && !!parent.getVariable(TEMPLATE_ID_VAR);
+    if (editorMode === 'scene' && isWithinTemplateInstance(parent) && !ontoCopy) {
       Logger.warn('Cannot move a node into a template instance', 'Editor');
       return;
     }
@@ -359,6 +369,7 @@ export default function SceneInspector() {
       moving.push(node);
     }
     if (!moving.length) return;
+    if (ontoCopy) { void actionsRef.current?.addToTemplate(moving, parent); return; }
 
     // `index` counts the parent's VISIBLE children; addChild indexes the real children array, which also
     // holds terrain chunks and editor helpers. Anchoring on the sibling the rows land in front of
@@ -411,6 +422,7 @@ export default function SceneInspector() {
 
   const handleDelete = ({ ids }: { ids: string[] }) => {
     if (isPlayMode || structureLocked) return;
+    const nodes: Node[] = [];
     for (const id of ids) {
       if (id === rootId) continue;
       const node = editorScene?.getNodeById(id);
@@ -420,15 +432,89 @@ export default function SceneInspector() {
         Logger.warn('Cannot delete a node inside a template instance', 'Editor');
         continue;
       }
-      // removeNode, not Node.remove(): the scene unwinds its own bookkeeping around the tree link.
-      editorScene.removeNode(node);
+      nodes.push(node);
     }
+    // One undo step for the lot (useSceneNodeActions).
+    actionsRef.current?.remove(nodes);
   };
   const handleDeleteRef = useRef(handleDelete);
   handleDeleteRef.current = handleDelete;
 
   // The graph's rename gate: the tree's `disableEdit`, inverted.
   const canEditNode = (id: string) => !(isPlayMode || structureLocked || id === rootId);
+
+  // --- the right-click menu -------------------------------------------------------------------------
+
+  /** Rename in whichever view is showing. */
+  const startRename = (id: string) => {
+    if (!canEditNode(id)) return;
+    if (viewRef.current === 'graph') { setGraphEditingId(id); return; }
+    const tree = treeRef.current;
+    if (!tree) return;
+    if (tree.get(id)) { void tree.edit(id); return; }
+    // Inside a collapsed subtree: open the way to it first.
+    void tree.scrollTo(id)?.then(() => { void treeRef.current?.edit(id); }).catch(() => undefined);
+  };
+
+  /** Collapse or expand a node and every node below it that has children, in both views. */
+  const setCollapsedBelow = (id: string, collapse: boolean) => {
+    const start = editorScene?.getNodeById(id);
+    if (!start) return;
+    const ids: string[] = [];
+    const walk = (n: Node) => { const kids = shownChildren(n); if (kids.length) { ids.push(n.id); kids.forEach(walk); } };
+    walk(start);
+    const tree = treeRef.current;
+    if (tree && viewRef.current === 'tree') for (const k of ids) { if (collapse) tree.close(k); else tree.open(k); }
+    const apply = (prev: ReadonlySet<string>) => {
+      const next = new Set(prev);
+      for (const k of ids) { if (collapse) next.add(k); else next.delete(k); }
+      return next;
+    };
+    setCollapsed(apply);
+    if (filtering) setFilteredCollapsed(apply);
+  };
+
+  /** Make `ids` the panel's selection, `primary` the editor's. */
+  const selectMany = (ids: string[], primary: string | null) => {
+    if (viewRef.current === 'graph') { handleGraphSelect(ids, primary); return; }
+    const tree = treeRef.current;
+    setPanelSelection(ids);
+    if (tree) {
+      tree.deselectAll();
+      ids.forEach((id, i) => { if (i === 0) tree.select(id, { focus: false }); else tree.selectMulti(id); });
+    }
+    selectNode(primary);
+  };
+
+  const actions = useSceneNodeActions({ startRename, setCollapsedBelow, selectMany });
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
+  const contextMenu = useContextMenu('Node');
+
+  // One handler for both views: the row or card under the pointer is the target. A row outside the selection is
+  // selected first; inside it, the whole selection is the target. Empty space gets the panel's own menu.
+  const handleContextMenu: React.MouseEventHandler<HTMLDivElement> = (event) => {
+    if (isPlayMode && !isSimulating) return;
+    // A rename field keeps the browser's own menu (cut, copy, paste of its text).
+    if ((event.target as HTMLElement).closest('input, textarea')) return;
+    const row = (event.target as HTMLElement).closest('.scene-item');
+    const id = row?.id && editorScene?.getNodeById(row.id) ? row.id : null;
+    if (!id) { contextMenu.open(event, actions.paneEntries()); return; }
+    const selected = panelSelected();
+    let targets: string[];
+    if (selected.includes(id)) targets = [id, ...selected.filter(x => x !== id)];
+    else {
+      targets = [id];
+      if (viewRef.current === 'graph') handleGraphSelect([id], id);
+      else {
+        const tree = treeRef.current;
+        if (tree?.get(id)) tree.select(id, { focus: false });
+        setPanelSelection([id]);
+        selectNode(id);
+      }
+    }
+    contextMenu.open(event, actions.nodeEntries(targets));
+  };
 
   // --- drops from outside the tree ------------------------------------------------------------------
 
@@ -506,6 +592,8 @@ export default function SceneInspector() {
   // Delete and F2, on top of react-arborist's own keymap. Capture phase and stopping propagation, because
   // react-arborist treats any unrecognised key as type-ahead. Ignored while a field has focus.
   const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
+    // Ctrl+D / C / X / V / G act on the panel's selection (not while renaming: a field has the keys).
+    if (!graphEditingId && !treeRef.current?.isEditing && actions.handleShortcut(event, panelSelected())) return;
     if (view === 'graph') {
       if (graphEditingId || (event.target as HTMLElement).closest('input')) return;
       if (event.key !== 'Delete' && event.key !== 'F2') return;
@@ -538,7 +626,10 @@ export default function SceneInspector() {
 
   return (
     <div className='flex flex-col text-fg bg-surface-raised w-full h-full min-h-[40px] overflow-hidden'
-         onDragOverCapture={handleDragOver} onDropCapture={handleDrop} onKeyDownCapture={handleKeyDown}>
+         data-node-shortcuts
+         onDragOverCapture={handleDragOver} onDropCapture={handleDrop} onKeyDownCapture={handleKeyDown}
+         onContextMenu={handleContextMenu}>
+      {contextMenu.element}
       {structureLocked && (
         <div className='shrink-0 bg-sequence/20 px-2 py-1 text-ui-sm text-sequence'
           title="Sequencer mode keys nodes; it doesn't add, remove, move or rename them. Do that from the scene tab.">
@@ -577,7 +668,8 @@ export default function SceneInspector() {
               onCancelRename={() => setGraphEditingId(null)}
               canEdit={canEditNode}
               canMove={!isPlayMode && !structureLocked}
-              onMove={handleGraphMove} />
+              onMove={handleGraphMove}
+              canAddToTemplate={(dragIds, copyId) => !actionsRef.current?.addToTemplateWhy(dragIds, copyId)} />
           </div>
         : <div ref={viewportRef} className='flex-1 min-h-0'>
             { dndManager && size.height > 0 &&
@@ -600,7 +692,9 @@ export default function SceneInspector() {
                 onRename={handleRename}
                 onDelete={handleDelete}
                 disableEdit={(d) => isPlayMode || structureLocked || d.id === rootId}
-                disableDrop={({ parentNode }) => isPlayMode || structureLocked || !!parentNode.data.templateId || !editorScene?.getNodeById(parentNode.id)}
+                disableDrop={({ parentNode, dragNodes }) => isPlayMode || structureLocked || !editorScene?.getNodeById(parentNode.id)
+                  // ONTO a placed copy (it shows no children, so any drop in it is onto it): its template takes them.
+                  || (!!parentNode.data.templateId && !!actionsRef.current?.addToTemplateWhy(dragNodes.map(d => d.id), parentNode.id))}
                 renderCursor={DropCursor}
                 className='outline-none'>
                 {SceneNodeRow}

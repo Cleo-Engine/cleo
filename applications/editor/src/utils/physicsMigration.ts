@@ -70,10 +70,10 @@ function adoptInstance(before: any, after: any, innerName: string | undefined): 
         // The root's name is the instance's name. Wrapped, the root is the Collider now, named after it as any
         // wrapper is; the node under it takes its template's name, which is what scripts look it up by.
         if (path === '' && typeof o.name === 'string') next[''] = { ...next[''], name: wrapped ? `${o.name} Collider` : o.name }
-        if (!o.fields) continue
+        if (!o.fields && !o.props) continue
         const id = oldIdAt.get(path)
         const to = (id && newPathById.get(id)) ?? path
-        next[to] = { ...next[to], fields: o.fields }
+        next[to] = { ...next[to], ...(o.fields ? { fields: o.fields } : {}), ...(o.props ? { props: o.props } : {}) }
       }
       remapped = JSON.stringify(next)
     } catch { /* an unreadable record stays as it was */ }

@@ -26,6 +26,8 @@ import Topbar from "@cleo/app-kit/ui/Topbar";
 import ModeSelector from "./ModeSelector";
 import { UndoGlyph, RedoGlyph } from "./UndoButtons";
 import { useHistory } from "./HistoryContext";
+import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
+import { actionTargets } from "./sceneInspector/panelSelection";
 import { AboutDialog, AppMenuBar, BookIcon, Button, LogoButton, MenuItem, ShortcutsDialog, UpdateButton, UpdateIcon, UpdateStatusLine, WhatsThisIcon, cn, type MenuSpec } from "@cleo/app-kit/ui";
 import { checkForUpdates, getUpdaterBridge, productVersion, setUpdatePanelOpen, useUpdaterState } from "@cleo/app-kit/platform/desktopUpdater";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
@@ -98,6 +100,24 @@ export default function MenuBar() {
   const history = useHistory();
   // View ▸ Frame Selected, and the F key (installed here, once).
   const { canFrame, frameSelected } = useFrameSelected(true);
+  // Edit's node rows (Duplicate, Copy, Paste, Group, Swap with parent), and their shortcuts away from the Scene panel
+  // (which takes its own, on its own selection): in the viewport, or with nothing focused.
+  const nodeActions = useSceneNodeActions();
+  const nodeActionsRef = useRef(nodeActions);
+  nodeActionsRef.current = nodeActions;
+  const selectedRef = useRef(selectedNode);
+  selectedRef.current = selectedNode;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const active = document.activeElement as HTMLElement | null;
+      const free = !active || active === document.body || !!active.closest('[data-node-shortcuts]');
+      if (!free) return;
+      nodeActionsRef.current.handleShortcut(e, actionTargets(selectedRef.current));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const importInput = useRef<HTMLInputElement>(null);
   const [helpDialog, setHelpDialog] = useState<'shortcuts' | 'about' | null>(null);
   const updater = useUpdaterState();
@@ -429,6 +449,8 @@ export default function MenuBar() {
           shortcut: 'Ctrl+Z', disabled: !history.canUndo || isPlayMode, onSelect: history.undo },
         { kind: 'item', label: history.canRedo && history.redoLabel ? `Redo ${history.redoLabel}` : 'Redo', icon: <RedoGlyph />,
           shortcut: 'Ctrl+Shift+Z', disabled: !history.canRedo || isPlayMode, onSelect: history.redo },
+        { kind: 'separator' },
+        ...nodeActions.editMenuEntries(),
         { kind: 'separator' },
         { kind: 'item', label: 'Delete', icon: <DeleteIcon />, shortcut: 'Del', title: 'Delete the selected node',
           disabled: !selectedNode || isPlayMode, onSelect: () => eventEmitter.emit('DELETE_SELECTED') },

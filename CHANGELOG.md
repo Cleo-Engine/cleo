@@ -16,6 +16,41 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 ### Features
 
+- **Right-click menus.** One menu for the whole editor, the menu bar's: icons, shortcuts, separators, submenus to any
+  depth and the arrow keys; a disabled row says why in its tooltip, and a right-click elsewhere opens the menu of what
+  it lands on. The animator graph's node menu, the Sequencer's and Cleo Creator's world graph menu use it too.
+- **The Scene panel's right-click menu**, in the tree, the graph view and on a node in the viewport (a right-click
+  that does not drag): **Swap with parent** (the node takes its parent's place and the parent goes under it), Group
+  under new node (Ctrl+G), Move to top level, Add child, Rename, Duplicate (Ctrl+D), Copy / Cut / Paste / Paste as
+  child (Ctrl+C / X / V, into another scene or template too), Delete, Select children / all below, Frame, Show / Hide,
+  Expand / Collapse all below, Edit template, Make variant, Revert overrides, Unpack template, Save as template,
+  Create / Edit / Detach script and Copy node path. Every move keeps where each node stands in the world, and each
+  action is one undo step; deleting several nodes is one too. Duplicate, Copy, Cut, Paste, Group and Swap with parent
+  are in the Edit menu as well. The menu opens short (Rename, Duplicate, Copy, Paste, Delete, Swap with parent, Group,
+  Frame, Hide / Show) and its **More options** row shows the rest in its place.
+- **Drop a node onto a placed template to add it to the template.** After a confirmation, the node leaves the scene
+  and joins the template where it stood relative to that copy, so every copy gets it (the ones in other scenes as they
+  open); on a variant's copy it joins the variant. One undo takes it back out. A node that would put the template
+  inside itself is refused.
+- **Eject from template**, in a template's right-click menu: the node leaves the template and every copy of it, and
+  is placed in the open scene at its origin as it stood in the template, a nested copy still a copy. It waits for the
+  template to be saved.
+- **A template exposes built-in properties to its placed copies.** In a template's tab every row of the Properties
+  panel that can be written has an eye: open, each placed copy sets its own value from its root's Properties, which
+  show a section per node of the copy with its exposed rows (`Lamp/Bulb · Light`); each value is an override, kept
+  through every rebuild from the template, with its revert marker. A property the template stops exposing goes back
+  to the template's value. A variant inherits what its base exposes. The agent bridge sets them on copies too.
+- **Sound slices.** A sample has named slices of its file, each played on its own: the Sound tab draws them as bands
+  on the waveform (click one to hear it, drag its edges), and its Properties list them, with **Detect** to find every
+  sound in a recording and a **Level** per slice (**Normalize** evens a take out at -3 dB). A Sound node **Plays** the whole sound, one slice, or a random slice each play, never the one
+  before; `play({ slice, volume })` names one play's slice and its own volume; a clip's sound action can name a
+  slice. Player contract 57.
+- **Fix: the Skeleton, Clips and Blend Space previews could not be orbited, panned or zoomed.** Each preview had two
+  editor cameras, and navigation drove the one the view did not look through. The Clips preview also drew nothing for a
+  clip made on a skeleton no character is built on (a Cleo Creator clip): it now plays on the characters of the
+  skeletons that link the clip (the workspace's first), retargeted; it frames the whole character with a near plane
+  scaled to it, and keeps its character after the model is rebuilt.
+- **Fix: a sample with a loop region or slices threw inside howler when played whole.**
 - **The Firing Line example is gone.** Its shooter lives on in the Sandbox (the pistol, the AK-47 and the SAPS-12, in
   first or third person); the docs that pointed at it point at the Sandbox, and Multiplayer's walk to a VPS is for
   any online game.

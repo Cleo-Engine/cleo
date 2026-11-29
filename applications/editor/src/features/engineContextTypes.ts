@@ -416,7 +416,8 @@ export interface EditorTab {
   sequenceContextNodeId?: string | null;
   /**
    * Animator tabs: the skeleton whose Character Animation workspace this tab belongs to. Stamped when the
-   * tab opens, since a character's machine reaches its skeleton only through a live node. The other
+   * tab opens, since a character's machine reaches its skeleton only through a live node. Clip tabs carry it
+   * when a workspace opened them (the skeleton they preview on, while it still links the clip). The other
    * animation tab kinds derive theirs from the library (see utils/animationWorkspace.ts).
    */
   workspaceRigId?: string | null;

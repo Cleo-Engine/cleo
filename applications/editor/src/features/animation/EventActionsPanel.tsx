@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { Button, cn, ComboSelect, NumberInput, Select, Toggle } from '@cleo/app-kit/ui'
+import { Button, cn, ComboSelect, NumberInput, Select, TextInput, Toggle } from '@cleo/app-kit/ui'
 import type { EventAction, EventActionBinding } from 'cleo'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { useStateMachine } from './StateMachineContext'
@@ -120,6 +120,12 @@ function ActionRow({ action, paths, templates, onChange, onRemove }: {
       {action.kind === 'sound' && (
         <>
           <div className='flex items-center gap-1'>{label('Sound')}{pick(KIND_OF_TARGET.sound, action.target, v => onChange({ ...action, target: v }), 'The sound node, by path, found below this character then each parent')}</div>
+          <div className='flex items-center gap-1'>
+            {label('Slice')}
+            <TextInput className={cn(tight, 'flex-1 min-w-0')} value={action.slice ?? ''} placeholder="the node's own"
+              title="A slice of the sound's sample to play: its name, or * for a random one. Empty: the slice the Sound node plays"
+              onChange={v => onChange({ ...action, slice: v.trim() ? v.trim() : undefined })} />
+          </div>
           <Toggle label='overlap' className='text-ui-xs' checked={action.overlap !== false}
             title="On: plays overlap as the sound node's Voices allow. Off: every play restarts it"
             onChange={c => onChange({ ...action, ...(c ? { overlap: undefined } : { overlap: false }) })} />

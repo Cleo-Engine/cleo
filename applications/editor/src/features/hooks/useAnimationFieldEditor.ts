@@ -108,8 +108,9 @@ export function useAnimationFieldEditor(deps: {
       return;
     }
     // Frame the camera + shadow-catching ground around the model, exactly as the Animation Editor does.
-    const bounds = combineBounds(skinned);
-    createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty });
+    // The whole character, not its first skinned mesh: a body split into parts framed on one part alone.
+    const bounds = combineBounds(holder);
+    createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty, environment: false });
     scene.start();
     skinned.animator?.showBindPose();
 

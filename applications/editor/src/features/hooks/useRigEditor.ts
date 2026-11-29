@@ -91,8 +91,9 @@ export function useRigEditor(deps: {
     }
 
     if (skinned) {
-      const bounds = combineBounds(skinned);
-      createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty });
+      // The whole character, not its first skinned mesh: a body split into parts framed on one part alone.
+      const bounds = combineBounds(holder);
+      createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty, environment: false });
     } else {
       // No character: stand a proxy up over the rig's skin, so the bone overlay, the bone tree and the
       // transport have a skinned node to read. Framed from its bind pose, since skeletons are often
@@ -103,7 +104,7 @@ export function useRigEditor(deps: {
         scene.root.updateTransforms();
         skinned = proxy.node;
       }
-      createAnimationEditorScene(scene, proxy?.center ?? [0, 1, 0], proxy?.radius ?? 1.5, { silently: withoutDirty });
+      createAnimationEditorScene(scene, proxy?.center ?? [0, 1, 0], proxy?.radius ?? 1.5, { silently: withoutDirty, environment: false });
       if (!model) {
         Logger.info(`No model uses "${rig.name}" yet — showing its skeleton on its own`, 'Editor');
       }

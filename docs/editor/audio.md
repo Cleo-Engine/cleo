@@ -39,6 +39,25 @@ buffer's loop points are read when it starts.
 Loop points matter for music: a track that loops at an arbitrary boundary clicks, and a track that
 loops at the right one does not.
 
+### Slices
+
+Named parts of the one file, each played on its own as if it were a sound of its own: one recording holding
+every variation of a footstep, a sheet of UI blips, a take of hits. A [Sound node](#sound-nodes) plays one
+slice, or a different one at random each time (**Plays**), so every variation shares the sample's decode,
+settings and effect rack. Slices are drawn as bands on the waveform: click one to hear it, drag its edges.
+
+| Setting | Meaning |
+|---|---|
+| **Name** | What a Sound node, a clip's sound action or a script plays it by. Unique in the sample. |
+| **Start** | Where it begins, in seconds into the file. |
+| **End** | Where it ends. Its voice fades out just before (over the sample's **Out** fade, or 15 ms) so a cut through a sound's tail does not click. |
+| **Level** | dB, -24 to 24: this slice louder or quieter than the sample, so the variations of one take play evenly. It can raise a slice past the sample's full volume. |
+| **Normalize** | Sets every slice's **Level** so its loudest moment is at -3 dB. |
+| **Add** | A new slice at the playhead, half a second long. |
+| **Detect** | Finds the sounds in the recording from its loudness and makes a slice of each, replacing the list: each starts just before its sound rises and ends where it has died away, or just before the next one. |
+| **Sensitivity** | How loud a sound must rise, between the recording's noise floor and its loudest moment, for Detect to find it: lower finds quieter ones. |
+| **Name prefix** | What detected and added slices are named, with a number: `Step 1`, `Step 2`. |
+
 ### Fades
 
 A ramp up from silence when the sample starts (**In**) and down to silence when it stops (**Out**),
@@ -65,6 +84,8 @@ placeable — it has no position.
 | **Mode** | **Spatial** emitters are placed in the world and attenuated by distance from the listener; **Ambient** ones are heard at a constant level wherever the listener is. |
 | **Volume** | A multiplier **on top of** the sample's own volume. |
 | **Loop** | **Sample** follows the sample's own loop setting; **On** or **Off** overrides it for this emitter only. |
+| **Plays** | For a sample with [slices](#slices): the **Whole sound**, **One slice**, or a **Random slice** each play, never the one before (every footstep from one take). |
+| **Slice** | The slice it plays, with **Plays** on **One slice**. |
 | **Play on start** | Start automatically when the scene begins playing. |
 
 Sounds are silent while you author: press **Play** in the toolbar to hear the scene, or audition one
@@ -101,6 +122,9 @@ again while it sounds to hear them layer; the hint beside it counts the voices g
 
 A script plays it the same way (`sound.play()`); `sound.play({ restart: true })` stops every voice for the
 new one, and a sequence's audio track always plays its sound that way, without the random pitch and volume.
+`sound.play({ slice: 'Step 3' })` plays one slice instead of the node's own (`'*'` a random one, `''` the whole
+sample), and `sound.play({ volume: 0.6 })` sets that play's own volume, on top of the node's, without changing
+the voices still sounding: one Sound node can play every footstep, each as loud as its gait.
 
 Sound emitters show an icon in the viewport when **Editor icons** is on in the debug eye menu. A
 spatial emitter's falloff sphere (drawn at **Max**) appears only while that emitter is

@@ -688,11 +688,8 @@ export default function SequencerPanel({ active }: { active: boolean }) {
         </div>
       </div>
 
-      <ContextMenu at={menu} onClose={() => setMenu(null)}>
-        {close => menu?.items.map((item, i) => (
-          <MenuItem key={i} danger={item.danger} onClick={() => { close(); item.run() }}>{item.label}</MenuItem>
-        ))}
-      </ContextMenu>
+      <ContextMenu at={menu} onClose={() => setMenu(null)} label='Sequence'
+        items={menu?.items.map(item => ({ kind: 'item' as const, label: item.label, danger: item.danger, onSelect: item.run }))} />
     </div>
   )
 }

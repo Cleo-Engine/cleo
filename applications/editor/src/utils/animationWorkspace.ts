@@ -64,6 +64,9 @@ export function workspaceRigIdOf(tab: WorkspaceTab, libs: WorkspaceLibs, openRig
     case 'animation': {
       if (!tab.animationId) return null
       const owners = libs.rigs.filter(r => r.animationIds?.includes(tab.animationId!))
+      // The workspace that opened it, while that skeleton still links the clip.
+      const opener = tab.workspaceRigId ? owners.find(r => r.id === tab.workspaceRigId) : undefined
+      if (opener) return opener.id
       const open = owners.find(r => openRigIds.has(r.id))
       if (open) return open.id
       if (owners.length) return owners[0].id

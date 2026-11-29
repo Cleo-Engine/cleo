@@ -40,7 +40,7 @@ The engine's own nodes use the same types for their properties: a light's colour
 | `Vec2`, `Vec3`, `Vec4` (also gl-matrix `vec2` / `vec3` / `vec4`, and `[number, number, number]`) | X, Y, Z, W | The numbers, `[x, y, z]` |
 | `Color` | A colour picker beside R, G, B | `[r, g, b]`, linear, 0 to 1 (more for a glow) |
 | `ColorAlpha` | A colour picker beside R, G, B, A | `[r, g, b, a]` |
-| `ClipName`, `SoundName`, `SocketName`, `TemplateName`, `NodeName`, `TriggerName`, `SpriteClipName`, `ParamName` | The names of that kind this node can reach | The name |
+| `ClipName`, `SoundName`, `SocketName`, `TemplateName`, `NodeName`, `TriggerName`, `SpriteClipName`, `ParamName`, `SliceName` | The names of that kind this node can reach | The name |
 | `ActionName`, `SceneName`, `LayerName` | The project's input actions, scenes, collision layers | The name |
 | `Material` | The material picker: thumbnails, "+ New material", and a drop from the Assets panel | The Material |
 | `Texture` | A texture tile: pick, upload or drop | The Texture |

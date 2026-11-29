@@ -147,10 +147,11 @@ export class EffectRack {
      * to run on every `play` — including replays of a pooled voice, which is why it is written to be
      * idempotent: disconnecting a node that is not connected is a no-op, not an error.
      */
-    public attach(voiceNode: AudioNode | null | undefined): void {
+    public attach(voiceNode: AudioNode | null | undefined, via?: AudioNode): void {
         if (!voiceNode) return;
         try { voiceNode.disconnect(); } catch { /* never connected yet */ }
-        voiceNode.connect(this._input);
+        // `via`: a node of the voice's own already connected to this rack's input (a slice's trim, see Sound).
+        voiceNode.connect(via ?? this._input);
     }
 
     public dispose(): void {

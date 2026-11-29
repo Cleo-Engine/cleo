@@ -40,6 +40,11 @@ type SoundContextValue = {
   position: number
   duration: number
   play: () => void
+  /** Play one slice of the sample by its name (its own start and end), as a Sound node playing it would. */
+  playSlice: (name: string) => void
+  /** The slice chosen in the panel and on the waveform (a click on either picks it), by name. */
+  chosenSlice: string | null
+  chooseSlice: (name: string | null) => void
   stop: () => void
   pause: () => void
 }
@@ -161,6 +166,8 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
 
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState(0)
+  const [chosenSlice, chooseSlice] = useState<string | null>(null)
+  useEffect(() => { chooseSlice(null) }, [sampleId])
   const voiceRef = useRef<number | null>(null)
 
   const stop = useCallback(() => {
@@ -177,6 +184,17 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
     if (voiceRef.current !== null) sound.stop(voiceRef.current)
     const voice = sound.play()
     if (voice === null) return
+    voiceRef.current = voice
+    setPlaying(true)
+  }, [sampleId])
+
+  const playSlice = useCallback((name: string) => {
+    const sound = sampleId ? AudioManager.Instance.getSound(sampleId) : undefined
+    if (!sound) return
+    if (voiceRef.current !== null) sound.stop(voiceRef.current)
+    const voice = sound.play(name)
+    if (voice === null) return
+    sound.fadeSliceEnd(voice, name)
     voiceRef.current = voice
     setPlaying(true)
   }, [sampleId])
@@ -219,9 +237,9 @@ export function SoundProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<SoundContextValue>(() => ({
     asset, source, peaks, patch, rename, setSource, save,
     dirty: !!(tabId && dirtyTabs[tabId]),
-    playing, position, duration, play, stop, pause,
+    playing, position, duration, play, playSlice, stop, pause, chosenSlice, chooseSlice,
   }), [asset, source, peaks, patch, rename, setSource, save, tabId, dirtyTabs,
-       playing, position, duration, play, stop, pause])
+       playing, position, duration, play, playSlice, stop, pause, chosenSlice])
 
   return <SoundContext.Provider value={value}>{children}</SoundContext.Provider>
 }

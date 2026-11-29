@@ -8,7 +8,7 @@ import '@xyflow/react/dist/style.css'
 import RoutedEdge from '../features/animation/RoutedEdge'
 import { insertPoint, type ReroutePoint } from '../features/animation/reroutes'
 import { token } from '@cleo/app-kit/utils/cssTokens'
-import { CloseIcon, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, MenuItem, cn } from '@cleo/app-kit/ui'
+import { CloseIcon, ContextMenu, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, cn, type MenuEntry } from '@cleo/app-kit/ui'
 import { RerouteAcrossIcon, RerouteDownIcon, TidyIcon } from './graphIcons'
 
 /**
@@ -723,56 +723,39 @@ function Flow(props: MachineGraphProps) {
         </span>
       </div>
 
-      {menu && entry && (
-        <NodeMenu
-          id={entry.label ?? menu.id} x={menu.x} y={menu.y} isEntry={!!entry.isEntry}
-          allowEntry={allowEntry && entry.entryable !== false} noun={entry.noun ?? nodeNoun}
-          deletable={entry.deletable !== false}
-          extra={menuItems?.(menu.id) ?? []}
-          onSetEntry={() => { onSetEntry(menu.id); setMenu(null) }}
-          onRemove={() => { onRemoveNode(menu.id); setMenu(null) }}
-          onClose={() => setMenu(null)} />
-      )}
+      <ContextMenu at={menu && entry ? { x: menu.x, y: menu.y } : null} onClose={() => setMenu(null)}
+        label={menu && entry ? entry.label ?? menu.id : undefined}
+        items={menu && entry ? nodeMenuEntries({
+          id: entry.label ?? menu.id, isEntry: !!entry.isEntry,
+          allowEntry: allowEntry && entry.entryable !== false, noun: entry.noun ?? nodeNoun,
+          deletable: entry.deletable !== false, extra: menuItems?.(menu.id) ?? [],
+          onSetEntry: () => onSetEntry(menu.id), onRemove: () => onRemoveNode(menu.id),
+        }) : undefined} />
     </div>
   )
 }
 
-/** Right-click menu on a node. Positioned in client space, so it is a sibling of the graph, not a child. */
-function NodeMenu(
-  { id, x, y, isEntry, allowEntry, noun, deletable, extra, onSetEntry, onRemove, onClose }: {
-    id: string; x: number; y: number; isEntry: boolean; allowEntry: boolean; noun: string
+/** The rows of a node's right-click menu: its name, Set as entry, the host's own rows, Delete. */
+function nodeMenuEntries(
+  { id, isEntry, allowEntry, noun, deletable, extra, onSetEntry, onRemove }: {
+    id: string; isEntry: boolean; allowEntry: boolean; noun: string
     deletable: boolean; extra: GraphMenuItem[]
-    onSetEntry(): void; onRemove(): void; onClose(): void
+    onSetEntry(): void; onRemove(): void
   },
-) {
-  return (
-    <>
-      {/* Catch the next click anywhere so the menu behaves like a menu. */}
-      <div className='fixed inset-0 z-30' onMouseDown={onClose}
-        onContextMenu={e => { e.preventDefault(); onClose() }} />
-      <div data-cleo-overlay
-        className='fixed z-40 min-w-[132px] rounded border border-border bg-surface-raised shadow-panel p-0.5'
-        style={{ left: x, top: y }}
-        onMouseDown={e => e.stopPropagation()}>
-        <div className='px-2 py-1 text-ui-xs uppercase tracking-wide text-dim truncate'>{id}</div>
-        {allowEntry && (
-          <MenuItem className='disabled:hover:bg-transparent' disabled={isEntry}
-            title={isEntry ? 'Already the entry state' : 'The machine starts here'}
-            onClick={onSetEntry}>
-            {isEntry ? '▶ Entry state' : 'Set as entry'}
-          </MenuItem>
-        )}
-        {extra.map(item => (
-          <MenuItem key={item.label} icon={item.icon} title={item.title} danger={item.danger} disabled={item.disabled}
-            className='disabled:hover:bg-transparent'
-            onClick={() => { item.onClick(); onClose() }}>
-            {item.label}
-          </MenuItem>
-        ))}
-        {deletable && <MenuItem danger onClick={onRemove}>Delete {noun}</MenuItem>}
-      </div>
-    </>
-  )
+): MenuEntry[] {
+  return [
+    { kind: 'item', label: id, disabled: true, onSelect: () => {} },
+    { kind: 'separator' },
+    ...(allowEntry ? [{
+      kind: 'item' as const, label: isEntry ? 'Entry state' : 'Set as entry', checked: isEntry, disabled: isEntry,
+      title: isEntry ? 'Already the entry state' : 'The machine starts here', onSelect: onSetEntry,
+    }] : []),
+    ...extra.map(item => ({
+      kind: 'item' as const, label: item.label, icon: item.icon, title: item.title, danger: item.danger,
+      disabled: item.disabled, onSelect: item.onClick,
+    })),
+    ...(deletable ? [{ kind: 'separator' as const }, { kind: 'item' as const, label: `Delete ${noun}`, danger: true, onSelect: onRemove }] : []),
+  ]
 }
 
 export default function MachineGraph(props: MachineGraphProps) {

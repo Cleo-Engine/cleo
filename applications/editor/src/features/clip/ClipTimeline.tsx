@@ -27,7 +27,9 @@ function poseParts(asset: AnimationAsset | null): unknown[] {
 const sameParts = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 export default function ClipTimeline() {
-  const { editorScene, skeletonTargetId, eventEmitter } = useCleoEngine()
+  const { editorScene, skeletonTargetId, eventEmitter, models, activeTab, clipPreviewModelId } = useCleoEngine()
+  // The preview character's skeleton, for its retarget corrections when it is not the clip's own (modelsForClip).
+  const previewRigId = models.find(m => m.id === clipPreviewModelId(activeTab.id))?.rigId
   const { asset, clipName, selectClip } = useClip()
 
   const [playing, setPlaying] = useState(false)
@@ -35,6 +37,9 @@ export default function ClipTimeline() {
   const [duration, setDuration] = useState(0)
   const [loop, setLoop] = useState(true)
   const [speed, setSpeed] = useState(1)
+  // Bumped when the character's clips were replaced under the preview, so the bind effect runs again.
+  const [, setRebind] = useState(0)
+  const assetIdRef = useRef<string | null>(null)
 
   const playingRef = useRef(false)
   const lastRef = useRef(0)
@@ -46,6 +51,7 @@ export default function ClipTimeline() {
 
   useEffect(() => { playingRef.current = playing }, [playing])
   useEffect(() => { timeRef.current = time }, [time])
+  useEffect(() => { assetIdRef.current = asset?.id ?? null }, [asset?.id])
 
   /**
    * Put the asset's clips on the preview character when the clip, the character or the clips' motion
@@ -55,14 +61,14 @@ export default function ClipTimeline() {
   const applied = useRef<{ key: string; parts: unknown[] }>({ key: '', parts: [] })
   useEffect(() => {
     if (!target || !asset) return
-    const key = `${asset.id}:${clipName ?? ''}:${skeletonTargetId ?? ''}`
+    const key = `${asset.id}:${clipName ?? ''}:${skeletonTargetId ?? ''}:${previewRigId ?? ''}`
     const parts = poseParts(asset)
     if (applied.current.key === key && sameParts(applied.current.parts, parts)) return
     applied.current = { key, parts }
     // A clip change starts where the character stands, not where the last clip's root motion took it.
     rememberPreviewHome(target.node)
     returnPreviewHome(target.node)
-    const bound = applyPreviewClips(target, asset, clipName, { time: timeRef.current, loop })
+    const bound = applyPreviewClips(target, asset, clipName, { time: timeRef.current, loop, targetRigId: previewRigId })
     setDuration(target.animator.duration)
     if (bound && bound !== clipName) selectClip(bound)
     setPlaying(false)
@@ -77,7 +83,18 @@ export default function ClipTimeline() {
   }, [editorScene, skeletonTargetId])
 
   useEffect(() => {
-    const onChanged = () => setDuration(getAnimationTarget(editorScene, skeletonTargetId)?.animator.duration ?? 0)
+    const onChanged = () => {
+      const t = getAnimationTarget(editorScene, skeletonTargetId)
+      setDuration(t?.animator.duration ?? 0)
+      // Clips re-applied to the character (a skeleton's links, a model rebuilt) drop the ones this asset put on it
+      // when the preview's skeleton does not link it: bind again. Only then: an events write emits this too, and
+      // re-binding for it would stop playback for a change that moves no bone.
+      const id = assetIdRef.current
+      if (t && id && !t.model.animations.some(a => a.assetId === id)) {
+        applied.current = { key: '', parts: [] }
+        setRebind(n => n + 1)
+      }
+    }
     eventEmitter.on('ANIM_CLIPS_CHANGED', onChanged)
     return () => { eventEmitter.off('ANIM_CLIPS_CHANGED', onChanged) }
   }, [eventEmitter, editorScene, skeletonTargetId])

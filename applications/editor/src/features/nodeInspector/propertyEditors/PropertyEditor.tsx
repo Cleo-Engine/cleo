@@ -43,13 +43,14 @@ import UIEditor from './UIEditor'
 import { isRootNode } from '../useSelectedNode'
 import SaveEditor from './SaveEditor'
 import NetSyncEditor from './NetSyncEditor'
-import { TEMPLATE_ID_VAR } from '../../../utils/templates'
+import { TEMPLATE_ID_VAR, isWithinTemplateInstance } from '../../../utils/templates'
+import ExposedProperties from '../ExposedProperties'
 import { useCleoEngine } from '../../EngineContext'
 import { DocScope } from '@cleo/app-kit/ui'
 import { useInspectorLock } from '../inspectorLock'
 
 export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) {
-  const { activeTab, editorMode, templateRootId, projectSettings } = useCleoEngine();
+  const { activeTab, editorMode, templateRootId, projectSettings, isSimulating } = useCleoEngine();
   const lock = useInspectorLock();
   const root = isRootNode(props.node);
   const ro = !!props.readOnly;
@@ -86,6 +87,11 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
             and a navigation button, not an edit, and jumping to the asset is exactly what you want from a
             read-only template instance. Renders itself away for anything not placed from a model. */}
         {!root && <ModelSlot node={props.node} />}
+
+        {/* A placed template copy's root: what its template exposes, set on this copy (outside the fieldset below,
+            which locks the rest of the copy). */}
+        {editorMode === 'scene' && !isSimulating && !!props.node.getVariable(TEMPLATE_ID_VAR) && !isWithinTemplateInstance(props.node.parent) &&
+          <ExposedProperties root={props.node} />}
 
         {/* Everything else is disabled in one shot for a template instance. */}
         <fieldset disabled={ro} className={`${ro ? 'opacity-60' : ''} border-0 m-0 p-0 min-w-0`}>

@@ -13,6 +13,8 @@ const sfx = this.findNode('Explosion') as SoundNode
 
 sfx.play()
 sfx.play({ restart: true })   // every voice stopped for this one (offset, vary: false also)
+sfx.play({ slice: 'Step 3' }) // one slice of the sample ('*' a random one, '' the whole sample)
+sfx.play({ volume: 0.6 })     // this play's own volume, on top of the node's; the other voices keep theirs
 sfx.stop()                    // every voice
 sfx.pause()
 sfx.resume()
@@ -39,6 +41,11 @@ Node properties:
 | `pitchVariation` | Semitones, 0..12: each play's random pitch offset, either way. |
 | `volumeVariation` | 0..1: each play is quieter by a random share up to this. |
 | `retrigger` | Seconds: a play this soon after the last one is ignored. |
+| `slice` | Which [slice](../editor/audio.md#slices) of the sample it plays: `''` the whole sample, a slice's name, or `'*'` (`RANDOM_SLICE`) a different one each play, never the one before. |
+| `slices` | The slice names of its sample (read only). |
+
+A field typed `SliceName` names a slice of a Sound node's sample (the node's own, or one under it); the
+inspector lists them.
 
 A gun is one node with several `voices`, not a pool of copies: see
 [Overlap](../editor/audio.md#overlap).
@@ -131,7 +138,8 @@ should silence everything rather than duck it.
 ## A `Sound` directly
 
 ```ts
-play(): number | null          // returns a voice id
+play(slice?: string): number | null   // a voice id; `slice`: only that slice of the sample
+slices: readonly SoundSlice[]          // { name, start, end } in seconds
 stop(voiceId?: number) ; pause(voiceId?) ; resume(voiceId?)
 isPlaying(voiceId?: number): boolean
 seek(seconds: number, voiceId?: number)

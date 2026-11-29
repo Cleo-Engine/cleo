@@ -2,9 +2,9 @@ import { Howl, Howler } from "howler";
 import { Logger } from "../core/logger";
 import { EffectRack } from "./effectRack";
 import { Mixer } from "./buses";
-import { rackShapeOf } from "./soundSettings";
+import { rackShapeOf, sliceNamed } from "./soundSettings";
 import { audioRecorder } from "./movieAudio";
-import type { SoundSettings, SpatialSettings } from "./soundSettings";
+import type { SoundSettings, SoundSlice, SpatialSettings } from "./soundSettings";
 
 /**
  * One playable sample: a `Howl` over the sample's compressed bytes, plus the effect rack every voice of
@@ -92,6 +92,10 @@ export function audioNow(): number {
 
 /** The sprite name a loop region is played under. Arbitrary, but it must not collide with a user sprite. */
 const REGION_SPRITE = '__cleoLoopRegion';
+/** Each slice is a sprite of its own, under this prefix and its name (see SoundSlice). */
+const SLICE_SPRITE = '__cleoSlice:';
+/** The shortest ramp a slice's end fades over, so a cut through a sound's tail does not click. */
+const SLICE_DECLICK = 0.015;
 
 export class Sound {
     private readonly _id: string;
@@ -109,6 +113,12 @@ export class Sound {
     private _envelope: Float32Array | null = null;
     private _duration = 0;
     private _deleted = false;
+    /**
+     * Each voice node's trim: a gain between the voice and the rack that a slice's level (`SoundSlice.gain`) is set
+     * on, past howler's 0..1 volume. Keyed by howler's voice node, which a pooled voice reuses; the level by voice id.
+     */
+    private _trims = new WeakMap<AudioNode, GainNode>();
+    private _voiceTrim = new Map<number, number>();
     /** The bus the rack output is currently wired to, so a settings change knows whether to rewire. */
     private _connectedBus: string | null = null;
 
@@ -151,7 +161,7 @@ export class Sound {
             rate: settings.rate,
             loop: settings.loop,
             sprite: this._spriteFor(settings),
-            onload: () => { this._duration = this._howl.duration() || 0; letGo?.(); },
+            onload: () => { this._duration = this._howl.duration() || 0; this._ensureWholeSprite(); letGo?.(); },
             onloaderror: (_voice, err) => {
                 Logger.print('warn', ['Failed to decode sound', id, err], 'Audio');
                 letGo?.();
@@ -188,26 +198,52 @@ export class Sound {
     // Playback
     // -----------------------------------------------------------------------------------------------
 
+    /** The sample's slices (named portions played on their own), in the order they were made. */
+    public get slices(): readonly SoundSlice[] { return this._settings.slices ?? []; }
+
     /**
-     * Start a voice and return its id, or null if the sample cannot play.
+     * Start a voice and return its id, or null if the sample cannot play. `slice`: play only the slice of that name
+     * (a name the sample has none of plays the whole sample).
      *
      * A loop REGION plays through a sprite, because that is the only route by which howler sets the
      * buffer source's `loopStart`/`loopEnd`. Looping the whole file needs no sprite and does not use one.
+     * Each slice is a sprite as well, so it starts at its own start and ends at its own end.
      */
-    public play(): number | null {
+    public play(slice?: string): number | null {
         if (this._deleted) return null;
+        const cut = slice ? sliceNamed(this._settings, slice) : undefined;
         // A movie is recording (movieAudio.ts): the voice is virtual, logged and mixed afterwards.
         const recorder = audioRecorder();
-        if (recorder) return recorder.play(this);
+        if (recorder) return recorder.play(this, cut);
         const region = this._settings.loop && this._settings.loopEnd > this._settings.loopStart;
-        const voiceId = region ? this._howl.play(REGION_SPRITE) : this._howl.play();
+        const voiceId = cut ? this._howl.play(SLICE_SPRITE + cut.name) : region ? this._howl.play(REGION_SPRITE) : this._howl.play();
         if (typeof voiceId !== 'number') return null;
+        this._setTrim(voiceId, cut?.gain ? Math.pow(10, cut.gain / 20) : 1);
 
         if (this._settings.fadeIn > 0) {
             this._howl.volume(0, voiceId);
             this._howl.fade(0, this._settings.volume, this._settings.fadeIn * 1000, voiceId);
         }
         return voiceId;
+    }
+
+    /**
+     * Fade a slice's voice out just before the slice ends (over the sample's Fade out, or a short ramp when it has
+     * none), so a cut through a sound's tail does not click. `rate`: the voice's playback rate, which decides when
+     * that is. Called once the voice's rate is set.
+     */
+    public fadeSliceEnd(voiceId: number, slice: string, rate = 1): void {
+        const cut = sliceNamed(this._settings, slice);
+        if (!cut || this._deleted || audioRecorder()) return;
+        const length = cut.end - cut.start;
+        const ramp = Math.min(Math.max(this._settings.fadeOut, SLICE_DECLICK), length / 3);
+        const speed = Math.min(4, Math.max(0.5, (this._settings.rate || 1) * (rate || 1)));
+        const wait = Math.max(0, (length - ramp) / speed);
+        setTimeout(() => {
+            if (!this.voiceAlive(voiceId)) return;
+            const from = this._howl.volume(voiceId) as unknown as number;
+            this._howl.fade(typeof from === 'number' ? from : this._settings.volume, 0, (ramp / speed) * 1000, voiceId);
+        }, wait * 1000);
     }
 
     /**
@@ -397,8 +433,9 @@ export class Sound {
         if (next.rate !== previous.rate) this._howl.rate(next.rate);
         if (next.loop !== previous.loop) this._howl.loop(next.loop);
 
-        if (next.loopStart !== previous.loopStart || next.loopEnd !== previous.loopEnd || next.loop !== previous.loop) {
-            this._applyLoopRegion(next);
+        if (next.loopStart !== previous.loopStart || next.loopEnd !== previous.loopEnd || next.loop !== previous.loop
+            || JSON.stringify(next.slices ?? []) !== JSON.stringify(previous.slices ?? [])) {
+            this._applySprites(next);
         }
 
         if (this._rack) {
@@ -425,35 +462,52 @@ export class Sound {
     // Internals
     // -----------------------------------------------------------------------------------------------
 
-    /** The sprite map for a settings object — one entry, or none when there is no loop region. */
+    /** The sprite map for a settings object: the loop region's (when it has one) and one per slice; none for neither. */
     private _spriteFor(settings: SoundSettings): Record<string, [number, number, boolean]> | undefined {
-        if (!settings.loop || settings.loopEnd <= settings.loopStart) return undefined;
-        const start = settings.loopStart * 1000;
-        return { [REGION_SPRITE]: [start, settings.loopEnd * 1000 - start, true] };
+        const out: Record<string, [number, number, boolean]> = {};
+        if (settings.loop && settings.loopEnd > settings.loopStart) {
+            const start = settings.loopStart * 1000;
+            out[REGION_SPRITE] = [start, settings.loopEnd * 1000 - start, true];
+        }
+        for (const s of settings.slices ?? []) out[SLICE_SPRITE + s.name] = [s.start * 1000, (s.end - s.start) * 1000, false];
+        return Object.keys(out).length ? out : undefined;
     }
 
     /**
-     * Update the loop region on a live Howl.
+     * Update the loop region and the slices on a live Howl.
      *
      * Writes `_sprite` directly. Howler has no public setter, and the alternative — constructing a new
      * Howl — would re-download and re-decode the sample and cut off anything playing, which is exactly
      * what the editor's live preview must not do. Contained here, next to `_spriteFor`, which is the only
-     * other place that knows the sprite's shape.
+     * other place that knows the sprites' shape.
      *
      * Takes effect on the NEXT voice: a buffer source's loop points are read when it starts.
      */
-    private _applyLoopRegion(settings: SoundSettings): void {
+    private _applySprites(settings: SoundSettings): void {
         const sprite = this._spriteFor(settings);
         const internal = this._howl as unknown as { _sprite: Record<string, [number, number, boolean]> };
         const existing = internal._sprite || {};
         const rest: Record<string, [number, number, boolean]> = {};
         for (const key of Object.keys(existing)) {
-            if (key !== REGION_SPRITE && key !== '__default') rest[key] = existing[key];
+            if (key !== REGION_SPRITE && key !== '__default' && !key.startsWith(SLICE_SPRITE)) rest[key] = existing[key];
         }
         // `__default` is howler's own whole-file sprite; it rebuilds it on load, and dropping it here
         // would break a plain `play()` with no sprite name.
         if (existing.__default) rest.__default = existing.__default;
         internal._sprite = sprite ? { ...rest, ...sprite } : rest;
+        this._ensureWholeSprite();
+    }
+
+    /**
+     * Howler adds its whole-file sprite (`__default`, what a plain `play()` plays) only to a Howl made with NO
+     * sprites; one made with a loop region or slices has none, and a plain play would throw inside howler. Put
+     * once the duration is known.
+     */
+    private _ensureWholeSprite(): void {
+        const internal = this._howl as unknown as { _sprite: Record<string, [number, number, boolean]> };
+        const duration = this._howl.duration() || this._duration;
+        if (!internal._sprite) internal._sprite = {};
+        if (!internal._sprite.__default && duration > 0) internal._sprite.__default = [0, duration * 1000, false];
     }
 
     private _buildRack(): void {
@@ -477,12 +531,32 @@ export class Sound {
         this._connectedBus = this._settings.bus;
     }
 
-    /** Splice a freshly started voice into the rack. Called on every `play`, including pooled replays. */
+    /** Set a voice's trim (linear), now if it is routed already, else when it is (`_routeVoice`). */
+    private _setTrim(voiceId: number, gain: number): void {
+        if (gain === 1) this._voiceTrim.delete(voiceId); else this._voiceTrim.set(voiceId, gain);
+        if (this._voiceTrim.size > 256) this._voiceTrim.delete(this._voiceTrim.keys().next().value as number);
+        const node = voiceOutputNode(this._howl, voiceId);
+        const trim = node ? this._trims.get(node) : undefined;
+        if (trim) trim.gain.value = gain;
+    }
+
+    /** Splice a freshly started voice into the rack, through its trim. Called on every `play`, including pooled replays. */
     private _routeVoice(voiceId: number): void {
         // The rack may not exist yet if the context only became available after construction — howler
         // creates its context lazily on the first unlock, so try once more here.
         if (!this._rack) this._buildRack();
-        this._rack?.attach(voiceOutputNode(this._howl, voiceId));
+        const node = voiceOutputNode(this._howl, voiceId);
+        const ctx = Howler.ctx as AudioContext | undefined;
+        if (node && this._rack && ctx) {
+            let trim = this._trims.get(node);
+            if (!trim) {
+                trim = ctx.createGain();
+                trim.connect(this._rack.input);
+                this._trims.set(node, trim);
+            }
+            trim.gain.value = this._voiceTrim.get(voiceId) ?? 1;
+            this._rack.attach(node, trim);
+        } else this._rack?.attach(node);
         if (!this._envelope) {
             const buffer = howlVoice(this._howl, voiceId)?._node?.bufferSource?.buffer;
             if (buffer && buffer.length > 0) {

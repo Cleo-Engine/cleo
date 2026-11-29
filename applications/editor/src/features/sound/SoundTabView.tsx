@@ -19,7 +19,7 @@ function timecode(seconds: number): string {
 export default function SoundTabView() {
   const {
     asset, source, peaks, rename, save, dirty, patch,
-    playing, position, duration, play, stop, pause,
+    playing, position, duration, play, stop, pause, playSlice, chosenSlice, chooseSlice,
   } = useSound()
 
   const onLoopRegion = useCallback((start: number, end: number) => {
@@ -80,6 +80,13 @@ export default function SoundTabView() {
             loopEnd={settings.loopEnd}
             onLoopRegion={onLoopRegion}
             onSeek={onSeek}
+            slices={settings.slices ?? []}
+            selectedSlice={chosenSlice}
+            onSliceSpan={(i, start, end) => {
+              const next = (settings.slices ?? []).map((s, k) => (k === i ? { ...s, start: Math.max(0, start), end } : s))
+              patch({ slices: next })
+            }}
+            onSliceClick={name => { chooseSlice(name); playSlice(name) }}
           />
         )}
       </div>
