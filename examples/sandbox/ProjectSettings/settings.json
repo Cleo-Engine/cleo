@@ -33,7 +33,8 @@
   "addons": {
     "enabled": [
       "mcp-server",
-      "claude-code"
+      "claude-code",
+      "poly-haven"
     ],
     "settings": {}
   },

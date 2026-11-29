@@ -140,13 +140,13 @@
       "Footstep 6.wav"
     ],
     "audioSourceIds": [
-      "freesound_community-realistic-gun-fire-100696.mp3",
       "Footstep 1.wav",
       "Footstep 2.wav",
       "Footstep 3.wav",
       "Footstep 4.wav",
       "Footstep 5.wav",
-      "Footstep 6.wav"
+      "Footstep 6.wav",
+      "freesound_community-realistic-gun-fire-100696.mp3"
     ],
     "animationIds": [
       "b48be7e8d14d9bff9f81cbdb2ac6aca8",
@@ -348,7 +348,7 @@
     "scale": [1, 1, 1],
     "children": [
       {
-        "id": "fb464354ad5047e353a731cf007a2bb7",
+        "id": "e33c5b0f0dc9d454ffb2be80878cb428",
         "name": "Environment",
         "type": "node",
         "position": [0, 0, 0],
@@ -356,14 +356,20 @@
         "scale": [1, 1, 1],
         "children": [
           {
-            "id": "a202e6a020185a5bff56f0893dcd1b23",
+            "id": "03535a32c9c1bcb2035e6186a682f0b4",
             "name": "Sun",
             "type": "light",
             "position": [0, 0, 0],
-            "rotation": [-9, 35, 0],
+            "rotation": [146.89999389648438, 35, 0],
             "scale": [1, 1, 1],
             "children": [],
-            "variables": {},
+            "variables": {
+              "__exposed": {
+                "type": "string",
+                "value": "[\"rotation\"]",
+                "access": "private"
+              }
+            },
             "spawnOnStart": true,
             "lightType": "directional",
             "light": {
@@ -376,7 +382,7 @@
             "bake": true
           },
           {
-            "id": "400d42cf778222b099cc4054a930e373",
+            "id": "e49a98a22af6841fe48dd1f9408083ea",
             "name": "Sky Atmosphere",
             "type": "skyAtmosphere",
             "position": [0, 0, 0],
@@ -440,7 +446,7 @@
             }
           },
           {
-            "id": "405f0c5b87ca7497bff509551d2a6fb7",
+            "id": "565ff1f910b3765eac0e85e10828f8dd",
             "name": "Sky Light",
             "type": "skyLight",
             "position": [0, 0, 0],
@@ -460,7 +466,7 @@
             }
           },
           {
-            "id": "e2186eb9c34bd82d9bac7360c20f48b5",
+            "id": "52902c65cea6dd348451352bef9708ba",
             "name": "Volumetric Clouds",
             "type": "volumetricClouds",
             "position": [0, 0, 0],
@@ -519,6 +525,115 @@
               "bakeResolution": 512,
               "autoRebake": true
             }
+          },
+          {
+            "id": "64161fe9a1f67cc9dbd7198884718769",
+            "name": "Ocean",
+            "type": "waterVolume",
+            "position": [0, -2, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1],
+            "children": [],
+            "variables": {},
+            "spawnOnStart": true,
+            "waterVolume": {
+              "waterType": "ocean",
+              "depth": 200,
+              "extent": 0,
+              "density": 1025,
+              "linearDrag": 2.5,
+              "angularDrag": 0.5,
+              "waveAmplitude": 0.03,
+              "waveFrequency": 0.6,
+              "windSpeed": 8,
+              "fetch": 5000,
+              "waveDirection": 25,
+              "waveScale": 1,
+              "choppiness": 0.6,
+              "waveSpeed": 1,
+              "shoreFade": 6,
+              "currents": true,
+              "waterMaterial": {
+                "type": "basic",
+                "color": [0.05, 0.25, 0.32],
+                "opacity": 0.75,
+                "textures": {},
+                "config": {
+                  "side": "front",
+                  "wireframe": false,
+                  "transparent": true,
+                  "castShadow": false,
+                  "probeable": true
+                },
+                "waterMaterial": true,
+                "look": {
+                  "shallowColor": [0.05, 0.25, 0.32],
+                  "deepColor": [0, 0.03, 0.08],
+                  "absorption": [0.5, 0.12, 0.07],
+                  "turbidity": 0.15,
+                  "clarity": 12,
+                  "roughness": 0.08,
+                  "reflectivity": 0.02,
+                  "screenReflections": 1,
+                  "refraction": 0.25,
+                  "detailStrength": 1,
+                  "detailScale": 1.5,
+                  "flowStrength": 1,
+                  "flowScatter": 1,
+                  "liveWaves": 1,
+                  "foamColor": [0.9, 0.93, 0.95],
+                  "shoreFoam": 3,
+                  "crestFoam": 0.8,
+                  "flowFoam": 0.4,
+                  "caustics": 1,
+                  "causticsScale": 1.4,
+                  "rainRipples": 1,
+                  "snowCover": 1,
+                  "windResponse": 1,
+                  "scatterColor": [0.05, 0.42, 0.42],
+                  "subsurface": 1.3,
+                  "subsurfaceSharpness": 6,
+                  "subsurfaceDistortion": 0.35,
+                  "underwaterColor": [0.03, 0.14, 0.16],
+                  "underwaterFog": 0.12
+                }
+              },
+              "waterMaterialId": "5f06504f965ca9bd86d6b9b1bbb8eb41",
+              "affectCharacters": false,
+              "reactsTo": 0,
+              "surfaceNodeId": null,
+              "splashTemplate": "",
+              "wadeSplashTemplate": "",
+              "enabled": true
+            }
+          },
+          {
+            "id": "02074d1d9bc0b5127a218600526862c4",
+            "name": "GI Volume",
+            "type": "giVolume",
+            "position": [0, 2, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1],
+            "children": [],
+            "variables": {},
+            "spawnOnStart": true,
+            "giVolume": {
+              "size": [120, 8, 120],
+              "probeCounts": [20, 1, 20],
+              "probeInset": 0.5,
+              "rays": 64,
+              "maxRayDistance": 60,
+              "captureResolution": 32,
+              "includeGrass": false,
+              "blendDistance": 1,
+              "intensity": 1,
+              "normalBias": 0.1,
+              "viewBias": 0.4,
+              "multiBounce": true,
+              "additive": false,
+              "enabled": true,
+              "bakeId": "gi-mwwh7t6p-kglkzo47"
+            }
           }
         ],
         "variables": {
@@ -526,138 +641,14 @@
             "type": "string",
             "value": "ab0eb5bd9652cf4a291917daba021bd3",
             "access": "public"
+          },
+          "__overrides": {
+            "type": "string",
+            "value": "{\"Sun\":{\"props\":{\"rotation\":[146.89999389648438,35,0]}}}",
+            "access": "private"
           }
         },
         "spawnOnStart": true
-      },
-      {
-        "id": "075b4a60767ce032e077968ed8dcbb22",
-        "name": "Ocean",
-        "type": "waterVolume",
-        "position": [0, -2, 0],
-        "rotation": [0, 0, 0],
-        "scale": [1, 1, 1],
-        "children": [],
-        "variables": {},
-        "spawnOnStart": true,
-        "waterVolume": {
-          "waterType": "ocean",
-          "depth": 200,
-          "extent": 0,
-          "density": 1025,
-          "linearDrag": 2.5,
-          "angularDrag": 0.5,
-          "waveAmplitude": 0.03,
-          "waveFrequency": 0.6,
-          "windSpeed": 8,
-          "fetch": 5000,
-          "waveDirection": 25,
-          "waveScale": 1,
-          "choppiness": 0.6,
-          "waveSpeed": 1,
-          "shoreFade": 6,
-          "currents": true,
-          "waterMaterial": {
-            "type": "basic",
-            "color": [0.05, 0.25, 0.32],
-            "opacity": 0.75,
-            "textures": {},
-            "config": {
-              "side": "front",
-              "wireframe": false,
-              "transparent": true,
-              "castShadow": false,
-              "probeable": true
-            },
-            "waterMaterial": true,
-            "look": {
-              "shallowColor": [0.05, 0.25, 0.32],
-              "deepColor": [0, 0.03, 0.08],
-              "absorption": [0.5, 0.12, 0.07],
-              "turbidity": 0.15,
-              "clarity": 12,
-              "roughness": 0.08,
-              "reflectivity": 0.02,
-              "screenReflections": 1,
-              "refraction": 0.25,
-              "detailStrength": 1,
-              "detailScale": 1.5,
-              "flowStrength": 1,
-              "flowScatter": 1,
-              "liveWaves": 1,
-              "foamColor": [0.9, 0.93, 0.95],
-              "shoreFoam": 3,
-              "crestFoam": 0.8,
-              "flowFoam": 0.4,
-              "caustics": 1,
-              "causticsScale": 1.4,
-              "rainRipples": 1,
-              "snowCover": 1,
-              "windResponse": 1,
-              "scatterColor": [0.05, 0.42, 0.42],
-              "subsurface": 1.3,
-              "subsurfaceSharpness": 6,
-              "subsurfaceDistortion": 0.35,
-              "underwaterColor": [0.03, 0.14, 0.16],
-              "underwaterFog": 0.12
-            }
-          },
-          "waterMaterialId": "5f06504f965ca9bd86d6b9b1bbb8eb41",
-          "affectCharacters": false,
-          "surfaceNodeId": null,
-          "splashTemplate": "",
-          "wadeSplashTemplate": "",
-          "enabled": true
-        }
-      },
-      {
-        "id": "a2a4fb273e86833abe135fad385dcbba",
-        "name": "GI Volume",
-        "type": "giVolume",
-        "position": [0, 2, 0],
-        "rotation": [0, 0, 0],
-        "scale": [1, 1, 1],
-        "children": [],
-        "variables": {},
-        "spawnOnStart": true,
-        "giVolume": {
-          "size": [120, 8, 120],
-          "probeCounts": [20, 1, 20],
-          "probeInset": 0.5,
-          "rays": 64,
-          "maxRayDistance": 60,
-          "captureResolution": 32,
-          "includeGrass": false,
-          "blendDistance": 1,
-          "intensity": 1,
-          "normalBias": 0.1,
-          "viewBias": 0.4,
-          "multiBounce": true,
-          "additive": false,
-          "enabled": true,
-          "bakeId": "gi-mwwh7t6p-kglkzo47"
-        }
-      },
-      {
-        "id": "89e91e1b5cd9946c8d3785b57bc02947",
-        "name": "Light Probe",
-        "type": "lightProbe",
-        "position": [0, 2, 0],
-        "rotation": [0, 0, 0],
-        "scale": [1, 1, 1],
-        "children": [],
-        "variables": {},
-        "spawnOnStart": true,
-        "resolution": 256,
-        "mode": "baked",
-        "updateFrequency": 1,
-        "intensity": 1,
-        "size": [120, 40, 120],
-        "blendDistance": 2,
-        "affectsLighting": true,
-        "affectsReflections": true,
-        "boxProjection": false,
-        "relightDegrees": 1
       },
       {
         "id": "2f6dac5252a30188a7d75643b9ed19c0",
@@ -928,7 +919,7 @@
       },
       {
         "id": "3b9d99d9ee7fcae4b7ee18fa6a2328ad",
-        "name": "Player Collider",
+        "name": "Player",
         "type": "collider",
         "position": [0, 0.019999999552965164, 0],
         "rotation": [0, 0, 0],
@@ -12130,7 +12121,16 @@
                   "shoulderOffset": 0.5,
                   "aimArm": 1.25,
                   "aimShoulderOffset": 0.6,
-                  "pivotHeight": 1.45
+                  "pivotHeight": 1.45,
+                  "crouchDrop": 0.45,
+                  "switchSeconds": 2,
+                  "aimSeconds": 0.25,
+                  "sprintHold": 0.4,
+                  "viewSeconds": 0.3,
+                  "crouchSeconds": 0.25,
+                  "thirdPersonFov": 60,
+                  "aimFov": 45,
+                  "firstPersonPitch": 85
                 }
               },
               {
@@ -26631,7 +26631,9 @@
                       "pellets": 1,
                       "range": 140,
                       "impulse": 14,
+                      "maxPushSpeed": 2.5,
                       "damage": 26,
+                      "pullBuffer": 0.35,
                       "magazine": 12,
                       "reserveRounds": 84,
                       "hipSpread": 1.6,
@@ -26646,6 +26648,14 @@
                       "aimMove": 0.7,
                       "aimClips": true,
                       "aimOffset": [0, 0.012, 0],
+                      "passThroughLayers": [
+                        "Stair Ramp"
+                      ],
+                      "maxHoles": 60,
+                      "flashTemplate": "Muzzle Flash",
+                      "impactTemplate": "Bullet Impact",
+                      "holeTemplate": "Bullet Hole",
+                      "tracerTemplate": "Tracer",
                       "shotSound": "ShotPistol",
                       "fireTrigger": "PistolFire"
                     }
@@ -26868,7 +26878,9 @@
                       "pellets": 1,
                       "range": 220,
                       "impulse": 18,
+                      "maxPushSpeed": 2.5,
                       "damage": 31,
+                      "pullBuffer": 0.35,
                       "magazine": 30,
                       "reserveRounds": 150,
                       "hipSpread": 2.6,
@@ -26883,6 +26895,14 @@
                       "aimMove": 0.6,
                       "aimClips": true,
                       "aimOffset": [0, 0.032, 0],
+                      "passThroughLayers": [
+                        "Stair Ramp"
+                      ],
+                      "maxHoles": 60,
+                      "flashTemplate": "Muzzle Flash",
+                      "impactTemplate": "Bullet Impact",
+                      "holeTemplate": "Bullet Hole",
+                      "tracerTemplate": "Tracer",
                       "shotSound": "ShotRifle",
                       "fireTrigger": "RifleFire"
                     }
@@ -27035,7 +27055,9 @@
                       "pellets": 9,
                       "range": 60,
                       "impulse": 90,
+                      "maxPushSpeed": 2.5,
                       "damage": 12,
+                      "pullBuffer": 0.35,
                       "magazine": 6,
                       "reserveRounds": 36,
                       "hipSpread": 4.2,
@@ -27050,6 +27072,14 @@
                       "aimMove": 0.75,
                       "aimClips": false,
                       "aimOffset": [-0.09, 0.045, 0.1],
+                      "passThroughLayers": [
+                        "Stair Ramp"
+                      ],
+                      "maxHoles": 60,
+                      "flashTemplate": "Muzzle Flash",
+                      "impactTemplate": "Bullet Impact",
+                      "holeTemplate": "Bullet Hole",
+                      "tracerTemplate": "Tracer",
                       "shotSound": "ShotShotgun",
                       "fireTrigger": "ShotgunFire"
                     }
@@ -28665,7 +28695,7 @@
           },
           "__overrides": {
             "type": "string",
-            "value": "{\"\":{\"name\":\"Player Collider\"}}",
+            "value": "{\"\":{\"name\":\"Player\"}}",
             "access": "private"
           }
         },
@@ -67238,7 +67268,9 @@
                           "pellets": 1,
                           "range": 140,
                           "impulse": 14,
+                          "maxPushSpeed": 2.5,
                           "damage": 26,
+                          "pullBuffer": 0.35,
                           "magazine": 12,
                           "reserveRounds": 84,
                           "hipSpread": 1.6,
@@ -67253,6 +67285,14 @@
                           "aimMove": 0.7,
                           "aimClips": true,
                           "aimOffset": [0, 0.012, 0],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotPistol",
                           "fireTrigger": "PistolFire"
                         }
@@ -67471,7 +67511,9 @@
                           "pellets": 1,
                           "range": 220,
                           "impulse": 18,
+                          "maxPushSpeed": 2.5,
                           "damage": 31,
+                          "pullBuffer": 0.35,
                           "magazine": 30,
                           "reserveRounds": 150,
                           "hipSpread": 2.6,
@@ -67486,6 +67528,14 @@
                           "aimMove": 0.6,
                           "aimClips": true,
                           "aimOffset": [0, 0.032, 0],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotRifle",
                           "fireTrigger": "RifleFire"
                         }
@@ -67634,7 +67684,9 @@
                           "pellets": 9,
                           "range": 60,
                           "impulse": 90,
+                          "maxPushSpeed": 2.5,
                           "damage": 12,
+                          "pullBuffer": 0.35,
                           "magazine": 6,
                           "reserveRounds": 36,
                           "hipSpread": 4.2,
@@ -67649,6 +67701,14 @@
                           "aimMove": 0.75,
                           "aimClips": false,
                           "aimOffset": [-0.09, 0.045, 0.1],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotShotgun",
                           "fireTrigger": "ShotgunFire"
                         }
@@ -159740,7 +159800,9 @@
                           "pellets": 1,
                           "range": 140,
                           "impulse": 14,
+                          "maxPushSpeed": 2.5,
                           "damage": 26,
+                          "pullBuffer": 0.35,
                           "magazine": 12,
                           "reserveRounds": 84,
                           "hipSpread": 1.6,
@@ -159755,6 +159817,14 @@
                           "aimMove": 0.7,
                           "aimClips": true,
                           "aimOffset": [0, 0.012, 0],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotPistol",
                           "fireTrigger": "PistolFire"
                         }
@@ -159973,7 +160043,9 @@
                           "pellets": 1,
                           "range": 220,
                           "impulse": 18,
+                          "maxPushSpeed": 2.5,
                           "damage": 31,
+                          "pullBuffer": 0.35,
                           "magazine": 30,
                           "reserveRounds": 150,
                           "hipSpread": 2.6,
@@ -159988,6 +160060,14 @@
                           "aimMove": 0.6,
                           "aimClips": true,
                           "aimOffset": [0, 0.032, 0],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotRifle",
                           "fireTrigger": "RifleFire"
                         }
@@ -160136,7 +160216,9 @@
                           "pellets": 9,
                           "range": 60,
                           "impulse": 90,
+                          "maxPushSpeed": 2.5,
                           "damage": 12,
+                          "pullBuffer": 0.35,
                           "magazine": 6,
                           "reserveRounds": 36,
                           "hipSpread": 4.2,
@@ -160151,6 +160233,14 @@
                           "aimMove": 0.75,
                           "aimClips": false,
                           "aimOffset": [-0.09, 0.045, 0.1],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotShotgun",
                           "fireTrigger": "ShotgunFire"
                         }
@@ -176237,7 +176327,9 @@
                           "pellets": 1,
                           "range": 140,
                           "impulse": 14,
+                          "maxPushSpeed": 2.5,
                           "damage": 26,
+                          "pullBuffer": 0.35,
                           "magazine": 12,
                           "reserveRounds": 84,
                           "hipSpread": 1.6,
@@ -176252,6 +176344,14 @@
                           "aimMove": 0.7,
                           "aimClips": true,
                           "aimOffset": [0, 0.012, 0],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotPistol",
                           "fireTrigger": "PistolFire"
                         }
@@ -176470,7 +176570,9 @@
                           "pellets": 1,
                           "range": 220,
                           "impulse": 18,
+                          "maxPushSpeed": 2.5,
                           "damage": 31,
+                          "pullBuffer": 0.35,
                           "magazine": 30,
                           "reserveRounds": 150,
                           "hipSpread": 2.6,
@@ -176485,6 +176587,14 @@
                           "aimMove": 0.6,
                           "aimClips": true,
                           "aimOffset": [0, 0.032, 0],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotRifle",
                           "fireTrigger": "RifleFire"
                         }
@@ -176633,7 +176743,9 @@
                           "pellets": 9,
                           "range": 60,
                           "impulse": 90,
+                          "maxPushSpeed": 2.5,
                           "damage": 12,
+                          "pullBuffer": 0.35,
                           "magazine": 6,
                           "reserveRounds": 36,
                           "hipSpread": 4.2,
@@ -176648,6 +176760,14 @@
                           "aimMove": 0.75,
                           "aimClips": false,
                           "aimOffset": [-0.09, 0.045, 0.1],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotShotgun",
                           "fireTrigger": "ShotgunFire"
                         }
@@ -192734,7 +192854,9 @@
                           "pellets": 1,
                           "range": 140,
                           "impulse": 14,
+                          "maxPushSpeed": 2.5,
                           "damage": 26,
+                          "pullBuffer": 0.35,
                           "magazine": 12,
                           "reserveRounds": 84,
                           "hipSpread": 1.6,
@@ -192749,6 +192871,14 @@
                           "aimMove": 0.7,
                           "aimClips": true,
                           "aimOffset": [0, 0.012, 0],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotPistol",
                           "fireTrigger": "PistolFire"
                         }
@@ -192967,7 +193097,9 @@
                           "pellets": 1,
                           "range": 220,
                           "impulse": 18,
+                          "maxPushSpeed": 2.5,
                           "damage": 31,
+                          "pullBuffer": 0.35,
                           "magazine": 30,
                           "reserveRounds": 150,
                           "hipSpread": 2.6,
@@ -192982,6 +193114,14 @@
                           "aimMove": 0.6,
                           "aimClips": true,
                           "aimOffset": [0, 0.032, 0],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotRifle",
                           "fireTrigger": "RifleFire"
                         }
@@ -193130,7 +193270,9 @@
                           "pellets": 9,
                           "range": 60,
                           "impulse": 90,
+                          "maxPushSpeed": 2.5,
                           "damage": 12,
+                          "pullBuffer": 0.35,
                           "magazine": 6,
                           "reserveRounds": 36,
                           "hipSpread": 4.2,
@@ -193145,6 +193287,14 @@
                           "aimMove": 0.75,
                           "aimClips": false,
                           "aimOffset": [-0.09, 0.045, 0.1],
+                          "passThroughLayers": [
+                            "Stair Ramp"
+                          ],
+                          "maxHoles": 60,
+                          "flashTemplate": "Muzzle Flash",
+                          "impactTemplate": "Bullet Impact",
+                          "holeTemplate": "Bullet Hole",
+                          "tracerTemplate": "Tracer",
                           "shotSound": "ShotShotgun",
                           "fireTrigger": "ShotgunFire"
                         }
@@ -195239,9 +195389,9 @@
     }
   },
   "assetHashes": {
+    "material:7d5d0f4c630015f4730b0581f4bf9e31": "a8f784de",
     "material:31ebef24c54d10fdc2da9cad742b971d": "02473aa1",
     "material:b86cf43f7bf4938165e0551d16ea2618": "fb5b651b",
-    "material:7d5d0f4c630015f4730b0581f4bf9e31": "a8f784de",
     "material:8aa2f149c706ee8d1dd0cc8a3d19251d": "4c878cb9",
     "material:30bd88eb2dd6719a3fbfe29ebc48047a": "2d00f4d8",
     "material:bd04219ff7f65ac980d1e5e2d9ed3bf0": "7cf2c2a6",
@@ -195265,11 +195415,11 @@
     "model:21849aa132ecd3a7b365b111ac847623": "b7d6639b",
     "model:ce8c73093dfe61ca79f6c08b65e3f23a": "360f3fb4",
     "model:d14a508b1c5c7a3c0bc1a3e7eeabd157": "ae8bdb3e",
-    "template:085737d817f4571b3a12d5dce7d1547e": "93dfd8d7",
     "template:b2ad954ba96d58d83daaf35d67895759": "c9ad88a0",
     "template:340d43637a4c64a53a74231454c77748": "da1e31b9",
+    "template:085737d817f4571b3a12d5dce7d1547e": "93dfd8d7",
     "template:2983e4a9e16d64eec0b55da45504c9f3": "3bc690c7",
-    "template:ab0eb5bd9652cf4a291917daba021bd3": "cf3d78d2",
+    "template:ab0eb5bd9652cf4a291917daba021bd3": "0f06d1d2",
     "template:b92fcc325b75b33cbf9bd68188900eda": "0af7f2ba",
     "template:3bdda968ed78998f1f6130ec2128d785": "5a5295a4",
     "template:c5c394421fefba48f99ee7e90ec7d4d0": "3835ee5b",
@@ -195278,15 +195428,15 @@
     "template:57f479a114abaff1a18bb53347a8adca": "796cc2d5",
     "template:e640c029d951d900318944a09a069928": "5019b942",
     "template:a7cc575d963a02afaff9f73af8a280a1": "15d375b1",
-    "script:fe5e8d17ed7d4f9c554e56a29bd70869": "0f83a960",
-    "script:a3f1e498984fb88f51b1b4df74f690be": "8932d3f0",
     "script:49ae6e9c93542477adbdf51b735ea2ce": "551a7043",
     "script:1ca79619fc18da18acdaf47a610810ac": "120098cb",
+    "script:fe5e8d17ed7d4f9c554e56a29bd70869": "0f83a960",
+    "script:a3f1e498984fb88f51b1b4df74f690be": "8932d3f0",
     "script:76855038b44bde061513aa979cf1c0c8": "18953859",
+    "script:da5f1305233d19fc4070287e0ed88112": "e0273696",
     "script:cba0618c1d881f2aab5109bcc9fac012": "1820d6c8",
     "script:24fa9abfa9a72492d3fbe8519bc37ec2": "fb1435a2",
-    "script:d4c337d97faa6a10486009d4e8120dc2": "6775e7f3",
-    "script:da5f1305233d19fc4070287e0ed88112": "e0273696"
+    "script:d4c337d97faa6a10486009d4e8120dc2": "6775e7f3"
   },
   "assetHashVersion": 7
 }

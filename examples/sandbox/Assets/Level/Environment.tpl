@@ -2,41 +2,47 @@
   "id": "ab0eb5bd9652cf4a291917daba021bd3",
   "name": "Environment",
   "nodeJson": {
-    "id": "fef6f3e2a6fe6409d07905682f07192f",
+    "id": "b7cbc7c0bf4b5975170f28d03e213a6d",
     "name": "Environment",
     "type": "node",
     "position": [0, 0, 0],
     "rotation": [0, 0, 0],
     "scale": [1, 1, 1],
-    "variables": {},
-    "spawnOnStart": true,
     "children": [
       {
-        "id": "6a4203645dfdbc7dd65f50d6836e4007",
+        "id": "26e7037ca57d76272fa00e9b28eb29f7",
         "name": "Sun",
         "type": "light",
         "position": [0, 0, 0],
         "rotation": [-9, 35, 0],
         "scale": [1, 1, 1],
-        "variables": {},
+        "children": [],
+        "variables": {
+          "__exposed": {
+            "type": "string",
+            "value": "[\"rotation\"]",
+            "access": "private"
+          }
+        },
         "spawnOnStart": true,
         "lightType": "directional",
         "light": {
           "unit": "photometric",
-          "color": [1, 0.95, 0.88],
+          "color": [1, 0.949999988079071, 0.8799999952316284],
           "intensity": 95000,
           "angularRadius": 0.01
         },
         "castShadows": true,
-        "children": []
+        "bake": true
       },
       {
-        "id": "28a780d11842f69a49873aab107b6d44",
+        "id": "c4c43e04f6c459c72ea9dbd29aa27150",
         "name": "Sky Atmosphere",
         "type": "skyAtmosphere",
         "position": [0, 0, 0],
         "rotation": [0, 0, 0],
         "scale": [1, 1, 1],
+        "children": [],
         "variables": {},
         "spawnOnStart": true,
         "atmosphere": {
@@ -91,16 +97,16 @@
           "moonColor": [0.82, 0.88, 1],
           "moonIntensity": 1,
           "moonIlluminance": 2.2
-        },
-        "children": []
+        }
       },
       {
-        "id": "6f6610f3bb5204da6e1a9c59e8f6c1f8",
+        "id": "3ebc6f08afd093db847ebf2c5193cd86",
         "name": "Sky Light",
         "type": "skyLight",
         "position": [0, 0, 0],
         "rotation": [0, 0, 0],
         "scale": [1, 1, 1],
+        "children": [],
         "variables": {},
         "spawnOnStart": true,
         "skyLight": {
@@ -111,11 +117,10 @@
           "cloudShadowStrength": 0.85,
           "ambient": 1,
           "nightAmbient": 0.16
-        },
-        "children": []
+        }
       },
       {
-        "id": "f2b110e8d24062bd5adf43e607e6704b",
+        "id": "47b9881d348ee85105f1e961bc9ae382",
         "name": "Volumetric Clouds",
         "type": "volumetricClouds",
         "position": [0, 0, 0],
@@ -174,9 +179,122 @@
           "bakeResolution": 512,
           "autoRebake": true
         }
+      },
+      {
+        "id": "99bd4a940f4e666fc8f8af5f9178ccde",
+        "name": "Ocean",
+        "type": "waterVolume",
+        "position": [0, -2, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "waterVolume": {
+          "waterType": "ocean",
+          "depth": 200,
+          "extent": 0,
+          "density": 1025,
+          "linearDrag": 2.5,
+          "angularDrag": 0.5,
+          "waveAmplitude": 0.03,
+          "waveFrequency": 0.6,
+          "windSpeed": 8,
+          "fetch": 5000,
+          "waveDirection": 25,
+          "waveScale": 1,
+          "choppiness": 0.6,
+          "waveSpeed": 1,
+          "shoreFade": 6,
+          "currents": true,
+          "waterMaterial": {
+            "type": "basic",
+            "color": [0.05, 0.25, 0.32],
+            "opacity": 0.75,
+            "textures": {},
+            "config": {
+              "side": "front",
+              "wireframe": false,
+              "transparent": true,
+              "castShadow": false,
+              "probeable": true
+            },
+            "waterMaterial": true,
+            "look": {
+              "shallowColor": [0.05, 0.25, 0.32],
+              "deepColor": [0, 0.03, 0.08],
+              "absorption": [0.5, 0.12, 0.07],
+              "turbidity": 0.15,
+              "clarity": 12,
+              "roughness": 0.08,
+              "reflectivity": 0.02,
+              "screenReflections": 1,
+              "refraction": 0.25,
+              "detailStrength": 1,
+              "detailScale": 1.5,
+              "flowStrength": 1,
+              "flowScatter": 1,
+              "liveWaves": 1,
+              "foamColor": [0.9, 0.93, 0.95],
+              "shoreFoam": 3,
+              "crestFoam": 0.8,
+              "flowFoam": 0.4,
+              "caustics": 1,
+              "causticsScale": 1.4,
+              "rainRipples": 1,
+              "snowCover": 1,
+              "windResponse": 1,
+              "scatterColor": [0.05, 0.42, 0.42],
+              "subsurface": 1.3,
+              "subsurfaceSharpness": 6,
+              "subsurfaceDistortion": 0.35,
+              "underwaterColor": [0.03, 0.14, 0.16],
+              "underwaterFog": 0.12
+            }
+          },
+          "waterMaterialId": "5f06504f965ca9bd86d6b9b1bbb8eb41",
+          "affectCharacters": false,
+          "reactsTo": 0,
+          "surfaceNodeId": null,
+          "splashTemplate": "",
+          "wadeSplashTemplate": "",
+          "enabled": true
+        },
+        "__sourceId": "075b4a60767ce032e077968ed8dcbb22"
+      },
+      {
+        "id": "a76003f5c1146e77ea9873c64f599542",
+        "name": "GI Volume",
+        "type": "giVolume",
+        "position": [0, 2, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "giVolume": {
+          "size": [120, 8, 120],
+          "probeCounts": [20, 1, 20],
+          "probeInset": 0.5,
+          "rays": 64,
+          "maxRayDistance": 60,
+          "captureResolution": 32,
+          "includeGrass": false,
+          "blendDistance": 1,
+          "intensity": 1,
+          "normalBias": 0.1,
+          "viewBias": 0.4,
+          "multiBounce": true,
+          "additive": false,
+          "enabled": true,
+          "bakeId": "gi-mwwh7t6p-kglkzo47"
+        },
+        "__sourceId": "a2a4fb273e86833abe135fad385dcbba"
       }
-    ]
+    ],
+    "variables": {},
+    "spawnOnStart": true
   },
-  "scripts": {},
-  "textureIds": []
+  "textureIds": [],
+  "scripts": {}
 }
