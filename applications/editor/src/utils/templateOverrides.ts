@@ -1,6 +1,7 @@
-import { Node } from 'cleo'
+import { Node, writeProperty } from 'cleo'
 import { deepClone } from '@cleo/app-kit/utils/deepClone'
 import { TEMPLATE_ID_VAR, templateInstanceRootOf } from './templates'
+import { declaredRow, exposedKeys } from './exposedProperties'
 
 // Per-instance OVERRIDES of a placed template: what a placement changed on top of its template, so a
 // rebuild from the template (an edit to it, a resync on open, a publish) reproduces the placement
@@ -13,7 +14,9 @@ import { TEMPLATE_ID_VAR, templateInstanceRootOf } from './templates'
 //   - the ROOT's name. Children keep their template names, which is what keeps their paths stable and
 //     what scripts look them up by;
 //   - class-script field values, on the root or any descendant (`node[field]`, the native property the
-//     inspector edits and buildGameData writes out as `scriptVars`).
+//     inspector edits and buildGameData writes out as `scriptVars`);
+//   - built-in (declared) properties the template EXPOSES on that node (`props`, by declared key, written back
+//     through the declaration: see exposedProperties.ts).
 // Structure (children, scripts, components) stays the template's.
 //
 // At play and publish time the record is inert: the instance's inline subtree already holds the values.
@@ -23,6 +26,8 @@ export const OVERRIDES_VAR = '__overrides'
 export interface NodeOverride {
   name?: string
   fields?: Record<string, unknown>
+  /** Exposed built-in properties, by declared key (`light.intensity`, `position`), as JSON. */
+  props?: Record<string, unknown>
 }
 export type TemplateOverrides = Record<string, NodeOverride>
 
@@ -45,7 +50,8 @@ export function writeOverrides(root: Node, overrides: TemplateOverrides): void {
     const entry: NodeOverride = {}
     if (path === '' && typeof o.name === 'string') entry.name = o.name
     if (o.fields && Object.keys(o.fields).length) entry.fields = o.fields
-    if (entry.name !== undefined || entry.fields) clean[path] = entry
+    if (o.props && Object.keys(o.props).length) entry.props = o.props
+    if (entry.name !== undefined || entry.fields || entry.props) clean[path] = entry
   }
   if (Object.keys(clean).length === 0) { root.removeVariable(OVERRIDES_VAR); return }
   root.setVariable(OVERRIDES_VAR, JSON.stringify(clean), 'string', 'private')
@@ -115,6 +121,36 @@ export function setFieldOverride(node: Node, field: string, value: unknown): voi
   writeOverrides(target.root, overrides)
 }
 
+/** Record that `node`'s exposed built-in property `key` is overridden with `value` (JSON). No-op outside an instance. */
+export function setPropOverride(node: Node, key: string, value: unknown): void {
+  const target = overrideTarget(node)
+  if (!target) return
+  const overrides = readOverrides(target.root)
+  const entry = overrides[target.path] ?? {}
+  entry.props = { ...(entry.props ?? {}), [key]: deepClone(value) }
+  overrides[target.path] = entry
+  writeOverrides(target.root, overrides)
+}
+
+/** Forget `node`'s override of its exposed property `key`. */
+export function clearPropOverride(node: Node, key: string): void {
+  const target = overrideTarget(node)
+  if (!target) return
+  const overrides = readOverrides(target.root)
+  const entry = overrides[target.path]
+  if (!entry?.props) return
+  delete entry.props[key]
+  writeOverrides(target.root, overrides)
+}
+
+/** Whether `node`'s exposed property `key` is overridden. */
+export function isPropOverridden(node: Node, key: string): boolean {
+  const target = overrideTarget(node)
+  if (!target) return false
+  const props = readOverrides(target.root)[target.path]?.props
+  return !!props && key in props
+}
+
 /** Record the instance root's own name. Only the root's name can be overridden. */
 export function setNameOverride(root: Node, name: string): void {
   if (!root.getVariable(TEMPLATE_ID_VAR)) return
@@ -152,6 +188,7 @@ export function overrideCount(root: Node): number {
   for (const entry of Object.values(readOverrides(root))) {
     if (entry.name !== undefined) n++
     n += Object.keys(entry.fields ?? {}).length
+    n += Object.keys(entry.props ?? {}).length
   }
   return n
 }
@@ -168,6 +205,16 @@ export function applyOverrides(root: Node): string[] {
     if (!node) { stale.push(path); continue }
     if (path === '' && typeof entry.name === 'string' && entry.name) node.name = entry.name
     for (const [field, value] of Object.entries(entry.fields ?? {})) (node as any)[field] = deepClone(value)
+    // Through the declaration (a dotted key, a setter), and only while the template still exposes it: one it no
+    // longer does is the template's again. The record keeps it, as it keeps a missing path.
+    if (entry.props) {
+      const exposed = exposedKeys(node)
+      for (const [key, value] of Object.entries(entry.props)) {
+        if (!exposed.includes(key)) continue
+        const row = declaredRow(node, key)
+        if (row) writeProperty(node, row, deepClone(value))
+      }
+    }
   }
   return stale
 }

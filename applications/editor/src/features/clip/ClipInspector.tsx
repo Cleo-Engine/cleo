@@ -20,7 +20,7 @@ export default function ClipInspector() {
 
   if (!asset) return <div className='p-3 text-ui text-muted'>No animation open.</div>
 
-  const characters = modelsForClip(asset)
+  const characters = modelsForClip(asset, activeTab.workspaceRigId)
   const previewId = clipPreviewModelId(activeTab.id)
 
   const edits = clip?.edits ?? []

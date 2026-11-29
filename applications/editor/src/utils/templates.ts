@@ -30,7 +30,7 @@ export type Template = {
   variant?: { baseTemplateId: string; diff: TemplateDiff }
 }
 
-type EngineMaps = {
+export type EngineMaps = {
   scripts: Map<string, string>
 }
 
@@ -102,15 +102,22 @@ function attachScriptVars(live: Node, json: any, assets: Map<string, ScriptAsset
  * `materials` re-resolves the subtree's __materialId links against the library, so the instance gets the
  * current material rather than the copy frozen into the template. Omit it to keep the embedded copies.
  */
-export function instantiateTemplate(template: Template, parent: Node, maps: EngineMaps, materials?: MaterialAsset[]): string {
+export function instantiateTemplate(
+  template: Template, parent: Node, maps: EngineMaps, materials?: MaterialAsset[],
+  opts: { instanceOf?: string | null; name?: string } = {},
+): string {
   const clone = deepClone(template.nodeJson)
   if (materials) resolveMaterialRefs(clone, materials)
   const idMap = new Map<string, string>()
   regenerateIds(clone, idMap)
+  if (opts.name) clone.name = opts.name
 
   // Tag the instance root: read-only in Scene mode, and re-synced when the template is edited.
-  // Persists via the node's serialized `variables`.
-  clone.variables = { ...(clone.variables || {}), [TEMPLATE_ID_VAR]: { type: 'string', value: template.id } }
+  // Persists via the node's serialized `variables`. `instanceOf`: a copy of nodes rather than a placement of this
+  // template (the Scene panel's copy and paste) is a placement of what the copied node was one of, or of nothing.
+  const instanceOf = opts.instanceOf === undefined ? template.id : opts.instanceOf
+  if (instanceOf) clone.variables = { ...(clone.variables || {}), [TEMPLATE_ID_VAR]: { type: 'string', value: instanceOf } }
+  else if (clone.variables) delete clone.variables[TEMPLATE_ID_VAR]
 
   // Only legacy templates carry embedded base64; current ones take their textures from the store.
   for (const t of template.textures || []) {

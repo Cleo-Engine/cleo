@@ -22,12 +22,13 @@ import type { AnimationTarget } from '../animation/skeleton'
  */
 export function applyPreviewClips(
     target: AnimationTarget, asset: AnimationAsset, want: string | null,
-    opts: { time?: number; loop?: boolean } = {},
+    opts: { time?: number; loop?: boolean; targetRigId?: string } = {},
 ): string | null {
     const model = target.model
     if (!(model instanceof AnimatedModel) || !model.hasSkin) return null
 
-    const resolved = resolveAnimationAsset(asset, model.skin as Skin, undefined, undefined) as Animation[]
+    // `targetRigId`: the preview character's skeleton, whose retarget corrections apply when it is not the clip's own.
+    const resolved = resolveAnimationAsset(asset, model.skin as Skin, undefined, opts.targetRigId) as Animation[]
 
     // Drop what this asset previously contributed, by id — never everything: the character may legitimately
     // carry clips from other `.anim` assets linked to the same rig, and clearing those would empty its

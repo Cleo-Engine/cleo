@@ -1,4 +1,4 @@
-import { ModelNode, AnimatedModel, AnimatedSpriteNode, ownedSoundsGroup, isEditorOwnedName, type Node, type AnimationStateMachine, type NameKind } from 'cleo'
+import { ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, ownedSoundsGroup, isEditorOwnedName, type Node, type AnimationStateMachine, type NameKind } from 'cleo'
 import { skinnedModelNodeOf } from '../../../utils/models'
 import type { AnimationAsset } from '../../../utils/animationAssets'
 import type { RigAsset } from '../../../utils/rigAssets'
@@ -179,6 +179,24 @@ function spriteClipChoices(node: Node): PickChoice[] {
   return out
 }
 
+/**
+ * The slices of the sample a Sound node plays: the node's own (its Slice row), or for a script's field, those of the
+ * Sound nodes under it, by node.
+ */
+function sliceChoices(node: Node): PickChoice[] {
+  if (node instanceof SoundNode) return node.slices.map(value => ({ value }))
+  const out: PickChoice[] = []
+  const walk = (n: Node) => {
+    for (const c of n.children) {
+      if (isHelper(c)) continue
+      if (c instanceof SoundNode) for (const value of c.slices) out.push({ value, group: `Slices of ${c.name}` })
+      walk(c)
+    }
+  }
+  walk(node)
+  return out
+}
+
 /** The values a name field of `kind` can take on `node`. Empty when there is nothing to offer. */
 export function pickChoices(kind: NameKind, node: Node, ctx: PickContext): PickChoice[] {
   switch (kind) {
@@ -193,6 +211,7 @@ export function pickChoices(kind: NameKind, node: Node, ctx: PickContext): PickC
     case 'action': return unique((ctx.actions ?? []).map(value => ({ value })))
     case 'scene': return unique((ctx.scenes ?? []).map(value => ({ value })))
     case 'layer': return unique((ctx.layers ?? []).filter(Boolean).map(value => ({ value })))
+    case 'slice': return unique(sliceChoices(node))
   }
 }
 
@@ -200,6 +219,7 @@ export function pickChoices(kind: NameKind, node: Node, ctx: PickContext): PickC
 export const PICK_LABEL: Record<NameKind, string> = {
   clip: 'clip', sound: 'sound cue', socket: 'socket', template: 'template', node: 'node', trigger: 'animator trigger',
   spriteClip: 'sprite clip', param: 'animator parameter', action: 'input action', scene: 'scene', layer: 'collision layer',
+  slice: 'sound slice',
 }
 
 /** Names only those the project declares can be: picked from the list, never typed. */

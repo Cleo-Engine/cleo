@@ -37,8 +37,27 @@ export type EffectKind = SoundEffect['kind'];
 export const EFFECT_KINDS: readonly EffectKind[] = ['filter', 'distortion', 'delay', 'reverb', 'compressor'];
 
 /**
- * Every field is required, unlike a partial options bag: an optional field here would be one the settings
- * panel has no value to show. `parseSoundSettings` is what turns a partial or stale record into one of
+ * A named portion of a sample, played on its own as if it were a sound of its own: one recording holding every
+ * variation of a footstep, a sheet of UI blips. In SECONDS into the file; `end > start`.
+ */
+export type SoundSlice = {
+    name: string;
+    start: number;
+    end: number;
+    /**
+     * dB, -24..24: the slice's own level on top of the sample's, so the variations of one take play evenly (a quiet
+     * step raised to its neighbours'). Absent for 0. Applied past howler's 0..1 volume, so it can raise.
+     */
+    gain?: number;
+};
+
+/** The most a slice's level may raise or lower it, in dB. */
+export const SLICE_GAIN_LIMIT = 24;
+
+/**
+ * Every field is required (but `slices`), unlike a partial options bag: an optional field here would be one the
+ * settings panel has no value to show. `slices` is absent rather than empty when a sample has none, so a sample
+ * saved before slices existed reads back and writes out unchanged. `parseSoundSettings` is what turns a partial or stale record into one of
  * these, and it is the only way a `SoundSettings` should ever be built from untrusted data.
  */
 export type SoundSettings = {
@@ -64,6 +83,8 @@ export type SoundSettings = {
     preload: boolean;
     /** ORDERED — this array IS the rack. Position matters: a filter before a reverb is not the same patch. */
     effects: SoundEffect[];
+    /** The sample's slices, in the order they were made (see SoundSlice). Absent when it has none. */
+    slices?: SoundSlice[];
 };
 
 // ---------------------------------------------------------------------------------------------------
@@ -187,6 +208,34 @@ export function normalizeEffects(raw: unknown): SoundEffect[] {
     return out;
 }
 
+/**
+ * Read a sample's slices out of untrusted JSON: each needs a name (trimmed; a repeat of an earlier one dropped) and a
+ * span of at least a millisecond from a start at or after 0. Order is kept.
+ */
+export function normalizeSlices(raw: unknown): SoundSlice[] {
+    if (!Array.isArray(raw)) return [];
+    const out: SoundSlice[] = [];
+    const names = new Set<string>();
+    for (const entry of raw) {
+        if (!entry || typeof entry !== 'object') continue;
+        const e = entry as Record<string, unknown>;
+        const name = typeof e.name === 'string' ? e.name.trim() : '';
+        if (!name || names.has(name)) continue;
+        const start = Math.max(0, finiteOr(e.start, 0));
+        const end = finiteOr(e.end, 0);
+        if (!(end - start >= 0.001)) continue;
+        names.add(name);
+        const gain = clamp(finiteOr(e.gain, 0), -SLICE_GAIN_LIMIT, SLICE_GAIN_LIMIT);
+        out.push({ name, start, end, ...(Math.abs(gain) > 1e-6 ? { gain: Math.round(gain * 100) / 100 } : {}) });
+    }
+    return out;
+}
+
+/** The slice of `settings` named `name`, or undefined. */
+export function sliceNamed(settings: SoundSettings, name: string): SoundSlice | undefined {
+    return settings.slices?.find(s => s.name === name);
+}
+
 /** Bring every field of an already-typed settings object back inside its legal range. */
 export function clampSettings(s: SoundSettings): SoundSettings {
     const loopStart = Math.max(0, finiteOr(s.loopStart, 0));
@@ -205,8 +254,11 @@ export function clampSettings(s: SoundSettings): SoundSettings {
         bus: oneOf<BusId>(s.bus, BUS_IDS, 'sfx'),
         preload: s.preload !== false,
         effects: normalizeEffects(s.effects),
+        ...withSlices(normalizeSlices(s.slices)),
     };
 }
+
+const withSlices = (slices: SoundSlice[]): { slices?: SoundSlice[] } => (slices.length ? { slices } : {});
 
 /** Build a full `SoundSettings` from anything — a partial, a stale record, `undefined`, or junk. */
 export function parseSoundSettings(raw: unknown): SoundSettings {
@@ -224,6 +276,7 @@ export function parseSoundSettings(raw: unknown): SoundSettings {
         bus: oneOf<BusId>(r.bus, BUS_IDS, DEFAULT_SOUND_SETTINGS.bus),
         preload: r.preload !== false,
         effects: normalizeEffects(r.effects),
+        slices: normalizeSlices(r.slices),
     });
 }
 

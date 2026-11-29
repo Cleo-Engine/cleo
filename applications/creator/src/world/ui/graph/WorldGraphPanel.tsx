@@ -241,17 +241,16 @@ function Canvas({ graph, selected, onSelect, onChange, thumbs, badges }: WorldGr
           <span className='w-3.5 h-3.5 inline-block'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinejoin='round'><path d='M3 4h6v6H3Z M15 4h6v6h-6Z M9 14h6v6H9Z' /></svg></span>
         </Button>
       </div>
-      <ContextMenu at={menu ? { x: menu.x, y: menu.y } : null} onClose={() => setMenu(null)}>
-        {close => menuNode ? (
-          <>
-            {!nodeType(menuNode.type)?.singleton && <MenuItem onClick={() => { duplicate(menuNode.id); close(); }}>Duplicate</MenuItem>}
-            {!nodeType(menuNode.type)?.singleton && <MenuItem onClick={() => { toggle(menuNode.id); close(); }}>{menuNode.enabled ? 'Switch off' : 'Switch on'}</MenuItem>}
-            {!nodeType(menuNode.type)?.singleton && (
-              <MenuItem danger onClick={() => { onDelete({ nodes: [{ id: menuNode.id } as RFNode], edges: [] }); close(); }}>Delete</MenuItem>
-            )}
-            {nodeType(menuNode.type)?.singleton && <div className='px-2 py-1 text-ui-xs text-dim'>The Output is always there.</div>}
-          </>
-        ) : <AddMenu onAdd={t => add(t, { x: menu!.x, y: menu!.y })} />}
+      <ContextMenu at={menu ? { x: menu.x, y: menu.y } : null} onClose={() => setMenu(null)} label='Node'
+        items={!menuNode ? undefined : nodeType(menuNode.type)?.singleton
+          ? [{ kind: 'item', label: 'The Output is always there.', disabled: true, onSelect: () => {} }]
+          : [
+              { kind: 'item', label: 'Duplicate', onSelect: () => duplicate(menuNode.id) },
+              { kind: 'item', label: menuNode.enabled ? 'Switch off' : 'Switch on', onSelect: () => toggle(menuNode.id) },
+              { kind: 'separator' },
+              { kind: 'item', label: 'Delete', danger: true, onSelect: () => onDelete({ nodes: [{ id: menuNode.id } as RFNode], edges: [] }) },
+            ]}>
+        {!menuNode && menu ? <AddMenu onAdd={t => add(t, { x: menu.x, y: menu.y })} /> : null}
       </ContextMenu>
     </div>
   );

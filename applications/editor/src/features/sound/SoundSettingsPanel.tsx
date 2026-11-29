@@ -4,6 +4,7 @@ import { DocScope, Field, NumberInput, Section, SegmentedControl, Slider, TextIn
 import { formatDuration } from '../../utils/audioSources'
 import { useSound } from './SoundContext'
 import EffectRackEditor from './EffectRackEditor'
+import SlicesEditor from './SlicesEditor'
 
 // The sound-sample inspector, hosted in the Properties panel. The twin of TextureSettingsPanel.
 
@@ -87,6 +88,8 @@ export default function SoundSettingsPanel() {
             </>
           )}
         </Section>
+
+        <SlicesEditor />
 
         <Section title='Fades' className='mb-0 flex flex-col gap-1'>
           <Slider

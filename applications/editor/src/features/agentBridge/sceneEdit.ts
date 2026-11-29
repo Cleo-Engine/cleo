@@ -5,7 +5,8 @@ import { ADD_ITEMS, addItemTo, findAddItem } from '../sceneInspector/addCatalog'
 import { featureOfAddItem, projectFeatures } from '../projectFeatures/featureUi'
 import { featureById } from 'cleo'
 import { buildTemplateFromNode, instantiateTemplate, isWithinTemplateInstance, TEMPLATE_ID_VAR, type Template } from '../../utils/templates'
-import { OVERRIDES_VAR, setFieldOverride, setNameOverride, writeOverrides } from '../../utils/templateOverrides'
+import { OVERRIDES_VAR, overrideTarget, setFieldOverride, setNameOverride, setPropOverride, writeOverrides } from '../../utils/templateOverrides'
+import { exposedKeys, isExposed, overrideValue } from '../../utils/exposedProperties'
 import { cloneJson, variantFromContent } from '../../utils/templateVariants'
 import { cryptoRandomId } from '../../utils/ids'
 import { instantiateModelAsset } from '../../utils/models'
@@ -272,6 +273,9 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   const assets = op.assets ? opAssets(ctx, node, op.assets) : undefined
 
   if (!fresh) await ctx.track(node)
+  // Inside a placed copy (or its root), an exposed property's value is the copy's override, on its root.
+  const copy = !fresh && inSceneTab(h) ? overrideTarget(node) : null
+  if (copy && props && copy.root !== node) await ctx.track(copy.root)
   const did: string[] = []
   const emitter = h.engine.eventEmitter
   // A placed template's root keeps its name and script fields as OVERRIDES: without the record, the next
@@ -291,7 +295,13 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   if (props) {
     for (const [k, v] of Object.entries(props)) applyProp(node, k, v)
     emitter.emit('SCENE_CHANGED', { kind: 'component', node })
-    did.push(`props(${Object.keys(op.props).join(', ')})${instanceRoot && !fresh ? ' (a template change resets these on a placed copy: edit the template for lasting ones)' : ''}`)
+    const exposed = copy ? exposedKeys(node) : []
+    for (const k of Object.keys(props)) {
+      const found = exposed.includes(k) ? declaredRow(node, k) : null
+      if (found) setPropOverride(node, k, overrideValue(node, found.prop))
+    }
+    const lost = copy ? Object.keys(props).filter(k => !exposed.includes(k)) : []
+    did.push(`props(${Object.keys(op.props).join(', ')})${lost.length ? ` (a template change resets ${lost.join(', ')} on a placed copy: its template does not expose ${lost.length === 1 ? 'it' : 'them'}; edit the template for lasting ones)` : ''}`)
   }
   if (op.scriptFields) {
     // Script fields are native properties that Node.serialize leaves out (the editor injects them as
@@ -438,7 +448,11 @@ async function opUpdate(ctx: EditCtx, op: any): Promise<string> {
   const { scene } = ctx
   const node = refOf(ctx, op.node)
   if (node === scene.root) throw new Error('The scene root cannot be edited.')
-  assertEditable(ctx, node, 'edit')
+  // Inside a placed copy, a node takes the properties its template exposes and nothing else: those are the copy's.
+  const onlyExposed = inSceneTab(ctx.h) && isWithinTemplateInstance(node.parent) && !!op.props
+    && Object.keys(op).every(k => k === 'op' || k === 'node' || k === 'props')
+    && Object.keys(op.props).every(k => isExposed(node, k))
+  if (!onlyExposed) assertEditable(ctx, node, 'edit')
   const did = await applyFields(ctx, node, op, false)
   if (!did.length) throw new Error('An update op needs at least one field to change.')
   return `update ${nodePath(node, scene.root)}: ${did.join(', ')}`

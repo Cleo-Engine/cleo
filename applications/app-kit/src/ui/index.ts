@@ -19,13 +19,15 @@ export { FileButton } from './FileButton';
 export type { FileButtonProps } from './FileButton';
 
 export { MenuItem } from './MenuItem';
-export { AppMenuBar, isSelectable, nextSelectable } from './AppMenuBar';
-export type { AppMenuBarProps, MenuEntry, MenuSpec } from './AppMenuBar';
+export { AppMenuBar } from './AppMenuBar';
+export type { AppMenuBarProps, MenuSpec } from './AppMenuBar';
+export { MenuPanel, expandMore, isSelectable, moreRowCount, nextSelectable, rowsAtLevel, tidyMenu, useMenuState } from './MenuList';
+export type { MenuEntry, MenuLevelProps, MenuPanelProps, MenuStateOptions } from './MenuList';
 export { LogoButton } from './LogoButton';
 export { AboutDialog, ShortcutsDialog } from './HelpDialogs';
 export { UpdateButton, UpdateStatusLine } from './UpdateButton';
 export type { MenuItemProps } from './MenuItem';
-export { ContextMenu } from './ContextMenu';
+export { ContextMenu, useContextMenu } from './ContextMenu';
 export type { ContextMenuProps } from './ContextMenu';
 
 

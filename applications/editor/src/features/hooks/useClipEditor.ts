@@ -49,13 +49,20 @@ export function useClipEditor(deps: {
   } = deps;
 
   /**
-   * The characters a clip asset can be previewed on: the models built on its source rig.
+   * The characters a clip asset can be previewed on, best first: the models built on its source rig, then those
+   * on `preferRigId` (the workspace it was opened from), then those on any other skeleton that links it.
    *
-   * Deliberately NOT every model that plays the clip: on its source rig the clip plays exactly as it was
-   * authored, with no retarget in between, so an event is judged against the frame it names.
+   * The source rig leads: on it the clip plays exactly as it was authored, with no retarget in between, so an
+   * event is judged against the frame it names. But a clip made in Cleo Creator is often authored on a rig no
+   * character is built on, and previewing it on that left nothing on screen but a bare skeleton; the skeletons
+   * that link the clip are where it is actually played, retargeted as the game plays it.
    */
-  const modelsForClip = (asset: AnimationAsset): ModelAsset[] =>
-    asset.rigId ? modelsRef.current.filter(m => m.rigId === asset.rigId) : [];
+  const modelsForClip = (asset: AnimationAsset, preferRigId?: string | null): ModelAsset[] => {
+    const owners = rigsRef.current.filter(r => r.animationIds?.includes(asset.id)).map(r => r.id);
+    const order: string[] = [];
+    for (const id of [asset.rigId, preferRigId, ...owners]) if (id && !order.includes(id)) order.push(id);
+    return order.flatMap(id => modelsRef.current.filter(m => m.rigId === id));
+  };
 
   /**
    * Build the preview scene for a clip asset, optionally on a chosen character.
@@ -63,7 +70,7 @@ export function useClipEditor(deps: {
    * Returns the runtime entry synchronously — `hydrateTab` judges a restored tab's success by whether
    * `tabRuntimeRef` holds one, so this must never defer.
    */
-  const buildPreview = (asset: AnimationAsset, modelId?: string): TabRuntime => {
+  const buildPreview = (asset: AnimationAsset, modelId?: string, preferRigId?: string | null): TabRuntime => {
     // Disarm before constructing the preview scene — see openMeshTab for why this is not optional:
     // SCENE_CHANGED names no scene, so `mark()` can only blame the ACTIVE tab.
     dirtyArmedRef.current = false;
@@ -80,7 +87,7 @@ export function useClipEditor(deps: {
     const holder = markEditorOwned(new Node(asset.name));
     scene.addNode(holder);
 
-    const candidates = modelsForClip(asset);
+    const candidates = modelsForClip(asset, preferRigId);
     const model = (modelId ? candidates.find(m => m.id === modelId) : undefined) ?? candidates[0];
     let skinned: ReturnType<typeof firstSkinnedModelNode> = null;
 
@@ -97,8 +104,9 @@ export function useClipEditor(deps: {
     }
 
     if (skinned) {
-      const bounds = combineBounds(skinned);
-      createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty });
+      // The whole character, not its first skinned mesh: a body split into parts framed on one part alone.
+      const bounds = combineBounds(holder);
+      createAnimationEditorScene(scene, bounds.center, bounds.radius, { silently: withoutDirty, environment: false });
     } else {
       // No character: stand a proxy up over the rig's own skin (or the one this asset embedded before
       // rigs existed), so the bone overlay, the joint tree and the transport have a skinned node to read.
@@ -110,7 +118,7 @@ export function useClipEditor(deps: {
         scene.root.updateTransforms();
         skinned = proxy.node;
       }
-      createAnimationEditorScene(scene, proxy?.center ?? [0, 1, 0], proxy?.radius ?? 1.5, { silently: withoutDirty });
+      createAnimationEditorScene(scene, proxy?.center ?? [0, 1, 0], proxy?.radius ?? 1.5, { silently: withoutDirty, environment: false });
       if (!model) {
         Logger.info(
           proxy
@@ -129,8 +137,11 @@ export function useClipEditor(deps: {
     return { scene, rootId: holder.id, previewModelId: model?.id, skinnedId: skinned?.id };
   };
 
-  /** Open (or focus) a clip asset's edit tab. */
-  const enterClipEditor = (animationId?: string, adoptTabId?: string) => {
+  /**
+   * Open (or focus) a clip asset's edit tab. `rigId`: the skeleton whose workspace opens it, kept on the tab so the
+   * preview and the workspace grouping both stay with that skeleton (a restored tab reads it back).
+   */
+  const enterClipEditor = (animationId?: string, adoptTabId?: string, rigId?: string | null) => {
     if (!instanceRef.current || !animationId) return;
     const asset = animationsRef.current.find(a => a.id === animationId);
     if (!asset) { Logger.error('Animation not found', 'Editor'); return; }
@@ -143,8 +154,9 @@ export function useClipEditor(deps: {
     }
 
     const tabId = adoptTabId ?? cryptoRandomId();
-    tabRuntimeRef.current.set(tabId, buildPreview(asset));
-    commitTab({ id: tabId, kind: 'animation', title: asset.name, animationId: asset.id }, adoptTabId);
+    const workspaceRigId = rigId ?? (adoptTabId ? tabs.find(t => t.id === adoptTabId)?.workspaceRigId : undefined) ?? null;
+    tabRuntimeRef.current.set(tabId, buildPreview(asset, undefined, workspaceRigId));
+    commitTab({ id: tabId, kind: 'animation', title: asset.name, animationId: asset.id, ...(workspaceRigId ? { workspaceRigId } : {}) }, adoptTabId);
     eventEmitter.current.emit('TEXTURES_CHANGED');
   };
 
@@ -158,7 +170,7 @@ export function useClipEditor(deps: {
     const tab = tabs.find(t => t.id === tabId);
     const asset = tab?.animationId ? animationsRef.current.find(a => a.id === tab.animationId) : undefined;
     if (!asset) return;
-    tabRuntimeRef.current.set(tabId, buildPreview(asset, modelId));
+    tabRuntimeRef.current.set(tabId, buildPreview(asset, modelId, tab?.workspaceRigId));
     // Point the engine at the NEW scene. The tab id is unchanged, so the activate effect — which is keyed
     // on `activeTabId` — never fires, and the viewport would keep drawing the scene we just discarded
     // while the bone overlay read the new one.

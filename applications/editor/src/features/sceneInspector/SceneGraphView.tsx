@@ -43,6 +43,8 @@ export interface SceneGraphViewProps {
   /** False while nothing may be restructured at all (Play, Sequencer mode). */
   canMove: boolean;
   onMove: (move: GraphMove) => void;
+  /** Whether `dragIds` may be dropped onto the placed copy `copyId`, for its template to take them. */
+  canAddToTemplate?: (dragIds: string[], copyId: string) => boolean;
 }
 
 /** The transient state a card renders from, kept out of node data so the nodes array only changes with the layout. */
@@ -184,7 +186,7 @@ const MIN_ZOOM = 0.1;
 const ARROW_KEYS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 function Canvas(props: SceneGraphViewProps) {
-  const { root, filter, collapsed, selectedIds, primaryId, onSelect, editingId, canEdit, canMove, onMove } = props;
+  const { root, filter, collapsed, selectedIds, primaryId, onSelect, editingId, canEdit, canMove, onMove, canAddToTemplate } = props;
   const { setViewport, setCenter, getViewport } = useReactFlow();
   const paneWidth = useStore(s => s.width);
   const paneHeight = useStore(s => s.height);
@@ -358,8 +360,8 @@ function Canvas(props: SceneGraphViewProps) {
     const l = layoutRef.current;
     const card = l?.byId.get(id);
     if (!l || !card || !canMove || dragIds.includes(id)) return false;
-    // A collapsed template instance shows no interior, and it cannot take a child.
-    if (zone === 'inside' && card.desc.templateId) return false;
+    // A placed copy shows no interior: a drop inside it is offered to its template (SceneInspector asks first).
+    if (zone === 'inside' && card.desc.templateId) return !!canAddToTemplate?.(dragIds, id);
     const parentId = zone === 'inside' ? id : l.parentOf.get(id);
     if (!parentId) return false;
     // Not into the subtree of anything being moved.

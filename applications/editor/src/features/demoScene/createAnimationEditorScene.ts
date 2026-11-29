@@ -14,19 +14,29 @@ const FOV = 55;
  *   lands asynchronously, once the cubemap has loaded, which is usually after the tab has activated and
  *   re-armed dirty tracking: unwrapped, it marked an untouched tab unsaved and pushed an
  *   'Add __editor__skybox' undo step.
+ * @param opts.environment False when the scene already asked for the preview environment (createAssetEditScene).
  */
 export function createAnimationEditorScene(
   scene: Scene, center: [number, number, number], radius: number,
-  opts?: { silently?: <T>(fn: () => T) => T },
+  opts?: { silently?: <T>(fn: () => T) => T; environment?: boolean },
 ): void {
   const r = Math.max(radius, 0.001);
   const dist = (r / Math.sin((FOV / 2) * Math.PI / 180)) * 1.6;
 
-  const cam = new CameraNode('__editor__Camera', new Camera({ fov: FOV, far: 100000 }));
+  // ONE editor camera per scene: a preview that set up the asset-edit environment first already has one, and a
+  // second of the same name was the camera the view looked through while navigation drove the first (it never
+  // moved). The existing one is re-framed and re-pinned instead.
+  const existing = scene.getNodesByName('__editor__Camera').find((n): n is CameraNode => n instanceof CameraNode);
+  const cam = existing ?? new CameraNode('__editor__Camera', new Camera({ fov: FOV, far: 100000 }));
+  cam.camera.fov = FOV;
+  // Near scaled to the character: a skeleton authored in millimetres sits closer than a fixed 0.1 and was clipped
+  // away whole. Far stays wide, since root motion walks the character off and the view zooms out after it.
+  cam.camera.near = Math.min(0.1, Math.max(r * 0.01, 1e-4));
+  cam.camera.far = Math.max(100000, r * 1000);
   cam.active = true;
   cam.setPosition([center[0] + DIAG * dist, center[1] + DIAG * dist, center[2] + DIAG * dist]);
   cam.setRotation([30, -135, 0]);
-  scene.addNode(cam);
+  if (!existing) scene.addNode(cam);
   scene.setActiveCamera(cam);
 
   const key = new LightNode(PREVIEW_KEY_LIGHT_NAME, new DirectionalLight({ ambient: [0.20, 0.20, 0.22] }));
@@ -46,5 +56,7 @@ export function createAnimationEditorScene(
   ground.setPosition([center[0], center[1] - r, center[2]]);
   scene.addNode(ground);
 
-  void applyPreviewEnvironment(scene, { silently: opts?.silently });
+  // Once per scene: a preview that ran createAssetEditScene first already asked for it (a second call stacked a
+  // second skybox).
+  if (opts?.environment !== false) void applyPreviewEnvironment(scene, { silently: opts?.silently });
 }

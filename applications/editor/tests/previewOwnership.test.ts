@@ -214,10 +214,16 @@ describe('asset-tab preview holders', () => {
     expect(character.name).toBe('Mannequin');
     expect(character.isEditorOwned).toBe(true);
     expect(character.children[0].isEditorOwned).toBe(true);
-    // Both environments the tab stacks (asset-edit + animation preview) insert their skybox bracketed.
+    // The tab builds the asset-edit environment and then the animation preview over it: the skybox is asked for
+    // once (a second stacked another), and inserted bracketed.
     const calls = env.calls.filter(c => c.scene === rt.scene);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
     for (const c of calls) expect(c.opts?.silently).toBe(withoutDirty);
+    // ONE editor camera, and it is the one the view looks through: a second of the same name was the one the
+    // view used while navigation drove the first, so the camera never moved.
+    const cameras = rt.scene.getNodesByName('__editor__Camera');
+    expect(cameras).toHaveLength(1);
+    expect(rt.scene.activeCamera).toBe(cameras[0]);
   };
 
   it('rig tab', async () => {

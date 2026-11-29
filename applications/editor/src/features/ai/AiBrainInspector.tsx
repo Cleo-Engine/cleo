@@ -30,7 +30,7 @@ function LayerRows() {
   if (!data || !target) return null
   return (
     <div className='mb-2'>
-      <SectionTitle title={`Layer — ${layer}`} className='mt-2 mb-1' />
+      <SectionTitle title={`Layer — ${layer}`} doc='editor/ai-brains#the-behaviour-canvas::Layers' className='mt-2 mb-1' />
       <div className='flex items-center gap-1'>
         <NameInput className='flex-1 min-w-0' value={layer} title='Layer name (a Layer time or Layer state source names it)'
           validate={v => behaviorNameProblem(v, (asset.machine.layers ?? []).map(l => l.name).filter(n => n !== layer), 'layer')}

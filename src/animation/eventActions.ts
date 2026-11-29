@@ -19,7 +19,8 @@ import type { Scene } from '../core/scene/scene';
  */
 
 export type EventAction =
-    | { kind: 'sound'; target: string; /** Play as the node's Voices allow (default), or (false) restart it, every voice stopped. */ overlap?: boolean }
+    | { kind: 'sound'; target: string; /** Play as the node's Voices allow (default), or (false) restart it, every voice stopped. */ overlap?: boolean;
+        /** A slice of the node's sample (a name, or '*' a random one) instead of the node's own Slice. */ slice?: string }
     | { kind: 'particles'; target: string; mode: 'play' | 'burst' | 'stop'; count?: number; emitter?: string }
     | { kind: 'light'; target: string; /** Peak lumens. */ intensity: number; /** Seconds to fade to nothing. */ seconds: number; /** Fade curve exponent (2 = quick falloff). */ falloff?: number }
     | {
@@ -46,7 +47,10 @@ export function parseEventAction(raw: unknown): EventAction | null {
     if (!raw || typeof raw !== 'object') return null;
     const o = raw as Record<string, unknown>;
     switch (o.kind) {
-        case 'sound': return str(o.target) ? { kind: 'sound', target: str(o.target), ...(o.overlap === false ? { overlap: false } : {}) } : null;
+        case 'sound': return str(o.target) ? {
+            kind: 'sound', target: str(o.target), ...(o.overlap === false ? { overlap: false } : {}),
+            ...(typeof o.slice === 'string' && o.slice.trim() ? { slice: o.slice.trim() } : {}),
+        } : null;
         case 'particles': {
             if (!str(o.target)) return null;
             const mode = o.mode === 'play' || o.mode === 'stop' ? o.mode : 'burst';
@@ -131,9 +135,10 @@ export function resolveTarget(owner: Node, path: string): Node | null {
  * Play a sound node. How plays overlap is the node's own (its Voices, When full, variation and retrigger); `overlap`
  * off restarts it instead, every voice stopped for the new one.
  */
-function playSound(cue: any, overlap: boolean): void {
+function playSound(cue: any, overlap: boolean, slice?: string): void {
     if (typeof cue.play !== 'function') return;
-    if (overlap) cue.play(); else cue.play({ restart: true });
+    if (overlap) { if (slice) cue.play({ slice }); else cue.play(); }
+    else cue.play({ restart: true, ...(slice ? { slice } : {}) });
 }
 
 /**
@@ -279,7 +284,7 @@ export function runEventActions(owner: Node, actions: readonly EventAction[]): v
             if (action.kind === 'spawn') { spawn(owner, action); continue; }
             const target: any = resolveTarget(owner, action.target);
             if (!target) continue;
-            if (action.kind === 'sound') playSound(target, action.overlap !== false);
+            if (action.kind === 'sound') playSound(target, action.overlap !== false, action.slice);
             else if (action.kind === 'particles') {
                 if (action.mode === 'play') target.play?.();
                 else if (action.mode === 'stop') target.stop?.();

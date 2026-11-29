@@ -1,8 +1,8 @@
 // The sound's, the particle system's, the force field's and the cloth's declared properties (see declare.ts).
 
-import { ColorAlpha, Vec3 } from '../core/scripting/fieldTypes';
+import { ColorAlpha, SliceName, Vec3 } from '../core/scripting/fieldTypes';
 import { Choice, Integer } from '../core/properties/types';
-import { SoundNode } from '../core/scene/nodes/soundNode';
+import { RANDOM_SLICE, SoundNode } from '../core/scene/nodes/soundNode';
 import { ParticleSystemNode } from '../core/scene/nodes/particleSystemNode';
 import { ForceFieldNode } from '../core/scene/nodes/forceFieldNode';
 import { ClothNode, type ClothOptions } from '../core/scene/nodes/clothNode';
@@ -14,6 +14,12 @@ declareProperties(SoundNode, 'Sound', [
         { key: 'mode', type: Choice(['spatial', 'ambient'], ['Spatial', 'Ambient']), divider: true },
         { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, divider: true },
         { key: 'loopMode', label: 'Loop', type: Choice(['inherit', 'on', 'off'], ['Sample', 'On', 'Off']), divider: true },
+        // Which of the sample's slices it plays (SoundSlice): one `slice` field, '' the whole sample, '*' a random one.
+        { key: 'sliceMode', label: 'Plays', type: Choice(['whole', 'one', 'random'], ['Whole sound', 'One slice', 'Random slice']),
+          when: n => n.slices.length > 0 || n.slice !== '', divider: true,
+          get: n => (n.slice === '' ? 'whole' : n.slice === RANDOM_SLICE ? 'random' : 'one'),
+          set: (n, v) => { n.slice = v === 'whole' ? '' : v === 'random' ? RANDOM_SLICE : (n.slices.includes(n.slice) ? n.slice : n.slices[0] ?? ''); } },
+        { key: 'slice', label: 'Slice', type: SliceName, when: n => n.slice !== '' && n.slice !== RANDOM_SLICE, divider: true },
         { key: 'playOnStart', label: 'Play on start', type: Boolean },
     ] },
     { title: 'Falloff', when: n => n.mode === 'spatial', props: [

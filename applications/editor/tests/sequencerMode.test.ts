@@ -54,7 +54,7 @@ describe('Sequencer mode', () => {
     const tree = read('features', 'sceneInspector', 'SceneInspector.tsx')
     expect(tree).toContain("const structureLocked = editorMode === 'sequence';")
     for (const guard of ['if (isPlayMode || structureLocked) return;', 'if (structureLocked) return;',
-      'disableEdit={(d) => isPlayMode || structureLocked', 'disableDrop={({ parentNode }) => isPlayMode || structureLocked'])
+      'disableEdit={(d) => isPlayMode || structureLocked', 'disableDrop={({ parentNode, dragNodes }) => isPlayMode || structureLocked'])
       expect(tree).toContain(guard)
     const viewport = read('features', 'EngineViewport.tsx')
     expect(viewport).toMatch(/onViewportDragOver = [\s\S]*?if \(editorMode === 'sequence'\) return;/)

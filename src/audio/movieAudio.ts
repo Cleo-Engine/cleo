@@ -28,7 +28,7 @@ export type Vec3 = [number, number, number];
 
 export type AudioOp =
     | { op: 'play'; t: number; voice: number; sound: string; offset: number; volume: number; rate: number;
-        loop: boolean; region: [number, number] | null }
+        loop: boolean; region: [number, number] | null; trim?: number }
     | { op: 'stop'; t: number; voice: number; fade: number }
     | { op: 'pause'; t: number; voice: number }
     | { op: 'resume'; t: number; voice: number }
@@ -73,7 +73,10 @@ export interface RecordedSound {
     readonly source: { bytes: Uint8Array; mime: string } | null;
 }
 
-/** Where a voice is in its sample at `t`: a piece of constant rate from `t0`, at `offset` into the file. */
+/**
+ * Where a voice is in its sample at `t`: a piece of constant rate from `t0`, at `offset` into the file. `region`:
+ * the span it loops over, or (not looping) a slice, which ends at the region's end rather than the file's.
+ */
 function filePosition(offset: number, t0: number, rate: number, t: number, loop: boolean,
                       region: [number, number] | null, duration: number): { position: number; ended: boolean } {
     let p = offset + Math.max(0, t - t0) * rate;
@@ -82,7 +85,8 @@ function filePosition(offset: number, t0: number, rate: number, t: number, loop:
         if (b > a && p >= b) p = a + ((p - a) % (b - a));
         return { position: p, ended: false };
     }
-    if (duration > 0 && p >= duration) return { position: duration, ended: true };
+    const end = region ? region[1] : duration;
+    if (end > 0 && p >= end) return { position: end, ended: true };
     return { position: p, ended: false };
 }
 
@@ -144,21 +148,26 @@ export class AudioRecorder {
         v.t0 = t;
     }
 
-    public play(sound: RecordedSound): number {
+    /** `slice`: play only that portion of the sample (see SoundSlice): from its start, ending at its end, at its level. */
+    public play(sound: RecordedSound, slice?: { start: number; end: number; gain?: number }): number {
         const t = this.now;
         if (!this._sounds[sound.id] && sound.source) {
             this._sounds[sound.id] = { id: sound.id, bytes: sound.source.bytes, mime: sound.source.mime,
                                        settings: structuredClone(sound.settings), duration: sound.duration };
         }
         const s = sound.settings;
-        const region: [number, number] | null = s.loop && s.loopEnd > s.loopStart ? [s.loopStart, s.loopEnd] : null;
+        const region: [number, number] | null = slice ? [slice.start, slice.end]
+            : s.loop && s.loopEnd > s.loopStart ? [s.loopStart, s.loopEnd] : null;
         const id = this._next++;
         const rate = Math.min(4, Math.max(0.5, s.rate || 1));
         const volume = s.fadeIn > 0 ? 0 : s.volume;
-        const voice: VirtualVoice = { id, sound, playing: true, paused: false, loop: s.loop, region, t0: t,
+        // A slice plays once unless a node loops it (setLoop).
+        const loop = slice ? false : s.loop;
+        const voice: VirtualVoice = { id, sound, playing: true, paused: false, loop, region, t0: t,
                                       offset: region ? region[0] : 0, rate, stopAt: Infinity, volume };
         this._voices.set(id, voice);
-        this._log({ op: 'play', t, voice: id, sound: sound.id, offset: voice.offset, volume, rate, loop: s.loop, region });
+        const trim = slice?.gain ? Math.pow(10, slice.gain / 20) : undefined;
+        this._log({ op: 'play', t, voice: id, sound: sound.id, offset: voice.offset, volume, rate, loop, region, ...(trim ? { trim } : {}) });
         if (s.fadeIn > 0) this.fade(sound, 0, s.volume, s.fadeIn, id);
         return id;
     }
@@ -332,6 +341,8 @@ export interface VoicePlan {
     region: [number, number] | null;
     pieces: VoicePiece[];
     gain: AudioKey[];
+    /** A slice's level, linear, on top of `gain` (see SoundSlice.gain). */
+    trim?: number;
     pan: AudioKey[];
     /** Null for an ambient voice; set once a position or spatial setting arrives. */
     spatial: SpatialSettings | null;
@@ -428,7 +439,7 @@ export function buildAudioSchedule(log: AudioLog): AudioSchedule {
         if (op.op === 'bus') { pushKey(buses[op.bus], { t: op.t, v: op.muted ? 0 : op.gain }); continue; }
         if (op.op === 'master') { pushKey(master, { t: op.t, v: op.volume }); continue; }
         if (op.op === 'play') {
-            const plan: VoicePlan = { voice: op.voice, sound: op.sound, region: op.region, pieces: [],
+            const plan: VoicePlan = { voice: op.voice, sound: op.sound, region: op.region, pieces: [], ...(op.trim ? { trim: op.trim } : {}),
                                       gain: [{ t: op.t, v: op.volume }], pan: [], spatial: null, position: [[], [], []] };
             const s: VoiceState = { piece: null, paused: false, resumeAt: op.offset, rate: op.rate, loop: op.loop,
                                     duration: log.sounds[op.sound]?.duration ?? 0 };
@@ -598,6 +609,12 @@ export class AudioMixdown {
             const gain = ctx.createGain();
             automate(gain.gain, plan.gain, base, to, 1);
             let out: AudioNode = gain;
+            if (plan.trim && plan.trim !== 1) {
+                const trim = ctx.createGain();
+                trim.gain.value = plan.trim;
+                gain.connect(trim);
+                out = trim;
+            }
             if (plan.spatial) {
                 const panner = ctx.createPanner();
                 panner.panningModel = 'HRTF';
@@ -609,12 +626,12 @@ export class AudioMixdown {
                 automate(panner.positionX, plan.position[0], base, to, 0);
                 automate(panner.positionY, plan.position[1], base, to, 0);
                 automate(panner.positionZ, plan.position[2], base, to, 0);
-                gain.connect(panner);
+                out.connect(panner);
                 out = panner;
             } else if (plan.pan.length > 0) {
                 const stereo = ctx.createStereoPanner();
                 automate(stereo.pan, plan.pan, base, to, 0);
-                gain.connect(stereo);
+                out.connect(stereo);
                 out = stereo;
             }
             rack.attach(out);
@@ -635,7 +652,10 @@ export class AudioMixdown {
                 }
                 source.connect(gain);
                 source.start(start - base, at.position);
-                if (piece.t1 < to) source.stop(piece.t1 - base);
+                // A slice that does not loop ends at its own end, not the file's.
+                const sliceEnd = !piece.loop && plan.region ? start + Math.max(0, plan.region[1] - at.position) / piece.rate : Infinity;
+                const stopAt = Math.min(piece.t1, sliceEnd);
+                if (stopAt < to) source.stop(stopAt - base);
             }
         }
 

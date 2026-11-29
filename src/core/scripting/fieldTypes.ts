@@ -92,6 +92,8 @@ export type SceneName = string & { readonly __pick?: "scene" };
 export type LayerName = string & { readonly __pick?: "layer" };
 /** A parameter of the animator of the character this node belongs to, as `animParam` and `SetParam` take it. */
 export type ParamName = string & { readonly __pick?: "param" };
+/** A slice of the sample a Sound node plays (this node, or one under it), as `SoundNode.play({ slice })` takes it. */
+export type SliceName = string & { readonly __pick?: "slice" };
 /**
  * The trigger names a project's animators declare, one key each. Empty here, so a trigger is any string;
  * the editor augments it for a project's scripts (a generated `.cleo/types/project.d.ts`), which turns
@@ -138,6 +140,8 @@ export const SceneName: PropertyToken = propertyToken({ kind: 'name', name: 'sce
 export const LayerName: PropertyToken = propertyToken({ kind: 'name', name: 'layer' });
 /** An animator parameter name (the declaration token for {@link ParamName}). */
 export const ParamName: PropertyToken = propertyToken({ kind: 'name', name: 'param' });
+/** A sound slice name (the declaration token for {@link SliceName}). */
+export const SliceName: PropertyToken = propertyToken({ kind: 'name', name: 'slice' });
 /** An animator trigger name (the declaration token for {@link TriggerName}). */
 export const TriggerName: PropertyToken = propertyToken({ kind: 'name', name: 'trigger' });
 /** An input action name (the declaration token for {@link ActionName}). */

@@ -26,7 +26,7 @@ import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension"
 import { CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings } from "cleo";
 import EventEmitter from "@cleo/app-kit/utils/eventEmitter";
-import { createEmptyScene, ensureEditorCamera } from './demoScene/createEmptyScene';
+import { createEmptyScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
 import { createMaterialPreviewScene } from './demoScene/createMaterialPreviewScene';
 import { previewSphereGeometry, PREVIEW_TERRAIN_RADIUS, PREVIEW_TERRAIN_SIZE, REFERENCE_LANDSCAPE }
   from './demoScene/previewFraming';
@@ -42,7 +42,7 @@ import { parseByType, regenerateIds, stripDebug } from "../utils/nodeSubtree";
 import { cryptoRandomId } from "../utils/ids";
 import { Template, buildTemplateFromNode, instantiateTemplate, TEMPLATE_ID_VAR, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
 import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVariant, rebaseVariant, revertInDiff, saveVariant, variantFromContent, type TemplateDiff } from "../utils/templateVariants";
-import { clearOverride, writeOverrides, pathOf, nodeAtPath, OVERRIDES_VAR } from "../utils/templateOverrides";
+import { clearOverride, clearPropOverride, writeOverrides, pathOf, nodeAtPath, OVERRIDES_VAR } from "../utils/templateOverrides";
 import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
 import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMaterials";
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial } from "../utils/terrainMaterials";
@@ -257,13 +257,13 @@ const EngineContext = createContext<{
   modelsOnRig: (rigId: string) => ModelAsset[];
   editingRigId: string | null;
   /** Open (or focus) a `.anim` asset's Clip Player tab. */
-  enterClipEditor: (animationId?: string, adoptTabId?: string) => void;
+  enterClipEditor: (animationId?: string, adoptTabId?: string, rigId?: string | null) => void;
   /** Show a different character on the open clip tab. */
   setClipPreviewModel: (tabId: string, modelId: string) => void;
   /** Which character the open clip tab is previewing. */
   clipPreviewModelId: (tabId: string) => string | undefined;
   /** The characters a clip asset can preview on: the models built on its SOURCE rig. */
-  modelsForClip: (asset: AnimationAsset) => ModelAsset[];
+  modelsForClip: (asset: AnimationAsset, preferRigId?: string | null) => ModelAsset[];
   editingAnimationId: string | null;
   enterTemplateEditor: (templateId?: string) => void;
   /** A new variant of a template (inherits until edited), opened in its own tab. */
@@ -388,7 +388,14 @@ const EngineContext = createContext<{
    * goes back to the template's. `field` names one script field ('name' for the root's name); omitted,
    * every override of `node` goes; `node` being the instance root with `all` drops the instance's every one.
    */
-  revertTemplateOverride: (node: Node, field?: string, all?: boolean) => void;
+  /** Forget a placed copy's override (a script field, its name, `prop` an exposed property, or `all`) and rebuild it. */
+  revertTemplateOverride: (node: Node, field?: string, all?: boolean, prop?: string) => void;
+  /**
+   * Put an edited template into the library: its variants follow, and every placed copy of them all is rebuilt
+   * (a template tab open on one is left alone). `editingTabId` is a tab whose scene already shows it. Returns the
+   * variants that followed.
+   */
+  commitTemplate: (updated: Template, editingTabId?: string) => Template[];
   /**
    * Take a source edited outside the editor (the script workspace folder) as the new truth for a script:
    * saves it, refreshes any open Script tab's buffer and clears that tab's dirty flag. Returns whether the
@@ -775,6 +782,7 @@ const EngineContext = createContext<{
     scriptPaths: new Map(),
     createScriptModule: () => {},
     revertTemplateOverride: () => {},
+    commitTemplate: () => [],
     adoptExternalScriptSource: () => ({ replacedUnsaved: false }),
     renameScriptAsset: () => {},
     animationFields: [],
@@ -2953,13 +2961,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
   };
 
-  const revertTemplateOverride = (node: Node, field?: string, all?: boolean) => {
+  const revertTemplateOverride = (node: Node, field?: string, all?: boolean, prop?: string) => {
     const root = templateInstanceRootOf(node);
     const scene = root?.scene;
     const templateId = root?.getVariable(TEMPLATE_ID_VAR);
     const template = templateId ? templatesRef.current.find(t => t.id === templateId) : undefined;
     if (!root || !scene || !template) return;
     if (all) writeOverrides(root, {});
+    else if (prop) clearPropOverride(node, prop);
     else clearOverride(node, field);
     const wasSelected = selectedNode;
     // A rebuild is the one way back to the template's value: the instance does not keep it anywhere.
@@ -4313,7 +4322,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // The copy's own collider is the Collider it stands in, outside `inst`: a model asset carries no
         // physics (see reinstantiate in sceneResync.ts).
         // Drop the old subtree's out-of-band data so map entries don't leak.
-        for (const id of collectSubtreeIds(inst)) maps.scripts.delete(id);
+        const oldIds = collectSubtreeIds(inst);
+        for (const id of oldIds) maps.scripts.delete(id);
+        // A skeleton, clip or blend space tab previewing this copy names its skinned node by id, which the
+        // rebuild changes: left stale, the tab lost its character (nothing played, the view went blank).
+        const previews = Array.from(tabRuntimeRef.current.values())
+          .filter(rt => rt.scene === scene && rt.skinnedId && oldIds.includes(rt.skinnedId));
         // Detach synchronously with removeChild, not remove(): remove() only marks, and its deferred sweep
         // mis-splices unrelated root children (see reinstantiate in sceneResync.ts).
         parent.removeChild(inst);
@@ -4335,6 +4349,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // arrives through the child and applying it here as well would double it.
           if (!modelAssetHasLodBehavior(asset)) applyModelTransformDelta(newNode, baseTrs, asset.nodeJson);
           if (ownMaterials) keepOwnMaterials(newNode, ownMaterials, materialsRef.current);
+          if (previews.length) {
+            const skinnedId = firstSkinnedModelNode(newNode)?.id;
+            for (const rt of previews) rt.skinnedId = skinnedId;
+          }
         }
         if (wasSelected) reselectId = newId;
         count++;
@@ -6693,11 +6711,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
       // `const`, not `let`: it is never reassigned, and const is what lets the null-guard below narrow
       // it inside the onUpdate closures too (a captured `let` could be reassigned, so TS re-widens it).
-      // The scene's own editor camera rather than whichever is pinned: in a split viewport the pinned
-      // camera can be a preview pane's (features/viewportPanes), which keeps a rig of its own.
+      // The scene's own editor camera, the pinned one first (see editorViewCamera): in a split viewport the
+      // pinned camera can be a preview pane's (features/viewportPanes), which keeps a rig of its own.
       const rigScene = instanceRef.current.scene;
-      const cameraNode = rigScene.getNodesByName('__editor__Camera').find((n): n is CameraNode => n instanceof CameraNode)
-        ?? rigScene.activeCamera;
+      const cameraNode = editorViewCamera(rigScene);
       // Scene.activeCamera is undefined when no camera is active — nothing to reconfigure.
       if (!cameraNode) return;
 
@@ -7490,7 +7507,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     setActiveModelName, saveModelPart, addModelLodFromAsset, generateModelLods, removeModelLod,
     setModelLodDistance, setModelCullDistance, setActiveModelLevel, importModelFiles, resolveModelImport,
     enterScriptEditor, setScriptTabSource, getScriptTabSource, saveScriptSource, syncScriptPaths, createScriptModule,
-    revertTemplateOverride,
+    revertTemplateOverride, commitTemplate,
     adoptExternalScriptSource, renameScriptAsset,
     scriptAssetOf, createScriptForNode, attachScriptToNode, detachScriptFromNode,
     enterAnimationFieldEditor, createAnimationFieldForModel, saveAnimationField,
@@ -7645,6 +7662,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       scriptPaths,
       createScriptModule,
       revertTemplateOverride,
+      commitTemplate,
       adoptExternalScriptSource,
       renameScriptAsset,
       animationFields,

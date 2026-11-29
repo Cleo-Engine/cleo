@@ -10,10 +10,51 @@ A virtualized tree with per-type icons. You can:
 - **rename** inline (names are validated),
 - **toggle visibility** with the eye,
 - **drag to re-parent**,
+- **drop a node onto a placed template** to add it to that template (see [Adding a node to a template](#adding-a-node-to-a-template)),
 - **drop new nodes, models, templates and scripts** onto a node to add them under it,
-- **drag a node out onto the Assets panel** to save it as a template.
+- **drag a node out onto the Assets panel** to save it as a template,
+- **right-click** a node for everything else (see [Context menu](#context-menu)).
 
 Selecting the tree's **root** shows [Scene settings](#scene-settings) instead of a node inspector.
+
+### Context menu
+
+Right-click a node in the tree, a card in the graph view, or a node in the viewport (a right-click that does not
+drag: a right drag pans) for what can be done to it. A node you right-click outside the selection is selected
+first; inside it, the menu acts on the whole selection. Right-click empty space in the panel to add a node at the
+top level, paste, or open and close every row. A row that cannot be used says why in its tooltip.
+
+The menu opens short: **Rename**, **Duplicate**, **Copy**, **Paste** and **Delete**; **Swap with parent** and
+**Group under new node**; **Frame in viewport** and **Hide** or **Show**. The last row, **More options**, shows the
+rest in its place (the number beside it says how many), and the menu stays open. In a template's tab,
+**Eject from template** follows Delete.
+
+Every move keeps where each node stands in the world, and each action is one undo step.
+
+| Action | What it does |
+|---|---|
+| **Swap with parent** | The node takes its parent's place, and the parent goes under it as its last child. The parent keeps its other children and the node keeps its own. Not when the parent is the root, or a placed template (or inside one). |
+| **Group under new node** | A new empty node where the first selected node stood, with the selected nodes moved under it. Its name is ready to type. **Ctrl+G**. |
+| **Move to top level** | The nodes go under the root, after its last child. |
+| **Add child** | A node from the [Add catalog](#the-add-catalog), under this one. |
+| **Rename** | Rename the node in place. **F2**. |
+| **Duplicate** | A copy of each node right after it, numbered (`Crate 2`), with new ids. A copy of a placed template stays a placement of it, with its overrides. **Ctrl+D**. |
+| **Copy**, **Cut** | The nodes, with everything under them, onto the editor's clipboard. **Ctrl+C**, **Ctrl+X**. |
+| **Paste**, **Paste as child** | The clipboard's nodes after this one, or under it. Pastes into another scene or template too. **Ctrl+V**. |
+| **Delete** | Delete the nodes. **Del**. |
+| **Eject from template** | In a template's tab: take the node out of the template and put it in the open scene. See [Ejecting a node](#ejecting-a-node). |
+| **Select children**, **Select all below** | Select the node's children, or everything under it. |
+| **Frame in viewport** | Bring the node to the middle of the view. **F**. |
+| **Hide**, **Show** | Turn the nodes off or on in the editor, as the eye does. |
+| **Expand all below**, **Collapse all below** | Open or close the node's row and every row under it. |
+| **Edit template**, **Make variant**, **Revert overrides**, **Unpack template** | On a placed template: open the template, save this copy as a [variant](#template-variants) of it, drop its overrides, or turn it into plain nodes with no link to the template. |
+| **Save as template** | A template from the node, with its children, assets and scripts, as dropping it on the Assets panel makes. |
+| **Create script**, **Edit script**, **Detach script** | The node's behavior script. |
+| **Copy node path** | The node's name path from the root (`Player/Camera Rig/Camera`) to the clipboard, as `getChildByName` reads it. |
+
+Duplicate, Copy, Cut, Paste, Group under new node and Swap with parent are in the **Edit** menu too, for the
+selection. Their keys act in the Scene panel and in the viewport, never while you type in a field, and Copy and
+Cut leave selected text alone.
 
 ### Graph view
 
@@ -269,6 +310,9 @@ from its template in:
 - the **value of a public script attribute**, on its root or on any node inside it (edit it in the
   Behaviors panel).
 
+- the **value of an exposed property**: a built-in property its template exposes, on its root or on any node
+  inside it (see **Exposed properties** below).
+
 These are recorded on the instance as **overrides** and replayed whenever the instance is rebuilt from
 its template, so editing the template never wipes them. An overridden value shows a **revert** marker
 that puts the template's value back; **Revert all** in the template-instance banner drops them all. A
@@ -292,10 +336,49 @@ script (`Player/Camera Rig · SandboxCamera`). So a character's whole per-placem
 place, without selecting the nodes that carry it; each value is an override like any other, with its
 revert marker. A template instance nested inside another is left out: select it to set its own.
 
+**Exposed properties** — which built-in properties (a light's intensity, a sound's volume, a child's position) a
+placement may set is the template's call. In the template's tab every row of the Properties panel that can be
+written has an eye at its end: open, each placed copy sets its own value; shut (the default), it is set in the
+template for every copy. A copy placed inside the template has the eye on its own rows too, but not on the nodes
+inside it, which its own template decides.
+
+Selecting a placed instance's **root** then shows, in Properties after the root's own cards, a section for every
+node of it with exposed properties, headed with the node's path and type (`Lamp/Bulb · Light`), holding just
+those rows. So one template can be placed many times and each copy tuned from its root, without opening the
+template. Each value set there is an override, with its revert marker. A property the template stops exposing
+goes back to the template's value on every copy; the copy's value is kept, and comes back if the template exposes
+it again. A variant inherits what its base exposes, and can expose more.
+
 Placed instances are rebuilt when the template changes, with fresh node ids and internal references
 remapped so each copy points at its own parts. This is why anything that references a node inside a
 template — a controller's possession, a camera rig's follow target — should live **inside** the
 template too. A reference from outside keeps pointing at the id the original had.
+
+### Adding a node to a template
+
+Drag a node in the scene onto a placed copy of a template, in the tree or the graph view, to make it part of the
+template. The editor asks first, since it changes every copy: the copies in this scene get the node at once, and
+those in other scenes when they open. The node stands in each copy where it stood relative to the one you dropped
+it on, as the template root's last child, renamed if one of the root's children has its name. It leaves the scene
+as a node of its own. Drop several selected nodes to add them all. A placed copy of another template stays one.
+
+One undo puts it all back: the template loses the node, and the node is back in the scene where it was.
+
+On a copy of a [variant](#template-variants), the node joins the variant, not its base. The editor refuses a node
+that holds the copy, one inside a placed template, and a copy that would put the template inside itself (a copy of
+the template, of a variant of it, or of a template that holds one). A template open in its own tab with unsaved
+edits takes nothing until they are saved.
+
+### Ejecting a node
+
+In a template's tab, right-click a node and choose **Eject from template** to take it out of the template: every
+placed copy loses it, and it is placed in the open scene (the scene tab's) at its origin, as it stands in the
+template, with the values it has there. A copy of another template placed in this one comes out as a copy. The
+editor asks first; the template is saved without the node, and the scene is marked as changed.
+
+Eject waits for the template to be saved: with unsaved edits in the tab, the row is off until you save. The root
+cannot be ejected, nor a node inside a placed copy, which comes from that copy's own template. Undo in the tab puts
+the node back in the template (save to apply it); the one placed in the scene stays.
 
 ### Template variants
 

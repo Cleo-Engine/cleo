@@ -156,6 +156,9 @@ returns you to whatever the scene tab was doing.
 | **W** / **E** / **R** | Move / Rotate / Scale gizmo |
 | **X** | Switch the gizmo between local and world axes (the viewport's globe and box buttons) |
 | **F** | Frame the selected node in the view being edited |
+| **Ctrl/Cmd + D** | Duplicate the selected nodes (in the Scene panel or the viewport) |
+| **Ctrl/Cmd + C** / **X** / **V** | Copy, cut, paste nodes (see [Context menu](scene-authoring.md#context-menu)) |
+| **Ctrl/Cmd + G** | Group the selected nodes under a new node |
 | **F1** | Open the docs for what the pointer is over (see [Documentation](#documentation)) |
 | **Shift + F1** | What's This?: click any part of the editor to open its docs |
 | **F8** / **F10** / **F11** / **Shift + F11** | Continue or pause, step over, step into, step out, while a game is being debugged (see [Debugging scripts](debugging.md)) |

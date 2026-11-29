@@ -30,7 +30,9 @@ import PreviewShapeSwitch from './PreviewShapeSwitch';
 import DebugSkeletonOverlay from "./DebugSkeletonOverlay";
 import DebugAnimationOverlay from "./DebugAnimationOverlay";
 import { useStateMachine } from "./animation/StateMachineContext";
-import { SegmentedControl, Select } from "@cleo/app-kit/ui";
+import { SegmentedControl, Select, useContextMenu } from "@cleo/app-kit/ui";
+import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
+import { setPanelSelection } from "./sceneInspector/panelSelection";
 import { instantiateTemplate, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
 import { placeAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky } from "./viewportPlacement";
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
@@ -92,6 +94,11 @@ export default function EngineViewport() {
     const [isDragging, setIsDragging] = useState(false);
     const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
     const wasDraggingRef = useRef(false);
+    // The right-click menu on a node in the view: the Scene panel's (useSceneNodeActions).
+    const nodeActions = useSceneNodeActions();
+    const viewportMenu = useContextMenu('Node');
+    const openNodeMenuRef = useRef<(event: MouseEvent, id: string) => void>(() => {});
+    openNodeMenuRef.current = (event, id) => viewportMenu.open(event, nodeActions.nodeEntries([id]));
     const isGizmoDraggingRef = useRef(false);
     const justFinishedGizmoDragRef = useRef(false);
     // The floating control is a VIEW toggle: it swaps the camera rig and nothing else. The scene's
@@ -149,6 +156,53 @@ export default function EngineViewport() {
             }
 
             return best;
+        };
+
+        /**
+         * The node a click at the pointer selects, null for empty space, undefined when there is no camera to
+         * pick through. In scene mode a placed template instance behaves as one object: a hit on any of its
+         * children is its root.
+         */
+        const pickAt = (event: MouseEvent): Node | null | undefined => {
+            if (!instance.scene || !instance.scene.activeCamera) return undefined;
+            // The view the active camera draws into: the editing pane of a split viewport.
+            const rect = viewRectOf(instance, viewportRef.current)!;
+            const ray = Raycaster.screenToRay(
+                event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height, instance.scene.activeCamera.camera);
+            // Exclude gizmo nodes so a stray ray can never select the transform gizmo itself (the gizmo has its
+            // own grab raycast in PositionGizmo).
+            const allNodes = Array.from(inspectedScene.nodes).filter(n => !(n as any).isGizmo);
+            const hits = Raycaster.raycast(ray, allNodes);
+            if (hits.length > 0) {
+                const hit = hits[0].node;
+                return editorMode === 'scene' ? (templateInstanceRootOf(hit) ?? hit) : hit;
+            }
+            // Nothing ordinary was hit. Terrain and tilemaps are deliberately skipped by Raycaster.raycast (a
+            // terrain has its own analytic picker; a tilemap's box spans everything it has ever painted), so they
+            // get their own pass here.
+            return pickGroundNode(ray);
+        };
+
+        /**
+         * A right-click that did not drag (a right-drag pans): the node under the pointer is selected, as a click
+         * would, and its menu opens (the Scene panel's, useSceneNodeActions). Windows sends `contextmenu` after
+         * the button comes up, so a pan has set `wasDraggingRef` by then.
+         */
+        const handleContextMenu = (event: MouseEvent) => {
+            event.preventDefault();
+            if (inOverlay(event.target)) return;
+            if (wasDraggingRef.current) { wasDraggingRef.current = false; setIsDragging(false); return; }
+            if (isPlayMode && !isSimulating) return;
+            if (editorMode !== 'scene' && editorMode !== 'template') return;
+            try {
+                const picked = pickAt(event);
+                if (!picked) return;
+                eventEmitter.emit('SELECT_NODE', picked.id);
+                setPanelSelection([picked.id]);
+                openNodeMenuRef.current(event, picked.id);
+            } catch (error) {
+                console.error('Error during the viewport menu:', error);
+            }
         };
 
         // Any button starts a potential drag: left orbits the camera, right pans, and both should end up
@@ -212,43 +266,10 @@ export default function EngineViewport() {
             }
 
             try {
-                if (!instance.scene || !instance.scene.activeCamera) {
-                    return;
-                }
-
-                // The view the active camera draws into: the editing pane of a split viewport.
-                const rect = viewRectOf(instance, viewportRef.current)!;
-                const x = event.clientX - rect.left;
-                const y = event.clientY - rect.top;
-                
-                const ray = Raycaster.screenToRay(
-                    x, 
-                    y, 
-                    rect.width, 
-                    rect.height, 
-                    instance.scene.activeCamera.camera
-                );
-
-                // Get all selectable nodes from the scene. Exclude gizmo nodes so a stray ray can never
-                // select the transform gizmo itself (the gizmo has its own grab raycast in PositionGizmo).
-                const allNodes = Array.from(inspectedScene.nodes).filter(n => !(n as any).isGizmo);
-
-                const hits = Raycaster.raycast(ray, allNodes);
-
-                if (hits.length > 0) {
-                    // Select the closest hit. In scene mode, a placed template instance behaves as one
-                    // object: redirect a hit on any instance child up to the instance root.
-                    const hit = hits[0].node;
-                    const target = editorMode === 'scene' ? (templateInstanceRootOf(hit) ?? hit) : hit;
-                    eventEmitter.emit('SELECT_NODE', target.id);
-                } else {
-                    // Nothing ordinary was hit. Terrain and tilemaps are deliberately skipped by
-                    // Raycaster.raycast (a terrain has its own analytic picker; a tilemap's box spans
-                    // everything it has ever painted), so they get their own pass here.
-                    const analytic = pickGroundNode(ray);
-                    // A click on genuinely empty space still deselects, which is how a selection is cleared.
-                    eventEmitter.emit('SELECT_NODE', analytic?.id ?? null);
-                }
+                const picked = pickAt(event);
+                if (picked === undefined) return;
+                // A click on genuinely empty space still deselects, which is how a selection is cleared.
+                eventEmitter.emit('SELECT_NODE', picked?.id ?? null);
             } catch (error) {
                 console.error('Error during node selection:', error);
             } finally {
@@ -261,6 +282,7 @@ export default function EngineViewport() {
         viewport.addEventListener('mousedown', handleMouseDown, false);
         viewport.addEventListener('mousemove', handleMouseMove, false);
         viewport.addEventListener('click', handleClick, false);
+        viewport.addEventListener('contextmenu', handleContextMenu, false);
         // On the window, so a button released outside the viewport still ends the drag and releases the
         // mouse capture instead of leaving the camera spinning.
         window.addEventListener('mouseup', handleMouseUp);
@@ -269,6 +291,7 @@ export default function EngineViewport() {
             viewport.removeEventListener('mousedown', handleMouseDown);
             viewport.removeEventListener('mousemove', handleMouseMove);
             viewport.removeEventListener('click', handleClick);
+            viewport.removeEventListener('contextmenu', handleContextMenu);
             window.removeEventListener('mouseup', handleMouseUp);
         };
     }, [instance, editorScene, inspectedScene, eventEmitter, isDragging, isGizmoDragging, dragStartPos, isPlayMode, isSimulating, editorMode]);
@@ -559,7 +582,9 @@ export default function EngineViewport() {
 
     return (
         <div ref={viewportRef} onDragOver={onViewportDragOver} onDrop={onViewportDrop}
+             data-node-shortcuts
              onContextMenu={(e) => e.preventDefault()}>
+            {viewportMenu.element}
             {/* Logger.debug(...) toasts, bottom-left, in every editor mode. Self-expires after 10s. */}
             <DebugOverlay />
             {/* A frame and a header over each pane while the viewport is split. Renders nothing otherwise. */}

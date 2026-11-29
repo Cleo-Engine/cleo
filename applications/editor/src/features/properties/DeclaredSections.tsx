@@ -7,6 +7,8 @@ import { PropertyRow, PropertyTable, Section } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { BOX_VOLUME_EDITED } from '../gizmo/BoxVolumeGizmo'
 import PropertyField from './PropertyField'
+import { canExpose, exposableInTemplate, exposedKeys, setExposed } from '../../utils/exposedProperties'
+import { HiddenIcon, VisibleIcon } from '../sceneInspector/nodeIcons'
 
 // A node's inspector rows, generated from what its class declares (src/properties): one row per property, each
 // edited by its type through PropertyField, the editor a script's attribute of that type has too. A row's
@@ -43,11 +45,40 @@ interface RowOptions {
   disabled?: boolean
   /** The label and value columns' widths, to line up with a card's own table around them. */
   columns?: [string, string]
+  /** After each write of a row, by its key (a placed copy recording its override). */
+  onWrite?: (key: string) => void
+  /** Drawn at the right end of a row, by its key (an override's revert mark). */
+  mark?: (key: string) => React.ReactNode
+}
+
+/**
+ * The eye at the end of a row in a template's tab: whether placed copies may set this property (exposedProperties.ts).
+ * Open, it is settable on each copy from its root's Properties; shut, it is the template's alone.
+ */
+function ExposeToggle(props: { exposed: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type='button'
+      onClick={props.onToggle}
+      title={props.exposed
+        ? "Settable on each placed copy, from its root's Properties. Click to set it in the template only."
+        : 'Set in the template only. Click to make it settable on each placed copy.'}
+      aria-pressed={props.exposed}
+      className={`inline-flex shrink-0 items-center justify-center w-4 h-4 transition-opacity ${
+        props.exposed ? 'text-highlight opacity-100' : 'text-muted opacity-40 hover:opacity-100 focus-visible:opacity-100'}`}>
+      {props.exposed ? <VisibleIcon /> : <HiddenIcon />}
+    </button>
+  )
 }
 
 function Rows(props: { node: DeclaredOwner; props: PropertyDeclaration[]; kind: string; bump: () => void } & RowOptions) {
-  const { eventEmitter } = useCleoEngine()
+  const { eventEmitter, editorMode, templateRootId, inspectedScene } = useCleoEngine()
   const shown = props.props.filter(p => !p.when || p.when(props.node))
+  // In a template's tab, every writable row of the template's own nodes gets its eye.
+  const node = props.node instanceof Node ? props.node : null
+  const templateRoot = editorMode === 'template' && templateRootId ? inspectedScene?.getNodeById(templateRootId) : null
+  const exposable = !!node && !props.disabled && !props.onWrite && exposableInTemplate(node, templateRoot)
+  const exposed = exposable && node ? exposedKeys(node) : []
   if (!shown.length) return null
   return (
     <PropertyTable columns={props.columns ?? ['45%', '55%']}>
@@ -55,17 +86,28 @@ function Rows(props: { node: DeclaredOwner; props: PropertyDeclaration[]; kind: 
         const p = resolveProperty(decl, props.node)
         return (
           <PropertyRow key={p.key} label={p.label} divider={!!p.divider}>
-            <fieldset disabled={!!p.readonly || !!props.disabled} className='min-w-0 border-0 m-0 p-0'>
-              <PropertyField type={p.type} node={props.node instanceof Node ? props.node : null} value={fieldValue(readProperty(props.node, decl))}
-                min={p.min} max={p.max} step={p.step} multiline={p.multiline} readout={p.readout}
-                nodeFilter={p.accepts ? (n => p.accepts!(props.node, n)) : undefined}
-                onChange={value => {
-                  writeProperty(props.node, decl, value)
-                  eventEmitter.emit('SCENE_CHANGED', { kind: props.kind, node: props.node })
-                  props.onChange?.()
+            <div className='flex min-w-0 items-center gap-1'>
+              <fieldset disabled={!!p.readonly || !!props.disabled} className='min-w-0 flex-1 border-0 m-0 p-0'>
+                <PropertyField type={p.type} node={props.node instanceof Node ? props.node : null} value={fieldValue(readProperty(props.node, decl))}
+                  min={p.min} max={p.max} step={p.step} multiline={p.multiline} readout={p.readout}
+                  nodeFilter={p.accepts ? (n => p.accepts!(props.node, n)) : undefined}
+                  onChange={value => {
+                    writeProperty(props.node, decl, value)
+                    eventEmitter.emit('SCENE_CHANGED', { kind: props.kind, node: props.node })
+                    props.onWrite?.(p.key)
+                    props.onChange?.()
+                    props.bump()
+                  }} />
+              </fieldset>
+              {props.mark?.(p.key)}
+              {exposable && node && canExpose(decl, node) && (
+                <ExposeToggle exposed={exposed.includes(p.key)} onToggle={() => {
+                  setExposed(node, p.key, !exposed.includes(p.key))
+                  eventEmitter.emit('SCENE_CHANGED', { kind: 'variable', node })
                   props.bump()
                 }} />
-            </fieldset>
+              )}
+            </div>
           </PropertyRow>
         )
       })}
@@ -90,7 +132,7 @@ export function DeclaredSection(props: {
   const section = decl?.sections.find(s => s.title === props.title)
   if (!decl || !section || (section.when && !section.when(props.node))) return null
   const own = section.props.filter(p => (!props.keys || props.keys.includes(p.key)) && !props.skip?.includes(p.key))
-  const rows = <><Rows node={props.node} props={own} kind={decl.kind} bump={bump} onChange={props.onChange} disabled={props.disabled} columns={props.columns} />{props.children}</>
+  const rows = <><Rows node={props.node} props={own} kind={decl.kind} bump={bump} onChange={props.onChange} disabled={props.disabled} columns={props.columns} onWrite={props.onWrite} mark={props.mark} />{props.children}</>
   return section.title && !props.bare ? <Section title={section.title} right={props.right}>{rows}</Section> : rows
 }
 
@@ -103,7 +145,7 @@ export default function DeclaredSections(props: { node: DeclaredOwner; except?: 
   return (
     <>
       {sections.map(s => {
-        const rows = <Rows key={s.title} node={props.node} props={s.props} kind={decl.kind} bump={bump} onChange={props.onChange} disabled={props.disabled} columns={props.columns} />
+        const rows = <Rows key={s.title} node={props.node} props={s.props} kind={decl.kind} bump={bump} onChange={props.onChange} disabled={props.disabled} columns={props.columns} onWrite={props.onWrite} mark={props.mark} />
         return s.title ? <Section key={s.title} title={s.title}>{rows}</Section> : rows
       })}
     </>

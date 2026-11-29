@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { SoundSlice } from 'cleo'
 import type { Peaks } from './waveform'
 import { token } from '@cleo/app-kit/utils/cssTokens'
 
-// The waveform view: the envelope, the playhead, and the loop region as two draggable handles.
+// The waveform view: the envelope, the playhead, the loop region as two draggable handles, and the sample's
+// slices as labelled bands whose edges drag and which play when clicked.
 //
 // Dragging the region is the point of this component. Loop points are the one setting you cannot author
 // as a number — "start it just after the transient" is a thing you find by eye and ear, not by typing
-// 1.37 — so the panel offers both, and this is the half that makes the numbers discoverable.
+// 1.37 — so the panel offers both, and this is the half that makes the numbers discoverable. Slices are the
+// same: where a step starts and where it has died away are found against the drawing.
 //
 // Everything is drawn on one canvas at device-pixel resolution and repainted whenever the playhead or the
 // region moves. The envelope itself is precomputed (see waveform.ts), so a repaint is a few hundred
@@ -24,15 +27,27 @@ type Props = {
   onLoopRegion: (start: number, end: number) => void
   /** Click on the waveform body — used to scrub, and to clear a region by clicking outside it. */
   onSeek?: (seconds: number) => void
+  /** The sample's slices, drawn as bands. */
+  slices?: readonly SoundSlice[]
+  /** The slice shown as chosen (its row in the panel), by name. */
+  selectedSlice?: string | null
+  /** An edge of slice `index` dragged to a new span. */
+  onSliceSpan?: (index: number, start: number, end: number) => void
+  /** A click inside a slice: choose it and hear it. */
+  onSliceClick?: (name: string) => void
 }
 
-/** Which handle a pointer-down grabbed. */
-type Drag = 'start' | 'end' | null
+/** What a pointer-down grabbed: a loop handle, or an edge of a slice. */
+type Drag = 'start' | 'end' | { slice: number; edge: 'start' | 'end' } | null
 
 const HANDLE_HIT_PX = 7
 
+const sameDrag = (a: Drag, b: Drag) =>
+  a === b || (!!a && !!b && typeof a === 'object' && typeof b === 'object' && a.slice === b.slice && a.edge === b.edge)
+
 export default function SoundWaveform(props: Props) {
   const { peaks, duration, position, playing, loop, loopStart, loopEnd, onLoopRegion, onSeek } = props
+  const slices = props.slices ?? []
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -91,6 +106,15 @@ export default function SoundWaveform(props: Props) {
       ctx.fillRect(x0, 0, x1 - x0, h)
     }
 
+    // Slice bands, alternating so two that touch stay apart; the chosen one stronger.
+    slices.forEach((s, i) => {
+      const x0 = xOf(s.start)
+      const x1 = xOf(s.end)
+      const chosen = s.name === props.selectedSlice
+      ctx.fillStyle = token('--primary', chosen ? 0.32 : i % 2 ? 0.12 : 0.2)
+      ctx.fillRect(x0, 0, Math.max(1, x1 - x0), h)
+    })
+
     // Zero line.
     ctx.strokeStyle = token('--text', 0.14)
     ctx.lineWidth = 1
@@ -122,6 +146,30 @@ export default function SoundWaveform(props: Props) {
       ctx.stroke()
     }
 
+    // Slice edges and names, over the waveform.
+    ctx.font = '10px sans-serif'
+    ctx.textBaseline = 'top'
+    slices.forEach((s, i) => {
+      for (const edge of ['start', 'end'] as const) {
+        const x = xOf(edge === 'start' ? s.start : s.end)
+        const hot = sameDrag(hover, { slice: i, edge }) || sameDrag(drag, { slice: i, edge })
+        ctx.strokeStyle = hot ? active : token('--primary', 0.9)
+        ctx.lineWidth = hot ? 2 : 1
+        ctx.beginPath()
+        ctx.moveTo(x + 0.5, 0)
+        ctx.lineTo(x + 0.5, h)
+        ctx.stroke()
+      }
+      const x0 = xOf(s.start)
+      const room = xOf(s.end) - x0 - 6
+      if (room > 14) {
+        ctx.fillStyle = token('--text', s.name === props.selectedSlice ? 1 : 0.75)
+        let label = s.name
+        while (label.length > 1 && ctx.measureText(label).width > room) label = label.slice(0, -1)
+        ctx.fillText(label === s.name ? label : `${label}…`, x0 + 3, 3)
+      }
+    })
+
     // Loop handles, on top of the waveform so they stay grabbable over a loud passage.
     if (hasRegion) {
       for (const [seconds, which] of [[regionStart, 'start'], [regionEnd, 'end']] as const) {
@@ -148,7 +196,7 @@ export default function SoundWaveform(props: Props) {
       ctx.lineTo(x + 0.5, h)
       ctx.stroke()
     }
-  }, [peaks, size, duration, position, playing, hasRegion, regionStart, regionEnd, hover, drag])
+  }, [peaks, size, duration, position, playing, hasRegion, regionStart, regionEnd, hover, drag, slices, props.selectedSlice])
 
   // ---- Interaction ------------------------------------------------------------------------------
 
@@ -160,17 +208,27 @@ export default function SoundWaveform(props: Props) {
     return Math.min(duration, Math.max(0, t))
   }, [duration])
 
+  /** The loop handle under the pointer, else the nearest slice edge within reach. */
   const handleAt = useCallback((clientX: number): Drag => {
-    if (!hasRegion) return null
     const canvas = canvasRef.current
     if (!canvas || duration <= 0) return null
     const rect = canvas.getBoundingClientRect()
     const x = clientX - rect.left
     const xOf = (seconds: number) => (seconds / duration) * rect.width
-    if (Math.abs(x - xOf(regionStart)) <= HANDLE_HIT_PX) return 'start'
-    if (Math.abs(x - xOf(regionEnd)) <= HANDLE_HIT_PX) return 'end'
-    return null
-  }, [hasRegion, duration, regionStart, regionEnd])
+    if (hasRegion) {
+      if (Math.abs(x - xOf(regionStart)) <= HANDLE_HIT_PX) return 'start'
+      if (Math.abs(x - xOf(regionEnd)) <= HANDLE_HIT_PX) return 'end'
+    }
+    let best: Drag = null
+    let bestD = HANDLE_HIT_PX + 1
+    slices.forEach((s, i) => {
+      for (const edge of ['start', 'end'] as const) {
+        const d = Math.abs(x - xOf(edge === 'start' ? s.start : s.end))
+        if (d < bestD) { bestD = d; best = { slice: i, edge } }
+      }
+    })
+    return best
+  }, [hasRegion, duration, regionStart, regionEnd, slices])
 
   const onPointerDown = (e: React.PointerEvent) => {
     const grabbed = handleAt(e.clientX)
@@ -179,7 +237,10 @@ export default function SoundWaveform(props: Props) {
       e.currentTarget.setPointerCapture(e.pointerId)
       return
     }
-    onSeek?.(secondsAt(e.clientX))
+    const t = secondsAt(e.clientX)
+    const inside = slices.find(s => t >= s.start && t <= s.end)
+    if (inside && props.onSliceClick) { props.onSliceClick(inside.name); return }
+    onSeek?.(t)
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -189,7 +250,13 @@ export default function SoundWaveform(props: Props) {
     // as "no region at all" and silently drop.
     const min = Math.min(0.01, duration / 100)
     if (drag === 'start') onLoopRegion(Math.min(t, regionEnd - min), regionEnd)
-    else onLoopRegion(regionStart, Math.max(t, regionStart + min))
+    else if (drag === 'end') onLoopRegion(regionStart, Math.max(t, regionStart + min))
+    else {
+      const s = slices[drag.slice]
+      if (!s) return
+      if (drag.edge === 'start') props.onSliceSpan?.(drag.slice, Math.min(t, s.end - min), s.end)
+      else props.onSliceSpan?.(drag.slice, s.start, Math.max(t, s.start + min))
+    }
   }
 
   const endDrag = (e: React.PointerEvent) => {

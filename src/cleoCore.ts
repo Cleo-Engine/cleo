@@ -120,10 +120,10 @@ export { Mixer } from "./audio/buses";
 export {
     BUS_IDS, EFFECT_KINDS, DISTANCE_MODELS, DEFAULT_SOUND_SETTINGS, DEFAULT_SPATIAL_SETTINGS,
     defaultEffect, normalizeEffect, normalizeEffects, clampSettings, parseSoundSettings,
-    parseSpatialSettings, rackShapeOf, attenuationAt,
+    parseSpatialSettings, rackShapeOf, attenuationAt, normalizeSlices, sliceNamed,
 } from "./audio/soundSettings";
 export type {
-    BusId, SoundEffect, EffectKind, SoundSettings, SpatialSettings, DistanceModel, FilterKind, Oversample,
+    BusId, SoundEffect, EffectKind, SoundSettings, SpatialSettings, DistanceModel, FilterKind, Oversample, SoundSlice,
 } from "./audio/soundSettings";
 export { SpriteNode } from "./core/scene/nodes/spriteNode";
 export { AnimatedSpriteNode } from "./core/scene/nodes/animatedSpriteNode";
@@ -486,7 +486,7 @@ export { logScriptError } from "./core/scripting/scriptErrors";
 export {
     SOUNDS_GROUP, ownedSoundsGroup,
     Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask,
-    ClipName, SoundName, SocketName, TemplateName, NodeName, TriggerName, SpriteClipName, ActionName, SceneName, LayerName, ParamName,
+    ClipName, SoundName, SocketName, TemplateName, NodeName, TriggerName, SpriteClipName, ActionName, SceneName, LayerName, ParamName, SliceName,
 } from "./core/scripting/fieldTypes";
 export type { ProjectTriggers, ProjectActions } from "./core/scripting/fieldTypes";
 export {

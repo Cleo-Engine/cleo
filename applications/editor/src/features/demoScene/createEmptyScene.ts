@@ -27,6 +27,20 @@ export function ensureEditorCamera(scene: Scene): void {
   scene.setActiveCamera(cam);
 }
 
+/**
+ * The camera the editor's navigation drives in `scene`: the pinned one when it is the scene's own editor camera,
+ * else the first editor camera by name, else whichever camera is active.
+ *
+ * The pin comes first because a scene can hold more than one `__editor__Camera` (a preview built in two steps used
+ * to add a second one and view through it), and driving one the viewport does not look through moves nothing. A
+ * split viewport's pane cameras have names of their own (paneCameras.ts), so a pinned pane camera is not taken.
+ */
+export function editorViewCamera(scene: Scene): CameraNode | undefined {
+  const pinned = scene.activeCamera;
+  if (pinned?.name === '__editor__Camera') return pinned;
+  return scene.getNodesByName('__editor__Camera').find((n): n is CameraNode => n instanceof CameraNode) ?? pinned;
+}
+
 /** A blank starting scene: just an editor camera and a single directional light so content is lit. */
 export function createEmptyScene(scene: Scene): void {
   ensureEditorCamera(scene);

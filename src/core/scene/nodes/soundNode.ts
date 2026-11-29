@@ -46,9 +46,19 @@ export const MAX_VOICES = 32;
 /** A stolen voice's ramp to silence: long enough not to click, too short to be heard as a fade. */
 const STEAL_RAMP = 0.03;
 
+/** A Sound node's `slice` that plays a different slice of its sample each time, never the one before. */
+export const RANDOM_SLICE = '*';
+
 export interface SoundPlayOptions {
-    /** Seconds into the sample to start at. */
+    /** Seconds into the sample to start at (into the slice, for a slice). */
     offset?: number;
+    /**
+     * This play's slice of the sample, instead of the node's own `slice`: a name, `'*'` for a random one, `''` the
+     * whole sample.
+     */
+    slice?: string;
+    /** 0..1, this play's own volume on top of the node's (a footstep as loud as the gait). The other voices keep theirs. */
+    volume?: number;
     /** Stop every voice first, and ignore the retrigger guard: this play is the only one (a timeline's sound). */
     restart?: boolean;
     /** False: this play takes no random pitch or volume. */
@@ -84,6 +94,11 @@ export interface SoundNodeOptions {
     volumeVariation?: number;
     /** Seconds, 0..5: a play this soon after the last one is ignored. */
     retrigger?: number;
+    /**
+     * Which slice of the sample it plays (the sample's named portions, see SoundSlice): `''` the whole sample, a slice's
+     * name, or `'*'` a different one each play, never the one before.
+     */
+    slice?: string;
 }
 
 /** One sounding play: howler's voice id and what this play was given. */
@@ -109,6 +124,9 @@ export class SoundNode extends Node {
     private _pitchVariation: number;
     private _volumeVariation: number;
     private _retrigger: number;
+    private _slice: string;
+    /** The slice the last random play took, so the next is another. */
+    private _lastSlice: string | null = null;
 
     /** The voices this node has sounding, oldest first. Ended ones are dropped as they are found. */
     private _live: Voice[] = [];
@@ -137,6 +155,7 @@ export class SoundNode extends Node {
         this._pitchVariation = readPitchVariation(options.pitchVariation);
         this._volumeVariation = clamp01(finiteOr(options.volumeVariation, 0));
         this._retrigger = readRetrigger(options.retrigger);
+        this._slice = typeof options.slice === 'string' ? options.slice : '';
     }
 
     // -----------------------------------------------------------------------------------------------
@@ -182,14 +201,16 @@ export class SoundNode extends Node {
             }
         }
 
-        const id = sound.play();
+        const slice = this._pickSlice(sound, options.slice ?? this._slice);
+        const id = sound.play(slice ?? undefined);
         if (id === null) return;
         this._lastPlay = now;
         const vary = options.vary !== false;
         const p = this.worldPosition;
+        const own = typeof options.volume === 'number' && Number.isFinite(options.volume) ? clamp01(options.volume) : 1;
         const voice: Voice = {
             id,
-            gain: vary && this._volumeVariation > 0 ? 1 - Math.random() * this._volumeVariation : 1,
+            gain: own * (vary && this._volumeVariation > 0 ? 1 - Math.random() * this._volumeVariation : 1),
             rate: vary && this._pitchVariation > 0 ? Math.pow(2, (Math.random() * 2 - 1) * this._pitchVariation / 12) : 1,
             position: this._mode === 'spatial' && this._stayPut ? [p[0], p[1], p[2]] : null,
         };
@@ -198,8 +219,11 @@ export class SoundNode extends Node {
         if (this._loopMode !== 'inherit') sound.setVoiceLoop(id, this._loopMode === 'on');
         sound.setVoiceVolume(id, this._voiceVolume(sound, voice));
         if (this._rate * voice.rate !== 1) sound.setVoiceRate(id, this._rate * voice.rate);
+        const cut = slice ? sound.slices.find(c => c.name === slice) : undefined;
         // Part-way in: a cinematic's sound joined at the moment its timeline is at.
-        if (typeof options.offset === 'number' && options.offset > 0) sound.seekVoice(id, options.offset);
+        if (typeof options.offset === 'number' && options.offset > 0) sound.seekVoice(id, (cut?.start ?? 0) + options.offset);
+        // A slice ends where the recording goes on: faded out just before, so the cut does not click.
+        if (cut && this._loopMode !== 'on') sound.fadeSliceEnd(id, cut.name, this._rate * voice.rate);
 
         if (this._mode === 'spatial') {
             sound.setVoiceSpatial(id, this._spatial);
@@ -401,6 +425,21 @@ export class SoundNode extends Node {
     }
 
     /** The distance falloff. Read-only reference; assign the whole object or use the setters below. */
+    /** Which slice of the sample it plays: `''` all of it, a slice's name, or `'*'` (RANDOM_SLICE) a different one each play. */
+    public get slice(): string { return this._slice; }
+    public set slice(value: string) {
+        const next = typeof value === 'string' ? value : '';
+        if (next === this._slice) return;
+        this._slice = next;
+        this._lastSlice = null;
+        this._notifyChange('component', 'slice');
+    }
+
+    /** The slices of the sample it plays (empty before the sample is loaded, or for one without slices). */
+    public get slices(): readonly string[] {
+        return this._sample()?.slices.map(s => s.name) ?? [];
+    }
+
     public get spatial(): SpatialSettings { return this._spatial; }
     public set spatial(value: SpatialSettings) {
         this._spatial = parseSpatialSettings(value);
@@ -450,6 +489,7 @@ export class SoundNode extends Node {
                 ...(this._pitchVariation > 0 ? { pitchVariation: this._pitchVariation } : {}),
                 ...(this._volumeVariation > 0 ? { volumeVariation: this._volumeVariation } : {}),
                 ...(this._retrigger > 0 ? { retrigger: this._retrigger } : {}),
+                ...(this._slice ? { slice: this._slice } : {}),
             },
         };
     }
@@ -477,6 +517,21 @@ export class SoundNode extends Node {
 
     private _sample(): Sound | undefined {
         return this._sampleId ? AudioManager.Instance.getSound(this._sampleId) : undefined;
+    }
+
+    /**
+     * The slice a play takes: `want` by name, a random one for `'*'` (not the last one taken, when there is a choice),
+     * or null for the whole sample (`''`, or a name the sample has no slice of).
+     */
+    private _pickSlice(sound: Sound, want: string): string | null {
+        if (!want) return null;
+        const names = sound.slices.map(s => s.name);
+        if (want !== RANDOM_SLICE) return names.includes(want) ? want : null;
+        if (!names.length) return null;
+        const pool = names.length > 1 && this._lastSlice ? names.filter(n => n !== this._lastSlice) : names;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        this._lastSlice = pick;
+        return pick;
     }
 
     private _newest(): Voice | undefined {

@@ -113,7 +113,7 @@ export default function WorkspaceBar() {
           {clips.map(a => (
             <MenuItem key={a.id} active={!!openMember(t => t.kind === 'animation' && t.animationId === a.id)}
               hint={`${a.clips.length} clip${a.clips.length === 1 ? '' : 's'}`}
-              onClick={() => { close(); focusOr(t => t.kind === 'animation' && t.animationId === a.id, () => enterClipEditor(a.id)); }}>
+              onClick={() => { close(); focusOr(t => t.kind === 'animation' && t.animationId === a.id, () => enterClipEditor(a.id, undefined, rig.id)); }}>
               {a.name}
             </MenuItem>
           ))}

@@ -18,7 +18,16 @@ export type Peaks = {
   duration: number
   sampleRate: number
   channels: number
+  /**
+   * Loudness over time: the RMS of every channel together in windows of `rmsWindow` seconds. What finding the slices
+   * in a recording reads (sliceDetect.ts): min/max buckets are too coarse for where a step begins.
+   */
+  rms: Float32Array
+  rmsWindow: number
 }
+
+/** The window the RMS envelope is taken over, in seconds. */
+export const RMS_WINDOW = 0.005
 
 /**
  * The resolution peaks are computed at.
@@ -100,10 +109,23 @@ export function reducePeaks(buffer: AudioBuffer, buckets: number = BUCKETS): Pea
     max[i] = hi
   }
 
+  // The RMS envelope, every channel together.
+  const step = Math.max(1, Math.round(RMS_WINDOW * buffer.sampleRate))
+  const windows = Math.max(1, Math.ceil(buffer.length / step))
+  const rms = new Float32Array(windows)
+  for (let w = 0; w < windows; w++) {
+    const a = w * step
+    const b = Math.min(buffer.length, a + step)
+    let sum = 0
+    for (const data of channels) for (let j = a; j < b; j++) sum += data[j] * data[j]
+    rms[w] = Math.sqrt(sum / Math.max(1, (b - a) * channels.length))
+  }
+
   return {
     min, max, buckets: count,
     duration: buffer.duration,
     sampleRate: buffer.sampleRate,
     channels: buffer.numberOfChannels,
+    rms, rmsWindow: step / buffer.sampleRate,
   }
 }

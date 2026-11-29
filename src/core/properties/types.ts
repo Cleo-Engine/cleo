@@ -13,10 +13,10 @@
 /** What a NAME field names: the inspector lists the names of that kind the node can reach. */
 export type NameKind =
     | 'clip' | 'sound' | 'socket' | 'template' | 'node' | 'trigger' | 'spriteClip'
-    | 'action' | 'scene' | 'layer' | 'param';
+    | 'action' | 'scene' | 'layer' | 'param' | 'slice';
 
 export const NAME_KINDS: readonly NameKind[] = [
-    'clip', 'sound', 'socket', 'template', 'node', 'trigger', 'spriteClip', 'action', 'scene', 'layer', 'param',
+    'clip', 'sound', 'socket', 'template', 'node', 'trigger', 'spriteClip', 'action', 'scene', 'layer', 'param', 'slice',
 ];
 
 /**
@@ -136,7 +136,7 @@ const NAMED: Record<string, PropertyType> = {
     nodename: { kind: 'name', name: 'node' }, triggername: { kind: 'name', name: 'trigger' },
     spriteclipname: { kind: 'name', name: 'spriteClip' }, actionname: { kind: 'name', name: 'action' },
     scenename: { kind: 'name', name: 'scene' }, layername: { kind: 'name', name: 'layer' },
-    paramname: { kind: 'name', name: 'param' },
+    paramname: { kind: 'name', name: 'param' }, slicename: { kind: 'name', name: 'slice' },
     collisionlayer: { kind: 'layers' }, collisionmask: { kind: 'layers', mask: true },
     material: { kind: 'asset', asset: 'material' }, texture: { kind: 'asset', asset: 'texture' },
     sound: { kind: 'asset', asset: 'sound' }, tileset: { kind: 'asset', asset: 'tileset' },
@@ -222,7 +222,7 @@ export function typeFromAnnotation(annotation: string, def?: unknown, ctx?: Anno
 const NAME_LABEL: Record<NameKind, string> = {
     clip: 'ClipName', sound: 'SoundName', socket: 'SocketName', template: 'TemplateName', node: 'NodeName',
     trigger: 'TriggerName', spriteClip: 'SpriteClipName', action: 'ActionName', scene: 'SceneName',
-    layer: 'LayerName', param: 'ParamName',
+    layer: 'LayerName', param: 'ParamName', slice: 'SliceName',
 };
 const ASSET_LABEL: Record<AssetFieldKind, string> = { material: 'Material', texture: 'Texture', sound: 'Sound', tileset: 'Tileset' };
 
