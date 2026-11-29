@@ -11,7 +11,7 @@ export type NodeType = 'node' | 'model' | 'light' | 'lightProbe' | 'skybox' | 'c
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume'
   | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'area2D'
-  | 'collider' | 'trigger' | 'vehicle' | 'wheel'
+  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput';
 
@@ -40,7 +40,7 @@ export function isCamera2D(node: unknown): node is Camera2DNode {
   return (node as { nodeType?: unknown } | null | undefined)?.nodeType === 'camera2D';
 }
 
-/** A vehicle (feature `vehicles`): a controller may possess one. */
+/** A vehicle (feature `vehicles`): a controller may control one. */
 export function isVehicle(node: unknown): node is VehicleNode {
   return (node as { nodeType?: unknown } | null | undefined)?.nodeType === 'vehicle';
 }

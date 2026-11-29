@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CleoEngine, Logger, TextureManager, AudioManager, isDerivedTextureId } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
@@ -64,6 +64,13 @@ export function useVfs(): VfsContextValue {
   if (!ctx) throw new Error('useVfs must be used within a VfsProvider')
   return ctx
 }
+
+// The latest committed context, for code that runs outside React and cannot call a hook: the agent bridge's
+// asset_files and asset_list, which act on the explorer as its own handlers do.
+let committed: VfsContextValue | null = null
+
+/** The explorer's index, its setter and its libraries as last rendered; null before the provider mounts. */
+export function committedVfs(): VfsContextValue | null { return committed }
 
 export function VfsProvider({ children }: { children: React.ReactNode }) {
   const engine = useCleoEngine()
@@ -389,6 +396,8 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const value: VfsContextValue = {
     vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, depsRef, ready,
   }
+  useLayoutEffect(() => { committed = value })
+  useLayoutEffect(() => () => { if (committed?.setVfs === setVfs) committed = null }, [setVfs])
 
   return <VfsContext.Provider value={value}>{children}</VfsContext.Provider>
 }

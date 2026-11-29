@@ -15,7 +15,7 @@ import {
  * Fuzzy variables and the rules over them.
  *
  * The thing this editor mostly exists to make visible is the INPUT CONVENTION: a variable is fed by
- * NAME from the vocabulary that already exists — a sense, then a motion builtin on the pawn, then a
+ * NAME from the vocabulary that already exists — a sense, then a motion builtin on the character, then a
  * numeric blackboard entry. There is no mapping to author, which is a real simplification and a total
  * mystery unless something says so. So variables that match a known name are marked as inputs, and
  * ones that do not are flagged rather than silently reading the bottom of their range forever.

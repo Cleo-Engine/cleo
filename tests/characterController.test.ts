@@ -15,8 +15,8 @@ import '../src/cleo';   // registers the 'cleo' module a script's `import ... fr
 
 // The two node classes are deliberately thin — every decision lives in the pure `stepLocomotion`, which
 // `tests/locomotion.test.ts` covers. What is left here is the plumbing, and it is the plumbing that fails
-// in ways nothing reports: a possession that survives a duplicate and points at the ORIGINAL character,
-// a controller that runs after its pawn and writes intent a frame late, or an animator binding broken by
+// in ways nothing reports: a control that survives a duplicate and points at the ORIGINAL character,
+// a controller that runs after its character and writes intent a frame late, or an animator binding broken by
 // turning a field into a getter.
 
 let warnings: string[] = [];
@@ -33,13 +33,13 @@ beforeEach(async () => {
 afterEach(() => restore?.());
 
 /** A started scene holding a controller and the character it drives. */
-function possessedPair() {
+function controlledPair() {
     const scene = new Scene();
-    const character = new CharacterNode('pawn');
+    const character = new CharacterNode('character');
     const controller = new ControllerNode('brain');
     scene.addNode(character);
     scene.addNode(controller);
-    controller.possess(character);
+    controller.control(character);
     scene.start();
     return { scene, character, controller };
 }
@@ -50,25 +50,25 @@ describe('the animator binding', () => {
         // prototype getter fails. Turning any of these into an accessor — which the house class style
         // otherwise pushes toward — silently breaks the animation of every scene that binds to it, with
         // no error anywhere. This assertion is the only thing standing between that and a shipped build.
-        const character = new CharacterNode('pawn');
+        const character = new CharacterNode('character');
         for (const name of ['moveDir', 'isJumping', 'turnRequest'])
             expect(Object.prototype.hasOwnProperty.call(character, name), name).toBe(true);
     });
 
     it('starts them at the values an idle character should report', () => {
-        const character = new CharacterNode('pawn');
+        const character = new CharacterNode('character');
         expect(character.moveDir).toBe(0);
         expect(character.isJumping).toBe(false);
         expect(character.turnRequest).toBe(0);
     });
 });
 
-describe('an unpossessed character', () => {
+describe('an uncontrolled character', () => {
     it('is inert — it never touches its own velocity', () => {
         // What makes introducing this node type safe: a Character dropped into an existing scene with
         // nothing driving it behaves exactly like the plain Node it replaced.
         const scene = new Scene();
-        const character = new CharacterNode('pawn');
+        const character = new CharacterNode('character');
         scene.addNode(character);
         scene.start();
         expect(() => scene.update(1 / 60, 0, false)).not.toThrow();
@@ -78,8 +78,8 @@ describe('an unpossessed character', () => {
 
     it('warns once about a missing body only when something actually drives it', () => {
         const scene = new Scene();
-        const character = new CharacterNode('pawn');
-        character.driveWhenUnpossessed = true;
+        const character = new CharacterNode('character');
+        character.driveWithoutController = true;
         scene.addNode(character);
         scene.start();
         scene.update(1 / 60, 0, false);
@@ -88,39 +88,39 @@ describe('an unpossessed character', () => {
     });
 });
 
-describe('possession', () => {
-    it('stores the id and the handle, and back-points the pawn', () => {
-        const { character, controller } = possessedPair();
-        expect(controller.possessedId).toBe(character.id);
-        expect(controller.possessed).toBe(character);
+describe('control', () => {
+    it('stores the id and the handle, and back-points the character', () => {
+        const { character, controller } = controlledPair();
+        expect(controller.controlledId).toBe(character.id);
+        expect(controller.controlled).toBe(character);
         expect(character.controller).toBe(controller);
         expect(character.isControlled).toBe(true);
     });
 
     it('releases cleanly', () => {
-        const { character, controller } = possessedPair();
+        const { character, controller } = controlledPair();
         controller.release();
-        expect(controller.possessed).toBeNull();
-        expect(controller.possessedId).toBeNull();
+        expect(controller.controlled).toBeNull();
+        expect(controller.controlledId).toBeNull();
         expect(character.controller).toBeNull();
     });
 
     it('invalidates the cached handle when the id is assigned directly', () => {
-        const { scene, character, controller } = possessedPair();
+        const { scene, character, controller } = controlledPair();
         const other = new CharacterNode('other');
         scene.addNode(other);
-        controller.possessedId = other.id;
-        expect(controller.possessed).toBe(other);
+        controller.controlledId = other.id;
+        expect(controller.controlled).toBe(other);
         expect(character.controller).toBeNull();
     });
 
     it('resolves a dangling id to null and warns once, naming it', () => {
-        const { scene, controller } = possessedPair();
-        controller.possessedId = 'no-such-node';
+        const { scene, controller } = controlledPair();
+        controller.controlledId = 'no-such-node';
         scene.start();
         scene.update(1 / 60, 0, false);
         scene.update(1 / 60, 0, false);
-        expect(controller.possessed).toBeNull();
+        expect(controller.controlled).toBeNull();
         const complaints = warnings.filter(w => w.includes('no-such-node'));
         expect(complaints).toHaveLength(1);
     });
@@ -129,59 +129,59 @@ describe('possession', () => {
         // A stale id pointing at some other node type resolves to null rather than to something that
         // cannot be driven — a controller quietly steering a light is harder to diagnose than one doing
         // nothing at all.
-        const { scene, controller } = possessedPair();
-        const light = new Node('not-a-pawn');
+        const { scene, controller } = controlledPair();
+        const light = new Node('not-a-character');
         scene.addNode(light);
-        controller.possessedId = light.id;
-        expect(controller.possessed).toBeNull();
+        controller.controlledId = light.id;
+        expect(controller.controlled).toBeNull();
     });
 
     it('lets a second controller take over, warning and naming both', () => {
-        // Last-possess-wins is Unreal's rule, and it is what makes "the player takes over this NPC" one
+        // Last-control-wins is Unreal's rule, and it is what makes "the player takes over this NPC" one
         // call rather than a handshake with the AI controller.
-        const { scene, character, controller } = possessedPair();
+        const { scene, character, controller } = controlledPair();
         const player = new ControllerNode('player');
         scene.addNode(player);
-        player.possess(character);
+        player.control(character);
 
         expect(character.controller).toBe(player);
-        expect(player.possessed).toBe(character);
+        expect(player.controlled).toBe(character);
         const stolen = warnings.filter(w => w.includes('took') && w.includes('brain'));
         expect(stolen).toHaveLength(1);
-        // The loser keeps its id, so re-possessing is a single call away.
-        expect(controller.possessedId).toBe(character.id);
+        // The loser keeps its id, so taking control of is a single call away.
+        expect(controller.controlledId).toBe(character.id);
     });
 
     it('drops the back-pointer when the controller despawns', () => {
-        // Without this the pawn keeps pointing at a controller that no longer runs, and its
-        // `driveWhenUnpossessed` gate never re-opens — the character freezes with nothing to explain it.
-        const { character, controller } = possessedPair();
+        // Without this the character keeps pointing at a controller that no longer runs, and its
+        // `driveWithoutController` gate never re-opens — the character freezes with nothing to explain it.
+        const { character, controller } = controlledPair();
         controller.despawn();
         expect(character.controller).toBeNull();
     });
 
-    it('does not clear the back-pointer of a pawn it no longer owns', () => {
-        const { scene, character, controller } = possessedPair();
+    it('does not clear the back-pointer of a character it no longer owns', () => {
+        const { scene, character, controller } = controlledPair();
         const player = new ControllerNode('player');
         scene.addNode(player);
-        player.possess(character);
+        player.control(character);
         controller.release();
         expect(character.controller).toBe(player);
     });
 });
 
-describe('possession survives duplication', () => {
-    it('lists possessedId and aimSourceId in NODE_REF_KEYS', () => {
+describe('control survives duplication', () => {
+    it('lists controlledId and aimSourceId in NODE_REF_KEYS', () => {
         // Without this, duplicating a controller+character pair leaves the COPY driving the ORIGINAL
         // character — which looks correct until a second one is spawned and every NPC moves as one body.
         const source = readFileSync(join(__dirname, '..', 'src', 'core', 'scene', 'nodeJson.ts'), 'utf-8');
         const keys = source.match(/const NODE_REF_KEYS = \[([^\]]*)\]/)?.[1] ?? '';
-        expect(keys).toContain("'possessedId'");
+        expect(keys).toContain("'controlledId'");
         expect(keys).toContain("'aimSourceId'");
     });
 
     it('repoints a duplicated pair at its own character', async () => {
-        const { scene, character, controller } = possessedPair();
+        const { scene, character, controller } = controlledPair();
         const actor = new Node('actor');
         scene.addNode(actor);
         character.parent?.removeChild?.(character);
@@ -197,21 +197,21 @@ describe('possession survives duplication', () => {
 
         const copiedController = [...scene.controllers].find(c => c !== controller)!;
         expect(copiedController).toBeDefined();
-        expect(copiedController.possessedId).not.toBe(character.id);
-        expect(copiedController.possessed).not.toBe(character);
-        expect(copiedController.possessed).toBeInstanceOf(CharacterNode);
+        expect(copiedController.controlledId).not.toBe(character.id);
+        expect(copiedController.controlled).not.toBe(character);
+        expect(copiedController.controlled).toBeInstanceOf(CharacterNode);
     });
 });
 
 describe('serialization', () => {
     it('round-trips every tuning field', async () => {
         const scene = new Scene();
-        const character = new CharacterNode('pawn');
+        const character = new CharacterNode('character');
         Object.assign(character, {
             walkSpeed: 2.5, runSpeed: 7, jumpSpeed: 6, turnSpeed: 300, turnThreshold: 75,
             turnReleaseAngle: 5, turnSettleSeconds: 0.2, directionSmoothing: 0.2, acceleration: 30, airControl: 0.4,
             coyoteSeconds: 0.2, jumpBufferSeconds: 0.25, jumpLockoutSeconds: 0.1,
-            facingMode: 'velocity', driveWhenUnpossessed: true,
+            facingMode: 'velocity', driveWithoutController: true,
         });
         scene.addNode(character);
 
@@ -267,7 +267,7 @@ describe('serialization', () => {
     it('never serializes the runtime intent', async () => {
         // It is this frame's wish, not authored state. A serialized one would restore a character
         // mid-stride on load.
-        const { character, controller } = possessedPair();
+        const { character, controller } = controlledPair();
         character.drive().sprint = true;
         expect(Object.keys(await character.serialize())).not.toContain('intent');
         expect(Object.keys(await controller.serialize())).not.toContain('intent');
@@ -286,14 +286,14 @@ describe('the control pass ordering', () => {
     }
 
     it('runs every controller BEFORE the node loop, whatever the authoring order', () => {
-        // The guarantee that regresses silently: in `onUpdate` a controller authored after its pawn
+        // The guarantee that regresses silently: in `onUpdate` a controller authored after its character
         // writes intent one frame late, and the character trails the camera by a frame forever.
         const scene = new Scene();
         const order: string[] = [];
 
-        class Pawn extends CharacterNode {
+        class AnyCharacter extends CharacterNode {
             public update(delta: number, time: number): void {
-                order.push('pawn.update');
+                order.push('character.update');
                 super.update(delta, time);
             }
         }
@@ -304,16 +304,16 @@ describe('the control pass ordering', () => {
             }
         }
 
-        const pawn = new Pawn('pawn');
+        const controlled = new AnyCharacter('character');
         const brain = new Brain('brain');
-        // Pawn FIRST, so a breadth-first node loop would reach it before the controller.
-        scene.addNode(pawn);
+        // Character FIRST, so a breadth-first node loop would reach it before the controller.
+        scene.addNode(controlled);
         scene.addNode(brain);
-        brain.possess(pawn);
+        brain.control(controlled);
         scene.start();
         scene.update(1 / 60, 0, false);
 
-        expect(order.indexOf('brain.think')).toBeLessThan(order.indexOf('pawn.update'));
+        expect(order.indexOf('brain.think')).toBeLessThan(order.indexOf('character.update'));
     });
 
     it('does not run while paused', () => {
@@ -338,8 +338,8 @@ describe('the control pass ordering', () => {
         expect(after.thoughtAt).toHaveLength(1);
     });
 
-    it('delivers the controller\'s intent to the pawn within the same frame', () => {
-        const { scene, character, controller } = possessedPair();
+    it('delivers the controller\'s intent to the character within the same frame', () => {
+        const { scene, character, controller } = controlledPair();
         controller.controlSource = 'none';
         // A script-shaped driver: patch the intent in onThink, which runs last in the control pass.
         (controller as ControllerNode).onThink = () => {
@@ -365,7 +365,7 @@ describe('onThink', () => {
     });
 
     it('is bound by the class-script path and runs in the control pass', () => {
-        const { scene, controller } = possessedPair();
+        const { scene, controller } = controlledPair();
         controller.controlSource = 'none';
         attachScriptFactory(controller, compileScript(`
             import { ControllerNode } from 'cleo'
@@ -378,26 +378,26 @@ describe('onThink', () => {
     });
 
     it('does not escape the frame when it throws', () => {
-        const { scene, controller } = possessedPair();
+        const { scene, controller } = controlledPair();
         controller.onThink = () => { throw new Error('bad brain'); };
         expect(() => scene.update(1 / 60, 0, false)).not.toThrow();
     });
 });
 
 describe('intent publication', () => {
-    it('copies rather than aliasing, so the pawn owns its own record', () => {
-        // Two controllers briefly naming one pawn would otherwise share an object, and the pawn's jump
+    it('copies rather than aliasing, so the character owns its own record', () => {
+        // Two controllers briefly naming one character would otherwise share an object, and the character's jump
         // consumption would reach back into a controller's state.
-        const { scene, character, controller } = possessedPair();
+        const { scene, character, controller } = controlledPair();
         controller.controlSource = 'none';
         scene.update(1 / 60, 0, false);
         expect(character.intent).not.toBe(controller['_intent']);
     });
 
-    it('hands a raised request to the pawn and does not re-raise it every frame', () => {
-        // The pawn owns the countdown. Copying the controller's zero over it each frame would cancel a
+    it('hands a raised request to the character and does not re-raise it every frame', () => {
+        // The character owns the countdown. Copying the controller's zero over it each frame would cancel a
         // buffered jump before it could ever fire.
-        const { scene, character, controller } = possessedPair();
+        const { scene, character, controller } = controlledPair();
         controller.controlSource = 'none';
         controller.onThink = () => { /* nothing */ };
         character.drive().requests.jump = 0.15;
@@ -406,11 +406,11 @@ describe('intent publication', () => {
     });
 });
 
-// A controller can live INSIDE the pawn it drives, which is how a self-contained actor template is built
+// A controller can live INSIDE the character it drives, which is how a self-contained actor template is built
 // — one node you can hand to `Scene.instantiate` and get a working character out of. Nothing about the
 // control pass cares where a controller sits, but two things quietly do, and neither had a test.
 
-describe('a controller parented under its own pawn', () => {
+describe('a controller parented under its own character', () => {
     /** The template shape: a character whose children are a camera rig and then its own driver. */
     function actor(controllerLast = true) {
         const scene = new Scene();
@@ -420,14 +420,14 @@ describe('a controller parented under its own pawn', () => {
         scene.addNode(character);
         if (controllerLast) { character.addChild(rig); character.addChild(controller); }
         else { character.addChild(controller); character.addChild(rig); }
-        controller.possess(character);
-        controller.aimSource = 'possessed';
+        controller.control(character);
+        controller.aimSource = 'controlled';
         scene.start();
         return { scene, character, rig, controller };
     }
 
-    it('still finds the camera rig under the pawn', () => {
-        // `_findRig` walks the pawn's children, which now includes the controller itself. This is the
+    it('still finds the camera rig under the character', () => {
+        // `_findRig` walks the character's children, which now includes the controller itself. This is the
         // path that makes movement camera-relative; lose the rig and the character walks off in one
         // fixed world direction, warning once and then looking merely wrong.
         const { rig, controller } = actor();
@@ -441,15 +441,15 @@ describe('a controller parented under its own pawn', () => {
         expect(controller.aimRig).toBe(rig);
     });
 
-    it('drives the pawn it is a child of', () => {
+    it('drives the character it is a child of', () => {
         const { scene, character, controller } = actor();
-        expect(controller.possessed).toBe(character);
+        expect(controller.controlled).toBe(character);
         controller.controlSource = 'none';
         scene.update(1 / 60, 0, false);
         expect(character.isControlled).toBe(true);
     });
 
-    it('aims the pawn where the rig looks, its pitch included, the same frame', () => {
+    it('aims the character where the rig looks, its pitch included, the same frame', () => {
         // The intent's aimPitch was never written, so a look-at could turn a character's head round but never
         // up or down. And the yaw was read before the rig was steered, a frame late.
         const { scene, character, rig } = actor();
@@ -466,9 +466,9 @@ describe('a controller parented under its own pawn', () => {
     });
 
     it('still reports its controller after a respawn', () => {
-        // Despawning the pawn despawns the controller with it, which detaches. The possession cache used
-        // to survive that, so the fast path in `_resolvePossessed` skipped re-establishing the
-        // back-pointer and the pawn read `controller === null` forever — while being driven normally, so
+        // Despawning the character despawns the controller with it, which detaches. The control cache used
+        // to survive that, so the fast path in `_resolveControlled` skipped re-establishing the
+        // back-pointer and the character read `controller === null` forever — while being driven normally, so
         // nothing looked wrong until a script asked.
         const { character, controller } = actor();
         expect(character.controller).toBe(controller);
@@ -476,7 +476,7 @@ describe('a controller parented under its own pawn', () => {
         character.despawn();
         character.spawn({ subtree: true });
 
-        expect(controller.possessed).toBe(character);
+        expect(controller.controlled).toBe(character);
         expect(character.controller).toBe(controller);
         expect(character.isControlled).toBe(true);
     });
@@ -486,6 +486,6 @@ describe('a controller parented under its own pawn', () => {
         character.remove();
         // Gradual during play (Node.remove): the actor dissolves first, then goes.
         for (let t = 0; t <= scene.despawnFadeSeconds + 0.1; t += 1 / 60) scene.update(1 / 60, 0, false);
-        expect(controller.possessed).toBeNull();
+        expect(controller.controlled).toBeNull();
     });
 });

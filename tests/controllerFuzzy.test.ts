@@ -9,7 +9,7 @@ import { parseBehaviorMachine } from '../src/core/control/behavior';
 
 // Fuzzy output reaching a behaviour machine, end to end. The wiring worth pinning is the INPUT
 // CONVENTION: a fuzzy variable is fed by NAME from the vocabulary that already exists -- a sense
-// first, then a motion builtin on the pawn, then a numeric blackboard entry. There is no mapping
+// first, then a motion builtin on the character, then a numeric blackboard entry. There is no mapping
 // table to author, which means there is no mapping table to get out of step with the variable names.
 
 let authoring = false;
@@ -42,7 +42,7 @@ function world() {
     scene.addNode(guard);
     scene.addNode(quarry);
     scene.addNode(brain);
-    brain.possess(guard);
+    brain.control(guard);
     brain.controlSource = 'ai';
     brain.autoAcquire = false;
     brain.fuzzy = MODEL;

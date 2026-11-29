@@ -16,6 +16,9 @@ import { UITextNode } from '@engine/core/scene/nodes/ui/uiContent';
 import { UIButtonNode, UIProgressBarNode } from '@engine/core/scene/nodes/ui/uiWidgets';
 import { LAYER } from '@/Core/Scripts/SoulsHitbox';
 
+/** A controller JSON's controlled node: `controlledId`, or `possessedId` in files saved before the rename. */
+const controlledIdOf = (j: any): string | null => j?.controlledId ?? j?.possessedId ?? null;
+
 /** Text with its line endings as LF. */
 const lf = (s: string) => s.replace(/\r\n/g, '\n');
 
@@ -389,7 +392,7 @@ describe.skipIf(!present)('the Dungeon example project', () => {
         for (const n of everyNode().filter(n => n.type === 'character')) {
             const kinds = n.children.map((c: any) => c.type);
             expect(kinds[kinds.length - 1], n.name).toBe('controller');
-            expect(n.children.at(-1).possessedId).toBe(n.id);
+            expect(controlledIdOf(n.children.at(-1))).toBe(n.id);
             const rig = kinds.indexOf('cameraRig');
             if (rig >= 0) expect(rig).toBeLessThan(kinds.length - 1);
         }

@@ -45,6 +45,12 @@ export interface SceneRefs {
   particleSystemIds?: string[];
   /** SequenceNode links (`sequenceId`). Added at SCENE_REFS_VERSION 4. */
   sequenceIds?: string[];
+  /**
+   * The templates Player Spawns make (`playerSpawn.templateId`). Added at SCENE_REFS_VERSION 6. Apart from
+   * `templateIds`, which lists PLACED templates: a template only a spawn names is still unplaced, so the shader
+   * warm-up still draws it before the scene opens.
+   */
+  playerSpawnTemplateIds?: string[];
   /** Models scattered as terrain FOLIAGE, kept apart from `modelIds` so the two reasons stay tellable. */
   foliageModelIds?: string[];
   /**

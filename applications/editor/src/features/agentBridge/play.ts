@@ -238,7 +238,7 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
       if (win) throw new Error(`A game is running in its own window (${win.status}): stop it first with play_control {"action":"stop"}.`)
       if (h.engine.isPlayMode) return { text: `Already running (${playState(getHost)}). Use run to keep it going, or stop first to restart.` }
       if (p.input?.length && p.action === 'simulate')
-        throw new Error('input drives the player, and Simulate possesses none (its Gameplay input is off): use play.')
+        throw new Error('input drives the player, and Simulate controls none (its Gameplay input is off): use play.')
       // Checked before the game starts: a bad key or an unknown action costs no run.
       const steps = planInput(p.input ?? [], h.engine.inputMap)
       const cursor = logCursor()
@@ -249,7 +249,7 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
     case 'run': {
       if (!h.engine.isPlayMode) throw new Error(`Nothing is running in the editor (${playState(getHost)}): play or simulate first.`)
       if (p.input?.length && h.engine.isSimulating)
-        throw new Error('input drives the player, and Simulate possesses none (its Gameplay input is off): stop and play.')
+        throw new Error('input drives the player, and Simulate controls none (its Gameplay input is off): stop and play.')
       // A paused game resumes: starting the session it is already in un-pauses it (SET_PLAY_STATE).
       if (h.engine.instance?.isPaused) { if (h.engine.isSimulating) h.engine.startSimulate(); else h.engine.startPlay() }
       const steps = planInput(p.input ?? [], h.engine.inputMap)

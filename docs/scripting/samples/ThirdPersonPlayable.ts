@@ -10,7 +10,7 @@ import { onAction, attribute } from 'cleo/decorators'
  * `tests/locomotion.test.ts`. What used to be 150 lines of movement plus 40 lines of comment explaining
  * its sign conventions is now a node type.
  *
- * The bigger change is WHO drives it. This node no longer reads input at all: a **Controller** possesses
+ * The bigger change is WHO drives it. This node no longer reads input at all: a **Controller** controls
  * it and writes an intent each frame, from the player's actions or from a brain. That is why the same
  * character can be handed to an AI without forking anything.
  *
@@ -20,7 +20,7 @@ import { onAction, attribute } from 'cleo/decorators'
  *   |-- Model         <- animated mesh; no script. Inherits the body's facing.
  *   `-- Camera Pivot  <- ThirdPersonCameraPivot.ts on a Camera Rig node
  *       `-- Camera
- *   Controller        <- a Controller node possessing Playable. Source: Player.
+ *   Controller        <- a Controller node controlling Playable. Source: Player.
  *
  * Required body setup on Playable (Physics panel): capsule collider, friction 0, mass 1,
  * linearDamping 0-0.05, linearConstraints [1, 1, 1], angularConstraints [0, 0, 0]. The angular lock stops

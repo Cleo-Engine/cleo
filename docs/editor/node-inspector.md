@@ -847,17 +847,42 @@ time per cloth each frame; the Performance panel lists it under **Scene** as **c
 
 ### Gameplay
 
-**Character** — the pawn. It turns a control intent into velocity and facing and never asks where
-the intent came from, so the same character walks under a player, an AI or a script; possess it with
+**Character** — the body a controller drives. It turns a control intent into velocity and facing and never asks where
+the intent came from, so the same character walks under a player, an AI or a script; control it with
 a Controller node. Its section tunes movement: speeds, facing, turn-in-place, jump, and the three
 values it publishes to its Animator, shown live while the scene runs. See
 [Characters and controllers](../scripting/characters-and-controllers.md#character-tuning).
 
-**Controller** — the driver that possesses a Character and decides what it does, from player actions
+**Controller** — the driver that controls a Character and decides what it does, from player actions
 or from a brain. See [AI agents](ai-agents.md#the-controller-inspector).
 
 **Nav Mesh** — bake bounds, bake settings and the Bake button. See
 [AI agents](ai-agents.md#navigation-meshes).
+
+#### Player Spawn
+
+Where the player starts. A Player Spawn is an Empty that names a template: when the scene starts (Play, or the
+published game) it makes a copy of that template where it stands, facing its way. Only templates a player can be
+made from are offered: ones holding a Controller with Source **Player** that controls a Character, a Character
+Body 2D or a Vehicle inside the template. Every Player Spawn in a scene spawns, unless its **Spawn on start** is
+off: then it waits until a script wakes it. See
+[Spawning the player](../scripting/characters-and-controllers.md#spawning-the-player).
+
+In the viewport, with the editor icons on, it shows an arrow pointing down at the spot from just over the
+player's head, and a disc on the ground as wide as the player. Both are **green** when the template fits there
+and **red** when it would start inside something solid; grey while there is no template a player can be made
+from (and in a 2D scene). Clicking the column the player would stand in selects the spawn.
+
+What counts as solid is what the physics would collide with when the scene starts: every Collider with
+**Simulate physics** on whose layers collide with the template's (including dynamic ones), plane colliders, and
+the landscape. Triggers, meshes without a collider, and anything that starts dormant do not count. The test is
+made a little smaller and a little higher than the template, so standing on a floor or against a wall is fine.
+Near a cylinder's rim or a convex hull's edge it can call a near miss red.
+
+| Field | |
+|---|---|
+| **Player** | The template the player is made from. A template that is gone, or no longer has a Controller a player drives, is shown as such until another is chosen. |
+| **Status line** | Whether the template fits where the spawn stands, and what it would start inside when it does not. |
 
 #### Sequence
 
@@ -917,7 +942,7 @@ Full detail: [Models and materials](models-and-materials.md#the-material-editor)
 
 ## Node references
 
-Several fields name another node — a camera rig's follow target, a controller's possession, a
+Several fields name another node — a camera rig's follow target, a controller's control, a
 camera's focus target. These use a node picker rather than a text field, and they are remapped when
 a template is instantiated so a copy points at its own parts.
 

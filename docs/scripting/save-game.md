@@ -105,6 +105,10 @@ A node made by `scene.instantiate` comes back only when it is **Saved**: flag th
 (a bloodstain, a dropped item), or set `saved = true` on the copy. A copy that is not Saved is the
 spawning script's business: save what it needs to spawn it again (`/** @save */ bossDefeated`).
 
+The player a [Player Spawn](characters-and-controllers.md#spawning-the-player) makes follows the same rule. With
+the player template's root **Saved**, a load (or a return through `Game.loadScene`) brings the player back where
+it was, and the spawn adopts it instead of making a second; otherwise the spawn makes a fresh one each time.
+
 > Nodes made in code with `new Node(...)` and nodes moved to another parent at runtime are not made
 > again: only authored nodes and Saved template copies are.
 

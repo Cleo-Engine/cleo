@@ -61,7 +61,7 @@ describe('generated starters', () => {
     it('gives a Controller starter built around onThink and drive()', () => {
         const source = defaultScriptClass('Brain', 'controller');
         expect(source).toContain('onThink(delta: number)');
-        expect(source).toContain('this.possessed');
+        expect(source).toContain('this.controlled');
         expect(source).toContain('drive()');
     });
 

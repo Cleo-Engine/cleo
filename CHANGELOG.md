@@ -16,6 +16,21 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 ### Features
 
+- **Player Spawn.** A node for where the player starts: an Empty that names a template whose Controller a player
+  drives, and makes a copy of it there when the scene starts, facing its way. Its card lists only templates a player
+  can be made from. In the viewport it shows an arrow pointing down at the spot and a disc on the ground as wide as
+  the player, green where the template fits and red where it would start inside a collider or the landscape, and the
+  card names what is in the way. Every awake spawn spawns (one with Spawn on start off waits to be woken), the copy
+  takes the view through its camera, a Saved player brought back by a load is adopted rather than doubled, and the
+  copy has the same ids on every machine, so a multiplayer host hands it out like a placed player (and with no
+  Player template set, later players get copies of a spawn's template). Scripts get `player` and `spawnPlayer()`.
+  The Sandbox starts its player from one.
+- **The agent organises the Assets explorer** (cleo-mcp 0.7). `asset_files` moves, renames, makes folders and
+  deletes as the explorer's own actions do, with no `execute_js`, and `asset_list {tree: true}` shows the explorer's
+  folders and paths. A move or new folder is one undo step; a delete is not undoable and refuses an asset still in
+  use unless told. `scene_edit` sets a Player Spawn's template (`assets: {playerTemplate}`), and the scene outline
+  says whether it fits. Moving or renaming a script, in the explorer too, now rewrites the imports of every script
+  that names it, and renaming a template renames its root (a save of its tab no longer reverts the name).
 - **Right-click menus.** One menu for the whole editor, the menu bar's: icons, shortcuts, separators, submenus to any
   depth and the arrow keys; a disabled row says why in its tooltip, and a right-click elsewhere opens the menu of what
   it lands on. The animator graph's node menu, the Sequencer's and Cleo Creator's world graph menu use it too.
@@ -1741,6 +1756,14 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 ### Fixes & refactors
 
+- **Possess is now control** (scripts must change). Unreal's words are gone: a Controller controls a Character, a
+  Character Body 2D or a Vehicle. `controller.possess(node)` is `controller.control(node)`, `possessed` is
+  `controlled`, `possessedId` is `controlledId`, the aim source `'possessed'` is `'controlled'`,
+  `driveWhenUnpossessed` is `driveWithoutController`, the types `Pawn` and `Possessable` are `AnyCharacter` and
+  `Controllable`, and the Sequencer's Possess track is a Control track. The Controller card's section is
+  **Control** and its row **Controlled**. Scenes, templates (variants' diffs too), sequences and old 2D bodies saved
+  under the old names still load and are saved under the new ones; scripts calling the old names need the new
+  ones. Player contract 58.
 - **A placed model keeps its name when its asset changes.** Rebuilt from an edited asset (on save, or on the next
   open), a placed copy came back named after the root of the asset's tree and last among its siblings. The
   Sandbox's viewmodels, placed as `Pistol Viewmodel`, `AK-47 Viewmodel` and `SAPS-12 Viewmodel`, became `Pistol`,

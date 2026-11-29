@@ -284,19 +284,19 @@ export interface SpawnTrack extends TrackBase {
     sections: SpawnSection[];
 }
 
-/** The controller (the track's slot) possesses the pawn in the `pawn` slot over the section. */
-export interface PossessSection extends SectionBase {
-    pawn: string;
+/** The controller (the track's slot) controls the node in the `controlled` slot over the section. */
+export interface ControlSection extends SectionBase {
+    controlled: string;
 }
 
-export interface PossessTrack extends TrackBase {
-    type: 'possess';
+export interface ControlTrack extends TrackBase {
+    type: 'control';
     slot: string;
-    sections: PossessSection[];
+    sections: ControlSection[];
 }
 
 export type SequenceTrack = PathTrack | CameraCutTrack | PropertyTrack | EventTrack | PresetTrack | FoliageTrack
-    | ScriptTrack | AnimationTrack | AudioTrack | SpawnTrack | PossessTrack;
+    | ScriptTrack | AnimationTrack | AudioTrack | SpawnTrack | ControlTrack;
 export type SequenceTrackType = SequenceTrack['type'];
 
 export interface SequenceMarker { t: number; name: string; }

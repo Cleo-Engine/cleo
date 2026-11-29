@@ -36,26 +36,26 @@ async function play(opts: { holdsControl?: boolean; worker?: boolean } = {}) {
         collider: { mass: 0, friction: 0.8, shapes: [{ type: 'box', width: 80, height: 1, depth: 80, offset: [0, -0.5, 0], rotation: [0, 0, 0] }] },
         children: [],
     };
-    const pawn = {
-        type: 'collider', id: 'pawn:collider', name: 'Pawn Collider', position: [0, 0.005, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
+    const controlled = {
+        type: 'collider', id: 'character:collider', name: 'Character Collider', position: [0, 0.005, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
         collider: {
             mass: MASS, friction: 0, restitution: 0, linearDamping: 0, angularDamping: 0, linearConstraints: [1, 1, 1], angularConstraints: [0, 0, 0],
             groundProbeDistance: 0.12, simulationMode: 'always',
             shapes: [{ type: 'capsule', radius: R, height: HEIGHT, numSegments: 16, offset: [0, HEIGHT / 2, 0], rotation: [0, 0, 0] }],
         },
         children: [{
-            type: 'character', id: 'pawn', name: 'Pawn', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
-            walkSpeed: 1.5, runSpeed: 5, acceleration: 10, turnSpeed: 480, facingMode: 'velocity', driveWhenUnpossessed: true,
+            type: 'character', id: 'character', name: 'Character', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
+            walkSpeed: 1.5, runSpeed: 5, acceleration: 10, turnSpeed: 480, facingMode: 'velocity', driveWithoutController: true,
         }],
     };
     const scene = new Scene();
-    scene.parse({ scene: { id: 'root', name: 'root', type: 'node', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [ground, pawn] } }, true);
+    scene.parse({ scene: { id: 'root', name: 'root', type: 'node', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children: [ground, controlled] } }, true);
     const physics = new PhysicsSystem({ gravity: [0, -9.81, 0], backend: 'jolt' } as any);
     physics.initialize();
     physics.scene = scene;
     played.push(physics);
     if (opts.worker) physics.setWorkerMode('on', () => new LoopbackPort());
-    const character = scene.findNode('Pawn') as CharacterNode;
+    const character = scene.findNode('Character') as CharacterNode;
     const model = humanoidModel();
     if (opts.holdsControl === false) (model as any).ragdollConfig = { ...((model as any).ragdollConfig ?? {}), reactions: { holdsControl: false } };
     character.addChild(model);
@@ -178,7 +178,7 @@ describe('an AI steering a reacting body (jolt)', () => {
         const s = await play();
         const brain = new ControllerNode('brain');
         s.scene.addNode(brain);
-        brain.possess(s.character);
+        brain.control(s.character);
         brain.steering.avoidDistance = 2;
         // Its rays from 1 m up (half its eye height), through the hips.
         brain.eyeHeight = 2.1;

@@ -51,7 +51,7 @@ function idsByPath(node: Node, path = '', out = new Map<string, string>()): Map<
 }
 
 /** Live node fields that hold ANOTHER node's id (the engine's NODE_REF_KEYS, as properties). */
-const LIVE_NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'possessedId', 'aimSourceId', 'navMeshId', 'uiTargetId'] as const
+const LIVE_NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'controlledId', 'aimSourceId', 'navMeshId', 'uiTargetId'] as const
 
 /**
  * Point every node-reference field in `scene` that names an id in `map` at its replacement.

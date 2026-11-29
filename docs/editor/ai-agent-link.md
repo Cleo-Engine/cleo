@@ -1,6 +1,6 @@
 # AI agent link (MCP)
 
-*Unreleased, proof of concept: dev builds of the editor only.*
+*Experimental.*
 
 An AI agent such as Claude Code or Claude Desktop can work in the editor alongside you. It can:
 
@@ -9,6 +9,7 @@ An AI agent such as Claude Code or Claude Desktop can work in the editor alongsi
 - write scripts and attach them to nodes
 - make materials: PBR, cel, foliage or unlit, with textures from the project
 - open and create scenes, and open assets in their tabs
+- organise the Assets explorer: move and rename assets and folders, make folders, delete assets
 - take screenshots of the viewport, from up to four angles at once
 - play the game, press its keys, and read back how things moved and what the console said
 
@@ -27,21 +28,73 @@ An **external agent** works too, such as Claude Code in a terminal or VS Code, o
 through the **Cleo MCP server** (`applications/mcp`).
 
 All of them go through the **Cleo agent host**, a small background program that holds the editor's link.
-It carries out each request on the project you have open, and it lets everything share one editor.
+It carries out each request on the project you have open, and it lets everything share one editor. In the web
+editor and the installed desktop app, the agent host runs in the **Cleo Companion**, a small app you install
+once ([The Cleo Companion](#the-cleo-companion)).
 
 The panel stays open in every mode and during Play. Drag its left edge to resize it.
 
 ## Setting it up
 
-1. Install the agent package once: `cd applications/mcp && npm install`.
-2. Start the editor (`npm run editor:dev`) and open a project.
+The Claude panel needs Claude Code installed on the same computer (`claude` on the PATH); see the Claude Code
+setup guide at https://code.claude.com/docs/en/setup. Then:
 
-That is enough: with the MCP server addon on, the editor starts the agent host as it opens the project. The panel also needs Claude Code installed
-on this machine (`claude` on the PATH); see the Claude Code setup guide at
-https://code.claude.com/docs/en/setup.
+- **The web editor** (in Chrome or Edge): install the Cleo Companion, then connect. See
+  [The Cleo Companion](#the-cleo-companion).
+- **The desktop app**: install the Cleo Companion. The app starts it when a project opens and links to it
+  without asking.
+- **From the engine repository** (`npm run editor:dev`): install the agent package once
+  (`cd applications/mcp && npm install`) and open a project. With the MCP server addon on, the editor's dev
+  server starts the agent host as the project opens. No companion is needed.
 
 For an external agent, also register the MCP server with it. For Claude Code:
 `claude mcp add cleo -- node <engine>/applications/mcp/src/index.mjs`.
+
+## The Cleo Companion
+
+A web page cannot start programs on your computer, so the web editor cannot run the agent host or Claude Code
+itself. The **Cleo Companion** runs them for it: a small app that sits in the tray (the notification area)
+with no window of its own. The desktop app uses it too.
+
+**Installing it.** Click the **Agent** chip in the menu bar, or open the Claude panel: both offer
+**Download the Cleo Companion** for Windows or Linux. On Windows, run the installer; it installs for you
+alone and starts the companion. On Linux it is an AppImage: make it executable and run it (it needs libfuse2,
+as AppImages do). The installers are not signed yet, so Windows SmartScreen asks before running one: choose
+**More info**, then **Run anyway**. It is not available for macOS yet.
+
+The companion starts at login, so it is there when you open the editor (turn that off in its tray menu). If
+it is not running, the chip's **Start it** link opens it.
+
+**Connecting the web editor.** Click the Agent chip, then **Connect**. Two questions come up the first time:
+
+1. **The browser** asks whether the page may reach apps on this computer (Chrome's *local network access*).
+   Allow it. If you blocked it, open the site settings (the icon left of the address) and allow it there.
+2. **The Cleo Companion** asks whether to let this editor in. **Also let it run Claude Code on this
+   computer** is a separate checkbox, ticked when the project has the Claude Code addon on.
+
+Both answers are remembered: the next time, the editor links on its own. Opening the Claude panel in an
+editor you allowed without Claude Code asks the companion again.
+
+**Why Claude Code is its own permission.** The MCP server only acts on the project open in the editor.
+Claude Code runs on your computer with your Claude account, and it can read and change files and run
+commands there. Allow it only for the editor you use.
+
+**The tray menu** shows whether the agent host is ready, which editor is linked and what Claude Code is doing.
+It also has these items:
+
+- **Allowed editors**: each site you let in. **Can run Claude Code** turns its terminal on or off, and
+  **Remove** takes it away. A change applies to a linked editor at once.
+- **Start at login**: on unless you turn it off.
+- **Check for updates**, **Open log**, **Open data folder** and **Quit**. The companion updates itself,
+  and the tray offers the restart once an update has downloaded.
+
+**Browsers.** Chrome and Edge work. Firefox also lets a page reach the computer it runs on, but it has not been
+tested with the companion yet. Safari does not, so it cannot use the companion: use Chrome or Edge, or the
+desktop app.
+
+**What it keeps.** Everything is in `~/.cleo/companion/`: the editors you allowed, its log and the agent host's
+log. Its `workspace/` folder is where its Claude Code starts. It holds a copy of the linked editor's engine
+type declarations and docs, so Claude Code can look up the engine there.
 
 ## Claude Code in the editor
 
@@ -98,7 +151,8 @@ shows the state of the link:
 |---|---|
 | Green dot | Linked. The agent's commands run in this editor. The dot pulses while one is running. |
 | **Agent…** | Starting the agent host, or linking to it. |
-| **Agent off** | You disconnected: click the chip, then **Connect**. With a red dot, the agent host could not start: the chip's menu says why and has **Retry**. A build without the dev server has no agent host. |
+| **Agent off** | You disconnected: click the chip, then **Connect**. With a red dot, the agent host could not start: the chip's menu says why and has **Retry**. In the web editor and the desktop app, the chip's menu is the Cleo Companion's card: **Connect**, **Start it**, or the download. |
+| **Agent…** (amber) | The Cleo Companion is asking whether this editor may connect: answer its question. |
 | **Agent (other tab)** | Another editor tab holds the link. Click the chip, then **Use this tab**. |
 | **Agent refused** | The server did not accept this editor, usually because the server was restarted. Click the chip, then **Connect**. |
 
@@ -130,5 +184,11 @@ The chip's menu shows how many commands have run and the last one. It also has t
   the editing pane.
 - **Keep the editor tab visible.** Browsers pause rendering in hidden tabs, so the agent's screenshots
   fail until the tab is back in front.
+- **The Assets explorer follows.** The agent moves, renames and deletes assets as the explorer's own actions do:
+  scripts importing a moved script are rewritten to its new path, a renamed template's root is renamed, and in a
+  desktop project the files and their `.meta` files move on disk. A move or a new folder is one undo step; a delete
+  is not undoable, and the agent deletes an asset something still uses only when told to. Nothing in `/Creator`
+  (Cleo Creator's) is moved or deleted. A desktop project holds a large delete for you to confirm on its folder
+  chip, as it does for your own.
 
 See `applications/mcp/README.md` for the tool list, the security model and the known limits.

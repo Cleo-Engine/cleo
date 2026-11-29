@@ -88,15 +88,15 @@ function guard(scene: Scene, x: number, y: number, o: Partial<CharacterBody2DNod
     scene.addNode(b);
     return b;
 }
-function brain(pawn: CharacterBody2DNode, o: Partial<ControllerNode> = {}) {
+function brain(controlled: CharacterBody2DNode, o: Partial<ControllerNode> = {}) {
     const c = new ControllerNode('AI');
     c.controlSource = 'ai';
     c.aimSource = 'world';
     c.driveAimTarget = false;
     c.autoAcquire = false;
     Object.assign(c, o);
-    pawn.addChild(c);
-    c.possess(pawn);
+    controlled.addChild(c);
+    c.control(controlled);
     return c;
 }
 const run = (scene: Scene, seconds: number, each?: () => void) => {

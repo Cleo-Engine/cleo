@@ -37,7 +37,7 @@ function world(vars: Record<string, unknown> = {}, at: [number, number] = [0, 0.
         script: SOURCE, scriptVars: vars,
         children: [{
             type: 'controller', name: 'Player Controller', id: 'pc', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
-            children: [], possessedId: 'player', controlSource: 'player', moveAction: 'Move', jumpAction: 'Jump',
+            children: [], controlledId: 'player', controlSource: 'player', moveAction: 'Move', jumpAction: 'Jump',
             lookAction: '', sprintAction: '', crouchAction: '', aimSource: 'world', driveAimTarget: false,
         }],
     });

@@ -9,7 +9,7 @@ import { EventEmitter } from 'node:events';
 import { spawn } from 'node:child_process';
 import headless from '@xterm/headless';
 import serialize from '@xterm/addon-serialize';
-import { ALLOWED_TOOLS, TERMINAL_PROMPT, TerminalManager, claudeCommand, findClaude } from '../src/terminal.mjs';
+import { ALLOWED_TOOLS, COMPANION_PROMPT, TERMINAL_PROMPT, TerminalManager, claudeCommand, findClaude } from '../src/terminal.mjs';
 import { olderThan, withoutClaudeSession } from '../src/env.mjs';
 import { parseConversation, promptText } from '../src/claudeSessions.mjs';
 
@@ -52,11 +52,11 @@ async function until(pred, ms = 3000) {
 
 function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'cleo-term-')); }
 
-function manager({ env = { PATH: '' }, pty = fakePty(), dataDir = tmp(), claudeDir = path.join(dataDir, 'claude') } = {}) {
+function manager({ env = { PATH: '' }, pty = fakePty(), dataDir = tmp(), claudeDir = path.join(dataDir, 'claude'), electron = false } = {}) {
     const bridge = new FakeBridge();
     const mgr = new TerminalManager({
         bridge, dataDir, discoveryFile: path.join(dataDir, 'agent-bridge.json'), env, cwd: dataDir,
-        modules: { pty: pty.module, ...XTERM }, claudePath: process.execPath, claudeDir,
+        modules: { pty: pty.module, ...XTERM }, claudePath: process.execPath, claudeDir, electron,
     });
     return { bridge, mgr, pty, dataDir, claudeDir };
 }
@@ -103,6 +103,35 @@ test('claude is found on the PATH, or where CLEO_CLAUDE_PATH says', () => {
     assert.equal(findClaude({ PATH: `${tmp()}${path.delimiter}${dir}` }), path.join(dir, name));
     assert.equal(findClaude({ CLEO_CLAUDE_PATH: path.join(dir, name), PATH: '' }), path.join(dir, name));
     assert.equal(findClaude({ CLEO_CLAUDE_PATH: path.join(dir, 'missing'), PATH: dir }), null);
+});
+
+test('in the Cleo Companion the server runs on the companion as Node, with the engine mirror, and no Electron-as-Node reaches Claude Code', async () => {
+    const env = { PATH: '/bin', CLEO_COMPANION: '1', CLEO_ENGINE_ROOT: '/mirror', CLEO_COMPANION_EXE: '/apps/Cleo Companion', ELECTRON_RUN_AS_NODE: '1' };
+    const { bridge, mgr, pty } = manager({ env, electron: true });
+    await mgr.init();
+    bridge.op('start', {});
+    const p = await until(() => pty.spawned[0]);
+    const flag = (/** @type {string} */ name) => p.args[p.args.indexOf(name) + 1];
+    assert.equal(flag('--append-system-prompt'), COMPANION_PROMPT);
+    const server = JSON.parse(fs.readFileSync(flag('--mcp-config'), 'utf8')).mcpServers.cleo;
+    assert.equal(server.command, process.execPath, 'the companion executable itself: no Node install needed');
+    assert.equal(server.env.ELECTRON_RUN_AS_NODE, '1');
+    assert.equal(server.env.CLEO_ENGINE_ROOT, '/mirror');
+    assert.equal(server.env.CLEO_COMPANION, '1');
+    assert.equal(server.env.CLEO_COMPANION_EXE, '/apps/Cleo Companion');
+    assert.equal(p.opts.env.ELECTRON_RUN_AS_NODE, undefined);
+    mgr.dispose();
+});
+
+test('outside the companion the config carries no Electron or companion markers', async () => {
+    const { bridge, mgr, pty } = manager({ env: { PATH: '/bin', ELECTRON_RUN_AS_NODE: '1' } });
+    await mgr.init();
+    bridge.op('start', {});
+    const p = await until(() => pty.spawned[0]);
+    const server = JSON.parse(fs.readFileSync(p.args[p.args.indexOf('--mcp-config') + 1], 'utf8')).mcpServers.cleo;
+    assert.deepEqual(Object.keys(server.env).sort(), ['CLEO_AGENT_BRIDGE_FILE', 'CLEO_HOSTED_BY']);
+    assert.equal(p.opts.env.ELECTRON_RUN_AS_NODE, undefined, "VS Code's marker never reaches Claude Code either");
+    mgr.dispose();
 });
 
 test('a .cmd install runs through cmd.exe, a binary directly', { skip: process.platform !== 'win32' }, () => {

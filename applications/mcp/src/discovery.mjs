@@ -10,9 +10,22 @@ import path from 'node:path';
 /** Where the editor bridge listens unless CLEO_MCP_PORT says otherwise; any free port is taken if busy. */
 export const DEFAULT_PORT = 47615;
 
+/**
+ * The Cleo Companion's host (applications/companion): a port of its own, and nothing else -- a web editor, which
+ * cannot read a discovery file, looks for it there. Its own discovery file too, so a dev checkout's host (47615,
+ * ~/.cleo/agent-bridge.json) and the companion never meet. Keep in step with the editor
+ * (features/agentBridge/companion.ts) and the desktop shell (app-kit/desktop/agentCompanion.js).
+ */
+export const COMPANION_PORT = 47616;
+
 /** `CLEO_AGENT_BRIDGE_FILE`, or `~/.cleo/agent-bridge.json`. */
 export function discoveryFilePath(env = process.env) {
     return env.CLEO_AGENT_BRIDGE_FILE || path.join(os.homedir(), '.cleo', 'agent-bridge.json');
+}
+
+/** The companion's discovery file: `~/.cleo/companion/agent-bridge.json`. Its folder is the companion's data folder. */
+export function companionDiscoveryFilePath() {
+    return path.join(os.homedir(), '.cleo', 'companion', 'agent-bridge.json');
 }
 
 /**

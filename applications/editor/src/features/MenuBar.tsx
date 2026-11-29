@@ -616,7 +616,7 @@ export default function MenuBar() {
               <ChevronDownIcon />
             </Transport>
           </div>
-          {/* Play without possession: physics, AI and scripts run on a throwaway copy, watched through the
+          {/* Play without control: physics, AI and scripts run on a throwaway copy, watched through the
               editor camera. Stop puts the scene back exactly as it was. */}
           <Transport
             title={startBlocked ? openingReason! : 'Simulate — run physics, AI and scripts, viewed from the editor camera'}

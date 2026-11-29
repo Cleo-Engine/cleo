@@ -1,5 +1,5 @@
 import type {
-    AnimationSection, AudioSection, CameraCutSection, EventKey, FoliageSection, PathLook, PathSection, PossessSection,
+    AnimationSection, AudioSection, CameraCutSection, EventKey, FoliageSection, PathLook, PathSection, ControlSection,
     PresetSection, PropertySection, PropertyValueType, ScriptSection, SectionBase, SequenceCurve, SequenceData, SequenceKey,
     SequenceSlot, SequenceTrack, SpawnSection,
 } from './types';
@@ -217,12 +217,16 @@ function parseTrack(json: any): SequenceTrack | null {
                     return section;
                 }),
             };
+        // `possess` with a `pawn` per section is how a Control track was saved before player contract 58.
         case 'possess':
+        case 'control':
             if (typeof json.slot !== 'string') return null;
             return {
-                ...base, type: 'possess', slot: json.slot,
-                sections: sectionsOf<PossessSection>(s =>
-                    typeof s?.pawn === 'string' && s.pawn ? { ...sectionBase(s, 'possess'), pawn: s.pawn } : null),
+                ...base, type: 'control', slot: json.slot,
+                sections: sectionsOf<ControlSection>(s => {
+                    const controlled = s?.controlled ?? s?.pawn;
+                    return typeof controlled === 'string' && controlled ? { ...sectionBase(s, 'control'), controlled } : null;
+                }),
             };
         default:
             return null;

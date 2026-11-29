@@ -447,7 +447,7 @@ export function hiddenPanelIds(
 ): readonly string[] {
   // Options mode is the only branch that keeps the options panels, alone over the live viewport.
   if (mode === 'options') return CHROME_PANELS;
-  // Play strips the chrome AND every mode-specific panel. Simulate does not: nobody is possessed, so the
+  // Play strips the chrome AND every mode-specific panel. Simulate does not: nobody is controlled, so the
   // editor stays the user's — the tree and Inspector show the running simulation, and the Engine options
   // panel (Performance, Renderer) can be docked beside it.
   // The one exception: the Performance page's lock keeps the Engine options panel up beside the game.

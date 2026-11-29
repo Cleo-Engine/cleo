@@ -30,7 +30,7 @@ Playable            ← a CHARACTER node (Add ▸ Gameplay ▸ Character). Rigid
 └── Camera Pivot    ← ThirdPersonCameraPivot.ts on a Camera Rig node (Add ▸ Cameras ▸ Camera Rig).
     └── Camera         Raise the rig to head height — the camera orbits that point.
 
-Player Controller   ← a CONTROLLER node (Add ▸ Gameplay ▸ Controller), possessing Playable.
+Player Controller   ← a CONTROLLER node (Add ▸ Gameplay ▸ Controller), controlling Playable.
 ```
 
 The Controller finds the Camera Rig by walking the character's subtree, so the pivot can be called anything.

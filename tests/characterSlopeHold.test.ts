@@ -45,7 +45,7 @@ function play(slope: number, character: Record<string, unknown> = {}, port?: Loo
         },
         children: [{
             type: 'character', id: 'player', name: 'Player', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
-            walkSpeed: 3, runSpeed: 5, acceleration: 10, facingMode: 'none', driveWhenUnpossessed: true, ...character,
+            walkSpeed: 3, runSpeed: 5, acceleration: 10, facingMode: 'none', driveWithoutController: true, ...character,
         }],
     };
     const scene = new Scene();
@@ -56,7 +56,7 @@ function play(slope: number, character: Record<string, unknown> = {}, port?: Loo
     played.push(physics);
     if (port) physics.setWorkerMode('on', () => port);
     scene.start();
-    const pawn = scene.findNode('Player') as CharacterNode;
+    const controlled = scene.findNode('Player') as CharacterNode;
     const collider = scene.findNode('Player Collider') as Node;
     let t = 0;
     const run = (seconds: number, each?: () => void) => {
@@ -69,8 +69,8 @@ function play(slope: number, character: Record<string, unknown> = {}, port?: Loo
         }
     };
     /** Push the stick: `forward` up the ramp (+Z) or down it (negative), 0 to let go. */
-    const move = (forward: number) => { const intent = pawn.drive(); intent.move = [0, forward]; intent.basisYaw = 0; };
-    return { scene, physics, pawn, collider, run, move };
+    const move = (forward: number) => { const intent = controlled.drive(); intent.move = [0, forward]; intent.basisYaw = 0; };
+    return { scene, physics, controlled, collider, run, move };
 }
 
 const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -83,7 +83,7 @@ describe('a character on a slope', () => {
             const from = Float64Array.from(p.collider.worldPosition);
             p.run(3, () => p.move(0));
             const drift = dist(p.collider.worldPosition, from);
-            expect(p.pawn.isGrounded, `${TEST_PHYSICS} ${slope} deg grounded`).toBe(true);
+            expect(p.controlled.isGrounded, `${TEST_PHYSICS} ${slope} deg grounded`).toBe(true);
             expect(drift, `${TEST_PHYSICS}: drifted ${(drift * 100).toFixed(2)} cm in 3 s on ${slope} degrees`).toBeLessThan(0.01);
         }
     });
@@ -108,7 +108,7 @@ describe('a character on a slope', () => {
             // Up and down from the middle of a long ramp.
             p.run(0.3, () => p.move(0));
             p.run(1.2, () => p.move(direction));
-            expect(Math.hypot(p.pawn.velocity[0], p.pawn.velocity[1], p.pawn.velocity[2]), `${TEST_PHYSICS} at speed`).toBeGreaterThan(speed * 0.95);
+            expect(Math.hypot(p.controlled.velocity[0], p.controlled.velocity[1], p.controlled.velocity[2]), `${TEST_PHYSICS} at speed`).toBeGreaterThan(speed * 0.95);
             const from = Float64Array.from(p.collider.worldPosition);
             p.run(1.5, () => p.move(0));
             return dist(p.collider.worldPosition, from);
@@ -127,7 +127,7 @@ describe('a character on a slope', () => {
             p.run(0.3, () => p.move(0));
             p.run(1.5, () => p.move(1));
             // Up the ramp, horizontally: 2 m/s along a 32 degree slope is 1.69.
-            return p.pawn.velocity[2];
+            return p.controlled.velocity[2];
         };
         expect(climb({}), `${TEST_PHYSICS} held`).toBeGreaterThan(2 * Math.cos(32.1 * DEG) * 0.97);
         expect(climb({ slopeLimit: 0 }), `${TEST_PHYSICS} not held`).toBeLessThan(0.5);
@@ -139,7 +139,7 @@ describe('a character on a slope', () => {
             p.run(0.5, () => p.move(0));
             const y0 = p.collider.worldPosition[1];
             let top = y0;
-            p.pawn.drive().requests.jump = 0.15;
+            p.controlled.drive().requests.jump = 0.15;
             p.run(1, () => { p.move(0); top = Math.max(top, p.collider.worldPosition[1]); });
             return top - y0;
         };

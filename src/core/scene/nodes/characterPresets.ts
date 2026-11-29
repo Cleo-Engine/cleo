@@ -20,7 +20,7 @@ export interface CharacterPresetOptions {
 }
 
 /**
- * One-click movement feels for CharacterNode. Every movement field, never `driveWhenUnpossessed`. Speeds
+ * One-click movement feels for CharacterNode. Every movement field, never `driveWithoutController`. Speeds
  * change what the locomotion clips are asked to cover, so check for foot sliding after switching.
  */
 export type CharacterPreset = Preset<CharacterPresetOptions>;

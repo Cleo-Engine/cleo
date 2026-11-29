@@ -97,7 +97,7 @@ declareProperties(CharacterBody2DNode, 'Character Body 2D', [
     ] },
     { title: 'Advanced', props: [
         { key: 'gravityScale', label: 'Gravity scale', type: Number, min: 0, step: 0.1 },
-        { key: 'driveWhenUnpossessed', label: 'Drive without a controller', type: Boolean },
+        { key: 'driveWithoutController', label: 'Drive without a controller', type: Boolean },
     ] },
 ], { docs: DOCS });
 

@@ -543,7 +543,7 @@ Car                 the chassis: a Collider with mass (1200 kg), one convex hull
 ├─ Door Zone        a box by the driver's door: Interact there gets in
 ├─ Camera Target    what the car's camera follows
 ├─ Car Camera Rig   SandboxCarCamera; its camera off until someone drives
-└─ Car Controller   a player Controller, possessing nothing until someone gets in
+└─ Car Controller   a player Controller, controlling nothing until someone gets in
 ```
 
 **Getting in.** Stand by the driver's door and press Interact (E). The Player gives up its own Controller, takes its
@@ -551,7 +551,7 @@ body out of the physics world ([Turning a body off](../scripting/motion-and-phys
 and moves under the Seat, turned the way it faces (a character's facing is its Character's own turn, which the
 Collider takes over for the ride); it fires its animator's `EnterCar` trigger and steps onto the Enter Point while
 the clip reaches for the door, so it gets in straight however it stood. The clip's root motion carries it from there into the seat: its walk in and its quarter turn
-both move the Character. The car's Controller possesses the Vehicle (the switch in possession), and the car's camera
+both move the Character. The car's Controller controls the Vehicle (the switch in control), and the car's camera
 takes the view from exactly where the Player's camera was, then eases out to a chase framing. The car stays Parked
 until the driver is seated, then the Driving loop plays.
 

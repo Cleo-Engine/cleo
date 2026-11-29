@@ -144,6 +144,8 @@ manifest contract is newer than itself.
 | 25 | `GIVolumeNode` and the GI bakes `game.bin` carries (`giBakes`) *(unreleased — a v24 player loads every GI volume as a plain node, and the rooms it lights take the open sky's fill through their roofs)* |
 | 26 | A `WeatherNode`'s falling rain and snow (`weather.precipitation`, `precipitationRate/Size/Speed/Wind/Sprite`), stopping under shelter, and the raindrops on wet ground while it rains *(unreleased — a v25 player reads none of it: a rainy scene is wet, but nothing falls and its puddles lie still)* |
 | **27** | Area lights (`lightType: 'area'`; `light.shape/width/height/twoSided`), GI volume probe insets (`giVolume.probeInset`), GI bakes of format 2 (each ray's emissive and albedo averaged over its patch; format 1 still loads) *(unreleased — a v26 player throws on the unknown light type and stops loading the scene)* |
+| 28–57 | Listed, one sentence each, in `applications/editor/src/features/publish/playerContract.json`'s `_comment` |
+| **58** | "Possess" became "control": controllers write `controlledId`, the aim source `'controlled'`, Characters and Character Body 2Ds `driveWithoutController`, the Sequencer a `control` track; and `PlayerSpawnNode` (`playerSpawn.templateId`) *(unreleased — a v57 player finds no `possessedId`, so every controller drives nothing, and loads a Player Spawn as a plain node: no player)* |
 
 ### What a build strips
 

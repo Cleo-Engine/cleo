@@ -30,11 +30,13 @@ export function collectNodeIds(json: any, out: string[] = []): string[] {
 /**
  * Fields that store ANOTHER node's id and so must be rewritten alongside it.
  *
- * `possessedId` is the one whose absence would be hardest to diagnose: every spawned enemy's controller
- * would point at the FIRST enemy, so a crowd of NPCs would move as a single body.
+ * `controlledId` is the one whose absence would be hardest to diagnose: every spawned enemy's controller
+ * would point at the FIRST enemy, so a crowd of NPCs would move as a single body. `possessedId` is its old
+ * spelling (see controlLegacy.ts): the remap runs on saved JSON before it is parsed, so an old template still
+ * names its character by that key here.
  */
 const NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'uiTargetId', 'focusTargetId',
-                       'possessedId', 'aimSourceId', 'navMeshId'];
+                       'controlledId', 'possessedId', 'aimSourceId', 'navMeshId'];
 
 /**
  * Rewrite node-reference fields (CameraRigNode's follow/lookAt/camera pins) through an id map.
@@ -62,9 +64,9 @@ export function remapNodeRefs(json: any, map: Map<string, string>): void {
     if (Array.isArray(json?.children)) json.children.forEach((c: any) => remapNodeRefs(c, map));
 }
 
-function assignIds(json: any, map: Map<string, string>, newId: () => string): void {
+function assignIds(json: any, map: Map<string, string>, newId: (oldId: string) => string): void {
     if (json?.id) {
-        const id = newId();
+        const id = newId(json.id);
         map.set(json.id, id);
         // The id this node was COPIED from, so anything keyed by the original id still resolves after
         // renumbering (a published game attaches precompiled scripts this way).
@@ -79,9 +81,10 @@ function assignIds(json: any, map: Map<string, string>, newId: () => string): vo
  * node references. The remap must be a second pass: a node may reference a sibling that has not been
  * renumbered yet, so references can only be fixed once the whole map exists.
  *
- * @param newId Id factory, for a caller with its own id scheme (the editor's `cryptoRandomId`).
+ * @param newId Id factory, for a caller with its own id scheme (the editor's `cryptoRandomId`, or ids derived
+ *              from the old one, which it is handed).
  */
-export function regenerateNodeIds(json: any, map: Map<string, string>, newId: () => string = uuidv4): void {
+export function regenerateNodeIds(json: any, map: Map<string, string>, newId: (oldId: string) => string = () => uuidv4()): void {
     assignIds(json, map, newId);
     remapNodeRefs(json, map);
 }

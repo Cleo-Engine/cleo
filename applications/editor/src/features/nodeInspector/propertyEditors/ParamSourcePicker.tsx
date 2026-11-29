@@ -57,7 +57,7 @@ export default function ParamSourcePicker({ source, onChange, fuzzyOutputs = [],
         <option value='variable'>Variable</option>
         {/* Offered only when a model writes something: a fuzzy source with no outputs reads 0 forever. */}
         {(fuzzyOutputs.length > 0 || source.kind === 'fuzzy') && <option value='fuzzy'>Fuzzy</option>}
-        <option value='reaction' title='What the pawn’s body is doing: knocked down, staggering, the last hit, how many knocks (a count raises a trigger each time it rises)'>Reaction</option>
+        <option value='reaction' title='What the character’s body is doing: knocked down, staggering, the last hit, how many knocks (a count raises a trigger each time it rises)'>Reaction</option>
         {(layers.length > 0 || source.kind === 'layerTime') && <option value='layerTime' title='Seconds a layer has held its state'>Layer time</option>}
         {(layers.length > 0 || source.kind === 'layerState') && <option value='layerState' title='Whether a layer holds a state now'>Layer state</option>}
         <option value='const'>Constant</option>

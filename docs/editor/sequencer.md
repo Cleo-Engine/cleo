@@ -75,7 +75,7 @@ actors.
 | **Animation** | Plays a clip on a slot's animator over each section, as an action over whatever its controller does, its clip time locked to the timeline. See [Animation tracks](#animation-tracks). |
 | **Audio** | Plays a slot's Sound node over each section, from an offset into its sample, at a keyed volume. See [Audio tracks](#audio-tracks). |
 | **Spawn** | Instantiates a template over each section and removes it after, optionally filling a slot so the other tracks drive the new node. See [Spawn tracks](#spawn-tracks). |
-| **Possess** | Makes a slot's controller possess the character in another slot over each section, and hands back what it had after. See [Possess tracks](#possess-tracks). |
+| **Control** | Makes a slot's controller control the character in another slot over each section, and hands back what it had after. See [Control tracks](#control-tracks). |
 
 Tracks hold **sections**: spans of time that own their keys, so moving a section moves its animation. A
 section eases in over whatever value was there before it, and **When finished** decides whether its target
@@ -84,9 +84,9 @@ keeps the last value or goes back to what it was.
 **+ Track** lists the sequence's own tracks (Camera cut, Events, Director script, Spawn, a renderer or game
 property), then, under each slot, what its node can take: Path, Property and Script on any node; Presets on a
 node with a preset list; Foliage on a landscape; Animation on a node with an animator, its own or a model's
-below it (a character); Audio on a Sound node; Possess on a controller. An unbound slot (one a spawn fills,
+below it (a character); Audio on a Sound node; Control on a controller. An unbound slot (one a spawn fills,
 say) is judged by its **Node type**: `model` or `character` for Animation, `sound` for Audio, `controller`
-for Possess.
+for Control.
 
 ## The panel
 
@@ -113,7 +113,7 @@ for Possess.
   **Key current value** adds a key at the playhead holding what the target shows now. A preset section
   picks the preset it blends to and where it starts from; a foliage section keys each channel (**Key**
   adds one at the playhead), and the Foliage track's details pick its layers. Script, animation, audio,
-  spawn and possess sections are described under [Gameplay tracks](#gameplay-tracks).
+  spawn and control sections are described under [Gameplay tracks](#gameplay-tracks).
 
 Every edit is one undo step; a drag records once, when you let go.
 
@@ -211,7 +211,7 @@ keep, the node stays, and is the scene's from then on.
 - **Name** — the new node's name; the template's own when empty.
 - **Parent** — spawn under this slot's node instead of at the scene root.
 - **Fills slot** — the slot the new node fills while it lives, so the sequence's other tracks (a path, an
-  animation, a possession) drive it. The outliner shows such a slot as *(spawned)*.
+  animation, a control) drive it. The outliner shows such a slot as *(spawned)*.
 - **Position** and **Rotation** — where it appears (in the world, or local to the parent) and its Euler
   angles in degrees; the template's own when unset. **Set from viewport** puts the position at the editor
   camera (in the parent's space when there is one), and × goes back to the template's own.
@@ -219,12 +219,12 @@ keep, the node stays, and is the scene's from then on.
 A spawn track spawns nothing while you edit, and a section the playback passes within one frame spawns
 nothing either. Splitting a section makes two spawns, one after the other.
 
-### Possess tracks
+### Control tracks
 
-On a controller's slot. Over each section the controller possesses the character in the **Pawn** slot
+On a controller's slot. Over each section the controller controls the character in the **Controlled** slot
 (characters are listed first); when the timeline leaves the section, or on a stop, the controller gets back
-the pawn it had, or lets go. With **When finished** set to keep, it keeps the new one. Deleting the pawn's
-slot deletes its possessions.
+the character it had, or lets go. With **When finished** set to keep, it keeps the new one. Deleting the character's
+slot deletes its control sections.
 
 ## The director
 

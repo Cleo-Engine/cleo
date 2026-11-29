@@ -8,6 +8,9 @@ import { fakeInput } from '@engine-tests/helpers/fakeInput';
 import { injectSaveFields } from '@editor/features/publish/buildGameData';
 import type { FakeInput } from '@engine-tests/helpers/fakeInput';
 
+/** A controller JSON's controlled node: `controlledId`, or `possessedId` in files saved before the rename. */
+const controlledIdOf = (j: any): string | null => j?.controlledId ?? j?.possessedId ?? null;
+
 // The Duskwell example: a 2D metroidvania slice on the flat 2D frame,
 // the 2D physics and the sprite clips. Most of what can go wrong with it does not fail loudly -- a scene
 // not marked 2D draws through the 3D frame, a tilemap with its 3D colliders on builds a box per rock
@@ -65,13 +68,13 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         const player = named('Player');
         const controller = player.children.find((c: any) => c.type === 'controller');
         expect(controller.controlSource).toBe('player');
-        expect(controller.possessedId).toBe(player.id);
+        expect(controlledIdOf(controller)).toBe(player.id);
         expect([controller.moveAction, controller.jumpAction]).toEqual(['Move', 'Jump']);
         // The body is generic: no built-in controller, no abilities.
         expect(player.characterBody2D.settings).toBeUndefined();
         expect(player.characterBody2D.abilities).toBeUndefined();
         const { scene, player: live } = play();
-        // Possession resolves on the controller's first think, in the frame's control pass.
+        // Control resolves on the controller's first think, in the frame's control pass.
         run(scene, FRAME);
         expect(live.controller).toBeInstanceOf(ControllerNode);
         expect([live.hasDash, live.hasDoubleJump, live.hasWallJump]).toEqual([false, false, false]);
@@ -219,7 +222,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             const controller = enemy.children[enemy.children.length - 1];
             expect(controller.type, name).toBe('controller');
             expect(controller.controlSource, name).toBe('ai');
-            expect(controller.possessedId, name).toBe(enemy.id);
+            expect(controlledIdOf(controller), name).toBe(enemy.id);
             // It sees the Player layer: the project's own, named in its settings (one table for 2D and 3D).
             expect(controller.perceptionLayers, name).toBe(layer('Player'));
             expect(enemy.characterBody2D.layer, name).toBe(layer('Enemies'));

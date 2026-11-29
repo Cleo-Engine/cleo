@@ -22,8 +22,11 @@ Drop OS files on the panel to import them. Drop a **scene node** on it to save t
 template. Right-click empty space for **New folder**, or a template for **Create Variant** (a template
 that inherits it — see [Template variants](scene-authoring.md#template-variants)).
 
-Folders are yours to arrange; nothing depends on where an asset sits. The tree's root is named after
-the project, e.g. **Valley Files**.
+Folders are yours to arrange: assets name each other by id, so moving or renaming one breaks nothing. Scripts are
+the one kind that name each other by path (`import { lerp } from '@/Shared/Math'`), so moving or renaming a
+script, or a folder holding scripts, rewrites the imports of every script that named it, relative ones included.
+Renaming a template renames its root node too (a template is named after its root). The tree's root is named
+after the project, e.g. **Valley Files**.
 
 ## The 19 kinds
 

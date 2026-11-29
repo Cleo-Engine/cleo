@@ -8,6 +8,8 @@ import ConversationPicker from './ConversationPicker'
 import { panelActions, panelStore, PANEL_MIN_WIDTH } from './panelStore'
 import { terminalActions, terminalStore } from './terminalStore'
 import { ClaudeIcon, NewChatIcon, StopSessionIcon } from './chatIcons'
+import { agentBridge } from '../agentBridge/bridgeClient'
+import { showsCompanionCard } from '../agentBridge/CompanionCard'
 
 // The Claude panel, docked at the right edge of the editor (like an IDE's assistant panel), outside dockview
 // so it stays up in every mode and during Play. It shows the user's own Claude Code CLI, hosted in a terminal
@@ -20,13 +22,16 @@ const ITEM = 'flex items-center justify-center w-[26px] h-[22px] text-muted hove
 export default function AgentChatPanel() {
   const s = useSyncExternalStore(panelStore.subscribe, panelStore.getSnapshot)
   const t = useSyncExternalStore(terminalStore.subscribe, terminalStore.getSnapshot)
+  // Re-rendered with the link: whether the Cleo Companion's card stands in for the terminal depends on it.
+  useSyncExternalStore(agentBridge.subscribe, agentBridge.getSnapshot)
 
   if (!s.open) return null
 
   const term = t.term
   const ready = t.link === 'ready'
-  const dot = s.link === 'error' ? 'bg-danger' : !ready ? 'bg-dim animate-pulse' : term?.running ? 'bg-success-fg' : 'bg-dim'
-  const state = s.link === 'error' ? (s.linkError ?? 'No agent host') : !ready ? 'Connecting to the agent host' : term?.running ? 'Running' : 'Not running'
+  const card = showsCompanionCard()
+  const dot = s.link === 'error' && !card ? 'bg-danger' : card || t.link === 'not-allowed' ? 'bg-dim' : !ready ? 'bg-dim animate-pulse' : term?.running ? 'bg-success-fg' : 'bg-dim'
+  const state = card ? 'Not linked to the Cleo Companion' : t.link === 'not-allowed' ? 'Not allowed for this editor' : s.link === 'error' ? (s.linkError ?? 'No agent host') : !ready ? 'Connecting to the agent host' : term?.running ? 'Running' : 'Not running'
   const about = [
     (t.title ?? t.picked) ? `${t.title ?? t.picked}\n` : null,
     `${term?.claude?.version ? `Claude Code ${term.claude.version}` : 'Claude Code'}: ${state.toLowerCase()}`,

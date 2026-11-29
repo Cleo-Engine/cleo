@@ -8,6 +8,7 @@ import { CharacterNode } from "./characterNode";
 import type { CharacterBody2DNode } from "./characterBody2DNode";
 import { CameraRigNode } from "./cameraRigNode";
 import { unwrapScriptNode } from "./nodeScripting";
+import { readAimSource, readControlledId } from "./controlLegacy";
 import { InputSystem } from "../../../input/inputSystem";
 import { applyPlayerReading, clearIntent, copyIntent, createIntent } from "../../control/intent";
 import type { ControlIntent, PlayerReading } from "../../control/intent";
@@ -64,22 +65,22 @@ import type { VehicleNode } from "./vehicleNode";
 const WALKABLE_NORMAL_UP = Math.cos(50 * Math.PI / 180);
 
 /**
- * A driver: it possesses a {@link CharacterNode} and decides, each frame, what that character should try
+ * A driver: it controls a {@link CharacterNode} and decides, each frame, what that character should try
  * to do. Whether the decision comes from a player's actions or from a brain is this node's business and
  * nobody else's.
  *
  * ## Why a separate node rather than a flag on the character
  *
- * Possession makes the driver and the pawn independent things. One AI controller can move between pawns;
- * a player can take over an NPC at runtime by re-possessing it; a cutscene can release a character and
+ * Control makes the driver and the character independent things. One AI controller can move between characters;
+ * a player can take over an NPC at runtime by taking control of it; a cutscene can release a character and
  * leave it standing. A `controlSource` field on the character itself would make all three of those a
  * matter of swapping the character out.
  *
  * ## Ordering
  *
- * {@link think} runs in `Scene.update`'s CONTROL PASS, before the node loop — so every pawn's intent is
+ * {@link think} runs in `Scene.update`'s CONTROL PASS, before the node loop — so every character's intent is
  * complete before any `onUpdate` reads it, regardless of where the controller sits in the tree. Putting
- * this in `onUpdate` would make a controller authored after its pawn write intent one frame late.
+ * this in `onUpdate` would make a controller authored after its character write intent one frame late.
  *
  * One consequence worth knowing: `dispatchActions` (a node's `onAction`) runs INSIDE the node loop, i.e.
  * after `think`. A controller must therefore POLL `Input.started(...)` rather than rely on `onAction`.
@@ -106,14 +107,14 @@ export type ControlSource = typeof CONTROL_SOURCES[number];
 export const BRAIN_KINDS = ['machine', 'goal', 'none'] as const;
 export type BrainKind = typeof BRAIN_KINDS[number];
 
-export const AIM_SOURCES = ['possessed', 'node', 'world'] as const;
+export const AIM_SOURCES = ['controlled', 'node', 'world'] as const;
 export type AimSource = typeof AIM_SOURCES[number];
 
 /**
  * What an AI controller is trying to do. The verb; the blackboard supplies the noun.
  *
  * `script` writes no intent at all and leaves the whole frame to `onThink` — the escape hatch for a brain
- * this list cannot express, without giving up possession, the aim basis or obstacle avoidance.
+ * this list cannot express, without giving up control, the aim basis or obstacle avoidance.
  *
  * Defined in `control/behavior.ts`, because a behaviour state names one and that module has to stay a
  * pure leaf. Re-exported here so nothing downstream has to know that.
@@ -125,26 +126,26 @@ export type { AiGoal };
 export type BlackboardValue = number | boolean | string;
 
 /**
- * What a controller can possess: a 3D {@link CharacterNode}, or a 2D {@link CharacterBody2DNode}. Both take
+ * What a controller can control: a 3D {@link CharacterNode}, or a 2D {@link CharacterBody2DNode}. Both take
  * a {@link ControlIntent} through `drive()`; a 2D body reads its `move` in world axes (+x right, +y up) and
  * ignores the aim basis, so the player mapping and `_publish` need no branch -- only steering does.
  */
-export type Pawn = CharacterNode | CharacterBody2DNode;
+export type AnyCharacter = CharacterNode | CharacterBody2DNode;
 
 /**
- * Everything a controller can possess: a {@link Pawn}, or a {@link VehicleNode} (feature `vehicles`), which
+ * Everything a controller can control: a {@link AnyCharacter}, or a {@link VehicleNode} (feature `vehicles`), which
  * takes the same intent through `drive()` and reads its `move` as steering and throttle. A player drives a
- * vehicle; the AI steering below walks pawns only.
+ * vehicle; the AI steering below walks characters only.
  */
-export type Possessable = Pawn | VehicleNode;
+export type Controllable = AnyCharacter | VehicleNode;
 
 export class ControllerNode extends Node {
-    // ----- possession ------------------------------------------------------------------------------
+    // ----- control ------------------------------------------------------------------------------
     // The id is the truth and the node handle is a resolution cache — CameraRigNode's pattern, for the
     // same reason: parse is depth-first, so the target very often does not exist yet.
-    private _possessedId: string | null = null;
-    private _possessed: Possessable | null = null;
-    private _warnedDanglingPossessed: boolean = false;
+    private _controlTargetId: string | null = null;
+    private _controlTarget: Controllable | null = null;
+    private _warnedDanglingControl: boolean = false;
     private _warnedStolen: boolean = false;
     private _warnedVehicleAi: boolean = false;
 
@@ -153,7 +154,7 @@ export class ControllerNode extends Node {
 
     /**
      * With `controlSource: 'remote'`: this tick's intent from the player it stands for, or null when nothing
-     * arrived (the pawn then idles). Written by the NetSync host before the control pass; read, never kept.
+     * arrived (the character then idles). Written by the NetSync host before the control pass; read, never kept.
      */
     public remoteIntent: Readonly<ControlIntent> | null = null;
 
@@ -176,11 +177,11 @@ export class ControllerNode extends Node {
 
     // ----- aim -------------------------------------------------------------------------------------
     /**
-     * Where movement's "forward" comes from. `possessed` finds the camera rig under the pawn — the usual
+     * Where movement's "forward" comes from. `controlled` finds the camera rig under the character — the usual
      * third-person setup — `node` names one explicitly, and `world` makes movement world-relative, which
      * is what a top-down game and every steering primitive want.
      */
-    public aimSource: AimSource = 'possessed';
+    public aimSource: AimSource = 'controlled';
     private _aimSourceId: string | null = null;
     private _aimNode: Node | null = null;
     private _aimRig: CameraRigNode | null = null;
@@ -233,11 +234,11 @@ export class ControllerNode extends Node {
     public perception: PerceptionTuning = perceptionTuning();
 
     /**
-     * Height above the pawn's origin that the agent looks FROM, in world units.
+     * Height above the character's origin that the agent looks FROM, in world units.
      *
-     * A pawn's origin is at its feet, and a ray cast from there runs along the floor — which counts as
+     * A character's origin is at its feet, and a ray cast from there runs along the floor — which counts as
      * an obstacle, so an agent with no eye height is blind in exactly the situations it most needs to
-     * see. Also what a ray is cast TOWARD is the other pawn's origin, i.e. its feet, so crouching
+     * see. Also what a ray is cast TOWARD is the other character's origin, i.e. its feet, so crouching
      * behind low cover works without anything extra.
      */
     public eyeHeight: number = 1.6;
@@ -253,8 +254,8 @@ export class ControllerNode extends Node {
     public autoAcquire: boolean = true;
 
     /**
-     * The 2D layers (bits) of the bodies a 2D pawn sees: a guard on enemy layer 2 that looks for layer 1
-     * sees the player and never its fellow bats. Every layer by default. A 3D pawn's candidates are every
+     * The 2D layers (bits) of the bodies a 2D character sees: a guard on enemy layer 2 that looks for layer 1
+     * sees the player and never its fellow bats. Every layer by default. A 3D character's candidates are every
      * other Character, as before.
      */
     public perceptionLayers: number = ControllerNode.ALL_LAYERS;
@@ -270,7 +271,7 @@ export class ControllerNode extends Node {
      * An authored fuzzy model, or an empty one.
      *
      * Its INPUT variables are named after senses and motion builtins -- a variable called
-     * `distanceToTarget` is fed from that sense, one called `planarSpeed` from the pawn. That is a
+     * `distanceToTarget` is fed from that sense, one called `planarSpeed` from the character. That is a
      * deliberate convention rather than a second mapping to author: the vocabulary already exists, and
      * a mapping table would be one more place for the two to disagree.
      *
@@ -326,7 +327,7 @@ export class ControllerNode extends Node {
 
     // ----- runtime state (never serialized) --------------------------------------------------------
     private readonly _intent: ControlIntent = createIntent();
-    /** What the last think handed the pawn, requests included (see {@link publishedIntent}). */
+    /** What the last think handed the character, requests included (see {@link publishedIntent}). */
     private readonly _published: ControlIntent = createIntent();
     private readonly _blackboard = new Map<string, BlackboardValue>();
     private _steeringState: SteeringState = createSteeringState();
@@ -400,41 +401,41 @@ export class ControllerNode extends Node {
         super(name, 'controller', id);
     }
 
-    // ----- possession ------------------------------------------------------------------------------
+    // ----- control ------------------------------------------------------------------------------
 
     /** The character (or vehicle) this controller drives, or null. Resolved through a cache. */
-    public get possessed(): Possessable | null { return this._resolvePossessed(); }
+    public get controlled(): Controllable | null { return this._resolveControlled(); }
 
-    public get possessedId(): string | null { return this._possessedId; }
+    public get controlledId(): string | null { return this._controlTargetId; }
 
     /**
-     * The intent the last `think` handed the pawn, requests and all — what a NetSync peer sends the host as its
-     * command for the tick (docs/design/netsync.md §6.5). A copy: the pawn's countdown and the controller's own
+     * The intent the last `think` handed the character, requests and all — what a NetSync peer sends the host as its
+     * command for the tick (docs/design/netsync.md §6.5). A copy: the character's countdown and the controller's own
      * record both move on without it.
      */
     public get publishedIntent(): Readonly<ControlIntent> { return this._published; }
-    public set possessedId(id: string | null) {
-        if (id === this._possessedId) return;
+    public set controlledId(id: string | null) {
+        if (id === this._controlTargetId) return;
         this._detach();
-        this._possessedId = id;
-        this._possessed = null;
+        this._controlTargetId = id;
+        this._controlTarget = null;
         this._aimRig = null;
-        this._warnedDanglingPossessed = false;
+        this._warnedDanglingControl = false;
     }
 
     /**
      * Take control of `node`. Passing null releases.
      *
-     * A character already possessed by someone else is TAKEN OVER, with a warning naming both — the
-     * data model cannot prevent two controllers naming one pawn, so the choice is between detecting it
-     * and pretending it cannot happen. Last-possess-wins is also what makes "the player takes over this
+     * A character already controlled by someone else is TAKEN OVER, with a warning naming both — the
+     * data model cannot prevent two controllers naming one character, so the choice is between detecting it
+     * and pretending it cannot happen. Last-control-wins is also what makes "the player takes over this
      * NPC" a single call rather than a handshake with the AI controller.
      */
-    public possess(node: Possessable | null): this {
+    public control(node: Controllable | null): this {
         // The script proxy's `set` trap forwards values untouched, so an assignment from a script would
         // otherwise store a Proxy that never compares equal to the real node.
-        const raw = node ? unwrapScriptNode(node) as Possessable : null;
-        if (raw === this._possessed && raw?.id === this._possessedId) return this;
+        const raw = node ? unwrapScriptNode(node) as Controllable : null;
+        if (raw === this._controlTarget && raw?.id === this._controlTargetId) return this;
 
         this._detach();
         this._crouchToggled = false;
@@ -442,61 +443,61 @@ export class ControllerNode extends Node {
             this._warnedStolen = true;
             Logger.warn(
                 `Controller '${this._name}' took '${raw.name}' from controller ` +
-                `'${raw.controller.name}'. A character has one driver; the last to possess it wins.`, 'Scene');
+                `'${raw.controller.name}'. A character has one driver; the last to control it wins.`, 'Scene');
         }
-        this._possessed = raw;
-        this._possessedId = raw ? raw.id : null;
+        this._controlTarget = raw;
+        this._controlTargetId = raw ? raw.id : null;
         this._aimRig = null;
-        this._warnedDanglingPossessed = false;
+        this._warnedDanglingControl = false;
         raw?._setController(this);
         return this;
     }
 
     public release(): this {
-        // A toggled crouch belongs to this possession: whoever is possessed next starts standing.
+        // A toggled crouch belongs to this control: whoever is controlled next starts standing.
         this._crouchToggled = false;
         this._detach();
-        this._possessed = null;
-        this._possessedId = null;
+        this._controlTarget = null;
+        this._controlTargetId = null;
         this._aimRig = null;
         return this;
     }
 
     /**
-     * Drop the back-pointer, but only if the pawn still thinks WE are its driver.
+     * Drop the back-pointer, but only if the character still thinks WE are its driver.
      *
      * The cache is dropped with it, and that matters on exactly one path. A controller that lives INSIDE
-     * its pawn's subtree — which is how a self-contained actor template is built — despawns with the pawn
-     * and detaches here. Left cached, `_possessed` still passes the fast path in `_resolvePossessed` on
+     * its character's subtree — which is how a self-contained actor template is built — despawns with the character
+     * and detaches here. Left cached, `_controlTarget` still passes the fast path in `_resolveControlled` on
      * the way back in (same id, still in a scene, not marked), so `_setController` never runs again and
-     * the pawn reports `controller === null` for the rest of its life while being driven perfectly
-     * normally. The other three callers overwrite `_possessed` on the next line, so only despawn changes.
+     * the character reports `controller === null` for the rest of its life while being driven perfectly
+     * normally. The other three callers overwrite `_controlTarget` on the next line, so only despawn changes.
      */
     private _detach(): void {
-        const current = this._resolvePossessed();
+        const current = this._resolveControlled();
         if (current && current.controller === this) current._setController(null);
-        this._possessed = null;
+        this._controlTarget = null;
     }
 
-    private _resolvePossessed(): Possessable | null {
-        const id = this._possessedId;
-        if (!id) return (this._possessed = null);
-        const cache = this._possessed;
+    private _resolveControlled(): Controllable | null {
+        const id = this._controlTargetId;
+        if (!id) return (this._controlTarget = null);
+        const cache = this._controlTarget;
         // `scene` is nulled on detach, which is how a despawned target is caught without a map lookup on
         // the common path.
         if (cache && cache.id === id && cache.scene && !cache.markForRemoval) return cache;
         const found = this._scene?.getNodeById(id) ?? null;
         // An id pointing at some other node type resolves to NULL rather than to something that cannot be
         // driven — a controller quietly steering a light would be harder to diagnose than one doing nothing.
-        this._possessed = found instanceof CharacterNode || isCharacterBody2D(found) || isVehicle(found) ? found : null;
-        if (this._possessed) this._possessed._setController(this);
-        return this._possessed;
+        this._controlTarget = found instanceof CharacterNode || isCharacterBody2D(found) || isVehicle(found) ? found : null;
+        if (this._controlTarget) this._controlTarget._setController(this);
+        return this._controlTarget;
     }
 
-    /** The possessed node when it walks (a Character or a 2D body): what navigation, perception and steering use. */
-    private _resolvePawn(): Pawn | null {
-        const pawn = this._resolvePossessed();
-        return pawn && !isVehicle(pawn) ? pawn : null;
+    /** The controlled node when it walks (a Character or a 2D body): what navigation, perception and steering use. */
+    private _resolveControlledCharacter(): AnyCharacter | null {
+        const controlled = this._resolveControlled();
+        return controlled && !isVehicle(controlled) ? controlled : null;
     }
 
     // ----- navigation -------------------------------------------------------------------------------
@@ -514,9 +515,9 @@ export class ControllerNode extends Node {
 
     /** Planar distance still to walk, or 0 when there is no route. Backs the `pathRemaining` sense. */
     public get pathRemaining(): number {
-        const pawn = this._resolvePawn();
-        if (!pawn || !hasPath(this._path)) return 0;
-        const p = pawn.worldPosition;
+        const controlled = this._resolveControlledCharacter();
+        if (!controlled || !hasPath(this._path)) return 0;
+        const p = controlled.worldPosition;
         return remainingDistance(this._path, vec3.set(this._selfPos, p[0], p[1], p[2]), this._resolveUp());
     }
 
@@ -545,12 +546,12 @@ export class ControllerNode extends Node {
             return (this._aimNode = this._scene?.getNodeById(id) ?? null);
         }
 
-        // 'possessed': the first camera rig under the pawn. This replaces the script's name match against
+        // 'controlled': the first camera rig under the character. This replaces the script's name match against
         // a 'Camera Pivot' child, which broke the moment anyone renamed it.
         const cached = this._aimRig;
         if (cached && cached.scene && !cached.markForRemoval) return cached;
-        const pawn = this._resolvePossessed();
-        return (this._aimRig = pawn ? ControllerNode._findRig(pawn) : null);
+        const controlled = this._resolveControlled();
+        return (this._aimRig = controlled ? ControllerNode._findRig(controlled) : null);
     }
 
     private static _findRig(node: Node): CameraRigNode | null {
@@ -581,26 +582,26 @@ export class ControllerNode extends Node {
     // ----- the control pass -------------------------------------------------------------------------
 
     /**
-     * Sample the source, steer the aim, and publish intent to the pawn.
+     * Sample the source, steer the aim, and publish intent to the character.
      *
      * Called by the scene's control pass, never by `onUpdate`. Guarded by the caller the same way
      * `dispatchActions` is, so one bad controller cannot escape the frame.
      */
     public think(delta: number): void {
-        const pawn = this._resolvePossessed();
-        if (!pawn) {
-            if (this._possessedId && !this._warnedDanglingPossessed) {
-                this._warnedDanglingPossessed = true;
+        const controlled = this._resolveControlled();
+        if (!controlled) {
+            if (this._controlTargetId && !this._warnedDanglingControl) {
+                this._warnedDanglingControl = true;
                 Logger.warn(
-                    `Controller '${this._name}' possesses '${this._possessedId}', which is not a Character, a Character Body 2D or a Vehicle ` +
+                    `Controller '${this._name}' controls '${this._controlTargetId}', which is not a Character, a Character Body 2D or a Vehicle ` +
                     `in this scene. It will drive nothing until that node exists.`, 'Scene');
             }
             return;
         }
 
         // A 2D body moves in world axes: no camera basis, no aim rig to steer.
-        const flat = isCharacterBody2D(pawn);
-        const vehicle = isVehicle(pawn);
+        const flat = isCharacterBody2D(controlled);
+        const vehicle = isVehicle(controlled);
         const basisYaw = flat ? 0 : this._basisYaw();
 
         switch (this.controlSource) {
@@ -610,7 +611,7 @@ export class ControllerNode extends Node {
                 // and the camera gizmo on it -- along with the view.
                 if (authoring.enabled) { clearIntent(this._intent); break; }
                 this._readPlayer();
-                applyPlayerReading(this._intent, this._reading, basisYaw, vehicle ? 0 : pawn.jumpBufferSeconds);
+                applyPlayerReading(this._intent, this._reading, basisYaw, vehicle ? 0 : controlled.jumpBufferSeconds);
                 break;
             case 'ai':
                 if (vehicle) {
@@ -619,21 +620,21 @@ export class ControllerNode extends Node {
                     clearIntent(this._intent);
                     if (!this._warnedVehicleAi) {
                         this._warnedVehicleAi = true;
-                        Logger.warn(`Controller '${this._name}' is AI but possesses the vehicle '${pawn.name}': AI steering only walks, so it asks nothing of it. Write its intent from onThink instead.`, 'Scene');
+                        Logger.warn(`Controller '${this._name}' is AI but controls the vehicle '${controlled.name}': AI steering only walks, so it asks nothing of it. Write its intent from onThink instead.`, 'Scene');
                     }
                     break;
                 }
-                this._steer(pawn, delta);
+                this._steer(controlled, delta);
                 break;
             case 'remote':
-                this._takeRemote(pawn);
+                this._takeRemote(controlled);
                 break;
             case 'none':
                 clearIntent(this._intent);
                 break;
         }
 
-        // Steer the camera BEFORE the pawn consumes the intent, so the strafe matches this frame's look
+        // Steer the camera BEFORE the character consumes the intent, so the strafe matches this frame's look
         // rather than the previous one's.
         if (!flat && this.driveAimTarget && this.controlSource !== 'none' && !authoring.enabled) this._driveAim(delta);
         // A player aims where the rig now looks: its yaw as steered THIS frame (the basis was read before the
@@ -641,7 +642,7 @@ export class ControllerNode extends Node {
         // character could look round but never up or down.
         if (!flat && this.controlSource === 'player' && !authoring.enabled) this._aimFromRig();
 
-        this._publish(pawn);
+        this._publish(controlled);
 
         // Last, so a script patches an intent that is otherwise complete rather than fighting the source.
         if (this.onThink !== Node.prototype.onThink) {
@@ -655,7 +656,7 @@ export class ControllerNode extends Node {
      * any requests it raised. The aim rig follows that aim, so whatever reads the rig on the host — a camera ray,
      * a script asking where the player looks — sees what the player sees.
      */
-    private _takeRemote(pawn: Possessable): void {
+    private _takeRemote(controlled: Controllable): void {
         clearIntent(this._intent);
         const r = this.remoteIntent;
         if (!r) return;
@@ -671,7 +672,7 @@ export class ControllerNode extends Node {
         for (const kind of Object.keys(r.requests) as (keyof typeof r.requests)[]) {
             if (r.requests[kind] > 0) raiseRequest(out, kind, r.requests[kind]);
         }
-        if (isCharacterBody2D(pawn)) return;
+        if (isCharacterBody2D(controlled)) return;
         const rig = this.aimRig;
         if (rig) { rig.yaw = r.aimYaw; rig.pitch = r.aimPitch; }
     }
@@ -728,17 +729,17 @@ export class ControllerNode extends Node {
      * senses nothing is reading while nothing moves, is the one part of this that would be felt.
      */
     public perceive(delta: number): void {
-        const pawn = this._resolvePawn();
-        if (!pawn || this.controlSource !== 'ai') return;
+        const controlled = this._resolveControlledCharacter();
+        if (!controlled || this.controlSource !== 'ai') return;
         // Every `perceiveEvery` frames (Scene.aiDetail), on this controller's own frame of the cycle, with all the
         // time since it last looked: agents take turns rather than all looking on the same frame.
         this._perceiveWait += delta;
-        if (!this._onItsFrame((this._scene?.aiDetail.perceiveEvery ?? 1) * this._farFactor(pawn), this._perceiveFrame++)) return;
+        if (!this._onItsFrame((this._scene?.aiDetail.perceiveEvery ?? 1) * this._farFactor(controlled), this._perceiveFrame++)) return;
         delta = this._perceiveWait;
         this._perceiveWait = 0;
-        if (isCharacterBody2D(pawn)) { this._perceive2D(pawn, delta); return; }
+        if (isCharacterBody2D(controlled)) { this._perceive2D(controlled, delta); return; }
 
-        // Every other pawn in the scene. A player and every NPC is a Character, so this is both the
+        // Every other character in the scene. A player and every NPC is a Character, so this is both the
         // set an agent cares about and a bounded one — as opposed to "every node", which is neither.
         this._candidates.length = 0;
         this._candidateIds.clear();
@@ -747,7 +748,7 @@ export class ControllerNode extends Node {
         const filter = this.perceptionFilter;
         if (characters) {
             for (const character of characters) {
-                if (character === pawn) continue;
+                if (character === controlled) continue;
                 // Only who the brain cares about gets a ray (an NPC looking for the player, not at every other NPC).
                 if (filter && !filter(character)) continue;
                 this._candidates.push({ id: character.id, position: character.worldPosition });
@@ -756,36 +757,36 @@ export class ControllerNode extends Node {
             }
         }
 
-        // Eyes at the pawn's origin would look out of its feet, and a floor counts as an obstacle.
-        const eye = pawn.worldPosition;
+        // Eyes at the character's origin would look out of its feet, and a floor counts as an obstacle.
+        const eye = controlled.worldPosition;
         vec3.set(this._eye, eye[0], eye[1] + this.eyeHeight, eye[2]);
 
-        // The pawn's FACING, from worldForward. Not `planarAngle`, which is the direction of TRAVEL
+        // The character's FACING, from worldForward. Not `planarAngle`, which is the direction of TRAVEL
         // relative to the body and reads 0 while standing still -- a guard's cone would then be pinned
         // to world +Z no matter which way it was turned.
-        const forward = pawn.worldForward;
+        const forward = controlled.worldForward;
         this._perception?.step(
             this._eye, yawFromDirection(forward[0], forward[2]),
             this._candidates, this.perception, delta,
             this._scene?.physics ? this._lineOfSight : null);
 
-        if (this.autoAcquire) this._acquire(pawn);
+        if (this.autoAcquire) this._acquire(controlled);
     }
 
     /**
      * The 2D eyes: every other 2D body on a layer this controller looks for (`perceptionLayers`), seen at
-     * the middle of its box, from the pawn's feet plus `eyeHeight`, across the picture plane the way the body
+     * the middle of its box, from the character's feet plus `eyeHeight`, across the picture plane the way the body
      * faces. Line of sight is the 2D world's ray, which solid tiles and colliders block and one-way
      * platforms do not.
      */
-    private _perceive2D(pawn: CharacterBody2DNode, delta: number): void {
+    private _perceive2D(controlled: CharacterBody2DNode, delta: number): void {
         this._candidates.length = 0;
         this._candidateIds.clear();
         const bodies = this._scene?.bodies2D;
         let n = 0;
         if (bodies) {
             for (const other of bodies) {
-                if (other === pawn || other.markForRemoval || !other.visible || !(other.layer & this.perceptionLayers)) continue;
+                if (other === controlled || other.markForRemoval || !other.visible || !(other.layer & this.perceptionLayers)) continue;
                 const p = other.worldPosition;
                 const at = this._candidatePositions[n] ??= vec3.create();
                 vec3.set(at, p[0], p[1] + other.size[1] * 0.5, 0);
@@ -794,11 +795,11 @@ export class ControllerNode extends Node {
                 this._candidateIds.add(other.id);
             }
         }
-        const feet = pawn.worldPosition;
+        const feet = controlled.worldPosition;
         vec3.set(this._eye, feet[0], feet[1] + this.eyeHeight, 0);
-        this._perception?.step(this._eye, facingYaw2D(pawn.facing), this._candidates, this.perception, delta,
+        this._perception?.step(this._eye, facingYaw2D(controlled.facing), this._candidates, this.perception, delta,
             this._scene?.physics2D ? this._lineOfSight2D : null, 'xy');
-        if (this.autoAcquire) this._acquire(pawn);
+        if (this.autoAcquire) this._acquire(controlled);
     }
 
     /** The 2D line of sight: blocked when the 2D world's ray stops short of the candidate. */
@@ -830,7 +831,7 @@ export class ControllerNode extends Node {
      * in sight AND nothing is still remembered, so a lost target survives long enough to be chased —
      * that is what memory span is for.
      */
-    private _acquire(pawn: Pawn): void {
+    private _acquire(controlled: AnyCharacter): void {
         let bestId: string | null = null;
         let bestDistance = Infinity;
         for (const sighting of this._perception?.sightings ?? []) {
@@ -853,15 +854,15 @@ export class ControllerNode extends Node {
      * The line-of-sight query, backed by the physics world.
      *
      * Yuka would otherwise brute-force triangles through `MeshGeometry`; cannon already has a
-     * broadphase and already knows which bodies are solid. The pawn's own body is ignored, or an agent
+     * broadphase and already knows which bodies are solid. The character's own body is ignored, or an agent
      * finds itself blocking its own view.
      */
     private _testLineOfSight(from: vec3, to: vec3, hit: vec3, candidate?: string | null): boolean {
         const physics = this._scene?.physics;
         if (!physics) return false;
-        const pawn = this._possessed;
+        const controlled = this._controlTarget;
         try {
-            const result = physics.raycast(from, to, { ignore: pawn?.body ? [pawn.body] : undefined, reject: this._ownLimb });
+            const result = physics.raycast(from, to, { ignore: controlled?.body ? [controlled.body] : undefined, reject: this._ownLimb });
             if (!result) return false;
             // A hit ON the target is not an obstruction. Characters stand in colliders, so without this an
             // agent can never see another agent: the body's node is the Collider, the candidate under it.
@@ -928,13 +929,13 @@ export class ControllerNode extends Node {
      * exactly the record a player's actions produce — so the character cannot tell the two apart, and an
      * NPC inherits the locomotion, slope handling and animation the player character already has.
      */
-    private _steer(pawn: Pawn, delta: number): void {
+    private _steer(controlled: AnyCharacter, delta: number): void {
         clearIntent(this._intent);
 
         // Before the machine, which may read a fuzzy output as one of its parameters -- and before
         // `onThink`, which can read one through `fuzzyValue`. Not inside the machine's parameter
         // refresh: a model with no machine is a legitimate setup, and it would never run.
-        this._refreshFuzzy(pawn);
+        this._refreshFuzzy(controlled);
 
         // Whichever brain is selected decides the goal; otherwise the node's own fields do. A machine
         // with one state naming one goal is exactly equivalent to setting that goal by hand, so
@@ -945,14 +946,14 @@ export class ControllerNode extends Node {
         let strafeSide: StrafeSide = 'auto', strafeKeep = 0;
 
         if (this.brain === 'goal') {
-            const drive = this._stepGoals(pawn, delta);
+            const drive = this._stepGoals(controlled, delta);
             if (drive) {
                 goal = drive.goal;
                 targetKey = drive.targetKey || this.targetKey;
                 stateScale = drive.speedScale;
             }
         } else if (this.brain === 'machine') {
-            const state = this._stepBehavior(pawn, delta);
+            const state = this._stepBehavior(controlled, delta);
             if (state) {
                 goal = state.goal;
                 targetKey = state.targetKey || this.targetKey;
@@ -963,19 +964,19 @@ export class ControllerNode extends Node {
         }
 
         if (goal === 'script') {
-            // The escape hatch: write nothing and leave the frame to onThink, which still gets possession,
+            // The escape hatch: write nothing and leave the frame to onThink, which still gets control,
             // the aim basis and everything else this node resolved.
             return;
         }
 
         const up = this._resolveUp();
-        const body2D = isCharacterBody2D(pawn) ? pawn : null;
+        const body2D = isCharacterBody2D(controlled) ? controlled : null;
         this._following2D = false;
         this._wantJump = false;
         this._wantDown = false;
         const flier = body2D?.movement === 'fly';
-        const self = pawn.worldPosition;
-        // A 2D pawn lives in the picture plane: z flattened, and a flier steers by the middle of its box.
+        const self = controlled.worldPosition;
+        // A 2D character lives in the picture plane: z flattened, and a flier steers by the middle of its box.
         if (body2D) vec3.set(this._selfPos, self[0], self[1] + (flier ? body2D.size[1] * 0.5 : 0), 0);
         else vec3.set(this._selfPos, self[0], self[1], self[2]);
         const tuning = this.steering;
@@ -1017,10 +1018,10 @@ export class ControllerNode extends Node {
         } else {
             switch (goal) {
                 case 'seek': seek(this._desired, this._selfPos, this._targetPos, tuning.maxSpeed, up); break;
-                case 'path': this._steerPath(pawn, tuning, up, delta); break;
-                case 'investigate': this._steerInvestigate(pawn, tuning, up, delta); break;
-                case 'flock': this._steerFlock(pawn, tuning, up); break;
-                case 'patrol': this._steerPatrol(pawn, tuning, up); break;
+                case 'path': this._steerPath(controlled, tuning, up, delta); break;
+                case 'investigate': this._steerInvestigate(controlled, tuning, up, delta); break;
+                case 'flock': this._steerFlock(controlled, tuning, up); break;
+                case 'patrol': this._steerPatrol(controlled, tuning, up); break;
                 case 'flee': flee(this._desired, this._selfPos, this._targetPos, tuning.maxSpeed, up); break;
                 case 'arrive': arrive(this._desired, this._selfPos, this._targetPos, tuning, up); break;
                 case 'strafe': this._steerStrafe(tuning, delta, strafeSide, strafeKeep); break;
@@ -1036,7 +1037,7 @@ export class ControllerNode extends Node {
                         vec3.set(this._desired, this._paceDir * tuning.maxSpeed, 0, 0);
                         break;
                     }
-                    const forward = body2D ? [body2D.facing, 0, 0] : pawn.worldForward;
+                    const forward = body2D ? [body2D.facing, 0, 0] : controlled.worldForward;
                     wander(this._desired, vec3.set(this._targetVel, forward[0], forward[1], forward[2]),
                         this._steeringState, tuning, delta, up);
                     break;
@@ -1058,9 +1059,9 @@ export class ControllerNode extends Node {
 
         // Deflect around whatever is ahead. Gated on `avoidDistance > 0`, so the rays are not fired at all
         // unless avoidance was asked for — see `_probeObstacles`.
-        if (tuning.avoidDistance > 0 && vec3.length(this._desired) > 1e-6 && pawn instanceof CharacterNode) {
+        if (tuning.avoidDistance > 0 && vec3.length(this._desired) > 1e-6 && controlled instanceof CharacterNode) {
             // The whiskers every `probeEvery` frames (Scene.aiDetail); in between, the last ones still steer.
-            if (this._onItsFrame((this._scene?.aiDetail.probeEvery ?? 1) * this._farFactor(pawn), this._probeFrame++)) this._probeObstacles(pawn);
+            if (this._onItsFrame((this._scene?.aiDetail.probeEvery ?? 1) * this._farFactor(controlled), this._probeFrame++)) this._probeObstacles(controlled);
             avoidObstacles(this._desired, this._desired, this._probes, tuning, up);
         }
 
@@ -1086,7 +1087,7 @@ export class ControllerNode extends Node {
         const d = Math.hypot(dx, dz);
         if (!(d > 1e-6)) { vec3.set(this._desired, 0, 0, 0); return; }
         const fx = dx / d, fz = dz / d;
-        // The pawn's left as it faces the target (up × forward, Y up).
+        // The character's left as it faces the target (up × forward, Y up).
         const lx = fz, lz = -fx;
         if (side === 'auto') {
             const lateral = this._targetVel[0] * lx + this._targetVel[2] * lz;
@@ -1107,7 +1108,7 @@ export class ControllerNode extends Node {
         if (n > 1e-6) vec3.scale(this._desired, this._desired, tuning.maxSpeed / n);
     }
 
-    /** Which way a strafe on `auto` steps (+1 the pawn's left as it faces the target), and its clock. */
+    /** Which way a strafe on `auto` steps (+1 the character's left as it faces the target), and its clock. */
     private _strafeSide = 1;
     private _strafeHold = 0;
     private _strafeFlipAt = -Infinity;
@@ -1135,7 +1136,7 @@ export class ControllerNode extends Node {
     }
 
     /**
-     * A 2D pawn's obstacle handling, gated on `avoidDistance > 0` like the 3D whiskers. A flier fans rays
+     * A 2D character's obstacle handling, gated on `avoidDistance > 0` like the 3D whiskers. A flier fans rays
      * ahead in the picture plane and deflects off what they find. A walker cannot steer round a wall, so
      * it JUMPS one lower than its jump height and stops at a taller one, and it stops at a drop ahead --
      * unless the goal is below it, when walking off is the way there.
@@ -1174,8 +1175,8 @@ export class ControllerNode extends Node {
      * switching a goal from `seek` to `path` safe on a scene nobody has baked yet: it behaves exactly
      * as it did before, rather than standing still for a reason nothing explains.
      */
-    private _steerPath(pawn: Pawn, tuning: SteeringTuning, up: vec3, delta: number): void {
-        if (isCharacterBody2D(pawn)) { this._steerPath2D(pawn, tuning, up, delta); return; }
+    private _steerPath(controlled: AnyCharacter, tuning: SteeringTuning, up: vec3, delta: number): void {
+        if (isCharacterBody2D(controlled)) { this._steerPath2D(controlled, tuning, up, delta); return; }
         const source = this._resolveNavMesh();
         if (!source?.mesh) {
             clearNavPath(this._path);
@@ -1234,8 +1235,8 @@ export class ControllerNode extends Node {
      * agents that is noise, and the alternative — one fused loop — makes three simple pure functions
      * into one that cannot be tested apart.
      */
-    private _steerFlock(pawn: Pawn, tuning: SteeringTuning, up: vec3): void {
-        this._gatherNeighbours(pawn);
+    private _steerFlock(controlled: AnyCharacter, tuning: SteeringTuning, up: vec3): void {
+        this._gatherNeighbours(controlled);
         if (this._neighbourCount === 0) {
             // Alone. Holding still is the honest answer: a flock of one has no group to move with, and
             // wandering instead would make "flock" quietly mean two different things.
@@ -1256,21 +1257,21 @@ export class ControllerNode extends Node {
     }
 
     /**
-     * Collect the other pawns within the flock radius.
+     * Collect the other characters within the flock radius.
      *
      * Velocity is the MEASURED one, not the commanded one: an agent jammed against a wall is being
      * told to run and is not moving, and letting that vote would turn the whole flock into the wall.
      */
-    private _gatherNeighbours(pawn: Pawn): void {
+    private _gatherNeighbours(controlled: AnyCharacter): void {
         this._neighbourCount = 0;
         const radius = Math.max(0, this.flockRadius);
-        if (isCharacterBody2D(pawn)) { this._gatherNeighbours2D(pawn, radius); return; }
+        if (isCharacterBody2D(controlled)) { this._gatherNeighbours2D(controlled, radius); return; }
         const characters = this._scene?.characters;
         if (radius <= 0 || !characters) return;
 
-        const here = pawn.worldPosition;
+        const here = controlled.worldPosition;
         for (const other of characters) {
-            if (other === pawn) continue;
+            if (other === controlled) continue;
             const there = other.worldPosition;
             // Cheap reject before the planar projection: a full 3D distance is never smaller than the
             // planar one, so anything failing this cannot pass.
@@ -1294,12 +1295,12 @@ export class ControllerNode extends Node {
     }
 
     /** The 2D flock: the other 2D bodies within the radius in the picture plane, with their own velocity. */
-    private _gatherNeighbours2D(pawn: CharacterBody2DNode, radius: number): void {
+    private _gatherNeighbours2D(controlled: CharacterBody2DNode, radius: number): void {
         const bodies = this._scene?.bodies2D;
         if (radius > 0 && bodies) {
-            const here = pawn.worldPosition;
+            const here = controlled.worldPosition;
             for (const other of bodies) {
-                if (other === pawn || other.markForRemoval || !other.visible) continue;
+                if (other === controlled || other.markForRemoval || !other.visible) continue;
                 const there = other.worldPosition;
                 if (Math.hypot(there[0] - here[0], there[1] - here[1]) > radius) continue;
                 const index = this._neighbourCount++;
@@ -1325,8 +1326,8 @@ export class ControllerNode extends Node {
      * which for a controller that has never flocked is 0 forever.
      */
     public get neighborCount(): number {
-        const pawn = this._resolvePawn();
-        if (pawn) this._gatherNeighbours(pawn);
+        const controlled = this._resolveControlledCharacter();
+        if (controlled) this._gatherNeighbours(controlled);
         return this._neighbourCount;
     }
 
@@ -1340,12 +1341,12 @@ export class ControllerNode extends Node {
      * With nothing remembered it holds still rather than walking to the world origin -- the same rule
      * every other goal that names a thing follows.
      */
-    private _steerInvestigate(pawn: Pawn, tuning: SteeringTuning, up: vec3, delta: number): void {
+    private _steerInvestigate(controlled: AnyCharacter, tuning: SteeringTuning, up: vec3, delta: number): void {
         const remembered = this.lastKnownPosition;
         if (!remembered) { vec3.set(this._desired, 0, 0, 0); return; }
         vec3.copy(this._targetPos, remembered);
         vec3.set(this._targetVel, 0, 0, 0);
-        this._steerPath(pawn, tuning, up, delta);
+        this._steerPath(controlled, tuning, up, delta);
     }
 
     /**
@@ -1355,8 +1356,8 @@ export class ControllerNode extends Node {
      * between them would be asking the navmesh to improve on an author's decision. Reaching the last
      * one wraps to the first, which is what makes a patrol a patrol.
      */
-    private _steerPatrol(pawn: Pawn, tuning: SteeringTuning, up: vec3): void {
-        if (isCharacterBody2D(pawn)) { this._steerPatrol2D(pawn, tuning, up); return; }
+    private _steerPatrol(controlled: AnyCharacter, tuning: SteeringTuning, up: vec3): void {
+        if (isCharacterBody2D(controlled)) { this._steerPatrol2D(controlled, tuning, up); return; }
         const source = this._resolveNavMesh();
         const points = this.routeName && source ? source.routePoints(this.routeName) : [];
         if (points.length === 0) {
@@ -1390,7 +1391,7 @@ export class ControllerNode extends Node {
      * never in mid-air, where the leg under way has to finish first. The follower (navFollow2D) asks for
      * the jump, and the down for a drop-through; with no graph, or no way there, it seeks in a straight line.
      */
-    private _steerPath2D(pawn: CharacterBody2DNode, tuning: SteeringTuning, up: vec3, delta: number): void {
+    private _steerPath2D(controlled: CharacterBody2DNode, tuning: SteeringTuning, up: vec3, delta: number): void {
         const source = this._resolveNavMesh();
         const graph = source?.graph2D;
         if (!graph) {
@@ -1398,8 +1399,8 @@ export class ControllerNode extends Node {
             seek(this._desired, this._selfPos, this._targetPos, tuning.maxSpeed, up);
             return;
         }
-        const flier = pawn.movement === 'fly';
-        const settled = flier || pawn.isGrounded;
+        const flier = controlled.movement === 'fly';
+        const settled = flier || controlled.isGrounded;
         if (settled && shouldRepath(this._repathState, delta, this._targetPos, this.repath)) {
             this._plan2D(source!, this._targetPos);
             markRepathed(this._repathState, this._targetPos);
@@ -1408,10 +1409,10 @@ export class ControllerNode extends Node {
             seek(this._desired, this._selfPos, this._targetPos, tuning.maxSpeed, up);
             return;
         }
-        this._follow2DLeg(pawn, delta);
+        this._follow2DLeg(controlled, delta);
     }
 
-    /** Plan a 2D path from the pawn to `to` into `_path`, resetting the follower. */
+    /** Plan a 2D path from the character to `to` into `_path`, resetting the follower. */
     private _plan2D(source: NonNullable<ReturnType<ControllerNode['_resolveNavMesh']>>, to: vec3): boolean {
         const found = this._scene?.ai?.findPath2D(source, this._selfPos, to, this._path) ?? false;
         this._follow2D.leg = -1;
@@ -1421,11 +1422,11 @@ export class ControllerNode extends Node {
     }
 
     /** One frame of the 2D follower on `_path`: a desired velocity, and a jump or a down when a leg asks. */
-    private _follow2DLeg(pawn: CharacterBody2DNode, delta: number): void {
+    private _follow2DLeg(controlled: CharacterBody2DNode, delta: number): void {
         aiStats.navAgents++;
-        const agent = this._agentOf(pawn);
-        const out = followPath2D(this._path, this._selfPos[0], this._selfPos[1], pawn.isGrounded || pawn.movement === 'fly',
-            pawn.velocity2D[0], agent, Math.max(0.1, this.waypointRadius), this._follow2D, delta, this._follow2DOut);
+        const agent = this._agentOf(controlled);
+        const out = followPath2D(this._path, this._selfPos[0], this._selfPos[1], controlled.isGrounded || controlled.movement === 'fly',
+            controlled.velocity2D[0], agent, Math.max(0.1, this.waypointRadius), this._follow2D, delta, this._follow2DOut);
         vec3.set(this._desired, out.desired[0], out.desired[1], 0);
         this._following2D = true;
         if (out.jump) this._wantJump = true;
@@ -1433,25 +1434,25 @@ export class ControllerNode extends Node {
         if (out.repath) { clearNavPath(this._path); this._repathState.planned = false; }
     }
 
-    /** The pawn as the 2D follower sees it: its own box and moves, not the bake's profile. */
-    private _agentOf(pawn: CharacterBody2DNode): NavAgent2D {
+    /** The character as the 2D follower sees it: its own box and moves, not the bake's profile. */
+    private _agentOf(controlled: CharacterBody2DNode): NavAgent2D {
         return navAgent2D({
-            movement: pawn.movement, width: pawn.size[0], height: pawn.size[1], walkSpeed: pawn.walkSpeed,
-            acceleration: pawn.acceleration, airControl: pawn.airControl, jumpHeight: pawn.jumpHeight,
-            jumpTimeToApex: pawn.jumpTimeToApex, fallGravityMultiplier: pawn.fallGravityMultiplier,
-            maxFallSpeed: pawn.maxFallSpeed, stepHeight: pawn.stepHeight, oneWayPlatforms: pawn.oneWayPlatforms,
+            movement: controlled.movement, width: controlled.size[0], height: controlled.size[1], walkSpeed: controlled.walkSpeed,
+            acceleration: controlled.acceleration, airControl: controlled.airControl, jumpHeight: controlled.jumpHeight,
+            jumpTimeToApex: controlled.jumpTimeToApex, fallGravityMultiplier: controlled.fallGravityMultiplier,
+            maxFallSpeed: controlled.maxFallSpeed, stepHeight: controlled.stepHeight, oneWayPlatforms: controlled.oneWayPlatforms,
         });
     }
 
-    /** Once: a pawn that jumps lower, or walks slower, than the graph was baked for will miss its jumps. */
+    /** Once: a character that jumps lower, or walks slower, than the graph was baked for will miss its jumps. */
     private _warnNavProfile(source: { name: string, agent2D?: NavAgent2D }): void {
-        const pawn = this._possessed;
+        const controlled = this._controlTarget;
         const baked = source.agent2D;
-        if (this._warnedNavProfile || !baked || !(isCharacterBody2D(pawn)) || pawn.movement !== 'walk') return;
-        if (pawn.jumpHeight < baked.jumpHeight - 0.05 || pawn.walkSpeed < baked.walkSpeed - 0.05) {
+        if (this._warnedNavProfile || !baked || !(isCharacterBody2D(controlled)) || controlled.movement !== 'walk') return;
+        if (controlled.jumpHeight < baked.jumpHeight - 0.05 || controlled.walkSpeed < baked.walkSpeed - 0.05) {
             this._warnedNavProfile = true;
             Logger.warn(
-                `Controller '${this._name}': '${pawn.name}' jumps ${pawn.jumpHeight} and walks ${pawn.walkSpeed}, but ` +
+                `Controller '${this._name}': '${controlled.name}' jumps ${controlled.jumpHeight} and walks ${controlled.walkSpeed}, but ` +
                 `'${source.name}' was baked for ${baked.jumpHeight} and ${baked.walkSpeed}. Rebake it for this ` +
                 `body, or its jumps will fall short.`, 'Scene');
         }
@@ -1461,16 +1462,16 @@ export class ControllerNode extends Node {
      * Patrol an authored route in 2D, looping: each leg to the next route point is PLANNED on the 2D graph,
      * because route points can stand on different platforms -- the way between two of them may be a jump.
      */
-    private _steerPatrol2D(pawn: CharacterBody2DNode, tuning: SteeringTuning, up: vec3): void {
+    private _steerPatrol2D(controlled: CharacterBody2DNode, tuning: SteeringTuning, up: vec3): void {
         const source = this._resolveNavMesh();
         const points = this.routeName && source ? source.routePoints(this.routeName) : [];
         if (points.length === 0) { vec3.set(this._desired, 0, 0, 0); return; }
         const index = this._routeIndex % points.length;
         const goal = points[index];
         const dx = goal[0] - this._selfPos[0], dy = goal[1] - this._selfPos[1];
-        const flier = pawn.movement === 'fly';
+        const flier = controlled.movement === 'fly';
         const here = flier ? Math.hypot(dx, dy) <= Math.max(0.3, this.waypointRadius)
-            : Math.abs(dx) <= Math.max(0.3, this.waypointRadius) && Math.abs(dy) < 1 && pawn.isGrounded;
+            : Math.abs(dx) <= Math.max(0.3, this.waypointRadius) && Math.abs(dy) < 1 && controlled.isGrounded;
         if (here) {
             this._routeIndex = (index + 1) % points.length;
             clearNavPath(this._path);
@@ -1479,20 +1480,20 @@ export class ControllerNode extends Node {
         }
         vec3.set(this._targetPos, goal[0], goal[1], 0);
         if (!source?.graph2D) { seek(this._desired, this._selfPos, this._targetPos, tuning.maxSpeed, up); return; }
-        const settled = flier || pawn.isGrounded;
+        const settled = flier || controlled.isGrounded;
         if (!hasPath(this._path) && settled) this._plan2D(source, this._targetPos);
         if (!hasPath(this._path)) { seek(this._desired, this._selfPos, this._targetPos, tuning.maxSpeed, up); return; }
-        this._follow2DLeg(pawn, 1 / 60);
+        this._follow2DLeg(controlled, 1 / 60);
     }
 
     /** The navmesh this controller paths on, warning once if its id names nothing. */
     private _resolveNavMesh() {
         const ai = this._scene?.ai;
         if (!ai) return null;
-        // A 2D pawn wants a 2D graph for its kind of mover; a 3D one a navmesh.
-        const pawn = this._possessed;
-        const source = isCharacterBody2D(pawn)
-            ? ai.navMeshFor(this._navMeshId, { space: '2D', movement: pawn.movement })
+        // A 2D character wants a 2D graph for its kind of mover; a 3D one a navmesh.
+        const controlled = this._controlTarget;
+        const source = isCharacterBody2D(controlled)
+            ? ai.navMeshFor(this._navMeshId, { space: '2D', movement: controlled.movement })
             : ai.navMeshFor(this._navMeshId);
         if (this._navMeshId && source?.id !== this._navMeshId && !this._warnedDanglingNavMesh) {
             this._warnedDanglingNavMesh = true;
@@ -1506,10 +1507,10 @@ export class ControllerNode extends Node {
     /**
      * Advance the goal brain and return what it asked for this frame, or null.
      *
-     * The context is built once and reused: it closes over the pawn, and a fresh object per frame per
+     * The context is built once and reused: it closes over the character, and a fresh object per frame per
      * agent is the kind of garbage that shows up in a frame-time HUD rather than in a profile.
      */
-    private _stepGoals(pawn: Pawn, delta: number): {
+    private _stepGoals(controlled: AnyCharacter, delta: number): {
         goal: AiGoal; targetKey?: string; speedScale: number;
     } | null {
         if (this.goals !== this._goalSource) {
@@ -1523,7 +1524,7 @@ export class ControllerNode extends Node {
 
         if (!this._goalContext) {
             this._goalContext = {
-                read: (source) => this._readSource(source, this._resolvePawn() ?? pawn),
+                read: (source) => this._readSource(source, this._resolveControlledCharacter() ?? controlled),
                 met: (condition) => !!condition
                     && conditionNodeMet(this._behaviorRuntime.ctx, condition),
                 drive: (goal, targetKey, speedScale) => {
@@ -1534,7 +1535,7 @@ export class ControllerNode extends Node {
 
         // A goal's `until`/`failWhen` read the SAME parameter table the machine uses, so the values
         // have to be current before the brain steps -- otherwise a condition tests last frame's world.
-        this._refreshBehaviorParams(pawn);
+        this._refreshBehaviorParams(controlled);
         this._goalDrive = null;
         brain.step(this._goalContext, delta);
         return this._goalDrive;
@@ -1552,34 +1553,34 @@ export class ControllerNode extends Node {
      * Parameters are refreshed first, modelled on `Animator._refreshVariableParams`: a machine reading a
      * stale value would transition on last frame's world.
      */
-    private _stepBehavior(pawn: Pawn, delta: number): BehaviorState | null {
+    private _stepBehavior(controlled: AnyCharacter, delta: number): BehaviorState | null {
         if (this.behavior.states.length === 0 && !this.behavior.layers?.length) return null;
-        this._refreshBehaviorParams(pawn);
+        this._refreshBehaviorParams(controlled);
         const stepped = stepBehavior(this.behavior, this._behaviorRuntime, delta);
         this._behaviorRuntime = stepped.next;
-        this._applyOutputs(pawn, stepped);
+        this._applyOutputs(controlled, stepped);
         return stepped.state;
     }
 
     /**
-     * The held states' outputs, onto the pawn: every field a held state outputs written (the topmost layer's when
+     * The held states' outputs, onto the character: every field a held state outputs written (the topmost layer's when
      * two do), a field no state outputs any more put back as it was before the first did; a not-held output once,
      * as its state is entered.
      */
-    private _applyOutputs(pawn: Pawn, step: BehaviorStep): void {
+    private _applyOutputs(controlled: AnyCharacter, step: BehaviorStep): void {
         const held = [{ state: step.state, entered: step.entered }, ...(step.layers ?? [])];
         const want = new Map<string, number | boolean>();
         for (const h of held) for (const o of h.state?.outputs ?? []) {
-            if (o.hold === false) { if (h.entered) this._writeField(pawn, o.field, o.value); continue; }
+            if (o.hold === false) { if (h.entered) this._writeField(controlled, o.field, o.value); continue; }
             want.set(o.field, o.value);
         }
         for (const [field, value] of want) {
-            if (!this._outputBaseline.has(field)) this._outputBaseline.set(field, this._readField(pawn, field));
-            this._writeField(pawn, field, value);
+            if (!this._outputBaseline.has(field)) this._outputBaseline.set(field, this._readField(controlled, field));
+            this._writeField(controlled, field, value);
         }
         for (const [field, was] of this._outputBaseline) {
             if (want.has(field)) continue;
-            if (was !== undefined) this._writeField(pawn, field, was);
+            if (was !== undefined) this._writeField(controlled, field, was);
             this._outputBaseline.delete(field);
         }
     }
@@ -1587,34 +1588,34 @@ export class ControllerNode extends Node {
     private readonly _outputBaseline = new Map<string, number | boolean | undefined>();
     private readonly _warnedOutputs = new Set<string>();
 
-    private _readField(pawn: Pawn, field: string): number | boolean | undefined {
-        const v = field in pawn ? (pawn as unknown as Record<string, unknown>)[field] : pawn.getVariable(field);
+    private _readField(controlled: AnyCharacter, field: string): number | boolean | undefined {
+        const v = field in controlled ? (controlled as unknown as Record<string, unknown>)[field] : controlled.getVariable(field);
         return typeof v === 'number' || typeof v === 'boolean' ? v : undefined;
     }
 
-    /** A field of the pawn set: its property (a script's field, a setter), else its custom variable; to its type. */
-    private _writeField(pawn: Pawn, field: string, value: number | boolean): void {
-        const was = this._readField(pawn, field);
+    /** A field of the character set: its property (a script's field, a setter), else its custom variable; to its type. */
+    private _writeField(controlled: AnyCharacter, field: string, value: number | boolean): void {
+        const was = this._readField(controlled, field);
         const v = typeof was === 'number' && typeof value === 'boolean' ? (value ? 1 : 0)
             : typeof was === 'boolean' && typeof value === 'number' ? value !== 0 : value;
-        if (field in pawn) {
+        if (field in controlled) {
             // A read-only property (a getter alone) cannot be set: said once, and skipped.
-            for (let o: object | null = pawn; o; o = Object.getPrototypeOf(o)) {
+            for (let o: object | null = controlled; o; o = Object.getPrototypeOf(o)) {
                 const d = Object.getOwnPropertyDescriptor(o, field);
                 if (!d) continue;
                 if (d.get && !d.set) {
                     if (!this._warnedOutputs.has(field)) {
                         this._warnedOutputs.add(field);
-                        Logger.warn(`Controller '${this._name}': its brain outputs '${field}', which '${pawn.name}' only reads (it has no setter).`, 'Scene');
+                        Logger.warn(`Controller '${this._name}': its brain outputs '${field}', which '${controlled.name}' only reads (it has no setter).`, 'Scene');
                     }
                     return;
                 }
                 break;
             }
-            (pawn as unknown as Record<string, unknown>)[field] = v;
+            (controlled as unknown as Record<string, unknown>)[field] = v;
             return;
         }
-        pawn.setVariable(field, v);
+        controlled.setVariable(field, v);
     }
 
     /**
@@ -1624,10 +1625,10 @@ export class ControllerNode extends Node {
      * four fuzzy parameters would otherwise pay for the whole rule set four times.
      *
      * Inputs are resolved BY NAME against the same vocabulary everything else uses -- a sense first,
-     * then a motion builtin on the pawn, then a numeric blackboard entry. A variable named after
+     * then a motion builtin on the character, then a numeric blackboard entry. A variable named after
      * nothing is simply never fed, and its rules see the bottom of its range.
      */
-    private _refreshFuzzy(pawn: Pawn): void {
+    private _refreshFuzzy(controlled: AnyCharacter): void {
         if (this.fuzzy !== this._fuzzySource) {
             this._fuzzySource = this.fuzzy;
             // Built by the AI feature (ai/fuzzy.ts, on yuka); none in a game built without it.
@@ -1641,10 +1642,10 @@ export class ControllerNode extends Node {
         for (const name of brain.inputs) {
             let value: number | undefined;
             if ((BEHAVIOR_SENSES as readonly string[]).includes(name)) {
-                const sensed = this._sense(name, pawn);
+                const sensed = this._sense(name, controlled);
                 value = typeof sensed === 'number' ? sensed : (sensed ? 1 : 0);
             } else {
-                const read = (pawn as unknown as Record<string, unknown>)[name];
+                const read = (controlled as unknown as Record<string, unknown>)[name];
                 if (typeof read === 'number') value = read;
                 else if (typeof read === 'boolean') value = read ? 1 : 0;
                 else {
@@ -1675,19 +1676,19 @@ export class ControllerNode extends Node {
      * rather than being handed a 0 it cannot distinguish from a real one.
      */
     private _readSourceOrUndefined(
-        source: BehaviorParameterSource, pawn: Pawn,
+        source: BehaviorParameterSource, controlled: AnyCharacter,
     ): number | boolean | undefined {
         switch (source.kind) {
             case 'const':
                 return source.value;
             case 'builtin': {
-                // The pawn's MEASURED motion — planarSpeed, isGrounded, slopeAngle and the rest —
+                // The character's MEASURED motion — planarSpeed, isGrounded, slopeAngle and the rest —
                 // read straight off the node rather than through a second surface of our own.
-                const read = (pawn as unknown as Record<string, unknown>)[source.name];
+                const read = (controlled as unknown as Record<string, unknown>)[source.name];
                 return typeof read === 'number' || typeof read === 'boolean' ? read : undefined;
             }
             case 'variable': {
-                const read = pawn.getVariable(source.varName);
+                const read = controlled.getVariable(source.varName);
                 return typeof read === 'number' || typeof read === 'boolean' ? read : undefined;
             }
             case 'blackboard': {
@@ -1699,14 +1700,14 @@ export class ControllerNode extends Node {
                 return undefined;
             }
             case 'sense':
-                return this._sense(source.name, pawn);
+                return this._sense(source.name, controlled);
             case 'fuzzy':
                 return this.fuzzyValue(source.name);
             case 'reaction': {
-                // The pawn's reactions (its body), by the animator's reaction parameters' names.
+                // The character's reactions (its body), by the animator's reaction parameters' names.
                 const value = REACTION_VALUES[source.name];
                 if (!value) return undefined;
-                const reactions = (pawn as { reactions?: Parameters<typeof value.read>[0] | null }).reactions;
+                const reactions = (controlled as { reactions?: Parameters<typeof value.read>[0] | null }).reactions;
                 return reactions ? value.read(reactions) : value.none;
             }
             case 'layerTime': {
@@ -1721,15 +1722,15 @@ export class ControllerNode extends Node {
     }
 
     /** The same read, with 0 for "nothing to say" — what a desirability curve wants. */
-    private _readSource(source: BehaviorParameterSource, pawn: Pawn): number | boolean {
-        return this._readSourceOrUndefined(source, pawn) ?? 0;
+    private _readSource(source: BehaviorParameterSource, controlled: AnyCharacter): number | boolean {
+        return this._readSourceOrUndefined(source, controlled) ?? 0;
     }
 
     /** Fill the machine's parameter table for this frame. */
-    private _refreshBehaviorParams(pawn: Pawn): void {
+    private _refreshBehaviorParams(controlled: AnyCharacter): void {
         const values = this._behaviorRuntime.ctx.values;
         for (const p of this.behavior.parameters) {
-            const read = this._readSourceOrUndefined(p.source, pawn);
+            const read = this._readSourceOrUndefined(p.source, controlled);
             const value: number | boolean = read ?? p.default;
             const source = p.source;
             // A trigger on a count (a reaction's knockCount, hitCount): raised once each time the count rises, the
@@ -1753,8 +1754,8 @@ export class ControllerNode extends Node {
     private readonly _counterSeen = new Map<string, number>();
     private readonly _counterPulse = new Set<string>();
 
-    /** The handful of things only the controller knows, because they are about the GOAL not the pawn. */
-    private _sense(name: string, pawn: Pawn): number | boolean {
+    /** The handful of things only the controller knows, because they are about the GOAL not the character. */
+    private _sense(name: string, controlled: AnyCharacter): number | boolean {
         if (name === 'stateTime') return this._behaviorRuntime.stateTime;
         if (name === 'hasPath') return hasPath(this._path);
         if (name === 'pathRemaining') return this.pathRemaining;
@@ -1770,23 +1771,23 @@ export class ControllerNode extends Node {
         if (name === 'timeSinceSeen') return sighting ? sighting.timeSinceSeen : Infinity;
         if (name === 'lastKnownDistance') {
             if (!sighting || !Number.isFinite(sighting.timeSinceSeen)) return 0;
-            const here = pawn.worldPosition;
+            const here = controlled.worldPosition;
             return vec3.distance(
                 vec3.set(this._selfPos, here[0], here[1], here[2]), sighting.lastKnownPosition);
         }
 
-        // What is ahead of the pawn, whether or not it has a target.
-        if (name === 'wallAhead' || name === 'ledgeAhead') return this._senseAhead(name, pawn);
+        // What is ahead of the character, whether or not it has a target.
+        if (name === 'wallAhead' || name === 'ledgeAhead') return this._senseAhead(name, controlled);
 
         const target = this._resolveTarget(this.targetKey);
         if (name === 'hasTarget') return target !== null;
         if (!target) return name === 'targetVisible' || name === 'targetInFront' ? false : 0;
-        if (isCharacterBody2D(pawn)) return this._sense2D(name, pawn, target);
+        if (isCharacterBody2D(controlled)) return this._sense2D(name, controlled, target);
 
-        const from = pawn.worldPosition;
+        const from = controlled.worldPosition;
         const to = target.worldPosition;
         if (name === 'targetInFront') {
-            const forward = pawn.worldForward;
+            const forward = controlled.worldForward;
             return (to[0] - from[0]) * forward[0] + (to[2] - from[2]) * forward[2] > 0;
         }
         if (name === 'targetInVehicle') return this._carrierOf(target) !== null;
@@ -1796,7 +1797,7 @@ export class ControllerNode extends Node {
             const dx = to[0] - from[0], dz = to[2] - from[2], d = Math.hypot(dx, dz);
             if (!(d > 1e-6)) return 0;
             const fx = dx / d, fz = dz / d;
-            // Coming at the pawn: against the line from it to the target. Across: toward the pawn's left.
+            // Coming at the character: against the line from it to the target. Across: toward the character's left.
             return name === 'targetApproachSpeed' ? -(v[0] * fx + v[2] * fz) : v[0] * fz - v[2] * fx;
         }
         if (name === 'distanceToTarget') return Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
@@ -1804,7 +1805,7 @@ export class ControllerNode extends Node {
         // Positive when the target is above. World Y, which is the navigable up (`isNavigableUp`).
         if (name === 'heightToTarget') return to[1] - from[1];
         if (name === 'angleToTarget') {
-            const forward = pawn.worldForward;
+            const forward = controlled.worldForward;
             const heading = Math.atan2(to[0] - from[0], to[2] - from[2]);
             const facing = Math.atan2(forward[0], forward[2]);
             let diff = (heading - facing) * 180 / Math.PI;
@@ -1815,11 +1816,11 @@ export class ControllerNode extends Node {
             const physics = this._scene?.physics;
             if (!physics) return true;
             try {
-                // A clear line means nothing solid between the two. The pawn's own body is ignored, or
+                // A clear line means nothing solid between the two. The character's own body is ignored, or
                 // every agent would find itself blocking its own view.
                 const hit = physics.raycast(
                     [from[0], from[1], from[2]], [to[0], to[1], to[2]],
-                    { ignore: pawn.body ? [pawn.body] : undefined, reject: this._ownLimb });
+                    { ignore: controlled.body ? [controlled.body] : undefined, reject: this._ownLimb });
                 // A body's node is its Collider: the target counts when the hit is the collider it stands in, or
                 // what it sits in (a car it drives).
                 return !hit || hit.node === target || (!!hit.node && hit.node === target.collider)
@@ -1834,15 +1835,15 @@ export class ControllerNode extends Node {
      * distance |dx| and the height dy, the angle from the way the body faces (0 ahead, +90 up), and a line of
      * sight through the 2D world. A 2D target is measured at its feet, as a 3D one is.
      */
-    private _sense2D(name: string, pawn: CharacterBody2DNode, target: Node): number | boolean {
-        const from = pawn.worldPosition;
+    private _sense2D(name: string, controlled: CharacterBody2DNode, target: Node): number | boolean {
+        const from = controlled.worldPosition;
         const to = target.worldPosition;
         const dx = to[0] - from[0], dy = to[1] - from[1];
         if (name === 'distanceToTarget') return Math.hypot(dx, dy);
         if (name === 'planarDistanceToTarget') return Math.abs(dx);
         if (name === 'heightToTarget') return dy;
-        if (name === 'angleToTarget') return angleToTarget2D(dx, dy, pawn.facing);
-        if (name === 'targetInFront') return dx * pawn.facing > 0;
+        if (name === 'angleToTarget') return angleToTarget2D(dx, dy, controlled.facing);
+        if (name === 'targetInFront') return dx * controlled.facing > 0;
         if (name === 'targetVisible') {
             const world = this._scene?.physics2D;
             if (!world) return true;
@@ -1857,24 +1858,24 @@ export class ControllerNode extends Node {
     }
 
     /**
-     * A wall the pawn would walk into, or a drop it would walk off, just ahead the way it faces: the 2D
+     * A wall the character would walk into, or a drop it would walk off, just ahead the way it faces: the 2D
      * world's probes for a 2D body, the physics ray for a 3D Character (from the hips, as the whiskers).
      */
-    private _senseAhead(name: 'wallAhead' | 'ledgeAhead', pawn: Pawn): boolean {
-        if (isCharacterBody2D(pawn)) {
-            const p = pawn.worldPosition;
-            const half = pawn.size[0] / 2;
+    private _senseAhead(name: 'wallAhead' | 'ledgeAhead', controlled: AnyCharacter): boolean {
+        if (isCharacterBody2D(controlled)) {
+            const p = controlled.worldPosition;
+            const half = controlled.size[0] / 2;
             return name === 'wallAhead'
-                ? probeWall2D(this._ray2D, p[0], p[1], pawn.facing, half, pawn.size[1], 0.5)
-                : probeLedge2D(this._ground2D, p[0], p[1], pawn.facing, half, 0.2, pawn.stepHeight + 0.3);
+                ? probeWall2D(this._ray2D, p[0], p[1], controlled.facing, half, controlled.size[1], 0.5)
+                : probeLedge2D(this._ground2D, p[0], p[1], controlled.facing, half, 0.2, controlled.stepHeight + 0.3);
         }
         const physics = this._scene?.physics;
         if (!physics) return false;
-        const feet = pawn.worldPosition;
-        const forward = pawn.worldForward;
+        const feet = controlled.worldPosition;
+        const forward = controlled.worldForward;
         const up = this._resolveUp();
         const lift = Math.min(1, Math.max(0.4, this.eyeHeight * 0.5));
-        const ignore = pawn.body ? [pawn.body] : undefined;
+        const ignore = controlled.body ? [controlled.body] : undefined;
         try {
             if (name === 'wallAhead') {
                 const from: [number, number, number] = [feet[0] + up[0] * lift, feet[1] + up[1] * lift, feet[2] + up[2] * lift];
@@ -1896,15 +1897,15 @@ export class ControllerNode extends Node {
     }
 
     private _resolveUp(): vec3 {
-        // A 2D pawn steers in the picture plane: a walker along X (flattened by +Y), a flier in XY (by +Z).
-        const pawn = this._possessed;
-        if (isCharacterBody2D(pawn)) return vec3.copy(this._steerUp, pawn.movement === 'fly' ? AXIS_Z : AXIS_Y);
+        // A 2D character steers in the picture plane: a walker along X (flattened by +Y), a flier in XY (by +Z).
+        const controlled = this._controlTarget;
+        if (isCharacterBody2D(controlled)) return vec3.copy(this._steerUp, controlled.movement === 'fly' ? AXIS_Z : AXIS_Y);
         const up = this._scene?.physics?.up;
         return up ? vec3.set(this._steerUp, up[0], up[1], up[2]) : vec3.set(this._steerUp, 0, 1, 0);
     }
 
     /**
-     * Fan rays ahead of the pawn and record what they hit.
+     * Fan rays ahead of the character and record what they hit.
      *
      * cannon has no sphere cast, so a fan of rays is the approximation available — the same thing
      * `CameraRigNode._probe` does for the camera boom. The cost is `whiskerCount` raycasts per AI
@@ -1921,13 +1922,13 @@ export class ControllerNode extends Node {
      * `aiDetail.farFactor` for an agent farther than `aiDetail.farDistance` from the camera (it perceives and probes
      * that many times less often: nobody is close enough to see it hesitate), else 1.
      */
-    private _farFactor(pawn: { worldPosition: ArrayLike<number> }): number {
+    private _farFactor(controlled: { worldPosition: ArrayLike<number> }): number {
         const detail = this._scene?.aiDetail;
         const far = detail?.farDistance ?? 0, factor = detail?.farFactor ?? 1;
         if (!(far > 0) || !(factor > 1)) return 1;
         const cam = this._scene?.activeCamera;
         if (!cam) return 1;
-        const a = pawn.worldPosition, b = cam.worldPosition;
+        const a = controlled.worldPosition, b = cam.worldPosition;
         return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > far ? factor : 1;
     }
 
@@ -1942,26 +1943,26 @@ export class ControllerNode extends Node {
     }
 
     /**
-     * A ray's hit on the pawn's own body: a limb of its reactions' ragdoll, round the capsule every ray here is cast from
+     * A ray's hit on the character's own body: a limb of its reactions' ragdoll, round the capsule every ray here is cast from
      * (the capsule itself is ignored by body). Never in its way: the whiskers swerved from it, the agent turning one way
      * and the other every frame while it reacted, and it could not see past its own head.
      */
     private readonly _ownLimb = (_owner: Node | null, hit: unknown): boolean => {
-        const pawn = this._possessed as Node | null;
-        const part = pawn ? (this._scene?.physics as { ragdollPartOf?(b: unknown): { ragdoll: { node: Node } } | null } | undefined)?.ragdollPartOf?.(hit) : null;
-        if (!part || !pawn) return false;
+        const controlled = this._controlTarget as Node | null;
+        const part = controlled ? (this._scene?.physics as { ragdollPartOf?(b: unknown): { ragdoll: { node: Node } } | null } | undefined)?.ragdollPartOf?.(hit) : null;
+        if (!part || !controlled) return false;
         const n = part.ragdoll.node;
-        return n === pawn || n.isDescendantOf(pawn);
+        return n === controlled || n.isDescendantOf(controlled);
     };
 
-    private _probeObstacles(pawn: CharacterNode): void {
+    private _probeObstacles(controlled: CharacterNode): void {
         this._probes.length = 0;
         const physics = this._scene?.physics;
         if (!physics) return;
 
         const count = Math.max(1, Math.min(9, Math.round(this.whiskerCount)));
         const spread = this.whiskerSpread;
-        const feet = pawn.worldPosition;
+        const feet = controlled.worldPosition;
         // From the hips, not the feet. A level ray from the feet meets ANY rising ground within a metre
         // and a half -- a 2 degree slope is a wall to it -- and avoidance then pushed every agent
         // downhill: enemies turned back, paced at the foot of hills, or slid along contour lines.
@@ -1972,7 +1973,7 @@ export class ControllerNode extends Node {
         // Ground the agent could walk up is not an obstacle, and neither is the thing it is going to, nor its own body.
         const reject = (owner: Node | null, hit: unknown) => (!!target && !!owner && (owner === target || owner.isDescendantOf(target))) || this._ownLimb(owner, hit);
         const heading = Math.atan2(this._desired[0], this._desired[2]);
-        const body = pawn.body;
+        const body = controlled.body;
 
         for (let i = 0; i < count; i++) {
             // Centred fan: one ray dead ahead when count is odd, symmetric either side.
@@ -2016,14 +2017,14 @@ export class ControllerNode extends Node {
     }
 
     /**
-     * Copy this frame's intent into the pawn, marking it fresh.
+     * Copy this frame's intent into the character, marking it fresh.
      *
-     * A copy rather than handing over the record: two controllers briefly naming one pawn would otherwise
-     * alias the same object, and the pawn's jump consumption would reach back into a controller's state.
+     * A copy rather than handing over the record: two controllers briefly naming one character would otherwise
+     * alias the same object, and the character's jump consumption would reach back into a controller's state.
      */
-    private _publish(pawn: Possessable): void {
+    private _publish(controlled: Controllable): void {
         copyIntent(this._published, this._intent);
-        const target = pawn.drive();
+        const target = controlled.drive();
         target.move[0] = this._intent.move[0];
         target.move[1] = this._intent.move[1];
         target.look[0] = this._intent.look[0];
@@ -2035,7 +2036,7 @@ export class ControllerNode extends Node {
         target.crouch = this._intent.crouch;
         target.jumpHeld = this._intent.jumpHeld;
         target.speedScale = this._intent.speedScale;
-        // Requests are RAISED into the pawn, never copied wholesale: the pawn owns the countdown, and
+        // Requests are RAISED into the character, never copied wholesale: the character owns the countdown, and
         // overwriting it with the controller's zero would cancel a buffered jump every frame.
         for (const kind of Object.keys(this._intent.requests) as (keyof typeof this._intent.requests)[]) {
             const pending = this._intent.requests[kind];
@@ -2049,8 +2050,8 @@ export class ControllerNode extends Node {
     // ----- lifecycle -------------------------------------------------------------------------------
 
     public onDespawn(): void {
-        // Without this the pawn keeps a back-pointer to a controller that no longer runs, and its
-        // `driveWhenUnpossessed` gate never re-opens — the character freezes with nothing to explain it.
+        // Without this the character keeps a back-pointer to a controller that no longer runs, and its
+        // `driveWithoutController` gate never re-opens — the character freezes with nothing to explain it.
         this._detach();
         // A respawned brain starts from its entry state rather than resuming mid-chase -- and must not
         // remember where it last saw you either.
@@ -2067,7 +2068,7 @@ export class ControllerNode extends Node {
             // Both are node ids and BOTH are in NODE_REF_KEYS. Without that, duplicating a
             // controller+character pair leaves the copy driving the ORIGINAL character — which looks
             // right until a second one is spawned and every NPC moves as one.
-            possessedId: this._possessedId,
+            controlledId: this._controlTargetId,
             aimSourceId: this._aimSourceId,
             // Also a node id, and also in NODE_REF_KEYS: a duplicated navmesh + controller pair must
             // path on its own copy, not on the original's.
@@ -2122,8 +2123,8 @@ export class ControllerNode extends Node {
         const str = (value: any, fallback: string) => typeof value === 'string' ? value : fallback;
         const id = (value: any) => typeof value === 'string' && value ? value : null;
 
-        // Stored raw and resolved lazily: parse is depth-first, so the pawn usually does not exist yet.
-        node._possessedId = id(json.possessedId);
+        // Stored raw and resolved lazily: parse is depth-first, so the character usually does not exist yet.
+        node._controlTargetId = readControlledId(json);
         node._aimSourceId = id(json.aimSourceId);
         node._navMeshId = id(json.navMeshId);
 
@@ -2136,7 +2137,8 @@ export class ControllerNode extends Node {
         node.crouchAction = str(json.crouchAction, node.crouchAction);
         node.crouchToggle = json.crouchToggle === true;
 
-        if ((AIM_SOURCES as readonly string[]).includes(json.aimSource)) node.aimSource = json.aimSource;
+        const aimSource = readAimSource(json.aimSource);
+        if ((AIM_SOURCES as readonly string[]).includes(aimSource as string)) node.aimSource = aimSource as AimSource;
         node.driveAimTarget = typeof json.driveAimTarget === 'boolean'
             ? json.driveAimTarget : node.driveAimTarget;
 

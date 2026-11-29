@@ -93,6 +93,13 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     },
   },
 
+  // The Cleo Companion (agentCompanion.js), which runs the agent host for an installed editor: its host's address
+  // and token, or null; and a start of the installed companion, `{ok}` or `{ok:false, code, error}`.
+  agent: {
+    discovery: () => ipcRenderer.invoke('agent:discovery'),
+    startCompanion: () => ipcRenderer.invoke('agent:start-companion'),
+  },
+
   // A desktop project is a folder (projectFolder.js). Reads and writes go through the main process, which
   // owns the snapshot and the watcher; `onChange` pushes what changed on disk outside the editor.
   project: {

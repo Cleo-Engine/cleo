@@ -7,8 +7,8 @@ import { ControllerNode } from '../src/core/scene/nodes/controllerNode';
 import { ColliderNode } from '../src/core/scene/nodes/colliderNode';
 import { parseBehaviorMachine, stepBehavior, createBehaviorRuntime, isDefaultBehaviorMachine } from '../src/core/control/behavior';
 
-// A brain's layers, outputs and the values it reads off the pawn's body: a Health layer going Fine → Hurt on a knock
-// and back after a while, a Weapon layer picking the gun, outputs writing the pawn's fields (the topmost layer's
+// A brain's layers, outputs and the values it reads off the character's body: a Health layer going Fine → Hurt on a knock
+// and back after a while, a Weapon layer picking the gun, outputs writing the character's fields (the topmost layer's
 // winning, a field put back once nothing sets it), a counter raising a trigger once per rise, a strafe stepping off a
 // moving target's path, and a target sat in a moving vehicle read by the vehicle's motion.
 
@@ -19,7 +19,7 @@ afterEach(() => { CleoEngine.authoringMode = authoring; });
 const H = 1 / 60;
 const and = (...children: object[]) => ({ op: 'and', children });
 
-/** A guard and its quarry, a brain possessing the guard, and stand-in reactions it reads its knocks from. */
+/** A guard and its quarry, a brain controlling the guard, and stand-in reactions it reads its knocks from. */
 function world(targetAt: [number, number, number] = [0, 0, 10]) {
     const scene = new Scene();
     const guard = new CharacterNode('guard');
@@ -29,7 +29,7 @@ function world(targetAt: [number, number, number] = [0, 0, 10]) {
     scene.addNode(quarry);
     scene.addNode(brain);
     quarry.setPosition(targetAt);
-    brain.possess(guard);
+    brain.control(guard);
     brain.controlSource = 'ai';
     brain.autoAcquire = false;
     brain.setBlackboard('target', quarry.id);

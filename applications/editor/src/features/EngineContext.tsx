@@ -307,7 +307,7 @@ const EngineContext = createContext<{
   tilemapBrush: React.MutableRefObject<TilemapBrushState>;
   scripts: Map<string, string>;
   startPlay: () => void;
-  /** Play without possession: physics, AI and scripts run, viewed through the editor camera. */
+  /** Play without control: physics, AI and scripts run, viewed through the editor camera. */
   startSimulate: () => void;
   /**
    * Play's session for a movie render (features/sequencer/movie/): the play scene built and installed, but
@@ -980,7 +980,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   selectedNodeRef.current = selectedNode;
   const [isGizmoDragging, setIsGizmoDragging] = useState(false);
   const [isPlayMode, setIsPlayMode] = useState(false);
-  // Simulate is a play session nobody possesses: the same throwaway play scene, seen through the editor's
+  // Simulate is a play session nobody controls: the same throwaway play scene, seen through the editor's
   // free-fly camera with the Gameplay map off. `isPlayMode` stays true for it, so every edit lock holds.
   // The ref is written synchronously when a session starts; the SET_PLAY_STATE handler reads it.
   const [isSimulating, setIsSimulating] = useState(false);
@@ -1251,7 +1251,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     input.setOverlayMaps([EDITOR_CAMERA_MAP]);
     // `setMap` resets every map to its AUTHORED enable state, so the edit/play split has to be applied
     // again here. Without it, rebinding a key while the game is running would hand the keyboard back to
-    // the editor's camera mid-play. Simulate is the exception: nobody is possessed, so the editor camera
+    // the editor's camera mid-play. Simulate is the exception: nobody is controlled, so the editor camera
     // keeps the keyboard there exactly as the SET_PLAY_STATE handler set it up.
     if (isPlayModeRef.current && !isSimulatingRef.current) {
       input.disableMap('EditorCamera');
@@ -6641,7 +6641,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         } else if (activeScene) {
           // withoutDirty as well as suppressReconcileRef: the latter only stops the reconciler re-triggering
           // ITSELF, while the helpers it splices in emit SCENE_CHANGED like any other node edit.
-          withoutDirty(() => reconcileEditorHelpers(activeScene, vis, 'editor', selectedNodeRef.current));
+          // A Player Spawn's marker reads its template from the library: the engine's own template table is
+          // filled only for Play.
+          withoutDirty(() => reconcileEditorHelpers(activeScene, vis, 'editor', selectedNodeRef.current, {
+            playerTemplate: id => templatesRef.current.find(t => t.id === id) ?? null,
+          }));
         }
       } finally { suppressReconcileRef.current = false; }
     };
@@ -6788,7 +6792,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // Every run starts with the default cursor, whatever a previous run's script set (Input.mouse.hide).
         InputSystem.instance.setCursor('');
         if (simulate) {
-          // Nobody is possessed: the editor camera keeps the keyboard and mouse, the game's controls
+          // Nobody is controlled: the editor camera keeps the keyboard and mouse, the game's controls
           // stay down (so the player character just stands there), and a click never grabs the pointer.
           InputSystem.instance.pointerLockOnClick = false;
           InputSystem.instance.enableMap('EditorCamera');

@@ -2,7 +2,7 @@ import type React from 'react'
 import type { NodeType } from 'cleo'
 import {
   EmptyIcon, ModelIcon, DirectionalLightIcon, LightProbeIcon, CameraIcon, CameraRigIcon,
-  CharacterAddIcon, ControllerAddIcon, NavMeshIcon, SpriteIcon, AnimatedSpriteIcon, SoundIcon, ColliderIcon, TriggerIcon,
+  CharacterAddIcon, ControllerAddIcon, NavMeshIcon, SpriteIcon, AnimatedSpriteIcon, SoundIcon, ColliderIcon, TriggerIcon, PlayerSpawnIcon,
 } from './nodeIcons'
 
 // The node types a node can be CONVERTED into, indexed by node type.
@@ -43,6 +43,8 @@ export const CONVERTIBLE_NODE_TYPES: NodeTypeOption[] = [
   { nodeType: 'collider', label: 'Collider', icon: ColliderIcon, defaultFrom: 'collider' },
   { nodeType: 'trigger', label: 'Trigger', icon: TriggerIcon, defaultFrom: 'trigger' },
   { nodeType: 'controller', label: 'Controller', icon: ControllerAddIcon, defaultFrom: 'controller' },
+  // An Empty that already sits where the player should start becomes one.
+  { nodeType: 'playerSpawn', label: 'Player Spawn', icon: PlayerSpawnIcon, defaultFrom: 'playerSpawn' },
   { nodeType: 'camera', label: 'Camera', icon: CameraIcon, defaultFrom: 'perspectiveCamera' },
   { nodeType: 'cameraRig', label: 'Camera Rig', icon: CameraRigIcon, defaultFrom: 'cameraRig' },
   { nodeType: 'light', label: 'Light', icon: DirectionalLightIcon, defaultFrom: 'directionalLight' },

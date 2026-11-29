@@ -214,7 +214,7 @@ feet and the two line up. It slides along walls, lands on floors and one-way pla
 slopes and steps (up to its **step height**), and keeps its sprite children facing the way it faces
 (**flip sprites**).
 
-It walks or flies, runs and jumps because something drives it: a **Controller** possesses it, as a 3D
+It walks or flies, runs and jumps because something drives it: a **Controller** controls it, as a 3D
 Character's does, reading the player's input actions or deciding as an AI. Undriven it falls and keeps
 whatever velocity a script gives it.
 
@@ -223,7 +223,7 @@ whatever velocity a script gives it.
   alike; a [Trigger](#trigger-2d) sees it if the trigger looks for that layer, an AI if its **Sees layers** do.
 - **One-way platforms** — on, one-way platforms hold it up; off, it passes through them both ways, as a bat
   or a ghost does.
-- **Driven by** — the controller possessing it, or **Add Player Controller** (reads **Move** and **Jump**)
+- **Driven by** — the controller controlling it, or **Add Player Controller** (reads **Move** and **Jump**)
   and **Add AI Controller**, which add one as its last child.
 - **Movement** — **Walk**, on the ground under gravity, or **Fly**, on both axes with no gravity; its
   **walk speed**, **run speed** (while the controller sprints), **acceleration**, and for a walker its

@@ -42,7 +42,7 @@ function LayerRows() {
       </div>
       <p className={hintClass}>
         Runs beside the top level over the same parameters, from its own entry state: its states never steer, they set
-        outputs (a field of the pawn while the state is held). Where two layers set one field, the lower one in the list wins.
+        outputs (a field of the controlled character while the state is held). Where two layers set one field, the lower one in the list wins.
       </p>
     </div>
   )

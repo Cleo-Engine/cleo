@@ -20,6 +20,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AnimHost, CarryHost, HostSession, LagCompensator, RemoteControl, ScriptHost, SyncHost, WeaponHost, hashContent } from '../../../src/netsync';
+import { PlayerSpawnNode, getTemplate, isPlayerTemplate } from 'cleo';
 import type { ControllerNode, Node } from 'cleo';
 import type { HostCertificate } from './devCertificate';
 import { HostListener } from './hostListener';
@@ -304,28 +305,42 @@ export class HostApp {
         return app;
     }
 
-    /** Everything that plays the game with the peers: possession, sync, scripts, carrying, weapons, animation. */
+    /** Everything that plays the game with the peers: control, sync, scripts, carrying, weapons, animation. */
     private static _play(runtime: HostRuntime, session: HostSession, game: ReturnType<typeof withGameDefaults>, tickRate: number, log: HostLog,
                          modeOf: () => string) {
-        // Possession: a joining player gets a character the level placed for a player while one is free, then a
-        // copy of the player template (when the game names one) spread out from the spawn point; it goes when the
-        // player leaves, and a level character goes back to waiting.
+        // Control: a joining player gets a character the level placed for a player while one is free (a Player
+        // Spawn's player counts: it is made at the start, on the same ids everywhere, like a placed one), then a copy
+        // of the player template (when the game names one) spread out from the spawn point, else a copy of a Player
+        // Spawn's template at that spawn, the spawns taken in turn; it goes when the player leaves, and a level
+        // character goes back to waiting.
         const characters = new Map<number, Node>();
         const spawned = new Set<ControllerNode>();
         const subtree = (root: Node): Node[] => [root, ...root.children.flatMap(subtree)];
         const remote = new RemoteControl(session, {
-            possess: (peer): ControllerNode | null => {
+            control: (peer): ControllerNode | null => {
                 // (One a player already drives is 'remote', so 'player' means free.)
-                const placed = [...runtime.scene.controllers].find((c: ControllerNode) => c.controlSource === 'player' && !!c.possessed && !spawned.has(c));
-                if (placed) { log('info', `peer ${peer.id} drives the level's "${placed.possessed!.name}"`); return placed; }
-                if (!game.playerTemplate) { log('info', `peer ${peer.id} spectates (no free character and no player template)`); return null; }
-                const [x, y, z] = game.spawn;
-                const root = runtime.scene.instantiate(game.playerTemplate, { position: [x + peer.id * 2, y, z] });
+                const placed = [...runtime.scene.controllers].find((c: ControllerNode) => c.controlSource === 'player' && !!c.controlled && !spawned.has(c));
+                if (placed) { log('info', `peer ${peer.id} drives the level's "${placed.controlled!.name}"`); return placed; }
+                let root: Node | null = null;
+                let made = '';
+                if (game.playerTemplate) {
+                    const [x, y, z] = game.spawn;
+                    root = runtime.scene.instantiate(game.playerTemplate, { position: [x + peer.id * 2, y, z] });
+                    made = `"${game.playerTemplate}"`;
+                } else {
+                    const spawns = [...runtime.scene.nodes].filter((n): n is PlayerSpawnNode => n instanceof PlayerSpawnNode
+                        && !!n.templateId && isPlayerTemplate(getTemplate(n.templateId)?.node));
+                    if (!spawns.length) { log('info', `peer ${peer.id} spectates (no free character, no player template and no Player Spawn)`); return null; }
+                    const at = spawns[(peer.id - 1 + spawns.length) % spawns.length];
+                    const p = at.worldPosition;
+                    root = runtime.scene.instantiate(at.templateId!, { position: [p[0] + peer.id * 2, p[1], p[2]], rotation: [0, at.spawnYaw, 0] });
+                    made = `"${getTemplate(at.templateId!)?.name ?? at.templateId}" at Player Spawn "${at.name}"`;
+                }
                 const controller = root ? subtree(root).find((n) => n.nodeType === 'controller') as ControllerNode | undefined : undefined;
-                if (!root || !controller) { log('warn', `player template "${game.playerTemplate}" has no Controller in it; peer ${peer.id} spectates`); return null; }
+                if (!root || !controller) { log('warn', `player template ${made} has no Controller in it; peer ${peer.id} spectates`); return null; }
                 characters.set(peer.id, root);
                 spawned.add(controller);
-                log('info', `peer ${peer.id} drives a new "${game.playerTemplate}"`);
+                log('info', `peer ${peer.id} drives a new ${made}`);
                 return controller;
             },
             release: (peer, controller) => {
@@ -338,21 +353,21 @@ export class HostApp {
         });
         const sync = new SyncHost(session, () => runtime.scene, {
             sceneKey: () => runtime.sceneName,
-            focusOf: (peerId) => remote.controllerOf(peerId)?.possessed?.worldPosition ?? null,
+            focusOf: (peerId) => remote.controllerOf(peerId)?.controlled?.worldPosition ?? null,
         });
         const lag = new LagCompensator(sync);
         const scripts = new ScriptHost(session, sync, () => runtime.scene, { ownerOf: (node) => remote.ownerOf(node) ?? 0, mode: () => modeOf(), history: lag });
-        const pawnOf = (peerId: number) => remote.controllerOf(peerId)?.possessed ?? null;
-        const carry = new CarryHost(session, sync, { pawnOf, trust: game.trust, gravity: () => runtime.engine.physics.gravity });
+        const controlledOf = (peerId: number) => remote.controllerOf(peerId)?.controlled ?? null;
+        const carry = new CarryHost(session, sync, { controlledOf, trust: game.trust, gravity: () => runtime.engine.physics.gravity });
         let lastTick = 0;
         new WeaponHost(session, sync, lag, () => runtime.scene, {
-            pawnOf, trust: game.trust, physics: () => runtime.engine.physics, currentTick: () => lastTick,
+            controlledOf, trust: game.trust, physics: () => runtime.engine.physics, currentTick: () => lastTick,
             gravity: () => runtime.engine.physics.gravity,
             onHit: (h) => log('info', `peer ${h.peer.id} hit "${h.node.name}" with ${h.weapon}${h.claimed ? ' (claimed)' : ''}`),
         });
         runtime.onBeforeTick = (tick) => { remote.beforeTick(tick); carry.beforeTick(tick, 1 / tickRate); };
         // Animation level of detail and the physics simulation range measure from the players' characters.
-        runtime.focusPoints = () => [...session.peers.keys()].map((id) => remote.controllerOf(id)?.possessed?.worldPosition).filter((p): p is any => !!p);
+        runtime.focusPoints = () => [...session.peers.keys()].map((id) => remote.controllerOf(id)?.controlled?.worldPosition).filter((p): p is any => !!p);
         const anim = new AnimHost(session, sync);
         // Tick 0 of the game is tick 0 of the session clock, so a tick number means the same moment to both.
         runtime.start(performance.now() - session.timeMs());

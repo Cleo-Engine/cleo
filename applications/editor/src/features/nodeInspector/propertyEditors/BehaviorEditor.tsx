@@ -263,7 +263,7 @@ function StrafeRows({ state, onChange }: { state: BehaviorState; onChange: (patc
   )
 }
 
-const OUTPUT_HINT = 'A field of the pawn this state sets while it is held: a script’s field (preferredWeapon, hurt) or a property. Held, it goes back to what it was once no state sets it; Once, it is set as the state is entered and left as it is.'
+const OUTPUT_HINT = 'A field of the character this state sets while it is held: a script’s field (preferredWeapon, hurt) or a property. Held, it goes back to what it was once no state sets it; Once, it is set as the state is entered and left as it is.'
 
 /** A state's outputs: field, value, held or once. */
 function OutputRows({ outputs, onChange }: { outputs: BehaviorOutput[]; onChange: (outputs: BehaviorOutput[]) => void }) {
@@ -273,7 +273,7 @@ function OutputRows({ outputs, onChange }: { outputs: BehaviorOutput[]; onChange
       {outputs.map((o, i) => (
         <div key={i} className='flex items-center gap-1'>
           <span className={labelClass} title={OUTPUT_HINT}>Sets</span>
-          <TextInput className='flex-1 min-w-0' value={o.field} title='The pawn’s field' onChange={field => patch(i, { field: field.trim() })} />
+          <TextInput className='flex-1 min-w-0' value={o.field} title='The character’s field' onChange={field => patch(i, { field: field.trim() })} />
           <TextInput className='w-[52px]' value={String(o.value)} title='The value: a number, or true / false'
             onChange={v => patch(i, { value: v === 'true' ? true : v === 'false' ? false : (parseFloat(v) || 0) })} />
           <span title='Held: set every frame the state is held. Once: set as it is entered'>

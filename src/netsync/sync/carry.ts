@@ -51,8 +51,8 @@ function readVec(r: ByteReader): vec3 {
 // ----- host ---------------------------------------------------------------------------------------------------
 
 export interface CarryHostOptions {
-    /** The character a peer drives (RemoteControl.controllerOf(id)?.possessed). Carrying needs one. */
-    pawnOf: (peerId: number) => Node | null;
+    /** The character a peer drives (RemoteControl.controllerOf(id)?.controlled). Carrying needs one. */
+    controlledOf: (peerId: number) => Node | null;
     /** Metres from the character a prop can be grabbed and held. Default 2.5. */
     reach?: number;
     /** Fastest throw accepted, m/s. Default 25. */
@@ -129,10 +129,10 @@ export class CarryHost {
 
     private _grab(peer: HostPeer, netId: number): void {
         const node = this._sync.nodeOf(netId);
-        const pawn = this._options.pawnOf(peer.id);
+        const controlled = this._options.controlledOf(peer.id);
         const body = (node as any)?.body;
-        const ok = !!node && !!pawn && !!body?.isDynamic && !this._carries.has(netId)
-            && vec3.distance(node.worldPosition, pawn.worldPosition) <= this._reach + 1;
+        const ok = !!node && !!controlled && !!body?.isDynamic && !this._carries.has(netId)
+            && vec3.distance(node.worldPosition, controlled.worldPosition) <= this._reach + 1;
         if (!ok) {
             this.stats.refused++;
             // Tell the peer it does not hold it (it may already be carrying it on its own screen).
@@ -151,9 +151,9 @@ export class CarryHost {
         const c = this._carries.get(netId);
         if (!c || c.peerId !== peer.id) return;
         // Within reach of the carrier, wherever it says.
-        const pawn = this._options.pawnOf(peer.id);
-        if (pawn) {
-            const from = pawn.worldPosition;
+        const controlled = this._options.controlledOf(peer.id);
+        if (controlled) {
+            const from = controlled.worldPosition;
             const d = vec3.subtract(vec3.create(), pos, from);
             const len = vec3.length(d);
             if (len > this._reach) {

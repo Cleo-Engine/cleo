@@ -32,10 +32,18 @@ describe('affected: which areas a change touches', () => {
     expect(r.exampleSlugs).toEqual([]);
   });
 
-  it('an editor change is the editor alone; the desktop shell, host, SDK, MCP and docs ship with it', () => {
+  it('an editor change is the editor alone; the desktop shell, host, SDK and docs ship with it', () => {
     for (const p of ['applications/editor/src/app.tsx', 'applications/app-kit/desktop/main.js', 'applications/host/src/x.ts',
-      'applications/sdk/src/x.ts', 'applications/mcp/src/x.ts', 'docs/editor/options.md'])
+      'applications/sdk/src/x.ts', 'docs/editor/options.md'])
       expect(on(affected([p])), p).toEqual(['editor']);
+  });
+
+  it('the Cleo Companion and the agent host it ships are their own area; the tool catalog also tests the editor', () => {
+    for (const p of ['applications/companion/main.js', 'applications/mcp/src/bridge.mjs', 'applications/mcp/package-lock.json', 'tools/companion/stage.mjs'])
+      expect(on(affected([p])), p).toEqual(['companion']);
+    for (const p of ['applications/mcp/src/catalog.mjs', 'applications/mcp/src/tools.mjs'])
+      expect(on(affected([p])), p).toEqual(['editor', 'companion']);
+    expect(affected(['src/core/node.ts']).companion, 'the engine is not in the companion').toBe(false);
   });
 
   it('the app-kit is shared: it turns on both apps', () => {
@@ -85,7 +93,7 @@ describe('affected: which areas a change touches', () => {
 
   it('writes one GITHUB_OUTPUT line per area, then any and the example slugs', () => {
     expect(outputLines(affected(['examples/duskwell/a', 'examples/island/b']))).toEqual([
-      'engine=false', 'appkit=false', 'editor=false', 'creator=false', 'examples=true', 'worker=false',
+      'engine=false', 'appkit=false', 'editor=false', 'creator=false', 'examples=true', 'companion=false', 'worker=false',
       'any=true', 'example_slugs=duskwell island',
     ]);
     expect(outputLines(everything()).at(-1)).toBe('example_slugs=all');

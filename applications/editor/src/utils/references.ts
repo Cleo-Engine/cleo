@@ -266,6 +266,21 @@ export function collectReferencedTemplateIds(scene: Scene | null | undefined): S
   return set
 }
 
+/**
+ * Template asset ids the scene's Player Spawns make their players from. NOT placed templates: kept out of
+ * {@link collectReferencedTemplateIds}, which decides what the shader warm-up skips as already drawn.
+ */
+export function collectPlayerSpawnTemplateIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  if (scene) {
+    for (const node of scene.nodes) {
+      const id = node.nodeType === 'playerSpawn' ? (node as unknown as { templateId?: string | null }).templateId : null
+      if (id) set.add(id)
+    }
+  }
+  return set
+}
+
 /** Model asset ids referenced by any placed instance (__modelId). */
 export function collectReferencedModelIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -557,7 +572,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 3: a weather volume's rain or snow sprite sheet (its texture, and the tileset it was cut from).
 // 4: sequence links (`sequenceIds`).
 // 5: the assets script fields hold (`skin: Material`, `icon: Texture`, `hit: Sound`, `tiles: Tileset`).
-export const SCENE_REFS_VERSION = 5
+// 6: the templates Player Spawns make (`playerSpawnTemplateIds`).
+export const SCENE_REFS_VERSION = 6
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -586,6 +602,7 @@ export function buildSceneRefs(
     materialIds: [...collectSceneMaterialIds(scene)],
     modelIds: [...modelIds],
     templateIds: [...collectReferencedTemplateIds(scene)],
+    playerSpawnTemplateIds: [...collectPlayerSpawnTemplateIds(scene)],
     terrainMaterialIds: [...collectReferencedTerrainMaterialIds(scene)],
     tilesetIds: [...collectReferencedTilesetIds(scene)],
     aiBrainIds: [...collectReferencedAiBrainIds(scene)],
@@ -617,6 +634,7 @@ export type SceneRefsShape = {
   materialIds: string[]
   modelIds: string[]
   templateIds: string[]
+  playerSpawnTemplateIds: string[]
   terrainMaterialIds: string[]
   tilesetIds: string[]
   aiBrainIds: string[]

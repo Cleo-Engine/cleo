@@ -23,6 +23,9 @@ import { workspace } from './workspace'
 import { LIBRARIES } from './libraries'
 import { statusData } from './status'
 import { applyTextEdits } from './textEdits'
+import { enginePack } from './engineFiles'
+import { assetFiles, assetTree } from './assetFiles'
+import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
 
 // The editor side of every MCP tool (applications/mcp/src/tools.mjs names the methods). The bigger
 // commands live beside this file (sceneEdit.ts, play.ts, workspace.ts, materials.ts, shots.ts); this is the
@@ -38,7 +41,7 @@ type Command = (params: any, getHost: GetHost, signal?: AbortSignal) => Promise<
  * as they arrive instead of queueing them behind changes (bridgeClient.ts dispatch), so an agent's look at
  * the scene never waits on a capture, a Play run or a cold type check.
  */
-export const CONCURRENT_METHODS = ['status', 'scene.tree', 'node.get', 'asset.list', 'logs.read', 'script.read'] as const
+export const CONCURRENT_METHODS = ['status', 'scene.tree', 'node.get', 'asset.list', 'logs.read', 'script.read', 'engine.files'] as const
 
 // --- reading nodes ---------------------------------------------------------------------------------------
 
@@ -60,6 +63,14 @@ function flagsFor(h: BridgeHost, withs: ReadonlySet<string>) {
     if (typeof matId === 'string') out.push(`material=${materials.find(m => m.id === matId)?.name ?? '?'}`)
     if (n instanceof cleo.SpriteNode && n.tileset) out.push(`tileset=${tilesets.find(t => t.id === n.tileset!.id)?.name ?? n.tileset.id}`)
     if (n instanceof cleo.SequenceNode && n.sequenceId) out.push(`sequence=${sequences.find(q => q.id === n.sequenceId)?.name ?? '?'}`)
+    // A Player Spawn: the template its player is made from, and whether it fits there (its viewport marker's finding).
+    if (n instanceof cleo.PlayerSpawnNode) {
+      const s = playerSpawnStatus.get(n.id)
+      out.push(`player=${n.templateId ? templates.find(t => t.id === n.templateId)?.name ?? '(missing)' : 'none'}`)
+      if (s?.state === 'clear') out.push('fits')
+      else if (s?.state === 'blocked') out.push(`blocked by ${s.blockedBy}`)
+      else if (s?.state === 'notPlayer') out.push('not a player template')
+    }
     if (n instanceof cleo.ParticleSystemNode && n.particleSystemId) out.push(`particles=${particleSystems.find(q => q.id === n.particleSystemId)?.name ?? '?'}`)
     if (!n.visible) out.push('hidden')
     if (withs.has('pos')) out.push(`@[${Array.from(n.worldPosition, x => round(x, 2)).join(',')}]`)
@@ -261,6 +272,13 @@ const commands: Record<string, Command> = {
     return { data: await statusData(getHost) }
   },
 
+  // The engine's declarations and docs, for a host with no engine checkout (the Cleo Companion: engineFiles.ts).
+  // `since`: the stamp the host has; the same one means nothing changed, and nothing is sent.
+  async 'engine.files'(p) {
+    const pack = await enginePack()
+    return { data: p.since === pack.stamp ? { stamp: pack.stamp, unchanged: true } : pack }
+  },
+
   async 'scene.tree'(p, getHost) {
     const h = ready(getHost)
     const e = h.engine
@@ -342,6 +360,8 @@ const commands: Record<string, Command> = {
   },
 
   async 'asset.list'(p, getHost) {
+    // The explorer's folders and paths, rather than the libraries' names.
+    if (p.tree || p.folder) return assetTree(p, getHost)
     const h = ready(getHost)
     const q = p.query?.toLowerCase()
     const lines: string[] = []
@@ -372,6 +392,8 @@ const commands: Record<string, Command> = {
   'play.control': playControl,
 
   workspace,
+
+  'asset.files': assetFiles,
 
   async history(p, getHost) {
     // Undo acts on the edited scene, which the running game is a copy of: Ctrl+Z is off during Play too.
@@ -437,7 +459,8 @@ export async function runCommand(method: string, params: unknown, getHost: GetHo
   if (!command) throw new Error(`This editor does not know the command "${method}". Is it older than the MCP server? Reload the editor.`)
   // An agent is at work: load the script type checker in the background, so its first script_write does not
   // spend seconds on it. Not at link time: a dev editor links whether or not any agent ever calls.
-  if (!warmScheduled) {
+  // The companion's own fetch of the engine files (on every link) is no agent at work.
+  if (!warmScheduled && method !== 'engine.files') {
     warmScheduled = true
     window.setTimeout(() => {
       const e = getHost().engine

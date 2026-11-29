@@ -28,7 +28,7 @@ const AXLE_TOLERANCE = 0.3;
  * this node's +Z with its +Y up.
  *
  * Driven by {@link throttle}, {@link steer}, {@link brake} and {@link handBrake}, which a script sets each
- * frame, by a Controller that possesses it (its intent's `move` x steers and y drives, the jump button held
+ * frame, by a Controller that controls it (its intent's `move` x steers and y drives, the jump button held
  * holds the hand brake), or by the player's input with {@link playerInput} on (`Move` steers and drives,
  * `Jump` holds the hand brake). {@link parked} overrides all three: brakes on, nothing drives.
  *
@@ -76,7 +76,7 @@ export class VehicleNode extends Node {
     public autoReverse: boolean = true;
     /**
      * Drive from the player's input: `Move` (x steers, y drives), `Jump` holds the hand brake. A Controller
-     * that possesses the vehicle takes over from it.
+     * that controls the vehicle takes over from it.
      */
     public playerInput: boolean = false;
     /**
@@ -117,7 +117,7 @@ export class VehicleNode extends Node {
     public handBrake: number = 0;
 
     private _vehicle: Vehicle | null = null;
-    /** What a possessing Controller (or a script) wrote this frame: see {@link drive}. */
+    /** What a controlling Controller (or a script) wrote this frame: see {@link drive}. */
     private readonly _intent: ControlIntent = createIntent();
     private _controller: ControllerNode | null = null;
     /** Something wrote intent this frame. Cleared after every step. */
@@ -155,9 +155,9 @@ export class VehicleNode extends Node {
     public get intent(): Readonly<ControlIntent> { return this._intent; }
 
     /**
-     * The intent, MARKED FRESH: what a possessing Controller writes through each frame (a pawn's protocol, as a
+     * The intent, MARKED FRESH: what a controlling Controller writes through each frame (a character's protocol, as a
      * Character's). `move` x steers (+1 right), y drives (+1 forward; against the way it rolls it brakes, then
-     * reverses), `jumpHeld` holds the hand brake. Only while a controller possesses it: on its own the
+     * reverses), `jumpHeld` holds the hand brake. Only while a controller controls it: on its own the
      * vehicle takes {@link throttle} and the rest, or {@link playerInput}.
      */
     public drive(): ControlIntent {
@@ -165,7 +165,7 @@ export class VehicleNode extends Node {
         return this._intent;
     }
 
-    /** The controller currently possessing this vehicle, or null. Set by `ControllerNode.possess`. */
+    /** The controller currently controlling this vehicle, or null. Set by `ControllerNode.control`. */
     public get controller(): ControllerNode | null { return this._controller; }
     public get isControlled(): boolean { return this._controller !== null; }
 
@@ -305,7 +305,7 @@ export class VehicleNode extends Node {
             this.handBrake = Input.pressed('Jump') ? 1 : 0;
         }
         this._driven = false;
-        // A controller raises requests (a jump press) into every pawn; a vehicle has none to take.
+        // A controller raises requests (a jump press) into every character; a vehicle has none to take.
         for (const kind of Object.keys(this._intent.requests) as (keyof ControlIntent['requests'])[]) this._intent.requests[kind] = 0;
         const parked = this.parked;
         v.throttle = parked ? 0 : this.throttle;
@@ -459,7 +459,7 @@ export class VehicleNode extends Node {
         node.autoReverse = bool(json.autoReverse, node.autoReverse);
         node.playerInput = bool(json.playerInput, node.playerInput);
         node.parked = bool(json.parked, node.parked);
-        // `drive` until 2026-11-19 (the name went to the pawn's drive(), as on a Character).
+        // `drive` until 2026-11-19 (the name went to the character's drive(), as on a Character).
         const drivetrain = json.drivetrain ?? json.drive;
         if (DRIVES.includes(drivetrain)) node.drivetrain = drivetrain;
         node.lean = bool(json.lean, node.lean);

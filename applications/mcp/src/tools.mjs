@@ -241,7 +241,8 @@ export function toolDefinitions(bridge, opts = {}) {
             tileset: z.string().nullable().optional(),
             sequence: z.string().nullable().optional(),
             particleSystem: z.string().nullable().optional(),
-        }).optional().describe('Link library assets by name (null unlinks): a sprite\'s tileset, a sequence node\'s sequence, a particle system\'s effect.'),
+            playerTemplate: z.string().nullable().optional(),
+        }).optional().describe('Link library assets by name (null unlinks): a sprite\'s tileset, a sequence node\'s sequence, a particle system\'s effect, a playerSpawn\'s template (one a player Controller drives).'),
         replace: z.boolean().optional().describe('makeTemplate: swap the node for an instance of the new template (default true).'),
         field: z.string().optional().describe('revertOverrides: one script field or "name" (default all).'),
     });
@@ -328,14 +329,32 @@ export function toolDefinitions(bridge, opts = {}) {
         title: 'List assets',
         description: 'The project\'s asset libraries by name: templates (prefabs), models, materials, landscape materials, scripts, '
             + 'animations, animation fields, animation controllers, rigs, AI brains, particle systems, sequences, sounds, '
-            + 'textures, tilesets. Filter by kind and/or name.',
+            + 'textures, tilesets. Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
         inputSchema: {
             kind: assetKind.optional(),
             query: z.string().optional().describe('Only names containing this text (case-insensitive).'),
             ids: z.boolean().optional().describe('Add each asset\'s id.'),
+            tree: z.boolean().optional(),
+            folder: z.string().optional().describe('With tree: only under this folder.'),
         },
         annotations: READ,
     });
+
+    relay('asset_files', 'asset.files', {
+        title: 'Organise assets',
+        description: 'Change the Assets explorer as its own actions do. move: moves [{from, to}], `to` a folder ("/Props/") '
+            + 'or a new path (a new name renames; the extension stays; a template\'s root and scripts importing a moved script '
+            + 'follow). newFolder: path. delete: paths; one still used needs inUse:true. /Creator is Cleo Creator\'s. move and '
+            + 'newFolder are an undo step; delete is not undoable.',
+        inputSchema: {
+            action: z.enum(['move', 'newFolder', 'delete']),
+            moves: z.array(z.strictObject({ from: z.string(), to: z.string() })).max(200).optional(),
+            path: z.string().optional(),
+            paths: z.array(z.string()).max(200).optional(),
+            inUse: z.boolean().optional(),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    }, { timeoutMs: 60_000 });
 
     relay('view_capture', 'view.capture', {
         title: 'Capture viewport',
@@ -383,7 +402,7 @@ export function toolDefinitions(bridge, opts = {}) {
     relay('play_control', 'play.control', {
         title: 'Play / stop',
         description: 'Run the game in the editor to test it (always in the editor, whatever the Play target; a game in its own '
-            + 'window is only stopped or paused from here). play = the player possessed; simulate = physics and scripts with '
+            + 'window is only stopped or paused from here). play = the player in control; simulate = physics and scripts with '
             + 'the editor camera free; run = keep a running game going (more input, watch, capture); pause; stop (edits '
             + 'made during play are discarded). play/simulate/run last `runSeconds` (or until the last input ends), return '
             + 'early on the first error, and report new log lines and a cursor. `input` drives the player (play only), '

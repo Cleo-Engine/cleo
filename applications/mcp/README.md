@@ -11,7 +11,8 @@ There are two ways in:
 - **External agents** such as Claude Code in any terminal or IDE, or Claude Desktop, through the stdio MCP
   server.
 
-Status: cleo-mcp 0.6. Dev builds of the editor only.
+Status: cleo-mcp 0.7. Dev builds of the editor run it from this checkout; the web editor and the installed desktop
+app run it in the **Cleo Companion** (`applications/companion`), see [In the Cleo Companion](#in-the-cleo-companion).
 
 ## Quick start
 
@@ -92,9 +93,11 @@ The editor's Vite dev server serves it to its own pages at `GET /__cleo/agent-br
 **Security.**
 - The host listens on loopback only.
 - The Host header must name a loopback address, which stops DNS rebinding.
-- A browser Origin must be a local editor origin or the desktop app's `app://editor`.
+- A browser Origin must be a local editor origin or the desktop app's `app://editor`, or (in the companion) one of
+  the web editors it was built to ask about.
 - The first frame must carry the token from the discovery file. This closes the holes behind
-  CVE-2025-52882 and CVE-2025-49596.
+  CVE-2025-52882 and CVE-2025-49596. The one exception is the companion's tokenless editors, below: the user
+  allows each of them, and the terminal separately.
 - `execute_js` runs without a per-call prompt in the hosted session (the Cleo tools are allowed there), and
   under an external session's own permission rules. The editor can refuse it entirely (Agent chip, then
   **Allow code execution**).
@@ -102,6 +105,53 @@ The editor's Vite dev server serves it to its own pages at `GET /__cleo/agent-br
 **Leftovers from earlier versions.** An in-editor API-key chat was removed. If you used it,
 `~/.cleo/agent-host.json` (its saved API key) and `~/.cleo/agent/` (its working folders) are no longer read
 and are safe to delete.
+
+## In the Cleo Companion
+
+The web editor cannot read a discovery file, and a page cannot start a program. So for the web editor and the
+installed desktop app, the host runs inside the **Cleo Companion** (`applications/companion`), a tray app that forks
+`src/host.mjs` as an Electron utility process with `CLEO_COMPANION=1`. In that mode the host:
+
+- has a port and a discovery file of its own: **47616** (`COMPANION_PORT`, discovery.mjs) and
+  `~/.cleo/companion/agent-bridge.json`. A dev checkout's host (47615, `~/.cleo/agent-bridge.json`) and the
+  companion's never meet. The port is strict: if it is taken, the host exits with code 4 instead of taking
+  another one (a web editor only looks there);
+- never idles out (the companion stays in the tray); a hosted Claude Code still stops when no editor has been
+  linked for `CLEO_AGENT_HOST_IDLE_MS`;
+- lets **tokenless editors** in when the user allows them (protocol 2, below);
+- mirrors the linked editor's engine declarations and docs into `CLEO_ENGINE_ROOT` (`src/engineFiles.mjs`, the
+  editor's `engine.files` command), so `engine_api` and `cleo://docs/` work with no checkout. `cleo://examples/` is
+  empty there;
+- runs the hosted Claude Code in that mirror (`CLEO_CLAUDE_CWD`), with a stdio server started as
+  `<companion executable> src/index.mjs` under `ELECTRON_RUN_AS_NODE=1`, so no Node install is needed.
+  `CLEO_COMPANION_EXE` tells that server how to start the companion if the host is gone (`ensureHost.mjs`).
+
+The desktop editor reads the companion's discovery file through its main process (`app-kit/desktop/agentCompanion.js`)
+and links with the token, as a dev page does.
+
+**Protocol 2: editors without the token.** A hello with no token, from an Origin the host may ask about
+(`CLEO_MCP_ASKABLE_ORIGINS`, baked into the companion from the `CLEO_EDITOR_ORIGIN` repository variable, or any
+loopback page), is put to the user. Only a host with someone to ask (`authorize`, the companion's
+`companionLink.mjs`) takes one; a dev host refuses it.
+
+```
+editor -> host   {type:'hello', client, want:['terminal']}               no token
+host -> editor   {type:'pending', for:'approval'}                         the companion is asking (up to 2 min)
+host -> editor   {type:'welcome', server, protocol:2, capabilities, grant:{via:'approval', terminal}}
+editor -> host   {type:'ask', want:['terminal']}                          allowed without the terminal: ask for it
+host -> editor   {type:'grant', grant, capabilities, refused?}            the answer, or a change from the tray
+```
+
+The Origin header decides, never the hello's `client.origin`. Frames sent while the user is asked count for nothing.
+A link without the terminal gets no `terminal` or `sessions` capability: its `term` frames are dropped, and no
+`term-event` (the Claude Code screen, the saved conversations) is sent to it, because holding the hosted Claude Code
+is holding the computer. A token link (a dev page, the desktop app, a peer) gets `grant:{via:'token', terminal:true}`.
+
+Close codes: `4401` bad token (or a tokenless hello the host cannot take), `4403` the user said no or took it back,
+`4406` nobody answered in time, `4408` no hello, `4409` replaced by a newer editor.
+
+**The companion's line** (`process.parentPort`, `src/companionLink.mjs`): `approve` / `approve-cancel` / `status` /
+`ready` / `fatal` from the host, `answer` / `grant` / `shutdown` from the companion.
 
 ## Tools
 
@@ -118,7 +168,8 @@ name, `"$alias"` from an earlier create in the same call, or `"@selected"` (the 
 | `scene_edit` | A batch of ops as one undo step, **all or nothing** (`atomic: false` keeps the ops before a failure): `create` (from the Add catalog, a template or a model, taking every field `update` does: material, shapes, script, script fields, props, asset links), `update`, `delete`, `move`, `attachScript`, `detachScript`, `select`, and for templates `makeTemplate`, `unpack`, `revertOverrides`, `makeVariant`. Every op's fields are checked before any op runs. `capture` returns a screenshot of the result. |
 | `script_write` / `script_read` | Create or replace a class script, or patch it with exact `edits`, and attach it; returns the runtime-compile and TypeScript diagnostics. One undo step, the asset included. |
 | `material_write` | Create or update a material, PBR, cel, foliage or unlit, with texture slots by texture name and any other property by name; answers with every property. Updates reach everything using it. One undo step. |
-| `asset_list` | Templates, models, materials, landscape materials, scripts, clips, animation fields, controllers, rigs, brains, particles, sequences, sounds, textures, tilesets; `ids` adds ids. |
+| `asset_list` | Templates, models, materials, landscape materials, scripts, clips, animation fields, controllers, rigs, brains, particles, sequences, sounds, textures, tilesets; `ids` adds ids. `tree` (with `folder`) lists the Assets explorer's folders and files as paths. |
+| `asset_files` | Changes the Assets explorer as its own actions do: `move` (into a folder, or to a new path, which renames; scripts importing a moved script are rewritten, a template's root is renamed), `newFolder`, `delete` (an asset still in use only with `inUse: true`). `/Creator` is refused. Moves and new folders are one undo step; deletes are not undoable. |
 | `view_capture` | Screenshot of the viewport (the game view during Play): the editing pane of a split view (`pane: "all"` for every pane), optionally framing a node, from up to four angles in one image (`views: "quad"`). |
 | `play_control` | Play, Simulate, `run` (keep a running game going), pause, stop. A run lasts N seconds (returning early on the first error) with the new log lines; `input` presses keys, mouse buttons and project actions in the game, `watch` samples nodes as numbers (position, yaw, velocity, grounded, animation state, named props); `capture` and `stopAfter` make a test one call. A game in its own window is stopped or paused from here. |
 | `workspace` | Scenes and tabs: list, open, create, rename, set main, duplicate, switch 2D/3D; open an asset in its tab (a template or model tab is then what `scene_edit` edits), switch and close tabs. Leaving unsaved work takes `unsaved: "save"` or `"discard"`. |
@@ -192,10 +243,16 @@ server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` po
 | `CLEO_CLAUDE_CWD` | the engine checkout | The folder it starts in. |
 | `CLEO_MCP_STANDALONE` | (off) | `1`: the stdio server owns the editor link itself, with no host. |
 | `CLEO_MCP_ALLOWED_ORIGINS` | (none) | Extra exact origins allowed to connect, comma-separated. |
+| `CLEO_COMPANION` | (off) | `1`: companion mode (set by the companion; see [In the Cleo Companion](#in-the-cleo-companion)). |
+| `CLEO_MCP_ASKABLE_ORIGINS` | (none) | Companion mode: the web editors that may ask to connect without the token, comma-separated. |
+| `CLEO_ENGINE_ROOT` | the engine checkout | Where `engine_api` and the docs resources read the engine from. |
+| `CLEO_ENGINE_FROM_EDITOR` | (off) | `1`: mirror the linked editor's engine files into `CLEO_ENGINE_ROOT`. |
+| `CLEO_COMPANION_EXE` | (none) | The companion's executable: what `ensureHost` starts when its host is gone. |
 
 ## Known limits
 
-- **Dev builds only.** The packaged desktop app has no discovery route or host start yet.
+- **The web editor needs the Cleo Companion**, and a browser that lets a page reach the computer it runs on
+  (Chrome, Edge; not Safari).
 - **One editor per host, newest wins.** A second tab takes the link and the first shows "Agent (other
   tab)".
 - **Not undoable:** property changes `execute_js` makes without `track`, a new or duplicated scene, a
@@ -204,7 +261,7 @@ server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` po
   binding. No gamepad, and no pointer lock (a browser grants it only to a real click).
 - **Window play** is outside the agent's reach except stop and pause: the game runs in another process.
 - **Missing:** imports, tilemap painting, custom (shader) materials and screen materials, bakes.
-- **One hosted Claude Code at a time**, per host. It runs in the engine checkout, not in a folder of the
-  project (projects live in IndexedDB).
+- **One hosted Claude Code at a time**, per host. It runs in the engine checkout (the companion: in its engine
+  mirror), not in a folder of the project (projects live in IndexedDB).
 - **Protocol version.** The stdio server is on MCP SDK v2 (`@modelcontextprotocol/server`); `serveStdio`
   answers both protocol 2026-07-28 clients and 2025-era ones from the same tool catalog.

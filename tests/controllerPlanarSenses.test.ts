@@ -22,7 +22,7 @@ function world(targetAt: [number, number, number]) {
     scene.addNode(quarry);
     scene.addNode(brain);
     quarry.setPosition(targetAt);
-    brain.possess(guard);
+    brain.control(guard);
     brain.controlSource = 'ai';
     brain.autoAcquire = false;
     brain.setBlackboard('target', quarry.id);

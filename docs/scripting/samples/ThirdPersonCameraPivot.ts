@@ -25,7 +25,7 @@ import { CameraRigNode, Input } from 'cleo'
  * controller reads to decide "forward". It reads `this.yaw`, not `rotation[1]`, because the euler value
  * is unusable past a quarter turn — the decomposition can only express |yaw| <= 90.
  *
- * The Controller finds this rig by walking the possessed character's subtree, so it no longer matters
+ * The Controller finds this rig by walking the controlled character's subtree, so it no longer matters
  * what this node is called. The old `pivotName` match broke the moment anyone renamed it.
  */
 export default class ThirdPersonCameraPivotNode extends CameraRigNode {
@@ -54,7 +54,7 @@ export default class ThirdPersonCameraPivotNode extends CameraRigNode {
   }
 
   onUpdate(delta: number, time: number) {
-    // NO addYaw/addPitch here any more. The Controller possessing the character drives this rig's aim,
+    // NO addYaw/addPitch here any more. The Controller controlling the character drives this rig's aim,
     // in the scene's control pass — before the character reads it, which is what removes the frame of
     // lag this script used to have between a camera swing and the strafe that should match it.
     //

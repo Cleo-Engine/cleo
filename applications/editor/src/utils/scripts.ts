@@ -633,7 +633,7 @@ const CONTROL_STARTERS: Partial<Record<ScriptBaseType, (className: string, base:
   character: (className, base) => `import { Logger, ${base} } from 'cleo'
 import { attribute, onAction } from 'cleo/decorators'
 
-// ${className} runs on a Character — a pawn whose walking, turning and jumping the ENGINE owns.
+// ${className} runs on a Character — a character whose walking, turning and jumping the ENGINE owns.
 //
 // Do not write this.velocity here: the character's locomotion writes it every frame from the intent a
 // Controller gave it, and a script fighting for the same field produces a character that stutters. To
@@ -672,12 +672,12 @@ export default class ${className} extends ${base} {
   @attribute public followDistance: number = 3
 
   onThink(delta: number) {
-    const pawn = this.possessed
-    if (!pawn) return
+    const controlled = this.controlled
+    if (!controlled) return
 
-    // \`drive()\` returns the pawn's intent for this frame and marks it fresh. \`move\` is [right, forward]
+    // \`drive()\` returns the character's intent for this frame and marks it fresh. \`move\` is [right, forward]
     // in the frame named by \`basisYaw\` — leave basisYaw at 0 for world-relative movement.
-    const intent = pawn.drive()
+    const intent = controlled.drive()
     intent.basisYaw = 0
     intent.move[0] = 0
     intent.move[1] = 1
@@ -690,7 +690,7 @@ export default class ${className} extends ${base} {
   characterBody2D: (className, base) => `import { Input, Logger, ${base} } from 'cleo'
 import { attribute } from 'cleo/decorators'
 
-// ${className} runs on a Character Body 2D -- a 2D pawn whose walking, flying and jumping the ENGINE owns,
+// ${className} runs on a Character Body 2D -- a 2D character whose walking, flying and jumping the ENGINE owns,
 // driven by a Controller (Player: Move and Jump; AI: a brain) exactly as a 3D Character is.
 //
 // To influence movement, tune the body in the inspector, or patch this frame's intent:

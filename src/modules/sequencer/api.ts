@@ -15,5 +15,5 @@ export type {
     PropertyTrack, PropertyValueType, EventKey, EventTrack, SequenceMarker,
     PresetSection, PresetTrack, FoliageSection, FoliageTrack, FoliageChannel,
     ScriptSection, ScriptTrack, SequenceScriptContext, AnimationSection, AnimationTrack, AudioSection, AudioTrack,
-    SpawnSection, SpawnTrack, PossessSection, PossessTrack,
+    SpawnSection, SpawnTrack, ControlSection, ControlTrack,
 } from "../../sequencer/types";

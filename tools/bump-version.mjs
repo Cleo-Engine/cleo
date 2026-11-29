@@ -32,6 +32,8 @@ const PACKAGES = [
     { dir: 'applications/creator', lock: 0 },
     { dir: 'applications/editor', lock: 0 },
     { dir: 'applications/app-kit/desktop', lock: 2 },
+    // The Cleo Companion (its own npm project): its updater takes a version only if it is higher than its own.
+    { dir: 'applications/companion', lock: 2 },
 ];
 const VERSION_TS = join(ROOT, 'src', 'version.ts');
 

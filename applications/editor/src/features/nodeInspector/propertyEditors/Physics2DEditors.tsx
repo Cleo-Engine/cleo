@@ -52,8 +52,8 @@ export function CharacterBody2DEditor(props: { node: CharacterBody2DNode }) {
 }
 
 /**
- * Who drives the body: the controller possessing it, by name, or a choice to add one -- a Player
- * Controller reading Move and Jump, or an AI Controller -- as its last child, possessing it.
+ * Who drives the body: the controller controlling it, by name, or a choice to add one -- a Player
+ * Controller reading Move and Jump, or an AI Controller -- as its last child, controlling it.
  */
 function DrivenBy(props: { body: CharacterBody2DNode, changed: () => void }) {
   const { body } = props
@@ -67,7 +67,7 @@ function DrivenBy(props: { body: CharacterBody2DNode, changed: () => void }) {
     c.sprintAction = ''
     c.crouchAction = ''
     body.addChild(c) // emits the structural SCENE_CHANGED (and its undo step) itself
-    c.possess(body)
+    c.control(body)
     props.changed()
   }
   if (driver) {
@@ -82,10 +82,10 @@ function DrivenBy(props: { body: CharacterBody2DNode, changed: () => void }) {
   )
 }
 
-/** A controller under the body that names it, before its first think has resolved the possession. */
+/** A controller under the body that names it, before its first think has resolved the control. */
 function findChildController(body: CharacterBody2DNode): ControllerNode | null {
   for (const child of body.children)
-    if (child instanceof ControllerNode && child.possessedId === body.id) return child
+    if (child instanceof ControllerNode && child.controlledId === body.id) return child
   return null
 }
 

@@ -273,7 +273,7 @@ its legs, switched from kinematic to dynamic, kept the turn as they stepped. The
 stepping body, and when it was caught, the drawing put back on the animated hips turned the whole body to the
 capsule's heading in one frame. Its free arms went out and circled besides: Arms out read the chest's turn in the
 world, and a walk's turn is one. And the worst of it was not the reaction's at all: the AI Controller's whiskers (the
-rays it steers round obstacles by, cast from the hips), its sight and its look ahead ignored the pawn's capsule but
+rays it steers round obstacles by, cast from the hips), its sight and its look ahead ignored the character's capsule but
 not the limbs of its reacting body round it, so the moment a body was made the agent swerved from itself, one way and
 then the other, every frame: its brain steered it 15° one tick and −45° to −170° the next, the capsule turning after
 it at full speed.
@@ -305,7 +305,7 @@ The pieces:
   facing the way the body does.
 - Arms out reads the trunk's turn only while it steps on legs of its own; on legs that are the animation's a turn is
   the walk's, and no cause.
-- The AI Controller's rays (whiskers, sight, wall and ledge ahead) pass through the pawn's own reacting limbs.
+- The AI Controller's rays (whiskers, sight, wall and ledge ahead) pass through the character's own reacting limbs.
 - A shot that passes through the Collider's capsule but meets no limb grazes the part nearest at its surface, not at
   the capsule's, whose radius made a lever that turned the whole body.
 - The `reaction:Hit` event carries the hit's `direction`, so a script shoves a character away from the gun on the
@@ -391,7 +391,7 @@ procedural humanoid on Jolt, inline and in the worker, and checks that cannon an
 | With the physics worker | trips, lies and gets up as it does inline |
 | Shot in the chest while a recoil fires (`reactionWiggle.test.ts`) | with the recoil drawn over the body, the arms ring less than half as much, the elbow does not reverse more than 3 times a second, the chest still sways |
 | Shoved forward, back, left and right, 60 to 145 N·s (`reactionBalance.test.ts`) | stays up to 120 N·s, in steps no longer than 0.46 m; falls only after stepping |
-| A Character shot as it walks, and shoved as it runs round (`reactionHold.test.ts`) | no turn in the first 0.3 s, then its own; stepping, the capsule within 15° of the body and no drawn frame turning more than 10°, inline and in the worker; no arms out on a walk's turn; an AI Controller's whiskers find nothing on open ground while its pawn's body reacts |
+| A Character shot as it walks, and shoved as it runs round (`reactionHold.test.ts`) | no turn in the first 0.3 s, then its own; stepping, the capsule within 15° of the body and no drawn frame turning more than 10°, inline and in the worker; no arms out on a walk's turn; an AI Controller's whiskers find nothing on open ground while its character's body reacts |
 
 The golden physics traces are unchanged: a world with no drives steps exactly as before.
 

@@ -27,6 +27,7 @@
       "movieFiles.js",
       "playWindow.js",
       "devHostProcess.js",
+      "agentCompanion.js",
       "windowControls.js",
       "playDebugger.js",
       "debugPort.js",

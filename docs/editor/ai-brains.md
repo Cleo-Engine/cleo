@@ -5,7 +5,7 @@
 A **brain** is what an agent decides with, named and reusable. It is a `.brain` asset with its own
 editor tab and three graph canvases.
 
-An agent itself — perception, steering, flocking, possession — is the
+An agent itself — perception, steering, flocking, control — is the
 [Controller node](ai-agents.md). Those describe the *agent*; a brain describes *what it decides
 with*, which is why they are separate and why one brain can drive many agents.
 
@@ -97,7 +97,7 @@ While the game is playing, the current state is highlighted live (the shown laye
 **Layers.** The picker beside **+ State** shows the top level (**Base**) or one of the brain's **layers**;
 **+ Layer** adds one. A layer is a machine of its own over the same parameters, running beside the top level
 from its own entry state, every frame: a **Health** layer going Fine → Hurt on a knock and back after a while,
-a **Weapon** layer picking the gun by distance. Only the top level steers (its states' goals move the pawn); a
+a **Weapon** layer picking the gun by distance. Only the top level steers (its states' goals move the character); a
 layer's states only set **outputs**. A trigger is taken once every layer and the top level have looked at it, so
 two can answer the same one. With a layer shown, the inspector has its name, **runs** (off keeps it without
 running it) and a delete button above the usual rows.
@@ -111,10 +111,10 @@ layered machines predictable: while in `Jump`, nothing about `Idle` is even look
 The inspector holds the machine's detail:
 
 - **Parameters** — what the transition conditions compare. Each has a name, a type (`number`,
-  `boolean` or `trigger`) and a source: a **built-in** reading the pawn's measured motion
+  `boolean` or `trigger`) and a source: a **built-in** reading the character's measured motion
   (`planarSpeed`, `isGrounded`, `slopeAngle` …), a **sense** — one of the few things only the
-  controller knows about its target — a blackboard entry, a variable on the pawn, a fuzzy output
-  (offered once the brain's fuzzy model writes one), a **Reaction** — what the pawn's body is doing
+  controller knows about its target — a blackboard entry, a variable on the character, a fuzzy output
+  (offered once the brain's fuzzy model writes one), a **Reaction** — what the character's body is doing
   (knocked down, staggering, the last hit, `knockCount`, `pain`: the animator's
   [reaction parameters](../reference/animation-builtins.md#node-built-ins--node_builtins), by the same names; a trigger on a
   count such as `knockCount` fires once each time it rises) — **Layer time** (seconds a layer has held its
@@ -129,7 +129,7 @@ The inspector holds the machine's detail:
   every condition that reads it, in every layer; renaming a layer, its **Layer time** and **Layer state**
   parameters. Deleting a state or a layer turns the parameters reading it into constants (false, 0), and a
   **Layer state** naming a state its layer does not have shows it as *(missing)*.
-- **Outputs** — on any state, of any layer: fields of the pawn it sets while it is held (**+ Output**: the
+- **Outputs** — on any state, of any layer: fields of the character it sets while it is held (**+ Output**: the
   field, a number or `true`/`false`, and **held**). A script's field is set as its script reads it
   (`preferredWeapon`, `hurt`), a property through its setter, anything else as a custom variable. Held, it
   is written every frame and goes back to what it was once no held state sets it; not held, it is written once
@@ -217,7 +217,7 @@ Set shapes stay in the inspector, with the rest of the model's detail:
 ### Fuzzy inputs are matched by name
 
 An input variable is fed by whatever matches its **name**, in this order: a behaviour sense → a
-motion built-in on the pawn → a numeric or boolean blackboard entry. There is no second mapping
+motion built-in on the character → a numeric or boolean blackboard entry. There is no second mapping
 table to keep in sync.
 
 A variable matching none of those is never fed and its rules see the bottom of the range — so the

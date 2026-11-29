@@ -8,7 +8,7 @@ import {
 import { captureVisibility, compilePropertyPath, isTransformPath, snapshotValue, type PropertyAccessor } from './propertyPath';
 import { blendPresetValue, presetFields, sequencePresetsFor } from './presetRegistry';
 import type {
-    AnimationTrack, AudioTrack, CameraCutTrack, EventKey, EventTrack, FoliageTrack, PathSection, PathTrack, PossessTrack,
+    AnimationTrack, AudioTrack, CameraCutTrack, EventKey, EventTrack, FoliageTrack, PathSection, PathTrack, ControlTrack,
     PresetSection, PresetTrack, PropertyTrack, ScriptSection, ScriptTrack, SectionBase, SequenceData, SequenceScriptContext,
     SequenceTrack, SpawnTrack,
 } from './types';
@@ -148,7 +148,7 @@ export class SequencePlayer {
                     case 'animation': this._evalAnimation(track, time, fireFrom); break;
                     case 'audio': this._evalAudio(track, time, fireFrom); break;
                     case 'spawn': this._evalSpawn(track, time, fireFrom); break;
-                    case 'possess': this._evalPossess(track, time, fireFrom); break;
+                    case 'control': this._evalControl(track, time, fireFrom); break;
                 }
             } catch (e) {
                 logScriptError(`Sequence '${this._seq.name}': track ${track.name ?? track.id} failed`, e, 'Script');
@@ -777,30 +777,30 @@ export class SequencePlayer {
         }
     }
 
-    // ---- possession ----------------------------------------------------------------------------------
+    // ---- control ----------------------------------------------------------------------------------
 
-    /** The controller possesses the section's pawn; leaving (or a stop) hands it back to what it had. */
-    private _evalPossess(track: PossessTrack, time: number, fireFrom: number | undefined): void {
+    /** The controller controls the section's character; leaving (or a stop) hands it back to what it had. */
+    private _evalControl(track: ControlTrack, time: number, fireFrom: number | undefined): void {
         const state = this._state(track);
         const res = this._resolveSections(track, state, time, fireFrom, 'restore');
         if (!res) return;
-        const key = `possess:${track.id}`;
+        const key = `control:${track.id}`;
         if ('restore' in res) { this._restore(key); return; }
         const controller = this._host.resolveSlot(track.slot);
-        if (!controller || typeof controller.possess !== 'function') {
+        if (!controller || typeof controller.control !== 'function') {
             if (controller) this._warnOnce(track, state, 'the slot is not a controller.');
             return;
         }
         if (!this._restores.has(key)) {
-            const previous = controller.possessed ?? null;
+            const previous = controller.controlled ?? null;
             this._restores.set(key, () => {
-                if (previous) controller.possess(previous);
+                if (previous) controller.control(previous);
                 else controller.release?.();
             });
         }
         const s = 'hold' in res ? res.hold : res.active.reduce((a, b) => (b.start >= a.start ? b : a));
-        const pawn = this._host.resolveSlot(s.pawn);
-        if (pawn && controller.possessed !== pawn) controller.possess(pawn);
+        const controlled = this._host.resolveSlot(s.controlled);
+        if (controlled && controller.controlled !== controlled) controller.control(controlled);
     }
 
     // ---- events --------------------------------------------------------------------------------------

@@ -10,6 +10,7 @@
     - the editor: its site, and the Windows and Linux installers (this release becomes the latest);
     - Cleo Creator: its site;
     - an example: its zip on the `examples` release.
+    - the Cleo Companion (applications/companion, applications/mcp): its installers on the `companion` release.
   A PR that changes none of these (prose, this template) merges without a release.
 
   These comments are stripped before any of that, so leave them in.

@@ -29,6 +29,9 @@ on:
       examples:
         type: boolean
         default: true
+      companion:
+        type: boolean
+        default: true
 
 jobs:
   test-engine:
@@ -194,3 +197,29 @@ jobs:
       - name: Test Cleo Creator
         run: npm test
         working-directory: applications/creator
+
+  # The Cleo Companion (applications/companion) and the agent host it ships (applications/mcp): the host's own suite
+  # (node --test, with node-pty built for Linux by npm ci), the companion's logic (node --test, no Electron needed),
+  # and the root tests of how it ships (its release index and the Worker routes it is downloaded through).
+  test-companion:
+    name: Test the Cleo Companion
+    if: inputs.companion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Test the agent host
+        run: npm ci && npm test
+        working-directory: applications/mcp
+
+      - name: Test the companion
+        run: npm test
+        working-directory: applications/companion
+
+      - name: Test how it ships
+        run: npm ci && npx vitest run tests/companionRelease.test.ts tests/examplesWorker.test.ts

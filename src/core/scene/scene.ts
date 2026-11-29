@@ -34,6 +34,7 @@ import { SpriteNode } from "./nodes/spriteNode";
 import type { UINode } from "./nodes/ui/uiNode";
 import type { UIRootNode } from "./nodes/ui/uiRoot";
 import { parseNodeJson } from "./nodes/parseNodeJson";
+import { spawnScenePlayers } from "./nodes/playerSpawnNode";
 import { InputSystem } from "../../input/inputSystem";
 import { CharacterNode } from "./nodes/characterNode";
 import { ControllerNode } from "./nodes/controllerNode";
@@ -192,6 +193,12 @@ export interface InstantiateOptions {
     position?: number[];
     rotation?: number[];
     scale?: number[];
+    /**
+     * @internal Every node's id from its id in the template, instead of fresh ones (`id` still wins for the root):
+     * what a Player Spawn uses, so the copy it makes at start has the same ids on every machine that loads the
+     * scene and in every run of it, like a placed node.
+     */
+    idFrom?: (templateNodeId: string) => string;
 }
 
 /** @internal What the save system (src/core/save) keeps on a scene. */
@@ -489,6 +496,10 @@ export class Scene {
         // Idempotent: Scene.parse has usually done it, but a scene built in code never went through parse.
         this._root.applySpawnRules();
 
+        // The players, before any handler: the root has not started, so each copy attaches quietly and joins the
+        // passes below like a placed node (and every script's @find sees it). Not while the scene is edited.
+        spawnScenePlayers(this);
+
         // Three separate passes over the finished tree, in the order a script sees them, so a node's
         // onConstruct can spawn a node declared anywhere and still have it get its own onSpawn/onStart:
         //   onConstruct — EVERY node, dormant included (the only handler a dormant node gets)
@@ -695,8 +706,9 @@ export class Scene {
             Logger.warn(`instantiate: id "${rootId}" is already in use; '${template.name}' gets a fresh one.`, 'Scene');
             rootId = undefined;
         }
-        regenerateNodeIds(json, new Map(), () => {
-            if (rootId === undefined) return uuidv4();
+        const idFrom = options.idFrom;
+        regenerateNodeIds(json, new Map(), (oldId) => {
+            if (rootId === undefined) return idFrom ? idFrom(oldId) : uuidv4();
             const id = rootId;
             rootId = undefined;
             return id;
@@ -797,9 +809,9 @@ export class Scene {
                 sceneStats.scriptMs += performance.now() - perceptionStart;
             }
 
-            // THE CONTROL PASS. Every driver writes its pawn's intent BEFORE the node loop, so a pawn
+            // THE CONTROL PASS. Every driver writes its character's intent BEFORE the node loop, so a character
             // reads a complete intent no matter where its controller sits in the tree. In `onUpdate` a
-            // controller authored after its pawn would write one frame late — the breadth-first mirror of
+            // controller authored after its character would write one frame late — the breadth-first mirror of
             // the bug `CameraRigNode.lateUpdate` exists to avoid.
             //
             // It also means the aim rig is steered before the character reads it, so a strafe matches
@@ -1676,7 +1688,7 @@ export class Scene {
     }
 
     /**
-     * Every pawn in the scene. Holds only SPAWNED nodes, so a despawned character stops being a thing
+     * Every character in the scene. Holds only SPAWNED nodes, so a despawned character stops being a thing
      * other agents can see for free.
      *
      * This is what perception offers as candidates: a player and every NPC is a Character, so it is

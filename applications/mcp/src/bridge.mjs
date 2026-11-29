@@ -5,8 +5,11 @@
 // (IndexedDB) and the live scene, and runs the command there.
 //
 // Wire protocol (JSON text frames):
-//   editor -> server   {type:'hello', token, client:{app, version, origin, project}}
-//   server -> editor   {type:'welcome', server:{name, version}}
+//   editor -> server   {type:'hello', token, client:{app, version, origin, project}, want?:['terminal']}
+//   server -> editor   {type:'pending', for:'approval'}       (no token: the user is being asked; see below)
+//   server -> editor   {type:'welcome', server:{name, version}, protocol, capabilities, grant:{via, terminal}}
+//   server -> editor   {type:'grant', grant, capabilities, refused?}   (what this link may do changed)
+//   editor -> server   {type:'ask', want:['terminal']}         (an allowed editor asks for the terminal too)
 //   server -> editor   {type:'call', id, method, params}
 //   editor -> server   {type:'result', id, ok:true, result} | {type:'result', id, ok:false, error:{message}}
 //   server -> editor   {type:'cancel', id}                     (the agent gave up on call `id`: stop it)
@@ -24,14 +27,32 @@
 // socket): bound to 127.0.0.1 only; the Host header must name the loopback address (DNS rebinding); a
 // browser Origin must be a local editor origin; and the first frame must carry the per-launch token that
 // only the discovery file holds.
+//
+// EDITORS WITHOUT THE TOKEN (protocol 2, the Cleo Companion: applications/companion). A web editor cannot read
+// the discovery file, so it says hello with no token. That is let in only when this bridge has an `authorize`
+// (the companion's main process, which asks the user natively) and the page's Origin header -- never what the
+// hello says -- is one the companion was built to ask about, or a loopback one. The socket waits, unauthenticated,
+// for the answer; frames sent meanwhile are ignored. The terminal is a permission of its own: a link without it
+// gets no 'terminal'/'sessions' capability, its `term` frames are dropped, and no `term-event` reaches it, because
+// holding the hosted Claude Code is holding this computer. A token-holder (the dev server's page, the desktop app,
+// a peer) is trusted as before.
 
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { WebSocketServer } from 'ws';
 
-/** Close codes the editor shows to the user. */
-export const CLOSE = { BAD_TOKEN: 4401, NO_HELLO: 4408, REPLACED: 4409 };
+/**
+ * Close codes the editor shows to the user. DENIED: the user said no (or took the permission back). UNAPPROVED:
+ * nobody answered, or this host cannot ask (a dev host has no one to ask: it takes token-holders only).
+ */
+export const CLOSE = { BAD_TOKEN: 4401, DENIED: 4403, UNAPPROVED: 4406, NO_HELLO: 4408, REPLACED: 4409 };
+
+/** The editor link's version. 2: editors without the token, approved by the user; grants; `ask`. */
+export const PROTOCOL = 2;
+
+/** How long a tokenless editor waits for the user's answer before it is told nobody answered. */
+const APPROVAL_TIMEOUT_MS = 120_000;
 
 export class BridgeError extends Error {
     /** @param {string} code @param {string} message */
@@ -56,6 +77,30 @@ export function isAllowedOrigin(origin, extra = []) {
 }
 
 /**
+ * May an editor at `origin` say hello WITHOUT the token, to be allowed by the user? Only an exact origin the
+ * companion was built to ask about (its web editor), or a loopback http(s) page. Never a missing Origin: a
+ * non-browser client has the discovery file, so it has the token.
+ * @param {string | undefined} origin
+ * @param {readonly string[]} askable
+ */
+export function isAskableOrigin(origin, askable = []) {
+    if (!origin || origin === 'app://editor') return false;
+    if (askable.includes(origin)) return true;
+    let url;
+    try { url = new URL(origin); } catch { return false; }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    return url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]';
+}
+
+/**
+ * @typedef {{ via: 'token' | 'approval', terminal: boolean }} Grant
+ * @typedef {{ allow: boolean | null, terminal?: boolean, reason?: string }} Answer
+ *   allow: true (welcome), false (the user said no), null (no answer: dismissed, timed out, nobody to ask)
+ * @typedef {(req: { origin: string, client: any, want: string[], ask: 'connect' | 'terminal', signal: AbortSignal })
+ *   => Promise<Answer>} Authorize
+ */
+
+/**
  * Does the Host header name this server on a loopback address? A DNS-rebound page reaches 127.0.0.1 under
  * the attacker's own hostname, which is what this rejects.
  * @param {string | undefined} host
@@ -75,13 +120,20 @@ function sameToken(a, b) {
 export class EditorBridge extends EventEmitter {
     /**
      * @param {{ port: number, token: string, allowedOrigins?: string[], serverInfo?: {name: string, version: string},
-     *           log?: (msg: string) => void, helloTimeoutMs?: number, capabilities?: string[] }} opts
+     *           log?: (msg: string) => void, helloTimeoutMs?: number, capabilities?: string[],
+     *           askableOrigins?: string[], authorize?: Authorize, strictPort?: boolean, approvalTimeoutMs?: number }} opts
+     *   `authorize` lets editors without the token in, once the user allows them (see the header); without it they
+     *   are refused. `strictPort`: the port or nothing (the companion's editors look for it there).
      */
     constructor(opts) {
         super();
         this.requestedPort = opts.port;
         this.token = opts.token;
         this.allowedOrigins = opts.allowedOrigins ?? [];
+        this.askableOrigins = opts.askableOrigins ?? [];
+        this.authorize = opts.authorize ?? null;
+        this.strictPort = !!opts.strictPort;
+        this.approvalTimeoutMs = opts.approvalTimeoutMs ?? APPROVAL_TIMEOUT_MS;
         this.serverInfo = opts.serverInfo ?? { name: 'cleo-mcp', version: '0.0.0' };
         this.log = opts.log ?? (() => {});
         this.helloTimeoutMs = opts.helloTimeoutMs ?? 5000;
@@ -93,6 +145,10 @@ export class EditorBridge extends EventEmitter {
         this.socket = null;
         /** What the connected editor said about itself (project, version, origin). */
         this.client = /** @type {any} */ (null);
+        /** What the connected editor may do. @type {Grant | null} */
+        this.grant = null;
+        /** An `ask` from the editor being put to the user. */
+        this.asking = false;
         this.nextId = 1;
         /** @type {Map<number, {resolve: (v: any) => void, reject: (e: Error) => void, timer: NodeJS.Timeout, method: string}>} */
         this.pending = new Map();
@@ -119,7 +175,7 @@ export class EditorBridge extends EventEmitter {
         try {
             await listen(this.requestedPort);
         } catch (err) {
-            if (/** @type {any} */ (err).code !== 'EADDRINUSE') throw err;
+            if (/** @type {any} */ (err).code !== 'EADDRINUSE' || this.strictPort) throw err;
             this.log(`port ${this.requestedPort} is in use; taking a free one`);
             await listen(0);
         }
@@ -131,6 +187,8 @@ export class EditorBridge extends EventEmitter {
         this._failPending(new BridgeError('closed', 'The MCP server is shutting down.'));
         this.socket?.close(1001, 'server shutting down');
         for (const p of this.peers) p.close(1001, 'host shutting down');
+        // And any socket still saying hello or waiting for the user's answer.
+        for (const ws of this.wss.clients) if (ws !== this.socket && !this.peers.has(ws)) ws.terminate();
         this.wss.close();
         await new Promise(resolve => this.http.close(() => resolve(undefined)));
     }
@@ -161,7 +219,7 @@ export class EditorBridge extends EventEmitter {
     async call(method, params, opts = {}) {
         if (opts.signal?.aborted) throw new BridgeError('cancelled', `"${method}" was cancelled.`);
         if (!this.connected && !(await this.waitForEditor(opts.waitForEditorMs ?? 4000))) {
-            throw new BridgeError('not_connected', NOT_CONNECTED);
+            throw new BridgeError('not_connected', notConnected());
         }
         const socket = /** @type {import('ws').WebSocket} */ (this.socket);
         const id = this.nextId++;
@@ -192,7 +250,8 @@ export class EditorBridge extends EventEmitter {
     /** @param {import('node:http').IncomingMessage} req @param {import('node:stream').Duplex} socket @param {Buffer} head */
     _upgrade(req, socket, head) {
         const origin = req.headers.origin;
-        if (!isLoopbackHost(req.headers.host, this.port) || !isAllowedOrigin(origin, this.allowedOrigins)) {
+        const admitted = isAllowedOrigin(origin, this.allowedOrigins) || this._askable(origin);
+        if (!isLoopbackHost(req.headers.host, this.port) || !admitted) {
             this.log(`refused a connection (host ${req.headers.host}, origin ${origin ?? 'none'})`);
             socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
             return;
@@ -200,34 +259,41 @@ export class EditorBridge extends EventEmitter {
         this.wss.handleUpgrade(req, socket, head, ws => this._accept(ws, origin));
     }
 
+    /** May a tokenless editor at `origin` be put to the user? Only with someone to ask. @param {string | undefined} origin */
+    _askable(origin) {
+        return !!this.authorize && isAskableOrigin(origin, this.askableOrigins);
+    }
+
     /** @param {import('ws').WebSocket} ws @param {string | undefined} origin */
     _accept(ws, origin) {
-        let authed = false;
-        const helloTimer = setTimeout(() => { if (!authed) ws.close(CLOSE.NO_HELLO, 'no hello'); }, this.helloTimeoutMs);
+        /** 'hello' until the first frame; 'pending' while the user is asked; then 'editor' or 'peer'. */
+        let phase = 'hello';
+        const helloTimer = setTimeout(() => { if (phase === 'hello') ws.close(CLOSE.NO_HELLO, 'no hello'); }, this.helloTimeoutMs);
 
         ws.on('message', raw => {
             let msg;
             try { msg = JSON.parse(String(raw)); } catch { return; }
-            if (!authed) {
-                if (msg?.type !== 'hello' || !sameToken(msg.token ?? '', this.token)) {
-                    clearTimeout(helloTimer);
-                    ws.close(CLOSE.BAD_TOKEN, 'bad token');
+            // Nothing counts before the user's answer; a peer's frames are its own handler's (_acceptPeer).
+            if (phase === 'pending' || phase === 'peer') return;
+            if (phase === 'hello') {
+                clearTimeout(helloTimer);
+                const token = typeof msg?.token === 'string' ? msg.token : '';
+                if (msg?.type !== 'hello') { ws.close(CLOSE.BAD_TOKEN, 'bad token'); return; }
+                if (token) {
+                    if (!sameToken(token, this.token)) { ws.close(CLOSE.BAD_TOKEN, 'bad token'); return; }
+                    if (msg.role === 'peer') { phase = 'peer'; this._acceptPeer(ws, msg); return; }
+                    phase = 'editor';
+                    this._welcomeEditor(ws, msg, origin, { via: 'token', terminal: true });
                     return;
                 }
-                authed = true;
-                clearTimeout(helloTimer);
-                if (msg.role === 'peer') { this._acceptPeer(ws, msg); return; }
-                // One editor at a time, the newest wins: a reload or a second tab replaces the old socket,
-                // whose calls in flight fail rather than land in a page the user has left.
-                if (this.socket && this.socket !== ws) {
-                    this._failPending(new BridgeError('replaced', 'Another editor connected; the call was cancelled.'));
-                    this.socket.close(CLOSE.REPLACED, 'replaced by a newer editor connection');
-                }
-                this.socket = ws;
-                this.client = { ...(msg.client ?? {}), origin: origin ?? msg.client?.origin };
-                ws.send(JSON.stringify({ type: 'welcome', server: this.serverInfo, capabilities: this.capabilities }));
-                this.log(`editor connected: ${describeClient(this.client)}`);
-                this.emit('connected', this.client);
+                // No token: an editor the user must allow (the Cleo Companion), never a peer.
+                if (msg.role === 'peer' || !this._askable(origin)) { ws.close(CLOSE.BAD_TOKEN, 'bad token'); return; }
+                phase = 'pending';
+                void this._approve(ws, msg, /** @type {string} */ (origin)).then(grant => {
+                    if (!grant) return;
+                    phase = 'editor';
+                    this._welcomeEditor(ws, msg, origin, grant);
+                });
                 return;
             }
             if (msg?.type === 'result') {
@@ -238,10 +304,13 @@ export class EditorBridge extends EventEmitter {
                 if (msg.ok) entry.resolve(msg.result);
                 else entry.reject(new BridgeError(msg.error?.code ?? 'editor_error', msg.error?.message ?? 'The editor reported an error.'));
             } else if (msg?.type === 'status') {
-                this.client = { ...this.client, ...(msg.client ?? {}) };
+                // The origin stays the header's: an editor cannot rename itself into another site's grant.
+                if (this.socket === ws) this.client = { ...this.client, ...(msg.client ?? {}), origin: this.client?.origin };
             } else if (msg?.type === 'term') {
-                // Only the editor drives the hosted terminal: peers never get here (_acceptPeer).
-                this.emit('term', msg);
+                // Only the editor drives the hosted terminal (peers never get here), and only one allowed to.
+                if (this.socket === ws && this.grant?.terminal) this.emit('term', msg);
+            } else if (msg?.type === 'ask') {
+                if (this.socket === ws) void this._ask(ws, msg);
             }
         });
 
@@ -250,6 +319,7 @@ export class EditorBridge extends EventEmitter {
             if (this.socket !== ws) return;
             this.socket = null;
             this.client = null;
+            this.grant = null;
             this._failPending(new BridgeError('disconnected',
                 'The editor disconnected during the call (a reload or a project switch reloads the page). '
                 + 'Call editor_status to see when it is back.'));
@@ -259,11 +329,120 @@ export class EditorBridge extends EventEmitter {
         ws.on('error', err => this.log(`socket error: ${err.message}`));
     }
 
-    /** Send a frame to the connected editor; false when there is none. @param {object} frame */
+    /**
+     * Send a frame to the connected editor; false when there is none. The hosted terminal's events go only to a
+     * link allowed the terminal: they are the Claude Code screen and its saved conversations.
+     * @param {any} frame
+     */
     sendToEditor(frame) {
         if (!this.socket || this.socket.readyState !== 1 || !this.client) return false;
+        if (frame?.type === 'term-event' && !this.grant?.terminal) return false;
         this.socket.send(JSON.stringify(frame));
         return true;
+    }
+
+    /** What a link with `grant` is offered: without the terminal, nothing of it. @param {Grant} grant */
+    capabilitiesFor(grant) {
+        return grant.terminal ? this.capabilities : this.capabilities.filter(c => c !== 'terminal' && c !== 'sessions');
+    }
+
+    /**
+     * The user changed what `origin` may do (the companion's tray): the live link follows at once. `grant` null
+     * takes it away (the link closes); `terminal` false stops sending it the terminal ('terminal-revoked').
+     * Token links are not the user's to grant here, so they never change.
+     * @param {string} origin @param {{ terminal: boolean } | null} grant
+     */
+    regrant(origin, grant) {
+        const ws = this.socket;
+        if (!ws || this.grant?.via !== 'approval' || this.client?.origin !== origin) return;
+        if (!grant) { ws.close(CLOSE.DENIED, 'revoked'); return; }
+        const had = this.grant.terminal;
+        this.grant = { via: 'approval', terminal: !!grant.terminal };
+        ws.send(JSON.stringify({ type: 'grant', grant: this.grant, capabilities: this.capabilitiesFor(this.grant) }));
+        this.log(`${origin} may ${this.grant.terminal ? 'now' : 'no longer'} use the terminal`);
+        if (had && !this.grant.terminal) this.emit('terminal-revoked', origin);
+    }
+
+    /**
+     * Make `ws` the editor. One at a time, the newest wins: a reload or a second tab replaces the old socket,
+     * whose calls in flight fail rather than land in a page the user has left.
+     * @param {import('ws').WebSocket} ws @param {any} hello @param {string | undefined} origin @param {Grant} grant
+     */
+    _welcomeEditor(ws, hello, origin, grant) {
+        if (this.socket && this.socket !== ws) {
+            this._failPending(new BridgeError('replaced', 'Another editor connected; the call was cancelled.'));
+            this.socket.close(CLOSE.REPLACED, 'replaced by a newer editor connection');
+        }
+        this.socket = ws;
+        this.grant = grant;
+        this.client = { ...(hello.client ?? {}), origin: origin ?? hello.client?.origin };
+        ws.send(JSON.stringify({ type: 'welcome', server: this.serverInfo, protocol: PROTOCOL, capabilities: this.capabilitiesFor(grant), grant }));
+        this.log(`editor connected (${grant.via === 'token' ? 'token' : `allowed by the user${grant.terminal ? ', with the terminal' : ''}`}): ${describeClient(this.client)}`);
+        this.emit('connected', this.client);
+    }
+
+    /**
+     * Put a tokenless editor to the user. Resolves to its grant, or null once the socket was closed with why.
+     * The Origin header decides, never the hello's `client.origin`.
+     * @param {import('ws').WebSocket} ws @param {any} hello @param {string} origin
+     * @returns {Promise<Grant | null>}
+     */
+    async _approve(ws, hello, origin) {
+        const client = { ...(hello.client ?? {}), origin };
+        const want = Array.isArray(hello.want) ? hello.want.map(String) : [];
+        const answer = await this._put(ws, { origin, client, want, ask: 'connect' });
+        if (ws.readyState !== 1) return null;
+        if (answer.allow === true) return { via: 'approval', terminal: !!answer.terminal };
+        if (answer.allow === false) ws.close(CLOSE.DENIED, 'denied');
+        else ws.close(CLOSE.UNAPPROVED, (answer.reason ?? 'unanswered').slice(0, 100));
+        return null;
+    }
+
+    /**
+     * The editor (allowed, without the terminal) asks for the terminal: the Claude panel opened. One question at
+     * a time; the answer comes back as a `grant` frame, `refused` when it is still no.
+     * @param {import('ws').WebSocket} ws @param {any} msg
+     */
+    async _ask(ws, msg) {
+        const want = Array.isArray(msg.want) ? msg.want.map(String) : [];
+        if (!want.includes('terminal') || this.grant?.via !== 'approval' || this.grant.terminal || this.asking) return;
+        this.asking = true;
+        try {
+            const answer = await this._put(ws, { origin: this.client.origin, client: this.client, want, ask: 'terminal' });
+            if (this.socket !== ws || !this.grant) return;
+            if (answer.allow === true && answer.terminal) this.grant = { via: 'approval', terminal: true };
+            ws.send(JSON.stringify({ type: 'grant', grant: this.grant, capabilities: this.capabilitiesFor(this.grant), refused: !this.grant.terminal }));
+        } finally {
+            this.asking = false;
+        }
+    }
+
+    /**
+     * Ask `authorize`, telling the editor it waits ('pending'). Gives up when the socket closes or nobody answers
+     * in time.
+     * @param {import('ws').WebSocket} ws @param {{ origin: string, client: any, want: string[], ask: 'connect' | 'terminal' }} req
+     * @returns {Promise<Answer>}
+     */
+    async _put(ws, req) {
+        if (!this.authorize) return { allow: null, reason: 'no-approver' };
+        const controller = new AbortController();
+        const onClose = () => controller.abort();
+        ws.once('close', onClose);
+        const timer = setTimeout(() => controller.abort(), this.approvalTimeoutMs);
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'pending', for: req.ask === 'connect' ? 'approval' : 'terminal' }));
+        this.log(`asking the user about ${req.origin} (${req.ask})`);
+        // Settled by the first of the answer and the end of the wait: an approver that never answers holds nothing.
+        /** @type {Promise<Answer>} */
+        const gaveUp = new Promise(resolve => controller.signal.addEventListener('abort', () => resolve({ allow: null, reason: 'unanswered' }), { once: true }));
+        try {
+            const answer = await Promise.race([this.authorize({ ...req, signal: controller.signal }), gaveUp]);
+            return controller.signal.aborted ? { allow: null, reason: 'unanswered' } : (answer ?? { allow: null });
+        } catch (err) {
+            return { allow: null, reason: String(/** @type {any} */ (err)?.message ?? err) };
+        } finally {
+            clearTimeout(timer);
+            ws.off('close', onClose);
+        }
     }
 
     /** @param {import('ws').WebSocket} ws @param {any} hello */
@@ -313,7 +492,16 @@ export function describeClient(c) {
     return `${c.app ?? 'editor'} ${c.version ?? ''} at ${c.origin ?? '?'}, ${project}`.replace(/\s+/g, ' ');
 }
 
-const NOT_CONNECTED = 'No Cleo editor is connected to this MCP server. Start the editor '
-    + '(`npm run editor:dev` from the engine root, or `npm run desktop:dev`) and open a project with the MCP server '
-    + 'addon on (Project > Addons): the editor links to agents while that addon is on. Its "Agent" chip in the menu '
-    + 'bar shows a green dot once linked. If the chip says "Agent off", click it and choose Connect (or Retry).';
+/** What an agent is told when no editor is linked: how to link one, for the way this host runs. */
+function notConnected() {
+    const chip = 'Its "Agent" chip in the menu bar shows a green dot once linked. If the chip says "Agent off", '
+        + 'click it and choose Connect (or Retry).';
+    if (process.env.CLEO_COMPANION === '1') {
+        return 'No Cleo editor is connected to the Cleo Companion. Open the Cleo editor (in the browser or the '
+            + 'desktop app) with a project whose MCP server addon is on (Project > Addons), and connect it from its '
+            + `"Agent" chip; the first time, the companion asks whether to allow it. ${chip}`;
+    }
+    return 'No Cleo editor is connected to this MCP server. Start the editor '
+        + '(`npm run editor:dev` from the engine root, or `npm run desktop:dev`) and open a project with the MCP server '
+        + `addon on (Project > Addons): the editor links to agents while that addon is on. ${chip}`;
+}

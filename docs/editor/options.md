@@ -225,7 +225,8 @@ The host reads these from the published game; its own flags and environment vari
 - **Players per session** — how many players one session (one host) takes. 16 at most is what NetSync is
   measured for.
 - **Player template** — the template each joining player gets a copy of, once the level's own player
-  characters are taken. None: only those.
+  characters are taken (a Player Spawn's player is one of those). None: copies of the Player Spawns' templates at
+  the spawns, or, with no Player Spawn, only the level's own.
 - **Spawn point** — where those copies appear, spread out by player.
 - **Trust** — how far the host trusts what players say: carried props' positions and claimed hits. Co-op
   checks loosely; Versus checks tightly and refuses claims it cannot confirm.

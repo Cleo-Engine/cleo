@@ -1,6 +1,6 @@
 /**
  * `ControlIntent` — what something WANTS a character to do this frame, and the only thing that passes
- * between a driver and a pawn.
+ * between a driver and a character.
  *
  * This is the seam the whole control layer exists for. A `CharacterNode` turns intent into velocity and
  * facing and knows nothing about where it came from; a `ControllerNode` fills it in from player actions,
@@ -51,9 +51,9 @@ export interface ControlIntent {
     move: Vec2;
     /** World yaw in DEGREES that `move`'s +forward means. World-space drivers leave it 0. */
     basisYaw: number;
-    /** Where the pawn wants to FACE, world degrees. What a strafe character turns its body toward. */
+    /** Where the character wants to FACE, world degrees. What a strafe character turns its body toward. */
     aimYaw: number;
-    /** Where the pawn wants to look vertically, degrees. Positive looks down, matching CameraRigNode. */
+    /** Where the character wants to look vertically, degrees. Positive looks down, matching CameraRigNode. */
     aimPitch: number;
     /**
      * RAW per-frame look delta — mouse pixels, or stick deflection. NOT scaled by delta: a mouse delta is
@@ -232,7 +232,7 @@ export interface PlayerReading {
 /**
  * Fold a player's readings into `out`, in the basis the camera is currently facing.
  *
- * Clears the continuous channels first, so a driver that stops writing an axis does not leave the pawn
+ * Clears the continuous channels first, so a driver that stops writing an axis does not leave the character
  * running on last frame's value.
  */
 export function applyPlayerReading(

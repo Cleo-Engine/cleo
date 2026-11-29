@@ -23,7 +23,7 @@ beforeAll(async () => {
     const bin = await packExampleGame(EXAMPLE);
     w = await world(bin, {
         remote: (runtime) => ({
-            possess: (peer) => {
+            control: (peer) => {
                 const root = runtime.scene.instantiate('Player', { position: [30 + peer.id * 4, 0.05, -30] })!;
                 spawned.set(peer.id, root);
                 return subtree(root).find((n) => n.nodeType === 'controller') as ControllerNode;
@@ -31,14 +31,14 @@ beforeAll(async () => {
         }),
     });
     me = await w.join(LOSSY, 'predict');
-    await w.run(45); // possessed, spawned, landed, clocks synced
+    await w.run(45); // controlled, spawned, landed, clocks synced
 }, 120_000);
 afterAll(() => w.dispose());
 
 describe('NetSync phase 5: a peer predicts its own character', () => {
     it('simulates its own character, while the host bodies are followers here', () => {
-        expect(me.predictor!.pawn).toBeTruthy();
-        const body = (me.predictor!.pawn!.parent as any).body;
+        expect(me.predictor!.controlled).toBeTruthy();
+        const body = (me.predictor!.controlled!.parent as any).body;
         expect(body.isDynamic).toBe(true);
         // A prop on this peer is a follower: static, no collision response.
         const crate = [...me.scene.nodes].find((n: any) => n.nodeType === 'collider' && n.name === 'Crate Collider') as any;
@@ -118,7 +118,7 @@ describe('NetSync phase 5: a peer predicts its own character', () => {
 
     it('puts its character back where the host has it resting, when the host says nothing (it fell through the floor here)', async () => {
         await w.run(30);
-        const body = (me.predictor!.pawn!.parent as any).body;
+        const body = (me.predictor!.controlled!.parent as any).body;
         const before = me.predictor!.stats.quietSnaps;
         // Only on this machine: the host's character stands still, so the host sends nothing of it.
         const p = body.position.toArray();
@@ -132,9 +132,9 @@ describe('NetSync phase 5: a peer predicts its own character', () => {
 
     it('turns its character to the host’s facing when only the host turned it', async () => {
         const hostPawn = subtree(spawned.get(me.session.peerId)!).find((n) => n.nodeType === 'character')!;
-        const pawn = me.predictor!.pawn!;
+        const controlled = me.predictor!.controlled!;
         const stats = me.predictor!.stats;
-        const angle = () => quat.getAngle(hostPawn.quaternion as quat, pawn.quaternion as quat) * 180 / Math.PI;
+        const angle = () => quat.getAngle(hostPawn.quaternion as quat, controlled.quaternion as quat) * 180 / Math.PI;
         expect(angle()).toBeLessThan(3);
         const before = stats.rotationCorrections;
         console.log(`facing so far: ${stats.rotationChecked} checked, ${before} corrected`);

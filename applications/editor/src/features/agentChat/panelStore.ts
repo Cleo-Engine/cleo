@@ -60,10 +60,16 @@ agentHostStore.subscribe(syncLink)
 syncLink()
 
 export const panelActions = {
+  /** Open or close the panel: a click (the toggle), so on the web it is also the go to connect to the companion. */
   setOpen(open: boolean) {
     writeLs(OPEN_KEY, open ? '1' : '0')
     set({ open })
-    if (open) void ensureHost({ connect: true })
+    if (open) {
+      void ensureHost({ connect: true, go: true })
+      // Allowed into the companion without Claude Code: opening Claude is asking for it (the companion asks the user).
+      const b = agentBridge.getSnapshot()
+      if (b.state === 'connected' && b.grant?.via === 'approval' && !b.grant.terminal && !b.refused) agentBridge.askTerminal()
+    }
   },
   toggle() { panelActions.setOpen(!state.open) },
   setWidth(width: number) {
@@ -71,8 +77,9 @@ export const panelActions = {
     writeLs(WIDTH_KEY, String(w))
     set({ width: w })
   },
-  retry() { void ensureHost({ connect: true }) },
+  retry() { void ensureHost({ connect: true, go: true }) },
 }
 
-// Opened at boot (remembered from last time): ask for the host right away.
+// Opened at boot (remembered from last time): ask for the host right away. Not a click, so a web page connects only
+// where the browser will not ask (bridgeClient); otherwise the panel offers Connect.
 if (state.open) queueMicrotask(() => { void ensureHost({ connect: true }) })

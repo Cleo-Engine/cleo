@@ -180,6 +180,11 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'rigId') { obj[key] = sub(r.rig, val); continue }
     // A template variant's link to the template it is based on (utils/templateVariants.ts).
     if (key === 'baseTemplateId') { obj[key] = sub(r.tpl, val); continue }
+    // A Player Spawn's link to the template its player is made from.
+    if (key === 'playerSpawn' && val && typeof val === 'object') {
+      if (typeof (val as any).templateId === 'string') (val as any).templateId = sub(r.tpl, (val as any).templateId)
+      continue
+    }
     // A SoundNode's link to the sample it plays, and a SoundSampleAsset's link to its audio file. Both
     // are plain string references, so one branch each is all they need.
     if (key === 'sampleId') { obj[key] = sub(r.sound, val); continue }

@@ -111,7 +111,7 @@ Understanding this order resolves most "why is my camera a frame behind" questio
 1. **Transforms.** The whole tree's world matrices are recomputed from the root.
 2. **Timers.** `after` and `every` callbacks that came due are run.
 3. **Perception.** Every AI controller senses the world. *Skipped while paused or authoring.*
-4. **Control.** Every controller writes an intent into the character it possesses — **before** any
+4. **Control.** Every controller writes an intent into the character it controls — **before** any
    script's `onUpdate`. This is what lets a character act on *this* frame's camera aim.
 5. **Node loop.** Nodes marked for removal are unlinked, input actions are dispatched to nodes that
    handle them, then every node's `update` runs — which is where your `onUpdate` is called.

@@ -3,13 +3,15 @@ import { Button } from '@cleo/app-kit/ui/Button'
 import { Toggle } from '@cleo/app-kit/ui/Toggle'
 import { cn } from '@cleo/app-kit/ui/cn'
 import { agentBridge } from './bridgeClient'
-import { agentHostStore, ensureHost, NO_AGENT_HOST } from './agentHost'
+import { agentHostStore, ensureHost } from './agentHost'
+import CompanionCard, { showsCompanionCard } from './CompanionCard'
 
 // The agent link in the menu bar: the MCP server addon's chip. Shown whenever the addon is on, whatever the link
 // is doing, and always clickable: its popover tells what the link is up to and offers what fits (Connect, Use
-// this tab, Retry, Disconnect).
+// this tab, Retry, Disconnect). Where the host is the Cleo Companion (the web, the installed desktop app) and there
+// is no link, the popover is the companion's card (CompanionCard).
 
-type Shown = 'connected' | 'connecting' | 'searching' | 'standby' | 'rejected' | 'off' | 'failed'
+type Shown = 'connected' | 'connecting' | 'searching' | 'standby' | 'rejected' | 'off' | 'failed' | 'approval' | 'companion'
 
 const DOT: Record<Shown, string> = {
   connected: 'bg-success',
@@ -19,6 +21,8 @@ const DOT: Record<Shown, string> = {
   rejected: 'bg-danger',
   off: 'bg-muted',
   failed: 'bg-danger',
+  approval: 'bg-warning animate-pulse',
+  companion: 'bg-muted',
 }
 
 const LABEL: Record<Shown, string> = {
@@ -29,6 +33,8 @@ const LABEL: Record<Shown, string> = {
   rejected: 'Agent refused',
   off: 'Agent off',
   failed: 'Agent off',
+  approval: 'Agent…',
+  companion: 'Agent off',
 }
 
 export default function AgentBridgeChip() {
@@ -47,19 +53,28 @@ export default function AgentBridgeChip() {
   // What the chip says. The host failing to start outranks a link that is only looking for it; a link that is
   // on but has not looked yet (the addon just turned on) is looking.
   const shown: Shown =
-    status.state === 'connected' || status.state === 'connecting' ? status.state
-    : !agentBridge.supported || host.state === 'error' ? 'failed'
-    : status.state === 'off' && agentBridge.enabled ? 'searching'
-    : status.state
+    status.state === 'connected' ? 'connected'
+    : status.state === 'approval' ? 'approval'
+    : status.state === 'standby' ? 'standby'
+    : status.state === 'off' && !agentBridge.enabled ? 'off'
+    : showsCompanionCard() ? 'companion'
+    : status.state === 'connecting' ? 'connecting'
+    : host.state === 'error' ? 'failed'
+    : status.state === 'off' || status.state === 'idle' ? 'searching'
+    : status.state === 'rejected' ? 'rejected'
+    : 'searching'
   const busy = !!status.activity
   const title =
     shown === 'connected' ? `An AI agent (Claude, over MCP) is linked to this editor: ${status.server?.name} ${status.server?.version}. ${status.calls} command(s) so far.`
-    : shown === 'failed' ? `The MCP server is not running: ${agentBridge.supported ? host.error : NO_AGENT_HOST}`
+    : shown === 'failed' ? `The MCP server is not running: ${host.error}`
     : shown === 'off' ? 'The agent link is off: no agent can reach this project. Click to connect.'
     : shown === 'standby' ? 'Another editor tab is linked to the agent.'
     : shown === 'rejected' ? 'The MCP server refused this editor.'
+    : shown === 'approval' ? 'The Cleo Companion is asking whether this editor may connect.'
+    : shown === 'companion' ? 'No agent is linked: click to connect to the Cleo Companion.'
     : 'Starting the Cleo MCP server and linking to it.'
-  const connect = () => { void ensureHost({ connect: true }); setOpen(false) }
+  const connect = () => { void ensureHost({ connect: true, go: true }); setOpen(false) }
+  const grant = status.grant
 
   return (
     <div className='relative flex items-center' ref={ref}>
@@ -83,6 +98,11 @@ export default function AgentBridgeChip() {
                 {' '}Its scene edits are undoable like yours (Ctrl+Z).
               </div>
               {status.lastError && <div className='text-warning mb-2 break-words'>Last error: {status.lastError}</div>}
+              {grant?.via === 'approval' && (
+                <div className='text-dim mb-2'>
+                  Allowed by you in the Cleo Companion{grant.terminal ? ', Claude Code included' : ', without Claude Code'}. Change it from the companion's tray.
+                </div>
+              )}
               <Toggle
                 checked={agentBridge.executeAllowed}
                 onChange={on => agentBridge.setExecuteAllowed(on)}
@@ -94,11 +114,13 @@ export default function AgentBridgeChip() {
                 <Button size='sm' variant='ghost' onClick={() => { agentBridge.disconnect(); setOpen(false) }}>Disconnect</Button>
               </div>
             </>
+          ) : shown === 'companion' || shown === 'approval' ? (
+            <CompanionCard onAction={() => setOpen(false)} />
           ) : shown === 'failed' ? (
             <>
               <div className='text-fg mb-1'>The MCP server is not running</div>
-              <div className='text-dim mb-2 break-words'>{agentBridge.supported ? host.error : NO_AGENT_HOST}</div>
-              {agentBridge.supported && <Button size='sm' variant='primary' onClick={connect}>Retry</Button>}
+              <div className='text-dim mb-2 break-words'>{host.error}</div>
+              <Button size='sm' variant='primary' onClick={connect}>Retry</Button>
             </>
           ) : shown === 'connecting' || shown === 'searching' ? (
             <div className='text-fg'>{host.state === 'starting' ? 'Starting the MCP server…' : 'Linking to the MCP server…'}</div>

@@ -312,3 +312,52 @@ describe('rebasing a variant', () => {
     expect(rebaseVariant([a, v, w], v, v)).toBeNull()
   })
 })
+
+describe('control fields saved before "possess" became "control"', () => {
+  /** A base with a Character and the Controller driving it, saved under the old names or the new. */
+  function actorBase(legacy: boolean): VariantSource {
+    return {
+      id: 'tpl-actor', name: 'Actor', scripts: {},
+      nodeJson: {
+        id: 'a-root', name: 'Actor', type: 'collider', collider: { mass: 1, shapes: [] }, children: [
+          { id: 'a-char', name: 'Character', type: 'character', children: [], ...(legacy ? { driveWhenUnpossessed: false } : { driveWithoutController: false }) },
+          { id: 'a-ctrl', name: 'Brain', type: 'controller', children: [],
+            ...(legacy ? { possessedId: 'a-char', aimSource: 'possessed' } : { controlledId: 'a-char', aimSource: 'controlled' }) },
+        ],
+      },
+    }
+  }
+
+  it('lays an old diff over a re-saved base with one key per field, pointing at the variant\'s own character', () => {
+    // The variant's diff as it was saved on disk while everything was old: it turns on Drive without a
+    // controller and adds a second controller naming the character by the old key.
+    const diff = {
+      version: 2 as const, removed: [], scripts: {},
+      nodes: { '': { merge: { name: 'Hero' } }, Character: { merge: { driveWhenUnpossessed: true } } },
+      added: [{ parent: '', index: 2, node: { name: 'Sidekick Brain', type: 'controller', children: [], possessedId: '@path:Character' } }],
+    }
+    // Laid over the base re-saved under the new names.
+    const now = materializeVariant(actorBase(false), 'v', diff)
+    const text = JSON.stringify(now.nodeJson)
+    expect(text).not.toMatch(/possess|Unpossessed/)
+    const character = now.nodeJson.children[0]
+    expect(character.driveWithoutController).toBe(true)
+    for (const brain of now.nodeJson.children.slice(1)) expect(brain.controlledId).toBe(character.id)
+  })
+
+  it('reads a base saved under the old names as inherited, not overridden, by a tab saved under the new', () => {
+    const v0 = createVariant(actorBase(true), 'Hero', 'v')
+    const edited = editable(v0 as VariantSource)
+    const upgrade = (n: any) => {
+      if ('possessedId' in n) { n.controlledId = n.possessedId; delete n.possessedId }
+      if (n.aimSource === 'possessed') n.aimSource = 'controlled'
+      if ('driveWhenUnpossessed' in n) { n.driveWithoutController = n.driveWhenUnpossessed; delete n.driveWhenUnpossessed }
+      for (const c of n.children ?? []) upgrade(c)
+    }
+    upgrade(edited.nodeJson)
+    const diff = diffTemplate(actorBase(true), edited)
+    expect(Object.keys(diff.nodes).filter(p => p !== '')).toEqual([])
+    expect(diff.added).toEqual([])
+    expect(baseNodeAt(actorBase(true), diff, 'Brain').controlledId).toBe('a-char')
+  })
+})

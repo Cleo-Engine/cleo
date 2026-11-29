@@ -19,6 +19,7 @@ import { SoundNode } from "./soundNode";
 import { ExposureVolumeNode } from "./exposureVolumeNode";
 import { ColliderNode } from "./colliderNode";
 import { TriggerNode } from "./triggerNode";
+import { PlayerSpawnNode } from "./playerSpawnNode";
 import { migrateLegacyPhysicsJson } from "./physicsLegacy";
 import { featureNodeParser, isFeatureRestrictedOut } from "../../features/registry";
 import { featureOfNodeType } from "../../../modules/catalog";
@@ -56,6 +57,7 @@ export function parseNodeJson(parent: Node, json: any): void {
     case 'exposureVolume': ExposureVolumeNode.parse(parent, json); break;
     case 'collider': ColliderNode.parse(parent, json); break;
     case 'trigger': TriggerNode.parse(parent, json); break;
+    case 'playerSpawn': PlayerSpawnNode.parse(parent, json); break;
     default: parseOptionalNode(parent, json);
   }
 }

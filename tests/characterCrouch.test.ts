@@ -37,7 +37,7 @@ function play(character: Record<string, unknown> = {}, port?: LoopbackPort) {
         },
         children: [{
             type: 'character', id: 'player', name: 'Player', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
-            walkSpeed: 3, runSpeed: 6, jumpSpeed: 4, acceleration: 0, facingMode: 'none', driveWhenUnpossessed: true,
+            walkSpeed: 3, runSpeed: 6, jumpSpeed: 4, acceleration: 0, facingMode: 'none', driveWithoutController: true,
             crouchCapsuleHeight: CROUCH, crouchSpeed: 0.5, ...character,
         }],
     };
@@ -53,7 +53,7 @@ function play(character: Record<string, unknown> = {}, port?: LoopbackPort) {
     played.push(physics);
     if (port) physics.setWorkerMode('on', () => port);
     scene.start();
-    const pawn = scene.findNode('Player') as CharacterNode;
+    const controlled = scene.findNode('Player') as CharacterNode;
     const collider = scene.findNode('Player Collider') as ColliderNode;
     let t = 0;
     const run = (seconds: number, each?: () => void) => {
@@ -67,7 +67,7 @@ function play(character: Record<string, unknown> = {}, port?: LoopbackPort) {
     };
     /** This frame's wish: `forward` (+Z), crouching or not, a jump pressed. */
     const drive = (forward: number, crouch: boolean, jump = false) => {
-        const intent = pawn.drive();
+        const intent = controlled.drive();
         intent.move = [0, forward]; intent.basisYaw = 0; intent.crouch = crouch;
         if (jump) intent.requests.jump = 0.15;
     };
@@ -76,7 +76,7 @@ function play(character: Record<string, unknown> = {}, port?: LoopbackPort) {
         const c = collider.ownBody!.colliders.find(d => d.shape.kind === 'capsule')!;
         return { height: (c.shape as any).height + 2 * (c.shape as any).radius, middle: c.offset?.[1] ?? 0 };
     };
-    return { scene, physics, pawn, collider, run, drive, capsule };
+    return { scene, physics, controlled, collider, run, drive, capsule };
 }
 
 describe('a crouching character', () => {
@@ -84,20 +84,20 @@ describe('a crouching character', () => {
         const p = play();
         p.run(0.4, () => p.drive(0, false));
         const standing = p.capsule();
-        expect(p.pawn.crouched).toBe(false);
+        expect(p.controlled.crouched).toBe(false);
         p.run(0.3, () => p.drive(0, true));
-        expect(p.pawn.crouched, TEST_PHYSICS).toBe(true);
+        expect(p.controlled.crouched, TEST_PHYSICS).toBe(true);
         const low = p.capsule();
         expect(low.height).toBeCloseTo(CROUCH, 2);
         // Feet where they were: the bottom of the capsule stays at the Collider's origin.
         expect(low.middle - low.height / 2).toBeCloseTo(standing.middle - standing.height / 2, 3);
-        expect(p.pawn.isGrounded, `${TEST_PHYSICS} grounded crouched`).toBe(true);
+        expect(p.controlled.isGrounded, `${TEST_PHYSICS} grounded crouched`).toBe(true);
         // Half the walk (3 m/s), and a sprint does not raise it.
-        p.run(1, () => { p.drive(-1, true); p.pawn.drive().sprint = true; });
-        const speed = Math.hypot(p.pawn.velocity[0], p.pawn.velocity[2]);
+        p.run(1, () => { p.drive(-1, true); p.controlled.drive().sprint = true; });
+        const speed = Math.hypot(p.controlled.velocity[0], p.controlled.velocity[2]);
         expect(speed, TEST_PHYSICS).toBeCloseTo(1.5, 1);
         p.run(0.3, () => p.drive(0, false));
-        expect(p.pawn.crouched).toBe(false);
+        expect(p.controlled.crouched).toBe(false);
         expect(p.capsule().height).toBeCloseTo(HEIGHT, 2);
     });
 
@@ -110,20 +110,20 @@ describe('a crouching character', () => {
         expect(p.collider.worldPosition[2]).toBeLessThan(5);
         // Let go: no room to stand, so it stays down; a jump is dropped.
         p.run(0.5, () => p.drive(0, false));
-        expect(p.pawn.crouched, `${TEST_PHYSICS} stays down under the slab`).toBe(true);
+        expect(p.controlled.crouched, `${TEST_PHYSICS} stays down under the slab`).toBe(true);
         p.run(0.5, () => p.drive(0, false, true));
-        expect(p.pawn.crouched).toBe(true);
+        expect(p.controlled.crouched).toBe(true);
         expect(p.collider.worldPosition[1], `${TEST_PHYSICS} no jump under the slab`).toBeLessThan(0.2);
         // Out from under it (the slab ends at z 6), it stands by itself.
         p.run(2.5, () => p.drive(1, false));
         expect(p.collider.worldPosition[2]).toBeGreaterThan(6.4);
-        expect(p.pawn.crouched, `${TEST_PHYSICS} stood up past the slab`).toBe(false);
+        expect(p.controlled.crouched, `${TEST_PHYSICS} stood up past the slab`).toBe(false);
     });
 
     it('stands for a jump in the open', () => {
         const p = play();
         p.run(0.3, () => p.drive(0, true));
-        expect(p.pawn.crouched).toBe(true);
+        expect(p.controlled.crouched).toBe(true);
         let peak = 0;
         p.run(0.6, () => { p.drive(0, true, true); peak = Math.max(peak, p.collider.worldPosition[1]); });
         expect(peak, `${TEST_PHYSICS} jumped`).toBeGreaterThan(0.4);
@@ -132,16 +132,16 @@ describe('a crouching character', () => {
     it('never crouches without a crouch height, and writes nothing new then', () => {
         const p = play({ crouchCapsuleHeight: 0 });
         p.run(0.3, () => p.drive(0, true));
-        expect(p.pawn.crouched).toBe(false);
+        expect(p.controlled.crouched).toBe(false);
         expect(p.capsule().height).toBeCloseTo(HEIGHT, 2);
     });
 
     it('crouches through the physics worker', () => {
         const p = play({}, new LoopbackPort());
         p.run(0.4, () => p.drive(0, true));
-        expect(p.pawn.crouched).toBe(true);
+        expect(p.controlled.crouched).toBe(true);
         p.run(0.5, () => p.drive(0, true));
-        expect(p.pawn.isGrounded, `${TEST_PHYSICS} worker: grounded crouched`).toBe(true);
+        expect(p.controlled.isGrounded, `${TEST_PHYSICS} worker: grounded crouched`).toBe(true);
         expect(p.collider.worldPosition[1]).toBeLessThan(0.1);
     });
 });

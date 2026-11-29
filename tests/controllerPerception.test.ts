@@ -35,7 +35,7 @@ function world(): World {
   scene.addNode(guard);
   scene.addNode(intruder);
   scene.addNode(brain);
-  brain.possess(guard);
+  brain.control(guard);
   brain.controlSource = 'ai';
   // No physics in this suite, so nothing blocks a line of sight -- which is the honest behaviour for
   // a scene with no physics, and lets the cone and the memory be tested on their own.
@@ -79,7 +79,7 @@ describe('a guard with eyes', () => {
 
   it('never sees itself', () => {
     const w = world();
-    // The intruder is removed, so the only character left is the guard's own pawn.
+    // The intruder is removed, so the only character left is the guard's own character.
     w.scene.removeNode(w.intruder);
     w.scene.update(1 / 60, 0, false);
     expect(w.brain.getBlackboard('target')).toBeUndefined();

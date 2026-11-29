@@ -57,7 +57,7 @@ const TRACK_COLORS: Record<SequenceTrack['type'], string> = {
   animation: 'bg-axis-x/35 border-axis-x',
   audio: 'bg-success-fg/30 border-success-fg',
   spawn: 'bg-danger/35 border-danger',
-  possess: 'bg-muted/30 border-muted',
+  control: 'bg-muted/30 border-muted',
 }
 
 const trackLabel = (t: SequenceTrack): string => {
@@ -71,7 +71,7 @@ const trackLabel = (t: SequenceTrack): string => {
   if (t.type === 'animation') return t.animSlot && t.animSlot !== 'Sequence' ? `Animation (${t.animSlot})` : 'Animation'
   if (t.type === 'audio') return 'Audio'
   if (t.type === 'spawn') return 'Spawn'
-  if (t.type === 'possess') return 'Possess'
+  if (t.type === 'control') return 'Control'
   return t.target ? `${t.target}.${t.path}` : t.path
 }
 
@@ -93,7 +93,7 @@ function sectionText(seq: SequenceData, t: SequenceTrack, s: any): string {
   if (t.type === 'animation') return s.clip
   if (t.type === 'audio') return 'Audio'
   if (t.type === 'spawn') return s.template
-  if (t.type === 'possess') return seq.slots.find(sl => sl.id === s.pawn)?.name ?? s.pawn
+  if (t.type === 'control') return seq.slots.find(sl => sl.id === s.controlled)?.name ?? s.controlled
   return ''
 }
 
@@ -337,7 +337,7 @@ export default function SequencerPanel({ active }: { active: boolean }) {
   }
 
   /**
-   * A new section on `track` from `t`, shaped for its type (a preset to blend to, a clip, a template, a pawn: see
+   * A new section on `track` from `t`, shaped for its type (a preset to blend to, a clip, a template, a character: see
    * slotTargets.ts), selected.
    */
   const addSectionAt = async (track: SequenceTrack, t: number, length: number) => {

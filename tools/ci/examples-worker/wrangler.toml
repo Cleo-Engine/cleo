@@ -1,4 +1,5 @@
-# The examples Worker (worker.mjs): the web editor's gallery downloads the `examples` release through it.
+# The examples Worker (worker.mjs): the web editor's gallery downloads the `examples` release through it, and the
+# editor finds the Cleo Companion's installers on the `companion` release through its /companion/.
 # Deployed by release.yml's `worker` job (cloudflare/wrangler-action), or by hand: `npx wrangler deploy` here.
 # Its URL, with a trailing slash, is the repository variable CLEO_EXAMPLES_URL that the web editor is built with.
 #
@@ -12,3 +13,4 @@ compatibility_date = "2026-11-01"
 [vars]
 REPO = "arielriveros/cleo"
 TAG = "examples"
+COMPANION_TAG = "companion"

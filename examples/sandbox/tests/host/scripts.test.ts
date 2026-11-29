@@ -90,7 +90,7 @@ beforeAll(async () => {
     });
     w = await world(bin, {
         remote: (runtime) => ({
-            possess: (peer) => {
+            control: (peer) => {
                 const root = runtime.scene.instantiate('Player', { position: [30 + peer.id * 5, 0.05, -30] })!;
                 players.set(peer.id, root);
                 return subtree(root).find((n) => n.nodeType === 'controller') as ControllerNode;

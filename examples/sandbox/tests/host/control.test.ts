@@ -20,7 +20,7 @@ beforeAll(async () => {
     w = await world(bin, {
         remote: (runtime) => ({
             // A Player for each peer, on open ground a few metres apart.
-            possess: (peer) => {
+            control: (peer) => {
                 const root = runtime.scene.instantiate('Player', { position: [30 + peer.id * 4, 0.05, -30] });
                 if (!root) return null;
                 spawned.set(peer.id, root);
@@ -33,8 +33,8 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => w.dispose());
 
-const pawnOf = (peer: TestPeer) => w.runtime.scene.getNodeById(peer.commands!.pawnId)!;
-/** The pawn's body position (its Collider root), where the character actually is. */
+const controlledOf = (peer: TestPeer) => w.runtime.scene.getNodeById(peer.commands!.controlledId)!;
+/** The character's body position (its Collider root), where the character actually is. */
 const whereIs = (scene: { getNodeById(id: string): Node | null | undefined }, peerId: number) => {
     const root = scene.getNodeById(spawned.get(peerId)!.id)!;
     return vec3.clone(root.position as vec3);
@@ -48,14 +48,14 @@ describe('NetSync phase 4: each peer drives its own character', () => {
         b = await w.join({ ...LOSSY, seed: 21 });
         await w.run(10);
         for (const p of [a, b]) {
-            expect(p.commands!.pawnId).not.toBe('');
-            const pawn = pawnOf(p);
-            expect(pawn.nodeType).toBe('character');
+            expect(p.commands!.controlledId).not.toBe('');
+            const controlled = controlledOf(p);
+            expect(controlled.nodeType).toBe('character');
             expect((w.remote!.controllerOf(p.session.peerId)!).controlSource).toBe('remote');
             // The peer has the same character in its own scene (spawned through sync).
-            expect(p.scene.getNodeById(p.commands!.pawnId)).toBeTruthy();
+            expect(p.scene.getNodeById(p.commands!.controlledId)).toBeTruthy();
         }
-        expect(a.commands!.pawnId).not.toBe(b.commands!.pawnId);
+        expect(a.commands!.controlledId).not.toBe(b.commands!.controlledId);
     });
 
     it('moves each character the way its own player asks, and only that one', async () => {

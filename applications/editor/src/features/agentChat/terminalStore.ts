@@ -55,10 +55,11 @@ export type StartHow = { resume?: true | string }
 /**
  * - `idle`: no link to a host yet.
  * - `outdated`: linked to a host that has no terminal (an older one).
+ * - `not-allowed`: linked to the Cleo Companion, which the user let this editor into without Claude Code.
  * - `attaching`: asked for the screen.
  * - `ready`: the screen is current and output streams.
  */
-export type TerminalLink = 'idle' | 'outdated' | 'attaching' | 'ready'
+export type TerminalLink = 'idle' | 'outdated' | 'not-allowed' | 'attaching' | 'ready'
 
 export interface TerminalSnapshot {
   link: TerminalLink
@@ -161,7 +162,11 @@ function attach() {
   if (!sink) return
   const b = agentBridge.getSnapshot()
   if (b.state !== 'connected') return
-  if (!b.capabilities.includes('terminal')) { if (state.link !== 'outdated') set({ link: 'outdated' }); return }
+  if (!b.capabilities.includes('terminal')) {
+    const link: TerminalLink = b.grant?.via === 'approval' ? 'not-allowed' : 'outdated'
+    if (state.link !== link) set({ link })
+    return
+  }
   if (b.link === attachedLink && state.link !== 'idle') return
   attachedLink = b.link
   if (agentBridge.sendTerm('attach')) set({ link: 'attaching' })

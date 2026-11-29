@@ -9,12 +9,16 @@
 //   engine    src/, the root tests and tooling, the pipeline itself. Everything else is built on it, so it turns on
 //             every other area: an engine change tests and ships every app.
 //   appkit    applications/app-kit (outside desktop/), shared by the editor and Cleo Creator: turns on both.
-//   editor    the editor, the desktop shell and what its installer ships (the host, the SDK, the MCP server), and
-//             docs/, which the editor's docs viewer bundles. Ships: installers, a release, the editor's site.
+//   editor    the editor, the desktop shell and what its installer ships (the host, the SDK), and docs/, which the
+//             editor's docs viewer bundles. Ships: installers, a release, the editor's site.
 //   creator   Cleo Creator. Ships: the Creator's site.
 //   examples  examples/<slug>/ (that example only), or the tools and editor codec that turn a folder into the
 //             bundle the gallery installs (every example). Ships: the `examples` release.
-//   worker    tools/ci/examples-worker, the Cloudflare Worker the web editor downloads examples through.
+//   companion applications/companion (the Cleo Companion tray app), the agent host it ships (applications/mcp) and
+//             tools/companion. Ships: its Windows and Linux installers on the rolling `companion` release. Not
+//             turned on by the engine: the companion carries no engine code (it mirrors the editor's engine files).
+//   worker    tools/ci/examples-worker, the Cloudflare Worker the web editor downloads examples and the companion
+//             through.
 //
 // The diff is merge-base..head on purpose: what the pull request itself changed, whatever the merge strategy, and
 // never the release's own version-bump commits on main. A path no rule names is treated as engine, so a new
@@ -29,7 +33,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { TOOL_SOURCES } from '../examples/toolSources.mjs'
 
-export const AREAS = ['engine', 'appkit', 'editor', 'creator', 'examples', 'worker']
+export const AREAS = ['engine', 'appkit', 'editor', 'creator', 'examples', 'companion', 'worker']
 
 /** The editor modules the gallery's bundles are written with: a change there re-publishes every example. */
 const CODEC_FILES = new Set(TOOL_SOURCES.filter(f => f.startsWith('applications/')))
@@ -61,7 +65,12 @@ export const RULES = [
   { test: p => p === 'applications/package.json' || p === 'applications/package-lock.json', areas: ['appkit', 'editor', 'creator'] },
   { test: p => p.startsWith('applications/editor/'), areas: ['editor'] },
   { test: p => p.startsWith('applications/creator/'), areas: ['creator'] },
-  { test: p => /^applications\/(host|sdk|mcp)\//.test(p), areas: ['editor'] },
+  { test: p => /^applications\/(host|sdk)\//.test(p), areas: ['editor'] },
+  // The Cleo Companion and the agent host it ships. The tool catalog is checked against the editor's commands by an
+  // editor test (applications/editor/tests/agentCatalog.test.ts), so a catalog change tests the editor too.
+  { test: p => p.startsWith('applications/companion/') || p.startsWith('tools/companion/'), areas: ['companion'] },
+  { test: p => /^applications\/mcp\/src\/(catalog|tools)\.mjs$/.test(p), areas: ['editor', 'companion'] },
+  { test: p => p.startsWith('applications/mcp/'), areas: ['companion'] },
   { test: p => p.startsWith('docs/'), areas: ['editor'] },
 
   // The engine: its sources, tests and tools, the root config, and the pipeline. Also any path no rule above names.

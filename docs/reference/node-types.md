@@ -13,8 +13,8 @@ type NodeType =
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
   | 'fluidVolume' | 'cloth' | 'giVolume' | 'sequence'
-  | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D'
-  | 'collider' | 'trigger'
+  | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'area2D'
+  | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput';
 ```
@@ -221,8 +221,8 @@ layer but See Through and No Camera) / `seeThroughLayers` (See through, default 
 
 ### CharacterNode — `'character'` *(unreleased)*
 
-A pawn: it turns a control intent into velocity and facing. It does not read input — a
-[Controller](#controllernode--controller-unreleased) possesses it and writes the intent.
+The body a controller drives: it turns a control intent into velocity and facing. It does not read input — a
+[Controller](#controllernode--controller-unreleased) controls it and writes the intent.
 
 **Animator outputs** (plain fields, deliberately not getters — the animator's variable binding uses
 `hasOwnProperty`, which a prototype getter fails):
@@ -237,7 +237,7 @@ A pawn: it turns a control intent into velocity and facing. It does not read inp
 **Tuning:** `walkSpeed = 1.5`, `runSpeed = 4`, `jumpSpeed = 4`, `turnSpeed = 540`,
 `turnThreshold = 90`, `turnReleaseAngle = 10`, `directionSmoothing = 0.12`, `acceleration = 0`,
 `turnFriction = 0`, `moveDirSource` (`'input' | 'velocity'`, default `'input'`), `airControl = 1`, `slopeLimit = 45` (degrees: the steepest ground it stands on without sliding; `0` off), `coyoteSeconds = 0.12`, `jumpBufferSeconds = 0.15`, `jumpLockoutSeconds = 0.15`,
-`facingMode` (`'aim' | 'velocity' | 'none'`), `crouchCapsuleHeight = 0` (metres: the capsule's height while crouching; `0` never crouches), `crouchSpeed = 0.5`, `driveWhenUnpossessed = false`.
+`facingMode` (`'aim' | 'velocity' | 'none'`), `crouchCapsuleHeight = 0` (metres: the capsule's height while crouching; `0` never crouches), `crouchSpeed = 0.5`, `driveWithoutController = false`.
 
 ```ts
 get intent: Readonly<ControlIntent>
@@ -254,11 +254,11 @@ get locomotionState: LocomotionState
 
 ### ControllerNode — `'controller'` *(unreleased)*
 
-The driver. It possesses a Character and writes its intent in the scene's control pass, before any
+The driver. It controls a Character and writes its intent in the scene's control pass, before any
 `onUpdate`. Full API and semantics: [AI (scripting)](../scripting/ai.md).
 
 ```ts
-possess(node: CharacterNode | null): this   // last-possess-wins, warns when stealing
+control(node: Controllable | null): this    // last-control-wins, warns when stealing
 release(): this
 think(delta: number): void                  // called by the scene, not by you
 perceive(delta: number): void
@@ -268,19 +268,52 @@ clearBlackboard(): void
 fuzzyValue(name: string): number
 ```
 
-Key properties: `controlSource` (`'player' | 'ai' | 'none'`), the action names
+Key properties: `controlledId` (the node it controls), `controlSource` (`'player' | 'ai' | 'none' | 'remote'`), the action names
 `moveAction = 'Move'` / `lookAction = 'Look'` / `jumpAction = 'Jump'` / `sprintAction = 'Sprint'` /
-`crouchAction = ''`, `crouchToggle = false` (a press crouches, the next stands), `aimSource` (`'possessed' | 'node' | 'world'`), `driveAimTarget = true`,
+`crouchAction = ''`, `crouchToggle = false` (a press crouches, the next stands), `aimSource` (`'controlled' | 'node' | 'world'`), `driveAimTarget = true`,
 `goal` (an `AiGoal`), `targetKey = 'target'`, `goalPoint`, `behavior`, `goals`, `fuzzy`,
 `brain` (`'machine' | 'goal' | 'none'`), `brainId`, `perception`, `eyeHeight = 1.6`,
 `autoAcquire = true`, `steering`, `whiskerCount = 3`, `whiskerSpread = 60`, `flockRadius = 6`,
 `separationWeight = 1.5`, `alignmentWeight = 1`, `cohesionWeight = 0.8`, `navMeshId`,
 `routeName`, `repath`, `waypointRadius = 0.5`.
 
-Read-only: `possessed`, `path`, `pathRemaining`, `aimRig`, `sightings`, `lastKnownPosition`,
+Read-only: `controlled`, `path`, `pathRemaining`, `aimRig`, `sightings`, `lastKnownPosition`,
 `blackboardKeys`, `goalTarget`, `behaviorState`, `goalState`, `goalPlan`, `neighborCount`.
 
 > `pathRemaining` and `neighborCount` **compute on read**. Do not call them in a tight loop.
+
+Before player contract 58 a controller saved `possessedId` and the aim source `'possessed'`, and a Character
+`driveWhenUnpossessed`: they still load, as `controlledId`, `'controlled'` and `driveWithoutController`.
+
+### PlayerSpawnNode — `'playerSpawn'` *(unreleased)*
+
+Where the player starts: an Empty that names a template, and makes a copy of it when the scene starts, the
+template's root at the spawn's position and turned its way about world up (never tilted; its scale is not
+applied). The template must be one a player can be made from: a Controller with Source **Player** controlling a
+Character, a Character Body 2D or a Vehicle inside it (`isPlayerTemplate`). The editor lists only those, and
+marks the spot in the viewport (see the [inspector](../editor/node-inspector.md#player-spawn)).
+
+```ts
+templateId: string | null        // the template, by id (a rename keeps it)
+get player(): Node | null        // the copy it made or adopted, while it is in the scene
+spawnPlayer(): Node | null       // another copy now, on fresh ids: a respawn
+get spawnYaw(): number           // its facing about world up, degrees
+```
+
+Serialized as `"playerSpawn": { "templateId": "<id>" | null }`.
+
+- **When.** `Scene.start` makes every awake spawn's copy after dormant nodes are settled and before any
+  `onConstruct`, so the copies run every handler in the same passes as placed nodes, and `@find` sees them.
+  A spawn that starts dormant makes its copy when it is woken (`spawn()`), unless its player is still there.
+  A scene being edited never spawns, and neither does a spawn added to a running scene.
+- **Ids.** A start (or wake) copy's ids are derived from the spawn's id and the template's, so every load of
+  the scene, on every machine, makes the same ones.
+- **Camera.** The copy's first active Camera becomes the scene's (`setActiveCamera`) unless one is pinned.
+- **Saves.** A Saved copy a load brought back (same root id) is adopted instead of a second one being made.
+- **NetSync.** The host hands the copy to the first peer like a placed player; later peers get the game's
+  Player template, else a copy of a Player Spawn's template at that spawn.
+- A missing template, or one no player can drive, logs one warning and makes nothing. One that would start
+  inside a collider logs a warning and spawns anyway.
 
 ### NavMeshNode — `'navMesh'` *(unreleased)*
 
@@ -861,10 +894,10 @@ oneWayPlatforms: boolean                           // off: passes through one-wa
 movement: 'walk' | 'fly'
 walkSpeed ; runSpeed ; acceleration ; deceleration ; airControl: number
 jumpHeight ; jumpTimeToApex ; fallGravityMultiplier ; maxFallSpeed: number
-coyoteSeconds ; jumpBufferSeconds ; gravityScale: number ; driveWhenUnpossessed: boolean
+coyoteSeconds ; jumpBufferSeconds ; gravityScale: number ; driveWithoutController: boolean
 velocity2D: [number, number] ; isJumping: boolean
 drive(): ControlIntent                             // world axes: move[0] +x, move[1] +y
-get controller: ControllerNode | null              // the one possessing it
+get controller: ControllerNode | null              // the one controlling it
 get isGrounded ; onWall ; onCeiling ; onSlope ; facing ; canJump ; jumpRequested
 get justJumped ; justLanded ; justDroppedThrough ; gravity ; jumpSpeed
 consumeJump(): boolean ; teleport(x, y)

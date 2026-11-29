@@ -140,7 +140,7 @@ copy points at **its own** parts, **always spawns** (overriding the template's `
 fires `onSpawn` then `onStart` before returning.
 
 The reference keys that get remapped are `followId`, `lookAtId`, `cameraNodeId`, `uiTargetId`,
-`focusTargetId`, `possessedId`, `aimSourceId`, `navMeshId` and `collisionIgnoreIds`. References
+`focusTargetId`, `controlledId`, `aimSourceId`, `navMeshId` and `collisionIgnoreIds`. References
 pointing *outside* the copied subtree are deliberately left alone.
 
 **A template's first spawn costs no more than its next.** Its shaders are built before the scene starts: the
@@ -344,8 +344,8 @@ because the playback was stopped), `args` (the section's), `sequence` (the node 
 The other tracks a sequence can carry, which need no code: **Animation** plays a clip on a character's
 animator as an action, its time locked to the timeline; **Audio** plays a sound node from the point the
 timeline is at, faded by the section's eases; **Spawn** instantiates a template while its section lasts
-(and can put the new node in a slot for the other tracks to drive); **Possess** has a controller possess a
-pawn for the section. See [Sequencer](../editor/sequencer.md).
+(and can put the new node in a slot for the other tracks to drive); **Control** has a controller control a
+character for the section. See [Sequencer](../editor/sequencer.md).
 
 ## Timers on the scene
 

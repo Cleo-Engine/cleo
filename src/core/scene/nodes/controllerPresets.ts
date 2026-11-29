@@ -3,7 +3,7 @@ import { definePresets, type Preset } from "../../presets";
 
 /**
  * One-click AI tunings for ControllerNode. Perception presets replace `node.perception` (cone, range,
- * memory, reaction) but never the eye height, which belongs to the pawn's size, nor auto-acquire. Flocking
+ * memory, reaction) but never the eye height, which belongs to the character's size, nor auto-acquire. Flocking
  * presets set the neighbour radius and the three urges.
  */
 export type PerceptionPreset = Preset<PerceptionTuning>;

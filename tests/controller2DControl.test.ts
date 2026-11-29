@@ -12,7 +12,7 @@ import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { fakeInput } from './helpers/fakeInput';
 import type { FakeInput } from './helpers/fakeInput';
 
-// A Controller drives a 2D body the way it drives a 3D Character: it possesses it and writes its intent
+// A Controller drives a 2D body the way it drives a 3D Character: it controls it and writes its intent
 // in the control pass, from the player's actions (here) or a brain. The 2D intent is in world axes -- the
 // Move stick's x is +x, its y +y -- with no camera basis.
 
@@ -21,7 +21,7 @@ let input: FakeInput;
 beforeEach(() => { authoring = CleoEngine.authoringMode; CleoEngine.authoringMode = false; input = fakeInput(); });
 afterEach(() => { CleoEngine.authoringMode = authoring; input.restore(); });
 
-/** A floor from x = -20 to 20 at y = 0, a body on it, and a player controller possessing it. */
+/** A floor from x = -20 to 20 at y = 0, a body on it, and a player controller controlling it. */
 function world() {
     const scene = new Scene();
     const ts = new Tileset({ id: 'ts', textureId: 'ts.png', imageWidth: 16, imageHeight: 16, tileWidth: 16, tileHeight: 16, columns: 1, rows: 1 });
@@ -37,7 +37,7 @@ function world() {
     const controller = new ControllerNode('Player Controller');
     controller.controlSource = 'player';
     body.addChild(controller);
-    controller.possess(body);
+    controller.control(body);
     scene.start();
     return { scene, body, controller };
 }
@@ -45,10 +45,10 @@ const run = (scene: Scene, seconds: number, each?: () => void) => {
     for (let t = 0; t < seconds - 1e-9; t += 1 / 60) { each?.(); scene.update(1 / 60, 0, false); input.endFrame(); }
 };
 
-describe('a Controller possessing a 2D body', () => {
-    it('possesses a Character Body 2D and back-points it', () => {
+describe('a Controller controlling a 2D body', () => {
+    it('controls a Character Body 2D and back-points it', () => {
         const { body, controller } = world();
-        expect(controller.possessed).toBe(body);
+        expect(controller.controlled).toBe(body);
         expect(body.controller).toBe(controller);
         expect(body.isControlled).toBe(true);
         controller.release();
@@ -92,21 +92,21 @@ describe('a Controller possessing a 2D body', () => {
         expect(body.position[0]).toBe(0);
     });
 
-    it('resolves a saved possession by id, and still refuses a node that is neither kind of pawn', () => {
+    it('resolves a saved control by id, and still refuses a node that is neither kind of character', () => {
         const scene = new Scene();
         parseNodeJson(scene.root, {
             type: 'characterBody2D', name: 'Hero', id: 'hero', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
             children: [{ type: 'controller', name: 'PC', id: 'pc', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
-                children: [], possessedId: 'hero', controlSource: 'player' }],
+                children: [], controlledId: 'hero', controlSource: 'player' }],
             characterBody2D: {},
         });
         const hero = scene.getNodeById('hero') as CharacterBody2DNode;
         const pc = scene.getNodeById('pc') as ControllerNode;
-        expect(pc.possessed).toBe(hero);
+        expect(pc.controlled).toBe(hero);
         expect(hero.controller).toBe(pc);
         const plain = new Node('Lamp');
         scene.addNode(plain);
-        pc.possessedId = plain.id;
-        expect(pc.possessed).toBeNull();
+        pc.controlledId = plain.id;
+        expect(pc.controlled).toBeNull();
     });
 });

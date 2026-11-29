@@ -9,6 +9,8 @@ import { JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS } from '@cleo/app-kit/ui/Segme
 import { tokenHex } from '@cleo/app-kit/utils/cssTokens'
 import { clamp } from '@cleo/app-kit/utils/math'
 import { panelActions, panelStore } from './panelStore'
+import { agentBridge } from '../agentBridge/bridgeClient'
+import CompanionCard, { showsCompanionCard } from '../agentBridge/CompanionCard'
 import { NEWLINE, terminalActions, terminalKeyAction, terminalStore, type TerminalSink } from './terminalStore'
 import { ChatIcon, ContinueIcon, NewChatIcon } from './chatIcons'
 
@@ -170,6 +172,7 @@ export default function ClaudeCodeView() {
   const ref = useRef<HTMLDivElement>(null)
   const t = useSyncExternalStore(terminalStore.subscribe, terminalStore.getSnapshot)
   const panel = useSyncExternalStore(panelStore.subscribe, panelStore.getSnapshot)
+  const bridge = useSyncExternalStore(agentBridge.subscribe, agentBridge.getSnapshot)
 
   useEffect(() => {
     const el = ref.current
@@ -219,7 +222,24 @@ export default function ClaudeCodeView() {
 
   const s = t.term
   let notice: React.ReactNode = null
-  if (panel.link === 'error') {
+  if (showsCompanionCard()) {
+    notice = (
+      <Notice title='Cleo Companion' busy={bridge.state === 'approval'}>
+        <div className='text-left w-full'><CompanionCard /></div>
+      </Notice>
+    )
+  } else if (t.link === 'not-allowed') {
+    notice = (
+      <Notice title='Claude Code is not allowed here'>
+        <div>
+          {bridge.asking ? 'The Cleo Companion is asking whether this editor may run Claude Code on this computer.'
+            : 'You let this editor into the Cleo Companion without Claude Code. Claude Code can read and change files and run commands on this computer.'}
+        </div>
+        {!bridge.asking && <Button size='sm' variant='primary' onClick={() => agentBridge.askTerminal()}>Allow Claude Code</Button>}
+        {bridge.refused && !bridge.asking && <div>The companion said no. You can also allow it from the companion's tray.</div>}
+      </Notice>
+    )
+  } else if (panel.link === 'error') {
     notice = (
       <Notice tone='error' title='No agent host'>
         <div>{panel.linkError ?? 'Could not reach the agent host.'}</div>

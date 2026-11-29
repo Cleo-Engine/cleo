@@ -214,6 +214,51 @@ export function importClosure(
 }
 
 /**
+ * `source` with its imports rewritten for scripts that moved: `moved` maps a module id (`/Shared/Math`) to where it
+ * went, and the importer itself may have moved from `importerOld` to `importerNew` (module ids). A `@/` import
+ * stays a `@/` import; a relative one stays relative, worked out from the importer's new folder. Imports of
+ * modules that did not move, by an importer that did not move, are left exactly as written. Returns `source`
+ * itself when nothing changes.
+ */
+export function rewriteImportsForMoves(
+  source: string, importerOld: string | undefined, importerNew: string | undefined, moved: ReadonlyMap<string, string>,
+): string {
+  const importerMoved = !!importerOld && !!importerNew && importerOld !== importerNew
+  const target = (old: string): string => {
+    const direct = moved.get(old)
+    if (direct) return direct
+    const index = moved.get(`${old}/index`)
+    return index ? index.replace(/\/index$/, '') : old
+  }
+  const rewrite = (spec: string): string => {
+    const relative = spec.startsWith('./') || spec.startsWith('../')
+    if (!spec.startsWith('@/') && !relative) return spec
+    let old: string
+    try { old = normalizeScriptSpecifier(spec, importerOld) } catch { return spec }
+    const next = target(old)
+    if (!relative) return next === old ? spec : importSpecifierOf(next)
+    if (next === old && !importerMoved) return spec
+    return relativeSpecifier(importerNew ?? importerOld!, next)
+  }
+  // `import … from '…'`, `export … from '…'`, a bare `import '…'`, and `import('…')`.
+  return source.replace(/(\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"\n]+)\2/g,
+    (m, lead: string, q: string, spec: string) => {
+      const next = rewrite(spec)
+      return next === spec ? m : `${lead}${q}${next}${q}`
+    })
+}
+
+/** The relative specifier from the module `from` to the module `to` (both ids): `./Math`, `../Shared/Math`. */
+function relativeSpecifier(from: string, to: string): string {
+  const a = from.split('/').filter(Boolean).slice(0, -1), b = to.split('/').filter(Boolean)
+  let i = 0
+  while (i < a.length && i < b.length - 1 && a[i] === b[i]) i++
+  const up = a.length - i
+  const rest = b.slice(i).join('/')
+  return up === 0 ? `./${rest}` : `${'../'.repeat(up)}${rest}`
+}
+
+/**
  * Every script that imports `assetId` directly or indirectly — the ones whose inherited fields (and base
  * type) must be re-derived when it changes.
  */

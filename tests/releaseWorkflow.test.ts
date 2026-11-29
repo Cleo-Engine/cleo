@@ -58,7 +58,7 @@ describe('release.yml: what a merge ships', () => {
   it('tests the same areas it ships, through the same tests.yml as ci.yml', () => {
     const tests = job('tests');
     expect(tests).toContain('uses: ./.github/workflows/tests.yml');
-    for (const area of ['engine', 'appkit', 'editor', 'creator', 'examples'])
+    for (const area of ['engine', 'appkit', 'editor', 'creator', 'examples', 'companion'])
       expect(tests).toContain(`${area}: \${{ needs.gate.outputs.${area} == 'true' }}`);
   });
 
@@ -76,10 +76,11 @@ describe('release.yml: what a merge ships', () => {
     expect(ifOf('installers')).toBe("needs.gate.outputs.editor == 'true'");
     expect(ifOf('examples')).toBe("needs.gate.outputs.examples == 'true'");
     expect(ifOf('worker')).toBe("needs.gate.outputs.worker == 'true'");
+    expect(ifOf('companion')).toBe("needs.gate.outputs.companion == 'true'");
   });
 
   it('builds every app off the tag, so none of them ships labelled -dev', () => {
-    for (const name of ['build-editor', 'build-creator', 'installers'])
+    for (const name of ['build-editor', 'build-creator', 'installers', 'companion', 'companion-publish'])
       expect(job(name), name).toContain('ref: v${{ needs.release.outputs.version }}');
   });
 
@@ -158,5 +159,33 @@ describe("release.yml: the updater's release", () => {
     expect(cond).toContain("needs.gate.outputs.editor == 'true'");
     expect(cond).toContain("needs.installers.result != 'skipped'");
     expect(latest).toMatch(/gh release edit '[^']+' --latest/);
+  });
+});
+
+describe('release.yml: the Cleo Companion', () => {
+  it('packages Windows and Linux at the tag, with the web editor that may ask it baked in', () => {
+    expect(needsOf('companion')).toBe('[gate, release]');
+    expect(job('companion')).toContain('os: [ubuntu-22.04, windows-latest]');
+    expect(job('companion')).toContain('fail-fast: false');
+    expect(step('companion', 'Stage the agent host')).toContain('CLEO_EDITOR_ORIGIN: ${{ vars.CLEO_EDITOR_ORIGIN }}');
+    expect(step('companion', 'Build installer')).toContain('electron-builder --publish never');
+    expect(step('companion', 'Upload the installer')).toContain('applications/companion/dist/latest*.yml');
+  });
+
+  it('publishes to its rolling release once the platforms are built, even when one failed, never as the latest', () => {
+    expect(needsOf('companion-publish')).toBe('[gate, release, companion]');
+    const cond = ifOf('companion-publish');
+    expect(cond).toContain("always() && needs.release.result == 'success'");
+    expect(cond).toContain("needs.gate.outputs.companion == 'true'");
+    expect(cond).toContain("needs.companion.result != 'skipped'");
+    expect(step('companion-publish', 'Publish')).toContain('npm run companion:release -- --from build/companion-built --publish');
+    for (const name of ['companion', 'companion-publish']) {
+      expect(job(name), name).not.toContain('--latest');
+      expect(job(name), name).not.toContain("gh release upload 'v");
+    }
+  });
+
+  it("commits the companion's version with the rest", () => {
+    expect(step('release', 'Commit and tag')).toContain('applications/companion/package.json applications/companion/package-lock.json');
   });
 });

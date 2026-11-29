@@ -72,13 +72,27 @@ export async function ensureHost(opts = {}) {
         found = null;
     }
     if (found) return found;
-    opts.log?.('starting the Cleo agent host');
-    // The host outlives whoever starts it, often a Claude Code session's MCP server: none of that session's
-    // markers go with it (env.mjs).
-    const child = spawn(process.execPath, [HOST_ENTRY], {
-        detached: true, stdio: 'ignore', windowsHide: true,
-        env: { ...withoutClaudeSession(opts.env ?? process.env), CLEO_AGENT_BRIDGE_FILE: file },
-    });
+    const env = opts.env ?? process.env;
+    /** @type {import('node:child_process').ChildProcess} */
+    let child;
+    if (env.CLEO_COMPANION_EXE) {
+        // A server of the Cleo Companion's (terminal.mjs passes this on): its host lives in the companion app, with
+        // the companion's dialogs and tray. Start the app, never a bare host.mjs of its files on Electron as Node,
+        // which would have nobody to ask about web editors.
+        opts.log?.('starting the Cleo Companion');
+        const appEnv = { ...withoutClaudeSession(env) };
+        delete appEnv.ELECTRON_RUN_AS_NODE;
+        child = spawn(env.CLEO_COMPANION_EXE, ['--background'], { detached: true, stdio: 'ignore', windowsHide: true, env: appEnv });
+    } else {
+        opts.log?.('starting the Cleo agent host');
+        // The host outlives whoever starts it, often a Claude Code session's MCP server: none of that session's
+        // markers go with it (env.mjs).
+        child = spawn(process.execPath, [HOST_ENTRY], {
+            detached: true, stdio: 'ignore', windowsHide: true,
+            env: { ...withoutClaudeSession(env), CLEO_AGENT_BRIDGE_FILE: file },
+        });
+    }
+    child.on('error', () => { /* reported below as a host that did not come up */ });
     child.unref();
     const deadline = Date.now() + (opts.timeoutMs ?? 20000);
     while (Date.now() < deadline) {

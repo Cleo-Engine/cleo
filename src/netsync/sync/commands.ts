@@ -3,11 +3,11 @@
 // The peer sends a COMMAND per host tick — its controller's intent (move, aim, sprint, crouch, the requests it
 // raised: jump, interact, primary, secondary), stamped with the host tick it is meant for. Each datagram carries
 // the newest command and the three before it, so a lost datagram loses nothing. The host keeps a small queue per
-// peer and, before each tick, hands the controller that peer possesses (`controlSource: 'remote'`) the command
+// peer and, before each tick, hands the controller that peer controls (`controlSource: 'remote'`) the command
 // for that tick. A request is applied once, whenever its command arrives; a tick with no command repeats the last
 // one's movement for a moment (`holdTicks`), then the character stops.
 //
-// Possession is the game's decision: the host asks `possess(peer)` for a controller when a peer joins (spawn a
+// Control is the game's decision: the host asks `control(peer)` for a controller when a peer joins (spawn a
 // player template, or take a seat in the scene) and tells the peer which character is theirs.
 
 import { ByteReader, ByteWriter } from '../bytes';
@@ -21,7 +21,7 @@ import type { PeerSession } from '../session/peerSession';
 /** Pulse lane, peer → host. */
 export const COMMAND_TYPE = FIRST_APP_TYPE + 2;
 /** Control lane, host → peer: which controller and character are this peer's. */
-export const POSSESS_TYPE = FIRST_APP_TYPE + 3;
+export const CONTROL_TYPE = FIRST_APP_TYPE + 3;
 /** Commands per datagram: the newest and the three before it. */
 export const COMMANDS_PER_DATAGRAM = 4;
 
@@ -81,8 +81,8 @@ export function decodeCommands(m: Uint8Array): Command[] {
     return out;
 }
 
-function encodePossess(controllerId: string, pawnId: string): Uint8Array {
-    return new ByteWriter(80).u8(POSSESS_TYPE).string(controllerId).string(pawnId).finish();
+function encodeControl(controllerId: string, controlledId: string): Uint8Array {
+    return new ByteWriter(80).u8(CONTROL_TYPE).string(controllerId).string(controlledId).finish();
 }
 
 // ----- host --------------------------------------------------------------------------------------------------------
@@ -118,7 +118,7 @@ export class CommandQueue {
     }
 
     /**
-     * The intent for host tick `tick`, or null for an idle pawn. Every command up to this tick not applied yet is
+     * The intent for host tick `tick`, or null for an idle character. Every command up to this tick not applied yet is
      * consumed now: the newest gives movement and aim; each one's requests are raised (a jump is never dropped
      * because its command came late).
      */
@@ -155,7 +155,7 @@ export class CommandQueue {
 
     private _copyContinuous(from: ControlIntent): ControlIntent {
         const out = clearIntent(this._out);
-        // clearIntent keeps pending requests (on a pawn, a buffered jump must survive); here each tick's
+        // clearIntent keeps pending requests (on a character, a buffered jump must survive); here each tick's
         // requests are exactly what its commands raised.
         for (const kind of INTENT_REQUESTS) out.requests[kind] = 0;
         out.move[0] = from.move[0];
@@ -175,14 +175,14 @@ export interface RemoteControlOptions {
      * The controller a newly joined peer drives, or null for none (a spectator). Usually: instantiate the player
      * template and return the Controller in it. Its `controlSource` is set to 'remote'.
      */
-    possess: (peer: HostPeer) => ControllerNode | null;
+    control: (peer: HostPeer) => ControllerNode | null;
     /** A peer left for good: let its character go. Default: the controller stops driving (`controlSource: 'none'`). */
     release?: (peer: HostPeer, controller: ControllerNode) => void;
     /** Ticks the last command keeps a character moving when the next is late. Default 6 (200 ms at 30 Hz). */
     holdTicks?: number;
 }
 
-/** The host's side: possession, command queues, and each tick's intents. */
+/** The host's side: control, command queues, and each tick's intents. */
 export class RemoteControl {
     private readonly _seats = new Map<number, { controller: ControllerNode; queue: CommandQueue }>();
 
@@ -210,7 +210,7 @@ export class RemoteControl {
     public controllerOf(peerId: number): ControllerNode | null { return this._seats.get(peerId)?.controller ?? null; }
     public queueOf(peerId: number): CommandQueue | null { return this._seats.get(peerId)?.queue ?? null; }
 
-    /** Hand every possessed controller its intent for `tick`. Call before the host steps that tick. */
+    /** Hand every controlled controller its intent for `tick`. Call before the host steps that tick. */
     public beforeTick(tick: number): void {
         for (const [peerId, seat] of this._seats) {
             const peer = this._session.peers.get(peerId);
@@ -233,7 +233,7 @@ export class RemoteControl {
     };
 
     private readonly _onJoin = (peer: HostPeer): void => {
-        const controller = this._options.possess(peer);
+        const controller = this._options.control(peer);
         if (!controller) return;
         controller.controlSource = 'remote';
         controller.remoteIntent = null;
@@ -266,7 +266,7 @@ export class RemoteControl {
     private _tellPeer(peer: HostPeer, controller: ControllerNode): void {
         // The character it actually drives: a stored id can be stale (a template whose character was rebuilt), which
         // the controller resolves past, but the peer would look for and never find.
-        peer.sendControl(encodePossess(controller.id, controller.possessed?.id ?? controller.possessedId ?? ''));
+        peer.sendControl(encodeControl(controller.id, controller.controlled?.id ?? controller.controlledId ?? ''));
     }
 }
 
@@ -276,9 +276,9 @@ export class RemoteControl {
 export class PeerCommands {
     /** The host's id for the controller this peer drives, and for its character — '' until the host says. */
     public controllerId = '';
-    public pawnId = '';
+    public controlledId = '';
     /** Called when the host assigns (or re-assigns, after a resume) this peer's character. */
-    public onPossess: ((controllerId: string, pawnId: string) => void) | null = null;
+    public onControl: ((controllerId: string, controlledId: string) => void) | null = null;
     public sent = 0;
 
     private readonly _history: Command[] = [];
@@ -287,11 +287,11 @@ export class PeerCommands {
     private readonly _requests = createIntent().requests;
 
     constructor(private readonly _session: PeerSession, private readonly _leadTicks: number = 1) {
-        _session.route('control', POSSESS_TYPE, (m) => {
+        _session.route('control', CONTROL_TYPE, (m) => {
             const r = new ByteReader(m, 1);
             this.controllerId = r.string();
-            this.pawnId = r.string();
-            this.onPossess?.(this.controllerId, this.pawnId);
+            this.controlledId = r.string();
+            this.onControl?.(this.controllerId, this.controlledId);
         });
     }
 
@@ -341,5 +341,5 @@ export class PeerCommands {
         if (this._session.sendPulse(encodeCommands([...this._history].reverse()))) this.sent++;
     }
 
-    public dispose(): void { this._session.route('control', POSSESS_TYPE, null); }
+    public dispose(): void { this._session.route('control', CONTROL_TYPE, null); }
 }

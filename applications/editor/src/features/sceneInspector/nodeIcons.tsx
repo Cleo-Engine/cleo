@@ -28,6 +28,10 @@ export const ColliderIcon = () => (
 export const TriggerIcon = () => (
   <S><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="3.4 2.6" /><circle cx="12" cy="12" r="2.6" /></S>
 );
+/** Player Spawn: an arrow coming down onto a ring on the ground, where the player starts. */
+export const PlayerSpawnIcon = () => (
+  <S><path d="M12 3v10.5M8.6 10.2 12 13.6l3.4-3.4" /><ellipse cx="12" cy="18.5" rx="7.5" ry="2.6" /></S>
+);
 /** Model: a shaded isometric box, distinct from the Cube primitive by its filled top face. */
 export const ModelIcon = () => (
   <S><path d="M12 3 20.5 7.5 12 12 3.5 7.5 12 3Z" fill="currentColor" fillOpacity="0.35" /><path d="M3.5 7.5v9L12 21v-9" /><path d="M20.5 7.5v9L12 21" /></S>
@@ -61,7 +65,7 @@ export const CameraRigIcon = () => (
 
 // --- Gameplay --------------------------------------------------------------------------------------
 
-/** A walking figure: the pawn, as opposed to the brain driving it. */
+/** A walking figure: the character, as opposed to the brain driving it. */
 export const CharacterAddIcon = () => (
   <S><circle cx="12" cy="4.5" r="2" /><path d="M12 6.5v6" /><path d="M12 8.5 8.5 11M12 8.5 15.5 11" /><path d="M12 12.5 9 20M12 12.5 15 20" /></S>
 );

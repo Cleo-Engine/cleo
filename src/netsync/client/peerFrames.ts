@@ -54,7 +54,7 @@ export class PeerFrames {
     public afterFrame(dt: number): void {
         const { predictor, sync } = this._parts;
         const exact = predictor.dueTickExact();
-        const body = (predictor.pawn?.parent as any)?.body ?? null;
+        const body = (predictor.controlled?.parent as any)?.body ?? null;
         if (body && Number.isFinite(exact)) {
             const p1 = body.position.toArray() as number[];
             const v1 = body.velocity.toArray() as number[];

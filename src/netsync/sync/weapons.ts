@@ -116,7 +116,7 @@ export interface HitReport {
 }
 
 export interface WeaponHostOptions {
-    pawnOf: (peerId: number) => Node | null;
+    controlledOf: (peerId: number) => Node | null;
     physics: () => PhysicsSystem;
     /** The host tick just played. */
     currentTick: () => number;
@@ -181,8 +181,8 @@ export class WeaponHost {
     }
 
     private _muzzleOk(peerId: number, origin: vec3): boolean {
-        const pawn = this._options.pawnOf(peerId);
-        return !!pawn && vec3.distance(pawn.worldPosition, origin) <= (this._options.maxMuzzleOffset ?? 3);
+        const controlled = this._options.controlledOf(peerId);
+        return !!controlled && vec3.distance(controlled.worldPosition, origin) <= (this._options.maxMuzzleOffset ?? 3);
     }
 
     private _refuse(why: string): void {
@@ -204,7 +204,7 @@ export class WeaponHost {
         vec3.normalize(dir, dir);
         const range = this._options.range ?? 200;
         const to = vec3.scaleAndAdd(vec3.create(), origin, dir, range);
-        const own = (this._options.pawnOf(peer.id) as any)?.body ?? null;
+        const own = (this._options.controlledOf(peer.id) as any)?.body ?? null;
 
         const result = this._history.rewound(at, () => {
             const hit = this._options.physics().raycast(origin, to, { ignore: own });

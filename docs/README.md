@@ -96,7 +96,7 @@ After that the two halves are independent, and you can read either first:
 | [Motion and physics](scripting/motion-and-physics.md) | Bodies, velocity, measured motion, raycasts, collisions |
 | [Reactions](scripting/reactions.md) | Hitting, shoving, tripping and bailing a character; its states and `reaction:*` events |
 | [Input](scripting/input.md) | Reading actions |
-| [Characters and controllers](scripting/characters-and-controllers.md) | The pawn/driver split, locomotion, camera rigs |
+| [Characters and controllers](scripting/characters-and-controllers.md) | The character/controller split, locomotion, camera rigs, the Player Spawn |
 | [AI](scripting/ai.md) | Goals, behaviour machines, fuzzy logic, perception, pathfinding |
 | [Animation](scripting/animation.md) | Driving the animator from code: parameters, layers, actions, sockets |
 | [UI](scripting/ui.md) | Building and updating interfaces |

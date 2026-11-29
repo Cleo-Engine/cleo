@@ -19,7 +19,7 @@ beforeAll(async () => {
     const bin = await packExampleGame(EXAMPLE);
     w = await world(bin, {
         remote: (runtime) => ({
-            possess: () => {
+            control: () => {
                 // The level's own Player: its top-level node.
                 let n: Node | null = [...runtime.scene.nodes].find((x: any) => x.nodeType === 'character') as Node;
                 while (n?.parent && n.parent !== runtime.scene.root) n = n.parent;
@@ -35,12 +35,12 @@ afterAll(() => w.dispose());
 
 describe('NetSync: predicting a character the level placed', () => {
     it('takes the character back from following: its body dynamic, driven here', () => {
-        const pawn = me.predictor!.pawn!;
-        expect(pawn).toBeTruthy();
-        expect(subtree(placed).some((n) => n.id === pawn.id)).toBe(true);
-        const body = (pawn.parent as any).body;
+        const controlled = me.predictor!.controlled!;
+        expect(controlled).toBeTruthy();
+        expect(subtree(placed).some((n) => n.id === controlled.id)).toBe(true);
+        const body = (controlled.parent as any).body;
         expect(body.isDynamic).toBe(true);
-        expect((pawn.parent as any).simulatePhysics).toBe(true);
+        expect((controlled.parent as any).simulatePhysics).toBe(true);
     });
 
     it('answers its player at once and ends where the host has it', async () => {

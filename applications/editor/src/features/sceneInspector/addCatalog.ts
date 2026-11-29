@@ -3,6 +3,7 @@ import {
   Material,
   Model,
   Node,
+  PlayerSpawnNode,
   ModelNode,
   LightNode,
   LightProbeNode,
@@ -76,7 +77,7 @@ import {
   RampIcon, CornerRampIcon, StairsIcon, SpiralStairsIcon, ArchIcon, TubeIcon, HollowBoxIcon,
 } from './primitiveIcons'
 import {
-  EmptyIcon, TriggerIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
+  EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
   DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
@@ -192,9 +193,9 @@ export const ADD_ITEMS: AddItem[] = [
     },
   },
 
-  // The control pair. Added SEPARATELY on purpose: a Character is a pawn and often already exists
+  // The control pair. Added SEPARATELY on purpose: a Character is what a controller drives, and often already exists
   // (it is usually the actor you just built), while a Controller is the thing you add to drive it —
-  // and one controller may be re-pointed at different pawns over a game.
+  // and one controller may be re-pointed at different characters over a game.
   {
     // A Character authors no shape: it stands in a Collider holding its capsule, which is what physics
     // moves. Both come together, set up the way a walking character wants (mass 1, no friction, no
@@ -216,6 +217,12 @@ export const ADD_ITEMS: AddItem[] = [
   {
     id: 'controller', label: 'Controller', icon: ControllerAddIcon, category: 'gameplay',
     create: async () => new ControllerNode('controller'),
+  },
+  {
+    // Where the player starts: an Empty that makes a copy of a template a player drives when the scene starts.
+    // Its template is chosen in its card; a drop puts its origin (the player's feet) on what it lands on.
+    id: 'playerSpawn', label: 'Player Spawn', icon: PlayerSpawnIcon, category: 'gameplay',
+    create: async () => new PlayerSpawnNode('player spawn'),
   },
   {
     // A cinematic: its timeline is edited in the Sequencer panel. Not placeable — a sequence has no place,

@@ -13,6 +13,7 @@ import type {
 import { clearIntent, consumeRequest, createIntent, decayRequests, INTENT_REQUESTS } from "../../control/intent";
 import type { ControlIntent } from "../../control/intent";
 import type { ControllerNode } from "./controllerNode";
+import { readDriveWithoutController } from "./controlLegacy";
 import type { RigidBody } from "../../../physics/body";
 import type { ColliderNode, ColliderShape } from "./colliderNode";
 import { finiteOr, shortestAngle } from "../../math";
@@ -32,7 +33,7 @@ export interface ReactionHold {
 }
 
 /**
- * A pawn: something that walks, turns and jumps because a driver told it to.
+ * A character: something that walks, turns and jumps because a driver told it to.
  *
  * This is `docs/scripting/samples/ThirdPersonPlayable.ts` promoted into the engine. It was a user script with
  * `Input.vector('Move')` wired into its `onUpdate`, which meant the behaviour was unreachable by anything
@@ -45,11 +46,11 @@ export interface ReactionHold {
  *
  * ## Who drives it
  *
- * A {@link ControllerNode} possesses it and writes intent in the scene's control pass, before the node
+ * A {@link ControllerNode} controls it and writes intent in the scene's control pass, before the node
  * loop. A script may also call {@link drive} from `onUpdate` to patch or replace that intent.
  *
- * An unpossessed, unscripted Character is INERT: it never touches its own velocity, so introducing this
- * node type into an existing scene changes nothing. `driveWhenUnpossessed` opts out of that for a
+ * An uncontrolled, unscripted Character is INERT: it never touches its own velocity, so introducing this
+ * node type into an existing scene changes nothing. `driveWithoutController` opts out of that for a
  * character meant to be steered purely from script.
  *
  * ## Why locomotion runs in `update` and not `onUpdate`
@@ -202,10 +203,10 @@ export class CharacterNode extends Node {
     /** Its speed while crouching, as a share of the walk it would go at (a crouch never sprints). */
     public crouchSpeed: number = 0.5;
     /**
-     * Whether locomotion runs with nothing possessing this character. False by default, so an
-     * unpossessed Character is inert and cannot fight physics for control of its own velocity.
+     * Whether locomotion runs with nothing controlling this character. False by default, so an
+     * uncontrolled Character is inert and cannot fight physics for control of its own velocity.
      */
-    public driveWhenUnpossessed: boolean = false;
+    public driveWithoutController: boolean = false;
 
     // ----- runtime state (never serialized) -------------------------------------------------------
 
@@ -242,19 +243,19 @@ export class CharacterNode extends Node {
      * The intent, MARKED FRESH: this character will act on it during this frame's update.
      *
      * What a controller writes through, and what a script calls from `onUpdate` to patch it. Marking is
-     * what keeps an unpossessed character inert rather than driving itself with a stale record.
+     * what keeps an uncontrolled character inert rather than driving itself with a stale record.
      */
     public drive(): ControlIntent {
         this._driven = true;
         return this._intent;
     }
 
-    /** The controller currently possessing this character, or null. Set by `ControllerNode.possess`. */
+    /** The controller currently controlling this character, or null. Set by `ControllerNode.control`. */
     public get controller(): ControllerNode | null { return this._controller; }
     public get isControlled(): boolean { return this._controller !== null; }
 
     /**
-     * Called by {@link ControllerNode} only. Not `possess`'s inverse — a character never chooses its own
+     * Called by {@link ControllerNode} only. Not `control`'s inverse — a character never chooses its own
      * controller, so this is a back-pointer update rather than an operation.
      */
     public _setController(controller: ControllerNode | null): void {
@@ -374,7 +375,7 @@ export class CharacterNode extends Node {
             this._riding = false;
             this._locomotion = createLocomotionState();
         }
-        if (!this._driven && !this.driveWhenUnpossessed) {
+        if (!this._driven && !this.driveWithoutController) {
             // Following its body (its reactions stepping), not walking: after the body, facing its way.
             const follow = this._bodyFollowVelocity();
             if (follow) {
@@ -628,7 +629,7 @@ export class CharacterNode extends Node {
     }
 
     public onDespawn(): void {
-        // Held keys and a half-finished turn must not survive a respawn; the controller's possession does
+        // Held keys and a half-finished turn must not survive a respawn; the controller's control does
         // (an id is authored state), so it is deliberately left alone here.
         this._locomotion = createLocomotionState();
         this._driven = false;
@@ -662,7 +663,7 @@ export class CharacterNode extends Node {
             jumpBufferSeconds: this.jumpBufferSeconds,
             jumpLockoutSeconds: this.jumpLockoutSeconds,
             facingMode: this.facingMode,
-            driveWhenUnpossessed: this.driveWhenUnpossessed,
+            driveWithoutController: this.driveWithoutController,
             // Written only by a character that crouches, so every scene saved before it reads back the same.
             ...(this.crouchCapsuleHeight > 0 ? { crouchCapsuleHeight: this.crouchCapsuleHeight, crouchSpeed: this.crouchSpeed } : {}),
         };
@@ -670,8 +671,6 @@ export class CharacterNode extends Node {
 
     public static parse(parent: Node, json: any) {
         const node = new CharacterNode(json.name, json.id);
-
-        const bool = (value: any, fallback: boolean) => typeof value === 'boolean' ? value : fallback;
 
         node.walkSpeed = finiteOr(json.walkSpeed, node.walkSpeed);
         node.runSpeed = finiteOr(json.runSpeed, node.runSpeed);
@@ -691,7 +690,7 @@ export class CharacterNode extends Node {
         node.jumpBufferSeconds = finiteOr(json.jumpBufferSeconds, node.jumpBufferSeconds);
         node.jumpLockoutSeconds = finiteOr(json.jumpLockoutSeconds, node.jumpLockoutSeconds);
         if ((FACING_MODES as readonly string[]).includes(json.facingMode)) node.facingMode = json.facingMode;
-        node.driveWhenUnpossessed = bool(json.driveWhenUnpossessed, node.driveWhenUnpossessed);
+        node.driveWithoutController = readDriveWithoutController(json) ?? node.driveWithoutController;
         node.crouchCapsuleHeight = Math.max(0, finiteOr(json.crouchCapsuleHeight, node.crouchCapsuleHeight));
         node.crouchSpeed = Math.max(0, finiteOr(json.crouchSpeed, node.crouchSpeed));
 

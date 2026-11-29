@@ -219,8 +219,8 @@ describe(`a Vehicle node (${TEST_PHYSICS})`, () => {
     });
 });
 
-// A player's Controller possesses the Vehicle (the Sandbox's car): its intent drives it, Parked holds it.
-describe(`a Vehicle possessed by a Controller (${TEST_PHYSICS})`, () => {
+// A player's Controller controls the Vehicle (the Sandbox's car): its intent drives it, Parked holds it.
+describe(`a Vehicle controlled by a Controller (${TEST_PHYSICS})`, () => {
     let input: FakeInput;
     beforeAll(async () => {
         installFeatures([vehicles]);
@@ -229,14 +229,14 @@ describe(`a Vehicle possessed by a Controller (${TEST_PHYSICS})`, () => {
     beforeEach(() => { input = fakeInput(); });
     afterEach(() => { input.restore(); });
 
-    /** The car with a player Controller possessing its Vehicle, thinking before every frame as the scene's control pass does. */
+    /** The car with a player Controller controlling its Vehicle, thinking before every frame as the scene's control pass does. */
     function driven() {
         const b = build();
         const controller = new ControllerNode('Driver');
         controller.controlSource = 'player';
         b.root.addChild(controller);
         (controller as any)._scene = (b.vehicle as any)._scene;
-        controller.possess(b.vehicle);
+        controller.control(b.vehicle);
         const frame = (seconds: number) => {
             for (let t = 0; t < seconds - 1e-9; t += 1 / 60) { controller.think(1 / 60); b.frame(1 / 60); input.endFrame(); }
         };
@@ -245,7 +245,7 @@ describe(`a Vehicle possessed by a Controller (${TEST_PHYSICS})`, () => {
 
     it('drives from the intent: Move steers and drives, the jump button held holds the hand brake', () => {
         const { vehicle, chassis, controller, frame } = driven();
-        expect(controller.possessed).toBe(vehicle);
+        expect(controller.controlled).toBe(vehicle);
         expect(vehicle.controller).toBe(controller);
         frame(1.5);
         const z0 = chassis.worldPosition[2];
@@ -266,7 +266,7 @@ describe(`a Vehicle possessed by a Controller (${TEST_PHYSICS})`, () => {
         expect(vehicle.handBrake).toBe(0);
     });
 
-    it('takes no player input of its own while possessed, and lets go of the controls when released', () => {
+    it('takes no player input of its own while controlled, and lets go of the controls when released', () => {
         const { vehicle, controller, frame } = driven();
         vehicle.playerInput = true;
         frame(1);

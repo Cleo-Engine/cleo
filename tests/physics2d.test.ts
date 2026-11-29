@@ -199,7 +199,7 @@ function level() {
     scene.addNode(new TilemapNode('Map', map));
     const player = new CharacterBody2DNode('Player');
     // No controller here: the test writes the intent itself, and this runs the locomotion on it.
-    player.driveWhenUnpossessed = true;
+    player.driveWithoutController = true;
     player.setPosition([0, 2, 0]);
     scene.addNode(player);
     scene.start();
@@ -242,7 +242,7 @@ describe('the 2D physics pass', () => {
 
     it('leaves an undriven body inert: it falls, and keeps its velocity', () => {
         const { scene, player } = level();
-        player.driveWhenUnpossessed = false;
+        player.driveWithoutController = false;
         // An intent nothing marked fresh this frame (no controller, no script calling drive()) is not acted on.
         (player.intent as { move: number[] }).move[0] = 1;
         run(scene, 0.5);
@@ -262,7 +262,7 @@ describe('the 2D physics pass', () => {
     it('reports landing from the contacts, driven or not', () => {
         for (const driven of [true, false]) {
             const { scene, player } = level();
-            player.driveWhenUnpossessed = driven;
+            player.driveWithoutController = driven;
             let landed = 0;
             run(scene, 0.8, 60, () => { if (player.justLanded) landed++; });
             expect(landed, `driven ${driven}`).toBe(1);
@@ -300,7 +300,7 @@ describe('the 2D physics pass', () => {
         platform.kind = 'oneWay';
         scene.addNode(platform);
         const player = new CharacterBody2DNode('Player');
-        player.driveWhenUnpossessed = true;
+        player.driveWithoutController = true;
         player.setPosition([0, 1, 0]);
         scene.addNode(player);
         scene.start();
@@ -427,7 +427,7 @@ describe('2D bodies saved with the built-in platformer controller', () => {
         const controller = body.children.find(c => c instanceof ControllerNode) as ControllerNode;
         expect(controller.controlSource).toBe('player');
         expect([controller.moveAction, controller.jumpAction]).toEqual(['Walk', 'Hop']);
-        expect(controller.possessedId).toBe('p1');
+        expect(controller.controlledId).toBe('p1');
         // Saved again, it is a plain body: no settings, no abilities, and the controller is its own node.
         const saved = (body as any)._serializePayload().characterBody2D;
         expect(saved.settings).toBeUndefined();

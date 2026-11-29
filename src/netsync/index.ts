@@ -36,7 +36,7 @@ export { SyncPeer } from './sync/syncPeer';
 export type { SyncPeerOptions } from './sync/syncPeer';
 
 // Phase 4: remote control.
-export { COMMAND_TYPE, CommandQueue, PeerCommands, POSSESS_TYPE, RemoteControl, decodeCommands, encodeCommands } from './sync/commands';
+export { COMMAND_TYPE, CommandQueue, PeerCommands, CONTROL_TYPE, RemoteControl, decodeCommands, encodeCommands } from './sync/commands';
 export type { Command, RemoteControlOptions } from './sync/commands';
 
 // Phase 5: prediction.

@@ -19,6 +19,7 @@ import { assetGraph, assetKey } from 'cleo'
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { isCreatorPath } from '../creator/creatorPins'
+import { applyImportRewrites, importRewritesFor } from './assetOps'
 
 /**
  * /Creator is the Creator sync's: whatever is edited there is overwritten by the next sync. Refuse, and
@@ -32,7 +33,7 @@ function refuseCreatorEdit(paths: (string | undefined)[], what: string): boolean
 }
 import { modelLodLevelCount } from '../../utils/models'
 import {
-  collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedTemplateIds,
+  collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedTemplateIds, collectPlayerSpawnTemplateIds,
   collectReferencedTerrainMaterialIds, collectReferencedTextureIds,
   collectReferencedSoundIds,
   collectReferencedAudioIds, collectReferencedScriptIds,
@@ -141,7 +142,7 @@ export function useFileManagerBridge() {
     switch (entry.kind) {
       case 'material': return collectReferencedMaterialIds(scene, l.models).has(entry.assetId)
       case 'terrainMaterial': return collectReferencedTerrainMaterialIds(scene).has(entry.assetId)
-      case 'template': return collectReferencedTemplateIds(scene).has(entry.assetId)
+      case 'template': return collectReferencedTemplateIds(scene).has(entry.assetId) || collectPlayerSpawnTemplateIds(scene).has(entry.assetId)
       case 'model': return collectReferencedModelIds(scene).has(entry.assetId)
       case 'script': return collectReferencedScriptIds(scene).has(entry.assetId)
       case 'animationField': return collectReferencedAnimationFieldIds(scene).has(entry.assetId)
@@ -275,11 +276,16 @@ export function useFileManagerBridge() {
       if (!newPath || newPath === oldPath) return
 
       const entry = pathIndexRef.current.get(oldPath)
+      // Scripts importing a renamed script (or anything in a renamed folder) follow it to its new path.
+      const rewrites = importRewritesFor(vfsRef.current, [[oldPath, newPath]], depsRef.current)
       if (entry) {
         setVfs(v => applyMoveOne(v, oldPath, newPath))
-        renameAsset(entry.kind, entry.assetId, stemOf(newPath), depsRef.current)
+        const ownRewrite = entry.kind === 'script' && rewrites.has(entry.assetId)
+        if (!ownRewrite) renameAsset(entry.kind, entry.assetId, stemOf(newPath), depsRef.current)
+        applyImportRewrites(rewrites, depsRef.current, ownRewrite ? new Map([[entry.assetId, stemOf(newPath)]]) : undefined)
       } else {
         setVfs(v => remapSubtree(v, oldPath, newPath)) // a folder: its whole subtree moves with it
+        applyImportRewrites(rewrites, depsRef.current)
       }
     })
 
@@ -341,8 +347,15 @@ export function useFileManagerBridge() {
         if (entry && stemOf(from) !== stemOf(to)) renames.push([entry, stemOf(to)])
       }
 
+      // Scripts importing a moved script follow it; a script that is both moved and renamed takes both at once.
+      const rewrites = importRewritesFor(vfsRef.current, pairs, depsRef.current)
+      const scriptRenames = new Map<string, string>()
       setVfs(v => applyMoves(v, pairs))
-      for (const [entry, stem] of renames) renameAsset(entry.kind, entry.assetId, stem, depsRef.current)
+      for (const [entry, stem] of renames) {
+        if (entry.kind === 'script' && rewrites.has(entry.assetId)) scriptRenames.set(entry.assetId, stem)
+        else renameAsset(entry.kind, entry.assetId, stem, depsRef.current)
+      }
+      applyImportRewrites(rewrites, depsRef.current, scriptRenames)
     })
 
     // --- copy (duplicate) ---------------------------------------------------------------------------

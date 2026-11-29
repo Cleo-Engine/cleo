@@ -55,7 +55,7 @@ declareProperties(CharacterNode, 'Character', [
         { key: 'crouchSpeed', label: 'Crouch speed', type: Number, min: 0, max: 1, step: 0.01, when: n => n.crouchCapsuleHeight > 0 },
     ] },
     { title: 'Advanced', props: [
-        { key: 'driveWhenUnpossessed', label: 'Drive without a Controller', type: Boolean },
+        { key: 'driveWithoutController', label: 'Drive without a Controller', type: Boolean },
     ] },
 ], { docs: 'scripting/characters-and-controllers', section: 'character-tuning' });
 
@@ -73,13 +73,13 @@ const sense = <K extends keyof PerceptionTuning>(key: K, decl: Omit<PropertyDecl
     set: (n, v) => { n.perception = perceptionTuning({ ...n.perception, [key]: Number(v) }); },
 });
 
-/** A controller possesses a Character (3D), a Character Body 2D or a Vehicle. */
-const possessable = (_n: ControllerNode, candidate: unknown) =>
+/** A controller controls a Character (3D), a Character Body 2D or a Vehicle. */
+const controllable = (_n: ControllerNode, candidate: unknown) =>
     candidate instanceof CharacterNode || candidate instanceof CharacterBody2DNode || isVehicle(candidate);
 
 declareProperties(ControllerNode, 'Controller', [
-    { title: 'Possession', props: [
-        { key: 'possessedId', label: 'Pawn', type: Node, accepts: possessable, ...nodeIdAccess('possessedId') },
+    { title: 'Control', props: [
+        { key: 'controlledId', label: 'Controlled', type: Node, accepts: controllable, ...nodeIdAccess('controlledId') },
     ] },
     { title: 'Source', props: [
         { key: 'controlSource', label: 'Driven by', type: Choice(CONTROL_SOURCES, CONTROL_SOURCES.map(s => (s === 'ai' ? 'AI' : capitalised([s])[0]))) },
@@ -93,7 +93,7 @@ declareProperties(ControllerNode, 'Controller', [
         { key: 'crouchToggle', label: 'Crouch toggles', type: Boolean, when: n => !!n.crouchAction },
     ] },
     { title: 'Aim', props: [
-        { key: 'aimSource', label: 'Basis', type: Choice(['possessed', 'node', 'world'], ['Camera rig under the pawn', 'A specific node', 'World']) },
+        { key: 'aimSource', label: 'Basis', type: Choice(['controlled', 'node', 'world'], ['Camera rig under the character', 'A specific node', 'World']) },
         { key: 'aimSourceId', label: 'Node', type: Node, when: n => n.aimSource === 'node', ...nodeIdAccess('aimSourceId') },
         { key: 'driveAimTarget', label: 'Drive the camera rig', type: Boolean, when: n => n.aimSource !== 'world' },
     ] },

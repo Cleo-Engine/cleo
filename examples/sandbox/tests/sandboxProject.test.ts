@@ -26,6 +26,9 @@ import { spawnableSubtrees, unplacedTemplates } from '@editor/features/publish/s
 import { Events } from '@engine/core/events';
 import { useProjectScripts } from 'cleo/testing';
 
+/** A controller JSON's controlled node: `controlledId`, or `possessedId` in files saved before the rename. */
+const controlledIdOf = (j: any): string | null => j?.controlledId ?? j?.possessedId ?? null;
+
 // The Sandbox example: a mannequin with ALS-style locomotion built from the engine's own tools.
 // Almost everything that can go wrong with it is silent: a parameter bound to a field that does not exist reads
 // its default forever, a turn clip whose root motion tilts the capsule tips the character over, a landing gated
@@ -102,7 +105,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(camera.name).toBe('Camera Rig');
         expect(camera.children[0].active).toBe(true);
         const controller = player.children[5];
-        expect(controller.possessedId).toBe(player.id);
+        expect(controlledIdOf(controller)).toBe(player.id);
         expect(controller.aimSource).toBe('node');
         expect(controller.aimSourceId).toBe(camera.id);
         expect(camera.followId).toBe(player.children[1].id);
@@ -1491,7 +1494,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         }
         const ids = new Set(inside.map((n: any) => n.id));
         const controller = inside.find((n: any) => n.type === 'controller');
-        expect(ids.has(controller.possessedId) && ids.has(controller.aimSourceId)).toBe(true);
+        expect(ids.has(controlledIdOf(controller)) && ids.has(controller.aimSourceId)).toBe(true);
         const publics = (name: string) => library('scripts').find(s => s.name === name).variables
             .filter((v: any) => v.attribute && !v.hidden && v.access === 'public').map((v: any) => v.name).sort();
         expect(publics('SandboxPlayer')).toEqual(['backDiagonalScale', 'backScale', 'enterTrigger', 'exitTrigger', 'eyeCrouch', 'eyeStand', 'runFootSpeed', 'runFootWeight', 'runTurnSpeed', 'sprintTakeoff',
@@ -1562,14 +1565,14 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         for (const m of [civ, enemy, plain]) expect(m.material.config.receiveDecals, m.name).toBe(false);
         for (const name of ['Player', 'Sandbox Character', 'Civilian', 'Enemy'])
             expect(mannequin(templates.get(name)).model.material.config.receiveDecals, name).toBe(false);
-        // The brains: an AI Controller each, possessing its Character, seeing as far and as wide as its script, and
+        // The brains: an AI Controller each, controlling its Character, seeing as far and as wide as its script, and
         // thinking with its AI Brain asset (Characters/NPCs/Civilian and /Enemy): a behaviour machine whose states the scripts answer.
         const brains = new Map(library('aiBrains').map((b: any) => [b.id, b]));
         for (const [name, range, fov, brainName] of [['Civilian', 16, 150, 'Civilian Brain'], ['Enemy', 24, 120, 'Enemy Brain']] as const) {
             const t = templates.get(name);
             const ctrl = allNodes(t.nodeJson).find((n: any) => n.type === 'controller');
             const character = characterOf(t);
-            expect([ctrl.name, ctrl.controlSource, ctrl.brain, ctrl.autoAcquire, ctrl.targetKey, ctrl.possessedId], name).toEqual(['AI Controller', 'ai', 'machine', false, 'target', character.id]);
+            expect([ctrl.name, ctrl.controlSource, ctrl.brain, ctrl.autoAcquire, ctrl.targetKey, controlledIdOf(ctrl)], name).toEqual(['AI Controller', 'ai', 'machine', false, 'target', character.id]);
             expect([ctrl.perception.range, ctrl.perception.fieldOfView], name).toEqual([range, fov]);
             expect([character.scriptVars.sightRange, character.scriptVars.sightAngle], name).toEqual([range, fov]);
             const brain = brains.get(ctrl.brainId) as any;
@@ -3508,10 +3511,10 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect([hull.sources, hull.quality, hull.v]).toEqual([['Car Body'], 'high', 5]);
         // The wheels out of it: it clears the ground (the tyres stand on it) by the body's own clearance.
         expect(Math.min(...hull.vertices.map((v: number[]) => v[1] + hull.offset[1]))).toBeGreaterThan(0.08);
-        // Its own Controller, possessing nothing until someone gets in, aiming its own camera rig; that camera off.
+        // Its own Controller, controlling nothing until someone gets in, aiming its own camera rig; that camera off.
         const controller = inside.find((n: any) => n.type === 'controller');
         const rigNode = inside.find((n: any) => n.type === 'cameraRig');
-        expect([controller.possessedId, controller.aimSourceId, controller.controlSource]).toEqual([null, rigNode.id, 'player']);
+        expect([controlledIdOf(controller), controller.aimSourceId, controller.controlSource]).toEqual([null, rigNode.id, 'player']);
         // It drives on Drive (the triggers), not Move; X holds the hand brake as it jumps on foot.
         expect([controller.moveAction, controller.lookAction, controller.jumpAction]).toEqual(['Drive', 'Look', 'Jump']);
         expect(rigNode.followId).toBe(inside.find((n: any) => n.name === 'Camera Target').id);
@@ -3571,7 +3574,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const states = (from: number) => p.trace.slice(from);
         p.run(1);
         const ownController = p.controller();
-        expect(ownController.possessed).toBe(p.player);
+        expect(ownController.controlled).toBe(p.player);
         expect(c.playerCamera.active && !c.camera.active).toBe(true);
         // An empty car's lamps are off.
         const lamp = (name: string) => ((p.scene.findNode(name) as any).light as { intensity: number }).intensity;
@@ -3590,8 +3593,8 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         p.run(0.1);
         expect(body.parent?.name).toBe('Seat');
         expect((p.physics as any).isSuspended(body.ownBody)).toBe(true);
-        expect(c.controller.possessed).toBe(c.vehicle);
-        expect(ownController.possessed).toBeNull();
+        expect(c.controller.controlled).toBe(c.vehicle);
+        expect(ownController.controlled).toBeNull();
         expect(c.camera.active && !c.playerCamera.active).toBe(true);
         p.run(6.5);
         expect(p.player.seated).toBe(true);
@@ -3664,8 +3667,8 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const exit = c.exit.worldPosition;
         expect(Math.hypot(body.worldPosition[0] - exit[0], body.worldPosition[2] - exit[2]), 'at the Exit Point').toBeLessThan(0.05);
         expect(Math.abs(wrap(p.yawOf(p.player) - p.yawOf(c.exit))), 'faces the way the Exit Point does').toBeLessThan(5);
-        expect(ownController.possessed).toBe(p.player);
-        expect(c.controller.possessed).toBeNull();
+        expect(ownController.controlled).toBe(p.player);
+        expect(c.controller.controlled).toBeNull();
         expect(c.playerCamera.active && !c.camera.active).toBe(true);
         expect(Math.abs(wrap(p.rigs[0].yaw - c.rig.yaw))).toBeLessThan(0.5);
         // Empty again: its lamps off.

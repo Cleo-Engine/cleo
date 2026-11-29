@@ -92,8 +92,8 @@ describe('the game in game.bin', () => {
     const manifest = unpackGameBin(packGameBin(data(game)).buffer).manifest;
     expect(manifest.game).toEqual(game);
     expect(manifest.contract).toBe(PLAYER_CONTRACT);
-    // 57 is the sound slices; the game's identity bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(57);
+    // 58 is "possess" becoming "control" and the Player Spawn; the game's identity bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(58);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

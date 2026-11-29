@@ -49,7 +49,7 @@ interface World {
 
 function world(opts: { baked?: boolean } = {}): World {
     const scene = new Scene();
-    const character = new CharacterNode('pawn');
+    const character = new CharacterNode('character');
     const controller = new ControllerNode('brain');
     const navMesh = new NavMeshNode('navigation');
 
@@ -63,7 +63,7 @@ function world(opts: { baked?: boolean } = {}): World {
     scene.addNode(character);
     scene.addNode(controller);
     scene.addNode(navMesh);
-    controller.possess(character);
+    controller.control(character);
     controller.controlSource = 'ai';
 
     const ai = new AISystem();
@@ -74,12 +74,12 @@ function world(opts: { baked?: boolean } = {}): World {
     return { scene, character, controller, navMesh, ai };
 }
 
-/** Where the controller is asking the pawn to walk, in world space. */
+/** Where the controller is asking the character to walk, in world space. */
 function desiredDirection(character: CharacterNode): vec3 {
     return moveWorldDirection(vec3.create(), character.intent);
 }
 
-/** Put the pawn at the far end of the bottom arm and aim it at the top of the upright. */
+/** Put the character at the far end of the bottom arm and aim it at the top of the upright. */
 function acrossTheCorner(w: World): void {
     w.character.setPosition([5, 0, 1]);
     w.controller.goal = 'path';

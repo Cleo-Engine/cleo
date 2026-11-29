@@ -16,11 +16,12 @@ Terms used throughout the documentation and in the editor's own labels.
 | **Blend space** | Several clips placed on a 1D or 2D plot, blended by where a probe sits. Stored as `.blendspace`. |
 | **Bone mask** | A `.mask` asset: per-bone weights, by bone name, saying which bones an animation layer or action slot may move. Authored in the rig editor. |
 | **Cascade** | One slice of the directional-light shadow map, covering a distance band. |
-| **Character** | A pawn node: turns a control intent into velocity and facing. Does not read input. |
+| **Character** | The node a controller drives: turns a control intent into velocity and facing. Does not read input. A *pawn* in older text. |
 | **Composite** | An action assembled from several bindings that each drive one slot — `W`/`A`/`S`/`D` into one vector. |
 | **Condition band** | Hysteresis on a `>` / `<` condition, centred on the threshold. Not optional on anything measured. |
+| **Control** | The link from a controller to the Character, Character Body 2D or Vehicle it drives, made with `controller.control(node)`. *Possession* in older text. |
 | **Control intent** | What a driver asks a character to do this frame: a move direction, an aim, requests like jump. |
-| **Controller** | The driver node. Possesses a character and writes its intent, from player input or from a brain. For the animation asset, see *animation controller*. |
+| **Controller** | The driver node. Controls a character and writes its intent, from player input or from a brain. For the animation asset, see *animation controller*. |
 | **Control pass** | The stage of the frame where controllers think — after perception, before any `onUpdate`. |
 | **Coyote time** | A short grace after walking off a ledge during which a jump still works. Falls out of `isGrounded`'s grace period. |
 | **Cutout** | Alpha-tested transparency: a pixel is drawn or discarded, never blended. Casts correct shadows. |
@@ -49,12 +50,13 @@ Terms used throughout the documentation and in the editor's own labels.
 | **Node** | One thing in a scene: a transform, children, and optionally a body, an animator or a script. |
 | **Node variable** | A named value on a node, with a type and an access modifier, editable in the inspector. |
 | **Off-mesh link** | An authored connection between two navmesh points that are not walkably adjacent — a jump or a ladder. |
-| **Pawn** | See *character*. |
+| **Pawn** | Older name for a controlled *character*. |
 | **Perception** | An agent's senses: a vision cone with a range, a reaction delay and a memory span. |
 | **Player contract** | The version number guarding whether a published player understands a packed game. |
+| **Player Spawn** | A node marking where the player starts: when the scene starts it makes a copy of a template whose Controller a player drives. See [Node types](node-types.md#playerspawnnode--playerspawn-unreleased). |
 | **POM** | Parallax occlusion mapping: faking depth by marching a height map in the fragment shader. Off by default. |
 | **Pose asset** | A `.pose` asset: named static poses of one skeleton, as per-bone changes from rest. A pose can ride on a clip or be held by a state. |
-| **Possession** | The link from a controller to the character it drives. |
+| **Possession** | Older name for *control*. |
 | **Probe** | A light probe: captured local reflections and irradiance inside a volume. |
 | **Ragdoll** | Per-bone physics bodies driving a skeleton, replacing animation. |
 | **Retargeting** | Playing a clip authored for one skeleton on a different one, by matching bones and correcting for bind-pose differences. |

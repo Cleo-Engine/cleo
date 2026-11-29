@@ -111,13 +111,13 @@ export async function world(bin: Uint8Array, options: WorldOptions = {}) {
     const remote = remoteOptions ? new RemoteControl(session, remoteOptions) : null;
     const sync = new SyncHost(session, () => runtime.scene, {
         sceneKey: () => runtime.sceneName,
-        focusOf: (peerId) => remote?.controllerOf(peerId)?.possessed?.worldPosition ?? null,
+        focusOf: (peerId) => remote?.controllerOf(peerId)?.controlled?.worldPosition ?? null,
     });
-    const pawnOf = (peerId: number) => remote?.controllerOf(peerId)?.possessed ?? null;
-    const carry = remote && options.play ? new CarryHost(session, sync, { pawnOf, trust: options.play.trust }) : null;
+    const controlledOf = (peerId: number) => remote?.controllerOf(peerId)?.controlled ?? null;
+    const carry = remote && options.play ? new CarryHost(session, sync, { controlledOf, trust: options.play.trust }) : null;
     const history = options.play || options.scripts ? new LagCompensator(sync) : null;
     const weapons = remote && options.play && history ? new WeaponHost(session, sync, history, () => runtime.scene, {
-        pawnOf, trust: options.play.trust, physics: () => runtime.engine.physics, currentTick: () => tick - 1, ...options.play.weapons,
+        controlledOf, trust: options.play.trust, physics: () => runtime.engine.physics, currentTick: () => tick - 1, ...options.play.weapons,
     }) : null;
     runtime.onBeforeTick = (t) => { remote?.beforeTick(t); carry?.beforeTick(t, 1 / 30); };
     const anim = options.anim ? new AnimHost(session, sync) : null;
@@ -229,11 +229,11 @@ export async function world(bin: Uint8Array, options: WorldOptions = {}) {
         });
         await run(15);
         const peerSession = await joining;
-        // Commands first: the host's Possess (which character is ours) must be read before the spawn of it.
+        // Commands first: the host's Control (which character is ours) must be read before the spawn of it.
         const commands = remote ? new PeerCommands(peerSession) : null;
         const peer: TestPeer = {
             session: peerSession, scene, commands, drive: null,
-            sync: new SyncPeer(peerSession, scene, { simulated: !!simulated, authored: simulated?.authored, isOwn: commands ? (id) => id === commands.pawnId : undefined }),
+            sync: new SyncPeer(peerSession, scene, { simulated: !!simulated, authored: simulated?.authored, isOwn: commands ? (id) => id === commands.controlledId : undefined }),
         };
         if (simulated && peer.commands) {
             peer.physics = simulated.physics;

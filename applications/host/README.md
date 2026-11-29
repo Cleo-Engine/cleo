@@ -61,7 +61,7 @@ signature, the expiry and that `sid` is its session. Host and allocator never ca
 REST sidecar: Ready, Health, the allocation from `GET /watch/gameserver` — its session from the GameServer's
 `netsync.session` annotation — and Shutdown when the session ends). See [src/lifecycle.ts](src/lifecycle.ts).
 
-**Possession:** a joining player gets a character the level placed for a player while one is free, then a new
+**Control:** a joining player gets a character the level placed for a player while one is free, then a new
 copy of the player template at the spawn point. A copy goes when its player leaves; a level character waits for the
 next one.
 

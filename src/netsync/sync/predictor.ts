@@ -109,13 +109,13 @@ export class Predictor {
         this._quietTicks = options.quietTicks ?? 15;
         // The character and its Collider are this peer's to simulate: sync leaves them alone and hands their
         // host states here.
-        _sync.isOwn = (id) => id === _commands.pawnId || (!!_commands.pawnId && id === this.pawn?.parent?.id);
+        _sync.isOwn = (id) => id === _commands.controlledId || (!!_commands.controlledId && id === this.controlled?.parent?.id);
         _sync.onOwnState = (id, tick, state) => this._onHostState(id, tick, state);
     }
 
     /** This peer's character, in its scene, once the host has said which. */
-    public get pawn(): Node | null {
-        return this._commands.pawnId ? this._sync.scene.getNodeById(this._commands.pawnId) ?? null : null;
+    public get controlled(): Node | null {
+        return this._commands.controlledId ? this._sync.scene.getNodeById(this._commands.controlledId) ?? null : null;
     }
 
     /** The controller driving it here (it reads this peer's input). */
@@ -124,7 +124,7 @@ export class Predictor {
     }
 
     /** The node whose body is the character's (its Collider), which prediction moves. */
-    private get _bodyNode(): Node | null { return this.pawn?.parent ?? null; }
+    private get _bodyNode(): Node | null { return this.controlled?.parent ?? null; }
 
     /**
      * The tick this peer should have simulated by now: the one whose command, sent now, reaches the host in time.
@@ -173,13 +173,13 @@ export class Predictor {
             vel: vec3.fromValues(v[0], v[1], v[2]),
         });
         this._history.delete(tick - this._historyTicks);
-        const pawn = this.pawn;
-        if (pawn && this._placed) this._facing.set(tick, quat.clone(pawn.quaternion as quat));
+        const controlled = this.controlled;
+        if (controlled && this._placed) this._facing.set(tick, quat.clone(controlled.quaternion as quat));
         this._facing.delete(tick - this._historyTicks);
     }
 
     /** The host's facing for the character at `tick`: compared with the one predicted for it, and corrected past the threshold. */
-    private _onHostFacing(pawn: Node, tick: number, state: QState): void {
+    private _onHostFacing(controlled: Node, tick: number, state: QState): void {
         unpackQuaternion(state.rot, this._unpack);
         const host = quat.set(this._hostRot, this._unpack[0], this._unpack[1], this._unpack[2], this._unpack[3]);
         const predicted = this._facing.get(tick);
@@ -191,8 +191,8 @@ export class Predictor {
         this.stats.rotationCorrections++;
         // The turn that takes the prediction to the host's, applied to the present and to every later prediction.
         const delta = quat.multiply(quat.create(), host, quat.invert(quat.create(), predicted));
-        const now = quat.multiply(quat.create(), delta, pawn.quaternion as quat);
-        pawn.setQuaternion(quat.normalize(now, now));
+        const now = quat.multiply(quat.create(), delta, controlled.quaternion as quat);
+        controlled.setQuaternion(quat.normalize(now, now));
         for (const q of this._facing.values()) quat.normalize(q, quat.multiply(q, delta, q));
     }
 
@@ -215,8 +215,8 @@ export class Predictor {
         if (!node) return;
         if (nodeId !== node.id) {
             // The Character node's own row: its facing.
-            const pawn = this.pawn;
-            if (pawn && nodeId === pawn.id && this._placed) this._onHostFacing(pawn, tick, state);
+            const controlled = this.controlled;
+            if (controlled && nodeId === controlled.id && this._placed) this._onHostFacing(controlled, tick, state);
             return;
         }
         const body = (node as any).body;

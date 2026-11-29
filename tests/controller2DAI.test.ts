@@ -52,14 +52,14 @@ function body(scene: Scene, name: string, x: number, y: number, o: Partial<Chara
     return b;
 }
 
-function brain(pawn: CharacterBody2DNode, o: Partial<ControllerNode> = {}) {
+function brain(controlled: CharacterBody2DNode, o: Partial<ControllerNode> = {}) {
     const c = new ControllerNode('AI');
     c.controlSource = 'ai';
     c.aimSource = 'world';
     c.driveAimTarget = false;
     Object.assign(c, o);
-    pawn.addChild(c);
-    c.possess(pawn);
+    controlled.addChild(c);
+    c.control(controlled);
     return c;
 }
 

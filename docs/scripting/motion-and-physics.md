@@ -440,7 +440,7 @@ setMove2D(body.drive(), -1, 0)
 ```
 
 A game's own moves — a dash, a double jump, a wall jump — go in the body script's `onMove2D(dt, substep)`,
-run every physics substep; see [2D pawns](characters-and-controllers.md#2d-pawns).
+run every physics substep; see [2D characters](characters-and-controllers.md#2d-characters).
 
 A `TriggerNode` in a 2D scene is a 2D trigger box (`size`, `offset`): it reports `onTriggerEnter` /
 `onTriggerExit` as 3D triggers do, for character bodies and `Body2DNode` colliders on the layers it
@@ -512,7 +512,7 @@ direction, impulse)` for a ray's hit.
 ## Vehicles
 
 *(unreleased)* A [Vehicle node](../editor/vehicles.md) drives its chassis Collider on its Wheels. A
-[Controller](characters-and-controllers.md#possession) can possess it, as it does a Character: its intent's `move`
+[Controller](characters-and-controllers.md#control) can control it, as it does a Character: its intent's `move`
 steers and drives, the jump button held holds the hand brake. `parked = true` holds it still whatever drives it.
 Or a script attached to it (or to anything that can find it) sets the driver's input each frame:
 

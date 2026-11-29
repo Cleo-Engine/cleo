@@ -547,6 +547,23 @@ export function hash01(x: number, z: number, yaw: number, salt: number): number 
 const f32 = Math.fround;
 
 /** Hoskins' "hash without sine", evaluated in f32 like the GPU does. 0..1. Mirrors `hash12` in the WGSL. */
+/**
+ * A 32-hex-digit id from a string: four FNV-1a hashes of it under different seeds. The same key always gives the
+ * same id, on every machine; for ids that must agree without being sent (a Player Spawn's copy, a variant's nodes).
+ */
+export function stableHexId(key: string): string {
+    let out = '';
+    for (let seed = 0; seed < 4; seed++) {
+        let h = (0x811c9dc5 ^ Math.imul(seed, 0x9e3779b1)) >>> 0;
+        for (let i = 0; i < key.length; i++) {
+            h ^= key.charCodeAt(i);
+            h = Math.imul(h, 0x01000193) >>> 0;
+        }
+        out += h.toString(16).padStart(8, '0');
+    }
+    return out;
+}
+
 export function hash12(x: number, y: number): number {
     let px = f32(x * 0.1031), py = f32(y * 0.1031), pz = f32(x * 0.1031);
     px = f32(px - Math.floor(px)); py = f32(py - Math.floor(py)); pz = f32(pz - Math.floor(pz));
@@ -1732,6 +1749,26 @@ export function boxesOverlap(ca: Vec3Tuple, ha: Vec3Tuple, axesA: Vec3Tuple[], c
         if (!test([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]])) return false;
     }
     return true;
+}
+
+/**
+ * The part of segment ab inside every half-space `n·x <= d + pad` (planes as [nx, ny, nz, d], n unit), as a
+ * parameter range [t0, t1] on ab, or null when nothing of it is inside. Cyrus-Beck clipping: with `pad` a sphere's
+ * radius, a non-null answer says a capsule around ab reaches the convex polytope the planes bound (conservatively
+ * near its edges and corners, where the padded planes bulge past the rounded Minkowski sum).
+ */
+export function clipSegmentToPlanes(a: ArrayLike<number>, b: ArrayLike<number>, planes: readonly ArrayLike<number>[], pad = 0): [number, number] | null {
+    let t0 = 0, t1 = 1;
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    for (const p of planes) {
+        const startOver = p[0] * a[0] + p[1] * a[1] + p[2] * a[2] - (p[3] + pad);
+        const along = p[0] * dx + p[1] * dy + p[2] * dz;
+        if (Math.abs(along) < 1e-12) { if (startOver > 0) return null; continue; }
+        const t = -startOver / along;
+        if (along > 0) t1 = Math.min(t1, t); else t0 = Math.max(t0, t);
+        if (t0 > t1) return null;
+    }
+    return [t0, t1];
 }
 
 // =================================================================================================

@@ -9,7 +9,7 @@ import { Animator } from '../src/animation/animator';
 import type { AnimatedModel, Animation, Skin } from '../src/animation/animatedModel';
 import type { SequenceData, SequenceScriptContext } from '../src/sequencer/types';
 
-// The tracks M4 added: script sections (and their holds), animation, audio, spawn and possession. Script and
+// The tracks M4 added: script sections (and their holds), animation, audio, spawn and control. Script and
 // hold go through a SequenceNode in a Scene, as a game plays them; the rest through the player against plain
 // objects standing in for the engine's (the player only calls their public surface), and the animation track
 // against a real Animator.
@@ -126,11 +126,11 @@ describe('script sections', () => {
             { id: 'a', type: 'animation', slot: 'hero', animSlot: 'Upper', sections: [{ id: 'y', start: 0, end: 3, clip: 'Wave', clipStart: 0.5, speed: 2, loop: true }] },
             { id: 'u', type: 'audio', slot: 'music', sections: [{ id: 'z', start: 0, end: 5, offset: 2, volume: { keys: [{ t: 0, v: 0.5 }] } }] },
             { id: 'p', type: 'spawn', sections: [{ id: 'w', start: 1, end: 4, template: 'Splash', position: [1, 2, 3], bindAs: 'fx' }] },
-            { id: 'o', type: 'possess', slot: 'ctl', sections: [{ id: 'v', start: 0, end: 1, pawn: 'hero' }] },
+            { id: 'o', type: 'control', slot: 'ctl', sections: [{ id: 'v', start: 0, end: 1, controlled: 'hero' }] },
             { id: 'bad', type: 'script', sections: [{ id: 'q', start: 0, end: 1 }] },
         ] } as any);
         expect(parseSequence(JSON.parse(JSON.stringify(seq)))).toEqual(seq);
-        expect(seq.tracks.map(t => t.type)).toEqual(['script', 'animation', 'audio', 'spawn', 'possess', 'script']);
+        expect(seq.tracks.map(t => t.type)).toEqual(['script', 'animation', 'audio', 'spawn', 'control', 'script']);
         expect((seq.tracks[5] as any).sections).toEqual([]);
     });
 });
@@ -270,7 +270,7 @@ describe('audio track', () => {
     });
 });
 
-// ---- spawn and possession -----------------------------------------------------------------------------------
+// ---- spawn and control -----------------------------------------------------------------------------------
 
 function mockScene() {
     const made: any[] = [];
@@ -325,19 +325,19 @@ describe('spawn track', () => {
     });
 });
 
-describe('possess track', () => {
-    it('possesses the pawn over the section and gives the controller back what it had', () => {
+describe('control track', () => {
+    it('controls the character over the section and gives the controller back what it had', () => {
         const before = { name: 'player' }, hero = { name: 'hero' };
-        const controller: any = { possessed: before, possess(p: any) { controller.possessed = p; return controller; },
-                                  release() { controller.possessed = null; return controller; } };
-        const seq = sequence({ tracks: [{ id: 'o', type: 'possess', slot: 'ctl', sections: [{ id: 's', start: 1, end: 2, pawn: 'hero' }] }] } as any);
+        const controller: any = { controlled: before, control(p: any) { controller.controlled = p; return controller; },
+                                  release() { controller.controlled = null; return controller; } };
+        const seq = sequence({ tracks: [{ id: 'o', type: 'control', slot: 'ctl', sections: [{ id: 's', start: 1, end: 2, controlled: 'hero' }] }] } as any);
         const { player } = playerOf(seq, { ctl: controller, hero });
         player.evaluate(1.5, 1.4);
-        expect(controller.possessed).toBe(hero);
+        expect(controller.controlled).toBe(hero);
         player.evaluate(2.5, 2.4);
-        expect(controller.possessed).toBe(before);
+        expect(controller.controlled).toBe(before);
         player.evaluate(1.5);
         player.restoreAll();
-        expect(controller.possessed).toBe(before);
+        expect(controller.controlled).toBe(before);
     });
 });

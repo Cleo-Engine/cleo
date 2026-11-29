@@ -260,7 +260,7 @@ Every trap in these docs, in one place.
 - **`onThink` runs last in the control pass.** It patches an intent; it does not compete with one.
 - **A camera rig overwrites its camera child's whole local transform every frame.** Shoulder offsets
   go on `socketOffset`.
-- **Keep a controller as the last child** of the pawn, behind the camera rig.
+- **Keep a controller as the last child** of the character, behind the camera rig.
 
 ### AI
 

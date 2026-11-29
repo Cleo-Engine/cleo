@@ -56,9 +56,50 @@ export interface VariantSource {
 export type Materialized = Pick<VariantSource, 'nodeJson' | 'scripts' | 'textureIds'>
 
 // Node-reference keys, as in the engine's nodeJson.ts. A reference to a node INSIDE the template is
-// compared and stored as a path, since ids differ between a base and its variant.
+// compared and stored as a path, since ids differ between a base and its variant. `possessedId` is the old
+// spelling of `controlledId`: diffs saved before the rename carry it (`"possessedId": "@path:Character"`).
 const NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'uiTargetId', 'focusTargetId',
-                       'possessedId', 'aimSourceId', 'navMeshId']
+                       'controlledId', 'possessedId', 'aimSourceId', 'navMeshId']
+
+// Control fields saved before "possess" became "control" (the engine's controlLegacy.ts, kept here as a copy
+// because this file imports nothing). A base re-saved under the new names and a diff written under the old
+// ones would otherwise disagree on every key, so both sides are brought to the new names before they meet.
+const CONTROL_RENAMES: [string, string][] = [['possessedId', 'controlledId'], ['driveWhenUnpossessed', 'driveWithoutController']]
+function upgradeControlFields(n: any): void {
+  if (!n || typeof n !== 'object') return
+  for (const [from, to] of CONTROL_RENAMES) {
+    if (!(from in n)) continue
+    if (!(to in n)) n[to] = n[from]
+    delete n[from]
+  }
+  if (n.aimSource === 'possessed') n.aimSource = 'controlled'
+  if (n.characterBody2D && typeof n.characterBody2D === 'object') upgradeControlFields(n.characterBody2D)
+}
+/** A node subtree's JSON on the current control names, in place. */
+function upgradeControlTree(n: any): any {
+  upgradeControlFields(n)
+  for (const c of n?.children ?? []) upgradeControlTree(c)
+  return n
+}
+/** A diff on the current control names: its patches' keys and unset paths, and its added subtrees. */
+function upgradeControlDiff(diff: TemplateDiff): TemplateDiff {
+  const oldFields = (n: any): boolean => !!n && typeof n === 'object' &&
+    ('possessedId' in n || 'driveWhenUnpossessed' in n || n.aimSource === 'possessed' || oldFields(n.characterBody2D))
+  const oldTree = (n: any): boolean => oldFields(n) || (n?.children ?? []).some(oldTree)
+  const oldKey = (k: string) => k === 'possessedId' || k === 'driveWhenUnpossessed'
+  if (!Object.values(diff.nodes).some(p => oldFields(p.merge) || (p.unset ?? []).some(keys => keys.some(oldKey)))
+      && !diff.added.some(a => oldTree(a.node))) return diff
+  const out: TemplateDiff = cloneJson(diff)
+  for (const patch of Object.values(out.nodes)) {
+    if (patch.merge) upgradeControlFields(patch.merge)
+    if (patch.unset) patch.unset = patch.unset.map(keys => keys.map((k, i) => {
+      if (i > 1 || (i === 1 && keys[0] !== 'characterBody2D')) return k
+      return CONTROL_RENAMES.find(([from]) => from === k)?.[1] ?? k
+    }))
+  }
+  for (const a of out.added) upgradeControlTree(a.node)
+  return out
+}
 const REF_PREFIX = '@path:'
 /** Keys that are identity or structure, never diffed. */
 const SKIP_KEYS = new Set(['id', '__sourceId', 'children'])
@@ -249,8 +290,8 @@ function collectTextureIds(obj: any, set: Set<string>): void {
  */
 export function diffTemplate(base: VariantSource, candidate: VariantSource): TemplateDiff {
   const diff = emptyDiff()
-  const bMap = jsonPathMap(base.nodeJson)
-  const cMap = jsonPathMap(candidate.nodeJson)
+  const bMap = jsonPathMap(upgradeControlTree(cloneJson(base.nodeJson)))
+  const cMap = jsonPathMap(upgradeControlTree(cloneJson(candidate.nodeJson)))
   const bIdToPath = new Map([...bMap.values()].filter(e => e.node?.id).map(e => [e.node.id as string, e.path]))
   const cIdToPath = new Map([...cMap.values()].filter(e => e.node?.id).map(e => [e.node.id as string, e.path]))
   const inherited = (path: string) => {
@@ -309,8 +350,9 @@ export function diffTemplate(base: VariantSource, candidate: VariantSource): Tem
  * the variant and its path (unique across templates, and stable, so an unchanged result hashes the same).
  * Patches and removals whose path the base no longer has are skipped, and stay in the diff.
  */
-export function materializeVariant(base: VariantSource, variantId: string, diff: TemplateDiff): Materialized {
-  const root = cloneJson(base.nodeJson)
+export function materializeVariant(base: VariantSource, variantId: string, savedDiff: TemplateDiff): Materialized {
+  const diff = upgradeControlDiff(savedDiff)
+  const root = upgradeControlTree(cloneJson(base.nodeJson))
   const bMap = jsonPathMap(root)
   const baseIdToPath = new Map([...bMap.values()].filter(e => e.node?.id).map(e => [e.node.id as string, e.path]))
   const baseScriptId = new Map([...bMap.values()].filter(e => e.node?.id).map(e => [e.node.id as string, scriptIdOf(e.node)]))
@@ -435,7 +477,15 @@ export function flattenVariant<T extends VariantSource>(variant: T): T {
 export function baseNodeAt(base: VariantSource, diff: TemplateDiff, path: string): any | 'added' | null {
   if (diff.removed.some(r => path === r || path.startsWith(r + '/'))) return 'added'
   const hit = jsonPathMap(base.nodeJson).get(path)
-  return hit ? hit.node : 'added'
+  if (!hit) return 'added'
+  const n = hit.node
+  const old = 'possessedId' in n || 'driveWhenUnpossessed' in n || n.aimSource === 'possessed'
+    || (!!n.characterBody2D && 'driveWhenUnpossessed' in n.characterBody2D)
+  if (!old) return n
+  // A copy on the current control names, so a base saved before the rename compares key for key.
+  const node = { ...n, ...(n.characterBody2D ? { characterBody2D: { ...n.characterBody2D } } : {}) }
+  upgradeControlFields(node)
+  return node
 }
 
 /**

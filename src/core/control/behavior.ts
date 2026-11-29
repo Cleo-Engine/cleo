@@ -14,14 +14,14 @@
  * exist; the whole case for it is that the parts were already there.
  *
  * A LEAF beyond `conditions.ts`: no Node, no scene, no physics. The parameter VALUES are filled in by the
- * caller — `ControllerNode` reads them off the possessed pawn's measured motion, the blackboard and its
+ * caller — `ControllerNode` reads them off the controlled character's measured motion, the blackboard and its
  * own senses — so everything here is a pure function of the table and the values.
  *
  * ## Layers and outputs
 
 A machine may have LAYERS beside its own states: each a machine of its own over the same parameters, running at
 the same time (a Health layer going Fine → Hurt, a Weapon layer picking the gun), as an animator's layers do. Only
-the top level steers. Any state, on any layer, may name OUTPUTS: fields of the pawn it sets while it is held (a
+the top level steers. Any state, on any layer, may name OUTPUTS: fields of the character it sets while it is held (a
 weapon to carry, a hurt flag for the animator), the topmost layer winning a field two states set. The caller
 writes them (`ControllerNode`); here they are data.
 
@@ -73,11 +73,11 @@ export interface BehaviorState {
     targetKey?: string;
     /** Throttle for this state, 0..1. A patrol at 0.4 and a chase at 1 with no other difference. */
     speedScale?: number;
-    /** Fields of the pawn this state sets while it is held (see {@link BehaviorOutput}). */
+    /** Fields of the character this state sets while it is held (see {@link BehaviorOutput}). */
     outputs?: BehaviorOutput[];
     /**
      * A strafe's side: `auto` (the default) steps off the target's path, away from the way it is moving across
-     * the line to it; `left` or `right` as the pawn faces the target.
+     * the line to it; `left` or `right` as the character faces the target.
      */
     strafeSide?: StrafeSide;
     /** A strafe's distance kept from the target (m): it closes in or backs off toward it as it steps. 0: any. */
@@ -94,7 +94,7 @@ export const STRAFE_SIDES = ['auto', 'left', 'right'] as const;
 export type StrafeSide = typeof STRAFE_SIDES[number];
 
 /**
- * A field of the pawn a state sets: a script's field (`preferredWeapon`, `hurt`) or a node property, to `value`.
+ * A field of the character a state sets: a script's field (`preferredWeapon`, `hurt`) or a node property, to `value`.
  * Held (the default), it is written every frame the state is held, and the field goes back to what it was once no
  * state outputs it any more; not held, it is written once as the state is entered and left as it is.
  */
@@ -136,14 +136,14 @@ export interface BehaviorTransition {
  *
  * `builtin` deliberately reuses the animator's `NODE_BUILTINS` vocabulary rather than inventing a second
  * measured-motion surface — `planarSpeed`, `isGrounded`, `stillTime`, `slopeAngle` and the rest are
- * already measured off the pawn's physics body, and duplicating them would let the two drift.
+ * already measured off the character's physics body, and duplicating them would let the two drift.
  */
 export type BehaviorParameterSource =
     | { kind: 'const'; value: number | boolean }
     | { kind: 'builtin'; name: string }
     | { kind: 'variable'; varName: string }
     | { kind: 'blackboard'; key: string }
-    /** The few things only the controller knows, because they are about the goal rather than the pawn. */
+    /** The few things only the controller knows, because they are about the goal rather than the character. */
     | { kind: 'sense'; name: BehaviorSense }
     /**
      * A defuzzified output of the controller's fuzzy model.
@@ -153,7 +153,7 @@ export type BehaviorParameterSource =
      */
     | { kind: 'fuzzy'; name: string }
     /**
-     * A value of the pawn's reactions (its body: knocked down, staggering, the last hit, how many knocks): the
+     * A value of the character's reactions (its body: knocked down, staggering, the last hit, how many knocks): the
      * animator's reaction parameters, by the same names (`REACTION_VALUES`). A counter (`knockCount`,
      * `hitCount`) read by a trigger raises it once each time it rises.
      */
@@ -179,12 +179,12 @@ export const BEHAVIOR_SENSES = [
     // How many other agents are inside the flock radius. "Am I alone" is a question a machine wants
     // to ask, and it is the one thing about a group only the controller can answer.
     'neighborCount',
-    // What is just ahead of the pawn, the way it faces: a wall it would walk into, a drop it would walk
+    // What is just ahead of the character, the way it faces: a wall it would walk into, a drop it would walk
     // off, and whether the target is in front of it at all. A platformer guard turns at both; a 3D one
     // asks them too. Probed on read.
     'wallAhead', 'ledgeAhead', 'targetInFront',
-    // How the target moves: its speed, how fast it is coming at the pawn (negative going away), how fast across
-    // the line to it (positive to the pawn's left as it faces the target), and whether it sits in a vehicle
+    // How the target moves: its speed, how fast it is coming at the character (negative going away), how fast across
+    // the line to it (positive to the character's left as it faces the target), and whether it sits in a vehicle
     // (its velocity then the vehicle's).
     'targetSpeed', 'targetApproachSpeed', 'targetLateralSpeed', 'targetInVehicle',
 ] as const;
@@ -288,7 +288,7 @@ function stepTable(table: StateTable, current: string, stateTime: number, ctx: C
  * Advance the machine by one frame.
  *
  * `runtime.ctx.values` must already hold this frame's parameter values — filling them is the caller's
- * job, because only the caller knows what a pawn's `planarSpeed` is. Everything from there down is a
+ * job, because only the caller knows what a character's `planarSpeed` is. Everything from there down is a
  * pure function of the table and those values.
  */
 export function stepBehavior(

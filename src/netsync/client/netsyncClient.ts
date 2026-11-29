@@ -101,7 +101,7 @@ export class NetSyncClient {
             // Commands first: the host's word on which character is this player's must be read before that
             // character's spawn is applied (SyncPeer holds nothing back once it exists).
             const commands = new PeerCommands(session);
-            const sync = new SyncPeer(session, scene, { simulated: true, authored, isOwn: (id) => id === commands.pawnId });
+            const sync = new SyncPeer(session, scene, { simulated: true, authored, isOwn: (id) => id === commands.controlledId });
             const client = new NetSyncClient(session, commands, sync, scene, () => (scene as any).physics ?? null);
             // Only now: a script's onStart asks `this.net` whether this machine is the host.
             start();
@@ -114,10 +114,10 @@ export class NetSyncClient {
 
     public get scene(): Scene { return this._scene; }
     /** This player's character, once the host has given it one. */
-    public get pawn(): Node | null { return this.predictor.pawn; }
+    public get controlled(): Node | null { return this.predictor.controlled; }
     /** The top-level node this player's character stands in (its own tree: a script's `this.net.isOwner` there). */
     public get ownRoot(): Node | null {
-        let n: Node | null = this.predictor.controller ?? this.pawn;
+        let n: Node | null = this.predictor.controller ?? this.controlled;
         while (n?.parent && n.parent !== this._scene.root) n = n.parent;
         return n;
     }

@@ -40,8 +40,8 @@ function slotTypeOf(node: SequenceNode, slot: SequenceSlot): string | undefined 
   return node.resolveSlot(slot.id)?.nodeType ?? slot.nodeType
 }
 
-/** The slots a Possess track's controller can take over: every other one, characters first. */
-export function pawnSlotsFor(node: SequenceNode, seq: SequenceData, controllerSlot: string): SequenceSlot[] {
+/** The slots a Control track's controller can take over: every other one, characters first. */
+export function controlledSlotsFor(node: SequenceNode, seq: SequenceData, controllerSlot: string): SequenceSlot[] {
   const others = seq.slots.filter(s => s.id !== controllerSlot)
   const isCharacter = (s: SequenceSlot) => slotTypeOf(node, s) === 'character'
   return [...others.filter(isCharacter), ...others.filter(s => !isCharacter(s))]
@@ -52,7 +52,7 @@ export interface TrackOffer { label: string; track: Omit<SequenceTrack, 'id'>; u
 /**
  * The tracks a slot's node can take beyond Path and Property: presets for a node with a preset list, foliage for
  * a landscape, a script track on any node, animation for one with an animator (or below it), audio for a sound,
- * possession for a controller. An unbound slot is judged by its node type hint.
+ * control for a controller. An unbound slot is judged by its node type hint.
  */
 export function slotTrackOffers(node: SequenceNode, slot: SequenceSlot): TrackOffer[] {
   const bound = node.resolveSlot(slot.id)
@@ -65,15 +65,15 @@ export function slotTrackOffers(node: SequenceNode, slot: SequenceSlot): TrackOf
   offer('Script', { type: 'script' })
   if (bound ? animatorNodeOf(bound) : type === 'model' || type === 'character') offer('Animation', { type: 'animation' })
   if (type === 'sound') offer('Audio', { type: 'audio' })
-  if (type === 'controller') offer('Possess', { type: 'possess' })
+  if (type === 'controller') offer('Control', { type: 'control' })
   return out
 }
 
 /**
  * What a new section on `track` starts as, or null when there is nothing to start it with: a preset blend into
  * the node's first preset, the animator's first clip, the project's first template, the first other slot as the
- * pawn (a character first). With no clip or template to offer it asks for the name (a slot a spawn fills shows
- * no clips while editing); with no slot to possess it says so.
+ * character (a character first). With no clip or template to offer it asks for the name (a slot a spawn fills shows
+ * no clips while editing); with no slot to control it says so.
  */
 export async function newSectionInit(node: SequenceNode, seq: SequenceData, track: SequenceTrack,
                                      templates: readonly string[]): Promise<Record<string, unknown> | null> {
@@ -96,10 +96,10 @@ export async function newSectionInit(node: SequenceNode, seq: SequenceData, trac
       })
       return template?.trim() ? { template: template.trim() } : null
     }
-    case 'possess': {
-      const pawn = pawnSlotsFor(node, seq, track.slot)[0]
-      if (!pawn) { toast.info('Add a slot for the pawn first: the character the controller takes over.'); return null }
-      return { pawn: pawn.id }
+    case 'control': {
+      const controlled = controlledSlotsFor(node, seq, track.slot)[0]
+      if (!controlled) { toast.info('Add a slot for the character first: the character the controller takes over.'); return null }
+      return { controlled: controlled.id }
     }
     default:
       return {}

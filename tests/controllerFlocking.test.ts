@@ -28,7 +28,7 @@ function world(count: number): World {
     const brain = new ControllerNode('brain');
     scene.addNode(self);
     scene.addNode(brain);
-    brain.possess(self);
+    brain.control(self);
     brain.controlSource = 'ai';
     brain.autoAcquire = false;
     brain.goal = 'flock';
@@ -93,7 +93,7 @@ describe('the flock goal', () => {
         expect(w.brain.neighborCount).toBe(1);
     });
 
-    it('never counts its own pawn', () => {
+    it('never counts its own character', () => {
         const w = world(0);
         w.scene.update(1 / 60, 0, false);
         expect(w.brain.neighborCount).toBe(0);

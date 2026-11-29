@@ -28,6 +28,12 @@ export default function AgentBridgeHost() {
   const history = useHistory()
   const hostRef = useRef<BridgeHost>({ engine, history })
   hostRef.current = { engine, history }
+  // Read when the link says hello: the Cleo Companion offers the terminal in its question only to an editor whose
+  // project has Claude Code on.
+  const { projectSettings, projectSettingsReady } = engine
+  const claudeCodeOn = activeAddons(projectSettings.addons.enabled).some(a => a.id === CLAUDE_CODE_ADDON)
+  const wantRef = useRef(claudeCodeOn)
+  wantRef.current = claudeCodeOn
 
   useEffect(() => {
     attachAgentLogs()
@@ -39,6 +45,7 @@ export default function AgentBridgeHost() {
         origin: location.origin,
         desktop: typeof (window as any).cleoDesktop === 'object',
         project: await projectInfo(),
+        want: wantRef.current ? ['terminal'] : [],
       }),
       CONCURRENT_METHODS,
     )
@@ -50,8 +57,6 @@ export default function AgentBridgeHost() {
   // A Claude Code session outlives the project it was started in (the agent host runs it, and the Claude Code
   // addon leaves it running when a project closes, so the next one's panel carries on). A project with that
   // addon off must not have it working on it unseen: once linked, it is stopped. Its conversation stays saved.
-  const { projectSettings, projectSettingsReady } = engine
-  const claudeCodeOn = activeAddons(projectSettings.addons.enabled).some(a => a.id === CLAUDE_CODE_ADDON)
   useEffect(() => {
     if (!projectSettingsReady || claudeCodeOn) return
     let stoppedOn = -1

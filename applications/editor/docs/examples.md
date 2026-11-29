@@ -23,6 +23,11 @@ header, and a page may only read a response from another site that allows it. Th
 and adds the header; it stores nothing. The desktop shell fetches the release from its main process, where there
 is no such rule.
 
+The same Worker serves the Cleo Companion's installers from the rolling `companion` release, under `companion/`
+(`index.json`, and `download/<windows|linux>`, a redirect to the current installer). Both editors read that index
+through it to offer the download (`features/agentBridge/companion.ts`; see
+[applications/companion/README.md](../../companion/README.md)).
+
 ## The `examples` release
 
 `release.yml` publishes it on every merge that changed an example (or the tools that pack them, or the engine),

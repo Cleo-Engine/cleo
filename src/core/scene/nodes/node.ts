@@ -372,7 +372,7 @@ export class Node {
    * Called once per frame on a ControllerNode, in the scene's CONTROL PASS — before any node's
    * `onUpdate`, so the intent it writes is complete by the time a character reads it.
    *
-   * This is where a custom brain lives. Write through `this.possessed?.drive()` to set the movement the
+   * This is where a custom brain lives. Write through `this.controlled?.drive()` to set the movement the
    * character should attempt, or patch what the controller's own source already decided: the handler
    * runs last, so it wins.
    *
@@ -821,6 +821,13 @@ export class Node {
    *
    * @param options `subtree: true` wakes every descendant, ignoring their own spawnOnStart flags.
    */
+  /**
+   * @internal What a built-in node does once it is woken in a running scene, after the scripts' onSpawn and
+   * onStart (a Player Spawn makes its player). Not onSpawn, which a script replaces. Named so no script's own
+   * member can shadow it.
+   */
+  protected _cleoAfterWake(): void {}
+
   public spawn(options: { subtree?: boolean } = {}): void {
     // Brought back mid-dissolve: it simply stays, solid again.
     this._endFade();
@@ -864,6 +871,7 @@ export class Node {
           node.onStart();
         } catch (e) { logScriptError(`Error in onStart function for node ${node.name}`, e, 'Runtime'); }
       }
+      for (const node of waking) node._cleoAfterWake();
     }
 
     engineEventBus.emit('SCENE_CHANGED', { kind: 'structure', node: this, prop: 'spawn', get editorOwned() { return this.node!.isEditorOwned; }, scene: this._scene });

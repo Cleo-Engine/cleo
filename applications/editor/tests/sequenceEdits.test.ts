@@ -28,7 +28,7 @@ function sample(): SequenceData {
 /** The director the cast's script track calls. */
 const director = { waitForGate() {} }
 
-/** A cinematic with a cast: the director's script, a character's clip, a horn, a spawned guard and a possession. */
+/** A cinematic with a cast: the director's script, a character's clip, a horn, a spawned guard and a control. */
 function cast(): SequenceData {
   return parseSequence({
     name: 'Cast', duration: 30, fps: 30,
@@ -40,7 +40,7 @@ function cast(): SequenceData {
       { id: 'horn', type: 'audio', slot: 'horn',
         sections: [{ id: 'au1', start: 5, end: 15, offset: 2, volume: { keys: [{ t: 0, v: 0, interp: 'linear' }, { t: 10, v: 1 }] } }] },
       { id: 'spawn', type: 'spawn', sections: [{ id: 'sp1', start: 0, end: 10, template: 'Guard', position: [1, 0, 2], parent: 'hero', bindAs: 'guard' }] },
-      { id: 'own', type: 'possess', slot: 'pc', sections: [{ id: 'po1', start: 1, end: 9, pawn: 'hero' }] },
+      { id: 'own', type: 'control', slot: 'pc', sections: [{ id: 'po1', start: 1, end: 9, controlled: 'hero' }] },
     ],
   })
 }
@@ -173,7 +173,7 @@ describe('sequence edits', () => {
     expect(parseSequence(r.seq).tracks[0]).toMatchObject({ type: 'preset', sections: [{ preset: 'stormy' }] })
   })
 
-  it('adds script, animation, audio, spawn and possess tracks as the parse keeps them, and refuses one with no slot', () => {
+  it('adds script, animation, audio, spawn and control tracks as the parse keeps them, and refuses one with no slot', () => {
     let seq = cast()
     seq = E.addTrack(seq, { id: 't1', type: 'script', slot: '', sections: [] } as any)
     expect(E.findTrack(seq, 't1')).toEqual({ id: 't1', type: 'script', sections: [] })
@@ -181,8 +181,8 @@ describe('sequence edits', () => {
     expect(E.findTrack(seq, 't2')).toEqual({ id: 't2', type: 'animation', slot: 'hero', sections: [] })
     seq = E.addTrack(seq, { id: 't3', type: 'spawn', sections: [] } as any)
     expect(parseSequence(seq).tracks.map(t => t.id)).toEqual(seq.tracks.map(t => t.id))
-    // An audio or possess track drives a slot's node: with none it is not a track.
-    for (const type of ['audio', 'possess', 'animation'] as const) expect(E.addTrack(seq, { id: 'x', type, sections: [] } as any)).toBe(seq)
+    // An audio or control track drives a slot's node: with none it is not a track.
+    for (const type of ['audio', 'control', 'animation'] as const) expect(E.addTrack(seq, { id: 'x', type, sections: [] } as any)).toBe(seq)
   })
 
   it('adds sections shaped for the new track types, and none the parse would drop', () => {
@@ -196,11 +196,11 @@ describe('sequence edits', () => {
     const spawn = E.addSection(seq, 'spawn', 12, 3, { template: 'Guard' })!
     const audio = E.addSection(seq, 'horn', 20, 4)!
     expect(E.findSection(audio.seq, audio.ref)).toEqual({ id: audio.ref.sectionId, start: 20, end: 24 })
-    // A possession takes another slot than the controller's own, and none when there is no other.
-    const possess = E.addSection(seq, 'own', 10, 2)!
-    expect(E.findSection(possess.seq, possess.ref)!.pawn).toBe('hero')
+    // A control takes another slot than the controller's own, and none when there is no other.
+    const control = E.addSection(seq, 'own', 10, 2)!
+    expect(E.findSection(control.seq, control.ref)!.controlled).toBe('hero')
     expect(E.addSection(parseSequence({ ...seq, slots: [{ id: 'pc', name: 'Player' }] }), 'own', 10, 2)).toBeNull()
-    for (const r of [script, anim, spawn, audio, possess]) {
+    for (const r of [script, anim, spawn, audio, control]) {
       const parsed = parseSequence(r.seq)
       expect(E.findSection(parsed, r.ref), r.ref.trackId).toEqual(E.findSection(r.seq, r.ref))
     }
@@ -245,7 +245,7 @@ describe('sequence edits', () => {
     }
   })
 
-  it('razors script, spawn and possess sections plainly, a hold staying on the second half', () => {
+  it('razors script, spawn and control sections plainly, a hold staying on the second half', () => {
     const r = E.splitSection(cast(), { trackId: 'dir', sectionId: 's1' }, 5)!
     const left = E.findSection(r.seq, { trackId: 'dir', sectionId: 's1' })!, right = E.findSection(r.seq, r.right)!
     expect(left).toEqual({ id: 's1', start: 2, end: 5, method: 'waitForGate', args: [1] })
@@ -255,8 +255,8 @@ describe('sequence edits', () => {
     expect(player.holdBetween(0, 30, new Set())).toEqual({ id: r.right.sectionId, end: 8 })
     const spawn = E.splitSection(cast(), { trackId: 'spawn', sectionId: 'sp1' }, 4)!
     expect(E.findSection(spawn.seq, spawn.right)).toMatchObject({ start: 4, end: 10, template: 'Guard', position: [1, 0, 2], parent: 'hero', bindAs: 'guard' })
-    const possess = E.splitSection(cast(), { trackId: 'own', sectionId: 'po1' }, 3)!
-    expect(E.findSection(possess.seq, possess.right)).toMatchObject({ start: 3, end: 9, pawn: 'hero' })
+    const control = E.splitSection(cast(), { trackId: 'own', sectionId: 'po1' }, 3)!
+    expect(E.findSection(control.seq, control.right)).toMatchObject({ start: 3, end: 9, controlled: 'hero' })
   })
 
   it('duplicates every new kind of section with what it plays', () => {

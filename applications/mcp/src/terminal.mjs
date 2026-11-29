@@ -59,6 +59,15 @@ export const TERMINAL_PROMPT = 'You are running in a terminal panel inside the C
     + 'as you make it. Prefer those tools for anything in the project; the files in this folder are the '
     + 'engine and its docs.';
 
+/** The same, for the Cleo Companion: its folder holds only the editor's engine declarations and docs (engineFiles.mjs). */
+export const COMPANION_PROMPT = 'You are running in a terminal panel inside the Cleo game editor. The cleo MCP '
+    + 'tools act on the project open in that editor, live, and the user watches each change in the viewport '
+    + 'as you make it. Use those tools for anything in the project; this folder only holds a reference copy of '
+    + 'the engine type declarations (dist) and docs (docs).';
+
+/** Is this host the Cleo Companion's (host.mjs companion mode)? @param {NodeJS.ProcessEnv | Record<string, string | undefined>} env */
+const inCompanion = env => env.CLEO_COMPANION === '1';
+
 /**
  * The hosted session runs the Cleo tools without asking (an ordinary CLI permission flag): each change is one
  * undo step in the editor the user is watching. execute_js included: the editor's Allow code execution switch
@@ -78,6 +87,8 @@ export function findClaude(env = process.env) {
     const pathVar = env.PATH ?? env.Path ?? Object.entries(env).find(([k]) => k.toUpperCase() === 'PATH')?.[1] ?? '';
     const dirs = String(pathVar).split(path.delimiter).filter(Boolean);
     dirs.push(path.join(os.homedir(), '.local', 'bin'), path.join(os.homedir(), '.claude', 'local'));
+    // An npm global install: on the PATH of a terminal, not always of a program started at login (the companion).
+    if (IS_WIN && env.APPDATA) dirs.push(path.join(env.APPDATA, 'npm'));
     for (const dir of dirs) {
         for (const name of names) {
             const file = path.join(dir, name);
@@ -121,9 +132,9 @@ export class TerminalManager {
     /**
      * @param {{ bridge: import('./bridge.mjs').EditorBridge, dataDir: string, discoveryFile: string,
      *   log?: (m: string) => void, cwd?: string, env?: NodeJS.ProcessEnv, modules?: TerminalModules,
-     *   claudePath?: string, claudeDir?: string }} opts
+     *   claudePath?: string, claudeDir?: string, electron?: boolean }} opts
      *   `modules`, `claudePath` and `claudeDir` replace the real node-pty / xterm, the PATH lookup and
-     *   Claude Code's configuration folder (tests).
+     *   Claude Code's configuration folder (tests); `electron`, whether this host runs on Electron (the companion).
      */
     constructor(opts) {
         this.bridge = opts.bridge;
@@ -132,6 +143,7 @@ export class TerminalManager {
         this.log = opts.log ?? (() => {});
         this.env = opts.env ?? process.env;
         this.cwd = opts.cwd ?? this.env.CLEO_CLAUDE_CWD ?? REPO_ROOT;
+        this.electron = opts.electron ?? !!process.versions.electron;
         /** @type {TerminalModules | null} */
         this.modules = opts.modules ?? null;
         this.fixedClaudePath = opts.claudePath ?? null;
@@ -193,7 +205,8 @@ export class TerminalManager {
                     SerializeAddon: (/** @type {any} */ (serialize).default ?? serialize).SerializeAddon,
                 };
             } catch (err) {
-                this.problem = { code: 'not-installed', message: `The terminal packages are not installed (${/** @type {any} */ (err)?.message ?? err}). Run "npm install" in ${PACKAGE_DIR}.` };
+                const fix = inCompanion(this.env) ? 'Reinstall the Cleo Companion.' : `Run "npm install" in ${PACKAGE_DIR}.`;
+                this.problem = { code: 'not-installed', message: `The terminal packages are not installed (${/** @type {any} */ (err)?.message ?? err}). ${fix}` };
                 this.log(`terminal unavailable: ${this.problem.message}`);
                 return;
             }
@@ -336,7 +349,8 @@ export class TerminalManager {
         this.serializer = new this.modules.SerializeAddon();
         this.mirror.loadAddon(this.serializer);
 
-        const args = ['--mcp-config', this.writeMcpConfig(), '--allowedTools', ALLOWED_TOOLS, '--append-system-prompt', TERMINAL_PROMPT];
+        const prompt = inCompanion(this.env) ? COMPANION_PROMPT : TERMINAL_PROMPT;
+        const args = ['--mcp-config', this.writeMcpConfig(), '--allowedTools', ALLOWED_TOOLS, '--append-system-prompt', prompt];
         // An id the host chose for a fresh one: it knows which conversation the session is on from the start.
         args.push(resumeId ? '--resume' : '--session-id', sessionId);
         const { file, args: argv } = claudeCommand(this.claudePath, args);
@@ -345,6 +359,9 @@ export class TerminalManager {
             TERM: 'xterm-256color', COLORTERM: 'truecolor', FORCE_HYPERLINK: '1',
             CLEO_AGENT_BRIDGE_FILE: this.discoveryFile,
         };
+        // Set by VS Code for what its extensions start, or by a host running on Electron as Node: it would turn
+        // every Electron app Claude Code starts (code, the editor itself) into Node.
+        delete env.ELECTRON_RUN_AS_NODE;
         let proc;
         try {
             proc = this.modules.pty.spawn(file, argv, { name: 'xterm-256color', cols: this.cols, rows: this.rows, cwd: this.cwd, env });
@@ -365,7 +382,7 @@ export class TerminalManager {
         this.mirror.onTitleChange?.((/** @type {string} */ t) => { this.title = t; });
         this.onSession(sessionId);
         this.watchSession(proc);
-        this.log(`Claude Code started (pid ${proc.pid}, ${this.cols}x${this.rows}) in ${this.cwd}: ${args.filter(a => a !== TERMINAL_PROMPT).join(' ')}`);
+        this.log(`Claude Code started (pid ${proc.pid}, ${this.cols}x${this.rows}) in ${this.cwd}: ${args.filter(a => a !== prompt).join(' ')}`);
         proc.onData((/** @type {string} */ d) => { if (this.proc === proc) this.onOutput(d); });
         proc.onExit((/** @type {{ exitCode: number }} */ e) => {
             releaseExited(proc);
@@ -409,10 +426,20 @@ export class TerminalManager {
     /**
      * The `cleo` server for the hosted session: this checkout's stdio server, talking to this host.
      * CLEO_HOSTED_BY tells it so: it must never replace the host it runs inside (index.mjs).
+     *
+     * In the Cleo Companion `process.execPath` is the companion itself, an Electron app: ELECTRON_RUN_AS_NODE makes
+     * it run the server as Node, so no Node install is needed. The engine mirror and the companion's own markers go
+     * along, so the server indexes the mirror and, should the host be gone, starts the companion (ensureHost.mjs).
      */
     writeMcpConfig() {
         const file = path.join(this.dataDir, 'claude-code-mcp.json');
+        /** @type {Record<string, string>} */
         const env = { CLEO_AGENT_BRIDGE_FILE: this.discoveryFile, CLEO_HOSTED_BY: String(process.pid) };
+        if (this.electron) env.ELECTRON_RUN_AS_NODE = '1';
+        for (const name of ['CLEO_ENGINE_ROOT', 'CLEO_COMPANION', 'CLEO_COMPANION_EXE']) {
+            const value = this.env[name];
+            if (value) env[name] = value;
+        }
         const config = { mcpServers: { cleo: { type: 'stdio', command: process.execPath, args: [MCP_ENTRY], env } } };
         fs.writeFileSync(file, JSON.stringify(config, null, 2));
         return file;

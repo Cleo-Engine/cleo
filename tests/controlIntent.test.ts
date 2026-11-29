@@ -221,7 +221,7 @@ describe('applyPlayerReading', () => {
         expect(isRequested(pressed, 'jump')).toBe(true);
     });
 
-    it('clears last frame\'s channels, so a driver that stops writing stops the pawn', () => {
+    it('clears last frame\'s channels, so a driver that stops writing stops the character', () => {
         const intent = createIntent();
         applyPlayerReading(intent, { ...reading, jump: true }, 0, 0.15);
         applyPlayerReading(intent, { move: [0, 0], look: [0, 0], jump: false, sprint: false, crouch: false }, 0, 0.15);

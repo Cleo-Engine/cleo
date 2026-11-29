@@ -29,11 +29,11 @@ export { setDevice } from "./graphics/rhi/deviceHandle";
 export { WebGL2Device } from "./graphics/rhi/webgl2/webgl2Device";
 export { LodGroupNode } from "./core/scene/nodes/lodGroupNode";
 export { CameraRigNode } from "./core/scene/nodes/cameraRigNode";
-// The control node family. A ControllerNode possesses a CharacterNode and writes its intent; the
+// The control node family. A ControllerNode controls a CharacterNode and writes its intent; the
 // character turns intent into motion and never learns where it came from.
 export { CharacterNode } from "./core/scene/nodes/characterNode";
 export { ControllerNode, CONTROL_SOURCES, AIM_SOURCES, BRAIN_KINDS } from "./core/scene/nodes/controllerNode";
-export type { Pawn, Possessable } from "./core/scene/nodes/controllerNode";
+export type { AnyCharacter, Controllable } from "./core/scene/nodes/controllerNode";
 export { isVehicle } from "./core/scene/nodes/nodeType";
 export type { BrainKind } from "./core/scene/nodes/controllerNode";
 export type { ControlSource, AimSource, BlackboardValue } from "./core/scene/nodes/controllerNode";
@@ -41,6 +41,18 @@ export type { FollowSpace, AimMode } from "./core/scene/nodes/cameraRigNode";
 export { ColliderNode, ALL_LAYERS } from "./core/scene/nodes/colliderNode";
 export type { ColliderShape } from "./core/scene/nodes/colliderNode";
 export { TriggerNode } from "./core/scene/nodes/triggerNode";
+// Where the player starts: a copy of a template a player drives, made when the scene starts.
+export { PlayerSpawnNode, spawnScenePlayers } from "./core/scene/nodes/playerSpawnNode";
+export { playerControlIn, isPlayerTemplate, playerTemplateProblem } from "./core/scene/playerTemplate";
+export type { PlayerControl, ControllableType } from "./core/scene/playerTemplate";
+export { readControlledId, upgradeControlJson } from "./core/scene/nodes/controlLegacy";
+export {
+    templateFootprint, spawnClearance, placeFootprint, placeColliderShapes, colliderObstacle, solidHits, solidUnderGround, SPAWN_SKIN,
+} from "./physics/spawnClearance";
+export type {
+    SpawnFootprint, SpawnPart, SpawnWorld, SpawnObstacle, SpawnHeightfield, SpawnPose, SpawnClearance, SolidShape, ObstacleShape,
+} from "./physics/spawnClearance";
+export { spawnWorldOf, spawnWorldSignature } from "./core/scene/spawnWorld";
 /** @deprecated A 2D trigger is a {@link TriggerNode} in a 2D scene; Area 2D nodes load as Trigger nodes. */
 export { TriggerNode as Area2DNode } from "./core/scene/nodes/triggerNode";
 export { migrateLegacyPhysicsJson, migrateLegacyPhysicsTree, hasLegacyPhysics, isLegacyWrapper, legacyColliderId, legacyTriggerId } from "./core/scene/nodes/physicsLegacy";

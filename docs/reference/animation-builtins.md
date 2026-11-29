@@ -96,12 +96,12 @@ Selected with `{ kind: 'sense' }`.
 | `timeSinceSeen` | `0` while visible, `Infinity` if never seen. |
 | `lastKnownDistance` | Distance to where the target was last seen. |
 | `neighborCount` | Agents inside the flock radius. |
-| `wallAhead` | A wall just ahead, the way the pawn faces (not a slope it could walk up). |
-| `ledgeAhead` | The ground ends just ahead: a drop the pawn would walk off. One-way platforms count as ground. |
-| `targetInFront` | The target is in front of the pawn rather than behind it. |
+| `wallAhead` | A wall just ahead, the way the character faces (not a slope it could walk up). |
+| `ledgeAhead` | The ground ends just ahead: a drop the character would walk off. One-way platforms count as ground. |
+| `targetInFront` | The target is in front of the character rather than behind it. |
 | `targetSpeed` | How fast the target moves along the ground, m/s (a vehicle's speed when it sits in one). |
-| `targetApproachSpeed` | How fast the target comes at the pawn, m/s; negative going away. |
-| `targetLateralSpeed` | How fast the target crosses the line to it, m/s; positive to the pawn's left as it faces the target. |
+| `targetApproachSpeed` | How fast the target comes at the character, m/s; negative going away. |
+| `targetLateralSpeed` | How fast the target crosses the line to it, m/s; positive to the character's left as it faces the target. |
 | `targetInVehicle` | The target sits in a vehicle (its Collider out of the world, carried by something with a body): it is read by the vehicle's motion, and seen through it. |
 
 In a **2D** scene (a controller driving a Character Body 2D) the same senses are measured side-on, in the

@@ -72,7 +72,7 @@ The two consequences worth internalising:
 - **`onAction` fires just before this frame's `onUpdate`**, and only on nodes that actually override
   it.
 - **`onThink` runs in the control pass, before any `onUpdate`** — including its own node's. It runs
-  *last* within that pass, after possession, aim and perception are resolved, so it patches an
+  *last* within that pass, after control, aim and perception are resolved, so it patches an
   already-complete intent rather than competing with one.
 
 A node added while the scene is already running has `onStart` fired immediately on `addChild`, so a

@@ -12,6 +12,7 @@ import type {
 } from "../../../physics2d/locomotion2d";
 import type { Body2DSim } from "../../../physics2d/body2d";
 import type { ControllerNode } from "./controllerNode";
+import { readDriveWithoutController } from "./controlLegacy";
 import { Node } from "./node";
 
 /**
@@ -20,9 +21,9 @@ import { Node } from "./node";
  * sliding along walls, landing on floors and one-way platforms, walking up and down slopes and steps.
  *
  * It walks (or flies), runs while sprinting, and jumps, with coyote time and a jump buffer, because a
- * driver told it to: a {@link ControllerNode} possesses it and writes a {@link ControlIntent} -- from the
+ * driver told it to: a {@link ControllerNode} controls it and writes a {@link ControlIntent} -- from the
  * player's input actions, or from an AI brain -- and a script may patch that intent from `onUpdate` with
- * {@link drive}, exactly as on a 3D Character. Unpossessed and undriven it is INERT: it falls, and keeps
+ * {@link drive}, exactly as on a 3D Character. Uncontrolled and undriven it is INERT: it falls, and keeps
  * whatever velocity a script gives it.
  *
  * A game's own moves -- a dash, a double jump, a wall jump, a jump cut, a knock-back -- are the game's,
@@ -66,7 +67,7 @@ export class CharacterBody2DNode extends Node {
     /** One-way platforms hold it up. Off, it passes through them both ways, as a flier does. */
     public oneWayPlatforms: boolean = true;
     /** Run the locomotion every frame even with no controller and no script driving it. */
-    public driveWhenUnpossessed: boolean = false;
+    public driveWithoutController: boolean = false;
 
     /** True from take-off until the feet are back down. A plain field, so an animation can bind to it. */
     public isJumping: boolean = false;
@@ -119,15 +120,15 @@ export class CharacterBody2DNode extends Node {
 
     /** @internal Whether the 2D step should act on the intent this frame, clearing the mark. */
     public _takeDriven(): boolean {
-        const driven = this._driven || this.driveWhenUnpossessed;
+        const driven = this._driven || this.driveWithoutController;
         this._driven = false;
         return driven;
     }
 
-    /** The controller possessing this body, or null. Set by `ControllerNode.possess`. */
+    /** The controller controlling this body, or null. Set by `ControllerNode.control`. */
     public get controller(): ControllerNode | null { return this._controller; }
     /**
-     * Possess with `controller.possess(body)`; assigning a controller here does that, and null releases.
+     * Control with `controller.control(body)`; assigning a controller here does that, and null releases.
      * The strings 'platformer' and 'none' named the built-in controller, which moved to the game's scripts:
      * they are accepted and ignored, so an old script still runs.
      */
@@ -140,7 +141,7 @@ export class CharacterBody2DNode extends Node {
             }
             return;
         }
-        if (value) (value as any).possess?.(this);
+        if (value) (value as any).control?.(this);
         else this._controller?.release();
     }
     public get isControlled(): boolean { return this._controller !== null; }
@@ -231,7 +232,7 @@ export class CharacterBody2DNode extends Node {
                 ...(this.gravityScale !== 1 ? { gravityScale: this.gravityScale } : {}),
                 stepHeight: this.stepHeight, flipSprites: this.flipSprites,
                 ...(this.oneWayPlatforms ? {} : { oneWayPlatforms: false }),
-                ...(this.driveWhenUnpossessed ? { driveWhenUnpossessed: true } : {}),
+                ...(this.driveWithoutController ? { driveWithoutController: true } : {}),
             },
         };
     }
@@ -260,7 +261,7 @@ export class CharacterBody2DNode extends Node {
         node.stepHeight = Math.max(0, num(d.stepHeight, 0.5));
         node.flipSprites = d.flipSprites !== false;
         node.oneWayPlatforms = d.oneWayPlatforms !== false;
-        node.driveWhenUnpossessed = d.driveWhenUnpossessed === true;
+        node.driveWithoutController = readDriveWithoutController(d) === true;
         Node.finishParse(node, parent, json);
     }
 }

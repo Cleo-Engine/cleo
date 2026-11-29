@@ -242,8 +242,19 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       break
     }
     case 'template': {
+      // A template is named after its root node (its tab saves it under the root's name), so the root is renamed
+      // with it, and a variant's root-name patch too; renaming the record alone came back on the next tab save.
       const a = deps.templates.find(t => t.id === id)
-      if (a) deps.updateTemplate(id, { ...a, name: stem })
+      if (!a) break
+      const variant = a.variant
+      const root = variant?.diff.nodes['']
+      deps.updateTemplate(id, {
+        ...a, name: stem,
+        nodeJson: a.nodeJson && typeof a.nodeJson === 'object' ? { ...a.nodeJson, name: stem } : a.nodeJson,
+        ...(variant && root?.merge && 'name' in root.merge
+          ? { variant: { ...variant, diff: { ...variant.diff, nodes: { ...variant.diff.nodes, '': { ...root, merge: { ...root.merge, name: stem } } } } } }
+          : {}),
+      })
       break
     }
     case 'model': {

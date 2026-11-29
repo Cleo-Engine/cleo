@@ -25,7 +25,7 @@ function world() {
     scene.addNode(guard);
     scene.addNode(quarry);
     scene.addNode(brain);
-    brain.possess(guard);
+    brain.control(guard);
     brain.controlSource = 'ai';
     brain.autoAcquire = false;
     brain.setBlackboard('target', quarry.id);

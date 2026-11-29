@@ -41,7 +41,7 @@ beforeAll(async () => {
     runtime = await HostRuntime.open({ bin });
     session = new HostSession({ contentHash: 'sandbox', tickRate: 30 });
     remote = new RemoteControl(session, {
-        possess: (peer) => {
+        control: (peer) => {
             const root = runtime.scene.instantiate('Player', { position: [30 + peer.id * 4, 0.05, -30] })!;
             characters.set(peer.id, root);
             return subtree(root).find((n) => n.nodeType === 'controller') as ControllerNode;
@@ -49,7 +49,7 @@ beforeAll(async () => {
     });
     sync = new SyncHost(session, () => runtime.scene, {
         sceneKey: () => runtime.sceneName,
-        focusOf: (id) => remote.controllerOf(id)?.possessed?.worldPosition ?? null,
+        focusOf: (id) => remote.controllerOf(id)?.controlled?.worldPosition ?? null,
     });
     runtime.onBeforeTick = (t) => remote.beforeTick(t);
     runtime.onTick = (t) => sync.tick(t);
@@ -101,9 +101,9 @@ describe('NetSync over real sockets', () => {
             }
         }, 16);
         try {
-            // Possessed, landed, followed: each peer has its character and sees it where the host has it.
-            await until('both peers to possess and follow their characters',
-                () => peers.every((p) => p.commands.pawnId !== '' && offset(p) < 0.05), 15_000);
+            // Controlled, landed, followed: each peer has its character and sees it where the host has it.
+            await until('both peers to control and follow their characters',
+                () => peers.every((p) => p.commands.controlledId !== '' && offset(p) < 0.05), 15_000);
             const before = runtime.stats();
             const start = peers.map((p) => vec3.clone(characters.get(p.session.peerId)!.position as vec3));
             driving = true;

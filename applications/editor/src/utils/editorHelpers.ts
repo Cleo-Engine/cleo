@@ -36,6 +36,7 @@ import {
   TriggerNode,
   WheelNode,
   VehicleNode,
+  PlayerSpawnNode,
 } from 'cleo';
 import type { FoliageCollision } from 'cleo';
 import type { NavObstacle, TriangleSoup } from 'cleo';
@@ -52,6 +53,7 @@ import { selectedCollisionShape, type CollisionChannel } from '../features/gizmo
 import { ensureLiveTriggerOverlay, dropLiveTriggerOverlay, LIVE_TRIGGERS, type LiveTriggerSource } from './liveTriggerOverlay';
 import { ensureWindFieldOverlay, dropWindFieldOverlay, windOverlayWanted, WIND_FIELD_OVERLAY } from './windFieldOverlay';
 import { inHullSources, type HullSourceEntry } from './hullSources';
+import { dropPlayerSpawnMarkerNode, ensurePlayerSpawnMarker, playerSpawnMarkerOwner, type MarkerTemplateOf } from './playerSpawnMarker';
 
 /**
  * Editor-only visual helpers (light/probe icons, camera frustum gizmos, physics debug wireframes),
@@ -1604,6 +1606,8 @@ export function reconcileEditorHelpers(
      * what Play and Simulate want, where most triggers are made by scripts and switched many times a second.
      */
     liveTriggers?: boolean;
+    /** A template by id, from the editor's library: what a Player Spawn's marker sizes and tests itself by. */
+    playerTemplate?: MarkerTemplateOf;
   } = {},
 ) {
   // With no settings supplied (or a category missing): everything on in the editor, off at runtime.
@@ -1624,6 +1628,9 @@ export function reconcileEditorHelpers(
   migrateConvexShapes(triggers3D);
   // The camera the editor views through must not draw its own frustum; it would stick to the viewport.
   const viewCamera = scene.activeCamera;
+  // A Player Spawn's arrow and disc: while the scene is edited only (Play makes the player; Simulate's scene
+  // runs its spawn rules), with the icons.
+  const spawnMarkers = show('icons') && channel === 'editor' && scene.spawnRulesEnabled === false;
 
   // 1-3 + spawn markers. Type-driven child icons/gizmos, added or removed to match the toggle.
   for (const node of nodes) {
@@ -1696,6 +1703,8 @@ export function reconcileEditorHelpers(
       const shouldHave = icons && node !== viewCamera;
       if (shouldHave && !existing) ensureCamera2DFrame(node);
       else if (!shouldHave && existing) node.removeChild(existing);
+    } else if (node instanceof PlayerSpawnNode) {
+      if (spawnMarkers && !node.markForRemoval) ensurePlayerSpawnMarker(scene, node, options.playerTemplate);
     } else if (node instanceof CameraNode) {
       // Reconcile both ways so a hijacked/active camera's stale gizmo is cleaned up too.
       const existing = node.getChildByName(CAMERA_GIZMO)[0];
@@ -1808,7 +1817,11 @@ export function reconcileEditorHelpers(
 
   for (const node of nodes) {
     const drop = () => { scene.removeNode(node); cache.delete(node.name); };
-    if (node.name.startsWith(BODY_PREFIX)) {
+    const spawnId = playerSpawnMarkerOwner(node);
+    if (spawnId !== null) {
+      const owner = scene.getNodeById(spawnId);
+      if (!spawnMarkers || !(owner instanceof PlayerSpawnNode) || owner.markForRemoval) dropPlayerSpawnMarkerNode(scene, node);
+    } else if (node.name.startsWith(BODY_PREFIX)) {
       const id = node.name.slice(BODY_PREFIX.length);
       const owner = scene.getNodeById(id);
       if (!show('colliders') || !(owner instanceof ColliderNode) || owner.markForRemoval) drop();

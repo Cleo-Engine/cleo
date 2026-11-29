@@ -12,6 +12,7 @@ const controlPipe = require('./controlPipe');
 const movieFiles = require('./movieFiles');
 const playWindow = require('./playWindow');
 const devHostProcess = require('./devHostProcess');
+const agentCompanion = require('./agentCompanion');
 const debugPort = require('./debugPort');
 const windowControls = require('./windowControls');
 const desktopUpdater = require('./desktopUpdater');
@@ -694,6 +695,12 @@ debugPort.registerIpc({ ipcMain, play, product: `Cleo/${app.getVersion()}` });
 // Play › Multiplayer's local NetSync host, started by the editor instead of in a terminal; see devHostProcess.js.
 
 devHostProcess.registerIpc({ ipcMain, app, BrowserWindow, utilityProcess });
+
+// --- Agent host IPC ----------------------------------------------------------------------------
+//
+// The MCP server addon's agent host, which for an installed editor is the Cleo Companion; see agentCompanion.js.
+
+agentCompanion.registerIpc({ ipcMain });
 
 // --- Updater IPC -------------------------------------------------------------------------------
 //

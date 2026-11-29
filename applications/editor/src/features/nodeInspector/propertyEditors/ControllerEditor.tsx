@@ -9,10 +9,10 @@ import { ControllerIcon } from '../sectionIcons'
 import { DeclaredSection, useNodeTick } from '../../properties/DeclaredSections'
 
 // The Controller inspector: its declared properties (src/properties/gameplay.ts), documented on the AI agents
-// page. Possessing the selected node in one click, the presets, the notes and the brain slot are the card's own.
+// page. Controlling the selected node in one click, the presets, the notes and the brain slot are the card's own.
 
-/** A controller possesses a CHARACTER (3D), a CHARACTER BODY 2D or a VEHICLE, and never itself. */
-const possessable = (node: Node | null | undefined): node is Node =>
+/** A controller controls a CHARACTER (3D), a CHARACTER BODY 2D or a VEHICLE, and never itself. */
+const controllable = (node: Node | null | undefined): node is Node =>
   node instanceof CharacterNode || node instanceof CharacterBody2DNode || isVehicle(node)
 
 export default function ControllerEditor(props: { node: ControllerNode }) {
@@ -26,9 +26,9 @@ export default function ControllerEditor(props: { node: ControllerNode }) {
     bump()
   }
 
-  // "Possess selected" is the fast path: pick the character in the tree, then one click here.
+  // "Control selected" is the fast path: pick the character in the tree, then one click here.
   const selected = selectedNode ? editorScene.getNodeById(selectedNode) : null
-  const canPossessSelected = possessable(selected) && selected.id !== node.possessedId
+  const canControlSelected = controllable(selected) && selected.id !== node.controlledId
 
   // Replaces the whole tuning (through the same clamp), leaving eye height and auto-acquire alone.
   const perceptionPreset = (p: PerceptionPreset) => {
@@ -49,16 +49,16 @@ export default function ControllerEditor(props: { node: ControllerNode }) {
     <DocScope page='editor/ai-agents'>
     <Collapsable title='Controller' doc='editor/ai-agents#the-controller-inspector' icon={<ControllerIcon />} persistKey='controller'>
       <div className='w-full p-2'>
-        {section('Possession', { children: <>
-          {canPossessSelected && (
+        {section('Control', { children: <>
+          {canControlSelected && (
             <Button size='sm' variant='ghost' className='mt-1'
-              onClick={() => { node.possessedId = selected!.id; changed() }}>
-              Possess “{selected!.name}”
+              onClick={() => { node.controlledId = selected!.id; changed() }}>
+              Control “{selected!.name}”
             </Button>
           )}
-          {!node.possessedId && (
+          {!node.controlledId && (
             <p className='text-ui-sm text-muted mt-1'>
-              This controller drives nothing until it possesses a Character or a Vehicle.
+              This controller drives nothing until it controls a Character or a Vehicle.
             </p>
           )}
         </> })}
@@ -68,7 +68,7 @@ export default function ControllerEditor(props: { node: ControllerNode }) {
         {section('Goal', { children: node.goal === 'script' && (
           <p className='text-ui-sm text-muted mb-2'>
             This controller writes no intent. Add a script with an <code>onThink(delta)</code> handler
-            and drive the pawn through <code>this.possessed.drive()</code> — possession, the aim basis
+            and drive the controlled character through <code>this.controlled.drive()</code> — control, the aim basis
             and obstacle avoidance still work.
           </p>
         ) })}

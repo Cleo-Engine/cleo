@@ -1,6 +1,6 @@
 import { evaluateKeyedNumber, evaluateKeyedStep, evaluateKeyedVector, FOLIAGE_CHANNELS } from 'cleo'
 import type {
-  AnimationSection, AudioSection, CameraCutSection, EventKey, FoliageChannel, FoliageSection, PathSection, PossessSection,
+  AnimationSection, AudioSection, CameraCutSection, EventKey, FoliageChannel, FoliageSection, PathSection, ControlSection,
   PresetSection, PropertySection, ScriptSection, SectionBase, SequenceCurve, SequenceData, SequenceKey, SequenceSlot,
   SequenceTrack, SpawnSection,
 } from 'cleo'
@@ -18,7 +18,7 @@ export const MIN_SECTION = 1 / 30
 export interface SectionRef { trackId: string; sectionId: string }
 
 type AnySection = SectionBase & Partial<PathSection & PropertySection & CameraCutSection & PresetSection & FoliageSection
-  & ScriptSection & AnimationSection & AudioSection & SpawnSection & PossessSection>
+  & ScriptSection & AnimationSection & AudioSection & SpawnSection & ControlSection>
 
 /**
  * Which of a section's curves a key edit is on: a property's value curve, one of a Foliage section's channels, or
@@ -189,7 +189,7 @@ export function patchSection(seq: SequenceData, ref: SectionRef, patch: Partial<
  * two halves keep the same spline, each with its share of the progress (re-based), so the camera does not move.
  * An Animation section's right half starts its clip where the cut is (clipStart + (t - start) * speed), an Audio
  * section's its sample (offset + (t - start)), with the volume curve split like any other; script, spawn and
- * possess sections split plainly, and a script section's hold stays on the right half (it holds at the end).
+ * control sections split plainly, and a script section's hold stays on the right half (it holds at the end).
  * Returns the sequence and the new right-hand section's ref, or null when `t` is not inside the section.
  */
 export function splitSection(seq: SequenceData, ref: SectionRef, t: number): { seq: SequenceData; right: SectionRef } | null {
@@ -258,7 +258,7 @@ export function deleteSection(seq: SequenceData, ref: SectionRef): SequenceData 
 /**
  * A new section on a track, shaped for its type, from `start` for `length` seconds. Returns its ref, or null when
  * the track takes no sections or the section would not survive the parse (a preset blend with no preset, an
- * animation with no clip, a spawn with no template, a possession with no pawn): pass those in `init`.
+ * animation with no clip, a spawn with no template, a control with no character): pass those in `init`.
  */
 export function addSection(seq: SequenceData, trackId: string, start: number, length: number,
                            init: Partial<AnySection> = {}): { seq: SequenceData; ref: SectionRef } | null {
@@ -291,13 +291,13 @@ function shapeSection(seq: SequenceData, t: SequenceTrack, base: SectionBase, in
     // Audio: the sample from its start, at the node's own volume (eased by the section).
     case 'audio': s = { ...base, ...init }; break
     case 'spawn': s = { ...base, template: '', ...init }; break
-    // Possess: another slot than the controller's own.
-    case 'possess': s = { ...base, pawn: seq.slots.find(sl => sl.id !== t.slot)?.id ?? '', ...init }; break
+    // Control: another slot than the controller's own.
+    case 'control': s = { ...base, controlled: seq.slots.find(sl => sl.id !== t.slot)?.id ?? '', ...init }; break
     case 'property': s = { ...base, curve: { keys: [{ t: 0, v: defaultValue(t.valueType) }] }, ...init }; break
     default: return null
   }
   const required = t.type === 'preset' ? s.preset : t.type === 'script' ? s.method : t.type === 'animation' ? s.clip
-    : t.type === 'spawn' ? s.template : t.type === 'possess' ? s.pawn : 'ok'
+    : t.type === 'spawn' ? s.template : t.type === 'control' ? s.controlled : 'ok'
   return typeof required === 'string' && required.trim() ? s : null
 }
 
@@ -426,7 +426,7 @@ export function deleteEventKey(seq: SequenceData, trackId: string, index: number
 // ---- tracks and slots ---------------------------------------------------------------------------------
 
 /** Track types that drive one slot's node and are nothing without it. */
-const SLOT_TRACKS: ReadonlySet<SequenceTrack['type']> = new Set(['path', 'preset', 'foliage', 'animation', 'audio', 'possess'])
+const SLOT_TRACKS: ReadonlySet<SequenceTrack['type']> = new Set(['path', 'preset', 'foliage', 'animation', 'audio', 'control'])
 
 /**
  * Add a track, shaped as the parse keeps it: its sections (or keys) present, empty optional fields dropped (a
@@ -486,7 +486,7 @@ export function patchSlot(seq: SequenceData, slotId: string, patch: Partial<Sequ
 }
 
 /**
- * Remove a slot and every track that drives it. Cut sections naming it go too, and possessions of it; a spawn
+ * Remove a slot and every track that drives it. Cut sections naming it go too, and control sections of it; a spawn
  * that was parented to it or filled it spawns at the scene root, filling nothing.
  */
 export function deleteSlot(seq: SequenceData, slotId: string): SequenceData {
@@ -496,7 +496,7 @@ export function deleteSlot(seq: SequenceData, slotId: string): SequenceData {
     for (const t of d.tracks) {
       if (t.type === 'cameraCut') t.sections = t.sections.filter(s => s.slot !== slotId)
       if (t.type === 'event') t.keys = t.keys.filter(k => k.slot !== slotId)
-      if (t.type === 'possess') t.sections = t.sections.filter(s => s.pawn !== slotId)
+      if (t.type === 'control') t.sections = t.sections.filter(s => s.controlled !== slotId)
       if (t.type === 'spawn') for (const s of t.sections) { if (s.parent === slotId) delete s.parent; if (s.bindAs === slotId) delete s.bindAs }
     }
   })

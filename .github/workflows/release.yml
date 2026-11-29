@@ -4,13 +4,16 @@
 #                             │                └► installers [ubuntu, windows] ─► publish-latest
 #                             ├► build-creator ─► deploy-creator  (Firebase site cleo-creator: creator.cleoengine.com)
 #                             ├► examples                         (the rolling `examples` release)
-#                             └► worker                           (the Cloudflare Worker the web gallery reads through)
+#                             ├► companion [ubuntu, windows] ─► companion-publish   (the rolling `companion` release)
+#                             └► worker                           (the Cloudflare Worker the web editor reads through)
 #
 # WHAT SHIPS. tools/ci/affected.mjs reads the pull request's own changes (merge-base..head) and names the areas they
 # touched; the engine is the dependency of everything, so an engine change ships every app and every example. An
 # editor change builds the editor once (web and desktop), deploys it, and packages the Windows and Linux installers
 # from that same build. A Creator change builds and deploys the Creator's own site. An examples change re-zips the
-# examples it touched into the `examples` release, which the editor's gallery downloads from (web and desktop).
+# examples it touched into the `examples` release, which the editor's gallery downloads from (web and desktop). A
+# Cleo Companion change (the tray app, or the agent host it ships) packages its Windows and Linux installers onto
+# the rolling `companion` release, which the editors offer as a download and installed companions update from.
 #
 # EVERY MERGE THAT SHIPS SOMETHING IS A RELEASE: a version, a CHANGELOG.md entry, a tag and a GitHub Release with the
 # PR's notes. Only a release that carries installers is marked latest, which is what every desktop editor's updater
@@ -77,6 +80,7 @@ jobs:
       creator: ${{ steps.affected.outputs.creator }}
       examples: ${{ steps.affected.outputs.examples }}
       example_slugs: ${{ steps.affected.outputs.example_slugs }}
+      companion: ${{ steps.affected.outputs.companion }}
       worker: ${{ steps.affected.outputs.worker }}
     steps:
       # Full history: the merge base of the pull request's base and head has to be in the clone.
@@ -154,6 +158,7 @@ jobs:
       editor: ${{ needs.gate.outputs.editor == 'true' }}
       creator: ${{ needs.gate.outputs.creator == 'true' }}
       examples: ${{ needs.gate.outputs.examples == 'true' }}
+      companion: ${{ needs.gate.outputs.companion == 'true' }}
 
   # The version, the changelog, the tag and the GitHub Release (notes only: the jobs below attach what they build).
   release:
@@ -214,7 +219,7 @@ jobs:
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           # Explicit paths rather than `-a`: on a first release CHANGELOG.md is untracked, and `-a` skips it.
-          git add package.json package-lock.json src/version.ts CHANGELOG.md applications/package.json applications/package-lock.json applications/app-kit/package.json applications/creator/package.json applications/editor/package.json applications/app-kit/desktop/package.json applications/app-kit/desktop/package-lock.json
+          git add package.json package-lock.json src/version.ts CHANGELOG.md applications/package.json applications/package-lock.json applications/app-kit/package.json applications/creator/package.json applications/editor/package.json applications/app-kit/desktop/package.json applications/app-kit/desktop/package-lock.json applications/companion/package.json applications/companion/package-lock.json
           git commit -m 'chore(release): v${{ steps.bump.outputs.version }}'
           git tag 'v${{ steps.bump.outputs.version }}'
 
@@ -527,8 +532,85 @@ jobs:
           if [ "$SLUGS" = all ]; then set -- --all; else set -- $SLUGS; fi
           npm run examples:release -- --publish "$@"
 
-  # The Cloudflare Worker the web editor downloads examples through (GitHub's release downloads send no CORS
-  # headers, so a page cannot read them). Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+  # The Cleo Companion's installers (applications/companion: the tray app that runs the agent host for the web and
+  # desktop editors), one per platform, built at the tag. Each platform's runner stages the agent host for itself
+  # (tools/companion/stage.mjs: node-pty is native, compiled on Linux, a prebuild on Windows) with the web editor's
+  # origin baked in (CLEO_EDITOR_ORIGIN: the site whose page may ask the companion to connect). ubuntu-22.04, not
+  # latest: the older glibc keeps the compiled node-pty loadable on older distributions. Nothing is signed, as for
+  # the editor's installers. They go up as artifacts; companion-publish puts them on the release.
+  companion:
+    name: Companion installer (${{ matrix.os }})
+    needs: [gate, release]
+    if: needs.gate.outputs.companion == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # One platform failing should not withhold the other: the release keeps the failed one's last installer.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Stage the agent host
+        env:
+          CLEO_EDITOR_ORIGIN: ${{ vars.CLEO_EDITOR_ORIGIN }}
+        run: node tools/companion/stage.mjs
+
+      # `--publish never`: the package.json `publish` block only makes electron-builder write latest*.yml and
+      # app-update.yml (the companion's update feed); companion-publish uploads.
+      - name: Build installer
+        working-directory: applications/companion
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npm ci && npx electron-builder --publish never
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: companion-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            applications/companion/dist/Cleo-Companion-*
+            applications/companion/dist/latest*.yml
+
+  # The installers onto the rolling `companion` release (never the latest, so no desktop editor's updater reads it),
+  # with the index the web editor reads through the Worker: tools/companion/release.mjs checks each update feed names
+  # this version and its installer, and keeps the last installer of a platform whose build failed. `always()` so one
+  # platform failing does not hold the other back.
+  companion-publish:
+    name: Publish the Cleo Companion
+    needs: [gate, release, companion]
+    if: always() && needs.release.result == 'success' && needs.gate.outputs.companion == 'true' && needs.companion.result != 'skipped' && needs.companion.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: companion-*
+          path: build/companion-built
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run companion:release -- --from build/companion-built --publish
+
+  # The Cloudflare Worker the web editor downloads examples and finds the Cleo Companion through (GitHub's release
+  # downloads send no CORS headers, so a page cannot read them). Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
   worker:
     name: Deploy the examples Worker
     needs: [gate, release]

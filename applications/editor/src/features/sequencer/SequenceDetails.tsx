@@ -3,7 +3,7 @@ import { mat4, vec3 } from 'gl-matrix'
 import { CleoEngine, Game, compilePropertyPath, sequencePresetsFor, FOLIAGE_CHANNELS } from 'cleo'
 import type { SequenceNode } from 'cleo'
 import type {
-  AnimationSection, AudioSection, FoliageChannel, FoliageSection, FoliageTrack, PathLook, PathSection, PossessSection,
+  AnimationSection, AudioSection, FoliageChannel, FoliageSection, FoliageTrack, PathLook, PathSection, ControlSection,
   PresetSection, Scene, ScriptSection, SequenceCurve, SequenceData, SequenceKey, SequenceTrack, SpawnSection,
 } from 'cleo'
 import { Button, ComboSelect, NumberInput, PropertyRow, PropertyTable, Select, TextInput, Toggle, VectorInput, cn } from '@cleo/app-kit/ui'
@@ -11,7 +11,7 @@ import NodeRefInput from '../nodeInspector/NodeRefInput'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import * as E from './sequenceEdits'
-import { animatorNodeOf, clipNamesOf, newSectionInit, pawnSlotsFor } from './slotTargets'
+import { animatorNodeOf, clipNamesOf, newSectionInit, controlledSlotsFor } from './slotTargets'
 import type { SequencePreview } from './useSequencePreview'
 import { namePathOf } from './SequenceEditorContext'
 
@@ -109,7 +109,7 @@ function viewportPointIn(scene: Scene, parent: { worldTransform: mat4 } | null):
 const SECTION_TITLES: Record<SequenceTrack['type'], string> = {
   path: 'Path section', cameraCut: 'Shot', property: 'Property section', event: 'Event', preset: 'Preset blend',
   foliage: 'Foliage section', script: 'Script section', animation: 'Animation section', audio: 'Audio section',
-  spawn: 'Spawn', possess: 'Possession',
+  spawn: 'Spawn', control: 'Control',
 }
 
 /** What "keep" and "restore" do once the timeline leaves a section of each type, and which it does unset. */
@@ -120,7 +120,7 @@ const FINISH: Partial<Record<SequenceTrack['type'], FinishLabels>> = {
   animation: { unset: 'Fade the clip out (default)', keep: 'Let the clip play out', restore: 'Fade the clip out' },
   audio: { unset: 'Stop the sound (default)', keep: 'Let the sound play on', restore: 'Stop the sound' },
   spawn: { unset: 'Remove it (default)', keep: 'Leave it in the scene', restore: 'Remove it' },
-  possess: { unset: 'Hand the pawn back (default)', keep: 'Keep the pawn', restore: 'Hand the pawn back' },
+  control: { unset: 'Hand the character back (default)', keep: 'Keep the character', restore: 'Hand the character back' },
 }
 
 /** A method name a script can declare. */
@@ -364,7 +364,7 @@ export default function SequenceDetails({ node, seq, sel, setSel, commit, live, 
               </PropertyRow>
             </>
           })()}
-          {(track.type === 'audio' || track.type === 'possess') && (
+          {(track.type === 'audio' || track.type === 'control') && (
             <PropertyRow label={track.type === 'audio' ? 'Sound' : 'Controller'} divider={false}>
               <span className='text-ui-xs text-dim'>{node.resolveSlot(track.slot)?.name ?? 'The slot is unbound'}</span>
             </PropertyRow>
@@ -500,16 +500,16 @@ export default function SequenceDetails({ node, seq, sel, setSel, commit, live, 
       {track.type === 'spawn' && <SpawnFields node={node} seq={seq} sref={ref} s={s as SpawnSection} scene={scene}
         templates={templateNames} settle={settle} commit={commit} />}
 
-      {track.type === 'possess' && (() => {
-        const ps = s as PossessSection
-        const pawns = pawnSlotsFor(node, seq, track.slot)
+      {track.type === 'control' && (() => {
+        const ps = s as ControlSection
+        const controlledSlots = controlledSlotsFor(node, seq, track.slot)
         return (
           <PropertyTable columns={['40%', '60%']} className='mt-2'>
-            <PropertyRow label='Pawn' divider={false}>
-              <Select value={ps.pawn} title='The slot whose character the controller takes over'
-                onChange={e => void commit('Pawn', E.patchSection(seq, ref, { pawn: e.target.value }))}>
-                {!pawns.some(p => p.id === ps.pawn) && <option value={ps.pawn}>{ps.pawn} (missing)</option>}
-                {pawns.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <PropertyRow label='Controlled' divider={false}>
+              <Select value={ps.controlled} title='The slot whose character the controller takes over'
+                onChange={e => void commit('Controlled', E.patchSection(seq, ref, { controlled: e.target.value }))}>
+                {!controlledSlots.some(p => p.id === ps.controlled) && <option value={ps.controlled}>{ps.controlled} (missing)</option>}
+                {controlledSlots.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
             </PropertyRow>
           </PropertyTable>

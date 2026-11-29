@@ -86,14 +86,15 @@ not placeable.
 
 ### Gameplay
 
-The nodes a game's logic hangs on: empty holders, and the pawn, driver and navigation mesh that AI and
-player characters are built from. Colliders and triggers are in [Simulation](#simulation).
+The nodes a game's logic hangs on: empty holders, the character, driver and navigation mesh that AI and
+player characters are built from, and where the player starts. Colliders and triggers are in [Simulation](#simulation).
 
 | Entry | What you get |
 |---|---|
 | **Empty** | A bare node: a transform, children, somewhere to hang a script. |
-| **Character** | A pawn, standing in a [Collider](physics.md#character-setup) that holds its capsule (mass 1, no friction, no tipping). The Character is what gets selected. *(unreleased)* |
-| **Controller** | A driver that possesses a character. *(unreleased)* |
+| **Character** | The body a controller drives, standing in a [Collider](physics.md#character-setup) that holds its capsule (mass 1, no friction, no tipping). The Character is what gets selected. *(unreleased)* |
+| **Controller** | A driver that controls a character. *(unreleased)* |
+| **Player Spawn** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Player Spawn](node-inspector.md#player-spawn). *(unreleased)* |
 | **Nav Mesh** | A navmesh node with a default `20 × 10 × 20` bake box. *(unreleased)* |
 | **Sequence** | Plays a cinematic: a `.sequence` asset's camera paths, cuts, property animation and script calls, edited in [Sequencer mode](sequencer.md). *(unreleased)* |
 
@@ -351,7 +352,7 @@ it again. A variant inherits what its base exposes, and can expose more.
 
 Placed instances are rebuilt when the template changes, with fresh node ids and internal references
 remapped so each copy points at its own parts. This is why anything that references a node inside a
-template — a controller's possession, a camera rig's follow target — should live **inside** the
+template — a controller's control, a camera rig's follow target — should live **inside** the
 template too. A reference from outside keeps pointing at the id the original had.
 
 ### Adding a node to a template

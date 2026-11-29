@@ -29,7 +29,7 @@ describe('declared rows in the keyable list', () => {
     it('leaves out the rows read through a getter of their own, and the read-only ones', () => {
         const controller = new ControllerNode('ai');
         const paths = keyableProperties(controller).map(p => p.path);
-        expect(paths).not.toContain('possessedId');
+        expect(paths).not.toContain('controlledId');
         expect(paths).not.toContain('worldPosition');
     });
 });

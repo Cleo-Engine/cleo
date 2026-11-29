@@ -1,11 +1,15 @@
 import { agentBridge } from './bridgeClient'
 
 // The agent host (applications/mcp/src/host.mjs): the Cleo MCP server the editor's agent link connects to, which
-// also hosts the Claude panel's terminal. The dev server starts it (POST /__cleo/agent-host/start,
-// app-kit/vite.preset.ts). While the MCP server addon is on (./addon.tsx), its AgentBridgeHost keeps the host
-// running and the link up, panel or not, and brings the host back when it idles out or is replaced. Opening the
-// Claude panel asks for it too. A link to something that cannot host Claude Code (an older host, a standalone MCP
-// server) goes through the same start, which replaces it.
+// also hosts the Claude panel's terminal. Who starts it depends on the build (bridgeClient.ts header):
+//   - dev: the dev server (POST /__cleo/agent-host/start, app-kit/vite.preset.ts);
+//   - desktop: the installed app starts the Cleo Companion (cleoDesktop.agent.startCompanion), whose host it is;
+//   - web: nobody -- a page cannot start a program. The companion runs on its own (it starts at login, or from
+//     its link, cleo-companion://start), and the page only connects to it, once the user says so.
+// While the MCP server addon is on (./addon.tsx), its AgentBridgeHost keeps the host running and the link up,
+// panel or not, and brings the host back when it idles out or is replaced. Opening the Claude panel asks for it
+// too. A link to something that cannot host Claude Code (an older host, a standalone MCP server) goes through the
+// same start, which replaces it.
 
 export type AgentHostState = 'idle' | 'starting' | 'error'
 
@@ -13,9 +17,11 @@ export interface AgentHostStatus {
   state: AgentHostState
   /** Why the last start failed, while `state` is 'error'. */
   error: string | null
+  /** The start failed because the Cleo Companion is not installed (desktop): the card offers the download. */
+  noCompanion: boolean
 }
 
-let status: AgentHostStatus = { state: 'idle', error: null }
+let status: AgentHostStatus = { state: 'idle', error: null, noCompanion: false }
 const listeners = new Set<() => void>()
 
 function set(patch: Partial<AgentHostStatus>) {
@@ -28,8 +34,12 @@ export const agentHostStore = {
   getSnapshot(): AgentHostStatus { return status },
 }
 
-/** Why a build without the dev server has no MCP server: the chip and the Claude panel say it. */
-export const NO_AGENT_HOST = "The MCP server runs with the editor's dev server (npm run editor:dev); this build has no agent host yet."
+/** Why there is no host to link to, for a build that cannot start one itself. */
+export function noHostMessage(): string {
+  if (agentBridge.mode === 'unsupported') return "This browser does not let a web page reach programs on this computer (Safari blocks it). Use Chrome or Edge, or the desktop app."
+  if (agentBridge.mode === 'web') return 'The MCP server and Claude Code run in the Cleo Companion, a small app on this computer.'
+  return ''
+}
 
 let starting: Promise<void> | null = null
 /** A start asked to link even though the user had turned the link off; honoured once the link is kept. */
@@ -39,34 +49,51 @@ let keepers = 0
 
 /**
  * Make sure the agent host runs and the bridge is linked to it. `connect`: link even if the user turned the link
- * off (opening the Claude panel, the chip's Connect); otherwise a Disconnect the user chose stands.
+ * off (opening the Claude panel, the chip's Connect); otherwise a Disconnect the user chose stands. `go`: the user
+ * asked for it just now (a click), which a web page needs before it may knock on the companion.
  */
-export function ensureHost(options: { connect?: boolean } = {}): Promise<void> {
+export function ensureHost(options: { connect?: boolean; go?: boolean } = {}): Promise<void> {
   if (options.connect) pendingConnect = true
-  if (starting) return starting
   const b = agentBridge.getSnapshot()
   if (b.state === 'connected' && b.capabilities.includes('terminal')) { pendingConnect = false; return Promise.resolve() }
   if (!agentBridge.supported) {
-    set({ state: 'error', error: NO_AGENT_HOST })
+    set({ state: 'error', error: noHostMessage(), noCompanion: false })
     return Promise.resolve()
   }
-  set({ state: 'starting', error: null })
+  if (agentBridge.mode === 'web') {
+    // Nothing to start from a page. A click connects (and lets the browser ask); a load reconnects only where the
+    // browser will not ask (bridgeClient). A link the user allowed without the terminal is not replaced.
+    if (options.go) agentBridge.connect()
+    pendingConnect = false
+    return Promise.resolve()
+  }
+  if (starting) return starting
+  set({ state: 'starting', error: null, noCompanion: false })
   starting = (async () => {
     try {
-      const res = await fetch('/__cleo/agent-host/start', { method: 'POST' })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok || !body.ok) throw new Error(body.error || `The dev server answered ${res.status}.`)
+      if (agentBridge.mode === 'desktop') {
+        const res = await (globalThis as any).cleoDesktop.agent.startCompanion()
+        if (!res?.ok) {
+          set({ state: 'error', error: res?.error || 'The Cleo Companion did not start.', noCompanion: res?.code === 'not-installed' })
+          return
+        }
+      } else {
+        const res = await fetch('/__cleo/agent-host/start', { method: 'POST' })
+        const body = await res.json().catch(() => ({}))
+        if (!res.ok || !body.ok) throw new Error(body.error || `The dev server answered ${res.status}.`)
+      }
       set({ state: 'idle', error: null })
       // The MCP server addon went off while the host started: it stays unlinked.
       if (keepers === 0) return
-      const now = agentBridge.getSnapshot().state
-      // A link to an older or standalone server would block the host's: drop it and connect afresh.
-      if (now === 'connected') { agentBridge.disconnect(); agentBridge.connect() }
+      const now = agentBridge.getSnapshot()
+      // A link to an older or standalone server would block the host's: drop it and connect afresh. Not one that
+      // has no terminal because the user did not allow it there.
+      if (now.state === 'connected' && now.grant?.via !== 'approval') { agentBridge.disconnect(); agentBridge.connect() }
       // Not over another tab's link (standby) or a refused token unless asked: the chip offers those.
-      else if (pendingConnect || (agentBridge.enabled && (now === 'searching' || now === 'off'))) agentBridge.connect()
+      else if (pendingConnect || (agentBridge.enabled && (now.state === 'searching' || now.state === 'off'))) agentBridge.connect()
       pendingConnect = false
     } catch (err) {
-      set({ state: 'error', error: err instanceof Error ? err.message : String(err) })
+      set({ state: 'error', error: err instanceof Error ? err.message : String(err), noCompanion: false })
     } finally {
       starting = null
     }

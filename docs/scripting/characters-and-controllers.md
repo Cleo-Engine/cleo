@@ -2,9 +2,10 @@
 
 *Unreleased — these node types landed after v1.1.2.4.*
 
-Movement is split in two. A **Character** is a pawn: it turns an intent into velocity and facing and
-never learns where the intent came from. A **Controller** is a driver: it possesses a character and
-writes that intent each frame, from player input or from a brain.
+Movement is split in two. A **Character** is the body: it turns an intent into velocity and facing and
+never learns where the intent came from. A **Controller** is the driver: it controls a character and
+writes that intent each frame, from player input or from a brain. (Older versions said a controller
+*possesses* its *pawn*; it controls a character now, and the names below changed with it.)
 
 The point of the split is that the same character can be handed to an AI without forking anything —
 set the controller's source to AI and the same body walks itself with the same animations.
@@ -14,38 +15,74 @@ Playable            <- CharacterNode. Has the RigidBody. Must sit at the scene R
 ├── Model           <- the animated mesh; no script
 ├── Camera Pivot    <- CameraRigNode
 │   └── Camera
-└── Controller      <- ControllerNode, possessing Playable
+└── Controller      <- ControllerNode, controlling Playable
 ```
 
-## Possession
+## Control
 
 ```ts
-type Pawn = CharacterNode | CharacterBody2DNode
-type Possessable = Pawn | VehicleNode
-possess(node: Possessable | null): this        // last-possess-wins, warns when stealing
+type AnyCharacter = CharacterNode | CharacterBody2DNode
+type Controllable = AnyCharacter | VehicleNode
+control(node: Controllable | null): this        // last-control-wins, warns when stealing
 release(): this
-get possessed: Possessable | null
-get/set possessedId: string | null
+get controlled: Controllable | null
+get/set controlledId: string | null
 ```
 
 A controller drives a 2D body (`CharacterBody2DNode`) exactly as it drives a Character — see
-[2D pawns](#2d-pawns).
+[2D characters](#2d-characters).
 
 It drives a [Vehicle](../editor/vehicles.md) too, through the same intent: `move` x steers (+1 right), `move` y
 drives (+1 forward; held against the way it rolls it brakes, then reverses), and `jumpHeld`, the jump button held,
 holds the hand brake. Only a player source drives one (AI steering walks: an AI controller asks nothing of a
-vehicle, and warns once, unless its `onThink` writes the intent). Possessing a car and releasing the character is
+vehicle, and warns once, unless its `onThink` writes the intent). Controlling a car and releasing the character is
 how a player gets into it: see the [Sandbox example](../editor/sandbox-example.md#the-car).
 
-`possessedId` is remapped when a template is instantiated, so a spawned copy possesses **its own**
+`controlledId` is remapped when a template is instantiated, so a spawned copy controls **its own**
 character rather than the template's. That is why the controller belongs *inside* the template, as a
 child of the character — a controller left at the scene root keeps pointing at the id the character
 used to have, and the copy silently stops moving.
 
-> **Keep the controller as the last child.** With `aimSource: 'possessed'`, the controller finds the
-> camera rig by walking the pawn's children depth-first and taking the first `CameraRigNode` it
+> **Keep the controller as the last child.** With `aimSource: 'controlled'`, the controller finds the
+> camera rig by walking the character's children depth-first and taking the first `CameraRigNode` it
 > meets — a walk that includes the controller itself. Keeping the rig ahead of it means the rig is
 > found at index 0.
+
+Scenes, templates and sequences saved before the rename still load: `possessedId`, the aim source `'possessed'`,
+`driveWhenUnpossessed` and a Sequencer `possess` track read as `controlledId`, `'controlled'`,
+`driveWithoutController` and a `control` track, and are saved under the new names. Scripts are not rewritten:
+`possess()` and `possessed` are gone, so a script calling them needs `control()` and `controlled`.
+
+## Spawning the player
+
+A **Player Spawn** node ([node types](../reference/node-types.md#playerspawnnode--playerspawn-unreleased)) is
+where the player starts. It names a template whose Controller a player drives (Source Player, controlling a
+Character, a Character Body 2D or a Vehicle inside the template), and when the scene starts it makes a copy
+of that template there, facing its way:
+
+```ts
+class PlayerSpawnNode extends Node {
+  templateId: string | null        // the template, by id
+  get player(): Node | null        // the copy it made (or adopted after a load), while it is in the scene
+  spawnPlayer(): Node | null       // make another copy now: a respawn
+  get spawnYaw(): number           // the turn about world up a copy is made with, degrees
+}
+```
+
+- The copy is made before any script's `onConstruct`, so `@find('Player')` (the template root's name) finds
+  it like a placed node, and its handlers run in the same passes as everything else's.
+- **Every awake Player Spawn spawns.** One with **Spawn on start** off waits, and makes its player when it is
+  woken (`spawn()`): a checkpoint, or a second player's start.
+- The copy takes the view: its first active Camera becomes the scene's, unless one is claimed already.
+- It turns only about world up, so the player stands upright however the spawn is tilted.
+- **Saves.** Mark the template's root **Saved** to keep the player across saves and scene visits: the copy a
+  load brings back is adopted, not doubled. A copy that is not Saved is made fresh each time.
+- **Multiplayer.** The copy is made on the same ids on every machine, so a NetSync host hands it to the first
+  player who joins, like a placed player. Players beyond it get the game's **Player template** when one is set,
+  else a copy of a Player Spawn's template at that spawn.
+
+Respawning is `spawn.player?.remove()` followed by `spawn.spawnPlayer()`, or moving the player back to the
+spawn's `worldPosition`.
 
 ## The intent
 
@@ -103,8 +140,8 @@ script name and default.
   right after take-off so it cannot flatten the jump.
 - **Crouch** — the capsule's **Height** while the intent crouches, and the **Crouch speed** it moves at. See
   [Crouching](#crouching).
-- **Advanced** — **Drive without a Controller** runs locomotion with nothing possessing the character.
-  Off by default, so an unpossessed character is inert and cannot fight physics for its own velocity.
+- **Advanced** — **Drive without a Controller** runs locomotion with nothing controlling the character.
+  Off by default, so an uncontrolled character is inert and cannot fight physics for its own velocity.
 
 The **Turn in place** group is [below](#turn-in-place), and **Animator outputs** shows the
 [four outputs](#animator-outputs) live while the scene runs.
@@ -127,7 +164,7 @@ The **Turn in place** group is [below](#turn-in-place), and **Animator outputs**
 | **Lockout** | `jumpLockoutSeconds` | `0.15` | Seconds after take-off the ground projection is suppressed, so it cannot flatten the jump. |
 | **Height** | `crouchCapsuleHeight` | `0` | Metres: the Collider's capsule's whole height while the character crouches. `0`: it never crouches and its capsule never changes. |
 | **Crouch speed** | `crouchSpeed` | `0.5` | Its speed crouching, as a share of the walk it would go at. A crouch never sprints. |
-| **Drive without a Controller** | `driveWhenUnpossessed` | `false` | Run locomotion with nothing possessing this character. Off, an unpossessed character is inert and cannot fight physics for its own velocity. |
+| **Drive without a Controller** | `driveWithoutController` | `false` | Run locomotion with nothing controlling this character. Off, an uncontrolled character is inert and cannot fight physics for its own velocity. |
 
 ### Crouching
 
@@ -285,17 +322,17 @@ export default class PlayerNode extends CharacterNode {
 > deliberately: a script's methods are installed as own properties on the node, so a script method
 > named `update` would shadow the engine's.
 
-## 2D pawns
+## 2D characters
 
-A `CharacterBody2DNode` is the 2D pawn: it walks or flies, runs and jumps from an intent, with coyote
-time and a jump buffer, and a Controller possesses it the same way. Put the controller last among its
+A `CharacterBody2DNode` is the 2D character: it walks or flies, runs and jumps from an intent, with coyote
+time and a jump buffer, and a Controller controls it the same way. Put the controller last among its
 children, as in 3D:
 
 ```
 Player              <- CharacterBody2DNode (its script: the game's moves)
 ├── Sprite          <- AnimatedSpriteNode, its state machine reading the body
 ├── Sword           <- TriggerNode (a 2D trigger in a 2D scene)
-└── Player Controller  <- ControllerNode, Source: Player, possessing Player
+└── Player Controller  <- ControllerNode, Source: Player, controlling Player
 ```
 
 **The 2D intent is in world axes.** `move[0]` is +x (right), `move[1]` is +y (up): a flier climbs with
