@@ -120,7 +120,7 @@ function Shell() {
       </div>
       <AddonSlot name="editorAside" />
       </div>
-      {/* Global mesh-import review modal — overlays the whole editor while an import awaits the user. */}
+      {/* Global mesh-import review modal — overlays all of Studio while an import awaits the user. */}
       <ModelImportModal />
       {/* Studio's one progress surface — import, publish, export, save, thumbnail refresh, bakes all report
           here. A floating card stack, not a modal, so it can stay up underneath the review modal. */}

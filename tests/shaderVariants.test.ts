@@ -101,7 +101,7 @@ describe('shader variants are drop-in replacements for their base program', () =
      * naga's GLSL backend names each fragment output after its WGSL struct member. A local of the same
      * name in the entry point then shadows it and the generated GLSL fails to compile on WebGL2
      * ("dimension mismatch") — which naga's own validation and every WGSL-side check let through.
-     * That took the whole editor down: a `PomForwardOut.color` against fs_main's `var color: vec3`.
+     * That took all of Studio down: a `PomForwardOut.color` against fs_main's `var color: vec3`.
      */
     it('no fragment output shares a name with a local in the generated GLSL', () => {
         for (const { name, base, variants } of FAMILIES)

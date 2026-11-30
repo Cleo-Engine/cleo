@@ -62,7 +62,7 @@ export const RestartGlyph = () => (
 export const PlayWindowIcon = () => (
   <S><rect x='3' y='4.5' width='18' height='15' rx='1.5' /><path d='M3 8.5h18' /><path d='M10.5 11.2v5.6l4.6-2.8Z' fill='currentColor' /></S>
 );
-// Play in editor: the play mark in Studio's viewport, framed by its panels.
+// Play in Studio: the play mark in Studio's viewport, framed by its panels.
 export const PlayEditorIcon = () => (
   <S><rect x='3' y='4.5' width='18' height='15' rx='1.5' /><path d='M8 4.5v15' /><path d='M12 9.6v5.8l4.8-2.9Z' fill='currentColor' /></S>
 );

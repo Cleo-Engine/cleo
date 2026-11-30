@@ -20,7 +20,7 @@ export function readPlayTarget(): PlayTarget {
 
 export function writePlayTarget(target: PlayTarget): void {
   try {
-    // Only the non-default is stored, so going back to "in editor" also clears the key.
+    // Only the non-default is stored, so going back to "in Studio" also clears the key.
     if (target === 'editor') localStorage.removeItem(KEY)
     else localStorage.setItem(KEY, target)
   } catch { /* no storage: the choice lasts until reload */ }

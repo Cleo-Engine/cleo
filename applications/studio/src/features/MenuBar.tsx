@@ -683,7 +683,7 @@ export default function MenuBar() {
             <MenuItem className='py-1.5' icon={<PlayEditorIcon />} active={playTarget === 'editor'}
               onClick={() => { writePlayTarget('editor'); setShowTargets(false); }}
               hint='In the viewport. Studio locks until you press Stop.'>
-              <span className='font-semibold'>Play in editor</span>
+              <span className='font-semibold'>Play in Studio</span>
             </MenuItem>
             <MenuItem className='py-1.5' icon={<PlayWindowIcon />} active={playTarget === 'window'}
               onClick={() => { writePlayTarget('window'); setShowTargets(false); }}

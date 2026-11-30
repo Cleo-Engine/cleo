@@ -31,7 +31,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   use unless told. `scene_edit` sets a Player Spawn's template (`assets: {playerTemplate}`), and the scene outline
   says whether it fits. Moving or renaming a script, in the explorer too, now rewrites the imports of every script
   that names it, and renaming a template renames its root (a save of its tab no longer reverts the name).
-- **Right-click menus.** One menu for the whole editor, the menu bar's: icons, shortcuts, separators, submenus to any
+- **Right-click menus.** One menu for all of Studio, the menu bar's: icons, shortcuts, separators, submenus to any
   depth and the arrow keys; a disabled row says why in its tooltip, and a right-click elsewhere opens the menu of what
   it lands on. The animator graph's node menu, the Sequencer's and Cleo Creator's world graph menu use it too.
 - **The Scene panel's right-click menu**, in the tree, the graph view and on a node in the viewport (a right-click
@@ -77,7 +77,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - Everything a download makes keeps its provenance (source, license, authors), shown in its inspector. A second
     drop of the same asset reuses the copy in the project, with no second download.
   - The **Poly Haven** addon (CC0 models, materials and HDRI skies) is experimental and off by default.
-- **Addons are grouped into Editor and AI in Project ▸ Addons, and an addon can bring a dock tab of its own.**
+- **Addons are grouped into Studio and AI in Project ▸ Addons, and an addon can bring a dock tab of its own.**
 - **A material from the Assets explorer can be dropped onto a model in the viewport**, on the part under the cursor.
 - **Fix: a viewport drop could land in mid-air.** The drop point came from any bounding box under the cursor: the
   scene root's, a light's, a camera's. It now comes from a mesh surface, or the ground.
@@ -1059,12 +1059,12 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     the view keeps its direction, centres the node and zooms to fit it, rather than being turned off its
     axis.
 
-- **Play in window.** The ▾ beside Play picks where the game runs: **Play in editor**, in the viewport as
+- **Play in window.** The ▾ beside Play picks where the game runs: **Play in Studio**, in the viewport as
   before, or **Play in window**, in a window and a renderer process of its own. A script stuck in a loop or
   stopped at a breakpoint stays in there; Studio keeps working.
   - *Built as Publish builds it.* Every scene, the open one first, with the textures, sounds, clips and
     templates they use, packed off the main thread. Scripts stay source and are compiled in the window, as
-    Play in editor does, and the open Sequencer tabs' unsaved timelines go in too.
+    Play in Studio does, and the open Sequencer tabs' unsaved timelines go in too.
   - *Studio stays editable.* Nothing locks, and the game's log lines arrive in the Console under `Game/…`
     scopes. **Restart** rebuilds from what Studio holds now while the old game keeps running, then
     reloads the window. Stop, closing the window, or closing or reloading Studio ends it.

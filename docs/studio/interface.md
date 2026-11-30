@@ -57,7 +57,7 @@ After the menus come, when there is something to say:
 | Control | Does |
 |---|---|
 | **Play** | Runs the game, where the Play target says. While a game runs in its window, Play brings that window forward (or resumes it when paused). |
-| **Play target** | The ▾ beside Play: **Play in editor** (in the viewport) or **Play in window** (a window of its own). Remembered on this machine. See [Play in window](#play-in-window). |
+| **Play target** | The ▾ beside Play: **Play in Studio** (in the viewport) or **Play in window** (a window of its own). Remembered on this machine. See [Play in window](#play-in-window). |
 | **Simulate** | Runs physics, AI and scripts on a copy of the scene, watched through the Studio camera. Always in Studio. |
 | **Pause** | Freezes the game, in Studio or in its window. |
 | **Stop** | Ends the game. A game window closes. |
@@ -326,7 +326,7 @@ crash stays in that window, and Studio keeps working.
 - The window opens at once and shows its loading screen while Studio builds the game. The build is
   the one [Publish](publishing.md) makes: every scene, the open one first, with the textures, sounds,
   clips and templates they use. Scripts are not packed into a separate file; the window compiles them
-  from source, as Play in editor does.
+  from source, as Play in Studio does.
 - **Studio stays editable.** Nothing locks, the Console stays up, and the game's log lines arrive in
   it under `Game/…` scopes. Edits do not reach the running game. Press **Restart** to rebuild from what
   Studio holds now. The old game keeps running until the new one is ready, then the window reloads.

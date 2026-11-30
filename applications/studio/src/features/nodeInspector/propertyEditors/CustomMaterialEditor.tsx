@@ -29,7 +29,7 @@ const keyToBase = (k: string): CustomBaseType => (k === 'scratch' ? null : k as 
  * scaffold chooser, GLSL source editor and user-uniforms editor. The material's shader key
  * (`refreshType`) only advances on a successful compile, so a broken edit keeps the last good program.
  * Compiling is explicit (Compile button / Ctrl+Enter): GL compile and link are synchronous main-thread
- * calls, so compiling while typing stalls the whole editor.
+ * calls, so compiling while typing stalls all of Studio.
  */
 export default function CustomMaterialEditor(props: { node: ModelNode }) {
   const eventEmitter = useEventBus()
