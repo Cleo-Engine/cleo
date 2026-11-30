@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync, readdirSy
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { readExample } from '../tools/exampleKit/readExample.mjs';
-import { writeExampleFolder } from '../tools/exampleKit/folder.mjs';
+import { dataPresent, writeExampleFolder } from '../tools/exampleKit/folder.mjs';
 import {
     check, checkRemote, fetchExample, lock, lockText, pendingPacks, publish, status, unpack, dataFilesOnDisk,
 } from '../tools/examples/data.mjs';
@@ -18,7 +18,8 @@ import {
 const ROOT = join(__dirname, '..');
 const FOLDER = join(ROOT, 'examples', 'duskwell');
 const BUNDLE = join(ROOT, 'applications', 'studio', 'public', 'examples', 'duskwell');
-const SOURCE = existsSync(join(FOLDER, 'project.cleo')) ? FOLDER : existsSync(join(BUNDLE, 'manifest.json')) ? BUNDLE : null;
+// The folder only with its data (CI never fetches it: the examples' data is the editing machine's), else the bundle.
+const SOURCE = dataPresent(FOLDER) ? FOLDER : existsSync(join(BUNDLE, 'manifest.json')) ? BUNDLE : null;
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const readLock = (dir: string) => JSON.parse(readFileSync(join(dir, 'data.lock.json'), 'utf8'));

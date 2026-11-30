@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { readExample } from '../tools/exampleKit/readExample.mjs';
-import { readExampleFolder, writeExampleFolder, projectFiles, settleScriptCopies } from '../tools/exampleKit/folder.mjs';
+import { dataPresent, readExampleFolder, writeExampleFolder, projectFiles, settleScriptCopies } from '../tools/exampleKit/folder.mjs';
 import { folderModules } from '../tools/exampleKit/editorModules.mjs';
 import { moduleRegistry } from '../tools/exampleKit/tsLoader.mjs';
 
@@ -13,7 +13,8 @@ import { moduleRegistry } from '../tools/exampleKit/tsLoader.mjs';
 const ROOT = join(__dirname, '..');
 const FOLDER = join(ROOT, 'examples', 'duskwell');
 const BUNDLE = join(ROOT, 'applications', 'studio', 'public', 'examples', 'duskwell');
-const SOURCE = existsSync(join(FOLDER, 'project.cleo')) ? FOLDER : existsSync(join(BUNDLE, 'manifest.json')) ? BUNDLE : null;
+// The folder only with its data (CI never fetches it: the examples' data is the editing machine's), else the bundle.
+const SOURCE = dataPresent(FOLDER) ? FOLDER : existsSync(join(BUNDLE, 'manifest.json')) ? BUNDLE : null;
 
 const fresh = async () => structuredClone((await readExample(SOURCE!)).bundle);
 const filesOf = (dir: string) => new Map(projectFiles(dir).map(rel => [rel, readFileSync(join(dir, ...rel.split('/')))]));
