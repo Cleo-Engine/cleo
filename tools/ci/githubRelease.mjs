@@ -9,7 +9,8 @@ import fs from 'fs'
 import path from 'path'
 import { execFileSync, spawnSync } from 'child_process'
 
-const shell = process.platform === 'win32'
+// gh is spawned without a shell, on Windows too (gh.exe needs none): a shell joins the arguments with spaces and no
+// quoting, so `--title 'Example data'` reached gh as a title and a file named `data`.
 
 /** The repository ('owner/repo') of `cwd`'s `origin` remote. */
 export function repoSlug(cwd = process.cwd()) {
@@ -21,14 +22,14 @@ export function repoSlug(cwd = process.cwd()) {
   throw new Error('cannot tell the GitHub repository from `git remote get-url origin`')
 }
 
-export const hasGh = () => spawnSync('gh', ['--version'], { stdio: 'ignore', shell }).status === 0
+export const hasGh = () => spawnSync('gh', ['--version'], { stdio: 'ignore' }).status === 0
 export const downloadUrl = (repo, release, name) => `https://github.com/${repo}/releases/download/${release}/${name}`
 
 /** The release's assets (name -> {id, size}), and its id; null when it does not exist. */
 export async function releaseAssets(repo, release) {
   const token = process.env.GITHUB_TOKEN
   if (hasGh()) {
-    const r = spawnSync('gh', ['release', 'view', release, '--repo', repo, '--json', 'assets,databaseId'], { encoding: 'utf8', shell })
+    const r = spawnSync('gh', ['release', 'view', release, '--repo', repo, '--json', 'assets,databaseId'], { encoding: 'utf8' })
     if (r.status !== 0) return null
     const v = JSON.parse(r.stdout)
     return { id: v.databaseId, assets: new Map(v.assets.map(a => [a.name, { size: a.size }])) }
@@ -51,7 +52,7 @@ export async function releaseAssets(repo, release) {
 /** A prerelease that is never the latest (desktop Studio's updater reads the latest). */
 export async function createRelease(repo, release, { title, notes }) {
   if (hasGh()) {
-    const r = spawnSync('gh', ['release', 'create', release, '--repo', repo, '--prerelease', '--latest=false', '--title', title, '--notes', notes], { stdio: 'inherit', shell })
+    const r = spawnSync('gh', ['release', 'create', release, '--repo', repo, '--prerelease', '--latest=false', '--title', title, '--notes', notes], { stdio: 'inherit' })
     if (r.status !== 0) throw new Error('gh release create failed')
     return
   }
@@ -66,7 +67,7 @@ export async function createRelease(repo, release, { title, notes }) {
 /** Upload one file to a release. `clobber` replaces an asset of the same name (gh --clobber; REST: delete, then upload). */
 export async function uploadAsset(repo, release, releaseId, file, { clobber = false, existingId } = {}) {
   if (hasGh()) {
-    const r = spawnSync('gh', ['release', 'upload', release, file, '--repo', repo, ...(clobber ? ['--clobber'] : [])], { stdio: 'inherit', shell })
+    const r = spawnSync('gh', ['release', 'upload', release, file, '--repo', repo, ...(clobber ? ['--clobber'] : [])], { stdio: 'inherit' })
     if (r.status !== 0) throw new Error(`gh release upload ${path.basename(file)} failed`)
     return
   }
@@ -82,7 +83,7 @@ export async function uploadAsset(repo, release, releaseId, file, { clobber = fa
 /** Delete one asset from a release, by name (gh) or by id (REST). */
 export async function deleteAsset(repo, release, name, id) {
   if (hasGh()) {
-    const r = spawnSync('gh', ['release', 'delete-asset', release, name, '--repo', repo, '--yes'], { stdio: 'inherit', shell })
+    const r = spawnSync('gh', ['release', 'delete-asset', release, name, '--repo', repo, '--yes'], { stdio: 'inherit' })
     if (r.status !== 0) throw new Error(`gh release delete-asset ${name} failed`)
     return
   }

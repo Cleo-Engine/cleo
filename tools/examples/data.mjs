@@ -660,7 +660,7 @@ async function prune(yes) {
   if (!unused.length) { log('every pack is referenced'); return }
   if (!yes) { log(`${unused.length} pack(s) unreferenced; run again with --yes to delete them from the release`); return }
   if (!hasGh()) throw new Error('deleting release assets needs gh')
-  for (const n of unused) spawnSync('gh', ['release', 'delete-asset', RELEASE, n, '--repo', repo, '--yes'], { stdio: 'inherit', shell: process.platform === 'win32' })
+  for (const n of unused) spawnSync('gh', ['release', 'delete-asset', RELEASE, n, '--repo', repo, '--yes'], { stdio: 'inherit' })
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
