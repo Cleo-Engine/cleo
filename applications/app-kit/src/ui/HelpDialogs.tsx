@@ -68,7 +68,7 @@ export function AboutDialog({ appName, version, logo, lines = [], changelog = []
     <Modal onClose={onClose} className={notes ? 'w-[560px] flex flex-col overflow-hidden' : 'w-[360px]'}>
       <div className='flex flex-col items-center gap-2 px-6 pt-6 pb-4 text-center shrink-0'>
         <img src={logo} alt='' draggable={false} className='w-[96px]' />
-        <div className='text-ui-lg font-semibold tracking-[0.2em]'>{appName.toUpperCase()}</div>
+        <div className='type-brand text-ui-lg font-semibold tracking-[0.2em]'>{appName.toUpperCase()}</div>
         <div className='text-ui text-muted'>{version}</div>
         {lines.map((line, i) => <div key={i} className='text-ui-sm text-dim'>{line}</div>)}
         {footer}

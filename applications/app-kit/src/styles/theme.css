@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The wordmarks' typeface (--font-brand): the variable Outfit, every weight in one file, beside each app's logo. */
+@font-face {
+    font-family: 'Cleo Outfit';
+    src: url('/brand/outfit.ttf') format('truetype');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
 html, body {
     font-family: var(--font-ui);
     height: 100%;
@@ -102,6 +110,10 @@ body { font-size: var(--text-ui); }
      window chrome stay on the UI's monospace. Point it at var(--font-mono) to read the docs in it too. */
   --font-doc: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
 
+  /* The brand typeface, Outfit (assets/fonts/outfit), for the wordmarks only: CLEO ENGINE and the app's name under
+     it, on the loading screens, the launchers and the About box (.type-brand). Each app serves it from brand/. */
+  --font-brand: 'Cleo Outfit', var(--font-doc);
+
   /* Code-block highlighting in the docs viewer (docs/viewer/highlight.ts) -- the script editor's dark
      theme, so a snippet in the docs reads like the same snippet in Monaco. */
   --code-keyword:  197 134 192;  /* #c586c0 */
@@ -137,6 +149,7 @@ body { font-size: var(--text-ui); }
   .type-hint    { font-family: var(--font-ui); font-size: var(--text-ui-xs); font-weight: var(--weight-ui); }
   .type-section { font-family: var(--font-ui); font-size: var(--text-ui-sm); font-weight: var(--weight-ui); }
   .type-header  { font-family: var(--font-ui); font-size: var(--text-ui-lg); font-weight: var(--weight-ui-strong); }
+  .type-brand   { font-family: var(--font-brand); }
 
   .panel { @apply rounded-md border border-border bg-surface-raised shadow-md; }
   .panel-header { @apply px-2 py-1 text-ui uppercase tracking-wide text-muted bg-gradient-to-b from-border/20 to-transparent; }

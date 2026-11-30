@@ -4,15 +4,37 @@ import './logoLoader.css'
 // The Cleo logo as a progress bar: the whole logo shows dimmed and pixelated, and what has loaded turns
 // sharp and lights up from the left, with a faint glow behind it (a gradient bar in Studio's colours,
 // cut to the logo's silhouette and blurred). Without `progress`, a pixelated band of light sweeps across
-// the dimmed logo instead. The layers are described in logoLoader.css.
+// the dimmed logo instead. And light passes behind the glass: a band of it crosses every few seconds, glowing round
+// the edges and through the glass, bent as glass bends it. The layers are described in logoLoader.css.
 
-export default function LogoLoader({ src, pixels = src, progress, className = '' }: {
+/**
+ * The refraction's filter (logoLoader.css, `.cleo-logo-light`): drifting noise that displaces the light seen through
+ * the glass, as uneven glass bends it. Rendered with each loader (an element with `filter: url(#…)` and no such filter on the page is not
+ * drawn at all in some browsers); identical copies, so whichever the page finds first is the same filter.
+ */
+export function GlassDefs() {
+  return (
+    <svg className='cleo-glass-defs' width='0' height='0' aria-hidden focusable='false'
+         style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }}>
+      <filter id='cleo-glass-refract' x='-10%' y='-10%' width='120%' height='120%' colorInterpolationFilters='sRGB'>
+        <feTurbulence type='fractalNoise' baseFrequency='0.018 0.028' numOctaves={2} seed={7} result='noise'>
+          <animate attributeName='baseFrequency' dur='10s' values='0.018 0.028;0.028 0.018;0.018 0.028' repeatCount='indefinite' />
+        </feTurbulence>
+        <feDisplacementMap in='SourceGraphic' in2='noise' scale={18} xChannelSelector='R' yChannelSelector='G' />
+      </filter>
+    </svg>
+  )
+}
+
+export default function LogoLoader({ src, pixels = src, progress, clear = false, className = '' }: {
   /** The logo's URL: each app serves its own from public/brand/ (tools/brandIcons.mjs). */
   src: string
   /** The same logo a few dozen pixels across (brand/logo-pixel.png), drawn pixelated. Without it, nothing is. */
   pixels?: string
   /** 0..1, or undefined for the indeterminate sweep. */
   progress?: number
+  /** Clear glass (the Creator's): the light behind it is pale, where Studio's blue glass has sky blue and violet. */
+  clear?: boolean
   className?: string
 }) {
   const sweep = progress === undefined
@@ -22,13 +44,16 @@ export default function LogoLoader({ src, pixels = src, progress, className = ''
   const sharp = <img src={src} alt='' draggable={false} />
   const blocky = <img className={pixels !== src ? 'cleo-logo-px' : undefined} src={pixels} alt='' draggable={false} />
   return (
-    <div className={`cleo-logo-loader${sweep ? ' cleo-logo-sweep' : ''} ${className}`}
+    <div className={`cleo-logo-loader${sweep ? ' cleo-logo-sweep' : ''}${clear ? ' cleo-logo-clear' : ''} ${className}`}
          style={style as CSSProperties} aria-hidden>
+      <GlassDefs />
       <div className='cleo-logo-glow'><div className='cleo-logo-window'><i /></div></div>
+      <div className='cleo-logo-backlight'><i /></div>
       <img className='cleo-logo-size' src={src} alt='' draggable={false} />
       {/* The progress bar leaves the pixels to what is still loading; the sweep's band of light is them. */}
       <div className='cleo-logo-rest'>{sweep ? sharp : blocky}</div>
       <div className='cleo-logo-window'>{sweep ? blocky : sharp}</div>
+      <div className='cleo-logo-light'><i /></div>
     </div>
   )
 }
@@ -52,10 +77,13 @@ export function LogoMark({ src, pixels = src, scanning, onScanEnd, className = '
     <div className={`cleo-logo-loader cleo-logo-sweep cleo-logo-mark${scanning ? ' cleo-logo-scanning' : ''} ${className}`}
          style={style as CSSProperties} aria-hidden
          onAnimationEnd={e => { if (e.animationName === 'cleo-logo-sweep') onScanEnd?.() }}>
+      <GlassDefs />
       <div className='cleo-logo-glow'><div className='cleo-logo-window'><i /></div></div>
+      <div className='cleo-logo-backlight'><i /></div>
       <img className='cleo-logo-size' src={src} alt='' draggable={false} />
       <div className='cleo-logo-rest'><img src={src} alt='' draggable={false} /></div>
       <div className='cleo-logo-window'><img className='cleo-logo-px' src={pixels} alt='' draggable={false} /></div>
+      <div className='cleo-logo-light'><i /></div>
     </div>
   )
 }

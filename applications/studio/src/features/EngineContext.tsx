@@ -121,7 +121,7 @@ import { impostorBillboardOf } from "../utils/foliageRules";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
-import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride } from "./options/projectSettings";
+import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName } from "./options/projectSettings";
 import { getEditorPrefs, editorPrefsStore } from "./options/editorPrefs";
 import { setGizmoSnapSteps } from "@cleo/app-kit/gizmo/gizmoDrag";
 import { openScriptExternally } from "./options/scriptOpener";
@@ -133,6 +133,7 @@ import { assetIdOfTab, loadTabState, saveTabState, MAIN_MODES, MainMode } from "
 import { activeProjectAllowsLegacyImport, loadProjects, setProjectCover, touchProject } from "../utils/projects";
 import { coverCardImage } from "./options/coverCapture";
 import { activeProjectId } from "../utils/projectScope";
+import { installGameScreens, runStartupScript } from "./loading/gameScreens";
 import { scheduleProjectWrite, trackProjectWrite, onProjectUnload } from "../utils/projectLifecycle";
 import { acquireEditorEngine, editorEngine, releaseEngineProject } from "./editorEngine";
 import { preloadTextures, persistTextures, adoptLegacyTextures, referencedTextureIds, legacyTexturesOf, deleteTextures } from "../utils/textureStore";
@@ -7126,6 +7127,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const listed = projectMetaRef.current?.scenes ?? [];
     // A scene not saved into the project's list yet still plays: it is the one on screen.
     const scenes = listed.some(s => s.id === openId) ? listed : [...listed, { id: openId, name: 'Scene' } as SceneMeta];
+    // The game's name and version, which its loading screens show as the published game's would.
+    const projectName = (await loadProjects().catch(() => [])).find(p => p.id === activeProjectId())?.name ?? '';
+    const settings = projectSettingsRef.current;
+    const game = { name: resolveGameName(settings, projectName) || 'Cleo Game', version: settings.identity.version, appId: '' };
     const data = await buildMultiSceneGameData({
       mainSceneId: openId, openSceneId: openId, scenes,
       liveScene: scene, liveScripts: scriptsRef.current,
@@ -7133,8 +7138,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       liveDimension: dimensionOfScene(openId),
       settings: instance.renderer.getRenderSettings(),
       input: inputMap,
-      projectSettings: projectSettingsRef.current,
+      projectSettings: settings,
       pipelines: instance.renderer.pipelineRecipes(),
+      game,
     });
     const entry = data?.scenes?.[openId]?.scene;
     if (entry) applySequenceWorkingCopiesToJson(entry);
@@ -7203,6 +7209,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A fresh session evaluates every script module afresh: edits made since the last Play apply, and no
     // module state leaks from one session into the next.
     resetScriptModules();
+    // The game's loading screens as the published game's (its name and version, the project's Splash and loading
+    // settings), and its startup script, which runs before anything of the game is built, as it does in the game.
+    {
+      const settings = projectSettingsRef.current;
+      const projectName = (await loadProjects().catch(() => [])).find(p => p.id === activeProjectId())?.name ?? '';
+      installGameScreens(settings, { name: resolveGameName(settings, projectName) || 'Cleo Game', version: settings.identity.version }, texturesRef.current);
+      if (scriptPathsRef.current) runStartupScript(settings, scriptAssetsRef.current, scriptPathsRef.current);
+    }
     // A fresh save session too: no globals or scene memory carried from the last run. Play from save begins
     // it from the save, and starts in the scene the save was made in.
     resetSaveSession();

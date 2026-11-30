@@ -24,6 +24,7 @@ Read [Getting started](getting-started.md) first — it is short and everything 
 | [Animation](animation.md) | Driving the animator, parameters, layers, actions, events, sockets, blend spaces, IK |
 | [UI](ui.md) | Building and updating interfaces from code |
 | [Scene and game](scene-and-game.md) | Spawning, templates, switching scenes, the event bus |
+| [Loading screens](loading-screens.md) | The start-up splash and scene loading screens, restyled or your own; intro cards; the startup script |
 | [Saving and loading](save-game.md) | Save slots, checkpoints, Continue, and scenes that remember the player |
 | [Multiplayer](multiplayer.md) | `this.net`, `@synced` fields, `@netcall` methods, `Net.emit`, `Game.random`: scripts in an online game |
 | [Audio](audio.md) | Playing sound |

@@ -278,6 +278,10 @@
   background: rgb(var(--surface-raised)) !important;
 }
 .cleo-fm .wx-cards .wx-item {
+  /* The name row's height. SVAR's preview flex-grows into the rest of the card, so the row always sits on
+     the card's bottom edge and the preview ends this far above it, on any card size (the project browser's
+     are bigger). The selected name's overlay hangs from the same line. */
+  --cleo-card-info: 26px;
   width: 80px !important;
   height: 84px !important;
   margin: 2px 4px 4px 0 !important;
@@ -339,7 +343,7 @@
 }
 
 .cleo-fm .wx-cards .wx-info {
-  height: 26px !important;
+  height: var(--cleo-card-info) !important;
   padding: 0 3px !important;
   display: flex !important;
   align-items: center !important;
@@ -354,6 +358,9 @@
 .cleo-fm .wx-cards .wx-info .wx-folder-name {
   flex: 1 !important;
   min-width: 0;
+  /* SVAR caps a folder's name at 80% (and a file's at 160px), so a selected folder's lifted label stopped
+     short of the card's right edge. The label is the card's width, whatever it names. */
+  max-width: none !important;
   margin: 0 !important;
   padding: 0 !important;
 }
@@ -387,12 +394,14 @@
 .cleo-fm .wx-cards .wx-item.wx-selected .wx-file-name,
 .cleo-fm .wx-cards .wx-item.wx-selected .wx-folder-name {
   position: absolute;
-  top: 56px;   /* flush under the preview tile; left/right -1px cover the card's own border */
+  /* Flush under the preview, measured up from the card's bottom: a fixed `top` (it was 56px, this card's
+     preview) put a bigger card's name over its picture. left/right -1px cover the card's own border. */
+  top: calc(100% - var(--cleo-card-info));
   left: -1px;
   right: -1px;
   z-index: 3;
   box-sizing: border-box;
-  min-height: 27px;   /* down to the card's own bottom edge, so a one-line name leaves no seam */
+  min-height: calc(var(--cleo-card-info) + 1px);   /* down to the card's own bottom edge, so a one-line name leaves no seam */
   justify-content: center;
   padding: 2px 3px 3px;
   border: 1px solid rgb(var(--selected));

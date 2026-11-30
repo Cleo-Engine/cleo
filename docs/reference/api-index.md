@@ -93,6 +93,11 @@ Layout helpers: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `uiProjectToScreen`, 
 | `PropertyType`, `typeFromAnnotation`, `typeOfToken`, `propertyTypeLabel`, `defaultOf`, `Choice`, `ListOf`, `Integer` | The one type table: what a script annotation or a declaration token means. |
 | `registerAssetTable`, `resolveAsset`, `assetRefOf`, `isAssetRef`, `isNodePathRef`, `relativeNodePath`, `nodeAtRelativePath` | How an asset or node field's stored reference becomes the object (hosts: the player, Studio's Play). |
 | `SaveGame` | Save slots, globals, loading and migrations. See [Saving and loading](../scripting/save-game.md). |
+| `LoadingScreen` | The game's loading screens: restyle Cleo's (`style`) or put up your own (`use`). See [Loading screens](../scripting/loading-screens.md). |
+| `Splash`, `madeWithCleoCard` | Intro cards: `play` them now, or choose the ones the game starts with (`atStart`); the *Made with Cleo Engine* card. |
+| `LoadingScreenStyle` / `LoadingScreenFactory` / `LoadingScreenInfo` / `LoadingScreenView` / `ImageRef` / `SplashCard` / `SplashPlayOptions` *(types)* | |
+| `openScreen`, `setGameIdentity`, `setBaseScreenStyle`, `setScreenAssets`, `setImageResolver`, `setBaseStartCards`, `startCards`, `resetScreens` | How a host shows the screens (the player, Studio's Play). |
+| `CardTimeline`, `steadyView`, `resolveLook`, `resolveImageRef`, `cleoScreenCss`, `cleoScreenMarkup`, `cleoScreenRootHtml`, `lookFromStyle`, `gameSubtitle`, `CLEO_LOOK_DEFAULTS` | Their parts: the cards' timeline, a view that never goes backwards, Cleo's look as strings a page can carry. |
 | `setSaveStore`, `getSaveStore` | Install where saves go (hosts: the player, Studio's Play). |
 | `createIndexedDbSaveStore`, `createBridgeSaveStore`, `createMemorySaveStore`, `createTextSaveStore` | The stores: browser storage, a desktop game's files, memory, any text backend. |
 | `parseRuntimeScene`, `resetSaveSession`, `beginSaveSessionFrom`, `captureOutgoing`, `captureScene` | How a host builds runtime scenes through the save session. |

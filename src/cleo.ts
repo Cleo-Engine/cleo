@@ -28,6 +28,9 @@ export type { RenderSettings } from "./cleoCore";
 // The engine nodes' declared inspector properties (src/properties): Studio generates their rows from them.
 export * from "./properties";
 
+// A published game's page with its splash written in (Studio's Publish; the player's build fills the defaults).
+export { fillGamePage, gamePageSplash, hasSplashRegions, CLEO_LOGO_FILES, CLEO_BRAND_FONT } from "./core/screens/cleoPage";
+export type { GamePageInfo, GamePageCard } from "./core/screens/cleoPage";
 export { Loader, uniqueTextureId } from "./graphics/loader";
 export type { TextureLoadReport, UnresolvedTexture } from "./graphics/loader";
 // The pure (no DOM, no GL) half of model import, so Studio can run it inside a Web Worker.

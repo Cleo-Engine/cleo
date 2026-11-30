@@ -20,7 +20,7 @@ bootLoad();
 const root = document.getElementById('root');
 if (root) void settleEditorLibrary().then(() => ReactDOM.createRoot(root).render(<>
   <App />
-  <LoadingScreen variant='fullscreen' subtitle='Creator' logo={LOGO} logoPixels={LOGO_PIXELS} />
+  <LoadingScreen variant='fullscreen' subtitle='Creator' logo={LOGO} logoPixels={LOGO_PIXELS} clearGlass />
   <DialogHost />
   <ToastStack />
   {/* Help > Documentation, F1 and What's This?, on every page including Home. */}

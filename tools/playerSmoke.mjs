@@ -71,7 +71,7 @@ async function run(c, port) {
       await sleep(500);
       let state;
       try {
-        state = await evaluate(port, `JSON.stringify({ smoke: window.CLEO_SMOKE ?? null, firstFrame: window.CLEO_FIRST_FRAME_MS ?? null, error: document.getElementById('cleo-error')?.textContent ?? null, loading: document.getElementById('cleo-loading-text')?.textContent ?? null })`);
+        state = await evaluate(port, `JSON.stringify({ smoke: window.CLEO_SMOKE ?? null, firstFrame: window.CLEO_FIRST_FRAME_MS ?? null, error: document.getElementById('cleo-error')?.textContent ?? null, loading: document.querySelector('#cleo-loading .cleo-screen-stage')?.textContent ?? null })`);
       } catch { continue; } // DevTools not up yet
       if (!state) continue;
       const s = JSON.parse(state);
@@ -103,6 +103,18 @@ async function run(c, port) {
         if (s.smoke.decorators !== 'ok') why.push(`decorators: ${s.smoke.decorators}`);
         // The event system: decorators, events at nodes and the frame's deferred flush, in the published player.
         if (s.smoke.events !== 'ok') why.push(`events: ${s.smoke.events}`);
+        // The startup script: it ran before anything loaded, knew the game from its page, put up its own start-up
+        // screen (driven forwards only), and the first scene started after its one-second intro card.
+        if (c.startup) {
+          const st = s.smoke.startup;
+          if (!st) why.push('the startup script never ran');
+          else {
+            if (st.identity?.name !== 'Smoke Game' || st.identity?.version !== '1.2.3') why.push(`the startup script saw the game as ${JSON.stringify(st.identity)}`);
+            if (!st.opened?.includes('startup:Smoke Game (1.2.3)')) why.push(`its screen opened as ${JSON.stringify(st.opened)}`);
+            if (!(st.updates > 0) || st.backwards) why.push(`its screen had ${st.updates} updates, ${st.backwards} backwards`);
+            if (!(st.sceneAt - st.ranAt >= 1100)) why.push(`the first scene started ${Math.round(st.sceneAt - st.ranAt)} ms after the startup script, before its card ended`);
+          }
+        }
         // SaveGame through the shell: a file in <profile>/saves, and, from the second game on, the one an
         // earlier game (another process) wrote, already listed when this one started.
         const sv = s.smoke.saves;

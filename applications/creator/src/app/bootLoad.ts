@@ -13,10 +13,11 @@ export const BOOT_STEPS = [
 ];
 
 /**
- * The loading screen's logo: public/brand/logo.png, the black-and-white logo (tools/brandIcons.mjs), the
- * same file the pre-bundle splash in index.html shows. Under the Creator's base, so /creator/brand/logo.png.
+ * The loading screen's logo: public/brand/logo.svg, the Cleo logo as drawn, clear glass (tools/brandIcons.mjs crops
+ * the master to the same box as logo.png and logo-pixel.png), the same file the pre-bundle splash in index.html
+ * shows. Under the Creator's base, so /creator/brand/logo.svg.
  */
-export const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
+export const LOGO = `${import.meta.env.BASE_URL}brand/logo.svg`;
 /** The logo's pixelated copy, brand/logo-pixel.png, which the loading logo fills from. */
 export const LOGO_PIXELS = `${import.meta.env.BASE_URL}brand/logo-pixel.png`;
 

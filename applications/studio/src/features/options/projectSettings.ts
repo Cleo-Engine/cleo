@@ -205,6 +205,112 @@ export interface ProjectSettings {
   collisionLayers: string[];
   /** Read tolerantly: a project from before NetSync reads as offline with the defaults. */
   netsync: ProjectNetSyncSettings;
+  /**
+   * The game's splash and loading screens and its intro cards (Options ▸ Project ▸ Published game ▸ Splash and
+   * loading). Absent until one is set, and kept absent by the parse when the file does not say it, so a project
+   * saved before it existed opens with nothing to write back: read it through {@link splashOf}.
+   */
+  splash?: ProjectSplashSettings;
+}
+
+/** One intro card: an image (a texture asset's id), a line of text, and how long it stays. */
+export interface SplashCardSetting {
+  image: string;
+  text: string;
+  seconds: number;
+}
+
+/**
+ * How a game's loading screens look (its start-up splash and its scene switches), the intro cards it plays as it
+ * starts, and its startup script. Empty strings are Cleo's defaults: Studio's own splash, with the game's name and
+ * version. The engine's LoadingScreen and Splash APIs start from these, and the startup script can change them.
+ */
+export interface ProjectSplashSettings {
+  /** The heading. Empty: CLEO ENGINE. */
+  title: string;
+  /** Under it. Empty: the game's name and version, `Name (1.0.2)`. */
+  subtitle: string;
+  /** CSS colours (#rrggbb). Empty: Cleo's. */
+  background: string;
+  textColor: string;
+  accent: string;
+  /** A picture covering the screen: a texture asset's id, or empty for none. */
+  backgroundImage: string;
+  /** The logo that fills with progress: Cleo's, an image of the project's (`logoImage`), or none (a plain bar). */
+  logo: 'cleo' | 'image' | 'none';
+  logoImage: string;
+  /** Played as the game starts, one after another, before its first scene. */
+  cards: SplashCardSetting[];
+  /** A "Made with Cleo Engine" card first. */
+  madeWithCleo: boolean;
+  /** A script asset's id: the module run as the game starts, before anything loads. Empty: none. */
+  startupScript: string;
+}
+
+export const DEFAULT_SPLASH_SETTINGS: ProjectSplashSettings = {
+  title: '', subtitle: '', background: '', textColor: '', accent: '', backgroundImage: '',
+  logo: 'cleo', logoImage: '', cards: [], madeWithCleo: false, startupScript: '',
+};
+
+/** A project's splash settings, Cleo's defaults where it has none. */
+export const splashOf = (s: { splash?: ProjectSplashSettings }): ProjectSplashSettings => s.splash ?? DEFAULT_SPLASH_SETTINGS;
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const SPLASH_LOGOS: readonly ProjectSplashSettings['logo'][] = ['cleo', 'image', 'none'];
+
+/** Stored splash settings read tolerantly: anything missing or malformed is Cleo's default. */
+export function parseSplashSettings(raw: unknown): ProjectSplashSettings {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as any;
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const color = (v: unknown) => (typeof v === 'string' && HEX_COLOR.test(v) ? v.toLowerCase() : '');
+  const texture = (v: unknown) => (typeof v === 'string' && ID.test(v) ? v : '');
+  const cards = Array.isArray(o.cards) ? o.cards.slice(0, 16).map((c: any) => ({
+    image: texture(c?.image),
+    text: text(c?.text, 200),
+    seconds: num(c?.seconds, 2.5, 0.5, 30),
+  })) : [];
+  return {
+    title: text(o.title, 80),
+    subtitle: text(o.subtitle, 120),
+    background: color(o.background),
+    textColor: color(o.textColor),
+    accent: color(o.accent),
+    backgroundImage: texture(o.backgroundImage),
+    logo: SPLASH_LOGOS.includes(o.logo) ? o.logo : 'cleo',
+    logoImage: texture(o.logoImage),
+    cards,
+    madeWithCleo: o.madeWithCleo === true,
+    startupScript: texture(o.startupScript),
+  };
+}
+
+/**
+ * The settings as the engine's loading screen style and start-up cards (LoadingScreen, Splash): only what differs
+ * from Cleo's default, each image named by `imageOf` (a published page: its file beside index.html; a pack: the
+ * texture id, which the player reads from game.bin).
+ */
+export function splashScreenSpec(sp: ProjectSplashSettings, imageOf: (textureId: string) => string = id => id): {
+  style: Record<string, unknown>; cards: { image?: string; text?: string; seconds: number }[]; madeWithCleo: boolean;
+} {
+  const style: Record<string, unknown> = {};
+  if (sp.title) style.title = sp.title;
+  if (sp.subtitle) style.subtitle = sp.subtitle;
+  if (sp.background) style.background = sp.background;
+  if (sp.textColor) style.textColor = sp.textColor;
+  if (sp.accent) style.accent = sp.accent;
+  if (sp.backgroundImage) style.backgroundImage = imageOf(sp.backgroundImage);
+  if (sp.logo === 'none') style.logo = null;
+  else if (sp.logo === 'image' && sp.logoImage) style.logo = imageOf(sp.logoImage);
+  const cards = sp.cards
+    .filter(c => c.image || c.text.trim())
+    .map(c => ({ ...(c.image ? { image: imageOf(c.image) } : {}), ...(c.text.trim() ? { text: c.text.trim() } : {}), seconds: c.seconds }));
+  return { style, cards, madeWithCleo: sp.madeWithCleo };
+}
+
+/** The texture ids the splash settings show (the images a publish writes beside the page). */
+export function splashTextureIds(sp: ProjectSplashSettings): string[] {
+  const ids = [sp.backgroundImage, sp.logo === 'image' ? sp.logoImage : '', ...sp.cards.map(c => c.image)];
+  return [...new Set(ids.filter(Boolean))];
 }
 
 export const PROJECT_SETTINGS_VERSION = 7;
@@ -385,6 +491,8 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
       allocator: typeof ns.allocator === 'string' ? ns.allocator.trim().slice(0, 500) : '',
       mode: typeof ns.mode === 'string' ? ns.mode.trim().slice(0, 64) : '',
     },
+    // Only when the file has it (see ProjectSettings.splash).
+    ...(o.splash !== undefined ? { splash: parseSplashSettings(o.splash) } : {}),
   };
 }
 

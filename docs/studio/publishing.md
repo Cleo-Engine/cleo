@@ -165,6 +165,16 @@ What a build says about itself comes from Options ▸ Project ▸ Published game
 | **Version** | The desktop game's `package.json`, so its installer's name and its `latest.yml`, and `game.bin`'s manifest. |
 | **App id** | The installer, the Windows taskbar grouping, and `game.bin`'s manifest. An installer upgrades an install with the same app id. |
 | **Icon** | `icon.png` (512 px) and `icon.ico` (16 to 256 px) beside the game: the web page's favicon, the desktop window's icon, and the executable's, the installer's and the uninstaller's. |
+| **Splash and loading** | The start-up splash, written into `index.html` so it shows before anything has loaded; Cleo's logo as `cleo/logo.png` and `cleo/logo-pixel.png`, its typeface (Outfit, for CLEO ENGINE and the game's name) as `cleo/outfit.ttf` with its licence, and the images the settings pick as `splash/<id>.<ext>` beside it. The startup script ships with the game's scripts. |
+
+### The start-up screen
+
+A published game opens on Cleo's splash, the one Studio opens with: Cleo's logo filling as the game loads, with
+the game's title and version under **CLEO ENGINE** (`Duskwell (1.0.2)`). It is in the page itself, so it is there
+from the first paint, and one progress bar runs through the whole start-up: the download, starting the graphics
+and compiling shaders, the textures, and building the first scene. The intro cards, when the game has any, play
+over it while loading goes on behind them. Options ▸ Project ▸ Published game ▸ **Splash and loading** restyles it,
+and a startup script can restyle or replace it: see [Loading screens and intro cards](../scripting/loading-screens.md).
 
 A desktop installer is written with its update files beside it: `latest.yml` (`latest-mac.yml`,
 `latest-linux.yml`) and the installer's `.blockmap`. Nothing reads them yet; they are what an update of the
@@ -173,4 +183,4 @@ patches on the desktop, a version check on the web, and the stores.
 
 ## See also
 
-[Projects](projects.md) · [File formats](../reference/file-formats.md) · [Scene and game (scripting)](../scripting/scene-and-game.md) · [Game updates (plan)](../design/game-updates.md)
+[Projects](projects.md) · [File formats](../reference/file-formats.md) · [Scene and game (scripting)](../scripting/scene-and-game.md) · [Loading screens (scripting)](../scripting/loading-screens.md) · [Game updates (plan)](../design/game-updates.md)

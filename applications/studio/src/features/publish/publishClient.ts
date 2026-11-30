@@ -1,4 +1,4 @@
-import { Logger, programModules, FEATURES } from 'cleo';
+import { Logger, programModules, FEATURES, fillGamePage } from 'cleo';
 import { extractScripts, buildScriptsSource } from './extractScripts';
 import { PLAYER_CONTRACT } from './pack';
 import { runPublishJob } from '../../workers/workerClient';
@@ -7,6 +7,7 @@ import type { PublishWindowSettings } from '../options/projectSettings';
 import { isSafePlayerPath, playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from './playerManifest';
 import { selectShaders, type ShaderLibraryJson } from './shaderSelection';
 import { withGameHead, type GameIconFiles } from './gameIcons';
+import { cleoLogoFiles, type SplashFiles } from './splashFiles';
 
 // Re-exported so callers keep importing the publish types from the publish module.
 export type { PublishFiles } from '../../workers/projectJobs';
@@ -32,12 +33,17 @@ export interface DesktopPublishOptions {
   version?: string;
 }
 
-/** What the page and its files say about the game beyond its data: its title and its icon. */
+/** What the page and its files say about the game beyond its data: its title, its icon and its splash. */
 export interface PublishExtras {
   /** The page's `<title>`. */
   title?: string;
   /** icon.png + icon.ico (gameIcons.ts), when the project has an icon. */
   icons?: GameIconFiles | null;
+  /**
+   * The start-up splash written into the page, and its images (splashFiles.ts). Absent: Cleo's own, under the
+   * page's title, with Cleo's logo files.
+   */
+  splash?: SplashFiles | null;
 }
 
 // Exposed by the Electron preload (window.cleoDesktop) when running in the desktop app.
@@ -129,15 +135,18 @@ async function loadShaderLibrary(build: PlayerBuild, config: any): Promise<Shade
  */
 async function assemble(data: any, zip: boolean, extras: PublishExtras = {}) {
   const { build, ...loaded } = await loadPlayerTemplates(data?.config);
-  // The page as this game's: its title, and its icon when it ships one.
+  // The page as this game's: its title, its icon when it ships one, and its splash (the start-up screen it shows
+  // before anything has loaded, src/core/screens/cleoPage.ts), with the images that splash shows.
   const icons = extras.icons ?? undefined;
-  const templates = { ...loaded, indexHtml: withGameHead(loaded.indexHtml, { title: extras.title, icon: !!icons }) };
+  const splash: SplashFiles = extras.splash ?? { page: { name: extras.title?.trim() || 'Cleo Game', version: '' }, images: await cleoLogoFiles() };
+  const indexHtml = fillGamePage(withGameHead(loaded.indexHtml, { title: extras.title, icon: !!icons }), splash.page);
+  const templates = { ...loaded, indexHtml };
   // Into the pack's manifest (pack.ts): the player's shaders read it.
   data.shaderLibrary = await loadShaderLibrary(build, data?.config);
   const { scripts, paths, modules } = extractScripts(data); // strips node scripts and modules out of `data`
   const scriptsSource = buildScriptsSource(scripts, paths, modules);
 
-  const output = await runPublishJob({ data, scriptsSource, templates, zip, ...(icons ? { icons } : {}) });
+  const output = await runPublishJob({ data, scriptsSource, templates, zip, images: splash.images, ...(icons ? { icons } : {}) });
   for (const warning of output.warnings) Logger.warn(warning, 'Publish');
   return output;
 }
@@ -182,7 +191,7 @@ export async function publishWeb(data: any, name?: string, extras: PublishExtras
 export async function publishDesktop(
   data: any,
   options: DesktopPublishOptions,
-  extras: Pick<PublishExtras, 'icons'> = {},
+  extras: Pick<PublishExtras, 'icons' | 'splash'> = {},
 ): Promise<string> {
   const bridge = getDesktopBridge();
   if (!bridge) throw new Error('Desktop publishing is only available in the Cleo desktop app.');

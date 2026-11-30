@@ -1,11 +1,11 @@
 import { Scene, TextureManager, AudioManager, GiBakeRegistry, FEATURES, featureApiNames } from 'cleo'
 import type { RenderSettings, InputMap } from 'cleo'
 import { isDefaultInputMap } from 'cleo'
-import { projectSettingsConfig, excludedScenesOf } from '../options/projectSettings'
+import { projectSettingsConfig, excludedScenesOf, splashOf, splashScreenSpec, splashTextureIds } from '../options/projectSettings'
 import type { ProjectSettings } from '../options/projectSettings'
 import { buildGameData, bakeTemplates, attachScriptModules, injectSaveFields } from './buildGameData'
 import { publishedGraphics, publishedStartScene, shipsScene } from './publishChoices'
-import { buildScriptGraphCtx } from '../../utils/scriptGraph'
+import { buildScriptGraphCtx, importClosure } from '../../utils/scriptGraph'
 import { compressTerrainData, compressTilemapData } from './terrainImages'
 import { stripDimensionData, stampSceneDimension } from './stripDimensionData'
 import { featureStripRules, stripFeatureNodes, stripFeatureSettings } from './featureStrip'
@@ -63,7 +63,8 @@ export interface MultiSceneSources {
   onDisabledFeatureUse?: (uses: FeatureUsage) => Promise<string[] | null>
   /**
    * Who the game is (Options ▸ Project ▸ Published game): written into game.bin's manifest (pack.ts `game`) for an
-   * updater to compare with what is installed. A publish passes it; Play in window has no use for it.
+   * updater to compare with what is installed, and the name and version the loading screens show. Play in window
+   * passes it too, its app id empty.
    */
   game?: { name: string; version: string; appId: string }
   /**
@@ -141,6 +142,13 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     attachScriptModules(all, src.scriptAssets, src.scriptPaths)
     if (all.modules) modules = all.modules
   }
+  // The startup script (Options ▸ Project ▸ Published game ▸ Splash and loading): a module the player runs as the
+  // game starts, before anything loads. It ships with its imports like any other, keyed by its own module id.
+  const splash = src.projectSettings?.splash ? splashOf(src.projectSettings) : undefined
+  const startupScript = splash?.startupScript && src.scriptPaths && src.scriptAssets
+    ? startupModule(splash.startupScript, src.scriptAssets, src.scriptPaths)
+    : undefined
+  if (startupScript) modules = { ...(modules ?? {}), ...startupScript.modules }
   // Each script's `@save` fields, which the game's saves keep: after the paths above, so fields a script
   // inherits from a base-class script count too.
   const graph = src.scriptPaths && src.scriptAssets ? buildScriptGraphCtx(src.scriptPaths, src.scriptAssets) : undefined
@@ -210,6 +218,9 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   // is compiled into the engine and needs nothing here — only a texture the USER picked has bytes to
   // carry, and without this line it ships as an id with nothing behind it.
   if (src.settings?.lensDirtTexture) wanted.add(src.settings.lensDirtTexture)
+  // The splash's images (its logo, background and intro cards), which no node references either: the player reads
+  // them from game.bin when the page did not bring them (Play in window).
+  if (splash) for (const id of splashTextureIds(splash)) wanted.add(id)
 
   let textureBytes: any[] = []
   try {
@@ -285,6 +296,28 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   if (Object.keys(graphicsChoice).length) Object.assign((config.graphics ??= {}), graphicsChoice)
   if (Object.keys(config).length > 0) out.config = config
   if (src.game) out.game = { name: src.game.name, version: src.game.version, appId: src.game.appId }
+  // How the game's loading screens look and the cards it starts with, images named by texture id (game.bin's). A
+  // publish also writes them into the page (publishClient), which the player prefers; this is for a pack alone.
+  if (splash) {
+    const spec = splashScreenSpec(splash)
+    if (Object.keys(spec.style).length || spec.cards.length || spec.madeWithCleo) out.splash = spec
+  }
+  if (startupScript) out.startupScript = startupScript.id
   return out
+}
+
+/**
+ * The startup script as a module: its id (where it lives, `/Boot/Startup`) and the sources the game needs to run it,
+ * its own and its imports'. Undefined when the asset is gone or the explorer has not indexed it (no path, so no id).
+ */
+export function startupModule(
+  assetId: string, scriptAssets: readonly ScriptAsset[], scriptPaths: ReadonlyMap<string, string>,
+): { id: string; modules: Record<string, string> } | undefined {
+  const ctx = buildScriptGraphCtx(scriptPaths, scriptAssets)
+  const asset = scriptAssets.find(a => a.id === assetId)
+  const id = ctx.pathOf(assetId)
+  if (!asset || !id) return undefined
+  const { modules } = importClosure([{ source: asset.source, path: id }], ctx)
+  return { id, modules: { [id]: asset.source, ...Object.fromEntries([...modules].map(([key, a]) => [key, a.source])) } }
 }
 

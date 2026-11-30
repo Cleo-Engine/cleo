@@ -14,6 +14,7 @@ import {
 } from './projectSettings'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import GameIdentityRows from './GameIdentityRows'
+import SplashOptions from './SplashOptions'
 
 // Options ▸ Project: what belongs to THIS game and travels with it — its name, its saves, its published game (the
 // scene it starts in and the scenes it carries, what it runs on, how it presents itself), online play, the input map
@@ -267,6 +268,8 @@ function PublishedGameOptions() {
           </span>
         </Field>
       </Section>
+
+      <SplashOptions projectName={name} />
 
       <Button size='sm' variant='ghost' onClick={() => setWindow({ ...d })}>
         Reset publish options

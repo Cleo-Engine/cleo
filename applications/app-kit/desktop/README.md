@@ -9,8 +9,8 @@ lockfile, outside the `applications/` workspace: electron-builder needs electron
 app-specific is the `HOSTED_APP` block at the top of `main.js` (plus `extraResources` in
 `package.json`).
 
-`icons/` holds the window, executable and installer icons: the colour logo, and the black-and-white one
-for Creator windows. They are made from the masters in `app-kit/src/assets/logo` by
+`icons/` holds the window, executable and installer icons: the logo in Studio's blue glass, and the clear
+glass one for Creator windows. They are made from the masters in `app-kit/src/assets/logo` by
 `npm run brand:icons` (`tools/brandIcons.mjs`), along with each app's favicons and loading-screen logo.
 
 ## Develop

@@ -15,8 +15,18 @@
    comes into focus as it loads; the sweep's rest is the sharp logo and its band of light the pixelated
    one. .cleo-logo-px is brand/logo-pixel.png (30 columns, tools/brandIcons.mjs), stretched over the box
    with nearest-neighbour scaling; it covers exactly what logo.png covers, so the layers line up.
-   Each app's index.html repeats the sweep as literal CSS for its pre-bundle splash; keep them looking
-   alike. */
+   The light behind the glass, while it loads: a band of sky blue, near white and violet light (paler on the
+   Creator's clear glass, .cleo-logo-clear) that follows the pixels, at --cleo-light: with the sweep's pixelated band
+   (--cleo-sweep), or at the fill's edge, where the logo turns from pixels to sharp (--cleo-progress). The same
+   width and the same clock as the pixels, so the two move as one. Two layers show it:
+   - .cleo-logo-backlight, under the logo: the band cut to the silhouette, a touch larger (through its mask, so it
+     lines up) and blurred, so where it passes it glows round the glass's edges, from behind.
+   - .cleo-logo-light, over the logo: the same band seen through the glass (overlay-blended, cut to the
+     silhouette), bent by #cleo-glass-refract, an SVG filter that displaces it by a slowly drifting noise
+     (GlassDefs in LogoLoader.tsx), as light is through uneven glass.
+   Like the sweep, they move whatever the system's reduced-motion setting: they are the loading indicator.
+   Each app's index.html repeats the sweep and the glass as literal CSS for its pre-bundle splash, and the engine's
+   game screens repeat them in src/core/screens/cleoLook.ts; keep them looking alike. */
 
 @property --cleo-progress {
   syntax: '<percentage>';
@@ -34,6 +44,8 @@
   position: relative;
   isolation: isolate;
   transition: --cleo-progress 300ms ease-out;
+  /* The light's place: the middle of the window's soft leading edge (see .cleo-logo-window's mask). */
+  --cleo-light: calc(var(--cleo-progress) * 1.1 - 5%);
 }
 
 .cleo-logo-loader .cleo-logo-size {
@@ -93,6 +105,7 @@
 /* One clock for every layer: --cleo-sweep inherits, so the rest, the window and the glow move as one. */
 .cleo-logo-loader.cleo-logo-sweep {
   animation: cleo-logo-sweep 1.4s ease-in-out infinite;
+  --cleo-light: var(--cleo-sweep);
 }
 
 .cleo-logo-loader.cleo-logo-sweep .cleo-logo-rest {
@@ -137,6 +150,48 @@
 
 .cleo-logo-loader.cleo-logo-mark.cleo-logo-scanning .cleo-logo-glow {
   opacity: 0.9;
+}
+
+.cleo-logo-loader .cleo-logo-backlight,
+.cleo-logo-loader .cleo-logo-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cleo-logo-loader .cleo-logo-backlight {
+  filter: blur(var(--cleo-glow-blur, 12px));
+}
+
+.cleo-logo-loader .cleo-logo-backlight i,
+.cleo-logo-loader .cleo-logo-light i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent calc(var(--cleo-light) - 25%), var(--cleo-light-1, rgb(110 190 255)) calc(var(--cleo-light) - 10%),
+    var(--cleo-light-2, rgb(225 232 255)) var(--cleo-light), var(--cleo-light-3, rgb(196 150 255)) calc(var(--cleo-light) + 10%), transparent calc(var(--cleo-light) + 25%));
+}
+
+/* 108% of the box, which has the logo's own shape: the silhouette a little larger, the band where it was. */
+.cleo-logo-loader .cleo-logo-backlight i {
+  -webkit-mask: var(--cleo-logo) center / 108% 108% no-repeat;
+          mask: var(--cleo-logo) center / 108% 108% no-repeat;
+}
+
+.cleo-logo-loader .cleo-logo-light {
+  mix-blend-mode: overlay;
+  opacity: 0.75;
+  -webkit-mask: var(--cleo-logo) center / contain no-repeat;
+          mask: var(--cleo-logo) center / contain no-repeat;
+}
+
+.cleo-logo-loader .cleo-logo-light i {
+  filter: url(#cleo-glass-refract);
+}
+
+.cleo-logo-loader.cleo-logo-clear {
+  --cleo-light-1: rgb(150 168 190);
+  --cleo-light-2: rgb(205 212 224);
+  --cleo-light-3: rgb(170 170 196);
 }
 
 @keyframes cleo-logo-sweep {

@@ -61,8 +61,8 @@ const HOSTED_APP = {
 
 // --- Studio window -----------------------------------------------------------------------------
 
-// Window icons (macOS ignores these and uses the bundle's): the colour logo for Studio, the black-and-
-// white one for Creator windows, as their favicons. Made by tools/brandIcons.mjs; package.json packs
+// Window icons (macOS ignores these and uses the bundle's): the blue glass logo for Studio, the clear glass
+// one for Creator windows, as their favicons. Made by tools/brandIcons.mjs; package.json packs
 // icons/ into the app, and electron-builder builds the installer and executable icons from the same files.
 const APP_ICON = path.join(__dirname, 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const CREATOR_ICON = path.join(__dirname, 'icons', 'icon-creator.png');
@@ -483,6 +483,50 @@ async function writeWebFiles(dir, files) {
   // The game's icon (Options ▸ Project ▸ Published game ▸ Icon), made in Studio: the web page's favicon, the
   // desktop window's icon, and the executable's and installer's.
   for (const [file, bytes] of Object.entries(gameIconFiles(files.icons))) await fsp.writeFile(path.join(dir, file), bytes);
+  // What the page's splash shows: Cleo's logo and typeface, and the project's splash pictures (Studio's splashFiles.ts).
+  for (const [file, bytes] of Object.entries(splashImageFiles(files.images))) {
+    const target = path.join(dir, ...file.split('/'));
+    await fsp.mkdir(path.dirname(target), { recursive: true });
+    await fsp.writeFile(target, bytes);
+  }
+}
+
+/** Where a splash image may go: cleo/ or splash/, one plain name, an image type's extension. */
+const SPLASH_IMAGE_FILE = /^(cleo|splash)\/[\w-]+\.(png|jpe?g|webp|gif)$/;
+/** Cleo's typeface (a TrueType font) and its licence (plain text), at the only paths the page loads them from. */
+const SPLASH_FONT_FILES = {
+  'cleo/outfit.ttf': (b) => b.length > 12 && b.length < 4 * 1024 * 1024
+    && ((b[0] === 0 && b[1] === 1 && b[2] === 0 && b[3] === 0) || b.toString('latin1', 0, 4) === 'true'),
+  'cleo/outfit-OFL.txt': (b) => b.length < 64 * 1024 && !b.includes(0),
+};
+/** What each extension's bytes start with. */
+const IMAGE_MAGIC = {
+  png: (b) => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  jpg: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  webp: (b) => b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP',
+  gif: (b) => b.length > 6 && b.toString('latin1', 0, 4) === 'GIF8',
+};
+const SPLASH_IMAGE_MAX_BYTES = 32 * 1024 * 1024;
+
+/** The splash images a publish writes, `{ 'cleo/logo.png': Buffer, ... }`, from what Studio sent. Checked: they arrive over IPC. */
+function splashImageFiles(images) {
+  const out = {};
+  if (!images || typeof images !== 'object') return out;
+  for (const [file, raw] of Object.entries(images)) {
+    if (Object.prototype.hasOwnProperty.call(SPLASH_FONT_FILES, file)) {
+      const bytes = Buffer.from(raw instanceof ArrayBuffer ? new Uint8Array(raw) : raw);
+      if (!SPLASH_FONT_FILES[file](bytes)) throw new Error(`Refusing a splash file that is not what its name says: ${file}`);
+      out[file] = bytes;
+      continue;
+    }
+    const match = SPLASH_IMAGE_FILE.exec(file);
+    if (!match) throw new Error(`Refusing to write an unexpected splash image: ${file}`);
+    const bytes = Buffer.from(raw instanceof ArrayBuffer ? new Uint8Array(raw) : raw);
+    const kind = match[2] === 'jpeg' ? 'jpg' : match[2];
+    if (bytes.length > SPLASH_IMAGE_MAX_BYTES || !IMAGE_MAGIC[kind](bytes)) throw new Error(`Refusing a splash image that is not a ${kind.toUpperCase()}: ${file}`);
+    out[file] = bytes;
+  }
+  return out;
 }
 
 /** What an icon may be: PNG or ICO bytes, under a size no icon needs to reach. Checked: they arrive over IPC. */

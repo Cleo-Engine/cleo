@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Logger, isDefaultInputMap } from "cleo";
 import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf } from "./options/projectSettings";
 import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
+import { splashFiles, type SplashFiles } from "./publish/splashFiles";
 import { useCleoEngine, KIND_LABEL } from "./EngineContext";
 import { useVfs } from "./assets/VfsContext";
 import { buildMultiSceneGameData, PublishCanceledError } from "./publish/buildMultiSceneGameData";
@@ -264,7 +265,7 @@ export default function MenuBar() {
   // (script obfuscation, asset packing, zipping), which runs in the project worker.
   const runPublish = async (
     title: string,
-    ship: (data: any, icons: GameIconFiles | null) => Promise<string>,
+    ship: (data: any, icons: GameIconFiles | null, splash: SplashFiles) => Promise<string>,
   ) => {
     setPublishing(title);
     const task = startTask({ title, steps: ['Serializing scene', 'Building & writing files'] });
@@ -336,7 +337,11 @@ export default function MenuBar() {
         // The game's icon, made from its image (gameIcons.ts): none keeps the default one.
         const icon = await gameIconFiles(projectSettings.identity.icon, textures);
         for (const warning of icon.warnings) Logger.warn(warning, 'Publish');
-        message = await ship(data, icon.files);
+        // The splash the page opens with (Options ▸ Project ▸ Published game ▸ Splash and loading): the game's name
+        // and version in Cleo's look, or the project's, and the images it shows.
+        const splash = await splashFiles(projectSettings, game, textures);
+        for (const warning of splash.warnings) Logger.warn(warning, 'Publish');
+        message = await ship(data, icon.files, splash.files);
       } catch (e: any) {
         task.setStep(1, { status: 'failed', error: String(e?.message ?? e) });
         throw e;
@@ -356,15 +361,15 @@ export default function MenuBar() {
   // saves into a folder of this name; the browser download is a slug of it.
   const gameName = projectSettings.publish.title.trim() || projectName.trim();
   const onPublishWeb = () => runPublish('Publishing web build',
-    (data, icons) => publishWeb(data, gameName || undefined, { icons }));
+    (data, icons, splash) => publishWeb(data, gameName || undefined, { icons, splash }));
 
   const onPublishDesktop = (installer: boolean) =>
     runPublish(installer ? 'Publishing desktop installer' : 'Publishing desktop build',
-      (data, icons) => publishDesktop(data, {
+      (data, icons, splash) => publishDesktop(data, {
         installer, name: gameName || undefined, window: projectSettings.publish,
         savesFolder: resolveSaveFolder(projectSettings, projectName),
         appId: data.game?.appId, version: data.game?.version,
-      }, { icons }));
+      }, { icons, splash }));
 
   // Play in window. The window opens inside this click (a web popup needs its user activation) and the
   // build follows; pressed while a window game runs, Play resumes it or brings its window forward.

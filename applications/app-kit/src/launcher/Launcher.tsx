@@ -24,8 +24,8 @@ export function LauncherPage({ title, subtitle, version, prompt, frameClassName,
     <div className={cn('h-full w-full min-h-0 flex flex-col items-center justify-center bg-bg text-fg select-none overflow-auto', className)}>
       <div className='w-[720px] max-w-[92vw] flex flex-col gap-6'>
         <div className='flex flex-col items-center gap-2'>
-          <h1 className='text-2xl font-semibold tracking-[0.3em] text-fg'>{title}</h1>
-          <span className='text-ui-xs uppercase tracking-[0.3em] text-dim'>{subtitle}</span>
+          <h1 className='type-brand text-2xl font-semibold tracking-[0.3em] text-fg'>{title}</h1>
+          <span className='type-brand text-ui-xs uppercase tracking-[0.3em] text-dim'>{subtitle}</span>
           {version && <span className='text-ui-xs tabular-nums tracking-[0.2em] text-dim'>{version}</span>}
         </div>
         <div className='flex flex-col gap-2'>

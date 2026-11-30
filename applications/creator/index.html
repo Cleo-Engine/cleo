@@ -8,12 +8,16 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
     <link rel="apple-touch-icon" href="/brand/icon-192.png">
+    <link rel="preload" href="/brand/outfit.ttf" as="font" type="font/ttf" crossorigin>
     <!-- The pre-bundle splash below, the same as Studio's. Inline and literal: it shows while the JS
          (and the stylesheet with the theme tokens) is still downloading, so it cannot use either. -->
     <style>
         html, body { margin: 0; height: 100%; background: #0f1117; }
         .cleo-boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
                      justify-content: center; gap: 28px; font-family: system-ui, sans-serif; color: #e5e7eb; }
+        /* The wordmarks in the brand typeface, Outfit (app-kit theme.css's --font-brand). */
+        @font-face { font-family: 'Cleo Outfit'; src: url(/brand/outfit.ttf) format('truetype'); font-weight: 100 900; font-display: swap; }
+        .cleo-boot h1, .cleo-boot small { font-family: 'Cleo Outfit', system-ui, sans-serif; }
         .cleo-boot h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: 0.3em; }
         .cleo-boot small { display: block; margin-top: 8px; text-align: center; font-size: 10px;
                            letter-spacing: 0.3em; text-transform: uppercase; color: #9aa4b2; }
@@ -32,12 +36,27 @@
         .cleo-boot .logo .px { height: 100%; image-rendering: pixelated; }
         .cleo-boot .logo .glow { position: absolute; inset: 0; transform: scale(1.05); filter: blur(12px); opacity: 0.85; }
         .cleo-boot .logo .glow i { position: absolute; inset: 0; background: linear-gradient(90deg, #326acc, #8fb4ff);
-                                   -webkit-mask: url(/brand/logo.png) center / contain no-repeat;
-                                           mask: url(/brand/logo.png) center / contain no-repeat; }
+                                   -webkit-mask: url(/brand/logo.svg) center / contain no-repeat;
+                                           mask: url(/brand/logo.svg) center / contain no-repeat; }
         .cleo-boot .logo .window { position: absolute; inset: 0;
             -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--cleo-sweep) - 25%), #000 var(--cleo-sweep), transparent calc(var(--cleo-sweep) + 25%));
                     mask-image: linear-gradient(90deg, transparent calc(var(--cleo-sweep) - 25%), #000 var(--cleo-sweep), transparent calc(var(--cleo-sweep) + 25%)); }
         @keyframes cleo-boot-sweep { from { --cleo-sweep: -25%; } to { --cleo-sweep: 125%; } }
+        /* The light behind the glass, as logoLoader.css: it follows the pixelated band (--cleo-light is --cleo-sweep),
+           glowing round the edges from behind (.backlight) and through the glass (.light, bent by #cleo-glass-refract
+           below). */
+        .cleo-boot .logo { --cleo-light: var(--cleo-sweep); }
+        .cleo-boot .logo .backlight, .cleo-boot .logo .light { position: absolute; inset: 0; pointer-events: none; }
+        .cleo-boot .logo .backlight { filter: blur(12px); }
+        .cleo-boot .logo .backlight i, .cleo-boot .logo .light i { position: absolute; inset: 0;
+            background: linear-gradient(90deg, transparent calc(var(--cleo-light) - 25%), rgb(150 168 190) calc(var(--cleo-light) - 10%),
+                rgb(205 212 224) var(--cleo-light), rgb(170 170 196) calc(var(--cleo-light) + 10%), transparent calc(var(--cleo-light) + 25%)); }
+        .cleo-boot .logo .backlight i { -webkit-mask: url(/brand/logo.svg) center / 108% 108% no-repeat;
+                                                mask: url(/brand/logo.svg) center / 108% 108% no-repeat; }
+        .cleo-boot .logo .light { mix-blend-mode: overlay; opacity: 0.75;
+            -webkit-mask: url(/brand/logo.svg) center / contain no-repeat;
+                    mask: url(/brand/logo.svg) center / contain no-repeat; }
+        .cleo-boot .logo .light i { filter: url(#cleo-glass-refract); }
     </style>
 </head>
 
@@ -46,9 +65,19 @@
     <div id="root">
         <div class="cleo-boot" role="progressbar" aria-label="Loading Cleo Creator">
             <div class="logo" aria-hidden="true">
+                <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
+                    <filter id="cleo-glass-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+                        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.028" numOctaves="2" seed="7" result="noise">
+                            <animate attributeName="baseFrequency" dur="10s" values="0.018 0.028;0.028 0.018;0.018 0.028" repeatCount="indefinite"/>
+                        </feTurbulence>
+                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="18" xChannelSelector="R" yChannelSelector="G"/>
+                    </filter>
+                </svg>
                 <div class="glow"><div class="window"><i></i></div></div>
-                <img class="dim" src="/brand/logo.png" width="404" height="365" alt="">
+                <div class="backlight"><i></i></div>
+                <img class="dim" src="/brand/logo.svg" width="402" height="364" alt="">
                 <div class="window"><img class="px" src="/brand/logo-pixel.png" alt=""></div>
+                <div class="light"><i></i></div>
             </div>
             <div><h1>CLEO ENGINE</h1><small>Creator</small></div>
             <p>Loading Cleo Creator…</p>

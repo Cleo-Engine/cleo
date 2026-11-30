@@ -60,7 +60,7 @@ export default function TabBar() {
         onDragEnd={() => setDragId(null)}
         onClick={() => setActiveTab(target)}
         title={tooltip}
-        className={`group flex items-center gap-1 h-[26px] my-[2px] px-2 rounded-t-[6px] cursor-pointer select-none max-w-[200px] border border-b-0 ${active ? 'bg-selected border-fg text-fg' : 'bg-control border-surface-raised text-muted hover:bg-control-hover'} ${lead.kind === 'sequence' ? 'border-t-2 border-t-sequence' : ''} ${isPlayMode ? 'opacity-60 pointer-events-none' : ''}`}
+        className={`group flex items-center gap-1 h-[26px] px-2 rounded-t-[6px] cursor-pointer select-none max-w-[200px] border border-b-0 ${active ? 'bg-selected border-fg text-fg' : 'bg-control border-surface-raised text-muted hover:bg-control-hover'} ${lead.kind === 'sequence' ? 'border-t-2 border-t-sequence' : ''} ${isPlayMode ? 'opacity-60 pointer-events-none' : ''}`}
       >
         <img src={iconFor(isWs ? 'animation' : tabAssetKind(lead.kind))} className='w-3.5 h-3.5 shrink-0' alt='' draggable={false} />
         <span className='truncate text-ui'>{title}{isWs && <span className='text-muted'> · Animation</span>}</span>
@@ -75,8 +75,11 @@ export default function TabBar() {
     );
   };
 
+  // The tabs sit on the strip's bottom border, as a browser's do. The strip's content box is 29px (30 less that
+  // border), so a 26px tab with a 2px margin above AND below overflowed it by 1px; overflow-x-auto makes
+  // overflow-y auto as well, and that pixel grew a vertical scrollbar at the strip's right end.
   return (
-    <div className='shrink-0 h-[30px] w-full flex flex-row items-stretch bg-surface-raised border-b border-control px-1 gap-1 overflow-x-auto'>
+    <div className='shrink-0 h-[30px] w-full flex flex-row items-end bg-surface-raised border-b border-control px-1 gap-1 overflow-x-auto overflow-y-hidden'>
       {entries.map(render)}
     </div>
   );

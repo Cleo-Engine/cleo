@@ -213,6 +213,27 @@ build fills the page it is embedded in, so only the title applies there.
 - **Start fullscreen** / **Resizable window** — how the desktop window opens, and whether the player
   may resize it.
 
+**Splash and loading**
+
+What the game shows while it starts and while it switches scenes, and the cards it plays first. Left empty, it is
+Cleo's own splash, the one Studio opens with, with the game's title and version under it. Scripts can change all
+of it: see [Loading screens and intro cards](../scripting/loading-screens.md). **Preview** shows the start-up
+screen with made-up progress, then the cards; **Reset splash** goes back to Cleo's.
+
+- **Heading** — the large line. Empty = CLEO ENGINE.
+- **Subtitle** — the line under it. Empty = the game's title and version, `Duskwell (1.0.2)`.
+- **Background** / **Text colour** / **Accent colour** — the screen's colours; the accent is the logo's glow
+  and the bar's. The cross goes back to Cleo's.
+- **Background image** — a picture covering the screen, behind the logo.
+- **Logo** — the image that fills with progress: Cleo's, an image of the project's (pick it beside), or none,
+  which shows a plain bar.
+- **Intro cards** — full-screen cards played one after another as the game starts, before its first scene:
+  each an image, a line of text, or both, shown for its seconds. A key, a click or a touch skips one. Loading
+  goes on behind them.
+- **Made with Cleo** — a *Made with Cleo Engine* card before the others.
+- **Startup script** — a script run as the game starts, before anything has loaded: it can restyle the
+  screens, put up its own, and choose the cards. A script that fails is reported and skipped.
+
 ### NetSync
 
 Online play: the game runs on a dedicated host its players join (see [NetSync](../design/netsync.md)).

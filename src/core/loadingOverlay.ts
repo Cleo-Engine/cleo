@@ -1,71 +1,30 @@
-// The loading screen a runtime scene switch shows (`Game.loadScene(name, { loadingScreen })`).
-//
-// HOST-level DOM, over the engine's viewport, rather than scene UI: whatever the outgoing scene drew is
-// disposed with it halfway through the load, and the incoming scene has not parsed yet. Only something
-// that lives outside both can stay on screen across the swap. Same place in Studio's Play view and
-// in a published game, because both hand the engine the element it renders into.
+// Frame helpers for loading screens, and the older overlay call. The screens themselves are in screens/: Cleo's look
+// (cleoLook.ts), the LoadingScreen API scripts restyle or replace it with (loadingScreen.ts), and the intro cards
+// (splash.ts).
+
+import { openScreen } from './screens/loadingScreen';
 
 export interface LoadingOverlayOptions {
-    /** Heading over the bar. */
+    /** Under the heading, in place of the game's name. */
     title?: string;
 }
 
 export interface LoadingOverlay {
-    /** Move the bar to `fraction` (0..1, never backwards) and, optionally, name the stage. */
+    /** Move the progress to `fraction` (0..1, never backwards) and, optionally, name the stage. */
     set(fraction: number, stage?: string): void;
     /** Fade out and detach. */
     hide(): void;
 }
 
-/** Shown over `host` (the engine viewport) until `hide`. A no-op shell where there is no DOM. */
+/**
+ * Cleo's loading screen over `host` (the engine viewport) until `hide`, whatever a script set with LoadingScreen.
+ * Kept for code written before LoadingScreen; `Game.loadScene(name, { loadingScreen })` shows the game's own.
+ */
 export function showLoadingOverlay(host: HTMLElement | null | undefined, options: LoadingOverlayOptions = {}): LoadingOverlay {
-    if (!host || typeof document === 'undefined') return { set() { }, hide() { } };
-
-    // The overlay is positioned against the viewport, which a static element would not be.
-    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-
-    const root = document.createElement('div');
-    root.className = 'cleo-scene-loading';
-    Object.assign(root.style, {
-        position: 'absolute', inset: '0', zIndex: '1000', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center', gap: '18px', background: '#050506',
-        color: '#d8d2c4', fontFamily: 'Georgia, "Times New Roman", serif', opacity: '1',
-        transition: 'opacity 400ms ease', pointerEvents: 'auto', userSelect: 'none',
-    } as Partial<CSSStyleDeclaration>);
-
-    const title = document.createElement('div');
-    title.textContent = options.title ?? 'Loading';
-    Object.assign(title.style, { fontSize: '28px', letterSpacing: '0.12em' } as Partial<CSSStyleDeclaration>);
-
-    const track = document.createElement('div');
-    Object.assign(track.style, {
-        width: 'min(420px, 60%)', height: '6px', background: 'rgba(255,255,255,0.12)', borderRadius: '3px',
-        overflow: 'hidden',
-    } as Partial<CSSStyleDeclaration>);
-    const fill = document.createElement('div');
-    Object.assign(fill.style, {
-        width: '0%', height: '100%', background: '#c9b27a', transition: 'width 250ms ease-out',
-    } as Partial<CSSStyleDeclaration>);
-    track.appendChild(fill);
-
-    const stage = document.createElement('div');
-    Object.assign(stage.style, { fontSize: '13px', opacity: '0.6', minHeight: '1em' } as Partial<CSSStyleDeclaration>);
-
-    root.append(title, track, stage);
-    host.appendChild(root);
-
-    let shown = 0;
+    const view = openScreen('scene', { title: options.title }, host, { forceDefault: true });
     return {
-        set(fraction: number, label?: string) {
-            shown = Math.max(shown, Math.min(1, Math.max(0, fraction)));
-            fill.style.width = `${(shown * 100).toFixed(1)}%`;
-            if (label !== undefined) stage.textContent = label;
-        },
-        hide() {
-            root.style.opacity = '0';
-            root.style.pointerEvents = 'none';
-            setTimeout(() => root.remove(), 450);
-        },
+        set(fraction: number, stage?: string) { view.update(fraction, stage ?? ''); },
+        hide() { void view.close(); },
     };
 }
 
