@@ -1,6 +1,6 @@
 {
   "name": "cleo",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "WebGL2 Game Engine",
   "types": "dist/cleo.d.ts",
   "scripts": {
