@@ -599,9 +599,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     version in the background. The **Update** button at the right end of the menu bar shows the download, then
     the new version, its release notes and **Restart now**. Restarting asks about unsaved edits, waits for a save
     and the project folder's writes, then installs; quitting installs it too. **Help ▸ Check for Updates…** looks at
-    once. macOS builds are unsigned, so there an update is announced and the button opens its release page; a Linux
-    build updates as the AppImage.
-  - *Every release ships installers.* `release.yml` builds the Windows, macOS and Linux installers on every
+    once. A Linux build updates as the AppImage; macOS is no longer built.
+  - *Every release ships installers.* `release.yml` builds the Windows and Linux installers on every
     release, not only breaking ones, with their `latest*.yml` and block maps, the SDK and the NetSync host, and marks
     the release latest only once they are attached. Installer names have no spaces (`Cleo-Studio-Setup-1.2.5.exe`).
     Versions up to v1.1.2.4 have no updater: the first release with one is installed by hand.
