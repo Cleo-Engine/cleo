@@ -18,7 +18,7 @@ app run it in the **Cleo Companion** (`applications/companion`), see [In the Cle
 
 ```sh
 cd applications/mcp && npm install          # once
-npm run editor:dev                          # engine root; open a project
+npm run studio:dev                          # engine root; open a project
 ```
 
 **Claude Code in the editor:** click **Claude** at the right end of the menu bar. That starts the agent host
@@ -52,7 +52,7 @@ For Claude Desktop, put the same command in `claude_desktop_config.json` under `
   relays every call to the host as a peer, so several Claude sessions share one editor instead of fighting
   over it. `CLEO_MCP_STANDALONE=1` restores the original setup, where the server owns the link itself.
 - **The editor** runs every command against the live project
-  (`applications/editor/src/features/agentBridge/commands.ts`). The project lives in its IndexedDB and
+  (`applications/studio/src/features/agentBridge/commands.ts`). The project lives in its IndexedDB and
   React state.
 - **Claude Code in the editor** (`src/terminal.mjs`): the host runs the user's own `claude`, unmodified, in
   a pseudo-terminal (node-pty) and streams it to an xterm.js terminal in the panel
@@ -202,7 +202,7 @@ that is rolled back whole if an op fails (`HistoryContext.transaction(..., {atom
 node changes (`pushFirst`), so undo removes a new material only once no node uses it. `props` never write
 over an object or an empty link (a sprite's tileset has its own `assets` field), and a miss names the
 nearest property. The Add types and asset kinds the schemas list live in `src/catalog.mjs`, which the
-editor suite checks against the real catalog (`applications/editor/tests/agentCatalog.test.ts`).
+editor suite checks against the real catalog (`applications/studio/tests/agentCatalog.test.ts`).
 
 **Engine API lookup** (`src/engineApi.mjs`). `engine_api` answers from the engine's own type declarations
 (`dist/**/*.d.ts`, written by `npm run build`): exactly what `import { ... } from 'cleo'` gives a script and
@@ -224,7 +224,7 @@ npm test                    # bridge security, peer relay and cancel, the stdio 
 node scripts/smoke.mjs      # end to end through the host against a running editor (its MCP server addon on): an atomic failure, a quad capture, a cel material, a script patched, a WASD run checked by its numbers, a cancelled run, makeTemplate, undo of all of it (--keep leaves the result, --workspace also makes a scene)
 ```
 
-The editor half is tested by `applications/editor/tests/agentBridge.test.ts` (refs, props, materials, op
+The editor half is tested by `applications/studio/tests/agentBridge.test.ts` (refs, props, materials, op
 fields), `agentPlayInput.test.ts` (input plans, traces, script patches, pane crops), `agentCatalog.test.ts`
 (the catalog against the editor), `agentFrameNode.test.ts` and `claudePanel.test.ts`.
 

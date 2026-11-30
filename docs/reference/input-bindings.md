@@ -1,7 +1,7 @@
 # Reference — input bindings
 
 The vocabulary the input system binds against, and the map that ships by default. How to author
-bindings is in [Input (editor)](../editor/input.md); how to read them is in
+bindings is in [Input (editor)](../studio/input.md); how to read them is in
 [Input (scripting)](../scripting/input.md).
 
 ---
@@ -166,4 +166,4 @@ controls instead of a game that cannot be played.
 
 ## See also
 
-[Input (editor)](../editor/input.md) · [Input (scripting)](../scripting/input.md) · [API index](api-index.md)
+[Input (editor)](../studio/input.md) · [Input (scripting)](../scripting/input.md) · [API index](api-index.md)

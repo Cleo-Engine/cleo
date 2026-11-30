@@ -12,7 +12,7 @@
 // The editor generates the node's inspector rows from them (features/properties/DeclaredSections.tsx), through
 // the one editor of each type that a script's attribute uses too (PropertyField): a colour reads the same on a
 // light, a fog and a script. A declaration carries no prose: a row's tooltip is the docs row of its label
-// (docs/editor/node-inspector.md), as every inspector row's is. Setters keep their own invariants (a clamp, a
+// (docs/studio/node-inspector.md), as every inspector row's is. Setters keep their own invariants (a clamp, a
 // cone that must stay wider than another), so a row needs no code of the card's.
 //
 // Part of the full engine only (src/cleo.ts): a published game never reads a declaration, and ships none.
@@ -97,7 +97,7 @@ export function declareProperties<N>(Class: abstract new (...args: any[]) => N, 
         if (!typeOfToken(p.type)) throw new TypeError(`${Class.name}.${p.key}: not a property type`);
     const o = typeof options === 'string' ? { kind: options } : options;
     declared.set(Class, {
-        title, kind: o.kind ?? 'component', docs: o.docs ?? 'editor/node-inspector', docsSection: o.section,
+        title, kind: o.kind ?? 'component', docs: o.docs ?? 'studio/node-inspector', docsSection: o.section,
         ...(o.replaces ? { replaces: o.replaces } : {}), sections,
     });
 }

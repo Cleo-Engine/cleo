@@ -1,4 +1,4 @@
-// The UI nodes' declared properties (see declare.ts), documented on the UI page (docs/editor/ui.md): every
+// The UI nodes' declared properties (see declare.ts), documented on the UI page (docs/studio/ui.md): every
 // element's Anchor & Rect and Appearance, and each type's own fields, which its Element card shows (a root's:
 // Canvas). UI colours are sRGB 0..1 RGBA, which is what a colour's editor reads and writes as they are.
 
@@ -13,7 +13,7 @@ import { UIStackNode, UISpacerNode } from '../core/scene/nodes/ui/uiContainers';
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from '../core/scene/nodes/ui/uiWidgets';
 import { assetIdAccess, declareProperties, nodeIdAccess, type PropertyDeclaration } from './declare';
 
-const DOCS = 'editor/ui';
+const DOCS = 'studio/ui';
 
 // ----- Anchor & Rect, Appearance: every element -----
 

@@ -4,7 +4,7 @@ Checkpoints, save slots, Continue, and a world that stays the way the player lef
 
 A save is opt-in. Nothing is saved unless you say so, in one of three ways:
 
-- **Saved nodes.** Turn on **Saved** in a node's [Save card](../editor/node-inspector.md#common-sections),
+- **Saved nodes.** Turn on **Saved** in a node's [Save card](../studio/node-inspector.md#common-sections),
   or set `node.saved = true`. The save keeps its transform, whether it is spawned, its body's motion and
   its node variables, and remembers it if it is removed.
 - **`@save` fields.** Tag a script field `/** @save */` and the save keeps its value.
@@ -159,13 +159,13 @@ name path, so keep the names of Saved nodes and their parents stable between rel
 
 | Running in | Saves go to |
 |---|---|
-| The editor (Play, Play in window) | The project's Play saves, listed in the [Saves panel](../editor/saves.md) |
+| The editor (Play, Play in window) | The project's Play saves, listed in the [Saves panel](../studio/saves.md) |
 | A published desktop game | Files in `<app data>/<save folder>/saves`: `%APPDATA%` on Windows |
 | A published web game | The browser's storage for the site, under the game's save folder name |
 
-See [Publishing](../editor/publishing.md#saves) for what that means for players.
+See [Publishing](../studio/publishing.md#saves) for what that means for players.
 
 ## See also
 
 [Lifecycle](lifecycle.md) · [Scene and game](scene-and-game.md) · [Node API](node-api.md) ·
-[Saves panel](../editor/saves.md) · [File formats](../reference/file-formats.md#save-files--cleosave)
+[Saves panel](../studio/saves.md) · [File formats](../reference/file-formats.md#save-files--cleosave)

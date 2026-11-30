@@ -1910,7 +1910,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   keeps its scattered index; import it again to get the shipped folders back.
 - **Player contract 10.** Published games now carry controller layers, action slots, pose states,
   clip events and socket attachments. A player built before this ignores all of them without a word,
-  so publishing refuses a stale player — rebuild it with `npm --prefix editor run build:player`.
+  so publishing refuses a stale player — rebuild it with `npm --prefix applications/studio run build:player`.
 - **Fixed: the renderer failed to start** (`dimension mismatch` in the decal surface shader). A local
   variable named like a fragment output field collided in naga's GLSL translation.
 - **Controller tabs survive a reload**, and controllers, bone masks and pose assets can be dragged

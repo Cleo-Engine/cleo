@@ -1,7 +1,7 @@
 # Reference — render settings
 
 Every field of `RenderSettings`, its type, its default and what it does. These are project-wide,
-authored in the editor's **Renderer** mode ([guide](../editor/rendering.md)), saved with the
+authored in the editor's **Renderer** mode ([guide](../studio/rendering.md)), saved with the
 project and carried into a published build.
 
 From script:
@@ -273,4 +273,4 @@ screen-space reflections, which reflect the same copy of last frame's image SSIL
 
 ## See also
 
-[Rendering (editor)](../editor/rendering.md) · [Rendering (scripting)](../scripting/rendering.md) · [API index](api-index.md)
+[Rendering (editor)](../studio/rendering.md) · [Rendering (scripting)](../scripting/rendering.md) · [API index](api-index.md)

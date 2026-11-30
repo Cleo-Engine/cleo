@@ -1,5 +1,5 @@
 // Play in window: the game window the editor's Play ▸ Play in window opens
-// (applications/editor/src/features/playWindow/). A BrowserWindow created HERE, by the main process, so that:
+// (applications/studio/src/features/playWindow/). A BrowserWindow created HERE, by the main process, so that:
 //
 //   - it is its own renderer process. A window the page opens itself (window.open) keeps its opener and, on
 //     the same site, Chromium keeps it in the opener's process; then a script stopped at a breakpoint in

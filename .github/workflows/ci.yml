@@ -42,7 +42,7 @@ jobs:
     outputs:
       engine: ${{ steps.affected.outputs.engine }}
       appkit: ${{ steps.affected.outputs.appkit }}
-      editor: ${{ steps.affected.outputs.editor }}
+      studio: ${{ steps.affected.outputs.studio }}
       creator: ${{ steps.affected.outputs.creator }}
       companion: ${{ steps.affected.outputs.companion }}
     steps:
@@ -125,7 +125,7 @@ jobs:
   typecheck-apps:
     name: Typecheck applications
     needs: changes
-    if: needs.changes.outputs.editor == 'true' || needs.changes.outputs.creator == 'true' || needs.changes.outputs.appkit == 'true'
+    if: needs.changes.outputs.studio == 'true' || needs.changes.outputs.creator == 'true' || needs.changes.outputs.appkit == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -147,18 +147,18 @@ jobs:
         run: npm ci
         working-directory: applications
 
-      - name: Typecheck editor
+      - name: Typecheck Studio
         id: tsc
-        if: needs.changes.outputs.editor == 'true'
+        if: needs.changes.outputs.studio == 'true'
         continue-on-error: true
         shell: bash
-        working-directory: applications/editor
+        working-directory: applications/studio
         run: npm run typecheck 2>&1 | tee tsc.log
 
       - name: Report
         if: always() && steps.tsc.outcome == 'failure'
         shell: bash
-        working-directory: applications/editor
+        working-directory: applications/studio
         run: |
           echo "::warning title=Editor typecheck failed::$(grep -c 'error TS' tsc.log) TypeScript error(s) -- non-blocking"
           {
@@ -186,7 +186,7 @@ jobs:
     with:
       engine: ${{ needs.changes.outputs.engine == 'true' }}
       appkit: ${{ needs.changes.outputs.appkit == 'true' }}
-      editor: ${{ needs.changes.outputs.editor == 'true' }}
+      studio: ${{ needs.changes.outputs.studio == 'true' }}
       creator: ${{ needs.changes.outputs.creator == 'true' }}
       companion: ${{ needs.changes.outputs.companion == 'true' }}
 

@@ -41,8 +41,8 @@
     ],
     "extraResources": [
       {
-        "from": "../../editor/dist",
-        "to": "editor"
+        "from": "../../studio/dist",
+        "to": "studio"
       },
       {
         "from": "../../sdk/dist/cleo",

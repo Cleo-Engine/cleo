@@ -26,7 +26,7 @@ export type TypeFile = { rel: string; content: string }
 //   - the pattern spells the whole path out instead of using the `base` option, which would have given
 //     the './core/base64.d.ts' keys require.context used to. `base` is broken on Windows: Vite resolves
 //     it with posix.resolve, and a 'D:/...' importer directory does not start with '/', so posix
-//     prepends the cwd and the glob goes looking under '/Users/.../editor/D:/...'. It matches nothing,
+//     prepends the cwd and the glob goes looking under '/Users/.../studio/D:/...'. It matches nothing,
 //     silently. Hence PREFIX below rather than a leading-'./' strip.
 const PREFIX = '../../../node_modules/cleo/';
 

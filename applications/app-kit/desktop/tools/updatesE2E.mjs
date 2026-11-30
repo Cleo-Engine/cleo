@@ -8,7 +8,7 @@
 //   - Options ▸ Project ▸ Published game ▸ Cover's camera captures the editing view of a copy of the Sandbox example
 //     into the project folder (Assets/Publishing), points the settings at it, and gives the project card a cover.
 //
-//   node applications/app-kit/desktop/tools/updatesE2E.mjs        (needs a built editor: npm run editor:build,
+//   node applications/app-kit/desktop/tools/updatesE2E.mjs        (needs a built editor: npm run studio:build,
 //                                                                  and the Sandbox's data: npm run examples:fetch)
 //
 // Everything lives in temp folders: the app's profile, CLEO_PROJECTS_DIR, the feed, the Sandbox copy. The capture is

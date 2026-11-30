@@ -1,7 +1,7 @@
 // @ts-check
 // Claude Code, hosted inside the editor. The agent host runs the user's own `claude` CLI, unmodified, in a
 // pseudo-terminal (node-pty) and streams it to the terminal panel in the editor
-// (applications/editor/src/features/agentChat/ClaudeCodeView.tsx).
+// (applications/studio/src/features/agentChat/ClaudeCodeView.tsx).
 //
 // It signs in the way Claude Code always does, through its own login with Anthropic, so it runs on the
 // user's Claude plan. Nothing here reads, stores or passes on a credential, and nothing limits how Claude

@@ -5,7 +5,7 @@ import { mat4, vec3 } from 'gl-matrix';
 import { EXAMPLE, dataReady, readThisExample } from '@tools/exampleKit/testKit';
 import { AnimatedModel, ModelNode, PhysicsSystem } from 'cleo';
 import type { ReactionController } from 'cleo';
-import { loadSkin } from '@editor/utils/animationAssets';
+import { loadSkin } from '@studio/utils/animationAssets';
 import { TEST_PHYSICS } from '@engine-tests/helpers/testPhysics';
 import { acquirePhysicsBackend } from '@engine/physics/pal/createWorld';
 import { makeBody, box } from '@engine-tests/helpers/physicsBodies';
@@ -86,7 +86,7 @@ describe.skipIf(!present)('the Sandbox mannequin reacts', { timeout: 300_000 }, 
         });
         expect(fell).toBe(false);
         expect(s.r.wounds[0]?.hand).toBe('R');
-        // cannon's arms are slower to land it, its contacts the stiffest (docs/editor/reactions.md#physics-backends).
+        // cannon's arms are slower to land it, its contacts the stiffest (docs/studio/reactions.md#physics-backends).
         expect(closest).toBeLessThan(Math.min(TEST_PHYSICS === 'cannon' ? 0.32 : 0.25, start - 0.15));
         expect(finite(s.r)).toBe(true);
     });

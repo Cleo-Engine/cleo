@@ -1,5 +1,5 @@
 // The game a dedicated host runs (docs/design/netsync.md §7): a published game (game.bin), loaded the way the
-// browser player loads it (applications/editor/src/player/gameContent.ts) onto a headless engine — no renderer,
+// browser player loads it (applications/studio/src/player/gameContent.ts) onto a headless engine — no renderer,
 // no audio, no DOM — and stepped at a fixed tick rate.
 //
 // What the player does and the host leaves out: textures, sounds, the renderer and its settings, the UI layer,
@@ -9,10 +9,10 @@
 import { CleoEngine, GiBakeRegistry, Logger, InputSystem, restrictFeatures, setAbsentFeatureNames, setGameHost, setSaveStore, createMemorySaveStore, setScriptProvider, setScriptModuleProvider, resetScriptModules } from 'cleo';
 import type { Scene } from 'cleo';
 import { FixedTicker, realScheduler, type Scheduler } from '../../../src/netsync';
-import { bufferSource } from '../../editor/src/player/gameSource';
-import { readGameHeader } from '../../editor/src/player/unpack';
-import { buildGameScene, installGameContent, type GameContentSource } from '../../editor/src/player/gameContent';
-import { PLAYER_CONTRACT } from '../../editor/src/features/publish/pack';
+import { bufferSource } from '../../studio/src/player/gameSource';
+import { readGameHeader } from '../../studio/src/player/unpack';
+import { buildGameScene, installGameContent, type GameContentSource } from '../../studio/src/player/gameContent';
+import { PLAYER_CONTRACT } from '../../studio/src/features/publish/pack';
 
 /** A published game, as files: game.bin and, when its scripts were extracted at publish, game.scripts.js. */
 export interface HostGameFiles {

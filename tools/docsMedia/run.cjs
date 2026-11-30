@@ -311,7 +311,7 @@ function control() {
 
 (async () => {
     serve(path.join(ROOT, 'applications', 'creator'), CREATOR_PORT);
-    serve(path.join(ROOT, 'applications', 'editor'), EDITOR_PORT, { CLEO_CREATOR_PORT: String(CREATOR_PORT) });
+    serve(path.join(ROOT, 'applications', 'studio'), EDITOR_PORT, { CLEO_CREATOR_PORT: String(CREATOR_PORT) });
     await waitFor(`http://localhost:${EDITOR_PORT}/`);
     await waitFor(`http://localhost:${CREATOR_PORT}/creator/`);
     const chrome = spawn(CHROME, [

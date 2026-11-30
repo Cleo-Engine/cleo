@@ -2,7 +2,7 @@
 // written) from Node. An example is edited in the desktop editor; these helpers are how the tests, the gallery and
 // the data tools see what it wrote.
 //
-// A folder is what the desktop editor opens and writes (applications/editor/src/utils/folder/): project.cleo,
+// A folder is what the desktop editor opens and writes (applications/studio/src/utils/folder/): project.cleo,
 // Assets/ with a .meta beside every asset, Blobs/ for the large payloads, Baked/ for GI bakes. These helpers run
 // the editor's own codec over it, so a tool or a test gets the same `BundleData` an import would, and a tool that
 // writes one writes exactly the files the editor would.
@@ -117,7 +117,7 @@ export function readSnapshot(dir) {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Script copies (applications/editor/src/utils/folder/scriptCopies.ts)
+// Script copies (applications/studio/src/utils/folder/scriptCopies.ts)
 // ---------------------------------------------------------------------------------------------------
 
 export const lf = (s) => (typeof s === 'string' ? s.replace(/\r\n?/g, '\n') : s)

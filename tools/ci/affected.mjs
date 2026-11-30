@@ -33,7 +33,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { TOOL_SOURCES } from '../examples/toolSources.mjs'
 
-export const AREAS = ['engine', 'appkit', 'editor', 'creator', 'examples', 'companion', 'worker']
+export const AREAS = ['engine', 'appkit', 'studio', 'creator', 'examples', 'companion', 'worker']
 
 /** The editor modules the gallery's bundles are written with: a change there re-publishes every example. */
 const CODEC_FILES = new Set(TOOL_SOURCES.filter(f => f.startsWith('applications/')))
@@ -54,24 +54,24 @@ export const RULES = [
   { test: p => p.startsWith('examples/assets/'), areas: ['examples'], examples: 'all' },
   { test: p => /^examples\/[^/]+\//.test(p), areas: ['examples'], examples: 'slug' },
   { test: p => p.startsWith('tools/examples/') || p.startsWith('tools/exampleKit/'), areas: ['examples'], examples: 'all' },
-  { test: p => CODEC_FILES.has(p), areas: ['editor', 'examples'], examples: 'all' },
+  { test: p => CODEC_FILES.has(p), areas: ['studio', 'examples'], examples: 'all' },
 
   // The Cloudflare Worker, before the rest of tools/ci.
   { test: p => p.startsWith('tools/ci/examples-worker/'), areas: ['worker'] },
 
   // The applications.
-  { test: p => p.startsWith('applications/app-kit/desktop/'), areas: ['editor'] },
-  { test: p => p.startsWith('applications/app-kit/'), areas: ['appkit', 'editor', 'creator'] },
-  { test: p => p === 'applications/package.json' || p === 'applications/package-lock.json', areas: ['appkit', 'editor', 'creator'] },
-  { test: p => p.startsWith('applications/editor/'), areas: ['editor'] },
+  { test: p => p.startsWith('applications/app-kit/desktop/'), areas: ['studio'] },
+  { test: p => p.startsWith('applications/app-kit/'), areas: ['appkit', 'studio', 'creator'] },
+  { test: p => p === 'applications/package.json' || p === 'applications/package-lock.json', areas: ['appkit', 'studio', 'creator'] },
+  { test: p => p.startsWith('applications/studio/'), areas: ['studio'] },
   { test: p => p.startsWith('applications/creator/'), areas: ['creator'] },
-  { test: p => /^applications\/(host|sdk)\//.test(p), areas: ['editor'] },
+  { test: p => /^applications\/(host|sdk)\//.test(p), areas: ['studio'] },
   // The Cleo Companion and the agent host it ships. The tool catalog is checked against the editor's commands by an
-  // editor test (applications/editor/tests/agentCatalog.test.ts), so a catalog change tests the editor too.
+  // editor test (applications/studio/tests/agentCatalog.test.ts), so a catalog change tests the editor too.
   { test: p => p.startsWith('applications/companion/') || p.startsWith('tools/companion/'), areas: ['companion'] },
-  { test: p => /^applications\/mcp\/src\/(catalog|tools)\.mjs$/.test(p), areas: ['editor', 'companion'] },
+  { test: p => /^applications\/mcp\/src\/(catalog|tools)\.mjs$/.test(p), areas: ['studio', 'companion'] },
   { test: p => p.startsWith('applications/mcp/'), areas: ['companion'] },
-  { test: p => p.startsWith('docs/'), areas: ['editor'] },
+  { test: p => p.startsWith('docs/'), areas: ['studio'] },
 
   // The engine: its sources, tests and tools, the root config, and the pipeline. Also any path no rule above names.
   { test: () => true, areas: ['engine'] },
@@ -91,8 +91,8 @@ export function affected(paths) {
     else if (rule.examples === 'slug') slugs.add(p.split('/')[1])
   }
   // The dependency closure: the apps are built on the engine, and on the app-kit they share.
-  if (on.has('engine')) { on.add('appkit'); on.add('editor'); on.add('creator'); on.add('examples'); allExamples = true }
-  if (on.has('appkit')) { on.add('editor'); on.add('creator') }
+  if (on.has('engine')) { on.add('appkit'); on.add('studio'); on.add('creator'); on.add('examples'); allExamples = true }
+  if (on.has('appkit')) { on.add('studio'); on.add('creator') }
   const out = Object.fromEntries(AREAS.map(a => [a, on.has(a)]))
   out.any = AREAS.some(a => on.has(a))
   out.exampleSlugs = !on.has('examples') ? [] : allExamples ? 'all' : [...slugs].sort()

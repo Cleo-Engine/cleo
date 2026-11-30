@@ -22,18 +22,18 @@ const isDev = process.env.CLEO_DEV === '1';
 // --- Hosted application ------------------------------------------------------------------------
 //
 // The shell lives in the app-kit and hosts the Editor. Cleo Creator rides along on the SAME origin, at
-// /creator/ (its build lands in editor/dist/creator; in dev the editor's server proxies it), so the two
+// /creator/ (its build lands in studio/dist/creator; in dev the editor's server proxies it), so the two
 // share IndexedDB and the Creator library syncs into the editor. The editor opens it with window.open,
 // which `openCreatorWindows` below turns into a second window.
 const HOSTED_APP = {
   /** Host of the app:// origin the built bundle is served from. */
   name: 'editor',
-  /** The app's Vite build, relative to this folder (applications/app-kit/desktop -> applications/editor/dist). */
-  devDist: path.join(__dirname, '..', '..', 'editor', 'dist'),
+  /** The app's Vite build, relative to this folder (applications/app-kit/desktop -> applications/studio/dist). */
+  devDist: path.join(__dirname, '..', '..', 'studio', 'dist'),
   /** Where electron-builder's extraResources puts that build in a packaged app. */
-  packagedDist: () => path.join(process.resourcesPath, 'editor'),
+  packagedDist: () => path.join(process.resourcesPath, 'studio'),
   /**
-   * The app's dev server (applications/editor/vite.config.ts pins this port with strictPort). CLEO_DEV_URL points a
+   * The app's dev server (applications/studio/vite.config.ts pins this port with strictPort). CLEO_DEV_URL points a
    * dev run at another one: a second checkout's editor, on a port of its own, beside the usual one.
    */
   devUrl: process.env.CLEO_DEV_URL || 'http://localhost:8080',
@@ -75,7 +75,7 @@ function editorRoot() {
 
 // --- The examples ------------------------------------------------------------------------------
 //
-// The editor's gallery reads examples/index.json and the zips it names (applications/editor/src/utils/examples.ts).
+// The editor's gallery reads examples/index.json and the zips it names (applications/studio/src/utils/examples.ts).
 // A packaged editor ships none: they are on the repository's rolling `examples` release (tools/examples/release.mjs),
 // and this process fetches them from there. The page sees them on its own origin, so GitHub's release downloads --
 // which send no CORS headers, and so cannot be read by a page on another origin -- are no obstacle. (The web

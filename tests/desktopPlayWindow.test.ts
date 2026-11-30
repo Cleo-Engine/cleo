@@ -9,7 +9,7 @@ import { createRequire } from 'module';
  *
  * The game window is a BrowserWindow the main process creates (applications/app-kit/desktop/playWindow.js),
  * opened and closed by the editor through the preload (`cleoDesktop.play`) and the typed view of it
- * (applications/editor/src/features/playWindow/desktopPlay.ts). Four files have to agree on channel names
+ * (applications/studio/src/features/playWindow/desktopPlay.ts). Four files have to agree on channel names
  * across two process boundaries and a contextBridge, and nothing throws when they stop agreeing: an invoke
  * to a channel nobody handles rejects into a `.catch`, and Play quietly opens nothing.
  *
@@ -24,8 +24,8 @@ const read = (...p: string[]) => readFileSync(join(...p), 'utf-8');
 const MAIN = read(DESKTOP, 'main.js');
 const PLAY = read(DESKTOP, 'playWindow.js');
 const PRELOAD = read(DESKTOP, 'preload.js');
-const BRIDGE = read(ROOT, 'applications', 'editor', 'src', 'features', 'playWindow', 'desktopPlay.ts');
-const WEB = read(ROOT, 'applications', 'editor', 'src', 'features', 'playWindow', 'windowPlay.ts');
+const BRIDGE = read(ROOT, 'applications', 'studio', 'src', 'features', 'playWindow', 'desktopPlay.ts');
+const WEB = read(ROOT, 'applications', 'studio', 'src', 'features', 'playWindow', 'windowPlay.ts');
 const PKG = JSON.parse(read(DESKTOP, 'package.json'));
 
 /** renderer -> main. */

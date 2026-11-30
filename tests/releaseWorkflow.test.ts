@@ -58,7 +58,7 @@ describe('release.yml: what a merge ships', () => {
   it('tests the same areas it ships, through the same tests.yml as ci.yml', () => {
     const tests = job('tests');
     expect(tests).toContain('uses: ./.github/workflows/tests.yml');
-    for (const area of ['engine', 'appkit', 'editor', 'creator', 'companion'])
+    for (const area of ['engine', 'appkit', 'studio', 'creator', 'companion'])
       expect(tests).toContain(`${area}: \${{ needs.gate.outputs.${area} == 'true' }}`);
     // The example projects' suites never run in CI/CD (tests.yml): an examples change is shipped, not tested.
     expect(tests).not.toContain('examples:');
@@ -68,50 +68,50 @@ describe('release.yml: what a merge ships', () => {
     const create = step('release', 'Create GitHub Release');
     expect(create).toContain('gh release create');
     expect(create).toContain('--latest=false');
-    expect(job('release')).not.toContain('npm run editor:build');
+    expect(job('release')).not.toContain('npm run studio:build');
     expect(job('release')).not.toContain('action-hosting-deploy');
   });
 
   it('builds each app only for its own area', () => {
-    expect(ifOf('build-editor')).toBe("needs.gate.outputs.editor == 'true'");
+    expect(ifOf('build-studio')).toBe("needs.gate.outputs.studio == 'true'");
     expect(ifOf('build-creator')).toBe("needs.gate.outputs.creator == 'true'");
-    expect(ifOf('installers')).toBe("needs.gate.outputs.editor == 'true'");
+    expect(ifOf('installers')).toBe("needs.gate.outputs.studio == 'true'");
     expect(ifOf('examples')).toBe("needs.gate.outputs.examples == 'true'");
     expect(ifOf('worker')).toBe("needs.gate.outputs.worker == 'true'");
     expect(ifOf('companion')).toBe("needs.gate.outputs.companion == 'true'");
   });
 
   it('builds every app off the tag, so none of them ships labelled -dev', () => {
-    for (const name of ['build-editor', 'build-creator', 'installers', 'companion', 'companion-publish'])
+    for (const name of ['build-studio', 'build-creator', 'installers', 'companion', 'companion-publish'])
       expect(job(name), name).toContain('ref: v${{ needs.release.outputs.version }}');
   });
 
   it('builds the web editor before embedding the Creator, and keeps the two builds apart', () => {
-    const names = stepNames('build-editor');
+    const names = stepNames('build-studio');
     expect(names.indexOf('Upload the web build')).toBeLessThan(names.indexOf('Embed the Creator for the desktop app'));
     expect(names.indexOf('Embed the Creator for the desktop app')).toBeLessThan(names.indexOf('Upload the desktop build'));
-    expect(step('build-editor', 'Build the editor')).toContain('VITE_CLEO_EXAMPLES_URL: ${{ vars.CLEO_EXAMPLES_URL }}');
+    expect(step('build-studio', 'Build the editor')).toContain('VITE_CLEO_EXAMPLES_URL: ${{ vars.CLEO_EXAMPLES_URL }}');
     expect(step('build-creator', 'Build the Creator for its own site')).toContain('VITE_CLEO_EDITOR_ORIGIN: ${{ vars.CLEO_EDITOR_ORIGIN }}');
   });
 
   it('deploys each app to its own Firebase site, live', () => {
-    expect(job('deploy-editor')).toContain('entryPoint: ./applications/editor');
+    expect(job('deploy-studio')).toContain('entryPoint: ./applications/studio');
     expect(job('deploy-creator')).toContain('entryPoint: ./applications/creator');
-    for (const name of ['deploy-editor', 'deploy-creator']) expect(job(name), name).toContain('channelId: live');
+    for (const name of ['deploy-studio', 'deploy-creator']) expect(job(name), name).toContain('channelId: live');
     // The project is the repository's setting, not the files': one variable, one secret, for both deploys.
-    for (const name of ['deploy-editor', 'deploy-creator']) {
+    for (const name of ['deploy-studio', 'deploy-creator']) {
       expect(job(name), name).toContain('projectId: ${{ vars.FIREBASE_PROJECT_ID }}');
       expect(job(name), name).toContain('firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}');
       expect(stepNames(name).indexOf('Check the Firebase settings'), name).toBeLessThan(stepNames(name).indexOf('Deploy to Firebase Hosting'));
     }
     // The editor is the project's default site (its firebase.json names none); the Creator's site comes from
     // FIREBASE_CREATOR_SITE, written into its firebase.json before the deploy.
-    const editorSite = JSON.parse(readFileSync(join(ROOT, 'applications', 'editor', 'firebase.json'), 'utf-8'));
+    const editorSite = JSON.parse(readFileSync(join(ROOT, 'applications', 'studio', 'firebase.json'), 'utf-8'));
     expect(editorSite.hosting.site).toBeUndefined();
     expect(step('deploy-creator', 'Check the Firebase settings')).toContain('SITE: ${{ vars.FIREBASE_CREATOR_SITE }}');
     expect(step('deploy-creator', 'Check the Firebase settings')).toContain('j.hosting.site=process.env.SITE');
     // No file may point a local `firebase deploy` at the old project.
-    for (const app of ['editor', 'creator']) expect(existsSync(join(ROOT, 'applications', app, '.firebaserc')), app).toBe(false);
+    for (const app of ['studio', 'creator']) expect(existsSync(join(ROOT, 'applications', app, '.firebaserc')), app).toBe(false);
   });
 
   it('publishes the examples it touched to the examples release', () => {
@@ -124,10 +124,10 @@ describe('release.yml: what a merge ships', () => {
 describe("release.yml: the updater's release", () => {
   it('packages Windows and Linux from the one editor build', () => {
     const installers = job('installers');
-    expect(needsOf('installers')).toBe('[gate, release, build-editor]');
+    expect(needsOf('installers')).toBe('[gate, release, build-studio]');
     expect(installers).toContain('os: [ubuntu-latest, windows-latest]');
-    expect(installers).toContain('name: desktop-editor');
-    expect(installers).not.toContain('npm run editor:build');
+    expect(installers).toContain('name: desktop-studio');
+    expect(installers).not.toContain('npm run studio:build');
   });
 
   it('builds what else extraResources ships: the SDK and the host', () => {
@@ -168,7 +168,7 @@ describe("release.yml: the updater's release", () => {
     expect(needsOf('publish-latest')).toBe('[gate, release, installers]');
     const cond = ifOf('publish-latest');
     expect(cond).toContain("always() && needs.release.result == 'success'");
-    expect(cond).toContain("needs.gate.outputs.editor == 'true'");
+    expect(cond).toContain("needs.gate.outputs.studio == 'true'");
     expect(cond).toContain("needs.installers.result != 'skipped'");
     expect(latest).toMatch(/gh release edit '[^']+' --latest/);
   });

@@ -1,5 +1,5 @@
 // The physics nodes' declared properties (see declare.ts): a Collider's body, a Trigger, and a Vehicle and its
-// Wheels. Documented on the physics page (docs/editor/physics.md) and the vehicles page (docs/editor/vehicles.md).
+// Wheels. Documented on the physics page (docs/studio/physics.md) and the vehicles page (docs/studio/vehicles.md).
 // A body's shapes, a vehicle's wheel list and its live readout stay the cards' own.
 
 import { CollisionLayer, CollisionMask, Vec2, Vec3 } from '../core/scripting/fieldTypes';
@@ -31,7 +31,7 @@ declareProperties(ColliderNode, 'Collider', [
           set: (n, v) => { n.simulationRange = Math.max(0, Number(v)); } },
         { key: 'canSleep', label: 'Sleep when resting', type: Boolean },
     ] },
-], { kind: 'physics', docs: 'editor/physics' });
+], { kind: 'physics', docs: 'studio/physics' });
 
 // One card for both dimensions: a 3D trigger is its shapes (the card's), a 2D one a box.
 declareProperties(TriggerNode, 'Trigger', [
@@ -44,7 +44,7 @@ declareProperties(TriggerNode, 'Trigger', [
         { key: 'detectTriggers', label: 'Detect triggers', type: Boolean },
         { key: 'continuous', type: Boolean, when: n => !n.is2D && n.detectTriggers },
     ] },
-], { kind: 'physics', docs: 'editor/physics' });
+], { kind: 'physics', docs: 'studio/physics' });
 
 // ----- Vehicle and Wheel -----
 
@@ -122,7 +122,7 @@ declareProperties(VehicleNode, 'Vehicle', [
         { key: 'hitchTarget', label: 'Towed by', type: Node, accepts: towable, ...nodeIdAccess('hitchTarget') },
         { key: 'hitchPoint', label: 'Hitch point', type: Vec3, step: 0.05 },
     ]) },
-], { docs: 'editor/vehicles', section: 'vehicle' });
+], { docs: 'studio/vehicles', section: 'vehicle' });
 
 declareProperties(WheelNode, 'Wheel', [
     { title: 'Tyre', props: wheel([
@@ -149,4 +149,4 @@ declareProperties(WheelNode, 'Wheel', [
         { key: 'motorTopSpeed', label: 'Top speed', type: Number, min: 1, max: 300, step: 1, readout: v => `${v.toFixed(0)} km/h`,
           get: n => Math.round(n.motorTopSpeed * 3.6), set: (n, v) => { n.motorTopSpeed = Number(v) / 3.6; } },
     ]) },
-], { docs: 'editor/vehicles', section: 'wheel' });
+], { docs: 'studio/vehicles', section: 'wheel' });

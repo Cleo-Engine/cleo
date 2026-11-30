@@ -1,6 +1,6 @@
 # Ships a merge: when a pull request from `development` is merged into `main`, test and ship what it changed.
 #
-#   gate ─► tests ─► release ─┬► build-editor ─┬► deploy-editor   (the Firebase project's default site: editor.cleoengine.com)
+#   gate ─► tests ─► release ─┬► build-studio ─┬► deploy-studio   (the Firebase project's default site: editor.cleoengine.com)
 #                             │                └► installers [ubuntu, windows] ─► publish-latest
 #                             ├► build-creator ─► deploy-creator  (its second site, FIREBASE_CREATOR_SITE: creator.cleoengine.com)
 #                             ├► examples                         (the rolling `examples` release)
@@ -78,7 +78,7 @@ jobs:
       bump: ${{ steps.decide.outputs.bump }}
       engine: ${{ steps.affected.outputs.engine }}
       appkit: ${{ steps.affected.outputs.appkit }}
-      editor: ${{ steps.affected.outputs.editor }}
+      studio: ${{ steps.affected.outputs.studio }}
       creator: ${{ steps.affected.outputs.creator }}
       examples: ${{ steps.affected.outputs.examples }}
       example_slugs: ${{ steps.affected.outputs.example_slugs }}
@@ -157,7 +157,7 @@ jobs:
     with:
       engine: ${{ needs.gate.outputs.engine == 'true' }}
       appkit: ${{ needs.gate.outputs.appkit == 'true' }}
-      editor: ${{ needs.gate.outputs.editor == 'true' }}
+      studio: ${{ needs.gate.outputs.studio == 'true' }}
       creator: ${{ needs.gate.outputs.creator == 'true' }}
       companion: ${{ needs.gate.outputs.companion == 'true' }}
 
@@ -220,7 +220,7 @@ jobs:
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           # Explicit paths rather than `-a`: on a first release CHANGELOG.md is untracked, and `-a` skips it.
-          git add package.json package-lock.json src/version.ts CHANGELOG.md applications/package.json applications/package-lock.json applications/app-kit/package.json applications/creator/package.json applications/editor/package.json applications/app-kit/desktop/package.json applications/app-kit/desktop/package-lock.json applications/companion/package.json applications/companion/package-lock.json
+          git add package.json package-lock.json src/version.ts CHANGELOG.md applications/package.json applications/package-lock.json applications/app-kit/package.json applications/creator/package.json applications/studio/package.json applications/app-kit/desktop/package.json applications/app-kit/desktop/package-lock.json applications/companion/package.json applications/companion/package-lock.json
           git commit -m 'chore(release): v${{ steps.bump.outputs.version }}'
           git tag 'v${{ steps.bump.outputs.version }}'
 
@@ -246,10 +246,10 @@ jobs:
 
   # The editor, built once at the tag: the web build for its site, then the same build with the Creator embedded at
   # /creator/ (one origin, app://editor, the way the desktop shell serves both) for the installers.
-  build-editor:
-    name: Build editor
+  build-studio:
+    name: Build Studio
     needs: [gate, release]
-    if: needs.gate.outputs.editor == 'true'
+    if: needs.gate.outputs.studio == 'true'
     runs-on: ubuntu-latest
     steps:
       # The tag the release job just pushed, not the branch head: buildVersion.js reads `git describe
@@ -276,13 +276,13 @@ jobs:
           VITE_CLEO_CREATOR_URL: ${{ vars.CLEO_CREATOR_URL }}
         run: |
           npm run build:player
-          cd applications/editor && npx vite build
+          cd applications/studio && npx vite build
 
       - name: Upload the web build
         uses: actions/upload-artifact@v4
         with:
-          name: web-editor
-          path: applications/editor/dist
+          name: web-studio
+          path: applications/studio/dist
           if-no-files-found: error
 
       # The Creator's default (embedded) mode: base /creator/, built into the editor's dist/creator.
@@ -293,13 +293,13 @@ jobs:
       - name: Upload the desktop build
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-editor
-          path: applications/editor/dist
+          name: desktop-studio
+          path: applications/studio/dist
           if-no-files-found: error
 
-  deploy-editor:
-    name: Deploy editor
-    needs: [release, build-editor]
+  deploy-studio:
+    name: Deploy Studio
+    needs: [release, build-studio]
     runs-on: ubuntu-latest
     steps:
       # For firebase.json, which lives beside the build. It names no site: the editor is the project's default site
@@ -310,8 +310,8 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: web-editor
-          path: applications/editor/dist
+          name: web-studio
+          path: applications/studio/dist
 
       # The project lives in the repository's settings, not here: FIREBASE_PROJECT_ID (variable) and
       # FIREBASE_SERVICE_ACCOUNT (secret, a service account's JSON key). Said plainly when one is missing, rather than
@@ -327,7 +327,7 @@ jobs:
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          entryPoint: ./applications/editor
+          entryPoint: ./applications/studio
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           channelId: live
@@ -409,11 +409,11 @@ jobs:
   # Every editor release. The desktop editor updates itself from these (app-kit/desktop/desktopUpdater.js): it reads
   # the latest release's latest.yml / latest-linux.yml and downloads the installer beside it, so a release without
   # them is one no desktop editor ever reaches. Windows and Linux; macOS is no longer built, so a macOS editor sees
-  # no further updates. Both legs package the one editor build-editor made, rather than rebuilding it.
+  # no further updates. Both legs package the one editor build-studio made, rather than rebuilding it.
   installers:
     name: Desktop installer (${{ matrix.os }})
-    needs: [gate, release, build-editor]
-    if: needs.gate.outputs.editor == 'true'
+    needs: [gate, release, build-studio]
+    if: needs.gate.outputs.studio == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       # One platform failing to package should not withhold the one that succeeded.
@@ -432,12 +432,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # electron-builder (applications/app-kit/desktop) packages ../../editor/dist as extraResources: the editor
-      # with the Creator embedded, as build-editor made it.
+      # electron-builder (applications/app-kit/desktop) packages ../../studio/dist as extraResources: the editor
+      # with the Creator embedded, as build-studio made it.
       - uses: actions/download-artifact@v4
         with:
-          name: desktop-editor
-          path: applications/editor/dist
+          name: desktop-studio
+          path: applications/studio/dist
 
       # extraResources ships these too (the project SDK and the dedicated NetSync host): built here, or the
       # installer carries whatever an earlier checkout left, or nothing. The SDK is built on the engine's dist/.
@@ -507,7 +507,7 @@ jobs:
   publish-latest:
     name: Mark the release latest
     needs: [gate, release, installers]
-    if: always() && needs.release.result == 'success' && needs.gate.outputs.editor == 'true' && needs.installers.result != 'skipped' && needs.installers.result != 'cancelled'
+    if: always() && needs.release.result == 'success' && needs.gate.outputs.studio == 'true' && needs.installers.result != 'skipped' && needs.installers.result != 'cancelled'
     runs-on: ubuntu-latest
     steps:
       - name: Mark latest

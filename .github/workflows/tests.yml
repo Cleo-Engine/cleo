@@ -24,7 +24,7 @@ on:
       appkit:
         type: boolean
         default: true
-      editor:
+      studio:
         type: boolean
         default: true
       creator:
@@ -68,9 +68,9 @@ jobs:
           path: coverage/lcov.info
           if-no-files-found: warn
 
-  test-editor:
-    name: Test editor
-    if: inputs.editor
+  test-studio:
+    name: Test Studio
+    if: inputs.studio
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -80,7 +80,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # The root install is here for resolution, not for a build: applications/editor/vitest.config.ts aliases `cleo`
+      # The root install is here for resolution, not for a build: applications/studio/vitest.config.ts aliases `cleo`
       # to the engine source, whose own imports (cannon-es, gl-matrix, uuid, sucrase) resolve out of the
       # root node_modules. That alias is why this job needs no `npm run build:dev` and stays fast.
       - run: npm ci
@@ -93,21 +93,21 @@ jobs:
       # which files every game ships, and that each physics backend sits in its own part -- and skips without it.
       - name: Build the published player
         run: npx vite build --config vite.player.config.ts
-        working-directory: applications/editor
+        working-directory: applications/studio
 
       - name: Test
         run: npm run test:coverage
-        working-directory: applications/editor
+        working-directory: applications/studio
 
       - name: Coverage summary
         if: always()
-        run: node tools/coverage-summary.mjs applications/editor/coverage/coverage-summary.json Editor >> "$GITHUB_STEP_SUMMARY"
+        run: node tools/coverage-summary.mjs applications/studio/coverage/coverage-summary.json Editor >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: coverage-editor
-          path: applications/editor/coverage/lcov.info
+          path: applications/studio/coverage/lcov.info
           if-no-files-found: warn
 
   # Same arrangement as the editor job: engine source resolves out of the root install, the apps' dependencies out

@@ -1,6 +1,6 @@
 // A rigged model from uploaded files: the skinned meshes, their skeleton and the clips the file carries.
 //
-// The editor's import does the same through its worker (applications/editor/src/workers/importJobs.ts);
+// The editor's import does the same through its worker (applications/studio/src/workers/importJobs.ts);
 // this is the Creator's main-thread copy of the two routes, built from the same engine pieces:
 //
 //   .glb / .gltf   read directly (GLTFLoader descriptors, then Loader.assembleGltfModels)
@@ -59,7 +59,7 @@ export async function parseRiggedDescriptors(files: File[]): Promise<RiggedParse
     decodeDataUriImages(parsed);
     return { parsed };
   }
-  // The editor's import worker does the same (applications/editor/src/workers/importJobs.ts).
+  // The editor's import worker does the same (applications/studio/src/workers/importJobs.ts).
   const fbx = await readFbxSource(files);
   const forAssimp = fbx?.stripped ? files.map(f => (f === fbx.file ? new File([fbx.stripped as BlobPart], f.name) : f)) : files;
   const converted = await convertToGltf2FromFiles(forAssimp);

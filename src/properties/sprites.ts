@@ -1,5 +1,5 @@
 // The sprites', the tilemap's and the 2D bodies' declared properties (see declare.ts). Documented with the rest
-// of 2D (docs/editor/tilemap-2d.md). What a sprite draws (its tileset, its tile, its frames, its clips) stays the
+// of 2D (docs/studio/tilemap-2d.md). What a sprite draws (its tileset, its tile, its frames, its clips) stays the
 // cards' own: tile grids and the tileset library.
 
 import { Color, Vec2, CollisionLayer, CollisionMask } from '../core/scripting/fieldTypes';
@@ -11,7 +11,7 @@ import { CharacterBody2DNode } from '../core/scene/nodes/characterBody2DNode';
 import { Body2DNode } from '../core/scene/nodes/body2DNode';
 import { declareProperties, type PropertyDeclaration } from './declare';
 
-const DOCS = 'editor/tilemap-2d';
+const DOCS = 'studio/tilemap-2d';
 
 declareProperties(SpriteNode, 'Sprite', [
     { title: '', props: [

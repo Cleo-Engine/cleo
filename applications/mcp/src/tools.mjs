@@ -1,6 +1,6 @@
 // @ts-check
 // The tool catalog. Schemas and descriptions live HERE, so `tools/list` answers even while no editor is
-// connected; every handler relays to the editor (applications/editor/src/features/agentBridge/commands.ts),
+// connected; every handler relays to the editor (applications/studio/src/features/agentBridge/commands.ts),
 // which runs it against the live project. Method names below must match that file's registry.
 //
 // Written for few round trips: every tool loads up front (the whole catalog is a few thousand tokens, less

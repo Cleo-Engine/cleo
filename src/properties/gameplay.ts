@@ -1,6 +1,6 @@
 // The character's, the controller's, the navmesh's and the sequence's declared properties (see declare.ts). The
 // character's rows are documented with its tuning (docs/scripting/characters-and-controllers.md), the controller's
-// and the navmesh's on the AI agents page (docs/editor/ai-agents.md).
+// and the navmesh's on the AI agents page (docs/studio/ai-agents.md).
 
 import { ActionName, CollisionMask, Vec3 } from '../core/scripting/fieldTypes';
 import { Choice, Integer } from '../core/properties/types';
@@ -135,7 +135,7 @@ declareProperties(ControllerNode, 'Controller', [
         { key: 'alignmentWeight', label: 'Alignment', type: Number, min: 0, max: 5, step: 0.05, when: n => n.flockRadius > 0 },
         { key: 'cohesionWeight', label: 'Cohesion', type: Number, min: 0, max: 5, step: 0.05, when: n => n.flockRadius > 0 },
     ] },
-], { docs: 'editor/ai-agents', section: 'the-controller-inspector' });
+], { docs: 'studio/ai-agents', section: 'the-controller-inspector' });
 
 // ----- Nav Mesh -----
 
@@ -156,7 +156,7 @@ declareProperties(NavMeshNode, 'Nav Mesh', [
         bakeSetting('carve', { label: 'Carve obstacles', type: Boolean }),
         bakeSetting('agentHeight', { label: 'Agent height', type: Number, min: 0.5, max: 5, step: 0.05, when: n => n.bake.carve }),
     ] },
-], { docs: 'editor/ai-agents', section: 'navigation-meshes' });
+], { docs: 'studio/ai-agents', section: 'navigation-meshes' });
 
 // ----- Sequence -----
 

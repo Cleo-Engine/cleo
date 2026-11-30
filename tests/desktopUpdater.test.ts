@@ -167,7 +167,7 @@ describe('desktop updater: electron-updater is set up to read the 4-part tags', 
     expect(updater.releasePageUrl('1.2.5')).toBe('https://github.com/arielriveros/cleo/releases/tag/v1.1.2.5');
     expect(updater.releasePageUrl(null)).toBe('https://github.com/arielriveros/cleo/releases/latest');
     // The same prefix the editor's version label adds (buildVersion.js) and bump-version.mjs writes.
-    expect(read(ROOT, 'applications', 'editor', 'buildVersion.js')).toContain(`"${updater.PRODUCT_PREFIX}" + require("../../package.json").version`);
+    expect(read(ROOT, 'applications', 'studio', 'buildVersion.js')).toContain(`"${updater.PRODUCT_PREFIX}" + require("../../package.json").version`);
     expect(BRIDGE).toContain('return `1.${version}`');
   });
 

@@ -1,5 +1,5 @@
 // The 2D cameras' and rooms' declared properties (see declare.ts). Documented with the rest of 2D
-// (docs/editor/tilemap-2d.md).
+// (docs/studio/tilemap-2d.md).
 
 import { Vec2 } from '../core/scripting/fieldTypes';
 import { Camera2DNode } from '../core/scene/nodes/camera2DNode';
@@ -8,7 +8,7 @@ import { Room2DNode } from '../core/scene/nodes/room2DNode';
 import { ParallaxLayerNode } from '../core/scene/nodes/parallaxLayerNode';
 import { declareProperties } from './declare';
 
-const DOCS = 'editor/tilemap-2d';
+const DOCS = 'studio/tilemap-2d';
 
 declareProperties(Camera2DNode, 'Camera 2D', [
     { title: '', props: [

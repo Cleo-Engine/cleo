@@ -1,5 +1,5 @@
 // The engine's optional features, as code: what each one plugs into the core when it is installed. A published
-// game's player loads only the features the game was built with (applications/editor/src/player/boot.tsx, through
+// game's player loads only the features the game was built with (applications/studio/src/player/boot.tsx, through
 // src/modules/loaders.ts), each a chunk of its own; the full engine (src/cleo.ts) installs all of them
 // (src/modules/all.ts). The catalog of the same features, as data, is src/modules/catalog.ts.
 //

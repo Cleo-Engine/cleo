@@ -450,7 +450,7 @@ it, and end on the neutral pose again, so the layer adds nothing at either end. 
 would be added too. A hit flinch from the front: neutral at `0`, the chest thrown back and the head lagging at
 `0.08` s eased out, a small overshoot forward at `0.25` s, neutral again with a spring by `0.6` s; its left and
 right versions are one **Mirror** apart. The Sandbox's hit reactions are made this way (see
-[Sandbox: hit reactions](../editor/sandbox-example.md#hit-reactions)).
+[Sandbox: hit reactions](../studio/sandbox-example.md#hit-reactions)).
 
 A character reaches every project's `/Creator/Characters/<name>` folder by itself, with no save step. Its
 visible clips become one animation asset each, on the rig of its skeleton. Hiding or deleting a clip

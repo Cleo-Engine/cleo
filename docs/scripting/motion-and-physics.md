@@ -6,7 +6,7 @@ actually did.
 ## Giving a node a body
 
 In a scene a body is a **Collider** node: its shapes are what collides, and everything under it moves with
-it. A **Trigger** node is a sensor. Both are made in the editor ([guide](../editor/physics.md)), and a
+it. A **Trigger** node is a sensor. Both are made in the editor ([guide](../studio/physics.md)), and a
 Character has no shape of its own: it stands in a Collider, and its `body`, `velocity` and `isGrounded`
 are that Collider's.
 
@@ -87,7 +87,7 @@ get owner: Node | null
 readonly friction / restitution / groundProbeDistance / motionSmoothing
 ```
 
-A camera rig does not ask the body whether it blocks: the rig picks the [collision layers](../editor/physics.md#layers)
+A camera rig does not ask the body whether it blocks: the rig picks the [collision layers](../studio/physics.md#layers)
 it is **Blocked by** and the ones it **Sees through**, and goes by the body's layer. So a decorative bush
 with `simulatePhysics` off can be non-colliding for gameplay yet still push a camera out of it, and a body on
 No Camera is passed straight through.
@@ -423,7 +423,7 @@ hit wakes either.
 ## 2D physics
 
 A 2D game's characters are `CharacterBody2DNode`s, moved by the scene's 2D physics through tilemaps' tiles
-and `Body2DNode` colliders every frame the game plays (see [Tilemaps and 2D](../editor/tilemap-2d.md#2d-physics)).
+and `Body2DNode` colliders every frame the game plays (see [Tilemaps and 2D](../studio/tilemap-2d.md#2d-physics)).
 
 ```ts
 const body = this as unknown as CharacterBody2DNode   // a script on the body
@@ -511,7 +511,7 @@ direction, impulse)` for a ray's hit.
 
 ## Vehicles
 
-*(unreleased)* A [Vehicle node](../editor/vehicles.md) drives its chassis Collider on its Wheels. A
+*(unreleased)* A [Vehicle node](../studio/vehicles.md) drives its chassis Collider on its Wheels. A
 [Controller](characters-and-controllers.md#control) can control it, as it does a Character: its intent's `move`
 steers and drives, the jump button held holds the hand brake. `parked = true` holds it still whatever drives it.
 Or a script attached to it (or to anything that can find it) sets the driver's input each frame:
@@ -603,4 +603,4 @@ scene.physics.holdOnSlope(body, maxSlopeDegrees)   // the coming step only; a dy
 
 ## See also
 
-[Characters and controllers](characters-and-controllers.md) · [Physics (editor)](../editor/physics.md) · [Animation](animation.md)
+[Characters and controllers](characters-and-controllers.md) · [Physics (editor)](../studio/physics.md) · [Animation](animation.md)

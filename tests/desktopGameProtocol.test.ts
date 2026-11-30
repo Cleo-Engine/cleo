@@ -7,7 +7,7 @@ import { createRequire } from 'module';
 /**
  * The game:// scheme of a published desktop game (app-kit/desktop/gameProtocol.js), which Publish copies next to
  * the game's main.js. The player reads game.bin through it a byte range at a time
- * (applications/editor/src/player/gameSource.ts), so it must answer Range requests the way an HTTP server does:
+ * (applications/studio/src/player/gameSource.ts), so it must answer Range requests the way an HTTP server does:
  * 206 with Content-Range for a range, 200 with the whole file for none (or one it cannot honour), 416 past the end.
  * A wrong answer here is not loud: the player falls back to reading the whole file, which is exactly the memory
  * this exists to save.

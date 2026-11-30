@@ -11,7 +11,7 @@ import { Slider } from '../ui/Slider';
 // Values in, patches out, like ParamForm: the caller decides what a change means (the Editor writes a live
 // engine Material and marks the scene dirty; the Foliage Creator rebuilds its asset). A field whose value
 // is `undefined` is not drawn, so a caller shows only what its material carries. Labels and section titles
-// are the material editor's, documented once in docs/editor/models-and-materials.md: the sections scope
+// are the material editor's, documented once in docs/studio/models-and-materials.md: the sections scope
 // themselves there, whichever app mounts them.
 
 export type Rgb = [number, number, number];
@@ -60,7 +60,7 @@ interface SectionProps {
   onChange: (patch: MaterialPatch) => void;
 }
 
-const DOC_PAGE = 'editor/models-and-materials';
+const DOC_PAGE = 'studio/models-and-materials';
 const hex = (c: Rgb | undefined) =>
   '#' + (c ?? [0, 0, 0]).slice(0, 3).map(v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
 const isWhite = (c: Rgb | undefined) => !!c && c.every(v => v >= 0.999);

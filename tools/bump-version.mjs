@@ -30,7 +30,7 @@ const PACKAGES = [
     { dir: 'applications', lock: 6 },
     { dir: 'applications/app-kit', lock: 0 },
     { dir: 'applications/creator', lock: 0 },
-    { dir: 'applications/editor', lock: 0 },
+    { dir: 'applications/studio', lock: 0 },
     { dir: 'applications/app-kit/desktop', lock: 2 },
     // The Cleo Companion (its own npm project): its updater takes a version only if it is higher than its own.
     { dir: 'applications/companion', lock: 2 },

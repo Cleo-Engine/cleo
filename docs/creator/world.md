@@ -266,7 +266,7 @@ base covers the whole map; each surface above covers what its rules select, over
 
 The export says only **where** each surface is (splat and weight maps, normalised weights). The
 material that represents it is chosen wherever the maps are used: in the editor, each surface maps onto
-a slot of the landscape's material ([Import world](../editor/terrain.md#import-world)). The materials the
+a slot of the landscape's material ([Import world](../studio/terrain.md#import-world)). The materials the
 Creator shows are generated for the preview and never exported.
 
 **+ Add** offers ready-made surfaces, and, under *Replace all with a biome*, whole stacks:

@@ -25,7 +25,7 @@ editor** and keeps what you save in its own browser storage.
 
 In development, run `npm run dev:all` at the repository root and go to `http://localhost:8080/creator/`: the
 Creator is served on the Editor's origin, under `/creator/`. `npm run creator:dev` still runs it alone, on port
-8081. `npm run editor:dev` and `npm run desktop:dev` start the Editor alone; to open the Creator from them, run
+8081. `npm run studio:dev` and `npm run desktop:dev` start the Editor alone; to open the Creator from them, run
 `npm run creator:serve` alongside.
 
 ## Menu bar
@@ -33,7 +33,7 @@ Creator is served on the Editor's origin, under `/creator/`. `npm run creator:de
 Laid out like the Editor's: the Cleo logo (**home**; pointing at it runs the splash screen's pixel scan),
 then the menus, the graphics backend in use, and the open tool's name. In the desktop app on Windows and
 Linux it is also the window's title bar, with **Minimize**, **Maximize** and **Close** at its right end, as
-in the [Editor](../editor/interface.md#menu-bar).
+in the [Editor](../studio/interface.md#menu-bar).
 
 | Menu | Holds |
 |---|---|
@@ -41,7 +41,7 @@ in the [Editor](../editor/interface.md#menu-bar).
 | **Edit** | **Undo** and **Redo**, greyed: the Creator keeps no undo history yet. |
 | **View** | **Frame** (**F**), **Reset Layout** (the tool's default panels), and the graphics backend: **WebGL 2** or **WebGPU**. Switching reloads; every tool keeps its document, so nothing is lost. WebGPU runs erosion and the fluid solver on the GPU. |
 | **Project** | **Open Cleo Editor**: the Editor window that opened this one, or a new one. |
-| **Help** | **Documentation** (F1): these docs in a floating window; **What's This?** (Shift+F1): click any part of the Creator to open its docs; **Keyboard Shortcuts…** (the table below) and **About Cleo Creator…**. They work as in the Editor: see [Help and the docs](../editor/interface.md#help-and-the-docs). |
+| **Help** | **Documentation** (F1): these docs in a floating window; **What's This?** (Shift+F1): click any part of the Creator to open its docs; **Keyboard Shortcuts…** (the table below) and **About Cleo Creator…**. They work as in the Editor: see [Help and the docs](../studio/interface.md#help-and-the-docs). |
 
 ### Keyboard shortcuts
 
@@ -136,7 +136,7 @@ on the renderer settings, as in the Editor.
 - **World:** in a landscape's inspector, **Import world** takes the heightmap, the splat or weight
   maps and the `.json` manifest (or the zip): it sets the height range and size from the manifest and
   maps each surface onto a slot of the landscape's material. See
-  [Import world](../editor/terrain.md#import-world). A plain heightmap imports in Landscape mode with the
+  [Import world](../studio/terrain.md#import-world). A plain heightmap imports in Landscape mode with the
   **Min** and **Max** heights from the manifest (`minHeight`, `maxHeight`); any other engine reads the
   same files (see [World Creator ▸ Export](world.md#export)).
 - **Flipbook:** import `fx_flipbook.png` as a texture, then the `.tileset`; in a particle system's

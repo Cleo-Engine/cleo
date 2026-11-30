@@ -209,4 +209,4 @@ states if one slips through.
 
 ## See also
 
-[Animation (editor)](../editor/animation.md) · [Animation (scripting)](../scripting/animation.md) · [AI (scripting)](../scripting/ai.md) · [AI brains (editor)](../editor/ai-brains.md)
+[Animation (editor)](../studio/animation.md) · [Animation (scripting)](../scripting/animation.md) · [AI (scripting)](../scripting/ai.md) · [AI brains (editor)](../studio/ai-brains.md)

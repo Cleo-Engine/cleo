@@ -2,7 +2,7 @@
 
 Driving a skinned model from code. Most animation is *authored* rather than scripted — a state
 machine reading measured values off the node needs no script at all — so read
-[Animation (editor)](../editor/animation.md) first and come here for the parts that need code.
+[Animation (editor)](../studio/animation.md) first and come here for the parts that need code.
 
 ```ts
 const animator = (this.findNode('Model') as ModelNode).animator
@@ -106,7 +106,7 @@ straight on, in the same frame, to that way out's state. Every leg's gates (cond
 tested against the state being left. The cross-fade is the last leg's that sets `blendTime`. Only the triggers of
 the legs taken are consumed. A way out into the state already playing is passed over. A group may hold forks
 (its `states` lists them), and a fork may be its `entry`. The editor's guide has the full rules
-([Forks](../editor/animation.md#forks)).
+([Forks](../studio/animation.md#forks)).
 
 `currentStateName` is always a state, never a group or a fork. `triggerInfo` follows a trigger through forks: on a way
 out it tells that way out's state, and on a way in it tells the state of the fork's first way out.
@@ -144,7 +144,7 @@ case. The animator reaches the Character as root motion reaches its body: the fi
   of aim or look poses) in a group: following would move it.
 - **Not a state group.** `syncGroup` shares a stride; `groups` share transitions.
 
-A character running a [shared animator](../editor/animation.md#shared-animators) holds a resolved
+A character running a [shared animator](../studio/animation.md#shared-animators) holds a resolved
 copy of it, so all of the above works the same either way.
 
 **Clips that come later.** A model on its skeleton's shared clips is built with none: they are attached after it
@@ -156,7 +156,7 @@ state names still warns. `getStateMachine()` returns that copy; its
 ## Layers
 
 A machine's layers above the base each run their own states over the shared parameters. They are
-authored in the editor ([Layers and bone masks](../editor/animation.md#layers-and-bone-masks)); a
+authored in the editor ([Layers and bone masks](../studio/animation.md#layers-and-bone-masks)); a
 script mostly just reads them, or fades one in and out:
 
 ```ts
@@ -224,7 +224,7 @@ interface AnimationPose {
 
 An attack, a roll or a hit reaction can be a state of an **Actions** layer — full body, above every
 other layer, resting in an empty state — that its trigger enters directly
-([how to build one](../editor/animation.md#one-shots-as-an-actions-layer)). The script fires the
+([how to build one](../studio/animation.md#one-shots-as-an-actions-layer)). The script fires the
 trigger by name and names nothing else — no clip, no state, no layer; the graph owns the clip, its
 speed, its start and its blends, and the animator answers what a trigger plays:
 
@@ -305,7 +305,7 @@ async onAction(action: string, state: ActionState) {
 ```
 
 A slot is declared on the machine — name, which layer it sits above, a bone mask, override or
-additive — in the editor's [Action slots](../editor/animation.md#action-slots) section. An
+additive — in the editor's [Action slots](../studio/animation.md#action-slots) section. An
 `UpperBody` slot with an upper-body mask is what keeps the legs on locomotion while the arms reload.
 
 - **With no slots declared**, `playAction` plays full-body over everything, in an implicit slot
@@ -571,12 +571,12 @@ this.scene.physics.startRagdoll(modelNode, { impulse: [0, 1.5, -2] })
 This is the usual substitute for a death animation.
 
 A character with [reactions](reactions.md) can do it in its graph instead, with no script:
-[Ragdoll and Get Up states](../editor/animation.md#ragdoll-and-get-up-states). From a script:
+[Ragdoll and Get Up states](../studio/animation.md#ragdoll-and-get-up-states). From a script:
 
 | Member | What it is |
 |---|---|
 | `animator.reactionKind` | `'ragdoll'`, `'getUp'` or `null`: the kind of reaction state the base layer is in. |
-| `animator.reactionEffects` | The [reaction effects](../editor/animation.md#reaction-effects) in force now, merged over the layers: `{ react, busyHands, force, shove }`. |
+| `animator.reactionEffects` | The [reaction effects](../studio/animation.md#reaction-effects) in force now, merged over the layers: `{ react, busyHands, force, shove }`. |
 | `animator.endReactionStates()` | Back to the entry state at once from a Ragdoll or Get Up state (`reactions.reset()` calls it). |
 
 To start a fall from a script, fire the trigger the graph enters its Ragdoll state on (the Sandbox's `Trip`) rather
@@ -585,7 +585,7 @@ than calling `reactions.trip()`: the graph then owns the body until it rises.
 ## Sockets
 
 A socket is a named attach point on a bone, authored on the rig
-([Sockets](../editor/animation.md#sockets)). To hold something in a hand, attach the item **node** to
+([Sockets](../studio/animation.md#sockets)). To hold something in a hand, attach the item **node** to
 it — the scene then moves the node onto the socket every frame:
 
 ```ts
@@ -634,11 +634,11 @@ like `Skin.joints`. It is a live matrix, overwritten by the next pose: clone it 
 
 Clips are stored in their **source rig's** space and retargeted when used, so one clip asset plays
 on several different skeletons. Import-time mapping is a UI flow
-([guide](../editor/models-and-materials.md#animation-import-and-retargeting)); the functions behind
+([guide](../studio/models-and-materials.md#animation-import-and-retargeting)); the functions behind
 it are exported if you need them: `buildBoneMapping`, `applyManualMapping`, `mappingReport`,
 `retargetAnimation`, `remapAnimationToSkin`, `describeRetarget`, `humanoidRigOf`,
 `normalizeBoneName`, `humanoidSlotOf`.
 
 ## See also
 
-[Animation (editor)](../editor/animation.md) · [Animation built-ins](../reference/animation-builtins.md) · [Characters and controllers](characters-and-controllers.md)
+[Animation (editor)](../studio/animation.md) · [Animation built-ins](../reference/animation-builtins.md) · [Characters and controllers](characters-and-controllers.md)

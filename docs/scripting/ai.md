@@ -4,7 +4,7 @@
 
 An agent is a [Character](characters-and-controllers.md) controlled by a `ControllerNode` whose
 source is AI. The controller senses the world, decides on a goal, and turns that goal into steering.
-You author the decision-making in the editor ([AI brains](../editor/ai-brains.md)) and reach into it
+You author the decision-making in the editor ([AI brains](../studio/ai-brains.md)) and reach into it
 from script when you need something the authored model cannot express.
 
 ## The frame, for an agent
@@ -103,7 +103,7 @@ layer the controller looks for — `perceptionLayers`, a bit mask, all layers by
 middle of its box. The eyes are `eyeHeight` above the character's feet and the cone opens the way the body
 faces (a 2D body flips rather than turns), reaching up and down as far as its field of view does: a guard
 with a 120 degree cone does not see straight up. Line of sight is the 2D world's ray, which solid tiles and
-2D colliders block and one-way platforms do not. The layers are the project's [collision layers](../editor/physics.md#layers),
+2D colliders block and one-way platforms do not. The layers are the project's [collision layers](../studio/physics.md#layers),
 the same for 2D and 3D: a guard on Enemies with `perceptionLayers = this.scene.physics2D.layer('Player')` sees the
 player and never its fellow enemies (Duskwell's).
 
@@ -383,4 +383,4 @@ them once per frame rather than per use.
 
 ## See also
 
-[AI brains (editor)](../editor/ai-brains.md) · [AI agents (editor)](../editor/ai-agents.md) · [Characters and controllers](characters-and-controllers.md) · [Dungeon example](../../examples/dungeon/docs/SOULS_DEMO.md)
+[AI brains (editor)](../studio/ai-brains.md) · [AI agents (editor)](../studio/ai-agents.md) · [Characters and controllers](characters-and-controllers.md) · [Dungeon example](../../examples/dungeon/docs/SOULS_DEMO.md)

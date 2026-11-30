@@ -1,7 +1,7 @@
 // The water volume's declared properties (see declare.ts): its waves, its buoyancy, and what it reacts to (the
 // layers whose bodies ripple and splash it and whose colliders shape its flow) with its splashes. Its body
 // (the river's points, the carve), its surface and its flow bake stay the card's own. Documented in
-// docs/editor/water.md.
+// docs/studio/water.md.
 
 import { CollisionMask, TemplateName } from '../core/scripting/fieldTypes';
 import { ModelNode } from '../core/scene/nodes/modelNode';
@@ -38,4 +38,4 @@ declareProperties(WaterVolumeNode, 'Water Volume', [
         { key: 'wadeSplashTemplate', label: 'Wading splash', type: TemplateName, divider: true },
         { key: 'surfaceNodeId', label: 'Surface model', type: ModelNode, ...nodeIdAccess<WaterVolumeNode>('surfaceNodeId') },
     ] },
-], { docs: 'editor/water' });
+], { docs: 'studio/water' });

@@ -21,8 +21,11 @@ import type { Animation, Skin } from 'cleo/animation/animatedModel';
 const PREFIX = 'Motion stage · ';
 const CLIP = 'motion';
 
-/** The default subject: the editor's mannequin (Mixamo naming, the rig the Valley characters retarget from). */
-export const MANNEQUIN_URL = '/assets/mannequin.gltf';
+/**
+ * The default subject: the mannequin (Mixamo naming, the rig the Valley characters retarget from). It ships with the
+ * Creator (public/assets), on its own base: /creator/ inside Studio, / on its own site.
+ */
+export const MANNEQUIN_URL = `${import.meta.env.BASE_URL}assets/mannequin.gltf`;
 
 export interface MotionStageSettings {
   grid: boolean;

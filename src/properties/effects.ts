@@ -38,7 +38,7 @@ declareProperties(SoundNode, 'Sound', [
         { key: 'volumeVariation', label: 'Volume ±', type: Number, min: 0, max: 1, step: 0.01, divider: true },
         { key: 'retrigger', label: 'Retrigger', type: Number, min: 0, max: 5, step: 0.01, readout: v => `${v.toFixed(2)} s` },
     ] },
-], { docs: 'editor/audio', section: 'sound-nodes' });
+], { docs: 'studio/audio', section: 'sound-nodes' });
 
 // Documented with the particle editor ("In a scene"), next to the asset this node plays.
 declareProperties(ParticleSystemNode, 'Particle System', [
@@ -53,7 +53,7 @@ declareProperties(ParticleSystemNode, 'Particle System', [
         // After the card's Follow Light rows.
         { key: 'tint', type: ColorAlpha },
     ] },
-], { docs: 'editor/particles', section: 'in-a-scene' });
+], { docs: 'studio/particles', section: 'in-a-scene' });
 
 const shaped = (n: ForceFieldNode) => n.shape !== 'global';
 // Moving the air, a drag field's strength is the share of the wind it blocks: 0 to 1.

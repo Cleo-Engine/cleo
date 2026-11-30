@@ -5,10 +5,10 @@ Terms used throughout the documentation and in the editor's own labels.
 | Term | Meaning |
 |---|---|
 | **Action** | A named input verb (`Jump`, `Move`). Scripts read actions; players rebind what drives them. See [Input](../scripting/input.md). |
-| **Action slot** | A named place on an animation state machine that a script plays one-shot clips into with `animator.playAction`, over whatever the machine is doing. Optionally masked and placed above a given layer. Unreal's montage slot. See [Animation](../editor/animation.md#action-slots). |
-| **AI brain** | A `.brain` asset holding either a behaviour machine or a goal graph, plus the fuzzy model both read. See [AI brains](../editor/ai-brains.md). |
+| **Action slot** | A named place on an animation state machine that a script plays one-shot clips into with `animator.playAction`, over whatever the machine is doing. Optionally masked and placed above a given layer. Unreal's montage slot. See [Animation](../studio/animation.md#action-slots). |
+| **AI brain** | A `.brain` asset holding either a behaviour machine or a goal graph, plus the fuzzy model both read. See [AI brains](../studio/ai-brains.md). |
 | **Animator** | The graph that decides which clip a character plays: states, transitions, parameters, layers, action slots. A shared one is stored as `.animator`. |
-| **Animation controller** | A `.controller` asset: an animation state machine — parameters, layers, action slots — shared by any number of characters, each with optional clip overrides. Not the *Controller* node. See [Shared animators](../editor/animation.md#shared-animators). |
+| **Animation controller** | A `.controller` asset: an animation state machine — parameters, layers, action slots — shared by any number of characters, each with optional clip overrides. Not the *Controller* node. See [Shared animators](../studio/animation.md#shared-animators). |
 | **Asset** | Reusable content stored in the project library rather than inside a scene. 18 kinds. |
 | **Bake** | To precompute something and store the result: a navmesh from colliders, a sky cubemap from a sun direction, an impostor from a mesh, a light probe from its surroundings. |
 | **Behaviour machine** | A state machine whose states are AI goals and whose transitions are gated by condition trees. |
@@ -63,7 +63,7 @@ Terms used throughout the documentation and in the editor's own labels.
 | **Root motion** | Letting an animation clip physically move the character, instead of returning it to where it started. |
 | **Screen material** | A custom material used as a fullscreen post-processing pass, ordered within a camera's chain. |
 | **Sighting** | One perception record: whether a candidate is visible, whether it has been *noticed*, and how long since. |
-| **Socket** | A named attach point on a skeleton's bone, with an offset, authored on the rig. Any node can follow one; the scene moves it there every frame. See [Animation](../editor/animation.md#sockets). |
+| **Socket** | A named attach point on a skeleton's bone, with an offset, authored on the rig. Any node can follow one; the scene moves it there every frame. See [Animation](../studio/animation.md#sockets). |
 | **Soup** | An untidy pile of triangles, in world space, with no shared structure — what a navmesh bake starts from. |
 | **Mask** | The per-texel 0..1 coverage of one landscape paint layer. Four masks share an RGBA slice of the mask array. For animation, see *bone mask*. |
 | **Spring arm** | See *camera rig*. |

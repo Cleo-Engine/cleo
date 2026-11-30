@@ -20,7 +20,7 @@ const MAIN = read(DESKTOP, 'main.js');
 const PRELOAD = read(DESKTOP, 'preload.js');
 const HOSTPROC = read(DESKTOP, 'devHostProcess.js');
 const PLAY = read(DESKTOP, 'playWindow.js');
-const BRIDGE = read(ROOT, 'applications', 'editor', 'src', 'features', 'playWindow', 'desktopPlay.ts');
+const BRIDGE = read(ROOT, 'applications', 'studio', 'src', 'features', 'playWindow', 'desktopPlay.ts');
 const PKG = JSON.parse(read(DESKTOP, 'package.json'));
 const dev = createRequire(import.meta.url)(join(DESKTOP, 'devHostProcess.js'));
 

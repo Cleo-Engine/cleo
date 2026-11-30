@@ -502,6 +502,6 @@ function notConnected() {
             + `"Agent" chip; the first time, the companion asks whether to allow it. ${chip}`;
     }
     return 'No Cleo editor is connected to this MCP server. Start the editor '
-        + '(`npm run editor:dev` from the engine root, or `npm run desktop:dev`) and open a project with the MCP server '
+        + '(`npm run studio:dev` from the engine root, or `npm run desktop:dev`) and open a project with the MCP server '
         + `addon on (Project > Addons): the editor links to agents while that addon is on. ${chip}`;
 }

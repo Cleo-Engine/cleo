@@ -1,5 +1,5 @@
 // A project folder published as a web game, in memory, the way the editor's Publish ▸ Web does it
-// (features/publish/publishClient.ts): the player's page and modules (applications/editor/public/player, built by
+// (features/publish/publishClient.ts): the player's page and modules (applications/studio/public/player, built by
 // `npm run build:player`), the game's shaders, game.bin and game.scripts.js. The host runs the very same game.bin,
 // so the game a browser opens and the one the host runs have one content hash.
 //
@@ -10,15 +10,15 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FEATURES, programModules } from 'cleo';
-import { packGameBin } from '../../editor/src/features/publish/pack';
-import { buildScriptsSource, extractScripts } from '../../editor/src/features/publish/extractScripts';
-import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../editor/src/features/publish/playerManifest';
-import { selectShaders } from '../../editor/src/features/publish/shaderSelection';
+import { packGameBin } from '../../studio/src/features/publish/pack';
+import { buildScriptsSource, extractScripts } from '../../studio/src/features/publish/extractScripts';
+import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../studio/src/features/publish/playerManifest';
+import { selectShaders } from '../../studio/src/features/publish/shaderSelection';
 import { exampleGameData, type ExampleGameOptions } from './exampleGame';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** Where `npm run build:player` leaves the player. */
-export const PLAYER_DIR = path.resolve(here, '../../editor/public/player');
+export const PLAYER_DIR = path.resolve(here, '../../studio/public/player');
 
 export interface WebBuild {
     /** game.bin, as the host loads it too. */

@@ -300,7 +300,7 @@ for (const [app, src, rect] of [['editor', color, colorRect], ['creator', bw, bw
 }
 // The editor's "Creator" button (features/assets/CreatorButton.tsx) shows the Creator's logo from the
 // editor's own public/: the Creator's copy is behind a dev proxy that is empty while it is not running.
-write('applications/editor/public/brand/creator-32.png', icon(bw, bwRect, 32));
+write('applications/studio/public/brand/creator-32.png', icon(bw, bwRect, 32));
 
 const desktop = 'applications/app-kit/desktop/icons';
 write(`${desktop}/icon.png`, icon(color, colorRect, 512));

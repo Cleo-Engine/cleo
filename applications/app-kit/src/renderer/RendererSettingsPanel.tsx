@@ -477,10 +477,10 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   };
 
   return (
-    // Each section is a heading of docs/editor/rendering.md › Renderer Settings, and the fields its docs
+    // Each section is a heading of docs/studio/rendering.md › Renderer Settings, and the fields its docs
     // table names take their cards from that table: the explanation lives there, not in hints here.
     // The sections fill the panel's width, like every other Options page.
-    <DocScope page='editor/rendering'>
+    <DocScope page='studio/rendering'>
     <div className='h-full overflow-y-auto p-3 text-ui-sm text-fg'>
       <div className='w-full'>
       <Collapsable title='Graphics API' persistKey='renderer.graphics-api'><div className='w-full p-2'>

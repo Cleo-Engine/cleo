@@ -9,16 +9,16 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { packGameBin } from '../../applications/editor/src/features/publish/pack';
-import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/editor/src/features/publish/playerManifest';
-import { selectShaders } from '../../applications/editor/src/features/publish/shaderSelection';
-import { collectPrograms } from '../../applications/editor/src/features/publish/collectProgramUsage';
+import { packGameBin } from '../../applications/studio/src/features/publish/pack';
+import { playerFeaturesFor, playerFilesFor, withModulePreloads, type PlayerBuild } from '../../applications/studio/src/features/publish/playerManifest';
+import { selectShaders } from '../../applications/studio/src/features/publish/shaderSelection';
+import { collectPrograms } from '../../applications/studio/src/features/publish/collectProgramUsage';
 import { programModules } from '../../src/graphics/render/programs';
 import { FEATURES, FEATURE_PRESETS, enabledFeatures } from '../../src/modules/catalog';
 import { featureApiNames } from 'cleo';
 
 const ROOT = path.resolve(__dirname, '../..');
-const PLAYER = path.join(ROOT, 'applications/editor/public/player');
+const PLAYER = path.join(ROOT, 'applications/studio/public/player');
 const require = createRequire(import.meta.url);
 const templates = require(path.join(ROOT, 'applications/app-kit/desktop/gameTemplates.js'));
 

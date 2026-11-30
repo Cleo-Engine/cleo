@@ -1,6 +1,6 @@
 # Reactive ragdolls
 
-How the engine's reactions ([editor](../editor/reactions.md), [scripting](../scripting/reactions.md)) work, the
+How the engine's reactions ([editor](../studio/reactions.md), [scripting](../scripting/reactions.md)) work, the
 systems they are modelled on, and where the code is. A reactive ragdoll is a physics body whose joints have
 muscles: it falls, tumbles and lands as physics says, but it tries, the way a person does, to stay up, to
 break its fall and to protect its head. Reactions run on the Jolt backend only (`capabilities.reactions`; see
@@ -369,7 +369,7 @@ happens to it, and taken away once it is back on its animation.
 | `src/physics/reactive/balancer.ts` | The stagger's steps: which foot, where, planted legs on the weight they carry, the helping hand |
 | `src/physics/reactive/nerves.ts` | Between the behaviours and the muscles: tension after a hit, gains moving with a muscle's time constants |
 | `src/core/scene/nodes/characterNode.ts` | `reactionHold`: the walk and turning a reaction leaves the character |
-| `applications/editor/src/features/rig/reactions/` | The Reactions tab, the test bench and its timeline |
+| `applications/studio/src/features/rig/reactions/` | The Reactions tab, the test bench and its timeline |
 
 ## What the tests hold
 

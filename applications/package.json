@@ -5,7 +5,7 @@
   "description": "The applications built on the Cleo engine: the Editor, Cleo Creator, and the app-kit they share.",
   "workspaces": [
     "app-kit",
-    "editor",
+    "studio",
     "creator"
   ],
   "scripts": {

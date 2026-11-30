@@ -7,7 +7,7 @@
 // only reads between frames. Browser storage (localStorage, IndexedDB) belongs to that origin.
 //
 // game.bin is served from the file system with byte ranges, so the player reads only the parts it needs
-// when it needs them (applications/editor/src/player/gameSource.ts) and never holds the whole file. Every
+// when it needs them (applications/studio/src/player/gameSource.ts) and never holds the whole file. Every
 // other file goes through net.fetch, which knows each file's type.
 
 const fs = require('fs');

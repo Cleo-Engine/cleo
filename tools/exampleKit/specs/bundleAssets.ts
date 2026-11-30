@@ -1,4 +1,4 @@
-// The bundle packer (applications/editor/src/utils/bundleAssets.ts) against a REAL project, not a fixture: run by
+// The bundle packer (applications/studio/src/utils/bundleAssets.ts) against a REAL project, not a fixture: run by
 // the Valley's and the Dungeon's tests on their own folders.
 //
 // Synthetic bundles cannot produce what actually broke this format twice — geometry the foliage baker computed in
@@ -8,8 +8,8 @@
 // Dungeon the animation samplers.
 
 import { describe, it, expect } from 'vitest'
-import { packBundleAssets, inflateBundleAssets } from '../../../applications/editor/src/utils/bundleAssets'
-import type { BundleData } from '../../../applications/editor/src/utils/bundle'
+import { packBundleAssets, inflateBundleAssets } from '../../../applications/studio/src/utils/bundleAssets'
+import type { BundleData } from '../../../applications/studio/src/utils/bundle'
 import { dataReady, readThisExample } from '../testKit'
 
 const dataOf = (b: BundleData) => ({ manifest: b.manifest, scenes: b.scenes, libraries: b.libraries, vfs: b.vfs })

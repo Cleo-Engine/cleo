@@ -489,7 +489,7 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 
 | Field | Meaning |
 |---|---|
-| **Six-way lightmaps** | The smoke lit from six directions, so a game can relight the flipbook with its own lights (Unity VFX Graph and Unreal six-way lighting). Two atlases: `_6way_pos` holds the light from the right, top and back in RGB with the alpha in A; `_6way_neg` the left, bottom and front in RGB with the fire's emission in A. Directions are the tile's own: back is away from the camera. In the engine, put both on the flipbook's tileset (**Lighting maps**) and turn on **Lit** on its sprites: the scene's sun, its shadows and nearby lights then light the smoke (see [Tilemaps and 2D](../editor/tilemap-2d.md)). |
+| **Six-way lightmaps** | The smoke lit from six directions, so a game can relight the flipbook with its own lights (Unity VFX Graph and Unreal six-way lighting). Two atlases: `_6way_pos` holds the light from the right, top and back in RGB with the alpha in A; `_6way_neg` the left, bottom and front in RGB with the fire's emission in A. Directions are the tile's own: back is away from the camera. In the engine, put both on the flipbook's tileset (**Lighting maps**) and turn on **Lit** on its sprites: the scene's sun, its shadows and nearby lights then light the smoke (see [Tilemaps and 2D](../studio/tilemap-2d.md)). |
 | **Motion vectors** | The flow on screen, for flipbook frame blending that morphs instead of cross-fading. R and G are 0.5 plus the motion to the right and up, in tile widths per frame, times **Motion scale**; a blend shader divides it back out. |
 | **Motion scale** | That encoding's scale, written to the sidecar. |
 | **Emission only** | The fire's light alone, behind the smoke in front of it, for an additive particle layer. |
@@ -505,7 +505,7 @@ its own brightness as alpha, so transparent flames still show in it. The `.tiles
 `fx.json` carries a `particleFlipbook` block (columns, rows, frames, FPS) for a particle system's
 **Render** module, and an `outputs` block naming the extra atlases and their conventions.
 
-A floor decal's block (`outputs.decal`) is what a [Decal](../editor/node-inspector.md#decal) plays it by:
+A floor decal's block (`outputs.decal`) is what a [Decal](../studio/node-inspector.md#decal) plays it by:
 the `size` of floor it covers (the decal box's X and Z: where the liquid lies, not the region), its
 `offset` (that box's centre, X and Z metres from the centre of the effect's floor -- stand the decal there),
 `tile` (a frame's pixels, width and height), its `flipbook` (columns, rows, frames, FPS, played once from
@@ -518,7 +518,7 @@ animated atlases (give the decal the block's flipbook).
 
 The game never runs the simulation: it plays the bake. A fire becomes a flipbook on a camera-facing
 sprite (an **Animated Sprite**, or a particle system's **Render** module, at the sidecar's columns, rows and
-FPS); a liquid's floor becomes a [Decal](../editor/node-inspector.md#decal) playing its decal flipbook
+FPS); a liquid's floor becomes a [Decal](../studio/node-inspector.md#decal) playing its decal flipbook
 once and holding the settled pool. The Valley and Dungeon examples' flames, blood and splashes are made this way,
 each from a Creator preset, a seed and a few overrides, baked with **Export flipbook**.
 

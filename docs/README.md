@@ -30,9 +30,9 @@ ships as scenery with a fly camera; the knight plays in the Dungeon). [tools/doc
 | ![Running through the Valley: foliage, wind, motion blur and the third-person camera rig](media/valley-run.gif) | ![The Dungeon in Play: torch light, shadows, a roll](media/dungeon-run.gif) |
 | *The Valley in Play: a Character with a Controller, terrain foliage swaying in the Wind, motion blur.* | *The Dungeon: point lights from torches and fire, shadowed stone, the roll.* |
 | ![The editor with the Valley open](media/editor-overview.jpg) | ![Landscape mode: sculpt tools and the layer stack](media/landscape-editor.jpg) |
-| *The [editor](editor/interface.md): scene tree, viewport, inspector and asset explorer.* | *[Landscape mode](editor/terrain.md): sculpt, paint and foliage tools over a 2 km terrain.* |
+| *The [editor](studio/interface.md): scene tree, viewport, inspector and asset explorer.* | *[Landscape mode](studio/terrain.md): sculpt, paint and foliage tools over a 2 km terrain.* |
 | ![Grass parting around a walker in the Foliage Creator](media/foliage-walkthrough.gif) | ![The renderer's debug channels](media/debug-views.jpg) |
-| *[Foliage materials](editor/models-and-materials.md#foliage-materials) give way to what walks through them.* | *The deferred renderer's [channels](editor/rendering.md#channels): final, albedo, normals, shadow cascades.* |
+| *[Foliage materials](studio/models-and-materials.md#foliage-materials) give way to what walks through them.* | *The deferred renderer's [channels](studio/rendering.md#channels): final, albedo, normals, shadow cascades.* |
 
 ---
 
@@ -46,7 +46,7 @@ After that the two halves are independent, and you can read either first:
 
 | | |
 |---|---|
-| **[Editor guide](editor/README.md)** | What every mode, panel and workflow does. Read this to author scenes, import models, paint terrain, rig animation, build UI and publish. |
+| **[Editor guide](studio/README.md)** | What every mode, panel and workflow does. Read this to author scenes, import models, paint terrain, rig animation, build UI and publish. |
 | **[Scripting guide](scripting/README.md)** | How to write game code. Read this to make things move, react, spawn, score and end. |
 | **[Cleo Creator](creator/index.md)** | The procedural asset tool: World Creator heightmaps and FX Creator fire/smoke flipbooks, ready to import into the editor. |
 | **[Reference](reference/node-types.md)** | Exhaustive tables: every node type, every export, every render setting, every input binding. Look things up here rather than reading it through. |
@@ -55,34 +55,34 @@ After that the two halves are independent, and you can read either first:
 
 | Page | Covers |
 |---|---|
-| [Interface](editor/interface.md) | Menu bar, tabs, the dockable panel layout, keyboard shortcuts |
-| [Editor modes](editor/modes.md) | All 17 modes, how each is entered and what it shows |
-| [Projects](editor/projects.md) | Multiple projects, examples gallery, importing and exporting a project |
-| [Assets](editor/assets.md) | The asset explorer and all 18 asset kinds |
-| [Scene authoring](editor/scene-authoring.md) | The hierarchy, the Add catalog, gizmos, templates, undo, debug overlays |
-| [Node inspector](editor/node-inspector.md) | Every property editor, by node type |
-| [Models and materials](editor/models-and-materials.md) | Importing meshes, retargeting animation, LODs, the material editor, textures |
-| [Physics](editor/physics.md) | Rigid bodies, triggers, colliders, convex hulls, ragdolls |
-| [Reactions](editor/reactions.md) | Reactive ragdolls: how characters take hits, stagger, fall, protect themselves and get up; the test bench |
-| [Vehicles](editor/vehicles.md) | Cars on virtual wheels: engine, gearbox, suspension, tyres, on every backend |
-| [Animation](editor/animation.md) | Clips, state machines and controllers, layers and bone masks, poses, action slots, blend spaces, foot IK, sockets, events, root motion |
-| [AI brains](editor/ai-brains.md) | The `.brain` asset and the Behaviour / Goals / Fuzzy canvases |
-| [AI agents](editor/ai-agents.md) | The Controller node, perception, steering, navmesh baking |
-| [Terrain](editor/terrain.md) | Landscapes, sculpting, painting, foliage |
-| [Tilemaps and 2D](editor/tilemap-2d.md) | 2D scenes, tilesets, tile painting, sprites |
-| [UI](editor/ui.md) | Screen and world canvases, anchors, widgets, touch controls |
-| [Input](editor/input.md) | Action maps, bindings, processors, rebinding |
-| [Audio](editor/audio.md) | Sound samples, emitters, buses, effects |
-| [Rendering](editor/rendering.md) | Every render setting, debug channels, the performance HUD |
-| [Scripting workflow](editor/scripting-workflow.md) | Script assets, the code editor, editing in VS Code |
-| [Debugging scripts](editor/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |
-| [Multiplayer](editor/multiplayer.md) | Online play: what syncs, Play › Multiplayer with a local host and a window per player |
-| [Saves](editor/saves.md) | The Saves panel: a project's Play saves, to inspect, export, import and play from |
-| [Publishing](editor/publishing.md) | Exporting a playable game |
-| [Project features](editor/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
-| [Addons](editor/addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
-| [Asset sources](editor/asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
-| [Poly Haven](editor/poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
+| [Interface](studio/interface.md) | Menu bar, tabs, the dockable panel layout, keyboard shortcuts |
+| [Editor modes](studio/modes.md) | All 17 modes, how each is entered and what it shows |
+| [Projects](studio/projects.md) | Multiple projects, examples gallery, importing and exporting a project |
+| [Assets](studio/assets.md) | The asset explorer and all 18 asset kinds |
+| [Scene authoring](studio/scene-authoring.md) | The hierarchy, the Add catalog, gizmos, templates, undo, debug overlays |
+| [Node inspector](studio/node-inspector.md) | Every property editor, by node type |
+| [Models and materials](studio/models-and-materials.md) | Importing meshes, retargeting animation, LODs, the material editor, textures |
+| [Physics](studio/physics.md) | Rigid bodies, triggers, colliders, convex hulls, ragdolls |
+| [Reactions](studio/reactions.md) | Reactive ragdolls: how characters take hits, stagger, fall, protect themselves and get up; the test bench |
+| [Vehicles](studio/vehicles.md) | Cars on virtual wheels: engine, gearbox, suspension, tyres, on every backend |
+| [Animation](studio/animation.md) | Clips, state machines and controllers, layers and bone masks, poses, action slots, blend spaces, foot IK, sockets, events, root motion |
+| [AI brains](studio/ai-brains.md) | The `.brain` asset and the Behaviour / Goals / Fuzzy canvases |
+| [AI agents](studio/ai-agents.md) | The Controller node, perception, steering, navmesh baking |
+| [Terrain](studio/terrain.md) | Landscapes, sculpting, painting, foliage |
+| [Tilemaps and 2D](studio/tilemap-2d.md) | 2D scenes, tilesets, tile painting, sprites |
+| [UI](studio/ui.md) | Screen and world canvases, anchors, widgets, touch controls |
+| [Input](studio/input.md) | Action maps, bindings, processors, rebinding |
+| [Audio](studio/audio.md) | Sound samples, emitters, buses, effects |
+| [Rendering](studio/rendering.md) | Every render setting, debug channels, the performance HUD |
+| [Scripting workflow](studio/scripting-workflow.md) | Script assets, the code editor, editing in VS Code |
+| [Debugging scripts](studio/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |
+| [Multiplayer](studio/multiplayer.md) | Online play: what syncs, Play › Multiplayer with a local host and a window per player |
+| [Saves](studio/saves.md) | The Saves panel: a project's Play saves, to inspect, export, import and play from |
+| [Publishing](studio/publishing.md) | Exporting a playable game |
+| [Project features](studio/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
+| [Addons](studio/addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
+| [Asset sources](studio/asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
+| [Poly Haven](studio/poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
 
 ## The scripting guide
 
@@ -170,12 +170,12 @@ or `**Term** —` line within that section's heading the same way, and falls bac
 hint when there is none. Blockquote notes, code blocks and the "See also" line are never used.
 
 The same pages are what **Help ▸ Documentation** shows, inside the editor and Cleo Creator (see
-[Help and the docs](editor/interface.md#help-and-the-docs)). The window lists pages in the order this
+[Help and the docs](studio/interface.md#help-and-the-docs)). The window lists pages in the order this
 index links them, follows relative `.md` links (anchors included) between pages, sends web links to the
 browser, and shows each image as its caption: the media are not bundled with the apps, so an image's alt
 text should read as a full caption. A link that leaves `docs/` (an example script, the changelog) shows
 as plain text there.
 
-Renaming a term that names a title leaves that title without a card. `applications/editor/tests/docTooltips.test.ts`
-catches it, and `npx vite-node tools/docAudit.ts --misses` (run in `editor/`) lists every title with
+Renaming a term that names a title leaves that title without a card. `applications/studio/tests/docTooltips.test.ts`
+catches it, and `npx vite-node tools/docAudit.ts --misses` (run in `studio/`) lists every title with
 no entry.

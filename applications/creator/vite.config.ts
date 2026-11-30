@@ -4,7 +4,7 @@ import path from 'node:path'
 import engineConfig from '../../vite.config'
 import { appKitAlias, crossOriginIsolationPlugin, nagaAssetsPlugin } from '../app-kit/vite.preset'
 import { floorSetsPlugin } from './vite.floors'
-import { buildVersionDefines } from '../editor/buildVersion'
+import { buildVersionDefines } from '../studio/buildVersion'
 
 const ENGINE_ROOT = path.resolve(__dirname, '../..')
 
@@ -47,7 +47,7 @@ export default defineConfig(({ mode }) => mergeConfig(engineConfig, {
   // this keeps dev and build agreed on that. It imports no shaders, so no plugins are repeated here.
   worker: { format: 'es' },
   build: {
-    outDir: mode === 'standalone' || mode === 'web' ? 'dist' : '../editor/dist/creator',
+    outDir: mode === 'standalone' || mode === 'web' ? 'dist' : '../studio/dist/creator',
     emptyOutDir: true,
     chunkSizeWarningLimit: 8_000,
   },

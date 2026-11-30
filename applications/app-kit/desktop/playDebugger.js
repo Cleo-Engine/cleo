@@ -1,5 +1,5 @@
 // The script debugger's half in the main process: a DevTools-protocol session on the game window
-// (playWindow.js), driven by the editor (applications/editor/src/features/scriptDebugger/).
+// (playWindow.js), driven by the editor (applications/studio/src/features/scriptDebugger/).
 //
 // The game runs in a renderer of its own, so a script stopped at a breakpoint stops only the game; the
 // editor stays live and shows where it stopped. The editor cannot reach another renderer's debugger

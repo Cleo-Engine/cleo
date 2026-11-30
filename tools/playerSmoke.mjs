@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Smoke test for the PUBLISHED player: builds a tiny game per case (physics backend x physics thread) the way
-// Publish does, from the player in applications/editor/public/player (run `npm run build:player` first), runs
+// Publish does, from the player in applications/studio/public/player (run `npm run build:player` first), runs
 // each as a desktop game in Electron -- served over game:// by the real GAME_MAIN_JS, so the module entry,
 // its chunks and the module worker load exactly as they do for a player of a published game -- and checks
 // that it reached a frame, ran on the backend and thread it asked for, and that its crate fell onto the floor.
@@ -21,7 +21,7 @@ if (!existsSync(electron)) { console.error(`No Electron at ${electron}: run npm 
 
 // 1. Write the games (TypeScript, through vite-node with the editor's aliases).
 const viteNode = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'vite-node.cmd' : 'vite-node');
-const packed = spawnSync(viteNode, ['--config', 'applications/editor/vitest.config.ts', 'tools/playerSmoke/pack.ts', out],
+const packed = spawnSync(viteNode, ['--config', 'applications/studio/vitest.config.ts', 'tools/playerSmoke/pack.ts', out],
   { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (packed.status !== 0) process.exit(packed.status ?? 1);
 // SMOKE_ONLY=jolt-webgpu,cannon-3d-preset runs just those cases.

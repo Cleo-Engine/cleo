@@ -10,7 +10,7 @@ import { frameOf, resolveDocKey, resolveTerm, type DocEntry, type DocFrame } fro
 export const DocFramesContext = createContext<DocFrame[]>([]);
 
 export interface DocScopeProps {
-  /** Page id under docs/ without `.md`, e.g. `editor/physics`. */
+  /** Page id under docs/ without `.md`, e.g. `studio/physics`. */
   page: string;
   /** Anchor of a heading on that page, to look there first (and let field labels match its rows). */
   section?: string;

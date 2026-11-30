@@ -8,7 +8,7 @@
 //   GET  /route/:id   (Authorization: Bearer <secret>)     → { host, port } for a gateway run apart
 //   GET  /healthz
 //
-// The ticket is what the player app takes as `?join=<JSON>` (applications/editor/src/player/netsyncJoin.ts).
+// The ticket is what the player app takes as `?join=<JSON>` (applications/studio/src/player/netsyncJoin.ts).
 // Accounts, matchmaking rules and payments stay with the developer's own backend: `onRequest` can refuse a join
 // or change what it asks for, `chooseRegion` can pick where it goes.
 

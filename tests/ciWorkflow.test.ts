@@ -37,14 +37,14 @@ describe('ci.yml: the pull-request gate', () => {
 
   it('gates every typecheck on its area', () => {
     expect(ifOf(CI, 'typecheck-engine')).toBe("needs.changes.outputs.engine == 'true'");
-    expect(ifOf(CI, 'typecheck-apps')).toContain("needs.changes.outputs.editor == 'true'");
+    expect(ifOf(CI, 'typecheck-apps')).toContain("needs.changes.outputs.studio == 'true'");
     expect(ifOf(CI, 'typecheck-apps')).toContain("needs.changes.outputs.creator == 'true'");
     expect(ifOf(CI, 'typecheck-apps')).toContain("needs.changes.outputs.appkit == 'true'");
   });
 
   it('passes every area to the tests', () => {
     const tests = job(CI, 'tests');
-    for (const area of ['engine', 'appkit', 'editor', 'creator', 'companion'])
+    for (const area of ['engine', 'appkit', 'studio', 'creator', 'companion'])
       expect(tests).toContain(`${area}: \${{ needs.changes.outputs.${area} == 'true' }}`);
     expect(tests).not.toContain('examples:');
   });
@@ -60,7 +60,7 @@ describe('ci.yml: the pull-request gate', () => {
 describe('tests.yml: one suite per area', () => {
   it('runs each suite for its own area', () => {
     expect(ifOf(TESTS, 'test-engine')).toBe('inputs.engine');
-    expect(ifOf(TESTS, 'test-editor')).toBe('inputs.editor');
+    expect(ifOf(TESTS, 'test-studio')).toBe('inputs.studio');
     expect(ifOf(TESTS, 'test-app-kit')).toBe('inputs.appkit');
     expect(ifOf(TESTS, 'test-creator')).toBe('inputs.creator');
   });
@@ -81,7 +81,7 @@ describe('tests.yml: one suite per area', () => {
 
   it('defaults every area to on, so a caller that passes nothing gets the whole gate', () => {
     const inputs = TESTS.slice(TESTS.indexOf('inputs:'), TESTS.indexOf('jobs:'));
-    for (const area of ['engine', 'appkit', 'editor', 'creator', 'companion'])
+    for (const area of ['engine', 'appkit', 'studio', 'creator', 'companion'])
       expect(inputs).toMatch(new RegExp(`${area}:\\n\\s+type: boolean\\n\\s+default: true`));
     expect(inputs).not.toMatch(/^\s+examples:/m);
   });

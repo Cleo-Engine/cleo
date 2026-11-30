@@ -4,7 +4,7 @@ Sound is played by `SoundNode`s, which reference a **sound sample** asset. The s
 loudness, loop points, fades, bus and effects; the node owns where it is and when it plays. Several
 nodes referencing one sample means retuning one footstep retunes all of them.
 
-Authoring is in [Audio (editor)](../editor/audio.md).
+Authoring is in [Audio (editor)](../studio/audio.md).
 
 ## Playing a sound
 
@@ -41,14 +41,14 @@ Node properties:
 | `pitchVariation` | Semitones, 0..12: each play's random pitch offset, either way. |
 | `volumeVariation` | 0..1: each play is quieter by a random share up to this. |
 | `retrigger` | Seconds: a play this soon after the last one is ignored. |
-| `slice` | Which [slice](../editor/audio.md#slices) of the sample it plays: `''` the whole sample, a slice's name, or `'*'` (`RANDOM_SLICE`) a different one each play, never the one before. |
+| `slice` | Which [slice](../studio/audio.md#slices) of the sample it plays: `''` the whole sample, a slice's name, or `'*'` (`RANDOM_SLICE`) a different one each play, never the one before. |
 | `slices` | The slice names of its sample (read only). |
 
 A field typed `SliceName` names a slice of a Sound node's sample (the node's own, or one under it); the
 inspector lists them.
 
 A gun is one node with several `voices`, not a pool of copies: see
-[Overlap](../editor/audio.md#overlap).
+[Overlap](../studio/audio.md#overlap).
 
 > `play()` is a **silent no-op** when `scene.soundsEnabled === false`. That is how the editor keeps
 > a scene quiet while you author it — so a sound that does nothing in the viewport but works in Play
@@ -163,4 +163,4 @@ how loudly a guard could have heard something — to match what the player hears
 
 ## See also
 
-[Audio (editor)](../editor/audio.md) · [Scene and game](scene-and-game.md)
+[Audio (editor)](../studio/audio.md) · [Scene and game](scene-and-game.md)

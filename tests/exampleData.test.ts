@@ -17,7 +17,7 @@ import {
 
 const ROOT = join(__dirname, '..');
 const FOLDER = join(ROOT, 'examples', 'duskwell');
-const BUNDLE = join(ROOT, 'applications', 'editor', 'public', 'examples', 'duskwell');
+const BUNDLE = join(ROOT, 'applications', 'studio', 'public', 'examples', 'duskwell');
 const SOURCE = existsSync(join(FOLDER, 'project.cleo')) ? FOLDER : existsSync(join(BUNDLE, 'manifest.json')) ? BUNDLE : null;
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');

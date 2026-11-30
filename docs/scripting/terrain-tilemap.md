@@ -3,7 +3,7 @@
 Querying and editing landscapes and tilemaps at runtime — destructible ground, procedural levels,
 placing things on the surface.
 
-Authoring is in [Terrain](../editor/terrain.md) and [Tilemaps and 2D](../editor/tilemap-2d.md).
+Authoring is in [Terrain](../studio/terrain.md) and [Tilemaps and 2D](../studio/tilemap-2d.md).
 
 ---
 
@@ -310,4 +310,4 @@ onRoomEnter(room: Node) { Logger.info(`Now in ${room.name}`) }
 
 ## See also
 
-[Terrain (editor)](../editor/terrain.md) · [Tilemaps and 2D (editor)](../editor/tilemap-2d.md) · [Motion and physics](motion-and-physics.md)
+[Terrain (editor)](../studio/terrain.md) · [Tilemaps and 2D (editor)](../studio/tilemap-2d.md) · [Motion and physics](motion-and-physics.md)

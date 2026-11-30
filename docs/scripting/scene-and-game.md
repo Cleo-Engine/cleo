@@ -145,7 +145,7 @@ pointing *outside* the copied subtree are deliberately left alone.
 
 **A template's first spawn costs no more than its next.** Its shaders are built before the scene starts: the
 loading step draws a copy of every template the scene can spawn (spawnWarmup.ts; [The interface ▸ background
-work](../editor/interface.md)), and its scripts are compiled ahead. A node a script builds in code
+work](../studio/interface.md)), and its scripts are compiled ahead. A node a script builds in code
 (`new ParticleSystemNode(…)`) is not prepared: on WebGPU its shaders build off the main thread the first time it
 draws, so it appears a moment late rather than holding the game, and the editor remembers them for the next session.
 
@@ -307,7 +307,7 @@ intro.onEvent((name, key) => { /* every event key it passes */ })
 
 ### Movies
 
-The Sequencer's **Render** films a sequence offline ([Render Movie](../editor/sequencer.md#render-movie)).
+The Sequencer's **Render** films a sequence offline ([Render Movie](../studio/sequencer.md#render-movie)).
 While it does, `Game.movieRender` names the Sequence node being filmed, from before the scene starts, and it
 is `null` the rest of the time. A game whose cinematic starts from its own UI (a title menu's "Play intro")
 checks it in `onStart` and plays the sequence at once, since nobody is there to press the button; otherwise
@@ -345,7 +345,7 @@ The other tracks a sequence can carry, which need no code: **Animation** plays a
 animator as an action, its time locked to the timeline; **Audio** plays a sound node from the point the
 timeline is at, faded by the section's eases; **Spawn** instantiates a template while its section lasts
 (and can put the new node in a slot for the other tracks to drive); **Control** has a controller control a
-character for the section. See [Sequencer](../editor/sequencer.md).
+character for the section. See [Sequencer](../studio/sequencer.md).
 
 ## Timers on the scene
 
@@ -360,4 +360,4 @@ scene.cancelTimers(node): void
 
 ## See also
 
-[Lifecycle](lifecycle.md) · [UI](ui.md) · [Publishing (editor)](../editor/publishing.md) · [Patterns](patterns.md)
+[Lifecycle](lifecycle.md) · [UI](ui.md) · [Publishing (editor)](../studio/publishing.md) · [Patterns](patterns.md)

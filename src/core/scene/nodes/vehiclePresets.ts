@@ -5,7 +5,7 @@ import type { Node } from "./node";
 import type { VehicleCast, VehicleDrive } from "../../../physics/pal/vehicle/vehicleDesc";
 
 // One-click vehicle configurations: a Vehicle's settings, its wheel layout and its chassis's mass and box
-// (docs/editor/vehicles.md#presets). Unlike the behaviour presets (presets.ts), these lay a vehicle out, so they
+// (docs/studio/vehicles.md#presets). Unlike the behaviour presets (presets.ts), these lay a vehicle out, so they
 // move and add wheels and size the chassis; they never set what it is hitched to (a target) or remove a wheel
 // that carries a mesh.
 

@@ -26,7 +26,7 @@ const DEEP_FEATURE_MODULES: Record<string, string[]> = {
 // A published game runs on src/cleoCore.ts, the engine without the editor's tools: the model importers
 // (assimp's WASM alone is 5 MB), the script compiler and the movie renderer. src/cleo.ts is the runtime plus
 // those tools, and installs the importer and the compiler into the runtime rather than having it import them.
-// The player build enforces the same boundary on its real module graph (applications/editor/
+// The player build enforces the same boundary on its real module graph (applications/studio/
 // vite.player.config.ts); this checks it from the sources, without a build.
 
 const SRC = path.resolve(__dirname, '../src');

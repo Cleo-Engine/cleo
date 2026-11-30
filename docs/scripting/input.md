@@ -5,7 +5,7 @@ action is authored in the editor's Input panel and can be rebound by the player,
 runs on a keyboard, a gamepad and a touch screen without changing.
 
 The bindings themselves are documented in [Input bindings](../reference/input-bindings.md); how to
-author them is in [Input (editor)](../editor/input.md).
+author them is in [Input (editor)](../studio/input.md).
 
 ## The facade
 
@@ -249,4 +249,4 @@ game view takes the keyboard back from the field.
 
 ## See also
 
-[Input bindings](../reference/input-bindings.md) · [Input (editor)](../editor/input.md) · [Characters and controllers](characters-and-controllers.md)
+[Input bindings](../reference/input-bindings.md) · [Input (editor)](../studio/input.md) · [Characters and controllers](characters-and-controllers.md)

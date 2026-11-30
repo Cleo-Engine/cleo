@@ -89,4 +89,4 @@ lists cannot be typed into.
 ## See also
 
 - [Decorators](decorators.md): `@attribute` and its options (label, range, read-only, `showIf`, multiline).
-- [Scripting workflow](../editor/scripting-workflow.md#attributes): the Behaviors panel.
+- [Scripting workflow](../studio/scripting-workflow.md#attributes): the Behaviors panel.

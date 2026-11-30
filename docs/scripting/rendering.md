@@ -161,7 +161,7 @@ vec4 cleoScreenReflection(vec3 worldPos, vec3 R)  // rgb = the opaque scene wher
 ```
 
 It marches the world-space direction `R` from `worldPos` through the opaque depth, with the renderer's
-[Screen-Space Reflections](../editor/rendering.md#screen-space-reflections) settings (off there, off
+[Screen-Space Reflections](../studio/rendering.md#screen-space-reflections) settings (off there, off
 here). `a` is 0 where the ray leaves the screen, runs behind something or reaches the sky, so blend
 your own reflection under it:
 
@@ -177,7 +177,7 @@ Only a material whose source names `cleoScreenReflection` gets the helper and it
 
 The frame stores light **pre-exposed** — multiplied by a power of two near the camera's exposure, so a
 dark scene keeps the half-float buffers' precision (see
-[Rendering](../editor/rendering.md#tone-and-post)). The engine's light inputs (`u_dirLight`,
+[Rendering](../studio/rendering.md#tone-and-post)). The engine's light inputs (`u_dirLight`,
 `u_sceneAmbient`, the clustered lights, the sky light) and `cleoSceneColor` already carry it. Light your
 material makes or reads raw does not, so multiply it by:
 
@@ -371,8 +371,8 @@ gpuProfiler ; frameHistory ; cpuProfiler
 ```
 
 The same numbers the editor's performance HUD shows — see
-[Rendering (editor)](../editor/rendering.md#performance-hud).
+[Rendering (editor)](../studio/rendering.md#performance-hud).
 
 ## See also
 
-[Render settings](../reference/render-settings.md) · [Rendering (editor)](../editor/rendering.md) · [Models and materials (editor)](../editor/models-and-materials.md)
+[Render settings](../reference/render-settings.md) · [Rendering (editor)](../studio/rendering.md) · [Models and materials (editor)](../studio/models-and-materials.md)

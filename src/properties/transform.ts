@@ -34,4 +34,4 @@ declareProperties(Scene, 'Environment', [
         { key: 'ambientLux', label: 'Ambient (lx)', type: Number, min: 0, step: 500, get: ambientLux,
           set: (s, v) => { const c = ambientColor(s), lux = Math.max(0, Number(v)); s.ambientLight = [c[0] * lux, c[1] * lux, c[2] * lux] as vec3; } },
     ] },
-], { docs: 'editor/scene-authoring', section: 'environment-scene-settings' });
+], { docs: 'studio/scene-authoring', section: 'environment-scene-settings' });

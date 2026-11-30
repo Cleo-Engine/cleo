@@ -17,7 +17,7 @@ import { highlight, highlightable } from './highlight';
 // caption, written for exactly this).
 
 export interface MarkdownViewProps {
-  /** Page id (`editor/rendering`): what relative links resolve against. */
+  /** Page id (`studio/rendering`): what relative links resolve against. */
   page: string;
   source: string;
   /** Whether a page id is bundled; links to anything else render as inert text. */

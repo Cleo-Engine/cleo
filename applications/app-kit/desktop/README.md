@@ -22,7 +22,7 @@ npm run desktop:dev
 ```
 
 This runs the engine type watcher, the editor dev server (port 8080) and Electron pointed at it. Only the
-Electron window opens; the dev server does not launch a browser (`npm run editor:dev` is the browser
+Electron window opens; the dev server does not launch a browser (`npm run studio:dev` is the browser
 flavour). Closing the window stops the rest. (Requires `npm install` at the root and `npm ci` in
 `applications/`. The shell's own dependencies are installed on the first run — `tools/ensureDesktop.mjs`,
 the same install as `npm run desktop:install`.)
@@ -44,8 +44,8 @@ To run against a prebuilt editor instead of the dev server:
 
 ```
 npm run build          # engine -> dist/
-npm --prefix editor run build
-npm --prefix editor run build:player
+npm --prefix applications/studio run build
+npm --prefix applications/studio run build:player
 npm --prefix desktop start
 ```
 
@@ -70,8 +70,8 @@ else the project name) inside the location you pick.
   Start Menu shortcuts (`GAME_INSTALLER_NSH` in `gameTemplates.js`)
   (needs network access to download Electron).
 
-The published game reuses the prebuilt player bundle in `applications/editor/public/player/`, so run
-`npm --prefix editor run build:player` before publishing.
+The published game reuses the prebuilt player bundle in `applications/studio/public/player/`, so run
+`npm --prefix applications/studio run build:player` before publishing.
 
 ## Package the editor app
 
@@ -117,6 +117,6 @@ CLEO_UPDATE_FEED=http://127.0.0.1:8765/
 `CLEO_UPDATE_FEED` (https, or http to this machine) replaces GitHub as the feed; an unpackaged editor checks only
 with it set, reads `dev-app-update.yml`, and never installs. `CLEO_UPDATES=0` turns checking off.
 
-`npm run test:updates` (root; needs `npm run editor:build`) does the unpackaged half of that in the real app: a
+`npm run test:updates` (root; needs `npm run studio:build`) does the unpackaged half of that in the real app: a
 local feed's update found, downloaded, shown on the Update button and refused, Help ▸ About's changelog, and a
 project cover captured from a copy of the Sandbox (`tools/updatesE2E.mjs`).

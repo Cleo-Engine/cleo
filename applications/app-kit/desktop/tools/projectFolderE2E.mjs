@@ -5,7 +5,7 @@
 // a fresh machine opening the folder with an empty cache, and an example installed into a folder that the
 // first push then leaves untouched.
 //
-//   node applications/app-kit/desktop/tools/projectFolderE2E.mjs        (needs a built editor: npm run editor:build)
+//   node applications/app-kit/desktop/tools/projectFolderE2E.mjs        (needs a built editor: npm run studio:build)
 //
 // Everything lives in temp folders: a profile of its own (--user-data-dir) and CLEO_PROJECTS_DIR, so the
 // user's projects and Documents are never touched. CLEO_PICK_DIRECTORY answers the folder dialogs.

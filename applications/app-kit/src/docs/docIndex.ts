@@ -29,7 +29,7 @@ export function getDocIndex(): DocIndex {
   return (index ??= parseDocs(getSources()));
 }
 
-/** A page's markdown, as bundled (`editor/rendering`), or undefined when the app does not carry it. */
+/** A page's markdown, as bundled (`studio/rendering`), or undefined when the app does not carry it. */
 export function getDocSource(pageId: string): string | undefined {
   return getSources()[pageId];
 }

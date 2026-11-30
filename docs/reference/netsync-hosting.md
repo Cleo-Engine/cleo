@@ -1,6 +1,6 @@
 # Hosting an online game
 
-An online Cleo game ([Multiplayer](../editor/multiplayer.md)) runs on **dedicated hosts**: a host is a Node
+An online Cleo game ([Multiplayer](../studio/multiplayer.md)) runs on **dedicated hosts**: a host is a Node
 process, `cleo-host`, that runs the game for one session (a match) of up to 16 players. Cleo does not choose where
 hosts run; you do. Everything Cleo ships runs on any provider, and the few provider-specific parts are adapters you
 name in configuration. The reasoning is in [the design](../design/netsync.md) (§7).

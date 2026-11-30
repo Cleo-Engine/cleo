@@ -32,11 +32,11 @@ get/set controlledId: string | null
 A controller drives a 2D body (`CharacterBody2DNode`) exactly as it drives a Character — see
 [2D characters](#2d-characters).
 
-It drives a [Vehicle](../editor/vehicles.md) too, through the same intent: `move` x steers (+1 right), `move` y
+It drives a [Vehicle](../studio/vehicles.md) too, through the same intent: `move` x steers (+1 right), `move` y
 drives (+1 forward; held against the way it rolls it brakes, then reverses), and `jumpHeld`, the jump button held,
 holds the hand brake. Only a player source drives one (AI steering walks: an AI controller asks nothing of a
 vehicle, and warns once, unless its `onThink` writes the intent). Controlling a car and releasing the character is
-how a player gets into it: see the [Sandbox example](../editor/sandbox-example.md#the-car).
+how a player gets into it: see the [Sandbox example](../studio/sandbox-example.md#the-car).
 
 `controlledId` is remapped when a template is instantiated, so a spawned copy controls **its own**
 character rather than the template's. That is why the controller belongs *inside* the template, as a

@@ -1,5 +1,5 @@
 // The tooling files of a shipped example's folder (examples/<slug>/): the desktop editor's project scaffold
-// (applications/editor/src/features/projectFolder/scaffoldText.ts), adapted to living inside this repository.
+// (applications/studio/src/features/projectFolder/scaffoldText.ts), adapted to living inside this repository.
 //
 //   package.json       the scaffold's npm scripts, no devDependencies: vitest and tsc come from the repo root
 //   tsconfig.json      the scaffold's options, `cleo` from the repo's declarations (dist/), then the SDK the

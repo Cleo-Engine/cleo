@@ -1,7 +1,7 @@
 # The example projects
 
 Each folder here is a Cleo project folder, the same kind the desktop editor creates
-([Project folders](../docs/editor/project-folders.md)):
+([Project folders](../docs/studio/project-folders.md)):
 
 | Folder | Example |
 |---|---|
@@ -80,7 +80,7 @@ pushing.
 
 `examples/<slug>/tests/` holds the tests that play the example, and the engine, editor and host tests that use it
 as their fixture. They run with `npm test` in the folder, or with the root `npm test` (`npm run test:examples` for
-these alone). They reach the repository's sources through aliases (`@engine/…`, `@editor/…`, `@host/…`,
+these alone). They reach the repository's sources through aliases (`@engine/…`, `@studio/…`, `@host/…`,
 `@tools/…`; the example's own scripts as `@/…`), and project-level tests use `cleo/testing`:
 
 ```ts
@@ -101,16 +101,16 @@ Every example also runs `tests/project.test.ts`, which checks what the editor's 
 
 `npm run test:example-folders` checks the same promise in the real desktop app: a copy of each example (Duskwell and
 Sandbox by default, `E2E_EXAMPLES=valley,dungeon` for others) opens with Open Folder, and opening it writes nothing;
-an edit to one material changes only that material's file. It needs a built editor (`npm run editor:build`).
+an edit to one material changes only that material's file. It needs a built editor (`npm run studio:build`).
 
 ## How the examples ship
 
 A shipped editor carries no examples. Its gallery downloads them from the repository's rolling `examples` release:
 one zip per example, listed in its `index.json` (the web editor through the examples Worker, the desktop editor
-through its shell; [applications/editor/docs/examples.md](../applications/editor/docs/examples.md)). A merge into
+through its shell; [applications/studio/docs/examples.md](../applications/studio/docs/examples.md)). A merge into
 `main` that changed an example re-publishes that example's zip (`release.yml`, `npm run examples:release`); one that
 changed the tools that pack them, or the engine, re-publishes all of them. The others keep their zips.
 
-The local gallery bundles (`applications/editor/public/examples/`) are dev-only build output:
+The local gallery bundles (`applications/studio/public/examples/`) are dev-only build output:
 `npm run examples:bundle`, and every `editor:dev`, `desktop:dev` and `dev:all` rebuilds the ones whose folder
 changed, so an edit shows up in the dev gallery. A build of the editor leaves them out.

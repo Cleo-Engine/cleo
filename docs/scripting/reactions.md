@@ -4,7 +4,7 @@ A character's reactions are its whole-body response to the world: a flinch and a
 shot, a stagger when it is shoved, bent knees off a ledge, arms round the head down a flight of stairs, a roll
 away from a car it bailed out of, and getting up afterwards. They run on a **powered ragdoll**, physics bodies
 whose joints have muscles pulling toward the animation the character was playing. How a skeleton reacts is
-authored in the rig editor's [Reactions tab](../editor/reactions.md); this page is what a script can ask of it.
+authored in the rig editor's [Reactions tab](../studio/reactions.md); this page is what a script can ask of it.
 
 ## Getting a character's reactions
 
@@ -26,8 +26,8 @@ which hands hold something and must not leave it for a wound (null, the default:
 support-hand IK holds a weapon in two hands).
 
 Each is a `ReactionController`, or `null` when the model has no skeleton a powered ragdoll fits (see
-[What you need](../editor/reactions.md#what-you-need)), its reactions are turned **Off**, outside Play, or when the
-game does not run on the Jolt physics backend ([reactions are Jolt's](../editor/reactions.md#physics-backends);
+[What you need](../studio/reactions.md#what-you-need)), its reactions are turned **Off**, outside Play, or when the
+game does not run on the Jolt physics backend ([reactions are Jolt's](../studio/reactions.md#physics-backends);
 `physics.reactionsSupported` says which). One
 exists per model, made the first time it is asked for; a character that is not reacting costs nothing.
 
@@ -59,15 +59,15 @@ Its `hit.node` is `null`, like terrain's, so a test for terrain should check `!h
 
 | Call | What it does |
 |---|---|
-| `hit({ point?, direction?, impulse?, part?, damage? })` | A hit, `impulse` N·s along `direction` (world) at `point`. Small hits flinch, one in the trunk past **Stumble at** stumbles a step or two, harder ones stagger, the hardest knock it down (the set's [thresholds](../editor/reactions.md#thresholds)). Getting up, any hit that counts knocks it back. `part` by index, name (`'Forearm L'`) or role (`'foreArm.L'`); default the part nearest `point`. `damage` takes that much of its health (0..1); at 0 it dies. |
+| `hit({ point?, direction?, impulse?, part?, damage? })` | A hit, `impulse` N·s along `direction` (world) at `point`. Small hits flinch, one in the trunk past **Stumble at** stumbles a step or two, harder ones stagger, the hardest knock it down (the set's [thresholds](../studio/reactions.md#thresholds)). Getting up, any hit that counts knocks it back. `part` by index, name (`'Forearm L'`) or role (`'foreArm.L'`); default the part nearest `point`. `damage` takes that much of its health (0..1); at 0 it dies. |
 | `push(velocity, part?)` | A shove: every part (or one) gets this change of velocity (m/s, world). |
-| `impact({ velocity, point? })` | Struck by a vehicle going `velocity` (m/s, world): the legs are taken out at its speed and the trunk thrown less and upward, so the body pivots over it, bracing as it goes (the [Struck](../editor/reactions.md#struck) behaviour). `point`: where it was struck, for the wound. |
+| `impact({ velocity, point? })` | Struck by a vehicle going `velocity` (m/s, world): the legs are taken out at its speed and the trunk thrown less and upward, so the body pivots over it, bracing as it goes (the [Struck](../studio/reactions.md#struck) behaviour). `point`: where it was struck, for the wound. |
 | `trip()` | The feet stop, the body goes on: it falls forward. |
 | `fall()` | Falls now, moving as it was (a floor giving way, stepping off a ledge). |
 | `bail({ velocity, exitDirection?, vehicle? })` | Thrown from a vehicle moving at `velocity`, out along `exitDirection`, passing clear of `vehicle` (anything with a `body`) for a moment. |
 | `knockOut(seconds = 4)` | Falls limp and lies there for `seconds` before it can get up. |
 | `kill()` | Falls limp and stays down. |
-| `getUp()` | Gets up now, if it is down and alive; lying on its front or side it rolls onto its back first (the set's [Roll over](../editor/reactions.md#roll-over)). While the animator's graph holds the body in a [Ragdoll state](../editor/animation.md#ragdoll-and-get-up-states) it asks the graph instead: `canGetUp` turns true, and the graph's way into its Get Up state rises. |
+| `getUp()` | Gets up now, if it is down and alive; lying on its front or side it rolls onto its back first (the set's [Roll over](../studio/reactions.md#roll-over)). While the animator's graph holds the body in a [Ragdoll state](../studio/animation.md#ragdoll-and-get-up-states) it asks the graph instead: `canGetUp` turns true, and the graph's way into its Get Up state rises. |
 | `reset()` | Back on its animation at once, wherever the body is (a respawn). |
 | `useSet(name)` | Switches to another of the skeleton's reaction sets, by id or name. |
 | `setStrength(v)` | Multiplies every muscle from now on (1 normal). |
@@ -84,7 +84,7 @@ this.reactions?.bail({ velocity: carVelocity, exitDirection: carLeft, vehicle: c
 
 | Member | What it is |
 |---|---|
-| `state` | `'animated'`, `'hitReact'`, `'stagger'`, `'falling'`, `'tumble'`, `'down'`, `'getUp'`, `'recover'` or `'dead'` (see [How a reaction runs](../editor/reactions.md#how-a-reaction-runs)). |
+| `state` | `'animated'`, `'hitReact'`, `'stagger'`, `'falling'`, `'tumble'`, `'down'`, `'getUp'`, `'recover'` or `'dead'` (see [How a reaction runs](../studio/reactions.md#how-a-reaction-runs)). |
 | `stateTime` | Seconds in the current state. |
 | `reacting` | Anything but `'animated'`. |
 | `isDown` | Off its feet: falling, tumbling, down, getting up or dead. |
@@ -96,7 +96,7 @@ this.reactions?.bail({ velocity: carVelocity, exitDirection: carLeft, vehicle: c
 | `knockCount` | Times it has been knocked off balance: each stagger, and each fall from its feet. |
 | `pain` | How much it hurts now, 0 to 1: each wound's, by how bad it was, rising over 0.2 s and easing off over seconds. |
 | `rollingOver` | Rolling onto its back to get up. |
-| `hitCount`, `hitAngle`, `hitHeight`, `hitStrength` | The hits taken so far, and the last one's side (degrees from the facing, counter-clockwise: `0` front, `+90` its left), height up the body (`0`–`1`) and strength (`0`–`1`). The animator's [reaction parameters](../editor/animation.md#reaction-parameters) read these. |
+| `hitCount`, `hitAngle`, `hitHeight`, `hitStrength` | The hits taken so far, and the last one's side (degrees from the facing, counter-clockwise: `0` front, `+90` its left), height up the body (`0`–`1`) and strength (`0`–`1`). The animator's [reaction parameters](../studio/animation.md#reaction-parameters) read these. |
 | `alive`, `health` | Whether it can still get up, and its health 0..1 (settable). |
 | `wounds` | Where it was hit: part, point and normal in the part's frame, impulse, when, and the hand that holds it. |
 | `behaviours` | The behaviours running now, by id, and how strongly (0..1). |
@@ -143,7 +143,7 @@ Every event's payload is a `ReactionEventInfo`: `{ event, state, from, node, con
 
 ## Per-character settings
 
-What a character's Properties set ([This character](../editor/node-inspector.md#this-character)), stored in
+What a character's Properties set ([This character](../studio/node-inspector.md#this-character)), stored in
 `model.ragdollConfig.reactions` and read when a reaction starts:
 
 ```ts
@@ -179,4 +179,4 @@ The physics world underneath has the same as joint drives and body pins
 
 ## See also
 
-[Reactions (editor)](../editor/reactions.md) · [Reactive ragdolls reference](../reference/reactive-ragdolls.md) · [Motion and physics](motion-and-physics.md) · [Events](events.md)
+[Reactions (editor)](../studio/reactions.md) · [Reactive ragdolls reference](../reference/reactive-ragdolls.md) · [Motion and physics](motion-and-physics.md) · [Events](events.md)

@@ -6,7 +6,7 @@
 //   const client = await NetSyncClient.join({ endpoint, contentHash, loadScene, physics: engine.physics });
 //   client.carry.grab(node); client.weapons.fire(...); client.session.leave();
 //
-// The player app (applications/editor/src/player) calls it when a game is opened with a host to join.
+// The player app (applications/studio/src/player) calls it when a game is opened with a host to join.
 
 import type { Scene } from '../../core/scene/scene';
 import type { Node } from '../../core/scene/nodes/node';

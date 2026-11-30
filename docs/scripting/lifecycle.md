@@ -24,7 +24,7 @@ onSave(): unknown                                 // what a save keeps of this n
 onRestore(data: unknown): void                    // a save or the scene's memory restored this node
 ```
 
-`onRoomEnter` / `onRoomExit` come from a [Camera 2D](../editor/tilemap-2d.md#2d-cameras-and-rooms): when the
+`onRoomEnter` / `onRoomExit` come from a [Camera 2D](../studio/tilemap-2d.md#2d-cameras-and-rooms): when the
 node it follows walks into a Room, the node hears it with the room, and the room hears it with the node.
 
 UI widgets add `onPress()`, `onValueChanged(value)` and `onSubmit(value)` — see [UI](ui.md).

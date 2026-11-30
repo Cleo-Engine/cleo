@@ -29,8 +29,8 @@ import { packExampleGame } from './exampleGame';
 import { buildExampleWeb, type WebBuild } from './webBuild';
 import { JoinTokenVerifier } from './joinToken';
 import { createLifecycle, type HostLifecycle } from './lifecycle';
-import { bufferSource } from '../../editor/src/player/gameSource';
-import { readGameHeader } from '../../editor/src/player/unpack';
+import { bufferSource } from '../../studio/src/player/gameSource';
+import { readGameHeader } from '../../studio/src/player/unpack';
 import { withGameDefaults, type HostSettings, type SessionSpec } from './settings';
 
 export type HostState = 'starting' | 'ready' | 'allocated' | 'running' | 'draining' | 'ended';

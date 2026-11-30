@@ -4,7 +4,7 @@ Status: **phase 0 done** (identity: version, app id, icon; `game` in the manifes
 files) · next: **phase 1, desktop full updates** · Started 2026-11-21
 
 A Cleo game is published as a web folder, a runnable desktop folder or a desktop installer (see
-[Publishing](../editor/publishing.md)). This plan covers what comes after the first release: getting a newer
+[Publishing](../studio/publishing.md)). This plan covers what comes after the first release: getting a newer
 build to the players who have an older one, without losing their saves, on every target.
 
 The editor solves the same problem for itself: the desktop editor updates from GitHub Releases through
@@ -17,7 +17,7 @@ settings page, and stores (Steam, itch.io) bring updaters of their own.
 ## 1. Identity — what an update must agree with (done)
 
 Options ▸ Project ▸ Published game, `ProjectIdentitySettings` in
-`applications/editor/src/features/options/projectSettings.ts` (settings format 7).
+`applications/studio/src/features/options/projectSettings.ts` (settings format 7).
 
 | Field | What it is | Why it matters to updates |
 |---|---|---|

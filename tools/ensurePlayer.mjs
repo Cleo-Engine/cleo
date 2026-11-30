@@ -1,6 +1,6 @@
-// Dev startup guard for the standalone game player (applications/editor/public/player/, git-ignored). Publishing
+// Dev startup guard for the standalone game player (applications/studio/public/player/, git-ignored). Publishing
 // fetches that bundle, so it has to exist and match the engine -- but rebuilding it on every
-// `npm run editor:dev` / `desktop:dev` cost a full Vite build each launch for a file most dev
+// `npm run studio:dev` / `desktop:dev` cost a full Vite build each launch for a file most dev
 // sessions never touch. It is rebuilt only when it is missing, built against an older player contract,
 // or older than the newest engine/player source file.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
-const editor = path.join(root, 'applications', 'editor');
+const editor = path.join(root, 'applications', 'studio');
 const out = path.join(editor, 'public', 'player');
 
 function newestMtime(dir) {

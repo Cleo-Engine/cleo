@@ -14,7 +14,7 @@ import { compileFunction } from 'vm';
  * Three files have to agree on two channel names, across two process boundaries and a
  * `contextBridge`. Nothing throws when they stop agreeing: `ipcRenderer.send` to a channel nobody
  * listens on is a no-op, `ipcMain.on` for a channel nobody sends is never called, and the guard simply
- * stops guarding — the window closes on dirty work with no dialog and no error. `applications/editor/tests/
+ * stops guarding — the window closes on dirty work with no dialog and no error. `applications/studio/tests/
  * noNativeDialogs.test.ts` holds the other half: that `beforeunload` blocks in exactly one place and stands down for a navigation the editor started.
  */
 

@@ -1,5 +1,5 @@
 // Build the example gallery from the example folders: each examples/<slug>/ becomes the bundle the editor's
-// Examples tab installs, in applications/editor/public/examples/<slug>/ (gitignored build output), and the
+// Examples tab installs, in applications/studio/public/examples/<slug>/ (gitignored build output), and the
 // catalogue index.json is regenerated. The dev server serves that folder; tools/examples/release.mjs zips these
 // bundles into the `examples` release, which is where a shipped editor downloads them from.
 //

@@ -1,6 +1,6 @@
 // Name paths: how a save finds a node again when its id has changed (an editor template resync re-mints the
 // ids of a placed copy; a game patch may too). The rules are the editor's template overrides'
-// (applications/editor/src/utils/templateOverrides.ts): child names joined by '/', '' for the root, and a
+// (applications/studio/src/utils/templateOverrides.ts): child names joined by '/', '' for the root, and a
 // `#k` suffix on the k-th later sibling of the same name, so two "Torch" children stay apart.
 
 import type { Node } from '../scene/nodes/node';

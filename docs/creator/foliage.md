@@ -300,7 +300,7 @@ stems. Edited in the **Materials** tab, under Bark.
 
 Every material the asset carries -- Bark and Leaves (or Needles) on a tree or bush, Blades and Clump card
 on grass, Rock on a rock -- edited with the Editor's own material sections: **Properties**,
-**Textures**, **Cutout**, and -- every plant material is a [Foliage material](../editor/models-and-materials.md#foliage-materials)
+**Textures**, **Cutout**, and -- every plant material is a [Foliage material](../studio/models-and-materials.md#foliage-materials)
 -- **Wind**, **Interaction**, **Variation**, **Weather** and **Gusts**. A rock's material is plain PBR.
 What is set here is written into the `.glb` files, so the model arrives in the Editor looking the same,
 as Foliage materials.

@@ -208,7 +208,7 @@ weapon model, a UI-adjacent prop.
 
 A camera rig sees through what a Collider on one of its `seeThroughLayers` holds: put the node in a Collider
 on the See Through layer (`collider.layer = this.scene.physics.layer('See Through')`). Geometry with no
-Collider round it is never seen through. See [collision layers](../editor/physics.md#layers).
+Collider round it is never seen through. See [collision layers](../studio/physics.md#layers).
 
 ## Viewmodel
 
@@ -257,7 +257,7 @@ their own `cullDistance` on the LOD group instead.
 ## Sockets
 
 Any node can be pinned to a **socket** — a named attach point on a character's bone, authored on the
-rig ([Sockets](../editor/animation.md#sockets)). The node stays where it is in the hierarchy; the
+rig ([Sockets](../studio/animation.md#sockets)). The node stays where it is in the hierarchy; the
 scene drives its transform from then on.
 
 ```ts

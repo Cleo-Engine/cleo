@@ -206,7 +206,7 @@ import { frameStats, sceneStats, physicsStats, aiStats } from 'cleo'
 ```
 
 Read the same numbers the editor's performance HUD shows — handy for an in-game debug overlay. See
-[Rendering (editor)](../editor/rendering.md#performance-hud).
+[Rendering (editor)](../studio/rendering.md#performance-hud).
 
 ## See also
 

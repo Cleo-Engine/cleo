@@ -49,7 +49,7 @@ keep it internal.
 
 Shared code lives in its own script and is imported by **project path** — the folder path in the
 Assets panel without the `.script` extension. That path is also the file's path in the
-[VS Code workspace](../editor/scripting-workflow.md), so the same import works in all three places:
+[VS Code workspace](../studio/scripting-workflow.md), so the same import works in all three places:
 the in-editor editor, VS Code and the running game.
 
 ```ts
@@ -199,8 +199,8 @@ frame. Full detail in [Lifecycle](lifecycle.md).
 
 Script assets live in the project's library, not on disk, and are edited in the editor's code
 editor. You can also mirror them to a real folder and edit them in VS Code — see
-[Scripting workflow](../editor/scripting-workflow.md).
+[Scripting workflow](../studio/scripting-workflow.md).
 
 ## See also
 
-[Lifecycle](lifecycle.md) · [Node API](node-api.md) · [Patterns](patterns.md) · [Scripting workflow (editor)](../editor/scripting-workflow.md)
+[Lifecycle](lifecycle.md) · [Node API](node-api.md) · [Patterns](patterns.md) · [Scripting workflow (editor)](../studio/scripting-workflow.md)

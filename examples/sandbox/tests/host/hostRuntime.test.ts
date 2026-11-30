@@ -6,7 +6,7 @@ import { Game } from 'cleo';
 import { HostRuntime } from '@host/hostRuntime';
 import { packExampleGame } from '@host/exampleGame';
 import { EXAMPLE } from '@tools/exampleKit/testKit';
-import { buildScriptsSource, extractScripts } from '@editor/features/publish/extractScripts';
+import { buildScriptsSource, extractScripts } from '@studio/features/publish/extractScripts';
 
 const open: HostRuntime[] = [];
 afterEach(() => { for (const r of open.splice(0)) r.dispose(); });

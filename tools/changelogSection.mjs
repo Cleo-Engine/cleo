@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { changelogSection } = createRequire(import.meta.url)(join(ROOT, 'applications/editor/buildVersion.js'));
+const { changelogSection } = createRequire(import.meta.url)(join(ROOT, 'applications/studio/buildVersion.js'));
 
 const version = (process.argv[2] ?? '').replace(/^v/, '');
 if (!version) {

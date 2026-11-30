@@ -220,7 +220,7 @@ describe('rigged upload', () => {
   it('reads a rigged glTF\'s skeleton and clips without the GPU (the mannequin)', async () => {
     const { readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
-    const bytes = readFileSync(join(__dirname, '..', '..', 'editor', 'public', 'assets', 'mannequin.gltf'));
+    const bytes = readFileSync(join(__dirname, '..', 'public', 'assets', 'mannequin.gltf'));
     const parsed = await parseRiggedDescriptors([new File([bytes], 'mannequin.gltf')]);
     const { skin: s, animations } = riggedSkeleton(parsed, 'mannequin.gltf');
     expect(s.joints.length).toBeGreaterThan(20);

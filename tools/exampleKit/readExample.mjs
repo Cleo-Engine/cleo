@@ -1,5 +1,5 @@
 // Read a shipped example the way the editor does, from Node: a project folder (examples/<slug>/, see folder.mjs),
-// or a bundle in either format (what the gallery serves from applications/editor/public/examples/<slug>/).
+// or a bundle in either format (what the gallery serves from applications/studio/public/examples/<slug>/).
 //
 // Bundle format 2 keeps no payload in the JSON — geometry, terrain blobs and textures sit in `assets.bin` behind
 // markers — and a folder keeps them in Blobs/, so code that inspects an example (its tests, the gallery) cannot

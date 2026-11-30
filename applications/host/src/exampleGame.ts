@@ -1,11 +1,11 @@
 // A game.bin built straight from a project on disk (an example folder in examples/, or a bundle in the editor's
 // format): for running a game on the host during development, and for tests, without opening the editor to
-// publish it. The game data is what Play in window packs (applications/editor/src/features/publish/projectGameData.ts).
+// publish it. The game data is what Play in window packs (applications/studio/src/features/publish/projectGameData.ts).
 
 import path from 'node:path';
 import { readExample } from '../../../tools/exampleKit/readExample.mjs';
-import { packGameBin } from '../../editor/src/features/publish/pack';
-import { projectGameData, type ProjectGameOptions } from '../../editor/src/features/publish/projectGameData';
+import { packGameBin } from '../../studio/src/features/publish/pack';
+import { projectGameData, type ProjectGameOptions } from '../../studio/src/features/publish/projectGameData';
 
 export type ExampleGameOptions = ProjectGameOptions;
 

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url'
 import { moduleRegistry } from './tsLoader.mjs'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const UTILS = path.join(ROOT, 'applications', 'editor', 'src', 'utils')
+const UTILS = path.join(ROOT, 'applications', 'studio', 'src', 'utils')
 
 let load = null
 /** A module of the editor's `src/utils/`, by its path there (`'folder/projectCodec.ts'`). */

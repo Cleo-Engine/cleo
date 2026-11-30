@@ -3,7 +3,7 @@
 // Help > Documentation, F1 on a hover card, a What's This? click, a link inside a page -- without a
 // context or a prop path to the host, which every app mounts once beside its other global surfaces.
 
-/** A place in the docs: a page id (`editor/rendering`), optionally a source line or a heading anchor. */
+/** A place in the docs: a page id (`studio/rendering`), optionally a source line or a heading anchor. */
 export interface DocTarget {
   page: string;
   /** 1-based source line of the entry to scroll to (a DocEntry's `line`). */

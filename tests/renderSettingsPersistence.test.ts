@@ -154,7 +154,7 @@ describe('the editor notifies when a render setting changes', () => {
 });
 
 describe('nothing between the ends drops a key', () => {
-    const BUILD = readFileSync(join(__dirname, '..', 'applications', 'editor', 'src', 'features', 'publish',
+    const BUILD = readFileSync(join(__dirname, '..', 'applications', 'studio', 'src', 'features', 'publish',
                                     'buildGameData.ts'), 'utf-8');
 
     it('publishes the settings object wholesale rather than key by key', () => {

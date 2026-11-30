@@ -69,4 +69,4 @@ The full list is in [Patterns](patterns.md#gotcha-index).
 
 ## See also
 
-[Core concepts](../concepts.md) · [Editor guide](../editor/README.md) · [API index](../reference/api-index.md)
+[Core concepts](../concepts.md) · [Editor guide](../studio/README.md) · [API index](../reference/api-index.md)

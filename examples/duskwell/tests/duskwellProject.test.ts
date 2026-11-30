@@ -5,7 +5,7 @@ import { layerByName } from '@engine/physics/collisionLayers';
 import { Scene, CleoEngine, ControllerNode, AISystem, NavGraph2D, parseNavGraph2D, EDGE_JUMP, setGameHost, SaveGame, setSaveStore, createMemorySaveStore, parseRuntimeScene, resetSaveSession } from 'cleo';
 import type { CharacterBody2DNode } from 'cleo';
 import { fakeInput } from '@engine-tests/helpers/fakeInput';
-import { injectSaveFields } from '@editor/features/publish/buildGameData';
+import { injectSaveFields } from '@studio/features/publish/buildGameData';
 import type { FakeInput } from '@engine-tests/helpers/fakeInput';
 
 /** A controller JSON's controlled node: `controlledId`, or `possessedId` in files saved before the rename. */

@@ -1,4 +1,4 @@
-// Movie output for the editor's Render Movie (applications/editor/src/features/sequencer/movie/): a file the
+// Movie output for the editor's Render Movie (applications/studio/src/features/sequencer/movie/): a file the
 // encoder streams into with positional writes, or a folder of numbered frames, written from this process so
 // a long 4K movie never sits in the renderer's memory. The renderer opens a handle, writes chunks at their
 // byte offsets (an MP4's index is written back at the start once it is known), and closes it -- or aborts,

@@ -11,9 +11,9 @@ import {
     PeerFrames, type FollowerOriginals, type LinkConditions, type RemoteControlOptions, type Trust, type WeaponHostOptions,
 } from '../../../../src/netsync';
 import { HostRuntime } from '../../src/hostRuntime';
-import { bufferSource } from '../../../editor/src/player/gameSource';
-import { readGameHeader } from '../../../editor/src/player/unpack';
-import { buildGameScene } from '../../../editor/src/player/gameContent';
+import { bufferSource } from '../../../studio/src/player/gameSource';
+import { readGameHeader } from '../../../studio/src/player/unpack';
+import { buildGameScene } from '../../../studio/src/player/gameContent';
 
 export const TICK_MS = 1000 / 30;
 export const LOSSY: LinkConditions = { latencyMs: 75, jitterMs: 15, loss: 0.05, seed: 3 };

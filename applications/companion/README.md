@@ -3,7 +3,7 @@
 The tray app that runs the Cleo agent host (`applications/mcp`: the MCP server and the Claude panel's Claude Code)
 for the editors that have no dev server behind them: the **web editor** and the **installed desktop app**. A web
 page cannot start programs or read files, so without it the MCP server addon and the Claude Code addon only work
-from a dev checkout (`npm run editor:dev`). User docs: [docs/editor/ai-agent-link.md](../../docs/editor/ai-agent-link.md).
+from a dev checkout (`npm run studio:dev`). User docs: [docs/studio/ai-agent-link.md](../../docs/studio/ai-agent-link.md).
 
 ```
  web editor (https://editor.cleoengine.com) ──ws://127.0.0.1:47616, no token──┐

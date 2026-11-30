@@ -8,7 +8,7 @@ import { BOUNDARY_ALLOWED, boundaryHits, boundaryOffenders } from './helpers/rhi
  * `BOUNDARY_ALLOWED` there for the few files that sit ON the boundary (the device factory, the public
  * re-exports, the WebGL handle typings).
  */
-const ROOTS = ['src', 'applications/app-kit/src', 'applications/editor/src', 'applications/creator/src'];
+const ROOTS = ['src', 'applications/app-kit/src', 'applications/studio/src', 'applications/creator/src'];
 
 describe('the RHI boundary', () => {
     const { scanned, offenders } = boundaryOffenders(ROOTS);

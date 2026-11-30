@@ -9,7 +9,7 @@
 // of which run it inside a worker; keep it free of every import.
 //
 // Every invariant this has to hold fails SILENTLY downstream, which is why they are stated here and
-// pinned in applications/editor/tests/geometrySimplify.test.ts:
+// pinned in applications/studio/tests/geometrySimplify.test.ts:
 //
 //   - the output carries exactly the input's set of non-empty attributes, each exactly
 //     `vertexCount * stride` long. `getData` drops an empty attribute and changes the interleaved

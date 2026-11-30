@@ -5,7 +5,7 @@
 //
 // Each example is built from its folder (tools/examples/gallery.mjs, with all its data required: npm run
 // examples:fetch first), and its gallery bundle is zipped at the archive root -- the same layout Import Project
-// reads, so the editor opens it through the same job (applications/editor/src/workers/projectJobs.ts). A zip and
+// reads, so the editor opens it through the same job (applications/studio/src/workers/projectJobs.ts). A zip and
 // its thumbnail are named by their content (<slug>-<sha8>.zip), so a published file never changes under its name,
 // and an example whose bundle did not change keeps the name it had and is not uploaded again.
 //

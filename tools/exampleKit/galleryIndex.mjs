@@ -1,4 +1,4 @@
-// The example gallery's catalogue: applications/editor/public/examples/index.json, regenerated from what is on
+// The example gallery's catalogue: applications/studio/public/examples/index.json, regenerated from what is on
 // disk there (tools/examples/gallery.mjs builds each example's bundle from its folder in examples/).
 //
 // Generated rather than edited so it can never claim an example that isn't there, or miss one that is — the
@@ -9,7 +9,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { ROOT } from './editorModules.mjs'
 
-export const GALLERY_DIR = path.join(ROOT, 'applications', 'editor', 'public', 'examples')
+export const GALLERY_DIR = path.join(ROOT, 'applications', 'studio', 'public', 'examples')
 const INDEX_FILE = path.join(GALLERY_DIR, 'index.json')
 
 async function readJsonFile(file) {

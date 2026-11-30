@@ -5,14 +5,14 @@ import { createRequire } from 'module';
 
 /**
  * Help ▸ About shows what changed in the running version, read from CHANGELOG.md when the editor is built
- * (applications/editor/buildVersion.js → `__APP_CHANGELOG__`), and release.yml feeds the same parser's output to
+ * (applications/studio/buildVersion.js → `__APP_CHANGELOG__`), and release.yml feeds the same parser's output to
  * electron-builder as latest.yml's release notes (tools/changelogSection.mjs). If the heading shape tools/changelog.mjs
  * writes ever drifts from what this parser reads, About goes quiet and the Update button shows no notes, both
  * without an error: these tests are where that shows.
  */
 const ROOT = join(__dirname, '..');
 const require = createRequire(import.meta.url);
-const { parseChangelog, changelogSections, changelogSection } = require(join(ROOT, 'applications/editor/buildVersion.js'));
+const { parseChangelog, changelogSections, changelogSection } = require(join(ROOT, 'applications/studio/buildVersion.js'));
 
 const SAMPLE = [
   '# Changelog',

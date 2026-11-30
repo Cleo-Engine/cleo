@@ -10,7 +10,7 @@ preferences, and it is completely isolated from every other project — storage 
 and libraries are all namespaced. You can have many, and switching between them reloads the editor.
 
 A project is exported as a single `.zip` and imported the same way. See
-[Projects](editor/projects.md).
+[Projects](studio/projects.md).
 
 ## Scene
 
@@ -20,7 +20,7 @@ with `Game.loadScene(name)`.
 
 A scene is authored as either **3D** or **2D**. The choice is not cosmetic: it decides whether you
 get the Landscape or the Tilemap editor, and a published build discards the authoring data for the
-dimension it is not using. See [Scene settings](editor/scene-authoring.md#scene-settings).
+dimension it is not using. See [Scene settings](studio/scene-authoring.md#scene-settings).
 
 ## Node
 
@@ -45,7 +45,7 @@ scene: a model, a material, a texture, a script, a tileset, an animation clip, a
 live in a virtual folder tree you browse in the **Assets** panel, and several nodes can reference
 the same asset — editing a material updates every node that uses it.
 
-There are 18 asset kinds; see [Assets](editor/assets.md) for what each one is and how it is created.
+There are 18 asset kinds; see [Assets](studio/assets.md) for what each one is and how it is created.
 
 ## Template
 
@@ -92,14 +92,14 @@ Two things behave differently while merely authoring, and both surprise people:
 The editor is always in one **mode**, which decides what the viewport is for and which panels are
 visible. Five modes are chosen from the top bar (Scene, Landscape/Tilemap, UI, Renderer, Input);
 the rest are entered by opening an asset — opening a material puts you in Material mode, opening a
-script puts you in Script mode. See [Editor modes](editor/modes.md).
+script puts you in Script mode. See [Editor modes](studio/modes.md).
 
 ## Editor-only nodes
 
 The grid, light icons, collision wireframes, camera frustums and the navmesh preview are real
 nodes in the scene, flagged `editorOnly`. They are never serialized, never lit, never shadowed, and
 they are structurally absent from a published build. You control them from the eye menu in the
-viewport — see [Debug overlays](editor/scene-authoring.md#debug-overlays).
+viewport — see [Debug overlays](studio/scene-authoring.md#debug-overlays).
 
 ---
 
@@ -149,4 +149,4 @@ which is what makes it hard to spot — see [Characters and controllers](scripti
 
 ## See also
 
-[Editor guide](editor/README.md) · [Scripting guide](scripting/README.md) · [Glossary](reference/glossary.md)
+[Editor guide](studio/README.md) · [Scripting guide](scripting/README.md) · [Glossary](reference/glossary.md)

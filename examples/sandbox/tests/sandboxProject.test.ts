@@ -6,7 +6,7 @@ import { mat3, mat4, quat, vec3 } from 'gl-matrix';
 // The whole engine: it registers itself as the scripts' 'cleo' module, so the example's script runs headless.
 import { Scene, CleoEngine, PhysicsSystem, Animator, Logger, NODE_BUILTINS, MathUtils, Game } from 'cleo';
 import type { CharacterNode, CameraRigNode, ControllerNode, Node } from 'cleo';
-import { loadSkin } from '@editor/utils/animationAssets';
+import { loadSkin } from '@studio/utils/animationAssets';
 import { detectFootLockWindows } from '@engine/animation/footLockWindows';
 import { fakeInput } from '@engine-tests/helpers/fakeInput';
 import type { FakeInput } from '@engine-tests/helpers/fakeInput';
@@ -16,13 +16,13 @@ import { ALL_LAYERS, LAYER, layerByName } from '@engine/physics/collisionLayers'
 import { MaterialBinder } from '@engine/graphics/render/materialBinder';
 import { fieldWeights, poseSampleKey } from '@engine/animation/animationField';
 import { resolveTablePose } from '@engine/animation/animationPose';
-import { reembedPoses } from '@editor/utils/animationControllers';
-import { graphPlan, groupsOf } from '@editor/features/animation/stateGroups';
-import { rerouteKey } from '@editor/features/animation/reroutes';
-import { estimatedSize } from '@editor/features/animation/tidyLayout';
+import { reembedPoses } from '@studio/utils/animationControllers';
+import { graphPlan, groupsOf } from '@studio/features/animation/stateGroups';
+import { rerouteKey } from '@studio/features/animation/reroutes';
+import { estimatedSize } from '@studio/features/animation/tidyLayout';
 import { registerTemplates, clearTemplates } from '@engine/core/scene/templates';
 import { warmCopyJson } from '@engine/core/scene/spawnWarmup';
-import { spawnableSubtrees, unplacedTemplates } from '@editor/features/publish/spawnables';
+import { spawnableSubtrees, unplacedTemplates } from '@studio/features/publish/spawnables';
 import { Events } from '@engine/core/events';
 import { useProjectScripts } from 'cleo/testing';
 

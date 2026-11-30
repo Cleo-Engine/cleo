@@ -12,7 +12,7 @@ import Collapsable from '../ui/Collapsable';
 //     contains it, so the rows pair with the CPU column.
 //  2. Per-pass kill switches, which measure a pass's marginal cost including downstream savings.
 //
-// Explanatory prose belongs in docs/editor/rendering.md › Performance HUD, whose entries are the section
+// Explanatory prose belongs in docs/studio/rendering.md › Performance HUD, whose entries are the section
 // titles' hover cards, and in per-row `title` tooltips —
 // not in visible captions: this is a long column already.
 
@@ -517,7 +517,7 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
 
   return (
     // The sections fill the panel's width, like every other Options page.
-    <DocScope page='editor/rendering' section='performance-hud'>
+    <DocScope page='studio/rendering' section='performance-hud'>
     <div className='h-full overflow-y-auto p-3 text-ui-sm text-fg'>
       <div className='w-full'>
       {playPin && (

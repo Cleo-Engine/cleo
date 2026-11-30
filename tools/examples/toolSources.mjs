@@ -7,8 +7,8 @@
 export const TOOL_SOURCES = [
   'tools/examples/gallery.mjs', 'tools/examples/bundleWriter.mjs', 'tools/exampleKit/folder.mjs',
   'tools/exampleKit/editorModules.mjs', 'tools/exampleKit/tsLoader.mjs',
-  'applications/editor/src/utils/folder/projectCodec.ts', 'applications/editor/src/utils/folder/codec.ts',
-  'applications/editor/src/utils/folder/layout.ts', 'applications/editor/src/utils/payloads.ts',
-  'applications/editor/src/utils/bundle.ts', 'applications/editor/src/utils/bundleRead.ts',
-  'applications/editor/src/utils/bundleAssets.ts',
+  'applications/studio/src/utils/folder/projectCodec.ts', 'applications/studio/src/utils/folder/codec.ts',
+  'applications/studio/src/utils/folder/layout.ts', 'applications/studio/src/utils/payloads.ts',
+  'applications/studio/src/utils/bundle.ts', 'applications/studio/src/utils/bundleRead.ts',
+  'applications/studio/src/utils/bundleAssets.ts',
 ]

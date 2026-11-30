@@ -2,7 +2,7 @@
 // main.js serves the folder over game://app with the two cross-origin isolation headers (gameProtocol.js,
 // copied beside it), so the page has SharedArrayBuffer (the physics worker's results come back through
 // shared memory) without an HTTP server. The page reads game.bin over the same scheme, a byte range at a
-// time (applications/editor/src/player/gameSource.ts). The page is sandboxed; its one preload
+// time (applications/studio/src/player/gameSource.ts). The page is sandboxed; its one preload
 // (gamePreload.js) lends it the game's save files, which gameSaves.js keeps in <app data>/<folder>/saves.
 
 const fs = require('fs');

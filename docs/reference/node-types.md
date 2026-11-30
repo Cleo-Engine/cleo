@@ -53,7 +53,7 @@ physicsEnabled: boolean          // runtime only: false takes the body out of th
 ```
 
 Two Colliders collide when each one's `mask` holds the other's `layer`. Camera rigs, foot IK and raycasts
-choose what they react to by layer as well (see [collision layers](../editor/physics.md#layers)), and a
+choose what they react to by layer as well (see [collision layers](../studio/physics.md#layers)), and a
 camera rig that sees through the layer cuts the meshes the Collider holds. `onCollision(other)` fires on
 the Collider.
 
@@ -78,7 +78,7 @@ deprecated alias of it: an Area 2D loads as a Trigger.
 ### VehicleNode — `'vehicle'` *(unreleased)*
 
 A vehicle. It stands in its chassis Collider, and the WheelNodes under it are its wheels. It faces its +Z.
-Feature `vehicles`. See [Vehicles](../editor/vehicles.md).
+Feature `vehicles`. See [Vehicles](../studio/vehicles.md).
 
 ```ts
 drivetrain: 'none' | 'engine' | 'motors'           // 'drive' before 2026-11-19, still read
@@ -291,7 +291,7 @@ Where the player starts: an Empty that names a template, and makes a copy of it 
 template's root at the spawn's position and turned its way about world up (never tilted; its scale is not
 applied). The template must be one a player can be made from: a Controller with Source **Player** controlling a
 Character, a Character Body 2D or a Vehicle inside it (`isPlayerTemplate`). The editor lists only those, and
-marks the spot in the viewport (see the [inspector](../editor/node-inspector.md#player-spawn)).
+marks the spot in the viewport (see the [inspector](../studio/node-inspector.md#player-spawn)).
 
 ```ts
 templateId: string | null        // the template, by id (a rename keeps it)
@@ -967,7 +967,7 @@ Properties: `mode` (`'ambient' | 'spatial'`), `sampleId`, `volume`, `loopMode`
 
 ### ParticleSystemNode — `'particleSystem'` *(unreleased)*
 
-Plays an embedded particle system definition (see [Particles](../editor/particles.md)). The node owns
+Plays an embedded particle system definition (see [Particles](../studio/particles.md)). The node owns
 the clock and spawn ring; the renderer owns the GPU state and drains the node's queued steps each
 frame. Nothing is read back, so `isAlive` comes from the clock, not a particle count.
 
@@ -1107,4 +1107,4 @@ Resolved, read-only, and **live objects rewritten in place**: `rect`, `localRect
 
 ## See also
 
-[Node API](../scripting/node-api.md) · [API index](api-index.md) · [Add catalog](../editor/scene-authoring.md#the-add-catalog)
+[Node API](../scripting/node-api.md) · [API index](api-index.md) · [Add catalog](../studio/scene-authoring.md#the-add-catalog)

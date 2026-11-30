@@ -12,7 +12,7 @@ import { moduleRegistry } from '../tools/exampleKit/tsLoader.mjs';
 
 const ROOT = join(__dirname, '..');
 const FOLDER = join(ROOT, 'examples', 'duskwell');
-const BUNDLE = join(ROOT, 'applications', 'editor', 'public', 'examples', 'duskwell');
+const BUNDLE = join(ROOT, 'applications', 'studio', 'public', 'examples', 'duskwell');
 const SOURCE = existsSync(join(FOLDER, 'project.cleo')) ? FOLDER : existsSync(join(BUNDLE, 'manifest.json')) ? BUNDLE : null;
 
 const fresh = async () => structuredClone((await readExample(SOURCE!)).bundle);
@@ -109,7 +109,7 @@ describe('the folder codec, run from Node', () => {
     it('reaches no module the tools cannot run (no engine, DOM or editor state)', () => {
         // An empty stub table: anything outside the editor's pure modules throws "reached for an unstubbed module".
         const load = moduleRegistry();
-        expect(() => load(join(ROOT, 'applications', 'editor', 'src', 'utils', 'folder', 'projectCodec.ts'))).not.toThrow();
+        expect(() => load(join(ROOT, 'applications', 'studio', 'src', 'utils', 'folder', 'projectCodec.ts'))).not.toThrow();
         expect(typeof folderModules().isDataRel).toBe('function');
     });
 

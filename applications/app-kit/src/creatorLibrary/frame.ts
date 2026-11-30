@@ -3,7 +3,7 @@
 //
 // The library is an IndexedDB database plus a BroadcastChannel (store.ts, channel.ts), and the browser keeps both
 // per origin: on a site of its own, the Creator's writes would land in a database no editor reads. So the Creator
-// embeds a hidden page of the editor's origin -- the STORAGE FRAME, applications/editor/creator-library.html -- and
+// embeds a hidden page of the editor's origin -- the STORAGE FRAME, applications/studio/creator-library.html -- and
 // does its reads, writes and channel posts through it. A browser splits an embedded frame's storage by the site of
 // the page around it; the two subdomains are one site (cleoengine.com), so the frame sees the editor's own database
 // and channel, and the editor keeps reading them directly, unchanged. (Two *.web.app sites are NOT one site:

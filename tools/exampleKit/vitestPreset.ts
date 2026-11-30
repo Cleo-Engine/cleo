@@ -9,7 +9,7 @@
 //   cleo/testing        applications/sdk/src/testing.ts (what a project folder's tests get)
 //   @/X                 the example's own Assets/X (its scripts, as the scripts import each other)
 //   @engine/X           src/X                      @engine-tests/X   tests/X (the engine suites' helpers)
-//   @editor/X           applications/editor/src/X  @host/X           applications/host/src/X
+//   @studio/X           applications/studio/src/X  @host/X           applications/host/src/X
 //   @host-tests/X       applications/host/tests/X  @tools/X          tools/X
 //
 // example.json "tests" says what else an example's suites need: `physicsSuites`, the files that run again on
@@ -68,7 +68,7 @@ export function exampleProjects(dir: string): any[] {
         { find: /^@\/(.+)$/, replacement: `${assets}/$1` },
         { find: /^@engine\/(.+)$/, replacement: at('src') + '/$1' },
         { find: /^@engine-tests\/(.+)$/, replacement: at('tests') + '/$1' },
-        { find: /^@editor\/(.+)$/, replacement: at('applications', 'editor', 'src') + '/$1' },
+        { find: /^@studio\/(.+)$/, replacement: at('applications', 'studio', 'src') + '/$1' },
         { find: /^@host\/(.+)$/, replacement: at('applications', 'host', 'src') + '/$1' },
         { find: /^@host-tests\/(.+)$/, replacement: at('applications', 'host', 'tests') + '/$1' },
         { find: /^@tools\/(.+)$/, replacement: at('tools') + '/$1' },

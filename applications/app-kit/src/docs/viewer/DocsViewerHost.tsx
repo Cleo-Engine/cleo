@@ -67,7 +67,7 @@ export function DocsViewerHost({ home, storageKey = 'cleo_docs_window', keysEnab
 }
 
 if (import.meta.env?.DEV && typeof window !== 'undefined') {
-  // `cleoDocs.open('editor/rendering#shadows')` from the console, beside docIndex's misses() helper.
+  // `cleoDocs.open('studio/rendering#shadows')` from the console, beside docIndex's misses() helper.
   const w = window as unknown as { cleoDocs?: Record<string, unknown> };
   w.cleoDocs = {
     ...(w.cleoDocs ?? {}),

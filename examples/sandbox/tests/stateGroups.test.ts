@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import type { AnimationStateMachine } from 'cleo'
-import { graphPlan } from '@editor/features/animation/stateGroups'
+import { graphPlan } from '@studio/features/animation/stateGroups'
 import { dataReady, readThisExample } from '@tools/exampleKit/testKit'
 
-// The animator editor's state groups (applications/editor/src/features/animation/stateGroups.ts; the rest of its
-// tests are in applications/editor/tests/stateGroups.test.ts) on the Sandbox's own animator: what the graph draws.
+// The animator editor's state groups (applications/studio/src/features/animation/stateGroups.ts; the rest of its
+// tests are in applications/studio/tests/stateGroups.test.ts) on the Sandbox's own animator: what the graph draws.
 
 describe.skipIf(!dataReady())('state groups on the Sandbox animator', () => {
   it('shows the Sandbox animator as a few states and its groups, every transition somewhere', async () => {

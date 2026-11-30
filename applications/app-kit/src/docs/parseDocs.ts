@@ -255,7 +255,7 @@ function definitionsIn(md: string): Definition[] {
   return [];
 }
 
-/** Parse one page. `id` is its path under docs/ without `.md`, e.g. `editor/rendering`. */
+/** Parse one page. `id` is its path under docs/ without `.md`, e.g. `studio/rendering`. */
 export function parsePage(id: string, markdown: string): DocPage {
   const page: DocPage = { id, title: id, headings: [], entries: [] };
   const blocks = toBlocks(markdown);
@@ -361,14 +361,14 @@ export function parsePage(id: string, markdown: string): DocPage {
   return page;
 }
 
-/** Parse every page. Keys are page ids (`editor/rendering`), values the markdown. */
+/** Parse every page. Keys are page ids (`studio/rendering`), values the markdown. */
 export function parseDocs(files: Record<string, string>): DocIndex {
   const pages = new Map<string, DocPage>();
   for (const [id, md] of Object.entries(files)) pages.set(id, parsePage(id, md));
   return { pages };
 }
 
-/** `…/docs/editor/rendering.md` (a glob key or an fs path) -> `editor/rendering`. */
+/** `…/docs/studio/rendering.md` (a glob key or an fs path) -> `studio/rendering`. */
 export function pageIdFromPath(path: string): string {
   const unix = path.replace(/\\/g, '/');
   const at = unix.lastIndexOf('/docs/');
@@ -525,7 +525,7 @@ export type DocLink =
   | { kind: 'outside'; path: string };
 
 /**
- * Resolve a link written in page `fromPage` (`editor/rendering`): `#anchor` stays on the page,
+ * Resolve a link written in page `fromPage` (`studio/rendering`): `#anchor` stays on the page,
  * `../reference/x.md#a` becomes `{ page: 'reference/x', anchor: 'a' }`, a URL with a scheme is external,
  * and a relative path that climbs out of docs/ (or is not a `.md` page) is `outside`. Whether the page
  * exists is the caller's question.

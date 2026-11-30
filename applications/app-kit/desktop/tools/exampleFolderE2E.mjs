@@ -3,7 +3,7 @@
 // example opened from a checkout leaves `git status` clean. An edit to one material then changes that material's
 // file and no other.
 //
-//   node applications/app-kit/desktop/tools/exampleFolderE2E.mjs           (needs a built editor: npm run editor:build,
+//   node applications/app-kit/desktop/tools/exampleFolderE2E.mjs           (needs a built editor: npm run studio:build,
 //   E2E_EXAMPLES=duskwell,sandbox (the default), E2E_KEEP=1                 and the examples' data: npm run examples:fetch)
 //
 // Each example is copied into a temp folder first (without .cleo/ and node_modules/), so the repository's own

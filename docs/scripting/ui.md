@@ -5,7 +5,7 @@ scene tree, can be spawned and despawned, can carry scripts, and is edited with 
 everything else.
 
 The eleven node types and their properties are in
-[Node types → UI](../reference/node-types.md#ui); authoring is in [UI (editor)](../editor/ui.md).
+[Node types → UI](../reference/node-types.md#ui); authoring is in [UI (editor)](../studio/ui.md).
 
 ## Screen space and world space
 
@@ -192,4 +192,4 @@ If you compute your own rectangles: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `
 
 ## See also
 
-[UI (editor)](../editor/ui.md) · [Node types → UI](../reference/node-types.md#ui) · [Scene and game](scene-and-game.md)
+[UI (editor)](../studio/ui.md) · [Node types → UI](../reference/node-types.md#ui) · [Scene and game](scene-and-game.md)

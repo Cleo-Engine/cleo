@@ -1,4 +1,4 @@
-// Dev guard for the local example gallery (applications/editor/public/examples/, built from examples/ by
+// Dev guard for the local example gallery (applications/studio/public/examples/, built from examples/ by
 // tools/examples/gallery.mjs), run by editor:dev, desktop:dev and dev:all. Rebuilds only the examples whose folder
 // changed; never downloads anything. An example whose data has not been fetched is left out with a hint, and the
 // dev start goes on: a missing gallery must not stop anyone from working. (A shipped editor downloads its examples

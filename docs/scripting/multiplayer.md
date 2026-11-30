@@ -1,6 +1,6 @@
 # Multiplayer
 
-In an online game ([Multiplayer](../editor/multiplayer.md)) every script runs on the **host** and on every
+In an online game ([Multiplayer](../studio/multiplayer.md)) every script runs on the **host** and on every
 **peer** (a player's machine). The host decides what happens; a peer shows the host's world and predicts its own
 player's character. Most scripts need nothing new: characters, props with mass, their animation, carrying and
 shooting are synced by the engine. What follows is for game rules a script keeps itself: a door, a score, a

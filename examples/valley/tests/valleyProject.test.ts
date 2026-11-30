@@ -249,7 +249,7 @@ describe.skipIf(!present)('the Valley example project', { timeout: 60_000 }, () 
     });
 
     it('references only assets it ships', async () => {
-        const { walkRefs, edgesOfAsset } = await import('@editor/utils/assetEdges');
+        const { walkRefs, edgesOfAsset } = await import('@studio/utils/assetEdges');
         const KINDS = { materials: 'material', terrainMaterials: 'terrainMaterial', templates: 'template', models: 'model', tilesets: 'tileset', particleSystems: 'particleSystem', sequences: 'sequence' };
         const ids = new Set<string>([
             ...read('textures', 'index.json').map((t: any) => `texture:${t.id}`),
