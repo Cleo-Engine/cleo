@@ -21,25 +21,27 @@ import { dirname, join } from 'node:path';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// Root first -- it is the one read to decide the bump; the others only follow it. `lock` is how many
-// "version" keys lead that folder's package-lock.json. applications/ is an npm workspace root: its one
-// lockfile carries the root's two, the linked ../dist engine package's, then one per workspace (app-kit,
-// creator, editor -- alphabetical, as npm writes them), and the workspaces have no lockfile of their own.
+// Root first -- it is the one read to decide the bump; the others only follow it. `lock` names the entries of
+// that folder's package-lock.json whose version is ours: its top-level `version`, then `packages[key].version` for
+// each key ('' is the project itself). applications/ is an npm workspace root: its one lockfile carries the root,
+// the linked ../dist engine package and one entry per workspace, and the workspaces have no lockfile of their own.
+// They are found by key, not by position: npm sorts the entries by name, so `studio` comes after every
+// `node_modules/…` entry (where `editor` came before them), and a count of leading "version" keys took a
+// dependency's for it.
 const PACKAGES = [
-    { dir: '.', lock: 2 },
-    { dir: 'applications', lock: 6 },
-    { dir: 'applications/app-kit', lock: 0 },
-    { dir: 'applications/creator', lock: 0 },
-    { dir: 'applications/studio', lock: 0 },
-    { dir: 'applications/app-kit/desktop', lock: 2 },
+    { dir: '.', lock: [''] },
+    { dir: 'applications', lock: ['', '../dist', 'app-kit', 'creator', 'studio'] },
+    { dir: 'applications/app-kit', lock: null },
+    { dir: 'applications/creator', lock: null },
+    { dir: 'applications/studio', lock: null },
+    { dir: 'applications/app-kit/desktop', lock: [''] },
     // The Cleo Companion (its own npm project): its updater takes a version only if it is higher than its own.
-    { dir: 'applications/companion', lock: 2 },
+    { dir: 'applications/companion', lock: [''] },
 ];
 const VERSION_TS = join(ROOT, 'src', 'version.ts');
 
 // Matches a "version" key. Line-anchored and searched in order, so the first match in a package.json is
-// the top-level one, and the first TWO in a package-lock.json are `.version` and `.packages[""].version`
-// -- both of which sit above the first dependency entry. Hence the explicit occurrence counts below.
+// the top-level one. (Lockfiles are read by key instead: lockVersions.)
 const VERSION_KEY = /^(\s*"version":\s*")([^"]+)(")/gm;
 
 const LEVELS = { breaking: 0, feature: 1, fix: 2 };
@@ -57,6 +59,41 @@ function readVersions(file, count) {
     const found = [...readFileSync(file, 'utf8').matchAll(VERSION_KEY)].slice(0, count).map((m) => m[2]);
     if (found.length !== count) throw new Error(`${file}: expected ${count} "version" key(s), found ${found.length}`);
     return found;
+}
+
+/**
+ * The version values a lockfile holds for `keys` (see PACKAGES), with where each sits in the text: its top-level
+ * `version` (two spaces in, as npm writes it), then each `packages[key]`'s own `version` (six spaces in: an
+ * entry's fields, never a nested object's).
+ */
+function lockVersions(text, keys, file) {
+    const spans = [];
+    const top = /^ {2}"version": "([^"]+)"/m.exec(text);
+    if (!top) throw new Error(`${file}: no top-level "version"`);
+    spans.push({ label: 'version', value: top[1], at: top.index + top[0].length - top[1].length - 1 });
+    for (const key of keys) {
+        const quoted = JSON.stringify(key).replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+        const head = new RegExp('^ {4}' + quoted + ': \\{\\r?\\n', 'm').exec(text);
+        if (!head) throw new Error(`${file}: no packages[${JSON.stringify(key)}] entry`);
+        const rest = text.slice(head.index + head[0].length);
+        // The entry's own lines, up to its closing brace four spaces in.
+        const body = rest.slice(0, rest.search(/^ {4}\}/m));
+        const v = /^ {6}"version": "([^"]+)"/m.exec(body);
+        if (!v) throw new Error(`${file}: packages[${JSON.stringify(key)}] has no "version"`);
+        spans.push({ label: `packages[${JSON.stringify(key)}]`, value: v[1], at: head.index + head[0].length + v.index + v[0].length - v[1].length - 1 });
+    }
+    return spans;
+}
+
+// Rewrites a lockfile's versions for `keys`, asserting each currently holds `from`.
+function replaceLockVersions(file, from, to, keys) {
+    let text = readFileSync(file, 'utf8');
+    // Back to front, so each span's offset still holds after the ones behind it change length.
+    for (const s of lockVersions(text, keys, file).sort((a, b) => b.at - a.at)) {
+        if (s.value !== from) throw new Error(`${file}: ${s.label} is "${s.value}", expected "${from}"`);
+        text = text.slice(0, s.at) + to + text.slice(s.at + from.length);
+    }
+    writeFileSync(file, text);
 }
 
 // Rewrites the first `count` "version" keys, asserting each currently holds `from`.
@@ -82,8 +119,10 @@ function check() {
             if (v !== root) problems.push(`${dir}/package.json is "${v}" but package.json is "${root}"`);
         }
         // npm ci compares the lockfile's version against package.json's, so both copies must move too.
-        if (lock) for (const [i, v] of readVersions(pkgPath(dir, 'package-lock.json'), lock).entries()) {
-            if (v !== root) problems.push(`${dir}/package-lock.json occurrence ${i + 1} is "${v}", expected "${root}"`);
+        if (lock) {
+            const file = pkgPath(dir, 'package-lock.json');
+            for (const s of lockVersions(readFileSync(file, 'utf8'), lock, file))
+                if (s.value !== root) problems.push(`${dir}/package-lock.json ${s.label} is "${s.value}", expected "${root}"`);
         }
     }
 
@@ -113,7 +152,7 @@ function bump(level) {
 
     for (const { dir, lock } of PACKAGES) {
         replaceVersions(pkgPath(dir, 'package.json'), from, to, 1);
-        if (lock) replaceVersions(pkgPath(dir, 'package-lock.json'), from, to, lock);
+        if (lock) replaceLockVersions(pkgPath(dir, 'package-lock.json'), from, to, lock);
     }
     writeFileSync(VERSION_TS, versionTsSource(display));
 

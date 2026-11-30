@@ -90,15 +90,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      # What changed since the LAST RELEASE (the newest v* tag), not since the pull request's base: a release that
+      # failed before its tag shipped nothing, so what it carried ships with the next one. The merge base of that tag
+      # (a bump commit on main) and the head is the development commit the last release merged. No tag: everything.
       - name: Which areas changed
         id: affected
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "$EVENT" = pull_request ]; then
-            node tools/ci/affected.mjs --base "$BASE" --head "$HEAD"
+          LAST=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n 1)
+          if [ "$EVENT" = pull_request ] && [ -n "$LAST" ]; then
+            echo "Since the last release, $LAST"
+            node tools/ci/affected.mjs --base "$LAST" --head "$HEAD"
           else
             node tools/ci/affected.mjs --all
           fi
