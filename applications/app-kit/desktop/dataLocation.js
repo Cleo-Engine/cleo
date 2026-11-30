@@ -63,7 +63,8 @@ function readDataFolder(installDir) {
   const full = /^[a-z]:[\\/]/i.test(folder ?? '') || /^\\\\[^\\]/.test(folder ?? '')
     || (process.platform !== 'win32' && (folder ?? '').startsWith('/'));
   if (!folder || !full) return null;
-  return path.resolve(folder);
+  // A Windows path stays one wherever this runs (path.resolve on Linux would take `D:\…` for a relative name).
+  return /^([a-z]:[\\/]|\\\\)/i.test(folder) ? path.win32.normalize(folder) : path.resolve(folder);
 }
 
 /**
