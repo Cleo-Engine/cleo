@@ -8,7 +8,7 @@
 //
 // <dir> holds what electron-builder made on each platform (release.yml's `companion` jobs), in any layout:
 //   Cleo-Companion-Setup-<v>.exe (+ .blockmap) and latest.yml          Windows
-//   Cleo-Companion-<v>-x86_64.AppImage (+ .blockmap) and latest-linux.yml   Linux
+//   Cleo-Companion-<v>-x86_64.AppImage and latest-linux.yml              Linux (its block map is inside it)
 //
 // The release then holds those, and `index.json`:
 //   {version: 1, companion: {version, files: [{os, arch, name, bytes, sha256, version}]}}
@@ -64,10 +64,14 @@ export function buildIndex(version, built, current) {
   return { version: 1, companion: { version, files } }
 }
 
-/** Every asset the index needs on the release: each installer, its block map, and its platform's feed. */
+/**
+ * Every asset the index needs on the release: each installer, its platform's feed, and the Windows installer's block
+ * map. An AppImage carries its block map inside itself (electron-builder writes no .blockmap beside it), so v1.2.0.0's
+ * publish waited for a Linux file that is never built.
+ */
 export function referencedAssets(index) {
   const out = new Set([INDEX])
-  for (const f of index.companion.files) { out.add(f.name); out.add(`${f.name}.blockmap`); out.add(FEEDS[f.os]) }
+  for (const f of index.companion.files) { out.add(f.name); if (f.os === 'windows') out.add(`${f.name}.blockmap`); out.add(FEEDS[f.os]) }
   return out
 }
 
