@@ -1,6 +1,6 @@
 {
   "name": "cleo-companion",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Cleo Companion: the tray app that runs the Cleo agent host (MCP server and Claude Code) for the web and desktop Studios",
   "main": "main.js",
   "author": "Ariel Riveros",
