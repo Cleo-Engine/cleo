@@ -44,7 +44,8 @@ describe('the companion release', () => {
       ['windows', 'Cleo-Companion-Setup-1.2.5.exe', '1.2.5'],
     ]);
     expect([...referencedAssets(index)].sort()).toEqual([
-      'Cleo-Companion-1.2.4-x86_64.AppImage', 'Cleo-Companion-1.2.4-x86_64.AppImage.blockmap',
+      // No block map beside the AppImage: it carries its own inside.
+      'Cleo-Companion-1.2.4-x86_64.AppImage',
       'Cleo-Companion-Setup-1.2.5.exe', 'Cleo-Companion-Setup-1.2.5.exe.blockmap',
       'index.json', 'latest-linux.yml', 'latest.yml',
     ]);

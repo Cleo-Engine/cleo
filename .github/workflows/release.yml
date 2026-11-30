@@ -337,9 +337,11 @@ jobs:
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
+        # No repoToken: given one, the action first opens a check run on the merged pull request, which this workflow's
+        # token (contents: write only) may not do, and the 403 stopped v1.2.0.0's deploys before they uploaded anything.
+        # A live deploy has no preview to report.
         with:
           entryPoint: ./applications/studio
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           channelId: live
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -410,9 +412,11 @@ jobs:
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
+        # No repoToken: given one, the action first opens a check run on the merged pull request, which this workflow's
+        # token (contents: write only) may not do, and the 403 stopped v1.2.0.0's deploys before they uploaded anything.
+        # A live deploy has no preview to report.
         with:
           entryPoint: ./applications/creator
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           channelId: live
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -470,6 +474,10 @@ jobs:
         working-directory: applications/app-kit/desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          # Copy rather than hard-link: on a CI runner (not Windows) electron-builder hard-links what asarUnpack puts
+          # beside app.asar (all of node_modules), and a dependency it lists twice fails the second link with EEXIST
+          # (v1.2.0.0's Linux installer). Windows always copies, and a copy just overwrites.
+          USE_HARD_LINKS: 'false'
         run: npm ci && npm run dist
 
       # bash on both runners so one glob works everywhere. nullglob because each runner produces exactly one of

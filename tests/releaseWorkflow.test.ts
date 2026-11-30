@@ -105,6 +105,8 @@ describe('release.yml: what a merge ships', () => {
     expect(job('deploy-studio')).toContain('entryPoint: ./applications/studio');
     expect(job('deploy-creator')).toContain('entryPoint: ./applications/creator');
     for (const name of ['deploy-studio', 'deploy-creator']) expect(job(name), name).toContain('channelId: live');
+    // No repoToken: with one the action opens a check run first, which a contents: write token may not (403).
+    for (const name of ['deploy-studio', 'deploy-creator']) expect(step(name, 'Deploy to Firebase Hosting'), name).not.toMatch(/^s+repoToken:/m);
     // The project is the repository's setting, not the files': one variable, one secret, for both deploys.
     for (const name of ['deploy-studio', 'deploy-creator']) {
       expect(job(name), name).toContain('projectId: ${{ vars.FIREBASE_PROJECT_ID }}');
@@ -138,6 +140,10 @@ describe("release.yml: the updater's release", () => {
     expect(installers).toContain('os: [ubuntu-latest, windows-latest]');
     expect(installers).toContain('name: desktop-studio');
     expect(installers).not.toContain('npm run studio:build');
+  });
+
+  it('copies rather than hard-links the unpacked node_modules, which fails on Linux runners (EEXIST)', () => {
+    expect(step('installers', 'Build installer')).toContain("USE_HARD_LINKS: 'false'");
   });
 
   it('builds what else extraResources ships: the SDK and the host', () => {
