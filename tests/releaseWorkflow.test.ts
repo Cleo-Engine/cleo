@@ -41,11 +41,18 @@ const ifOf = (jobName: string) => /^    if: (.+)$/m.exec(job(jobName))?.[1] ?? '
 const needsOf = (jobName: string) => /^    needs: (.+)$/m.exec(job(jobName))?.[1] ?? '';
 
 describe('release.yml: what a merge ships', () => {
-  it('asks affected.mjs what the pull request changed, and ships nothing when none of it ships', () => {
+  it('asks affected.mjs what changed since the last release, and ships nothing when none of it ships', () => {
     const affected = step('gate', 'Which areas changed');
-    expect(affected).toContain('node tools/ci/affected.mjs --base "$BASE" --head "$HEAD"');
+    // Since the newest v* tag, not the pull request's base: v1.2.0.0's first run failed before its tag, and the
+    // pull request that fixed it changed two files, so a diff from its base would never have shipped the companion
+    // or the examples Worker that the failed run carried.
+    expect(affected).toContain("LAST=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n 1)");
+    expect(affected).toContain('node tools/ci/affected.mjs --base "$LAST" --head "$HEAD"');
+    expect(affected).not.toContain('pull_request.base.sha');
+    // A manual run, or no release yet: everything.
     expect(affected).toContain('node tools/ci/affected.mjs --all');
     expect(step('gate', 'Decide')).toContain("[ \"$SHIPS\" = true ] || decline");
+    // The tags, and the merge base of the last one and the head, have to be in the clone.
     expect(job('gate')).toContain('fetch-depth: 0');
   });
 
