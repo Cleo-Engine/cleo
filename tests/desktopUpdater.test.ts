@@ -306,7 +306,13 @@ describe('desktop updater: what the installers must keep', () => {
     expect(build.appId).toBe('com.cleo.studio');
     expect(build.productName).toBe('Cleo Studio');
     expect(PKG.name).toBe('cleo-desktop');
-    expect(build.nsis).toMatchObject({ oneClick: true, perMachine: false });
+    // v1.2.0.x shipped a one-click installer; from v1.2.1 it is the assisted one (install folder, data folder,
+    // shortcuts: installer/installer.nsh). The installer's registry key comes from appId and the install location
+    // from the registry, so a v1.2.0.x copy still updates in place, silently. Per user by default: the user may
+    // pick all users on its page.
+    expect(build.nsis).toMatchObject({
+      oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, include: 'installer/installer.nsh',
+    });
   });
 
   it('artifact names have no spaces (GitHub renames them, and latest.yml would point at nothing)', () => {

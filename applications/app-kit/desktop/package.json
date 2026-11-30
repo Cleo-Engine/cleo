@@ -32,6 +32,7 @@
       "playDebugger.js",
       "debugPort.js",
       "desktopUpdater.js",
+      "dataLocation.js",
       "icons/**",
       "!node_modules/app-builder-bin/!(${os})/**",
       "!node_modules/7zip-bin/!(${os})/**"
@@ -63,7 +64,8 @@
           "**/*",
           "!@types/**",
           "!**/*.d.ts",
-          "!**/*.map"
+          "!**/*.map",
+          "!**/*.{h,hh,hpp,c,cc,cpp,inc}"
         ]
       }
     ],
@@ -98,8 +100,10 @@
       "icon": "icons/icon.png"
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "installer/installer.nsh",
       "artifactName": "Cleo-Studio-Setup-${version}.${ext}"
     },
     "dmg": {

@@ -78,6 +78,33 @@ In the desktop app on Windows and Linux the menu bar is also the window's title 
 
 On macOS the window keeps its own title bar.
 
+### Installing
+
+The Windows installer (`Cleo-Studio-Setup-<version>.exe`, from Cleo's releases on GitHub) asks:
+
+1. **Who it is for**: only you (no administrator rights needed), or every user of the computer (installed in
+   Program Files; updates then ask for administrator rights).
+2. **Where it goes**: by default `AppData\Local\Programs\Cleo Studio` for you, `Program Files\Cleo Studio` for
+   everyone. The folder's path can be at most 100 characters long, or Windows could not update it later.
+3. **Its data folder, and shortcuts**: where Studio keeps your data, by default a `Data` folder inside the install
+   folder, and whether to make a desktop and a Start Menu shortcut.
+
+The data folder holds:
+
+| Folder | What is in it |
+|---|---|
+| `Projects` | Where new projects and installed examples go, unless you choose another place when making one. |
+| `User Data` | Studio's own storage: settings, the projects list, the Creator library and the caches of your projects. |
+
+Updates keep the data folder and the shortcuts you chose. Uninstalling asks whether to delete the data folder's
+`Projects` and `User Data` too; the answer is No unless you choose Yes. A project you made somewhere else is never
+touched.
+
+An install from before v1.2.1 has no data folder: Studio keeps using `%APPDATA%\cleo-desktop` and
+`Documents\Cleo Projects`, updates included. Running the new installer by hand gives it one; on its first start
+Studio copies its earlier settings, projects list and Creator library into it (once, and leaving the old copy where
+it was). Choosing another data folder on a later install starts it empty: move the old folder's contents yourself.
+
 ### Updates
 
 The desktop app updates itself from Cleo's releases on GitHub. A little after it starts, and every few hours
@@ -88,7 +115,6 @@ while it runs, it looks for a newer version; when there is one it downloads it i
 |---|---|
 | **Download arrow**, a line filling under it | A newer version is downloading. |
 | **Restart arrow** and the new version's number | It is downloaded. Click for its release notes and **Restart now**, which saves nothing for you: it asks about unsaved edits first, waits for a save that is running and for the project's files to be written, then restarts into the new version. **Later** leaves it; quitting the app installs it too. |
-| **Download arrow** (macOS) | A newer version is out. The macOS app cannot install updates itself, so **Download from GitHub** opens its release page. |
 | **Warning colour** | The download failed, or a check you asked for did. **Retry**, or open the release page. |
 
 **Help ▸ Check for Updates…** looks right away, and says so when you are up to date. **Help ▸ About Cleo

@@ -854,8 +854,10 @@ function registerIpc({ ipcMain, BrowserWindow, app, pickDirectory, editorRecord,
   const { shell } = require('electron');
   /** Folders the user picked as the place for a new project, this session. */
   const pickedParents = new Set();
-  // `CLEO_PROJECTS_DIR`: where a harness puts its projects, so a test never writes into the user's Documents.
-  const defaultParent = () => process.env.CLEO_PROJECTS_DIR || path.join(app.getPath('documents'), 'Cleo Projects');
+  // `CLEO_PROJECTS_DIR`: where a harness puts its projects, so a test never writes into the user's Documents. Then
+  // the data folder the installer was given (dataLocation.js: its `Projects`), else Documents\Cleo Projects.
+  const defaultParent = () => process.env.CLEO_PROJECTS_DIR || require('./dataLocation').projectsDir()
+    || path.join(app.getPath('documents'), 'Cleo Projects');
 
   ipcMain.handle('project:registry', guard(async () => ({ ok: true, projects: await listRegistry() })));
   ipcMain.handle('project:forget', guard(async (_e, root) => { await forget(root); return { ok: true }; }));
