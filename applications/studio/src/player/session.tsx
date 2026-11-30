@@ -93,7 +93,7 @@ function fail(err: unknown): void {
 /** The editor's release-mouse key, as features/options/editorPrefs.ts stores it; Escape when unreadable. */
 function editorReleaseKey(): string {
   try {
-    const stored = JSON.parse(localStorage.getItem('cleo_editor_prefs_v1') ?? 'null')?.releaseMouseKey;
+    const stored = JSON.parse(localStorage.getItem('cleo_studio_prefs_v1') ?? 'null')?.releaseMouseKey;
     if (typeof stored === 'string' && /^[A-Za-z][A-Za-z0-9]{1,24}$/.test(stored)) return stored;
   } catch { /* storage blocked, or not JSON */ }
   return 'Escape';

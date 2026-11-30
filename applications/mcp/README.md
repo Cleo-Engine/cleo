@@ -93,7 +93,7 @@ The editor's Vite dev server serves it to its own pages at `GET /__cleo/agent-br
 **Security.**
 - The host listens on loopback only.
 - The Host header must name a loopback address, which stops DNS rebinding.
-- A browser Origin must be a local editor origin or the desktop app's `app://editor`, or (in the companion) one of
+- A browser Origin must be a local editor origin or the desktop app's `app://studio`, or (in the companion) one of
   the web editors it was built to ask about.
 - The first frame must carry the token from the discovery file. This closes the holes behind
   CVE-2025-52882 and CVE-2025-49596. The one exception is the companion's tokenless editors, below: the user
@@ -130,7 +130,7 @@ The desktop editor reads the companion's discovery file through its main process
 and links with the token, as a dev page does.
 
 **Protocol 2: editors without the token.** A hello with no token, from an Origin the host may ask about
-(`CLEO_MCP_ASKABLE_ORIGINS`, baked into the companion from the `CLEO_EDITOR_ORIGIN` repository variable, or any
+(`CLEO_MCP_ASKABLE_ORIGINS`, baked into the companion from the `CLEO_STUDIO_ORIGIN` repository variable, or any
 loopback page), is put to the user. Only a host with someone to ask (`authorize`, the companion's
 `companionLink.mjs`) takes one; a dev host refuses it.
 
@@ -246,7 +246,7 @@ server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` po
 | `CLEO_COMPANION` | (off) | `1`: companion mode (set by the companion; see [In the Cleo Companion](#in-the-cleo-companion)). |
 | `CLEO_MCP_ASKABLE_ORIGINS` | (none) | Companion mode: the web editors that may ask to connect without the token, comma-separated. |
 | `CLEO_ENGINE_ROOT` | the engine checkout | Where `engine_api` and the docs resources read the engine from. |
-| `CLEO_ENGINE_FROM_EDITOR` | (off) | `1`: mirror the linked editor's engine files into `CLEO_ENGINE_ROOT`. |
+| `CLEO_ENGINE_FROM_STUDIO` | (off) | `1`: mirror the linked editor's engine files into `CLEO_ENGINE_ROOT`. |
 | `CLEO_COMPANION_EXE` | (none) | The companion's executable: what `ensureHost` starts when its host is gone. |
 
 ## Known limits

@@ -28,9 +28,9 @@ afterAll(async () => { await dev.close(); });
 describe('the dev host', () => {
     it('runs the game the editor sends, and runs the next one in its place', async () => {
         const bin = await packExampleGame(EXAMPLE);
-        const res = await fetch(`${base}/dev/play`, { method: 'POST', body: Buffer.from(bin), headers: { origin: 'app://cleo-editor' } });
+        const res = await fetch(`${base}/dev/play`, { method: 'POST', body: Buffer.from(bin), headers: { origin: 'app://cleo-studio' } });
         expect(res.status).toBe(200);
-        expect(res.headers.get('access-control-allow-origin')).toBe('app://cleo-editor');
+        expect(res.headers.get('access-control-allow-origin')).toBe('app://cleo-studio');
         const { status } = await res.json();
         expect(status.scene).toBe('Sandbox');
         expect(status.state).toBe('allocated');

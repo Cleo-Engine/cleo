@@ -48,7 +48,7 @@ export default mergeConfig(engineConfig, defineConfig({
   // `@cleo/app-kit/...` -> the shared app-kit's source (see ../app-kit/vite.preset.ts).
   resolve: { alias: appKitAlias },
 
-  // app-kit/desktop/main.js serves applications/studio/dist over app://editor and resolves "/assets/..." against the origin
+  // app-kit/desktop/main.js serves applications/studio/dist over app://studio and resolves "/assets/..." against the origin
   // root; Firebase rewrites ** -> /index.html. Both need root-absolute asset URLs.
   base: '/',
 

@@ -11,8 +11,8 @@
     "dist": "cross-env ALLOW_ELECTRON_BUILDER_AS_PRODUCTION_DEPENDENCY=true electron-builder --publish never"
   },
   "build": {
-    "appId": "com.cleo.editor",
-    "productName": "Cleo Editor",
+    "appId": "com.cleo.studio",
+    "productName": "Cleo Studio",
     "files": [
       "main.js",
       "preload.js",
@@ -100,13 +100,13 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "Cleo-Editor-Setup-${version}.${ext}"
+      "artifactName": "Cleo-Studio-Setup-${version}.${ext}"
     },
     "dmg": {
-      "artifactName": "Cleo-Editor-${version}-${arch}.${ext}"
+      "artifactName": "Cleo-Studio-${version}-${arch}.${ext}"
     },
     "appImage": {
-      "artifactName": "Cleo-Editor-${version}-${arch}.${ext}"
+      "artifactName": "Cleo-Studio-${version}-${arch}.${ext}"
     }
   },
   "devDependencies": {

@@ -96,7 +96,7 @@ const REPLACED = 4409
 interface Discovery { port: number; token: string | null; version?: string }
 
 export interface HelloClient {
-  app: 'cleo-editor'
+  app: 'cleo-studio'
   version: string
   origin: string
   desktop: boolean
@@ -121,7 +121,7 @@ class AgentBridgeClient {
   private timer: number | null = null
   private handler: CommandHandler | null = null
   private hello: () => Promise<HelloClient> = async () => ({
-    app: 'cleo-editor', version: '0', origin: location.origin, desktop: false, project: { id: null, name: null },
+    app: 'cleo-studio', version: '0', origin: location.origin, desktop: false, project: { id: null, name: null },
   })
   private queue: Promise<void> = Promise.resolve()
   /** Methods that only read, run as they arrive (see `dispatch`). */

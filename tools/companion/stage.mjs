@@ -6,7 +6,7 @@
 //                  installed here for THIS platform (node-pty is native: a Linux runner compiles it, Windows takes
 //                  its prebuild), pruned of what never runs (sources, other platforms' binaries, TypeScript's
 //                  compiler front ends: engine_api only uses its checker)
-//   config.json    {askableOrigins}: the web editors that may ask to connect (paths.js). CLEO_EDITOR_ORIGIN (the
+//   config.json    {askableOrigins}: the web editors that may ask to connect (paths.js). CLEO_STUDIO_ORIGIN (the
 //                  repository variable release.yml passes) names the editor's site; CLEO_COMPANION_ORIGINS adds
 //                  more, comma-separated (a staging site).
 //
@@ -20,12 +20,12 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const MCP = path.join(ROOT, 'applications', 'mcp')
 const STAGE = path.join(ROOT, 'applications', 'companion', 'build', 'stage')
-export const DEFAULT_ORIGIN = 'https://editor.cleoengine.com'
+export const DEFAULT_ORIGIN = 'https://studio.cleoengine.com'
 
 /** The origins the companion may be asked by. Pure: tests read it. */
 export function askableOriginsFrom(env) {
   const out = new Set()
-  const main = (env.CLEO_EDITOR_ORIGIN ?? '').trim() || DEFAULT_ORIGIN
+  const main = (env.CLEO_STUDIO_ORIGIN ?? '').trim() || DEFAULT_ORIGIN
   for (const o of [main, ...(env.CLEO_COMPANION_ORIGINS ?? '').split(',')]) {
     const origin = o.trim().replace(/\/+$/, '')
     if (!origin) continue

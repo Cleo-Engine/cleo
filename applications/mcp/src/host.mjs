@@ -17,7 +17,7 @@
 //   CLEO_COMPANION=1          companion mode: the port or nothing (no other port is ever taken), no idle exit
 //                             (the companion stays in the tray), web editors let in once the user allows them
 //   CLEO_MCP_ASKABLE_ORIGINS  the web editors that may ask (comma-separated exact origins; loopback ones may too)
-//   CLEO_ENGINE_ROOT          with CLEO_ENGINE_FROM_EDITOR=1: where the editor's engine declarations and docs are
+//   CLEO_ENGINE_ROOT          with CLEO_ENGINE_FROM_STUDIO=1: where the editor's engine declarations and docs are
 //                             mirrored (engineFiles.mjs), for engine_api and the docs resources
 
 import crypto from 'node:crypto';
@@ -39,7 +39,7 @@ const logFile = path.join(dataDir, 'agent-host.log');
 const IDLE_MS = Number(process.env.CLEO_AGENT_HOST_IDLE_MS) || 15 * 60_000;
 /** The Cleo Companion runs this host: its line to the companion's main process, or null. */
 const companion = process.env.CLEO_COMPANION === '1' ? companionLink(/** @type {any} */ (process).parentPort) : null;
-const ENGINE_MIRROR = process.env.CLEO_ENGINE_FROM_EDITOR === '1' ? process.env.CLEO_ENGINE_ROOT || null : null;
+const ENGINE_MIRROR = process.env.CLEO_ENGINE_FROM_STUDIO === '1' ? process.env.CLEO_ENGINE_ROOT || null : null;
 /** Exit codes the companion reads: another of its hosts is still running; its port is taken. */
 const EXIT_HOST_RUNNING = 3;
 const EXIT_PORT_IN_USE = 4;

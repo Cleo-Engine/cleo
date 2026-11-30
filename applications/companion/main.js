@@ -112,7 +112,7 @@ function hostEnv(askable) {
     CLEO_AGENT_BRIDGE_FILE: files.discovery,
     CLEO_MCP_PORT: String(PORT),
     CLEO_MCP_ASKABLE_ORIGINS: askable.join(','),
-    CLEO_ENGINE_FROM_EDITOR: '1',
+    CLEO_ENGINE_FROM_STUDIO: '1',
     CLEO_ENGINE_ROOT: files.workspace,
     CLEO_CLAUDE_CWD: files.workspace,
   });

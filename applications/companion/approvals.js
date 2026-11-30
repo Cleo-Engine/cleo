@@ -2,7 +2,7 @@
 // token, so the host asks here (mcp/src/companionLink.mjs) the first time an origin connects, and the answer is
 // remembered:
 //
-//   approvals.json   {version: 1, origins: {"https://editor.cleoengine.com": {terminal: true, at: "<iso>"}}}
+//   approvals.json   {version: 1, origins: {"https://studio.cleoengine.com": {terminal: true, at: "<iso>"}}}
 //
 // `terminal` is the Claude Code terminal, a permission of its own: it is this computer (Claude Code reads and
 // changes files and runs commands), while the MCP server alone acts only on the project open in the editor. A "no"

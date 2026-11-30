@@ -27,7 +27,7 @@ const isDev = process.env.CLEO_DEV === '1';
 // which `openCreatorWindows` below turns into a second window.
 const HOSTED_APP = {
   /** Host of the app:// origin the built bundle is served from. */
-  name: 'editor',
+  name: 'studio',
   /** The app's Vite build, relative to this folder (applications/app-kit/desktop -> applications/studio/dist). */
   devDist: path.join(__dirname, '..', '..', 'studio', 'dist'),
   /** Where electron-builder's extraResources puts that build in a packaged app. */

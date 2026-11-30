@@ -17,7 +17,7 @@ left end goes back to the home page. A reload keeps the tool that was open; a ne
 | **[Motion Creator](motion.md)** | Character animation from a few key poses: eased in-betweens, overlapping action, IK-planted hands and feet | An `.anim.json` clip with its skeleton, and a JSON sidecar |
 
 Open it from the Editor's menu bar (**Creator**). On the web it has a site of its own,
-`creator.cleoengine.com`, beside the Editor's `editor.cleoengine.com`; the desktop app opens it as a second
+`creator.cleoengine.com`, beside the Editor's `studio.cleoengine.com`; the desktop app opens it as a second
 window. Either way the two share one asset library (see [Saved assets](#saved-assets)): on the web the
 Creator reaches the Editor's library through a hidden page of the Editor's site, which works because the two
 subdomains are one site. If the Editor's site cannot be reached, the Creator says **Not syncing with the

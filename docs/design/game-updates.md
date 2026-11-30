@@ -55,7 +55,7 @@ join check) identifies the exact build.
 
 **Open:** installer file names. electron-builder's default (`<Game> Setup 1.0.0.exe`) has spaces, which GitHub
 turns into dots on upload, so the names inside `latest.yml` no longer match. The editor's own installers are
-named without spaces for this reason (`Cleo-Editor-Setup-${version}.${ext}`); games should be too once they are
+named without spaces for this reason (`Cleo-Studio-Setup-${version}.${ext}`); games should be too once they are
 meant to be hosted on GitHub (`${appSlug}-Setup-${version}.${ext}`). Left for phase 1, because it changes the
 file a user is used to seeing.
 

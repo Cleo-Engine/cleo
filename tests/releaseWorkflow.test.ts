@@ -91,7 +91,7 @@ describe('release.yml: what a merge ships', () => {
     expect(names.indexOf('Upload the web build')).toBeLessThan(names.indexOf('Embed the Creator for the desktop app'));
     expect(names.indexOf('Embed the Creator for the desktop app')).toBeLessThan(names.indexOf('Upload the desktop build'));
     expect(step('build-studio', 'Build the editor')).toContain('VITE_CLEO_EXAMPLES_URL: ${{ vars.CLEO_EXAMPLES_URL }}');
-    expect(step('build-creator', 'Build the Creator for its own site')).toContain('VITE_CLEO_EDITOR_ORIGIN: ${{ vars.CLEO_EDITOR_ORIGIN }}');
+    expect(step('build-creator', 'Build the Creator for its own site')).toContain('VITE_CLEO_STUDIO_ORIGIN: ${{ vars.CLEO_STUDIO_ORIGIN }}');
   });
 
   it('deploys each app to its own Firebase site, live', () => {
@@ -104,12 +104,15 @@ describe('release.yml: what a merge ships', () => {
       expect(job(name), name).toContain('firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}');
       expect(stepNames(name).indexOf('Check the Firebase settings'), name).toBeLessThan(stepNames(name).indexOf('Deploy to Firebase Hosting'));
     }
-    // The editor is the project's default site (its firebase.json names none); the Creator's site comes from
-    // FIREBASE_CREATOR_SITE, written into its firebase.json before the deploy.
-    const editorSite = JSON.parse(readFileSync(join(ROOT, 'applications', 'studio', 'firebase.json'), 'utf-8'));
-    expect(editorSite.hosting.site).toBeUndefined();
-    expect(step('deploy-creator', 'Check the Firebase settings')).toContain('SITE: ${{ vars.FIREBASE_CREATOR_SITE }}');
-    expect(step('deploy-creator', 'Check the Firebase settings')).toContain('j.hosting.site=process.env.SITE');
+    // Each app's site is named by the deploy, never left to the project's default site: the project's third site,
+    // cleoengine.com, is the Cleo web page, deployed from its own repository, and may well be that default.
+    for (const [name, variable] of [['deploy-studio', 'FIREBASE_STUDIO_SITE'], ['deploy-creator', 'FIREBASE_CREATOR_SITE']]) {
+      expect(step(name, 'Check the Firebase settings'), name).toContain(`SITE: \${{ vars.${variable} }}`);
+      expect(step(name, 'Check the Firebase settings'), name).toContain('j.hosting.site=process.env.SITE');
+      expect(step(name, 'Check the Firebase settings'), name).toContain('[ -n "$SITE" ] ||');
+    }
+    const studioSite = JSON.parse(readFileSync(join(ROOT, 'applications', 'studio', 'firebase.json'), 'utf-8'));
+    expect(studioSite.hosting.site).toBeUndefined();
     // No file may point a local `firebase deploy` at the old project.
     for (const app of ['studio', 'creator']) expect(existsSync(join(ROOT, 'applications', app, '.firebaserc')), app).toBe(false);
   });
@@ -179,7 +182,7 @@ describe('release.yml: the Cleo Companion', () => {
     expect(needsOf('companion')).toBe('[gate, release]');
     expect(job('companion')).toContain('os: [ubuntu-22.04, windows-latest]');
     expect(job('companion')).toContain('fail-fast: false');
-    expect(step('companion', 'Stage the agent host')).toContain('CLEO_EDITOR_ORIGIN: ${{ vars.CLEO_EDITOR_ORIGIN }}');
+    expect(step('companion', 'Stage the agent host')).toContain('CLEO_STUDIO_ORIGIN: ${{ vars.CLEO_STUDIO_ORIGIN }}');
     expect(step('companion', 'Build installer')).toContain('electron-builder --publish never');
     expect(step('companion', 'Upload the installer')).toContain('applications/companion/dist/latest*.yml');
   });

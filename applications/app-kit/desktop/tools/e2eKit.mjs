@@ -75,7 +75,7 @@ export class App {
     const target = await until(async () => {
       const res = await fetch(`http://127.0.0.1:${PORT}/json/list`)
       const list = await res.json()
-      return list.find(t => t.type === 'page' && String(t.url).startsWith('app://editor'))
+      return list.find(t => t.type === 'page' && String(t.url).startsWith('app://studio'))
     }, 60000)
     if (!target) throw new Error('no editor window')
     this.ws = new WebSocket(target.webSocketDebuggerUrl)

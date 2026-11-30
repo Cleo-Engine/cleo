@@ -12,7 +12,7 @@ const TOKEN = 'host-test-token';
 function editor(port, answer) {
     return new Promise((resolve, reject) => {
         const ws = new WebSocket(`ws://127.0.0.1:${port}`, { origin: 'http://localhost:8080' });
-        ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', token: TOKEN, client: { app: 'cleo-editor', project: { id: 'p1', name: 'Test' } } })));
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', token: TOKEN, client: { app: 'cleo-studio', project: { id: 'p1', name: 'Test' } } })));
         ws.on('message', raw => {
             const msg = JSON.parse(String(raw));
             if (msg.type === 'welcome') resolve(ws);

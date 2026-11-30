@@ -1,5 +1,5 @@
 // The Creator library across two origins: Cleo Creator on its own site (creator.cleoengine.com) reaching the
-// library of the editor's (editor.cleoengine.com).
+// library of the editor's (studio.cleoengine.com).
 //
 // The library is an IndexedDB database plus a BroadcastChannel (store.ts, channel.ts), and the browser keeps both
 // per origin: on a site of its own, the Creator's writes would land in a database no editor reads. So the Creator
@@ -17,7 +17,7 @@
 //
 // The handshake: the frame says `hello` to its parent; the parent answers `connect` with a MessagePort, to the
 // frame's origin only; the frame checks the parent's origin against its allow-list and says `ready` on the port.
-// Everything after that is on the port. Same-origin hosts (the desktop app at app://editor/creator/, dev through
+// Everything after that is on the port. Same-origin hosts (the desktop app at app://studio/creator/, dev through
 // the editor's /creator proxy) never use any of this: they open the database themselves.
 
 import { indexedDbBackend, setCreatorBackend, type CreatorBackend } from './store';

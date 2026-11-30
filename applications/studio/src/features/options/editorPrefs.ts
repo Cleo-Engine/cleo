@@ -58,7 +58,7 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   releaseMouseKey: 'Escape',
 };
 
-const KEY = 'cleo_editor_prefs_v1';
+const KEY = 'cleo_studio_prefs_v1';
 const COMMAND = /^[\w.+-]+$/;   // the desktop side's SAFE_COMMAND
 /** A `KeyboardEvent.code`: letters and digits only (KeyW, Escape, Backquote, F1, Numpad0...). */
 const KEY_CODE = /^[A-Za-z][A-Za-z0-9]{1,24}$/;

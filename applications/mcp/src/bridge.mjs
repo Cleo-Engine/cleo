@@ -61,7 +61,7 @@ export class BridgeError extends Error {
 
 /**
  * Is `origin` a page this server will take commands from? Local http origins (the Vite dev server on any
- * port, a worktree's second editor) and the packaged desktop app's `app://editor`. A missing Origin is a
+ * port, a worktree's second editor) and the packaged desktop app's `app://studio`. A missing Origin is a
  * non-browser client (a test, a script): it still needs the token, so it is let through.
  * @param {string | undefined} origin
  * @param {readonly string[]} extra exact origins added through CLEO_MCP_ALLOWED_ORIGINS
@@ -69,7 +69,7 @@ export class BridgeError extends Error {
 export function isAllowedOrigin(origin, extra = []) {
     if (!origin) return true;
     if (extra.includes(origin)) return true;
-    if (origin === 'app://editor') return true;
+    if (origin === 'app://studio') return true;
     let url;
     try { url = new URL(origin); } catch { return false; }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
@@ -84,7 +84,7 @@ export function isAllowedOrigin(origin, extra = []) {
  * @param {readonly string[]} askable
  */
 export function isAskableOrigin(origin, askable = []) {
-    if (!origin || origin === 'app://editor') return false;
+    if (!origin || origin === 'app://studio') return false;
     if (askable.includes(origin)) return true;
     let url;
     try { url = new URL(origin); } catch { return false; }

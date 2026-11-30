@@ -98,7 +98,7 @@ describe('the cleo CLI', () => {
     await mkdir(lonely, { recursive: true });
     await writeFile(path.join(lonely, 'project.cleo'), '{}');
     const env = { ...process.env } as Record<string, string>;
-    delete env.CLEO_EDITOR;
+    delete env.CLEO_STUDIO;
     try {
       await exec(process.execPath, [CLI, 'play'], { cwd: lonely, env });
       expect.fail('it should have failed');

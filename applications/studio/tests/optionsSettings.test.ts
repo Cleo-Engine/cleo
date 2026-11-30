@@ -228,7 +228,7 @@ describe('editor preferences', () => {
     off();
     expect(calls).toBe(1);
     expect(getEditorPrefs().scriptOpenWith).toBe('vscode');
-    expect(JSON.parse(localStorage.getItem('cleo_editor_prefs_v1')!).snapTranslate).toBe(0.5);
+    expect(JSON.parse(localStorage.getItem('cleo_studio_prefs_v1')!).snapTranslate).toBe(0.5);
   });
 });
 

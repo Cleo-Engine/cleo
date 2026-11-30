@@ -603,7 +603,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     build updates as the AppImage.
   - *Every release ships installers.* `release.yml` builds the Windows, macOS and Linux installers on every
     release, not only breaking ones, with their `latest*.yml` and block maps, the SDK and the NetSync host, and marks
-    the release latest only once they are attached. Installer names have no spaces (`Cleo-Editor-Setup-1.2.5.exe`).
+    the release latest only once they are attached. Installer names have no spaces (`Cleo-Studio-Setup-1.2.5.exe`).
     Versions up to v1.1.2.4 have no updater: the first release with one is installed by hand.
   - *What changed, in About.* Help ▸ About shows the running version's CHANGELOG section (a development build:
     what is unreleased and the release under it), in the editor and in Creator. The same section is the update's

@@ -33,7 +33,7 @@ const { check, finish } = checks()
 function makeFeed(dir) {
   fs.mkdirSync(dir, { recursive: true })
   const bytes = crypto.randomBytes(256 * 1024)
-  const file = 'Cleo-Editor-Setup-9.9.9.exe'
+  const file = 'Cleo-Studio-Setup-9.9.9.exe'
   fs.writeFileSync(path.join(dir, file), bytes)
   const sha512 = crypto.createHash('sha512').update(bytes).digest('base64')
   fs.writeFileSync(path.join(dir, 'latest.yml'), [

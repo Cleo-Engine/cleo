@@ -22,7 +22,7 @@ async function bridge() {
 function editor(port, { token = TOKEN, origin, answer } = {}) {
     return new Promise((resolve, reject) => {
         const ws = new WebSocket(`ws://127.0.0.1:${port}`, origin ? { origin } : {});
-        ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', token, client: { app: 'cleo-editor', project: { name: 'Test' } } })));
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', token, client: { app: 'cleo-studio', project: { name: 'Test' } } })));
         ws.on('message', raw => {
             const msg = JSON.parse(String(raw));
             if (msg.type === 'welcome') resolve(ws);
@@ -42,7 +42,7 @@ test('origin allowlist: local dev servers and the desktop app only', () => {
     assert.equal(isAllowedOrigin('http://localhost:8080'), true);
     assert.equal(isAllowedOrigin('http://127.0.0.1:8090'), true);
     assert.equal(isAllowedOrigin('http://[::1]:8080'), true);
-    assert.equal(isAllowedOrigin('app://editor'), true);
+    assert.equal(isAllowedOrigin('app://studio'), true);
     assert.equal(isAllowedOrigin(undefined), true, 'non-browser clients still need the token');
     assert.equal(isAllowedOrigin('https://evil.example'), false);
     assert.equal(isAllowedOrigin('http://localhost.evil.example'), false);

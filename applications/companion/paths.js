@@ -44,7 +44,7 @@ function mcpDir({ packaged, resourcesPath, env = process.env }) {
 
 /**
  * The web editors that may ask to connect: baked in at build time (resources/config.json, written by
- * tools/companion/stage.mjs from CLEO_EDITOR_ORIGIN), plus CLEO_MCP_ASKABLE_ORIGINS. Loopback pages may always ask.
+ * tools/companion/stage.mjs from CLEO_STUDIO_ORIGIN), plus CLEO_MCP_ASKABLE_ORIGINS. Loopback pages may always ask.
  */
 function askableOrigins({ packaged, resourcesPath, env = process.env }) {
   const out = new Set();

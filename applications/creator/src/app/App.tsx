@@ -97,7 +97,7 @@ function useBackendChoice() {
 function openEditor() {
   const opener = window.opener as Window | null;
   if (opener && !opener.closed) { opener.focus(); return; }
-  window.open(`${location.origin}/`, 'cleo-editor');
+  window.open(`${location.origin}/`, 'cleo-studio');
 }
 
 const glyph = (d: string) => (

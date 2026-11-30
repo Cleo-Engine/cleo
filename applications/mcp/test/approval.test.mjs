@@ -25,7 +25,7 @@ function webEditor(port, { origin = WEB, want = ['terminal'], token, role } = {}
     const frames = [];
     const ws = new WebSocket(`ws://127.0.0.1:${port}`, origin ? { origin } : {});
     const done = new Promise((resolve, reject) => {
-        ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', ...(token ? { token } : {}), ...(role ? { role } : {}), want, client: { app: 'cleo-editor', origin: 'https://lies.example', project: { name: 'Test' } } })));
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', ...(token ? { token } : {}), ...(role ? { role } : {}), want, client: { app: 'cleo-studio', origin: 'https://lies.example', project: { name: 'Test' } } })));
         ws.on('message', raw => {
             const msg = JSON.parse(String(raw));
             frames.push(msg);
@@ -57,7 +57,7 @@ test('which origins may ask: the baked-in web editor and loopback pages, never a
     assert.equal(isAskableOrigin('https://other.example', [WEB]), false);
     assert.equal(isAskableOrigin(`${WEB}.evil.example`, [WEB]), false);
     assert.equal(isAskableOrigin(undefined, [WEB]), false);
-    assert.equal(isAskableOrigin('app://editor'), false);
+    assert.equal(isAskableOrigin('app://studio'), false);
 });
 
 test('without someone to ask, a web origin is refused at the upgrade and a tokenless loopback hello is a bad token', async () => {
@@ -167,7 +167,7 @@ test('no token never makes a peer, and a wrong token is still a bad token', asyn
         await assert.rejects(webEditor(b.port, { token: 'nope' }).done, err => err.code === CLOSE.BAD_TOKEN);
         assert.equal(asked, 0);
         // The token still lets the desktop app or a dev page in without asking, terminal and all.
-        const t = webEditor(b.port, { origin: 'app://editor', token: TOKEN });
+        const t = webEditor(b.port, { origin: 'app://studio', token: TOKEN });
         const welcome = await t.done;
         assert.deepEqual(welcome.grant, { via: 'token', terminal: true });
         assert.equal(asked, 0);
@@ -230,9 +230,9 @@ test('the companion link: an approval goes out without the token, its answer com
     /** @type {any} */ (port).postMessage = (/** @type {any} */ m) => sent.push(m);
     const link = /** @type {import('../src/companionLink.mjs').CompanionLink} */ (companionLink(/** @type {any} */ (port)));
     const controller = new AbortController();
-    const answer = link.authorize({ origin: WEB, client: { app: 'cleo-editor', version: '1', project: { name: 'P' }, token: 'x' }, want: ['terminal'], ask: 'connect', signal: controller.signal });
+    const answer = link.authorize({ origin: WEB, client: { app: 'cleo-studio', version: '1', project: { name: 'P' }, token: 'x' }, want: ['terminal'], ask: 'connect', signal: controller.signal });
     assert.equal(sent[0].type, 'approve');
-    assert.deepEqual(sent[0].client, { app: 'cleo-editor', version: '1', project: { name: 'P' } });
+    assert.deepEqual(sent[0].client, { app: 'cleo-studio', version: '1', project: { name: 'P' } });
     port.emit('message', { data: { type: 'answer', id: sent[0].id, allow: true, terminal: true } });
     assert.deepEqual(await answer, { allow: true, terminal: true });
 

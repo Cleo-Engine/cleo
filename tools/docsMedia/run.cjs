@@ -30,8 +30,8 @@ const path = require('node:path');
 const { spawn, execSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-// DOCS_MEDIA_EDITOR_PORT / _CREATOR_PORT / _CDP_PORT / _PROFILE let a second session (another worktree) run beside one.
-const EDITOR_PORT = Number(process.env.DOCS_MEDIA_EDITOR_PORT ?? 8090), CREATOR_PORT = Number(process.env.DOCS_MEDIA_CREATOR_PORT ?? 8091);
+// DOCS_MEDIA_STUDIO_PORT / _CREATOR_PORT / _CDP_PORT / _PROFILE let a second session (another worktree) run beside one.
+const EDITOR_PORT = Number(process.env.DOCS_MEDIA_STUDIO_PORT ?? 8090), CREATOR_PORT = Number(process.env.DOCS_MEDIA_CREATOR_PORT ?? 8091);
 const CONTROL_PORT = Number(process.env.DOCS_MEDIA_PORT ?? 8095), CDP_PORT = Number(process.env.DOCS_MEDIA_CDP_PORT ?? 9333);
 const WIDTH = 1600, HEIGHT = 900;
 const CHROME = process.env.CHROME ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';

@@ -1,8 +1,8 @@
 # Ships a merge: when a pull request from `development` is merged into `main`, test and ship what it changed.
 #
-#   gate ─► tests ─► release ─┬► build-studio ─┬► deploy-studio   (the Firebase project's default site: editor.cleoengine.com)
+#   gate ─► tests ─► release ─┬► build-studio ─┬► deploy-studio   (Firebase site FIREBASE_STUDIO_SITE: studio.cleoengine.com)
 #                             │                └► installers [ubuntu, windows] ─► publish-latest
-#                             ├► build-creator ─► deploy-creator  (its second site, FIREBASE_CREATOR_SITE: creator.cleoengine.com)
+#                             ├► build-creator ─► deploy-creator  (Firebase site FIREBASE_CREATOR_SITE: creator.cleoengine.com)
 #                             ├► examples                         (the rolling `examples` release)
 #                             ├► companion [ubuntu, windows] ─► companion-publish   (the rolling `companion` release)
 #                             └► worker                           (the Cloudflare Worker the web editor reads through)
@@ -245,7 +245,7 @@ jobs:
         run: echo "### Released v${{ steps.bump.outputs.version }} (${{ needs.gate.outputs.bump }})" >> "$GITHUB_STEP_SUMMARY"
 
   # The editor, built once at the tag: the web build for its site, then the same build with the Creator embedded at
-  # /creator/ (one origin, app://editor, the way the desktop shell serves both) for the installers.
+  # /creator/ (one origin, app://studio, the way the desktop shell serves both) for the installers.
   build-studio:
     name: Build Studio
     needs: [gate, release]
@@ -302,8 +302,10 @@ jobs:
     needs: [release, build-studio]
     runs-on: ubuntu-latest
     steps:
-      # For firebase.json, which lives beside the build. It names no site: the editor is the project's default site
-      # (the one whose id is the project's), served at editor.cleoengine.com.
+      # For firebase.json, which lives beside the build. It names no site: the deploy names it. The project has three
+      # sites: cleoengine.com is the Cleo web page, deployed from its own repository and never from here (it may be
+      # the project's default site, which a firebase.json without a site would deploy to); studio.cleoengine.com is
+      # this app's; creator.cleoengine.com the Creator's.
       - uses: actions/checkout@v4
         with:
           ref: v${{ needs.release.outputs.version }}
@@ -313,16 +315,21 @@ jobs:
           name: web-studio
           path: applications/studio/dist
 
-      # The project lives in the repository's settings, not here: FIREBASE_PROJECT_ID (variable) and
-      # FIREBASE_SERVICE_ACCOUNT (secret, a service account's JSON key). Said plainly when one is missing, rather than
-      # as the deploy action's own error.
+      # The project lives in the repository's settings, not here: FIREBASE_PROJECT_ID and FIREBASE_STUDIO_SITE
+      # (variables) and FIREBASE_SERVICE_ACCOUNT (secret, a service account's JSON key). Said plainly when one is
+      # missing, rather than as the deploy action's own error; the site is written into firebase.json, so a deploy
+      # can only land on the site named.
       - name: Check the Firebase settings
         env:
           PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+          SITE: ${{ vars.FIREBASE_STUDIO_SITE }}
           HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
         run: |
           [ -n "$PROJECT" ] || { echo "::error title=No Firebase project::set the repository variable FIREBASE_PROJECT_ID"; exit 1; }
+          [ -n "$SITE" ] || { echo "::error title=No Studio site::set the repository variable FIREBASE_STUDIO_SITE"; exit 1; }
           [ "$HAS_KEY" = true ] || { echo "::error title=No Firebase key::set the repository secret FIREBASE_SERVICE_ACCOUNT"; exit 1; }
+          node -e "const fs=require('fs'),f='applications/studio/firebase.json',j=JSON.parse(fs.readFileSync(f,'utf8'));j.hosting.site=process.env.SITE;fs.writeFileSync(f,JSON.stringify(j,null,2)+'\n')"
+          echo "deploying to site $SITE of project $PROJECT"
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
@@ -334,8 +341,8 @@ jobs:
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
 
   # The Creator on its own site. Its library reaches the editor's through a hidden frame of the editor's origin
-  # (app-kit creatorLibrary/frame.ts), which works because editor.cleoengine.com and creator.cleoengine.com are one
-  # site: CLEO_EDITOR_ORIGIN names it.
+  # (app-kit creatorLibrary/frame.ts), which works because studio.cleoengine.com and creator.cleoengine.com are one
+  # site: CLEO_STUDIO_ORIGIN names it.
   build-creator:
     name: Build Cleo Creator
     needs: [gate, release]
@@ -357,7 +364,7 @@ jobs:
 
       - name: Build the Creator for its own site
         env:
-          VITE_CLEO_EDITOR_ORIGIN: ${{ vars.CLEO_EDITOR_ORIGIN }}
+          VITE_CLEO_STUDIO_ORIGIN: ${{ vars.CLEO_STUDIO_ORIGIN }}
         run: npm run creator:build:web
 
       - name: Upload the web build
@@ -383,8 +390,8 @@ jobs:
           name: web-creator
           path: applications/creator/dist
 
-      # As the editor's, plus FIREBASE_CREATOR_SITE: the second site's id, which Firebase keeps unique across every
-      # project, so whatever was free when the site was made. It replaces the site firebase.json names.
+      # As Studio's, with FIREBASE_CREATOR_SITE: the Creator's site id (Firebase keeps site ids unique across every
+      # project, so whatever was free when the site was made). It replaces the site firebase.json names.
       - name: Check the Firebase settings
         env:
           PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -563,7 +570,7 @@ jobs:
   # The Cleo Companion's installers (applications/companion: the tray app that runs the agent host for the web and
   # desktop editors), one per platform, built at the tag. Each platform's runner stages the agent host for itself
   # (tools/companion/stage.mjs: node-pty is native, compiled on Linux, a prebuild on Windows) with the web editor's
-  # origin baked in (CLEO_EDITOR_ORIGIN: the site whose page may ask the companion to connect). ubuntu-22.04, not
+  # origin baked in (CLEO_STUDIO_ORIGIN: the site whose page may ask the companion to connect). ubuntu-22.04, not
   # latest: the older glibc keeps the compiled node-pty loadable on older distributions. Nothing is signed, as for
   # the editor's installers. They go up as artifacts; companion-publish puts them on the release.
   companion:
@@ -589,7 +596,7 @@ jobs:
 
       - name: Stage the agent host
         env:
-          CLEO_EDITOR_ORIGIN: ${{ vars.CLEO_EDITOR_ORIGIN }}
+          CLEO_STUDIO_ORIGIN: ${{ vars.CLEO_STUDIO_ORIGIN }}
         run: node tools/companion/stage.mjs
 
       # `--publish never`: the package.json `publish` block only makes electron-builder write latest*.yml and

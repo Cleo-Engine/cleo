@@ -27,7 +27,7 @@ let nextId = 1;
 
 function pipePath(userData) {
   const hash = crypto.createHash('sha1').update(userData).digest('hex').slice(0, 12);
-  return process.platform === 'win32' ? `\\\\.\\pipe\\cleo-editor-${hash}` : path.join(os.tmpdir(), `cleo-editor-${hash}.sock`);
+  return process.platform === 'win32' ? `\\\\.\\pipe\\cleo-studio-${hash}` : path.join(os.tmpdir(), `cleo-studio-${hash}.sock`);
 }
 
 /** Start listening. `userData` names the pipe, so the dev and packaged builds each have their own. */

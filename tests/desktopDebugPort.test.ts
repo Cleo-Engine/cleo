@@ -31,7 +31,7 @@ class FakeDebugger extends EventEmitter {
 function fakeTarget(id = 'aaaabbbbccccdddd') {
   const dbg = new FakeDebugger();
   return {
-    id, title: 'Game', url: `app://editor/play.html?session=${id}`, owner: { name: 'editor' }, heldByCleo: false,
+    id, title: 'Game', url: `app://studio/play.html?session=${id}`, owner: { name: 'editor' }, heldByCleo: false,
     contents: { debugger: dbg, isDestroyed: () => false },
     dbg,
   };

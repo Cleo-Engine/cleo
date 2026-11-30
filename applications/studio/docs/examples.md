@@ -13,7 +13,7 @@ folder**. A shipped editor downloads it; nothing is built into the editor or its
 
 | Editor | Reads | From |
 | --- | --- | --- |
-| Web (editor.cleoengine.com) | the examples Worker (`VITE_CLEO_EXAMPLES_URL`) | the repository's `examples` release, one zip per example |
+| Web (studio.cleoengine.com) | the examples Worker (`VITE_CLEO_EXAMPLES_URL`) | the repository's `examples` release, one zip per example |
 | Desktop (packaged) | `examples/…` on its own origin, which the shell fetches | the same release (`app-kit/desktop/main.js`) |
 | Dev server | `examples/…` | the local gallery, `applications/studio/public/examples/<slug>/` |
 

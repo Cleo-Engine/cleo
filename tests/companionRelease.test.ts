@@ -22,7 +22,7 @@ describe('the companion release', () => {
     expect(classify('Cleo-Companion-1.2.5-x86_64.AppImage')).toEqual({ os: 'linux', arch: 'x64', version: '1.2.5', kind: 'installer' });
     expect(classify('latest.yml')).toEqual({ os: 'windows', kind: 'feed' });
     expect(classify('latest-linux.yml')).toEqual({ os: 'linux', kind: 'feed' });
-    expect(classify('Cleo-Editor-Setup-1.2.5.exe')).toBeNull();
+    expect(classify('Cleo-Studio-Setup-1.2.5.exe')).toBeNull();
     expect(classify('builder-debug.yml')).toBeNull();
   });
 
@@ -67,9 +67,9 @@ describe('the companion release', () => {
 describe("what the companion's installer carries", () => {
   it('lets the editor\'s site ask (https only), and more sites when the build names them', () => {
     expect(askableOriginsFrom({})).toEqual([DEFAULT_ORIGIN]);
-    expect(askableOriginsFrom({ CLEO_EDITOR_ORIGIN: 'https://editor.cleo.example/', CLEO_COMPANION_ORIGINS: 'https://staging.cleo.example, ' }))
+    expect(askableOriginsFrom({ CLEO_STUDIO_ORIGIN: 'https://editor.cleo.example/', CLEO_COMPANION_ORIGINS: 'https://staging.cleo.example, ' }))
       .toEqual(['https://editor.cleo.example', 'https://staging.cleo.example']);
-    expect(() => askableOriginsFrom({ CLEO_EDITOR_ORIGIN: 'http://editor.cleo.example' })).toThrow(/must be https/);
+    expect(() => askableOriginsFrom({ CLEO_STUDIO_ORIGIN: 'http://editor.cleo.example' })).toThrow(/must be https/);
   });
 
   it("prunes what never runs: node-pty's sources and other platforms' binaries, TypeScript's front ends", () => {

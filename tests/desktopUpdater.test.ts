@@ -300,9 +300,11 @@ describe('desktop updater: what the installers must keep', () => {
     expect(PKG.scripts.dist).toContain('--publish never');
   });
 
+  // Cleo Editor became Cleo Studio (com.cleo.editor -> com.cleo.studio) before any installer was published, so no
+  // installed copy was left behind. From the first release on, this identity must not change again.
   it('the installed copies\' identity is unchanged, so an update installs over them', () => {
-    expect(build.appId).toBe('com.cleo.editor');
-    expect(build.productName).toBe('Cleo Editor');
+    expect(build.appId).toBe('com.cleo.studio');
+    expect(build.productName).toBe('Cleo Studio');
     expect(PKG.name).toBe('cleo-desktop');
     expect(build.nsis).toMatchObject({ oneClick: true, perMachine: false });
   });

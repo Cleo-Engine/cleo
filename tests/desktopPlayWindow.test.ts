@@ -190,7 +190,7 @@ describe('the script debugger relay', () => {
   it('ignores engine code and stops on every exception thrown through a script', () => {
     const [pattern] = dbg.IGNORE_PATTERNS.map((p: string) => new RegExp(p));
     expect(pattern.test('http://localhost:8080/src/core/engine.ts')).toBe(true);
-    expect(pattern.test('app://editor/assets/play-123.js')).toBe(true);
+    expect(pattern.test('app://studio/assets/play-123.js')).toBe(true);
     expect(pattern.test('cleo-script:///Player/Hero.ts')).toBe(false);
     expect(pattern.test('cleo-inline:///0a1b2c3d.ts')).toBe(false);
     expect(dbg.exceptionState(true)).toBe('all');

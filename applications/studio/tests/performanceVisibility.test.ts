@@ -12,9 +12,9 @@ const panel = () => read('app-kit', 'src', 'renderer', 'PerformancePanel.tsx')
 
 describe('the Performance page only measures while shown', () => {
   it('learns whether it is on screen from its dock tab', () => {
-    const panels = read('editor', 'src', 'features', 'layout', 'panels.tsx')
+    const panels = read('studio', 'src', 'features', 'layout', 'panels.tsx')
     expect(panels).toMatch(/function EngineOptionsDockPanel\(props: IDockviewPanelProps\) \{\s+const active = useIsSelectedTab\(props\.api\);\s+return <OptionsDockFrame><EngineOptionsPanel active=\{active\} \/><\/OptionsDockFrame>;/)
-    const engine = read('editor', 'src', 'features', 'options', 'EngineOptionsPanel.tsx')
+    const engine = read('studio', 'src', 'features', 'options', 'EngineOptionsPanel.tsx')
     expect(engine).toContain('export default function EngineOptionsPanel({ active = true }: { active?: boolean } = {})')
     expect(engine).toContain('<PerformancePanel active={active}')
     // Other hosts (the Creator) pass nothing and keep sampling as before.

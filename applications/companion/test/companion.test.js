@@ -14,7 +14,7 @@ const paths = require('../paths');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cleo-companion-'));
 const WEB = 'https://editor.cleo.example';
-const client = { app: 'cleo-editor', version: '1.2.4', project: { name: 'Valley' } };
+const client = { app: 'cleo-studio', version: '1.2.4', project: { name: 'Valley' } };
 
 test('the question names the site and the project, and offers Claude Code as its own checkbox', () => {
   const q = questionFor({ origin: WEB, client, want: ['terminal'], ask: 'connect' });

@@ -6,11 +6,11 @@ page cannot start programs or read files, so without it the MCP server addon and
 from a dev checkout (`npm run studio:dev`). User docs: [docs/studio/ai-agent-link.md](../../docs/studio/ai-agent-link.md).
 
 ```
- web editor (https://editor.cleoengine.com) ──ws://127.0.0.1:47616, no token──┐
- desktop editor (app://editor) ──token from agent-bridge.json (main process)──┤
+ web editor (https://studio.cleoengine.com) ──ws://127.0.0.1:47616, no token──┐
+ desktop editor (app://studio) ──token from agent-bridge.json (main process)──┤
                                                                                ▼
  Cleo Companion (Electron, tray only)                 agent host (utility process: mcp/src/host.mjs, CLEO_COMPANION=1)
-   approvals.js   "Let editor.cleoengine.com in?"  ◀──parentPort──▶  bridge.mjs (tokenless editors, grants)
+   approvals.js   "Let studio.cleoengine.com in?"  ◀──parentPort──▶  bridge.mjs (tokenless editors, grants)
    trayMenu.js    status, Allowed editors                             terminal.mjs  the user's own `claude`
    osIntegration  cleo-companion://, login item                         └ its MCP server: <companion exe> index.mjs
    companionUpdater  electron-updater, generic feed                         under ELECTRON_RUN_AS_NODE=1
@@ -22,7 +22,7 @@ from a dev checkout (`npm run studio:dev`). User docs: [docs/studio/ai-agent-lin
 - **Web editors are allowed by the user** (approvals.js). The first time an origin connects without the token, the
   companion asks natively, with Claude Code as a separate checkbox, and remembers the answer (`approvals.json`).
   A "no" is not remembered: the editor waits until its user clicks Connect again. Only the origins baked in at
-  build time (`resources/config.json`, from the `CLEO_EDITOR_ORIGIN` repository variable) and loopback pages may
+  build time (`resources/config.json`, from the `CLEO_STUDIO_ORIGIN` repository variable) and loopback pages may
   ask. The protocol is in [applications/mcp/README.md](../mcp/README.md#in-the-cleo-companion).
 - **The engine comes from the editor.** The host mirrors the linked editor's engine declarations and docs into
   `~/.cleo/companion/workspace/` (where the hosted Claude Code starts), so the companion never depends on the

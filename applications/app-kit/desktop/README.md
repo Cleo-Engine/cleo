@@ -98,7 +98,7 @@ Linux build updates only as an AppImage.
 
 Every release attaches the installers, their `latest*.yml` and their `.blockmap` files (release.yml, `installers`
 job), and is marked the latest release only after that, so an editor never finds a release it cannot download.
-Installer names have no spaces (`Cleo-Editor-Setup-1.2.5.exe`): GitHub turns spaces in asset names into dots, which
+Installer names have no spaces (`Cleo-Studio-Setup-1.2.5.exe`): GitHub turns spaces in asset names into dots, which
 the names inside `latest.yml` would no longer match.
 
 Versions up to v1.1.2.4 have no updater: the first release with one is installed by hand, over the old one (same

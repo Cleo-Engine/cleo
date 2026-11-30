@@ -74,14 +74,14 @@ function request(socket, message, timeoutMs = 180_000) {
 
 /** Start the editor this project was last opened with, on this project. */
 function launch(record, root) {
-  const exe = process.env.CLEO_EDITOR || record?.relaunch?.exe
+  const exe = process.env.CLEO_STUDIO || record?.relaunch?.exe
   if (!exe || !fs.existsSync(exe)) {
-    fail('Cleo is not running, and this project has not been opened in Cleo on this machine yet. Open it in Cleo once (Project ▸ Open Folder…), or set CLEO_EDITOR to the Cleo executable.')
+    fail('Cleo is not running, and this project has not been opened in Cleo on this machine yet. Open it in Cleo once (Project ▸ Open Folder…), or set CLEO_STUDIO to the Cleo executable.')
   }
   const env = { ...process.env, ...(record?.relaunch?.env ?? {}) }
   // Set by anything a VS Code extension spawns; it would make Electron run as plain Node.
   delete env.ELECTRON_RUN_AS_NODE
-  const extra = process.env.CLEO_EDITOR ? [] : (record?.relaunch?.args ?? [])
+  const extra = process.env.CLEO_STUDIO ? [] : (record?.relaunch?.args ?? [])
   const child = spawn(exe, [...extra, '--cleo-open', root], { detached: true, stdio: 'ignore', env })
   child.unref()
 }

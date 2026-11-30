@@ -40,7 +40,7 @@ export default function AgentBridgeHost() {
     agentBridge.setHost(
       (method, params, signal) => runCommand(method, params, () => hostRef.current, signal),
       async () => ({
-        app: 'cleo-editor',
+        app: 'cleo-studio',
         version: APP_VERSION,
         origin: location.origin,
         desktop: typeof (window as any).cleoDesktop === 'object',

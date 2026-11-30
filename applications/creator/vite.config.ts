@@ -14,12 +14,12 @@ const ENGINE_ROOT = path.resolve(__dirname, '../..')
 //
 // Two ways to be served, and so two builds:
 //   - EMBEDDED (the default): UNDER the editor's origin, at /creator/. The editor's dev server proxies it, its
-//     build lands in the editor's dist/creator, and the desktop shell serves both over app://editor. One origin is
+//     build lands in the editor's dist/creator, and the desktop shell serves both over app://studio. One origin is
 //     what lets the two share the Creator library (app-kit creatorLibrary: IndexedDB + a BroadcastChannel), so an
 //     asset saved here shows up live in the editor.
 //   - WEB (`--mode web`, npm run build:web): its own site at its root (creator.cleoengine.com), built into dist/.
 //     The library is the editor's still: the Creator reaches it through a hidden frame of the editor's origin
-//     (creatorLibrary/frame.ts), named by VITE_CLEO_EDITOR_ORIGIN. release.yml deploys this one.
+//     (creatorLibrary/frame.ts), named by VITE_CLEO_STUDIO_ORIGIN. release.yml deploys this one.
 // `--mode standalone` builds a self-contained dist/ under /creator/.
 export default defineConfig(({ mode }) => mergeConfig(engineConfig, {
   base: mode === 'web' ? '/' : '/creator/',

@@ -120,13 +120,13 @@ const PACK = {
 /** A hosted page's link: no token, an Origin header. Records frames; answers calls. */
 function webEditor(origin = ORIGIN, token = null) {
   const frames = []
-  const ws = new WebSocket(`ws://127.0.0.1:${PORT}`, { origin: token ? 'app://editor' : origin })
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}`, { origin: token ? 'app://studio' : origin })
   const closed = new Promise((resolve) => {
     ws.on('close', (code, reason) => resolve({ code, reason: String(reason) }))
     ws.on('unexpected-response', (_req, res) => resolve({ code: `HTTP ${res.statusCode}` }))
     ws.on('error', () => {})
   })
-  ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', ...(token ? { token } : {}), want: ['terminal'], client: { app: 'cleo-editor', version: 'e2e', project: { id: 'p', name: 'E2E' } } })))
+  ws.on('open', () => ws.send(JSON.stringify({ type: 'hello', ...(token ? { token } : {}), want: ['terminal'], client: { app: 'cleo-studio', version: 'e2e', project: { id: 'p', name: 'E2E' } } })))
   ws.on('message', (raw) => {
     const msg = JSON.parse(String(raw))
     frames.push(msg)
