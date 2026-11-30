@@ -384,8 +384,10 @@ describe('Jolt ragdoll tools in the physics layer', () => {
             for (let k = 0; k < ragdoll.GetConstraintCount(); k++) native.push(ragdoll.GetConstraint(k).GetConstraintPriority());
             const ported = ragdollJointPriorities(parents, 3).filter((_, i) => parents[i] >= 0);
             expect(ported).toEqual(native);
+            // The ragdoll holds the settings (a reference, and they had none of their own): destroying it frees them
+            // too. Destroying them again freed them twice, which corrupted Jolt's heap and crashed the next world's
+            // teardown on the Linux runners (Jolt's debug build asserts here: Reference.h, a live reference deleted).
             J.destroy(ragdoll);
-            J.destroy(settings);
         });
 
         it('plans 200 ragdolls without growing the heap', () => {
