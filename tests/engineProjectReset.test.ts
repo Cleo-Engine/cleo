@@ -4,7 +4,7 @@ import { TextureManager } from '../src/graphics/systems/textureManager';
 import { LoopbackPort } from '../src/physics/worker/ports';
 import { makeBody, sphere } from './helpers/physicsBodies';
 
-// What the editor needs of the engine to open another project in the same window (applications/studio's
+// What Studio needs of the engine to open another project in the same window (applications/studio's
 // features/projects/projectSwitch.ts): a physics system it can let go of, and textures it can drop.
 
 describe('closing a project in a running engine', () => {

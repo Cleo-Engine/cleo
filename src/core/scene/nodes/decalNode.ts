@@ -47,7 +47,7 @@ export interface DecalAffects {
 }
 
 /**
- * A procedural radial gradient, for ground indicators and the editor's terrain brush.
+ * A procedural radial gradient, for ground indicators and Studio's terrain brush.
  *
  * `t` is the distance from the box's vertical axis as a fraction of its half-width (an ellipse when the
  * box is not square), or the Chebyshev distance for `shape: 'square'`. The fill is
@@ -110,7 +110,7 @@ const flipbookCell = (out: number[], index: number, columns: number, rows: numbe
 
 /**
  * The cells a flipbook shows `time` seconds into playback. `null` is the whole image. A time that is not
- * finite (a decal that has never played: the editor, a thumbnail) shows the LAST frame, so an authored
+ * finite (a decal that has never played: Studio, a thumbnail) shows the LAST frame, so an authored
  * one-shot is seen as it ends. `out` is reused when given.
  */
 export function decalFlipbookFrame(flipbook: DecalFlipbook | null, time: number,
@@ -191,8 +191,8 @@ export function decalLocalToUV(local: ArrayLike<number>): [number, number] {
 
 /**
  * The radial pattern's gradient weight at `t` (fraction of the half-width). 0 outside the rim.
- * The WGSL twin is `radialWeight` in shaders/wgsl/chunks/decal.wgsl; the terrain twin, which the
- * editor's brush cursor must agree with to the digit, is `curveWeight` in terrain/sculpt.ts.
+ * The WGSL twin is `radialWeight` in shaders/wgsl/chunks/decal.wgsl; the terrain twin, which
+ * Studio's brush cursor must agree with to the digit, is `curveWeight` in terrain/sculpt.ts.
  */
 export function radialDecalWeight(t: number, exponent: number, curve: DecalRadialCurve = 'power',
                                   falloff: number = 0): number {
@@ -330,7 +330,7 @@ export class DecalNode extends Node {
 
     /**
      * Seconds into the flipbook. Infinity until the decal first updates in play, which shows the last
-     * frame: outside play (the editor, a thumbnail) a one-shot decal is seen as it ends.
+     * frame: outside play (Studio, a thumbnail) a one-shot decal is seen as it ends.
      */
     public get flipbookTime(): number { return this._flipbookTime; }
     public set flipbookTime(v: number) { this._flipbookTime = typeof v === 'number' && !isNaN(v) ? v : Infinity; }
@@ -436,7 +436,7 @@ export class DecalNode extends Node {
 
     /**
      * What an editor click picks this decal by: a compact box at the centre of the volume's TOP face,
-     * where the editor draws the decal's icon — never the volume itself.
+     * where Studio draws the decal's icon — never the volume itself.
      *
      * A decal is a projection, not a solid. Its box routinely encloses the ground and the meshes it lands
      * on, so ray-picking the volume (as `Raycaster` does every other node's bounds) would swallow every
@@ -450,7 +450,7 @@ export class DecalNode extends Node {
             max: vec3.fromValues(top[0] + h, top[1] + h, top[2] + h),
         };
     }
-    /** Half the pick box's edge, in world units: about the size of the editor icon. */
+    /** Half the pick box's edge, in world units: about the size of the Studio icon. */
     public static readonly PICK_HALF_EXTENT = 0.4;
 
     /** Sphere through the box's farthest corner, for frustum culling. Live cached reference. */
@@ -477,7 +477,7 @@ export class DecalNode extends Node {
         const r = this._radial;
         return {
             // One nested key, so nothing here can collide with a base Node field — and deliberately no
-            // key called `materialId`: the editor's asset graph reads that name as a TERRAIN material.
+            // key called `materialId`: Studio's asset graph reads that name as a TERRAIN material.
             // The library link rides in the `__materialId` node variable, as it does on a ModelNode.
             decal: {
                 size: [this._size[0], this._size[1], this._size[2]],

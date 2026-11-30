@@ -15,8 +15,8 @@ import { bodyDistance } from '../obstacles';
 import type { AimArrow, FxStage } from './fxStage';
 
 // The FX viewport's direct manipulation: click to select a body, the emitter or the simulation region;
-// the shared transform gizmo (app-kit, the editor's own) on a body or the emitter; and the shared box face
-// handles (the editor's collision-shape / volume handles) on the region. Everything a handle changes is
+// the shared transform gizmo (app-kit, Studio's own) on a body or the emitter; and the shared box face
+// handles (Studio's collision-shape / volume handles) on the region. Everything a handle changes is
 // written back into the FxScene / FxParams the panels show, so the solver, the bake and the panels agree:
 //   - the emitter: move = its position (metres from the centre of the region's floor), rotate = a liquid's
 //     Aim yaw / Aim pitch (its arrow shows it), scale = the radius;
@@ -213,7 +213,7 @@ export function FxGizmos({ instance, scene, bus, stage, volume, viewportRef, par
     return () => { bus.off('GIZMO_DRAG_START', onStart); bus.off('GIZMO_DRAG_END', onEnd); };
   }, [bus]);
 
-  // Orbit and pan drags capture the mouse, as the editor's viewport does (EngineViewport): once a press
+  // Orbit and pan drags capture the mouse, as Studio's viewport does (EngineViewport): once a press
   // has moved 5 px -- so a plain click never hides the cursor -- and never under a gizmo drag, which takes
   // the capture itself. A press and release in place is a click: it selects.
   useEffect(() => {

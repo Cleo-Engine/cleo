@@ -100,7 +100,7 @@ export const DEFAULT_MOON_LUX = 1;
 /**
  * Scene-wide physically-based sky. Holds only parameters; the runtime cubemap is NOT serialized. The
  * renderer bakes a Nishita single-scattering atmosphere into it whenever the directional light changes
- * direction. Mutually exclusive with SkyboxNode — the editor enforces one at a time.
+ * direction. Mutually exclusive with SkyboxNode — Studio enforces one at a time.
  */
 export class SkyAtmosphereNode extends Node {
     // Sun

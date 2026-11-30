@@ -1,6 +1,6 @@
 /**
  * What a built occlusion buffer was built FROM, so a frame whose inputs are all unchanged can keep it
- * instead of rasterizing the same occluders again — the editor's parked camera paid ~1.4 ms a frame for
+ * instead of rasterizing the same occluders again — Studio's parked camera paid ~1.4 ms a frame for
  * a buffer identical to the last one.
  *
  * A key is a list of numbers compared by value and a list of objects compared by identity, written in

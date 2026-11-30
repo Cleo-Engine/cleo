@@ -7,11 +7,11 @@ import {
 import { acceptsConnect, servePort, wirePort, type ChannelLike, type PortLike } from '../src/creatorLibrary/frame';
 
 /**
- * Cleo Creator on its own site reaches the editor's library through a frame of the editor's origin
+ * Cleo Creator on its own site reaches Studio's library through a frame of Studio's origin
  * (creatorLibrary/frame.ts). Here the frame's side and the Creator's side talk over a real MessageChannel, with a
- * Map as the editor's library and a pair of fake BroadcastChannels as the editor's tabs. What has to hold: every
- * library call round-trips (files included), a write the Creator makes reaches the editor's tabs exactly once, an
- * editor tab's message reaches the Creator, and only the Creator's own origin may connect.
+ * Map as Studio's library and a pair of fake BroadcastChannels as Studio's tabs. What has to hold: every
+ * library call round-trips (files included), a write the Creator makes reaches Studio's tabs exactly once, a
+ * Studio tab's message reaches the Creator, and only the Creator's own origin may connect.
  */
 
 const file = (name: string, text: string) => ({ name, mime: 'text/plain', blob: new Blob([text]) });
@@ -20,7 +20,7 @@ const input = (over: Partial<Parameters<typeof putCreatorAsset>[0]> = {}) => ({
   files: [file('pine_LOD0.glb', 'a'), file('pine.foliage.json', '{}')], contentHash: 'h1', ...over,
 });
 
-/** Two ends of a BroadcastChannel: what the frame posts, the editor's tab hears, and the other way round. */
+/** Two ends of a BroadcastChannel: what the frame posts, Studio's tab hears, and the other way round. */
 function broadcastPair() {
   const frameEnd: ChannelLike & { closed: boolean } = {
     onmessage: null, closed: false,
@@ -78,7 +78,7 @@ describe('the Creator library through the storage frame', () => {
     setCreatorBackend(null);
   });
 
-  it("writes into the editor's library, files and all", async () => {
+  it("writes into Studio's library, files and all", async () => {
     const meta = await putCreatorAsset(input());
     expect(meta!.revision).toBe(1);
     expect((await editorLibrary.get('foliage_a'))!.name).toBe('Pine');
@@ -87,7 +87,7 @@ describe('the Creator library through the storage frame', () => {
     expect((await listCreatorAssets()).map(m => m.id)).toEqual(['foliage_a']);
   });
 
-  it("announces each write to the editor's tabs once, and to the Creator's own listeners once", async () => {
+  it("announces each write to Studio's tabs once, and to the Creator's own listeners once", async () => {
     await putCreatorAsset(input());
     await renameCreatorAsset('foliage_a', 'Fir');
     await tick();
@@ -96,7 +96,7 @@ describe('the Creator library through the storage frame', () => {
     expect(creatorHeard).toEqual(expected);
   });
 
-  it("hands the Creator what an editor tab posts", async () => {
+  it("hands the Creator what a Studio tab posts", async () => {
     pair.editorPosts({ type: 'delete', id: 'foliage_b', revision: 4 });
     await tick();
     expect(creatorHeard).toEqual([{ type: 'delete', id: 'foliage_b', revision: 4 }]);

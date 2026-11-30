@@ -2,7 +2,7 @@
  * Turning a level into the triangle soup `navBake` wants.
  *
  * A LEAF: primitives and matrices in, flat typed arrays out. Nothing here knows what a `Node` is, so
- * the editor can feed it collider descriptions and a published game could feed it live bodies without
+ * Studio can feed it collider descriptions and a published game could feed it live bodies without
  * either of them teaching this module about the other.
  *
  * ## Why colliders and not render meshes
@@ -374,8 +374,8 @@ function clipToHalfSpace(poly: readonly number[][], axis: number, sign: number):
 // ---------------------------------------------------------------------------------------------------
 
 /**
- * A collider as `body.shapes[]` stores it -- the editor's `ShapeDescription` and the scene JSON alike,
- * structurally, so the headless example generators share this convention with the editor.
+ * A collider as `body.shapes[]` stores it -- Studio's `ShapeDescription` and the scene JSON alike,
+ * structurally, so the headless example generators share this convention with Studio.
  */
 export interface NavShapeDescription {
     type: string;
@@ -394,7 +394,7 @@ export interface NavShapeDescription {
  * One collider as a placed primitive, or null for a kind with no shape here.
  *
  * `world` is the owner's position + rotation with SCALE DELIBERATELY LEFT OUT; `scale` is its world
- * scale. That is the order cannon uses (`applyShapeTransform` in the editor is the reference): a shape's
+ * scale. That is the order cannon uses (`applyShapeTransform` in Studio is the reference): a shape's
  * OFFSET is scaled by the owner and then rotated, while its DIMENSIONS take the same scale directly.
  * A matrix carrying the scale as well applies it twice -- a collider that grows quadratically.
  */

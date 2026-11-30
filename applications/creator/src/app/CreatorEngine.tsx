@@ -110,7 +110,7 @@ export function CreatorEngineProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // A gizmo drag owns the mouse: the camera's input map goes off from GIZMO_DRAG_START to GIZMO_DRAG_END,
-  // exactly as the editor does (EngineContext), so dragging a handle never also orbits the view.
+  // exactly as Studio does (EngineContext), so dragging a handle never also orbits the view.
   useEffect(() => {
     const off = () => InputSystem.instance.disableMap('EditorCamera');
     const on = () => InputSystem.instance.enableMap('EditorCamera');

@@ -1,6 +1,6 @@
 # The example projects
 
-Each folder here is a Cleo project folder, the same kind the desktop editor creates
+Each folder here is a Cleo project folder, the same kind desktop Studio creates
 ([Project folders](../docs/studio/project-folders.md)):
 
 | Folder | Example |
@@ -12,7 +12,7 @@ Each folder here is a Cleo project folder, the same kind the desktop editor crea
 | `sandbox/` | Sandbox: ALS-style locomotion, a car, and three guns in first or third person |
 
 A folder IS the example, and it is edited in the Cleo desktop app and nowhere else: no tool generates or patches
-it. The editor's Examples gallery installs a bundle built from the folder, and its tests are its own.
+it. Studio's Examples gallery installs a bundle built from the folder, and its tests are its own.
 
 ## What is in git, and what is not
 
@@ -91,13 +91,13 @@ game.input.setMove(0, 1)
 game.step(2)
 ```
 
-Every example also runs `tests/project.test.ts`, which checks what the editor's own writes keep true:
+Every example also runs `tests/project.test.ts`, which checks what Studio's own writes keep true:
 
 - every text file is LF;
 - its lock covers its text;
 - its scripts' fields match their sources;
-- it holds nothing the editor would write back on opening it;
-- read and written back through the editor's folder codec, it is the same bytes.
+- it holds nothing Studio would write back on opening it;
+- read and written back through Studio's folder codec, it is the same bytes.
 
 `npm run test:example-folders` checks the same promise in the real desktop app: a copy of each example (Duskwell and
 Sandbox by default, `E2E_EXAMPLES=valley,dungeon` for others) opens with Open Folder, and opening it writes nothing;
@@ -106,11 +106,11 @@ an edit to one material changes only that material's file. It needs a built edit
 ## How the examples ship
 
 A shipped editor carries no examples. Its gallery downloads them from the repository's rolling `examples` release:
-one zip per example, listed in its `index.json` (the web editor through the examples Worker, the desktop editor
+one zip per example, listed in its `index.json` (web Studio through the examples Worker, desktop Studio
 through its shell; [applications/studio/docs/examples.md](../applications/studio/docs/examples.md)). A merge into
 `main` that changed an example re-publishes that example's zip (`release.yml`, `npm run examples:release`); one that
 changed the tools that pack them, or the engine, re-publishes all of them. The others keep their zips.
 
 The local gallery bundles (`applications/studio/public/examples/`) are dev-only build output:
-`npm run examples:bundle`, and every `editor:dev`, `desktop:dev` and `dev:all` rebuilds the ones whose folder
-changed, so an edit shows up in the dev gallery. A build of the editor leaves them out.
+`npm run examples:bundle`, and every `studio:dev`, `desktop:dev` and `dev:all` rebuilds the ones whose folder
+changed, so an edit shows up in the dev gallery. A build of Studio leaves them out.

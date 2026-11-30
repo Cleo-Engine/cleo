@@ -212,7 +212,7 @@ function opAssets(ctx: EditCtx, node: Node, links: AssetLinks): () => string[] {
   const steps: (() => string)[] = []
   if (links.tileset !== undefined) {
     if (!(node instanceof cleo.SpriteNode))
-      throw new Error(`"${node.name}" is a ${node.nodeType}: a tileset links to a sprite or animated sprite (a tilemap's layers are painted in the editor).`)
+      throw new Error(`"${node.name}" is a ${node.nodeType}: a tileset links to a sprite or animated sprite (a tilemap's layers are painted in Studio).`)
     const asset = links.tileset === null ? null : byName(e.tilesets, links.tileset)
     if (links.tileset !== null && !asset) throw notFound('tileset', links.tileset, e.tilesets)
     steps.push(() => {
@@ -318,7 +318,7 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
     did.push(`props(${Object.keys(op.props).join(', ')})${lost.length ? ` (a template change resets ${lost.join(', ')} on a placed copy: its template does not expose ${lost.length === 1 ? 'it' : 'them'}; edit the template for lasting ones)` : ''}`)
   }
   if (op.scriptFields) {
-    // Script fields are native properties that Node.serialize leaves out (the editor injects them as
+    // Script fields are native properties that Node.serialize leaves out (Studio injects them as
     // scriptVars at save time), so the node snapshot cannot see them: an undo entry of their own.
     const id = node.id
     const next = scriptNext!
@@ -418,7 +418,7 @@ async function opCreate(ctx: EditCtx, op: any): Promise<string> {
       const near = nearestNames(op.type, ADD_ITEMS.map(i => i.id))
       throw new Error(`Unknown type "${op.type}". ${near.length ? `Did you mean: ${near.join(', ')}?` : `Types: ${ADD_ITEMS.map(i => i.id).join(', ')}.`}`)
     }
-    // What the editor's Add menu hides, the agent cannot add either (Project ▸ Features).
+    // What Studio's Add menu hides, the agent cannot add either (Project ▸ Features).
     const feature = featureOfAddItem(op.type)
     if (feature && !projectFeatures(h.engine.projectSettings.features.disabled).isOn(feature))
       throw new Error(`"${op.type}" belongs to the ${featureById(feature)?.label ?? feature} feature, which this project leaves out (Project ▸ Features).`)
@@ -568,8 +568,8 @@ async function opUnpack(ctx: EditCtx, op: any): Promise<string> {
 }
 
 /**
- * Undo for a placed copy's link (its name, template id and overrides) when the editor REBUILDS the copy:
- * the rebuild's own structure entries put the old node object back on undo, but the editor changed that
+ * Undo for a placed copy's link (its name, template id and overrides) when Studio REBUILDS the copy:
+ * the rebuild's own structure entries put the old node object back on undo, but Studio changed that
  * object's link before replacing it, so it would come back half-changed. Taken before the change; the entry
  * goes under the call's other entries (pushFirst), so it runs after the old node is back.
  */
@@ -615,7 +615,7 @@ async function opRevertOverrides(ctx: EditCtx, op: any): Promise<string> {
 }
 
 /**
- * A placed copy becomes a new variant of its template, and is relinked to it: what the editor's "make a
+ * A placed copy becomes a new variant of its template, and is relinked to it: what Studio's "make a
  * variant from this copy" does (createVariantFromInstance), minus its rebuild of the copy. That rebuild
  * runs with history off and gives the copy new ids, so it could not be undone; the copy IS the variant's
  * content, so it already matches, and relinking it in place keeps it one undoable step.

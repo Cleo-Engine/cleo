@@ -2,7 +2,7 @@
  * What an input map IS: named actions, the bindings that feed them, and the readers that turn untrusted
  * JSON back into one.
  *
- * Must stay a leaf — no DOM, no Gamepad API, no engine imports beyond the source vocabulary. The editor
+ * Must stay a leaf — no DOM, no Gamepad API, no engine imports beyond the source vocabulary. Studio
  * panel types its state from here, the node suite imports it under `environment: 'node'`, and the
  * resolver consumes it. A single `window` reference would take all three away.
  *
@@ -50,7 +50,7 @@ export type CompositePart = typeof COMPOSITE_PARTS[number];
 
 /**
  * One shaping step. A discriminated union rather than a bag of optional fields, so a deadzone's `min`
- * and a curve's `exponent` can never be confused for each other by the editor's parameter rows.
+ * and a curve's `exponent` can never be confused for each other by Studio's parameter rows.
  */
 export type Processor =
     | { kind: 'deadzone'; min: number; max: number }
@@ -72,7 +72,7 @@ export const PROCESSOR_KINDS: readonly ProcessorKind[] =
 
 export interface InputBinding {
     /**
-     * Stable identity within its action. The editor's row key, the rebind target, and what distinguishes
+     * Stable identity within its action. Studio's row key, the rebind target, and what distinguishes
      * two bindings that happen to read the same source. Minted deterministically when absent, so loading
      * an older project twice does not produce two different sets of ids.
      */
@@ -231,7 +231,7 @@ const STICK_DEADZONE: Processor = { kind: 'radialDeadzone', min: 0.15, max: 0.95
 
 /**
  * The map a project starts with, and what a build with no authored bindings runs on. Chosen so that the
- * example scripts, the editor's Play button and a freshly generated script all do something sensible on
+ * example scripts, Studio's Play button and a freshly generated script all do something sensible on
  * a keyboard, a pad and a phone without anyone opening the Input panel first.
  *
  * `Look` is the one worth reading closely: its pointer bindings are gated on `pointerLock` OR the left
@@ -532,7 +532,7 @@ function normalizeModifiers(raw: unknown): ModifierSource[] {
 /**
  * Read one binding. `fallbackId` is minted from the action name and the binding's INDEX, so a project
  * saved by an older build that never wrote ids gets the same ids on every load — an id that churned
- * would make the editor's selection jump and every diff of a saved project noisy.
+ * would make Studio's selection jump and every diff of a saved project noisy.
  */
 export function normalizeBinding(raw: unknown, fallbackId: string): InputBinding | null {
     if (!raw || typeof raw !== 'object') return null;
@@ -554,7 +554,7 @@ export function normalizeBinding(raw: unknown, fallbackId: string): InputBinding
  * Read one action. Dropped entirely — not defaulted — when it has no name or an unknown kind: an action
  * whose kind we cannot read would compose its bindings by a rule the author did not choose.
  *
- * Binding ids are made unique within the action: two rows sharing an id would make the editor edit both
+ * Binding ids are made unique within the action: two rows sharing an id would make Studio edit both
  * at once, and it is the kind of thing a hand-edited project file does.
  */
 export function normalizeAction(raw: unknown): InputAction | null {
@@ -680,7 +680,7 @@ export function parseInputMap(raw: unknown): InputMap {
     return { version: 1, maps, virtualControls, touch: normalizeTouchConfig(r.touch) };
 }
 
-/** A deep copy. The map is handed to the editor as mutable state, so nothing may alias the defaults. */
+/** A deep copy. The map is handed to Studio as mutable state, so nothing may alias the defaults. */
 export function cloneInputMap(map: InputMap): InputMap {
     return JSON.parse(JSON.stringify(map)) as InputMap;
 }

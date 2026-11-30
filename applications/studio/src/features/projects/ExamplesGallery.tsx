@@ -89,7 +89,7 @@ export default function ExamplesGallery({ examples, className = '' }: {
       // screen is the next project's now.
       leaving = true
     } catch (e: any) {
-      Logger.error(`Could not open the example "${entry.name}": ${e?.message ?? e}`, 'Editor')
+      Logger.error(`Could not open the example "${entry.name}": ${e?.message ?? e}`, 'Studio')
       setBusySlug(null)
     } finally {
       if (!leaving) load.finish()

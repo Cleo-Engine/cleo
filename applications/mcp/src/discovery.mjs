@@ -1,19 +1,19 @@
 // @ts-check
-// The discovery file: how a Cleo editor finds this server. The editor cannot read the filesystem, so the
-// editor's dev server (applications/app-kit/vite.preset.ts, agentBridgeDiscoveryPlugin) serves this file's
+// The discovery file: how a Cleo Studio finds this server. Studio cannot read the filesystem, so
+// Studio's dev server (applications/app-kit/vite.preset.ts, agentBridgeDiscoveryPlugin) serves this file's
 // contents back to its own origin at /__cleo/agent-bridge. Same path rule on both sides, so keep them in step.
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-/** Where the editor bridge listens unless CLEO_MCP_PORT says otherwise; any free port is taken if busy. */
+/** Where the Studio bridge listens unless CLEO_MCP_PORT says otherwise; any free port is taken if busy. */
 export const DEFAULT_PORT = 47615;
 
 /**
- * The Cleo Companion's host (applications/companion): a port of its own, and nothing else -- a web editor, which
+ * The Cleo Companion's host (applications/companion): a port of its own, and nothing else -- a web Studio, which
  * cannot read a discovery file, looks for it there. Its own discovery file too, so a dev checkout's host (47615,
- * ~/.cleo/agent-bridge.json) and the companion never meet. Keep in step with the editor
+ * ~/.cleo/agent-bridge.json) and the companion never meet. Keep in step with Studio
  * (features/agentBridge/companion.ts) and the desktop shell (app-kit/desktop/agentCompanion.js).
  */
 export const COMPANION_PORT = 47616;
@@ -29,7 +29,7 @@ export function companionDiscoveryFilePath() {
 }
 
 /**
- * Write `{port, token, pid, ...}` atomically (temp file + rename), so the editor never reads half a file.
+ * Write `{port, token, pid, ...}` atomically (temp file + rename), so Studio never reads half a file.
  * @param {string} file
  * @param {Record<string, unknown>} info
  */

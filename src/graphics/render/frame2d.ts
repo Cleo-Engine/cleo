@@ -31,7 +31,7 @@ const PIXEL_MARGIN = 2;
 
 /**
  * The scene half of the flat 2D frame (`Renderer._renderFrame2D`): the background, the one sorted 2D pass
- * (tilemap layers, sprites and particles, render/sprites2d.ts), and the editor's chrome and selection mask.
+ * (tilemap layers, sprites and particles, render/sprites2d.ts), and Studio's chrome and selection mask.
  * Nothing 3D runs: no shadows, G-buffer, deferred lighting, sky, temporal resolve or exposure meter. A 2D
  * scene's 3D models are not drawn here at all -- a scene that mixes them in asks for the full pipeline
  * (`RenderSettings.pipeline2D: 'full'`).
@@ -39,7 +39,7 @@ const PIXEL_MARGIN = 2;
  * PIXEL-PERFECT (a Camera2DNode with `pixelPerfect`): the 2D pass draws into a target at the camera's art
  * resolution through a copy of the camera snapped to the art-pixel grid, and `pixelUpscale` scales that up
  * into the scene buffer unfiltered, shifted by the sub-pixel part of the camera's position. Everything
- * after -- the post chain, the editor's chrome -- runs at full resolution through the real camera.
+ * after -- the post chain, Studio's chrome -- runs at full resolution through the real camera.
  */
 export class Frame2DPasses {
     private readonly _shaderManager = ShaderManager.Instance;

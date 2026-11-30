@@ -29,7 +29,7 @@ export const META_EXT = '.meta'
 export const SCRIPT_FILE_EXT = '.ts'
 export const BAKE_EXT = '.bake'
 
-/** Top-level folders the editor owns and watches. Everything else at the root is tooling or the user's. */
+/** Top-level folders Studio owns and watches. Everything else at the root is tooling or the user's. */
 export const WATCHED_DIRS = [ASSETS_DIR, 'ProjectSettings', DERIVED_DIR, BLOBS_DIR, BAKED_DIR] as const
 
 /** The image extensions a file dropped into Assets/ is read as. Matches the explorer's upload router. */
@@ -172,7 +172,7 @@ export function derivedRel(kind: AssetKind, id: string, ext: string): string {
   return `${DERIVED_DIR}/${encodeSegment(id + (kind === 'texture' ? KIND_EXT.texture : ext))}`
 }
 
-/** What a project-relative path is to the editor. */
+/** What a project-relative path is to Studio. */
 export type RelRole =
   | 'project' | 'settings' | 'input'
   | 'asset' | 'derived' | 'meta' | 'blob' | 'bake'

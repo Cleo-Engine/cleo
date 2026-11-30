@@ -4,13 +4,13 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
-// The editor's command line, for tools outside it: a named pipe (Windows) or a unix socket the `cleo` CLI in
+// Studio's command line, for tools outside it: a named pipe (Windows) or a unix socket the `cleo` CLI in
 // every project folder connects to (`npm run play`, `npm run debug`). One per main process.
 //
 // The protocol is line-delimited JSON. A request is `{ id, token, cmd, ...args }`; the reply `{ id, ok, ... }`.
-// The token is written, with the pipe's name, into `.cleo/local/editor.json` of each project this editor
-// opens (gitignored, machine-local): only something that can read the project folder can drive the editor.
-// Commands are relayed to the editor window, which owns the project; until it says it is ready they wait.
+// The token is written, with the pipe's name, into `.cleo/local/editor.json` of each project this Studio
+// opens (gitignored, machine-local): only something that can read the project folder can drive Studio.
+// Commands are relayed to the Studio window, which owns the project; until it says it is ready they wait.
 //
 //   ping                 -> { ok, root }                  the open project folder, if any
 //   play { root, debug } -> { ok, port? }                 open the project if needed, then Play in window
@@ -19,7 +19,7 @@ const crypto = require('crypto');
 let token = null;
 let pipeName = null;
 let server = null;
-let target = null;          // { webContents } of the editor window
+let target = null;          // { webContents } of the Studio window
 let ready = false;
 const queue = [];           // commands waiting for the renderer
 const pending = new Map();  // id -> socket reply function
@@ -56,7 +56,7 @@ function start(userData) {
     });
     socket.on('error', () => {});
   });
-  server.on('error', () => { /* another instance holds it: the single-instance lock makes that one the editor */ });
+  server.on('error', () => { /* another instance holds it: the single-instance lock makes that one Studio */ });
   server.listen(pipeName);
   return pipeName;
 }
@@ -74,7 +74,7 @@ function handleLine(line, reply) {
   else queue.push(command);
 }
 
-/** The editor window the commands go to. Commands wait until its renderer reports ready. */
+/** The Studio window the commands go to. Commands wait until its renderer reports ready. */
 function attach(webContents) {
   target = webContents;
   ready = false;
@@ -100,7 +100,7 @@ function registerIpc({ ipcMain, allow }) {
   });
 }
 
-/** What a project folder's `.cleo/local/editor.json` says about this editor. */
+/** What a project folder's `.cleo/local/editor.json` says about this Studio. */
 function editorRecord(app) {
   // The exact command that starts THIS build again: the packaged exe, or electron + the shell in a checkout.
   const args = process.argv.slice(1).filter(a => !a.startsWith('--cleo-') && !a.startsWith('--remote-debugging') && !a.startsWith('--inspect'));

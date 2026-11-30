@@ -5,10 +5,10 @@ all real; the characters are not final art. The enemies are the engine's mannequ
 in tinted materials, the player a scanned knight, and the combat clips are Mixamo motions plus a few
 procedural stubs. The level is real content — a medieval dungeon structure, chunked, with box colliders,
 torches and fire pits, cages, bookcases and racked weapons. This document covers how the game works and how
-to replace each placeholder with final art from inside the editor, without touching a script.
+to replace each placeholder with final art from inside Studio, without touching a script.
 
 The souls content (characters, weapons, enemies, bonfire, UI) and the level around it are edited in the desktop
-editor, as the project folder `examples/dungeon` ([examples/README.md](../../README.md)). The game used to be played on
+Studio, as the project folder `examples/dungeon` ([examples/README.md](../../README.md)). The game used to be played on
 the outdoor valley too, with the dungeon under its skull cave; the valley now ships as its own example, as
 scenery. Before that the souls content shipped as a walled blockout level called *Hollow Keep*.
 
@@ -405,7 +405,7 @@ replaced.
 
 Their `hit` / `hitEnd` / `combo` / `recover` markers are measured from the right hand's speed: each
 swing's fastest moment gets a short window around it. A time the measurement got wrong is moved by hand, on
-the clip in the editor.
+the clip in Studio.
 
 The downloads are slow next to a souls swing, so the moves play them faster with `playSpeed` 1.15–1.6.
 The moves' fallback timings, their `lungeStart` and their tracking follow the markers.
@@ -909,19 +909,19 @@ Retreat, and plays reactions. Editing a brain asset updates every enemy of that 
 
 ## 13. Editing the example, tests, limitations
 
-The example is the project folder `examples/dungeon/`, edited in the desktop editor (**Project ▸ Open Folder…**):
+The example is the project folder `examples/dungeon/`, edited in desktop Studio (**Project ▸ Open Folder…**):
 what you save is the repository's change ([examples/README.md](../../README.md) covers its data and publishing).
 
 ```
 npm run examples:fetch dungeon        # its binary data, once
 cd examples/dungeon && npm test       # its tests, after an edit
-npm run examples:bundle dungeon       # its gallery bundle (editor:dev and editor:build do this too)
+npm run examples:bundle dungeon       # its gallery bundle (studio:dev and studio:build do this too)
 ```
 
 - Your own art swaps happen in **your installed copy** of the example; change the example itself only to change
   what it ships with.
 - `tests/dungeonSouls.test.ts` checks every name-based join: clips and their events, templates,
-  sounds, widgets, input actions, sockets and child order. Run it after renaming anything in the editor.
+  sounds, widgets, input actions, sockets and child order. Run it after renaming anything in Studio.
 
 **Known limitations:**
 - **Placeholder clips are crude.** They exist for timing and events. The roll is an in-place somersault.

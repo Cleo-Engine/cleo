@@ -37,7 +37,7 @@ const IMPORT_ACCEPT = '.obj,.mtl,.gltf,.glb,.fbx,.bin,.png,.jpg,.jpeg,.bmp,.tga,
 // The bottom bar's single "Assets" tab: one file-manager view over all five asset libraries, with real
 // folders. Folder layout lives in VfsContext, SVAR's store owns what is on screen, useFileManagerBridge
 // stitches them together. The view itself (SVAR in the Cleo skin, search, details, view modes) is the
-// app-kit's AssetExplorer, shared with Cleo Creator; creation, import and the audits are the editor's own
+// app-kit's AssetExplorer, shared with Cleo Creator; creation, import and the audits are Studio's own
 // toolbar items. Creation and import stay in our toolbar: SVAR's performAction is a closed switch.
 
 // The per-kind card badges. Generated from the icon and extension tables rather than written into
@@ -91,7 +91,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   const { dangling } = useAssetGraph()
 
   // Selecting the Logger tab does not unmount this panel, so a full-screen overlay it owns would go on
-  // covering the editor. Closed rather than hidden: the graph is a full-screen investigative view, and
+  // covering Studio. Closed rather than hidden: the graph is a full-screen investigative view, and
   // having one reappear over everything on the way BACK to this tab is worse than reopening it.
   useEffect(() => { if (!active) setGraphOpen(false) }, [active])
 
@@ -137,7 +137,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
         emit: (event: string) => eventEmitter.emit(event as any),
       })
     } catch (err) {
-      Logger.error('Import failed: ' + err, 'Editor')
+      Logger.error('Import failed: ' + err, 'Studio')
     } finally {
       importingRef.current = false
       setImporting(false)
@@ -243,7 +243,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       if (!nodeId || !editorScene) return
       const node = editorScene.getNodeById(nodeId)
       if (!node) return
-      if (node.name === 'root') { Logger.warn('Cannot template the root node', 'Editor'); return }
+      if (node.name === 'root') { Logger.warn('Cannot template the root node', 'Studio'); return }
       const proceed = await confirmDialog({
         title: `Create a template from "${node.name}"?`,
         message: 'Its children, assets and scripts are captured with it, and it becomes reusable across scenes.',
@@ -253,9 +253,9 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       try {
         const template = await buildTemplateFromNode(node, { scripts }, scriptAssets)
         addTemplate(template)
-        Logger.info(`Template "${template.name}" created`, 'Editor')
+        Logger.info(`Template "${template.name}" created`, 'Studio')
       } catch (err) {
-        Logger.error('Failed to create template: ' + err, 'Editor')
+        Logger.error('Failed to create template: ' + err, 'Studio')
       }
     }
 

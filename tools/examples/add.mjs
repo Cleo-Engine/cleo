@@ -1,9 +1,9 @@
-// Make a project folder an example. The project is made in the desktop editor (New Project, its location
+// Make a project folder an example. The project is made in desktop Studio (New Project, its location
 // examples/<slug>); this writes what the repository keeps around it, and locks its data:
 //
 //   example.json          the gallery card: name, description, order, createdAt
 //   package.json, tsconfig.json, vitest.config.mjs, .gitignore, .gitattributes
-//                         the repository's tooling (scaffold.mjs): the editor's own ones are replaced, its
+//                         the repository's tooling (scaffold.mjs): Studio's own ones are replaced, its
 //                         .gitattributes sending the data through Git LFS above all (the examples' is in a release)
 //   README.md             when the folder has none
 //   tests/project.test.ts, tests/boots.test.ts

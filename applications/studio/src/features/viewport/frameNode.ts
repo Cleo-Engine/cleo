@@ -1,7 +1,7 @@
 import type { CameraNode, Node } from 'cleo'
 import { userChildren } from '../agentBridge/nodeRefs'
 
-// Putting a camera on a node: the agent's capture framing (an orbit at a set angle) and the editor's
+// Putting a camera on a node: the agent's capture framing (an orbit at a set angle) and Studio's
 // View ▸ Frame Selected (the camera keeps its direction). An orthographic camera is framed along its own
 // axis either way (frameOrtho).
 
@@ -31,7 +31,7 @@ export function subtreeBounds(node: Node): SubtreeBounds | null {
 const FRAME_MARGIN = 1.15
 
 /**
- * Put the editor camera on an orbit around `node`: `yaw` degrees around it (0 = looking along +Z), `pitch`
+ * Put the Studio camera on an orbit around `node`: `yaw` degrees around it (0 = looking along +Z), `pitch`
  * degrees above the horizon, far enough back to fit its bounds. A camera at yaw θ looks along
  * [sin θ, 0, cos θ] (a node faces +Z), and a positive pitch looks down. An orthographic camera is framed by
  * `frameOrtho` instead, and `yaw`/`pitch` do not apply.

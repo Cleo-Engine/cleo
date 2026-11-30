@@ -5,7 +5,7 @@ import {
 import { launchConfiguration, launchJson, scaffoldFiles, DEFAULT_DEBUG_PORT } from '../src/features/projectFolder/scaffoldText';
 import { parseEditorPrefs, DEFAULT_VSCODE_DEBUG_PORT } from '../src/features/options/editorPrefs';
 
-// Debugging from VS Code: what the editor keeps of the desktop app's debug port (vscodeAttach.ts), and the
+// Debugging from VS Code: what Studio keeps of the desktop app's debug port (vscodeAttach.ts), and the
 // launch configuration the script workspace gets (scaffold.ts). The port itself is tests/desktopDebugPort.test.ts.
 
 const S = 'aaaabbbbccccdddd';

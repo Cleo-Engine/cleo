@@ -14,7 +14,7 @@
 // New nodes' ids are derived from the old node's, so a project converts to the same ids on every load until
 // it is saved.
 //
-// A pure JSON transform, so parseNodeJson (and the editor, on load) can call it with no import cycle.
+// A pure JSON transform, so parseNodeJson (and Studio, on load) can call it with no import cycle.
 
 const IDENTITY = { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
 
@@ -131,7 +131,7 @@ export function migrateLegacyPhysicsJson(json: any): any {
     };
 }
 
-/** {@link migrateLegacyPhysicsJson} over a whole subtree (the editor converts saved scenes and templates). */
+/** {@link migrateLegacyPhysicsJson} over a whole subtree (Studio converts saved scenes and templates). */
 export function migrateLegacyPhysicsTree(json: any): any {
     if (!json || typeof json !== 'object') return json;
     const out = migrateLegacyPhysicsJson(json);

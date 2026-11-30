@@ -147,7 +147,7 @@ describe('normalizeAction', () => {
         expect(action.bindings.map(b => b.id)).toEqual(['a', 'c']);
     });
 
-    it('makes duplicate binding ids unique, so an editor row cannot edit two at once', () => {
+    it('makes duplicate binding ids unique, so a Studio row cannot edit two at once', () => {
         const action = normalizeAction({
             name: 'Fire', kind: 'button',
             bindings: [
@@ -160,7 +160,7 @@ describe('normalizeAction', () => {
 
     it('mints the same ids on every load of an id-less record', () => {
         const raw = { name: 'Fire', kind: 'button', bindings: [{ source: { device: 'key', code: 'KeyF' } }] };
-        // Ids that churned would make the editor selection jump and every saved diff noisy.
+        // Ids that churned would make the Studio selection jump and every saved diff noisy.
         expect(normalizeAction(raw)!.bindings[0].id).toBe(normalizeAction(raw)!.bindings[0].id);
         expect(normalizeAction(raw)!.bindings[0].id).toBe('Fire:0');
     });

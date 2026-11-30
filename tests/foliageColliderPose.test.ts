@@ -4,8 +4,8 @@ import { foliageColliderPose, buildFoliageColliderBody } from '../src/terrain/fo
 import { PhysicsSystem } from '../src/physics/physicsSystem';
 import { TEST_PHYSICS } from './helpers/testPhysics';
 
-// A foliage collider's shape is computed ONCE (foliageColliderPose) and used by the physics body, the
-// editor's collider preview and its viewport overlay, so what you see is what you bump into.
+// A foliage collider's shape is computed ONCE (foliageColliderPose) and used by the physics body,
+// Studio's collider preview and its viewport overlay, so what you see is what you bump into.
 
 const extent = (body: ReturnType<typeof buildFoliageColliderBody>) => {
     const p = new PhysicsSystem({ backend: TEST_PHYSICS });

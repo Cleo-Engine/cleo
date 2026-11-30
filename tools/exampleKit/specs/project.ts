@@ -1,13 +1,13 @@
 // What every example project is held to, run by each example's tests/project.test.ts on its own folder. An example
-// is edited in the desktop editor, so these are what the editor's own writes keep true, not rules about content:
+// is edited in desktop Studio, so these are what Studio's own writes keep true, not rules about content:
 //
 //   - every text file is LF;
 //   - its data lock covers its text, no data is in git and no text is ignored (tools/examples/data.mjs; the lock
 //     itself is brought up to the folder before the tests run, lockSetup.ts);
 //   - each script's stored fields are what its source declares (a .ts edited outside Cleo: npm run examples:sync);
-//   - nothing in it is what the editor rewrites when it opens a project (editorNormalize.mjs), so opening it in Cleo
+//   - nothing in it is what Studio rewrites when it opens a project (editorNormalize.mjs), so opening it in Cleo
 //     leaves a checkout clean;
-//   - the folder is a fixed point of the editor's folder codec: read and written again it is the same bytes, so a
+//   - the folder is a fixed point of Studio's folder codec: read and written again it is the same bytes, so a
 //     codec change that would rewrite the examples fails here first.
 
 import { describe, it, expect } from 'vitest'
@@ -52,12 +52,12 @@ export function projectSpecs(options: ProjectSpecOptions = {}): void {
         }
       })
 
-      it('holds nothing the editor would write back on opening it', async () => {
+      it('holds nothing Studio would write back on opening it', async () => {
         const { bundle } = await readThisExample(dir)
         expect(normalizeForEditor(structuredClone(bundle))).toEqual([])
       })
 
-      it("reads and writes back through the editor's folder codec byte for byte", async () => {
+      it("reads and writes back through Studio's folder codec byte for byte", async () => {
         const { bundleToFolder, folderToBundle, parseProjectFile, blobRel } = folderModules()
         const snapshot = readSnapshot(dir)
         const read = await folderToBundle({ files: snapshot.files, dirs: snapshot.dirs, blobs: snapshot.blobs })
@@ -69,7 +69,7 @@ export function projectSpecs(options: ProjectSpecOptions = {}): void {
         const bytes = (v: string | Uint8Array) => typeof v === 'string' ? Buffer.from(v) : Buffer.from(v)
         expect([...again.files.keys()].sort()).toEqual([...snapshot.files.keys()].sort())
         for (const [rel, content] of snapshot.files) expect(bytes(again.files.get(rel)!).equals(bytes(content)), rel).toBe(true)
-        // Every blob a file references is one the folder holds (an orphan the editor let go of is not an error).
+        // Every blob a file references is one the folder holds (an orphan Studio let go of is not an error).
         for (const hash of again.blobs.keys()) expect(snapshot.blobs.has(hash), blobRel(hash)).toBe(true)
       }, 300_000) // every file and blob read, then written again, in this process: minutes for a big example under load
     })

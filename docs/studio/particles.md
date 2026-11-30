@@ -5,7 +5,7 @@ Particle effects are split the way audio is: a **particle system** asset (`.vfx`
 
 Everything runs on the GPU. On WebGPU each simulation step is a compute dispatch; on WebGL2 it is a
 fullscreen draw that ping-pongs between two sets of float textures. Both run the same shader code, so an
-effect behaves the same on either backend. Nothing is read back to the CPU, which is why the editor
+effect behaves the same on either backend. Nothing is read back to the CPU, which is why Studio
 shows pool sizes rather than a live particle count.
 
 ## Creating an effect
@@ -212,7 +212,7 @@ the copy a library asset, links it and opens it. Emitters are edited only on an 
 system from the Assets panel onto the slot to link it.
 
 Effects simulate while you author a scene. **Preview particles** in the viewport's eye menu switches
-that off; play mode always simulates. **Editor icons** in the same menu shows or hides their
+that off; play mode always simulates. **Studio icons** in the same menu shows or hides their
 billboards, with every other editor icon.
 
 Scripts drive the same calls:

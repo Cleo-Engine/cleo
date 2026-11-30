@@ -42,11 +42,11 @@ export interface SequencePlayerHost {
     readonly renderer?: any | null;
     readonly game?: any | null;
     /**
-     * Whether the camera cut takes the scene's camera (pins it and switches it on). False while the editor
-     * previews: the viewport keeps the editor's camera, and the shot is only reported in `shotCamera`.
+     * Whether the camera cut takes the scene's camera (pins it and switches it on). False while Studio
+     * previews: the viewport keeps Studio's camera, and the shot is only reported in `shotCamera`.
      */
     readonly applyCuts?: boolean;
-    /** True while the editor previews: spawn tracks spawn nothing (the scene being edited is not the game's). */
+    /** True while Studio previews: spawn tracks spawn nothing (the scene being edited is not the game's). */
     readonly authoring?: boolean;
     /** Sequence seconds per real second right now, which audio tracks play at. Default 1. */
     readonly playbackRate?: number;
@@ -557,7 +557,7 @@ export class SequencePlayer {
         const shot = sections.reduce((a, b) => (b.start >= a.start ? b : a));
         const camera = this._host.resolveSlot(shot.slot);
         this._shotCamera = camera ?? null;
-        // Reporting only (an editor preview): the scene's camera, its pin and every `active` flag stay as they are.
+        // Reporting only (a Studio preview): the scene's camera, its pin and every `active` flag stay as they are.
         if (this._host.applyCuts === false) return;
         if (!camera || state.cutCamera === camera) return;
 

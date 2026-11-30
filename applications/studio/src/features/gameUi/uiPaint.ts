@@ -13,7 +13,7 @@ import { cssColor } from './uiSync';
  * them out, from the same solved layout — the root's origin and scale, each box's local rect, pivot, rotation
  * and scale, siblings in z order, padding, borders and corner radii, clipping, group opacity, tints, images
  * by their fit, and text with its font, weight, alignment, line height, letter spacing and wrapping — at the
- * movie's own resolution rather than the editor viewport's.
+ * movie's own resolution rather than the Studio viewport's.
  *
  * Mirrors syncLayout/syncContent: a change to how the DOM draws a node belongs in both. A world-space root
  * placed through a perspective plane matrix is the one thing a 2D canvas cannot draw (it is affine only);

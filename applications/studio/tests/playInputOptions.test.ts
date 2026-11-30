@@ -5,7 +5,7 @@ import { DEFAULT_EDITOR_PREFS, parseEditorPrefs } from '../src/features/options/
 
 // Play and the browser's keys. A game that walks on Ctrl and W closed the tab: Chrome keeps Ctrl+W, Ctrl+T and Ctrl+N
 // from a page outside fullscreen. So Play offers fullscreen (where the input system takes every key with the
-// Keyboard Lock), asks before a tab closes while a game plays, and lets the mouse go on a key of the editor's
+// Keyboard Lock), asks before a tab closes while a game plays, and lets the mouse go on a key of Studio's
 // choosing, Esc unless changed. Source-text checks where the code is React with the engine behind it.
 
 const SRC = join(__dirname, '..', 'src')
@@ -66,7 +66,7 @@ describe('Play and the browser’s keys', () => {
     expect(button).toContain('<svg')
   })
 
-  it('picks the key in Options ▸ Editor ▸ Viewport ▸ Play', () => {
+  it('picks the key in Options ▸ Studio ▸ Viewport ▸ Play', () => {
     const options = read('features', 'options', 'EditorOptionsPanel.tsx')
     expect(options).toContain("<Section title='Play'>")
     expect(options).toContain('<ReleaseMouseKeyField />')

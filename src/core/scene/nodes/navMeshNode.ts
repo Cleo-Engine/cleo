@@ -47,7 +47,7 @@ export type NavSpace = '3D' | '2D';
  * What the transform does NOT do is move the data. The contours are still stored in WORLD space, so
  * nudging the node in the inspector cannot invalidate a path that already exists; it makes the stored
  * bake STALE, which is a different and much more recoverable problem. `bakedVolume` records the box
- * the data was baked from precisely so the editor can say so out loud instead of leaving an author to
+ * the data was baked from precisely so Studio can say so out loud instead of leaving an author to
  * wonder why a room they just enclosed has no navmesh in it.
  *
  * `size` of `[0, 0, 0]` means unbounded — the whole scene, which is what every navmesh authored
@@ -229,7 +229,7 @@ export class NavMeshNode extends Node {
     }
 
     /**
-     * What a click in the viewport picks: a small box at the node, where the editor draws its icon. The
+     * What a click in the viewport picks: a small box at the node, where Studio draws its icon. The
      * bake volume spans the level, so ray-picking it (as `Raycaster` does other nodes' bounds) selected
      * the navmesh on every click aimed at the landscape. `Raycaster` asks for this hook by name.
      */
@@ -238,7 +238,7 @@ export class NavMeshNode extends Node {
         const h = NavMeshNode.PICK_HALF_EXTENT;
         return { min: vec3.fromValues(p[0] - h, p[1] - h, p[2] - h), max: vec3.fromValues(p[0] + h, p[1] + h, p[2] + h) };
     }
-    /** Half the pick box's edge, in world units: about the size of the editor icon. */
+    /** Half the pick box's edge, in world units: about the size of the Studio icon. */
     public static readonly PICK_HALF_EXTENT = 0.4;
 
     /**

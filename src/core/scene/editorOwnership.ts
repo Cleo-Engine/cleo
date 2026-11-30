@@ -1,5 +1,5 @@
 /**
- * The name markers that make a node EDITOR-OWNED: something the editor put into a scene for its own
+ * The name markers that make a node EDITOR-OWNED: something Studio put into a scene for its own
  * purposes — the free-fly camera, a gizmo handle, a helper icon, a collider wireframe, a brush cursor,
  * a preview light — as opposed to content the user authored.
  *

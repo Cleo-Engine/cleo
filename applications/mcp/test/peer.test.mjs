@@ -47,12 +47,12 @@ test('a peer with no editor behind the host gets the how-to-connect message', as
     const bridge = await host();
     try {
         const peer = new PeerBridge({ resolveHost: async () => ({ port: bridge.port, token: TOKEN }) });
-        await assert.rejects(peer.call('status', {}, { waitForEditorMs: 50 }), /No Cleo editor is connected/);
+        await assert.rejects(peer.call('status', {}, { waitForEditorMs: 50 }), /No Cleo Studio is connected/);
         await peer.close();
     } finally { await bridge.close(); }
 });
 
-test('a cancelled call reaches the editor as a cancel frame, through the host', async () => {
+test('a cancelled call reaches Studio as a cancel frame, through the host', async () => {
     const bridge = await host();
     try {
         const cancels = [];
@@ -64,7 +64,7 @@ test('a cancelled call reaches the editor as a cancel frame, through the host', 
         setTimeout(() => ac.abort(), 100);
         await assert.rejects(call, /cancelled/);
         for (let i = 0; i < 50 && !cancels.length; i++) await new Promise(r => setTimeout(r, 20));
-        assert.equal(cancels.length, 1, 'the editor was told to stop the call');
+        assert.equal(cancels.length, 1, 'Studio was told to stop the call');
         await peer.close();
     } finally { await bridge.close(); }
 });

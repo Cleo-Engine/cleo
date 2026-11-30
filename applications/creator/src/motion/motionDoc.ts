@@ -249,7 +249,7 @@ export function normaliseMotion(raw: Partial<MotionDoc> | null | undefined): Mot
       const picked = blend ? { blend, ...(typeof k.presetId === 'string' ? { presetId: k.presetId } : {}) }
         : presetBlend(typeof legacy === 'string' ? legacy : undefined);
       // Overrides of parts that still exist. A stored `event` is dropped: clip events are set on the clip,
-      // in the editor, not here.
+      // in Studio, not here.
       const over: Record<string, PartBlend> = {};
       for (const [id, pb] of Object.entries(k.parts ?? {})) {
         const n = partIds.has(id) ? normalisePartBlend(pb) : undefined;

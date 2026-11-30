@@ -1,7 +1,7 @@
 // The engine's property types: what a value IS, so every editor of it is the same one.
 //
 // One table for the whole engine. A script field declares its type the TypeScript way (`tint: Color`,
-// `skin: Material`, `door: LightNode`) and the editor's reflection reads it from the source with
+// `skin: Material`, `door: LightNode`) and Studio's reflection reads it from the source with
 // {@link typeFromAnnotation}. An engine node declares its properties with runtime TOKENS of the same names
 // (`{ key: 'albedo', type: Color }`, see declare.ts) and {@link typeOfToken} reads those. Both arrive at one
 // {@link PropertyType}, which decides how the value is stored, what it holds while the game runs, and the

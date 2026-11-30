@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { cn } from './cn';
 import { MenuPanel, useMenuState, type MenuEntry } from './MenuList';
 
-// A desktop-style menu bar: File, Edit, View... titles that drop a menu each. The editor and Cleo Creator
+// A desktop-style menu bar: File, Edit, View... titles that drop a menu each. Studio and Cleo Creator
 // both draw theirs with it, so the two read the same. Click a title to open its menu; while one is open,
 // pointing at another title switches to it, as a desktop menu bar does. Escape, a click outside or
 // choosing an item closes it; the arrow keys walk the titles and the items, Enter or Space chooses.

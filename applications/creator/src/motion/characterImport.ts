@@ -2,7 +2,7 @@
 //
 // The file is read for its skeleton and clips only (no GPU work: the Motion Creator draws it when it opens
 // the character), the originals are kept as the asset's private files, and the first revision already
-// carries the files the editor imports -- every clip the file had, and an empty pose library.
+// carries the files Studio imports -- every clip the file had, and an empty pose library.
 
 import { hashChunks, newCreatorAssetId, putCreatorAsset, type CreatorFile } from '@cleo/app-kit/creatorLibrary';
 import { isModelFile, parseRiggedDescriptors, riggedSkeleton } from '../core/riggedImport';

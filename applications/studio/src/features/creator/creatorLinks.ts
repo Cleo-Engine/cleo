@@ -1,4 +1,4 @@
-// What a project holds of the Creator library: one link per Creator asset, naming the editor assets the
+// What a project holds of the Creator library: one link per Creator asset, naming Studio assets the
 // sync made from it and the revision they were made from. Pure, so the planning is tested on its own.
 //
 // Editor ids are DERIVED from the Creator id rather than minted, so syncing the same asset twice -- after
@@ -112,7 +112,7 @@ type StoredClipEvents ={ name: string; events?: { time: number; name: string }[]
 /**
  * Carry the events and foot-lock windows the project gave a Creator clip onto its next bake.
  *
- * Cleo Creator authors neither -- they are placed in the editor, on the clip -- so a re-sync must not replace
+ * Cleo Creator authors neither -- they are placed in Studio, on the clip -- so a re-sync must not replace
  * them. Each incoming clip keeps those of the existing clip of the same name; when both sides hold a single clip
  * (a Motion asset, whose clip is named after the asset) it keeps that clip's, so renaming the asset in the Creator
  * does not lose them. An existing clip with no `events` field at all takes the incoming ones (a Character's clips

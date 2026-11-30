@@ -1,5 +1,5 @@
-// Name paths: how a save finds a node again when its id has changed (an editor template resync re-mints the
-// ids of a placed copy; a game patch may too). The rules are the editor's template overrides'
+// Name paths: how a save finds a node again when its id has changed (a Studio template resync re-mints the
+// ids of a placed copy; a game patch may too). The rules are Studio's template overrides'
 // (applications/studio/src/utils/templateOverrides.ts): child names joined by '/', '' for the root, and a
 // `#k` suffix on the k-th later sibling of the same name, so two "Torch" children stay apart.
 

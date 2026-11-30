@@ -4,7 +4,7 @@
 
 An agent is a [Character](characters-and-controllers.md) controlled by a `ControllerNode` whose
 source is AI. The controller senses the world, decides on a goal, and turns that goal into steering.
-You author the decision-making in the editor ([AI brains](../studio/ai-brains.md)) and reach into it
+You author the decision-making in Studio ([AI brains](../studio/ai-brains.md)) and reach into it
 from script when you need something the authored model cannot express.
 
 ## The frame, for an agent
@@ -356,7 +356,7 @@ fuzzyValue(name: string): number      // 0 when there is no model or no such out
 
 Inputs are resolved **by name**, in this order: a behaviour sense → a numeric or boolean property on
 the character (the motion built-ins) → a numeric or boolean blackboard entry. An unmatched name is never
-fed, and its rules see the bottom of the range — which is why the editor flags variables that match
+fed, and its rules see the bottom of the range — which is why Studio flags variables that match
 no known input.
 
 ```ts

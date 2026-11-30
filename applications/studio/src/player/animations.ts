@@ -28,7 +28,7 @@ export type PublishedAnimations = {
    * Manual bone re-points, resolved at pack time: model asset id -> animation asset id -> the corrections
    * to apply after the automatic match.
    *
-   * The editor stores these on the target RIG keyed by source rig (see `RigAsset.retargets`); publish
+   * Studio stores these on the target RIG keyed by source rig (see `RigAsset.retargets`); publish
    * flattens that to the pair the player can actually index, the same way it flattens a rig's skeleton into
    * each animation's `sourceSkin`. Optional and additive — an older player simply retargets automatically,
    * which is what it did before corrections could be saved at all.
@@ -102,8 +102,8 @@ function resolveFor(
       // One mapping per asset — every clip in it shares the source skeleton.
       let mapping = buildBoneMapping(edited, sourceSkin, targetSkin);
       // ...then the corrections the author made in the rig editor. Without this a published game
-      // animates with the automatic match the user explicitly fixed — visibly different from the
-      // editor, with nothing logged.
+      // animates with the automatic match the user explicitly fixed — visibly different from
+      // Studio, with nothing logged.
       for (const o of data.retargets?.[modelId]?.[id] ?? []) {
         const sn = nodeNamed(sourceSkin, o.sourceName);
         if (sn === undefined) continue;

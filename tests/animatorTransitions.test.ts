@@ -583,7 +583,7 @@ describe('animation event markers', () => {
     });
 
     it('fires once when the clip carries the same event as the machine (markers moved onto their clips)', () => {
-        // The editor moves a machine's markers onto the clip when it opens the animator; until the animator
+        // Studio moves a machine's markers onto the clip when it opens the animator; until the animator
         // is saved — and in any game published before — both copies exist. The clip's wins.
         const model = { skin: SKIN, animations: [{ ...clip('idle'), events: [{ time: 0.5, name: 'hit' }] }, clip('run')] } as unknown as AnimatedModel;
         const a = new Animator(model);

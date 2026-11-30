@@ -7,7 +7,7 @@ import { Button, NumberInput, Select, Slider, TextInput, hintClass, labelClass }
  * Placement for the on-screen stick and buttons: drag them around a preview of the viewport.
  *
  * The preview is drawn with the ENGINE's own `virtualLayoutRect`, not with a second implementation
- * here. That is the whole point of that function being pure and shared — if the editor computed a
+ * here. That is the whole point of that function being pure and shared — if Studio computed a
  * circle's position and the runtime computed it again, a stick would be drawn where it cannot be
  * pressed, and only on some aspect ratios.
  *

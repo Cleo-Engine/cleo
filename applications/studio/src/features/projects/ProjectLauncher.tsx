@@ -14,7 +14,7 @@ export default function ProjectLauncher({ projects, message }: { projects: Proje
   const openable = list.filter(p => !foldersOnly() || p.folder)
 
   return (
-    <LauncherPage title='CLEO ENGINE' subtitle='Editor' version={VERSION_LABEL} className='h-screen w-screen'
+    <LauncherPage title='CLEO ENGINE' subtitle='Studio' version={VERSION_LABEL} className='h-screen w-screen'
       frameClassName='h-[380px]'
       prompt={message ?? (openable.length
         ? 'Open a project to continue.'

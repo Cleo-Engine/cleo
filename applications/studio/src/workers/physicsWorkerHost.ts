@@ -2,7 +2,7 @@ import { PhysicsSystem } from 'cleo'
 
 /**
  * A new physics worker. Throws where workers are unavailable, which the engine reads as "keep the step on
- * the main thread". Shared by the editor and its Play-in-window page (src/player/session.tsx).
+ * the main thread". Shared by Studio and its Play-in-window page (src/player/session.tsx).
  */
 export function createPhysicsWorker(): Worker {
   if (typeof Worker === 'undefined') throw new Error('Web Workers are not available here')

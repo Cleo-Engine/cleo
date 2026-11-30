@@ -170,12 +170,12 @@ describe('the desktop game folder', () => {
     expect(templates.GAME_PRELOAD_JS).toBe(readFileSync(join(DESKTOP, 'gamePreload.js'), 'utf-8'));
   });
 
-  it('is written by Publish with gameProtocol.js, game.bin unpacked beside app.asar, and ships in the editor', () => {
+  it('is written by Publish with gameProtocol.js, game.bin unpacked beside app.asar, and ships in Studio', () => {
     const main = readFileSync(join(DESKTOP, 'main.js'), 'utf-8');
     expect(main).toContain('writeDesktopShell(stage');
     expect(main).toMatch(/asarUnpack:\s*\['game\.bin'\]/);
     const pkg = JSON.parse(readFileSync(join(DESKTOP, 'package.json'), 'utf-8'));
-    // gameTemplates.js reads all three when it loads, so a packaged editor without one cannot publish at all.
+    // gameTemplates.js reads all three when it loads, so a packaged Studio without one cannot publish at all.
     for (const file of ['gameProtocol.js', 'gameSaves.js', 'gamePreload.js']) expect(pkg.build.files).toContain(file);
   });
 

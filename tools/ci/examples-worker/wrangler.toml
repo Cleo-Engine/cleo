@@ -1,7 +1,7 @@
-# The examples Worker (worker.mjs): the web editor's gallery downloads the `examples` release through it, and the
-# editor finds the Cleo Companion's installers on the `companion` release through its /companion/.
+# The examples Worker (worker.mjs): web Studio's gallery downloads the `examples` release through it, and
+# Studio finds the Cleo Companion's installers on the `companion` release through its /companion/.
 # Deployed by release.yml's `worker` job (cloudflare/wrangler-action), or by hand: `npx wrangler deploy` here.
-# Its URL, with a trailing slash, is the repository variable CLEO_EXAMPLES_URL that the web editor is built with.
+# Its URL, with a trailing slash, is the repository variable CLEO_EXAMPLES_URL that web Studio is built with.
 #
 # On the free plan: 100k requests a day, and no limit on a response's size (the body is streamed through).
 # If cleoengine.com's DNS is on Cloudflare, it can serve examples.cleoengine.com instead of its workers.dev URL:

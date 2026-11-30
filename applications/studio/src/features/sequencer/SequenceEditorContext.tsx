@@ -17,7 +17,7 @@ import { conflictingTrack, keyProperties, type KeyChange } from './autoKey'
 
 // Sequencer mode: a `.sequence` asset edited in its own tab, over the OPEN scene.
 //
-// The tab owns no scene. While it is active the editor shows the scene the scene tab has open, and an
+// The tab owns no scene. While it is active Studio shows the scene the scene tab has open, and an
 // editor-owned Sequence node (the preview HOST, never saved) plays this tab's working copy against it, borrowing
 // the slot bindings of the Sequence node the tab was opened from. The Sequencer panel edits the working copy;
 // the Keys card reads it; and AUTO-KEY turns every property change the user makes to a node — in the inspector,
@@ -445,7 +445,7 @@ export function SequenceEditorProvider({ children }: { children: React.ReactNode
           markTabDirty(SCENE_TAB_ID, 'sequence-unkeyed')
           if (node && !warnedRef.current.has(node.id)) {
             warnedRef.current.add(node.id)
-            Logger.warn(`"${node.name}" changed in a way Sequencer mode can't key: the scene itself changed (it is marked unsaved).`, 'Editor')
+            Logger.warn(`"${node.name}" changed in a way Sequencer mode can't key: the scene itself changed (it is marked unsaved).`, 'Studio')
           }
         }
         namedRef.current = false

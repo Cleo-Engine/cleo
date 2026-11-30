@@ -9,7 +9,7 @@ How to *write* a script is [Getting started](../scripting/getting-started.md).
 
 **Assets ▸ + Add ▸ Script**, or select a node and use the Behaviors panel's **+ Create Script**.
 
-Opening a script asset puts the editor into **Script mode**: a full-panel code editor with the
+Opening a script asset puts Studio into **Script mode**: a full-panel code editor with the
 engine's complete typings loaded, so you get autocomplete and type errors against the real API.
 Typing `@` where a field or method goes lists the [decorators](../scripting/decorators.md), each with its
 documentation, and picking one adds it to the script's `cleo/decorators` import.
@@ -86,7 +86,7 @@ One spawner script can drive an easy spawner and a hard one with no code duplica
 | `showIf: 'flag'` / `showIf: ['mode', 'ranged']` | Shown only while another attribute is truthy, or equals that value. |
 | `multiline: true` | A string edited in a text area. |
 
-Arguments must be written out (`'Combat'`, `{ min: 0 }`): the editor reads them from the source without
+Arguments must be written out (`'Combat'`, `{ min: 0 }`): Studio reads them from the source without
 running it, and ignores one it cannot read.
 
 The field's **type** decides how it is edited ([Attribute types](../scripting/attribute-types.md)):
@@ -119,7 +119,7 @@ default in code affects only the nodes that have never had that field edited.
 Separate from script fields, and used differently: variables are created at runtime, by scripts. Each carries a type and an **access
 modifier** (`public` / `protected` / `private`), and they are meant for *other* scripts to read. In a
 script they are plain properties of the node — `this.isPlayer`, or `other.health` on another node —
-and the editor type-checks them as you type.
+and Studio type-checks them as you type.
 
 The usual use is a marker:
 
@@ -138,13 +138,13 @@ blocked read returns nothing.
 
 Desktop only. A desktop project is a [folder](project-folders.md), and its scripts are files in it: each script is
 `Assets/<its path in the Assets panel>.ts`, beside a `.meta` holding its id. Open the folder in VS Code
-(**Project ▸ Open in Code Editor**), or set *Open scripts with* to **VSCode** in **Options ▸ Editor ▸ Scripts** to open a
+(**Project ▸ Open in Code Editor**), or set *Open scripts with* to **VSCode** in **Options ▸ Studio ▸ Scripts** to open a
 script's file whenever you open the script. In the browser the option is greyed out.
 
 The folder is a TypeScript project of its own:
 
-- `tsconfig.json` mirrors the in-editor compiler options, `@/` is mapped onto `Assets/`, and the engine's declarations
-  are written for it, so your IDE and the editor agree about types;
+- `tsconfig.json` mirrors the in-Studio compiler options, `@/` is mapped onto `Assets/`, and the engine's declarations
+  are written for it, so your IDE and Studio agree about types;
 - `package.json` has `npm run typecheck`, `npm run watch`, `npm run play`, `npm run debug` and `npm test`
   (see [Project folders](project-folders.md#scripts-and-npm));
 - `.vscode/launch.json` has **Debug Cleo game** and **Attach to the Cleo game**: see
@@ -174,7 +174,7 @@ game that plays in a window: see [Debugging scripts](debugging.md).
 
 ## Testing behaviour
 
-The editor has no test runner, but the engine's own suite runs against the same public API your
+Studio has no test runner, but the engine's own suite runs against the same public API your
 scripts use. Where behaviour matters — a difficulty curve, a scoring rule — making the function
 public rather than private is worth doing, so it can be exercised directly rather than only through
 the game.

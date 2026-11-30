@@ -11,7 +11,7 @@ import { DocsWindow } from './DocsWindow';
 //   Shift+F1  What's This?.
 
 export interface DocsViewerHostProps {
-  /** The page Help > Documentation starts on: `README` in the editor, `creator/index` in Creator. */
+  /** The page Help > Documentation starts on: `README` in Studio, `creator/index` in Creator. */
   home: string;
   /** localStorage key for the window's position, size and sidebar. */
   storageKey?: string;

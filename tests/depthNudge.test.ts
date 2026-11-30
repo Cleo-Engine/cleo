@@ -118,7 +118,7 @@ describe('why the old world-space lift could not work', () => {
         expect(liftSeparation(-500, LIFT)).toBeLessThan(DEPTH_ULP);
     });
 
-    it('gives out at about 180 metres, which is well inside an editor camera pull-back', () => {
+    it('gives out at about 180 metres, which is well inside a Studio camera pull-back', () => {
         expect(liftSeparation(-150, LIFT)).toBeGreaterThan(DEPTH_ULP);
         expect(liftSeparation(-220, LIFT)).toBeLessThan(DEPTH_ULP);
     });

@@ -7,7 +7,7 @@ import { isUI } from './uiTypes';
 /**
  * The game UI, rendered as DOM over the WebGL canvas.
  *
- * Shared verbatim between the editor viewport and the published player, so it must take everything as
+ * Shared verbatim between the Studio viewport and the published player, so it must take everything as
  * props and read no React context: the player bundle has no `EngineContext`, and
  * `vite.player.config.ts` forbids anything editor-only from being reachable from its entry.
  *
@@ -21,7 +21,7 @@ export interface UILayerProps {
      * wholesale, so a captured reference would paint a scene that is no longer running.
      */
     getScene: () => Scene | null;
-    /** Whether widgets accept input. False in the editor while authoring. */
+    /** Whether widgets accept input. False in Studio while authoring. */
     interactive: boolean;
     /**
      * Editor hook: called when an element is clicked while not interactive. Its presence is also what
@@ -257,7 +257,7 @@ export default function UILayer({ getScene, interactive, onSelect, forceVisibleI
             data-cleo-overlay
             style={{
                 position: 'absolute', inset: 0, overflow: 'hidden',
-                // Click-through while playing; hittable in the editor so empty space clears the selection.
+                // Click-through while playing; hittable in Studio so empty space clears the selection.
                 pointerEvents: editorPick ? 'auto' : 'none',
             }}
             onClick={editorPick ? () => onSelect!(null) : undefined}

@@ -48,7 +48,7 @@ const rateLabel = (r: number) => `${+r.toFixed(2)}×`;
  * A timeline's transport: to the start, back a frame, play or pause, forward a frame, to the end, an
  * optional stop and loop, a speed menu, and the timecode (mm:ss.ff at `fps`) over the length. Display
  * only -- it owns no clock: every button calls back, and the readout shows `time` or reads `clock` each
- * animation frame (the playhead's way: no re-render while playing). Shared by the editor's Sequencer and
+ * animation frame (the playhead's way: no re-render while playing). Shared by Studio's Sequencer and
  * the Creator's Motion timeline.
  */
 export function TransportBar({

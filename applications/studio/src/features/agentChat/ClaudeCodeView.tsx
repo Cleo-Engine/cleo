@@ -58,7 +58,7 @@ function readFontSize(): number {
   } catch { return FONT_DEFAULT }
 }
 
-/** The editor's colours (read when used: the stylesheet is not there yet when this module loads). */
+/** Studio's colours (read when used: the stylesheet is not there yet when this module loads). */
 function theme(): ITheme {
   return {
     background: tokenHex('--surface'), foreground: tokenHex('--text'),
@@ -232,8 +232,8 @@ export default function ClaudeCodeView() {
     notice = (
       <Notice title='Claude Code is not allowed here'>
         <div>
-          {bridge.asking ? 'The Cleo Companion is asking whether this editor may run Claude Code on this computer.'
-            : 'You let this editor into the Cleo Companion without Claude Code. Claude Code can read and change files and run commands on this computer.'}
+          {bridge.asking ? 'The Cleo Companion is asking whether this Studio may run Claude Code on this computer.'
+            : 'You let this Studio into the Cleo Companion without Claude Code. Claude Code can read and change files and run commands on this computer.'}
         </div>
         {!bridge.asking && <Button size='sm' variant='primary' onClick={() => agentBridge.askTerminal()}>Allow Claude Code</Button>}
         {bridge.refused && !bridge.asking && <div>The companion said no. You can also allow it from the companion's tray.</div>}
@@ -249,7 +249,7 @@ export default function ClaudeCodeView() {
   } else if (t.link === 'outdated') {
     notice = (
       <Notice title='Agent host out of date'>
-        <div>The editor is linked to an MCP server that cannot host Claude Code (an older agent host, or a standalone server).</div>
+        <div>Studio is linked to an MCP server that cannot host Claude Code (an older agent host, or a standalone server).</div>
         <Button size='sm' variant='primary' onClick={() => panelActions.retry()}>Start the agent host</Button>
       </Notice>
     )

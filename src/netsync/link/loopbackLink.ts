@@ -1,4 +1,4 @@
-// Two NetLinks joined back to back in one process: what the tests (and, later, the editor's in-process host)
+// Two NetLinks joined back to back in one process: what the tests (and, later, Studio's in-process host)
 // use instead of a network. Delivery is asynchronous — through the scheduler, never inside the send call — so
 // code that works over loopback does not accidentally depend on a re-entrant send.
 

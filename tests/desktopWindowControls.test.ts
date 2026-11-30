@@ -6,7 +6,7 @@ import { createRequire } from 'module';
 /**
  * The desktop app's own title bar, pinned at its seams.
  *
- * On Windows and Linux the editor and Creator windows have no OS frame: the menu bar (app-kit/src/ui/Topbar.tsx)
+ * On Windows and Linux Studio and Creator windows have no OS frame: the menu bar (app-kit/src/ui/Topbar.tsx)
  * is the title bar, and its minimize, maximize / restore and close buttons reach the window through the preload
  * (`cleoDesktop.window`) and the typed view of it (app-kit/src/platform/desktopWindow.ts), into
  * app-kit/desktop/windowControls.js. Nothing throws when those stop agreeing: an invoke nobody handles rejects
@@ -14,7 +14,7 @@ import { createRequire } from 'module';
  * frameless window with no buttons cannot be closed from its bar at all.
  *
  * Dragging the window by the bar is the main process's job, not CSS: Electron 31 ignores `app-region: drag`
- * on a page served with `Cross-Origin-Opener-Policy: same-origin`, which the editor must send for
+ * on a page served with `Cross-Origin-Opener-Policy: same-origin`, which Studio must send for
  * cross-origin isolation. The page brackets a press (`dragStart` / `dragEnd`) and the shell follows the cursor.
  */
 
@@ -123,7 +123,7 @@ describe('the desktop title bar', () => {
     expect(controls.FRAMELESS).toBe(process.platform !== 'darwin');
   });
 
-  it('frames the editor and the Creator windows, and tracks both', () => {
+  it('frames Studio and the Creator windows, and tracks both', () => {
     expect(MAIN).toContain('new BrowserWindow(windowControls.withFrame({');
     expect(MAIN).toContain('overrideBrowserWindowOptions: windowControls.withFrame({');
     expect(MAIN).toContain('windowControls.track(win)');
@@ -146,7 +146,7 @@ describe('the desktop title bar', () => {
   });
 
   it('leaves the game windows their frame', () => {
-    // A game, not the editor: no title bar of ours, and no preload to offer one.
+    // A game, not Studio: no title bar of ours, and no preload to offer one.
     expect(PLAY).not.toMatch(/frame:\s*false/);
     expect(PLAY).not.toContain('windowControls');
   });

@@ -2,7 +2,7 @@
  * The node type registry: the discriminator every serialized node carries in its `type` field.
  *
  * Must stay a leaf with no imports — it sits at the bottom of a module graph full of cycles.
- * The string values are persisted in saved scenes and compared as literals by the editor: adding one is
+ * The string values are persisted in saved scenes and compared as literals by Studio: adding one is
  * safe, renaming one is not.
  */
 

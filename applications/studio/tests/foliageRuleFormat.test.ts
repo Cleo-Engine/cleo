@@ -3,7 +3,7 @@ import { TerrainMaterial, setGLContext, setDevice, WebGL2Device } from 'cleo';
 
 // A foliage rule's baked prototype meshes are a DERIVED CACHE of the model asset it references, and are
 // no longer persisted. Storing them put a full copy of every tree in every terrain material that
-// scattered it, plus a second copy in every scene blob that used one — which is what exhausted the editor
+// scattered it, plus a second copy in every scene blob that used one — which is what exhausted Studio
 // on save. These pin the contract: nothing geometric is written when a rule can be rebuilt, a rule that
 // cannot be rebuilt keeps carrying its own geometry, and anything saved before this still loads.
 

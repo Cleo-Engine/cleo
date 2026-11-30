@@ -1,7 +1,7 @@
 # Poly Haven
 
 The Poly Haven addon *(experimental)* brings [Poly Haven](https://polyhaven.com)'s free models, materials and HDRI skies
-into the editor as an [asset source](asset-sources.md). Its **Poly Haven** dock tab browses the library, and dragging a
+into Studio as an [asset source](asset-sources.md). Its **Poly Haven** dock tab browses the library, and dragging a
 card onto the viewport or the Assets explorer downloads, imports and places it. It is an Editor addon, off until a
 project turns it on in Project ▸ Addons or the new-project dialog.
 
@@ -41,5 +41,5 @@ The addon remembers one thing per project, with the project's other addon settin
 
 The addon talks to `api.polyhaven.com` for the catalogue, `cdn.polyhaven.com` for the card images and
 `dl.polyhaven.org` for the files. Poly Haven asks that the software calling its API names itself. On the web that is
-the editor's address, which the browser sends with every request. The desktop app adds a `CleoEngine/<version>` user
+Studio's address, which the browser sends with every request. The desktop app adds a `CleoEngine/<version>` user
 agent to its requests to Poly Haven. No account or key is needed.

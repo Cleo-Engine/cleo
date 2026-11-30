@@ -6,7 +6,7 @@ actually did.
 ## Giving a node a body
 
 In a scene a body is a **Collider** node: its shapes are what collides, and everything under it moves with
-it. A **Trigger** node is a sensor. Both are made in the editor ([guide](../studio/physics.md)), and a
+it. A **Trigger** node is a sensor. Both are made in Studio ([guide](../studio/physics.md)), and a
 Character has no shape of its own: it stands in a Collider, and its `body`, `velocity` and `isGrounded`
 are that Collider's.
 
@@ -412,7 +412,7 @@ scene.physics.simulationRange: number            // metres from the camera; 0 = 
 scene.physics.isFrozen(body): boolean            // asleep: out of range, or resting
 ```
 
-Out of its simulation range a dynamic body is frozen in place (see the editor's Physics page). A body's
+Out of its simulation range a dynamic body is frozen in place (see Studio's Physics page). A body's
 own setting is `body.simulationMode` (`'project' | 'always' | 'custom'`) with `body.simulationRange`, and
 `body.canSleep` puts it to sleep once at rest. Writing `node.velocity` wakes a resting body; it does not
 wake one frozen for range — an AI steering every frame would otherwise undo the freeze. An impulse or a

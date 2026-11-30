@@ -74,7 +74,7 @@ colliding ids and remaps the references that point at them.
 
 Characters hold **resolved copies** of what they link — a controller's machine, a mask's weights, a
 pose's bones — so a scene, a template or a published game plays without any of the libraries above.
-The link ids ride alongside for the editor, and are ignored at runtime.
+The link ids ride alongside for Studio, and are ignored at runtime.
 
 | Where | Field | Holds |
 |---|---|---|

@@ -1,9 +1,9 @@
 // Typed view of the updater half of `window.cleoDesktop` (app-kit/desktop/preload.js), in the same shape as
 // desktopWindow.ts, and the one store every Update button and menu item reads.
 //
-// The desktop editor updates itself from GitHub Releases (app-kit/desktop/desktopUpdater.js): the main process
+// Desktop Studio updates itself from GitHub Releases (app-kit/desktop/desktopUpdater.js): the main process
 // checks, downloads in the background, and pushes each change of state here. In a browser there is no bridge, and
-// nothing about updates is drawn: the web editor is simply redeployed.
+// nothing about updates is drawn: web Studio is simply redeployed.
 
 import { useSyncExternalStore } from 'react'
 

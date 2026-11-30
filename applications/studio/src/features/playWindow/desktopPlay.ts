@@ -2,8 +2,8 @@
 // in the same shape as app-kit/src/platform/desktopShell.ts.
 //
 // On the desktop the game window is a BrowserWindow the MAIN process creates — never `window.open`, which
-// the shell's window-open handler would give the editor's preload (and its file-system IPC) and, most
-// likely, the editor's own renderer process. The main process builds the URL itself from the session id.
+// the shell's window-open handler would give Studio's preload (and its file-system IPC) and, most
+// likely, Studio's own renderer process. The main process builds the URL itself from the session id.
 
 export interface PlayWindowOpenOptions {
   sessionId: string
@@ -38,7 +38,7 @@ export interface PlayWindowJoin {
 
 /** What the main process says about a play window. */
 export type PlayWindowEvent =
-  /** The window's page started, in renderer process `pid` (the editor's is `editorPid`). */
+  /** The window's page started, in renderer process `pid` (Studio's is `editorPid`). */
   | { sessionId: string; type: 'process'; pid: number; editorPid: number }
   /** The window is gone, however it went. */
   | { sessionId: string; type: 'closed' }
@@ -118,7 +118,7 @@ export function desktopDevHost(): DesktopDevHostBridge | undefined {
 export interface DesktopDebugPortBridge {
   /** On (on `port`), off, or onto another port. Never rejects; `error` says why it could not listen. */
   debugPort(options: { enabled: boolean; port?: number }): Promise<{ ok: boolean; port?: number; error?: string }>
-  /** Let a game stopped in VS Code go, so a command from the editor reaches it. */
+  /** Let a game stopped in VS Code go, so a command from Studio reaches it. */
   vscodeRelease(sessionId: string): Promise<{ ok: boolean }>
 }
 

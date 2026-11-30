@@ -35,7 +35,7 @@ describe('MaterialSync', () => {
         expect(sync.needsWrite(other, b, view())).toBe(true);
         expect(sync.needsWrite(program, b, view(1))).toBe(true);    // a probe face turned the camera
         sync.beginFrame();
-        expect(sync.needsWrite(program, b, view(1))).toBe(true);    // the editor may have edited it
+        expect(sync.needsWrite(program, b, view(1))).toBe(true);    // Studio may have edited it
     });
 
     it('writes after the program block was invalidated by a hand-written uniform', () => {

@@ -39,9 +39,9 @@ export interface GizmoBus { emit(event: string, ...args: any[]): unknown }
  *
  * **The drag ends on every exit path, including unmount.** `GIZMO_DRAG_START` disables the EditorCamera
  * input map and takes the pointer lock; if the matching END is ever missed — a tab switch mid-drag used
- * to do it — the editor camera stays dead for the rest of the session.
+ * to do it — the Studio camera stays dead for the rest of the session.
  *
- * Context-free: every Cleo application hosts it with its own engine, scene and event bus (the editor
+ * Context-free: every Cleo application hosts it with its own engine, scene and event bus (Studio
  * through features/gizmo/TransformGizmo.tsx, Cleo Creator directly). The host turns its camera input off
  * between GIZMO_DRAG_START and GIZMO_DRAG_END.
  */
@@ -54,9 +54,9 @@ export interface TransformGizmoViewProps {
     selectedNodeId: string | null;
     mode: GizmoMode;
     space: GizmoSpace;
-    /** True hides the handles and ignores input (the editor's Play). */
+    /** True hides the handles and ignores input (Studio's Play). */
     disabled?: boolean;
-    /** Runs scene edits the host must not record (the editor's `withoutDirty`). Defaults to a plain call. */
+    /** Runs scene edits the host must not record (Studio's `withoutDirty`). Defaults to a plain call. */
     wrap?: <T>(fn: () => T) => T;
     onTransformChange: (nodeId: string, patch: TransformPatch) => void;
     viewportRef: React.RefObject<HTMLDivElement>;
@@ -375,7 +375,7 @@ export default function TransformGizmoView({
             document.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('blur', onBlur);
             viewport.style.cursor = '';
-            // Unmounting mid-drag must still release the pointer and re-enable the editor camera.
+            // Unmounting mid-drag must still release the pointer and re-enable the Studio camera.
             endDrag();
         };
     }, [instance, editorScene, eventEmitter]);

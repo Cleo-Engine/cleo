@@ -4,7 +4,7 @@ import { MenuItem } from '../ui/MenuItem';
 import { Popover } from '../ui/Popover';
 import { cn } from '../ui/cn';
 
-// The two buttons that open an asset explorer's toolbar, in the editor and in Cleo Creator alike:
+// The two buttons that open an asset explorer's toolbar, in Studio and in Cleo Creator alike:
 // "+ Add ▾" creates things, the upload button imports files. The explorer sits in a bottom panel, so the
 // Add menu opens UPWARD (it flips down only when there is no room above).
 

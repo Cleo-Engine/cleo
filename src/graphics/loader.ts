@@ -226,7 +226,7 @@ export class Loader {
      * `aiTextureType_HEIGHT`, which it does not look for, and it has nowhere to put `AMBIENT` or
      * `SPECULAR` at all. Read back from the same scene via `readAssimpTextureSlots` and merged here so
      * the images are registered through the SAME `uniqueTextureId` path as the glTF's own, rather than
-     * racing the editor's uploader for the name. A slot the glTF did provide always wins.
+     * racing Studio's uploader for the name. A slot the glTF did provide always wins.
      */
     public static assembleGltfModels(
         parsed: GltfParseResult,

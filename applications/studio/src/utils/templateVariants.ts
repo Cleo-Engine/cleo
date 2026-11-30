@@ -10,7 +10,7 @@ import { isBinaryPayload } from './binaryPayload'
 // the materialized copy when the base changes, and to tell inherited values from overridden ones.
 //
 // Pure JSON in, JSON out, and no imports beyond a sibling with none, so the example generators can load
-// this file directly and produce byte-for-byte what the editor would.
+// this file directly and produce byte-for-byte what Studio would.
 //
 // Paths: the same scheme as templateOverrides — a child's name, with `#k` for the k-th later sibling of
 // the same name; '' is the root. A renamed child therefore reads as removed + added (it stops inheriting).
@@ -35,7 +35,7 @@ export interface TemplateDiff {
   removed: string[]
   /**
    * LEGACY (version 1), read-only: the bodies and triggers the variant set (a value) or dropped (null), by
-   * path. The editor folds them into node changes when the library loads (physicsMigration.ts).
+   * path. Studio folds them into node changes when the library loads (physicsMigration.ts).
    */
   bodies?: Record<string, unknown>
   triggers?: Record<string, unknown>
@@ -43,7 +43,7 @@ export interface TemplateDiff {
   scripts: Record<string, string | null>
 }
 
-/** The template fields a variant materializes. Structural, so the editor's `Template` satisfies it. */
+/** The template fields a variant materializes. Structural, so Studio's `Template` satisfies it. */
 export interface VariantSource {
   id: string
   name: string

@@ -28,7 +28,7 @@ export interface CameraSeeThrough {
 export class CameraNode extends Node {
     private readonly _camera: Camera;
     private _active: boolean;
-    // Fullscreen post passes, run by the renderer in array order. The editor links them to material
+    // Fullscreen post passes, run by the renderer in array order. Studio links them to material
     // assets via the '__screenMaterialIds' node variable.
     private _screenMaterials: CustomMaterial[] = [];
     /**

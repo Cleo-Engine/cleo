@@ -5,10 +5,10 @@ import { isEditorOwnedChange } from '../src/utils/editorOwned'
 import { canSnapshot, structureEntry } from '../src/utils/historyRecording'
 
 /**
- * What the editor's two user-edit trackers — the unsaved flag (EngineContext `mark`) and the undo recorder
+ * What Studio's two user-edit trackers — the unsaved flag (EngineContext `mark`) and the undo recorder
  * (HistoryContext) — are allowed to see.
  *
- * The objects the editor puts into a scene for itself (the free-fly camera, gizmo handles, helper icons,
+ * The objects Studio puts into a scene for itself (the free-fly camera, gizmo handles, helper icons,
  * collider wireframes, brush cursors, preview props) are never the user's work. Before this, the unsaved flag
  * name-tested only the emitting node, and the recorder did not test at all. So the boot camera, the brush
  * cursors and the preview skyboxes all became undo steps, and undoing one deleted editor chrome.
@@ -70,7 +70,7 @@ describe('structureEntry', () => {
     expect(crate.parent).toBe(scene.root)
   })
 
-  it('records nothing for the editor camera, gizmo handles or a brush cursor', () => {
+  it('records nothing for the Studio camera, gizmo handles or a brush cursor', () => {
     const scene = newScene()
     const handle = new Node('handle'); (handle as any).isGizmo = true
     const ring = new Node('ring'); ring.editorOnly = true
@@ -107,7 +107,7 @@ describe('structureEntry', () => {
   })
 
   it('records nothing that happened in another scene, even when the ids collide', () => {
-    // The play scene is parsed from the editor scene's own JSON, so its node ids are the editor's. Resolving a
+    // The play scene is parsed from the Studio scene's own JSON, so its node ids are Studio's. Resolving a
     // parent by id alone bound those events to the EDITOR tree.
     const editor = newScene()
     const play = newScene()

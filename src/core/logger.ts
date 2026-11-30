@@ -1,7 +1,7 @@
 import { engineEventBus } from "./eventBus";
 import type { ScriptSourceLocation } from "./scripting/scriptUrls";
 
-/** Console methods the editor console can render (console-feed's method names). */
+/** Console methods the Studio console can render (console-feed's method names). */
 export type LogMethod = 'log' | 'info' | 'warn' | 'error' | 'debug';
 
 export interface LogOptions {
@@ -19,7 +19,7 @@ export interface LogEntry {
   /** Fresh on every emit, including flushes — consumers key rows by it. */
   id: string;
   method: LogMethod;
-  /** Raw arguments — objects stay inspectable in the editor console. */
+  /** Raw arguments — objects stay inspectable in the Studio console. */
   data: any[];
   scope: string;
   /** Epoch ms; formatted by the consumer. */

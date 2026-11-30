@@ -184,7 +184,7 @@ export function materialAssetTextureIds(asset: MaterialAsset): string[] {
  */
 export function applyMaterialAsset(node: Node, asset: MaterialAsset, submesh = 0): boolean {
   if (!canLinkMaterial(node, asset)) {
-    Logger.warn(`'${node.name}' is a decal and can only project PBR materials; '${asset.name}' is ${asset.material?.type ?? 'unknown'}.`, 'Editor')
+    Logger.warn(`'${node.name}' is a decal and can only project PBR materials; '${asset.name}' is ${asset.material?.type ?? 'unknown'}.`, 'Studio')
     return false
   }
   // Only legacy assets carry embedded base64; a current asset's textures are preloaded at boot.

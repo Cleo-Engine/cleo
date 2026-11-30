@@ -45,7 +45,7 @@ describe('the publish path', () => {
     expect(build).toContain('publishedGraphics(src.graphicsBackend')
   })
 
-  it('publishes with the API the project chose, "same as the editor" read as the editor\'s own', () => {
+  it('publishes with the API the project chose, "same as Studio" read as Studio\'s own', () => {
     const menu = read('src', 'features', 'MenuBar.tsx')
     expect(menu).toMatch(/chosen === 'editor' \? readBackendPreference\(\) : chosen/)
     const call = menu.slice(menu.indexOf('buildMultiSceneGameData({'))

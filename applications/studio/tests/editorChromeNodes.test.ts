@@ -6,7 +6,7 @@ import { removeExistingSky } from '../src/features/sceneInspector/addCatalog'
 import EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 
 /**
- * The editor chrome two viewport tools park in the scene — the two brush cursors — plus the Add catalog's
+ * The Studio chrome two viewport tools park in the scene — the two brush cursors — plus the Add catalog's
  * one-sky rule, which used to reach an asset tab's preview sky.
  *
  * None of these may ever mark a tab unsaved or become an undo step. The components are React and GL, so

@@ -163,7 +163,7 @@ describe('camera post chain persistence', () => {
     });
 
     it('does not alias the caller’s array', async () => {
-        // The editor rebuilds and reuses arrays as the user drags rows; holding the caller's would let
+        // Studio rebuilds and reuses arrays as the user drags rows; holding the caller's would let
         // a later mutation change what the node reports without anything having been assigned.
         const camera = makeCamera();
         const authored: PostChainEntry[] = [{ effect: 'chromatic', enabled: true }];

@@ -21,7 +21,7 @@ import { resamplePlane } from './splatmapIO';
 // Owned by `Terrain`, which forwards to it; kept apart so the whole of "what is painted where" lives in
 // one place, with the height field, chunks and physics on the other side of the line.
 
-/** A layer's identity, as the editor and serialization see it. */
+/** A layer's identity, as Studio and serialization see it. */
 /**
  * The weather's snow on a landscape (chunks/terrainWeather.wgsl): a material whose maps are baked as one
  * more layer of the surface arrays, outside the composite. `tiling` is repeats across the landscape.
@@ -138,7 +138,7 @@ export class TerrainLayerStack {
     private _truncated = false;
     private _debugSurface = -1;
     private _originY = 0;
-    /** Bumped on every change a consumer caching the stack (the editor's panels) should notice. */
+    /** Bumped on every change a consumer caching the stack (Studio's panels) should notice. */
     public version = 0;
 
     constructor(size: number, maskResolution: number) {
@@ -683,7 +683,7 @@ export class TerrainLayerStack {
     }
 
     /**
-     * Fold every paint layer into the base as PAINT-ONLY slots — the stack the editor authors now, where a
+     * Fold every paint layer into the base as PAINT-ONLY slots — the stack Studio authors now, where a
      * landscape is one slot list. Bottom layer first, so the stacking order is kept: each layer's own
      * surface and then its slots become slots on top of the base's, each with a copy of the layer's mask,
      * its rule's opacity scaled by the layer's (zero for a hidden layer).

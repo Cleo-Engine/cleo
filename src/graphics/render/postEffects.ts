@@ -163,8 +163,8 @@ export class PostEffects {
      * The built-in lens-dirt overlay, decoded once on first use.
      *
      * Held HERE rather than registered in `TextureManager`, and that is what makes it work in a
-     * published game: the editor registers its 'Null' fallback into the manager at boot and the
-     * standalone player does not, so a built-in registered the same way would work in the editor and
+     * published game: Studio registers its 'Null' fallback into the manager at boot and the
+     * standalone player does not, so a built-in registered the same way would work in Studio and
      * silently vanish everywhere else. Staying out of the manager also keeps it invisible to the
      * publish walk and the orphan collector, so it needs no plumbing in either.
      */
@@ -302,7 +302,7 @@ export class PostEffects {
      * thread (PipelineCache.getOrDefer) and this answers null until it is ready -- the renderer leaves the
      * stage out of the chain meanwhile. A screen material is one large fragment shader compiled the first time
      * its camera is looked through, which is Play: built on the spot, the pencil-sketch material held the
-     * window for 21 s in the desktop editor's Chromium (Electron 31), Play's first frame with it.
+     * window for 21 s in desktop Studio's Chromium (Electron 31), Play's first frame with it.
      */
     /**
      * A screen material's pipeline. `now` builds it on the spot (the pass, which only runs once it exists);

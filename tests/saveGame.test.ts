@@ -11,12 +11,12 @@ import {
 } from '../src/core/save';
 
 // The save runtime end to end, headless: a tiny "game" whose host builds every visit from a fresh copy of the
-// authored JSON through parseRuntimeScene, as the player and the editor's play mode do.
+// authored JSON through parseRuntimeScene, as the player and Studio's play mode do.
 
 const node = (name: string, extra: any = {}, children: any[] = []) =>
     ({ id: name, name, type: 'node', position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1], children, ...extra });
 
-/** A script whose fields are `@save`d (the editor's build lists them as `saveFields`). */
+/** A script whose fields are `@save`d (Studio's build lists them as `saveFields`). */
 const scripted = (name: string, source: string, saveFields: string[], extra: any = {}) =>
     node(name, { script: source, saveFields, ...extra });
 
@@ -219,7 +219,7 @@ describe('scene memory', () => {
         expect(game.find('Door').spawned).toBe(true);
     });
 
-    it('keeps node variables of a Saved node, but not the editor bookkeeping', async () => {
+    it('keeps node variables of a Saved node, but not Studio bookkeeping', async () => {
         const scenes = { A: node('root', {}, [node('Chest', { saved: true, variables: { __scriptId: { type: 'string', value: 'x' } } })]), B: node('root') };
         const game = makeGame(scenes);
         game.enter('A');

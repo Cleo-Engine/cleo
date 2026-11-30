@@ -82,7 +82,7 @@ describe('the flat 2D frame', () => {
             expect(body, needle).not.toContain(needle);
     });
 
-    it('draws the 2D pass, the editor chrome and the selection, then the post chain', () => {
+    it('draws the 2D pass, the Studio chrome and the selection, then the post chain', () => {
         const body = frame();
         expect(body).toContain('this._frame2D.render(scene, pixel)');
         expect(body).toContain('this._applyPostProcessing(scene)');

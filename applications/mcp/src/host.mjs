@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // @ts-check
-// The Cleo agent host: the one long-lived process that owns the editor link. It
-//   - hosts the bridge the editor connects to (bridge.mjs) and advertises it in the discovery file;
+// The Cleo agent host: the one long-lived process that owns the Studio link. It
+//   - hosts the bridge Studio connects to (bridge.mjs) and advertises it in the discovery file;
 //   - relays tool calls from peers: the stdio MCP server every Claude Code session launches (index.mjs);
-//   - hosts the user's own Claude Code in a terminal the editor shows (terminal.mjs).
+//   - hosts the user's own Claude Code in a terminal Studio shows (terminal.mjs).
 //
-// Started on demand, detached, by ensureHost.mjs (from index.mjs or the editor's dev server); exits after a
+// Started on demand, detached, by ensureHost.mjs (from index.mjs or Studio's dev server); exits after a
 // while with nothing connected and nothing running. Logs go to ~/.cleo/agent-host.log.
 //
 //   CLEO_AGENT_HOST_IDLE_MS   idle time before exiting (default 15 min); also how long a hosted Claude Code
@@ -15,9 +15,9 @@
 //
 // In the Cleo Companion (applications/companion runs this file as an Electron utility process; companionLink.mjs):
 //   CLEO_COMPANION=1          companion mode: the port or nothing (no other port is ever taken), no idle exit
-//                             (the companion stays in the tray), web editors let in once the user allows them
-//   CLEO_MCP_ASKABLE_ORIGINS  the web editors that may ask (comma-separated exact origins; loopback ones may too)
-//   CLEO_ENGINE_ROOT          with CLEO_ENGINE_FROM_STUDIO=1: where the editor's engine declarations and docs are
+//                             (the companion stays in the tray), web Studios let in once the user allows them
+//   CLEO_MCP_ASKABLE_ORIGINS  web Studios that may ask (comma-separated exact origins; loopback ones may too)
+//   CLEO_ENGINE_ROOT          with CLEO_ENGINE_FROM_STUDIO=1: where Studio's engine declarations and docs are
 //                             mirrored (engineFiles.mjs), for engine_api and the docs resources
 
 import crypto from 'node:crypto';
@@ -45,7 +45,7 @@ const EXIT_HOST_RUNNING = 3;
 const EXIT_PORT_IN_USE = 4;
 
 fs.mkdirSync(dataDir, { recursive: true });
-// The hosted Claude Code starts in the mirror (CLEO_CLAUDE_CWD): it has to exist before the editor fills it.
+// The hosted Claude Code starts in the mirror (CLEO_CLAUDE_CWD): it has to exist before Studio fills it.
 if (ENGINE_MIRROR) fs.mkdirSync(ENGINE_MIRROR, { recursive: true });
 const log = (/** @type {string} */ msg) => {
     const line = `${new Date().toISOString()} [host ${process.pid}] ${msg}\n`;
@@ -54,7 +54,7 @@ const log = (/** @type {string} */ msg) => {
 };
 
 async function main() {
-    // Two starters racing (an MCP server and the editor panel at once): the second one bows out.
+    // Two starters racing (an MCP server and the Studio panel at once): the second one bows out.
     const running = await findHost(discovery);
     if (running) {
         log('another host is already running; exiting');
@@ -78,7 +78,7 @@ async function main() {
         capabilities: ['terminal', 'sessions'],
         log,
     });
-    // Ready before the editor can connect: its first attach must find the terminal's state.
+    // Ready before Studio can connect: its first attach must find the terminal's state.
     const terminal = new TerminalManager({ bridge, dataDir, discoveryFile: discovery, log });
     await terminal.init();
     let port;
@@ -128,7 +128,7 @@ async function main() {
     bridge.on('disconnected', () => { editorGoneAt = Date.now(); report(); });
     bridge.on('peer-connected', () => report());
     bridge.on('peer-disconnected', () => report());
-    // The user took the terminal back from the web editor holding it: its Claude Code goes too.
+    // The user took the terminal back from web Studio holding it: its Claude Code goes too.
     bridge.on('terminal-revoked', () => { if (terminal.running) terminal.stop('Claude Code was turned off for that editor'); });
     companion?.onGrant((origin, grant) => bridge.regrant(origin, grant));
 
@@ -142,7 +142,7 @@ async function main() {
         report();
         const busy = bridge.connected || bridge.peers.size > 0 || terminal.running;
         if (busy) { idleSince = Date.now(); return; }
-        // The companion keeps its host for as long as it runs: a web editor cannot start one.
+        // The companion keeps its host for as long as it runs: a web Studio cannot start one.
         if (!companion && Date.now() - idleSince > IDLE_MS) void shutdown('idle');
     }, 5000);
 

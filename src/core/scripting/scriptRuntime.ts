@@ -786,7 +786,7 @@ export function buildFactoryBody(source: string, options: ScriptCompileOptions =
 }
 
 /**
- * The project-path ids a script imports, canonicalised — what the editor ships alongside it. Type-only
+ * The project-path ids a script imports, canonicalised — what Studio ships alongside it. Type-only
  * imports are not included (Sucrase removes them first). Never throws: a script that does not compile
  * imports nothing as far as the closure is concerned, and its own error surfaces when it runs.
  */
@@ -874,7 +874,7 @@ let scriptProvider: ((nodeId: string) => ScriptFactory | undefined) | null = nul
  * Register the lookup a NO-EVAL build uses to find a node's precompiled script factory by node id.
  * A published game ships its scripts as functions in game.scripts.js keyed by node id, with no source
  * left in the scene JSON. Nodes made by `Scene.instantiate` are keyed by `__sourceId`, the id they were
- * copied from. The editor never sets this — its scenes carry source and go through `compileScript`.
+ * copied from. Studio never sets this — its scenes carry source and go through `compileScript`.
  */
 export function setScriptProvider(provider: ((nodeId: string) => ScriptFactory | undefined) | null): void {
     scriptProvider = provider;

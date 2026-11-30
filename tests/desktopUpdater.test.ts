@@ -5,7 +5,7 @@ import { createRequire } from 'module';
 import { EventEmitter } from 'events';
 
 /**
- * The desktop editor updating itself from GitHub Releases, pinned at its seams.
+ * Desktop Studio updating itself from GitHub Releases, pinned at its seams.
  *
  * app-kit/desktop/desktopUpdater.js checks with electron-updater and pushes its state to every window; the
  * preload (`cleoDesktop.updater`) and its typed view (app-kit/src/platform/desktopUpdater.ts) carry it to the menu
@@ -166,7 +166,7 @@ describe('desktop updater: electron-updater is set up to read the 4-part tags', 
     expect(updater.productVersion('1.2.5')).toBe('1.1.2.5');
     expect(updater.releasePageUrl('1.2.5')).toBe('https://github.com/arielriveros/cleo/releases/tag/v1.1.2.5');
     expect(updater.releasePageUrl(null)).toBe('https://github.com/arielriveros/cleo/releases/latest');
-    // The same prefix the editor's version label adds (buildVersion.js) and bump-version.mjs writes.
+    // The same prefix Studio's version label adds (buildVersion.js) and bump-version.mjs writes.
     expect(read(ROOT, 'applications', 'studio', 'buildVersion.js')).toContain(`"${updater.PRODUCT_PREFIX}" + require("../../package.json").version`);
     expect(BRIDGE).toContain('return `1.${version}`');
   });
@@ -319,7 +319,7 @@ describe('desktop updater: what the installers must keep', () => {
   it('ships the updater and electron-builder, both as dependencies, unpacked', () => {
     expect(build.files).toContain('desktopUpdater.js');
     expect(PKG.dependencies['electron-updater']).toBeTruthy();
-    // Publishing a game's installer runs electron-builder inside the packaged editor.
+    // Publishing a game's installer runs electron-builder inside packaged Studio.
     expect(PKG.dependencies['electron-builder']).toBeTruthy();
     expect(PKG.devDependencies['electron-builder']).toBeUndefined();
     expect(PKG.scripts.dist).toContain('ALLOW_ELECTRON_BUILDER_AS_PRODUCTION_DEPENDENCY=true');

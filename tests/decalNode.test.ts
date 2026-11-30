@@ -294,14 +294,14 @@ describe('DecalNode serialization', () => {
 
     it('nests its payload under one key and never writes a key named materialId', async () => {
         const node = fullyAuthoredDecal();
-        // The library link, as the editor stores it on every material-carrying node.
+        // The library link, as Studio stores it on every material-carrying node.
         node.setVariable('__materialId', 'mat-1', 'string');
         const json = JSON.parse(JSON.stringify(await node.serialize()));
 
         expect(json.decal).toBeTypeOf('object');
         for (const key of ['size', 'opacity', 'material', 'affects', 'radial', 'pattern', 'receivers'])
             expect(json[key], key).toBeUndefined();
-        // The editor's asset graph reads any `materialId` key, at any depth, as a TERRAIN material.
+        // Studio's asset graph reads any `materialId` key, at any depth, as a TERRAIN material.
         expect(keysDeep(json)).not.toContain('materialId');
     });
 

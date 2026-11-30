@@ -1,6 +1,6 @@
 # NetSync — online multiplayer for Cleo (plan)
 
-Status: **phase 9 done** (open: Publish host in the editor, the desktop shell starting the dev host, following a host's scene change; phase 0: Safari, a real network) (phase 0 open: Safari; browser peer runtime open) · Transport: **WebTransport, WebSocket fallback** · Host: **dedicated only** ·
+Status: **phase 9 done** (open: Publish host in Studio, the desktop shell starting the dev host, following a host's scene change; phase 0: Safari, a real network) (phase 0 open: Safari; browser peer runtime open) · Transport: **WebTransport, WebSocket fallback** · Host: **dedicated only** ·
 Target: **physics sandbox shooter — co-op PvE (≤ 50 AI) and 8v8 deathmatch with bots, ≤ 16 peers** ·
 Started 2026-11-19
 
@@ -147,7 +147,7 @@ builds get it from Chromium.
   The WebSocket fallback always goes through the gateway's real certificate (§7.1).
 - **Development / editor / LAN:** the host generates a self-signed **ECDSA P-256** certificate valid for
   **≤ 14 days** at startup, and the peer passes its SHA-256 to
-  `new WebTransport(url, { serverCertificateHashes: [{ algorithm: 'sha-256', value }] })`. The editor gets
+  `new WebTransport(url, { serverCertificateHashes: [{ algorithm: 'sha-256', value }] })`. Studio gets
   the hash from the host it launched; a published game gets it from a small HTTPS endpoint
   (`/netsync/cert-hash`) or the matchmaker. RSA keys are rejected by the API.
 - **Known issue:** Firefox has had regressions with `serverCertificateHashes`; test Chrome, Edge, Safari and
@@ -426,8 +426,8 @@ Host only: perception, think, behaviour machines, goals, steering, pathfinding. 
   on the host it is an empty source.
 - `CleoEngine.instance` statics used by the `Game` facade get a host implementation.
 - Packaged as `applications/host` (a Node CLI: `cleo-host --project <published game> --port 443`), shipped
-  as a container image as well. Hosts are always dedicated: the desktop app never runs one, except the
-  editor launching a local `cleo-host` process for testing (§8).
+  as a container image as well. Hosts are always dedicated: the desktop app never runs one, except
+  Studio launching a local `cleo-host` process for testing (§8).
 - One host process runs one session (one scene set, up to 16 peers + 50 AI). Scale out by running more
   processes; a thin **allocator** service hands peers a host address (§7.1).
 - **CPU budget:** one tick of physics + AI (perception, think, pathfinding for 50 agents) + encoding pulses
@@ -534,7 +534,7 @@ back. Any platform that can run a container (or a Node process) with these can r
    }
    ```
 
-**What the developer does:** publish the host bundle from the editor → pick a deploy template (or none) →
+**What the developer does:** publish the host bundle from Studio → pick a deploy template (or none) →
 set `fleet` and `lifecycle` in `netsync.hosting.json` → deploy with that provider's own tools. Moving to
 another provider = new template + adapter names, same image, same game build.
 
@@ -605,7 +605,7 @@ Phases 0–3 are the foundation; 4–6 make the target game playable; 7–9 make
 | 7 | **Done (2026-11-19).** Four game scripts, written with nothing but the new surface, run on a host and two peers at 150 ms RTT and 5 % loss: a door any player opens (`@netcall({ to: 'host', anyone: true })`, `@synced({ onChange })`), a gun only its owner fires (`'host'`) whose shot flashes everywhere (`'all'`, unreliable) and whose hint reaches its owner alone (`'owner'`), a pickup the host scores and removes, and a scoreboard with a synced object and a synced node reference. `this.net` answers host / peer / offline and ownership correctly; a player's event reaches the host and the other players; a late joiner gets every synced field. | `src/core/net/sceneNet.ts` (`SceneNet`, `NodeNet`), `scene.net`, `node.net`, `@synced` / `@netcall` in `cleo/decorators`, `Game.random` / `seedRandom`, `Net`; `src/netsync/sync/scriptSync.ts` (`ScriptHost`, `ScriptPeer`); `RemoteControl.ownerOf`; editor `@` completion; tests `tests/netsyncScripting.test.ts`, `applications/host/tests/scripts.test.ts` |
 
 | 8 | **Done (2026-11-19).** A followed player's character, watched by another player at 150 ms RTT and 5 % loss while it runs, sprints, strafes and stops: its animator is in the host's state on 100 % of frames, its speed parameter is the host's to 0.015 m/s on average, and the animation's speed matches the character's motion to 0.14 m/s (no foot slide); an action the host plays shows on the watcher while it draws that very tick (225 → 225.4); a state forced away comes back. 27 B/tick of parameters. The 50-AI host budget: Firing Line with 50 fighters ~22 ms a tick mean (was ~26), p95 ~37 (was 45–67). | `src/netsync/sync/animSync.ts` (`AnimHost`, `AnimPeer`); `Animator.forceState`; `SyncPeer.renderTick` measured from the newest state that can have arrived; `Scene.aiDetail` + `Scene.takePathSearch`; `HostRuntime` AI detail and animation LOD (`focusPoints`); tests `applications/host/tests/anim.test.ts`, `hostRuntime.test.ts` |
-| 9 | **In progress.** 9a done (2026-11-20): the browser peer runtime. Two Chrome windows joined the Sandbox on `cleo-host --example … --serve`, one over WebTransport, one forced onto the WebSocket fallback: each drove its character with the keyboard (7 m and 6 m) and saw the other's within 1 cm of where the host has it; the WebTransport player's prediction corrected 22 of 141 host states (p95 2.5 cm, max 6 cm) at 6 ms RTT. 9b done (2026-11-20): the host contract — settings from flags, `NETSYNC_*` environment and the game's `config.netsync`; the control port (`/healthz` `/readyz` `/status` with Prometheus, `/cert-hash`, `POST /allocate`); a session's life (ready → allocated → running → ended; `--reuse`); SIGTERM draining; Ed25519 join tokens; JSON logs; lifecycle adapters `none` and `agones` (tested against a stand-in SDK sidecar). 9c done (2026-11-20): the allocator and gateway — join tickets, sessions filled before new ones are made, the gateway forwarding `wss://…/s/<session>` to the host; fleet adapters `static`, `docker`, `agones`, `edgegap` (the last three tested against stand-ins for their APIs, not yet against the live services). 9e done (2026-11-20) on the host side: `npm run build:host` (both CLIs as single Node files) and `npm run publish-host` (the deployable folder with Dockerfile and templates); the image ran in Docker with players joining it from Windows over both links and drained on `docker stop`. 9d done (2026-11-20): Options › Project › NetSync (the game's `config.netsync`; a published page with an allocator joins through it), the inspector's NetSync section, Play › Multiplayer with its readings (the debugger), the dev host (`cleo-host --dev`); tried in the editor on the Sandbox: two windows joined, one over WebTransport, one over WebSocket with 75 ms lag, jitter and loss (189 ms RTT shown), Player 1 driven, Stop closed both. Guides written (docs/studio/multiplayer.md, docs/scripting/multiplayer.md, docs/reference/netsync-hosting.md). 9f done (2026-11-20): the Firing Line example plays online — co-op (the players against a horde of bots) and team deathmatch (8 against 8, bots in the empty seats) — with its own scripts, unchanged offline; a walkthrough from the example to a VPS (docs/studio/multiplayer.md). Still open after phase 9: a Publish host button in the editor (the CLI does it); peers following a host's scene change; Safari and a real network (phase 0). | `src/netsync/client/` (`NetSyncClient`, `PeerFrames`); player `boot.tsx` `netsync` option and `netsyncJoin.ts` (`?join=` / `?wt=&hash=&ws=`, `&transport=`); `cleo-host --serve` (`applications/host/src/webBuild.ts`); `applications/host/tests/predictFrames.test.ts` |
+| 9 | **In progress.** 9a done (2026-11-20): the browser peer runtime. Two Chrome windows joined the Sandbox on `cleo-host --example … --serve`, one over WebTransport, one forced onto the WebSocket fallback: each drove its character with the keyboard (7 m and 6 m) and saw the other's within 1 cm of where the host has it; the WebTransport player's prediction corrected 22 of 141 host states (p95 2.5 cm, max 6 cm) at 6 ms RTT. 9b done (2026-11-20): the host contract — settings from flags, `NETSYNC_*` environment and the game's `config.netsync`; the control port (`/healthz` `/readyz` `/status` with Prometheus, `/cert-hash`, `POST /allocate`); a session's life (ready → allocated → running → ended; `--reuse`); SIGTERM draining; Ed25519 join tokens; JSON logs; lifecycle adapters `none` and `agones` (tested against a stand-in SDK sidecar). 9c done (2026-11-20): the allocator and gateway — join tickets, sessions filled before new ones are made, the gateway forwarding `wss://…/s/<session>` to the host; fleet adapters `static`, `docker`, `agones`, `edgegap` (the last three tested against stand-ins for their APIs, not yet against the live services). 9e done (2026-11-20) on the host side: `npm run build:host` (both CLIs as single Node files) and `npm run publish-host` (the deployable folder with Dockerfile and templates); the image ran in Docker with players joining it from Windows over both links and drained on `docker stop`. 9d done (2026-11-20): Options › Project › NetSync (the game's `config.netsync`; a published page with an allocator joins through it), the inspector's NetSync section, Play › Multiplayer with its readings (the debugger), the dev host (`cleo-host --dev`); tried in Studio on the Sandbox: two windows joined, one over WebTransport, one over WebSocket with 75 ms lag, jitter and loss (189 ms RTT shown), Player 1 driven, Stop closed both. Guides written (docs/studio/multiplayer.md, docs/scripting/multiplayer.md, docs/reference/netsync-hosting.md). 9f done (2026-11-20): the Firing Line example plays online — co-op (the players against a horde of bots) and team deathmatch (8 against 8, bots in the empty seats) — with its own scripts, unchanged offline; a walkthrough from the example to a VPS (docs/studio/multiplayer.md). Still open after phase 9: a Publish host button in Studio (the CLI does it); peers following a host's scene change; Safari and a real network (phase 0). | `src/netsync/client/` (`NetSyncClient`, `PeerFrames`); player `boot.tsx` `netsync` option and `netsyncJoin.ts` (`?join=` / `?wt=&hash=&ws=`, `&transport=`); `cleo-host --serve` (`applications/host/src/webBuild.ts`); `applications/host/tests/predictFrames.test.ts` |
 
 Phase-9 details and findings:
 - **A browser peer simulates frame by frame, not in host ticks** (`PeerFrames`). Stepping the peer's engine in
@@ -666,7 +666,7 @@ Phase-9 details and findings:
   port forwarding (31 ms RTT), one over WebSocket; `docker stop` sent SIGTERM, the host refused new players,
   ended the session ("drained") once both had gone and exited within the grace. `cleo-host --help` prints the
   settings table; `cleo-allocator --keys` prints a key pair as PEM and as one-line environment values.
-- **9d, the editor.** *Options › Project › NetSync* (online play, tick rate, players, player template, spawn
+- **9d, Studio.** *Options › Project › NetSync* (online play, tick rate, players, player template, spawn
   point, trust, allocator, mode) goes into `config.netsync`; the host reads it under its own flags and environment,
   and a published page with an allocator asks it for a ticket (`POST /join`, `netsyncFromAllocator`). The
   inspector's *NetSync* section (while online play is on) says why a node syncs or offers the switch (`netSync`),
@@ -678,7 +678,7 @@ Phase-9 details and findings:
   over the play channel. The desktop shell checks every join parameter before it reaches the page (a host on this
   machine only), and runs the dev host itself (`app-kit/desktop/devHostProcess.js`): from the repository, the
   host's source through vite-node on the machine's Node; installed, the built host packed into `resources/host`,
-  as an Electron utility process (`--cache` in the user's data, `--owner-pid` so it never outlives the editor). The dialog's readings are the NetSync debugger: the host's state, tick timings, skipped ticks,
+  as an Electron utility process (`--cache` in the user's data, `--owner-pid` so it never outlives Studio). The dialog's readings are the NetSync debugger: the host's state, tick timings, skipped ticks,
   synced nodes, players and peak bytes per tick; each player's peer, link, RTT, corrections and largest error.
 - **9f, the examples.** Firing Line is the co-op and the deathmatch example: its scripts split the work by
   `this.net` (docs/studio/fps-example.md › Online has the table). Measured on the host's test world at 150 ms RTT,
@@ -705,7 +705,7 @@ Phase-9 details and findings:
   - Online, a match restarts in place rather than reloading the scene, since peers do not follow a host's scene
     change yet.
 - **Firing Line played in the browser** (2026-11-20; editor dev server, Play › Multiplayer, two Chrome windows on the
-  same machine as the editor and the dev host). Co-op: both players joined (one over WebTransport, one over
+  same machine as Studio and the dev host). Co-op: both players joined (one over WebTransport, one over
   WebSocket with 75 ms lag, jitter and 2 % loss), both on Blue against the horde, the score and feed the same in
   both; Player 1 walked, fired, was shot (the HUD's damage edge), died and respawned. Found and fixed on the way:
   - **The player template's controller drove the level's player.** The "FPS Player" template held the level
@@ -722,7 +722,7 @@ Phase-9 details and findings:
     floor on the player's machine fell forever (52 m off). The predictor now puts its character back where a quiet
     host last had it resting, once that has lasted half a second plus a round trip and it is further than the snap
     distance off (`quietSnaps`).
-  With everything on one machine (two rendering game windows, the editor, the host) the host's tick rose to about
+  With everything on one machine (two rendering game windows, Studio, the host) the host's tick rose to about
   30 ms mean and it skipped ticks, which showed as frequent corrections; a host has a machine of its own.
 - **A peer's shaders (2026-11-26):** the player builds every shader the peer's scene draws with, and what it can
   spawn, before the scene starts (boot.tsx `prepareForStart`, Renderer.prepareShaders). For a peer that runs inside
@@ -783,7 +783,7 @@ Phase-7 details and findings:
 - **Bug fixed:** "top-level node" (for ownership) meant the child of the scene's root, not a node with no
   grandparent — the scene's content root has a parent, so every player's tree looked like one. The host's
   `RemoteControl.ownerOf` had the same mistake and only passed the first test by peer order.
-- **Not yet:** user documentation (phase 9); the editor shows no network badges on synced fields.
+- **Not yet:** user documentation (phase 9); Studio shows no network badges on synced fields.
 
 Phase-6 details and findings:
 - **Carrying** moves the host's copy by velocity toward the carrier's pose (minus the gravity the step will
@@ -837,8 +837,8 @@ Phase-5 details and findings:
   stands, controller restored). Tested on the Sandbox's own Player: moved 5.8 m, 0 corrections in 89 checks.
 - **Open:** the browser-side peer loop — a non-headless engine stepping its simulation in host-numbered
   ticks (`Predictor.dueTick()`) with render interpolation between ticks, and the local controller reading
-  real input (`controlSource: 'player'`). The tests drive the same steps by hand; the loop lands with the
-  editor's Play › Multiplayer (phase 9). Until then followed characters and props are drawn at 30 Hz.
+  real input (`controlSource: 'player'`). The tests drive the same steps by hand; the loop lands with
+  Studio's Play › Multiplayer (phase 9). Until then followed characters and props are drawn at 30 Hz.
 - **Facing is corrected too.** The Character node's row (its facing) is compared with the facing predicted for
   that tick; past 3° the difference is turned into the present at once and into every later prediction. Only
   something the host alone ran turns it differently (a script, a knock-back): a quarter turn applied on the
@@ -862,7 +862,7 @@ Phase-4 details and findings:
   commands and the layers to come share a session; held control messages replay in arrival order.
 - **Not yet:** prediction — a player's own character answers after the round trip plus the follow delay
   (phase 5); scripts on the host that read `Input` (the Firing Line player's fire button) see nothing for a
-  remote player — per-peer input for scripts is phase 7; the editor's Control Source dropdown now lists
+  remote player — per-peer input for scripts is phase 7; Studio's Control Source dropdown now lists
   "Remote", which only the host should set.
 
 Phase-3 details and findings:

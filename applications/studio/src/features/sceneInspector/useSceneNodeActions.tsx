@@ -39,7 +39,7 @@ export interface SceneActionHost {
   startRename?: (id: string) => void
   /** Collapse (true) or expand (false) the node and everything below it. */
   setCollapsedBelow?: (id: string, collapsed: boolean) => void
-  /** Make these the panel's selection, `primary` the editor's selected node. */
+  /** Make these the panel's selection, `primary` Studio's selected node. */
   selectMany?: (ids: string[], primary: string | null) => void
 }
 
@@ -101,7 +101,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   const swap = useCallback((node: Node) => {
     if (!editable || !ctx) return
     const why = swapRefusal(node, ctx)
-    if (why) { Logger.warn(why, 'Editor'); return }
+    if (why) { Logger.warn(why, 'Studio'); return }
     swapWithParent(node, history)
     reselect(node.id)
   }, [editable, ctx, history, reselect])
@@ -109,7 +109,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   const group = useCallback((nodes: Node[]) => {
     if (!editable || !ctx) return
     const why = groupRefusal(nodes, ctx)
-    if (why) { Logger.warn(why, 'Editor'); return }
+    if (why) { Logger.warn(why, 'Studio'); return }
     const made = groupUnderNewNode(nodes, history)
     if (!made) return
     reselect(made.id)
@@ -119,7 +119,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   const toTopLevel = useCallback((nodes: Node[]) => {
     if (!editable || !ctx) return
     const why = topLevelRefusal(nodes, ctx)
-    if (why) { Logger.warn(why, 'Editor'); return }
+    if (why) { Logger.warn(why, 'Studio'); return }
     moveToTopLevel(nodes, ctx.treeRoot, history)
     reselect(selectedNode ?? null)
   }, [editable, ctx, history, reselect, selectedNode])
@@ -139,7 +139,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     const top = topLevelOf(nodes).filter(n => n !== treeRoot)
     if (!top.length) return
     await copyNodes(top, maps, scriptAssets)
-    Logger.info(top.length === 1 ? `Copied "${top[0].name}"` : `Copied ${top.length} nodes`, 'Editor')
+    Logger.info(top.length === 1 ? `Copied "${top[0].name}"` : `Copied ${top.length} nodes`, 'Studio')
   }, [treeRoot, maps, scriptAssets])
 
   const cut = useCallback(async (nodes: Node[]) => {
@@ -155,12 +155,12 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     if (!editable || !ctx || !hasCopiedNodes()) return
     const parent = 'parent' in where ? where.parent : where.beside.parent
     if (!parent) return
-    if (ctx.sceneMode && isWithinTemplateInstance(parent)) { Logger.warn('Cannot paste into a placed template', 'Editor'); return }
+    if (ctx.sceneMode && isWithinTemplateInstance(parent)) { Logger.warn('Cannot paste into a placed template', 'Studio'); return }
     const index = 'beside' in where ? parent.children.indexOf(where.beside) + 1 : undefined
     const made = pasteNodes(parent, maps, history, index)
     for (const n of made) {
       const why = uiPlacementRefusal(n, parent)
-      if (why) Logger.warn(why, 'Editor')
+      if (why) Logger.warn(why, 'Studio')
     }
     if (made.length) { host.selectMany?.(made.map(n => n.id), made[made.length - 1].id); reselect(made[made.length - 1].id) }
   }, [editable, ctx, maps, history, host, reselect])
@@ -186,9 +186,9 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     try {
       const template = await buildTemplateFromNode(node, maps, scriptAssets)
       addTemplate(template)
-      Logger.info(`Template "${template.name}" created`, 'Editor')
+      Logger.info(`Template "${template.name}" created`, 'Studio')
     } catch (err) {
-      Logger.error('Failed to create template: ' + err, 'Editor')
+      Logger.error('Failed to create template: ' + err, 'Studio')
     }
   }, [maps, scriptAssets, addTemplate])
 
@@ -208,8 +208,8 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     if (!root) return
     const path = namePathFrom(root, node)
     void navigator.clipboard?.writeText(path).then(
-      () => Logger.info(`Copied "${path}"`, 'Editor'),
-      () => Logger.warn('Could not reach the clipboard', 'Editor'))
+      () => Logger.info(`Copied "${path}"`, 'Studio'),
+      () => Logger.warn('Could not reach the clipboard', 'Studio'))
   }, [treeRoot, scene])
 
   /** The template tab open on template `id`, if any. */
@@ -231,12 +231,12 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     if (!editable || !scene || editorMode === 'template') return
     const top = topLevelOf(dragged)
     const why = addToTemplateRefusal(top, copyRoot, templates)
-    if (why) { Logger.warn(why, 'Editor'); return }
+    if (why) { Logger.warn(why, 'Studio'); return }
     const tid = copyRoot.getVariable(TEMPLATE_ID_VAR) as string
     const before = templates.find(t => t.id === tid)!
     const open = tabOf(tid)
     if (open && tabsNow.current.dirtyTabs[open.id]) {
-      Logger.warn(`"${before.name}" has unsaved edits in its tab: save or close it first`, 'Editor')
+      Logger.warn(`"${before.name}" has unsaved edits in its tab: save or close it first`, 'Studio')
       return
     }
     const copies = Array.from(scene.nodes).filter(n => n.getVariable(TEMPLATE_ID_VAR) === tid).length
@@ -266,7 +266,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     const index = sibling.indexOf(copyRoot)
     recordTemplateAdd(scene, top, history, apply, before, updated, label)
     reselect(parent && index >= 0 ? parent.children.filter(c => !top.includes(c))[index]?.id ?? null : null)
-    Logger.info(`${one ? `"${top[0].name}" is` : `${top.length} nodes are`} now part of "${before.name}"`, 'Editor')
+    Logger.info(`${one ? `"${top[0].name}" is` : `${top.length} nodes are`} now part of "${before.name}"`, 'Studio')
   }, [editable, scene, editorMode, templates, maps, scriptAssets, history, commitTemplate, reloadTab, reselect])
 
   /**
@@ -277,7 +277,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     if (!editable || editorMode !== 'template' || !scene || !treeRoot) return
     const why = ejectRefusal(node, treeRoot)
       ?? (!activeTab.templateId || dirtyTabs[activeTab.id] ? 'Save the template first' : null)
-    if (why) { Logger.warn(why, 'Editor'); return }
+    if (why) { Logger.warn(why, 'Studio'); return }
     const template = templates.find(t => t.id === activeTab.templateId)
     const sceneTitle = tabs.find(t => t.id === SCENE_TAB_ID)?.title ?? 'Scene'
     const ok = await confirmDialog({
@@ -295,14 +295,14 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     history.beginBatch(`Eject ${node.name}`)
     try { scene.removeNode(node) } finally { history.endBatch() }
     if (!await saveActiveTab()) {
-      Logger.warn(`"${template?.name ?? activeTab.title}" could not be saved: "${node.name}" was not placed in the scene`, 'Editor')
+      Logger.warn(`"${template?.name ?? activeTab.title}" could not be saved: "${node.name}" was not placed in the scene`, 'Studio')
       return
     }
     // Not the active tab's scene: nothing records it or marks it, so it is marked here.
     const placed = withoutDirty(() => placeEjected(copied, mainScene.root, maps, pose))
     if (!placed) return
     markTabDirty(SCENE_TAB_ID, 'eject from template')
-    Logger.info(`Ejected "${node.name}" from "${template?.name ?? activeTab.title}": it is "${placed.name}" in "${sceneTitle}", at its origin`, 'Editor')
+    Logger.info(`Ejected "${node.name}" from "${template?.name ?? activeTab.title}": it is "${placed.name}" in "${sceneTitle}", at its origin`, 'Studio')
     reselect(null)
   }, [editable, editorMode, scene, treeRoot, activeTab, dirtyTabs, templates, tabs, maps, scriptAssets, history,
     saveActiveTab, withoutDirty, mainScene, markTabDirty, reselect])
@@ -441,7 +441,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     ]
   }, [ctx, editable, lockedWhy, addChild, paste, host])
 
-  /** The menu bar's Edit rows for the editor's selection. */
+  /** The menu bar's Edit rows for Studio's selection. */
   const editMenuEntries = useCallback((): MenuEntry[] => {
     const ids = actionTargets(selectedNode)
     const nodes = nodesOf(ids)

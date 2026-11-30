@@ -1,9 +1,9 @@
 // An inflated bundle written as bundle FORMAT 2: the gallery's form of an example (tools/examples/gallery.mjs), what
-// the editor's Examples tab fetches and installs.
+// Studio's Examples tab fetches and installs.
 //
 // Format 2 moves every payload into one interned `assets.bin`, so each mesh is stored once, as binary, split into
-// ~48 MB parts. The editor's own writer does the work (`bundleEntries`), transpiled and run in place, so the bundle
-// is exactly what the editor would have exported.
+// ~48 MB parts. Studio's own writer does the work (`bundleEntries`), transpiled and run in place, so the bundle
+// is exactly what Studio would have exported.
 
 import fs from 'fs'
 import path from 'path'
@@ -61,7 +61,7 @@ export async function writeBundleFolder(dir, bundle) {
 const FLOAT_ATTRS = ['positions', 'normals', 'tangents', 'bitangents', 'texCoords']
 
 /**
- * Every model geometry as typed arrays, the shape the editor itself serializes a mesh in (serializeGeometry
+ * Every model geometry as typed arrays, the shape Studio itself serializes a mesh in (serializeGeometry
  * in src/graphics/model.ts). A mesh a record holds inline (below the folder's blob size) reads back as plain
  * number arrays, and a bundle restores what it was given: plain arrays, which IndexedDB stores at nine bytes a number. A
  * scene of a million and a half triangles then outgrows the browser's largest storable value (128 MB in

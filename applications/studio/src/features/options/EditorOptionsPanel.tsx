@@ -12,7 +12,7 @@ import { launchConfiguration } from '../projectFolder/scaffold'
 import { showProjectFolder } from '../projectFolder/folderActions'
 import { OptionsPageBody, OptionsShell, OPTION_LABEL, useOptionsPage } from '@cleo/app-kit/ui/OptionsShell'
 
-// Options ▸ Editor: how the editor behaves for YOU, on this machine, in every project. Nothing here
+// Options ▸ Studio: how Studio behaves for YOU, on this machine, in every project. Nothing here
 // travels with a project or reaches a published game.
 
 type Page = 'scripts' | 'viewport'
@@ -253,9 +253,9 @@ function ViewportOptions() {
 
   return (
     <OptionsPageBody>
-      <Section title='Editor camera'>
+      <Section title='Studio camera'>
         <Slider label='Fly speed' labelClassName={OPTION_LABEL} min={0.1} max={10} step={0.05}
-          title='Multiplies how fast the editor camera flies, pans and lifts (WASD/QE, right-drag).'
+          title='Multiplies how fast the Studio camera flies, pans and lifts (WASD/QE, right-drag).'
           value={prefs.cameraFlySpeed} onChange={v => editorPrefsStore.set({ cameraFlySpeed: v })}
           readout={multiplier} />
         <Slider label='Look sensitivity' labelClassName={OPTION_LABEL} min={0.1} max={4} step={0.05}

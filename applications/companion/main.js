@@ -1,13 +1,13 @@
 // The Cleo Companion: a tray app that runs the Cleo agent host (applications/mcp: the MCP server and the Claude
-// panel's Claude Code) for the editors that have no dev server behind them -- the web editor and the installed
+// panel's Claude Code) for the editors that have no dev server behind them -- web Studio and the installed
 // desktop app. It has no window: a tray icon and its menu, and the questions it puts to the user.
 //
 //   - The agent host runs as a utility process (hostProcess.js) in companion mode, on its own port (47616) with its
 //     own files (paths.js), so a dev checkout's host and this one never meet.
-//   - A web editor cannot read the host's token, so the host asks here whether to let it in (approvals.js), with
-//     Claude Code as a separate permission; the desktop editor reads the token through its main process and is let
+//   - A web Studio cannot read the host's token, so the host asks here whether to let it in (approvals.js), with
+//     Claude Code as a separate permission; desktop Studio reads the token through its main process and is let
 //     in as a dev page is.
-//   - It starts at login (on by default), and from its link, cleo-companion://start, which a web editor opens
+//   - It starts at login (on by default), and from its link, cleo-companion://start, which a web Studio opens
 //     (osIntegration.js). It updates itself from the rolling `companion` release (companionUpdater.js).
 //
 // Test runs from the repository: CLEO_COMPANION_DIR moves every file (and Electron's own profile) to a scratch
@@ -80,7 +80,7 @@ function boot() {
 
   const mcp = paths.mcpDir({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, env });
   const askable = paths.askableOrigins({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, env });
-  log(`web editors that may ask: ${askable.join(', ') || '(loopback pages only)'}`);
+  log(`web Studios that may ask: ${askable.join(', ') || '(loopback pages only)'}`);
   host = new HostProcess({
     fork: (entry, args, opts) => utilityProcess.fork(entry, args, opts),
     entry: path.join(mcp, 'src', 'host.mjs'),
@@ -102,7 +102,7 @@ function boot() {
   onLaunch(process.argv, first);
 }
 
-/** The host's environment: companion mode, its port and files, the web editors that may ask. */
+/** The host's environment: companion mode, its port and files, web Studios that may ask. */
 function hostEnv(askable) {
   const e = { ...env };
   // VS Code (or a Claude Code) that started this would otherwise turn every Electron app the host starts into Node.
@@ -132,7 +132,7 @@ function onHostMessage(msg) {
   if (msg?.type === 'approve' && typeof msg.id === 'number') {
     const controller = new AbortController();
     asking.set(msg.id, controller);
-    notify(msg.ask === 'terminal' ? 'An editor asks to run Claude Code' : 'An editor asks to connect', `${msg.origin}: answer in the Cleo Companion's window.`);
+    notify(msg.ask === 'terminal' ? 'A Studio asks to run Claude Code' : 'A Studio asks to connect', `${msg.origin}: answer in the Cleo Companion's window.`);
     approvals.decide({ origin: msg.origin, client: msg.client, want: msg.want ?? [], ask: msg.ask === 'terminal' ? 'terminal' : 'connect' }, controller.signal)
       .then((answer) => host.send({ type: 'answer', id: msg.id, allow: answer.allow, terminal: answer.terminal }))
       .finally(() => asking.delete(msg.id));
@@ -149,7 +149,7 @@ function notify(title, body) {
 function onLaunch(argv, first) {
   const kind = osi.launchKind(argv);
   if (host && (host.state === 'stopped' || host.state === 'port-busy')) host.start();
-  if (kind === 'user' || first) notify('Cleo Companion is running', 'It runs in the tray. Connect the Cleo editor from its Agent chip.');
+  if (kind === 'user' || first) notify('Cleo Companion is running', 'It runs in the tray. Connect the Cleo Studio from its Agent chip.');
 }
 
 function state() {
@@ -189,7 +189,7 @@ const actions = {
 async function mayEndClaudeCode(verb) {
   if (!host?.status?.terminal?.running) return true;
   const res = await dialog.showMessageBox({
-    type: 'warning', title: 'Cleo Companion', message: 'Claude Code is running for an editor.',
+    type: 'warning', title: 'Cleo Companion', message: 'Claude Code is running for a Studio.',
     detail: `${verb} ends it. Its conversation is saved and the Claude panel can pick it up again.`,
     buttons: [verb, 'Cancel'], defaultId: 1, cancelId: 1, noLink: true,
   });

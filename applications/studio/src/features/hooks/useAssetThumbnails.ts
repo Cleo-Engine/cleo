@@ -60,7 +60,7 @@ export function useAssetThumbnails(deps: {
           if (thumbnail) setModels(prev => prev.map(x => x.id === id ? { ...x, thumbnail } : x));
         }
       } catch (e) {
-        Logger.warn(`Could not render the thumbnail for this asset: ${e}`, 'Editor');
+        Logger.warn(`Could not render the thumbnail for this asset: ${e}`, 'Studio');
       } finally {
         thumbnailPendingRef.current.delete(id);
       }

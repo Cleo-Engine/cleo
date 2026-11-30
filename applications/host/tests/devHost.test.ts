@@ -1,4 +1,4 @@
-// The dev host behind Play › Multiplayer (devHost.ts): the editor sends it a packed game, it runs a host for it on
+// The dev host behind Play › Multiplayer (devHost.ts): Studio sends it a packed game, it runs a host for it on
 // ports and a certificate known in advance, and only pages on this machine may drive it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';

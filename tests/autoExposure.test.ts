@@ -228,7 +228,7 @@ describe('the authored exposure is kept apart from the metered one', () => {
     it("renders a preview at a FIXED exposure, not the project's", () => {
         // The distinction this got wrong once. Using the project's authored value looks reasonable and
         // is not: a scene saved while auto-exposure had opened up on a dim interior banks a very large
-        // exposure, and every preview in the editor then renders blown out. A constant is also what
+        // exposure, and every preview in Studio then renders blown out. A constant is also what
         // keeps thumbnails comparable with each other and stable as the scene is retuned.
         expect(RENDERER).toContain('this._view.exposure = AutoExposure.PREVIEW_EXPOSURE;');
         expect(RENDERER).toContain('PREVIEW_EXPOSURE = 2.0');

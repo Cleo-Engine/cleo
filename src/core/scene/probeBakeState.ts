@@ -2,7 +2,7 @@ import type { LightBakeSnapshot, LightNode } from './nodes/lightNode';
 import type { LightProbeNode } from './nodes/lightProbeNode';
 
 /**
- * Whether the light probes' bakes still match the lights they baked: what the editor warns about when a
+ * Whether the light probes' bakes still match the lights they baked: what Studio warns about when a
  * light set to bake (LightNode.bake) is moved, recoloured, re-aimed... after the probes were captured.
  * A probe bake stores what each such light was (LightProbeNode.bakedLights); this compares. Pure.
  */

@@ -17,14 +17,14 @@ import { renameGoal } from '../../../utils/aiGraphEdits'
  * A LIST, like the behaviour machine's editor and for the same reason — a node canvas is its own
  * project, and these rows get the condition tree for free because it is already shared.
  *
- * Two things this editor has to make legible, because both are surprising:
+ * Two things this Studio has to make legible, because both are surprising:
  *
  *  - **An evaluator cannot abstain.** Yuka's arbitration starts at -1, so a goal scoring 0 still wins
  *    if it is the only one. That is why the empty state seeds a graph with a fallback rather than a
  *    single goal, and why the docs' Arbitration entry says so.
  *  - **A goal's conditions read the behaviour machine's parameters.** `until` and `failWhen` are
  *    condition trees over the same parameter table, so an author needs parameters declared over in
- *    the Behaviour section for them to compare anything. The editor says so instead of showing an
+ *    the Behaviour section for them to compare anything. Studio says so instead of showing an
  *    empty dropdown.
  */
 

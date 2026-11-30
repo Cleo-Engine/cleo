@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NEWLINE, sessionTitle, terminalKeyAction, type Conversation } from '../src/features/agentChat/terminalStore'
 import { conversationOrigin, filterConversations, whenLabel } from '../src/features/agentChat/conversations'
 
-// The Claude panel's terminal (Claude Code hosted by the agent host) keeps the editor's copy and paste habits
+// The Claude panel's terminal (Claude Code hosted by the agent host) keeps Studio's copy and paste habits
 // without taking keys the program needs: Ctrl+C is its interrupt unless there is something selected to copy.
 describe('Claude Code terminal keys', () => {
   const key = (k: string, mods: Partial<Record<'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey', boolean>> = {}, type = 'keydown') =>

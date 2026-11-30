@@ -125,7 +125,7 @@ describe('Animator — layers', () => {
         expect(localAngle(a, 0)).toBeCloseTo(-5, 2);
     });
 
-    // In the editor nothing moves, so a parameter LINKED to the character's speed reads 0 and a layer gated
+    // In Studio nothing moves, so a parameter LINKED to the character's speed reads 0 and a layer gated
     // on it can never be previewed. A preview override pins it until cleared.
     it('lets the preview pin a linked parameter, and follow the link again', () => {
         const a = makeAnimator();

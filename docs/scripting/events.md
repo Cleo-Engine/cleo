@@ -308,8 +308,8 @@ nothing: the event is delivered here.
 
 ## For engine code: the engine channel
 
-The engine uses the same system for its own traffic. Its listeners are the engine's and the
-editor's own code, so a listener that throws is not caught on this channel.
+The engine uses the same system for its own traffic. Its listeners are the engine's and
+Studio's own code, so a listener that throws is not caught on this channel.
 
 - `engineEventBus` (and `CleoEngine.eventEmitter`) is a typed view of the `engine` channel. The
   events it carries are listed in [Scene and game](scene-and-game.md#the-event-bus).
@@ -334,7 +334,7 @@ event that nobody listens to costs a map lookup.
 
 ## What it costs
 
-These figures were measured on the engine as the player and the editor build it, on a desktop PC,
+These figures were measured on the engine as the player and the Studio build it, on a desktop PC,
 against the engine before this event system:
 
 | What | Cost |

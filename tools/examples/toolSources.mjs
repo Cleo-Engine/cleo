@@ -1,4 +1,4 @@
-// The sources whose change rebuilds every example's gallery bundle: the tools that write a bundle, and the editor
+// The sources whose change rebuilds every example's gallery bundle: the tools that write a bundle, and Studio
 // modules they run to read an example folder and to lay the bundle out. tools/examples/gallery.mjs stamps a bundle
 // with them; tools/ci/affected.mjs reads them to tell which merges re-publish the examples.
 //

@@ -72,7 +72,7 @@ export function PaneFrames({ panes }: { panes: ViewportPanes }) {
                onMouseDown={e => e.stopPropagation()}>
             {i === 0
               ? <span className={cn(ITEM, 'cursor-default hover:bg-transparent')}
-                      title='Perspective: the editor camera. The 2D/3D switch, Simulate and the Sequencer use this one'>
+                      title='Perspective: the Studio camera. The 2D/3D switch, Simulate and the Sequencer use this one'>
                   <PaneGlyph icon={PRESET_ICONS.perspective} />
                 </span>
               : <Popover

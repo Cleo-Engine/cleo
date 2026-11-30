@@ -9,7 +9,7 @@
  * Nodes are never named in a track. A track names a SLOT ("Camera", "Time of Day"), and the `SequenceNode`
  * playing the sequence maps slots to nodes, so one sequence can be reused with different actors.
  *
- * Pure data, no engine imports (only types from core/math): the editor, the tools that generate sequences
+ * Pure data, no engine imports (only types from core/math): Studio, the tools that generate sequences
  * and the tests all share it.
  */
 
@@ -27,7 +27,7 @@ export type SequenceCurve<V = number | number[] | string | boolean> = KeyedCurve
 export interface SequenceSlot {
     id: string;
     name: string;
-    /** The node type the slot expects ('camera', 'node', ...): a hint for the editor's pickers. */
+    /** The node type the slot expects ('camera', 'node', ...): a hint for Studio's pickers. */
     nodeType?: string;
     /**
      * The node this slot was bound to where the sequence was authored (the Sequencer's own binding, by node
@@ -113,7 +113,7 @@ export interface FoliageSection extends SectionBase {
     shadows?: SequenceCurve<boolean>;
 }
 
-/** The Foliage track's channels, in the order the editor lists them. */
+/** The Foliage track's channels, in the order Studio lists them. */
 export const FOLIAGE_CHANNELS = ['density', 'cull', 'billboard', 'shadows'] as const;
 export type FoliageChannel = typeof FOLIAGE_CHANNELS[number];
 
@@ -306,7 +306,7 @@ export interface SequenceData {
     name: string;
     /** Seconds. */
     duration: number;
-    /** The editor's snapping rate. Playback is continuous. */
+    /** Studio's snapping rate. Playback is continuous. */
     fps: number;
     /** `game` follows Game.timeScale and pauses with the game; `real` runs on the wall clock. */
     clock: 'game' | 'real';

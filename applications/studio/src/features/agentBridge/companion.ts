@@ -1,11 +1,11 @@
 // The Cleo Companion (applications/companion): the small app on the user's computer that runs the agent host for
-// an editor with no dev server behind it -- the web editor, and the installed desktop app. This module is what the
-// editor knows about it: where its host listens, how this build finds a host at all, and where the companion's
+// a Studio with no dev server behind it -- web Studio, and the installed desktop app. This module is what
+// Studio knows about it: where its host listens, how this build finds a host at all, and where the companion's
 // installers are (the rolling `companion` release, read on the web through the examples Worker, which adds the
 // CORS header GitHub's downloads lack; tools/ci/examples-worker).
 
 /**
- * The companion host's port (applications/mcp/src/discovery.mjs COMPANION_PORT; keep them equal). A web editor
+ * The companion host's port (applications/mcp/src/discovery.mjs COMPANION_PORT; keep them equal). A web Studio
  * cannot read a discovery file, so it looks here. VITE_CLEO_AGENT_PORT moves it for an isolated test build only.
  */
 export const COMPANION_PORT = Number(import.meta.env.VITE_CLEO_AGENT_PORT) || 47616
@@ -72,7 +72,7 @@ export interface CompanionIndex {
 }
 
 /**
- * Where the companion's files are, ending in `/`: the examples Worker's `companion/` (the editor build is made with
+ * Where the companion's files are, ending in `/`: the examples Worker's `companion/` (the Studio build is made with
  * its URL, VITE_CLEO_EXAMPLES_URL), or null when this build has none (a dev build without the variable).
  */
 export function resolveCompanionBase(workerUrl: string | undefined): string | null {

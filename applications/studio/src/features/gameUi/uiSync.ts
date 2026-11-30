@@ -118,8 +118,8 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
     style.opacity = String(node.opacity);
     style.zIndex = String(node.zOrder);
     style.overflow = node.clip ? 'hidden' : '';
-    // Interactivity is opt-in per node so a HUD never swallows a click meant for the 3D scene; in the
-    // editor everything is clickable, because there a click selects rather than activates.
+    // Interactivity is opt-in per node so a HUD never swallows a click meant for the 3D scene; in
+    // Studio everything is clickable, because there a click selects rather than activates.
     style.pointerEvents = editorPick || (interactive && node.interactive) ? 'auto' : 'none';
     style.padding = node.padding.some(v => v !== 0)
         ? `${node.padding[1]}px ${node.padding[2]}px ${node.padding[3]}px ${node.padding[0]}px`

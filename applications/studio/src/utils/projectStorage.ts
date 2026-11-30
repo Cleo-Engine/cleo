@@ -61,7 +61,7 @@ export async function saveProject(params: {
     await saveToStorage(PROJECT_KEY, payload);
     return true;
   } catch (e: any) {
-    Logger.error(`Failed to save project: ${e?.message || e}`, 'Editor');
+    Logger.error(`Failed to save project: ${e?.message || e}`, 'Studio');
     return false;
   }
 }
@@ -91,7 +91,7 @@ export async function clearProject(): Promise<void> {
 }
 
 /**
- * Pull each node's inline script out of a serialized tree into the editor's scripts map — the source of
+ * Pull each node's inline script out of a serialized tree into Studio's scripts map — the source of
  * truth for Play/Publish — and strip it from the tree so it does not run in edit mode.
  * Mutates the tree in place. Rigid bodies and triggers are nodes (Collider, Trigger) and stay in it.
  */
@@ -107,7 +107,7 @@ export function extractNodeState(root: any, maps: Pick<EngineMaps, 'scripts'>): 
 
 /**
  * Apply a saved or imported game-data JSON into an existing scene: migrate legacy UI and legacy physics,
- * move each node's script into the editor map, then parse the tree into the scene.
+ * move each node's script into Studio map, then parse the tree into the scene.
  * `templates` (the library) places a converted template instance's overrides (physicsMigration.ts).
  */
 export function applyGameData(json: any, deps: EngineMaps & { renderer?: Renderer; templates?: readonly Template[] }): void {
@@ -115,7 +115,7 @@ export function applyGameData(json: any, deps: EngineMaps & { renderer?: Rendere
   // Fold any legacy UI blob into real nodes BEFORE the tree is read, and drop the key.
   migrateGameDataUI(json);
 
-  // Restore the saved renderer look so the editor and its Play mode match the last save.
+  // Restore the saved renderer look so Studio and its Play mode match the last save.
   if (deps.renderer && json.config?.render) deps.renderer.applyRenderSettings(json.config.render);
 
   // The IMPORT/legacy path for bindings only. The live editor reads the project-scoped inputMap key

@@ -189,7 +189,7 @@ Name it `Locomotion`. This opens the Blend Space editor: a 2D plot over a live p
 | **X — Direction** | `Direction` | `-180 … 180` | matches `moveDir`: full left-to-right through forward. |
 | **Y — Speed** | `Speed` | `0 … 4` | 0 to `runSpeed`. Walk clips sit partway up, run clips at the top. |
 
-> The editor normalizes each axis by its own min/max before any distance math, so a 0…4 Speed axis and a
+> Studio normalizes each axis by its own min/max before any distance math, so a 0…4 Speed axis and a
 > −180…180 Direction axis carry equal weight — you don't have to match their numeric scales.
 
 **Place the clips.** Drop each clip at its (Direction, Speed) coordinate. Eight samples: four directions × two
@@ -309,7 +309,7 @@ flags a clip much shorter than the field's median and sets `rateScale = length/m
 >
 > The `±` box next to a `>` / `<` condition is a latching band centred on the threshold: with `± 0.1`,
 > `> 0.1` does not engage until `0.15` and `< 0.1` not until `0.05`, so the signal has to genuinely swing
-> before the machine moves. The editor flags a `>`/`<` pair whose engage points do not separate, and the
+> before the machine moves. Studio flags a `>`/`<` pair whose engage points do not separate, and the
 > runtime logs `Animation state machine is ping-ponging: …` naming the two states if one slips through.
 >
 > Anything measured that gates a transition wants the same treatment. `min dwell` on the transition is the
@@ -344,7 +344,7 @@ script.
 
 ## Controls
 
-Neither script names a key. They read ACTIONS, which are authored in the editor's **Input** panel — so the
+Neither script names a key. They read ACTIONS, which are authored in Studio's **Input** panel — so the
 same two scripts run on a keyboard, a gamepad and a touch screen, and a player can rebind any of it without
 the script changing.
 

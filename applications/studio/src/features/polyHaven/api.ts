@@ -1,5 +1,5 @@
 // Poly Haven's public API (https://api.polyhaven.com, documented at github.com/Poly-Haven/Public-API). Free, no key,
-// commercial use allowed; every host sends `Access-Control-Allow-Origin: *`, so the editor page reads it directly.
+// commercial use allowed; every host sends `Access-Control-Allow-Origin: *`, so the Studio page reads it directly.
 //
 // Its terms ask that calls name the software making them: a browser page sends its own origin as the Referer, and
 // the desktop app sets a User-Agent for Poly Haven's hosts (app-kit/desktop/main.js). No custom request header is
@@ -11,7 +11,7 @@ export const POLY_HAVEN_SITE = 'https://polyhaven.com'
 /** Poly Haven's three asset types, as its API names them. */
 export type PhType = 'models' | 'textures' | 'hdris'
 
-/** One asset as /assets and /info return it (the fields the editor reads). */
+/** One asset as /assets and /info return it (the fields Studio reads). */
 export interface PhAsset {
   name: string
   /** 0 HDRI, 1 texture, 2 model. */

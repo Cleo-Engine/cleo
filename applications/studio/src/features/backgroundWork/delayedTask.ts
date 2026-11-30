@@ -1,6 +1,6 @@
 import { startTask, type StartTaskOptions, type StepStatus, type TaskHandle } from '@cleo/app-kit/feedback/progressStore'
 
-// A progress card for work the editor WATCHES rather than runs: the engine's bakes (GI captures, light probes)
+// A progress card for work Studio WATCHES rather than runs: the engine's bakes (GI captures, light probes)
 // and its background shader builds. The owner reports what is under way on every poll; this keeps one card in
 // the progress popup (app-kit ProgressWindow) in step with it:
 // - the card opens only once work has been going for `delayMs`, so a probe relit after a light was nudged, or
@@ -101,7 +101,7 @@ export class DelayedTask {
     if (over) this.close()
   }
 
-  /** End the card now (the editor going away): what is still reported counts as done. */
+  /** End the card now (Studio going away): what is still reported counts as done. */
   close(): void {
     this.idleSince = null
     if (!this.handle) { this.since = null; return }

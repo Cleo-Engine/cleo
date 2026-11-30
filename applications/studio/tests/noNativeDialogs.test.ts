@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 // A regression guard, in the source-scanning style of hookOrder.test.ts.
 //
-// window.alert / confirm / prompt block the renderer, stall the WebGL loop, and wear OS chrome that the
-// editor's dark theme cannot touch — which is why every one of them became a dialogStore call or a toast.
+// window.alert / confirm / prompt block the renderer, stall the WebGL loop, and wear OS chrome that
+// Studio's dark theme cannot touch — which is why every one of them became a dialogStore call or a toast.
 // The failure mode this pins is quiet: a reintroduced confirm() still works in a browser tab, so it
 // passes review and only misbehaves in the packaged desktop build, with nothing in the console to say so.
 //
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 // which does not need a type checker, and a cheap check that runs on every commit is the point.
 
 const SRC = fileURLToPath(new URL('../src', import.meta.url));
-// The shared chrome the editor is built from (dialogs, toasts, panels) is held to the same rule.
+// The shared chrome Studio is built from (dialogs, toasts, panels) is held to the same rule.
 const APP_KIT_SRC = fileURLToPath(new URL('../../app-kit/src', import.meta.url));
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
@@ -41,7 +41,7 @@ function codeOf(line: string): string {
   return line.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '');
 }
 
-describe('no native browser dialogs in the editor', () => {
+describe('no native browser dialogs in Studio', () => {
   it('finds source files to scan', () => {
     expect(sourceFiles(SRC).length).toBeGreaterThan(100);
   });
@@ -72,13 +72,13 @@ describe('no native browser dialogs in the editor', () => {
   // sets `returnValue` BLOCKS the unload, and whoever is hosting the page then asks about it — Chrome
   // with its "Leave site?" box, the Electron shell with nothing at all, the window simply refusing to
   // close. It cannot be deleted (it is the only thing that can stop a browser tab closing), so the rule
-  // is that it stays the LAST resort: the desktop shell hands the blocked attempt back to the editor
-  // (features/desktopShell.ts), and every navigation the editor starts itself asks first
+  // is that it stays the LAST resort: the desktop shell hands the blocked attempt back to Studio
+  // (features/desktopShell.ts), and every navigation Studio starts itself asks first
   // (features/unloadGuard.ts) and stands the handler down.
   //
   // A `beforeunload` listener that shows nothing — DockLayout flushes the dock arrangement in one — is
   // fine and deliberately not matched here. What is pinned is the blocking kind.
-  it('blocks the unload in exactly one place, and lets the editor stand it down', () => {
+  it('blocks the unload in exactly one place, and lets Studio stand it down', () => {
     const blocking: string[] = [];
     for (const file of sourceFiles(SRC)) {
       const source = readFileSync(file, 'utf8');
@@ -96,7 +96,7 @@ describe('no native browser dialogs in the editor', () => {
     ).toBe(1);
     expect(blocking[0].startsWith('features/EngineContext.tsx')).toBe(true);
 
-    // ...and it must yield to a navigation the editor itself is performing, or the app's own dialog and
+    // ...and it must yield to a navigation Studio itself is performing, or the app's own dialog and
     // the browser's box both appear, one on top of the other.
     const context = readFileSync(path.join(SRC, 'features', 'EngineContext.tsx'), 'utf8');
     const effect = context.slice(
@@ -109,8 +109,8 @@ describe('no native browser dialogs in the editor', () => {
     ).toMatch(/unloadGuardSuppressed\(\)/);
   });
 
-  // The rule that keeps the browser's box off the navigations the editor STARTS. `location.reload()` on
-  // a page holding unsaved edits is what raises it — so the editor asks first, in its own dialog, and
+  // The rule that keeps the browser's box off the navigations Studio STARTS. `location.reload()` on
+  // a page holding unsaved edits is what raises it — so Studio asks first, in its own dialog, and
   // reloads through the guard. Every such reload therefore goes through unloadGuard.ts, and a bare one
   // anywhere else is the box coming back.
   it('never reloads the page outside the unload guard', () => {
@@ -118,7 +118,7 @@ describe('no native browser dialogs in the editor', () => {
     for (const file of sourceFiles(SRC)) {
       const rel = path.relative(SRC, file).split(path.sep).join('/');
       if (rel === 'features/unloadGuard.ts') continue;
-      // The game pages are not the editor: the published player and Play in window's play.html hold no
+      // The game pages are not Studio: the published player and Play in window's play.html hold no
       // unsaved work and install no unload guard, and the play window reloads itself for a Restart.
       if (rel.startsWith('player/')) continue;
       readFileSync(file, 'utf8').split('\n').forEach((line, i) => {

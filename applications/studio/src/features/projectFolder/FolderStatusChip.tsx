@@ -7,8 +7,8 @@ import { useExternalChanges } from './ProjectFolderProvider'
 import { reloadFolderProject } from './folderActions'
 import { getProjectBridge } from './desktopProject'
 
-// The project folder in the menu bar — only when it needs attention: files changed on disk outside the
-// editor (a git pull, a checkout, an edit in another program), files the editor could not read, writes the
+// The project folder in the menu bar — only when it needs attention: files changed on disk outside
+// Studio (a git pull, a checkout, an edit in another program), files Studio could not read, writes the
 // folder refused, deletions waiting for a confirmation, a folder that went missing.
 
 export default function FolderStatusChip() {
@@ -41,7 +41,7 @@ export default function FolderStatusChip() {
       {open && (
         <div className='absolute top-[26px] left-0 z-40 w-[360px] p-3 rounded border border-control bg-surface-raised shadow-lg flex flex-col gap-2'>
           <div className='text-ui-sm text-dim break-all'>{session.root}</div>
-          {external.rootMissing && <div className='text-ui-sm text-fg'>The project folder is gone (moved, renamed, or on a drive that was removed). Nothing has been changed in the editor.</div>}
+          {external.rootMissing && <div className='text-ui-sm text-fg'>The project folder is gone (moved, renamed, or on a drive that was removed). Nothing has been changed in Studio.</div>}
           {status.state === 'error' && status.message && <div className='text-ui-sm text-fg'>{status.message}</div>}
           {external.count > 0 && (
             <div className='text-ui-sm text-fg'>
@@ -62,7 +62,7 @@ export default function FolderStatusChip() {
             </div>
           )}
           {status.heldDeletes > 0 && (
-            <div className='text-ui-sm text-fg'>Writing the editor's state would delete {status.heldDeletes} files from the folder (deleted files go to the trash).</div>
+            <div className='text-ui-sm text-fg'>Writing Studio's state would delete {status.heldDeletes} files from the folder (deleted files go to the trash).</div>
           )}
           <div className='flex flex-wrap gap-1.5'>
             {(external.count > 0 || status.conflicts.length > 0 || blocked.length > 0) && (

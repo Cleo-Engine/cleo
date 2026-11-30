@@ -1,4 +1,4 @@
-// Where the engine's optional features (the engine's src/modules/catalog.ts) show in the editor: the Add menu
+// Where the engine's optional features (the engine's src/modules/catalog.ts) show in Studio: the Add menu
 // items, New asset entries and editor modes each one owns. A feature the project leaves out (Project ▸
 // Features) hides them; what is already in a scene stays, marked as not shipped.
 import { useMemo } from 'react'
@@ -56,7 +56,7 @@ export const experimentalFeatureOfAddItem = (itemId: string): FeatureDef | undef
 export const experimentalTitle = (f: FeatureDef): string => `Experimental: ${experimentalNoteOf(f)}`
 /** The feature a New asset entry belongs to, if one does. */
 export const featureOfNewAsset = (label: string) => owner(FEATURE_NEW_ASSETS, label)
-/** The feature an editor mode belongs to, if one does. */
+/** The feature a Studio mode belongs to, if one does. */
 export const featureOfMode = (mode: string) => owner(FEATURE_MODES, mode)
 
 export interface ProjectFeatures {
@@ -81,7 +81,7 @@ export function projectFeatures(disabled: readonly string[]): ProjectFeatures {
   }
 }
 
-/** The open project's features (Project ▸ Features), for what the editor offers. */
+/** The open project's features (Project ▸ Features), for what Studio offers. */
 export function useProjectFeatures(): ProjectFeatures {
   const { projectSettings } = useCleoEngine()
   const disabled = projectSettings.features.disabled

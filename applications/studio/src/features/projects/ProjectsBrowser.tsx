@@ -6,7 +6,7 @@ import FolderProjects from '../projectFolder/FolderProjects'
 import { DocScope, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui'
 
 // Hosts the two ways to arrive at a project: existing ones and the examples this build ships with.
-// Rendered by both the boot launcher and the in-editor Projects modal.
+// Rendered by both the boot launcher and the in-Studio Projects modal.
 //
 // Switching tabs unmounts the explorer, which is the lifecycle SVAR's file manager requires: mount once,
 // `data` passed once.

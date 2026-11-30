@@ -1,5 +1,5 @@
 // Editor overlay: a GI Volume's probes as small spheres (render/gi/giSystem.ts `drawProbeOverlay`), drawn
-// into the editor's overlay layer after the post chain, depth-tested against the scene.
+// into Studio's overlay layer after the post chain, depth-tested against the scene.
 //
 // One instanced draw a volume and no instance buffer: instance i is the volume's probe i, walked so the
 // spheres draw back to front (giLayout.ts `giProbeOfInstance`; the overlay never writes depth). An ACTIVE

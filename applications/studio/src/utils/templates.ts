@@ -56,7 +56,7 @@ export function isWithinTemplateInstance(node: Node | null | undefined): boolean
  * Build a Template capturing a node's subtree + its assets and out-of-band script sources.
  *
  * `scriptAssets` lets it capture class-script FIELD VALUES too. They live as native properties on the
- * nodes and `serialize()` does not see them, so without the library a template saved from the editor
+ * nodes and `serialize()` does not see them, so without the library a template saved from Studio
  * reverted every field to its class default — undoing whatever the template was configured with.
  */
 export async function buildTemplateFromNode(node: Node, maps: EngineMaps, scriptAssets?: ScriptAsset[]): Promise<Template> {
@@ -131,7 +131,7 @@ export function instantiateTemplate(
   }
   // A source carried INLINE on a node (a bundle authored by a generator does this) goes to the map too,
   // exactly as a scene's does on load (extractNodeState). Left on the node, the parse would compile it
-  // with no script path, and any relative import in it (`./SoulsMath`) would fail in the editor.
+  // with no script path, and any relative import in it (`./SoulsMath`) would fail in Studio.
   const lift = (n: any) => {
     if (typeof n?.script === 'string') {
       if (n.script.trim() && !maps.scripts.has(n.id)) maps.scripts.set(n.id, n.script)

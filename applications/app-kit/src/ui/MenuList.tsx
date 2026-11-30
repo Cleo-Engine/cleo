@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { cn } from './cn';
 import { placeAnchored } from './anchoredPosition';
 
-// The one menu the editor and Cleo Creator draw: rows of items, separators and submenus with an icon column, a
+// The one menu Studio and Cleo Creator draw: rows of items, separators and submenus with an icon column, a
 // shortcut column and a submenu chevron, walked by the keyboard. The menu bar (AppMenuBar) drops it below a title;
 // a right-click menu (ContextMenu) opens it at the pointer. Both read the same `MenuEntry[]`, so an action can be
 // offered in either without being written twice. Submenus nest to any depth.

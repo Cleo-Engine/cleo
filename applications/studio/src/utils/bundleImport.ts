@@ -118,7 +118,7 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
       prefs: bundle.manifest.prefs,
     }
     await idbSet(metaKey(pid), meta)
-    // A bundle is untrusted input; repairVfs guarantees the index the editor boots into is well-formed.
+    // A bundle is untrusted input; repairVfs guarantees the index Studio boots into is well-formed.
     await idbSet(vfsKey(pid), repairVfs(bundle.vfs).next)
     // Bindings are project-wide, so only a PROJECT bundle carries them. Absent means the exporting
     // project ran on the default map — and a replace must not leave the previous project's custom
@@ -160,7 +160,7 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
   await deleteGiBakes(existingBakes, pid)
   for (const g of bundle.giBakes ?? []) await putGiBake(g.id, new Uint8Array(g.bytes), pid)
 
-  Logger.info(`Imported ${isProject ? 'project' : 'asset pack'} (replace)`, 'Editor')
+  Logger.info(`Imported ${isProject ? 'project' : 'asset pack'} (replace)`, 'Studio')
 }
 
 /**
@@ -314,5 +314,5 @@ async function writeBundleMerge(bundle: BundleData): Promise<void> {
   }
   await idbSet(vfsKey(), repairVfs(merged).next)
 
-  Logger.info(`Imported ${bundle.manifest.kind} (merge)`, 'Editor')
+  Logger.info(`Imported ${bundle.manifest.kind} (merge)`, 'Studio')
 }

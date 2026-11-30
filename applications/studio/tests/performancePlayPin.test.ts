@@ -3,7 +3,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { DEFAULT_EDITOR_PREFS, parseEditorPrefs } from '../src/features/options/editorPrefs'
 
-// The lock on Options ▸ Engine ▸ Performance: Play strips the editor to the viewport, except the Engine
+// The lock on Options ▸ Engine ▸ Performance: Play strips Studio to the viewport, except the Engine
 // options panel when the lock is on (DockLayout docks it beside the viewport, open on Performance).
 // DockLayout is read as source text: importing it pulls in Monaco, which needs a browser window.
 
@@ -23,7 +23,7 @@ describe('the Performance page lock in Play', () => {
     expect(dock).toMatch(/\[api, editorMode, isPlayMode, isSimulating, pinPerformanceInPlay,/)
   })
 
-  it('is an editor preference, off unless stored as true', () => {
+  it('is a Studio preference, off unless stored as true', () => {
     expect(DEFAULT_EDITOR_PREFS.pinPerformanceInPlay).toBe(false)
     expect(parseEditorPrefs({ pinPerformanceInPlay: true }).pinPerformanceInPlay).toBe(true)
     expect(parseEditorPrefs({ pinPerformanceInPlay: 'yes' }).pinPerformanceInPlay).toBe(false)

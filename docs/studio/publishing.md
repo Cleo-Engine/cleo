@@ -35,7 +35,7 @@ are taken live from the renderer, the others as last saved.
 | The engine, as the player's modules the game needs | The physics backends the game does not run on |
 | Every shader's general version, and the variants the game uses (with **Only used shaders**) | The other shader variants; the WebGL 2 shaders when **WebGL 2 fallback** is off |
 | The features the project keeps ([Project features](project-features.md)) | The nodes, render settings and shaders of the features it leaves out; publishing asks first when the game still uses one |
-| | The editor's tools: the model importers, the script compiler and the movie renderer. A script in a published game cannot import them from `cleo` |
+| | Studio's tools: the model importers, the script compiler and the movie renderer. A script in a published game cannot import them from `cleo` |
 
 Editor-only nodes are **structurally absent**, not merely hidden — there is no flag left to turn
 back on.
@@ -53,7 +53,7 @@ picks which scenes the build carries.
 ## What it runs on
 
 The build runs on the graphics API and the physics backend the project chooses, on every target: Options ▸
-Project ▸ [Published game](options.md#published-game) ▸ **Graphics API** (by default the one this editor runs on, read
+Project ▸ [Published game](options.md#published-game) ▸ **Graphics API** (by default the one this Studio runs on, read
 when you publish) and **Physics backend** (the project's). As it starts, the game writes what it runs on to the
 browser console (the desktop build's developer tools), and the reason when it is not what it asked for: a WebGPU
 game on a machine without WebGPU, or a physics backend that could not load, falls back and says so.
@@ -122,7 +122,7 @@ colour-grading LUT.
 | Where it runs | How `game.bin` is read |
 |---|---|
 | Desktop build | A part at a time, from the game's folder. An installer puts `game.bin` beside `app.asar`. |
-| Play in window | A part at a time, from the copy the editor leaves in the browser's storage. |
+| Play in window | A part at a time, from the copy Studio leaves in the browser's storage. |
 | Web build, on a host that serves byte ranges | A part at a time. Most static hosts and dev servers do, `npx http-server` among them. |
 | Web build, on a host that does not | Whole, once, with a percentage on the loading screen. `python -m http.server` is one. |
 
@@ -149,7 +149,7 @@ the game itself, so an update or a reinstall keeps it:
 
 The **save folder** is set in Options ▸ Project ▸ General ▸ Saves; empty, it is the game's title. Set
 it before the first release and keep it: a game published under another one does not find its players'
-saves. Saves made while playing in the editor are the project's Play saves (the [Saves panel](saves.md)),
+saves. Saves made while playing in Studio are the project's Play saves (the [Saves panel](saves.md)),
 and never ship.
 
 The desktop game's page is still sandboxed: its one preload, `gamePreload.js`, lends it the save folder

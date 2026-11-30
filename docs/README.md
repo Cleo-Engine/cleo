@@ -1,7 +1,7 @@
 # Cleo Engine documentation
 
 Cleo is a WebGL2 / WebGPU game engine with an integrated editor. You build a game by assembling a
-**scene** out of **nodes** in the editor, attaching **scripts** written in TypeScript, and
+**scene** out of **nodes** in Studio, attaching **scripts** written in TypeScript, and
 publishing the result as a self-contained web page or desktop application.
 
 ![The knight in the Valley example's village: physical sky, terrain foliage, translucent leaves](media/valley-hero.jpg)
@@ -22,14 +22,14 @@ publishing the result as a self-contained web page or desktop application.
 ## What it looks like
 
 Every picture here is from the bundled **Valley** and **Dungeon** examples (Projects ▸ Examples),
-captured from the editor and from Play on WebGPU, back when the two were one project (the Valley now
+captured from Studio and from Play on WebGPU, back when the two were one project (the Valley now
 ships as scenery with a fly camera; the knight plays in the Dungeon). [tools/docsMedia](../tools/docsMedia/README.md) retakes them.
 
 | | |
 |---|---|
 | ![Running through the Valley: foliage, wind, motion blur and the third-person camera rig](media/valley-run.gif) | ![The Dungeon in Play: torch light, shadows, a roll](media/dungeon-run.gif) |
 | *The Valley in Play: a Character with a Controller, terrain foliage swaying in the Wind, motion blur.* | *The Dungeon: point lights from torches and fire, shadowed stone, the roll.* |
-| ![The editor with the Valley open](media/editor-overview.jpg) | ![Landscape mode: sculpt tools and the layer stack](media/landscape-editor.jpg) |
+| ![Studio with the Valley open](media/editor-overview.jpg) | ![Landscape mode: sculpt tools and the layer stack](media/landscape-editor.jpg) |
 | *The [editor](studio/interface.md): scene tree, viewport, inspector and asset explorer.* | *[Landscape mode](studio/terrain.md): sculpt, paint and foliage tools over a 2 km terrain.* |
 | ![Grass parting around a walker in the Foliage Creator](media/foliage-walkthrough.gif) | ![The renderer's debug channels](media/debug-views.jpg) |
 | *[Foliage materials](studio/models-and-materials.md#foliage-materials) give way to what walks through them.* | *The deferred renderer's [channels](studio/rendering.md#channels): final, albedo, normals, shadow cascades.* |
@@ -38,7 +38,7 @@ ships as scenery with a fly camera; the knight plays in the Dungeon). [tools/doc
 
 ## Where to start
 
-If you have never opened the editor, read [Core concepts](concepts.md) first. It is short, and
+If you have never opened Studio, read [Core concepts](concepts.md) first. It is short, and
 every other page assumes its vocabulary — scene, node, asset, template, script, play mode, and the
 order things happen in a frame.
 
@@ -48,10 +48,10 @@ After that the two halves are independent, and you can read either first:
 |---|---|
 | **[Editor guide](studio/README.md)** | What every mode, panel and workflow does. Read this to author scenes, import models, paint terrain, rig animation, build UI and publish. |
 | **[Scripting guide](scripting/README.md)** | How to write game code. Read this to make things move, react, spawn, score and end. |
-| **[Cleo Creator](creator/index.md)** | The procedural asset tool: World Creator heightmaps and FX Creator fire/smoke flipbooks, ready to import into the editor. |
+| **[Cleo Creator](creator/index.md)** | The procedural asset tool: World Creator heightmaps and FX Creator fire/smoke flipbooks, ready to import into Studio. |
 | **[Reference](reference/node-types.md)** | Exhaustive tables: every node type, every export, every render setting, every input binding. Look things up here rather than reading it through. |
 
-## The editor guide
+## The Studio guide
 
 | Page | Covers |
 |---|---|
@@ -145,9 +145,9 @@ Every signature, default and string literal here is taken from the engine source
 paraphrased. Where a rule is surprising, the reason is given — most of the surprising rules exist
 because the obvious alternative was tried and produced a bug that was hard to see.
 
-## Docs feed the editor's tooltips
+## Docs feed Studio's tooltips
 
-The editor does not carry its own explanations. Hover a section title, a panel tab, a modal's title or
+Studio does not carry its own explanations. Hover a section title, a panel tab, a modal's title or
 a page tab, and the card that appears is read from these pages. Change a sentence here and the card
 changes with it.
 
@@ -162,14 +162,14 @@ A title finds its text by name, on the page that documents the panel it sits in:
 
 A card shows only the **first sentence** of that text (two, when the first is a fragment such as "Off by
 default."), so write the first sentence to stand on its own. The rest is one key away: **F1** on a card
-opens the whole entry in the editor's docs window.
+opens the whole entry in Studio's docs window.
 
-So when a doc names a piece of the editor, use its on-screen title exactly. Case, punctuation, `&`
+So when a doc names a piece of Studio, use its on-screen title exactly. Case, punctuation, `&`
 versus "and", and a count such as "(3)" do not matter. A field label inside a section finds a bold row
-or `**Term** —` line within that section's heading the same way, and falls back to the editor's own
+or `**Term** —` line within that section's heading the same way, and falls back to Studio's own
 hint when there is none. Blockquote notes, code blocks and the "See also" line are never used.
 
-The same pages are what **Help ▸ Documentation** shows, inside the editor and Cleo Creator (see
+The same pages are what **Help ▸ Documentation** shows, inside Studio and Cleo Creator (see
 [Help and the docs](studio/interface.md#help-and-the-docs)). The window lists pages in the order this
 index links them, follows relative `.md` links (anchors included) between pages, sends web links to the
 browser, and shows each image as its caption: the media are not bundled with the apps, so an image's alt

@@ -42,7 +42,7 @@ export function useAiBrainEditor(deps: {
       // against state that does not yet contain the asset it was just given.
       aiBrainsRef.current = [...aiBrainsRef.current, asset];
     }
-    if (!asset) { Logger.error('AI brain not found', 'Editor'); return; }
+    if (!asset) { Logger.error('AI brain not found', 'Studio'); return; }
 
     if (!adoptTabId && brainId) {
       const existing = tabsRef.current.find(t => t.kind === 'aiBrain' && t.aiBrainId === brainId);
@@ -97,7 +97,7 @@ export function useAiBrainEditor(deps: {
       clearTabDirty(open.id);
       if (open.title !== asset.name) setTabs(prev => prev.map(t => t.id === open.id ? { ...t, title: asset.name } : t));
     }
-    Logger.info(`AI brain "${asset.name}" saved`, 'Editor');
+    Logger.info(`AI brain "${asset.name}" saved`, 'Studio');
   };
 
   return { enterAiBrainEditor, extractBrainFromController, linkBrainToController, saveAiBrain };

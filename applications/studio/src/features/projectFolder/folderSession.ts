@@ -1,4 +1,4 @@
-// The open folder project, as module state: which folder, what the editor and the disk last agreed on, and
+// The open folder project, as module state: which folder, what Studio and the disk last agreed on, and
 // the changes the main process reported that nobody has handled yet.
 //
 // Module state rather than React state because it outlives the providers on both ends: it is set up before
@@ -17,13 +17,13 @@ import { getProjectBridge, type FolderChange } from './desktopProject'
 export interface FolderSession {
   pid: string
   root: string
-  /** rel -> what the cache and the disk agree the file is. The editor's view of the folder. */
+  /** rel -> what the cache and the disk agree the file is. Studio's view of the folder. */
   state: Map<string, CachedFile>
   /** Blob digests present in the folder. */
   blobs: Set<string>
   /** Folders under the data dirs that exist (rels). */
   dirs: Set<string>
-  /** Files the editor could not read: never overwritten until they read again. */
+  /** Files Studio could not read: never overwritten until they read again. */
   blocked: Map<string, { reason: string; message: string }>
   /** What project.cleo says (its uid is the project's own; it never changes). */
   project: ProjectFile
@@ -78,7 +78,7 @@ onProjectClose(async () => {
     await saveFolderState(closing.pid, closing.state)
     await getProjectBridge()?.close(closing.root)
   } catch (e) {
-    Logger.warn(`Could not close the project folder: ${e}`, 'Editor')
+    Logger.warn(`Could not close the project folder: ${e}`, 'Studio')
   }
 })
 
@@ -109,7 +109,7 @@ export function scheduleStateSave(): void {
   saveTimer = setTimeout(() => {
     saveTimer = null
     const s = session
-    if (s) void saveFolderState(s.pid, s.state).catch(e => Logger.warn(`Could not save the folder state: ${e}`, 'Editor'))
+    if (s) void saveFolderState(s.pid, s.state).catch(e => Logger.warn(`Could not save the folder state: ${e}`, 'Studio'))
   }, 500)
 }
 

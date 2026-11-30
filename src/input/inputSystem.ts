@@ -1,6 +1,6 @@
 /**
  * The input system's front door: owns the action map, the two samplers and the per-frame resolve, and
- * answers everything a script, the editor or the engine loop asks about input.
+ * answers everything a script, Studio or the engine loop asks about input.
  *
  * A singleton like `InputManager` was, and for the same reason — a game has one keyboard — but with the
  * five jobs that used to be fused inside it now delegated: DOM binding to `DeviceSampler`, pad polling
@@ -10,9 +10,9 @@
  *
  * Maps come from two places and the split matters:
  *   * `setMap` installs the PROJECT's map. It is serialized and shipped with the game.
- *   * `setOverlayMaps` installs HOST maps — the editor's viewport camera controls. They are never
+ *   * `setOverlayMaps` installs HOST maps — Studio's viewport camera controls. They are never
  *     serialized, which is structural rather than a convention: they live in a different field, so
- *     there is no path by which an editor binding could end up in a published build.
+ *     there is no path by which a Studio binding could end up in a published build.
  */
 
 import {
@@ -103,7 +103,7 @@ export class InputSystem {
     public get map(): InputMap { return this._map; }
 
     /**
-     * Install host-owned maps that sit alongside the project's — the editor's camera controls. Replaces
+     * Install host-owned maps that sit alongside the project's — Studio's camera controls. Replaces
      * the whole overlay list; pass `[]` to remove them.
      */
     public setOverlayMaps(maps: readonly InputActionMap[]): void {
@@ -120,7 +120,7 @@ export class InputSystem {
      * Rebuild the live set. A map already known keeps whatever `enableMap`/`disableMap` last said; a
      * newly appearing one starts from its authored `enabled`.
      *
-     * That split is what lets the editor install its camera overlay without resurrecting a Gameplay map
+     * That split is what lets the Studio install its camera overlay without resurrecting a Gameplay map
      * the play loop had just disabled — and, conversely, lets a project load (which clears `_known`)
      * start from a clean authored state rather than inheriting the previous project's toggles.
      */
@@ -175,7 +175,7 @@ export class InputSystem {
      * a half-built action table, and physics is downstream.
      *
      * Runs even while the engine is paused: a paused game still has to see the action that unpauses it,
-     * and the editor's camera map is live in edit mode. What pausing gates is DELIVERY to scripts,
+     * and Studio's camera map is live in edit mode. What pausing gates is DELIVERY to scripts,
      * which `Scene.update` already handles.
      */
     public beginFrame(dt: number): void {
@@ -191,7 +191,7 @@ export class InputSystem {
 
         for (const change of this._changed) this._dispatch(change);
         // Gated exactly as the property-level SCENE_CHANGED kinds are: a published game must not pay an
-        // emit per action per frame for a monitor only the editor ever opens.
+        // emit per action per frame for a monitor only Studio ever opens.
         if (authoring.enabled)
             for (const change of this._changed)
                 engineEventBus.emit('INPUT_ACTION', { map: change.map, action: change.action, state: change.state });
@@ -249,7 +249,7 @@ export class InputSystem {
      * The low-level escape hatch, and deliberately not what a script should reach for — a key code in
      * game logic is exactly what actions exist to replace, and it cannot be rebound, cannot come from a
      * pad and cannot come from a touch screen. It is here for authoring surfaces that store a raw code
-     * of their own (the Animator's legacy key triggers) and for the editor's rebind UI.
+     * of their own (the Animator's legacy key triggers) and for Studio's rebind UI.
      *
      * Unlike the system this replaces, ANY code works — there is no whitelist to fall outside of.
      */
@@ -258,7 +258,7 @@ export class InputSystem {
         return this._device.keys.has(code);
     }
 
-    /** Every action state this frame, keyed by both bare and qualified name. For the editor's monitor. */
+    /** Every action state this frame, keyed by both bare and qualified name. For Studio's monitor. */
     public get states(): ReadonlyMap<string, ActionState> { return this._states; }
 
     /**
@@ -278,7 +278,7 @@ export class InputSystem {
     // ----- Rebinding ----------------------------------------------------------------------------
 
     /**
-     * Listen for the next input and report it as a raw {@link BindingSource}, for the editor's "press a
+     * Listen for the next input and report it as a raw {@link BindingSource}, for Studio's "press a
      * key" rebind row. Resolves with null if `cancel` is called first.
      *
      * Deliberately bypasses the action map: you cannot capture a binding through a system that requires
@@ -341,7 +341,7 @@ export class InputSystem {
 
     // ----- Pointer lock and policy --------------------------------------------------------------
 
-    /** Whether a left click on the canvas requests pointer lock. Off in the editor, on in play mode. */
+    /** Whether a left click on the canvas requests pointer lock. Off in Studio, on in play mode. */
     public get pointerLockOnClick(): boolean { return this._device.pointerLockOnClick; }
     public set pointerLockOnClick(value: boolean) { this._device.pointerLockOnClick = value; }
 
@@ -393,7 +393,7 @@ export class InputSystem {
         return this._device.snapshot.virtual.get(id) ?? null;
     }
 
-    /** Whether a pad has been seen this session. The editor's panel shows a hint until one has. */
+    /** Whether a pad has been seen this session. Studio's panel shows a hint until one has. */
     public get hasSeenGamepad(): boolean { return this._gamepads.hasSeenGamepad; }
 
     // ----- Lifecycle ----------------------------------------------------------------------------

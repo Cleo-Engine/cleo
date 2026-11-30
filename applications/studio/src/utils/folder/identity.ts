@@ -3,7 +3,7 @@
 // A file's identity is (kind, guid), taken in this order:
 //   1. its paired `.meta`;
 //   2. for a JSON kind, the `id` inside the file (a meta lost in transit);
-//   3. what the editor's cache index recorded for this path, when the content still matches;
+//   3. what Studio's cache index recorded for this path, when the content still matches;
 //   4. an orphaned meta of the same kind whose old file had this content — a rename that left its meta
 //      behind, which is exactly what an IDE's rename does with a hidden `.meta`;
 //   5. a new id, minted the way that kind always mints one.
@@ -12,7 +12,7 @@
 // cache index knows under that guid keeps it, else the smallest path; every other one is re-minted, so a
 // copy becomes a new asset instead of silently aliasing the original.
 //
-// A meta whose file is gone is reported, never deleted here: a rename can reach the editor split across
+// A meta whose file is gone is reported, never deleted here: a rename can reach the Studio split across
 // two scans (the delete first), and deleting the meta in between would lose the identity.
 //
 // Pure.
@@ -31,7 +31,7 @@ export interface FileFacts {
   jsonId?: string
 }
 
-/** What the cache index remembers about a path from the last time the editor agreed with the disk. */
+/** What the cache index remembers about a path from the last time Studio agreed with the disk. */
 export interface KnownEntry { kind: AssetKind; guid: string; sha?: string }
 
 export type IdentitySource = 'meta' | 'json-id' | 'index' | 'orphan' | 'minted' | 'reminted'
@@ -54,7 +54,7 @@ export interface BlockedFile { rel: string; reason: 'conflict' | 'lfs-pointer' |
 
 export interface IdentityResult {
   files: ResolvedFile[]
-  /** Files the editor cannot read (a broken meta). Their cached versions stay; nothing overwrites them. */
+  /** Files Studio cannot read (a broken meta). Their cached versions stay; nothing overwrites them. */
   blocked: BlockedFile[]
   /** Files that are not assets (no meta, and no extension that says what they are). */
   ignored: string[]

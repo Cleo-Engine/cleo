@@ -24,7 +24,7 @@ import { ValueSubject } from './subject';
 export interface ChannelOptions {
     /**
      * Its deferred events wait while the game is paused, as timers do (default true). The engine's channel is not:
-     * it flushes every frame, in the editor and while paused.
+     * it flushes every frame, in Studio and while paused.
      */
     pausable?: boolean;
     /**

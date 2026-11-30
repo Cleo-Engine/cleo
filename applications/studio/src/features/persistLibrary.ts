@@ -17,7 +17,7 @@ export function usePersistedLibrary<T>(key: string, value: T, loaded: React.Muta
     return scheduleProjectWrite(400, () =>
       // Logger, not console.warn: a library that silently stops persisting is the worst outcome here —
       // the user keeps working and loses everything on reload with nothing on screen having said so.
-      saveToStorage(key, value).catch(e => Logger.error(`Failed to save ${key}: ${e}`, 'Editor')));
+      saveToStorage(key, value).catch(e => Logger.error(`Failed to save ${key}: ${e}`, 'Studio')));
   }, [key, value, loaded]);
 }
 
@@ -46,7 +46,7 @@ export function usePersistedModelLibrary(
       persisted.current = models;
       return writeModelLibrary(models, prev).catch(e => {
         persisted.current = prev; // failed — the next pass must retry these assets
-        Logger.error(`Failed to save the model library: ${e}`, 'Editor');
+        Logger.error(`Failed to save the model library: ${e}`, 'Studio');
       });
     });
   }, [models, loaded, persisted]);

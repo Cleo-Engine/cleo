@@ -1,11 +1,11 @@
-// The example projects as the editor's gallery downloads them: one zip per example on the repository's rolling
+// The example projects as Studio's gallery downloads them: one zip per example on the repository's rolling
 // `examples` release, with an index.json the gallery lists them from (web and desktop alike).
 //
 //   node tools/examples/release.mjs [slug… | --all] [--out <dir>] [--index <file>] [--publish]
 //
 // Each example is built from its folder (tools/examples/gallery.mjs, with all its data required: npm run
 // examples:fetch first), and its gallery bundle is zipped at the archive root -- the same layout Import Project
-// reads, so the editor opens it through the same job (applications/studio/src/workers/projectJobs.ts). A zip and
+// reads, so Studio opens it through the same job (applications/studio/src/workers/projectJobs.ts). A zip and
 // its thumbnail are named by their content (<slug>-<sha8>.zip), so a published file never changes under its name,
 // and an example whose bundle did not change keeps the name it had and is not uploaded again.
 //
@@ -14,7 +14,7 @@
 // the new files, then the index (last, so it never names a file that is not there yet), then deletes the assets
 // the index no longer names. It needs `gh auth login`, or GITHUB_TOKEN with contents: write (CI: release.yml).
 //
-// The release is never the latest one: the desktop editor's updater reads the latest release.
+// The release is never the latest one: desktop Studio's updater reads the latest release.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -27,7 +27,7 @@ import { GALLERY_DIR, bundleEntry, byOrder, formatBytes } from '../exampleKit/ga
 export const RELEASE = 'examples'
 export const INDEX = 'index.json'
 const DEFAULT_OUT = path.join(ROOT, 'build', 'examples-release')
-const NOTES = 'The example projects the Cleo editor\'s Examples gallery installs: one zip each, listed in index.json. ' +
+const NOTES = 'The example projects the Cleo Studio\'s Examples gallery installs: one zip each, listed in index.json. ' +
   'Built from examples/ by tools/examples/release.mjs (see examples/README.md); never the latest release.'
 
 /** Files whose bytes are already compressed: stored as they are rather than deflated again. */
@@ -160,7 +160,7 @@ async function main(args) {
   const slugs = args.includes('--all') || named.includes('all') ? existing : named.filter(s => existing.includes(s))
   for (const s of named) if (s !== 'all' && !existing.includes(s)) console.log(`  ${s}: no longer in examples/, dropped from the index`)
 
-  // Loaded here rather than at the top: they reach into the editor's sources, which a test of the pure helpers
+  // Loaded here rather than at the top: they reach into Studio's sources, which a test of the pure helpers
   // above has no use for.
   const { buildGallery } = await import('./gallery.mjs')
   const data = await import('./data.mjs')

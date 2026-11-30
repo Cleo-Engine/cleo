@@ -212,7 +212,7 @@ export class ModelDraw {
      * Everything a model draw sets before its materials: the skinned VAO, the program, the camera and
      * world transforms, the despawn dissolve and the camera's see-through hole, and the bone palette.
      * The projection goes through `rasterProjection`, so it jitters exactly while TAA is collecting;
-     * a `depthNudge` (an editor helper coplanar with the surface it describes) pulls it toward the
+     * a `depthNudge` (a Studio helper coplanar with the surface it describes) pulls it toward the
      * camera through `nudgedProjection`. Returns whether the model is animated.
      */
     public beginModel(node: ModelNode, shaderType: string, depthNudge: number = 0): boolean {

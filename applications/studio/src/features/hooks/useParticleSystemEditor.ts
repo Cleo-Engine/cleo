@@ -16,7 +16,7 @@ const GROUND_SIZE = 20;
 /** Where the preview camera looks — about the height of a campfire's flames or a torch's head. */
 const LOOK_AT: [number, number, number] = [0, 1.5, 0];
 const VIEW_DISTANCE = 8;
-// The editor camera's fixed [30,-135,0] rotation looks down -normalize([1,1,1]) (see makeEditorCamera),
+// The Studio camera's fixed [30,-135,0] rotation looks down -normalize([1,1,1]) (see makeEditorCamera),
 // so standing it at target + normalize([1,1,1]) * d frames the target at the centre of the view.
 const DIAG = 1 / Math.sqrt(3);
 
@@ -72,7 +72,7 @@ export function useParticleSystemEditor(deps: {
     addPreviewLights(scene);
 
     // Top face a centimetre under y = 0: close enough that a y = 0 collision plane and the ground agree on
-    // where the floor is, far enough that the editor grid drawn AT y = 0 does not z-fight the surface.
+    // where the floor is, far enough that the Studio grid drawn AT y = 0 does not z-fight the surface.
     const thickness = 0.02;
     const sink = 0.01;
     const ground = new ModelNode('__editor__ground',
@@ -116,7 +116,7 @@ export function useParticleSystemEditor(deps: {
       // against state that does not yet contain the asset it was just given.
       particleSystemsRef.current = [...particleSystemsRef.current, asset];
     }
-    if (!asset) { Logger.error('Particle system not found', 'Editor'); return; }
+    if (!asset) { Logger.error('Particle system not found', 'Studio'); return; }
 
     if (!adoptTabId && id) {
       const existing = tabsRef.current.find(t => t.kind === 'particleSystem' && t.particleSystemId === id);
@@ -143,7 +143,7 @@ export function useParticleSystemEditor(deps: {
   const linkParticleSystemToNode = (node: ParticleSystemNode, id: string | null) => {
     if (!id) { node.particleSystemId = null; return; }
     const asset = particleSystemsRef.current.find(p => p.id === id);
-    if (!asset) { Logger.warn('Particle system not found', 'Editor'); return; }
+    if (!asset) { Logger.warn('Particle system not found', 'Studio'); return; }
     node.setSystem(toRuntimeSystem(asset));
     node.particleSystemId = id;
   };
@@ -188,7 +188,7 @@ export function useParticleSystemEditor(deps: {
       clearTabDirty(open.id);
       if (open.title !== asset.name) setTabs(prev => prev.map(t => t.id === open.id ? { ...t, title: asset.name } : t));
     }
-    Logger.info(`Particle system "${asset.name}" saved${count ? ` (updated ${count} node${count === 1 ? '' : 's'})` : ''}`, 'Editor');
+    Logger.info(`Particle system "${asset.name}" saved${count ? ` (updated ${count} node${count === 1 ? '' : 's'})` : ''}`, 'Studio');
   };
 
   return { enterParticleSystemEditor, linkParticleSystemToNode, extractParticleSystemFromNode, saveParticleSystem };

@@ -37,7 +37,7 @@ export interface TwoBoneResult {
     reached: boolean;
 }
 
-/** Shared defaults for the foot-placement pass. Single source of truth for the engine and the editor UI. */
+/** Shared defaults for the foot-placement pass. Single source of truth for the engine and Studio UI. */
 export interface IkRigTuning {
     /** Distance from the ankle joint down to the sole, in model units. The ankle is placed this far up. */
     footHeight: number;

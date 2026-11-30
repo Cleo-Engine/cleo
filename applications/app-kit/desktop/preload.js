@@ -1,13 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-// Bridge exposed to the editor renderer. The renderer assembles the game files (index.html + the player's
+// Bridge exposed to the Studio renderer. The renderer assembles the game files (index.html + the player's
 // modules + game.scripts.js + game.bin) and hands the bytes to the main process, which writes them to a
 // user-chosen folder.
 contextBridge.exposeInMainWorld('cleoDesktop', {
   publishWeb: (files, options) => ipcRenderer.invoke('publish:web', files, options),
   publishDesktop: (files, options) => ipcRenderer.invoke('publish:desktop', files, options),
 
-  // A blocked close or reload, handed to the editor so it can ask in its own dialog. `beforeunload` can
+  // A blocked close or reload, handed to Studio so it can ask in its own dialog. `beforeunload` can
   // stop the attempt but not ask about it, and what Chromium does with it here is nothing at all -- the
   // window simply refuses to close. See the unload guard in main.js.
   shell: {
@@ -64,7 +64,7 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     close: (sessionId) => ipcRenderer.invoke('play:close', sessionId),
     focus: (sessionId) => ipcRenderer.invoke('play:focus', sessionId),
     // The script debugger (playDebugger.js): one allowlisted DevTools-protocol command to the game window,
-    // attaching again after the session was lost, and bringing this editor window forward when the game
+    // attaching again after the session was lost, and bringing this Studio window forward when the game
     // stops at a breakpoint.
     debug: (sessionId, method, params) => ipcRenderer.invoke('play:debug', sessionId, method, params),
     debugAttach: (sessionId, options) => ipcRenderer.invoke('play:debug-attach', sessionId, options),
@@ -80,8 +80,8 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     },
   },
 
-  // Play › Multiplayer's dev host (devHostProcess.js): started by the editor on 127.0.0.1:`port`, or one already
-  // there used as it is. `onEvent` says when the editor's own host stopped by itself. Returns an unsubscribe.
+  // Play › Multiplayer's dev host (devHostProcess.js): started by Studio on 127.0.0.1:`port`, or one already
+  // there used as it is. `onEvent` says when Studio's own host stopped by itself. Returns an unsubscribe.
   devHost: {
     start: (port) => ipcRenderer.invoke('devhost:start', port),
     stop: () => ipcRenderer.invoke('devhost:stop'),
@@ -101,7 +101,7 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
   },
 
   // A desktop project is a folder (projectFolder.js). Reads and writes go through the main process, which
-  // owns the snapshot and the watcher; `onChange` pushes what changed on disk outside the editor.
+  // owns the snapshot and the watcher; `onChange` pushes what changed on disk outside Studio.
   project: {
     registry: () => ipcRenderer.invoke('project:registry'),
     forget: (root) => ipcRenderer.invoke('project:forget', root),
@@ -144,9 +144,9 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     },
   },
 
-  // The editor updating itself from GitHub Releases (desktopUpdater.js): the menu bar's Update button reads the
+  // Studio updating itself from GitHub Releases (desktopUpdater.js): the menu bar's Update button reads the
   // state, and `onState` pushes every change; it returns an unsubscribe, and the raw listener never escapes here.
-  // `install` restarts into the downloaded version -- the editor saves and closes its project first.
+  // `install` restarts into the downloaded version -- Studio saves and closes its project first.
   updater: {
     getState: () => ipcRenderer.invoke('updater:get-state'),
     check: () => ipcRenderer.invoke('updater:check'),
@@ -159,7 +159,7 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     },
   },
 
-  // Commands from the project's `cleo` CLI (controlPipe.js): play, open, ping. The editor says when it can take
+  // Commands from the project's `cleo` CLI (controlPipe.js): play, open, ping. Studio says when it can take
   // them (`ready`), answers each one by its id.
   control: {
     ready: () => ipcRenderer.invoke('control:ready'),

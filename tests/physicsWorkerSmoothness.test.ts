@@ -18,7 +18,7 @@ const SPEED = 4;
 
 function rng(seed: number) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
 const random = rng(7);
-const UNEVEN = Array.from({ length: 400 }, () => 0.025 + 0.02 * random());   // the editor's dev server: 25–45 ms
+const UNEVEN = Array.from({ length: 400 }, () => 0.025 + 0.02 * random());   // Studio's dev server: 25–45 ms
 const HZ144 = Array.from({ length: 400 }, () => 1 / 144 + (random() - 0.5) * 0.001);
 const STEADY = Array.from({ length: 400 }, () => 1 / 60);
 

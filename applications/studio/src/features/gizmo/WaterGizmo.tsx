@@ -7,7 +7,7 @@ import { isWithinTemplateInstance } from '../../utils/templates';
 import { WATER_SHAPES_EDITED, setWaterShapeSelection, useWaterShapeSelection } from './waterSelection';
 
 /**
- * The editor's handles for the selected Water node's body: app-kit's context-free WaterShapeGizmo (see its
+ * Studio's handles for the selected Water node's body: app-kit's context-free WaterShapeGizmo (see its
  * header), outside Play and outside a template instance. Every change announces SCENE_CHANGED and
  * WATER_SHAPES_EDITED.
  */

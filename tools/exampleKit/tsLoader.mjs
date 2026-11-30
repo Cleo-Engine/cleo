@@ -1,6 +1,6 @@
 // Running the project's own TypeScript inside these Node tools.
 //
-// The example tools read and write projects in the editor's on-disk shapes (its folder codec, its bundle reader
+// The example tools read and write projects in Studio's on-disk shapes (its folder codec, its bundle reader
 // and writer). That is the kind of thing that fails SILENTLY when a second copy drifts: a VFS entry with the wrong
 // virtual extension is simply never classified, a record keyed differently is simply never found.
 //
@@ -16,7 +16,7 @@ import * as glMatrix from 'gl-matrix'
 import { fileURLToPath } from 'url'
 
 // `@cleo/app-kit/<path>` is the shared app-kit's source, the same mapping applications/app-kit/vite.preset.ts
-// gives Vite; the editor's pure utils import a few of its pieces (chunkBlob, bytes) that way.
+// gives Vite; Studio's pure utils import a few of its pieces (chunkBlob, bytes) that way.
 const APP_KIT_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'applications', 'app-kit', 'src')
 
 /**

@@ -5,7 +5,7 @@
 //   node applications/companion/tools/e2e.mjs --exe applications/companion/dist/win-unpacked/cleo-companion.exe
 //
 // --exe runs a packaged build instead (CLEO_COMPANION_INTEGRATE=0: it registers nothing either). A packaged build
-// never takes the test answer, so there the fake editor links with the token, as the desktop editor does, and the
+// never takes the test answer, so there the fake editor links with the token, as desktop Studio does, and the
 // run proves what packaging can break: node-pty and the staged agent host in resources/, the MCP server started on
 // the companion as Node.
 //
@@ -13,7 +13,7 @@
 // scratch folder, on a scratch port, its questions answered by CLEO_COMPANION_TEST_ANSWER, and a fake `claude`.
 // A fake WEB editor then connects the way a hosted page does -- no token, an Origin header -- and checks:
 //   1. the companion asks, allows it with Claude Code, and the welcome offers the terminal;
-//   2. the host mirrors the editor's engine files (engine.files) into the workspace;
+//   2. the host mirrors Studio's engine files (engine.files) into the workspace;
 //   3. the terminal starts the fake claude, which starts the MCP server from its --mcp-config (the companion's own
 //      executable as Node) and calls a tool through the host, answered by this fake editor;
 //   4. an origin the companion was not built for is refused at the door, and a "no" closes with 4403.
@@ -132,7 +132,7 @@ function webEditor(origin = ORIGIN, token = null) {
     frames.push(msg)
     if (msg.type !== 'call') return
     const result = msg.method === 'engine.files' ? { data: msg.params?.since === PACK.stamp ? { stamp: PACK.stamp, unchanged: true } : PACK }
-      : msg.method === 'status' ? { data: { project: 'E2E', from: 'the fake web editor' } }
+      : msg.method === 'status' ? { data: { project: 'E2E', from: 'the fake web Studio' } }
       : { text: 'ok' }
     ws.send(JSON.stringify({ type: 'result', id: msg.id, ok: true, result }))
   })
@@ -152,12 +152,12 @@ try {
   const info = await hostUp()
   let e
   if (EXE) {
-    console.log(`1. the packaged companion's host is up (${EXE}); an editor links with the token, as the desktop app does`)
+    console.log(`1. the packaged companion's host is up (${EXE}); a Studio links with the token, as the desktop app does`)
     e = webEditor(ORIGIN, info.token)
     const welcome = await e.until((f) => f.find((m) => m.type === 'welcome'), 'the welcome')
     if (!welcome.capabilities.includes('terminal') || welcome.grant?.via !== 'token') fail(`unexpected welcome ${JSON.stringify(welcome)}`)
   } else {
-    console.log('1. the companion\'s host is up; a web editor connects without a token')
+    console.log('1. the companion\'s host is up; a web Studio connects without a token')
     e = webEditor()
     await e.until((f) => f.find((m) => m.type === 'pending'), 'the companion to say it asks')
     const welcome = await e.until((f) => f.find((m) => m.type === 'welcome'), 'the welcome')
@@ -175,7 +175,7 @@ try {
   e.ws.send(JSON.stringify({ type: 'term', op: 'start', cols: 120, rows: 30 }))
   const output = () => e.frames.filter((m) => m.type === 'term-event' && (m.event.kind === 'output' || m.event.kind === 'snapshot')).map((m) => m.event.data).join('')
   const ok = await e.until(() => /E2E-OK[^\r\n]*/.exec(output())?.[0], 'the fake claude to call a tool through the host', 90000)
-  if (!/tools=\d{2,}/.test(ok) || !/fake web editor|E2E/.test(ok)) fail(`the tool call did not come back from the editor: ${ok}`)
+  if (!/tools=\d{2,}/.test(ok) || !/fake web Studio|E2E/.test(ok)) fail(`the tool call did not come back from Studio: ${ok}`)
   console.log(`3. Claude Code ran, started the MCP server on the companion and called a tool: ${ok}`)
 
   const foreign = webEditor('https://elsewhere.example')

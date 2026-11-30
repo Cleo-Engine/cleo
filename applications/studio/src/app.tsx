@@ -32,7 +32,7 @@ type BootState =
  *
  * Every storage key is namespaced by the open project and `scoped()` throws while there isn't one, so
  * `initProjects()` must finish before <EngineProvider>, <VfsProvider> or <Editor> exist. This is also
- * the only place that surfaces openDB's `onblocked` ("close the editor in other tabs").
+ * the only place that surfaces openDB's `onblocked` ("close Studio in other tabs").
  *
  * Opening another project does not reload the page: projectSwitch takes the providers out (the `switching`
  * phase), and puts them back with a new `epoch` once the next project is the open one.
@@ -48,7 +48,7 @@ export default function App() {
     // The startup load: begun here, before any project is open, and carried on by EngineContext. A
     // reload that ends another flow (installing an example, switching project) hands its title and
     // finished steps over, and they show first.
-    // The project's `cleo` CLI (npm run play / debug) can drive this editor from here on, the launcher included.
+    // The project's `cleo` CLI (npm run play / debug) can drive this Studio from here on, the launcher included.
     installControlHost()
     const load = beginBootLoad()
     const step = load.step('project').start()
@@ -134,7 +134,7 @@ export default function App() {
             </div>
           ) : (
             <p className='text-ui text-dim'>
-              If the editor is open in another tab or window, close it and reload — a storage upgrade cannot run
+              If Studio is open in another tab or window, close it and reload — a storage upgrade cannot run
               while another tab holds the database.
             </p>
           )}
@@ -144,7 +144,7 @@ export default function App() {
   }
 
   // The full-window loading screen is mounted once, out here, so every flow can show it: the startup,
-  // and an example install or project switch started from the launcher as much as from the editor.
+  // and an example install or project switch started from the launcher as much as from Studio.
   if (state.phase === 'launcher') return <><ProjectLauncher projects={state.projects} message={state.message} /><LoadingScreen /></>
 
   if (state.phase === 'loading' || state.phase === 'switching') return <div className='h-screen w-screen bg-bg'><LoadingScreen /></div>
@@ -164,8 +164,8 @@ export default function App() {
                   {/* Mirrors the script library to a folder on disk for editing in an external IDE. Inside
                       VfsProvider because it syncs the VFS layout as well as the sources. */}
                   <ScriptWorkspaceProvider>
-                      {/* A folder project's link to its folder: the editor's edits go to disk, and what
-                          changed on disk outside the editor is noticed. Nothing in the web build. */}
+                      {/* A folder project's link to its folder: Studio's edits go to disk, and what
+                          changed on disk outside Studio is noticed. Nothing in the web build. */}
                       <ProjectFolderProvider>
                           <Editor />
                       </ProjectFolderProvider>

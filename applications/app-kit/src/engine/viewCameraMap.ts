@@ -1,19 +1,19 @@
 import type { InputActionMap } from 'cleo'
 
 /**
- * The editor's own viewport controls, expressed as an action map.
+ * Studio's own viewport controls, expressed as an action map.
  *
  * Installed through `InputSystem.setOverlayMaps`, which keeps it structurally separate from the
  * project's map: overlays live in a different field and are never serialized, so there is no path by
- * which an editor binding could end up in a published game. That is the whole reason overlays exist as a
- * concept rather than the editor simply appending to the project's maps.
+ * which a Studio binding could end up in a published game. That is the whole reason overlays exist as a
+ * concept rather than Studio simply appending to the project's maps.
  *
  * The map is disabled in two situations, and both used to be `if` statements scattered through the
  * camera callbacks: while a gizmo is being dragged (GIZMO_DRAG_START/END), and while the game is
  * playing. Expressing them as "the map is off" rather than as a guard per read means a held key gets a
  * proper cancel instead of the camera simply freezing mid-motion.
  *
- * Bindings are deliberately conservative — the same chords the editor has always used — because this is
+ * Bindings are deliberately conservative — the same chords Studio has always used — because this is
  * muscle memory, not a feature.
  */
 export const EDITOR_CAMERA_MAP: InputActionMap = {

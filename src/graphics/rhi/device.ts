@@ -53,7 +53,7 @@ export interface DeviceConventions {
 
 /** What the running device can do. Every field is a real limit read back from the API, never a guess. */
 export interface DeviceCapabilities {
-    /** Which API is running — for logs and the editor's backend selector. Rendering asks {@link conventions}. */
+    /** Which API is running — for logs and Studio's backend selector. Rendering asks {@link conventions}. */
     readonly backend: BackendKind;
     readonly conventions: DeviceConventions;
 

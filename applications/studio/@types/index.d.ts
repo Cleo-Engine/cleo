@@ -13,10 +13,10 @@ interface ImportMetaEnv {
    * Companion's installers through its `companion/` (features/agentBridge/companion.ts).
    */
   readonly VITE_CLEO_EXAMPLES_URL?: string
-  /** Isolated tests only: the port the web editor looks for the Cleo Companion's agent host on (default 47616). */
+  /** Isolated tests only: the port web Studio looks for the Cleo Companion's agent host on (default 47616). */
   readonly VITE_CLEO_AGENT_PORT?: string
   /**
-   * Cleo Creator's own site, which the web editor's Creator button opens (features/assets/CreatorButton.tsx), and
+   * Cleo Creator's own site, which web Studio's Creator button opens (features/assets/CreatorButton.tsx), and
    * whose origin may connect to the Creator library's storage frame (features/creator/creatorLibraryFrame.ts).
    */
   readonly VITE_CLEO_CREATOR_URL?: string

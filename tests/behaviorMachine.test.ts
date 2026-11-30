@@ -207,7 +207,7 @@ describe('the tolerant reader', () => {
     });
 
     it('drops a transition naming a state that does not exist', () => {
-        // It could never fire, and leaving it would show a row in the editor that does nothing.
+        // It could never fire, and leaving it would show a row in the Studio that does nothing.
         const m = parseBehaviorMachine({
             states: [{ name: 'A', goal: 'idle' }],
             transitions: [{ from: 'A', to: 'Nowhere' }, { from: 'Ghost', to: 'A' }, { from: '*', to: 'A' }],
@@ -227,7 +227,7 @@ describe('the tolerant reader', () => {
         expect('speedScale' in m.states[0]).toBe(false);
     });
 
-    it('wraps a bare condition leaf in a group, which is the shape the editor appends to', () => {
+    it('wraps a bare condition leaf in a group, which is the shape Studio appends to', () => {
         const m = parseBehaviorMachine({
             states: [{ name: 'A', goal: 'idle' }, { name: 'B', goal: 'seek' }],
             transitions: [{ from: 'A', to: 'B', condition: { param: 'x', op: 'true' } }],

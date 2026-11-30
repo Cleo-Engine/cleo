@@ -20,7 +20,7 @@ export type AudioSourceAsset = {
   id: string
   /**
    * Display name. Freely renameable, unlike a sound sample's id: nothing serialized references an audio
-   * source, only `SoundSource.audioId` does, and that is internal to the editor.
+   * source, only `SoundSource.audioId` does, and that is internal to Studio.
    */
   name: string
   mime: string
@@ -45,7 +45,7 @@ export type AudioOrigin =
   | 'upload'
   /** Arrived inside some other import. */
   | 'import'
-  /** Produced from another audio source by the editor — a trimmed or converted copy. */
+  /** Produced from another audio source by Studio — a trimmed or converted copy. */
   | 'derived'
 
 export function buildAudioSourceAsset(
@@ -84,7 +84,7 @@ export function withAudioInfo(
   return next
 }
 
-/** `mm:ss.s`, for a card subtitle or the editor's readout. */
+/** `mm:ss.s`, for a card subtitle or Studio's readout. */
 export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '—'
   const minutes = Math.floor(seconds / 60)

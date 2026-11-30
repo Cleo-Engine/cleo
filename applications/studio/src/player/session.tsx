@@ -1,10 +1,10 @@
-// Play in window: the game page (play.html). The editor opens it in a window of its own — a BrowserWindow
-// the desktop shell creates, or a popup on the web — so the game runs in ANOTHER renderer process than the
-// editor. That is the point: a script that stops at a breakpoint, a hang, a crash, all stay in here.
+// Play in window: the game page (play.html). Studio opens it in a window of its own — a BrowserWindow
+// the desktop shell creates, or a popup on the web — so the game runs in ANOTHER renderer process than
+// Studio. That is the point: a script that stops at a breakpoint, a hang, a crash, all stay in here.
 //
-// The page boots the same runtime as a published game (boot.tsx) from a packed game.bin the editor leaves
-// in the play-session store, but with the Logger on, its rows forwarded to the editor's Console, and the
-// scripts compiled from source. The editor drives it over the play channel (features/playWindow/protocol.ts).
+// The page boots the same runtime as a published game (boot.tsx) from a packed game.bin Studio leaves
+// in the play-session store, but with the Logger on, its rows forwarded to Studio's Console, and the
+// scripts compiled from source. Studio drives it over the play channel (features/playWindow/protocol.ts).
 
 import { AudioManager, CleoEngine, Logger, scriptLocationOf } from 'cleo';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
@@ -35,7 +35,7 @@ function setState(next: GameState): void {
   send({ type: 'state', state });
 }
 
-// ---- Logs to the editor's Console ------------------------------------------------------------------
+// ---- Logs to Studio's Console ------------------------------------------------------------------
 //
 // Batched: a script that logs every frame must not post a message a frame. A timer, not a frame callback,
 // so the rows still go out while the window is hidden and its frames have stopped.
@@ -58,7 +58,7 @@ CleoEngine.eventEmitter.on('LOG', (entry: any) => queue({ op: 'add', entry: enco
 CleoEngine.eventEmitter.on('LOG_UPDATE', (entry: any) => queue({ op: 'update', entry: encodeLogEntry(entry) }));
 CleoEngine.eventEmitter.on('LOG_CLEAR', () => queue({ op: 'clear' }));
 
-// Uncaught failures, as the editor's own console store takes them (they bypass the Logger).
+// Uncaught failures, as Studio's own console store takes them (they bypass the Logger).
 window.addEventListener('error', (e: ErrorEvent) => {
   queue({ op: 'add', entry: encodeLogEntry({ id: `uncaught-${uncaught++}`, method: 'error', data: [e.error ?? e.message], scope: 'Uncaught', timestamp: Date.now(), source: scriptLocationOf(e.error) ?? undefined }) });
 });
@@ -68,7 +68,7 @@ window.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
 
 // ---- The script debugger's hooks -------------------------------------------------------------------
 //
-// Called from outside by the editor's debugger, over the DevTools protocol (scriptDebugger/
+// Called from outside by Studio's debugger, over the DevTools protocol (scriptDebugger/
 // debugController.ts) — never over the channel, which a page stopped at a breakpoint does not hear.
 
 (globalThis as any).__cleoDebug = {
@@ -90,7 +90,7 @@ function fail(err: unknown): void {
   showError(err);
 }
 
-/** The editor's release-mouse key, as features/options/editorPrefs.ts stores it; Escape when unreadable. */
+/** Studio's release-mouse key, as features/options/editorPrefs.ts stores it; Escape when unreadable. */
 function editorReleaseKey(): string {
   try {
     const stored = JSON.parse(localStorage.getItem('cleo_studio_prefs_v1') ?? 'null')?.releaseMouseKey;
@@ -107,7 +107,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
   try {
     const source = stored instanceof Blob ? blobSource(stored) : bufferSource(stored);
     const header = await readGameHeader(source);
-    // Saves go where in-editor Play's do, the project's Play saves (the editor's Saves panel lists them), and
+    // Saves go where in-Studio Play's do, the project's Play saves (Studio's Saves panel lists them), and
     // Saves ▸ Play from save names the one to start from.
     const playSaves: PlaySavesConfig | undefined = header.manifest?.config?.playSaves;
     const saveStore = playSaves?.namespace ? playSaveStore(playSaves.namespace) : undefined;
@@ -118,7 +118,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
       logging: true,
       saveStore,
       startFromSave: saveStore && fromSlot ? () => saveStore.read(fromSlot) : undefined,
-      // The editor's own graphics API, so the game draws as it does in the editor's viewport.
+      // Studio's own graphics API, so the game draws as it does in Studio's viewport.
       graphicsBackend: readBackendPreference(),
       physicsWorkerFactory: createPhysicsWorker,
       onSceneStarted: name => setState({ phase: handle?.engine.isPaused ? 'paused' : 'running', scene: name }),
@@ -144,8 +144,8 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
       })(),
     });
     setState({ phase: handle.engine.isPaused ? 'paused' : 'running', scene: handle.currentSceneName() });
-    // The editor's release-mouse key (Options ▸ Editor ▸ Viewport ▸ Play), from its own storage: this window is
-    // the editor's origin on the web. The desktop window may not see it, and keeps Esc.
+    // Studio's release-mouse key (Options ▸ Studio ▸ Viewport ▸ Play), from its own storage: this window is
+    // Studio's origin on the web. The desktop window may not see it, and keeps Esc.
     handle.engine.input.releaseKey = editorReleaseKey();
     hideLoadingWhenSmooth();
   } catch (err) {
@@ -156,7 +156,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
 }
 
 // The bytes may already be there (a reload, a restart) or still on their way (a fresh Play: the window
-// opens before the editor has built the game). Both the first check and every `data-ready` come through
+// opens before Studio has built the game). Both the first check and every `data-ready` come through
 // here; one look at a time, and a `data-ready` that lands during a look gets a second one.
 let checking = false;
 let checkAgain = false;
@@ -188,12 +188,12 @@ function stop(): void {
     const note = document.createElement('pre');
     note.id = 'cleo-error';
     note.style.color = '#9a968e';
-    note.textContent = 'The game was stopped from the editor. You can close this window.';
+    note.textContent = 'The game was stopped from Studio. You can close this window.';
     document.body.appendChild(note);
   }, 300);
 }
 
-// ---- Commands from the editor ----------------------------------------------------------------------
+// ---- Commands from Studio ----------------------------------------------------------------------
 
 if (channel) channel.onmessage = (event: MessageEvent) => {
   const message = event.data;
@@ -205,7 +205,7 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
     case 'pause':
       if (!handle) break;
       handle.engine.isPaused = true;
-      // Muted rather than stopped, as the editor's Pause does: resuming picks the music up where it was.
+      // Muted rather than stopped, as Studio's Pause does: resuming picks the music up where it was.
       AudioManager.Instance.suspend();
       setState({ ...state, phase: 'paused' });
       break;
@@ -217,7 +217,7 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
       break;
     case 'restart':
       // A fresh page is the only complete reset: every engine singleton, GPU resource, worker and script
-      // module goes with it. The editor has already written the rebuilt game under this session.
+      // module goes with it. Studio has already written the rebuilt game under this session.
       reloading = true;
       flush();
       location.reload();
@@ -239,8 +239,8 @@ window.addEventListener('pagehide', () => {
   send({ type: 'bye', reloading });
 });
 
-// In a browser this window's own developer tools are the script debugger (the editor cannot drive another
-// page's): say so while it loads. The desktop app's window is debugged from the editor or VS Code instead.
+// In a browser this window's own developer tools are the script debugger (Studio cannot drive another
+// page's): say so while it loads. The desktop app's window is debugged from Studio or VS Code instead.
 if (!/\bElectron\//.test(navigator.userAgent)) {
   const hint = document.createElement('div');
   hint.id = 'cleo-debug-hint';
@@ -250,13 +250,13 @@ if (!/\bElectron\//.test(navigator.userAgent)) {
 }
 
 function announce(): void {
-  setLoadingText('Building the game in the editor…');
+  setLoadingText('Building the game in Studio…');
   send({ type: 'hello', state });
   void tryBoot();
 }
 
 if (!session || !channel) {
-  showError('This page runs a game started from the editor: Play ▸ Play in window.');
+  showError('This page runs a game started from Studio: Play ▸ Play in window.');
 } else if (navigator.locks) {
   // A lock granted while this page is held by a debugger (VS Code's attach holds a fresh page with
   // Page.waitForDebugger until its breakpoints are in) cannot call back: the request rejects with "the
@@ -266,13 +266,13 @@ if (!session || !channel) {
       if (attempt < 20) setTimeout(() => request(name, granted, attempt + 1), 100);
     });
   };
-  // Held for this page's whole life, and only then hello: the editor watches it to learn the page is gone
+  // Held for this page's whole life, and only then hello: Studio watches it to learn the page is gone
   // with no help from this page's JavaScript, which a breakpoint or a crash would have stopped.
   request(gameLockName(session), () => {
     announce();
     return new Promise<void>(() => {});
   });
-  // The editor holds this one for the session. It comes to us only when the editor has let go: it was
+  // Studio holds this one for the session. It comes to us only when Studio has let go: it was
   // closed or reloaded, or it ended the session.
   request(ownerLockName(session), () => { stop(); });
 } else {

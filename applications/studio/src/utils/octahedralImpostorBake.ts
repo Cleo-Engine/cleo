@@ -3,12 +3,12 @@ import {
   type OctahedralBakePart, type OctahedralImpostorInfo,
 } from 'cleo'
 
-// The editor half of an OCTAHEDRAL foliage impostor: gather a rule's LOD0 prototype (the flattened Model
+// The Studio half of an OCTAHEDRAL foliage impostor: gather a rule's LOD0 prototype (the flattened Model
 // JSON foliageRules builds, transforms already baked), decode each texture it samples, run the engine's
 // CPU baker (src/terrain/octahedralBake.ts — the same one the Valley generator runs), and register the two
 // atlases. The single-view card stays in modelThumbnails.ts `bakeModelImpostor`.
 
-/** Views per side the editor bakes. */
+/** Views per side Studio bakes. */
 export const OCTAHEDRAL_FRAMES = OCTA_DEFAULT_FRAMES
 /** Default atlas side: 8 x 8 views of 128 px. 2048 (256 px views) for a tree seen large, close up. */
 export const OCTAHEDRAL_ATLAS_SIZE = 1024

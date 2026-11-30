@@ -20,7 +20,7 @@ export type ImageAsset = {
   id: string
   /**
    * Display name. Freely renameable, unlike a texture id: nothing serialized references an image, only
-   * `TextureAsset.source.imageId` does, and that is internal to the editor.
+   * `TextureAsset.source.imageId` does, and that is internal to Studio.
    */
   name: string
   mime: string
@@ -47,7 +47,7 @@ export type ImageOrigin =
   | 'upload'
   /** Arrived inside a model import (.gltf/.glb/.fbx/.obj) or an atlas import. */
   | 'import'
-  /** Composited by the editor from a texture's channel-pack spec. */
+  /** Composited by Studio from a texture's channel-pack spec. */
   | 'baked'
   /** Produced from another image by the engine — an LOD downscale, say. */
   | 'derived'

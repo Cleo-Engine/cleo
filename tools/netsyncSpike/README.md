@@ -22,7 +22,7 @@ npm run host       # then open http://localhost:4480/ and press a Run button
 - `?run=auto|ws|blocked` on the page URL runs a mode immediately (used for automation).
 
 Ports: UDP 4433 WebTransport, TCP 4480 HTTP + `ws://`, TCP 4481 HTTPS + `wss://`. 8080 is avoided on purpose:
-the editor's dev server uses it.
+Studio's dev server uses it.
 
 ## What it measures
 
@@ -63,7 +63,7 @@ WebSocket (forced, and fallback after a WebTransport failure) passed every test 
    1000-byte payload budget fits everywhere with room for a header. (Plan §4.2 said "≈1200"; use 1000.)
 4. **Never use `setInterval` for the host tick.** On Windows, timers round to ~15.6 ms, so `setInterval(33.3)`
    ran at ~21 Hz (47 ms). A deadline-driven loop (run every tick whose time has come, then sleep to the next
-   deadline) kept 30 Hz on average. Dev hosts run on Windows (editor Play), so `HostRuntime` needs this.
+   deadline) kept 30 Hz on average. Dev hosts run on Windows (Studio Play), so `HostRuntime` needs this.
 5. **Fallback detection splits into fast and slow failures.** A closed port fails at once ("Opening handshake
    failed"); a network that silently drops UDP only fails at the timeout. Both fall back correctly; the
    2.5 s timeout is the cost a UDP-blocked player pays once per session.

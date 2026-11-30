@@ -429,7 +429,7 @@ export class DecalPasses {
 
     /**
      * Draw decal boxes through `decalColor`, projecting onto the opaque depth snapshot. Shared by the
-     * emissive pass (mode 0) and the editor overlay (mode 1); they differ in target, blend and which
+     * emissive pass (mode 0) and the Studio overlay (mode 1); they differ in target, blend and which
      * inverse view-projection reconstructs the depth.
      */
     public drawColorDecals(pass: RenderPassEncoder, decals: readonly DecalNode[], blend: BlendState,

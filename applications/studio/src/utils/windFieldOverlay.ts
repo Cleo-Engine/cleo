@@ -449,7 +449,7 @@ export function windOverlayWanted(show: boolean, selected: Node | null, scene: S
 /** Builds a layer's line node (injectable for tests). */
 export type WindWireBuilder = (name: string, vertexCount: number, indices: number[]) => ModelNode;
 
-/** The editor's: a Basic wireframe sampling the lookup, every vertex starting invisible. */
+/** Studio's: a Basic wireframe sampling the lookup, every vertex starting invisible. */
 export const buildWindWire: WindWireBuilder = (name, vertexCount, indices) => {
   const positions: [number, number, number][] = [];
   const normals: [number, number, number][] = [];

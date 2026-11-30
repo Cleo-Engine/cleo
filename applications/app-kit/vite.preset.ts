@@ -21,7 +21,7 @@ export const appKitAlias: AliasOptions = [
  * physics worker then hands each step back through shared memory instead of a message the busy main
  * thread can only take between frames (src/physics/worker/sharedReply.ts). `credentialless` rather than
  * `require-corp`, so a cross-origin image or font still loads (without cookies) without opting in.
- * Every app served on the editor's origin sends them, so a window one opens for another (the Creator)
+ * Every app served on Studio's origin sends them, so a window one opens for another (the Creator)
  * stays in the same browsing context group.
  */
 export const crossOriginIsolation: Record<string, string> = {
@@ -33,7 +33,7 @@ export const crossOriginIsolation: Record<string, string> = {
  * Sends {@link crossOriginIsolation} on EVERY response of the dev and preview servers. Not `server.headers`:
  * Vite leaves those off a 304, and a browser that cached a page from before keeps revalidating it to a
  * 304 whose (missing) headers never replace the stored ones, so the page stays un-isolated until a hard
- * reload. Set first, they also ride on what the editor's /creator proxy passes through.
+ * reload. Set first, they also ride on what Studio's /creator proxy passes through.
  */
 export function crossOriginIsolationPlugin(): Plugin {
   const isolate: Connect.NextHandleFunction = (_req, res, next) => {
@@ -55,8 +55,8 @@ const NAGA_MIME: Record<string, string> = { '.js': 'text/javascript', '.wasm': '
  * The vendored naga WASM (GLSL <-> WGSL), loaded on demand by app-kit's engine/wgslTranslator for custom
  * shaders on WebGPU. Kept in the engine's tree rather than duplicated into each app's public/, so the
  * repository keeps one copy, and OUT of the module graph so only users who need it download 1.3 MB of
- * shader compiler. Served and emitted under `<base>naga/`: the editor's base is `/`, the Creator's
- * `/creator/` (it is served under the editor's origin, and alone on its own port, at that same path).
+ * shader compiler. Served and emitted under `<base>naga/`: Studio's base is `/`, the Creator's
+ * `/creator/` (it is served under Studio's origin, and alone on its own port, at that same path).
  */
 export function nagaAssetsPlugin(base = '/'): Plugin {
   const prefix = `${base.endsWith('/') ? base : base + '/'}naga/`;
@@ -99,7 +99,7 @@ function agentBridgeFile(): string {
 }
 
 /**
- * Dev only: `GET /__cleo/agent-bridge` answers the MCP server's discovery file, so the editor page (which
+ * Dev only: `GET /__cleo/agent-bridge` answers the MCP server's discovery file, so the Studio page (which
  * cannot read the filesystem) can find and authenticate to a running server. 404 while none runs.
  *
  * The file holds the bridge's token, so only this origin's own pages may read it: a fetch from another
@@ -141,17 +141,17 @@ export function agentBridgeDiscoveryPlugin(): Plugin {
 const MCP_DIR = fileURLToPath(new URL('../mcp/', import.meta.url));
 
 /**
- * Start the Cleo agent host (applications/mcp/src/host.mjs) unless one runs: what the editor's MCP server addon links to,
+ * Start the Cleo agent host (applications/mcp/src/host.mjs) unless one runs: what Studio's MCP server addon links to,
  * and the Claude panel's backend. The
  * finding and starting live in the MCP package (ensureHost.mjs) so the stdio server and this agree on them.
  */
 async function startAgentHost(): Promise<{ port: number }> {
-  // `ws` carries the editor link, so the host cannot start without it. A missing terminal package (node-pty,
+  // `ws` carries the Studio link, so the host cannot start without it. A missing terminal package (node-pty,
   // @xterm) shows in the panel instead, as the terminal's own problem.
   if (!existsSync(path.join(MCP_DIR, 'node_modules', 'ws')))
     throw new Error(`The agent host is not installed. Run "npm install" in ${MCP_DIR}`);
   const url = pathToFileURL(path.join(MCP_DIR, 'src', 'ensureHost.mjs')).href;
   const { ensureHost } = await import(/* @vite-ignore */ url);
-  // replaceOutdated: a host an older checkout left running lacks what this editor needs (the terminal).
+  // replaceOutdated: a host an older checkout left running lacks what this Studio needs (the terminal).
   return ensureHost({ file: agentBridgeFile(), replaceOutdated: true });
 }

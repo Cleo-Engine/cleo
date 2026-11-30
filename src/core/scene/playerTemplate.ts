@@ -1,6 +1,6 @@
 // What makes a template something a player can be made from: a Controller a player drives, controlling a
 // Character, a Character Body 2D or a Vehicle inside the same template. Pure JSON, no imports beyond the control
-// legacy reader, so the editor's Player Spawn picker, the runtime's warning, the agent bridge and the tests all
+// legacy reader, so Studio's Player Spawn picker, the runtime's warning, the agent bridge and the tests all
 // judge a template the same way.
 
 import { readControlledId } from './nodes/controlLegacy';

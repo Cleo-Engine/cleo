@@ -6,7 +6,7 @@ import { engineEventBus } from '../eventBus';
  *
  * DELIBERATELY KIND-AGNOSTIC. A node is `{ kind: string; id: string }` and nothing here knows what a
  * material or a tileset is — `src/` has no asset-library concept at all, and must not grow one. The host
- * (the editor) owns the per-kind readers that turn an asset record into edges and feeds them in through
+ * (Studio) owns the per-kind readers that turn an asset record into edges and feeds them in through
  * {@link AssetGraph.setEdges}. That is the same module-level injection shape `registerTemplates` and
  * `registerFoliageSourceResolver` already use for a cross-cutting dependency the engine cannot own.
  *
@@ -242,7 +242,7 @@ export class AssetGraph {
    * Breadth-first walk over one direction, cycle-safe.
    *
    * The visited set is not optional: a cycle is reachable in practice — a template whose subtree embeds a
-   * node referencing that same template — and without it this hangs the editor rather than misreporting.
+   * node referencing that same template — and without it this hangs Studio rather than misreporting.
    */
   private _walk(start: AssetKey, maxDepth: number, next: (key: AssetKey) => AssetKey[]): AssetKey[] {
     if (maxDepth < 1) return [];
@@ -269,7 +269,7 @@ export class AssetGraph {
  * The process-wide graph, and the single source of truth for cross-asset references.
  *
  * A singleton for the same reason `TextureManager` and `engineEventBus` are: every consumer must be
- * looking at the same edges, and threading one through the editor's context tree would mean every module
+ * looking at the same edges, and threading one through Studio's context tree would mean every module
  * that wants to ask "what uses this" takes a parameter it has no other use for.
  */
 export const assetGraph = new AssetGraph();

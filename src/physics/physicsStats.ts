@@ -1,4 +1,4 @@
-// Per-frame physics statistics, accumulated during PhysicsSystem.update() and read by the editor's
+// Per-frame physics statistics, accumulated during PhysicsSystem.update() and read by Studio's
 // performance HUD via `physics.stats`. Must import nothing engine-specific.
 
 export interface PhysicsStats {

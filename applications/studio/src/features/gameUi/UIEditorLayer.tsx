@@ -7,7 +7,7 @@ import { useDebugVisibility } from '../DebugVisibilityContext';
 import { usePaneView } from '../viewportPanes/paneView';
 
 /**
- * The editor's wrapper around the shared {@link UILayer}. Everything editor-only must stay here, so the
+ * Studio's wrapper around the shared {@link UILayer}. Everything editor-only must stay here, so the
  * layer the published player renders carries no selection state or authoring affordances. It adds two
  * behaviours: clicks select instead of activating (every element hit-testable), and a selected element is
  * shown even when hidden, along with its ancestors.

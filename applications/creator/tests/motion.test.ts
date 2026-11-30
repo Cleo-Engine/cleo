@@ -116,7 +116,7 @@ describe('bake', () => {
   const raise = pose('raise', { 'mixamorig:LeftArm': { rot: [0, 0, 60] } });
   const rest = pose('rest', {});
 
-  it('starts at the first pose and ends at the last, with no events (they are set on the clip, in the editor)', () => {
+  it('starts at the first pose and ends at the last, with no events (they are set on the clip, in Studio)', () => {
     const clip = bakeMotion(rig, doc([rest, raise], [
       { id: 'a', poseId: 'rest', time: 0, ...presetBlend('linear') }, { id: 'b', poseId: 'raise', time: 1, ...presetBlend('smooth'), event: 'up' } as any,
     ]));
@@ -171,7 +171,7 @@ describe('bake', () => {
   });
 });
 
-describe('poses from clips, and for the editor', () => {
+describe('poses from clips, and for Studio', () => {
   const posed = pose('posed', {
     'mixamorig:Spine': { rot: [12, -8, 5] }, 'mixamorig:LeftArm': { rot: [20, 10, 55] },
     'mixamorig:Hips': { move: [0.05, -0.1, 0.02] },
@@ -186,7 +186,7 @@ describe('poses from clips, and for the editor', () => {
     expect(back.bones['mixamorig:Head']).toBeUndefined();          // left at rest: left out
   });
 
-  it('writes poses in the editor convention (delta x rest, parent space)', () => {
+  it('writes poses in Studio convention (delta x rest, parent space)', () => {
     const bones = editorPoseBones(rig, posed);
     const arm = rig.bones[rig.byName.get('mixamorig:LeftArm')!];
     const ours = quat.multiply(quat.create(), arm.r, eulerToQuat([20, 10, 55]));
@@ -329,7 +329,7 @@ describe('posing in the viewport', () => {
     expect(posed.bones['mixamorig:LeftHand'].move).toBeDefined();
     const clip = bakeMotion(rig, doc([posed], [{ id: 'a', poseId: posed.id, time: 0, ...presetBlend('linear') }, { id: 'b', poseId: posed.id, time: 1, ...presetBlend('linear') }]));
     expect(clip.channels.some(c => c.targetNodeIndex === rig.bones[idx('LeftHand')].node && c.targetPath === 'translation')).toBe(true);
-    // The stretch reaches the editor and mirrors to the other hand.
+    // The stretch reaches Studio and mirrors to the other hand.
     expect(editorPoseBones(rig, posed).find(b => b.name === 'mixamorig:LeftHand')?.translation).toBeDefined();
     expect(mirrorPose(rig, posed).bones['mixamorig:RightHand']?.move).toBeDefined();
   });
@@ -627,7 +627,7 @@ describe('pose assets', () => {
     expect(poseLibrary([{ id: 'pose_1', name: 'Crouch', doc: { pose: { bones: crouch.bones } } }]).get('pose_1')?.doc.pose.bones).toEqual(crouch.bones);
   });
 
-  it('export the editor Pose asset files: the pose in the editor convention, the skeleton and the sidecar', () => {
+  it('export Studio Pose asset files: the pose in Studio convention, the skeleton and the sidecar', () => {
     const doc1 = normalisePoseAsset({ name: 'old name', characterId: 'character_9', pose: { bones: crouch.bones, ik: { footL: { pos: [0.15, 0.2, 0.25] } } } });
     expect(doc1.characterId).toBe('character_9');
     const files = exportPoseAsset(doc1, 'Deep Crouch', 'pose_abc', rig, skin() as any, 'Hero');
@@ -639,7 +639,7 @@ describe('pose assets', () => {
     expect(json.poses).toHaveLength(1);
     expect(json.poses[0].id).toBe('pose_abc');
     expect(json.poses[0].name).toBe('Deep Crouch');
-    // The IK goal is solved into the leg's rotations: the editor's poses have none.
+    // The IK goal is solved into the leg's rotations: Studio's poses have none.
     const fk = fkPose(rig, { id: 'x', name: 'x', bones: doc1.pose.bones, ik: doc1.pose.ik });
     expect(json.poses[0].bones).toEqual(editorPoseBones(rig, fk));
     expect(json.poses[0].bones.map((b: any) => b.name)).toEqual(expect.arrayContaining(['mixamorig:Spine', 'mixamorig:LeftUpLeg', 'mixamorig:LeftLeg']));

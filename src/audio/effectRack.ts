@@ -93,8 +93,8 @@ export class EffectRack {
 
     /**
      * Bring the rack in line with `effects`, rebuilding only when the shape demands it.
-     * This is the only method callers need; `rebuild` and `tune` are exposed for tests and for the
-     * editor's preview path, which knows which of the two it wants.
+     * This is the only method callers need; `rebuild` and `tune` are exposed for tests and for
+     * Studio's preview path, which knows which of the two it wants.
      */
     public apply(effects: SoundEffect[]): void {
         const shape = rackShapeOf(effects);

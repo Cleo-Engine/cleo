@@ -1,5 +1,5 @@
 // Poses: a skeleton held still, as per-bone deltas from rest. Pure data, shared by the runtime (animator.ts,
-// animationField.ts) and the editor; no GL, no scene.
+// animationField.ts) and Studio; no GL, no scene.
 
 /** One bone of a pose, as a delta from its REST: the same form a rig pose stores. */
 export interface AnimationPoseBone {
@@ -15,7 +15,7 @@ export interface AnimationPose {
     bones: AnimationPoseBone[];
     /**
      * What an ADDITIVE layer measures this pose from, per bone, in the same delta-from-rest form: for a pose
-     * VARIANT, its base pose (the editor embeds it resolved). Absent: rest, so an additive layer adds the
+     * VARIANT, its base pose (Studio embeds it resolved). Absent: rest, so an additive layer adds the
      * stored deltas themselves. A bone not listed counts as at rest. Override layers ignore it.
      *
      * So a blend space of a pose's variants, on an additive layer, adds what each variant changes from that
@@ -50,7 +50,7 @@ function multiply(a: number[], b: number[]): number[] {
 /**
  * A pose VARIANT's bones on its base's: per bone `R = rel x base` (the variant's turn applied in the bone's parent
  * frame, after the base's) and `T = base + rel`. A bone missing on either side counts as at rest; the result lists
- * every bone of either, the base's order first. The editor's `composePoseBones` (poseAssets.ts) is the same rule.
+ * every bone of either, the base's order first. Studio's `composePoseBones` (poseAssets.ts) is the same rule.
  */
 export function composePoseBones(base: AnimationPoseBone[], rel: AnimationPoseBone[]): AnimationPoseBone[] {
     const baseBy = new Map(base.map(b => [b.name, b]));

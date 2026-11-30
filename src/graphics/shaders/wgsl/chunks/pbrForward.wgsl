@@ -276,7 +276,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     // A height map IS the request — there is no separate switch. Not on triplanar: three blended
     // charts have no single surface for a ray to march.
     //
-    // Compiled into the `pom` variants ONLY (programVariants.ts), the editor included: those are the
+    // Compiled into the `pom` variants ONLY (programVariants.ts), Studio included: those are the
     // programs that write frag_depth, and writing it costs early-Z for the whole draw, so a material
     // that does not march must never pay for it. The base and `flat` programs take the #else.
 #if CLEO_POM

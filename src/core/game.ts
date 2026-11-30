@@ -1,5 +1,5 @@
 // The runtime "game" facade a user script reaches for session control: `import { Game } from 'cleo'`.
-// Scene switching goes through a host the editor's play mode / the player installs; with no host the
+// Scene switching goes through a host Studio's play mode / the player installs; with no host the
 // scene members throw. Everything else forwards straight to CleoEngine.instance.
 
 import { CleoEngine } from "./engine";
@@ -41,7 +41,7 @@ export interface GameHost {
 
 let host: GameHost | null = null;
 
-/** Install (or clear, with null) the active game host. Called by the editor play loop / the player. */
+/** Install (or clear, with null) the active game host. Called by Studio play loop / the player. */
 export function setGameHost(h: GameHost | null): void {
   host = h;
 }
@@ -53,7 +53,7 @@ function requireHost(): GameHost {
 
 const progressListeners = new Set<LoadProgressListener>();
 
-/** What {@link Game.movieRender} reports while the editor renders a sequence to video. */
+/** What {@link Game.movieRender} reports while Studio renders a sequence to video. */
 export interface MovieRenderInfo {
   /** The Sequence node being filmed, and its name. */
   sequenceNodeId: string;
@@ -158,7 +158,7 @@ export const Game = {
   },
 
   /**
-   * The movie the editor is rendering, or null in a normal game. Set before the scene starts, so a game
+   * The movie Studio is rendering, or null in a normal game. Set before the scene starts, so a game
    * that starts its cinematics from its own UI — a title menu's "Play intro" — can see in `onStart` which
    * sequence is being filmed and play it at once: nobody is there to press the button. Otherwise the
    * renderer plays the sequence itself.

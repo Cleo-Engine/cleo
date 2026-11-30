@@ -1,6 +1,6 @@
 /**
  * The saved GI captures a host has loaded: `.cgib` bytes (giBakeFormat.ts) by bake id, which a
- * GIVolumeNode names in `bakeId`. The editor fills it from its project storage at boot, a published game
+ * GIVolumeNode names in `bakeId`. Studio fills it from its project storage at boot, a published game
  * from its game.bin, before any scene is parsed; the renderer reads it when a volume first appears.
  * Pure: no GPU here.
  */

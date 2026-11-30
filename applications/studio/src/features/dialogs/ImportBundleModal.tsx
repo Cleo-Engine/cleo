@@ -4,7 +4,7 @@ import type { BundleData } from '../../utils/bundle'
 
 // Shown after a .zip project/asset-pack is parsed, before anything is written. Three destinations, in
 // increasing order of destructiveness: New project, Merge (re-mints colliding ids), Replace (discards the
-// open project's contents). All three reload the editor afterwards.
+// open project's contents). All three reload Studio afterwards.
 export default function ImportBundleModal(props: {
   bundle: BundleData
   onNewProject: () => void
@@ -45,7 +45,7 @@ export default function ImportBundleModal(props: {
               ? 'discard the current project’s contents and load this one in its place.'
               : 'overwrite the current project’s asset libraries with this pack (its scenes are kept).'}
           </p>
-          <p className='text-ui-sm text-warning'>Every choice reloads the editor.</p>
+          <p className='text-ui-sm text-warning'>Every choice reloads Studio.</p>
         </div>
       </div>
 

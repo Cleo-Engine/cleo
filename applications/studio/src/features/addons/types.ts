@@ -1,13 +1,13 @@
 import type { ComponentType } from 'react'
 import type { AssetSource } from '../assetSources/types'
 
-// The editor's addon contract. An addon is an editor extension a project turns on in Project ▸ Addons (stored
+// Studio's addon contract. An addon is a Studio extension a project turns on in Project ▸ Addons (stored
 // in its Project Settings, so it travels with the project, as Godot's editor plugins do). It is loaded only
-// while on: its module, and everything that module imports, stays out of the editor until then.
+// while on: its module, and everything that module imports, stays out of Studio until then.
 //
 // Built-in addons only for now (registry.ts): the contract is what an addon from elsewhere would implement.
 
-/** Where an addon's components go in the editor. */
+/** Where an addon's components go in Studio. */
 export type AddonSlotName =
   /** Beside the dock, full height: a side panel (the Claude panel). */
   | 'editorAside'
@@ -15,7 +15,7 @@ export type AddonSlotName =
   | 'topbarRight'
   /** The top bar's status chips. */
   | 'topbarChips'
-  /** Mounted once, rendering nothing: a background service with access to the editor's contexts. */
+  /** Mounted once, rendering nothing: a background service with access to Studio's contexts. */
   | 'background'
 
 /** What an addon's dock panel is handed: whether its tab is the one showing in its group. */
@@ -23,7 +23,7 @@ export interface AddonPanelProps {
   readonly active: boolean
 }
 
-/** What an activated addon puts into the editor. */
+/** What an activated addon puts into Studio. */
 export interface AddonContributions {
   slots?: Partial<Record<AddonSlotName, ComponentType>>
   /**
@@ -47,7 +47,7 @@ export interface AddonContext {
 /**
  * Why an addon is stopped:
  * - `off`: turned off in Project ▸ Addons (or an addon it requires was);
- * - `unload`: the project is closing (another one opening in this window), or the editor's own code was
+ * - `unload`: the project is closing (another one opening in this window), or Studio's own code was
  *   reloaded under it (a dev-server hot update). It is activated again when the next project has it on.
  */
 export type AddonStopReason = 'off' | 'unload'
@@ -83,7 +83,7 @@ export interface AddonPanelSpec {
   readonly renderer?: 'always'
 }
 
-/** An addon as the editor lists it, before it is loaded. */
+/** An addon as Studio lists it, before it is loaded. */
 export interface AddonManifest {
   readonly id: string
   readonly name: string

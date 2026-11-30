@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Publish the Cleo Companion's installers to the rolling `companion` release (a prerelease, never the latest), the
-// way the example projects ship (tools/examples/release.mjs). The web editor reads it through the examples Worker
+// way the example projects ship (tools/examples/release.mjs). Web Studio reads it through the examples Worker
 // (tools/ci/examples-worker: /companion/index.json and /companion/download/<os>); an installed companion updates
 // itself from it (electron-updater's generic feed, package.json `publish`).
 //
@@ -25,8 +25,8 @@ import { createRelease, deleteAsset, downloadUrl, releaseAssets, repoSlug, uploa
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const RELEASE = 'companion'
 const INDEX = 'index.json'
-const NOTES = 'The Cleo Companion: the tray app that runs the agent host (MCP server and Claude Code) for the web and desktop editors. '
-  + 'Rolling: each release that changes it replaces the installers. Download it from the editor (the Agent chip or the Claude panel).'
+const NOTES = 'The Cleo Companion: the tray app that runs the agent host (MCP server and Claude Code) for the web and desktop Studios. '
+  + 'Rolling: each release that changes it replaces the installers. Download it from Studio (the Agent chip or the Claude panel).'
 /** Each platform's update feed (electron-builder's names). */
 export const FEEDS = { windows: 'latest.yml', linux: 'latest-linux.yml' }
 

@@ -1,4 +1,4 @@
-// Play in window: the editor's one controller (playWindowController.ts) wired to the real platform — the
+// Play in window: Studio's one controller (playWindowController.ts) wired to the real platform — the
 // desktop shell's play window or a web popup, the project worker's packer, Web Locks, the engine's log bus.
 
 import { useSyncExternalStore } from 'react';
@@ -27,7 +27,7 @@ function browserEnv(): WindowPlayEnv {
   // The script debugger drives the game window from the main process, so only where the shell relays it.
   const debug = desktop && desktopDebug() ? scriptDebugger() : null;
   // A desktop shell too old to have a play window: never fall back to `window.open` there — the shell's
-  // window-open handler would hand the game the editor's preload, file-system IPC and all.
+  // window-open handler would hand the game Studio's preload, file-system IPC and all.
   const oldShell = !desktop && typeof (window as any).cleoDesktop === 'object';
   const locks: LockManager | undefined = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   let windowEvents: ((sessionId: string, event: 'closed' | 'crashed', detail?: string) => void) | null = null;
@@ -85,7 +85,7 @@ function browserEnv(): WindowPlayEnv {
       const off = desktop?.onEvent(event => {
         switch (event.type) {
           case 'process':
-            Logger.info(`The game window runs in renderer process ${event.pid} (the editor's is ${event.editorPid})`, 'Play');
+            Logger.info(`The game window runs in renderer process ${event.pid} (Studio's is ${event.editorPid})`, 'Play');
             break;
           case 'closed': cb(event.sessionId, 'closed'); break;
           case 'crashed': cb(event.sessionId, 'crashed', event.reason); break;
@@ -152,7 +152,7 @@ function browserEnv(): WindowPlayEnv {
 
 let controller: WindowPlayController | null = null;
 
-/** The editor's Play-in-window controller, created on first use. */
+/** Studio's Play-in-window controller, created on first use. */
 export function windowPlay(): WindowPlayController {
   if (controller) return controller;
   controller = new WindowPlayController(browserEnv());
@@ -162,7 +162,7 @@ export function windowPlay(): WindowPlayController {
   // Debug-scripts-with preference from now on.
   onVsCodeResumed(() => c.ping());
   installVsCodeDebug();
-  // The editor closing or reloading takes its game window along. The owner lock does the same on its own
+  // Studio closing or reloading takes its game window along. The owner lock does the same on its own
   // when the page dies without running this (a crash), so this is the fast path, not the only one.
   window.addEventListener('pagehide', () => controller?.stopForUnload());
   // Bytes a crashed window or a killed editor left behind.
@@ -170,12 +170,12 @@ export function windowPlay(): WindowPlayController {
   return controller;
 }
 
-/** End a game running in a window, if one is: its project is closing (another opening in this editor). */
+/** End a game running in a window, if one is: its project is closing (another opening in this Studio). */
 export function stopWindowPlay(): void {
   controller?.stopForUnload();
 }
 
-/** Whether a game is running (or being built) in a window — in-editor Play waits for it to end. */
+/** Whether a game is running (or being built) in a window — in-Studio Play waits for it to end. */
 export function isWindowPlayActive(): boolean {
   return controller?.getSnapshot().active ?? false;
 }

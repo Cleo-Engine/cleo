@@ -174,7 +174,7 @@ describe('SequenceNode', () => {
         expect(cine.worldForward[2]).toBeGreaterThan(0.99);
     });
 
-    it('only reports the shot while previewCuts is off (the editor keeps its viewport camera)', () => {
+    it('only reports the shot while previewCuts is off (Studio keeps its viewport camera)', () => {
         const { scene, gameplay, cine, director } = cameraScene(tour);
         scene.setActiveCamera(gameplay);
         director.previewCuts = false;

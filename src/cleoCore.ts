@@ -1,7 +1,7 @@
 // The engine API every Cleo program runs on: what a published game carries, and what its scripts reach as
-// `import { ... } from 'cleo'`. The full engine (./cleo.ts) is this plus the editor's tools -- the model
+// `import { ... } from 'cleo'`. The full engine (./cleo.ts) is this plus Studio's tools -- the model
 // importers (assimp, glTF, FBX), the script compiler and the movie renderer -- which a published game never
-// runs and so does not ship. The published player imports this module (`cleo/cleoCore`); the editor, Play in
+// runs and so does not ship. The published player imports this module (`cleo/cleoCore`); Studio, Play in
 // window and the tests import ./cleo.ts.
 
 export { VERSION } from "./version";
@@ -123,7 +123,7 @@ export { CameraNode } from "./core/scene/nodes/cameraNode";
 export { SoundNode } from "./core/scene/nodes/soundNode";
 export type { SoundMode, SoundNodeOptions, LoopMode, WhenFull, SoundPlayOptions } from "./core/scene/nodes/soundNode";
 // The audio stack. `AudioManager` is the registry a SoundNode resolves its sample through, and the same
-// shape as TextureManager on purpose — the editor's asset reconciler, byte store and packer are written
+// shape as TextureManager on purpose — Studio's asset reconciler, byte store and packer are written
 // against that surface.
 export { AudioManager } from "./audio/audioManager";
 export { Sound } from "./audio/sound";
@@ -149,7 +149,7 @@ export { Logger } from "./core/logger";
 export type { LogEntry, LogMethod, LogOptions } from "./core/logger";
 export { TypedEmitter, engineEventBus, asDerived } from "./core/eventBus";
 export type { EngineEventMap, SceneChange, ChangeKind, StructureOp, NodePlacement, DirtyAspect, NodeDirty } from "./core/eventBus";
-// The cross-asset reference graph. Kind-agnostic on purpose: the editor owns the per-kind readers that
+// The cross-asset reference graph. Kind-agnostic on purpose: Studio owns the per-kind readers that
 // turn an asset record into edges, and feeds them in through `setEdges`.
 export { AssetGraph, assetGraph, assetKey, refKey } from "./core/assets/assetGraph";
 export type { AssetRef, AssetKey, AssetEdge, EdgeTarget } from "./core/assets/assetGraph";
@@ -224,7 +224,7 @@ export { Renderer, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "./graphics/ren
 export type { SkeletonOverlay, RenderSettings, QualityPreset, ToneMapper, Pipeline2D } from "./graphics/renderer";
 export { Skybox } from "./graphics/skybox";
 export { Texture } from "./graphics/texture";
-// The editor authors these: a texture asset's settings compile down to a TextureConfig.
+// Studio authors these: a texture asset's settings compile down to a TextureConfig.
 export type { TextureConfig, WrapMode } from "./graphics/texture";
 // Merging an importer's per-material sub-meshes into one mesh with one submesh per material.
 export { mergeModels, mergeBlocker } from "./graphics/modelMerge";
@@ -233,7 +233,7 @@ export { extractSubmesh, withoutSubmesh, compactRanges, drawRanges } from "./gra
 export type { CompactedRanges } from "./graphics/modelSplit";
 // The action-mapping input system. `inputSources` is the device vocabulary a binding names, `actionMap`
 // the serializable model plus its tolerant readers, and the rest the pure math the resolver runs on —
-// all DOM-free, so the editor's panel and the unit suite can import them without a canvas.
+// all DOM-free, so Studio's panel and the unit suite can import them without a canvas.
 export {
     KEY_CODES, MOUSE_BUTTONS, POINTER_AXES, GAMEPAD_BUTTONS, GAMEPAD_AXES, TOUCH_GESTURES, DEVICE_KINDS,
     STATE_FLAGS, MAX_GAMEPAD_PLAYERS, sourceKey, sourceLabel,
@@ -324,7 +324,7 @@ export type { IkRig, IkFootChain, IkRigTuning, IkRigProblem, IkRigValidation, Tw
 export type { AnimationCompatibility, HierarchyMismatch, BoneMapping, BoneMappingEntry, BoneMatchKind, RetargetPlan } from "./animation/animationRetarget";
 export { normalizeBoneName, humanoidSlotOf } from "./animation/boneNames";
 export { mirrorBoneName } from "./animation/boneNames";
-// Non-destructive clip edits. Exported in full because three separate consumers need them: the editor's
+// Non-destructive clip edits. Exported in full because three separate consumers need them: Studio's
 // resolve, the published player's resolve, and the clip editor's Bake command — and the individual ops
 // are what the unit tests pin.
 export {
@@ -434,7 +434,7 @@ export {
     shaderOptimizerStats, MaterialSync, DrawSortKeys, ProgramCompileQueue, parseRecipes, serializeRecipe,
 } from "./graphics/shaderOptimizer";
 export type { ShaderOptimizerStats, PipelineRecipe } from "./graphics/shaderOptimizer";
-// Background shader builds as they happen, for the editor's progress popup.
+// Background shader builds as they happen, for Studio's progress popup.
 export { shaderActivity } from "./graphics/shaderActivity";
 export type { ShaderActivity, ShaderBuild } from "./graphics/shaderActivity";
 // A published game's shader library: which program needs which module, and the library the player installs.

@@ -18,22 +18,22 @@ import { physicsBackendOverride, physicsWorkerOverride } from '../features/optio
 // a scene's JSON per visit).
 //
 //   - index.tsx, the PUBLISHED player (public/player/game.js), silent, its scripts precompiled;
-//   - session.tsx, Play in window (play.html), which runs the editor's game in a process of its own, with
+//   - session.tsx, Play in window (play.html), which runs Studio's game in a process of its own, with
 //     the Logger on and scripts compiled from source.
-// It mirrors the editor's play lifecycle (Scene.parse -> setScene -> run -> scene.start). The UI is scene
+// It mirrors Studio's play lifecycle (Scene.parse -> setScene -> run -> scene.start). The UI is scene
 // nodes, painted into #ui-root.
 //
 // Must not import the physics worker itself: the published player starts physics-worker.js, its build's
-// second entry, and the editor's play window the editor's own worker module. Each page passes its factory.
+// second entry, and Studio's play window Studio's own worker module. Each page passes its factory.
 
 export interface PlayerBootOptions {
   /** Where game.bin is read from. */
   source: GameSource;
   /** Its header and manifest, read before the engine loads (the shaders are installed from it). */
   header: GameHeader;
-  /** Keep the engine Logger on. A shipped game runs silent; Play in window forwards it to the editor. */
+  /** Keep the engine Logger on. A shipped game runs silent; Play in window forwards it to Studio. */
   logging?: boolean;
-  /** The graphics API to ask for, over the pack's. Play in window passes the editor's own preference. */
+  /** The graphics API to ask for, over the pack's. Play in window passes Studio's own preference. */
   graphicsBackend?: BackendKind;
   /** Makes the physics worker (PhysicsSystem.workerFactory), for the project's Physics thread option. */
   physicsWorkerFactory: () => Worker;
@@ -47,7 +47,7 @@ export interface PlayerBootOptions {
   onSceneStarted?: (name: string) => void;
   /**
    * Where the game's saves go. Defaults to the desktop shell's files (`window.cleoSaves`) when the page has
-   * them, else IndexedDB under the game's namespace (`config.saves`). Play in window passes the editor's Play
+   * them, else IndexedDB under the game's namespace (`config.saves`). Play in window passes Studio's Play
    * store, which its Saves panel reads.
    */
   saveStore?: SaveStore;
@@ -166,7 +166,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // cannot start, the step stays on the main thread.
   PhysicsSystem.workerFactory = options.physicsWorkerFactory;
   const graphics = data?.config?.graphics ?? { clearColor: [0, 0, 0, 1] };
-  // The graphics API: the one the page asks for (Play in window: the editor's), else the one the game was published
+  // The graphics API: the one the page asks for (Play in window: Studio's), else the one the game was published
   // to run on (Options ▸ Project ▸ Published game). A WebGPU-only game asks for WebGPU whatever the page prefers: it
   // has no WebGL 2 shaders to fall back on. A game from before either runs on the engine's default.
   const backend = graphics.webgl2 === false ? 'webgpu' : (options.graphicsBackend ?? graphics.backend);
@@ -222,7 +222,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   if (!viewport) throw new Error('Missing #game-viewport element');
   engine.setViewport(viewport);
   engine.input.preventDefault = true;
-  // As the editor's Play does: a click on the game captures the mouse (mouse-look is gated on the lock),
+  // As Studio's Play does: a click on the game captures the mouse (mouse-look is gated on the lock),
   // and the UI/Cancel action lets it go again.
   InputSystem.instance.pointerLockOnClick = takesInput;
   InputSystem.instance.onAction('UI/Cancel', state => {
@@ -367,7 +367,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     const built = await buildGameScene(content, id, stage, prepare);
     if (!built) return;
     const { scene } = built;
-    // The scene's own look (exposure, shadows, post), as the editor shows it. A game published before
+    // The scene's own look (exposure, shadows, post), as Studio shows it. A game published before
     // scenes carried one keeps the boot settings throughout.
     engine.renderer.applyRenderSettings(entry.render);
     const outgoing = engine.scene;

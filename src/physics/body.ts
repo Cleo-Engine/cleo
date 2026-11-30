@@ -156,7 +156,7 @@ export class RigidBody extends PhysicsBody {
 
   /**
    * Put the mass at the colliders' volume-weighted centre rather than at the node origin. Call once, after
-   * every shape is attached: an offset collider (what the editor fits by default — the mesh's bounds centre,
+   * every shape is attached: an offset collider (what Studio fits by default — the mesh's bounds centre,
    * typically half the model's height) would otherwise leave the mass at the node origin with the geometry
    * hanging off it. Gravity, acting at the origin, applies no torque; the ground, pushing on the collider,
    * does — so the body rotated until it lined up with whatever it stood on. Invisible from outside: the
@@ -175,7 +175,7 @@ export class RigidBody extends PhysicsBody {
 export interface TriggerOptions {
   /**
    * Whether the volume detects anything. A disabled trigger stays attached to its node, shapes and all,
-   * but physics, overlap queries and the editor's trigger overlay all ignore it, and any overlap it was in
+   * but physics, overlap queries and Studio's trigger overlay all ignore it, and any overlap it was in
    * ends (an exit is reported). Turning it back on costs nothing: no allocation, no world churn. Default true.
    */
   enabled?: boolean;
@@ -205,7 +205,7 @@ interface TriggerConfig extends TriggerOptions {
 
 /**
  * Bumped whenever a trigger's membership in the trigger↔trigger pass, or its shapes, change. PhysicsSystem
- * and the editor's trigger overlay rebuild what they cache from it, and only then.
+ * and Studio's trigger overlay rebuild what they cache from it, and only then.
  */
 export const triggerState = { version: 0 };
 

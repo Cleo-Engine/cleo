@@ -179,7 +179,7 @@ Logger.log(this.name + ' ready', 'Script')
 Logger.warn('no GameManager, so the spawner cannot place anything', 'Script')
 ```
 
-Messages reach the editor's console, where they can be filtered by level and text.
+Messages reach Studio's console, where they can be filtered by level and text.
 `Logger.debug` also raises a short-lived toast in the viewport, which is useful for something you
 want to see without watching the console.
 
@@ -205,7 +205,7 @@ Mostly used for save data and embedded assets.
 import { frameStats, sceneStats, physicsStats, aiStats } from 'cleo'
 ```
 
-Read the same numbers the editor's performance HUD shows — handy for an in-game debug overlay. See
+Read the same numbers Studio's performance HUD shows — handy for an in-game debug overlay. See
 [Rendering (editor)](../studio/rendering.md#performance-hud).
 
 ## See also

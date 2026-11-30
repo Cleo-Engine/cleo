@@ -8,8 +8,8 @@ import { FEATURE_LOADERS } from 'cleo/modules/loaders';
 
 // The PUBLISHED player: the standalone, data-driven runtime for a published Cleo game. It reads game.bin
 // (beside it: over HTTP for a web build, over game:// for a desktop one, a range at a time where the host
-// allows it) and runs it outside the editor, silent, its scripts precompiled into game.scripts.js. The boot
-// itself is shared with the editor's Play-in-window page (see boot.tsx).
+// allows it) and runs it outside Studio, silent, its scripts precompiled into game.scripts.js. The boot
+// itself is shared with Studio's Play-in-window page (see boot.tsx).
 //
 // This entry imports next to nothing, and loads the engine only once the game's shaders are installed: the
 // player's shader imports are handles onto the library game.bin carries (src/graphics/shaderLibrary.ts),

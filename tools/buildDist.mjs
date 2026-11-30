@@ -1,7 +1,7 @@
 // `npm run build` for the engine. The engine publishes DECLARATIONS, not JavaScript: dist/ is a .d.ts
 // tree plus the package.json that makes it resolvable as `cleo`.
 //
-// It used to be a webpack UMD bundle as well. Nothing loaded it -- the editor dev server, the editor
+// It used to be a webpack UMD bundle as well. Nothing loaded it -- the Studio dev server, Studio
 // build, the player build and both vitest suites all alias `cleo` to src/cleo.ts (see vite.config.ts)
 // -- so every build spent its time on a 13 MB artifact with no reader. What dist/ is actually consumed
 // for is the declaration tree:
@@ -20,7 +20,7 @@ const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 
 // `tsc --emitDeclarationOnly` overwrites but never deletes, so a declaration orphaned by a renamed or
-// deleted source file would survive every later build. That matters more than it sounds: the editor
+// deleted source file would survive every later build. That matters more than it sounds: Studio
 // holds this whole tree in its module graph as raw imports, and a tree that disagrees with the source
 // surfaces there as a wall of "Can't resolve './core/base64.d.ts'" -- pointing at the consumer rather
 // than at the build. This sweep is what webpack's `output.clean` used to do.

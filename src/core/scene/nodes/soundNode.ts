@@ -178,7 +178,7 @@ export class SoundNode extends Node {
      * Start this emitter. With one voice (the default) it restarts if it is already sounding; with more, the
      * play rings over the ones still sounding, and when they are all busy `whenFull` decides.
      *
-     * Silently does nothing when the scene has audio disabled, which is how the editor keeps a level's
+     * Silently does nothing when the scene has audio disabled, which is how Studio keeps a level's
      * sounds quiet while you author it: the viewport scene runs started and unpaused so the camera can
      * fly, so without that gate every emitter in the level would fire the moment a project opened.
      */

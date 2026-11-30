@@ -89,7 +89,7 @@ function Shell() {
     <AddonHost>
     <div className="flex flex-col h-full w-full overflow-hidden">
       <MenuBar />
-      {/* The editor's work area beside the addons' side panels (Project ▸ Addons: the Claude panel), which
+      {/* Studio's work area beside the addons' side panels (Project ▸ Addons: the Claude panel), which
           dock at the right edge, outside dockview, so they stay up in every mode and during Play. */}
       <div className="flex flex-1 min-h-0">
       <div className="flex flex-col flex-1 min-w-0 min-h-0">
@@ -122,7 +122,7 @@ function Shell() {
       </div>
       {/* Global mesh-import review modal — overlays the whole editor while an import awaits the user. */}
       <ModelImportModal />
-      {/* The editor's one progress surface — import, publish, export, save, thumbnail refresh, bakes all report
+      {/* Studio's one progress surface — import, publish, export, save, thumbnail refresh, bakes all report
           here. A floating card stack, not a modal, so it can stay up underneath the review modal. */}
       <ProgressWindow />
       {/* ...and the engine's own background work: shader builds, GI captures, light probe bakes. */}

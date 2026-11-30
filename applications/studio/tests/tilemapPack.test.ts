@@ -6,7 +6,7 @@ import { Tileset } from '../../../src/graphics/tilemap/tileset';
 import { CHUNK_SIZE } from '../../../src/graphics/tilemap/chunk';
 import { compressTilemapData } from '../src/features/publish/terrainImages';
 
-// The publish round-trip for a tilemap's cell grids: base64 in the editor's blob, DEFLATE in game.bin,
+// The publish round-trip for a tilemap's cell grids: base64 in Studio's blob, DEFLATE in game.bin,
 // a pre-decoded Uint32Array on the way back in. Mirrors gamePack's terrain height/splat coverage.
 
 function mapWithTiles(): any {

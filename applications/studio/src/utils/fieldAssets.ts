@@ -4,7 +4,7 @@ import type { MaterialAsset } from './materials'
 import { toRuntimeTileset, type TilesetAsset } from './tilesets'
 import { deepClone } from '@cleo/app-kit/utils/deepClone'
 
-// The assets script fields hold (`skin: Material`, `icon: Texture`, …), as the editor sees them: stored as
+// The assets script fields hold (`skin: Material`, `icon: Texture`, …), as Studio sees them: stored as
 // `{ $asset, id }` inside a node's `scriptVars` (src/core/properties/fieldRefs.ts). This module finds them in
 // serialized trees, says which library each kind lives in, and builds the game's ONE asset table, where a
 // material or tileset several fields name is stored once.

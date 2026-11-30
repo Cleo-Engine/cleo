@@ -13,7 +13,7 @@ import { appKitAlias } from '../app-kit/vite.preset';
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 export default mergeConfig(engineConfig, defineConfig({
-    // cleo/testing reads project folders with the editor's codec, which imports the app-kit by its alias.
+    // cleo/testing reads project folders with Studio's codec, which imports the app-kit by its alias.
     resolve: { alias: appKitAlias },
     build: {
         ssr: true,

@@ -1,7 +1,7 @@
 // @ts-check
-// The link to the running editor. The editor is a web page, and a page cannot listen on a socket, so the
-// roles are reversed: this process hosts a loopback WebSocket and the editor connects OUT to it (the
-// PlayCanvas Editor MCP topology). Every tool call is relayed to the editor, which owns the project data
+// The link to the running editor. Studio is a web page, and a page cannot listen on a socket, so the
+// roles are reversed: this process hosts a loopback WebSocket and Studio connects OUT to it (the
+// PlayCanvas Editor MCP topology). Every tool call is relayed to Studio, which owns the project data
 // (IndexedDB) and the live scene, and runs the command there.
 //
 // Wire protocol (JSON text frames):
@@ -14,21 +14,21 @@
 //   editor -> server   {type:'result', id, ok:true, result} | {type:'result', id, ok:false, error:{message}}
 //   server -> editor   {type:'cancel', id}                     (the agent gave up on call `id`: stop it)
 //   editor -> server   {type:'status', client:{...}}           (project switched, play state, ...)
-//   editor -> server   {type:'term', op, ...}                  (Claude Code hosted in the editor; terminal.mjs)
+//   editor -> server   {type:'term', op, ...}                  (Claude Code hosted in Studio; terminal.mjs)
 //   server -> editor   {type:'term-event', event}
 //
 // PEERS. When this bridge runs in the agent host (host.mjs), other processes -- the stdio MCP server each
 // Claude Code session launches -- connect as peers ({type:'hello', role:'peer', token}) and send
 // {type:'call', id, method, params, timeoutMs}; the host runs each through its one editor link and answers
-// {type:'result', ...}. So any number of agents share the editor without fighting over its single socket.
-// A peer's {type:'cancel', id} cancels its call, and the host passes the cancel on to the editor.
+// {type:'result', ...}. So any number of agents share Studio without fighting over its single socket.
+// A peer's {type:'cancel', id} cancels its call, and the host passes the cancel on to Studio.
 //
 // Security (the holes behind CVE-2025-52882 / CVE-2025-49596 were exactly an unauthenticated localhost
 // socket): bound to 127.0.0.1 only; the Host header must name the loopback address (DNS rebinding); a
 // browser Origin must be a local editor origin; and the first frame must carry the per-launch token that
 // only the discovery file holds.
 //
-// EDITORS WITHOUT THE TOKEN (protocol 2, the Cleo Companion: applications/companion). A web editor cannot read
+// EDITORS WITHOUT THE TOKEN (protocol 2, the Cleo Companion: applications/companion). A web Studio cannot read
 // the discovery file, so it says hello with no token. That is let in only when this bridge has an `authorize`
 // (the companion's main process, which asks the user natively) and the page's Origin header -- never what the
 // hello says -- is one the companion was built to ask about, or a loopback one. The socket waits, unauthenticated,
@@ -43,12 +43,12 @@ import { EventEmitter } from 'node:events';
 import { WebSocketServer } from 'ws';
 
 /**
- * Close codes the editor shows to the user. DENIED: the user said no (or took the permission back). UNAPPROVED:
+ * Close codes Studio shows to the user. DENIED: the user said no (or took the permission back). UNAPPROVED:
  * nobody answered, or this host cannot ask (a dev host has no one to ask: it takes token-holders only).
  */
 export const CLOSE = { BAD_TOKEN: 4401, DENIED: 4403, UNAPPROVED: 4406, NO_HELLO: 4408, REPLACED: 4409 };
 
-/** The editor link's version. 2: editors without the token, approved by the user; grants; `ask`. */
+/** The Studio link's version. 2: editors without the token, approved by the user; grants; `ask`. */
 export const PROTOCOL = 2;
 
 /** How long a tokenless editor waits for the user's answer before it is told nobody answered. */
@@ -77,8 +77,8 @@ export function isAllowedOrigin(origin, extra = []) {
 }
 
 /**
- * May an editor at `origin` say hello WITHOUT the token, to be allowed by the user? Only an exact origin the
- * companion was built to ask about (its web editor), or a loopback http(s) page. Never a missing Origin: a
+ * May a Studio at `origin` say hello WITHOUT the token, to be allowed by the user? Only an exact origin the
+ * companion was built to ask about (its web Studio), or a loopback http(s) page. Never a missing Origin: a
  * non-browser client has the discovery file, so it has the token.
  * @param {string | undefined} origin
  * @param {readonly string[]} askable
@@ -137,7 +137,7 @@ export class EditorBridge extends EventEmitter {
         this.serverInfo = opts.serverInfo ?? { name: 'cleo-mcp', version: '0.0.0' };
         this.log = opts.log ?? (() => {});
         this.helloTimeoutMs = opts.helloTimeoutMs ?? 5000;
-        /** What this end offers the editor beyond tool calls: 'terminal' in the agent host. */
+        /** What this end offers Studio beyond tool calls: 'terminal' in the agent host. */
         this.capabilities = opts.capabilities ?? [];
         /** @type {number} */
         this.port = 0;
@@ -147,7 +147,7 @@ export class EditorBridge extends EventEmitter {
         this.client = /** @type {any} */ (null);
         /** What the connected editor may do. @type {Grant | null} */
         this.grant = null;
-        /** An `ask` from the editor being put to the user. */
+        /** An `ask` from Studio being put to the user. */
         this.asking = false;
         this.nextId = 1;
         /** @type {Map<number, {resolve: (v: any) => void, reject: (e: Error) => void, timer: NodeJS.Timeout, method: string}>} */
@@ -196,7 +196,7 @@ export class EditorBridge extends EventEmitter {
     get connected() { return !!this.socket && this.socket.readyState === 1 && !!this.client; }
 
     /**
-     * Wait up to `ms` for an editor. Used right after start-up, when the editor's discovery poll has not
+     * Wait up to `ms` for a Studio. Used right after start-up, when Studio's discovery poll has not
      * found the new server yet.
      * @param {number} ms
      */
@@ -210,8 +210,8 @@ export class EditorBridge extends EventEmitter {
     }
 
     /**
-     * Run `method` in the editor and resolve with what it returns. `signal` cancels it: the call rejects
-     * at once and the editor is told to stop the work (a play run stops, a queued change never starts).
+     * Run `method` in Studio and resolve with what it returns. `signal` cancels it: the call rejects
+     * at once and Studio is told to stop the work (a play run stops, a queued change never starts).
      * @param {string} method
      * @param {unknown} params
      * @param {{ timeoutMs?: number, waitForEditorMs?: number, signal?: AbortSignal }} [opts]
@@ -232,13 +232,13 @@ export class EditorBridge extends EventEmitter {
                 this.pending.delete(id);
                 clearTimeout(entry.timer);
                 if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'cancel', id }));
-                reject(new BridgeError('cancelled', `"${method}" was cancelled; the editor was told to stop it.`));
+                reject(new BridgeError('cancelled', `"${method}" was cancelled; Studio was told to stop it.`));
             };
             const settle = (/** @type {(v: any) => void} */ fn) => (/** @type {any} */ v) => { signal?.removeEventListener('abort', onAbort); fn(v); };
             const timer = setTimeout(() => {
                 this.pending.delete(id);
                 signal?.removeEventListener('abort', onAbort);
-                reject(new BridgeError('timeout', `The editor did not answer "${method}" within ${Math.round(timeoutMs / 1000)} s. `
+                reject(new BridgeError('timeout', `Studio did not answer "${method}" within ${Math.round(timeoutMs / 1000)} s. `
                     + 'It may be busy (a long import or bake), or its tab may be hidden and throttled.'));
             }, timeoutMs);
             this.pending.set(id, { resolve: settle(resolve), reject: settle(reject), timer, method });
@@ -286,7 +286,7 @@ export class EditorBridge extends EventEmitter {
                     this._welcomeEditor(ws, msg, origin, { via: 'token', terminal: true });
                     return;
                 }
-                // No token: an editor the user must allow (the Cleo Companion), never a peer.
+                // No token: a Studio the user must allow (the Cleo Companion), never a peer.
                 if (msg.role === 'peer' || !this._askable(origin)) { ws.close(CLOSE.BAD_TOKEN, 'bad token'); return; }
                 phase = 'pending';
                 void this._approve(ws, msg, /** @type {string} */ (origin)).then(grant => {
@@ -302,12 +302,12 @@ export class EditorBridge extends EventEmitter {
                 this.pending.delete(msg.id);
                 clearTimeout(entry.timer);
                 if (msg.ok) entry.resolve(msg.result);
-                else entry.reject(new BridgeError(msg.error?.code ?? 'editor_error', msg.error?.message ?? 'The editor reported an error.'));
+                else entry.reject(new BridgeError(msg.error?.code ?? 'editor_error', msg.error?.message ?? 'Studio reported an error.'));
             } else if (msg?.type === 'status') {
-                // The origin stays the header's: an editor cannot rename itself into another site's grant.
+                // The origin stays the header's: a Studio cannot rename itself into another site's grant.
                 if (this.socket === ws) this.client = { ...this.client, ...(msg.client ?? {}), origin: this.client?.origin };
             } else if (msg?.type === 'term') {
-                // Only the editor drives the hosted terminal (peers never get here), and only one allowed to.
+                // Only Studio drives the hosted terminal (peers never get here), and only one allowed to.
                 if (this.socket === ws && this.grant?.terminal) this.emit('term', msg);
             } else if (msg?.type === 'ask') {
                 if (this.socket === ws) void this._ask(ws, msg);
@@ -321,7 +321,7 @@ export class EditorBridge extends EventEmitter {
             this.client = null;
             this.grant = null;
             this._failPending(new BridgeError('disconnected',
-                'The editor disconnected during the call (a reload or a project switch reloads the page). '
+                'Studio disconnected during the call (a reload or a project switch reloads the page). '
                 + 'Call editor_status to see when it is back.'));
             this.log('editor disconnected');
             this.emit('disconnected');
@@ -364,7 +364,7 @@ export class EditorBridge extends EventEmitter {
     }
 
     /**
-     * Make `ws` the editor. One at a time, the newest wins: a reload or a second tab replaces the old socket,
+     * Make `ws` Studio. One at a time, the newest wins: a reload or a second tab replaces the old socket,
      * whose calls in flight fail rather than land in a page the user has left.
      * @param {import('ws').WebSocket} ws @param {any} hello @param {string | undefined} origin @param {Grant} grant
      */
@@ -399,7 +399,7 @@ export class EditorBridge extends EventEmitter {
     }
 
     /**
-     * The editor (allowed, without the terminal) asks for the terminal: the Claude panel opened. One question at
+     * Studio (allowed, without the terminal) asks for the terminal: the Claude panel opened. One question at
      * a time; the answer comes back as a `grant` frame, `refused` when it is still no.
      * @param {import('ws').WebSocket} ws @param {any} msg
      */
@@ -418,7 +418,7 @@ export class EditorBridge extends EventEmitter {
     }
 
     /**
-     * Ask `authorize`, telling the editor it waits ('pending'). Gives up when the socket closes or nobody answers
+     * Ask `authorize`, telling the Studio it waits ('pending'). Gives up when the socket closes or nobody answers
      * in time.
      * @param {import('ws').WebSocket} ws @param {{ origin: string, client: any, want: string[], ask: 'connect' | 'terminal' }} req
      * @returns {Promise<Answer>}
@@ -497,11 +497,11 @@ function notConnected() {
     const chip = 'Its "Agent" chip in the menu bar shows a green dot once linked. If the chip says "Agent off", '
         + 'click it and choose Connect (or Retry).';
     if (process.env.CLEO_COMPANION === '1') {
-        return 'No Cleo editor is connected to the Cleo Companion. Open the Cleo editor (in the browser or the '
+        return 'No Cleo Studio is connected to the Cleo Companion. Open the Cleo Studio (in the browser or the '
             + 'desktop app) with a project whose MCP server addon is on (Project > Addons), and connect it from its '
             + `"Agent" chip; the first time, the companion asks whether to allow it. ${chip}`;
     }
-    return 'No Cleo editor is connected to this MCP server. Start the editor '
+    return 'No Cleo Studio is connected to this MCP server. Start Studio '
         + '(`npm run studio:dev` from the engine root, or `npm run desktop:dev`) and open a project with the MCP server '
-        + `addon on (Project > Addons): the editor links to agents while that addon is on. ${chip}`;
+        + `addon on (Project > Addons): Studio links to agents while that addon is on. ${chip}`;
 }

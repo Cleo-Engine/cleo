@@ -3,7 +3,7 @@ import { useProjectFeatures } from './featureUi'
 
 /**
  * Over the inspector of a node whose feature the project leaves out (Project ▸ Features): it stays in the
- * scene and keeps working in the editor, but a published game drops it.
+ * scene and keeps working in Studio, but a published game drops it.
  */
 export default function NotShippedNotice({ node }: { node: Node | null | undefined }) {
   const off = useProjectFeatures().offFeatureOfNodeType(node?.nodeType)

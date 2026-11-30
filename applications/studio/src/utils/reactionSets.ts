@@ -2,7 +2,7 @@ import type { PoseAsset } from './poseAssets';
 import { resolvedPoseFor } from './poseAssets';
 
 // A rig's reaction sets (how its skeleton reacts when hit, pushed, falling: the engine's
-// physics/reactive/reactionSet.ts), as the editor holds them and as the runtime reads them. Authored on the rig
+// physics/reactive/reactionSet.ts), as Studio holds them and as the runtime reads them. Authored on the rig
 // in the Reactions tab and embedded into the skin of every model on it (`syncRigSockets`), like the ragdoll
 // profile; a behaviour's pose slots name pose ASSETS here, and carry the resolved bones there.
 // Typed loosely, like the ragdoll profile: this module stays engine-free.
@@ -15,7 +15,7 @@ export type RigReactions = { version: 1; defaultSet?: string; sets: any[] }
 
 /**
  * The runtime shape of a rig's sets, as embedded in a skin: every pose slot's link resolved into its bones
- * (`pose`), the link itself kept (so the editor can still show which pose it was). Null for none.
+ * (`pose`), the link itself kept (so Studio can still show which pose it was). Null for none.
  */
 export function runtimeReactionSets(reactions: RigReactions | undefined | null, poseAssets: PoseAsset[]): RigReactions | null {
     if (!reactions || !Array.isArray(reactions.sets) || reactions.sets.length === 0) return null

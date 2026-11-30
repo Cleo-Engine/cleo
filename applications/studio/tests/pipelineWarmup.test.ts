@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { mergeRecipes } from '../src/utils/pipelineWarmup';
 
-// What the editor remembers of a project's WebGPU pipelines between sessions, for the next one to warm.
+// What Studio remembers of a project's WebGPU pipelines between sessions, for the next one to warm.
 
 describe('mergeRecipes', () => {
     const a = { program: 'pbr', cullMode: 'back' }, b = { program: 'water' }, c = { program: 'pbrGeometry' };

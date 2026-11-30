@@ -10,7 +10,7 @@
    - Context menus and modals PORTAL to <body> inside their own `.wx-willow-dark-theme` wrapper, outside
      `.cleo-fm`. Tokens and portal chrome are therefore bound to the theme class itself (doubled, to beat
      the library's own definition deterministically); everything explorer-local stays under `.cleo-fm`.
-   - The editor's tokens are space-separated RGB channels (see src/index.css), so `rgb(var(--x))` and
+   - Studio's tokens are space-separated RGB channels (see src/index.css), so `rgb(var(--x))` and
      `rgb(var(--x) / a)` both work. */
 
 @import '@svar-ui/react-filemanager/all.css';
@@ -77,7 +77,7 @@
   --wx-fm-toolbar-height: 30px;
 }
 
-/* Focus: the browser default white ring reads as broken next to the editor's chrome. */
+/* Focus: the browser default white ring reads as broken next to Studio's chrome. */
 .wx-willow-dark-theme button:focus-visible,
 .wx-willow-dark-theme input:focus-visible {
   outline: 1px solid rgb(var(--highlight)) !important;

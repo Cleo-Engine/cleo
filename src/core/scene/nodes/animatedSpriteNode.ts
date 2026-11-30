@@ -42,7 +42,7 @@ export class AnimatedSpriteNode extends SpriteNode {
     // --- clips (an animation set) -------------------------------------------------------------------
     /** The embedded animation set, or null for the single frame list above. See {@link animationSet}. */
     private _set: SpriteAnimationSet | null = null;
-    /** The library asset the set came from, for the editor's link; null when it is the node's own. */
+    /** The library asset the set came from, for Studio's link; null when it is the node's own. */
     public animationSetId: string | null = null;
     private _clip: SpriteClip | null = null;
     private readonly _head = createPlayhead();

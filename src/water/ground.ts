@@ -8,7 +8,7 @@ export interface GroundBounds { min: [number, number]; max: [number, number]; }
  * A content key of a landscape's heights under the world rectangle `rect` ([x0, z0, x1, z1]), from the heights
  * as its save stores them (Terrain.quantizedHeights: `u16` across [min, max], `resolution` squared samples
  * over `size` metres centred on (originX, originZ)). The same heights give the same key wherever it is worked
- * out: in the editor, or in a tool that wrote the save. Empty when the landscape is not under the rectangle.
+ * out: in Studio, or in a tool that wrote the save. Empty when the landscape is not under the rectangle.
  */
 export function heightsRegionKey(u16: ArrayLike<number>, min: number, max: number, resolution: number, size: number,
                                  originX: number, originZ: number, rect: readonly number[]): string {

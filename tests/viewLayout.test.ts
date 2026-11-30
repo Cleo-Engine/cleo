@@ -4,7 +4,7 @@ import { join } from 'path';
 import { isSplitLayout, paneRects, paneViewport, type ViewLayout } from '../src/graphics/render/viewLayout';
 import { methodBody } from './helpers/rendererSource';
 
-// The editor's split viewport (render/viewLayout.ts): one editing pane drawn by the full frame, preview
+// Studio's split viewport (render/viewLayout.ts): one editing pane drawn by the full frame, preview
 // panes drawn after it through their own cameras with nothing temporal. The arithmetic runs; the frame's
 // contract is read off the source, as the other renderer tests do (constructing a Renderer needs a GPU).
 

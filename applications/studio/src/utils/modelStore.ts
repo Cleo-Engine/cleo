@@ -54,13 +54,13 @@ export async function readModelLibrary(pid?: string, onProgress?: (done: number,
     Logger.error(
       `Could not read the model library (${libKey('models', pid)}): ${e}. ` +
       `It is too large to load — delete the imported models in DevTools → Application → IndexedDB and re-import.`,
-      'Editor')
+      'Studio')
     return []
   }
   if (!legacy?.length) { onProgress?.(0, 0); return legacy ?? [] }
 
   reportSize(legacy)
-  Logger.info(`Migrating ${legacy.length} model asset${legacy.length === 1 ? '' : 's'} to one record each`, 'Editor')
+  Logger.info(`Migrating ${legacy.length} model asset${legacy.length === 1 ? '' : 's'} to one record each`, 'Studio')
   for (let i = 0; i < legacy.length; i++) {
     const asset = { ...legacy[i], order: i } as ModelAsset & { order: number }
     await idbSet(modelKey(asset.id, pid), asset)
@@ -140,5 +140,5 @@ function reportSize(assets: ModelAsset[]): void {
   Logger.warn(
     `Model library is ${formatBytes(total)} across ${assets.length} asset${assets.length === 1 ? '' : 's'}` +
     (lines.length ? `:\n${lines.join('\n')}` : ''),
-    'Editor')
+    'Studio')
 }

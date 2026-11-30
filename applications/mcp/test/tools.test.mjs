@@ -25,7 +25,7 @@ test('the whole catalog stays within budget', () => {
     for (const d of defs) assert.ok(d.config.description.length < 4096, d.name);
 });
 
-test('scene_edit takes every op the editor runs, with create taking the update fields', () => {
+test('scene_edit takes every op Studio runs, with create taking the update fields', () => {
     const op = schema(tool('scene_edit')).shape.ops.element;
     assert.deepEqual(op.shape.op.options, ['create', 'update', 'delete', 'move', 'attachScript', 'detachScript', 'select', 'makeTemplate', 'unpack', 'revertOverrides', 'makeVariant']);
     const parsed = schema(tool('scene_edit')).parse({
@@ -36,7 +36,7 @@ test('scene_edit takes every op the editor runs, with create taking the update f
     assert.ok(schema(tool('scene_edit')).safeParse({ ops: [{ op: 'update', node: '@selected', material: 'Red', assets: { tileset: 'Hero' } }], capture: true }).success);
 });
 
-test('an op passes unknown fields through, so the editor names them; every other input is strict', () => {
+test('an op passes unknown fields through, so Studio names them; every other input is strict', () => {
     const edit = schema(tool('scene_edit'));
     // The SDK hands the handler the PARSED arguments: a plain object would drop `body` without a word.
     const parsed = edit.parse({ ops: [{ op: 'create', type: 'cube', body: { mass: 1 } }] });
@@ -69,7 +69,7 @@ test('engine_api answers in-process, with no editor behind it', async () => {
     const res = await local.handler({ query: 'x', symbol: 'y' });
     assert.equal(res.isError, true);
     assert.match(res.content[0].text, /exactly one of/);
-    assert.deepEqual(calls, [], 'nothing was relayed to the editor');
+    assert.deepEqual(calls, [], 'nothing was relayed to Studio');
 });
 
 test('a relayed call carries the request\'s abort signal to the bridge', async () => {

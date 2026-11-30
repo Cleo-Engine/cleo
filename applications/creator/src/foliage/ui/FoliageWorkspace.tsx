@@ -192,7 +192,7 @@ export function FoliageWorkspace() {
   };
   useEffect(() => () => { for (const o of Object.values(overrides)) if (o) URL.revokeObjectURL(o.url); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // --- The saved asset: every build of it goes to the Creator library, which the editor follows. ---
+  // --- The saved asset: every build of it goes to the Creator library, which Studio follows. ---
   const docRef = useRef(doc);
   docRef.current = doc;
   /** The document the shown build was made from. */

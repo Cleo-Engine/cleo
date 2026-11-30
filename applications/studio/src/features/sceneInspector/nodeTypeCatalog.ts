@@ -15,7 +15,7 @@ import {
 export interface NodeTypeOption {
   nodeType: NodeType
   label: string
-  /** An inline SVG glyph, following `currentColor` like the rest of the editor's chrome. */
+  /** An inline SVG glyph, following `currentColor` like the rest of Studio's chrome. */
   icon: React.ComponentType
   /** ADD_ITEMS id whose `create()` seeds this type's default payload, or null when its `parse` needs none. */
   defaultFrom: string | null

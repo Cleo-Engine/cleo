@@ -17,7 +17,7 @@
 // (what only Jolt has: characters' reactions), left out of the default run and the other backends'; and `heapMb`.
 //
 // Before an example's tests run, its data lock is brought up to the folder (lockSetup.ts), so the data an edit in
-// the desktop editor stored is what its tests check.
+// desktop Studio stored is what its tests check.
 
 import fs from 'node:fs'
 import path from 'node:path'

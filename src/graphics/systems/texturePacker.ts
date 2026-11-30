@@ -19,7 +19,7 @@ import type { Material } from "../material";
 // Channel packing: bake separately authored metallic/roughness/occlusion maps into one GPU texture and
 // hand the material a derived slot. The layout is glTF's ORM, so an imported pre-packed map takes the
 // identity fast path. Costs VRAM — the pack is allocated IN ADDITION to its sources, which stay
-// resident for the editor's previews.
+// resident for Studio's previews.
 // -------------------------------------------------------------------------------------------------
 
 /** One destination channel: a channel of a source texture, or a constant. */

@@ -12,7 +12,7 @@ import { glslRaw, createShaderLibrary } from '../../tools/viteGlsl.mjs'
 /**
  * Builds the standalone game player (engine + runtime) into applications/studio/public/player/: the static,
  * game-independent files every published game reuses; only game.bin and game.scripts.js change per game.
- * They land in public/ so the editor dev server and the production build both serve them, and so publishing
+ * They land in public/ so the Studio dev server and the production build both serve them, and so publishing
  * can fetch them same-origin.
  *
  * ES MODULES, SPLIT INTO CHUNKS: `game.js` (the entry), `physics-worker.js` (the physics worker's entry) and
@@ -31,7 +31,7 @@ import { glslRaw, createShaderLibrary } from '../../tools/viteGlsl.mjs'
  */
 const PLAYER_HTML = path.resolve(__dirname, 'src/player/index.html')
 const ENGINE_ROOT = path.resolve(__dirname, '../..')
-/** The engine a published game runs on: the runtime, without the editor's tools (see src/cleoCore.ts). */
+/** The engine a published game runs on: the runtime, without Studio's tools (see src/cleoCore.ts). */
 const ENGINE_CORE = path.resolve(ENGINE_ROOT, 'src/cleoCore.ts')
 
 /**
@@ -281,11 +281,11 @@ function playerGraphGuard(): Plugin {
 }
 
 // The shared engine config (../vite.config.ts) contributes the shader plugin and the `cleo` -> ../src/cleo.ts
-// alias -- the same source the editor dev server and both test suites use, so a published game is built from
-// exactly the engine the editor previewed it with.
+// alias -- the same source the Studio dev server and both test suites use, so a published game is built from
+// exactly the engine Studio previewed it with.
 export default defineConfig(() => withoutInlineShaders(mergeConfig(engineConfig, defineConfig({
   // `cleo` -> the engine's runtime barrel (src/cleoCore.ts) rather than the full one: everything in the player
-  // that imports 'cleo' gets the runtime, and a name only the editor's tools export fails the build. Vite puts
+  // that imports 'cleo' gets the runtime, and a name only Studio's tools export fails the build. Vite puts
   // an overriding config's aliases first, so this wins over the shared config's `cleo` -> src/cleo.ts.
   // `@cleo/app-kit/...` -> the shared app-kit's source (see ../app-kit/vite.preset.ts).
   resolve: { alias: [{ find: /^cleo$/, replacement: ENGINE_CORE }, ...(appKitAlias as any[])] },

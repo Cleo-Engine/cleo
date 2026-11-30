@@ -210,7 +210,7 @@ describe('the tolerant reader', () => {
 
     it('falls back to `true` for an unknown operator rather than dropping the leaf', () => {
         // A condition that never holds silently disables the transition it guards; one that always holds
-        // is at least visible in the editor.
+        // is at least visible in Studio.
         expect(parseCondition({ param: 'speed', op: 'approximately' })).toEqual({ param: 'speed', op: 'true' });
     });
 

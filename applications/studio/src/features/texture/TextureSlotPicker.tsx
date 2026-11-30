@@ -9,7 +9,7 @@ import { SpriteIcon } from '../nodeInspector/sectionIcons'
 import { awaitTextureImage, textureImage } from '../../utils/textureReady'
 import { importAtlasImage } from '../tileset/importAtlas'
 
-// The editor's texture slot: a 96 px tile showing the bound image, with Select / Upload / ✕ on hover, a
+// Studio's texture slot: a 96 px tile showing the bound image, with Select / Upload / ✕ on hover, a
 // searchable list of the project's textures, and drops from the Assets explorer or the OS. It edits a bare
 // texture id, so anything holding one can use it — a material slot (TextureInspector adapts a Material to
 // it), a tileset's atlas and lighting maps.

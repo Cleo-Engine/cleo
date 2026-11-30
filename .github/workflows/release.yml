@@ -5,18 +5,18 @@
 #                             ├► build-creator ─► deploy-creator  (Firebase site FIREBASE_CREATOR_SITE: creator.cleoengine.com)
 #                             ├► examples                         (the rolling `examples` release)
 #                             ├► companion [ubuntu, windows] ─► companion-publish   (the rolling `companion` release)
-#                             └► worker                           (the Cloudflare Worker the web editor reads through)
+#                             └► worker                           (the Cloudflare Worker web Studio reads through)
 #
 # WHAT SHIPS. tools/ci/affected.mjs reads the pull request's own changes (merge-base..head) and names the areas they
-# touched; the engine is the dependency of everything, so an engine change ships every app and every example. An
-# editor change builds the editor once (web and desktop), deploys it, and packages the Windows and Linux installers
+# touched; the engine is the dependency of everything, so an engine change ships every app and every example. A
+# Studio change builds it once (web and desktop), deploys it, and packages the Windows and Linux installers
 # from that same build. A Creator change builds and deploys the Creator's own site. An examples change re-zips the
-# examples it touched into the `examples` release, which the editor's gallery downloads from (web and desktop). A
+# examples it touched into the `examples` release, which Studio's gallery downloads from (web and desktop). A
 # Cleo Companion change (the tray app, or the agent host it ships) packages its Windows and Linux installers onto
-# the rolling `companion` release, which the editors offer as a download and installed companions update from.
+# the rolling `companion` release, which Studio offers as a download and installed companions update from.
 #
 # EVERY MERGE THAT SHIPS SOMETHING IS A RELEASE: a version, a CHANGELOG.md entry, a tag and a GitHub Release with the
-# PR's notes. Only a release that carries installers is marked latest, which is what every desktop editor's updater
+# PR's notes. Only a release that carries installers is marked latest, which is what every desktop Studio's updater
 # reads (app-kit/desktop/desktopUpdater.js): a notes-only release (the Creator, the examples) never moves it.
 #
 # THE CHANGELOG IS THE PULL REQUEST DESCRIPTION. tools/release-pr.mjs is the one place that reads a PR -- it strips
@@ -229,7 +229,7 @@ jobs:
       - name: Push
         run: git push --atomic origin HEAD:main 'refs/tags/v${{ steps.bump.outputs.version }}'
 
-      # Not the latest release: desktop editors update from whatever GitHub calls latest, and this one has no
+      # Not the latest release: desktop Studios update from whatever GitHub calls latest, and this one has no
       # installers yet (and, for a Creator- or examples-only merge, never will). `publish-latest` marks it once the
       # installers are attached.
       - name: Create GitHub Release
@@ -244,7 +244,7 @@ jobs:
       - name: Summary
         run: echo "### Released v${{ steps.bump.outputs.version }} (${{ needs.gate.outputs.bump }})" >> "$GITHUB_STEP_SUMMARY"
 
-  # The editor, built once at the tag: the web build for its site, then the same build with the Creator embedded at
+  # Studio, built once at the tag: the web build for its site, then the same build with the Creator embedded at
   # /creator/ (one origin, app://studio, the way the desktop shell serves both) for the installers.
   build-studio:
     name: Build Studio
@@ -267,10 +267,10 @@ jobs:
       - name: Install
         run: npm ci && npm run apps:install
 
-      # build:player's prebuild hook builds the engine (dist/); the editor and the player compile engine SOURCE
+      # build:player's prebuild hook builds the engine (dist/); Studio and the player compile engine SOURCE
       # through Vite, so nothing else needs sequencing. The examples are not in this build: the gallery downloads
       # them (CLEO_EXAMPLES_URL, the examples Worker, on the web; the desktop shell proxies the release).
-      - name: Build the editor
+      - name: Build Studio
         env:
           VITE_CLEO_EXAMPLES_URL: ${{ vars.CLEO_EXAMPLES_URL }}
           VITE_CLEO_CREATOR_URL: ${{ vars.CLEO_CREATOR_URL }}
@@ -285,7 +285,7 @@ jobs:
           path: applications/studio/dist
           if-no-files-found: error
 
-      # The Creator's default (embedded) mode: base /creator/, built into the editor's dist/creator.
+      # The Creator's default (embedded) mode: base /creator/, built into Studio's dist/creator.
       - name: Embed the Creator for the desktop app
         working-directory: applications/creator
         run: npx vite build
@@ -340,7 +340,7 @@ jobs:
           channelId: live
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
 
-  # The Creator on its own site. Its library reaches the editor's through a hidden frame of the editor's origin
+  # The Creator on its own site. Its library reaches Studio's through a hidden frame of Studio's origin
   # (app-kit creatorLibrary/frame.ts), which works because studio.cleoengine.com and creator.cleoengine.com are one
   # site: CLEO_STUDIO_ORIGIN names it.
   build-creator:
@@ -413,10 +413,10 @@ jobs:
           channelId: live
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
 
-  # Every editor release. The desktop editor updates itself from these (app-kit/desktop/desktopUpdater.js): it reads
+  # Every Studio release. Desktop Studio updates itself from these (app-kit/desktop/desktopUpdater.js): it reads
   # the latest release's latest.yml / latest-linux.yml and downloads the installer beside it, so a release without
-  # them is one no desktop editor ever reaches. Windows and Linux; macOS is no longer built, so a macOS editor sees
-  # no further updates. Both legs package the one editor build-studio made, rather than rebuilding it.
+  # them is one no desktop Studio ever reaches. Windows and Linux; macOS is no longer built, so a macOS Studio sees
+  # no further updates. Both legs package the one Studio build that build-studio made, rather than rebuilding it.
   installers:
     name: Desktop installer (${{ matrix.os }})
     needs: [gate, release, build-studio]
@@ -439,7 +439,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # electron-builder (applications/app-kit/desktop) packages ../../studio/dist as extraResources: the editor
+      # electron-builder (applications/app-kit/desktop) packages ../../studio/dist as extraResources: Studio
       # with the Creator embedded, as build-studio made it.
       - uses: actions/download-artifact@v4
         with:
@@ -506,10 +506,10 @@ jobs:
           printf 'uploading: %s\n' "${installers[@]}" "${feeds[@]}" "${blockmaps[@]}"
           gh release upload 'v${{ needs.release.outputs.version }}' --clobber "${installers[@]}" "${feeds[@]}" "${blockmaps[@]}"
 
-  # Only now is the release the latest one, which is what every desktop editor's updater reads. After the installers
-  # rather than before, so no editor finds a release it cannot download. `always()` so one platform failing to
-  # package does not hold the other back: that platform's editors see a missing latest*.yml, which they take as
-  # "nothing new" until the next release. Never for a release without installers (the editor did not change, or
+  # Only now is the release the latest one, which is what every desktop Studio's updater reads. After the installers
+  # rather than before, so no Studio finds a release it cannot download. `always()` so one platform failing to
+  # package does not hold the other back: that platform's Studios see a missing latest*.yml, which they take as
+  # "nothing new" until the next release. Never for a release without installers (Studio did not change, or
   # its build failed): that would point every updater at a release with nothing to download.
   publish-latest:
     name: Mark the release latest
@@ -522,7 +522,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release edit 'v${{ needs.release.outputs.version }}' --latest --repo "$GITHUB_REPOSITORY"
 
-  # The example projects the editor's gallery installs, one zip each, on the rolling `examples` release (never the
+  # The example projects Studio's gallery installs, one zip each, on the rolling `examples` release (never the
   # latest): only the examples this merge touched are rebuilt, the rest keep their zips. tools/examples/release.mjs
   # builds each bundle from examples/<slug>/ with its data from the example-data release.
   examples:
@@ -540,7 +540,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # The bundle writer runs the editor's folder codec, whose imports resolve out of the workspace install.
+      # The bundle writer runs Studio's folder codec, whose imports resolve out of the workspace install.
       - name: Install
         run: npm ci && npm run apps:install
 
@@ -568,11 +568,11 @@ jobs:
           npm run examples:release -- --publish "$@"
 
   # The Cleo Companion's installers (applications/companion: the tray app that runs the agent host for the web and
-  # desktop editors), one per platform, built at the tag. Each platform's runner stages the agent host for itself
-  # (tools/companion/stage.mjs: node-pty is native, compiled on Linux, a prebuild on Windows) with the web editor's
+  # desktop Studios), one per platform, built at the tag. Each platform's runner stages the agent host for itself
+  # (tools/companion/stage.mjs: node-pty is native, compiled on Linux, a prebuild on Windows) with web Studio's
   # origin baked in (CLEO_STUDIO_ORIGIN: the site whose page may ask the companion to connect). ubuntu-22.04, not
   # latest: the older glibc keeps the compiled node-pty loadable on older distributions. Nothing is signed, as for
-  # the editor's installers. They go up as artifacts; companion-publish puts them on the release.
+  # Studio's installers. They go up as artifacts; companion-publish puts them on the release.
   companion:
     name: Companion installer (${{ matrix.os }})
     needs: [gate, release]
@@ -616,8 +616,8 @@ jobs:
             applications/companion/dist/Cleo-Companion-*
             applications/companion/dist/latest*.yml
 
-  # The installers onto the rolling `companion` release (never the latest, so no desktop editor's updater reads it),
-  # with the index the web editor reads through the Worker: tools/companion/release.mjs checks each update feed names
+  # The installers onto the rolling `companion` release (never the latest, so no desktop Studio's updater reads it),
+  # with the index web Studio reads through the Worker: tools/companion/release.mjs checks each update feed names
   # this version and its installer, and keeps the last installer of a platform whose build failed. `always()` so one
   # platform failing does not hold the other back.
   companion-publish:
@@ -644,7 +644,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run companion:release -- --from build/companion-built --publish
 
-  # The Cloudflare Worker the web editor downloads examples and finds the Cleo Companion through (GitHub's release
+  # The Cloudflare Worker web Studio downloads examples and finds the Cleo Companion through (GitHub's release
   # downloads send no CORS headers, so a page cannot read them). Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
   worker:
     name: Deploy the examples Worker

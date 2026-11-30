@@ -37,8 +37,8 @@ export interface CloudBakeStatus {
 
 /**
  * Live status of the scene's cloud-sky bake. Re-read on every SCENE_CHANGED (a light rotating, a
- * cloud field edited) and on a slow poll, because the bake itself lands on a render frame, not on an
- * editor event.
+ * cloud field edited) and on a slow poll, because the bake itself lands on a render frame, not on a
+ * Studio event.
  */
 export function useCloudBakeStatus(scene: Scene | null): CloudBakeStatus {
   const eventEmitter = useEventBus()

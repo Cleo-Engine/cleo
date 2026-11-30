@@ -3,7 +3,7 @@ import { BOUNDARY_ALLOWED, boundaryHits, boundaryOffenders } from './helpers/rhi
 
 /**
  * WebGL and WebGPU live in `src/graphics/rhi/webgl2/` and `src/graphics/rhi/webgpu/`, and nowhere else.
- * The renderer, the scene, the editor and the creator talk to the RHI interfaces only — see
+ * The renderer, the scene, Studio and the creator talk to the RHI interfaces only — see
  * tests/helpers/rhiBoundary.ts for what counts as a breach and why each rule exists, and
  * `BOUNDARY_ALLOWED` there for the few files that sit ON the boundary (the device factory, the public
  * re-exports, the WebGL handle typings).

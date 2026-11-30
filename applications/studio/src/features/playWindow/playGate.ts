@@ -1,6 +1,6 @@
 // When Play and Simulate may START a game: only once the project is open.
 //
-// Opening a project reloads the page, and until the project's scene is parsed into it the editor's scene is
+// Opening a project reloads the page, and until the project's scene is parsed into it Studio's scene is
 // the bare boot scene (the root, nothing else); a scene switch swaps it the same way. A game started then
 // plays that scene under no id: Play in window's "Scene" with one node. A game already running is never
 // held here: resuming, continuing, pausing and stopping it go on as usual.

@@ -1,7 +1,7 @@
-// The editor's shared dialog service: the in-app replacement for window.alert/confirm/prompt.
+// Studio's shared dialog service: the in-app replacement for window.alert/confirm/prompt.
 //
 // Native dialogs block the renderer (stalling the WebGL loop and every RAF-driven panel), carry OS
-// chrome that clashes with the editor's tokens, cannot label their buttons, and Chromium suppresses
+// chrome that clashes with Studio's tokens, cannot label their buttons, and Chromium suppresses
 // repeats. The desktop shell in desktop/ made that untenable, so every one of them lives here now.
 //
 // Lives outside React, like progressStore, because producers are not all components — the SVAR delete

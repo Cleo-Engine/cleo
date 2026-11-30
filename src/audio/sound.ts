@@ -11,7 +11,7 @@ import type { SoundSettings, SoundSlice, SpatialSettings } from "./soundSettings
  * it runs through.
  *
  * The analogue of {@link Texture} on the graphics side, and it keeps the same two promises: it retains
- * the ORIGINAL compressed bytes so the editor can persist and publish them without re-encoding, and
+ * the ORIGINAL compressed bytes so Studio can persist and publish them without re-encoding, and
  * `applySettings` retunes it in place so an inspector slider is audible on the currently-playing note
  * rather than on the next one.
  *
@@ -125,7 +125,7 @@ export class Sound {
     /**
      * @param bytes The encoded sample: its bytes, or a Blob of them (a published game reads each sound from
      *   game.bin as a Blob, which never brings the bytes into the page).
-     * @param options.retainSource Keep the bytes for {@link source} (default): the editor saves and publishes
+     * @param options.retainSource Keep the bytes for {@link source} (default): Studio saves and publishes
      *   them. A published game passes false: nothing is kept but howler's decoded buffer, and the blob: URL is
      *   let go as soon as howler has read it. A Blob is never kept as a source.
      */
@@ -185,7 +185,7 @@ export class Sound {
     public get source(): { bytes: Uint8Array; mime: string } | null {
         return this._deleted || !this._bytes ? null : { bytes: this._bytes, mime: this._mime };
     }
-    /** The underlying Howl. For the editor's transport and for scripts that want howler directly. */
+    /** The underlying Howl. For Studio's transport and for scripts that want howler directly. */
     public get howl(): Howl { return this._howl; }
 
     /** Run `fn` once the sample has decoded, or immediately if it already has. */
@@ -328,7 +328,7 @@ export class Sound {
         return typeof voiceId === 'number' ? this._howl.playing(voiceId) : this._howl.playing();
     }
 
-    /** Playhead position in seconds, for the editor's transport. */
+    /** Playhead position in seconds, for Studio's transport. */
     public seek(voiceId?: number): number {
         if (this._deleted) return 0;
         const recorder = audioRecorder();
@@ -478,7 +478,7 @@ export class Sound {
      *
      * Writes `_sprite` directly. Howler has no public setter, and the alternative — constructing a new
      * Howl — would re-download and re-decode the sample and cut off anything playing, which is exactly
-     * what the editor's live preview must not do. Contained here, next to `_spriteFor`, which is the only
+     * what Studio's live preview must not do. Contained here, next to `_spriteFor`, which is the only
      * other place that knows the sprites' shape.
      *
      * Takes effect on the NEXT voice: a buffer source's loop points are read when it starts.

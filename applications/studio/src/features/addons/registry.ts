@@ -1,6 +1,6 @@
 import type { AddonCategory, AddonManifest } from './types'
 
-// The addons the editor ships with. Each loads its module only when a project turns it on (Project ▸ Addons).
+// The addons Studio ships with. Each loads its module only when a project turns it on (Project ▸ Addons).
 // An addon that `requires` another runs only while that one is on too (dependencies.ts).
 
 export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
@@ -19,7 +19,7 @@ export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
   {
     id: 'claude-code',
     name: 'Claude Code',
-    description: 'A Claude Code terminal beside the editor, working on the open project through the MCP server.',
+    description: 'A Claude Code terminal beside Studio, working on the open project through the MCP server.',
     version: '1.0.0',
     author: 'Cleo',
     category: 'ai',
@@ -47,7 +47,7 @@ export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
 
 /** The groups Project ▸ Addons lists addons under, in order. Each label is a heading in docs/studio/addons.md. */
 export const ADDON_CATEGORIES: readonly { id: AddonCategory; label: string }[] = [
-  { id: 'editor', label: 'Editor' },
+  { id: 'editor', label: 'Studio' },
   { id: 'ai', label: 'AI' },
 ]
 

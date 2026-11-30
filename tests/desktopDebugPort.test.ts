@@ -140,7 +140,7 @@ describe('the debug port for VS Code', () => {
     // A failing one answers with the protocol's error, not silence.
     expect((await c.call('Fail.me', {}, sessionId)).error.message).toBe('nope');
 
-    // Events from the page arrive on the session; a stop is reported to the editor.
+    // Events from the page arrive on the session; a stop is reported to Studio.
     target.dbg.emit('message', {}, 'Debugger.paused', { reason: 'other', callFrames: [] }, '');
     expect(await c.next(m => m.method === 'Debugger.paused')).toMatchObject({ sessionId });
     expect(events).toContainEqual(expect.objectContaining({ type: 'vscode-paused', sessionId: target.id, owner: target.owner }));
@@ -153,7 +153,7 @@ describe('the debug port for VS Code', () => {
     target.dbg.emit('message', {}, 'Runtime.consoleAPICalled', { type: 'log' }, 'CHILD1');
     expect(await c.next(m => m.method === 'Runtime.consoleAPICalled')).toMatchObject({ sessionId: 'CHILD1' });
 
-    // js-debug's last setup step: the editor may let the game boot.
+    // js-debug's last setup step: Studio may let the game boot.
     await c.call('Runtime.runIfWaitingForDebugger', {}, sessionId);
     expect(events).toContainEqual(expect.objectContaining({ type: 'vscode-ready', sessionId: target.id }));
     expect(events.filter(e => e.type === 'vscode-status').at(-1)).toMatchObject({ listening: true, clients: 1 });
@@ -198,7 +198,7 @@ describe('the debug port for VS Code', () => {
     c.close();
   });
 
-  it('lets a game stopped in the debugger go when the editor has a command for it', async () => {
+  it('lets a game stopped in the debugger go when Studio has a command for it', async () => {
     const target = fakeTarget();
     const p = await start([target]);
     const version = await (await fetch(`http://127.0.0.1:${p}/json/version`)).json();

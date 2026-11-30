@@ -4,7 +4,7 @@ import { join } from 'path';
 import { createRequire } from 'module';
 
 /**
- * Help ▸ About shows what changed in the running version, read from CHANGELOG.md when the editor is built
+ * Help ▸ About shows what changed in the running version, read from CHANGELOG.md when Studio is built
  * (applications/studio/buildVersion.js → `__APP_CHANGELOG__`), and release.yml feeds the same parser's output to
  * electron-builder as latest.yml's release notes (tools/changelogSection.mjs). If the heading shape tools/changelog.mjs
  * writes ever drifts from what this parser reads, About goes quiet and the Update button shows no notes, both

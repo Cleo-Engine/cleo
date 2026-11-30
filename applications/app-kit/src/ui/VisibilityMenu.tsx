@@ -5,7 +5,7 @@ import { Toggle } from './Toggle';
 import { useDocEntry } from '../docs/DocScope';
 
 // The viewport's "eye" menu: a button top-right over a viewport that drops a list of show / hide
-// switches for what the viewport draws. The editor's debug-overlay menu uses the same eye and trigger.
+// switches for what the viewport draws. Studio's debug-overlay menu uses the same eye and trigger.
 
 /** Eye glyph matching the inline-SVG style of the viewport's gizmo icons (stroke currentColor). */
 export const EyeIcon = () => (

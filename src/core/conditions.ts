@@ -187,7 +187,7 @@ export function consumeTriggers(
 /**
  * Read a condition leaf out of untrusted JSON, or null if it names no parameter. An unknown operator
  * falls back to 'true' rather than dropping the leaf: a condition that never holds silently disables the
- * transition it guards, while one that always holds is at least visible in the editor.
+ * transition it guards, while one that always holds is at least visible in Studio.
  */
 export function parseCondition(raw: unknown): Condition | null {
     if (!raw || typeof raw !== 'object') return null;

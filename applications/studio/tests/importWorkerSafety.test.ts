@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 
 // The model-import worker must be able to LOAD with no DOM. When it cannot, nothing reports it:
 // importClient's `onerror` takes the failed start for "no worker available" and re-runs every job inline,
-// so imports still work — on the main thread. A 120 MB FBX then froze the editor for over a minute.
+// so imports still work — on the main thread. A 120 MB FBX then froze Studio for over a minute.
 // The cause was one import: the `cleo` barrel pulls in howler, whose browser ESM build throws at module
 // evaluation in a worker ("HowlerGlobal is not defined"). Node loads howler's CommonJS build instead, so
 // the barrel happens to load fine HERE — which is why the second test guards the import itself, and the

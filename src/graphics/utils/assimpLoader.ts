@@ -1,5 +1,5 @@
 import { Logger } from "../../core/logger";
-// A static ESM import, not `require`: the editor now compiles the engine from source under Vite
+// A static ESM import, not `require`: Studio now compiles the engine from source under Vite
 // (applications/studio/vite.config.ts aliases `cleo` here), and a bare CommonJS `require` survives that build
 // as a literal call -- "require is not defined" in the renderer, at import time. Both bundlers
 // give a CJS module's `module.exports` as the default binding, so this is the same function.
@@ -389,7 +389,7 @@ export interface AssimpParseResult {
 }
 
 // Parse model files into plain data. PURE — no DOM, no WebGL, no engine imports — which is what lets
-// the editor run this in a Web Worker. Pair with `Loader.assembleAssimpModels` for the GL half.
+// Studio run this in a Web Worker. Pair with `Loader.assembleAssimpModels` for the GL half.
 async function parseAssimpFiles(files: File[]): Promise<AssimpParseResult> {
     const res = await loadAssimpModelFromFiles(files);
 

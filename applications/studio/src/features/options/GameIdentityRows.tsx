@@ -78,12 +78,12 @@ export default function GameIdentityRows({ projectName }: { projectName: string 
         })
       }
       task.setStep(0, { status: 'done', detail: `${COVER_WIDTH}×${COVER_HEIGHT}` })
-      Logger.info(`Captured the project cover (${COVER_WIDTH}×${COVER_HEIGHT})`, 'Editor')
+      Logger.info(`Captured the project cover (${COVER_WIDTH}×${COVER_HEIGHT})`, 'Studio')
     } catch (e: any) {
       if (abort.signal.aborted) { task.setStep(0, { status: 'failed', error: 'Cancelled' }); return }
       const message = String(e?.message ?? e)
       task.setStep(0, { status: 'failed', error: message })
-      Logger.error(`Could not capture the cover: ${message}`, 'Editor')
+      Logger.error(`Could not capture the cover: ${message}`, 'Studio')
     } finally {
       task.finish()
       setCapturing(false)
@@ -110,7 +110,7 @@ export default function GameIdentityRows({ projectName }: { projectName: string 
       <div className='flex flex-1 items-center gap-2'>
         <TextureSlotPicker value={identity.cover || null} fit='cover' onChange={id => setIdentity({ cover: id ?? '' })} busy={capturing} />
         <Button size='icon' variant='subtle' disabled={capturing || !!blocked}
-          title={blocked ?? `Capture the editing view at ${COVER_WIDTH}×${COVER_HEIGHT}, full detail, without the editor's overlays`}
+          title={blocked ?? `Capture the editing view at ${COVER_WIDTH}×${COVER_HEIGHT}, full detail, without Studio's overlays`}
           className={cn('w-[28px] h-[28px]', capturing && 'text-highlight')}
           onClick={() => void capture()}>
           <span className='block w-4 h-4'>{capturing ? <SpinnerIcon /> : <CameraIcon />}</span>

@@ -159,7 +159,7 @@ fn celQuantize(t: f32) -> f32 {
  * Sampled at v = 0.5 so a one-pixel strip and a square gradient both work, and mapped onto TEXEL
  * CENTRES rather than onto 0..1 directly. That inset is what makes the lookup independent of the
  * texture's wrap mode: at u = 1 a repeat-wrapped ramp blends into its own first texel, so the brightest
- * band picks up a fringe of the darkest one — and the editor's texture uploader assigns
+ * band picks up a fringe of the darkest one — and Studio's texture uploader assigns
  * `wrapping: 'repeat'`, so an author cannot be relied on to have avoided it. Half a texel in from each
  * end also means the two end bands are sampled as authored rather than half-blended with nothing.
  *

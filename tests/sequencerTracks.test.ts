@@ -317,7 +317,7 @@ describe('spawn track', () => {
         expect(made[1].removed).toBe(false);
     });
 
-    it('spawns nothing while the editor previews', () => {
+    it('spawns nothing while Studio previews', () => {
         const { scene, made } = mockScene();
         const { player } = playerOf(seq, {}, { scene, authoring: true });
         player.evaluate(1.5);

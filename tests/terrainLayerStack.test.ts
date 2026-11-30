@@ -5,7 +5,7 @@ import { defaultBlendRule, legacySplatAlphas, compositeWeights, MAX_PAINT_LAYERS
 
 // The landscape's layer stack, CPU side: which channel a layer paints, what each layer weighs at a
 // point, and the migration of every landscape saved as a four-layer normalized splat. The GPU half
-// (`sync`) needs a device and is exercised in the editor, not here.
+// (`sync`) needs a device and is exercised in Studio, not here.
 
 const mat = (color: number[] = [1, 1, 1]) => TerrainMaterial.Create('basic', { color });
 const stack = (res = 16, size = 16) => new TerrainLayerStack(size, res);

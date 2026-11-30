@@ -261,9 +261,9 @@ export function giProbeBytes(rays: number): number {
     return rays * 12 + GI_IRRADIANCE_TILE * GI_IRRADIANCE_TILE * 8 + GI_VISIBILITY_TILE * GI_VISIBILITY_TILE * 8 + 16;
 }
 
-// --- The editor's probe overlay (giProbeOverlay.wgsl) ----------------------------------------------------
+// --- Studio's probe overlay (giProbeOverlay.wgsl) ----------------------------------------------------
 
-/** Radius (m) an active probe is drawn at in the editor's overlay: an eighth of the spacing, held to 5-50 cm. */
+/** Radius (m) an active probe is drawn at in Studio's overlay: an eighth of the spacing, held to 5-50 cm. */
 export function giProbeOverlayRadius(minSpacing: number): number {
     const r = 0.12 * (Number.isFinite(minSpacing) ? minSpacing : 0);
     return Math.min(0.5, Math.max(0.05, r));

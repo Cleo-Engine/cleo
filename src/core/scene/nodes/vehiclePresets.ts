@@ -172,7 +172,7 @@ export interface VehiclePresetResult {
  * Lay `vehicle` out as a preset: its settings, its chassis's mass and box (the Collider's first box shape, one
  * added if it has none) and its wheels. Existing wheels are reused in order, keeping what is under them (their
  * meshes move with them); missing ones are made, with no mesh; extra ones are removed only when nothing is under
- * them (through `options.remove` when given: the editor's scene removal). A wheel still carrying a default name
+ * them (through `options.remove` when given: Studio's scene removal). A wheel still carrying a default name
  * takes the slot's. Null for an unknown id.
  */
 export function applyVehiclePreset(vehicle: VehicleNode, idOrPreset: string | VehiclePreset,

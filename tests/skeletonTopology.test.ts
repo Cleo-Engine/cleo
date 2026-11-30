@@ -211,7 +211,7 @@ describe('nearestCommonAncestor', () => {
 // _Scaling` chains between every pair of bones; its glTF2 exporter adds an `<armature>_node` wrapper above
 // the root joint carrying the file's unit scale.
 //
-// Treating such a joint as a fresh root — which this module used to do — flattens the tree, so the editor
+// Treating such a joint as a fresh root — which this module used to do — flattens the tree, so Studio
 // draws no bone segments at all, and poses every bone relative to the model origin instead of its parent.
 // ---------------------------------------------------------------------------------------------------
 

@@ -1,4 +1,4 @@
-// The example's scripts, type-checked the way the editor's script editor checks them (the project scaffold's
+// The example's scripts, type-checked the way Studio's script editor checks them (the project scaffold's
 // options). `cleo` is this repository's engine declarations (npm run build at the root), or the SDK Cleo
 // installs into .cleo/ when it opens the folder.
 {

@@ -56,7 +56,7 @@ export class AutoExposure {
      * Whether this host currently permits metering at all — distinct from {@link
      * RenderSettings.autoExposureEnabled}, which is the project's setting and rides `config.render`.
      *
-     * The editor suppresses metering on every tab that is not the scene: those render a throwaway
+     * Studio suppresses metering on every tab that is not the scene: those render a throwaway
      * preview with `createMaterialPreviewScene`'s fixed studio rig, which has nothing to do with the
      * project, so an exposure metered from it means nothing. Toggling the SETTING per tab instead would
      * either fight the saved value or mark the scene dirty on a tab switch.
@@ -121,8 +121,8 @@ export class AutoExposure {
      *
      * From the exposure the LAST scene frame rendered at: this frame's is not known until its meter runs,
      * and a one-frame lag is invisible — it only decides the scale values are stored at; post divides it
-     * back out with this frame's exact exposure. `preview` frames (thumbnails, offscreen captures, the
-     * editor's non-scene tabs) render at the fixed preview exposure, which is k = 1, so they are what they
+     * back out with this frame's exact exposure. `preview` frames (thumbnails, offscreen captures,
+     * Studio's non-scene tabs) render at the fixed preview exposure, which is k = 1, so they are what they
      * were without pre-exposure — and they never disturb the scene's own hysteresis.
      */
     /**
@@ -317,7 +317,7 @@ export class AutoExposure {
         // keeps every thumbnail in the asset library comparable with the others and stable as the scene
         // is retuned. Using the project's authored value instead looks reasonable and is not: a scene
         // saved while auto-exposure had opened up on a dim interior banks a very large exposure, and
-        // every preview in the editor then renders blown out.
+        // every preview in Studio then renders blown out.
         //
         // `Capture.presentTarget` counts as a preview whichever tab it was taken from: that is the offscreen
         // thumbnail path, and a thumbnail keyed to the scene's momentary exposure is the inconsistency

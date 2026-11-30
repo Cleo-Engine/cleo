@@ -47,7 +47,7 @@ export const ROTATE_STEP_DEG = 15;
 export const SCALE_STEP = 0.1;
 
 /**
- * The steps actually used. Defaults to the constants above; the editor overwrites them from Options ▸
+ * The steps actually used. Defaults to the constants above; Studio overwrites them from Options ▸
  * Editor ▸ Viewport (setGizmoSnapSteps), so this module stays free of any preference store.
  */
 export const snapSteps = { translate: TRANSLATE_STEP, rotateDeg: ROTATE_STEP_DEG, scale: SCALE_STEP };

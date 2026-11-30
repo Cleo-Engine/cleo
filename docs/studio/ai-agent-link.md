@@ -2,7 +2,7 @@
 
 *Experimental.*
 
-An AI agent such as Claude Code or Claude Desktop can work in the editor alongside you. It can:
+An AI agent such as Claude Code or Claude Desktop can work in Studio alongside you. It can:
 
 - build scenes, add nodes and change their properties
 - make templates (prefabs) and variants, and place them
@@ -16,20 +16,20 @@ An AI agent such as Claude Code or Claude Desktop can work in the editor alongsi
 Two addons make this up ([Addons](addons.md)), each turned on or off for the project in Project ▸ Addons:
 
 - **MCP server**: the agent link, and the **Agent** chip that shows it. With it off, no agent reaches the
-  project, in the editor or outside it, and there is no chip.
+  project, in Studio or outside it, and there is no chip.
 - **Claude Code**: the **Claude** button and the Claude panel. It needs the MCP server: with that off,
   Claude Code is off too and its switch is greyed.
 
-**Claude** at the right end of the menu bar opens the Claude panel at the right edge of the editor: your own
+**Claude** at the right end of the menu bar opens the Claude panel at the right edge of Studio: your own
 Claude Code, running in a terminal inside the panel. It signs in with your Claude account, so it runs on
 your Claude plan with no extra charge.
 
 An **external agent** works too, such as Claude Code in a terminal or VS Code, or Claude Desktop, connected
 through the **Cleo MCP server** (`applications/mcp`).
 
-All of them go through the **Cleo agent host**, a small background program that holds the editor's link.
+All of them go through the **Cleo agent host**, a small background program that holds Studio's link.
 It carries out each request on the project you have open, and it lets everything share one editor. In the web
-editor and the installed desktop app, the agent host runs in the **Cleo Companion**, a small app you install
+Studio and the installed desktop app, the agent host runs in the **Cleo Companion**, a small app you install
 once ([The Cleo Companion](#the-cleo-companion)).
 
 The panel stays open in every mode and during Play. Drag its left edge to resize it.
@@ -39,12 +39,12 @@ The panel stays open in every mode and during Play. Drag its left edge to resize
 The Claude panel needs Claude Code installed on the same computer (`claude` on the PATH); see the Claude Code
 setup guide at https://code.claude.com/docs/en/setup. Then:
 
-- **The web editor** (in Chrome or Edge): install the Cleo Companion, then connect. See
+- **Web Studio** (in Chrome or Edge): install the Cleo Companion, then connect. See
   [The Cleo Companion](#the-cleo-companion).
 - **The desktop app**: install the Cleo Companion. The app starts it when a project opens and links to it
   without asking.
 - **From the engine repository** (`npm run studio:dev`): install the agent package once
-  (`cd applications/mcp && npm install`) and open a project. With the MCP server addon on, the editor's dev
+  (`cd applications/mcp && npm install`) and open a project. With the MCP server addon on, Studio's dev
   server starts the agent host as the project opens. No companion is needed.
 
 For an external agent, also register the MCP server with it. For Claude Code:
@@ -52,7 +52,7 @@ For an external agent, also register the MCP server with it. For Claude Code:
 
 ## The Cleo Companion
 
-A web page cannot start programs on your computer, so the web editor cannot run the agent host or Claude Code
+A web page cannot start programs on your computer, so web Studio cannot run the agent host or Claude Code
 itself. The **Cleo Companion** runs them for it: a small app that sits in the tray (the notification area)
 with no window of its own. The desktop app uses it too.
 
@@ -62,27 +62,27 @@ alone and starts the companion. On Linux it is an AppImage: make it executable a
 as AppImages do). The installers are not signed yet, so Windows SmartScreen asks before running one: choose
 **More info**, then **Run anyway**. It is not available for macOS yet.
 
-The companion starts at login, so it is there when you open the editor (turn that off in its tray menu). If
+The companion starts at login, so it is there when you open Studio (turn that off in its tray menu). If
 it is not running, the chip's **Start it** link opens it.
 
-**Connecting the web editor.** Click the Agent chip, then **Connect**. Two questions come up the first time:
+**Connecting web Studio.** Click the Agent chip, then **Connect**. Two questions come up the first time:
 
 1. **The browser** asks whether the page may reach apps on this computer (Chrome's *local network access*).
    Allow it. If you blocked it, open the site settings (the icon left of the address) and allow it there.
-2. **The Cleo Companion** asks whether to let this editor in. **Also let it run Claude Code on this
+2. **The Cleo Companion** asks whether to let this Studio in. **Also let it run Claude Code on this
    computer** is a separate checkbox, ticked when the project has the Claude Code addon on.
 
-Both answers are remembered: the next time, the editor links on its own. Opening the Claude panel in an
-editor you allowed without Claude Code asks the companion again.
+Both answers are remembered: the next time, Studio links on its own. Opening the Claude panel in a
+Studio you allowed without Claude Code asks the companion again.
 
-**Why Claude Code is its own permission.** The MCP server only acts on the project open in the editor.
+**Why Claude Code is its own permission.** The MCP server only acts on the project open in Studio.
 Claude Code runs on your computer with your Claude account, and it can read and change files and run
-commands there. Allow it only for the editor you use.
+commands there. Allow it only for the Studio you use.
 
 **The tray menu** shows whether the agent host is ready, which editor is linked and what Claude Code is doing.
 It also has these items:
 
-- **Allowed editors**: each site you let in. **Can run Claude Code** turns its terminal on or off, and
+- **Allowed Studios**: each site you let in. **Can run Claude Code** turns its terminal on or off, and
   **Remove** takes it away. A change applies to a linked editor at once.
 - **Start at login**: on unless you turn it off.
 - **Check for updates**, **Open log**, **Open data folder** and **Quit**. The companion updates itself,
@@ -96,7 +96,7 @@ desktop app.
 log. Its `workspace/` folder is where its Claude Code starts. It holds a copy of the linked editor's engine
 type declarations and docs, so Claude Code can look up the engine there.
 
-## Claude Code in the editor
+## Claude Code in Studio
 
 The Claude panel runs the `claude` program installed on this machine, unchanged, in a terminal. It is the
 same Claude Code you would run in a terminal yourself, with the Cleo tools already connected.
@@ -105,12 +105,12 @@ same Claude Code you would run in a terminal yourself, with the Cleo tools alrea
   to log in. Type `/login` to sign in or switch accounts, and `/status` to see which account it uses. Cleo
   never sees your login.
 - **Cost.** With a Claude subscription, it counts toward your plan's usage limits. Nothing extra is billed.
-  (If `ANTHROPIC_API_KEY` is set where the editor started, Claude Code asks whether to use that key
+  (If `ANTHROPIC_API_KEY` is set where Studio started, Claude Code asks whether to use that key
   instead.)
 - **First start.** It starts in the engine folder and asks once whether you trust that folder.
 - **Using it.** Type to Claude as in any terminal. Its changes to the project show up in the viewport as
   they happen, and each request is one undo step. The Cleo tools run without asking each time, its own
-  JavaScript in the editor included (Ctrl+Z undoes any of it; the Agent chip can turn the JavaScript off).
+  JavaScript in Studio included (Ctrl+Z undoes any of it; the Agent chip can turn the JavaScript off).
 - **This, here.** Claude can work on whatever you have selected: *"make this spin"* means the selected
   node. It can also show you what it did: it takes screenshots of the viewport as part of its changes.
 - **It knows the engine.** Before writing a script, Claude looks up the engine API it needs (classes,
@@ -119,11 +119,11 @@ same Claude Code you would run in a terminal yourself, with the Cleo tools alrea
   chat box.
 - **Copy and paste.** Select text and press Ctrl+C to copy it; without a selection, Ctrl+C is Claude Code's
   own interrupt. Ctrl+V pastes. Every other key, such as Esc, goes to Claude Code.
-- **It keeps running.** Closing the panel, switching tabs, reloading the editor or opening another project
+- **It keeps running.** Closing the panel, switching tabs, reloading Studio or opening another project
   leaves the session running: the screen comes back as it was, and Claude can go on working while the panel
   is closed. (A project with the Claude Code addon off stops it.) It stops 15 minutes after the last editor
   window closes.
-- **It carries on.** When the agent host itself starts again (the editor's dev server was restarted, or the
+- **It carries on.** When the agent host itself starts again (Studio's dev server was restarted, or the
   computer), the panel picks its conversation back up instead of starting a blank one. Only a turn that was
   under way is lost.
 - **The header** names the conversation, once Claude Code has given it a title, and its dot is green while
@@ -139,9 +139,9 @@ same Claude Code you would run in a terminal yourself, with the Cleo tools alrea
 
 ## The Agent chip
 
-The editor links to agents while the **MCP server** addon is on, whether or not the Claude panel is open:
+Studio links to agents while the **MCP server** addon is on, whether or not the Claude panel is open:
 it starts the agent host when the project opens, and starts it again if it stops. Claude Code running in a
-terminal or an IDE with the Cleo MCP server reaches the editor the same way. With the addon off, the editor
+terminal or an IDE with the Cleo MCP server reaches Studio the same way. With the addon off, Studio
 makes no call to the agent host at all.
 
 **Agent** sits in the menu bar whenever the MCP server addon is on, and you can always click it. Its dot
@@ -149,16 +149,16 @@ shows the state of the link:
 
 | State | Meaning |
 |---|---|
-| Green dot | Linked. The agent's commands run in this editor. The dot pulses while one is running. |
+| Green dot | Linked. The agent's commands run in this Studio. The dot pulses while one is running. |
 | **Agent…** | Starting the agent host, or linking to it. |
-| **Agent off** | You disconnected: click the chip, then **Connect**. With a red dot, the agent host could not start: the chip's menu says why and has **Retry**. In the web editor and the desktop app, the chip's menu is the Cleo Companion's card: **Connect**, **Start it**, or the download. |
-| **Agent…** (amber) | The Cleo Companion is asking whether this editor may connect: answer its question. |
+| **Agent off** | You disconnected: click the chip, then **Connect**. With a red dot, the agent host could not start: the chip's menu says why and has **Retry**. In web Studio and the desktop app, the chip's menu is the Cleo Companion's card: **Connect**, **Start it**, or the download. |
+| **Agent…** (amber) | The Cleo Companion is asking whether this Studio may connect: answer its question. |
 | **Agent (other tab)** | Another editor tab holds the link. Click the chip, then **Use this tab**. |
-| **Agent refused** | The server did not accept this editor, usually because the server was restarted. Click the chip, then **Connect**. |
+| **Agent refused** | The server did not accept this Studio, usually because the server was restarted. Click the chip, then **Connect**. |
 
 The chip's menu shows how many commands have run and the last one. It also has two controls:
 
-- **Allow code execution** lets the agent run its own JavaScript inside the editor, for jobs no other tool
+- **Allow code execution** lets the agent run its own JavaScript inside Studio, for jobs no other tool
   covers. Turn it off to refuse those requests. Claude Code does not ask before each run: this switch is
   the control.
 - **Disconnect** stops the link until you connect again.
@@ -173,16 +173,16 @@ The chip's menu shows how many commands have run and the last one. It also has t
   agent saves only when asked.
 - **Play stays separate.** While the game runs, the agent can watch it, capture it, read its logs and
   press keys and mouse buttons in it (a test of a player controller), but it cannot edit the scene. Stop
-  discards anything changed during play, as it does for you. The agent always plays in the editor: a game
+  discards anything changed during play, as it does for you. The agent always plays in Studio: a game
   you started in its own window (Play target **Window**) it can only stop or pause.
 - **Mouse look under pointer lock cannot be pressed for.** A browser grants pointer lock only to a real
   click, so an agent tests looking around through a drag binding (a mouse button held while moving).
 - **Preview tabs are not edited.** In a material, animation, script or other asset tab, the agent's scene
   edits are refused: it switches back to the scene tab, or opens a template or model in its own tab.
-- **Screenshots can move the editor camera.** When the agent frames a node to look at it, your view moves
+- **Screenshots can move the Studio camera.** When the agent frames a node to look at it, your view moves
   there too. A sheet of four angles puts the camera back afterwards. In a split viewport, a screenshot shows
   the editing pane.
-- **Keep the editor tab visible.** Browsers pause rendering in hidden tabs, so the agent's screenshots
+- **Keep the Studio tab visible.** Browsers pause rendering in hidden tabs, so the agent's screenshots
   fail until the tab is back in front.
 - **The Assets explorer follows.** The agent moves, renames and deletes assets as the explorer's own actions do:
   scripts importing a moved script are rewritten to its new path, a renamed template's root is renamed, and in a

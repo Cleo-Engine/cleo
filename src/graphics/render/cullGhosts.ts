@@ -20,7 +20,7 @@ export const GHOST_OCCLUDED_COLOR: [number, number, number] = [0.72, 0.45, 1.0];
 export const GHOST_OPACITY = 0.85;
 /** A mesh with more triangles than this is ghosted as its box: its full wireframe would bury the view. */
 export const GHOST_MESH_TRIANGLE_LIMIT = 50000;
-/** How far out the editing camera's frustum is drawn, metres: an editor camera's far plane is 10 km. */
+/** How far out the editing camera's frustum is drawn, metres: a Studio camera's far plane is 10 km. */
 export const GHOST_FRUSTUM_REACH = 1000;
 
 /** Line-list geometry: positions (xyz per vertex) and index pairs. */

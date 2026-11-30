@@ -1,6 +1,6 @@
 import { agentBridge } from './bridgeClient'
 
-// The agent host (applications/mcp/src/host.mjs): the Cleo MCP server the editor's agent link connects to, which
+// The agent host (applications/mcp/src/host.mjs): the Cleo MCP server Studio's agent link connects to, which
 // also hosts the Claude panel's terminal. Who starts it depends on the build (bridgeClient.ts header):
 //   - dev: the dev server (POST /__cleo/agent-host/start, app-kit/vite.preset.ts);
 //   - desktop: the installed app starts the Cleo Companion (cleoDesktop.agent.startCompanion), whose host it is;

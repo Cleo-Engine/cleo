@@ -112,7 +112,7 @@ export async function parseBundleToRoot(
   if (!parsed.length && convertible) {
     try {
       // Convert and parse both happen in the worker; only the descriptors come back.
-      // Welded in the worker too: the weld and its tangent rebuild froze the editor when done here.
+      // Welded in the worker too: the weld and its tangent rebuild froze Studio when done here.
       const { parsed: descriptors, recovered } = await parseModelAsGltfFiles(files, true, onProgress, WELD_CREASE_DEG)
       onProgress(0.95, 'Building meshes')
       await nextPaint()   // so the label above is on screen before the synchronous assembly starts

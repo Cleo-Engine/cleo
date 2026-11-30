@@ -5,7 +5,7 @@ import { Scene } from '../src/core/scene/scene';
 import { isEditorOnlyNode, isEditorOwnedNode, isEditorOwnedName, markEditorOwned } from '../src/core/scene/editorNodes';
 
 /**
- * Editor OWNERSHIP: the nodes the editor puts into a scene for itself — the free-fly camera, gizmo handles,
+ * Editor OWNERSHIP: the nodes Studio puts into a scene for itself — the free-fly camera, gizmo handles,
  * helper icons, collider wireframes, brush cursors, preview lights — must never mark a document unsaved,
  * never become an undo step and never be saved.
  *
@@ -138,7 +138,7 @@ describe('property events', () => {
     afterEach(() => { CleoEngine.authoringMode = wasAuthoring; });
 
     it('are never emitted for an owned node', () => {
-        // The editor camera, gizmo handles and helper wireframes are moved every frame; this is where that
+        // The Studio camera, gizmo handles and helper wireframes are moved every frame; this is where that
         // flood stops.
         const camera = new Node('__editor__Camera');
         const shape = new Node('shape');
@@ -189,7 +189,7 @@ describe('serialization', () => {
 describe('Node.removeChild of a node that is not a child', () => {
     it('is a no-op instead of detaching the last child', () => {
         // A stale undo entry replaying against a tree that has moved on used to `splice(-1, 1)`. That
-        // silently detached the parent's LAST child, which is usually an editor helper.
+        // silently detached the parent's LAST child, which is usually a Studio helper.
         const parent = new Node('root');
         const content = new Node('crate');
         const helper = new Node('__editor__gizmo__x');

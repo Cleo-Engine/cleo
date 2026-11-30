@@ -7,11 +7,11 @@ import { drainProjectWrites, flushProjectWrites, runProjectUnloadHooks } from '.
 import { stopWindowPlay } from '../playWindow/windowPlay'
 
 /**
- * The Update button's Restart now: get the editor ready to be closed, then ask the shell to install the
+ * The Update button's Restart now: get Studio ready to be closed, then ask the shell to install the
  * downloaded update and restart into it (app-kit/desktop/desktopUpdater.js).
  *
  * Everything happens BEFORE the shell is asked, because electron-updater starts the installer before it quits the
- * app: an unload guard holding the quit up would leave the editor to be closed by the installer instead, work and
+ * app: an unload guard holding the quit up would leave Studio to be closed by the installer instead, work and
  * all. So: unsaved edits are asked about first, a save under way is waited for, Play stops, the project's waiting
  * writes run now and the running ones finish (a folder project's files among them), and only then do the guards
  * stand down. Nothing that fails along the way restarts anything.
@@ -47,11 +47,11 @@ export async function restartToUpdate(): Promise<void> {
   try {
     const result = await bridge.install()
     if (!result?.ok) throw new Error(result?.error || 'The update could not be installed.')
-    Logger.info('Restarting to install the update', 'Editor')
+    Logger.info('Restarting to install the update', 'Studio')
   } catch (e: any) {
     reArm()
     const message = String(e?.message ?? e)
-    Logger.error(`Update failed: ${message}`, 'Editor')
+    Logger.error(`Update failed: ${message}`, 'Studio')
     toast.error(`The update could not be installed: ${message}`)
   }
 }

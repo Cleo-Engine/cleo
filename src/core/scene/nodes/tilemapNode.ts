@@ -37,7 +37,7 @@ export class TilemapNode extends Node {
      * World-space extent of everything painted.
      *
      * Syncs the map origin first: this reads the map in world space outside the per-frame update, which
-     * the editor never runs.
+     * Studio never runs.
      */
     public getBoundingBox(): { min: vec3, max: vec3 } {
         const p = this.worldPosition;

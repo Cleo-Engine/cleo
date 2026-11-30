@@ -220,7 +220,7 @@ export function FxWorkspace() {
   };
 
   // W / E / R pick the gizmo, X flips local/world, Delete removes a selected body, Escape clears the
-  // selection -- as in the editor. F (frame) is the workspace's own.
+  // selection -- as in Studio. F (frame) is the workspace's own.
   /** A preset's effect starts at the middle of the scene, whatever the last one was dragged to; the camera follows. */
   const recentre = (p: FxParams) => {
     const centred = [0, 0, 0] as [number, number, number];
@@ -254,8 +254,8 @@ export function FxWorkspace() {
     return () => { bus.off('GIZMO_DRAG_START', start); bus.off('GIZMO_DRAG_END', end); };
   }, [bus]);
 
-  // --- The saved asset: every bake of it goes to the Creator library, which the editor follows. A saved
-  // asset re-bakes on its own once edits pause (Auto-bake), so the editor's flipbook keeps up. ---
+  // --- The saved asset: every bake of it goes to the Creator library, which Studio follows. A saved
+  // asset re-bakes on its own once edits pause (Auto-bake), so Studio's flipbook keeps up. ---
   const capture = useStageCapture();
   const asset = useCreatorAsset<FxParams>('fx', params, p => setParams(normaliseFx(p)), undefined, capture);
   /** The parameters the shown bake was made from. */
@@ -358,7 +358,7 @@ export function FxWorkspace() {
         </>}
         assetState={asset}
         asset={asset.active && (
-          <label className='flex items-center gap-1 text-muted' title='Re-bake the saved asset when edits pause, so the editor follows. Off: bake by hand in the Bake tab.'>
+          <label className='flex items-center gap-1 text-muted' title='Re-bake the saved asset when edits pause, so Studio follows. Off: bake by hand in the Bake tab.'>
             <Toggle checked={autoBake} onChange={setAutoBake} /> Auto-bake
           </label>
         )}

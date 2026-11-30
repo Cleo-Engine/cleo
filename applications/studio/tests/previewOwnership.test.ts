@@ -21,11 +21,11 @@ import {
 import { registerFoliageSourceResolver, resolveFoliageRuleGeometry, setFoliageFlattenSuppressor } from '../src/utils/foliageRules';
 
 /**
- * What the editor builds INTO a preview or throwaway scene must never read as the user's work.
+ * What Studio builds INTO a preview or throwaway scene must never read as the user's work.
  *
  * The contract has two halves, and every builder here has to satisfy one of them for every event it
  * causes: the event says it is editor-owned (`SceneChange.editorOwned`, which dirty tracking and the undo
- * recorder skip), or it fires inside the editor's `withoutDirty` bracket. Both matter. The flag rides on
+ * recorder skip), or it fires inside Studio's `withoutDirty` bracket. Both matter. The flag rides on
  * the event, so it survives async continuations that no bracket covers — the preview skybox lands after
  * the cubemap loads, long after the tab has activated. The bracket is needed because the flag can only
  * reach a node through its ancestors, and the parser attaches bottom-up: a nested node is attached while
@@ -90,7 +90,7 @@ beforeAll(() => {
 });
 afterAll(() => vi.unstubAllGlobals());
 
-// Property events are gated on the authoring flag, which the editor turns on in edit mode. On here too, or
+// Property events are gated on the authoring flag, which Studio turns on in edit mode. On here too, or
 // the invariant below would pass by never seeing them.
 let prevAuthoring = false;
 beforeEach(() => {
@@ -309,7 +309,7 @@ describe('thumbnail and impostor builders', () => {
   });
 
   it("the '__thumb' holder flags its own attach even with no suppressor installed", async () => {
-    // Thumbnails can render before the editor mounts and installs `withoutDirty`.
+    // Thumbnails can render before Studio mounts and installs `withoutDirty`.
     const adds: SceneChange[] = [];
     const listener = (e: SceneChange) => { if (e.prop === 'add' && e.node?.name === 'Tree') adds.push({ ...e }); }; // copied DURING the dispatch: the ownership stamp is read against the live tree
     engineEventBus.on('SCENE_CHANGED', listener);
@@ -327,7 +327,7 @@ describe('thumbnail and impostor builders', () => {
     const leaks = await leaksDuring(isOpen, () => bakeModelImpostor(fakeEngine(shots), asset()));
     expect(leaks).toEqual([]);
     expect(shots).toHaveLength(1);
-    // `__impostor__` is not an editor marker, so only the flag makes the capture camera owned.
+    // `__impostor__` is not a Studio marker, so only the flag makes the capture camera owned.
     const cam = shots[0].root.children.find(n => n instanceof CameraNode)!;
     expect(cam.name).toBe('__impostor__Camera');
     expect(cam.isEditorOwned).toBe(true);
@@ -361,7 +361,7 @@ describe('foliage prototype flatten', () => {
   });
   const rule = () => ({ kind: 'mesh', id: 'rule-1', name: 'Tree', modelId: 'tree' });
 
-  it('emits nothing unbracketed or unowned once the editor installs its suppressor', async () => {
+  it('emits nothing unbracketed or unowned once Studio installs its suppressor', async () => {
     // Installed through the thumbnail setter, which is the one EngineContext calls.
     const { withoutDirty, isOpen } = bracket();
     setThumbnailDirtySuppressor(withoutDirty);

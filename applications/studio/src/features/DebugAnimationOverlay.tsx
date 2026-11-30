@@ -9,7 +9,7 @@ import FieldDebugReadout from './animation/FieldDebugReadout'
 import { Select, SectionTitle } from '@cleo/app-kit/ui'
 
 // The animation blend readout, in the VIEWPORT. The State Machine inspector shows the same numbers, but it
-// runs against the editor's preview scene, which has no physics, so every MEASURED built-in reads 0 there.
+// runs against Studio's preview scene, which has no physics, so every MEASURED built-in reads 0 there.
 // Reads instance.scene, so one component serves both channels of the `animation` toggle. A DOM overlay.
 
 /** Animators in the live scene, with a label to pick between them. Rebuilt on demand, not per frame. */

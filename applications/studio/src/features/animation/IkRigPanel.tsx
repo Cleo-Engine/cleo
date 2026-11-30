@@ -128,7 +128,7 @@ export default function IkRigPanel({ skin, selectedJoint }: { skin: Skin; select
   return (
     <div>
       <div className='flex flex-col gap-2 p-2'
-        title='Select a bone, then click the role it fills. Runs in Play only — the editor has no physics to stand on.'>
+        title='Select a bone, then click the role it fills. Runs in Play only — Studio has no physics to stand on.'>
         <div className='flex items-center gap-1'>
           <Button size='sm' variant='subtle' onClick={autoFill}
             title='Fill both legs from the bone names, where they are recognizable. Whatever it cannot identify is left blank for you to assign.'>

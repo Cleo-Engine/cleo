@@ -14,7 +14,7 @@ import { parsePolyHavenSettings, type PolyHavenSettings } from './settings'
 // Poly Haven as an asset source (features/assetSources/types.ts): its catalogue, details and downloads. Everything
 // it returns is CC0. The project's preferred resolutions live in the addon's settings (settings.ts).
 
-/** Files downloaded at once: enough to fill a connection, few enough not to starve the editor's own requests. */
+/** Files downloaded at once: enough to fill a connection, few enough not to starve Studio's own requests. */
 const PARALLEL_DOWNLOADS = 4
 
 export function createPolyHavenSource(context: Pick<AddonContext, 'settings' | 'saveSettings'>, api = new PolyHavenApi()): AssetSource {

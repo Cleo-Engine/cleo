@@ -39,7 +39,7 @@ export default class PlayButtonNode extends UIButtonNode {
 }
 ```
 
-`Game.loadScene` throws, at the call, if no host is installed. That only happens outside the editor
+`Game.loadScene` throws, at the call, if no host is installed. That only happens outside Studio
 and the published player, so in practice it always works. The promise resolves once the new scene
 has started.
 
@@ -147,7 +147,7 @@ pointing *outside* the copied subtree are deliberately left alone.
 loading step draws a copy of every template the scene can spawn (spawnWarmup.ts; [The interface ▸ background
 work](../studio/interface.md)), and its scripts are compiled ahead. A node a script builds in code
 (`new ParticleSystemNode(…)`) is not prepared: on WebGPU its shaders build off the main thread the first time it
-draws, so it appears a moment late rather than holding the game, and the editor remembers them for the next session.
+draws, so it appears a moment late rather than holding the game, and Studio remembers them for the next session.
 
 ### The template registry
 

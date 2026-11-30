@@ -269,7 +269,7 @@ export class Scene {
     private _cameras: Set<CameraNode> = new Set();
     // The camera a host has claimed for its viewport, or null to let the scan below pick one. Order
     // in `_cameras` is breadth-first, so without a pin whichever camera happens to sit earliest in
-    // the tree wins — which is how the editor's viewport camera lost to a game camera loaded ahead of it.
+    // the tree wins — which is how Studio's viewport camera lost to a game camera loaded ahead of it.
     private _pinnedCamera: CameraNode | null = null;
     private _lights: Set<LightNode>;
     private _models: Set<ModelNode>;
@@ -347,10 +347,10 @@ export class Scene {
     private _dirty: boolean = true;
     private _hasStarted: boolean = false;
     // When false, ModelNode animators are NOT driven by scene.update (skinned meshes hold their bind
-    // pose). The editor sets it false on editing scenes; default true is normal playback.
+    // pose). Studio sets it false on editing scenes; default true is normal playback.
     private _animationsEnabled: boolean = true;
     private _soundsEnabled: boolean = true;
-    // When false, Node.spawnOnStart is ignored and every node starts spawned. The editor sets it false on
+    // When false, Node.spawnOnStart is ignored and every node starts spawned. Studio sets it false on
     // editing scenes: spawnOnStart is a RUNTIME rule, honoured only in Play mode and a published game.
     private _spawnRulesEnabled: boolean = true;
     // Nodes present in the tree but asleep (see Node.despawn). Kept out of _nodes and every type-filtered
@@ -367,7 +367,7 @@ export class Scene {
     public physics!: PhysicsSystem;
 
     /**
-     * Whether particle systems simulate while the editor is AUTHORING this scene (play mode and a
+     * Whether particle systems simulate while Studio is AUTHORING this scene (play mode and a
      * published game always simulate). The viewport's "Preview particles" toggle; on by default, like
      * Niagara's realtime viewport.
      */
@@ -431,7 +431,7 @@ export class Scene {
      * as `scene.ai`.
      *
      * Optional, and every reader must treat it so: like `physics`, it is genuinely undefined on any
-     * scene never handed to `setScene` — which is every template and preview-tab scene the editor
+     * scene never handed to `setScene` — which is every template and preview-tab scene Studio
      * builds.
      */
     public ai?: AISystem;
@@ -479,7 +479,7 @@ export class Scene {
     /** Bound once so {@link dispose} can unsubscribe it — `off` matches by identity. */
     private readonly _onSceneChanged = (e: SceneChange): void => {
         // The bus is process-global: another scene's change (another editor tab, a thumbnail scene, the play
-        // scene) says nothing about this one's lists. An event that names no scene (the editor's own) still counts.
+        // scene) says nothing about this one's lists. An event that names no scene (Studio's own) still counts.
         if (e && e.scene !== undefined && e.scene !== this) return;
         if (!e || e.kind === 'structure' || e.kind === 'visibility' || e.kind === 'name') this._onChange();
     };
@@ -512,7 +512,7 @@ export class Scene {
         this._root.start();
 
         // A running scene builds its navmeshes now, while a load is expected, instead of on the frame the
-        // first agent asks for a path (see AISystem.prewarm). Never while authoring: the editor's own
+        // first agent asks for a path (see AISystem.prewarm). Never while authoring: Studio's own
         // scene starts too, and nothing paths there.
         if (!CleoEngine.authoringMode) this.ai?.prewarm();
     }
@@ -539,7 +539,7 @@ export class Scene {
      * a Stop, or the one a runtime `Game.loadScene` replaced.
      *
      * Call it ONLY on a scene the caller is discarding: it frees GPU meshes and physics bodies, so
-     * running it on the editor's own scene would gut the viewport. Nothing else does this work — the
+     * running it on Studio's own scene would gut the viewport. Nothing else does this work — the
      * `markForRemoval` path that reaches `Terrain.dispose` is per NODE, and a dropped scene never takes
      * it — so without this call every play session leaks its heightfield body, its foliage collider pool,
      * its chunk meshes, its splat texture and every model mesh in the tree. Safe to call twice.
@@ -627,7 +627,7 @@ export class Scene {
 
     /**
      * When false, `SoundNode.play` is a no-op and the audio pass does not run. The twin of
-     * {@link animationsEnabled}, and set false on the editor's authoring scene for the same reason:
+     * {@link animationsEnabled}, and set false on Studio's authoring scene for the same reason:
      * that scene is started AND unpaused so the free-fly camera works, so without this every emitter
      * in the level would sound the moment a project is opened.
      */
@@ -685,7 +685,7 @@ export class Scene {
      *   const bullet = this.scene.instantiate('Bullet', { position: this.worldPosition });
      *   bullet.body.velocity.set(...);
      *
-     * @param nameOrId Template name (what you called it in the editor) or its id.
+     * @param nameOrId Template name (what you called it in Studio) or its id.
      * @param options  Parent/name/transform overrides for the new root.
      * @param prepare  @internal A last edit to the copy's JSON before it is parsed (the save system's restore).
      * @returns The new node, or `null` if there is no such template — which is also logged.
@@ -755,7 +755,7 @@ export class Scene {
     public despawnFadeSeconds: number = DEFAULT_DESPAWN_FADE_SECONDS;
     /**
      * What the scene IS: a 2D scene (tilemaps, sprites, an orthographic camera) draws through the renderer's
-     * flat 2D frame instead of the deferred 3D one. The editor keeps it in step with the scene's authored
+     * flat 2D frame instead of the deferred 3D one. Studio keeps it in step with the scene's authored
      * dimension; the published player reads it from the scene JSON. Serialized only when '2D', so a 3D
      * scene's JSON is unchanged and anything saved before the field existed reads as 3D.
      */
@@ -859,7 +859,7 @@ export class Scene {
             // Empty on almost every frame, so the cost is one length check per node loop.
             const actions = this._hasStarted && !paused ? InputSystem.instance.changedThisFrame : EMPTY_ACTIONS;
             // Everything the loop writes is the scene ticking, not an author's edit (see authoring.derived):
-            // a script turning a windmill's sails in the editor marked the scene unsaved every frame.
+            // a script turning a windmill's sails in Studio marked the scene unsaved every frame.
             authoring.derived++;
             try {
             // `@onHold` / `@onTap`: before the nodes update, so they see the frame's presses; only while playing.
@@ -957,7 +957,7 @@ export class Scene {
                 const authoring = CleoEngine.authoringMode;
                 const snap = authoring || !this._hasStarted || paused;
                 // A rig writes its own transform and its camera child's every frame. Those are DERIVED, so
-                // they must not reach the editor as authoring changes. Safe to suppress around the whole
+                // they must not reach Studio as authoring changes. Safe to suppress around the whole
                 // pass because it is synchronous: no real edit can interleave and be swallowed.
                 CleoEngine.authoringMode = false;
                 try {
@@ -1013,7 +1013,7 @@ export class Scene {
 
             this._solveUI();
 
-            // The engine channel's deferred events (NODE_DIRTY): every frame, in the editor and while paused, once
+            // The engine channel's deferred events (NODE_DIRTY): every frame, in Studio and while paused, once
             // everything has moved and before the frame is drawn.
             flushChannels(false);
 
@@ -1039,7 +1039,7 @@ export class Scene {
 
     /**
      * Move every socket follower onto its socket. The writes are DERIVED from animation, so — like the
-     * camera rigs' — they must not reach the editor as authoring changes.
+     * camera rigs' — they must not reach Studio as authoring changes.
      */
     private _followSockets(): void {
         const authoring = CleoEngine.authoringMode;
@@ -1103,7 +1103,7 @@ export class Scene {
      *  - after the rig pass, because a world-space root projects through the active camera, whose
      *    transform a rig writes in that pass.
      *
-     * Not gated on `_hasStarted`/`paused`, like the rig pass, so the editor can preview the layout.
+     * Not gated on `_hasStarted`/`paused`, like the rig pass, so Studio can preview the layout.
      * Needs no extra `updateTransforms()`: the frame's earlier passes already refreshed `worldPosition`.
      */
     private _solveUI(): void {
@@ -1125,7 +1125,7 @@ export class Scene {
         }
 
         // The solve writes derived state on every UI node each frame; none of it is the user's edit, so it
-        // must not reach the editor as authoring changes. Second line of defence — the resolved fields are
+        // must not reach Studio as authoring changes. Second line of defence — the resolved fields are
         // plain assignments that never call _notifyChange.
         const authoring = CleoEngine.authoringMode;
         CleoEngine.authoringMode = false;
@@ -1146,7 +1146,7 @@ export class Scene {
     /**
      * Tell the UI layout pass how large its container is, in CSS pixels. Must NOT come from
      * `currentViewport` (that is the internal render size, so a HUD would shrink with render scale) nor
-     * from the canvas (the host's overlay box is the editor viewport panel or `#ui-root`, not the canvas).
+     * from the canvas (the host's overlay box is the Studio viewport panel or `#ui-root`, not the canvas).
      *
      * Written by the DOM host from a ResizeObserver on its own container. Without one the last value
      * stands, defaulting to 1920x1080 rather than collapsing to zero.
@@ -1162,7 +1162,7 @@ export class Scene {
 
     /**
      * Per-frame timings for the last completed update. Mirrors `renderer.stats` / `physics.stats`;
-     * read by the editor's performance HUD.
+     * read by Studio's performance HUD.
      */
     public get stats(): SceneStats { return sceneStats; }
 
@@ -1379,7 +1379,7 @@ export class Scene {
                 if (node.nodeType === 'camera2D') this._cameras2D.add(node as Camera2DNode);
             }
             // A root is also a UINode and lands in both sets: _uiRoots drives the layout pass, _uiNodes is
-            // what the DOM layer and the editor enumerate.
+            // what the DOM layer and Studio enumerate.
             if (kinds & K.UI_NODE)
                 this._uiNodes.add(node as UINode);
             if (kinds & K.UI_ROOT)
@@ -1449,7 +1449,7 @@ export class Scene {
 
     public parse(json: any, useCache: boolean = false): void {
         // The incoming tree replaces the old one wholesale, so a pin on a node of the outgoing tree is
-        // stale. Hosts re-pin after parsing (the editor does so in ensureEditorCamera).
+        // stale. Hosts re-pin after parsing (Studio does so in ensureEditorCamera).
         this._pinnedCamera = null;
         let newScene = new Node('root');
         newScene.scene = this;
@@ -1564,9 +1564,9 @@ export class Scene {
 
     /**
      * Claim `node` as the camera this scene renders through, independently of tree order and of any other
-     * active camera. The editor uses it for its viewport camera so that cameras authored into the scene
-     * stay inert while editing — a game camera must never capture the viewport, nor be driven by the
-     * editor's navigation. `null` restores the default first-active-in-breadth-first-order scan.
+     * active camera. Studio uses it for its viewport camera so that cameras authored into the scene
+     * stay inert while editing — a game camera must never capture the viewport, nor be driven by
+     * Studio's navigation. `null` restores the default first-active-in-breadth-first-order scan.
      * Cleared by `parse`, whose incoming tree makes any pin stale.
      */
     public setActiveCamera(node: CameraNode | null): void {
@@ -1979,7 +1979,7 @@ export class Scene {
 
     // TODO: Move this to a LightManager class
     /**
-     * Counts, for the editor's statistics panel. Nothing gates on them any more — they used to be the
+     * Counts, for Studio's statistics panel. Nothing gates on them any more — they used to be the
      * loop bounds `u_numPointLights` / `u_numSpotlights` uploaded to four shaders.
      */
     public get numPointLights(): number { return this._numPointLights; }

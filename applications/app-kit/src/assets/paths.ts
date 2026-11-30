@@ -1,5 +1,5 @@
 // Path helpers for an asset explorer's tree: every path is absolute and starts with '/', the root itself
-// is '/'. Shared by the editor's asset index (utils/vfs.ts re-exports them) and the Creator's library
+// is '/'. Shared by Studio's asset index (utils/vfs.ts re-exports them) and the Creator's library
 // explorer, and by the SVAR store sync (fileManagerSync.ts).
 
 /** The parent folder of a path. '/a/b.mat' -> '/a'; '/a.mat' -> '/'. */

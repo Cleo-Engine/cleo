@@ -146,7 +146,7 @@ export function lookupPose(assets: PoseAsset[], ref: PoseRef): RigPose | null {
 
 /**
  * A pose's bones RESOLVED: composed onto its base's, all the way down. `broken` when a base in the chain is
- * missing or the chain loops (that base then counts as rest), so the editor can flag it.
+ * missing or the chain loops (that base then counts as rest), so Studio can flag it.
  */
 export function resolvePoseBones(assets: PoseAsset[], pose: RigPose, seen: Set<string> = new Set()): { bones: StoredPoseBone[]; broken: boolean } {
   if (!pose.baseRef) return { bones: pose.bones, broken: false }

@@ -12,7 +12,7 @@
 //            landscape reads them, with the heightmap at full precision, through Import world (the
 //            Landscape inspector's From Creator ▾).
 //   character  a rigged model uploaded to the Creator: one `.anim` per clip it keeps (renamed there), on
-//            its skeleton's rig. The model itself is not imported -- the editor imports models with + Add --
+//            its skeleton's rig. The model itself is not imported -- Studio imports models with + Add --
 //            but any model on the same skeleton plays the clips.
 //   motion   an `.anim` asset: the baked clip in the source skeleton's space, on the rig that skeleton
 //            already is in the project (the mannequin's) or a new one, linked to it -- so every character
@@ -20,7 +20,7 @@
 //   pose     a Pose asset holding the one pose, on its skeleton's rig, under fixed ids -- an animator state
 //            holds a pose by id, so a re-sync must land on the same one.
 //
-// Clips are the Creator's except for their EVENTS: the Creator does not author events, the editor places
+// Clips are the Creator's except for their EVENTS: the Creator does not author events, Studio places
 // them on the clip, so a re-sync keeps each clip's events (keepClipEvents) and replaces everything else.
 //
 // Editor ids are derived from the Creator id (creatorLinks.ts), so a re-sync replaces in place: placed
@@ -62,7 +62,7 @@ interface DecalSidecar {
   still?: { color: string; normal: string; orm: string };
 }
 
-/** What the sync needs from the editor: its libraries (current, not a render behind) and its commits. */
+/** What the sync needs from Studio: its libraries (current, not a render behind) and its commits. */
 export interface CreatorSyncHost {
   models(): ModelAsset[]
   materials(): MaterialAsset[]
@@ -129,7 +129,7 @@ export class CreatorSync {
     } catch { this.links = {} }
     this.publishPins()
     this.unsubscribe = creatorChannel().subscribe(msg => this.enqueue(msg.id, msg.revision))
-    // A sync that dies here (no IndexedDB, a corrupt record) must not take the editor with it.
+    // A sync that dies here (no IndexedDB, a corrupt record) must not take Studio with it.
     try {
       const plan = planCreatorSync(await listCreatorAssets(), this.links)
       for (const a of plan.upsert) this.enqueue(a.id, a.revision)
@@ -186,7 +186,7 @@ export class CreatorSync {
       // A Motion Creator reference video stays in the Creator (it has no files to import, so it never gets here).
       case 'video': return
       // A kind from a newer Creator: skipped, rather than built as something it is not.
-      default: Logger.warn(`Cleo Creator asset "${meta.name}" is of a kind this editor does not know (${meta.kind})`, 'Creator'); return
+      default: Logger.warn(`Cleo Creator asset "${meta.name}" is of a kind this Studio does not know (${meta.kind})`, 'Creator'); return
     }
     if (!next) return
     this.links = { ...this.links, [id]: next }
@@ -469,7 +469,7 @@ export class CreatorSync {
 
   /**
    * A Creator Pose asset: `<stem>.pose.json` = `{ name, rigName, sourceSkin, poses: [{ id, name, bones }] }`,
-   * bones already in the editor's pose convention (deltas from rest, by bone name). It becomes a pose asset
+   * bones already in Studio's pose convention (deltas from rest, by bone name). It becomes a pose asset
    * holding that one pose, on the rig its skeleton already is in the project (or a new one).
    *
    * Both ids are fixed (creatorIds.pose / poseEntry): an animator state holds `{ assetId, poseId }`, so a

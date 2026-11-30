@@ -1,15 +1,15 @@
-// The game windows' debug port, for VS Code: Options ▸ Editor ▸ Scripts ▸ Debug scripts with ▸ VS Code.
+// The game windows' debug port, for VS Code: Options ▸ Studio ▸ Scripts ▸ Debug scripts with ▸ VS Code.
 //
 // VS Code's JavaScript debugger (js-debug, "type": "chrome", "request": "attach") talks to Chrome's remote
 // debugging endpoint: GET /json/version names a browser WebSocket; over it, Target.setDiscoverTargets
 // lists the pages, Target.attachToTarget {flatten} opens a session on one, and every page command carries
-// that sessionId. Electron's own --remote-debugging-port would give it that — for EVERY window, the editor
+// that sessionId. Electron's own --remote-debugging-port would give it that — for EVERY window, Studio
 // included, whose preload reaches the user's files, and only from a restart. This serves the same endpoint
-// itself, with the game windows (playWindow.js: sandboxed, no preload) as the only targets, while the
-// editor asks for it.
+// itself, with the game windows (playWindow.js: sandboxed, no preload) as the only targets, while
+// Studio asks for it.
 //
 // A target's protocol session is `webContents.debugger`, which a window has one of. So it is either Cleo's
-// own debugger's (playDebugger.js) or this port's, never both: the editor only turns the port on with
+// own debugger's (playDebugger.js) or this port's, never both: Studio only turns the port on with
 // Cleo's debugger off, and each side refuses a window the other holds.
 //
 // Only 127.0.0.1, a Host header naming it (DNS rebinding), and no WebSocket from a web page (an Origin
@@ -120,7 +120,7 @@ function hostAllowed(host) {
 
 /**
  * The port. `targets()` lists the game windows that may be debugged: `{ id, title, url, contents, owner,
- * heldByCleo }`, `id` being the play session's id. `emit(owner, payload)` reports to an editor window, and
+ * heldByCleo }`, `id` being the play session's id. `emit(owner, payload)` reports to a Studio window, and
  * `broadcast(payload)` to every one that asked for the port.
  */
 function createDebugPort({ targets, emit, broadcast, product = 'Cleo', log = () => {}, trace = null }) {
@@ -164,7 +164,7 @@ function createDebugPort({ targets, emit, broadcast, product = 'Cleo', log = () 
   function attach(client, targetId, implicit) {
     const target = find(targetId);
     if (!target) throw new Error(`No target with given id found: ${targetId}`);
-    if (target.heldByCleo) throw new Error("The game is being debugged in Cleo. Choose VS Code in Options ▸ Editor ▸ Scripts and press Play again.");
+    if (target.heldByCleo) throw new Error("The game is being debugged in Cleo. Choose VS Code in Options ▸ Studio ▸ Scripts and press Play again.");
     const held = attached.get(targetId);
     if (held && held.client !== client) throw new Error('Another debugger is attached to this game window');
     if (held) return held.sessionId;
@@ -239,7 +239,7 @@ function createDebugPort({ targets, emit, broadcast, product = 'Cleo', log = () 
         const child = sessionId && sessionId !== page.sessionId ? sessionId : undefined;
         const result = await page.dbg.sendCommand(method, params || {}, child);
         reply({ result: result || {} });
-        // js-debug's last step once its breakpoints are in: the editor may let the game boot.
+        // js-debug's last step once its breakpoints are in: Studio may let the game boot.
         if (!child && method === 'Runtime.runIfWaitingForDebugger') emit(page.target.owner, { sessionId: page.target.id, type: 'vscode-ready' });
         // Continue (not a step): the player goes back to the game, whose window VS Code is likely covering.
         if (!child && method === 'Debugger.resume') emit(page.target.owner, { sessionId: page.target.id, type: 'vscode-continued' });
@@ -347,7 +347,7 @@ function createDebugPort({ targets, emit, broadcast, product = 'Cleo', log = () 
       }
       known = new Map([...now].map(([id, t]) => [id, { url: t.url, title: t.title }]));
     },
-    /** Let a game stopped in the attached debugger go (a command from the editor must reach it). */
+    /** Let a game stopped in the attached debugger go (a command from Studio must reach it). */
     release(targetId) {
       const rec = attached.get(targetId);
       if (!rec) return Promise.resolve(false);
@@ -359,11 +359,11 @@ function createDebugPort({ targets, emit, broadcast, product = 'Cleo', log = () 
 }
 
 /**
- * IPC for the editor: `debugport:set` turns the port on (or off, or onto another port), `play:vscode-release`
+ * IPC for Studio: `debugport:set` turns the port on (or off, or onto another port), `play:vscode-release`
  * lets a game stopped in VS Code go. `play` is playWindow.js's view of its windows.
  */
 function registerIpc({ ipcMain, play, product }) {
-  /** Editor windows that asked for the port: its status goes to them. */
+  /** Studio windows that asked for the port: its status goes to them. */
   const subscribers = new Set();
   const send = (contents, payload) => { if (contents && !contents.isDestroyed()) contents.send('play:event', payload); };
   const port = createDebugPort({

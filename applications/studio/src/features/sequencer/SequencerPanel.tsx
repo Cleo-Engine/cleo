@@ -139,7 +139,7 @@ export default function SequencerPanel({ active }: { active: boolean }) {
   const rows = useMemo<Row[]>(() => {
     if (!seq) return []
     const out: Row[] = []
-    // Slots a spawn fills while it lives: unbound in the editor, and that is fine.
+    // Slots a spawn fills while it lives: unbound in Studio, and that is fine.
     const spawned = new Set(seq.tracks.flatMap(t => (t.type === 'spawn' ? t.sections.map(s => s.bindAs) : [])))
     for (const slot of seq.slots) {
       const bound = node?.resolveSlot(slot.id)

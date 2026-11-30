@@ -28,7 +28,7 @@ export interface RenderStatsHost {
 }
 
 /**
- * What the renderer reports about itself: the per-frame statistics the editor's performance HUD
+ * What the renderer reports about itself: the per-frame statistics Studio's performance HUD
  * reads, a lower-bound estimate of the GPU memory its targets and textures hold, and the opt-in
  * per-stage GL error check. Split out of Renderer, which keeps `stats` and `debugGLErrors` as
  * forwarding accessors.
@@ -68,7 +68,7 @@ export class RenderStats {
         }
     }
 
-    /** Per-frame render statistics for the editor's performance HUD (last completed frame). */
+    /** Per-frame render statistics for Studio's performance HUD (last completed frame). */
     public get stats() {
         return {
             drawCalls: frameStats.drawCalls,

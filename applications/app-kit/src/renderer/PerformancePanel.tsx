@@ -46,7 +46,7 @@ type PhysicsThread = 'off' | 'auto' | 'on';
 const THREAD_LABEL: Record<PhysicsThread, string> = { off: 'Main thread', auto: 'Auto', on: 'Worker' };
 
 /**
- * The host's per-machine override of the project's physics thread (the editor's), for the Workers switch.
+ * The host's per-machine override of the project's physics thread (Studio's), for the Workers switch.
  * Without one the section only reads.
  */
 export interface PhysicsThreadControl {
@@ -159,7 +159,7 @@ const EMPTY: Sample = {
   pipeline: '—', backend: '—',
 };
 
-/** The host's "keep this page up in Play" lock (the editor's), shown at the top of the page. */
+/** The host's "keep this page up in Play" lock (Studio's), shown at the top of the page. */
 export interface PlayPinControl {
   pinned: boolean;
   onChange(pinned: boolean): void;
@@ -179,7 +179,7 @@ const LockGlyph = ({ open }: { open: boolean }) => (
 const wanted: { timer: boolean | null; detail: boolean | null } = { timer: null, detail: null };
 
 /**
- * `active`: whether the page is on screen. A host whose page can sit behind another tab (the editor's Engine
+ * `active`: whether the page is on screen. A host whose page can sit behind another tab (Studio's Engine
  * options tab) passes it, and nothing is sampled or profiled while it is false. Defaults to shown.
  */
 export default function PerformancePanel({ physicsThread, playPin, active = true }: {

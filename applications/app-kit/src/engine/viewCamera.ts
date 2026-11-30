@@ -80,7 +80,7 @@ export function zoomOrthoExtents(node: CameraNode, wheel: number): void {
 }
 
 /**
- * One frame of navigation on an orthographic camera looking along ANY axis -- the editor's Top, Front,
+ * One frame of navigation on an orthographic camera looking along ANY axis -- Studio's Top, Front,
  * Right... panes. Drag with either button to pan in the view plane, the scene staying under the cursor
  * (one pointer pixel is one pixel of the view, `viewHeightPx` tall); WASD nudges half a view a second;
  * the wheel zooms the extents. Unlike {@link stepViewCamera2D}, which pans in world X/Y, this pans along

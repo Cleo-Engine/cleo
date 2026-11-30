@@ -10,7 +10,7 @@
 //
 // Four things must agree at all times: every package.json (root, applications/*, the desktop shell; kept in
 // lockstep so the Electron installer version tracks releases too), their lockfiles, and src/version.ts
-// -- which is what the engine exports and what the editor's splash renders. `--check` runs in CI.
+// -- which is what the engine exports and what Studio's splash renders. `--check` runs in CI.
 //
 // Edits are surgical regex replacements rather than JSON.parse/stringify round-trips: the lockfiles are
 // tens of thousands of lines and a re-serialize would produce an unreviewable diff. Every replacement

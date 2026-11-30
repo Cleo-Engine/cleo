@@ -56,7 +56,7 @@ export type StructureOp = 'add' | 'remove' | 'reparent' | 'reparent-detach' | 's
  * Anything without an explicit inverse is undone from a subtree snapshot instead.
  *
  * Every event the engine emits also carries `editorOwned` and `scene`, both captured at emit time. Events
- * the editor emits itself on its own bus carry neither.
+ * Studio emits itself on its own bus carry neither.
  */
 export interface SceneChange {
   kind: ChangeKind;
@@ -66,7 +66,7 @@ export interface SceneChange {
   next?: unknown;
   /**
    * `node` is EDITOR-OWNED (see `Node.isEditorOwned`): editor chrome or a preview prop, not authored
-   * content. Anything that tracks user edits — the editor's unsaved flag, its undo history — must ignore
+   * content. Anything that tracks user edits — Studio's unsaved flag, its undo history — must ignore
    * the event.
    *
    * It rides on the payload rather than being left to listeners because ownership is inherited from
@@ -85,7 +85,7 @@ export interface SceneChange {
    * `null` for a node that is not in any scene, such as a subtree still being built. The bus is
    * process-global, so every scene's changes arrive on it. A listener that tracks one document uses this to
    * tell its own scene's changes apart from those of another tab, a throwaway thumbnail scene, or the play
-   * scene, which deliberately reuses the editor's node ids.
+   * scene, which deliberately reuses Studio's node ids.
    */
   scene?: Scene | null;
 }
@@ -115,7 +115,7 @@ export interface NodeDirty {
 
 /** Engine bus event catalog: event name -> payload type. `void` means "emitted with no argument". */
 export interface EngineEventMap {
-  /** Any node/scene mutation. Structural kinds re-filter the scene; all kinds mark the editor dirty. */
+  /** Any node/scene mutation. Structural kinds re-filter the scene; all kinds mark Studio dirty. */
   SCENE_CHANGED: SceneChange;
   /** A new console line was appended. */
   LOG: LogEntry;
@@ -131,7 +131,7 @@ export interface EngineEventMap {
   /**
    * An input action changed phase this frame. GATED on `authoring.enabled`, exactly as the
    * property-level SCENE_CHANGED kinds are: without that a published game would pay an emit per action
-   * per frame forever. It exists for the editor's live binding monitor, which is what makes tuning a
+   * per frame forever. It exists for Studio's live binding monitor, which is what makes tuning a
    * deadzone something other than guesswork.
    */
   INPUT_ACTION: { map: string; action: string; state: ActionState };
@@ -146,8 +146,8 @@ export interface EngineEventMap {
    * an asset identity — an asset that no scene has placed still has to be able to announce itself.
    *
    * Deliberately NOT gated on `authoring.enabled`, unlike the property-level SCENE_CHANGED kinds: the gate
-   * exists for per-frame setter noise, and an asset edit is neither per-frame nor possible outside the
-   * editor. A published game never populates the graph, so it pays nothing either way.
+   * exists for per-frame setter noise, and an asset edit is neither per-frame nor possible outside
+   * Studio. A published game never populates the graph, so it pays nothing either way.
    */
   ASSET_CHANGED: { origin: AssetRef; affected: AssetRef[] };
   /**
@@ -180,7 +180,7 @@ export const authoring = {
      * Above 0 while the scene TICKS: per-frame updates, scripts' onUpdate, the physics write-back. What a
      * tick writes is derived (a windmill's script turning its sails, a body settling), never an author's
      * edit, so property-level SCENE_CHANGED is held back without touching `enabled` — controllers, particle
-     * preview and input still read that to know they are in the editor. A depth, not a flag, so nested
+     * preview and input still read that to know they are in Studio. A depth, not a flag, so nested
      * passes compose.
      */
     derived: 0,

@@ -149,7 +149,7 @@ export class Sprite2DPasses {
     public render2DPass(scene: Scene, target: RenderTarget = this._targets.scene.renderTarget): void {
         this._passTarget = target;
         this._beginList(target);
-        // Scene content only. The editor's light/sound/probe icons are billboards in `scene.sprites`
+        // Scene content only. Studio's light/sound/probe icons are billboards in `scene.sprites`
         // too, and they belong to the overlay layer — see `EditorOverlays.renderEditorOverlay`. Not one
         // inside an occlusion volume the camera cannot see.
         for (const node of scene.sprites)
@@ -193,7 +193,7 @@ export class Sprite2DPasses {
     public batching = true;
 
     /**
-     * The editor's icons (lights, sounds, probes...), into the overlay pass `pass` is recording: batched like
+     * Studio's icons (lights, sounds, probes...), into the overlay pass `pass` is recording: batched like
      * the scene's sprites, in the order given, display-referred (the caller has set the pre-exposure to 1).
      */
     public drawOverlaySprites(nodes: readonly SpriteNode[], pass: RenderPassEncoder): void {
@@ -242,7 +242,7 @@ export class Sprite2DPasses {
         const s = this._spriteCount;
         this._growSprites(s + 1);
         const m = this._billboardInto(node, this._spriteMatrix);
-        // SpriteNode.maxScreenSize: no taller than that many CSS pixels (the editor's viewport icons).
+        // SpriteNode.maxScreenSize: no taller than that many CSS pixels (Studio's viewport icons).
         if (node.maxScreenSize > 0)
             capSpriteScreenSize(m, node.maxScreenSize, this._view.camera, this._host.viewCssHeight);
         const state = quadClipRect(m, this._rectViewProj, this._padX, this._padY, this._spriteRects, s * 4);
@@ -607,8 +607,8 @@ export class Sprite2DPasses {
         const pipeline = this._pipelines.memoized(this._memo, material, program, lit ? SpriteLitProgram : SpriteProgram, {
             cullMode: ModelDraw.cullFor(material.config.side),
             depthStencil: DEPTH_TEST,
-            // DEFAULT_BLEND for a scene sprite (its alpha must not touch the bloom mask), OVERLAY_BLEND for an
-            // editor icon drawn into the overlay layer, where alpha IS coverage.
+            // DEFAULT_BLEND for a scene sprite (its alpha must not touch the bloom mask), OVERLAY_BLEND for a
+            // Studio icon drawn into the overlay layer, where alpha IS coverage.
             blend: this._spriteAdditive[s] ? SPRITE_ADDITIVE_BLEND : blend,
             topology: material.config.wireframe ? 'line-list' : 'triangle-list',
             vertex: 'model',

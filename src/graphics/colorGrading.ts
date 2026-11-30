@@ -18,7 +18,7 @@ import { Logger } from '../core/logger';
 //     W (blue)  = the tile index, left to right
 //
 // A strip authored with green running upward comes back vertically inverted and simply looks wrong,
-// with nothing logged. The panel hint in the editor states the convention for that reason.
+// with nothing logged. The panel hint in Studio states the convention for that reason.
 //
 // The split between the pure function and the class is deliberate and is the same one `lightGrid.ts`
 // makes: `stripToSlices` is where a layout mistake would live, and it is the only part testable

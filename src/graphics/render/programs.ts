@@ -192,7 +192,7 @@ export {
 export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgramDescriptor, 'label'>]> {
     return [
         ['basic',                        BasicProgram],
-        // Forward unlit instanced shader for the editor skeleton overlay (many spheres/bones in one draw).
+        // Forward unlit instanced shader for Studio skeleton overlay (many spheres/bones in one draw).
         ['basicInstanced',               BasicInstancedProgram],
         ['blinn_phong',                  BlinnPhongProgram],
         ['basicSkinned',                 BasicSkinnedProgram],
@@ -254,7 +254,7 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['cloudUpsample',                CloudUpsampleProgram],
         // Sky atmosphere (per-direction Nishita scattering, baked into a cubemap via the IBL cube VS).
         ['skyAtmosphere',                SkyAtmosphereProgram],
-        // Probe preview: equirectangular unwrap of a probe's captured cube, for the editor thumbnail.
+        // Probe preview: equirectangular unwrap of a probe's captured cube, for Studio thumbnail.
         ['probePreview',                 ProbePreviewProgram],
         ['skyProject',                   SkyProjectProgram],
         // Sky fog (fullscreen distance fog whose colour is sampled from the atmosphere cubemap).
@@ -353,7 +353,7 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['giResolve',                    GiResolveProgram],
         ['giAmbientCube',                GiAmbientCubeProgram],
         ['giRescale',                    GiRescaleProgram],
-        // The editor's GI probe overlay (render/editorOverlays.ts). APPENDED.
+        // Studio's GI probe overlay (render/editorOverlays.ts). APPENDED.
         ['giProbeOverlay',               GiProbeOverlayProgram],
         // The probe states in the irradiance atlas's alpha (render/gi/giSystem.ts). APPENDED.
         ['giStateStamp',                 GiStateStampProgram],
@@ -379,7 +379,7 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['waterFlowAccelerate',          WaterFlowAccelerateProgram],
         ['waterFlowWaves',               WaterFlowWavesProgram],
         ['waterFlowSurface',             WaterFlowSurfaceProgram],
-        // An animator's reference video behind the scene, in the editor overlay layer (render/editorOverlays.ts). APPENDED.
+        // An animator's reference video behind the scene, in the Studio overlay layer (render/editorOverlays.ts). APPENDED.
         ['referenceBackdrop',            ReferenceBackdropProgram],
         // A custom material's cubemap uniform, wrapped from a 2:1 panorama (render/panoramaCubes.ts). APPENDED.
         ['panoramaCube',                 PanoramaCubeProgram],

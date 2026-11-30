@@ -6,7 +6,7 @@ import { PresetMenu, PropertyTable, PropertyRow, Toggle } from '@cleo/app-kit/ui
 import { WindIcon } from '../../sceneInspector/nodeIcons'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
 
-// The Wind inspector: the wind's declared properties (src/properties/environment.ts), the editor's own Show
+// The Wind inspector: the wind's declared properties (src/properties/environment.ts), Studio's own Show
 // field switch, and a line reading the air the settings make.
 
 export default function WindEditor(props: { node: WindNode }) {

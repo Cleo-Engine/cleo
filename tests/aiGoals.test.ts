@@ -311,7 +311,7 @@ describe('the tolerant reader', () => {
 //
 // Layout is authoring data, and losing it is the kind of bug nobody files: the graph still works, it
 // just re-scatters every goal into a grid whenever the scene is reopened, and the author quietly
-// concludes the editor is not worth arranging.
+// concludes Studio is not worth arranging.
 // ---------------------------------------------------------------------------------------------------
 
 describe('goal layout coordinates', () => {
@@ -323,7 +323,7 @@ describe('goal layout coordinates', () => {
         expect(graph.goals[0].y).toBe(-40);
     });
 
-    it('leaves an unplaced goal without coordinates, so the editor lays it out', () => {
+    it('leaves an unplaced goal without coordinates, so Studio lays it out', () => {
         const graph = withGoals([{ name: 'patrol', goal: 'patrol' }]);
         expect(graph.goals[0].x).toBeUndefined();
         expect(graph.goals[0].y).toBeUndefined();

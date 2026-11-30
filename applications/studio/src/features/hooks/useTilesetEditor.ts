@@ -37,7 +37,7 @@ export function useTilesetEditor(deps: {
     let asset = tilesetId ? tilesetsRef.current.find(t => t.id === tilesetId) : undefined;
 
     if (!tilesetId) {
-      // A brand-new tileset starts with no atlas: the image is assigned from the editor's own slot, which
+      // A brand-new tileset starts with no atlas: the image is assigned from Studio's own slot, which
       // is where its pixel dimensions come from.
       asset = buildTilesetAsset('Tileset', '', 0, 0);
       addTileset(asset);
@@ -45,7 +45,7 @@ export function useTilesetEditor(deps: {
       // against state that does not yet contain the asset it was just given.
       tilesetsRef.current = [...tilesetsRef.current, asset];
     }
-    if (!asset) { Logger.error('Tileset not found', 'Editor'); return; }
+    if (!asset) { Logger.error('Tileset not found', 'Studio'); return; }
 
     if (!adoptTabId && tilesetId) {
       const existing = tabsRef.current.find(t => t.kind === 'tileset' && t.tilesetId === tilesetId);
@@ -91,7 +91,7 @@ export function useTilesetEditor(deps: {
       clearTabDirty(open.id);
       if (open.title !== asset.name) setTabs(prev => prev.map(t => t.id === open.id ? { ...t, title: asset.name } : t));
     }
-    Logger.info(`Tileset "${asset.name}" saved`, 'Editor');
+    Logger.info(`Tileset "${asset.name}" saved`, 'Studio');
   };
 
   return { enterTilesetEditor, createTilesetFromImage, saveTileset };

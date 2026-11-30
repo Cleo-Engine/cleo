@@ -98,8 +98,8 @@ export class AudioManager {
      *
      * That gap is why `onRegistered` exists, and callers must use it. `TextureManager.addTextureFromFile`
      * can register its `Texture` object up front and fill it in later; a `Sound` cannot, because its Howl
-     * is built around a blob URL over the bytes. So anything that reacts to the registry changing — the
-     * editor's asset reconciler, which mints both record halves — has to be told when the read lands,
+     * is built around a blob URL over the bytes. So anything that reacts to the registry changing —
+     * Studio's asset reconciler, which mints both record halves — has to be told when the read lands,
      * not when this returns. Firing that notification early is a silent failure: the reconciler runs
      * against a registry that does not hold the sample yet, mints nothing, and never runs again.
      */
@@ -232,7 +232,7 @@ export class AudioManager {
         for (const sound of this._sounds.values()) sound.stop();
     }
 
-    /** Silence everything without stopping it — the tab lost focus, or the editor paused. */
+    /** Silence everything without stopping it — the tab lost focus, or Studio paused. */
     public suspend(): void { Howler.mute(true); }
     public resume(): void { Howler.mute(false); }
 

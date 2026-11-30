@@ -92,7 +92,7 @@ function Transport({ title, disabled, active, accent, activeClass, onClick, pair
   );
 }
 
-/** The editor's logo (public/brand, tools/brandIcons.mjs), on the menu bar's projects button. */
+/** Studio's logo (public/brand, tools/brandIcons.mjs), on the menu bar's projects button. */
 const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
 
 export default function MenuBar() {
@@ -140,7 +140,7 @@ export default function MenuBar() {
   // A parsed bundle awaiting the user's Replace/Merge choice (ImportBundleModal).
   const [pendingBundle, setPendingBundle] = useState<BundleData | null>(null);
   // Current renderer look (post/SSAO/motion-blur/clear color) — embedded in exports/publishes so the
-  // standalone game reproduces what the editor is showing instead of falling back to renderer defaults.
+  // standalone game reproduces what Studio is showing instead of falling back to renderer defaults.
   const renderSettings = () => instance?.renderer.getRenderSettings();
   // Import/export/publish are project-level and stay tied to the scene: they act on the whole project, so a
   // library tab (template, (terrain-)material, mesh, script) has nothing for them to operate on.
@@ -201,7 +201,7 @@ export default function MenuBar() {
       task.setStep(0, { status: 'done', detail: 'Downloaded the project bundle' });
     } catch (e: any) {
       task.setStep(0, { status: 'failed', error: String(e?.message ?? e) });
-      Logger.error(`Project export failed: ${e?.message ?? e}`, 'Editor');
+      Logger.error(`Project export failed: ${e?.message ?? e}`, 'Studio');
     } finally { task.finish(); }
   };
 
@@ -221,7 +221,7 @@ export default function MenuBar() {
       load.step('unpack').done();
       setPendingBundle(bundle);
     } catch (err) {
-      Logger.error('Failed to read project bundle: ' + err, 'Editor');
+      Logger.error('Failed to read project bundle: ' + err, 'Studio');
     } finally {
       load.finish();
     }
@@ -239,7 +239,7 @@ export default function MenuBar() {
       leaving = await apply();
       if (leaving) setPendingBundle(null);
     } catch (err) {
-      Logger.error(`Import failed: ${err}`, 'Editor');
+      Logger.error(`Import failed: ${err}`, 'Studio');
     } finally {
       if (!leaving) load.finish();
     }
@@ -277,8 +277,8 @@ export default function MenuBar() {
       if (!projectSettings.identity.appId)
         setProjectSettings(prev => (prev.identity.appId ? prev : { ...prev, identity: { ...prev.identity, appId } }));
       const game = { name: gameName || 'Cleo Game', version: projectSettings.identity.version, appId };
-      // The graphics API the game runs on (Options ▸ Project ▸ Published game): "same as the editor" is the one this
-      // editor was set to run on (Options ▸ Engine ▸ Renderer), as it is now.
+      // The graphics API the game runs on (Options ▸ Project ▸ Published game): "same as Studio" is the one this
+      // Studio was set to run on (Options ▸ Engine ▸ Renderer), as it is now.
       const chosen = publishGraphicsOf(projectSettings.publish);
       const graphicsBackend = chosen === 'editor' ? readBackendPreference() : chosen;
 
@@ -378,7 +378,7 @@ export default function MenuBar() {
   const debugFrame = debugSession.paused?.frames[debugSession.selectedFrame];
   // Or stopped in VS Code's (Debug scripts with ▸ VS Code): Play lets it go, as VS Code's Continue does.
   const vscodeStopped = windowActive && !!windowSession.sessionId && vscodeDebug.stopped.includes(windowSession.sessionId);
-  // Until the project (or a scene, an import) has opened, the editor's scene is not the project's yet: a new
+  // Until the project (or a scene, an import) has opened, Studio's scene is not the project's yet: a new
   // game would play the empty boot scene. Only STARTING one waits (playGate.ts); a running game is never held.
   const load = useLoad();
   const openingReason = playBlockedReason({ sceneReady: isSceneReady, openSceneId, load });
@@ -392,7 +392,7 @@ export default function MenuBar() {
       else windowPlay().start(buildWindowPlayData, windowSize());
       return;
     }
-    // A session in the editor (a paused one resumes through here) keeps the editor's Play, whatever the target.
+    // A session in Studio (a paused one resumes through here) keeps Studio's Play, whatever the target.
     if (playTarget === 'window' && playState === 'stopped') windowPlay().start(buildWindowPlayData, windowSize());
     else startPlay();
   };
@@ -474,7 +474,7 @@ export default function MenuBar() {
             disabled: !stopped, onSelect: () => void openFolderDialog() },
           { kind: 'item' as const, label: 'Show Project Folder', icon: <ExportIcon />, title: 'Show this project\'s folder in the file manager',
             onSelect: () => void showProjectFolder() },
-          { kind: 'item' as const, label: 'Open in Code Editor', icon: <ExportIcon />, title: 'Open this project\'s folder in VS Code (or the editor chosen in Options ▸ Editor ▸ Scripts)',
+          { kind: 'item' as const, label: 'Open in Code Editor', icon: <ExportIcon />, title: 'Open this project\'s folder in VS Code (or the editor chosen in Options ▸ Studio ▸ Scripts)',
             onSelect: () => void openProjectInCodeEditor() },
           { kind: 'separator' as const },
         ] : []),
@@ -509,7 +509,7 @@ export default function MenuBar() {
           onSelect: startWhatsThis },
         { kind: 'separator' },
         { kind: 'item', label: 'Keyboard Shortcuts…', icon: <KeyboardIcon />, onSelect: () => setHelpDialog('shortcuts') },
-        // The desktop editor updates itself (app-kit/desktop/desktopUpdater.js); a check otherwise runs a little
+        // Desktop Studio updates itself (app-kit/desktop/desktopUpdater.js); a check otherwise runs a little
         // after launch and every few hours. Disabled in a build that does not update (unpackaged, a Linux non-AppImage).
         ...(getUpdaterBridge() ? [{ kind: 'item' as const, label: 'Check for Updates…', icon: <span className='inline-block w-3.5 h-3.5'><UpdateIcon /></span>,
           title: updater.status === 'disabled' ? 'This build does not update itself (a development build, or not an installed copy)' : 'Look for a newer Cleo Engine on GitHub now',
@@ -541,7 +541,7 @@ export default function MenuBar() {
         <AddonSlot name="topbarChips" />
         {/* The bundle is dropped only once the import commits. New project and Merge ask about
             unsaved work first (see bundleImport), and a declined confirm leaves this modal up so the
-            choice can be made again rather than dumping the user back into the editor. A successful
+            choice can be made again rather than dumping the user back into Studio. A successful
             import reloads the page, so nothing here has to clean up after it. */}
         {pendingBundle && (
           <ImportBundleModal
@@ -576,7 +576,7 @@ export default function MenuBar() {
         )}
         {helpDialog === 'about' && (
           <AboutDialog appName='Cleo Engine' version={VERSION_LABEL} logo={LOGO}
-                       lines={['The Cleo editor, with Cleo Creator.']} changelog={APP_CHANGELOG}
+                       lines={['The Cleo Studio, with Cleo Creator.']} changelog={APP_CHANGELOG}
                        footer={<UpdateStatusLine appName='Cleo Engine' />} onClose={() => setHelpDialog(null)} />
         )}
       </div>
@@ -608,7 +608,7 @@ export default function MenuBar() {
             {/* Where Play runs. Fixed while a game runs, either way. */}
             <Transport
               paired className={cn('w-[14px] justify-end [&>svg]:-ml-[2px]', !playDisabled && 'disabled:text-dim')}
-              title='Where Play runs: in the editor, or in a window of its own'
+              title='Where Play runs: in Studio, or in a window of its own'
               disabled={targetDisabled}
               active={showTargets} activeClass='bg-control-hover text-fg'
               accent='hover:text-fg' onClick={() => setShowTargets(v => !v)}
@@ -617,9 +617,9 @@ export default function MenuBar() {
             </Transport>
           </div>
           {/* Play without control: physics, AI and scripts run on a throwaway copy, watched through the
-              editor camera. Stop puts the scene back exactly as it was. */}
+              Studio camera. Stop puts the scene back exactly as it was. */}
           <Transport
-            title={startBlocked ? openingReason! : 'Simulate — run physics, AI and scripts, viewed from the editor camera'}
+            title={startBlocked ? openingReason! : 'Simulate — run physics, AI and scripts, viewed from the Studio camera'}
             disabled={startBlocked || windowActive || playState === 'simulating' || sessionKind === 'play'}
             active={playState === 'simulating'} activeClass='bg-primary hover:bg-primary text-fg'
             accent='hover:text-primary' onClick={() => onSimulate()}
@@ -643,11 +643,11 @@ export default function MenuBar() {
           >
             <StopGlyph />
           </Transport>
-          {/* Play in window only: rebuild from what the editor holds now, and reload the window. The game
+          {/* Play in window only: rebuild from what Studio holds now, and reload the window. The game
               that is running keeps going until the new one is ready. */}
           {windowActive && (
             <Transport
-              title={openingReason ?? 'Restart — rebuild the game from the editor and reload its window'}
+              title={openingReason ?? 'Restart — rebuild the game from Studio and reload its window'}
               disabled={windowBusy || !!openingReason}
               active={false} activeClass=''
               accent='hover:text-success' onClick={() => onRestart()}
@@ -682,7 +682,7 @@ export default function MenuBar() {
           <div className='absolute left-0 top-[29px] z-50 w-[260px] bg-surface-raised border border-control-hover rounded shadow-lg p-1 text-fg text-ui'>
             <MenuItem className='py-1.5' icon={<PlayEditorIcon />} active={playTarget === 'editor'}
               onClick={() => { writePlayTarget('editor'); setShowTargets(false); }}
-              hint='In the viewport. The editor locks until you press Stop.'>
+              hint='In the viewport. Studio locks until you press Stop.'>
               <span className='font-semibold'>Play in editor</span>
             </MenuItem>
             <MenuItem className='py-1.5' icon={<PlayWindowIcon />} active={playTarget === 'window'}

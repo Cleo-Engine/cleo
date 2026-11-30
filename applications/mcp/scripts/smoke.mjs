@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// End-to-end smoke test: starts the MCP server the way Claude Code does (stdio), waits for a Cleo editor to
+// End-to-end smoke test: starts the MCP server the way Claude Code does (stdio), waits for a Cleo Studio to
 // connect, then drives the authoring loop through the real tools -- an all-or-nothing edit that fails, a
 // build seen from four sides, a stray field refused, a cel material, a script written and patched, a Play
 // run driven by WASD and checked by its numbers, a cancelled run, a template made and placed -- undoes it
 // all, and saves what it saw.
 //
-//   1. start an editor:  npm run studio:dev   (open a project you do not mind changing, with the MCP server addon on)
+//   1. start Studio:  npm run studio:dev   (open a project you do not mind changing, with the MCP server addon on)
 //   2. node applications/mcp/scripts/smoke.mjs [--out <dir>] [--keep] [--workspace]
 //
 // Everything it adds to the scene and the libraries is undone at the end unless --keep is given.
@@ -60,7 +60,7 @@ function check(ok, what) {
 }
 const none = (/** @type {string} */ text) => /^0 matches/m.test(text);
 
-// Wait for an editor (its discovery poll runs every few seconds) that has finished loading its project.
+// Wait for a Studio (its discovery poll runs every few seconds) that has finished loading its project.
 const deadline = Date.now() + 180_000;
 for (;;) {
     const res = await client.callTool({ name: 'editor_status', arguments: {} });
@@ -133,7 +133,7 @@ const endY = Number(/Smoke Cube: moved [\d.]+ m \[[^\]]*\] -> \[[^,]*,([-\d.]+)/
 check(!/airborne throughout/.test(run.text) && endY > 0.4, `the cube stayed on the floor its collider was fitted to (y ${endY})`);
 check(/Stopped; back to editing/.test(run.text), 'the run stopped itself');
 
-// A long run cancelled from the client stops the game in the editor.
+// A long run cancelled from the client stops the game in Studio.
 const ac = new AbortController();
 setTimeout(() => ac.abort(), 1500);
 await call('play_control', { action: 'simulate', runSeconds: 30 }, { expectError: true, signal: ac.signal });

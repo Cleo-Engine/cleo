@@ -15,8 +15,8 @@
  * The two sides agree to float rounding: an integer hash (PCG), exact gradients, no sin-hash. Every
  * literal the WGSL shares is in WIND_FIELD_CONSTANTS, which a test finds in the chunk.
  *
- * One clock: the renderer advances `windFieldClock` with the foliage's own wind time, so a script, the
- * editor's field overlay and the particles all read the gust the plants are showing (a frame behind the
+ * One clock: the renderer advances `windFieldClock` with the foliage's own wind time, so a script,
+ * Studio's field overlay and the particles all read the gust the plants are showing (a frame behind the
  * GPU at most).
  */
 import type { WindNode } from "../scene/nodes/windNode";

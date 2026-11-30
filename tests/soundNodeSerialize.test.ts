@@ -151,7 +151,7 @@ describe('SoundNode serialization', () => {
         expect(parsed.pitchVariation).toBe(12);
     });
 
-    it('gives the editor a selectable box around its origin', () => {
+    it('gives Studio a selectable box around its origin', () => {
         const node = new SoundNode('emitter');
         node.setPosition([5, 0, 0]);
         node.updateTransforms();

@@ -1,5 +1,5 @@
 // The engine's own sprites for falling rain and snow: sprite sheets generated from code, so a weather
-// volume looks right with no texture asset at all, in the editor and in a published game alike.
+// volume looks right with no texture asset at all, in Studio and in a published game alike.
 //
 // Pure (bytes only, no GPU): src/graphics/particles/builtinSprites.ts uploads them. RGB is white
 // everywhere and the shape lives in the alpha, so the particle's colour tints them and their mipmaps

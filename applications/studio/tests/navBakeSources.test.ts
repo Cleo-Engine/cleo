@@ -166,7 +166,7 @@ describe('gatherNavSoup', () => {
 // Baking through a bounds volume
 //
 // The volume is what turns "navigate the level" into "navigate this room", so what matters is that the
-// clip happens on the way OUT of the gatherer -- the bake, the editor's cyan preview and the "fit to
+// clip happens on the way OUT of the gatherer -- the bake, Studio's cyan preview and the "fit to
 // scene" button all read the same soup, and only one of them may be restricted.
 // ---------------------------------------------------------------------------------------------------
 

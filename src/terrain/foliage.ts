@@ -1264,7 +1264,7 @@ export class FoliageLayer {
     }
 
     public static deserialize(json: any): FoliageLayer {
-        // Migrate the density unit into a COPY: `json.params` is re-read by the editor's resync paths,
+        // Migrate the density unit into a COPY: `json.params` is re-read by Studio's resync paths,
         // so mutating it in place would divide a second time on the next load.
         const params = { ...(json.params || {}) };
         if (json.densityUnit !== FOLIAGE_DENSITY_UNIT && params.density !== undefined)

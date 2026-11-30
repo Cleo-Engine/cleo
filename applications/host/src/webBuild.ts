@@ -1,4 +1,4 @@
-// A project folder published as a web game, in memory, the way the editor's Publish ▸ Web does it
+// A project folder published as a web game, in memory, the way Studio's Publish ▸ Web does it
 // (features/publish/publishClient.ts): the player's page and modules (applications/studio/public/player, built by
 // `npm run build:player`), the game's shaders, game.bin and game.scripts.js. The host runs the very same game.bin,
 // so the game a browser opens and the one the host runs have one content hash.

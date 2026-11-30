@@ -1,8 +1,8 @@
 // The copies of a script's source a bundle carries besides the script asset itself, and how a folder settles them.
 //
 // A script asset's source is its .ts file. Bundles written by the example generators also put the source on every
-// scene and template node that runs it (`script`), templates made in the editor keep a `scripts` map, and a
-// variant's diff keeps the sources it patches. The editor never saves a scene node's copy (extractNodeState: the
+// scene and template node that runs it (`script`), templates made in Studio keep a `scripts` map, and a
+// variant's diff keeps the sources it patches. Studio never saves a scene node's copy (extractNodeState: the
 // library is what Play runs), so a folder leaves those out and a reader puts them back from the library; the
 // others are stored as they are (a scene records each template's hash), refreshed to the library's source.
 //

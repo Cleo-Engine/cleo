@@ -69,7 +69,7 @@ describe('a pipeline a draw finds missing', () => {
         // The same object for every draw that wants it, `get` included: one pipeline per state.
         expect(cache.get('pbr', reflection, state)).toBe(pipeline);
         expect([f.sync, cache.pendingBuilds, shaderOptimizerStats.pipelinesDeferred - before]).toEqual([0, 0, 1]);
-        // Recorded like any other, for a publish (and the editor's next session) to warm.
+        // Recorded like any other, for a publish (and Studio's next session) to warm.
         expect(cache.recipes().map(r => r.program)).toEqual(['pbr']);
     });
 
@@ -128,7 +128,7 @@ describe('a pipeline a draw finds missing', () => {
     });
 });
 
-// Renderer.prepareShaders builds what a scene can draw before the editor shows it: pipelines no frame asks for
+// Renderer.prepareShaders builds what a scene can draw before Studio shows it: pipelines no frame asks for
 // yet (a game camera's screen materials), and a warm-up it has to wait for to the end.
 describe('a pipeline built ahead of its draw', () => {
     it('is built off the main thread whatever the frame deferral says, and found by the draw that wants it', async () => {

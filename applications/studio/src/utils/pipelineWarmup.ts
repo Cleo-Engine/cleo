@@ -1,4 +1,4 @@
-// The project's WebGPU pipelines, built ahead of use from what the editor built for it in its last sessions.
+// The project's WebGPU pipelines, built ahead of use from what Studio built for it in its last sessions.
 //
 // On WebGPU a pipeline's shader compiles when the pipeline is made, and on Windows the big PBR, water and GI
 // programs take seconds each (Chromium's D3D12 backend compiles them with FXC, and caches none of it across

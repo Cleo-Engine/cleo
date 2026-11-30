@@ -47,7 +47,7 @@ export class LayeredDepthFramebuffer {
     }
 
     /**
-     * Switch hardware depth comparison off/on. The editor's cascade debug blit needs it off to read
+     * Switch hardware depth comparison off/on. Studio's cascade debug blit needs it off to read
      * raw depth through a plain sampler2DArray.
      */
     public setCompareEnabled(enabled: boolean): void { this._texture.setDepthCompare(enabled); }

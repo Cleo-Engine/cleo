@@ -1149,7 +1149,7 @@ function PreviewSection() {
           </div>
         ))}
         {sm.parameters.length === 0 && <p className='text-ui-sm text-muted'>No parameters.</p>}
-        {/* Built-in parameters read MEASURED motion, and the editor has no physics — so in here they are all
+        {/* Built-in parameters read MEASURED motion, and Studio has no physics — so in here they are all
             0 and this can only show a hand-driven blend. The same readout is on the viewport's Animation
             blend debug toggle, which does run in Play, where those inputs are real. */}
         {simulate && hasMachine && (
@@ -1163,7 +1163,7 @@ function PreviewSection() {
 }
 
 /**
- * A LINKED parameter in the preview. Nothing moves in the editor, so a parameter linked to the character's
+ * A LINKED parameter in the preview. Nothing moves in Studio, so a parameter linked to the character's
  * speed reads 0 forever and every state or layer gated on it is unreachable. This pins it to a hand-set
  * value (the animator's preview override) until cleared, when it follows its link again.
  */

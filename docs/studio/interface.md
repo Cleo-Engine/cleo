@@ -1,8 +1,8 @@
-# The editor interface
+# The Studio interface
 
 The shell: a menu bar, a strip of document tabs, and a dockable workspace of panels.
 
-![The editor with the Valley example open: scene tree, viewport, inspector and asset explorer](../media/editor-overview.jpg)
+![Studio with the Valley example open: scene tree, viewport, inspector and asset explorer](../media/editor-overview.jpg)
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -42,7 +42,7 @@ through the menus and their items, Enter chooses, Esc closes.
 **Frame Selected** brings the selected node to the middle of the view being edited (in a
 [split viewport](scene-authoring.md#split-viewport), the pane being edited). The camera keeps the way it
 looks and moves along it until the node fills the view; an orthographic view slides across and zooms
-instead. It moves the editor camera only, so it does nothing during Play.
+instead. It moves the Studio camera only, so it does nothing during Play.
 
 After the menus come, when there is something to say:
 
@@ -58,13 +58,13 @@ After the menus come, when there is something to say:
 |---|---|
 | **Play** | Runs the game, where the Play target says. While a game runs in its window, Play brings that window forward (or resumes it when paused). |
 | **Play target** | The ▾ beside Play: **Play in editor** (in the viewport) or **Play in window** (a window of its own). Remembered on this machine. See [Play in window](#play-in-window). |
-| **Simulate** | Runs physics, AI and scripts on a copy of the scene, watched through the editor camera. Always in the editor. |
-| **Pause** | Freezes the game, in the editor or in its window. |
+| **Simulate** | Runs physics, AI and scripts on a copy of the scene, watched through the Studio camera. Always in Studio. |
+| **Pause** | Freezes the game, in Studio or in its window. |
 | **Stop** | Ends the game. A game window closes. |
-| **Restart** | Only while a game runs in its window: rebuilds it from what the editor holds now and reloads the window. |
+| **Restart** | Only while a game runs in its window: rebuilds it from what Studio holds now and reloads the window. |
 
-Play, Simulate and Restart wait while a project, a scene or an import is still opening: until then the
-editor's scene is not the project's yet. Their tooltips say what they are waiting for. A game that is
+Play, Simulate and Restart wait while a project, a scene or an import is still opening: until then
+Studio's scene is not the project's yet. Their tooltips say what they are waiting for. A game that is
 already running is never held.
 
 **Right** — the [mode selector](modes.md), then **Claude** (the Claude mark), which opens the [Claude panel](ai-agent-link.md). It is there while the Claude Code addon is on. Last, in the desktop app, the **Update** button, when there is a newer version (see [Updates](#updates)).
@@ -93,20 +93,20 @@ while it runs, it looks for a newer version; when there is one it downloads it i
 
 **Help ▸ Check for Updates…** looks right away, and says so when you are up to date. **Help ▸ About Cleo
 Engine…** shows what changed in the version you are running. A development build does not update itself, and
-neither does a Linux build that is not the AppImage. The web editor needs none of this: it is always the
+neither does a Linux build that is not the AppImage. Web Studio needs none of this: it is always the
 latest.
 
 ## Help and the docs
 
-These pages are built into the editor: the hover cards, the docs window and What's This? all read them,
-so what you read here is what the editor says.
+These pages are built into Studio: the hover cards, the docs window and What's This? all read them,
+so what you read here is what Studio says.
 
 Pointing at a title, a tab or a field for a moment shows its **hover card**: the name, the first sentence
 of its description here, and where it sits in the docs. **F1** while a card shows opens the whole entry.
 
 ### Documentation
 
-**Help ▸ Documentation** (F1) opens these docs in a window that floats over the editor without blocking
+**Help ▸ Documentation** (F1) opens these docs in a window that floats over Studio without blocking
 it, so a page can stay open beside the panel it describes.
 
 | Part | Does |
@@ -142,7 +142,7 @@ plus one tab per opened asset.
 - A `●` marks unsaved changes.
 - Each tab carries its asset kind's icon.
 
-Opening an asset both opens a tab and switches the editor into that asset's mode. Closing it
+Opening an asset both opens a tab and switches Studio into that asset's mode. Closing it
 returns you to whatever the scene tab was doing.
 
 ## Keyboard shortcuts
@@ -160,7 +160,7 @@ returns you to whatever the scene tab was doing.
 | **Ctrl/Cmd + C** / **X** / **V** | Copy, cut, paste nodes (see [Context menu](scene-authoring.md#context-menu)) |
 | **Ctrl/Cmd + G** | Group the selected nodes under a new node |
 | **F1** | Open the docs for what the pointer is over (see [Documentation](#documentation)) |
-| **Shift + F1** | What's This?: click any part of the editor to open its docs |
+| **Shift + F1** | What's This?: click any part of Studio to open its docs |
 | **F8** / **F10** / **F11** / **Shift + F11** | Continue or pause, step over, step into, step out, while a game is being debugged (see [Debugging scripts](debugging.md)) |
 
 Save is captured before anything else sees it, so it works while you are typing in the code editor.
@@ -217,7 +217,7 @@ disturb your layout.
 | **Logger** | The console. |
 | **Assets** | The asset explorer. |
 | **Debugger** | Stop, step and continue a game playing in a window; its call stack, variables and every breakpoint. Shown while a game plays in a window or a script is open in a tab. Desktop app. See [Debugging scripts](debugging.md). |
-| **Saves** | The saves the game wrote while it played in the editor, newest first: inspect one, play from it, export, import or delete. See [Saves](saves.md). |
+| **Saves** | The saves the game wrote while it played in Studio, newest first: inspect one, play from it, export, import or delete. See [Saves](saves.md). |
 | **Poly Haven** | Poly Haven's free models, materials and HDRI skies, to drag onto the viewport or the Assets explorer. Shown while the project has the Poly Haven addon on. See [Poly Haven](poly-haven.md). |
 | **Sequencer** | The timeline of the sequence asset the tab edits: tracks, sections and keys, a scrubbable preview over the open scene. Sequencer mode only. See [Sequencer](sequencer.md). |
 | **Clips** | The animator's clips (animator mode). |
@@ -237,7 +237,7 @@ disturb your layout.
 | **Reactions** | The skeleton's reaction sets — how its characters take hits, stagger, fall, protect themselves and get up — and a test bench to try them on (rig tab, beside Skeleton). See [Reactions](reactions.md). |
 | **Bone Masks** | The skeleton's bone masks, which animator layers and action slots pick from (rig tab, beside Skeleton). See [Bone masks](animation.md#bone-masks). |
 | **Engine** | Renderer, Performance and Runtime pages (options mode). |
-| **Editor** | Scripts and Viewport preferences (options mode). |
+| **Studio** | Scripts and Viewport preferences (options mode). |
 | **Project** | General and Input pages (options mode). |
 
 Which panels appear in which mode is in [Editor modes](modes.md).
@@ -320,24 +320,24 @@ Changes made while playing are **not kept**.
 ### Play in window
 
 With the Play target set to **Play in window**, Play opens the game in a window of its own, which runs
-in its **own process**, apart from the editor's. A script that stops at a breakpoint, a long hang, or a
-crash stays in that window, and the editor keeps working.
+in its **own process**, apart from Studio's. A script that stops at a breakpoint, a long hang, or a
+crash stays in that window, and Studio keeps working.
 
-- The window opens at once and shows its loading screen while the editor builds the game. The build is
+- The window opens at once and shows its loading screen while Studio builds the game. The build is
   the one [Publish](publishing.md) makes: every scene, the open one first, with the textures, sounds,
   clips and templates they use. Scripts are not packed into a separate file; the window compiles them
   from source, as Play in editor does.
-- **The editor stays editable.** Nothing locks, the Console stays up, and the game's log lines arrive in
+- **Studio stays editable.** Nothing locks, the Console stays up, and the game's log lines arrive in
   it under `Game/…` scopes. Edits do not reach the running game. Press **Restart** to rebuild from what
-  the editor holds now. The old game keeps running until the new one is ready, then the window reloads.
-- **Stop**, or closing the window, ends the game. Closing or reloading the editor closes its game window.
-- In-editor Play, Simulate and Render Movie wait until the window's game has ended.
-- In the desktop app the window is created by the app itself and has no access to the editor's files.
-  In a browser it is a pop-up: allow pop-ups for the editor's site, and click inside the window once
+  Studio holds now. The old game keeps running until the new one is ready, then the window reloads.
+- **Stop**, or closing the window, ends the game. Closing or reloading Studio closes its game window.
+- In-Studio Play, Simulate and Render Movie wait until the window's game has ended.
+- In the desktop app the window is created by the app itself and has no access to Studio's files.
+  In a browser it is a pop-up: allow pop-ups for Studio's site, and click inside the window once
   before its sound can start.
-- The window has none of the editor's live panels: no scene tree or Inspector on the running game, and no
+- The window has none of Studio's live panels: no scene tree or Inspector on the running game, and no
   Performance panel.
-- In the desktop app its scripts can be debugged from the editor: breakpoints, stepping and variables.
+- In the desktop app its scripts can be debugged from Studio: breakpoints, stepping and variables.
   See [Debugging scripts](debugging.md).
 
 ## See also

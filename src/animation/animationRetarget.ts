@@ -5,7 +5,7 @@ import { skeletonTopology } from './skeletonTopology';
 import { sampleQuat, sampleVec3, unionKeyTimes } from './samplerSample';
 import { quatAngleDeg } from '../core/math';
 
-// Retargeting an imported animation clip onto a model's skeleton, in three stages so the editor can put
+// Retargeting an imported animation clip onto a model's skeleton, in three stages so Studio can put
 // a mapping review between them: buildBoneMapping, mappingReport, retargetAnimation.
 // remapAnimationToSkin runs all three for callers that do not review.
 //
@@ -529,7 +529,7 @@ const NO_SHARE = /twist|roll|helper|corrective|pole|(^|[_:.\s])ik([_:.\s]|$)|nub
 
 /**
  * How a mapping drives the target: its segments, shares and per-source contributions. The retarget runs on
- * this; the editor colours bones from it. A raw (same-skeleton or index) mapping is one bone per segment.
+ * this; Studio colours bones from it. A raw (same-skeleton or index) mapping is one bone per segment.
  */
 export function retargetSegments(mapping: BoneMapping, sourceSkin: Skin, targetSkin: Skin): RetargetPlan {
     const segments = new Map<number, number[]>();

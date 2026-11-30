@@ -151,10 +151,10 @@ drives the action here.
 That two-level indirection is the point: the same two scripts run on every device, and a player can
 rebind any of it without touching either.
 
-## The editor's own camera controls
+## Studio's own camera controls
 
-The editor's viewport navigation uses its own map, which is deliberately not user-editable — and
-not shown here — so a project that rebinds everything cannot make the editor unusable.
+Studio's viewport navigation uses its own map, which is deliberately not user-editable — and
+not shown here — so a project that rebinds everything cannot make Studio unusable.
 
 ## Robustness
 

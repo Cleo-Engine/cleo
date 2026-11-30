@@ -73,7 +73,7 @@ and inside it the parts merged apart for their [collision layers](#collision-lay
 feet's detail, the stairs' ramps and the pillars).
 Each is placed once.
 
-It is edited in the desktop editor, as the project folder `examples/sandbox`
+It is edited in desktop Studio, as the project folder `examples/sandbox`
 ([examples/README.md](../../examples/README.md)). Its clips are Mixamo's: the **Locomotion Pack** unarmed; the
 **Rifle 8-Way Locomotion Pack**, the **Pistol Handgun Locomotion Pack**, the **Shooter Pack** and the **Slim Shooter
 Pack** armed; *Crouch To Stand* and *Shooting* on their own.
@@ -343,7 +343,7 @@ keep what they get right, with the legs rebuilt:
 - **The legs:** two-bone IK sets the thighs and shins to reach those ankles, knees forward.
 
 The rebuilt clips then pass the check, and go through the same steps as the climbs. A better descending clip can
-replace one: import it in the editor and put it in the Stairs blend space in its place.
+replace one: import it in Studio and put it in the Stairs blend space in its place.
 
 How a stair clip is used:
 
@@ -829,7 +829,7 @@ The script shows the one in the hands and hides the others.
 
 The grips are fitted to the motion capture's right fist: the rifle's bore runs along the line the clips hold their
 rifle on (from the right fist to the left, averaged over the walks, the runs and the aim), turned 8.8 degrees as the
-rifle was set in the hand in the editor; the long guns' aims are turned onto it. The AK-47's pistol grip sits further
+rifle was set in the hand in Studio; the long guns' aims are turned onto it. The AK-47's pistol grip sits further
 behind its trigger than Mixamo's rifle's did, so the rifle is moved forward in the hand until its grip is in the fist
 (the index finger lies along the frame), and the aiming idles' right hand is moved back by as much: aimed, the rifle
 is where it was, its butt at the shoulder. Three more sockets on the right hand, **Pistol Support**, **Rifle Support** and **Shotgun
@@ -843,7 +843,7 @@ weapon's own (its rig's weapon bone). They wear the viewmodels' materials, which
 does, whatever its material says). The pistol is 27 cm long, the AK-47 87 cm, the SAPS-12 84 cm.
 
 **The poses.** The aim's directions are POSES, in a Pose asset per weapon set (**Pistol Poses**, and **Rifle
-Poses**, which the shotgun shares, in `/Characters/Mannequin/Animation/Weapons`), editable in the editor (see
+Poses**, which the shotgun shares, in `/Characters/Mannequin/Animation/Weapons`), editable in Studio (see
 [Editing a pose](animation.md#editing-a-pose)):
 
 - **Aim**: the motion capture's own aiming idle (the Shooter pack's for the rifle, the pistol pack's idle for the
@@ -1143,7 +1143,7 @@ So the shipped clips keep the rotation as authored, with only the travel removed
 
 ## Adding clips
 
-Jog is the pack's running set. A better clip goes in through the editor: import it into the project, take its ground
+Jog is the pack's running set. A better clip goes in through Studio: import it into the project, take its ground
 travel out as above, set its foot-lock windows (**Detect**), and put it in its blend space or state in place of the one
 it replaces. An armed clip goes in its weapon set's blend space or variant state, under the set's name (`Rifle ...`,
 `Handgun ...`); a state that has no variant yet gets one by adding a state to its group and a way out of its **Pick**

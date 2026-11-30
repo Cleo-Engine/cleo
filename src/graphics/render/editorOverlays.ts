@@ -42,14 +42,14 @@ import {
 /** What EditorOverlays reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface EditorOverlaysHost {
     readonly thumbnailMode: boolean;
-    /** The node the editor has selected (Renderer.setSelectedNode), for the GI probe overlay. */
+    /** The node Studio has selected (Renderer.setSelectedNode), for the GI probe overlay. */
     readonly selectedNodeId: string | null;
     /** The GI Volumes, which draw their own probes (they hold the atlases the spheres are lit from). */
     readonly gi: GiSubsystem;
 }
 
 /**
- * The editor's chrome, drawn into its own overlay layer after the scene and composited after the
+ * Studio's chrome, drawn into its own overlay layer after the scene and composited after the
  * post chain, so no post pass ever sees it: the infinite grid, helper wireframes, gizmos, the
  * skeleton overlay, and the selection silhouette mask the outline pass reads. Split out of Renderer.
  */
@@ -75,11 +75,11 @@ export class EditorOverlays {
     // means no clear and no composite, and a published build, which has no editor nodes, pays nothing.
     public overlayDrawn: boolean = false;
 
-    // Editor infinite grid overlay (off in published builds; toggled by the editor)
+    // Editor infinite grid overlay (off in published builds; toggled by Studio)
     public gridEnabled: boolean = false;
     public gridPlane: 0 | 1 = 0; // 0 = XZ ground (3D), 1 = XY front (2D)
 
-    // Editor skeleton overlay: drawn instanced + always-on-top in the gizmo pass (set by the editor).
+    // Editor skeleton overlay: drawn instanced + always-on-top in the gizmo pass (set by Studio).
     public skeletonOverlay: SkeletonOverlay | null = null;
 
     /** A reference picture behind the scene (Renderer.setReferenceBackdrop): its texture, placed and faded. */
@@ -174,7 +174,7 @@ export class EditorOverlays {
     }
 
     /**
-     * Put the editor overlay layer onto the resolved image.
+     * Put the Studio overlay layer onto the resolved image.
      *
      * A SECOND pass on the surface target, with `clear: false` — the one genuinely new capability
      * here, and legal on both backends. WebGL2's surface target is a single reusable handle onto
@@ -313,7 +313,7 @@ export class EditorOverlays {
     }
 
     /**
-     * The editor overlay layer: the grid, helper wireframes, helper icons, gizmos and the skeleton
+     * The Studio overlay layer: the grid, helper wireframes, helper icons, gizmos and the skeleton
      * overlay, all drawn into `_targets.overlay` instead of the scene buffer.
      *
      * This is the whole feature. None of it may reach the post chain — chrome that blooms, throws
@@ -383,7 +383,7 @@ export class EditorOverlays {
             if (this._view.preview && this._view.previewCulling && this._passes.beginPass('overlay'))
                 this._drawCullGhosts(scene);
 
-            // Gizmos on top (also draws the editor skeleton overlay when set). Not a preview pane's: its
+            // Gizmos on top (also draws Studio skeleton overlay when set). Not a preview pane's: its
             // handles are sized for the editing view's camera, and only that view edits.
             const gizmos = this._view.preview ? EditorOverlays._NO_GIZMOS : gizmoNodes;
             if ((gizmos.length > 0 || this.skeletonOverlay) && this._passes.beginPass('gizmos'))
@@ -596,7 +596,7 @@ export class EditorOverlays {
     }
 
     /**
-     * The plane the grid lies in for `camera`: the editor's choice (`gridPlane`) for a perspective view; for
+     * The plane the grid lies in for `camera`: Studio's choice (`gridPlane`) for a perspective view; for
      * an orthographic one, the plane across its view axis -- the ground under a Top view, the front plane
      * facing a Front view, the side plane facing a Left or Right one (the split viewport's panes). The 2D
      * view looks along Z and so gets the front plane it always had.
@@ -700,8 +700,8 @@ export class EditorOverlays {
             this._shaderManager.setUniform('u_material.hasTexture', false);
             this._shaderManager.setUniform('u_material.opacity', 1.0);
             // Uniforms are sticky: whatever the last basic draw left in these would apply here too. An
-            // unset `intensity` multiplies the colour by 0 -- the joints drew BLACK whatever colour the
-            // editor asked for.
+            // unset `intensity` multiplies the colour by 0 -- the joints drew BLACK whatever colour
+            // Studio asked for.
             this._shaderManager.setUniform('u_material.intensity', 1.0);
             this._shaderManager.setUniform('u_material.hasMaskMap', false);
             this._shaderManager.setUniform('u_material.alphaCutoff', 0.0);

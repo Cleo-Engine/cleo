@@ -8,14 +8,14 @@ import { createRequire } from 'module';
  * Play in window, pinned at the desktop shell's seams.
  *
  * The game window is a BrowserWindow the main process creates (applications/app-kit/desktop/playWindow.js),
- * opened and closed by the editor through the preload (`cleoDesktop.play`) and the typed view of it
+ * opened and closed by Studio through the preload (`cleoDesktop.play`) and the typed view of it
  * (applications/studio/src/features/playWindow/desktopPlay.ts). Four files have to agree on channel names
  * across two process boundaries and a contextBridge, and nothing throws when they stop agreeing: an invoke
  * to a channel nobody handles rejects into a `.catch`, and Play quietly opens nothing.
  *
- * The two properties the window exists for are pinned too: it gets NO preload (the editor's file-system IPC
+ * The two properties the window exists for are pinned too: it gets NO preload (Studio's file-system IPC
  * must stay out of reach of game scripts) and it is created by the main process, never by `window.open`
- * (which would keep it in the editor's renderer process).
+ * (which would keep it in Studio's renderer process).
  */
 
 const ROOT = join(__dirname, '..');
@@ -45,7 +45,7 @@ describe('the desktop play window', () => {
     expect(PRELOAD).toContain(`ipcRenderer.on('${PUSHED}'`);
   });
 
-  it('exposes the bridge where the editor reads it', () => {
+  it('exposes the bridge where Studio reads it', () => {
     expect(BRIDGE).toContain('cleoDesktop?.play');
     expect(PRELOAD).toMatch(/\bplay:\s*\{/);
     for (const method of ['open', 'close', 'focus', 'onEvent']) {
@@ -65,13 +65,13 @@ describe('the desktop play window', () => {
     expect(PLAY).toMatch(/SESSION_ID\.test\(sessionId\)/);
   });
 
-  it('never lets the desktop editor fall back to window.open for the game', () => {
+  it('never lets desktop Studio fall back to window.open for the game', () => {
     // windowPlay.ts opens a popup only on the web; inside an older shell it refuses instead.
     expect(WEB).toMatch(/if \(desktop\) \{[\s\S]*?desktop\.open\(/);
     expect(WEB).toMatch(/if \(oldShell\) return false/);
   });
 
-  it('is wired into main, closing with the editor window that opened it', () => {
+  it('is wired into main, closing with the Studio window that opened it', () => {
     expect(MAIN).toContain("require('./playWindow')");
     expect(MAIN).toMatch(/playWindow\.registerIpc\(/);
     expect(MAIN).toContain('play.closeOwnedBy(rendererId)');
@@ -98,7 +98,7 @@ describe('the desktop play window', () => {
     expect(play.fitSavedBounds({ x: 'a' }, screens)).toBeNull();
   });
 
-  it('opens centred on the editor\'s screen, never bigger than it', () => {
+  it('opens centred on Studio\'s screen, never bigger than it', () => {
     expect(play.centredBounds({ x: 0, y: 0, width: 1920, height: 1040 }, 1280, 720)).toEqual({ x: 320, y: 160, width: 1280, height: 720 });
     expect(play.centredBounds({ x: 1920, y: 0, width: 1280, height: 680 }, 3840, 2160)).toEqual({ x: 1920, y: 0, width: 1280, height: 680 });
   });
@@ -115,7 +115,7 @@ describe('the desktop play window', () => {
 });
 
 /**
- * The script debugger's relay (playDebugger.js): the editor drives the game window over the DevTools
+ * The script debugger's relay (playDebugger.js): Studio drives the game window over the DevTools
  * protocol through the main process, which only it can do. The same three-file agreement as above, plus
  * what the relay lets through in each direction.
  */
@@ -124,7 +124,7 @@ describe('the script debugger relay', () => {
   const dbg = createRequire(import.meta.url)(join(DESKTOP, 'playDebugger.js'));
   const DEBUG_INVOKED = ['play:debug', 'play:debug-attach', 'play:raise-editor'];
 
-  it('handles in main exactly what the preload invokes, and the editor reads it', () => {
+  it('handles in main exactly what the preload invokes, and Studio reads it', () => {
     for (const channel of DEBUG_INVOKED) {
       expect(PRELOAD, `preload.js never invokes ${channel}`).toContain(`ipcRenderer.invoke('${channel}'`);
       expect(PLAY, `playWindow.js never handles ${channel}`).toContain(`ipcMain.handle('${channel}'`);
@@ -133,7 +133,7 @@ describe('the script debugger relay', () => {
       expect(PRELOAD).toMatch(new RegExp(`\\b${method}\\s*:`));
       expect(BRIDGE, `desktopPlay.ts does not require ${method}`).toContain(`play.${method}`);
     }
-    // Every event type the relay pushes is one the editor routes (and none of them reads as a crash).
+    // Every event type the relay pushes is one Studio routes (and none of them reads as a crash).
     for (const type of ['debug', 'debug-attached', 'debug-detached']) {
       expect(DEBUGGER).toContain(`type: '${type}'`);
       expect(WEB).toContain(`case '${type}'`);
@@ -141,7 +141,7 @@ describe('the script debugger relay', () => {
     expect(PKG.build.files).toContain('playDebugger.js');
   });
 
-  it('wires the VS Code debug port the same way: preload, main, bridge, the events the editor routes', () => {
+  it('wires the VS Code debug port the same way: preload, main, bridge, the events Studio routes', () => {
     const PORT = read(DESKTOP, 'debugPort.js');
     for (const channel of ['debugport:set', 'play:vscode-release']) {
       expect(PRELOAD, `preload.js never invokes ${channel}`).toContain(`ipcRenderer.invoke('${channel}'`);

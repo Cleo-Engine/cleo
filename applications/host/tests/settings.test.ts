@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELP, readSettings } from '../src/settings';
 
-// The two settings the desktop editor starts its dev host with (app-kit/desktop/devHostProcess.js): where the
+// The two settings desktop Studio starts its dev host with (app-kit/desktop/devHostProcess.js): where the
 // certificate is kept (an installed app cannot write beside its own files) and whose process the host goes with.
 
 describe('the dev host settings', () => {

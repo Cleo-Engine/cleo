@@ -1,11 +1,11 @@
 // The Creator library's change feed: a BroadcastChannel every same-origin window shares. The Creator
-// posts after each committed write; the editor's sync listens. BroadcastChannel never delivers to the
+// posts after each committed write; Studio's sync listens. BroadcastChannel never delivers to the
 // sender's own object, so a window that both writes and listens hears only the others -- `post` also
 // tells this window's own listeners, so a single window (or a test) sees its writes too.
 
 import type { CreatorMessage } from './types';
 
-/** The BroadcastChannel's name: the editor's and the Creator's windows (and the storage frame) all open it. */
+/** The BroadcastChannel's name: Studio's and the Creator's windows (and the storage frame) all open it. */
 export const CREATOR_CHANNEL_NAME = 'cleo-creator';
 const NAME = CREATOR_CHANNEL_NAME;
 

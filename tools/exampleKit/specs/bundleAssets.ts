@@ -30,7 +30,7 @@ const totalLength = (sections: [string, string][]) => sections.reduce((n, [, s])
 export function bundleAssetSpecs({ clips }: { clips: boolean }): void {
   describe.skipIf(!dataReady())('assets.bin against this example', () => {
     it('round-trips it byte-for-byte, and shrinks the JSON by an order of magnitude', async () => {
-      // As the editor imports it. Textures and sounds are dropped: they are already raw bytes, and ~90 MB of them
+      // As Studio imports it. Textures and sounds are dropped: they are already raw bytes, and ~90 MB of them
       // proves nothing extra here.
       let bundle: BundleData | null = { ...structuredClone((await readThisExample()).bundle), textures: [], audio: [] }
       let before: Map<string, string> | null = new Map(sectionsOf(bundle))

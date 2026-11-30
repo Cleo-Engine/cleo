@@ -1,5 +1,5 @@
-// The split viewport's cameras. Pane 0 looks through the editor's main camera (`__editor__Camera`, which
-// the 2D/3D switch rigs); panes 1-3 each own an editor camera of their own, `__editor__CameraPane<n>`:
+// The split viewport's cameras. Pane 0 looks through Studio's main camera (`__editor__Camera`, which
+// the 2D/3D switch rigs); panes 1-3 each own a Studio camera of their own, `__editor__CameraPane<n>`:
 // hidden from the tree, never saved, never picked, never given a camera gizmo, by the same `__editor__`
 // rules as the main one. Never put "gizmo" in these names: the raycaster picks editor nodes that say gizmo.
 
@@ -42,7 +42,7 @@ export function findCamera(scene: Scene, name: string): CameraNode | null {
   return scene.getNodesByName(name).find((n): n is CameraNode => n instanceof CameraNode) ?? null;
 }
 
-/** The editor's main camera: pane 0's, and the one Simulate, the Sequencer and the 2D/3D switch use. */
+/** Studio's main camera: pane 0's, and the one Simulate, the Sequencer and the 2D/3D switch use. */
 export const mainCamera = (scene: Scene): CameraNode | null => findCamera(scene, MAIN_CAMERA_NAME);
 
 /** Whether `node` is one of the split viewport's own pane cameras (not the main one). */

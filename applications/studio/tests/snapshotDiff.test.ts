@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 // Undo/redo diffs a node's serialized subtree before and after an interaction. That comparison used to be
 // `JSON.stringify(a) === JSON.stringify(b)` — which, for a model node, builds the text of its vertex
 // buffers twice. On a real mesh that is minutes of work and then `RangeError: Invalid string length`, so
-// merely selecting an imported model wedged the editor.
+// merely selecting an imported model wedged Studio.
 //
 // The replacement has to be exact (a missed change is a lost undo step, a false change is a junk one) and
 // has to keep the history's memory bounded, which is what shareBuffers is for.

@@ -1,6 +1,6 @@
-// The asset-source contract: an online asset library the editor browses, downloads from and imports, the way
+// The asset-source contract: an online asset library Studio browses, downloads from and imports, the way
 // Unreal's Bridge (Megascans) and Fab do. A source is brought by an addon (AddonContributions.assetSources): the
-// addon only answers these calls, and everything else is the editor's (features/assetSources): the browser in
+// addon only answers these calls, and everything else is Studio's (features/assetSources): the browser in
 // the addon's dock tab, the drag onto the viewport or the Assets explorer, the download with its progress card,
 // the import (the model import wizard for models), placing the result, and the provenance each imported asset
 // keeps. Poly Haven (features/polyHaven) is the first source.
@@ -139,7 +139,7 @@ export interface SourceRequest {
 export type MaterialMapSlot = 'baseColor' | 'normal' | 'orm' | 'roughness' | 'metallic' | 'occlusion' | 'displacement';
 
 /**
- * A finished download, normalised for the editor's importers:
+ * A finished download, normalised for Studio's importers:
  * - a model is the files of one model (a .gltf, its .bin and its textures), each with its folder-relative path in
  *   `relativePath` (as a dropped folder gives it), so the model importer keeps them together;
  * - a material is one image per map, and the real-world size one repeat of it covers (metres), when known;

@@ -1,14 +1,14 @@
 // cleo-host's settings (docs/design/netsync.md §7.2, "the host contract"). Each comes from, in order: a command-line
 // flag, an environment variable (what a container platform sets), the game's own NetSync settings (`config.netsync`
-// in game.bin, set in the editor's Project › NetSync), then the default.
+// in game.bin, set in Studio's Project › NetSync), then the default.
 //
 //   flag                  environment                 game config     default
 //   --game <file>         NETSYNC_GAME                                 (none: a session only)
 //   --scripts <file>      NETSYNC_SCRIPTS                              game.scripts.js beside the game
 //   --example <folder>                                                 (development: pack a project folder)
 //   --serve                                                            (with --example: serve it as a web game)
-//   --dev                                                              Play › Multiplayer's host: waits for the
-//                                                                      editor's game on 127.0.0.1:4490
+//   --dev                                                              Play › Multiplayer's host: waits for
+//                                                                      Studio's game on 127.0.0.1:4490
 //   --cache <folder>      NETSYNC_CACHE                                .cache beside the host: where --dev and
 //                                                                      --example keep their certificate
 //   --owner-pid <n>                                                    (with --dev: stop when that process is gone)
@@ -77,7 +77,7 @@ export interface HostSettings {
     trust?: 'coop' | 'versus';
     /** Where development (--dev, --example) keeps its certificate across restarts. Default: .cache beside the host. */
     cacheDir?: string;
-    /** With --dev: the process that started this host (the desktop editor); the host stops when it is gone. */
+    /** With --dev: the process that started this host (desktop Studio); the host stops when it is gone. */
     ownerPid?: number;
 }
 

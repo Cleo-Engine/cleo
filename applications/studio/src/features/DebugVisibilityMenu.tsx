@@ -31,13 +31,13 @@ export default function DebugVisibilityMenu() {
                 <div className='grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-1'>
                     {/* Explicit keys: the viewport's docs scope follows the mode, but these are documented in one place. */}
                     <SectionTitle title='Overlay' doc='studio/scene-authoring#debug-overlays::Overlay' className='px-1' />
-                    <SectionTitle title='Editor' doc='studio/scene-authoring#debug-overlays::Editor' className='text-center' />
+                    <SectionTitle title='Studio' doc='studio/scene-authoring#debug-overlays::Studio' className='text-center' />
                     <SectionTitle title='Runtime' doc='studio/scene-authoring#debug-overlays::Runtime' className='text-center' />
                     {DEBUG_CATEGORIES.filter(cat => debugCategoryApplies(cat.key, dim)).map(cat => {
                         const locked = isLocked(cat.key);
                         return (
                         <div key={cat.key} className='contents'>
-                            <div className='text-ui text-fg px-1 py-0.5' title={locked ? 'Always shown in this editor' : undefined}>
+                            <div className='text-ui text-fg px-1 py-0.5' title={locked ? 'Always shown in this Studio' : undefined}>
                                 {cat.label}{locked && <span className='text-muted'> · always on here</span>}
                             </div>
                             <div className='flex justify-center'>

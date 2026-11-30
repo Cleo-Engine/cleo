@@ -26,7 +26,7 @@
     "studio:dev": "node tools/ensurePlayer.mjs && node tools/ensureExamples.mjs && concurrently \"npm run watch:types\" \"npm run studio\"",
     "studio:build": "npm run build:player && cd applications/studio && npm run build && npm run build:creator",
     "desktop:install": "cd applications/app-kit/desktop && npm install",
-    "desktop:dev": "node tools/ensurePlayer.mjs && node tools/ensureExamples.mjs && node tools/ensureDesktop.mjs && concurrently --kill-others --names types,editor,electron \"npm run watch:types\" \"npm run studio:serve\" \"cd applications/app-kit/desktop && npm run dev\"",
+    "desktop:dev": "node tools/ensurePlayer.mjs && node tools/ensureExamples.mjs && node tools/ensureDesktop.mjs && concurrently --kill-others --names types,studio,electron \"npm run watch:types\" \"npm run studio:serve\" \"cd applications/app-kit/desktop && npm run dev\"",
     "desktop:build": "npm run build && npm run studio:build && npm run build:sdk && npm run build:host && cd applications/app-kit/desktop && npm run dist",
     "naga:build": "node tools/naga-wasm/build.mjs",
     "brand:icons": "node tools/brandIcons.mjs",

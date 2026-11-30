@@ -6,7 +6,7 @@ import type { SceneRefs } from './sceneStorage'
 import { SCENE_REFS_VERSION } from './references'
 import { FIELD_ASSET_LIBRARY } from './fieldAssets'
 
-// The editor half of the asset reference graph: what each asset kind REFERENCES, with attribution.
+// The Studio half of the asset reference graph: what each asset kind REFERENCES, with attribution.
 //
 // The engine's `AssetGraph` is kind-agnostic by design; this is the module that knows a material reads
 // textures and a model lists materials. One exhaustive `switch (kind)` arm per kind, in the same shape as

@@ -237,8 +237,8 @@ describe('node fields', () => {
         expect(a.target).toBe(mine);
     });
 
-    it("stay the stored path on a node whose script never attached (the editor's), its scene started or not", () => {
-        // The editor's scene starts, but its nodes never run their scripts. Resolved there, the Sandbox's Game
+    it("stay the stored path on a node whose script never attached (Studio's), its scene started or not", () => {
+        // Studio's scene starts, but its nodes never run their scripts. Resolved there, the Sandbox's Game
         // Manager held null for its sun (the Environment template's children come in later) and Play got that.
         const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
         const scene = new Scene();

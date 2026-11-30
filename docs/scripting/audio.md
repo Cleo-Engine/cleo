@@ -50,7 +50,7 @@ inspector lists them.
 A gun is one node with several `voices`, not a pool of copies: see
 [Overlap](../studio/audio.md#overlap).
 
-> `play()` is a **silent no-op** when `scene.soundsEnabled === false`. That is how the editor keeps
+> `play()` is a **silent no-op** when `scene.soundsEnabled === false`. That is how Studio keeps
 > a scene quiet while you author it — so a sound that does nothing in the viewport but works in Play
 > is behaving correctly.
 
@@ -109,7 +109,7 @@ onValueChanged(value: number) {
 ## Effects
 
 Each sample can carry an **effect rack**: `filter`, `distortion`, `delay`, `reverb`, `compressor`.
-Authored per sample in the editor; adjustable at runtime through `EffectRack`.
+Authored per sample in Studio; adjustable at runtime through `EffectRack`.
 
 ## The manager
 

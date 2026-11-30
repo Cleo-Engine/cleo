@@ -3,7 +3,7 @@ import { effectiveGizmoSpace } from './gizmoMath';
 import type { GizmoMode, GizmoSpace } from './types';
 
 // The floating gizmo controls every Cleo viewport shows top-right, as two joined strips: move / rotate /
-// scale as icons, then the world / local axes toggle. The editor's EngineViewport and Cleo Creator's FX
+// scale as icons, then the world / local axes toggle. Studio's EngineViewport and Cleo Creator's FX
 // viewport both draw this one.
 
 // Compact glyphs (stroke currentColor) for the gizmo-mode toggle.

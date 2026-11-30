@@ -1,4 +1,4 @@
-// The dev host behind Play › Multiplayer (devHost.ts): the editor sends it a packed game, it runs a host for it on
+// The dev host behind Play › Multiplayer (devHost.ts): Studio sends it a packed game, it runs a host for it on
 // ports and a certificate known in advance, and only pages on this machine may drive it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import path from 'node:path';
@@ -26,7 +26,7 @@ beforeAll(async () => {
 afterAll(async () => { await dev.close(); });
 
 describe('the dev host', () => {
-    it('runs the game the editor sends, and runs the next one in its place', async () => {
+    it('runs the game Studio sends, and runs the next one in its place', async () => {
         const bin = await packExampleGame(EXAMPLE);
         const res = await fetch(`${base}/dev/play`, { method: 'POST', body: Buffer.from(bin), headers: { origin: 'app://cleo-studio' } });
         expect(res.status).toBe(200);

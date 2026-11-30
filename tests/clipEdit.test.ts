@@ -7,7 +7,7 @@ import {
 } from '../src/animation/clipEdit';
 import type { Animation, Skin } from '../src/animation/animatedModel';
 
-// The clip edit stack is applied on EVERY resolve, in the editor and in the published game, and its
+// The clip edit stack is applied on EVERY resolve, in Studio and in the published game, and its
 // output is what the artist sees rather than anything they typed. So the properties worth pinning are the
 // ones that fail silently: a mirror that is subtly wrong looks like a bad source clip, and an in-place
 // bake that leaves residual travel only shows up as drift after a hundred loops.
@@ -212,7 +212,7 @@ describe('bakeInPlace', () => {
 
     it('finds the root bone the runtime would have driven', () => {
         // The highest joint the clip animates — the same rule Animator._findRootMotionBone applies. If the
-        // two ever disagreed, the bake would leave travel the editor preview cannot show.
+        // two ever disagreed, the bake would leave travel the Studio preview cannot show.
         expect(rootMotionNodeOf(walk(), skinOf(SYMMETRIC))).toBe(NODE.hips);
         // A clip that drives only an arm has its own root: nothing above it is animated.
         expect(rootMotionNodeOf(clipOf('wave', [{ node: NODE.lForeArm, path: 'rotation', output: qz(10) }]), skinOf(SYMMETRIC)))

@@ -32,7 +32,7 @@ test('tools/list advertises the catalog with its metadata and descriptions intac
         assert.equal(tools.length, 17);
         // Every tool loads with the session: no tool-search turn before a first use.
         for (const t of tools) assert.equal(t._meta?.['anthropic/alwaysLoad'], true, t.name);
-        // execute_js runs without a per-call prompt; the editor's Allow code execution switch gates it.
+        // execute_js runs without a per-call prompt; Studio's Allow code execution switch gates it.
         assert.equal(byName.execute_js._meta?.['anthropic/requiresUserInteraction'], undefined);
         assert.equal(byName.scene_tree.annotations?.readOnlyHint, true);
         // Strict inputs: a field a tool does not take is refused, never dropped.
@@ -44,7 +44,7 @@ test('tools/list advertises the catalog with its metadata and descriptions intac
     } finally { await client.close(); }
 });
 
-test('engine_api answers through the server without an editor', { skip: !fs.existsSync(path.join(HERE, '..', '..', '..', 'dist', 'cleo.d.ts')) && 'dist not built' }, async () => {
+test('engine_api answers through the server without a Studio', { skip: !fs.existsSync(path.join(HERE, '..', '..', '..', 'dist', 'cleo.d.ts')) && 'dist not built' }, async () => {
     const client = await connect();
     try {
         const res = await client.callTool({ name: 'engine_api', arguments: { symbol: 'Node.setPosition' } });

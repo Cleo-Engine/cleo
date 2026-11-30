@@ -2,7 +2,7 @@ import { defineConfig, mergeConfig } from 'vitest/config';
 import engineConfig from '../../vite.config';
 import { appKitAlias } from '../app-kit/vite.preset';
 
-// The editor half of the suite: bundle / VFS / publish-pack logic — the pure data transforms that decide
+// The Studio half of the suite: bundle / VFS / publish-pack logic — the pure data transforms that decide
 // whether a saved project can be read back and whether a published game boots. Anything React, DOM or GL
 // stays out; those need a browser, and this suite's value is that it runs in seconds and gates the deploy.
 //

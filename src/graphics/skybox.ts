@@ -10,8 +10,8 @@ export class Skybox {
     private readonly _geometry: Geometry = Geometry.Cube();
 
     /**
-     * @param texture An already-uploaded cubemap to draw instead of uploading `cubemapFaces` again — the
-     *                editor's preview scenes draw the same cube they light with, and a second copy of a
+     * @param texture An already-uploaded cubemap to draw instead of uploading `cubemapFaces` again —
+     *                Studio's preview scenes draw the same cube they light with, and a second copy of a
      *                2048² cubemap is ~130 MB of GPU memory and a ~250 ms blocking upload.
      */
     constructor(cubemapFaces: CubemapFaces | null, texture?: Texture) {

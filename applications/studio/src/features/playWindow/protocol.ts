@@ -1,4 +1,4 @@
-// Play in window: the messages between the editor and the game window (play.html, src/player/session.tsx).
+// Play in window: the messages between Studio and the game window (play.html, src/player/session.tsx).
 //
 // Both pages are the same origin and the same browser session — on the desktop and on the web — so they
 // talk over one BroadcastChannel and hand the game's bytes over through IndexedDB (sessionStore.ts). Every
@@ -12,13 +12,13 @@ export const PLAY_CHANNEL = 'cleo-play';
 /** The query parameter play.html reads its session id from. */
 export const SESSION_PARAM = 'session';
 
-/** What the editor tells the game window. */
+/** What Studio tells the game window. */
 export type EditorCommand =
   /** The game's bytes are in the session store: boot (ignored once booted). */
   | { type: 'data-ready' }
   | { type: 'pause' }
   | { type: 'resume' }
-  /** Load the session's bytes again: the editor has just written a rebuilt game under the same id. */
+  /** Load the session's bytes again: Studio has just written a rebuilt game under the same id. */
   | { type: 'restart' }
   /** Close the window (a web popup closes itself; the desktop shell closes its window regardless). */
   | { type: 'stop' }
@@ -52,7 +52,7 @@ export interface GameState {
   scene?: string;
 }
 
-/** What the game window tells the editor. */
+/** What the game window tells Studio. */
 export type GameEvent =
   /** The page is up and listening (sent again after every reload, so a restart re-announces). */
   | { type: 'hello'; state: GameState }
@@ -95,9 +95,9 @@ export function isMessageFor<T extends PlayMessage['to']>(
 /**
  * Web Locks that say who is alive without anyone's JavaScript having to run — a page frozen at a
  * breakpoint, crashed, or closed with no goodbye still lets go of its locks only when it is really gone.
- *   owner: held by the editor for the whole session. The game waits on it: granted = the editor is gone
+ *   owner: held by Studio for the whole session. The game waits on it: granted = Studio is gone
  *          (closed, reloaded, stopped the session), so the game closes itself.
- *   game:  held by each game page for its lifetime. The editor waits on it: granted = that page is gone,
+ *   game:  held by each game page for its lifetime. Studio waits on it: granted = that page is gone,
  *          and unless a new page says hello shortly (a reload), the window was closed.
  */
 export function ownerLockName(session: string): string { return `cleo-play/${session}/owner`; }
@@ -115,7 +115,7 @@ export function newSessionId(): string {
 /**
  * A log argument as something structured clone can carry and the console can show. Strings, numbers,
  * booleans and null pass through; an Error keeps its name, message and stack; anything else — an engine
- * node, a typed array, a function — becomes the same shallow preview the editor console draws. Never
+ * node, a typed array, a function — becomes the same shallow preview the Studio console draws. Never
  * walks a value: an engine object is huge and often circular.
  */
 export function encodeLogValue(value: unknown): unknown {

@@ -188,7 +188,7 @@ function wrapScene(scene: Scene, requester: Node): any {
 }
 
 /**
- * Binds a compiled script's handlers to a node. Both paths that run scripts converge here: the editor's
+ * Binds a compiled script's handlers to a node. Both paths that run scripts converge here: Studio's
  * eval path and the published player's pre-compiled factories.
  *
  * The factory is called with `this` bound to the node's proxy, and its handlers are collected off that
@@ -205,7 +205,7 @@ export function attachScriptFactory(node: Node, factory: ScriptFactory): void {
     // A class-based script returns its class constructor and runs NATIVELY on the real node: prototype
     // methods are copied on as own properties with `this` = the raw node, and field values are own
     // properties restored from `json.scriptVars` in _commonParse before this runs. Access levels are
-    // enforced by the editor's type-checker at author time, not at runtime.
+    // enforced by Studio's type-checker at author time, not at runtime.
     if (typeof result === 'function' && !!(result as any).prototype) {
         attachClassScript(node, result as any);
         return;

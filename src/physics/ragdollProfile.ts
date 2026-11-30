@@ -109,7 +109,7 @@ export function defaultJoint(type: RagdollJointType = 'cone'): RagdollJoint {
 // Bind-pose layout
 // ---------------------------------------------------------------------------------------------------
 
-/** A part resolved against a skin, in bind MODEL space. What the runtime builds and the editor draws. */
+/** A part resolved against a skin, in bind MODEL space. What the runtime builds and Studio draws. */
 export interface RagdollLayoutPart {
     part: RagdollPart;
     index: number;
@@ -289,7 +289,7 @@ export function ragdollLayout(skin: Skin, profile: RagdollProfile): RagdollLayou
 /**
  * Where a part's body sits for a live pose: its bone's world transform (`nodeWorld * boneMatrix *
  * bind`, where `boneMatrix` is the animator's final bone matrix) carried onto the part's bind frame.
- * Rigid rotation + uniform scale (model units -> world). Shared by the ragdoll and the editor preview.
+ * Rigid rotation + uniform scale (model units -> world). Shared by the ragdoll and the Studio preview.
  */
 export function ragdollPartPose(skin: Skin, lp: RagdollLayoutPart, nodeWorld: mat4, boneMatrix: mat4):
         { center: vec3; rotation: quat; scale: number } {

@@ -33,7 +33,7 @@ export function isAddonPanelId(id: string): boolean {
 }
 
 /**
- * The editor panel each dock side opens beside: a new tab joins that panel's group. It is also the panel whose
+ * The Studio panel each dock side opens beside: a new tab joins that panel's group. It is also the panel whose
  * visibility it follows (hidden with the Logger in Play and Options, and so on).
  */
 export const ADDON_DOCK_ANCHOR: Record<AddonPanelSpec['dock'], string> = {

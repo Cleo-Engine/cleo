@@ -11,8 +11,8 @@ import type { MotionStage } from './motionStage';
 
 // Posing in the viewport. Click a joint of the drawn skeleton to select its bone; drag it and the limb
 // follows (poseDrag.ts: FABRIK with lengths kept, or a stretch); the selected bone carries the shared
-// rotate rings (app-kit's transform gizmo, the editor's own) on an invisible proxy node parked on the
-// joint, as the editor's BoneGizmo does. Everything lands in the pose document, the same values the
+// rotate rings (app-kit's transform gizmo, Studio's own) on an invisible proxy node parked on the
+// joint, as Studio's BoneGizmo does. Everything lands in the pose document, the same values the
 // sliders edit. While the Parts tab is showing, a click on a joint adds its bone to the selected part (or
 // takes it out) instead.
 //

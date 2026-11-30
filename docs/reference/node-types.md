@@ -26,7 +26,7 @@ eleven types whose layout is resolved by the scene's UI pass.
 
 ## Node — `'node'`
 
-The base class, shown as **Empty** in the editor. A transform, children, variables and a script
+The base class, shown as **Empty** in Studio. A transform, children, variables and a script
 (and, given by a script at run time, a body or a trigger of its own). Everything else on this page
 extends it.
 
@@ -290,7 +290,7 @@ Before player contract 58 a controller saved `possessedId` and the aim source `'
 Where the player starts: an Empty that names a template, and makes a copy of it when the scene starts, the
 template's root at the spawn's position and turned its way about world up (never tilted; its scale is not
 applied). The template must be one a player can be made from: a Controller with Source **Player** controlling a
-Character, a Character Body 2D or a Vehicle inside it (`isPlayerTemplate`). The editor lists only those, and
+Character, a Character Body 2D or a Vehicle inside it (`isPlayerTemplate`). Studio lists only those, and
 marks the spot in the viewport (see the [inspector](../studio/node-inspector.md#player-spawn)).
 
 ```ts
@@ -364,7 +364,7 @@ get/set index: number      // record slot; -1 once past MAX_LIGHTS (1024)
 
 `probeBakeStaleness(probes, lights)` (core/scene/probeBakeState.ts) lists the baked probes whose bake no
 longer matches the lights set to bake that reach them, and what changed (`moved`, `turned`, `colour`,
-`intensity`, `range`, `size`, `cone`, `shadows`, `shown`, `added`, `removed`). The editor shows it.
+`intensity`, `range`, `size`, `cone`, `shadows`, `shown`, `added`, `removed`). Studio shows it.
 
 Intensities are photometric: directional in **lux** (default 100000), point, spot and area in **lumens**
 (default 1500; 2000 for an area light). See [Rendering (scripting)](../scripting/rendering.md#lights).
@@ -558,7 +558,7 @@ weightAt(p: vec3): number                // 0..1, 0 when disabled
 Changing the grid (`size`, `probeCounts`, `probeInset`, `rays`, `maxRayDistance`, `captureResolution`) or
 the node's transform captures it again; the other fields apply at once. `rays` takes 64 or 256 only; any
 other number snaps to the nearer one, with a warning. A volume saved without `probeInset` keeps 0; one added
-in the editor starts at 0.5. `renderer.gi` exposes the volumes' state
+in Studio starts at 0.5. `renderer.gi` exposes the volumes' state
 (`describe()`), the CPU twin (`lightingAt`, `ambientAt`) and `resetLighting()`.
 
 ### ExposureVolumeNode — `'exposureVolume'`
@@ -730,7 +730,7 @@ get emits: boolean           // affects.emissive, and something non-zero to emit
 
 **Flipbooks.** The clock is the decal's own: `flipbookTime` starts at 0 on its first update in play and
 runs on scaled game time (slow motion and hit-stop slow it too); `playFlipbook()` restarts it. Before it
-has ever played (`flipbookTime` is `Infinity`: the editor, a thumbnail) the last frame shows, so a
+has ever played (`flipbookTime` is `Infinity`: Studio, a thumbnail) the last frame shows, so a
 one-shot is seen as it ends. Without `loop` the last frame holds; `blend` cross-fades each frame into the
 next. The FX Creator's liquid floor decals are such atlases, with the block to play them in their sidecar.
 `decalFlipbookFrame(flipbook, time)` is the cell maths as a pure function.
@@ -749,7 +749,7 @@ surface position from the depth buffer. That is what lets the camera stand insid
 |---|---|---|
 | **Surface**: albedo, normal, roughness/metallic/AO | After the geometry pass, before SSAO and lighting. Written into a three-target DBuffer, then resolved into the G-buffer, so the decal is **lit** like the surface underneath. | **Deferred receivers only**: PBR meshes, landscapes, foliage and deferred custom materials. |
 | **Emissive** | After lighting, added to the image before fog. As bright as a mesh wearing the same material. It blooms wherever the surface underneath would, because the bloom mask is left untouched. | **Every opaque surface**, including forward-shaded ones. |
-| **Overlay** | Used **instead of** the other two routes for an editor-only decal (`markEditorOnly`). Drawn as unlit chrome in the editor overlay layer after the post chain, using the un-jittered camera so it does not shimmer under TAA. The landscape brush is drawn this way. | Every opaque surface. Never in a build. |
+| **Overlay** | Used **instead of** the other two routes for an editor-only decal (`markEditorOnly`). Drawn as unlit chrome in the Studio overlay layer after the post chain, using the un-jittered camera so it does not shimmer under TAA. The landscape brush is drawn this way. | Every opaque surface. Never in a build. |
 
 The passes are labelled `decals.receivers` (with `decalExclusions`), `decals` and `decals.resolve`,
 `decals.emissive`, and `overlay.decals`. You can switch `decals` and `decals.emissive` off from the profiler.
@@ -762,7 +762,7 @@ visible. A pixel counts as terrain when its depth matches the terrain-only depth
 decal.
 
 **The radial pattern** is a procedural gradient for ground indicators: an area-of-effect ring, a
-selection circle, the editor's terrain brush. `t` is the distance from the box's vertical axis as a
+selection circle, Studio's terrain brush. `t` is the distance from the box's vertical axis as a
 fraction of its half-width, which makes an ellipse when the box is not square; with `shape: 'square'`
 it is the Chebyshev distance instead, and the pattern fills the box's footprint. Nothing lands past
 `t = 1`:
@@ -983,7 +983,7 @@ Properties: `system` (read-only; replace through `setSystem`), `particleSystemId
 mirrors, or null), `playOnStart`, `simulationSpeed`, `spawnRateScale`, `tint` (linear RGBA).
 `setSystem` keeps live particles when every pool keeps its shape and rebuilds otherwise.
 
-> While the editor is authoring, a system neither simulates nor draws when
+> While Studio is authoring, a system neither simulates nor draws when
 > `scene.particlePreview === false`.
 
 ### ForceFieldNode — `'forceField'` *(unreleased)*

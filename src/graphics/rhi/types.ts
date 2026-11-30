@@ -93,7 +93,7 @@ export type FilterMode = 'nearest' | 'linear';
  * the texture, not of a write. Depth overrides it: forced to NEAREST/CLAMP whatever was asked for.
  *
  * May be applied MORE THAN ONCE. Re-configuring retunes a texture that already holds pixels, which is
- * what lets the editor change wrap/filter/anisotropy without re-decoding the image — see
+ * what lets Studio change wrap/filter/anisotropy without re-decoding the image — see
  * `Texture.applySettings`. A backend must therefore treat this as a write to live state, not as part
  * of construction.
  */
@@ -310,7 +310,7 @@ export const SPRITE_ADDITIVE_BLEND: BlendState = {
 };
 
 /**
- * The editor overlay layer, and the ONE sanctioned exception to the rule above. That buffer is not
+ * The Studio overlay layer, and the ONE sanctioned exception to the rule above. That buffer is not
  * the scene buffer: it is composited over the finished image after the post chain, so its alpha is
  * genuine COVERAGE and every draw has to accumulate it. `DEFAULT_BLEND` here would leave alpha at
  * the cleared 0 and the whole layer would composite invisibly.

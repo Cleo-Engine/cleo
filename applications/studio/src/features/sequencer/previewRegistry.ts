@@ -1,4 +1,4 @@
-// Live Sequencer previews, so the editor can hand the authored scene back before anything reads it.
+// Live Sequencer previews, so Studio can hand the authored scene back before anything reads it.
 //
 // A preview writes onto the AUTHORED scene: the shot camera's pose, UI opacities, script fields, renderer
 // settings, the time scale. Saving, starting Play or Simulate, switching tabs or 2D/3D, and opening another
@@ -18,7 +18,7 @@ export function registerSequencePreview(stop: () => void): () => void {
 /** Put the authored scene back: stop every live preview. Safe to call any time; cheap when none is live. */
 export function stopSequencePreviews(): void {
   for (const stop of Array.from(stoppers)) {
-    try { stop() } catch (e) { Logger.error(`A sequence preview failed to stop: ${e}`, 'Editor') }
+    try { stop() } catch (e) { Logger.error(`A sequence preview failed to stop: ${e}`, 'Studio') }
   }
 }
 
@@ -42,7 +42,7 @@ export function suspendSequencePreviews(): () => void {
     released = true
     holds = Math.max(0, holds - 1)
     if (holds === 0) for (const fn of Array.from(resumeListeners)) {
-      try { fn() } catch (e) { Logger.error(`A sequence preview failed to resume: ${e}`, 'Editor') }
+      try { fn() } catch (e) { Logger.error(`A sequence preview failed to resume: ${e}`, 'Studio') }
     }
   }
 }

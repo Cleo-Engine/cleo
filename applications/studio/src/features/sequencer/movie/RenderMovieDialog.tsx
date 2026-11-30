@@ -175,7 +175,7 @@ export default function RenderMovieDialog({ onClose }: { onClose: () => void }) 
             </Hint>
           )}
           {phase === 'failed' && <p className='text-ui-sm text-danger'>{error}</p>}
-          {rendering && <Hint>The editor is busy until the render ends. Cancel keeps the frames rendered so far.</Hint>}
+          {rendering && <Hint>Studio is busy until the render ends. Cancel keeps the frames rendered so far.</Hint>}
         </div>
         <ModalFooter>
           {rendering
@@ -277,7 +277,7 @@ export default function RenderMovieDialog({ onClose }: { onClose: () => void }) 
           {s.width * s.height > LARGE_FRAME_PIXELS ? ' A frame this large may run out of GPU memory.' : ''}
         </Hint>
         {invalid && <p className='mt-1 text-ui-sm text-danger'>{invalid}</p>}
-        {!canWriteMovies() && <p className='mt-1 text-ui-sm text-danger'>This browser cannot write files to disk. Use Chrome or Edge, or the desktop editor.</p>}
+        {!canWriteMovies() && <p className='mt-1 text-ui-sm text-danger'>This browser cannot write files to disk. Use Chrome or Edge, or desktop Studio.</p>}
       </div>
       <ModalFooter>
         <Button variant='ghost' onClick={onClose}>Cancel</Button>

@@ -9,7 +9,7 @@ import type { NavObstacle, NavSource, TriangleSoup } from 'cleo'
  * Turning the scene the author is looking at into the triangle soup `bakeNavMesh` wants.
  *
  * The engine half (`src/ai/navSources.ts`) is pure and knows nothing about nodes; this is the impure
- * half that walks the scene graph and the editor's collider map. Keeping them apart is what lets the
+ * half that walks the scene graph and Studio's collider map. Keeping them apart is what lets the
  * geometry be unit-tested without standing up a scene.
  *
  * ## Colliders, not render meshes

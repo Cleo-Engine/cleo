@@ -21,7 +21,7 @@ afterEach(() => {
   while (scenes.length) scenes.pop()!.dispose()
 })
 
-/** A scene whose structure changes are recorded the way the editor's recorder records them. */
+/** A scene whose structure changes are recorded the way Studio's recorder records them. */
 function recordedScene() {
   const scene = new Scene()
   scenes.push(scene)

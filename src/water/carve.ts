@@ -3,7 +3,7 @@ import type { WaterBody } from './waterShapes';
 
 // Carving: a river's or lake's bed dug into a height grid, so the water has a channel to sit in. Pure over
 // a plain grid (row-major, `resolution`² samples over `size` metres centred on `origin`), so the Terrain
-// edit and its undo stay the caller's (the editor saves the touched rectangle before writing it).
+// edit and its undo stay the caller's (Studio saves the touched rectangle before writing it).
 //
 // Only ever LOWERS the ground: a bank that is already below the water's bed is left alone.
 

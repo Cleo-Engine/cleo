@@ -14,7 +14,7 @@ import { clipNameFromFile } from '../../utils/clipNaming'
 // effect before Accept, which is where EngineContext runs the retarget.
 
 export default function AnimationImportModal() {
-  // Raised from the editor root, outside every panel's docs scope: the import flow is documented here.
+  // Raised from the Studio root, outside every panel's docs scope: the import flow is documented here.
   return (
     <DocScope page='studio/models-and-materials' section='animation-import-and-retargeting'>
       <ImportReview />

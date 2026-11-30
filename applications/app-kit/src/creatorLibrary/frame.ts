@@ -1,13 +1,13 @@
 // The Creator library across two origins: Cleo Creator on its own site (creator.cleoengine.com) reaching the
-// library of the editor's (studio.cleoengine.com).
+// library of Studio's (studio.cleoengine.com).
 //
 // The library is an IndexedDB database plus a BroadcastChannel (store.ts, channel.ts), and the browser keeps both
 // per origin: on a site of its own, the Creator's writes would land in a database no editor reads. So the Creator
-// embeds a hidden page of the editor's origin -- the STORAGE FRAME, applications/studio/creator-library.html -- and
+// embeds a hidden page of Studio's origin -- the STORAGE FRAME, applications/studio/creator-library.html -- and
 // does its reads, writes and channel posts through it. A browser splits an embedded frame's storage by the site of
-// the page around it; the two subdomains are one site (cleoengine.com), so the frame sees the editor's own database
-// and channel, and the editor keeps reading them directly, unchanged. (Two *.web.app sites are NOT one site:
-// web.app is a public suffix. The frame only reaches the editor's library on the custom domain.)
+// the page around it; the two subdomains are one site (cleoengine.com), so the frame sees Studio's own database
+// and channel, and Studio keeps reading them directly, unchanged. (Two *.web.app sites are NOT one site:
+// web.app is a public suffix. The frame only reaches Studio's library on the custom domain.)
 //
 //   Creator page                          storage frame (editor origin)          editor tabs
 //   frameBackend ── call {op,args} ──►    indexedDbBackend[op](...args)
@@ -18,7 +18,7 @@
 // The handshake: the frame says `hello` to its parent; the parent answers `connect` with a MessagePort, to the
 // frame's origin only; the frame checks the parent's origin against its allow-list and says `ready` on the port.
 // Everything after that is on the port. Same-origin hosts (the desktop app at app://studio/creator/, dev through
-// the editor's /creator proxy) never use any of this: they open the database themselves.
+// Studio's /creator proxy) never use any of this: they open the database themselves.
 
 import { indexedDbBackend, setCreatorBackend, type CreatorBackend } from './store';
 import { CREATOR_CHANNEL_NAME, setCreatorChannel, type CreatorChannel } from './channel';
@@ -214,7 +214,7 @@ export function connectCreatorFrame(frameUrl: string, { timeoutMs = 8000, doc = 
         const { backend, channel } = wirePort(port as unknown as PortLike);
         setCreatorBackend(backend);
         setCreatorChannel(channel);
-        if (e.data.storageAccess === false) console.warn('[Creator library] the storage frame reports partitioned storage: the editor may not see these assets');
+        if (e.data.storageAccess === false) console.warn('[Creator library] the storage frame reports partitioned storage: Studio may not see these assets');
         finish({ connected: true, storageAccess: e.data.storageAccess });
       };
       iframe.contentWindow.postMessage({ type: CONNECT }, origin, [mc.port2]);

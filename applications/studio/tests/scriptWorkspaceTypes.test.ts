@@ -11,13 +11,13 @@ import { PROJECT_TYPES_REL } from '@cleo/app-kit/code/projectTypes';
 
 const repo = fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]applications[\\/]editor[\\/]tests[\\/]?$/, '');
 
-// The point of a project folder being a TypeScript project is that it types a script exactly the way the in-editor
+// The point of a project folder being a TypeScript project is that it types a script exactly the way the in-Studio
 // Monaco does: `import { Node } from 'cleo'` resolves, F12 walks into the engine's declaration tree, and
 // `Vec.vec3` is real rather than `any`.
 //
 // Nothing else in the suite can prove that -- it is a property of the GENERATED tsconfig plus the layout
 // the declarations are written into, and it fails silently (every type quietly degrades to `any`). So
-// this builds a workspace the way the editor does and runs the real compiler over it.
+// this builds a workspace the way Studio does and runs the real compiler over it.
 //
 // The declaration payload is gathered from dist/ here rather than through `workspaceTypeFiles()`, which
 // depends on an `import.meta.glob` the app bundler resolves. The LAYOUT is what is under test, and

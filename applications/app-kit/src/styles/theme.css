@@ -15,7 +15,7 @@ html, body {
 body { font-size: var(--text-ui); }
 
 /* ============================================================================
-   Design tokens — the single source of truth for the editor's look.
+   Design tokens — the single source of truth for Studio's look.
    Colors are stored as space-separated RGB channels so Tailwind's opacity
    modifiers work (e.g. `bg-surface/95`). The Tailwind theme maps each semantic
    name to `rgb(var(--token) / <alpha-value>)` (see tailwind.config.js).

@@ -15,11 +15,11 @@ const controlledIdOf = (j: any): string | null => j?.controlledId ?? j?.possesse
 // the 2D physics and the sprite clips. Most of what can go wrong with it does not fail loudly -- a scene
 // not marked 2D draws through the 3D frame, a tilemap with its 3D colliders on builds a box per rock
 // cell, a script id that resolves to nothing leaves the player standing, a pit a plain jump clears
-// gates nothing -- so this suite reads the project the editor opens and plays it headless.
+// gates nothing -- so this suite reads the project Studio opens and plays it headless.
 
 const present = dataReady();
 
-// Read through the editor's own project-folder reader, as the editor opens it.
+// Read through Studio's own project-folder reader, as Studio opens it.
 const duskwell = present ? await readThisExample() : null;
 const read = (...parts: string[]) => duskwell!.read(...parts);
 /** A collision layer of the project's, by the name its settings give it. */

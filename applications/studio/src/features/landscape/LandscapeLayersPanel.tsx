@@ -173,7 +173,7 @@ export function LandscapeMaterialPicker({ materialId, landscapeName, onAssign, o
   const asset = materialId ? terrainMaterials.find(m => m.id === materialId) : undefined
   const assignId = (id: string) => { const a = terrainMaterials.find(m => m.id === id); if (a) onAssign(a) }
   const { dragOver, dropProps } = useAssetDrop('text/cleo-terrain-material', assignId, { stopPropagation: true })
-  // The editor opens a library asset by id, so a new one is opened once the library holds it.
+  // Studio opens a library asset by id, so a new one is opened once the library holds it.
   const [opening, setOpening] = useState<string | null>(null)
   useEffect(() => {
     if (opening && terrainMaterials.some(m => m.id === opening)) { setOpening(null); onEdit(opening) }

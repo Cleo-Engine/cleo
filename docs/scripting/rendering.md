@@ -20,7 +20,7 @@ Game.updateRenderSettings({ saturation: 0.4, vignetteStrength: 0.6 })
 Every field is in [Render settings](../reference/render-settings.md).
 
 A change lasts until the next scene switch, which applies the new scene's own settings, and **Stop**
-undoes it in the editor.
+undoes it in Studio.
 
 ### Ramping the look over time
 
@@ -102,7 +102,7 @@ discarded where it leaves the relief) and writes the relief's depth, so intersec
 
 > Depth is in world units for materials authored since that changed; older materials keep UV units,
 > because converting the stored number needs the mesh's chart scale and one material can sit on both
-> a cube and a photogrammetry scan. The editor shows what one UV unit is worth on the mesh in front
+> a cube and a photogrammetry scan. Studio shows what one UV unit is worth on the mesh in front
 > of you and converts when you switch.
 
 ## Custom materials
@@ -205,7 +205,7 @@ It reads the engine's own cascaded shadow map, so it is exact at any distance an
 off screen, which nothing worked out from the depth buffer can be. It is a lighter read than the
 lighting's: one cascade with four filtered taps (a soft edge about four shadow-map texels wide), no blend
 between cascades and no cloud shadows. A screen shader is large already, and the lighting's full lookup
-made one take over a minute to compile in the desktop editor, long enough for the GPU to give up.
+made one take over a minute to compile in desktop Studio, long enough for the GPU to give up.
 Rebuild the point from the depth and give it the surface's normal (any normal works; the right one
 keeps the lookup off the surface):
 
@@ -236,7 +236,7 @@ material gets it, so no other material's WGSL changes.
 
 On WebGPU, a published game has no GLSL translator: a custom material renders from the WGSL saved
 with it (`compiledWgsl`), which the material inspector writes when it compiles the shader, and which is
-ignored if the source or the engine prelude changed since (`compiledWgslHash`). Play in the editor
+ignored if the source or the engine prelude changed since (`compiledWgslHash`). Play in Studio
 translates a camera's screen materials afresh, so they draw there either way; open the material once to
 save a current translation before publishing.
 
@@ -370,7 +370,7 @@ frameStats ; sceneStats ; sceneStatsDetail ; physicsStats ; aiStats
 gpuProfiler ; frameHistory ; cpuProfiler
 ```
 
-The same numbers the editor's performance HUD shows — see
+The same numbers Studio's performance HUD shows — see
 [Rendering (editor)](../studio/rendering.md#performance-hud).
 
 ## See also

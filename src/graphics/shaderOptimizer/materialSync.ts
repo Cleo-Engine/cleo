@@ -18,7 +18,7 @@ import { shaderOptimizerStats } from './stats';
  * program's last write was the SAME material, in the SAME frame, with the SAME view values. Nothing is
  * dirtied, so WebGL2 uploads nothing and WebGPU keeps its uniform slot and bind group.
  *
- * - **Same frame**, not a material version: properties are a plain Map and the editor mutates colour
+ * - **Same frame**, not a material version: properties are a plain Map and Studio mutates colour
  *   arrays in place, so a version counter would miss edits. Edits only ever happen between frames (input
  *   handlers), so within one frame a material is immutable — which is all this needs.
  * - **Same view values**, compared element by element rather than tracked by an epoch: a probe capture

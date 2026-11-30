@@ -67,7 +67,7 @@ function useSettledCommit(seq: SequenceData, commit: Commit, live: (next: Sequen
 
 const round = (v: number) => Math.round(v * 1000) / 1000
 
-/** The editor camera's pose, for "from viewport". */
+/** The Studio camera's pose, for "from viewport". */
 function viewportPose(scene: Scene): { pos: Vec3; ahead: Vec3 } | null {
   const cam = scene.pinnedCamera
   if (!cam) return null
@@ -95,7 +95,7 @@ function layerNamesOf(node: SequenceNode, track: SequenceTrack): string[] {
   return foliage.map(l => l.name)
 }
 
-/** The editor camera's position, in `parent`'s space when given (a spawn under a slot's node). */
+/** The Studio camera's position, in `parent`'s space when given (a spawn under a slot's node). */
 function viewportPointIn(scene: Scene, parent: { worldTransform: mat4 } | null): Vec3 | null {
   const pose = viewportPose(scene)
   if (!pose || !parent) return pose?.pos ?? null
@@ -378,8 +378,8 @@ export default function SequenceDetails({ node, seq, sel, setSel, commit, live, 
             </PropertyRow>
           </>}
         </PropertyTable>
-        {track.type === 'spawn' && <div className='mt-2 text-ui-xs text-dim'>Spawns in Play only: the editor's preview spawns nothing.</div>}
-        {track.type === 'script' && <div className='mt-2 text-ui-xs text-dim'>Scripts run in Play only: the editor's preview calls nothing.</div>}
+        {track.type === 'spawn' && <div className='mt-2 text-ui-xs text-dim'>Spawns in Play only: Studio's preview spawns nothing.</div>}
+        {track.type === 'script' && <div className='mt-2 text-ui-xs text-dim'>Scripts run in Play only: Studio's preview calls nothing.</div>}
         {track.type === 'audio' && <div className='mt-2 text-ui-xs text-dim'>Sounds stay quiet while you edit: the track is heard in Play.</div>}
         <div className='mt-2 flex flex-wrap gap-1'>
           {track.type !== 'event' && (
@@ -603,14 +603,14 @@ function PathFields({ seq, sref, s, scene, settle, commit }: {
     <div className='mt-2'>
       <div className='mb-1 flex items-center gap-1 text-ui-xs text-dim'>
         <span className='flex-1'>Points ({s.points.length})</span>
-        <Button size='sm' title='Append the editor camera position as a new point'
+        <Button size='sm' title='Append the Studio camera position as a new point'
           onClick={() => { const p = fromViewport(); if (p) void commit('Add path point', E.addPathPoint(seq, sref, p.pos)) }}>Add from viewport</Button>
       </div>
       {s.points.map((pt, i) => (
         <div key={i} className='mb-1 flex items-center gap-1'>
           <span className='w-4 text-right text-ui-xs text-dim'>{i + 1}</span>
           <div className='min-w-0 flex-1'><VectorInput value={pt} step={0.1} onChange={v => settle('Move path point', E.setPathPoint(seq, sref, i, v as Vec3))} /></div>
-          <Button size='sm' variant='ghost' title='Move this point to the editor camera'
+          <Button size='sm' variant='ghost' title='Move this point to the Studio camera'
             onClick={() => { const p = fromViewport(); if (p) void commit('Move path point', E.setPathPoint(seq, sref, i, p.pos)) }}>View</Button>
           <Button size='sm' variant='ghost' title='Delete point' disabled={s.points.length <= 1}
             onClick={() => void commit('Delete path point', E.deletePathPoint(seq, sref, i))}>×</Button>
@@ -642,7 +642,7 @@ function PathFields({ seq, sref, s, scene, settle, commit }: {
           <PropertyRow label='Point' divider={false}>
             <div className='flex items-center gap-1'>
               <div className='min-w-0 flex-1'><VectorInput value={look.point} step={0.1} onChange={v => settle('Path look', E.patchSection(seq, sref, { look: { mode: 'point', point: v as Vec3 } }))} /></div>
-              <Button size='sm' variant='ghost' title='Where the editor camera looks, 10 m ahead'
+              <Button size='sm' variant='ghost' title='Where the Studio camera looks, 10 m ahead'
                 onClick={() => { const p = fromViewport(); if (p) setLook({ mode: 'point', point: p.ahead }) }}>View</Button>
             </div>
           </PropertyRow>
@@ -723,7 +723,7 @@ function SpawnFields({ node, seq, sref, s, scene, templates, settle, commit }: {
         </PropertyRow>
       </PropertyTable>
       {vectorRow('Position', 'position', s.parent ? ' (local to the parent)' : '',
-        <Button size='sm' title={s.parent ? "The editor camera's position, in the parent's space" : "The editor camera's position"}
+        <Button size='sm' title={s.parent ? "The Studio camera's position, in the parent's space" : "The Studio camera's position"}
           onClick={() => { const p = viewportPointIn(scene, parentNode); if (p) patch('Spawn position', { position: p }) }}>Set from viewport</Button>)}
       {vectorRow('Rotation', 'rotation', ' (degrees)')}
     </div>

@@ -2,7 +2,7 @@
 // Prints one release's CHANGELOG.md section to stdout: `node tools/changelogSection.mjs 1.1.2.5`.
 //
 // release.yml writes it to applications/app-kit/desktop/build/release-notes.md before building the installers,
-// so electron-builder puts it in latest.yml as `releaseNotes` and the editor's Update button shows the same text
+// so electron-builder puts it in latest.yml as `releaseNotes` and Studio's Update button shows the same text
 // Help ▸ About shows once the update is installed. One parser serves both: buildVersion.js.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

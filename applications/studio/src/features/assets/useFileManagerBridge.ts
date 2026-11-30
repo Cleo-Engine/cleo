@@ -110,11 +110,11 @@ export function useFileManagerBridge() {
             task.setStep(i, { status: 'skipped', detail: 'Nothing to render' })
           }
         } catch (err) {
-          Logger.error(`Could not refresh the thumbnail for ${baseOf(entry.path)}: ${err}`, 'Editor')
+          Logger.error(`Could not refresh the thumbnail for ${baseOf(entry.path)}: ${err}`, 'Studio')
           task.setStep(i, { status: 'failed', error: String(err) })
         }
       }
-      if (done) Logger.info(`Refreshed ${done} thumbnail${done === 1 ? '' : 's'}`, 'Editor')
+      if (done) Logger.info(`Refreshed ${done} thumbnail${done === 1 ? '' : 's'}`, 'Studio')
     } finally {
       task.finish()
       refreshingRef.current = false

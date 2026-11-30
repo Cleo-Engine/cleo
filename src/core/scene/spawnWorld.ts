@@ -5,7 +5,7 @@ import { isEditorOwnedName } from "./editorOwnership";
 import { colliderObstacle, type SpawnHeightfield, type SpawnObstacle, type SpawnWorld } from "../../physics/spawnClearance";
 
 // The solids of a live scene, for spawnClearance: every Collider node's shapes and every landscape, read from the
-// nodes (an edited scene has no bodies). Shared by the editor's Player Spawn marker and the spawn itself.
+// nodes (an edited scene has no bodies). Shared by Studio's Player Spawn marker and the spawn itself.
 
 /**
  * What would be there when the scene starts: every Collider that simulates (a ghost, Simulate physics off, pushes

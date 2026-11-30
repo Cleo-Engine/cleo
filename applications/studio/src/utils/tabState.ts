@@ -1,4 +1,4 @@
-// Persistence for the editor's open documents: the tab strip, which tab was active, and the scene tab's
+// Persistence for Studio's open documents: the tab strip, which tab was active, and the scene tab's
 // sub-mode. Must be localStorage, not IndexedDB: DockLayout reads the mode it implies synchronously on
 // mount, and an async read would build one mode's panel layout and then rebuild it.
 //
@@ -132,5 +132,5 @@ export function saveTabState(tabs: EditorTab[], activeTabId: string, mainMode: M
     const active = keep.some(t => t.id === activeTabId) ? activeTabId : keep[0]?.id ?? activeTabId;
     const state: TabState = { version: 1, tabs: keep, activeTabId: active, mainMode };
     localStorage.setItem(tabStateKey(), JSON.stringify(state));
-  } catch { /* quota — a lost session is not worth breaking the editor */ }
+  } catch { /* quota — a lost session is not worth breaking Studio */ }
 }

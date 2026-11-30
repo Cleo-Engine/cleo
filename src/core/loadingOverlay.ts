@@ -2,7 +2,7 @@
 //
 // HOST-level DOM, over the engine's viewport, rather than scene UI: whatever the outgoing scene drew is
 // disposed with it halfway through the load, and the incoming scene has not parsed yet. Only something
-// that lives outside both can stay on screen across the swap. Same place in the editor's Play view and
+// that lives outside both can stay on screen across the swap. Same place in Studio's Play view and
 // in a published game, because both hand the engine the element it renders into.
 
 export interface LoadingOverlayOptions {

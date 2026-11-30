@@ -1,6 +1,6 @@
 // End-to-end check of folder projects against the REAL desktop app: the real main.js, preload, IPC,
 // projectFolder.js and the built editor, driven over the DevTools protocol. The pure codec and the main
-// process are unit-tested; this is what proves the pieces agree — the launcher creating a folder, the editor
+// process are unit-tested; this is what proves the pieces agree — the launcher creating a folder, Studio
 // writing its edits there, a change on disk coming back through Reload, a git-style rename keeping an id,
 // a fresh machine opening the folder with an empty cache, and an example installed into a folder that the
 // first push then leaves untouched.
@@ -56,24 +56,24 @@ async function main() {
   check('project.cleo names it', exists(root, 'project.cleo') && JSON.parse(read(root, 'project.cleo')).name === 'E2E Game')
   check('the folder is locked by this Cleo', exists(root, '.cleo/local/lock.json'))
 
-  // 2. An edit in the editor reaches the folder: a new script, then a rename.
+  // 2. An edit in Studio reaches the folder: a new script, then a rename.
   await app.eval(`pf().library.addScriptAsset({ id: 'e2escript1', name: 'Hero', baseType: 'node', source: 'export default class Hero {}\\n', variables: [], kind: 'class' }); return true`)
   const heroRel = await until(() => walk(root).find(r => r.endsWith('/Hero.ts')), 15000)
   check('a new script is written as a .ts file', !!heroRel, walk(root))
   check('with a meta holding its id', heroRel && exists(root, heroRel + '.meta') && JSON.parse(read(root, heroRel + '.meta')).guid === 'e2escript1')
   await app.eval(`const s = pf().library.scriptAssets.find(a => a.id === 'e2escript1'); pf().library.updateScriptAsset('e2escript1', { ...s, name: 'Player' }); return true`)
   const playerRel = await until(() => walk(root).find(r => r.endsWith('/Player.ts')), 15000)
-  check('renaming it in the editor renames the file (and its meta)', playerRel && !walk(root).some(r => r.endsWith('/Hero.ts')) && exists(root, playerRel + '.meta'), walk(root))
+  check('renaming it in Studio renames the file (and its meta)', playerRel && !walk(root).some(r => r.endsWith('/Hero.ts')) && exists(root, playerRel + '.meta'), walk(root))
 
   // 3. Saving the scene writes it.
   await app.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true, bubbles: true })); return true`)
   const sceneRel = await until(() => walk(root).find(r => r.endsWith('.scene')), 20000)
   check('Ctrl+S writes the scene file', !!sceneRel, walk(root))
 
-  // 3b. The project's script tooling: the cleo package, and `npm run play` / `npm run debug` driving this editor.
+  // 3b. The project's script tooling: the cleo package, and `npm run play` / `npm run debug` driving this Studio.
   check('the SDK holds the engine\'s declarations', await until(() => exists(root, '.cleo/sdk/cleo/cleo.d.ts'), 30000))
   check('node_modules/cleo resolves to it', exists(root, 'node_modules/cleo/cleo.d.ts'))
-  check('this editor is reachable from the folder', exists(root, '.cleo/local/editor.json'))
+  check('this Studio is reachable from the folder', exists(root, '.cleo/local/editor.json'))
   const cliPath = path.join(root, '.cleo', 'sdk', 'cleo', 'bin', 'cleo.mjs')
   const runCli = (...args) => new Promise(resolve => {
     const env = { ...process.env }
@@ -181,7 +181,7 @@ async function main() {
       check('the installed folder is the repository\'s examples/duskwell', !differ.length && !extra.length, { differ: differ.slice(0, 10), extra: extra.slice(0, 10) })
     }
   } else {
-    check('the Projects modal opens from the editor', false, 'no Projects button found')
+    check('the Projects modal opens from Studio', false, 'no Projects button found')
   }
 
   await app.quit()

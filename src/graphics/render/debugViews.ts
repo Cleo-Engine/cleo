@@ -171,7 +171,7 @@ export class DebugViews {
         this._shadows.shadowCascadeFBO.setCompareEnabled(true);
     }
 
-    // Draw a single intermediate buffer to the screen for the editor's Renderer debug channels.
+    // Draw a single intermediate buffer to the screen for Studio's Renderer debug channels.
     // All passes above still ran, so every buffer (G-buffer, SSAO, bloom, …) is populated.
     public blitDebugView(): void {
         // The cascades live in a TEXTURE_2D_ARRAY, which debugView.fs's sampler2D cannot read, so that

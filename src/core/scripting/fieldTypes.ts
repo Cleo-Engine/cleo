@@ -61,7 +61,7 @@ export const CollisionMask: PropertyToken = propertyToken({ kind: 'layers', mask
 /**
  * Typed NAME fields. Each is a plain string at runtime -- a clip, cue, socket, template or node name stored
  * exactly as a `string` field would be, so serialization, template overrides, variants and publishing never
- * see a difference. The type tells the editor what the string NAMES, and the inspector then offers the valid
+ * see a difference. The type tells Studio what the string NAMES, and the inspector then offers the valid
  * names for that node instead of a text box:
  *
  *   public clip: ClipName = 'Souls_Sword_L1'      // the clips of the character this node belongs to
@@ -96,7 +96,7 @@ export type ParamName = string & { readonly __pick?: "param" };
 export type SliceName = string & { readonly __pick?: "slice" };
 /**
  * The trigger names a project's animators declare, one key each. Empty here, so a trigger is any string;
- * the editor augments it for a project's scripts (a generated `.cleo/types/project.d.ts`), which turns
+ * Studio augments it for a project's scripts (a generated `.cleo/types/project.d.ts`), which turns
  * {@link TriggerName} into exactly those names: a misspelt trigger is a type error, and the names complete.
  */
 export interface ProjectTriggers {}
@@ -114,7 +114,7 @@ export type TriggerName = [keyof ProjectTriggers] extends [never]
 
 /**
  * The input actions a project's input map declares, one key each: bare (`Jump`) and qualified by their map
- * (`Gameplay/Jump`). Empty here, so an action is any string; the editor augments it for a project's scripts
+ * (`Gameplay/Jump`). Empty here, so an action is any string; Studio augments it for a project's scripts
  * (the generated `.cleo/types/project.d.ts`), which turns {@link ActionName} into exactly those names.
  */
 export interface ProjectActions {}

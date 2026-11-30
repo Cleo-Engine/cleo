@@ -6,7 +6,7 @@ import { EXPORT_MASKS } from '../exportWorld';
 import { RESOLUTIONS, SPLAT_RESOLUTIONS, type WorldDoc, type WorldOutputSettings } from '../worldDoc';
 
 // The Export tab: what the World writes, in which standard layouts. Everything here changes the files
-// (and so the export hash an editor re-applies on); nothing here changes the preview.
+// (and so the export hash a Studio re-applies on); nothing here changes the preview.
 
 const HEIGHT_SCHEMA: GenericParamSpec[] = [
   { key: 'resolution', label: 'Resolution', kind: 'enum', options: RESOLUTIONS.map(r => ({ value: String(r), label: `${r} x ${r}` })), hint: 'Height samples per side (2^n + 1, Unity\'s terrain sizes). The live preview runs smaller.' },

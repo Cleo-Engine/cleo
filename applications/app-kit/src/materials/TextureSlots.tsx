@@ -2,9 +2,9 @@ import React from 'react';
 import { Button } from '../ui/Button';
 import { cn } from '../ui/cn';
 
-// A PBR material's texture slots, and how one is drawn -- shared by the editor's material inspector and
+// A PBR material's texture slots, and how one is drawn -- shared by Studio's material inspector and
 // Cleo Creator's Materials tab, so both list the same slots, in the same order, under the same names,
-// in the same tiles. What fills a slot stays each app's own (the editor's texture library, the Creator's
+// in the same tiles. What fills a slot stays each app's own (Studio's texture library, the Creator's
 // generated or uploaded images).
 
 export type PbrTextureSlot = 'baseColor' | 'metallic' | 'roughness' | 'normal' | 'occlusion' | 'emissive' | 'height';
@@ -56,7 +56,7 @@ export interface TextureTileProps {
 }
 
 /**
- * The 96 px tile the editor's slots use: the image (or a dashed "No texture"), with Upload and ✕ on hover.
+ * The 96 px tile Studio's slots use: the image (or a dashed "No texture"), with Upload and ✕ on hover.
  * Files dropped on it upload.
  */
 export function TextureTile({ src, onUpload, onClear, clearTitle = 'Remove texture', accept = 'image/*' }: TextureTileProps) {

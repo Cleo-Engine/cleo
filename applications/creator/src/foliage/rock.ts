@@ -5,7 +5,7 @@
 // displaced along each vertex's direction by fBm blended toward ridged noise, then planar FRACTURE CUTS
 // (every vertex beyond a random plane is pushed back onto it -- the flat broken faces real rocks have),
 // optional strata, and a flattened base so it sits on the ground. The dense mesh is then decimated with
-// the editor's QEM simplifier to LOD 0's budget, and again for each lower level: displacing a dense mesh
+// Studio's QEM simplifier to LOD 0's budget, and again for each lower level: displacing a dense mesh
 // and decimating keeps the silhouette far better than displacing a coarse sphere.
 //
 // Texture: every vertex keeps the icosphere direction it started from, and that direction picks a CUBE

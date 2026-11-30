@@ -20,7 +20,7 @@ function decodeBlob(blob: Blob): Promise<{ image: HTMLImageElement; url: string 
 
 /**
  * What a published game keeps of a texture once its image is on the GPU (see {@link TextureManager.setRetention}).
- * The editor sets none and keeps everything: it saves, publishes and previews from what it kept.
+ * Studio sets none and keeps everything: it saves, publishes and previews from what it kept.
  */
 export interface TextureRetention {
     /** Keep the decoded image of `id` (`width` x `height`) after upload, because something reads it. */
@@ -80,7 +80,7 @@ export class TextureManager {
 
     /**
      * What to keep of each texture after upload. A published game sets one, so a texture read from game.bin
-     * keeps neither its encoded bytes nor, unless `keep` says so, its decoded image; null (the editor's)
+     * keeps neither its encoded bytes nor, unless `keep` says so, its decoded image; null (Studio's)
      * keeps both, as always.
      */
     public setRetention(retention: TextureRetention | null): void { this._retention = retention; }
@@ -371,7 +371,7 @@ export class TextureManager {
 
     /**
      * Snapshot textures as `{ id, data, config }` records. Pass `ids` for a subset — a caller that needs
-     * a handful must, since filtering a whole-project snapshot afterwards is the editor's worst stall.
+     * a handful must, since filtering a whole-project snapshot afterwards is Studio's worst stall.
      */
     public serializeTextureData(ids?: Iterable<string>): any {
         const textures: {id: string, data: string, config: any}[] = [];
@@ -481,7 +481,7 @@ export class TextureManager {
 
     /**
      * Forget every texture but those in `keep`, and free each one's GPU texture: a project closing in a window
-     * that goes on to open another (the editor). Nothing may draw the dropped ones afterwards, so the scene that
+     * that goes on to open another (Studio). Nothing may draw the dropped ones afterwards, so the scene that
      * used them must be gone first.
      */
     public clearExcept(keep: ReadonlySet<string>): void {

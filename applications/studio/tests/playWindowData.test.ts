@@ -7,7 +7,7 @@ import { staleSessionIds, STALE_SESSION_MS } from '../src/features/playWindow/se
 import { encodeLogEntry, encodeLogValue, isMessageFor, newSessionId } from '../src/features/playWindow/protocol';
 
 // Play in window boots the published player's runtime (src/player/boot.tsx) from a packed game.bin, but
-// one whose scripts stay SOURCE — the game window compiles them, as editor Play does. These are the data
+// one whose scripts stay SOURCE — the game window compiles them, as Studio Play does. These are the data
 // paths that differ from Publish.
 
 const game = (extra: Record<string, unknown> = {}) => ({
@@ -69,7 +69,7 @@ describe("the Sequencer's working copies in a serialized scene", () => {
     expect(applySequenceWorkingCopiesToJson(scene)).toBe(2);
     expect(scene.children[0].sequence).toEqual(copy);
     expect(scene.children[1].children![0].sequence).toEqual(copy);
-    // A copy, never the tab's own object: the game must not alias the editor's working state.
+    // A copy, never the tab's own object: the game must not alias Studio's working state.
     expect(scene.children[0].sequence).not.toBe(copy);
     // Not linked to an open tab: the saved timeline stays.
     expect(scene.children[1].children![1].sequence).toEqual({ name: 'Outro', duration: 2 });

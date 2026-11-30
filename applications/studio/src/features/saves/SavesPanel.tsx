@@ -10,7 +10,7 @@ import { DeleteIcon, ExportIcon, ImportIcon, PlayEditorIcon, PlayWindowIcon } fr
 import { PLAY_SAVES_DB, playSaveStore } from './playSaves'
 import { exportFileName, formatPlayTime, formatSavedAt, formatSize, importSlot, parseImportedSave, previewJson } from './savesModel'
 
-// The Saves panel: this project's Play saves (what SaveGame wrote while the game played here, in the editor
+// The Saves panel: this project's Play saves (what SaveGame wrote while the game played here, in Studio
 // or in a window), newest first, with the selected one's document beside them. From here a save can be
 // played from, exported as a .cleosave file, imported, or deleted. Documented in docs/studio/saves.md.
 
@@ -101,7 +101,7 @@ export default function SavesPanel() {
       const parsed = parseImportedSave(await file.text())
       const slot = importSlot(parsed.slot, rows.map(r => r.slot))
       await store.write({ ...parsed, slot })
-      Logger.info(`Imported "${file.name}" as the save "${slot}"`, 'Editor')
+      Logger.info(`Imported "${file.name}" as the save "${slot}"`, 'Studio')
       await refresh()
       setSelected(slot)
     } catch (e) {
@@ -118,7 +118,7 @@ export default function SavesPanel() {
 
   const deleteAll = async () => {
     if (!rows.length) return
-    if (!await confirmDialog({ title: `Delete all ${rows.length} Play saves?`, message: 'Every save this project\'s games wrote while playing in the editor is removed. Saves in published games are not touched.', confirmLabel: 'Delete all', tone: 'danger' })) return
+    if (!await confirmDialog({ title: `Delete all ${rows.length} Play saves?`, message: 'Every save this project\'s games wrote while playing in Studio is removed. Saves in published games are not touched.', confirmLabel: 'Delete all', tone: 'danger' })) return
     for (const row of rows) await store.delete(row.slot)
     await refresh()
   }
@@ -129,7 +129,7 @@ export default function SavesPanel() {
     <div className='flex h-full w-full flex-col overflow-hidden'>
       <div className='flex items-center gap-2 border-b border-border px-2 py-1'>
         <div className={JOINED_GROUP_CLASS}>
-          <Action title={inWindow ? 'Play from this save, in a window' : 'Play from this save, in the editor'}
+          <Action title={inWindow ? 'Play from this save, in a window' : 'Play from this save, in Studio'}
             disabled={!selected || running} onClick={playFrom}>
             {inWindow ? <PlayWindowIcon /> : <PlayEditorIcon />}
           </Action>

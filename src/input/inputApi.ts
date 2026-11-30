@@ -7,7 +7,7 @@
  * Everything here is addressed by ACTION NAME rather than by key code, which is the point of the whole
  * subsystem: `Input.vector('Move')` is the same line of script whether the player is on WASD, a
  * thumbstick or an on-screen joystick, and it keeps working after they rebind it. Actions are authored
- * in the editor's Input panel; the names below come from the shipped default map.
+ * in Studio's Input panel; the names below come from the shipped default map.
  *
  * A name may be bare (`'Jump'` — the first enabled map that defines it wins) or qualified
  * (`'Gameplay/Jump'`). An unknown name reads as idle rather than throwing.

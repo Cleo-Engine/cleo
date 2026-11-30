@@ -2,10 +2,10 @@
 //
 // Deliberately written against PLAIN TYPED ARRAYS rather than `Geometry`: no GL, no DOM and no `cleo`
 // import, so it can run inside projectWorker.ts ("pure data work only") on a mesh heavy enough that
-// doing it on the main thread would freeze the editor. `Geometry` wrapping happens at the call site.
+// doing it on the main thread would freeze Studio. `Geometry` wrapping happens at the call site.
 //
 // It lives in APP-KIT rather than the engine because it is an authoring-time tool — nothing at runtime
-// decimates. Shared by the editor (projectWorker's LOD generation) and the Creator (Foliage LODs), both
+// decimates. Shared by Studio (projectWorker's LOD generation) and the Creator (Foliage LODs), both
 // of which run it inside a worker; keep it free of every import.
 //
 // Every invariant this has to hold fails SILENTLY downstream, which is why they are stated here and

@@ -19,7 +19,7 @@ const out = path.resolve(process.argv[2] ?? path.join(tmpdir(), 'cleo-player-smo
 const electron = path.join(root, 'applications/app-kit/desktop/node_modules/electron/dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
 if (!existsSync(electron)) { console.error(`No Electron at ${electron}: run npm install in applications/app-kit/desktop.`); process.exit(1); }
 
-// 1. Write the games (TypeScript, through vite-node with the editor's aliases).
+// 1. Write the games (TypeScript, through vite-node with Studio's aliases).
 const viteNode = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'vite-node.cmd' : 'vite-node');
 const packed = spawnSync(viteNode, ['--config', 'applications/studio/vitest.config.ts', 'tools/playerSmoke/pack.ts', out],
   { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });

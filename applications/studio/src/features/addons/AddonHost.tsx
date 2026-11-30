@@ -8,7 +8,7 @@ import { registerAssetSource } from '../assetSources/registry'
 import type { AddonContributions, AddonModule, AddonPanelProps, AddonSlotName } from './types'
 
 // Runs the project's addons (Project ▸ Addons): loads each one it turns on, activates it, and lays its
-// components out in the editor's slots (AddonSlot). One turned off in a running session is deactivated and its
+// components out in Studio's slots (AddonSlot). One turned off in a running session is deactivated and its
 // components unmounted. Waits for the project's stored settings: activating on the defaults first would start
 // an addon the project has off. Its dock panels (AddonManifest.panels) are the dock's to place (DockLayout);
 // what goes inside them comes from here (useAddonPanel), and so do its asset sources (assetSources/registry).

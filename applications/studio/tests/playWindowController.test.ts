@@ -5,7 +5,7 @@ import {
 } from '../src/features/playWindow/playWindowController';
 import type { PlayMessage } from '../src/features/playWindow/protocol';
 
-// The editor side of Play in window, against a fake platform: what it sends, when, and how it decides the
+// The Studio side of Play in window, against a fake platform: what it sends, when, and how it decides the
 // window is gone. The real platform is windowPlay.ts.
 
 interface Fake {
@@ -83,7 +83,7 @@ const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 const types = (f: Fake) => f.sent.map(m => m.type);
 const size = { width: 1280, height: 720, title: 'Game' };
 
-describe('Play in window: the editor side', () => {
+describe('Play in window: the Studio side', () => {
   let f: Fake;
   let c: WindowPlayController;
   beforeEach(() => { f = fakeEnv(); c = new WindowPlayController(f.env); });
@@ -119,7 +119,7 @@ describe('Play in window: the editor side', () => {
     expect(c.getSnapshot().status).toBe('paused');
   });
 
-  it("puts the game's log rows in the editor's log under ids and a scope of their own, and never its Clear", async () => {
+  it("puts the game's log rows in Studio's log under ids and a scope of their own, and never its Clear", async () => {
     c.start(async () => ({}), size);
     f.deliver({ type: 'log', ops: [
       { op: 'add', entry: { id: '3', method: 'warn', data: ['low hp'], scope: 'Script', timestamp: 5 } },

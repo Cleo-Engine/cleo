@@ -1,6 +1,6 @@
 import type { Terrain, TerrainLayerStack, TerrainMaterial } from 'cleo'
 
-// The layer-stack members of `Terrain`, reached through one module, so the editor's panels have a
+// The layer-stack members of `Terrain`, reached through one module, so Studio's panels have a
 // single place that knows how a terrain's layers are reached — and one place to change if that moves.
 
 /** The terrain's layer stack, or null when there is no terrain. */

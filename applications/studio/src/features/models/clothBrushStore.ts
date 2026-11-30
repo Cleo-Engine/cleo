@@ -166,7 +166,7 @@ interface SceneLike { getNodeById(id: string): Node | null | undefined }
 interface EmitterLike { emit(event: string, ...args: any[]): void }
 
 /**
- * Tell the editor a cloth edit happened: the tab's dirty signal (weight writes emit nothing), then the
+ * Tell Studio a cloth edit happened: the tab's dirty signal (weight writes emit nothing), then the
  * history's baseline for the node moves forward so a later rename's undo does not also revert the paint —
  * TERRAIN_EDITED is the generic "a tool recorded its own undo step" refresh, despite its name.
  */

@@ -9,7 +9,7 @@ import type { TextureAsset } from '../../utils/textureAssets'
 // Options ▸ Project ▸ Published game ▸ Cover: the project's picture, captured from the editing view.
 //
 // The capture is the engine's `captureStill`: the movie path, which draws into a target of its own and composites
-// nothing of the editor (grid, gizmos, collider wireframes, icons, the selection outline), at the movie's full
+// nothing of Studio (grid, gizmos, collider wireframes, icons, the selection outline), at the movie's full
 // detail. It looks through the camera of the pane being edited — the split viewport's focused pane, else the main
 // editor camera — even from Options, where the viewport is one view again: what you framed in the scene is what
 // you get.
@@ -35,7 +35,7 @@ export const isCapturedCover = (id: string): boolean => CAPTURE_ID.test(id)
 
 /**
  * The camera of the pane being edited: in a split 3D viewport the focused pane's (its camera exists only while the
- * split does), else the editor's main camera — pane 0, and the one a single view, 2D and Simulate use.
+ * split does), else Studio's main camera — pane 0, and the one a single view, 2D and Simulate use.
  */
 export function primaryPaneCamera(scene: Scene): CameraNode | null {
   const state = loadPaneState()

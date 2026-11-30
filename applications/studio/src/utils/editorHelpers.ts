@@ -324,8 +324,8 @@ function shapeDebugGeometry(shape: ShapeDescription, scale: Vec.vec3): Geometry 
 /**
  * Every shape of one owner as ONE line mesh, each baked where `applyShapeTransform` puts its own mesh.
  * What an owner shows while none of its shapes is being edited: a generated level carries thousands of
- * colliders, and a mesh per shape (a draw, a material and a transform to update every frame) cost the
- * editor more than the level itself.
+ * colliders, and a mesh per shape (a draw, a material and a transform to update every frame) cost
+ * Studio more than the level itself.
  */
 export function buildMergedShapeWire(shapes: ShapeDescription[], color: [number, number, number], scale: Vec.vec3): ModelNode | null {
   const positions: number[] = [];
@@ -1606,11 +1606,11 @@ export function reconcileEditorHelpers(
      * what Play and Simulate want, where most triggers are made by scripts and switched many times a second.
      */
     liveTriggers?: boolean;
-    /** A template by id, from the editor's library: what a Player Spawn's marker sizes and tests itself by. */
+    /** A template by id, from Studio's library: what a Player Spawn's marker sizes and tests itself by. */
     playerTemplate?: MarkerTemplateOf;
   } = {},
 ) {
-  // With no settings supplied (or a category missing): everything on in the editor, off at runtime.
+  // With no settings supplied (or a category missing): everything on in Studio, off at runtime.
   const show = (cat: DebugCategory): boolean =>
     visibility ? visibility[cat][channel] : channel === 'editor';
 
@@ -1626,7 +1626,7 @@ export function reconcileEditorHelpers(
   }
   migrateConvexShapes(colliders);
   migrateConvexShapes(triggers3D);
-  // The camera the editor views through must not draw its own frustum; it would stick to the viewport.
+  // The camera Studio views through must not draw its own frustum; it would stick to the viewport.
   const viewCamera = scene.activeCamera;
   // A Player Spawn's arrow and disc: while the scene is edited only (Play makes the player; Simulate's scene
   // runs its spawn rules), with the icons.
@@ -1636,7 +1636,7 @@ export function reconcileEditorHelpers(
   for (const node of nodes) {
     if (isEditorOwnedName(node.name)) continue;
 
-    // One switch for every icon (the "Editor icons" row).
+    // One switch for every icon (the "Studio icons" row).
     const icons = show('icons');
     if (node instanceof LightNode) {
       const existing = node.getChildByName(LIGHT_ICON)[0];

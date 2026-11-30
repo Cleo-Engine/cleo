@@ -80,7 +80,7 @@ describe.skipIf(!built)('the published player build', () => {
       expect(core.filter(m => m.includes(pkg)), pkg).toEqual([]);
   });
 
-  it('carries none of the editor tools: the full engine barrel, the model importers, the script compiler', () => {
+  it('carries none of Studio tools: the full engine barrel, the model importers, the script compiler', () => {
     const all = Object.values(report).flatMap(c => c.modules);
     for (const tool of [
       'src/cleo.ts', 'src/graphics/loader.ts', 'src/graphics/utils/assimpjs.js', 'src/graphics/utils/gltfLoader.ts',

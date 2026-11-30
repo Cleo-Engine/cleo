@@ -1,13 +1,13 @@
 # Debugging scripts
 
 When a script goes wrong, the Console says which line, and the script editor marks it. In the desktop app
-you can also stop a game at a line of your script, step through it, and look at its variables. The editor
+you can also stop a game at a line of your script, step through it, and look at its variables. Studio
 stays live the whole time, because the game runs in a window and a process of its own.
 
 ## Script errors
 
 A script error in the Console ends with a link such as **Hero.ts:42**. Click it to open the script at that
-line. If you open scripts in VS Code (*Options ▸ Editor ▸ Scripts*), the link opens the file there, at the
+line. If you open scripts in VS Code (*Options ▸ Studio ▸ Scripts*), the link opens the file there, at the
 line.
 
 The script editor marks every line that failed in the last run with a red squiggle. Hover it to read the
@@ -36,8 +36,8 @@ app.
 
 Cleo's own debugger stops a game that plays **in a window** (*Play ▸ Play in window*) in the desktop app.
 
-A game playing in the editor's viewport runs on the editor's own thread, so a breakpoint cannot stop it
-without freezing the editor too. Breakpoints are kept, but they do nothing there. The Debugger panel and
+A game playing in Studio's viewport runs on Studio's own thread, so a breakpoint cannot stop it
+without freezing Studio too. Breakpoints are kept, but they do nothing there. The Debugger panel and
 the script's tab say so, with a **Play in window** button that switches the Play target.
 
 ### Breakpoints
@@ -70,9 +70,9 @@ were in the running code, and new or moved ones wait until you save and press **
 
 ### When the game stops
 
-The game stops at a breakpoint, on **Pause**, or where a script throws (see **Stop on exceptions**). The
-editor comes to the front and opens the script at the line, and the Debugger panel shows where it
-stopped. The game window freezes on its last frame, mutes its sound, and says *Paused in the Cleo editor*.
+The game stops at a breakpoint, on **Pause**, or where a script throws (see **Stop on exceptions**).
+Studio comes to the front and opens the script at the line, and the Debugger panel shows where it
+stopped. The game window freezes on its last frame, mutes its sound, and says *Paused in the Cleo Studio*.
 
 **Play** in the top bar continues the game (it reads *Stopped · Hero.ts:42* while the game is stopped).
 **Stop** closes the game window as usual, and **Restart** rebuilds and reloads it.
@@ -118,7 +118,7 @@ script changed since the game was built.
 
 In the desktop app, VS Code's debugger can attach to a game playing in a window instead of Cleo's own.
 
-1. *Options ▸ Editor ▸ Scripts ▸ Debugging*: **Debug scripts with** — *VS Code*. The app opens a debug
+1. *Options ▸ Studio ▸ Scripts ▸ Debugging*: **Debug scripts with** — *VS Code*. The app opens a debug
    port (**VS Code debug port**, 9339 unless you change it) that reaches only game windows, and only from
    this computer.
 2. Open the [project folder](project-folders.md) in VS Code (**Project ▸ Open in Code Editor**). Its
@@ -147,5 +147,5 @@ Things to know:
 
 ## See also
 
-[Scripting workflow](scripting-workflow.md) · [The editor interface](interface.md#play-in-window) ·
+[Scripting workflow](scripting-workflow.md) · [The Studio interface](interface.md#play-in-window) ·
 [Scripting getting started](../scripting/getting-started.md)

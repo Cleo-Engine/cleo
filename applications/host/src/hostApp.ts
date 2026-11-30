@@ -54,7 +54,7 @@ export interface StartHostOptions {
     lifecycle?: HostLifecycle;
     /** What "exit" means: the CLI exits the process; tests get told. */
     exit?: (code: number) => void;
-    /** The game itself, instead of settings.game's file (the dev host: the editor sends it). */
+    /** The game itself, instead of settings.game's file (the dev host: Studio sends it). */
     game?: { bin: Uint8Array; scripts?: string };
 }
 

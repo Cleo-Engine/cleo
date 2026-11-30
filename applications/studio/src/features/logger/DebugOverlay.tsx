@@ -1,4 +1,4 @@
-// On-screen debug toast stack for the editor viewport: every `Logger.debug(...)` emit shows as a line
+// On-screen debug toast stack for the Studio viewport: every `Logger.debug(...)` emit shows as a line
 // over the 3D view and self-expires. Subscribes to the same 'LOG' stream as the console store but keeps
 // only `debug` entries and drives its own expiry. Editor-only; published games disable the Logger.
 import { useEffect, useRef, useState } from 'react';

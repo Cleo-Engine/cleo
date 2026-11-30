@@ -1,14 +1,14 @@
-// The app windows' own title bar: the editor and Creator windows have no OS frame on Windows and Linux, and
+// The app windows' own title bar: Studio and Creator windows have no OS frame on Windows and Linux, and
 // their menu bar stands in for it (app-kit/src/ui/Topbar.tsx). Its minimize, maximize / restore and close
 // buttons (WindowControls.tsx) come here through the preload's `cleoDesktop.window`.
 //
 // macOS keeps its native frame: its traffic lights belong top-left, over where the Cleo logo is, and nothing
 // here has been tried on a Mac. Game windows (playWindow.js) and published games keep their frames too --
-// they are games, not the editor.
+// they are games, not Studio.
 //
 // Dragging the window by the bar is done HERE, not with CSS `app-region: drag`. Electron 31 ignores app-region
 // on a page served with `Cross-Origin-Opener-Policy: same-origin` (checked 2026-11-14: the same page drags
-// without COOP and not with it, COEP alone is fine, a reload does not help), and the editor must send COOP:
+// without COOP and not with it, COEP alone is fine, a reload does not help), and Studio must send COOP:
 // cross-origin isolation is what gives the physics worker its shared memory (the dev server and app:// both
 // send it). So a press on the bar anywhere but a control asks this process to make the window follow the
 // cursor until the release (`window:drag-start` / `window:drag-end`).

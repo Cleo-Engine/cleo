@@ -183,7 +183,7 @@ export default function LandscapeBrush({ viewportRef }: Props) {
                 // The target is a paint-only slot; the stack resolves its id to the slot's mask channel.
                 const slot = resolvePaintTarget(terrain.layerStack.paintSlots, b.paintSlotId);
                 if (!slot) {
-                    Logger.warn('Add a paint slot in the Layers panel first (a road, a path); there is nothing to paint into.', 'Editor');
+                    Logger.warn('Add a paint slot in the Layers panel first (a road, a path); there is nothing to paint into.', 'Studio');
                     paintingRef.current = false;
                     return;
                 }
@@ -248,7 +248,7 @@ export default function LandscapeBrush({ viewportRef }: Props) {
             if (b.mode === 'sculpt' && e.ctrlKey && (b.sculptTool === 'flatten' || b.sculptTool === 'setHeight')) {
                 const y = +terrain.heightAt(lx, lz).toFixed(3);
                 setBrush({ setHeight: y, ...(b.sculptTool === 'flatten' ? { sculptTool: 'setHeight' as SculptTool } : {}) });
-                Logger.info(`Target height ${y} m — Set Height levels to it`, 'Editor');
+                Logger.info(`Target height ${y} m — Set Height levels to it`, 'Studio');
                 return;
             }
 
@@ -374,10 +374,10 @@ export default function LandscapeBrush({ viewportRef }: Props) {
             if (e.key === 'Escape' && rampStartRef.current) {
                 rampStartRef.current = null;
                 onUp();
-                Logger.info('Ramp cancelled', 'Editor');
+                Logger.info('Ramp cancelled', 'Studio');
                 return;
             }
-            if (e.ctrlKey) return; // Ctrl+Z and friends belong to the editor
+            if (e.ctrlKey) return; // Ctrl+Z and friends belong to Studio
             if (e.key === '[' || e.key === ']') {
                 const up = e.key === ']';
                 if (e.shiftKey) {
@@ -387,7 +387,7 @@ export default function LandscapeBrush({ viewportRef }: Props) {
                 e.preventDefault();
                 return;
             }
-            // Q / W / E and the digits only while NO mouse button is held. The editor camera flies on
+            // Q / W / E and the digits only while NO mouse button is held. The Studio camera flies on
             // WASD + Q/E gated on the left button (see EDITOR_CAMERA_MAP), and a left-drag that started
             // off the terrain never opened a stroke — so without this, flying forward switched to Paint.
             if (buttonsRef.current) return;

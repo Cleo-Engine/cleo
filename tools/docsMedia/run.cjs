@@ -4,10 +4,10 @@
 //   node tools/docsMedia/run.cjs
 //
 // Why Chrome and not Electron: the desktop shell's Electron 31 ships a Dawn whose D3D12 backend runs out of memory
-// once the Valley enters Play, and the editor's WebGL2 path does not compile the cloud shader. The installed Chrome
-// runs both the editor and Play on WebGPU.
+// once the Valley enters Play, and Studio's WebGL2 path does not compile the cloud shader. The installed Chrome
+// runs both Studio and Play on WebGPU.
 //
-// It starts the editor (8090) and the Creator (8091) dev servers -- never the user's own 8080/8081 -- opens a
+// It starts Studio (8090) and the Creator (8091) dev servers -- never the user's own 8080/8081 -- opens a
 // 1600x900 window with WebGPU, and listens on 127.0.0.1:8095:
 //
 //   POST /eval            body = an async function body run in the page, with prelude.js's helpers in scope;
@@ -36,7 +36,7 @@ const CONTROL_PORT = Number(process.env.DOCS_MEDIA_PORT ?? 8095), CDP_PORT = Num
 const WIDTH = 1600, HEIGHT = 900;
 const CHROME = process.env.CHROME ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PROFILE = process.env.DOCS_MEDIA_PROFILE ?? path.join(os.tmpdir(), 'cleo-docs-media-chrome');
-// The engine module exactly as the editor imports it (outside the editor root, so served under /@fs/).
+// The engine module exactly as Studio imports it (outside the Studio root, so served under /@fs/).
 const CLEO_URL = '/@fs/' + ROOT.split(path.sep).join('/') + '/src/cleo.ts';
 // Read per call, so the helpers can be edited while the window stays up.
 const prelude = () => 'const CLEO_URL = ' + JSON.stringify(CLEO_URL) + ';\n' + fs.readFileSync(path.join(__dirname, 'prelude.js'), 'utf8');
@@ -321,7 +321,7 @@ function control() {
         // Extra flags, space-separated: `--disable-gpu-shader-disk-cache` makes every shader compile cold, as on a
         // first launch (Chrome's D3D shader cache otherwise hides a compile stall from the second run on).
         ...(process.env.DOCS_MEDIA_CHROME_ARGS ?? '').split(/\s+/).filter(Boolean),
-        // DOCS_MEDIA_START=creator opens Cleo Creator (on the editor origin) instead of the editor, which
+        // DOCS_MEDIA_START=creator opens Cleo Creator (on the Studio origin) instead of Studio, which
         // would otherwise open its last project first -- the Valley's load holds the page for minutes.
         process.env.DOCS_MEDIA_START === 'creator' ? `http://localhost:${EDITOR_PORT}/creator/` : `http://localhost:${EDITOR_PORT}/`,
     ], { stdio: 'ignore' });

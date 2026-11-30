@@ -5,8 +5,8 @@
 //     from it, and wants 512 or more), and the web page's favicon and home-screen icon;
 //   - icon.ico, 16 to 256 px: the Windows window, executable, installer and uninstaller.
 //
-// Made here, in the editor, from what the image looks like in the browser (any format it decodes), so the desktop
-// shell only checks and writes bytes. The ICO is the PNG-in-ICO kind tools/brandIcons.mjs writes for the editor's
+// Made here, in Studio, from what the image looks like in the browser (any format it decodes), so the desktop
+// shell only checks and writes bytes. The ICO is the PNG-in-ICO kind tools/brandIcons.mjs writes for Studio's
 // own: Windows Vista and later, and electron-builder, read PNG entries at any size.
 
 import { TextureManager } from 'cleo'

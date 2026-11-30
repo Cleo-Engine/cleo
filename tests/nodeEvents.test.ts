@@ -223,7 +223,7 @@ describe('the engine channel', () => {
         nodeB.addChild(new Node('child'));
         expect((a as any)._dirty, 'another scene’s change').toBe(false);
         expect((b as any)._dirty).toBe(true);
-        // The editor's own emits name no scene: they still count.
+        // Studio's own emits name no scene: they still count.
         engineEventBus.emit('SCENE_CHANGED', { kind: 'structure' } as SceneChange);
         expect((a as any)._dirty).toBe(true);
     });

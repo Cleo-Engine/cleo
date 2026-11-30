@@ -14,7 +14,7 @@ const INIT_PITCH = -18;   // degrees — slight downward tilt for a 3/4 view
 // edge-on and its relief — the thing the preview exists to show — is invisible.
 //
 // POSITIVE, because positive pitch looks DOWN here (`setRotation([90,0,0])` gives forward `(0,-1,0)`,
-// and every other rig in the editor uses positive to look at the origin from above). At -42 this rig put
+// and every other rig in Studio uses positive to look at the origin from above). At -42 this rig put
 // the camera 10.6 m UNDERNEATH the patch — the pivot's forward pointed up and the camera hangs at
 // `-radius * forward` — which made the preview useless as a reference in three ways at once:
 // `parallaxFrame` orients by the view vector (`select(-nGeo, nGeo, dot(nGeo, toEye) >= 0)`), so the
@@ -24,7 +24,7 @@ const INIT_PITCH = -18;   // degrees — slight downward tilt for a 3/4 view
 // was shot from below.
 const TERRAIN_PITCH = 42;
 const INIT_YAW = 28;      // degrees
-const ROT_SPEED = 10;     // matches the editor's free-fly look sensitivity
+const ROT_SPEED = 10;     // matches Studio's free-fly look sensitivity
 const ZOOM_SPEED = 0.005; // wheel delta -> radius
 
 /**

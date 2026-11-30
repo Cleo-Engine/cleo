@@ -8,7 +8,7 @@ import { Button, NumberInput, Select, Toggle, cn } from '@cleo/app-kit/ui'
 import { clamp } from '@cleo/app-kit/utils/math';
 
 // Floating bottom transport for the Animator and Skeleton parts: play/scrub a clip on the preview character,
-// with the clip's Events track under it. The editor scene is paused (animators do not tick), so this drives
+// with the clip's Events track under it. The Studio scene is paused (animators do not tick), so this drives
 // the animator itself via requestAnimationFrame.
 //
 // Events are the CLIP's, written to its `.anim` (ClipEventsTrack) — the animator no longer holds its own.

@@ -1,6 +1,6 @@
 // @ts-check
 // The tool catalog. Schemas and descriptions live HERE, so `tools/list` answers even while no editor is
-// connected; every handler relays to the editor (applications/studio/src/features/agentBridge/commands.ts),
+// connected; every handler relays to Studio (applications/studio/src/features/agentBridge/commands.ts),
 // which runs it against the live project. Method names below must match that file's registry.
 //
 // Written for few round trips: every tool loads up front (the whole catalog is a few thousand tokens, less
@@ -42,7 +42,7 @@ function clip(s) {
 }
 
 /**
- * What the editor returned, as MCP content: `{text?, data?, images?, isError?}`. Data is compact JSON: the
+ * What Studio returned, as MCP content: `{text?, data?, images?, isError?}`. Data is compact JSON: the
  * model reads it as well as an indented copy, at two thirds of the tokens.
  * @param {any} r
  */
@@ -108,7 +108,7 @@ const assetKind = z.enum(/** @type {[string, ...string[]]} */ (ASSET_KINDS));
  *   annotations: Record<string, boolean>, _meta?: Record<string, unknown> }, handler: (args: any, ctx?: any) => Promise<any> }} ToolDef
  */
 
-/** Anything that can run an editor command: the editor bridge itself, or a peer of the host that owns it. */
+/** Anything that can run a Studio command: the Studio bridge itself, or a peer of the host that owns it. */
 /** @typedef {{ call(method: string, params: unknown, opts?: { timeoutMs?: number, signal?: AbortSignal }): Promise<any> }} Caller */
 
 /**
@@ -137,8 +137,8 @@ export function runLengthSeconds(/** @type {any} */ a) {
 }
 
 /**
- * The tool catalog as plain definitions (tests read them without a server). Each handler relays to the
- * editor and maps the answer to MCP content, except engine_api, which answers in-process (no editor needed).
+ * The tool catalog as plain definitions (tests read them without a server). Each handler relays to
+ * Studio and maps the answer to MCP content, except engine_api, which answers in-process (no editor needed).
  * @param {Caller} bridge
  * @param {{ engineApi?: EngineApi }} [opts]
  * @returns {ToolDef[]}
@@ -149,7 +149,7 @@ export function toolDefinitions(bridge, opts = {}) {
     // Built lazily: nothing is read until the first lookup (or index.mjs's warm-up).
     const engineApi = opts.engineApi ?? createEngineApi();
     /**
-     * A tool answered here, without the editor.
+     * A tool answered here, without Studio.
      * @param {string} name @param {any} config @param {(args: any) => Promise<any>} fn
      */
     const local = (name, config, fn) => defs.push({ name, config: { ...config, _meta: LOAD }, handler: async (/** @type {any} */ args) => {
@@ -169,8 +169,8 @@ export function toolDefinitions(bridge, opts = {}) {
     } });
 
     relay('editor_status', 'status', {
-        title: 'Editor status',
-        description: 'Whether a Cleo editor is connected and what it has open: the project, its scenes (open, main), the active '
+        title: 'Studio status',
+        description: 'Whether a Cleo Studio is connected and what it has open: the project, its scenes (open, main), the active '
             + 'tab and editor mode, the scene\'s dimension (2D/3D), play state (and a game running in its own window), the '
             + 'viewport\'s panes, unsaved changes, the selected node, the renderer. Cheap. Other tools already say when no '
             + 'editor is connected, so call this when you need those facts.',
@@ -271,7 +271,7 @@ export function toolDefinitions(bridge, opts = {}) {
     relay('script_write', 'script.write', {
         title: 'Write script',
         description: 'Create or replace a script asset (by name) with TypeScript, or patch it with `edits`, optionally attach it, '
-            + 'and check it: the runtime compile and the editor\'s type-check against the engine API. Returns diagnostics '
+            + 'and check it: the runtime compile and Studio\'s type-check against the engine API. Returns diagnostics '
             + '(line:col message) and the public fields. A script with errors is still saved: fix it and call again. The class '
             + 'extends the type of the node it attaches to (Node attaches anywhere). Updating a script re-seeds every node using '
             + 'it. To see it run, follow with play_control {action:"simulate", capture:true, stopAfter:true}.',
@@ -358,7 +358,7 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('view_capture', 'view.capture', {
         title: 'Capture viewport',
-        description: 'A screenshot of the editor viewport as rendered (during Play: the game view). A split viewport gives its '
+        description: 'A screenshot of the Studio viewport as rendered (during Play: the game view). A split viewport gives its '
             + 'editing pane (pane:"all" for every pane). Optionally frame a node first (moves the EDITOR camera, not the game '
             + 'camera; in an orthographic pane it keeps its axis), from up to four angles in one image. Changing tools take '
             + '`capture` too, which saves this call.',
@@ -376,12 +376,12 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('logs_read', 'logs.read', {
         title: 'Read logs',
-        description: 'The editor console: script errors, Logger output, warnings. Pass the `cursor` from a previous call (or from '
+        description: 'The Studio console: script errors, Logger output, warnings. Pass the `cursor` from a previous call (or from '
             + 'play_control) to get only what arrived since. Repeated lines are collapsed. Script errors carry the scope "Script".',
         inputSchema: {
             since: z.number().int().optional().describe('Cursor from an earlier call: only newer entries.'),
             level: z.enum(['all', 'warn', 'error']).optional().describe('Minimum level (default all).'),
-            scope: z.string().optional().describe('Only this scope (e.g. "Script", "Editor", "Runtime").'),
+            scope: z.string().optional().describe('Only this scope (e.g. "Script", "Studio", "Runtime").'),
             limit: z.number().int().min(1).max(500).optional().describe('Most recent N (default 60).'),
         },
         annotations: READ,
@@ -401,9 +401,9 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('play_control', 'play.control', {
         title: 'Play / stop',
-        description: 'Run the game in the editor to test it (always in the editor, whatever the Play target; a game in its own '
+        description: 'Run the game in Studio to test it (always in Studio, whatever the Play target; a game in its own '
             + 'window is only stopped or paused from here). play = the player in control; simulate = physics and scripts with '
-            + 'the editor camera free; run = keep a running game going (more input, watch, capture); pause; stop (edits '
+            + 'the Studio camera free; run = keep a running game going (more input, watch, capture); pause; stop (edits '
             + 'made during play are discarded). play/simulate/run last `runSeconds` (or until the last input ends), return '
             + 'early on the first error, and report new log lines and a cursor. `input` drives the player (play only), '
             + '`watch` samples nodes as numbers, so one call is a test: {"action":"play","input":[{"at":0.2,"key":"KeyW",'
@@ -422,11 +422,11 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('workspace', 'workspace', {
         title: 'Scenes and tabs',
-        description: 'The project\'s scenes and the editor\'s tabs. listScenes; openScene (clears that tab\'s undo history); '
+        description: 'The project\'s scenes and Studio\'s tabs. listScenes; openScene (clears that tab\'s undo history); '
             + 'newScene (made and opened; open:false only makes it); renameScene; setMainScene (where the game starts); '
             + 'duplicateScene; setDimension ("2D"/"3D", of the open scene); openAsset (kind + name in its own tab: in a template '
             + 'or model tab scene_edit edits its nodes); switchTab ("scene" or a tab title); closeTab. Leaving unsaved work '
-            + 'needs unsaved: "save" or "discard". Answers with the editor status afterwards.',
+            + 'needs unsaved: "save" or "discard". Answers with Studio status afterwards.',
         inputSchema: {
             action: z.enum(['listScenes', 'openScene', 'newScene', 'renameScene', 'setMainScene', 'duplicateScene', 'setDimension', 'openAsset', 'switchTab', 'closeTab']),
             scene: z.string().optional().describe('Scene name or id (default: the open scene).'),
@@ -458,10 +458,10 @@ export function toolDefinitions(bridge, opts = {}) {
     }, { timeoutMs: 60000 });
 
     relay('execute_js', 'execute', {
-        title: 'Execute JavaScript in the editor',
-        description: 'Escape hatch: run an async JavaScript function body inside the editor page, for anything the other tools do '
+        title: 'Execute JavaScript in Studio',
+        description: 'Escape hatch: run an async JavaScript function body inside the Studio page, for anything the other tools do '
             + 'not cover. In scope: `cleo` (the whole engine module: Node, Material, Logger, Input...), `engine` (the CleoEngine), '
-            + '`scene` (the open scene, or the play scene during Play), `editor` (the editor context: libraries, the scripts '
+            + '`scene` (the open scene, or the play scene during Play), `editor` (the Studio context: libraries, the scripts '
             + 'map, actions), `find(ref)` (resolve a node ref), `track(node)` (await it before changing a node, and the change '
             + 'is undoable), `log(...args)`. `return` a JSON-serialisable value. The run is one undo step; adds and removes are '
             + 'always recorded. Plain JavaScript, not TypeScript. Prefer the dedicated tools when they fit.',

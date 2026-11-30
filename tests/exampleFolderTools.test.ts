@@ -107,7 +107,7 @@ describe.skipIf(!SOURCE)('example folders', { timeout: 120_000 }, () => {
 
 describe('the folder codec, run from Node', () => {
     it('reaches no module the tools cannot run (no engine, DOM or editor state)', () => {
-        // An empty stub table: anything outside the editor's pure modules throws "reached for an unstubbed module".
+        // An empty stub table: anything outside Studio's pure modules throws "reached for an unstubbed module".
         const load = moduleRegistry();
         expect(() => load(join(ROOT, 'applications', 'studio', 'src', 'utils', 'folder', 'projectCodec.ts'))).not.toThrow();
         expect(typeof folderModules().isDataRel).toBe('function');
@@ -137,7 +137,7 @@ describe('the folder codec, run from Node', () => {
 });
 
 
-describe('an example written as the editor saves it once opened (editorNormalize.mjs)', () => {
+describe('an example written as Studio saves it once opened (editorNormalize.mjs)', () => {
     const bundle = () => ({
         manifest: {}, scenes: {}, vfs: { entries: [{ path: '/Scripts/Mover.script', kind: 'script', assetId: 's1' }] },
         libraries: {

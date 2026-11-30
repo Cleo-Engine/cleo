@@ -1,11 +1,11 @@
 // `npm run watch:types`: the engine's dev-time declaration watcher. Dev never needs an engine BUILD --
-// the editor dev server compiles engine source directly through the `cleo` alias (vite.config.ts), so
+// the Studio dev server compiles engine source directly through the `cleo` alias (vite.config.ts), so
 // engine edits hot-reload like editor edits. dist/ only feeds TYPES (Monaco, the script workspace,
 // `npm run typecheck`), and a bare `tsc --watch` keeps that current except in the two cases a full
 // `npm run build` used to be run for first:
 //   - a fresh clone has no dist/package.json, so `cleo` does not resolve as a package at all;
 //   - tsc overwrites but never deletes, so a .d.ts whose source was renamed or removed lingers and
-//     surfaces in the editor as "Can't resolve './core/....d.ts'".
+//     surfaces in Studio as "Can't resolve './core/....d.ts'".
 // Both are fixed here at startup, then tsc takes over in watch mode.
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';

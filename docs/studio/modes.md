@@ -1,6 +1,6 @@
 # Editor modes
 
-The editor is always in exactly one mode. The mode decides what the viewport is for and which panels
+Studio is always in exactly one mode. The mode decides what the viewport is for and which panels
 are visible.
 
 There are **19**. Five are chosen from the top bar; the rest you enter by **opening an asset**, which

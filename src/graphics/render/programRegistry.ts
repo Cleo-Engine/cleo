@@ -22,7 +22,7 @@ export interface ProgramRegistryHost {
 }
 
 /**
- * The shader programs a session has: which the boot builds (all of them in the editor, a published
+ * The shader programs a session has: which the boot builds (all of them in Studio, a published
  * list in a game), build-time variants and the shadow filter their aliases point at, programs built
  * on first use with a stand-in drawing while they compile, and the filter switch that waits for its
  * variants before swapping. Also the program side of PipelineCache: the variant filter, a logical
@@ -47,7 +47,7 @@ export class ProgramRegistry implements PipelineCacheHost {
     /** Build-time variants in use: a published program list, or `config.shaderVariants`. */
     public readonly variants: boolean;
 
-    /** The published program list; null builds every program, as the editor does. */
+    /** The published program list; null builds every program, as Studio does. */
     public readonly programList: ReadonlySet<string> | null;
 
     /** The shadow filter the variant aliases point at, which can trail the shadow filter setting mid-swap. */
@@ -75,7 +75,7 @@ export class ProgramRegistry implements PipelineCacheHost {
     }, () => !!this._host.capabilities?.parallelShaderCompile && !shaderStats.syncEach && !shaderStats.blockingCompiles);
 
     /**
-     * The programs this boot builds. The editor: the whole table, plus the parallax (`pom`) variants
+     * The programs this boot builds. Studio: the whole table, plus the parallax (`pom`) variants
      * for the current shadow filter — those are the only programs that march and write frag_depth, so
      * the base programs never do, and building them up front keeps the first height-mapped material
      * from stalling a frame on a synchronous compile. With variants: each family's base

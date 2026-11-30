@@ -1,4 +1,4 @@
-// Types for `tools/wgslGlsl.mjs`, the WGSL -> GLSL ES 300 procedure shared by the build and the editor.
+// Types for `tools/wgslGlsl.mjs`, the WGSL -> GLSL ES 300 procedure shared by the build and Studio.
 // Plain ESM with no Node dependencies, like wgslLayout.mjs, so the engine may import it.
 
 import type { WgslResource, WgslUniformBlock } from './wgslLayout.mjs';

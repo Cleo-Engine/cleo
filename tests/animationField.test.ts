@@ -161,7 +161,7 @@ describe('fieldWeights — 2D gradient band', () => {
         }
     });
 
-    // A degenerate axis is reachable just by typing in the editor's min/max fields.
+    // A degenerate axis is reachable just by typing in Studio's min/max fields.
     it('survives a zero-width axis without producing NaN', () => {
         const flat: AnimationField = {
             mode: '2d',

@@ -76,7 +76,7 @@ export class TemporalPasses {
 
     /**
      * Cleared by the format guard when a float render target degraded to `rgba8unorm`, which can hold
-     * neither an HDR history nor a signed velocity. Separate from the setting so the editor's toggle
+     * neither an HDR history nor a signed velocity. Separate from the setting so Studio's toggle
      * still reads back what the user chose on a device that cannot honour it.
      */
     public taaSupported: boolean = true;
@@ -382,7 +382,7 @@ export class TemporalPasses {
      * Runs inside the scene render rather than in post-processing, which is where a resolve would
      * normally live. This is the last point where the image is simultaneously full render resolution,
      * linear HDR, pre-tonemap and matched by a depth buffer — and, more importantly, the last point
-     * before the editor's overlays are drawn. A resolve after them smears the grid across the viewport
+     * before Studio's overlays are drawn. A resolve after them smears the grid across the viewport
      * every time the camera moves.
      */
     public taaResolvePass(): void {

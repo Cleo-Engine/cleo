@@ -1,4 +1,4 @@
-// End-to-end check of the desktop editor's update path and the project's cover capture, in the REAL desktop app
+// End-to-end check of desktop Studio's update path and the project's cover capture, in the REAL desktop app
 // (the real main.js, preload, desktopUpdater.js with the real electron-updater, and the built editor), driven over
 // the DevTools protocol:
 //

@@ -6,7 +6,7 @@
 // once per file rather than once per repaint.
 //
 // MIN AND MAX PER BUCKET, not an average of absolute values. An average flattens a waveform into a
-// featureless blob, and it hides exactly the thing a person is looking for when they open this editor:
+// featureless blob, and it hides exactly the thing a person is looking for when they open this Studio:
 // where the transients are, and where the silence is.
 
 /** The reduced waveform. `min[i]`/`max[i]` bound bucket i, each in -1..1. */
@@ -61,7 +61,7 @@ function context(): AudioContext | null {
  *
  * Returns null when the browser cannot decode the format — which is a real outcome, not an error: a
  * project may hold a `.flac` that this browser plays through a fallback but will not decode to a buffer.
- * The editor shows the transport without a waveform in that case rather than refusing to open the tab.
+ * Studio shows the transport without a waveform in that case rather than refusing to open the tab.
  */
 export async function extractPeaks(bytes: Uint8Array, buckets: number = BUCKETS): Promise<Peaks | null> {
   const ctx = context()

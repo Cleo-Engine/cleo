@@ -91,7 +91,7 @@ describe('npm test in a project folder', () => {
   }, 300_000);
 
   it.skipIf(!built || !existsSync(path.join(ROOT, 'dist', 'cleo.d.ts')))('and its tests and scripts type-check (npm run typecheck)', async () => {
-    // What the editor writes into the SDK from its bundle: the engine's declaration tree, and the scaffold's tsconfig.
+    // What Studio writes into the SDK from its bundle: the engine's declaration tree, and the scaffold's tsconfig.
     await cp(path.join(ROOT, 'dist'), path.join(project, '.cleo', 'sdk', 'cleo'), { recursive: true, filter: src => !src.endsWith('package.json') });
     const { TSCONFIG } = await import('../applications/studio/src/features/projectFolder/scaffoldText');
     await writeFile(path.join(project, 'tsconfig.json'), TSCONFIG);

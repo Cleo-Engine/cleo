@@ -88,7 +88,7 @@ export interface SmoothingState {
  * scale means something different from a deadzone before it, and neither is wrong.
  *
  * `normalize` and the y-half of `invert` are no-ops on a scalar — they are 2D concepts, and silently
- * ignoring them here is what lets one chain be shared by an axis and a vector action without the editor
+ * ignoring them here is what lets one chain be shared by an axis and a vector action without Studio
  * having to hide rows per kind.
  */
 export function runProcessors1D(

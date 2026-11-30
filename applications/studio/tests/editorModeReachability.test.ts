@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 /**
- * Two ways an editor mode can be built, wired into the dock, given a panel — and still be impossible to
+ * Two ways a Studio mode can be built, wired into the dock, given a panel — and still be impossible to
  * reach. Both shipped at once, and neither showed up as an error anywhere: the mode simply did nothing.
  *
  * 1. THE MODE SELECTOR. `setEditorMode` only commits values that are `MainMode`; everything else is

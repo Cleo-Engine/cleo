@@ -318,10 +318,10 @@ export class GiSystem {
         return true;
     }
 
-    // --- The editor's probe overlay ----------------------------------------------------------------------
+    // --- Studio's probe overlay ----------------------------------------------------------------------
 
     /**
-     * Draw `nodes`' probes into the editor's overlay layer (`pass`, already open on it): one instanced
+     * Draw `nodes`' probes into Studio's overlay layer (`pass`, already open on it): one instanced
      * `sphere` a probe, shaded by the light it holds (giProbeOverlay.wgsl). The overlay is display-referred,
      * so the light is scaled by the frame's exposure over the store scale, and `toneMapper` is the image's.
      * Volumes not set up yet (no atlases) draw nothing.
@@ -506,7 +506,7 @@ export class GiSystem {
         return true;
     }
 
-    /** A bake from an older format loads, but the editor offers to save it again (giBakeFormat.ts VERSIONS). */
+    /** A bake from an older format loads, but Studio offers to save it again (giBakeFormat.ts VERSIONS). */
     private _noteOutdated(node: GIVolumeNode, version: number): void {
         if (version >= GI_BAKE_VERSION) return;
         this.outdatedBakes.add(node.id);
@@ -579,7 +579,7 @@ export class GiSystem {
         this.stats.loadedBakes++;
     }
 
-    /** Volumes whose saved capture no longer fits them (by node id): the editor offers to save a new one. */
+    /** Volumes whose saved capture no longer fits them (by node id): Studio offers to save a new one. */
     public readonly staleBakes = new Set<string>();
     /**
      * Volumes whose saved capture loaded but is from an older bake format (by node id): it lights as it
@@ -1416,7 +1416,7 @@ export class GiSystem {
         return true;
     }
 
-    /** The volumes' state, for the harness and the editor. */
+    /** The volumes' state, for the harness and Studio. */
     public describe(): { id: string; name: string; probes: number; base: number; captured: number; active: number; idle: boolean }[] {
         return [...this._volumes.values()].map(v => ({
             id: v.node.id, name: v.node.name, probes: v.probes, base: v.base,

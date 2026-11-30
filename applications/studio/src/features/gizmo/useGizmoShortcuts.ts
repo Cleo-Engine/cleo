@@ -7,7 +7,7 @@ import { useSelection } from '../SelectionContext';
  *
  * Bare letters, so anything typed into a field, a dropdown or the code editor must be left alone
  * (`isTextEntryEvent`, shared with the engine's input sampler), and any modifier means the key belongs to
- * some other shortcut. Nor while a mouse button is held: W and E are also the editor camera's fly keys
+ * some other shortcut. Nor while a mouse button is held: W and E are also the Studio camera's fly keys
  * (forward and up, gated on the left button — see EDITOR_CAMERA_MAP), and flying forward used to drop
  * the gizmo into Move, flying up into Rotate. LandscapeBrush gates its Q / W / E the same way.
  *

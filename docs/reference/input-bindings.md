@@ -47,7 +47,7 @@ prints `w` or `z`. Left and right modifiers are distinct codes — "either Shift
 | Numpad | `Numpad0` … `Numpad9`, `NumpadAdd`, `NumpadSubtract`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal`, `NumpadEnter`, `NumLock` |
 | Punctuation (US-layout names for the **key**, not the printed glyph) | `Minus`, `Equal`, `BracketLeft`, `BracketRight`, `Backslash`, `Semicolon`, `Quote`, `Backquote`, `Comma`, `Period`, `Slash`, `IntlBackslash` |
 
-> This list is what the editor's picker offers, not a limit. The type is
+> This list is what Studio's picker offers, not a limit. The type is
 > `typeof KEY_CODES[number] | (string & {})`, so a code this build has never heard of still binds.
 
 ### Mouse — `MOUSE_BUTTONS`

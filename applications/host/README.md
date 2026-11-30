@@ -113,7 +113,7 @@ npm run allocator -- --config netsync.hosting.json  # the config file's shape is
 | `src/hostRuntime.ts` | A game.bin on a headless `CleoEngine`, stepped by a deadline-driven `FixedTicker`. |
 | `src/joinToken.ts`, `src/lifecycle.ts` | Join tokens; the `none` and `agones` lifecycle adapters. |
 | `src/devCertificate.ts` | Self-signed ECDSA P-256 certificate (≤ 14 days, pinned by hash). Cached in `.cache/` in development; a new one each start otherwise. |
-| `src/exampleGame.ts`, `src/webBuild.ts` | An example project folder packed (or published as a web game) the way the editor does, for development and tests. |
+| `src/exampleGame.ts`, `src/webBuild.ts` | An example project folder packed (or published as a web game) the way Studio does, for development and tests. |
 | `src/main.ts` | The host CLI. |
 | `src/allocator/` | `allocator.ts` (join tickets, sessions), `gateway.ts` (the WebSocket entry point), `fleet.ts` (the four fleet adapters), `main.ts` (the allocator CLI). |
 

@@ -100,7 +100,7 @@ function dispatch(job: ProjectJob, transfer: Transferable[] = []): Promise<Proje
  * Decimate a geometry to `ratio` of its triangles, off the main thread.
  *
  * The buffers are NOT listed as transferable on the way in: the caller still holds the model's live
- * geometry, and detaching it would empty the mesh the editor is drawing.
+ * geometry, and detaching it would empty the mesh Studio is drawing.
  */
 export async function decimateGeometry(buffers: SimplifyBuffers, ratio: number): Promise<SimplifyBuffers> {
   const result = await dispatch({ kind: 'decimate', buffers, ratio });

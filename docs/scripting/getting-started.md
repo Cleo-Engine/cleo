@@ -1,7 +1,7 @@
 # Getting started with scripts
 
-A script is **one TypeScript class** that extends a node type and is the file's default export. The
-editor attaches it to a node; from then on `this` *is* that node.
+A script is **one TypeScript class** that extends a node type and is the file's default export.
+Studio attaches it to a node; from then on `this` *is* that node.
 
 ```ts
 import { Node, Logger } from 'cleo'
@@ -50,7 +50,7 @@ keep it internal.
 Shared code lives in its own script and is imported by **project path** — the folder path in the
 Assets panel without the `.script` extension. That path is also the file's path in the
 [VS Code workspace](../studio/scripting-workflow.md), so the same import works in all three places:
-the in-editor editor, VS Code and the running game.
+the in-Studio editor, VS Code and the running game.
 
 ```ts
 // Assets: /Shared/Math.script            a MODULE: exports, but no default class
@@ -169,7 +169,7 @@ const director = this.findNode('GameManager') as any
 if (!director.isDay) this.spawnOne()
 ```
 
-The `as any` is the usual idiom, because the editor does not know at compile time which script
+The `as any` is the usual idiom, because Studio does not know at compile time which script
 class sits on the node you just looked up.
 
 > `getChildByName` searches **direct children only**. To search a whole subtree, walk it — see the
@@ -197,7 +197,7 @@ frame. Full detail in [Lifecycle](lifecycle.md).
 
 ## Where scripts live
 
-Script assets live in the project's library, not on disk, and are edited in the editor's code
+Script assets live in the project's library, not on disk, and are edited in Studio's code
 editor. You can also mirror them to a real folder and edit them in VS Code — see
 [Scripting workflow](../studio/scripting-workflow.md).
 

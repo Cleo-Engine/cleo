@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The `cleo` command of a project folder (copied into .cleo/sdk/cleo/bin by the editor whenever the project
-// opens; package.json's scripts run it). It drives the Cleo editor that last opened this project:
+// The `cleo` command of a project folder (copied into .cleo/sdk/cleo/bin by Studio whenever the project
+// opens; package.json's scripts run it). It drives the Cleo Studio that last opened this project:
 //
 //   cleo play            Play in window (opens the project in Cleo first if it is not the open one,
 //                        and starts Cleo if it is not running)
@@ -8,7 +8,7 @@
 //   cleo open            open the project in Cleo
 //   cleo status          which project the running Cleo has open
 //
-// It talks to the editor over its control pipe (named in .cleo/local/editor.json, with the token that lets
+// It talks to Studio over its control pipe (named in .cleo/local/editor.json, with the token that lets
 // it in). Zero dependencies: it must run before `npm install`.
 
 import net from 'node:net'
@@ -72,7 +72,7 @@ function request(socket, message, timeoutMs = 180_000) {
   })
 }
 
-/** Start the editor this project was last opened with, on this project. */
+/** Start Studio this project was last opened with, on this project. */
 function launch(record, root) {
   const exe = process.env.CLEO_STUDIO || record?.relaunch?.exe
   if (!exe || !fs.existsSync(exe)) {

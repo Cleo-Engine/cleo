@@ -1,6 +1,6 @@
 // A video file becomes a reference clip in the Creator library (kind 'video', under /Video).
 //
-// Read with mediabunny (the editor's movie writer's library, which reads as well): the container's size,
+// Read with mediabunny (Studio's movie writer's library, which reads as well): the container's size,
 // rotation, length, codec and average frame rate, whether the browser can decode it at all (WebCodecs: H.264,
 // HEVC where the GPU has it, VP8/9, AV1 -- not ProRes or DNxHD), and whether it has sound. The file is stored
 // as it came, the asset's one private file -- no copy in memory, no full hash -- and never written again.

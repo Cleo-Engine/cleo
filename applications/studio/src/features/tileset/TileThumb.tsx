@@ -5,7 +5,7 @@ import { tileRect } from '../../utils/tilesets'
 import { awaitTextureImage, textureImage } from '../../utils/textureReady'
 import { useEventBus } from '../EventBusContext'
 
-// Pictures of single tiles, cut out of the atlas: a thumbnail wherever the editor lists tiles (animation
+// Pictures of single tiles, cut out of the atlas: a thumbnail wherever Studio lists tiles (animation
 // frames, variant and auto-tile sets) and a live preview of the tile being edited.
 
 /**

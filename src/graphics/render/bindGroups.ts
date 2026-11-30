@@ -275,7 +275,7 @@ export class BindGroupCache {
     }
 
     /**
-     * Group 0 for a draw that has no material (the editor's skeleton overlay): every declared texture
+     * Group 0 for a draw that has no material (Studio's skeleton overlay): every declared texture
      * takes a fallback, except the opaque depth snapshot, which is a DEPTH-typed binding and is rejected
      * whole -- group, then command buffer -- if given a colour texture.
      */

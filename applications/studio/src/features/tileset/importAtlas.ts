@@ -34,14 +34,14 @@ export async function importAtlasImage(file: File, emit: (event: string) => void
   // bleeds its neighbours in from a smaller mip. The default follows the scene being edited: a 2D one's art
   // is pixel art far more often than not. The atlas's texture settings change it afterwards.
   const pixelArt = options.pixelArt ?? CleoEngine.instance?.scene?.dimension === '2D'
-  // `addTextureFromData` retains no source of its own, and the editor's texture store skips a texture with
+  // `addTextureFromData` retains no source of its own, and Studio's texture store skips a texture with
   // no source bytes — the atlas would draw this session and be missing after a reload.
   const bytes = new Uint8Array(await file.arrayBuffer())
   const mime = file.type || 'image/png'
   return new Promise(resolve => {
     const reader = new FileReader()
     reader.onerror = () => {
-      Logger.error(`Could not read "${file.name}"`, 'Editor')
+      Logger.error(`Could not read "${file.name}"`, 'Studio')
       resolve(null)
     }
     reader.onload = (e) => {
@@ -50,7 +50,7 @@ export async function importAtlasImage(file: File, emit: (event: string) => void
       const image = new Image()
       image.onload = () => {
         if (!image.naturalWidth || !image.naturalHeight) {
-          Logger.error(`"${file.name}" decoded to an empty image`, 'Editor')
+          Logger.error(`"${file.name}" decoded to an empty image`, 'Studio')
           resolve(null)
           return
         }
@@ -62,7 +62,7 @@ export async function importAtlasImage(file: File, emit: (event: string) => void
         resolve({ textureId, width: image.naturalWidth, height: image.naturalHeight })
       }
       image.onerror = () => {
-        Logger.error(`"${file.name}" is not an image the browser can decode`, 'Editor')
+        Logger.error(`"${file.name}" is not an image the browser can decode`, 'Studio')
         resolve(null)
       }
       image.src = data

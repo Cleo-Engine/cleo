@@ -8,8 +8,8 @@ import { rendererSource } from './helpers/rendererSource';
  *
  * `present.wgsl` writes `alpha = 1.0` unless `u_alphaFromDepth` says otherwise, and the two call sites
  * that share that program disagree on purpose: the on-screen resolve wants an opaque frame, the
- * offscreen thumbnail wants coverage taken from the scene DEPTH buffer, so an asset composites over the
- * editor's UI and a baked foliage impostor cuts out around its leaves.
+ * offscreen thumbnail wants coverage taken from the scene DEPTH buffer, so an asset composites over
+ * Studio's UI and a baked foliage impostor cuts out around its leaves.
  *
  * Uniform-block members persist between writes, so this is not a pair of independent settings — it is
  * ONE piece of state that both passes have to claim every time. Whichever of them forgets inherits the

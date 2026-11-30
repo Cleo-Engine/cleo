@@ -19,7 +19,7 @@ export function unplacedTemplates(templates: readonly Template[], scene: Scene |
 
 /**
  * The subtrees to draw with `scene` while its shaders are prepared: each template it does not place, baked as Play
- * bakes it. The editor's `instantiateTemplate` is not used: it files the copy's scripts under its new ids. A legacy
+ * bakes it. Studio's `instantiateTemplate` is not used: it files the copy's scripts under its new ids. A legacy
  * template's embedded textures are registered as an instance of it would register them. One that fails to bake is
  * left out.
  */

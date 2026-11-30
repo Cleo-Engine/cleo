@@ -109,7 +109,7 @@ export function collectSceneTextureIds(
       if (typeof id === 'string' && id) set.add(id)
     }
     // Particle sprites: each emitter's renderer names its texture directly. Editor-owned nodes (the
-    // particle tab's preview) are skipped — what the editor stages is not the scene using a texture.
+    // particle tab's preview) are skipped — what Studio stages is not the scene using a texture.
     for (const pn of scene.particleSystems ?? []) {
       if (pn.isEditorOwned) continue
       for (const id of particleSystemReferences(pn.system).textures) set.add(id)
@@ -328,7 +328,7 @@ export function collectReferencedAiBrainIds(scene: Scene | null | undefined): Se
  * The brain arrangement exactly: the link is `particleSystemId` on the ParticleSystemNode, beside a full
  * embedded copy of the effect, which is what actually plays. This set is only about which library
  * entries the scene still points at. Editor-owned nodes are skipped — the particle tab's preview node is
- * never linked, but nothing an editor put in a scene may count as the scene using an asset.
+ * never linked, but nothing Studio put in a scene may count as the scene using an asset.
  */
 export function collectReferencedParticleSystemIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()

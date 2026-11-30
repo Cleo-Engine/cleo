@@ -77,7 +77,7 @@ export class App {
       const list = await res.json()
       return list.find(t => t.type === 'page' && String(t.url).startsWith('app://studio'))
     }, 60000)
-    if (!target) throw new Error('no editor window')
+    if (!target) throw new Error('no Studio window')
     this.ws = new WebSocket(target.webSocketDebuggerUrl)
     await new Promise((res, rej) => { this.ws.onopen = res; this.ws.onerror = rej })
     this.console = []

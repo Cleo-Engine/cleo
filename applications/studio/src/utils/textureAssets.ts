@@ -15,12 +15,12 @@ export type TextureSource =
   /** An ImageAsset. The ordinary case. */
   | { kind: 'image'; imageId: string }
   /**
-   * Four channels gathered from other textures, composited by the editor to a real ImageAsset at save
+   * Four channels gathered from other textures, composited by Studio to a real ImageAsset at save
    * time. `spec` is kept so the pack stays re-editable; `bakedImageId` is the result.
    */
   | { kind: 'pack'; spec: PackSpec; bakedImageId?: string }
   /**
-   * The bytes belong to something the editor does not own, and there is nothing to re-source: a built-in,
+   * The bytes belong to something Studio does not own, and there is nothing to re-source: a built-in,
    * an engine data texture, or an `addTextureFromPath` load — which is how a glTF's externally-referenced
    * images arrive (gltfLoader) and why `persistTextures` documents skipping them. The sampling settings
    * are still authorable. Only ever minted by the reconciler, never by the UI.
@@ -235,7 +235,7 @@ export function fromTextureConfig(config: unknown): TextureSettings {
     // The inversion, read back. `flipY: false` (or absent) meant flipped.
     flipY: !c.flipY,
     precision: c.precision === 'high' ? 'high' : 'low',
-    // Never stored by any config the engine writes — it is an editor concept. Colour is the safe guess:
+    // Never stored by any config the engine writes — it is a Studio concept. Colour is the safe guess:
     // it is what the shaders already assume for every map they decode.
     colorSpace: 'srgb',
   }

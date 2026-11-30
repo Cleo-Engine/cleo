@@ -2,14 +2,14 @@ import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
 
-// Adding an editor mode means touching about fifteen files, and only four of them are compile errors if
+// Adding a Studio mode means touching about fifteen files, and only four of them are compile errors if
 // missed. The rest fail silently and in ways that look like something else: a panel that exists in no
 // tree, a tab that restores into an empty viewport, a bottom strip that opens on the Logger.
 //
 // These read source text rather than importing, for the reason editorModeReachability.test.ts gives:
 // EngineContext pulls in the whole engine.
 //
-// The mode is the CLIP PLAYER now: clips are authored in Cleo Creator, and the editor plays them and places
+// The mode is the CLIP PLAYER now: clips are authored in Cleo Creator, and Studio plays them and places
 // their events. It kept the `animation` tab kind, so TabKind === EditorMode === AssetKind still holds.
 
 const SRC = join(__dirname, '..', 'src')
@@ -136,7 +136,7 @@ describe('root motion has exactly one place to set it', () => {
   })
 })
 
-// The editor no longer authors motion: keys, bone posing, the edit stack and Save As went to Cleo Creator.
+// Studio no longer authors motion: keys, bone posing, the edit stack and Save As went to Cleo Creator.
 describe('the clip editor became a player', () => {
   it('the authoring files are gone', () => {
     for (const gone of [

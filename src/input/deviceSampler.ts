@@ -10,16 +10,16 @@
  *     whatever else was there and can never be undone — `clear()` did not detach. Here every listener
  *     is registered against one `AbortController`'s signal, so `dispose()` is total. That makes
  *     `initialize()` genuinely idempotent instead of accidentally so: with `addEventListener` a second
- *     `initialize` would otherwise DOUBLE every mouse delta, and the editor re-initializes routinely.
+ *     `initialize` would otherwise DOUBLE every mouse delta, and Studio re-initializes routinely.
  *   * KEYS ARE NOT FILTERED. Any `KeyboardEvent.code` goes into the down-set. The whitelist that used
- *     to sit here is now only the editor's picker list.
+ *     to sit here is now only Studio's picker list.
  *   * `preventDefault` IS NARROW. The old flag was session-wide over every handled event, and with a
  *     key set that now includes Tab, F5 and F12 that would swallow browser shortcuts a user expects.
  *     It applies only to codes the caller says are actually bound, and never while Ctrl or Meta is
  *     held — a modified key is a browser command, not a game one.
  *
  * And one rule over all of it: a key typed into a text field is not game input. It never enters the
- * down-set and is never cancelled, so a name box in the game's own UI — or, in the editor, every field
+ * down-set and is never cancelled, so a name box in the game's own UI — or, in Studio, every field
  * and the code editor — keeps its letters even though the listeners sit on the window.
  */
 
@@ -201,7 +201,7 @@ export class DeviceSampler {
         if (canvas) canvas.style.cursor = css;
     }
     public get cursor(): string { return this._cursor; }
-    /** The most recent snapshot. Rebuilt by {@link sample}; read by the editor's device monitor. */
+    /** The most recent snapshot. Rebuilt by {@link sample}; read by Studio's device monitor. */
     public get snapshot(): DeviceSnapshot { return this._snapshot; }
     public get isPointerLocked(): boolean { return this._pointerLocked; }
     /** The live down-set of `KeyboardEvent.code`s. Read-only to callers; the sampler owns it. */
@@ -271,8 +271,8 @@ export class DeviceSampler {
     // ----- Pointer lock -------------------------------------------------------------------------
 
     /**
-     * Request pointer lock on the canvas. The single owner of this call in the whole engine — the
-     * editor's viewport-capture helper delegates here rather than locking on its own, because two
+     * Request pointer lock on the canvas. The single owner of this call in the whole engine —
+     * Studio's viewport-capture helper delegates here rather than locking on its own, because two
      * callers racing produce a rejected re-lock and a camera that stops responding.
      *
      * Browsers only grant this inside a user gesture, and reject a re-lock issued too soon after an

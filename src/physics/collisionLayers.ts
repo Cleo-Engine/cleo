@@ -5,7 +5,7 @@
 // Sixteen of them: Jolt and Rapier pack a body's layer and mask into 16 bits each, and Jolt is the default
 // backend. The project names them (Project Settings > Collision Layers); the first four are the engine's own.
 //
-// A leaf module, so the unit suite, the editor and the example tools can all load it.
+// A leaf module, so the unit suite, Studio and the example tools can all load it.
 
 /** How many collision layers a project has. */
 export const LAYER_COUNT = 16;

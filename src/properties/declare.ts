@@ -9,7 +9,7 @@
 //     ] },
 //   ])
 //
-// The editor generates the node's inspector rows from them (features/properties/DeclaredSections.tsx), through
+// Studio generates the node's inspector rows from them (features/properties/DeclaredSections.tsx), through
 // the one editor of each type that a script's attribute uses too (PropertyField): a colour reads the same on a
 // light, a fog and a script. A declaration carries no prose: a row's tooltip is the docs row of its label
 // (docs/studio/node-inspector.md), as every inspector row's is. Setters keep their own invariants (a clamp, a

@@ -1,6 +1,6 @@
 // The agent host (applications/mcp/src/host.mjs), run by the companion as an Electron utility process: the same host
 // a dev checkout runs on Node, in companion mode (CLEO_COMPANION=1, host.mjs header). It talks to this process over
-// the utility process's port (mcp/src/companionLink.mjs): the questions about web editors come here, the tray's
+// the utility process's port (mcp/src/companionLink.mjs): the questions about web Studios come here, the tray's
 // changes go there. This keeps it running: restarted when it crashes, never fought over its port.
 //
 //   state: 'starting' | 'ready' | 'port-busy' | 'restarting' | 'stopped'

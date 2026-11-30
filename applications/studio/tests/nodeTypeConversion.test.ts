@@ -8,7 +8,7 @@ import { findAddItem } from '../src/features/sceneInspector/addCatalog'
  * The type-change contract behind the template root's Type selector.
  *
  * The engine's `_nodeType` is readonly, so a conversion is serialize -> rebase -> destroy -> parse. What
- * must hold across that: the node keeps its id (the editor's scripts/bodies/triggers maps are keyed by it),
+ * must hold across that: the node keeps its id (Studio's scripts/bodies/triggers maps are keyed by it),
  * its name, transform, children and user variables; it loses its old type's payload entirely; and it loses
  * the variables that link it to an asset it is no longer an instance of.
  *

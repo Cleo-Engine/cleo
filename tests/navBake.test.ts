@@ -255,7 +255,7 @@ describe('bakeNavMesh end to end', () => {
 // ---------------------------------------------------------------------------------------------------
 // The preview predicate
 //
-// `walkableSoup` exists so the editor can paint, in cyan, the triangles a bake would keep -- BEFORE
+// `walkableSoup` exists so Studio can paint, in cyan, the triangles a bake would keep -- BEFORE
 // committing to a bake. That is only worth anything if the two can never disagree, so the tests below
 // are less about walkableSoup's own behaviour than about pinning it to bakeNavMesh's.
 // ---------------------------------------------------------------------------------------------------

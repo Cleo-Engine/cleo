@@ -2,7 +2,7 @@
 // the line, the error as its hover).
 //
 // Fed from the engine's log bus: a script error is logged with its location (`source`, from the engine's
-// logScriptError), whether the game runs in the editor or in its own window (whose rows the play-window
+// logScriptError), whether the game runs in Studio or in its own window (whose rows the play-window
 // controller re-emits here). Kept until the next Play starts: the marks are about the last run.
 import { CleoEngine, Logger, moduleIdOfScriptUrl, type LogEntry } from 'cleo';
 import { onProjectClose } from '../../../utils/projectLifecycle';

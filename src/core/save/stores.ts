@@ -2,7 +2,7 @@
 //   - a published desktop game: files in the app's userData/saves, through the shell's `window.cleoSaves`
 //     bridge (applications/app-kit/desktop/gamePreload.js);
 //   - a published web game: IndexedDB on the page's origin, under the game's namespace;
-//   - the editor's Play (in the editor, or in a window): IndexedDB `cleo-play-saves`, under the project, where
+//   - Studio's Play (in Studio, or in a window): IndexedDB `cleo-play-saves`, under the project, where
 //     the Saves panel reads them;
 //   - tests: memory.
 // Every store keeps the document as JSON text, so its size is what is actually stored.
@@ -115,15 +115,15 @@ export interface SavesChangedMessage {
     change: 'write' | 'delete';
 }
 
-/** The channel the editor's Saves panel listens on. */
+/** The channel Studio's Saves panel listens on. */
 export const SAVES_CHANNEL = 'cleo-saves';
 
 export interface IndexedDbSaveStoreOptions {
     /** The database: one per origin is plenty, every game or project under its own namespace. */
     dbName: string;
-    /** Whose saves: a game's namespace, or the editor project's id. No '/'. */
+    /** Whose saves: a game's namespace, or the Studio project's id. No '/'. */
     namespace: string;
-    /** Announce every change on BroadcastChannel 'cleo-saves' (the editor's Play stores). */
+    /** Announce every change on BroadcastChannel 'cleo-saves' (Studio's Play stores). */
     notify?: boolean;
     /** The IndexedDB factory; the page's by default. */
     indexedDB?: IDBFactory;

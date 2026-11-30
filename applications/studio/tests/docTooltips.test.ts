@@ -11,7 +11,7 @@ import { BUILT_IN_ADDONS } from '../src/features/addons/registry';
 import { sectionRows } from '@cleo/app-kit/docs/parseDocs';
 
 /**
- * The editor's title tooltips are not written in the editor: each Collapsable / Section / modal / dock
+ * Studio's title tooltips are not written in Studio: each Collapsable / Section / modal / dock
  * tab shows its entry from docs/**\/*.md (features/docs). Two things can break that silently — a title
  * the docs never describe, and a docs edit that renames the term a title was found by. Both leave a
  * title with no card and nothing else wrong, so this pins them: every literal title must resolve.
@@ -207,7 +207,7 @@ describe('the real docs describe every editor title', () => {
     expect(modes.filter(m => !resolveDocKey(index, [], `studio/modes#modes-you-choose::${m}`))).toEqual([]);
   });
 
-  it('Help ▸ Keyboard Shortcuts lists the shortcuts tables of the editor and the Creator', () => {
+  it('Help ▸ Keyboard Shortcuts lists the shortcuts tables of Studio and the Creator', () => {
     const editor = sectionRows(index, 'studio/interface', 'keyboard-shortcuts').map(r => r.label);
     expect(editor).toContain('Ctrl/Cmd + S');
     expect(editor).toContain('F');

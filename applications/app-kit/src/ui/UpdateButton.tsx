@@ -28,7 +28,7 @@ function describe(appName: string, s: UpdateState): string {
  * (quitting installs it too). A macOS build cannot install itself, so there the panel offers the download page.
  *
  * `onInstall` is the app's own way of getting ready for the restart (save, let go of the project) before it asks
- * the shell to install; the editor's is features/updates/restartToUpdate.ts.
+ * the shell to install; Studio's is features/updates/restartToUpdate.ts.
  */
 export function UpdateButton({ appName, onInstall }: { appName: string; onInstall: () => Promise<void> | void }) {
   const state = useUpdaterState();

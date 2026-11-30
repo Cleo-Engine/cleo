@@ -1,5 +1,5 @@
 // The engine nodes' declared inspector properties (declare.ts), every family of them. Exported from the full
-// engine (src/cleo.ts) for the editor, the agent bridge and the Sequencer; the published player never loads it.
+// engine (src/cleo.ts) for Studio, the agent bridge and the Sequencer; the published player never loads it.
 
 // The engine classes that are types of their own (Material, Texture, …) are registered before any declaration.
 import '../core/properties/assetKinds';

@@ -12,7 +12,7 @@ type TabRuntime = { scene: Scene; rootId: string };
  * Sequencer tab, linking and extracting, and saving (which pushes the timeline into every node that plays a
  * copy of it).
  *
- * A Sequencer tab owns NO session scene: it gets no `tabRuntimeRef` entry, so the editor shows the open scene
+ * A Sequencer tab owns NO session scene: it gets no `tabRuntimeRef` entry, so Studio shows the open scene
  * while it is active — the scene it animates. Its working copy, playhead and preview live in
  * SequenceEditorProvider (features/sequencer/SequenceEditorContext.tsx), one per open tab.
  */
@@ -51,7 +51,7 @@ export function useSequenceEditor(deps: {
       // The library update lands in the next commit; seed the ref so the tab opens against the new asset.
       sequencesRef.current = [...sequencesRef.current, asset];
     }
-    if (!asset) { Logger.error('Sequence not found', 'Editor'); return; }
+    if (!asset) { Logger.error('Sequence not found', 'Studio'); return; }
 
     if (!adoptTabId && id) {
       const existing = tabsRef.current.find(t => t.kind === 'sequence' && t.sequenceId === id);
@@ -70,7 +70,7 @@ export function useSequenceEditor(deps: {
   const linkSequenceToNode = (node: SequenceNode, id: string | null) => {
     if (!id) { node.sequenceId = null; return; }
     const asset = sequencesRef.current.find(q => q.id === id);
-    if (!asset) { Logger.warn('Sequence not found', 'Editor'); return; }
+    if (!asset) { Logger.warn('Sequence not found', 'Studio'); return; }
     node.sequence = toRuntimeSequence(asset);
     node.sequenceId = id;
   };
@@ -110,7 +110,7 @@ export function useSequenceEditor(deps: {
       clearTabDirty(open.id);
       if (open.title !== asset.name) setTabs(prev => prev.map(t => t.id === open.id ? { ...t, title: asset.name } : t));
     }
-    Logger.info(`Sequence "${asset.name}" saved${count ? ` (updated ${count} node${count === 1 ? '' : 's'})` : ''}`, 'Editor');
+    Logger.info(`Sequence "${asset.name}" saved${count ? ` (updated ${count} node${count === 1 ? '' : 's'})` : ''}`, 'Studio');
     return count;
   };
 

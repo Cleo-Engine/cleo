@@ -4,7 +4,7 @@ import { capSpriteScreenSize } from '../src/graphics/render/sprites2d';
 import { Camera } from '../src/core/camera';
 
 /**
- * SpriteNode.maxScreenSize, the cap on how tall a sprite draws (the editor's viewport icons, 0.5 m
+ * SpriteNode.maxScreenSize, the cap on how tall a sprite draws (Studio's viewport icons, 0.5 m
  * billboards from a small raster that blurred when the camera came close). The renderer shrinks the
  * quad's model matrix once it would draw taller than the cap, in perspective by view depth and in
  * orthographic by the view's height, so a 2D zoom is capped too.

@@ -14,7 +14,7 @@ export interface NodeTemplate {
 const byId = new Map<string, NodeTemplate>();
 const byName = new Map<string, NodeTemplate>();
 
-/** Replace the template table. Called once at boot by the player / the editor's play bootstrap. */
+/** Replace the template table. Called once at boot by the player / Studio's play bootstrap. */
 export function registerTemplates(templates: NodeTemplate[] | undefined | null): void {
     clearTemplates();
     for (const template of templates ?? []) {

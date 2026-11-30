@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { LauncherCard, LauncherGlyph, LauncherGrid, LauncherPage } from '@cleo/app-kit/launcher/Launcher';
 import { APPS, useCreatorShell, type AppId } from './shell';
 
-// The Creator's start page: one card per app, laid out like the editor's project launcher.
+// The Creator's start page: one card per app, laid out like Studio's project launcher.
 
 const svg = (children: ReactNode) => (
   <svg className='w-12 h-12' viewBox='0 0 48 48' fill='none' stroke='currentColor' strokeWidth='2'

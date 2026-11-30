@@ -10,23 +10,23 @@ const ENGINE_ROOT = path.resolve(__dirname, '../..')
 
 // Cleo Creator compiles the engine from SOURCE through the shared engine config (the `cleo` alias and
 // the shader plugin, which also turns the creator's own .wgsl compute kernels into modules), exactly as
-// the editor does. Everything below is Creator-specific.
+// Studio does. Everything below is Creator-specific.
 //
 // Two ways to be served, and so two builds:
-//   - EMBEDDED (the default): UNDER the editor's origin, at /creator/. The editor's dev server proxies it, its
-//     build lands in the editor's dist/creator, and the desktop shell serves both over app://studio. One origin is
+//   - EMBEDDED (the default): UNDER Studio's origin, at /creator/. Studio's dev server proxies it, its
+//     build lands in Studio's dist/creator, and the desktop shell serves both over app://studio. One origin is
 //     what lets the two share the Creator library (app-kit creatorLibrary: IndexedDB + a BroadcastChannel), so an
-//     asset saved here shows up live in the editor.
+//     asset saved here shows up live in Studio.
 //   - WEB (`--mode web`, npm run build:web): its own site at its root (creator.cleoengine.com), built into dist/.
-//     The library is the editor's still: the Creator reaches it through a hidden frame of the editor's origin
+//     The library is Studio's still: the Creator reaches it through a hidden frame of Studio's origin
 //     (creatorLibrary/frame.ts), named by VITE_CLEO_STUDIO_ORIGIN. release.yml deploys this one.
 // `--mode standalone` builds a self-contained dist/ under /creator/.
 export default defineConfig(({ mode }) => mergeConfig(engineConfig, {
   base: mode === 'web' ? '/' : '/creator/',
-  // The product version, as the editor reads it (src/version.ts): Help ▸ About shows it.
+  // The product version, as Studio reads it (src/version.ts): Help ▸ About shows it.
   define: buildVersionDefines(),
   resolve: { alias: appKitAlias },
-  // The same isolation as the editor, whose origin this is served on (see crossOriginIsolation).
+  // The same isolation as Studio, whose origin this is served on (see crossOriginIsolation).
   // The stage floors' PBR sets (build/terrain_textures): served in dev, copied into the build.
   // naga (GLSL -> WGSL) for the World's water material on WebGPU, under /creator/naga/.
   plugins: [
@@ -35,10 +35,10 @@ export default defineConfig(({ mode }) => mergeConfig(engineConfig, {
     nagaAssetsPlugin(mode === 'web' ? '/' : '/creator/'),
   ],
   server: {
-    // The editor owns 8080; a fixed second port so both can run side by side.
+    // Studio owns 8080; a fixed second port so both can run side by side.
     port: 8081,
     strictPort: true,
-    // Opened through the editor (http://localhost:8080/creator/) the page's origin is the editor's, but its
+    // Opened through Studio (http://localhost:8080/creator/) the page's origin is Studio's, but its
     // HMR socket still goes straight to this server.
     cors: true,
     fs: { allow: [ENGINE_ROOT] },

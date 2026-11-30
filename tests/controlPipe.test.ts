@@ -7,7 +7,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { createRequire } from 'module';
 
-// The project's `cleo` CLI (npm run play / debug) against the editor's control pipe, with the editor window
+// The project's `cleo` CLI (npm run play / debug) against Studio's control pipe, with the Studio window
 // faked: a renderer that answers what the main process relays. Both halves are the real modules.
 
 const require = createRequire(import.meta.url);
@@ -22,7 +22,7 @@ const handlers = new Map<string, (...args: any[]) => any>();
 const sent: any[] = [];
 const app = { getVersion: () => '9.9.9', isPackaged: false };
 
-/** The editor window: takes commands, answers play with a port. */
+/** The Studio window: takes commands, answers play with a port. */
 const webContents = {
   isDestroyed: () => false,
   on: () => {},
@@ -54,7 +54,7 @@ beforeAll(async () => {
   control.registerIpc({ ipcMain: { handle: (ch: string, fn: any) => handlers.set(ch, fn) }, allow: (r: string) => r });
   control.attach(webContents);
   await handlers.get('control:ready')!({ sender: webContents });
-  // What the editor writes into a project it opens.
+  // What Studio writes into a project it opens.
   await mkdir(path.join(project, '.cleo', 'local'), { recursive: true });
   await writeFile(path.join(project, '.cleo', 'local', 'editor.json'), JSON.stringify(control.editorRecord(app)));
 });
@@ -84,7 +84,7 @@ describe('the cleo CLI', () => {
     expect(stdout).toContain('has');
   });
 
-  it('is refused without the token the editor wrote', async () => {
+  it('is refused without the token Studio wrote', async () => {
     const record = JSON.parse(await readFile(path.join(project, '.cleo', 'local', 'editor.json'), 'utf8'));
     await writeFile(path.join(project, '.cleo', 'local', 'editor.json'), JSON.stringify({ ...record, token: 'f'.repeat(32) }));
     const res = await cli(['play']);

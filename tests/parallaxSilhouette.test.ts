@@ -217,7 +217,7 @@ describe('the pixel depth offset', () => {
     }
 });
 
-describe('the editor binds the parallax variant, not the base program', () => {
+describe('Studio binds the parallax variant, not the base program', () => {
     it('Pom names resolve to their pom variant without the variant system too', () => {
         const src = rendererSource();
         expect(src).toMatch(/name in EXTRA_LOGICAL_NAMES \? physicalFor\(name,/);

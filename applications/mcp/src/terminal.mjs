@@ -1,6 +1,6 @@
 // @ts-check
-// Claude Code, hosted inside the editor. The agent host runs the user's own `claude` CLI, unmodified, in a
-// pseudo-terminal (node-pty) and streams it to the terminal panel in the editor
+// Claude Code, hosted inside Studio. The agent host runs the user's own `claude` CLI, unmodified, in a
+// pseudo-terminal (node-pty) and streams it to the terminal panel in Studio
 // (applications/studio/src/features/agentChat/ClaudeCodeView.tsx).
 //
 // It signs in the way Claude Code always does, through its own login with Anthropic, so it runs on the
@@ -8,10 +8,10 @@
 // Code signs in. The `cleo` MCP server goes in with --mcp-config, so the session works on the open project
 // through the same tools as Claude Code anywhere else.
 //
-// A headless terminal mirrors the screen, so an editor that reloads (or a second tab) gets the exact
+// A headless terminal mirrors the screen, so a Studio that reloads (or a second tab) gets the exact
 // screen back as a snapshot instead of a replay of the raw stream.
 //
-// Wire protocol, on the editor's bridge socket (bridge.mjs):
+// Wire protocol, on Studio's bridge socket (bridge.mjs):
 //   editor -> host   {type:'term', op:'attach'}                       the screen as a snapshot, then live output
 //   editor -> host   {type:'term', op:'start', cols, rows, resume?, auto?}   start Claude Code (see start())
 //   editor -> host   {type:'term', op:'input', data} | {op:'resize', cols, rows} | {op:'stop'}
@@ -21,7 +21,7 @@
 //                                                | {kind:'sessions', reqId, sessions, error?}}
 //
 // The conversation a session is on is followed (claudeSessions.mjs) and remembered in the host's data folder,
-// so a host that starts again (the editor's dev server restarted, the machine rebooted) picks the panel's
+// so a host that starts again (Studio's dev server restarted, the machine rebooted) picks the panel's
 // conversation back up instead of opening a blank one.
 
 import crypto from 'node:crypto';
@@ -42,7 +42,7 @@ const PACKAGE_DIR = path.dirname(HERE);
 export const REPO_ROOT = path.resolve(HERE, '..', '..', '..');
 
 const SCROLLBACK = 10000;
-/** Output is batched this long before it goes to the editor: a redraw arrives as many small writes. */
+/** Output is batched this long before it goes to Studio: a redraw arrives as many small writes. */
 const FLUSH_MS = 8;
 const IS_WIN = process.platform === 'win32';
 /** How often the running session's record is read: it names the conversation (/clear moves to a new one). */
@@ -59,7 +59,7 @@ export const TERMINAL_PROMPT = 'You are running in a terminal panel inside the C
     + 'as you make it. Prefer those tools for anything in the project; the files in this folder are the '
     + 'engine and its docs.';
 
-/** The same, for the Cleo Companion: its folder holds only the editor's engine declarations and docs (engineFiles.mjs). */
+/** The same, for the Cleo Companion: its folder holds only Studio's engine declarations and docs (engineFiles.mjs). */
 export const COMPANION_PROMPT = 'You are running in a terminal panel inside the Cleo game editor. The cleo MCP '
     + 'tools act on the project open in that editor, live, and the user watches each change in the viewport '
     + 'as you make it. Use those tools for anything in the project; this folder only holds a reference copy of '
@@ -70,7 +70,7 @@ const inCompanion = env => env.CLEO_COMPANION === '1';
 
 /**
  * The hosted session runs the Cleo tools without asking (an ordinary CLI permission flag): each change is one
- * undo step in the editor the user is watching. execute_js included: the editor's Allow code execution switch
+ * undo step in Studio the user is watching. execute_js included: Studio's Allow code execution switch
  * (the Agent chip) is what gates it.
  */
 export const ALLOWED_TOOLS = 'mcp__cleo__*';
@@ -183,7 +183,7 @@ export class TerminalManager {
         this.recordPid = null;
         /** Claude Code is working on a turn (its record says busy), not waiting for the user. */
         this.busy = false;
-        /** @type {string | null} the terminal title Claude Code set last: the editor's header after a reload */
+        /** @type {string | null} the terminal title Claude Code set last: Studio's header after a reload */
         this.title = null;
         /** @type {NodeJS.Timeout | null} */
         this.sessionTimer = null;
@@ -214,7 +214,7 @@ export class TerminalManager {
         this.locateClaude();
     }
 
-    /** (Re)find `claude`; a user who installs it while the editor is open just presses Check again. */
+    /** (Re)find `claude`; a user who installs it while Studio is open just presses Check again. */
     locateClaude() {
         if (!this.modules) return;
         this.claudePath = this.fixedClaudePath ?? findClaude(this.env);
@@ -249,7 +249,7 @@ export class TerminalManager {
             rows: this.rows,
             cwd: this.cwd,
             claude: this.claudePath ? { path: this.claudePath, version: this.claudeVersion } : null,
-            // The editor's terminal adapts to a ConPTY (its reflow and wrapping differ): xterm's windowsPty.
+            // Studio's terminal adapts to a ConPTY (its reflow and wrapping differ): xterm's windowsPty.
             windowsBuild: IS_WIN ? Number(os.release().split('.')[2]) || null : null,
             sessionId: this.sessionId,
             resumable: isSaved(this.claudeDir, this.cwd, this.sessionId),
@@ -265,13 +265,13 @@ export class TerminalManager {
             case 'start': this.start({ cols: msg.cols, rows: msg.rows, resume: msg.resume, auto: !!msg.auto }); return;
             case 'input': if (this.proc && typeof msg.data === 'string') this.proc.write(msg.data); return;
             case 'resize': this.resize(msg.cols, msg.rows); return;
-            case 'stop': this.stop('stopped from the editor'); return;
+            case 'stop': this.stop('stopped from Studio'); return;
             case 'sessions': await this.sendSessions(msg.reqId); return;
             default: return;
         }
     }
 
-    /** Send the editor the whole screen, then go on streaming. */
+    /** Send Studio the whole screen, then go on streaming. */
     snapshot() {
         this.snapshots = this.snapshots.then(() => this._snapshot(), () => this._snapshot());
         return this.snapshots;
@@ -316,7 +316,7 @@ export class TerminalManager {
      * Start Claude Code, on a fresh conversation unless told otherwise:
      * - `resume: true`: the conversation the panel was last on (Continue last);
      * - `resume: '<session id>'`: that saved conversation (the picker);
-     * - `auto`: the last one if it can be picked up, else a fresh one. The editor asks this of a host that
+     * - `auto`: the last one if it can be picked up, else a fresh one. Studio asks this of a host that
      *   has not run a session yet, so a host that started again carries on where the panel was.
      * A conversation open in another Claude Code is not picked up: two programs would write it at once.
      * @param {{ cols?: unknown, rows?: unknown, resume?: unknown, auto?: boolean }} opts
@@ -360,7 +360,7 @@ export class TerminalManager {
             CLEO_AGENT_BRIDGE_FILE: this.discoveryFile,
         };
         // Set by VS Code for what its extensions start, or by a host running on Electron as Node: it would turn
-        // every Electron app Claude Code starts (code, the editor itself) into Node.
+        // every Electron app Claude Code starts (code, Studio itself) into Node.
         delete env.ELECTRON_RUN_AS_NODE;
         let proc;
         try {
@@ -508,7 +508,7 @@ export class TerminalManager {
         } catch { /* none yet */ }
     }
 
-    /** The saved conversations of the folder Claude Code runs in, for the editor's picker. @param {unknown} reqId */
+    /** The saved conversations of the folder Claude Code runs in, for Studio's picker. @param {unknown} reqId */
     async sendSessions(reqId) {
         try {
             const sessions = await listConversations({

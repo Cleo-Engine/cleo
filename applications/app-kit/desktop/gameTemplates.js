@@ -83,7 +83,7 @@ app.on('window-all-closed', () => {
 `;
 
 // The game:// handler main.js requires, written beside it as gameProtocol.js. Read once, here, so Publish
-// writes the very file the editor ships (and its tests load). The same for the save files and the preload.
+// writes the very file Studio ships (and its tests load). The same for the save files and the preload.
 const GAME_PROTOCOL_JS = fs.readFileSync(path.join(__dirname, 'gameProtocol.js'), 'utf-8');
 const GAME_SAVES_JS = fs.readFileSync(path.join(__dirname, 'gameSaves.js'), 'utf-8');
 const GAME_PRELOAD_JS = fs.readFileSync(path.join(__dirname, 'gamePreload.js'), 'utf-8');

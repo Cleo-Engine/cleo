@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import worker from '../tools/ci/examples-worker/worker.mjs';
 
 /**
- * The Worker (tools/ci/examples-worker) is the only way the web editor's gallery can read the `examples` release:
+ * The Worker (tools/ci/examples-worker) is the only way web Studio's gallery can read the `examples` release:
  * GitHub's downloads send no Access-Control-Allow-Origin. A missing header is a gallery that silently lists
  * nothing; an open proxy is someone else's bandwidth on this account.
  */

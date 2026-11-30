@@ -5,7 +5,7 @@ import { useCleoEngine } from '../EngineContext'
 import CustomCodeField from './CustomCodeField'
 
 // One module parameter, drawn from its `ParamSpec`. Every module card is these and nothing else, so a new
-// module in the engine's catalogue shows up in the editor without a line of UI code — the same bargain
+// module in the engine's catalogue shows up in Studio without a line of UI code — the same bargain
 // Niagara's generated module UI makes.
 
 export interface ParamFieldProps {
@@ -25,7 +25,7 @@ export interface ParamFieldProps {
 
 export default function ParamField({ spec, value, onChange, params, onPatch, emitters, selfId }: ParamFieldProps) {
   // Numbers, toggles, vectors, colours, curves, gradients and enums are the app-kit's, shared with every
-  // tool that draws a parameter schema; what is left reaches into the editor's own state.
+  // tool that draws a parameter schema; what is left reaches into Studio's own state.
   if (isGenericParam(spec)) return <GenericParamField spec={spec} value={value} onChange={onChange} />
   switch (spec.kind) {
     case 'bursts':

@@ -2,7 +2,7 @@ import { Glyph as S } from './iconBase';
 
 /**
  * Glyphs for node types — the Add catalog's non-geometry entries and the scene tree's per-row icons.
- * They follow `currentColor` like the rest of the editor's chrome, so a tree row's icon tints when the row
+ * They follow `currentColor` like the rest of Studio's chrome, so a tree row's icon tints when the row
  * is selected, dimmed for a dormant node, or greyed inside a template instance.
  * One module for both surfaces: the palette and the tree name the same concepts.
  */

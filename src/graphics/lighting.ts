@@ -95,7 +95,7 @@ interface LightProperties {
 /** The magnitude a legacy colour carried, and the unit colour left behind once it is taken out.
  *
  * `max`, deliberately, not luminance: dividing `[1, 0.55, 0.2]` by its luminance gives components
- * above 1, which the editor's hex colour input can neither show nor round-trip. `max` always leaves a
+ * above 1, which Studio's hex colour input can neither show nor round-trip. `max` always leaves a
  * colour inside the cube, with the brightest channel pinned at 1.
  */
 function splitMagnitude(colour: vec3 | undefined): { color: vec3; magnitude: number } {
@@ -237,8 +237,8 @@ export function legacyAmbientFromSceneJson(json: any): vec3 | null {
 export class Light {
     private _color: vec3;
     /**
-     * Set when this light's numbers came out of the legacy migration rather than being authored. The
-     * editor uses it to explain an absurd-looking intensity and to offer a reset; nothing in the
+     * Set when this light's numbers came out of the legacy migration rather than being authored.
+     * Studio uses it to explain an absurd-looking intensity and to offer a reset; nothing in the
      * renderer reads it.
      */
     public legacyFalloff: boolean = false;
@@ -377,7 +377,7 @@ abstract class PunctualLight extends Light {
     /** `1 / range^2`, which is the form the falloff wants — computed here so the shader does not divide. */
     public get invRangeSquared(): number { return 1 / (this._range * this._range); }
 
-    /** Reset to the defaults a freshly added light would have. What the editor's reset button calls. */
+    /** Reset to the defaults a freshly added light would have. What Studio's reset button calls. */
     public resetToPhysicalDefaults(): void {
         this._intensity = DEFAULT_LUMENS;
         this._range = DEFAULT_RANGE;

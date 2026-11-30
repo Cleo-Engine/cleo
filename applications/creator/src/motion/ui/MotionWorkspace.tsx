@@ -58,8 +58,8 @@ import { DEFAULT_MOTION_STAGE, MotionStage, type MotionStageSettings } from './m
 // Motion Creator: a character animated from a few key POSES. Pose the mannequin bone by bone (or plant a
 // hand or foot with IK and let the limb bend to it), mirror poses left to right, then lay the poses on a
 // timeline with a blend curve into each -- per body PART, if the arms should swing while the legs go
-// straight. The bake adds overlapping action and a little life, and the clip goes to the editor as an
-// ordinary `.anim` -- retargetable onto every humanoid there. (Clip events are not made here: the editor
+// straight. The bake adds overlapping action and a little life, and the clip goes to Studio as an
+// ordinary `.anim` -- retargetable onto every humanoid there. (Clip events are not made here: Studio
 // sets them on the clip.)
 //
 // Layout (app/workspace.tsx): the character's clips and the Poses on the left; Pose, Parts and Motion
@@ -77,7 +77,7 @@ import { DEFAULT_MOTION_STAGE, MotionStage, type MotionStageSettings } from './m
 //
 // The subject is the mannequin or a CHARACTER: a rigged model uploaded with Assets ▸ + Add ▸ Rigged
 // character… (motion/characterImport.ts). A character keeps its file's clips -- renamed, hidden or dropped
-// here, and synced to the editor as `.anim` assets -- which any frame of can start a pose (Pose from frame).
+// here, and synced to Studio as `.anim` assets -- which any frame of can start a pose (Pose from frame).
 
 const DOC_KEY = 'cleo_creator_motion_doc_v1';
 const STAGE_KEY = 'cleo_creator_motion_stage_v1';
@@ -230,7 +230,7 @@ export function MotionWorkspace() {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.characterId]);
-  // Its clips follow every edit to the editor.
+  // Its clips follow every edit to Studio.
   useEffect(() => {
     const s = stageRef.current;
     if (!character || !charAsset.active || !rig || !s?.skin || !charFiles || !ready) return;
@@ -1146,7 +1146,7 @@ function CharacterSection() {
         <ListRow key={c.id} selected={view === 'clip' && sourceClip === c.source} onClick={() => showSourceClip(c.source)}
                  caption={`${clipLength(c.source).toFixed(2)} s${c.hidden ? ' · hidden' : ''}${c.name !== c.source ? ` · ${c.source}` : ''}`}
                  actions={<>
-                   <Button size='icon' variant='ghost' title={c.hidden ? 'Send this clip to the editor again' : 'Keep this clip out of the editor'}
+                   <Button size='icon' variant='ghost' title={c.hidden ? 'Send this clip to Studio again' : 'Keep this clip out of Studio'}
                            onClick={() => setClip(c.id, { hidden: !c.hidden })}>{c.hidden ? '◌' : '●'}</Button>
                    <Button size='icon' variant='ghost' title='Rename' onClick={() => void rename(c.id, c.name)}>✎</Button>
                    <Button size='icon' variant='remove' title='Delete the clip (the uploaded file keeps it)'

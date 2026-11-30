@@ -9,8 +9,8 @@ import MaterialPicker, { liveMaterial } from '../../terrainMaterials/MaterialPic
 import { tilesetGridIsTight, weatherSpriteFromTileset } from '../../../utils/tilesets'
 import { DeclaredSection, useNodeTick } from '../../properties/DeclaredSections'
 
-// The Weather inspector: the volume's declared properties (src/properties/weather.ts), and the parts that are the
-// editor's libraries': the falling sprite sheet (a tileset's, or a texture's) and the snow material.
+// The Weather inspector: the volume's declared properties (src/properties/weather.ts), and the parts that are
+// Studio's libraries': the falling sprite sheet (a tileset's, or a texture's) and the snow material.
 
 /** The Weather inspector: a box of rain or snow, sized with the viewport's face handles, with its snow material. */
 export default function WeatherEditor(props: { node: WeatherNode }) {

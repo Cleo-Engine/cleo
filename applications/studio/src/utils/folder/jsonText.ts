@@ -50,8 +50,8 @@ function write(value: unknown, indent: string, out: string[]): void {
 }
 
 /**
- * Parse a folder file. Distinguishes the two ways a file a person or git touched goes wrong, because the
- * editor must react to them differently from a plain typo: an unresolved merge leaves conflict markers,
+ * Parse a folder file. Distinguishes the two ways a file a person or git touched goes wrong, because
+ * Studio must react to them differently from a plain typo: an unresolved merge leaves conflict markers,
  * and a Git LFS checkout without `git lfs pull` leaves a pointer file where the content should be.
  */
 export type ParsedJson =

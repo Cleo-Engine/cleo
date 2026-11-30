@@ -17,7 +17,7 @@ const navStore = {
   },
 }
 
-/** Turn a given Options panel to a page from outside it (the editor's Play layout opening Performance). */
+/** Turn a given Options panel to a page from outside it (Studio's Play layout opening Performance). */
 export function setOptionsPage(panel: string, page: string): void { navStore.set(panel, page) }
 
 /** The page a given Options panel shows. */

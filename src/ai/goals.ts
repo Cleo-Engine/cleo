@@ -193,7 +193,7 @@ export class GoalBrain {
         return goal?.definition?.name ?? '';
     }
 
-    /** The active plan, outermost first — for the editor readout and for `onThink`. */
+    /** The active plan, outermost first — for Studio readout and for `onThink`. */
     public get plan(): string[] {
         const out: string[] = [];
         let node: unknown = (this._think as unknown as {

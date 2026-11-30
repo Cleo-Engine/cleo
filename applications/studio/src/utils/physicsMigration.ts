@@ -3,10 +3,10 @@ import { TEMPLATE_ID_VAR, type Template } from './templates'
 import { OVERRIDES_VAR, type TemplateOverrides } from './templateOverrides'
 import { cloneJson, diffTemplate, jsonPathMap, materializeVariant } from './templateVariants'
 
-// The editor's half of loading physics saved before colliders and triggers were nodes (player contract
+// Studio's half of loading physics saved before colliders and triggers were nodes (player contract
 // 37). The engine converts a node's JSON as it parses it (physicsLegacy.ts): a plain node becomes the
 // Collider or Trigger itself, any other is wrapped in a Collider or given a Trigger child. That is all a
-// scene needs, except for two things only the editor knows about:
+// scene needs, except for two things only Studio knows about:
 //
 //  - TEMPLATES kept their bodies and triggers beside the tree, in id-keyed `bodies` / `triggers` maps,
 //    and a variant's diff had sections for them. They are folded into the tree and converted, and a

@@ -80,7 +80,7 @@ export default function ModelImportModal() {
   })
   const cancel = () => resolveModelImport(null)
 
-  // Mounted at the editor root, outside every panel's docs scope: it declares its own.
+  // Mounted at the Studio root, outside every panel's docs scope: it declares its own.
   return (
     <DocScope page='studio/models-and-materials' section='the-review-modal'>
       <Modal onClose={cancel} className={grouping ? 'w-[600px]' : 'w-[420px]'}>

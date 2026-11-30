@@ -22,7 +22,7 @@ import { FoliageColliderField, FoliageColliderSettings, DEFAULT_FOLIAGE_COLLIDER
  *  can't stall the pointer handler. Whole-terrain generation is not capped (it is an explicit action). */
 const MAX_SCATTER_PER_CALL = 20000;
 
-/** What a whole-terrain foliage regeneration actually did, so the editor can report it. */
+/** What a whole-terrain foliage regeneration actually did, so Studio can report it. */
 export interface FoliageGenerateResult {
     /** Instances placed. */
     placed: number;
@@ -118,7 +118,7 @@ export const TILING_EPSILON = 0.01;
  * Why a flag rather than a deletion: the feature is being deferred, not abandoned. It has been through
  * a vertex bake, a geometry/march split and a full-map march, and each rewrite cost more than it
  * returned; the code that survives here is the version that is at least self-consistent, and flipping
- * this back to `true` is the whole of re-enabling it. The editor hides the authoring controls behind
+ * this back to `true` is the whole of re-enabling it. Studio hides the authoring controls behind
  * the same decision — see `MaterialEditor`'s height section — so nothing is exposed that does nothing.
  *
  * Not a runtime setting on purpose. A per-terrain toggle would mean saving it, migrating it and
@@ -939,8 +939,8 @@ export class Terrain {
         const i = this._foliage.findIndex(l => l.key === key);
         if (i < 0) return false;
         const layer = this._foliage[i];
-        // `dispose` queues the buffers and prototype meshes for the renderer: this is called from an
-        // editor action, which does not own the GL context.
+        // `dispose` queues the buffers and prototype meshes for the renderer: this is called from a
+        // Studio action, which does not own the GL context.
         layer.dispose();
         this._foliage.splice(i, 1);
         if (this._foliageByKey.get(key) === layer) this._foliageByKey.delete(key);
@@ -1292,7 +1292,7 @@ export class Terrain {
 
     /**
      * Analytic ray march against the terrain surface. `origin`/`dir` are world space; returns the
-     * world-space hit point or null. Independent of the physics step, so it works in the editor.
+     * world-space hit point or null. Independent of the physics step, so it works in Studio.
      */
     public raycast(origin: vec3, dir: vec3, maxDistance = 10000): vec3 | null {
         const step = this._element * 0.5;
@@ -1368,7 +1368,7 @@ export class Terrain {
         this._colliders.update(physics, this._foliage, camPos, this._origin, this.foliageColliders);
     }
 
-    /** Bodies the foliage collider pool currently has in the world (0 when disabled or in the editor). */
+    /** Bodies the foliage collider pool currently has in the world (0 when disabled or in Studio). */
     public get foliageColliderCount(): number { return this._colliders?.activeCount ?? 0; }
 
     private _rebuildBody(): void {
@@ -1415,7 +1415,7 @@ export class Terrain {
     /**
      * The heights as a save stores them: Uint16 across their own [min, max] range, half the size of Float32,
      * with sub-millimetre precision for typical terrains. Cached until the heights change. What water bakes key
-     * the ground under them on (water/ground.ts), the same in the editor as in a tool that wrote the save.
+     * the ground under them on (water/ground.ts), the same in Studio as in a tool that wrote the save.
      */
     public quantizedHeights(): { u16: Uint16Array; min: number; max: number } {
         if (this._quantized && this._quantized.version === this._heightsVersion) return this._quantized;
@@ -1463,7 +1463,7 @@ export class Terrain {
             maskResolution: json.maskResolution ?? json.layerStack?.maskRes,
         }, material);
         // `heightsU16` / `splatData` are pre-decoded typed arrays supplied by the published-game loader
-        // (which inflates them out of game.bin); `heights` / `splat` are the base64 form the editor saves.
+        // (which inflates them out of game.bin); `heights` / `splat` are the base64 form Studio saves.
         if (json.heightsU16 || json.heights) {
             const bytes: Uint8Array | null = json.heights ? base64ToBytes(json.heights) : null;
             if (json.heightsU16 || json.heightFormat === 'u16') {

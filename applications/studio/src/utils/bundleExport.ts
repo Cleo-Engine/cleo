@@ -104,5 +104,5 @@ export async function exportBundle(opts: {
   const slug = (projectName || 'project').trim().replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'project'
   const filename = kind === 'project' ? `${slug}.cleoproj.zip` : 'assets.cleopack.zip'
   download(zip, filename)
-  Logger.info(`Exported ${kind === 'project' ? 'project' : 'asset pack'} (${textures.length} textures, ${audio.length} sounds)`, 'Editor')
+  Logger.info(`Exported ${kind === 'project' ? 'project' : 'asset pack'} (${textures.length} textures, ${audio.length} sounds)`, 'Studio')
 }

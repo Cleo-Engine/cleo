@@ -31,7 +31,7 @@ describe('windowPlacement', () => {
 });
 
 describe('localDevHostPort', () => {
-  it('names the port of an address on this machine, which the desktop editor may start a dev host on', () => {
+  it('names the port of an address on this machine, which desktop Studio may start a dev host on', () => {
     expect(localDevHostPort('http://127.0.0.1:4490')).toBe(4490);
     expect(localDevHostPort('http://localhost:5000')).toBe(5000);
     expect(localDevHostPort('http://[::1]:4490')).toBe(4490);

@@ -60,7 +60,7 @@ describe('project settings', () => {
   });
 
   it('keeps the published game\'s graphics API and the scenes it leaves out, out of the game\'s window config', () => {
-    // Absent by default (see the next test): the editor's graphics API, every scene.
+    // Absent by default (see the next test): Studio's graphics API, every scene.
     expect(publishGraphicsOf(DEFAULT_PROJECT_SETTINGS.publish)).toBe('editor');
     expect(excludedScenesOf(DEFAULT_PROJECT_SETTINGS.publish)).toEqual([]);
     const s = parseProjectSettings({ publish: { graphicsBackend: 'webgpu', excludedScenes: ['menu', 'menu', 'not an id!', 3] } });

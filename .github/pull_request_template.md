@@ -10,7 +10,7 @@
   the same version heading, so this can be a summary of it rather than a copy.
 
   WHAT SHIPS is what this PR changed (tools/ci/affected.mjs; the engine ships everything):
-    - the editor: its site, and the Windows and Linux installers (this release becomes the latest);
+    - Studio: its site, and the Windows and Linux installers (this release becomes the latest);
     - Cleo Creator: its site;
     - an example: its zip on the `examples` release.
     - the Cleo Companion (applications/companion, applications/mcp): its installers on the `companion` release.

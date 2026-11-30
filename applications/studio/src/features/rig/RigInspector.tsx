@@ -89,7 +89,7 @@ export default function RigInspector() {
     // bone's curve", the opposite of what was picked. Nameless skeletons cannot be corrected by name at
     // all; import the source file's bone names first.
     if (!targetName) {
-      Logger.warn('That bone has no name, so the correction cannot be saved. Import skeleton names first.', 'Editor')
+      Logger.warn('That bone has no name, so the correction cannot be saved. Import skeleton names first.', 'Studio')
       return
     }
     setOverride(sourceRigId, sourceName, targetName)

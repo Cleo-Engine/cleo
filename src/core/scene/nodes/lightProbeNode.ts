@@ -162,11 +162,11 @@ export class LightProbeNode extends Node {
      */
     public reflectionLayer = -1;
     /**
-     * What the lights the last bake saw were then, by light id: what the editor compares the lights
+     * What the lights the last bake saw were then, by light id: what Studio compares the lights
      * against to say the probe is out of date (probeBakeState.ts). Null before any bake.
      */
     public bakedLights: Map<string, LightBakeSnapshot> | null = null;
-    /** Request a full (re)capture — the editor "Bake" button, a probe that moved. */
+    /** Request a full (re)capture — Studio "Bake" button, a probe that moved. */
     public bake(): void { this._needsBake = true; }
     /**
      * Request a relight: the captured scene lit again by the lights and sky as they are now. Far cheaper
@@ -210,7 +210,7 @@ export class LightProbeNode extends Node {
     }
 
     public getBoundingBox(): { min: vec3, max: vec3 } {
-        // World AABB of the oriented influence box, so the editor's selection box shows the volume.
+        // World AABB of the oriented influence box, so Studio's selection box shows the volume.
         if (this.bounded) return boxWorldBounds(this.worldTransform, this._size);
         const position = this.worldPosition;
         const scale = this.worldScale;

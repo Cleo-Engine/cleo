@@ -27,9 +27,9 @@ import { enginePack } from './engineFiles'
 import { assetFiles, assetTree } from './assetFiles'
 import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
 
-// The editor side of every MCP tool (applications/mcp/src/tools.mjs names the methods). The bigger
+// The Studio side of every MCP tool (applications/mcp/src/tools.mjs names the methods). The bigger
 // commands live beside this file (sceneEdit.ts, play.ts, workspace.ts, materials.ts, shots.ts); this is the
-// registry and the small ones. Every command reads the editor through `getHost()` (bridgeHost.ts).
+// registry and the small ones. Every command reads Studio through `getHost()` (bridgeHost.ts).
 
 export type { BridgeHost, GetHost } from './bridgeHost'
 export { projectInfo } from './status'
@@ -37,7 +37,7 @@ export { projectInfo } from './status'
 type Command = (params: any, getHost: GetHost, signal?: AbortSignal) => Promise<CommandResult>
 
 /**
- * Methods that only read the editor: no history, no renderer, no camera, no selection. The bridge runs them
+ * Methods that only read Studio: no history, no renderer, no camera, no selection. The bridge runs them
  * as they arrive instead of queueing them behind changes (bridgeClient.ts dispatch), so an agent's look at
  * the scene never waits on a capture, a Play run or a cold type check.
  */
@@ -425,7 +425,7 @@ const commands: Record<string, Command> = {
 
   async execute(p, getHost) {
     if (!agentBridge.executeAllowed)
-      throw new Error('Code execution is turned off in this editor (menu bar Agent chip > Allow code execution).')
+      throw new Error('Code execution is turned off in this Studio (menu bar Agent chip > Allow code execution).')
     const h = ready(getHost)
     const scene = readScene(h)
     const logs: string[] = []
@@ -448,7 +448,7 @@ const commands: Record<string, Command> = {
   },
 }
 
-/** The methods this editor answers; the MCP side's tools must name only these (tests check it). */
+/** The methods this Studio answers; the MCP side's tools must name only these (tests check it). */
 export const COMMAND_METHODS = Object.keys(commands)
 
 let warmScheduled = false
@@ -456,7 +456,7 @@ let warmScheduled = false
 /** Run one relayed tool call. Unknown methods and thrown errors come back as the call's error. */
 export async function runCommand(method: string, params: unknown, getHost: GetHost, signal?: AbortSignal): Promise<CommandResult> {
   const command = commands[method]
-  if (!command) throw new Error(`This editor does not know the command "${method}". Is it older than the MCP server? Reload the editor.`)
+  if (!command) throw new Error(`This Studio does not know the command "${method}". Is it older than the MCP server? Reload Studio.`)
   // An agent is at work: load the script type checker in the background, so its first script_write does not
   // spend seconds on it. Not at link time: a dev editor links whether or not any agent ever calls.
   // The companion's own fetch of the engine files (on every link) is no agent at work.

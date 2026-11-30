@@ -7,9 +7,9 @@ import type { PassEncoder } from '../src/graphics/render/passEncoder';
 import { device, setDevice } from '../src/graphics/rhi/deviceHandle';
 import { ShaderManager } from '../src/graphics/systems/shaderManager';
 
-// The engine's background shader work as it happens, for the editor's progress popup: a material's pipeline
+// The engine's background shader work as it happens, for Studio's progress popup: a material's pipeline
 // built off the main thread, and the warm-up of the pipelines a project used last session. A build must come
-// off the feed however it ends, or the editor's "Compiling shaders" card would never close.
+// off the feed however it ends, or Studio's "Compiling shaders" card would never close.
 
 beforeEach(() => shaderActivity.reset());
 

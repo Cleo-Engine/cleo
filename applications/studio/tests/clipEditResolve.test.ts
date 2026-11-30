@@ -14,7 +14,7 @@ import type { AnimationAsset, StoredClip, StoredSkin } from '../src/utils/animat
 // nothing logged — the "raise the right arm on all thirty torch clips" feature would silently do nothing
 // for precisely the clips that needed it.
 //
-// The other half is that the editor and the published player must agree. They are two separate
+// The other half is that Studio and the published player must agree. They are two separate
 // implementations of the same pipeline, and a divergence is only ever discovered by playing the export.
 
 const ident = () => Array.from(mat4.create())
@@ -149,8 +149,8 @@ describe('the edit stack in resolveAnimationAsset', () => {
 })
 
 // Two implementations of one pipeline. A difference between them is invisible until someone exports the
-// game and watches a character animate differently than it did in the editor.
-describe('the editor and the player apply the stack identically', () => {
+// game and watches a character animate differently than it did in Studio.
+describe('Studio and the player apply the stack identically', () => {
   const read = (...p: string[]) => readFileSync(join(__dirname, '..', ...p), 'utf-8').replace(/\r\n/g, '\n')
   const resolveSrc = () => read('src', 'utils', 'animationResolve.ts')
   const playerSrc = () => read('src', 'player', 'animations.ts')

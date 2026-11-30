@@ -6,11 +6,11 @@ import { stripDebug } from './nodeSubtree'
 //
 // The engine has no setter for it: `_nodeType` is readonly and assigned once in the Node constructor, so
 // a type change is necessarily serialize -> rebase -> destroy -> parse. The node's ID is preserved
-// throughout, which is what makes the operation cheap: the editor keys `scripts`, `bodies` and `triggers`
+// throughout, which is what makes the operation cheap: Studio keys `scripts`, `bodies` and `triggers`
 // by node id (EngineContext.engineMaps), and none of the three is part of serialize() output, so all of
 // them survive a conversion without being touched.
 //
-// Kept free of React and of the icon catalog so the editor's node-environment test suite can import it.
+// Kept free of React and of the icon catalog so Studio's node-environment test suite can import it.
 
 /**
  * The keys `Node.serialize()` writes for EVERY node whatever its class (see node.ts). Everything else in a

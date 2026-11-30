@@ -13,7 +13,7 @@ import type { AnimationStateMachine } from '../src/animation/animator';
 import '../src/cleo';
 
 // The event decorators: @eventDispatch, @eventListener, @onEvent's options, @observable and @onClipEvent, through
-// Cleo's own script compile (how the editor and the player run scripts) and, where it differs, a standard compiler.
+// Cleo's own script compile (how Studio and the player run scripts) and, where it differs, a standard compiler.
 
 /** Every scene a test made: disposed after it, which releases its nodes' listeners as a Stop does. */
 const scenes: Scene[] = [];

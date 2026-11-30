@@ -6,7 +6,7 @@ import { Button, DocScope, Hint, SegmentedControl, Select } from '@cleo/app-kit/
 
 // The Clip Player's inspector: which clip is on screen, which character plays it, and whether its root
 // motion drives the character. The clip's events are on the Timeline. Motion itself — keys, poses, retiming —
-// is authored in Cleo Creator ▸ Motion; the editor only plays clips and places their events.
+// is authored in Cleo Creator ▸ Motion; Studio only plays clips and places their events.
 //
 // A clip may still carry an edit stack from before (mirror, trim, pose offset…). It keeps resolving — the
 // engine's `applyClipEdits` is untouched — and this panel says so, with one way out: remove it.

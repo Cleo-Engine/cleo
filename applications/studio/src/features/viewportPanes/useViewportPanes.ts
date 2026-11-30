@@ -257,7 +257,7 @@ export function useViewportPanes({ instance, viewportRef, mainScene, sceneKey, a
     };
   }, [viewportRef, focusPane]);
 
-  // A preview that redraws only on change redraws on these. The cameras' own moves are the editor's and
+  // A preview that redraws only on change redraws on these. The cameras' own moves are Studio's and
   // are left out, or navigating the editing pane would redraw every preview every frame.
   useEffect(() => {
     const dirty = () => instanceRef.current?.renderer.markViewsDirty();

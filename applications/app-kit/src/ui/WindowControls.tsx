@@ -12,7 +12,7 @@ const onBar = (e: PointerEvent<HTMLElement> | MouseEvent<HTMLElement>) =>
 /**
  * The handlers that make a title bar move its window: press anywhere on the bar but a control and drag,
  * double-click to maximize or restore. The main process does the moving (app-kit/desktop/windowControls.js): CSS
- * `app-region: drag` is ignored on the editor's cross-origin-isolated page. Pointer capture keeps the release
+ * `app-region: drag` is ignored on Studio's cross-origin-isolated page. Pointer capture keeps the release
  * coming here even when the cursor has left the window, and every way a press can end ends the drag.
  */
 export function useTitleBarDrag(bridge: WindowBridge | undefined) {

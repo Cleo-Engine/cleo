@@ -1,6 +1,6 @@
 import { registerDocSources } from '@cleo/app-kit/docs/docIndex';
 
-// Every docs page: Cleo Creator's own (docs/creator/*.md) for its tooltips, the editor's pages the shared
+// Every docs page: Cleo Creator's own (docs/creator/*.md) for its tooltips, Studio's pages the shared
 // panels' titles resolve against, and the rest for the docs viewer (Help > Documentation), whose pages
 // link across folders. Tooltips only ever search the pages a DocScope names, so the extra pages change no
 // card. Self-accepting on HMR, so an edited page shows without a reload.

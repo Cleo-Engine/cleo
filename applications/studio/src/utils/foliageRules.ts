@@ -14,12 +14,12 @@ import { deepClone } from '@cleo/app-kit/utils/deepClone'
 // (foliage instancing has a single mat4 per instance — there is no room for per-sub-mesh transforms).
 
 /**
- * The editor's dirty/history suppressor (`withoutDirty`), around {@link flattenLevel}'s throwaway parse. A
- * pass-through until the editor installs it, which keeps this module usable headless and in tests.
+ * Studio's dirty/history suppressor (`withoutDirty`), around {@link flattenLevel}'s throwaway parse. A
+ * pass-through until Studio installs it, which keeps this module usable headless and in tests.
  */
 let suppress: <T>(fn: () => T) => T = fn => fn()
 
-/** Install the editor's dirty-suppressor. `setThumbnailDirtySuppressor` forwards it here. */
+/** Install Studio's dirty-suppressor. `setThumbnailDirtySuppressor` forwards it here. */
 export function setFoliageFlattenSuppressor(fn: <T>(f: () => T) => T): void { suppress = fn }
 
 /**
@@ -72,7 +72,7 @@ function flattenLevel(nodeJson: any, materials?: MaterialAsset[]): any[] {
  * It used to emit one `[x,y,z]` JS array per vertex per attribute — five array objects per vertex — which
  * for one tree with three sub-meshes across three LOD levels was ~1.05 MILLION array objects and ~60 MB
  * against ~16 MB flat. Baked nine times per rule, once per terrain material referencing the model, that
- * is what exhausted the editor on save. Nothing downstream needed the tuples: `Geometry`'s constructor
+ * is what exhausted Studio on save. Nothing downstream needed the tuples: `Geometry`'s constructor
  * takes a `Float32Array` with no copy at all, and both packers convert to typed arrays as step one.
  */
 function bakeModel(node: ModelNode): any[] {
@@ -215,7 +215,7 @@ export function impostorBillboardOf(asset: Pick<ModelAsset, 'impostor'>): Terrai
 // Resolving a rule's geometry from the model library
 // ---------------------------------------------------------------------------------------------------
 
-/** How {@link resolveFoliageRuleGeometry} reaches the libraries. Registered once by the editor. */
+/** How {@link resolveFoliageRuleGeometry} reaches the libraries. Registered once by Studio. */
 export type FoliageSourceResolver =
   (modelId: string) => { model: ModelAsset; library: ModelAsset[]; materials: MaterialAsset[] } | null
 

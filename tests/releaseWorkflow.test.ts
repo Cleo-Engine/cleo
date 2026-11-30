@@ -3,11 +3,11 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 /**
- * What release.yml must do for a merge to ship what it changed, and for the desktop editor's updater
+ * What release.yml must do for a merge to ship what it changed, and for desktop Studio's updater
  * (app-kit/desktop/desktopUpdater.js) to find a release.
  *
  * None of this fails a run when it goes wrong. A release with no latest.yml is simply never offered; one marked
- * latest before its installers are attached is a 404 every editor shrugs off; a notes-only release marked latest
+ * latest before its installers are attached is a 404 every Studio shrugs off; a notes-only release marked latest
  * hides the last real one from every updater; an app built off the branch head instead of the tag ships labelled
  * `-dev`. The run is green in every one of those cases.
  *
@@ -86,11 +86,11 @@ describe('release.yml: what a merge ships', () => {
       expect(job(name), name).toContain('ref: v${{ needs.release.outputs.version }}');
   });
 
-  it('builds the web editor before embedding the Creator, and keeps the two builds apart', () => {
+  it('builds web Studio before embedding the Creator, and keeps the two builds apart', () => {
     const names = stepNames('build-studio');
     expect(names.indexOf('Upload the web build')).toBeLessThan(names.indexOf('Embed the Creator for the desktop app'));
     expect(names.indexOf('Embed the Creator for the desktop app')).toBeLessThan(names.indexOf('Upload the desktop build'));
-    expect(step('build-studio', 'Build the editor')).toContain('VITE_CLEO_EXAMPLES_URL: ${{ vars.CLEO_EXAMPLES_URL }}');
+    expect(step('build-studio', 'Build Studio')).toContain('VITE_CLEO_EXAMPLES_URL: ${{ vars.CLEO_EXAMPLES_URL }}');
     expect(step('build-creator', 'Build the Creator for its own site')).toContain('VITE_CLEO_STUDIO_ORIGIN: ${{ vars.CLEO_STUDIO_ORIGIN }}');
   });
 
@@ -125,7 +125,7 @@ describe('release.yml: what a merge ships', () => {
 });
 
 describe("release.yml: the updater's release", () => {
-  it('packages Windows and Linux from the one editor build', () => {
+  it('packages Windows and Linux from the one Studio build', () => {
     const installers = job('installers');
     expect(needsOf('installers')).toBe('[gate, release, build-studio]');
     expect(installers).toContain('os: [ubuntu-latest, windows-latest]');
@@ -178,7 +178,7 @@ describe("release.yml: the updater's release", () => {
 });
 
 describe('release.yml: the Cleo Companion', () => {
-  it('packages Windows and Linux at the tag, with the web editor that may ask it baked in', () => {
+  it('packages Windows and Linux at the tag, with web Studio that may ask it baked in', () => {
     expect(needsOf('companion')).toBe('[gate, release]');
     expect(job('companion')).toContain('os: [ubuntu-22.04, windows-latest]');
     expect(job('companion')).toContain('fail-fast: false');

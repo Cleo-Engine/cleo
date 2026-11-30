@@ -119,7 +119,7 @@ a run.
   Set a match up only on the host (`if (!this.net.isHost) return` in `onStart`).
 - A script's `this` and the scene's node for the same object may be two different objects: compare nodes by `id`
   when you keep your own lists.
-- Module-level variables are shared by every scene a process runs (a test, an editor running host and players):
+- Module-level variables are shared by every scene a process runs (a test, a Studio running host and players):
   find what belongs to a scene through the node asking (`node.scene`), not one global.
 - A node no player owns is the host's: on a peer, `isOwner` is false for it, so its `to: 'host'` netcalls need
   `anyone: true`.

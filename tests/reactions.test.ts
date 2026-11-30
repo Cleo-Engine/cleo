@@ -382,7 +382,7 @@ describe('reactions with the physics worker', () => {
         }, 60000);
     }
 
-    // An editor action (the bench's End or Run) ends a reaction between frames: its bodies are gone before the step
+    // A Studio action (the bench's End or Run) ends a reaction between frames: its bodies are gone before the step
     // the worker is running for them comes back. The step lands without them.
     for (const backend of ['jolt'] as const) {
         it(`ends a reaction between frames on ${backend} without losing the step in flight`, async () => {

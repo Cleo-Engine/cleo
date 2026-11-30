@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { attenuationAt, DISTANCE_MODELS } from '../src/audio/soundSettings';
 import type { DistanceModel } from '../src/audio/soundSettings';
 
-// `attenuationAt` reimplements the three PannerNode distance formulae so the editor can draw a falloff
+// `attenuationAt` reimplements the three PannerNode distance formulae so Studio can draw a falloff
 // curve for a sound that is not playing. That makes it the one place the gizmo and the panner could
 // silently disagree, so these tests pin the properties a listener would actually notice: full volume up
 // close, quieter further away, and silence where the gizmo's sphere is drawn.

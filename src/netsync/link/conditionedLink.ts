@@ -1,5 +1,5 @@
 // A NetLink that makes another one worse on purpose: latency, jitter and loss (docs/design/netsync.md §3, §8).
-// Wrap one end of any link — a loopback pair in a test, a real peer's link in the editor's Play › Multiplayer —
+// Wrap one end of any link — a loopback pair in a test, a real peer's link in Studio's Play › Multiplayer —
 // and both directions through it are conditioned.
 //
 // Control and bulk stay reliable and in order (each message waits for the one before it). Pulses are delayed

@@ -4,7 +4,7 @@ import type { AnimationFork, AnimationState, AnimationStateGroup, AnimationTrans
  * Forks in a state machine, read without running it: what a name resolves to, which forks Any State reaches, and the
  * paths a transition can take through them. The Animator's own evaluation (animator.ts `_tryTransition`) tests the
  * gates as it walks; these are for the questions asked about a machine at rest — `triggerInfo`, how long a
- * triggered state lasts, the ping-pong report — and for the editor.
+ * triggered state lasts, the ping-pong report — and for Studio.
  *
  * Every function here returns exactly what the code before forks did for a machine without any.
  */

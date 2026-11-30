@@ -1,7 +1,7 @@
 // What the Game UI feature adds to the engine API (scripts' `import { ... } from 'cleo'`, and the full barrel
 // src/cleo.ts). The runtime barrel src/cleoCore.ts leaves these out: a published game loads the feature as a chunk.
 // UI nodes. Every class must be exported individually: a script's base type is resolved by CLASS NAME,
-// and the editor's script library matches the same names.
+// and Studio's script library matches the same names.
 export { UINode } from "../../core/scene/nodes/ui/uiNode";
 export { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";
 export { UIPanelNode, UIStackNode, UISpacerNode } from "../../core/scene/nodes/ui/uiContainers";

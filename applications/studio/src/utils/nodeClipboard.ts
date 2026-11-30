@@ -7,7 +7,7 @@ import { topLevelOf, uniqueChildName, type OpHistory } from './sceneNodeOps'
 // Copy, cut, paste and duplicate in the Scene panel. A copied node is held the way a template holds one (its
 // serialized subtree, its scripts by node id, its texture ids), so it pastes into another scene or tab too, and a
 // paste regenerates every id. A placed template copy stays one: the copy keeps what it is a placement of and its
-// overrides. The clipboard is the editor's own, not the system's: a subtree carries its geometry, and its text can
+// overrides. The clipboard is Studio's own, not the system's: a subtree carries its geometry, and its text can
 // run past what a string holds.
 
 /** A node held the way a template holds one, and what it was a placed copy of. */

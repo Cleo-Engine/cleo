@@ -5,7 +5,7 @@ import {
 } from "../core/math";
 
 // WILL IT FIT: whether a template, made at a spot, would start inside something solid. A Player Spawn asks it
-// while it is edited (the editor's scene builds no bodies, so the physics world has nothing to query) and once more
+// while it is edited (Studio's scene builds no bodies, so the physics world has nothing to query) and once more
 // as it spawns (a parsed scene's bodies are built at the first physics step, which has not run yet). So it reads
 // node data, not bodies: the template's colliders from its JSON, the scene's from its Collider nodes and
 // landscapes, sized and placed by the same rules the physics uses (Node.attachShapes, navSourceForShape).

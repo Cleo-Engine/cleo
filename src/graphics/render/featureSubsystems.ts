@@ -89,7 +89,7 @@ export function createNullClouds(): CloudSubsystem {
 
 // --- GI Volumes (feature `gi`) -------------------------------------------------------------------------------------
 
-/** What the renderer, its passes, the editor (Renderer.gi) and the GI bake tool use of the GI Volumes. */
+/** What the renderer, its passes, Studio (Renderer.gi) and the GI bake tool use of the GI Volumes. */
 export type GiSubsystem = Pick<GiSystem,
     'producedThisFrame' | 'enabled' | 'resolutionScale' | 'raysPerFrame' | 'sunThreshold' | 'shadowTexel' |
     'shadowMaxSize' | 'fillDrawsPerFrame' | 'multiBounce' | 'texture' | 'targetWidth' | 'targetHeight' | 'supported' |

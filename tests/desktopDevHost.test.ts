@@ -7,7 +7,7 @@ import { createServer, type Server } from 'http';
 import type { AddressInfo } from 'net';
 
 /**
- * Play › Multiplayer's dev host, run by the desktop editor (applications/app-kit/desktop/devHostProcess.js) so
+ * Play › Multiplayer's dev host, run by desktop Studio (applications/app-kit/desktop/devHostProcess.js) so
  * nobody has to start `npm run host -- --dev` in a terminal. Pinned at the shell's seams, as the play window is:
  * the preload, main, the typed bridge (desktopPlay.ts) and the installer have to agree, and nothing throws when
  * they stop agreeing — the dialog would only go on saying "No dev host there".
@@ -35,7 +35,7 @@ function serve(handler: (url: string) => [number, string]): Promise<number> {
 }
 
 describe('the desktop dev host', () => {
-  it('handles in main exactly what the preload invokes, and the editor reads it', () => {
+  it('handles in main exactly what the preload invokes, and Studio reads it', () => {
     for (const channel of ['devhost:start', 'devhost:stop', 'devhost:status']) {
       expect(PRELOAD, `preload.js never invokes ${channel}`).toContain(`ipcRenderer.invoke('${channel}'`);
       expect(HOSTPROC, `devHostProcess.js never handles ${channel}`).toContain(`ipcMain.handle('${channel}'`);
@@ -46,11 +46,11 @@ describe('the desktop dev host', () => {
     for (const method of ['start', 'stop', 'onEvent']) expect(BRIDGE).toContain(`host.${method}`);
   });
 
-  it('is wired into main and goes with the editor', () => {
+  it('is wired into main and goes with Studio', () => {
     expect(MAIN).toContain("require('./devHostProcess')");
     expect(MAIN).toMatch(/devHostProcess\.registerIpc\(\{[^}]*utilityProcess/);
     expect(HOSTPROC).toContain("app.on('will-quit', stop)");
-    // And the host itself stops when the editor is gone without saying so.
+    // And the host itself stops when Studio is gone without saying so.
     expect(HOSTPROC).toContain("'--owner-pid', String(process.pid)");
   });
 
@@ -95,7 +95,7 @@ describe('the desktop dev host', () => {
     }
   });
 
-  it('lets Play › Multiplayer\'s windows stand side by side, where the editor placed them', () => {
+  it('lets Play › Multiplayer\'s windows stand side by side, where Studio placed them', () => {
     // A player's window never replaces another (Play in window keeps its one-window rule) nor takes the last
     // Play in window's spot.
     expect(PLAY).toMatch(/if \(!multiplayer\) for \(const entry of \[\.\.\.windows\.values\(\)\]\) if \(entry\.ownerId === ownerId && !entry\.multiplayer\) destroy\(entry\)/);

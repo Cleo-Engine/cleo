@@ -18,7 +18,7 @@ async function bridge(opts = {}) {
 }
 
 /**
- * A fake web editor: says hello WITHOUT a token and records every frame. `done` resolves on welcome, rejects on
+ * A fake web Studio: says hello WITHOUT a token and records every frame. `done` resolves on welcome, rejects on
  * close (with the code).
  */
 function webEditor(port, { origin = WEB, want = ['terminal'], token, role } = {}) {
@@ -50,7 +50,7 @@ const until = async (/** @type {() => any} */ fn, ms = 2000) => {
     }
 };
 
-test('which origins may ask: the baked-in web editor and loopback pages, never a missing origin or the desktop app', () => {
+test('which origins may ask: the baked-in web Studio and loopback pages, never a missing origin or the desktop app', () => {
     assert.equal(isAskableOrigin(WEB, [WEB]), true);
     assert.equal(isAskableOrigin('http://127.0.0.1:4199'), true);
     assert.equal(isAskableOrigin('http://localhost:8080'), true);
@@ -77,7 +77,7 @@ test('an origin that is not askable is refused at the upgrade even with someone 
     } finally { await b.close(); }
 });
 
-test('the user allows the editor without the terminal: pending, then a welcome with no terminal capability', async () => {
+test('the user allows Studio without the terminal: pending, then a welcome with no terminal capability', async () => {
     /** @type {any[]} */
     const asks = [];
     const b = await bridge({ authorize: async req => { asks.push(req); await new Promise(r => setTimeout(r, 400)); return { allow: true, terminal: false }; } });
@@ -174,7 +174,7 @@ test('no token never makes a peer, and a wrong token is still a bad token', asyn
     } finally { await b.close(); }
 });
 
-test('the tray changes the live link: the terminal taken back (terminal-revoked), then the editor removed (4403)', async () => {
+test('the tray changes the live link: the terminal taken back (terminal-revoked), then Studio removed (4403)', async () => {
     const b = await bridge({ authorize: async () => ({ allow: true, terminal: true }) });
     try {
         const e = webEditor(b.port);

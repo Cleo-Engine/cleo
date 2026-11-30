@@ -118,7 +118,7 @@ export class OcclusionVolumeNode extends Node {
     }
 
     /**
-     * What a click in the viewport picks: a small box at the node, where the editor draws its icon. The
+     * What a click in the viewport picks: a small box at the node, where Studio draws its icon. The
      * volume encloses a room's worth of content, so picking its whole box (as `Raycaster` does other
      * nodes' bounds) would select it on every click aimed at what is inside. `Raycaster` asks for this
      * hook by name.
@@ -128,7 +128,7 @@ export class OcclusionVolumeNode extends Node {
         const h = OcclusionVolumeNode.PICK_HALF_EXTENT;
         return { min: vec3.fromValues(p[0] - h, p[1] - h, p[2] - h), max: vec3.fromValues(p[0] + h, p[1] + h, p[2] + h) };
     }
-    /** Half the pick box's edge, in world units: about the size of the editor icon. */
+    /** Half the pick box's edge, in world units: about the size of the Studio icon. */
     public static readonly PICK_HALF_EXTENT = 0.4;
 
     protected _serializePayload(): any {

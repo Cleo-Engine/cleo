@@ -223,7 +223,7 @@ export interface AnimationState {
     /** Link to the Animation Field asset this state plays. Authoring-side only; the runtime reads `field`. */
     fieldId?: string;
     /**
-     * Resolved copy of the field, embedded by the editor on Apply. This is what plays, and being embedded
+     * Resolved copy of the field, embedded by Studio on Apply. This is what plays, and being embedded
      * is what carries it through saves, templates, bundles and the published game.
      */
     field?: AnimationField;
@@ -314,7 +314,7 @@ export interface AnimationState {
     /** Link to the Pose asset (and pose within it) this state holds. Authoring-side only, like `fieldId`. */
     poseRef?: { assetId: string; poseId: string };
     /**
-     * A static POSE to hold instead of a clip, embedded by the editor on Apply. Bones not listed are left
+     * A static POSE to hold instead of a clip, embedded by Studio on Apply. Bones not listed are left
      * to whatever is beneath — in a masked layer that is how a hand grip sits on top of locomotion.
      */
     pose?: AnimationPose;
@@ -404,7 +404,7 @@ export interface AnimationTriggerInfo {
 }
 
 // The condition model is `core/conditions.ts`'s, aliased here under its historical names. These four
-// aliases and the `isConditionGroup` re-export are what let `src/cleo.ts`, the editor's ConditionTree and
+// aliases and the `isConditionGroup` re-export are what let `src/cleo.ts`, Studio's ConditionTree and
 // every authored state machine keep compiling unchanged after the extraction.
 
 /** Comparison operator for a transition condition (interpreted per parameter type). */
@@ -527,7 +527,7 @@ export interface AnimationStateMachine {
 }
 
 /**
- * A group of states on one layer: drawn as one node in the editor, and a name transitions can use.
+ * A group of states on one layer: drawn as one node in Studio, and a name transitions can use.
  *
  *   - A transition FROM the group fires from whichever of its states is playing, after that state's own
  *     transitions (a state's own way out wins over its group's): the way into the air, say, written once for every
@@ -1582,7 +1582,7 @@ export class Animator {
     private _fieldDef: AnimationField | null = null;
     private _fieldInputs: { x?: string; y?: string } | null = null;
     private _fieldEntries: FieldEntry[] | null = null;
-    // SMOOTHED probe coordinates, what the field is sampled at. Set directly by the editor preview,
+    // SMOOTHED probe coordinates, what the field is sampled at. Set directly by the Studio preview,
     // damped towards _fieldTargetX/Y when a machine drives the axes.
     private _fieldX: number = 0;
     private _fieldY: number = 0;
@@ -2126,7 +2126,7 @@ export class Animator {
 
     // Move the probe towards what the parameters ask for: deadband first (below it the probe does not
     // follow at all), then damp over the axis's smoothing time, along the shortest arc when wrapping.
-    // Filtering is runtime-only — the editor preview writes _fieldX/_fieldY directly and skips this.
+    // Filtering is runtime-only — the Studio preview writes _fieldX/_fieldY directly and skips this.
     private get _fieldFiltering(): boolean { return this._fieldInputs !== null; }
 
     private _advanceFieldProbe(field: AnimationField): void {
@@ -2341,7 +2341,7 @@ export class Animator {
         return this._previousBones.get(key)?.localTransform ?? null;
     }
 
-    /** {@link playField} under the name the editor uses: play a blend space directly, outside any state. */
+    /** {@link playField} under the name Studio uses: play a blend space directly, outside any state. */
     public playBlendSpace(field: AnimationField, x: number, y?: number, loop: boolean = true): void {
         this.playField(field, x, y, loop);
     }
@@ -2383,7 +2383,7 @@ export class Animator {
     /** True while a field (rather than a single clip) is producing the pose. */
     public get isPlayingField(): boolean { return this._fieldEntries !== null; }
 
-    /** The clips contributing to the active field right now, for the editor's weight readout. */
+    /** The clips contributing to the active field right now, for Studio's weight readout. */
     public get activeFieldWeights(): { clipName: string; weight: number }[] {
         return (this._fieldEntries ?? []).map(e => ({ clipName: e.clipName, weight: e.weight }));
     }
@@ -2903,9 +2903,9 @@ export class Animator {
     // Accumulated rotation of the joints ABOVE `rootNodeIndex`, in the model node's local space — the
     // axis basis the root bone's channels are expressed in. Those joints are static, so bind is live.
     //
-    // Delegated to `clipEdit.ts` so the runtime and the editor's in-place BAKE share one definition. They
+    // Delegated to `clipEdit.ts` so the runtime and Studio's in-place BAKE share one definition. They
     // have to: the bake strips exactly the motion this term describes, and a disagreement would leave
-    // residual travel that the editor cannot show — it drives the animator directly, so a baked clip would
+    // residual travel that Studio cannot show — it drives the animator directly, so a baked clip would
     // look correct there and drift only in the published game.
     private _rootParentRotation(rootNodeIndex: number): quat {
         if (!this._skin) return quat.create();
@@ -3249,14 +3249,14 @@ export class Animator {
     private readonly _poseLocals = new Map<number, mat4>();
     private readonly _poseGlobals = new Map<number, mat4>();
     private readonly _globalPool = new Map<number, mat4>();
-    // Copies of the last pose's locals, kept only once `posedLocal` has been asked for (the editor's pose gizmo):
+    // Copies of the last pose's locals, kept only once `posedLocal` has been asked for (Studio's pose gizmo):
     // `_poseLocals` holds scratch that the next character to pose reuses.
     private _keepPosedLocals = false;
     private readonly _posedLocalCopies = new Map<number, mat4>();
 
     /**
-     * A node's LOCAL transform in the last pose, everything applied (layers, IK, editor overrides): what the
-     * editor's pose gizmo turns a bone from. Null before the first pose, and on a layer's own animator. The
+     * A node's LOCAL transform in the last pose, everything applied (layers, IK, editor overrides): what
+     * Studio's pose gizmo turns a bone from. Null before the first pose, and on a layer's own animator. The
      * first call starts keeping copies, re-posing once to fill them.
      */
     public posedLocal(nodeIndex: number): mat4 | null {
@@ -4423,7 +4423,7 @@ export class Animator {
         // A new machine starts smooth and on a fresh beat; its entry state sets its own rate.
         this._fps = 0;
         this._frameClock = 0;
-        // Anything cached belongs to the old machine. This is also what makes an editor field edit take.
+        // Anything cached belongs to the old machine. This is also what makes a Studio field edit take.
         this._fieldBoneCache.clear();
         this._clearField();
         // Bands belong to the machine that authored them; an old latch would hold past a new release point.
@@ -4445,7 +4445,7 @@ export class Animator {
 
     /**
      * Swap in an edited copy of the machine playing now WITHOUT restarting it: parameters, current states and
-     * their phases carry on, and what the edit changed shows at once (a pose edited in the editor, the poses of a
+     * their phases carry on, and what the edit changed shows at once (a pose edited in Studio, the poses of a
      * blend space). Only for a machine of the same shape (`machineShape`: parameters, layers and slots, every
      * layer's states and what kind of thing each plays); anything else falls back to {@link setStateMachine},
      * which re-enters the entry states. Returns whether it was swapped in place.
@@ -4559,7 +4559,7 @@ export class Animator {
     // Hand-set values for LINKED ('variable') parameters, which otherwise re-read their source every frame.
     private _paramOverrides = new Map<string, number | boolean>();
     /**
-     * Pin a linked parameter to a value, or pass null to follow its link again. For the editor's preview,
+     * Pin a linked parameter to a value, or pass null to follow its link again. For Studio's preview,
      * where nothing moves, so a parameter linked to the character's speed would otherwise always read 0.
      */
     public setParamOverride(name: string, value: number | boolean | null): void {
@@ -5258,7 +5258,7 @@ export class Animator {
         const fire = (from: number, to: number) => {
             for (const ev of machineEvents) {
                 if (ev.clipName !== clip || ev.time <= from || ev.time > to) continue;
-                // Events belong on the clip now; the editor moves a machine's markers there when it opens the
+                // Events belong on the clip now; Studio moves a machine's markers there when it opens the
                 // animator. Until that machine is saved (or in a game published before) both copies exist:
                 // the clip's wins, so the event fires once.
                 if (clipEvents.some(c => c.name === ev.eventName && Math.abs(c.time - ev.time) < 1e-4)) continue;

@@ -400,7 +400,7 @@ describe('Animator — foot IK', () => {
         expect(jointPos(animator, FOOT)[1]).toBeCloseTo(0.3, 4);   // the good leg still plants
     });
 
-    // Half-assigned chains are the normal state of affairs while someone is picking bones in the editor.
+    // Half-assigned chains are the normal state of affairs while someone is picking bones in Studio.
     it('skips a chain naming a joint the skeleton does not have', () => {
         const { animator } = makeAnimator({ hips: HIPS, feet: [{ thigh: 99, shin: SHIN, foot: FOOT }] }, 0.2);
         animator.playAnimationByName('idle', true, false);

@@ -20,7 +20,7 @@ import type { ScriptAsset } from '../../utils/scripts'
 // THE editor of a value, by its property type (src/core/properties/types.ts): a script's `@attribute` field
 // and an engine node's declared property both come here, so a colour, a material or a node reads the same in
 // every inspector. The value is in its STORED form: an asset is `{ $asset, id }`, a node `{ $nodePath }`
-// relative to `node` -- the editor never holds the resolved objects (fieldRefs.ts).
+// relative to `node` -- Studio never holds the resolved objects (fieldRefs.ts).
 
 export interface PropertyFieldProps {
   type: PropertyType
@@ -43,7 +43,7 @@ export interface PropertyFieldProps {
   title?: string
 }
 
-/** What the name lists read, from the editor's state. */
+/** What the name lists read, from Studio's state. */
 export function usePickContext(): PickContext {
   const { editorScene, rigs, animations, templates, animControllers, inputMap, sceneList, projectSettings } = useCleoEngine()
   const actions: string[] = []

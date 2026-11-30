@@ -98,7 +98,7 @@ describe('RenderSettings survives save, publish and export', () => {
     });
 
     it('does not persist which host is allowed to meter', () => {
-        // `exposureMeteringAllowed` is view state, like `debugView`: the editor suppresses metering on
+        // `exposureMeteringAllowed` is view state, like `debugView`: Studio suppresses metering on
         // preview tabs, and that must not be written into the project or a scene saved from a material
         // tab would come back with auto-exposure disabled.
         expect(serializedKeys()).not.toContain('exposureMeteringAllowed');
@@ -106,7 +106,7 @@ describe('RenderSettings survives save, publish and export', () => {
     });
 
     it('does not persist whether a host runs post-processing', () => {
-        // Same class as the two above. The editor suppresses the post chain on preview tabs so a
+        // Same class as the two above. Studio suppresses the post chain on preview tabs so a
         // material sphere is judged on the material rather than on the scene's bloom and grain; saving
         // from one must not bank that, or the project would come back with its whole look switched off
         // and nothing in the settings panel to explain it.
@@ -130,7 +130,7 @@ describe('RenderSettings survives save, publish and export', () => {
     });
 });
 
-describe('the editor notifies when a render setting changes', () => {
+describe('Studio notifies when a render setting changes', () => {
     const PANEL = readFileSync(join(__dirname, '..', 'applications', 'app-kit', 'src', 'renderer',
                                     'RendererSettingsPanel.tsx'), 'utf-8');
 
@@ -146,7 +146,7 @@ describe('the editor notifies when a render setting changes', () => {
             .toEqual([]);
     });
 
-    it('marks dirty through the same event the rest of the editor uses', () => {
+    it('marks dirty through the same event the rest of Studio uses', () => {
         // `SCENE_CHANGED` is what EngineContext subscribes to in order to call `markTabDirty`;
         // `SceneSettings` marks the clear colour the same way.
         expect(PANEL).toContain("eventEmitter?.emit('SCENE_CHANGED')");

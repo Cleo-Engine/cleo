@@ -4,10 +4,10 @@ import { createProgramUsage, usageFromSceneJson, usageFromRenderSettings, progra
 import { dataReady, readThisExample } from '@tools/exampleKit/testKit';
 
 // A published game builds only the programs `programsFor` lists (src/graphics/programUsage.ts; its other tests are
-// tests/programUsage.test.ts): what the Valley's scene needs, and nothing the editor alone uses.
+// tests/programUsage.test.ts): what the Valley's scene needs, and nothing Studio alone uses.
 
 describe.skipIf(!dataReady())('programsFor the Valley', () => {
-    it('lists what the Valley scene draws, and nothing the editor alone uses', async () => {
+    it('lists what the Valley scene draws, and nothing Studio alone uses', async () => {
         const { bundle } = await readThisExample();
         const VALLEY = bundle.scenes[bundle.manifest.mainSceneId];
         const use = createProgramUsage();

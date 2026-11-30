@@ -61,7 +61,7 @@ export class FoliageColliderField {
     private _lastOrigin: vec3 = [NaN, NaN, NaN];
     private _lastRefresh = 0;
 
-    /** Bodies currently in the world. Read by the editor/HUD; also the pool's occupancy. */
+    /** Bodies currently in the world. Read by Studio/HUD; also the pool's occupancy. */
     public get activeCount(): number { return this._active.size; }
 
     public update(

@@ -165,7 +165,7 @@ export class DescribedMirror<J extends DescribedJointRecord> implements WorldMir
             const slot = this._slots[b[o]];
             if (!slot) continue;                          // removed since the step was posted
             const h = slot.handle, sh = slot.shadow;
-            // Destroyed since then, but not yet diffed out (outside the frame: an editor action, a test bench's
+            // Destroyed since then, but not yet diffed out (outside the frame: a Studio action, a test bench's
             // reset): its slot goes with the next diff; there is nothing here to write the step into.
             if (!w.hasBody(h)) continue;
             this._read(h, scratch);

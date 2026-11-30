@@ -3,7 +3,7 @@
 Cleo games play online through **NetSync**: the game runs on a dedicated host, and every player's browser (or
 desktop build) joins it. The host decides what happens; each player sees the host's world and drives their own
 character at once, without waiting for the host to answer. How it works inside is in
-[the design](../design/netsync.md); this page is about making a game for it in the editor.
+[the design](../design/netsync.md); this page is about making a game for it in Studio.
 
 ## Turning it on
 
@@ -37,12 +37,12 @@ on the host.
 Plays the game online on this machine: a local host and a game window per player, each joined to it as a
 published page would be. It is under the Play button's menu (the arrow beside it).
 
-1. The **dev host** runs the game for the players, on `http://127.0.0.1:4490`. In the **desktop editor** it starts
-   by itself when the dialog opens (or on **Check**) and stops when the editor quits: nothing to run. The first
+1. The **dev host** runs the game for the players, on `http://127.0.0.1:4490`. In the **desktop Studio** it starts
+   by itself when the dialog opens (or on **Check**) and stops when Studio quits: nothing to run. The first
    start from the repository takes about half a minute, while the engine compiles. In a **browser**, start it once
    in a terminal at the repository: `npm run host -- --dev` (in PowerShell, `npm.cmd run host -- --dev`:
-   PowerShell's `npm` drops the `--`, and a host without `--dev` is not one the editor can use). The dot beside
-   **Dev host** turns green when the editor reaches it.
+   PowerShell's `npm` drops the `--`, and a host without `--dev` is not one Studio can use). The dot beside
+   **Dev host** turns green when Studio reaches it.
 2. Set up the **players**: a name, the **Link** — *WebTransport* (the normal path, falling back to WebSocket when
    it cannot), or *WebSocket (fallback)* to play the fallback on purpose — and a worse network than this machine
    has: **Lag** (ms added each way), **Jitter** (ms of random extra) and **Loss** (% of the player's state
@@ -50,7 +50,7 @@ published page would be. It is under the Play button's menu (the arrow beside it
 3. **Start.** The windows open at once, spread across the screen, and show their loading screens while the game is
    built (as Play in window builds it); the dev host then runs it and every window joins. In a browser, one click
    may open only one pop-up: the other players' rows then say the pop-up was blocked, with an **Open** button
-   each (one click per window). To have Start open them all, allow pop-ups for the editor's page once (the
+   each (one click per window). To have Start open them all, allow pop-ups for Studio's page once (the
    blocked pop-up icon at the right of the address bar › Always allow). A window you close gets an **Open** too.
 
 While it runs, the dialog shows the **NetSync readings**:
@@ -61,9 +61,9 @@ While it runs, the dialog shows the **NetSync readings**:
 - **Each player** — its peer number, its link (and why it fell back, on hover), its round trip, how many of the
   host's states its prediction had to correct, and the largest error it corrected.
 
-**Stop** closes the windows and the host's game. A change in the editor reaches the game on the next Start.
+**Stop** closes the windows and the host's game. A change in Studio reaches the game on the next Start.
 
-## From the editor to a VPS
+## From Studio to a VPS
 
 To play an online game with friends on a server of your own:
 

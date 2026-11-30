@@ -1,7 +1,7 @@
 // Typed view of the title-bar half of `window.cleoDesktop` (app-kit/desktop/preload.js), in the same shape as
 // desktopShell.ts.
 //
-// In the desktop app on Windows and Linux the editor and Creator windows have no OS frame: the menu bar
+// In the desktop app on Windows and Linux Studio and Creator windows have no OS frame: the menu bar
 // (ui/Topbar.tsx) is the title bar, and its minimize, maximize / restore and close buttons (ui/WindowControls.tsx)
 // reach the window through here. See app-kit/desktop/windowControls.js. In a browser, and on macOS, which keeps
 // its native frame, there is no bridge and the menu bar draws no buttons.

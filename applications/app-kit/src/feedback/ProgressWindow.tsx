@@ -4,7 +4,7 @@ import {
 } from './progressStore'
 import { Button, cn, hintClass, sectionTitleClass, valueClass } from '../ui'
 
-// The editor's one progress surface: every long operation reports to progressStore and is rendered here.
+// Studio's one progress surface: every long operation reports to progressStore and is rendered here.
 // Not a modal — it has to stay up underneath the import review modal. Several tasks stack.
 
 /** Leading glyph: spinner while working, a verdict once settled, a pause when it's waiting on a person. */

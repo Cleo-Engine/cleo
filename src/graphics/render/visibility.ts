@@ -183,7 +183,7 @@ export class Visibility {
         if (node.viewmodel) return false;
         const s = node.getBoundingSphere();
         if (!this.frustum.intersectsSphere(s.center[0], s.center[1], s.center[2], s.radius)) return true;
-        // A preview showing the editing view's culling leaves out what that view culled (and the editor
+        // A preview showing the editing view's culling leaves out what that view culled (and Studio
         // overlay draws it as a ghost instead, EditorOverlays `_drawCullGhosts`).
         const shown = this._view.previewCulling;
         if (shown && (shown.frustum || shown.occlusion)) {
@@ -406,7 +406,7 @@ export class Visibility {
 
     /**
      * {@link outsideFrustum}, additionally incrementing the `culledObjects` stat (and `occludedObjects` for
-     * the ones only an occluder hid) so the editor HUD can report savings. Every node must reach this at
+     * the ones only an occluder hid) so Studio HUD can report savings. Every node must reach this at
      * most once per frame or the HUD double-counts.
      */
     public culled(node: ModelNode): boolean {
@@ -434,7 +434,7 @@ export class Visibility {
         this.occlusionFrameStats.triangles = 0;
         this.occlusionFrameStats.ms = 0;
         if (this.occlusionMode === 'off' || !this.frustumCulling || this._host.thumbnailMode) return;
-        // A view in which nothing is hidden — the editor's high overview, open ground — would pay for the
+        // A view in which nothing is hidden — Studio's high overview, open ground — would pay for the
         // buffer every frame for nothing. After a run of such frames it is built only every few frames, as
         // a probe, until one hides something again. Not building is always safe: it only culls less.
         if (lastHits === 0) this._occlusionIdleFrames++;
@@ -444,8 +444,8 @@ export class Visibility {
         const start = performance.now();
         const eye = this._view.camera.position;
 
-        // Everything the buffer is built from. When all of it equals what the last COMPLETE build saw — the
-        // editor's parked camera, every frame — the buffer already holds this frame's answer: keep it and
+        // Everything the buffer is built from. When all of it equals what the last COMPLETE build saw —
+        // Studio's parked camera, every frame — the buffer already holds this frame's answer: keep it and
         // only start its query counters again (they feed `lastHits` above). Rasterizing the same occluders
         // again cost ~1.4 ms in the Valley. The frustum and the terrain tiles' order and strides all derive
         // from `viewProj` and the eye; a terrain occluder is rebuilt only on a heights or origin change.

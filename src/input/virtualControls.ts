@@ -3,7 +3,7 @@
  * which control.
  *
  * Pure, and shared by three callers that must not be allowed to disagree — the DOM layer that reads
- * touches, the overlay that DRAWS the controls, and the editor's placement UI. If the editor computed a
+ * touches, the overlay that DRAWS the controls, and Studio's placement UI. If Studio computed a
  * circle's position and the runtime computed it again, a stick would be drawn where it cannot be
  * pressed, and only on some aspect ratios.
  *

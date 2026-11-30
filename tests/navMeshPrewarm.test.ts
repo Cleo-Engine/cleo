@@ -8,7 +8,7 @@ import type { AISceneLike, NavMeshSource } from '../src/ai/aiSystem';
 
 // The Valley's first chase used to build a 45k-region navmesh on the frame the enemy noticed the player.
 // These pin the two halves of the fix: a scene prewarms its meshes at start, and a rebuilt scene with the
-// same bake (every editor Play re-serializes the scene) reuses the first build instead of paying again.
+// same bake (every Studio Play re-serializes the scene) reuses the first build instead of paying again.
 
 function grid(n: number, offset = 0): NavMeshData {
     const vertices = new Float32Array(n * n * 4 * 3);

@@ -4,7 +4,7 @@ A small 2D metroidvania, and the example the 2D tools are built against: one til
 a warrior with a three-hit sword combo, bats, checkpoints, diamonds, and a dash relic that opens the way on.
 Open it from the example gallery (**Duskwell**) and press Play.
 
-It is edited in the desktop editor, as the project folder `examples/duskwell`
+It is edited in desktop Studio, as the project folder `examples/duskwell`
 ([examples/README.md](../../examples/README.md)); its scripts are the `Dusk*.ts` files under its `Assets/`.
 
 ## Playing

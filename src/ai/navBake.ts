@@ -88,7 +88,7 @@ export interface NavBakeSettings {
      *
      * Measured: a flat 5x5 heightfield merges in 1 ms; the same grid tilted into a 45 degree ramp
      * never returns. Sloped ground is not an edge case -- it is every hillside in every outdoor
-     * scene -- so a bake that hangs the editor on one is not a trade worth taking for a smaller
+     * scene -- so a bake that hangs Studio on one is not a trade worth taking for a smaller
      * region count.
      *
      * Leaving it off costs one region per triangle. The funnel produces the same path either way; it
@@ -172,7 +172,7 @@ interface WeldedTriangles {
 /**
  * Twice a triangle's area, and how far its face leans from up.
  *
- * Split out of {@link filterAndWeld} so the editor's live preview can paint exactly the triangles a
+ * Split out of {@link filterAndWeld} so Studio's live preview can paint exactly the triangles a
  * bake would keep. That sharing is the whole point: a preview computed from its own copy of this
  * arithmetic is a preview that can be subtly wrong about the thing it exists to show, and nobody
  * would notice until an agent refused to walk somewhere cyan.
@@ -264,7 +264,7 @@ function filterAndWeld(soup: TriangleSoup, settings: NavBakeSettings): WeldedTri
         const bx = positions[ib], by = positions[ib + 1], bz = positions[ib + 2];
         const cx = positions[ic], cy = positions[ic + 1], cz = positions[ic + 2];
 
-        // Shared with `walkableSoup`, which is what lets the editor's cyan preview paint exactly the
+        // Shared with `walkableSoup`, which is what lets Studio's cyan preview paint exactly the
         // triangles this loop keeps rather than its own copy of that arithmetic.
         const { cosSlope, twiceArea } = triangleSlope(ax, ay, az, bx, by, bz, cx, cy, cz);
 

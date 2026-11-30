@@ -145,7 +145,7 @@ export const mouse = {
     ray(): Ray | null { return cursorRay(); },
 
     /**
-     * The nearest renderable node under the cursor — the same picking the editor uses (bounding box, then
+     * The nearest renderable node under the cursor — the same picking Studio uses (bounding box, then
      * triangles where the node has a BVH). UI, terrain and tilemaps are not hit this way; use
      * {@link pickPhysics} or {@link groundPoint} for terrain.
      */

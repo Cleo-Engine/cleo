@@ -25,7 +25,7 @@ export interface Camera2DSceneView {
  * projection to the screen every frame (`fitView`); the node's own camera extents are not authored.
  *
  * MOTION runs in the scene's late pass, after every script has moved what it moves, and only while the
- * game plays: in the editor the camera stays where it is placed, drawn as its reference frame.
+ * game plays: in Studio the camera stays where it is placed, drawn as its reference frame.
  */
 export class Camera2DNode extends CameraNode {
     /** Art pixels per world unit. A 16 px tile at 16 is one unit. */
@@ -69,7 +69,7 @@ export class Camera2DNode extends CameraNode {
     constructor(name: string, camera?: Camera, id: string = uuidv4()) {
         super(name, camera ?? new Camera({ type: 'orthographic', near: 0.1, far: 200, left: -8, right: 8, bottom: -8, top: 8 }), id, 'camera2D');
         this.camera.type = 'orthographic';
-        // Looking at the XY plane from +Z, as the editor's 2D view does.
+        // Looking at the XY plane from +Z, as Studio's 2D view does.
         this.setPosition([0, 0, 10]);
         this.setRotation([0, 180, 0]);
     }

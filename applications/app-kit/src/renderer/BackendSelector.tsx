@@ -58,7 +58,7 @@ export default function BackendSelector() {
           return {
             value: opt.value,
             disabled: !!reason,
-            title: reason ?? `Use ${opt.label} to drive the renderer. Applies when the editor reloads.`,
+            title: reason ?? `Use ${opt.label} to drive the renderer. Applies when Studio reloads.`,
             label: <>
               <img src={opt.logo} alt={opt.label} className='h-7 object-contain' draggable={false} />
               <span className='text-ui-xs leading-none'>{opt.label}</span>
@@ -70,7 +70,7 @@ export default function BackendSelector() {
 
       {pendingReload && (
         <div className='mt-2 text-ui-xs text-warning leading-snug'>
-          Reload the editor to switch to {OPTIONS.find(o => o.value === preference)?.label}.
+          Reload Studio to switch to {OPTIONS.find(o => o.value === preference)?.label}.
         </div>
       )}
       {fallbackReason && preference === 'webgpu' && (

@@ -1,5 +1,5 @@
 // The engine's real declaration tree (dist/**/*.d.ts, reachable as the 'cleo' package), served to the
-// in-editor Monaco worker and to the on-disk script workspace an external IDE opens.
+// in-Studio Monaco worker and to the on-disk script workspace an external IDE opens.
 //
 // Note this reads dist, NOT the engine source vite.config.ts aliases `cleo` to: declarations are what
 // Monaco and tsc consume, and only `npm run build` at the repo root produces them.
@@ -76,7 +76,7 @@ export function loadCleoTypes(monaco: typeof Monaco): void {
   const defaults = monaco.languages.typescript.typescriptDefaults;
 
   // The project's own declarations (projectTypes.ts: its animators' trigger names), at the path the
-  // workspace writes them to, swapped whenever the editor publishes new ones.
+  // workspace writes them to, swapped whenever Studio publishes new ones.
   let projectLib: { dispose(): void } | null = null;
   const applyProjectTypes = () => {
     projectLib?.dispose();
@@ -89,7 +89,7 @@ export function loadCleoTypes(monaco: typeof Monaco): void {
   for (const key of Object.keys(engineDeclarations)) {
     const rel = key.slice(PREFIX.length);
     // Re-homed at the URI each file would have inside node_modules, so relative imports between engine
-    // files resolve exactly as they do for the editor's real dependency.
+    // files resolve exactly as they do for Studio's real dependency.
     defaults.addExtraLib(engineDeclarations[key], `file:///node_modules/cleo/${rel}`);
   }
   defaults.addExtraLib(CLEO_PACKAGE_JSON, 'file:///node_modules/cleo/package.json');

@@ -53,7 +53,7 @@ export class CannonBody extends Body {
 
     /**
      * Rotate the body about its OWNER'S origin, not about its centre of mass — so a node that rotates
-     * stays where it is and its collider swings around it, matching what the editor wireframe draws.
+     * stays where it is and its collider swings around it, matching what Studio wireframe draws.
      */
     public setQuaternion(quaternion: ArrayLike<number>) {
         // Re-read the origin from where the body actually IS before turning it, so a rotation applied
@@ -116,7 +116,7 @@ export class CannonBody extends Body {
      * properties in the body frame. Call ONCE, after every shape is attached.
      *
      * WHY: cannon has no centre of mass — `body.position` is it, and `shapeOffsets` move only the
-     * collision geometry. A collider authored with an offset (which is what the editor fits by default:
+     * collision geometry. A collider authored with an offset (which is what Studio fits by default:
      * the mesh's AABB centre, typically half the model's height) therefore left the mass at the node
      * origin with the geometry hanging off it. Gravity, acting at the origin, applies no torque; the
      * ground's normal force, acting at the collider, does — so the body rotated until the

@@ -4,7 +4,7 @@ import { cryptoRandomId } from './ids'
 import type { ModelAsset } from './models'
 import { fieldPoseTable, poseSampleKey, type PoseAsset } from './poseAssets'
 
-// A reusable, named Animation Field asset — the editor's blend space. A field places clips from ONE
+// A reusable, named Animation Field asset — Studio's blend space. A field places clips from ONE
 // animated model at coordinates in a 1D or 2D parameter space; sampling it produces a weighted mix of the
 // surrounding clips. Its `rigId` names the RIG whose skeleton and clips it blends.
 //
@@ -52,7 +52,7 @@ export function buildAnimationFieldAsset(name: string, rigId: string, id?: strin
 
 /**
  * The engine-facing view of a field: exactly what an AnimationState embeds.
- * `yAxis` must be dropped in 1D mode — the asset keeps it for the editor, but shipping it would make an
+ * `yAxis` must be dropped in 1D mode — the asset keeps it for Studio, but shipping it would make an
  * embedded copy look changed whenever the user merely touched the hidden axis.
  *
  * A POSE sample (`poseRef`) plays under the key `pose:<poseId>`, its pose embedded once in the field's pose

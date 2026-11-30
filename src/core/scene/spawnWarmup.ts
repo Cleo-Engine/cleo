@@ -145,7 +145,7 @@ export async function particleCopiesOf(scene: Scene, idleOnly: boolean): Promise
 }
 
 /**
- * Compile the scripts a set of template subtrees carries as source (the editor's Play, Play in window), so the first
+ * Compile the scripts a set of template subtrees carries as source (Studio's Play, Play in window), so the first
  * spawn finds them compiled. Only compiles: no script runs. A published game carries no sources, so this does
  * nothing there. Returns how many compiled.
  */

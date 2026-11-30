@@ -1,6 +1,6 @@
-/* Dockview skin for the Cleo editor.
+/* Dockview skin for the Cleo Studio.
    Same idiom as assets/filemanager.css: import the vendor stylesheet first so it lands
-   ahead of these rules in the bundle (deterministic cascade), then bridge the editor's RGB-channel
+   ahead of these rules in the bundle (deterministic cascade), then bridge Studio's RGB-channel
    design tokens (index.css) into dockview's --dv-* variables. Variable names are copied from the
    shipped `.dockview-theme-dark` / `.dockview-theme-abyss` blocks in
    dockview-core/dist/styles/dockview.css — do not invent names. */
@@ -55,7 +55,7 @@
 }
 
 /* Sequencer mode: light orange panel headers, so the mode is never mistaken for Scene mode, which it otherwise
-   looks just like. DockLayout puts the editor mode on the dock's wrapper as data-editor-mode. */
+   looks just like. DockLayout puts the Studio mode on the dock's wrapper as data-editor-mode. */
 [data-editor-mode="sequence"] .dockview-theme-cleo {
   --dv-tabs-and-actions-container-background-color: rgb(var(--sequence-tint));
   --dv-activegroup-visiblepanel-tab-background-color: rgb(var(--sequence-tint-strong));

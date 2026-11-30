@@ -1,18 +1,18 @@
-// What the editor writes back the first time it opens a project, done to an example before its folder is written,
-// so opening examples/<slug>/ in Cleo writes nothing and a checkout stays clean. Each step is the editor's own rule,
+// What Studio writes back the first time it opens a project, done to an example before its folder is written,
+// so opening examples/<slug>/ in Cleo writes nothing and a checkout stays clean. Each step is Studio's own rule,
 // run through its own code where it has one:
 //
 //   settings     every field of ProjectSettings/settings.json, defaults filled in (features/options/projectSettings.ts
-//                parseProjectSettings, which the editor reads the file through and saves back)
+//                parseProjectSettings, which Studio reads the file through and saves back)
 //   models       a holder node with one ModelNode collapses into it (utils/modelClips.ts flattenModelAsset, run on
 //                the model library as it loads), and the model store's `order` is not the asset's (a file written
 //                through the cache before utils/modelStore.ts kept it to itself has one)
 //   thumbnails   the explorer renders a thumbnail for every material, terrain material, model and particle system
 //                and stores it on the record (assets/assetKinds.ts); the folder keeps that key, blank (folder/codec.ts)
 //   scripts      each script's fields re-reflected under the current reflection rules, and stamped with their
-//                version (syncScripts.mjs; the editor re-derives a script whose `reflect` is older)
+//                version (syncScripts.mjs; Studio re-derives a script whose `reflect` is older)
 //
-// A rule the editor gains for what it rewrites on open belongs here too: `npm run test:example-folders`
+// A rule Studio gains for what it rewrites on open belongs here too: `npm run test:example-folders`
 // (applications/app-kit/desktop/tools/exampleFolderE2E.mjs: each example opened in the real app, nothing written) is
 // what finds one.
 
@@ -24,7 +24,7 @@ const THUMBNAILED = ['materials', 'terrainMaterials', 'models', 'particleSystems
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-/** Bring `bundle` (in place) to what the editor would save after opening it. Returns what changed, by step. */
+/** Bring `bundle` (in place) to what Studio would save after opening it. Returns what changed, by step. */
 export function normalizeForEditor(bundle) {
   const lib = bundle.libraries ??= {}
   const changed = []

@@ -1,5 +1,5 @@
 // The engine's optional features: what a project can leave out of the games it publishes (Project ▸ Features
-// in the editor). Pure data, so the editor's panels and the publish pipeline read it without loading any of
+// in Studio). Pure data, so Studio's panels and the publish pipeline read it without loading any of
 // the engine it describes.
 //
 // What leaving a feature out does, at publish:

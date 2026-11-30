@@ -7,7 +7,7 @@ import { getDocIndex } from '../docs/docIndex';
 import { sectionRows } from '../docs/parseDocs';
 import { ChangelogView, type ChangelogSection } from '../docs/viewer/ChangelogView';
 
-// The Help menu's two dialogs, shared by the editor and Cleo Creator.
+// The Help menu's two dialogs, shared by Studio and Cleo Creator.
 
 /**
  * Help ▸ Keyboard Shortcuts: the rows of a docs page's shortcuts table (`page`, section `anchor`), read

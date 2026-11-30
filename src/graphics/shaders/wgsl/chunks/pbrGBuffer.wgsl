@@ -31,7 +31,7 @@ struct PBRMaterial {
     /**
      * HDR headroom for the emissive colour, default 1.
      *
-     * `emissiveFactor` is a COLOUR and the editor authors it through a hex picker, so it cannot exceed
+     * `emissiveFactor` is a COLOUR and Studio authors it through a hex picker, so it cannot exceed
      * 1 on any channel. That put a hard ceiling on how bright an emissive surface could be, and the
      * ceiling sat below the point where anything happens: bloom's threshold is display-referred, so at
      * the default exposure a mid-tone emissive reaches exposed luma 1.0 — exactly the threshold — and
@@ -308,7 +308,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // A height map IS the request — there is no separate switch. Not on triplanar: three blended
     // charts have no single surface for a ray to march.
     //
-    // Compiled into the `pom` variants ONLY (programVariants.ts), the editor included: those are the
+    // Compiled into the `pom` variants ONLY (programVariants.ts), Studio included: those are the
     // programs that write frag_depth, and writing it costs early-Z for the whole draw, so a material
     // that does not march must never pay for it. The base and `flat` programs take the #else.
 #if CLEO_POM

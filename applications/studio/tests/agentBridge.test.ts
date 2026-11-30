@@ -61,7 +61,7 @@ describe('node references', () => {
     expect(() => resolveNodeRef(s, '$hero')).toThrow(/Unknown alias/)
   })
 
-  it('resolves @selected to the editor selection, and says so when there is none', () => {
+  it('resolves @selected to the Studio selection, and says so when there is none', () => {
     const { s, model, helper } = scene()
     expect(resolveNodeRef(s, '@selected', undefined, model.id)).toBe(model)
     expect(resolveNodeRef(s, ' @Selected ', undefined, model.id)).toBe(model)
@@ -218,7 +218,7 @@ describe('properties an agent must not break', () => {
   it('finds a window game\'s logs under the scope asked for', () => {
     expect(scopeMatches('Game/Script', 'Script')).toBe(true)
     expect(scopeMatches('Script', 'script')).toBe(true)
-    expect(scopeMatches('Editor', 'Script')).toBe(false)
+    expect(scopeMatches('Studio', 'Script')).toBe(false)
   })
 })
 

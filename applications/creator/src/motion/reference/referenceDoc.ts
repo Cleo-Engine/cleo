@@ -6,7 +6,7 @@
 // stretch between `in` and `out` of the video is shown.
 //
 // What is kept in the motion document is only what defines the reference -- every document change re-hashes
-// the motion and re-imports its clip in the editor -- so how it is drawn (opacity, flip, difference) lives
+// the motion and re-imports its clip in Studio -- so how it is drawn (opacity, flip, difference) lives
 // in the stage settings, and tracks live on the video asset.
 
 import { normaliseCamera, type ReferenceCamera } from './referenceCamera';

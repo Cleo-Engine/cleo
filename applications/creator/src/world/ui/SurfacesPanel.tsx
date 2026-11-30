@@ -16,7 +16,7 @@ import type { PreviewFields } from '../worldWorker';
 import type { SurfaceAlphas } from '../surfaces/evaluate';
 
 // The Surfaces: a section of the left dock listing the stack (top first, the base pinned at the bottom,
-// as the editor's landscape Layers panel lists slots), and the selected surface's editor for the
+// as Studio's landscape Layers panel lists slots), and the selected surface's editor for the
 // Parameters tab: its conditions over the terrain's values, the breakup and post steps, and how the
 // Creator previews it.
 
@@ -270,7 +270,7 @@ export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alph
       </Collapsable>
     )}
     <Collapsable title='Preview only' persistKey='cleo_creator_world_preview_look'>
-      <div className='text-ui-xs text-dim mb-1'>How the Creator shows this surface. Never exported: in the editor or any engine, you choose the material that stands for it.</div>
+      <div className='text-ui-xs text-dim mb-1'>How the Creator shows this surface. Never exported: in Studio or any engine, you choose the material that stands for it.</div>
       <label className='flex items-center gap-2 text-ui-sm text-muted'>Material
         <Select className='flex-1' value={surface.preview.kind} onChange={e => {
           const kind = e.target.value as SurfaceKind;

@@ -84,7 +84,7 @@ type LayoutStore = { version: typeof LAYOUT_VERSION; layouts: Partial<Record<Edi
  */
 const bottomTabKey = () => lsKey(LS_KEYS.dockBottomTab);
 const BOTTOM_PANELS = ['logger', 'assets', 'sequencer', 'debugger', 'saves'] as const;
-/** A bottom tab: one of the editor's, or an addon's dock tab (`addon:<addon>:<panel>`) wherever it sits. */
+/** A bottom tab: one of Studio's, or an addon's dock tab (`addon:<addon>:<panel>`) wherever it sits. */
 type BottomPanel = (typeof BOTTOM_PANELS)[number] | `addon:${string}`;
 
 function isBottomPanel(id: string): id is BottomPanel {
@@ -408,7 +408,7 @@ function saveLayoutFor(api: DockviewApi, mode: EditorMode) {
   try {
     const store: LayoutStore = { version: LAYOUT_VERSION, layouts: { ...loadLayouts(), [mode]: api.toJSON() } };
     localStorage.setItem(dockLayoutKey(), JSON.stringify(store));
-  } catch { /* quota or a serialization failure — a lost arrangement is not worth breaking the editor */ }
+  } catch { /* quota or a serialization failure — a lost arrangement is not worth breaking Studio */ }
 }
 
 /**
@@ -447,8 +447,8 @@ export function hiddenPanelIds(
 ): readonly string[] {
   // Options mode is the only branch that keeps the options panels, alone over the live viewport.
   if (mode === 'options') return CHROME_PANELS;
-  // Play strips the chrome AND every mode-specific panel. Simulate does not: nobody is controlled, so the
-  // editor stays the user's — the tree and Inspector show the running simulation, and the Engine options
+  // Play strips the chrome AND every mode-specific panel. Simulate does not: nobody is controlled, so
+  // Studio stays the user's — the tree and Inspector show the running simulation, and the Engine options
   // panel (Performance, Renderer) can be docked beside it.
   // The one exception: the Performance page's lock keeps the Engine options panel up beside the game.
   if (playing && !simulating) {
@@ -705,7 +705,7 @@ export default function DockLayout() {
       assertRenderers(api);
       applyRestriction(api);
       // A scene tree never carries the Engine options panel (scene mode closes it), so Simulate docks it
-      // beside Properties itself: Performance is the reason to keep the editor open while simulating.
+      // beside Properties itself: Performance is the reason to keep Studio open while simulating.
       // Inactive, so Properties stays the visible tab; the tree is never saved (playingRef mutes it).
       if (isSimulating && !api.getPanel('optionsEngine') && api.getPanel('properties')) {
         api.addPanel({

@@ -146,9 +146,9 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
 };
 
 /**
- * Whether a mode's scene gets the editor's helper overlays — light / camera / probe / sound icons, collider
- * wireframes. True where the scene is AUTHORED; false where it is a STAGING scene the editor builds to
- * preview one asset (its key/fill lights are the editor's, not the user's), and for modes that draw no
+ * Whether a mode's scene gets Studio's helper overlays — light / camera / probe / sound icons, collider
+ * wireframes. True where the scene is AUTHORED; false where it is a STAGING scene Studio builds to
+ * preview one asset (its key/fill lights are Studio's, not the user's), and for modes that draw no
  * scene at all. Exhaustive, like MODE_RENDERS_VIEWPORT: a new mode without an entry is a compile error,
  * which is the point — the light icons in the animation editors were a mode nobody had asked this about.
  */
@@ -171,7 +171,7 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   aiBrain: false,
   texture: false,
   soundSample: false,
-  particleSystem: false, // a staging scene: its lights and ground are the editor's
+  particleSystem: false, // a staging scene: its lights and ground are Studio's
   sequence: true,        // the open scene, authored: its lights and cameras are what gets keyed
 };
 
@@ -215,7 +215,7 @@ export type SavingState = 'idle' | 'saving' | 'saved' | 'error';
 export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence';
 
 /**
- * The editor mode a library tab puts the editor into. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
+ * The Studio mode a library tab puts Studio into. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
  * new tab kind with no entry is a compile error, which is the point: this used to be a `?:` chain ending
  * in `: 'template'`, so a kind nobody remembered to add silently opened as a TEMPLATE tab, showing the
  * wrong panels with no error anywhere.

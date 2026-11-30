@@ -1,4 +1,4 @@
-// The editor's transient notice surface: short, non-blocking messages that used to be window.alert.
+// Studio's transient notice surface: short, non-blocking messages that used to be window.alert.
 //
 // Rendered by ToastStack. Lives outside React, like progressStore, so non-component code can raise one.
 // Distinct from the two neighbouring surfaces: progress/ProgressWindow reports long operations with
@@ -28,7 +28,7 @@ export interface ToastInput {
   duration?: number
 }
 
-/** Beyond this the oldest is dropped: a stack tall enough to hide the editor is worse than no toast. */
+/** Beyond this the oldest is dropped: a stack tall enough to hide Studio is worse than no toast. */
 const MAX_TOASTS = 4
 
 // An error has no natural read-by time, so it waits for the user. The rest expire.

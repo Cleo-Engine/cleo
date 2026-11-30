@@ -69,7 +69,7 @@ export const WIND_PRESETS: SectionPreset<SceneValues>[] = [
 
 /** Floor and grid looks, for the whole-stage presets (the viewport's eye menu toggles them by hand). */
 export const GROUND_PRESETS: SectionPreset<SceneValues>[] = [
-  { id: 'grid', label: 'Grid only', description: 'The editor grid, no floor.', values: { scene: { grid: true, groundPlane: false } } },
+  { id: 'grid', label: 'Grid only', description: 'The Studio grid, no floor.', values: { scene: { grid: true, groundPlane: false } } },
   { id: 'plane', label: 'Ground plane', description: 'A matte floor and the grid.', values: { scene: { grid: true, groundPlane: true } } },
   { id: 'bare', label: 'Bare floor', description: 'The floor without the grid, as in a game.', values: { scene: { grid: false, groundPlane: true } } },
 ];

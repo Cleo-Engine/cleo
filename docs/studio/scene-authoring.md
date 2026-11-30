@@ -39,13 +39,13 @@ Every move keeps where each node stands in the world, and each action is one und
 | **Add child** | A node from the [Add catalog](#the-add-catalog), under this one. |
 | **Rename** | Rename the node in place. **F2**. |
 | **Duplicate** | A copy of each node right after it, numbered (`Crate 2`), with new ids. A copy of a placed template stays a placement of it, with its overrides. **Ctrl+D**. |
-| **Copy**, **Cut** | The nodes, with everything under them, onto the editor's clipboard. **Ctrl+C**, **Ctrl+X**. |
+| **Copy**, **Cut** | The nodes, with everything under them, onto Studio's clipboard. **Ctrl+C**, **Ctrl+X**. |
 | **Paste**, **Paste as child** | The clipboard's nodes after this one, or under it. Pastes into another scene or template too. **Ctrl+V**. |
 | **Delete** | Delete the nodes. **Del**. |
 | **Eject from template** | In a template's tab: take the node out of the template and put it in the open scene. See [Ejecting a node](#ejecting-a-node). |
 | **Select children**, **Select all below** | Select the node's children, or everything under it. |
 | **Frame in viewport** | Bring the node to the middle of the view. **F**. |
-| **Hide**, **Show** | Turn the nodes off or on in the editor, as the eye does. |
+| **Hide**, **Show** | Turn the nodes off or on in Studio, as the eye does. |
 | **Expand all below**, **Collapse all below** | Open or close the node's row and every row under it. |
 | **Edit template**, **Make variant**, **Revert overrides**, **Unpack template** | On a placed template: open the template, save this copy as a [variant](#template-variants) of it, drop its overrides, or turn it into plain nodes with no link to the template. |
 | **Save as template** | A template from the node, with its children, assets and scripts, as dropping it on the Assets panel makes. |
@@ -245,7 +245,7 @@ the same size. The split viewport's buttons are icons: hover one for its name.
   TAA (they use FXAA), motion blur, volumetric clouds and fog, screen-space reflections and the bounce
   light's accumulation. They use the editing pane's exposure, level of detail and nearby foliage.
 - **What a pane looks through:** each pane's header starts with its camera. The top-left pane is always
-  the editor camera (the one the 2D/3D switch, Simulate and the Sequencer use). Every other pane's camera
+  the Studio camera (the one the 2D/3D switch, Simulate and the Sequencer use). Every other pane's camera
   button opens a menu: **Perspective** (a wireframe cube), a free camera navigated like the main view, or
   an orthographic **Top**, **Bottom**, **Front**, **Back**, **Left** or **Right** view, drawn as a cube with
   the face it looks at filled. In an orthographic pane, drag with either button to pan (the scene stays
@@ -358,14 +358,14 @@ template too. A reference from outside keeps pointing at the id the original had
 ### Adding a node to a template
 
 Drag a node in the scene onto a placed copy of a template, in the tree or the graph view, to make it part of the
-template. The editor asks first, since it changes every copy: the copies in this scene get the node at once, and
+template. Studio asks first, since it changes every copy: the copies in this scene get the node at once, and
 those in other scenes when they open. The node stands in each copy where it stood relative to the one you dropped
 it on, as the template root's last child, renamed if one of the root's children has its name. It leaves the scene
 as a node of its own. Drop several selected nodes to add them all. A placed copy of another template stays one.
 
 One undo puts it all back: the template loses the node, and the node is back in the scene where it was.
 
-On a copy of a [variant](#template-variants), the node joins the variant, not its base. The editor refuses a node
+On a copy of a [variant](#template-variants), the node joins the variant, not its base. Studio refuses a node
 that holds the copy, one inside a placed template, and a copy that would put the template inside itself (a copy of
 the template, of a variant of it, or of a template that holds one). A template open in its own tab with unsaved
 edits takes nothing until they are saved.
@@ -374,8 +374,8 @@ edits takes nothing until they are saved.
 
 In a template's tab, right-click a node and choose **Eject from template** to take it out of the template: every
 placed copy loses it, and it is placed in the open scene (the scene tab's) at its origin, as it stands in the
-template, with the values it has there. A copy of another template placed in this one comes out as a copy. The
-editor asks first; the template is saved without the node, and the scene is marked as changed.
+template, with the values it has there. A copy of another template placed in this one comes out as a copy.
+Studio asks first; the template is saved without the node, and the scene is marked as changed.
 
 Eject waits for the template to be saved: with unsaved edits in the tab, the row is off until you save. The root
 cannot be ejected, nor a node inside a placed copy, which comes from that copy's own template. Undo in the tab puts
@@ -437,13 +437,13 @@ The animator tab records its own edits, its graph's included: see [Animation ▸
 
 ## Debug overlays
 
-The eye menu in the viewport toggles helpers, each with **two independent switches: Editor and
+The eye menu in the viewport toggles helpers, each with **two independent switches: Studio and
 Runtime**. That separation is the point — you can leave collision wireframes on while authoring and
 off in Play, or turn navmesh display on *during* Play to see what an agent is walking on.
 
 - **Overlay** — the helper the row switches.
-- **Editor** — whether it draws while you author, and while you Simulate (Simulate is watched through
-  the editor's eyes).
+- **Studio** — whether it draws while you author, and while you Simulate (Simulate is watched through
+  Studio's eyes).
 - **Runtime** — whether it draws in Play. Greyed out for the rows that mean nothing in a running game.
 
 The menu lists only the rows that mean something for the scene on screen. A 2D scene has no skeletons,
@@ -456,7 +456,7 @@ animation and template tabs.
 |---|---|
 | Collision wireframes | on — in 2D, the boxes of Character Body 2Ds and Collider 2Ds |
 | Trigger volumes | on — in 2D, the boxes of Triggers |
-| Editor icons | on — the markers of nodes that draw nothing of their own: lights, sounds, light probes, exposure volumes, decals, particle systems, force fields, navmeshes and cameras, and a 2D world's rooms and Camera 2D frames |
+| Studio icons | on — the markers of nodes that draw nothing of their own: lights, sounds, light probes, exposure volumes, decals, particle systems, force fields, navmeshes and cameras, and a 2D world's rooms and Camera 2D frames |
 | Bounding boxes | off |
 | Skeletons | off |
 | Animation blend | off |
@@ -475,7 +475,7 @@ a blurred close-up of its picture; the same holds when zooming in 2D.
 parameters to its pose, sampled live, with how much each value moved over the last second (a settled
 value reads 0, a buzzing one its amplitude) and the last few state changes — so a state machine
 ping-ponging between two states names the pair. Turn its **Runtime** switch on to read it in Play: a
-blend driven by measured motion reads 0 in the editor, which has no physics.
+blend driven by measured motion reads 0 in Studio, which has no physics.
 
 **Wind field** samples the wind itself every frame, on the clock the foliage sways by, so it shows the
 air the grass is in. The arrows sit on a grid round the camera, spaced to its height and fixed in the

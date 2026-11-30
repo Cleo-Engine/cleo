@@ -3,7 +3,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { isStolenTreeFocus, TREE_GESTURE_MS } from '../src/utils/treeFocusGuard'
 
-// Typing in a field or the code editor keeps its letters, and the editor's letter shortcuts stay out of
+// Typing in a field or the code editor keeps its letters, and Studio's letter shortcuts stay out of
 // it. Source-text checks where the code pulls in the engine and React (see editorModeReachability.test.ts),
 // and the tree guard's decision directly.
 

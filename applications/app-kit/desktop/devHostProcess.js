@@ -1,13 +1,13 @@
-// Play › Multiplayer's dev host, started by the desktop editor itself: the same `cleo-host --dev` that
-// `npm run host -- --dev` runs in a terminal (applications/host/src/devHost.ts), as a process of its own that the
-// editor starts when Play › Multiplayer asks for it and that goes when the editor quits.
+// Play › Multiplayer's dev host, started by desktop Studio itself: the same `cleo-host --dev` that
+// `npm run host -- --dev` runs in a terminal (applications/host/src/devHost.ts), as a process of its own that
+// Studio starts when Play › Multiplayer asks for it and that goes when Studio quits.
 //
 //   From the repository (npm run desktop:dev): the host's source through vite-node, on this machine's Node, as
 //     the terminal command runs it: always the code as it is now, nothing to build first.
 //   An installed editor: the built host (applications/host/dist, packed into resources/host with its packages),
 //     on Electron's own Node, as a utility process: nothing to install.
 //
-// It only ever listens on 127.0.0.1, on the port of the editor's Dev host address. A dev host already answering
+// It only ever listens on 127.0.0.1, on the port of Studio's Dev host address. A dev host already answering
 // there (one started in a terminal) is used as it is; anything else on that port is reported, never fought. The
 // host is told this process's id (--owner-pid) and stops by itself when it is gone, so a crashed editor leaves no
 // host holding the ports.
@@ -55,7 +55,7 @@ function findViteNode(dir) {
 function hostCommand(app) {
   if (app.isPackaged) {
     const entry = path.join(process.resourcesPath, 'host', 'cleo-host.mjs');
-    if (!fs.existsSync(entry)) return { error: 'This editor was built without its dev host (resources/host is missing).' };
+    if (!fs.existsSync(entry)) return { error: 'This Studio was built without its dev host (resources/host is missing).' };
     return { kind: 'utility', entry, args: ['--cache', path.join(app.getPath('userData'), 'dev-host')] };
   }
   const hostDir = path.join(__dirname, '..', '..', 'host');
@@ -69,7 +69,7 @@ function hostCommand(app) {
 }
 
 function registerIpc({ ipcMain, app, BrowserWindow, utilityProcess }) {
-  /** The host this editor started: { proc, port, tail, exited, ready }. */
+  /** The host this Studio started: { proc, port, tail, exited, ready }. */
   let current = null;
   /** One start at a time: the dialog's open and its Start may both ask. */
   let chain = Promise.resolve();

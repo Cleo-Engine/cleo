@@ -70,7 +70,7 @@ test('a test run answers by itself', async () => {
   assert.deepEqual(await d.decide({ origin: WEB, client, want: [], ask: 'connect' }), { allow: false, terminal: false });
 });
 
-test('the tray says how the host is, who is linked, and lists the allowed editors with their switches', () => {
+test('the tray says how the host is, who is linked, and lists the allowed Studios with their switches', () => {
   /** @type {string[]} */
   const did = [];
   const actions = new Proxy({}, { get: (_t, name) => (...args) => did.push(`${String(name)}:${args.join(',')}`) });
@@ -81,7 +81,7 @@ test('the tray says how the host is, who is linked, and lists the allowed editor
   assert.ok(labels.includes('Editor: editor.cleo.example, "Valley"'));
   assert.ok(labels.includes('Claude Code: working (Fix water)'));
   assert.ok(labels.includes('1 agent connected'));
-  const allowed = items.find(i => i.label === 'Allowed editors');
+  const allowed = items.find(i => i.label === 'Allowed Studios');
   const sub = allowed.submenu[0].submenu;
   sub.find(i => i.label === 'Can run Claude Code').click();
   sub.find(i => i.label === 'Remove').click();

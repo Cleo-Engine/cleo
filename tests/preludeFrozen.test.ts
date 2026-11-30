@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
  * vanishes). New shared WGSL goes in a chunk of its own (chunks/shIrradiance.wgsl, chunks/areaLights.wgsl).
  *
  * If a change here is truly needed: update these hashes, open the examples with custom materials in the desktop
- * editor so their compiledWgsl is stamped again, and tell users their own custom materials need their inspector
+ * Studio so their compiledWgsl is stamped again, and tell users their own custom materials need their inspector
  * opened once.
  */
 const FROZEN: Record<string, string> = {

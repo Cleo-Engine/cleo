@@ -671,8 +671,8 @@ describe('retarget from a SKINLESS animation source (Mixamo "Without Skin")', ()
 
 // `rootMotion` says something about the CLIP — "drive the character from this clip's root delta" — not
 // about the skeleton it happens to be playing on, so it has to survive being re-pointed at another rig.
-// It used not to: `retargetAnimation` rebuilt the clip as `{name, samplers, channels}` and dropped it. The
-// editor's toggle wrote it to the `.anim` asset, the asset resolved onto every character, and the flag was
+// It used not to: `retargetAnimation` rebuilt the clip as `{name, samplers, channels}` and dropped it.
+// Studio's toggle wrote it to the `.anim` asset, the asset resolved onto every character, and the flag was
 // thrown away on the way — root motion silently off, with nothing logged and the toggle still showing on.
 describe('retargetAnimation — clip flags survive', () => {
     it('carries rootMotion through the verbatim same-rig path', () => {

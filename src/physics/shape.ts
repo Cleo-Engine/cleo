@@ -16,7 +16,7 @@ const absScale = (s: vec3): vec3 => [Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[
 
 /**
  * A collision shape: what it is, as plain data (`desc`, a backend-neutral ShapeDesc — see
- * physics/pal/types.ts), and the wireframe the editor draws for it. Dimensions are final: the factories
+ * physics/pal/types.ts), and the wireframe Studio draws for it. Dimensions are final: the factories
  * apply the owner's scale.
  */
 export class Shape {

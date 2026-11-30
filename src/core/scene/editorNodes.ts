@@ -4,7 +4,7 @@ import { Node } from './nodes/node';
  * Editor/debug chrome: the one predicate the renderer asks before deciding whether a node belongs to
  * the SCENE or to the overlay layer drawn after post-processing.
  *
- * `isGizmo` is folded in rather than replaced. It is a duck-typed flag the editor's transform gizmo
+ * `isGizmo` is folded in rather than replaced. It is a duck-typed flag Studio's transform gizmo
  * has always set, and several renderer paths (probe capture, shadow casters, overdraw) already read
  * it; keeping both means an older caller that sets only `isGizmo` still gets the right answer.
  */
@@ -45,7 +45,7 @@ export function isSpawnWarmupCopy(node: Node): boolean {
  *
  * Deliberately a different question from {@link isEditorOnlyNode}. That one routes rendering into the
  * overlay layer; this one is about the user's document. Every editor-only node is editor-owned, but the
- * preview ground, the preview skybox and the editor camera are owned and still draw as lit scene content.
+ * preview ground, the preview skybox and the Studio camera are owned and still draw as lit scene content.
  */
 export function isEditorOwnedNode(node: Node): boolean {
     return node.isEditorOwned;

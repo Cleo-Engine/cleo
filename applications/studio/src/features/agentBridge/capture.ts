@@ -47,7 +47,7 @@ export function grabFrame(renderer: Renderer, opts: { maxSize: number; skipFrame
     const timer = window.setTimeout(() => {
       restore()
       reject(new Error('No frame was rendered within 5 s. Browsers pause rendering in hidden or minimised tabs: '
-        + 'bring the editor to the front (or un-hide its viewport panel) and try again.'))
+        + 'bring Studio to the front (or un-hide its viewport panel) and try again.'))
     }, FRAME_TIMEOUT_MS + skip * 250)
     r.render = function (this: unknown, ...args: unknown[]) {
       const out = previous.apply(this, args)

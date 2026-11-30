@@ -7,11 +7,11 @@ import type { MovieEngine } from './renderMovie';
 
 /**
  * One frame, captured the way a movie frame is (renderMovie.ts): what the scene looks like through a camera at
- * full detail, with nothing of the editor in it. A project's cover image is one (the editor's Options ▸ Project ▸
+ * full detail, with nothing of Studio in it. A project's cover image is one (Studio's Options ▸ Project ▸
  * Published game ▸ Cover).
  *
  * Clean because it is the movie path. A movie frame is drawn into a target of its own, and the renderer's present
- * returns it before the debug view and the selection outline, and never composites the editor overlay — the grid,
+ * returns it before the debug view and the selection outline, and never composites the Studio overlay — the grid,
  * the helpers (collider and trigger wireframes, light and camera icons, navmesh previews), the gizmos, the GI
  * probes, the culling ghosts — nor draws the preview panes. The one debug view that tints inside the lighting
  * itself (`cascades`) is set back to `final` for the capture.
@@ -149,8 +149,8 @@ export async function captureStill(engine: CleoEngine, options: CaptureStillOpti
         camera.update(0, 0);
         const still: StillEngine = {
             render() {
-                // Pinned before every render: a host may hand the view to another camera between them (the
-                // editor's split viewport does, each frame, when it is not showing).
+                // Pinned before every render: a host may hand the view to another camera between them (
+                // Studio's split viewport does, each frame, when it is not showing).
                 if (scene.activeCamera !== camera) scene.setActiveCamera(camera);
                 engine.renderFrame();
             },

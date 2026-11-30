@@ -18,7 +18,7 @@ import type { SoundSampleAsset } from './soundSamples'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
 
-// The editor's virtual filesystem: a side table giving each flat asset library a folder path.
+// Studio's virtual filesystem: a side table giving each flat asset library a folder path.
 //
 // A path is also the SVAR file-manager id, so it must be unique across every kind. The kind is carried by
 // a virtual extension (.mat/.tmat/.tpl/.model); textures keep their real image extension. As in SVAR's

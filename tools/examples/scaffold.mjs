@@ -1,14 +1,14 @@
-// The tooling files of a shipped example's folder (examples/<slug>/): the desktop editor's project scaffold
+// The tooling files of a shipped example's folder (examples/<slug>/): desktop Studio's project scaffold
 // (applications/studio/src/features/projectFolder/scaffoldText.ts), adapted to living inside this repository.
 //
 //   package.json       the scaffold's npm scripts, no devDependencies: vitest and tsc come from the repo root
-//   tsconfig.json      the scaffold's options, `cleo` from the repo's declarations (dist/), then the SDK the
-//                      editor installs when it opens the folder
+//   tsconfig.json      the scaffold's options, `cleo` from the repo's declarations (dist/), then the SDK
+//                      Studio installs when it opens the folder
 //   vitest.config.mjs  the repo's test setup for its examples (tools/exampleKit/vitestPreset.ts)
 //   .gitignore         the scaffold's, plus the binary data, which lives in a release (data.lock.json)
 //   .gitattributes     text stays LF; no Git LFS (the data is not in git at all)
 //
-// None carries the editor's generated header, and the editor never overwrites a file that exists, so opening an
+// None carries Studio's generated header, and Studio never overwrites a file that exists, so opening an
 // example in Cleo writes nothing over them. Written only where missing unless `overwrite`.
 //
 //   node tools/examples/scaffold.mjs <slug…> [--overwrite]
@@ -30,7 +30,7 @@ export function packageJson(slug) {
 }
 
 export function tsconfig() {
-  return `// The example's scripts, type-checked the way the editor's script editor checks them (the project scaffold's
+  return `// The example's scripts, type-checked the way Studio's script editor checks them (the project scaffold's
 // options). \`cleo\` is this repository's engine declarations (npm run build at the root), or the SDK Cleo
 // installs into .cleo/ when it opens the folder.
 {

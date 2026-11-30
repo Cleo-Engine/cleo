@@ -15,7 +15,7 @@ export default function MultiplayerModal(props: {
 }) {
   const mp = useMultiplayerPlay()
   const c = multiplayerPlay()
-  // On opening, the desktop editor starts the dev host if none answers; an address being typed is only asked.
+  // On opening, desktop Studio starts the dev host if none answers; an address being typed is only asked.
   const opened = useRef(false)
   useEffect(() => { void c.probe(!opened.current); opened.current = true }, [mp.devHost])
   const running = mp.status === 'running' || mp.status === 'starting'

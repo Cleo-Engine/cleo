@@ -1,7 +1,7 @@
 // The script debugger: Cleo's own breakpoints, stepping and variables for a game playing in a window.
 //
 // The game runs in a renderer process of its own (Play in window), so a script stopped at a breakpoint
-// stops only the game; the editor stays live and shows where. The editor drives that window over the
+// stops only the game; Studio stays live and shows where. Studio drives that window over the
 // DevTools protocol, which the desktop shell's main process relays (app-kit/desktop/playDebugger.js) —
 // a web page cannot reach another page's debugger, so this exists on the desktop only.
 //
@@ -61,7 +61,7 @@ export interface DebugSnapshot {
   phase: DebugPhase;
   sessionId: string | null;
   paused: DebugPause | null;
-  /** Index into `paused.frames`: the frame the panel and the editor show. */
+  /** Index into `paused.frames`: the frame the panel and Studio show. */
   selectedFrame: number;
   /** Pause was asked for: the game stops at the next script line that runs. */
   pauseRequested: boolean;
@@ -83,9 +83,9 @@ export interface DebugEnv {
   prefs(): DebugPrefs;
   /** The script sources a build packs (saved ones), by module id — snapshotted when a build finishes. */
   savedSources(): ReadonlyMap<string, string>;
-  /** A script's text in the editor now: an open tab's buffer, else what is saved. */
+  /** A script's text in Studio now: an open tab's buffer, else what is saved. */
   currentSource(moduleId: string): string | undefined;
-  /** Bring the editor forward: the game stopped while the player was in its window. */
+  /** Bring Studio forward: the game stopped while the player was in its window. */
   raiseEditor(): void;
   focusGame(sessionId: string): void;
   /** Ask the game for its state again (Play in window's controller). */
@@ -105,7 +105,7 @@ const STEP_SETTLE_MS = 150;
 const RELEASE_MS = 400;
 
 const OBJECT_GROUP = 'cleo-debug';
-const PAUSED_MESSAGE = 'Paused in the Cleo editor';
+const PAUSED_MESSAGE = 'Paused in the Cleo Studio';
 
 interface Binding {
   cdpId: string;
@@ -178,7 +178,7 @@ export class DebugController {
     this.set({ ...OFF, phase: 'attaching', sessionId });
   }
 
-  /** A build finished: the game is about to be what the editor's saved scripts are now. */
+  /** A build finished: the game is about to be what Studio's saved scripts are now. */
   built(sessionId: string): void {
     if (sessionId !== this.sessionId) return;
     const sources = new Map(this.env.savedSources());
@@ -419,7 +419,7 @@ export class DebugController {
     return this.syncing;
   }
 
-  /** A script's text changed in the editor: only what is stale changes. */
+  /** A script's text changed in Studio: only what is stale changes. */
   sourcesChanged(): void {
     if (this.live) void this.requestSync();
     else this.refreshStates();

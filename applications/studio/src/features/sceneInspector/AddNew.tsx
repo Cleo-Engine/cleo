@@ -45,7 +45,7 @@ export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
   // A feature the project leaves out (Project ▸ Features) offers none of its nodes.
   const features = useProjectFeatures();
 
-  // The palette's OWN scope decides its categories, not the editor mode; the hosting panel picks the half.
+  // The palette's OWN scope decides its categories, not the Studio mode; the hosting panel picks the half.
   const categories = useMemo(
     () => ADD_CATEGORIES.filter(c => UI_CATEGORIES.includes(c.value) === (scope === 'ui')),
     [scope]);

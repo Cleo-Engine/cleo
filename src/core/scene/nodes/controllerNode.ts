@@ -297,7 +297,7 @@ export class ControllerNode extends Node {
      *
      * A LINK, not a lookup. The three fields above stay the runtime source of truth and are what the
      * control pass reads, so nothing here needs a registry and a published game ships no brain
-     * library — the copy travels inside the serialized scene. This id exists so the editor can carry
+     * library — the copy travels inside the serialized scene. This id exists so Studio can carry
      * an edited asset back out to every controller holding a stale copy, and so a duplicated agent
      * still says where its brain came from.
      *
@@ -510,7 +510,7 @@ export class ControllerNode extends Node {
         clearNavPath(this._path);
     }
 
-    /** The route currently being walked. Read-only in spirit — for the editor's readout and onThink. */
+    /** The route currently being walked. Read-only in spirit — for Studio's readout and onThink. */
     public get path(): Readonly<NavPath> { return this._path; }
 
     /** Planar distance still to walk, or 0 when there is no route. Backs the `pathRemaining` sense. */
@@ -724,7 +724,7 @@ export class ControllerNode extends Node {
      * Look around, remember what was seen, and optionally pick a target.
      *
      * Called by the scene's PERCEPTION PASS, before any controller thinks — so a brain reads this
-     * frame's senses rather than the previous one's. Not called while authoring: the editor's scene is
+     * frame's senses rather than the previous one's. Not called while authoring: Studio's scene is
      * started and unpaused, and paying a raycast per candidate on every frame of every open tab, for
      * senses nothing is reading while nothing moves, is the one part of this that would be felt.
      */
@@ -879,7 +879,7 @@ export class ControllerNode extends Node {
         }
     }
 
-    /** What this controller can see right now, for `onThink` and the editor readout. */
+    /** What this controller can see right now, for `onThink` and Studio readout. */
     public get sightings() { return this._perception?.sightings ?? []; }
 
     /** Where the current target was last seen, or null. Backs the `investigate` goal. */
@@ -908,16 +908,16 @@ export class ControllerNode extends Node {
 
     public clearBlackboard(): void { this._blackboard.clear(); }
 
-    /** Every key currently set. For the editor's readout. */
+    /** Every key currently set. For Studio's readout. */
     public get blackboardKeys(): string[] { return [...this._blackboard.keys()]; }
 
     /** The node the current goal is aimed at, resolved through the blackboard, or null. */
     public get goalTarget(): Node | null { return this._resolveTarget(this.targetKey); }
 
-    /** Which behaviour state the machine is holding, or ''. For the editor's readout and for onThink. */
+    /** Which behaviour state the machine is holding, or ''. For Studio's readout and for onThink. */
     public get behaviorState(): string { return this._behaviorRuntime.current; }
 
-    /** Which state a layer of the machine holds ('' the top level), or ''. For the editor's readout and onThink. */
+    /** Which state a layer of the machine holds ('' the top level), or ''. For Studio's readout and onThink. */
     public behaviorLayerState(layer: string): string {
         return behaviorLayerState(this.behavior, this._behaviorRuntime, layer)?.name ?? '';
     }
@@ -1541,7 +1541,7 @@ export class ControllerNode extends Node {
         return this._goalDrive;
     }
 
-    /** The name of the goal currently being pursued, or ''. For the editor readout and `onThink`. */
+    /** The name of the goal currently being pursued, or ''. For Studio readout and `onThink`. */
     public get goalState(): string { return this._goalBrain?.current ?? ''; }
 
     /** The active plan, outermost first. */

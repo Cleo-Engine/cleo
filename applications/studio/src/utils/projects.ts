@@ -184,7 +184,7 @@ async function migrateWorkspace(existing?: ProjectRecord): Promise<ProjectRecord
     } catch { /* ignore */ }
   }
 
-  // Point the editor at the new home BEFORE removing the old one, so a crash between the two still boots.
+  // Point Studio at the new home BEFORE removing the old one, so a crash between the two still boots.
   await writeActiveId(record.id);
 
   for (const name of MIGRATABLE_KEYS) await idbDelete(name);
@@ -199,7 +199,7 @@ async function migrateWorkspace(existing?: ProjectRecord): Promise<ProjectRecord
 
   const done = { ...record, migrating: false, updatedAt: now };
   await saveProjects((await loadProjects()).map(p => (p.id === done.id ? done : p)));
-  Logger.info('Existing workspace moved into "Default Project"', 'Editor');
+  Logger.info('Existing workspace moved into "Default Project"', 'Studio');
   return done;
 }
 
@@ -212,7 +212,7 @@ export async function wipeProject(id: string): Promise<void> {
   await deleteProjectTextures(id);
   await deleteProjectAudio(id);
   await deleteProjectGiBakes(id);
-  try { await deleteProjectPlaySaves(id); } catch (e) { Logger.warn(`Could not delete the project's Play saves: ${e}`, 'Editor'); }
+  try { await deleteProjectPlaySaves(id); } catch (e) { Logger.warn(`Could not delete the project's Play saves: ${e}`, 'Studio'); }
   for (const key of projectLsKeys(id)) {
     try { localStorage.removeItem(key); } catch { /* ignore */ }
   }
@@ -260,7 +260,7 @@ export async function initProjects(): Promise<{ projects: ProjectRecord[]; activ
   if (pendingDelete) {
     try { localStorage.removeItem(PENDING_DELETE_KEY); } catch { /* ignore */ }
     await wipeProject(pendingDelete);
-    Logger.info('Deleted project', 'Editor');
+    Logger.info('Deleted project', 'Studio');
   }
 
   let projects = await loadProjects();

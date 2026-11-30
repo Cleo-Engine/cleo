@@ -62,7 +62,7 @@ declareProperties(VolumetricCloudsNode, 'Volumetric Clouds', [
     ] },
     { title: 'Sky Bake', props: [
         { key: 'bakeIntoSky', label: 'Bake into Sky in Play', type: Boolean },
-        { key: 'previewBake', label: 'Preview Baked in Editor', type: Boolean, when: n => n.bakeIntoSky },
+        { key: 'previewBake', label: 'Preview Baked in Studio', type: Boolean, when: n => n.bakeIntoSky },
         { key: 'autoRebake', label: 'Re-bake When the Sun Moves', type: Boolean, when: n => n.bakeIntoSky },
         { key: 'bakeResolution', type: Choice(['256', '512', '1024']), when: n => n.bakeIntoSky, ...numberChoiceAccess<VolumetricCloudsNode>('bakeResolution') },
     ] },

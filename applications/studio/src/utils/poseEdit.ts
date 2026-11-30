@@ -1,4 +1,4 @@
-// Editing a POSE in the editor's pose mode (features/rig/PoseLibrary.tsx, PoseGizmo.tsx): the pure part.
+// Editing a POSE in Studio's pose mode (features/rig/PoseLibrary.tsx, PoseGizmo.tsx): the pure part.
 //
 // A stored pose bone is a delta from rest in the PARENT frame (`local = delta x rest`); a variant's bone is a
 // delta from its base's, in the same frame (`local = rel x base x rest`, poseAssets.ts). So turning a bone by

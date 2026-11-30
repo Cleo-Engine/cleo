@@ -109,7 +109,7 @@ for Control.
   - a script section that holds shows a pause sign at its end;
   - the ruler scrubs, and its flags are markers.
 - **Details:** what is selected, editable. A path section lists its points: **Add from viewport** appends
-  the editor camera's position, and **View** moves a point there. A property section lists its keys:
+  the Studio camera's position, and **View** moves a point there. A property section lists its keys:
   **Key current value** adds a key at the playhead holding what the target shows now. A preset section
   picks the preset it blends to and where it starts from; a foliage section keys each channel (**Key**
   adds one at the playhead), and the Foliage track's details pick its layers. Script, animation, audio,
@@ -136,8 +136,8 @@ values, the inspector reading them at the playhead. It is only a preview: the sc
 authored, and saving, Play, Simulate and switching tabs or 2D/3D put the scene back before anything reads it.
 **Stop** goes back to the start.
 
-The viewport keeps the editor camera while you preview. **Pilot** looks through the shot's camera
-instead, and puts the editor camera back where it was when you turn it off.
+The viewport keeps the Studio camera while you preview. **Pilot** looks through the shot's camera
+instead, and puts the Studio camera back where it was when you turn it off.
 
 Scripts do not run while you edit, so a property track on a script field changes only the field, and what
 the script makes of it shows only in Play. Key the nodes themselves instead: the Valley's day keys the Sun's
@@ -146,7 +146,7 @@ the sun and light probes set to **Follow the sun** relight as it turns. UI the s
 letterbox, a fade) shows in the viewport with the **Game UI** overlay on.
 
 For the same reason a script track calls nothing while you preview, and a spawn track spawns nothing (the
-scene being edited is not a game's): both are authored here and do their work in Play. The editor also keeps
+scene being edited is not a game's): both are authored here and do their work in Play. Studio also keeps
 the scene's sounds quiet, so an audio track is heard in Play only.
 
 ## Gameplay tracks
@@ -178,7 +178,7 @@ playing when it drifts, so the clip's own events still fire.
 
 - **Action slot** — on the track: the animator's action slot the clips play in, `Sequence` when empty. A
   masked slot (an upper-body one the controller declares) keeps the legs on locomotion.
-- **Clip** — picked from the animator's clips, or typed when the editor sees none (an unbound slot, one a
+- **Clip** — picked from the animator's clips, or typed when Studio sees none (an unbound slot, one a
   spawn fills).
 - **Clip start** — clip seconds at the section's start.
 - **Speed** — clip seconds per sequence second.
@@ -213,7 +213,7 @@ keep, the node stays, and is the scene's from then on.
 - **Fills slot** — the slot the new node fills while it lives, so the sequence's other tracks (a path, an
   animation, a control) drive it. The outliner shows such a slot as *(spawned)*.
 - **Position** and **Rotation** — where it appears (in the world, or local to the parent) and its Euler
-  angles in degrees; the template's own when unset. **Set from viewport** puts the position at the editor
+  angles in degrees; the template's own when unset. **Set from viewport** puts the position at Studio
   camera (in the parent's space when there is one), and × goes back to the template's own.
 
 A spawn track spawns nothing while you edit, and a section the playback passes within one frame spawns
@@ -303,7 +303,7 @@ stutters, whatever the machine.
 Before the first frame the light is settled (GI, light probes and the sky converged, the exposure metered),
 and before every frame each program it needs is built and each texture loaded: nothing pops in. The game UI
 is drawn into the frames at the movie's resolution; a world-space panel seen in perspective is the one thing
-left out. While the render runs the editor is busy: the dialog shows the latest frame, how far it has got and
+left out. While the render runs Studio is busy: the dialog shows the latest frame, how far it has got and
 how long is left. **Cancel** keeps the frames rendered so far as a shorter, valid movie.
 
 A game that starts its cinematic from a menu of its own can see what is being filmed in `Game.movieRender`
@@ -311,7 +311,7 @@ A game that starts its cinematic from a menu of its own can see what is being fi
 the tour when the tour is rendered.
 
 It takes as long as it takes: samples x frames renders. The Valley's tour at 1080p, 30 fps and 16 samples
-is about 190,000 renders. Leave the desktop editor rendering in the background; a browser tab must stay
+is about 190,000 renders. Leave desktop Studio rendering in the background; a browser tab must stay
 visible, or the browser slows it down.
 
 ## Export and import

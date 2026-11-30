@@ -437,7 +437,7 @@ A physically based sky, baked to a cubemap whenever the sun moves, with air and 
 - **Moon** — part of the night sky. It rises opposite the sun, moved by the azimuth and elevation
   offsets, with a phase, size, colour and brightness. Once the sun has set, the scene's directional
   light shines from the moon at **Moonlight (lux)**, shadows included: the moon's own illuminance,
-  whatever the sun's lux is, so the night in the editor is the night in the game. A real full moon
+  whatever the sun's lux is, so the night in Studio is the night in the game. A real full moon
   gives about 0.25 lux; the default 1 is a bright, storybook one. The whole night sky (moonlit air,
   stars, airglow and the disc) follows the moon-to-sun ratio, so with lights in real units an auto
   exposure opens up to a sky that dark rather than the sky lighting the night. A scene saved before
@@ -553,7 +553,7 @@ Raymarched clouds: on or off, their opacity, and the groups below, with cloud **
 - **Sky Bake** — **Bake into Sky in Play**: play mode and published games bake the clouds into the
   sky cubemap at load and draw that as a static texture instead of raymarching every frame. Wind and
   cloud shadows freeze at the bake. The bake paints over the Sky Atmosphere, so without one the
-  clouds stay live. **Preview Baked in Editor** shows the bake while authoring, **Re-bake When the
+  clouds stay live. **Preview Baked in Studio** shows the bake while authoring, **Re-bake When the
   Sun Moves** bakes again during play once the sun has moved about 2°, and **Regenerate** bakes now,
   at a face size of 256 to 1024.
 - **Quality** — resolution scale (rays per screen axis), march and light steps, maximum distance,
@@ -600,7 +600,7 @@ Raymarched clouds: on or off, their opacity, and the groups below, with cloud **
 | **Wind Speed** | How fast the clouds drift, in metres per second. |
 | **Detail Wind Factor** | How much faster the detail noise drifts than the shapes. |
 | **Bake into Sky in Play** | Play and published games bake the clouds into the sky at load and draw that instead of marching them every frame. Wind and cloud shadows freeze at the bake. |
-| **Preview Baked in Editor** | Show the bake while authoring. |
+| **Preview Baked in Studio** | Show the bake while authoring. |
 | **Re-bake When the Sun Moves** | Bake again during play once the sun has moved about 2°. |
 | **Bake Resolution** | The baked sky's face size. |
 | **Resolution Scale** | Rays per screen axis, as a share of the screen's. |
@@ -868,7 +868,7 @@ Body 2D or a Vehicle inside the template. Every Player Spawn in a scene spawns, 
 off: then it waits until a script wakes it. See
 [Spawning the player](../scripting/characters-and-controllers.md#spawning-the-player).
 
-In the viewport, with the editor icons on, it shows an arrow pointing down at the spot from just over the
+In the viewport, with the Studio icons on, it shows an arrow pointing down at the spot from just over the
 player's head, and a disc on the ground as wide as the player. Both are **green** when the template fits there
 and **red** when it would start inside something solid; grey while there is no template a player can be made
 from (and in a 2D scene). Clicking the column the player would stand in selects the spawn.

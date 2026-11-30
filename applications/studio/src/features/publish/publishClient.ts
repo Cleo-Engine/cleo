@@ -56,7 +56,7 @@ export function isDesktop(): boolean {
 }
 
 const STALE_PLAYER_HINT =
-  'Run "npm run build:player" (repo root), then reload the editor.';
+  'Run "npm run build:player" (repo root), then reload Studio.';
 
 // Load the prebuilt player templates (`npm run build:player` into public/player/, served same-origin by
 // both the dev server and the production editor build): index.html and the player modules this game needs.
@@ -82,7 +82,7 @@ async function loadPlayerTemplates(config: any): Promise<PlayerTemplates & { bui
   }
   if (build?.contract !== PLAYER_CONTRACT || !Array.isArray(build.core))
     throw new Error(
-      `Player bundle is out of date: it was built for game format v${build?.contract ?? 1}, but this editor ` +
+      `Player bundle is out of date: it was built for game format v${build?.contract ?? 1}, but this Studio ` +
       `produces v${PLAYER_CONTRACT}. Publishing now would ship a game missing features the packer ` +
       `emits (terrain shape, animation fields). ${STALE_PLAYER_HINT}`
     );

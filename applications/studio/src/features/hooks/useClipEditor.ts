@@ -99,7 +99,7 @@ export function useClipEditor(deps: {
       scene.root.updateTransforms();
       skinned = firstSkinnedModelNode(holder);
       if (!skinned) {
-        Logger.warn(`"${model.name}" is on this clip's rig but has no skinned mesh — showing the skeleton only`, 'Editor');
+        Logger.warn(`"${model.name}" is on this clip's rig but has no skinned mesh — showing the skeleton only`, 'Studio');
       }
     }
 
@@ -123,7 +123,7 @@ export function useClipEditor(deps: {
         Logger.info(
           proxy
             ? `No character uses "${asset.name}"'s rig yet — showing its skeleton on its own`
-            : `"${asset.name}" is not linked to a rig, so there is no skeleton to play it on`, 'Editor');
+            : `"${asset.name}" is not linked to a rig, so there is no skeleton to play it on`, 'Studio');
       }
     }
 
@@ -144,7 +144,7 @@ export function useClipEditor(deps: {
   const enterClipEditor = (animationId?: string, adoptTabId?: string, rigId?: string | null) => {
     if (!instanceRef.current || !animationId) return;
     const asset = animationsRef.current.find(a => a.id === animationId);
-    if (!asset) { Logger.error('Animation not found', 'Editor'); return; }
+    if (!asset) { Logger.error('Animation not found', 'Studio'); return; }
 
     // Focus-existing is an OPEN-time concern only: on hydration it would find the restored placeholder
     // and no-op, leaving the tab with no runtime.

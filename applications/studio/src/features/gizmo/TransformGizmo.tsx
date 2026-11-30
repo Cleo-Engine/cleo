@@ -6,8 +6,8 @@ import { useCleoEngine } from '../EngineContext';
 import { useSelection } from '../SelectionContext';
 
 /**
- * The editor's transform gizmo: app-kit's context-free one (see its header for how the handles and the
- * drag work), fed the editor's engine, open scene, event bus, gizmo mode and space, and hidden in Play.
+ * Studio's transform gizmo: app-kit's context-free one (see its header for how the handles and the
+ * drag work), fed Studio's engine, open scene, event bus, gizmo mode and space, and hidden in Play.
  */
 
 interface TransformGizmoProps {

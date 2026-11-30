@@ -15,7 +15,7 @@
 //             with the slot the file itself holds replaced by `{"$file": 1}`.
 //   importer  what the byte store keeps beside the bytes (mime, and an image's TextureManager load config).
 //   Never: content hashes, sizes, mtimes, references — anything that would make a meta change on every
-//   edit and double every diff. Those live in the editor's cache index.
+//   edit and double every diff. Those live in Studio's cache index.
 //
 // Pure.
 

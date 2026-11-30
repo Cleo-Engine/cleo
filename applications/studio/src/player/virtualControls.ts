@@ -2,7 +2,7 @@ import { InputSystem, layoutVirtualControls } from 'cleo';
 import type { VirtualControl } from 'cleo';
 
 // The published player's on-screen stick and buttons, as plain DOM (no React: a game without Game UI ships none).
-// The editor's preview of the same controls is features/gameUi/VirtualControlsLayer.tsx; both lay the controls out
+// Studio's preview of the same controls is features/gameUi/VirtualControlsLayer.tsx; both lay the controls out
 // with `layoutVirtualControls`, as the engine's hit test does.
 //
 // It DRAWS ONLY. Touches are read by the engine's own pointer listeners on the canvas, which is why every element

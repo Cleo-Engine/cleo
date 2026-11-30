@@ -1,4 +1,4 @@
-// Per-pass GPU timing, read by the editor's profiler panel and performance HUD. Standalone: it takes its
+// Per-pass GPU timing, read by Studio's profiler panel and performance HUD. Standalone: it takes its
 // device by injection.
 //
 // Both backends time render PASSES, through the device (`setTimestampCollection`): WebGPU with timestamp
@@ -322,7 +322,7 @@ export interface FrameSample {
     gpuMs: number;
 }
 
-/** Rolling frame-time history. Fed by the editor HUD (which owns the rAF that measures frame time). */
+/** Rolling frame-time history. Fed by Studio HUD (which owns the rAF that measures frame time). */
 export const frameHistory = {
     frame: new Ring(HISTORY_FRAMES),
     cpuRender: new Ring(HISTORY_FRAMES),

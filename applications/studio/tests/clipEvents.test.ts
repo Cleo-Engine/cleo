@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { AnimationStateMachine } from 'cleo'
 import { hasEvent, liftMachineEvents, sortEvents } from '../src/utils/clipEvents'
 
-// Events moved from the animator onto the clip. A machine opened in the editor hands its markers to the
+// Events moved from the animator onto the clip. A machine opened in Studio hands its markers to the
 // clips they name (liftMachineEvents); what has no `.anim` to go to stays, because the engine still fires it.
 
 const machine = (events: AnimationStateMachine['events']): AnimationStateMachine =>

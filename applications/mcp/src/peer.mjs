@@ -1,5 +1,5 @@
 // @ts-check
-// A peer of the agent host: the stdio MCP server's link to the editor when a host owns it. It speaks the
+// A peer of the agent host: the stdio MCP server's link to Studio when a host owns it. It speaks the
 // host's peer protocol (bridge.mjs header) and offers the same `call()` as EditorBridge, so the tool
 // catalog cannot tell the two apart.
 
@@ -63,13 +63,13 @@ export class PeerBridge {
         this.pending.delete(msg.id);
         clearTimeout(p.timer);
         if (msg.ok) p.resolve(msg.result);
-        else p.reject(new BridgeError(msg.error?.code ?? 'editor_error', msg.error?.message ?? 'The editor reported an error.'));
+        else p.reject(new BridgeError(msg.error?.code ?? 'editor_error', msg.error?.message ?? 'Studio reported an error.'));
     }
 
     /**
      * @param {string} method @param {unknown} params
      * @param {{ timeoutMs?: number, waitForEditorMs?: number, signal?: AbortSignal }} [opts]
-     *   `signal` cancels the call: it rejects at once, and the host is told, which tells the editor.
+     *   `signal` cancels the call: it rejects at once, and the host is told, which tells Studio.
      */
     async call(method, params, opts = {}) {
         if (opts.signal?.aborted) throw new BridgeError('cancelled', `"${method}" was cancelled.`);
@@ -84,7 +84,7 @@ export class PeerBridge {
                 this.pending.delete(id);
                 clearTimeout(p.timer);
                 if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'cancel', id }));
-                reject(new BridgeError('cancelled', `"${method}" was cancelled; the editor was told to stop it.`));
+                reject(new BridgeError('cancelled', `"${method}" was cancelled; Studio was told to stop it.`));
             };
             const settle = (/** @type {(v: any) => void} */ fn) => (/** @type {any} */ v) => { signal?.removeEventListener('abort', onAbort); fn(v); };
             // A little longer than the host's own timeout, so its (more specific) message wins the race.

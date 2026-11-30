@@ -190,7 +190,7 @@ Motion assets, Characters and Poses arrive the same way: as animations on their 
 The folder is read-only. Renaming, moving or deleting inside it is refused with a note, because the
 next sync would undo it. Duplicate an asset into another folder to make a copy of your own. The one
 exception is a clip's [events](animation.md#events-on-the-clip): the Creator does not author them, so
-they are placed in the editor and kept across every sync. When an asset is deleted in the Creator, a
+they are placed in Studio and kept across every sync. When an asset is deleted in the Creator, a
 project that uses it keeps it, in `/Creator/Removed`; otherwise it is removed.
 
 ## Storage

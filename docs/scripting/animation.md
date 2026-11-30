@@ -53,7 +53,7 @@ setStateMachine(sm: AnimationStateMachine | null): void
 getStateMachine(): AnimationStateMachine | null
 ```
 
-You often need none of this. A parameter can be **bound** in the editor to a node variable or to a
+You often need none of this. A parameter can be **bound** in Studio to a node variable or to a
 [built-in](../reference/animation-builtins.md), and then the machine reads the value itself every
 frame — no script in the loop:
 
@@ -79,10 +79,10 @@ base and every layer have evaluated that frame: a trigger two layers read fires 
 sends the base to Dead also takes an Actions layer out of its roll. One that nothing can take yet (its
 transition waits on the clip's end, say) stays raised until something does; `resetTrigger` withdraws it.
 
-**Triggers are names, checked.** In the editor's script editor and in the VS Code workspace, a
+**Triggers are names, checked.** In Studio's script editor and in the VS Code workspace, a
 `TriggerName` — `setTrigger`'s argument, and any field typed `TriggerName` — must be one of the
-triggers the project's animators declare: a misspelt one is an error, and the real names complete. The
-editor writes them to `.cleo/types/project.d.ts` as the animators change; a project with no triggers at
+triggers the project's animators declare: a misspelt one is an error, and the real names complete.
+Studio writes them to `.cleo/types/project.d.ts` as the animators change; a project with no triggers at
 all takes any string. In the inspector, a `TriggerName` field is picked from the character's triggers,
 never typed.
 
@@ -105,7 +105,7 @@ are its ways out, tried in their order. A transition into a fork fires only when
 straight on, in the same frame, to that way out's state. Every leg's gates (conditions, `minDwell`, exit time) are
 tested against the state being left. The cross-fade is the last leg's that sets `blendTime`. Only the triggers of
 the legs taken are consumed. A way out into the state already playing is passed over. A group may hold forks
-(its `states` lists them), and a fork may be its `entry`. The editor's guide has the full rules
+(its `states` lists them), and a fork may be its `entry`. Studio's guide has the full rules
 ([Forks](../studio/animation.md#forks)).
 
 `currentStateName` is always a state, never a group or a fork. `triggerInfo` follows a trigger through forks: on a way
@@ -156,7 +156,7 @@ state names still warns. `getStateMachine()` returns that copy; its
 ## Layers
 
 A machine's layers above the base each run their own states over the shared parameters. They are
-authored in the editor ([Layers and bone masks](../studio/animation.md#layers-and-bone-masks)); a
+authored in Studio ([Layers and bone masks](../studio/animation.md#layers-and-bone-masks)); a
 script mostly just reads them, or fades one in and out:
 
 ```ts
@@ -194,7 +194,7 @@ aim pose and its directions as variants, and an edit to the aim pose moves every
 ```ts
 interface AnimationState {
   // ...
-  pose?: AnimationPose      // hold this pose (embedded from poseRef by the editor)
+  pose?: AnimationPose      // hold this pose (embedded from poseRef by Studio)
   meshSpace?: number        // Steady, on an override layer: 0..1, how much the pose keeps its own model-space turn
 }
 interface AnimationLayer {
@@ -217,7 +217,7 @@ interface AnimationPose {
   elbow's bend plane) to where the layer's OWN pose puts it relative to the other hand, or onto `socket`, by
   `weight` (or `weightParam`) times the layer's weight and presence.
 - `animator.updateStateMachine(sm)` swaps in an edited copy of the machine playing now without restarting it
-  (the same parameters, layers and states; anything else falls back to `setStateMachine`): the editor's pose
+  (the same parameters, layers and states; anything else falls back to `setStateMachine`): Studio's pose
   mode drags through it. `animator.posedLocal(nodeIndex)` reads a bone's final local of the last pose.
 
 ## One-shots in the graph
@@ -305,7 +305,7 @@ async onAction(action: string, state: ActionState) {
 ```
 
 A slot is declared on the machine — name, which layer it sits above, a bone mask, override or
-additive — in the editor's [Action slots](../studio/animation.md#action-slots) section. An
+additive — in Studio's [Action slots](../studio/animation.md#action-slots) section. An
 `UpperBody` slot with an upper-body mask is what keeps the legs on locomotion while the arms reload.
 
 - **With no slots declared**, `playAction` plays full-body over everything, in an implicit slot
@@ -346,7 +346,7 @@ Markers come from two places, and both arrive through the decorators and through
 - **On the clip** (`Animation.events`, authored on the Events track of the clip player and of the
   Animator's transport). These fire wherever the clip plays — a base state, a layer or an action slot.
 - **On the state machine** (`AnimationStateMachine.events`), keyed by clip name. The older form: it
-  still fires, but the editor moves these onto their clips when the animator is opened, and a marker
+  still fires, but Studio moves these onto their clips when the animator is opened, and a marker
   the clip also carries fires only once.
 
 ```ts
@@ -461,7 +461,7 @@ different points in the gait. Set `phaseOffset` to `0.5` on one of them.
 ## Foot IK
 
 An analytic two-bone solver that plants feet on uneven ground. The rig lives on the model's `Skin`
-and is authored in the editor's skeleton tree; per-state weight comes from `AnimationState.ikWeight`
+and is authored in Studio's skeleton tree; per-state weight comes from `AnimationState.ikWeight`
 or a parameter.
 
 ```ts
@@ -535,7 +535,7 @@ Functions: `solveTwoBone`, `applyTwoBone`, `ikTuning`, `validateIkRig`, `swingRe
 ## Root motion
 
 Root motion lets a clip physically move the character — the body if it has one, otherwise the model
-node — instead of snapping back to where it started. Enable it per clip in the editor.
+node — instead of snapping back to where it started. Enable it per clip in Studio.
 
 Use it on turn-in-place and other clips whose *animation* is authoritative. Leave it **off** on
 locomotion clips driven by physics velocity, or the character double-moves. A field state ignores

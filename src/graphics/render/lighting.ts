@@ -130,7 +130,7 @@ export class LightingPasses {
     /**
      * How far the cluster grid reaches, in world units.
      *
-     * NOT the camera's far plane, for the same reason `_shadows.shadowDistance` is not: the editor camera runs
+     * NOT the camera's far plane, for the same reason `_shadows.shadowDistance` is not: the Studio camera runs
      * `far = 10000`, and an exponential slicing over that range spends most of its slices on empty
      * space beyond anything lit. A light past this distance is dropped from the grid entirely.
      */
@@ -205,7 +205,7 @@ export class LightingPasses {
                 seen.add(program);
                 out.push(name);
             } else if (!this._sys.programs.programList) {
-                // The editor builds everything: a name not registered yet is one the bind below should
+                // Studio builds everything: a name not registered yet is one the bind below should
                 // build (or report), as it always did.
                 out.push(name);
             }
@@ -642,7 +642,7 @@ export class LightingPasses {
      * light per forward shader, capped at 16 point and 8 spot lights because that was the size of a
      * std140 array.
      *
-     * The camera's far plane is not the grid's. An editor camera runs `far = 10000`, which would spend
+     * The camera's far plane is not the grid's. A Studio camera runs `far = 10000`, which would spend
      * every depth slice on empty space; `clusterDistance` caps it exactly as `_shadows.shadowDistance` caps
      * the cascades.
      */

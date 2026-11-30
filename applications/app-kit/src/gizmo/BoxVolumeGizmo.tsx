@@ -14,7 +14,7 @@ import { applyVolumeDrag, volumeAsBoxShape } from './boxVolumeGizmoMath';
 import { fitOverlayToView, viewRectOf } from '../engine/viewRect';
 
 /**
- * Face handles for a BOX centred on a node — the editor's light probes and exposure volumes, Cleo Creator's
+ * Face handles for a BOX centred on a node — Studio's light probes and exposure volumes, Cleo Creator's
  * simulation region — the same square handles the collision shapes use (CollisionGizmo), on the six faces.
  *
  * Dragging one moves that face alone: the opposite face stays put and the node follows by half the change.
@@ -24,7 +24,7 @@ import { fitOverlayToView, viewRectOf } from '../engine/viewRect';
  * Nothing here records undo itself: it edits the node through `target` and calls `onEdited`; the drag's
  * GIZMO_DRAG_END (on `bus`) is what lets a host close an undo step or re-enable its camera.
  *
- * Context-free: the editor hosts it through features/gizmo/BoxVolumeGizmo.tsx, Cleo Creator directly.
+ * Context-free: Studio hosts it through features/gizmo/BoxVolumeGizmo.tsx, Cleo Creator directly.
  */
 
 /** What the handles edit: the box's size, and its smallest allowed side. */

@@ -114,7 +114,7 @@ export interface Sampler extends GpuResource {
 
 /**
  * A compiled shader module — WGSL on WebGPU, the GLSL ES 300 generated from it on WebGL2. Diagnostics
- * come back through `compilationInfo` rather than by throwing, so the editor can show the log either way.
+ * come back through `compilationInfo` rather than by throwing, so Studio can show the log either way.
  */
 export interface ShaderModule extends GpuResource {
     /** Stages this module provides, ORed. A WGSL module usually carries vertex and fragment both. */

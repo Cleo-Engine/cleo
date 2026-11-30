@@ -1,5 +1,5 @@
 // The weather volume's declared properties (see declare.ts). Its falling sprite sheet and its snow material are
-// the card's own (the editor's tileset and material libraries).
+// the card's own (Studio's tileset and material libraries).
 
 import { Vec3 } from '../core/scripting/fieldTypes';
 import { Choice } from '../core/properties/types';

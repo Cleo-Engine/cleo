@@ -6,7 +6,7 @@ import { playFullscreenTarget } from './playFullscreenTarget'
 // Play's fullscreen button, in the viewport's top-right chrome. Fullscreen is what lets the game take EVERY key:
 // in a normal tab Chrome keeps Ctrl+W, Ctrl+T and Ctrl+N from the page, so a game that walks on Ctrl and W closes
 // the tab. In fullscreen, with the mouse captured, the input system holds the whole keyboard (the Keyboard Lock
-// API, src/input/deviceSampler.ts); the release key (Options ▸ Editor ▸ Viewport ▸ Play) then lets the mouse go,
+// API, src/input/deviceSampler.ts); the release key (Options ▸ Studio ▸ Viewport ▸ Play) then lets the mouse go,
 // and holding Esc leaves fullscreen. Web only: the desktop shell binds none of those keys, and its window has its
 // own fullscreen.
 
@@ -37,7 +37,7 @@ export default function PlayFullscreenButton({ target }: { target: RefObject<HTM
     document.addEventListener('fullscreenchange', sync)
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
-  // Leaving Play leaves fullscreen too: the editor's own panels are not in it.
+  // Leaving Play leaves fullscreen too: Studio's own panels are not in it.
   useEffect(() => () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}) }, [])
 
   const toggle = () => {

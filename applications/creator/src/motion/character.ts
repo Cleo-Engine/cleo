@@ -2,8 +2,8 @@
 // subject the Motion Creator can animate instead of the mannequin.
 //
 // Its uploaded files are kept as the asset's PRIVATE files (only the Creator reads them back). The document
-// says what the user made of them: which of the file's clips to keep and what to call them. What the
-// editor gets (the public files, followed by the Creator sync):
+// says what the user made of them: which of the file's clips to keep and what to call them. What
+// Studio gets (the public files, followed by the Creator sync):
 //
 //   <name>.anim.json       every kept clip, renamed, with the skeleton they play on (an `.anim` asset each)
 //   <name>.character.json  the sidecar
@@ -22,9 +22,9 @@ export interface CharacterClip {
   id: string;
   /** The clip's name in the uploaded file. */
   source: string;
-  /** What it is called here and in the editor. */
+  /** What it is called here and in Studio. */
   name: string;
-  /** Kept out of what the editor gets. */
+  /** Kept out of what Studio gets. */
   hidden?: boolean;
 }
 
@@ -60,7 +60,7 @@ export function normaliseCharacter(raw: Partial<CharacterDoc> | null | undefined
   };
 }
 
-/** The public files for the editor (see the header). */
+/** The public files for Studio (see the header). */
 export function exportCharacter(doc: CharacterDoc, _rig: MotionRig, skin: ExportSkin, animations: Animation[]): ExportFile[] {
   const stem = fileStem(doc.name, 'character');
   const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));

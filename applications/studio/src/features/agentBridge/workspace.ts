@@ -3,11 +3,11 @@ import { byName, ready, until, type CommandResult, type GetHost } from './bridge
 import { LIBRARIES, OPENERS } from './libraries'
 import { statusData } from './status'
 
-// workspace: the project's scenes and the editor's tabs. Every change is made through the editor's own
+// workspace: the project's scenes and Studio's tabs. Every change is made through Studio's own
 // actions (openScene, createScene, enter*Editor, setActiveTab...), so it behaves exactly as the menus do;
 // the modals those actions wait on (unsaved changes, a dimension switch that drops work) are answered from
-// the call's own `unsaved` choice, never guessed. Each action waits for the editor to settle and answers
-// with the editor status, so no status call has to follow.
+// the call's own `unsaved` choice, never guessed. Each action waits for Studio to settle and answers
+// with Studio status, so no status call has to follow.
 
 /** The longest a scene takes to load before the call gives up waiting (the load itself goes on). */
 const LOAD_MS = 60_000
@@ -35,7 +35,7 @@ function tabOf(getHost: GetHost, ref: string | undefined): string {
 }
 
 /**
- * Run an editor action that may stop on the Save / Discard / Cancel prompt, and answer it with `unsaved`.
+ * Run a Studio action that may stop on the Save / Discard / Cancel prompt, and answer it with `unsaved`.
  * Refused up front when there is unsaved work and no choice was given.
  */
 async function withUnsaved<T>(getHost: GetHost, dirty: boolean, what: string, unsaved: 'save' | 'discard' | undefined, action: () => Promise<T>): Promise<T> {

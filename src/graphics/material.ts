@@ -24,7 +24,7 @@ interface MaterialConfig {
      * draw. See `Renderer._nudgedProjection`.
      *
      * Units are NDC depth, so ~1e-4 is a sensible starting point and the same value works at 5 metres
-     * and at 5 kilometres. That distance-independence is the whole point: an editor overlay lifted by
+     * and at 5 kilometres. That distance-independence is the whole point: a Studio overlay lifted by
      * a constant in WORLD space cannot work, because one depth ULP grows as z-squared and overtakes
      * any fixed lift — measured, at about 180 units on a `far: 10000` scene.
      */
@@ -563,7 +563,7 @@ export function foliageSurfaceJson(material: Material): FoliageSurfaceConfig {
 }
 
 /**
- * What a NEW foliage material starts with in the editor: sways a little, gives way, varies, answers the
+ * What a NEW foliage material starts with in Studio: sways a little, gives way, varies, answers the
  * weather. (A parsed one starts from the engine defaults -- all off -- and takes what its JSON carries.)
  */
 export const FOLIAGE_STARTER: WindConfig & InteractionConfig & FoliageSurfaceConfig = {
@@ -1265,7 +1265,7 @@ export interface FoliageCollision {
     height?: number;
     /**
      * Box footprint as HALF-widths: the box reaches this far each side of centre (defaulting to the
-     * radius). The editor shows and edits them as full sizes; `foliageColliderPose` is the one reader.
+     * radius). Studio shows and edits them as full sizes; `foliageColliderPose` is the one reader.
      */
     width?: number;
     depth?: number;
@@ -1336,7 +1336,7 @@ export interface TerrainFoliageRule {
      *
      * Optional because it is migrated in, not required: {@link foliageRuleKey} falls back through
      * `modelId` to `name`, so a rule authored before this existed keeps working and converges on an id
-     * the next time the editor writes it.
+     * the next time Studio writes it.
      */
     id?: string;
     /** Display name. Also what exclude lists reference, so it is NOT an identity — see `id`. */
@@ -1407,7 +1407,7 @@ export const FOLIAGE_ORIENTATIONS: readonly FoliageOrientation[] = ['up', 'norma
  * own rule — rock on steep ground, snow above a height, scree at the foot of a cliff.
  */
 export interface TerrainMaterialSlot {
-    /** Stable identity, for the editor's list keys and asset links. Never shown. */
+    /** Stable identity, for Studio's list keys and asset links. Never shown. */
     id: string;
     name: string;
     /** The surface: a Basic, Blinn-Phong or PBR material. Never a TerrainMaterial. */
@@ -1602,7 +1602,7 @@ export class TerrainMaterial extends Material {
             // A mesh rule's baked prototypes are NOT written when it has a `modelId`: they are a derived
             // cache of that model asset, and persisting them put a full copy of every tree in every
             // terrain material that scattered it — and a second copy in every scene blob, since a scene
-            // serializes its layer materials too. The editor rebuilds them on load
+            // serializes its layer materials too. Studio rebuilds them on load
             // (resolveFoliageRuleGeometry). A rule with no `modelId` has nothing to rebuild FROM, so it
             // keeps carrying its geometry.
             foliageInclude: this.foliageInclude.map(r => stripDerivedFoliageGeometry(r)),
@@ -1658,7 +1658,7 @@ export class TerrainMaterial extends Material {
         // multiplied by `terrainSize / tiling` while terrain relief was geometry, and undoing that needs
         // the terrain size — which this function does not have and the stamp does not carry. It is done
         // where both are in hand: `Terrain.deserialize` for an embedded layer material, and
-        // `unmigrateTerrainMaterialDepth` on the editor side for a library asset.
+        // `unmigrateTerrainMaterialDepth` on the Studio side for a library asset.
         // CARRIED THROUGH UNCHANGED, deliberately. There was a migration here that flipped this on
         // load for assets written before terrain honoured the depth-map convention, so that nothing
         // already authored would change on screen — and it cancelled the very fix it accompanied.
@@ -1769,7 +1769,7 @@ export function shallowCloneTerrainMaterial(tm: TerrainMaterial): TerrainMateria
     return c;
 }
 
-/** The editor material a custom shader was seeded from (its "extend" base), or null when written from scratch. */
+/** Studio material a custom shader was seeded from (its "extend" base), or null when written from scratch. */
 export type CustomBaseType = 'basic' | 'blinn_phong' | 'pbr' | null;
 
 /**
@@ -1822,7 +1822,7 @@ export class CustomMaterial extends Material {
     public uniforms: CustomUniform[] = [];
 
     /**
-     * The WGSL this material's source last translated to. Written by the editor's Compile button, never
+     * The WGSL this material's source last translated to. Written by Studio's Compile button, never
      * at runtime — naga does not ship to players.
      */
     public compiledWgsl: string | null = null;
@@ -1840,7 +1840,7 @@ export class CustomMaterial extends Material {
      */
     public compiledWgslHash: string | null = null;
 
-    /** Create a bare custom material. Callers (the editor) seed `fragmentSource`/`uniforms` from customShaders' templates, then `refreshType()`. */
+    /** Create a bare custom material. Callers (Studio) seed `fragmentSource`/`uniforms` from customShaders' templates, then `refreshType()`. */
     public static Create(baseType: CustomBaseType, renderMode: CustomRenderMode = 'forward', config?: MaterialConfig): CustomMaterial {
         const m = new CustomMaterial(config);
         m.baseType = baseType;

@@ -4,7 +4,7 @@
 // Imports engine MODULES (`cleo/<path>`), never the `cleo` barrel. The barrel is not worker-safe: it
 // pulls in howler, which throws "HowlerGlobal is not defined" at import time when there is no `window`.
 // The worker then never starts, importClient's onerror re-runs every job INLINE, and a 120 MB FBX freezes
-// the editor for two minutes with no error anywhere. importWorkerSafety.test.ts loads this file with no
+// Studio for two minutes with no error anywhere. importWorkerSafety.test.ts loads this file with no
 // DOM to keep it that way.
 
 import { parseAssimpFiles, parseResultTransferables, convertToGltf2FromFiles, readAssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader'
@@ -171,7 +171,7 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
         recovered = await readAssimpTextureSlots(job.files)
       }
       // Base64 data URIs decoded HERE, off the main thread. The glTF2 export embeds every image that
-      // way, and decoding a 20 MB string on the main thread was part of what froze the editor.
+      // way, and decoding a 20 MB string on the main thread was part of what froze Studio.
       decodeDataUriImages(parsed)
       if (job.weldCreaseDeg && job.weldCreaseDeg > 0) {
         onProgress(0.9, 'Welding meshes')

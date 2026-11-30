@@ -264,7 +264,7 @@ Bind them like any other input source; see [Input](input.md).
 
 ## Visibility
 
-UI is the **only** node family that persists `visible`, so hiding a panel in the editor stays hidden
+UI is the **only** node family that persists `visible`, so hiding a panel in Studio stays hidden
 at runtime. That makes "author the pause menu in place, hide it, spawn it on demand" work as you
 would hope.
 

@@ -1,4 +1,4 @@
-// Saving and loading game state. Scripts use `SaveGame`; hosts (the player, the editor's play mode) build
+// Saving and loading game state. Scripts use `SaveGame`; hosts (the player, Studio's play mode) build
 // runtime scenes through `parseRuntimeScene` and install a store with `setSaveStore`.
 
 export { SaveGame, setSaveStore, getSaveStore } from './saveGame';

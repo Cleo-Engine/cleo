@@ -1,5 +1,5 @@
 // Before an example's tests run (vitestPreset.ts: each example project's globalSetup), its data lock is brought up
-// to the folder: what an edit in the desktop editor added or changed is locked, what nothing references any more
+// to the folder: what an edit in desktop Studio added or changed is locked, what nothing references any more
 // leaves (tools/examples/data.mjs `lock`, no network). So `npm test` after an edit passes on the edit's data, and
 // the lock the next commit carries is the folder's. Uploading the packs that changed stays `examples:publish`.
 

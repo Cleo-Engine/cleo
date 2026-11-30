@@ -1,9 +1,9 @@
-// Read a shipped example the way the editor does, from Node: a project folder (examples/<slug>/, see folder.mjs),
+// Read a shipped example the way Studio does, from Node: a project folder (examples/<slug>/, see folder.mjs),
 // or a bundle in either format (what the gallery serves from applications/studio/public/examples/<slug>/).
 //
 // Bundle format 2 keeps no payload in the JSON — geometry, terrain blobs and textures sit in `assets.bin` behind
 // markers — and a folder keeps them in Blobs/, so code that inspects an example (its tests, the gallery) cannot
-// just JSON.parse the files. This runs the editor's own reader over either, which inflates every payload
+// just JSON.parse the files. This runs Studio's own reader over either, which inflates every payload
 // back into the original JSON, and offers the result under the familiar bundle paths.
 
 import fs from 'fs'

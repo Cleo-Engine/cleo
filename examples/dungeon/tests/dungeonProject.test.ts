@@ -12,7 +12,7 @@ import { DEFAULT_CAMERA_BLOCKED_BY, LAYER } from '@engine/physics/collisionLayer
 const PROJECT = EXAMPLE;
 const present = dataReady(PROJECT);
 
-// Read through the editor's own bundle reader: the example is checked in as format 2, whose JSON holds
+// Read through Studio's own bundle reader: the example is checked in as format 2, whose JSON holds
 // markers into assets.bin rather than the payloads these tests look at.
 const dungeon = present ? await readThisExample(PROJECT) : null;
 const read = (...parts: string[]) => dungeon!.read(...parts);

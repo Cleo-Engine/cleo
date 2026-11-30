@@ -154,19 +154,19 @@ export default function TerrainFoliageRules({ material, rules, exclude, setExclu
       rules.push(rule)
       changed()
     } catch (e) {
-      Logger.warn(`${e}`, 'Editor')
+      Logger.warn(`${e}`, 'Studio')
     }
   }
   // Rebuilds from the linked model asset, keeping name/density/impostor.
   const resyncRule = (i: number) => {
     const r = rules[i]
     const asset = r.modelId ? models.find(m => m.id === r.modelId) : undefined
-    if (!asset) { Logger.warn('The source model asset no longer exists', 'Editor'); return }
+    if (!asset) { Logger.warn('The source model asset no longer exists', 'Studio'); return }
     try {
       rules[i] = buildFoliageRuleFromModelAsset(asset, r, models, materials)
       changed()
     } catch (e) {
-      Logger.warn(`${e}`, 'Editor')
+      Logger.warn(`${e}`, 'Studio')
     }
   }
   /**
@@ -182,11 +182,11 @@ export default function TerrainFoliageRules({ material, rules, exclude, setExclu
    */
   const bakeImpostor = async (i: number) => {
     const rule = rules[i]
-    if (!rule?.modelId) { Logger.warn('This prototype has no library model to bake a card from', 'Editor'); return }
+    if (!rule?.modelId) { Logger.warn('This prototype has no library model to bake a card from', 'Studio'); return }
     setBakingRule(i)
     try {
       const id = await bakeFoliageImpostor(rule)
-      if (!id) Logger.warn('Could not bake an impostor for this model', 'Editor')
+      if (!id) Logger.warn('Could not bake an impostor for this model', 'Studio')
       changed()
     } finally {
       setBakingRule(-1)

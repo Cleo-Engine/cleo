@@ -17,7 +17,7 @@ export const ORIGIN_LABEL: Record<ConversationOrigin, string> = {
   panel: 'Started in this panel',
   ide: 'Started in VS Code',
   terminal: 'Started in a terminal',
-  other: 'Started outside the editor',
+  other: 'Started outside Studio',
 }
 
 const DAY = 86_400_000

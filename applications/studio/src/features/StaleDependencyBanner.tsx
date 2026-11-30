@@ -54,7 +54,7 @@ export default function StaleDependencyBanner() {
       await reloadTab(activeTabId)
       dismissStale(activeTabId)
     } catch (err) {
-      Logger.error('Could not reload the tab: ' + err, 'Editor')
+      Logger.error('Could not reload the tab: ' + err, 'Studio')
     } finally {
       setBusy(false)
     }

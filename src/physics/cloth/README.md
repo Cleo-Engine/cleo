@@ -5,7 +5,7 @@ production engines use, how each one fits Cleo's architecture, what phase 1 ship
 phases would take.
 
 It lives next to the solver rather than in `docs/`. Everything under `docs/**` is the user manual,
-indexed into the editor's tooltips, and that index is not the place for design notes. The user-facing
+indexed into Studio's tooltips, and that index is not the place for design notes. The user-facing
 reference is the **Cloth** entry in `docs/studio/node-inspector.md` and `ClothNode` in
 `docs/reference/node-types.md`.
 

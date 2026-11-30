@@ -60,7 +60,7 @@ export type ProjectJob =
   | { kind: 'decimate'; buffers: SimplifyBuffers; ratio: number }
   /**
    * A folder project's writes: each asset as its file, meta and blobs (utils/folder/codec.ts), with the
-   * sha256 of the file and of the meta, which is what the editor compares with what the folder holds.
+   * sha256 of the file and of the meta, which is what Studio compares with what the folder holds.
    */
   | { kind: 'encodeFolder'; inputs: AssetInput[] };
 

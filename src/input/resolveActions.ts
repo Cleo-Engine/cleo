@@ -113,7 +113,7 @@ export function createResolveState(): ResolveState {
     return { states: {}, smoothing: {} };
 }
 
-/** One action whose phase changed this frame — what `onAction` and the editor's monitor are driven by. */
+/** One action whose phase changed this frame — what `onAction` and Studio's monitor are driven by. */
 export interface ActionChange {
     map: string;
     action: string;
@@ -417,7 +417,7 @@ function disabledState(kind: ActionKind, previous: ActionState | undefined): Act
     return state;
 }
 
-/** Whether an action needs to be reported to `onAction` and the editor's monitor this frame. */
+/** Whether an action needs to be reported to `onAction` and Studio's monitor this frame. */
 function phaseChanged(previous: ActionState | undefined, current: ActionState): boolean {
     if (current.started || current.released) return true;
     return (previous?.phase ?? 'idle') !== current.phase;

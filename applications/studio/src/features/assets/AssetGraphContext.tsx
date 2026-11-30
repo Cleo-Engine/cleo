@@ -12,7 +12,7 @@ import { TAB_ASSET_KIND } from '../engineContextTypes'
 import type { AssetKind } from '../../utils/vfs'
 
 // Keeps the engine's `assetGraph` in step with the asset libraries, and turns a change into the two things
-// the editor actually needs: an auto-applied refresh, or a stale-tab banner.
+// Studio actually needs: an auto-applied refresh, or a stale-tab banner.
 //
 // WHY THE DIFF IS BY OBJECT IDENTITY. Every library update action is immutable — `updateMaterial(id,
 // { ...a, name })` — so a new object identity IS the change signal, exactly, for free. That is what makes
@@ -240,8 +240,8 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
       })
     }
 
-    // The ENGINE bus, not the editor's own emitter: `assetGraph.touch` emits there, because the graph is
-    // engine-side and must be able to announce itself without knowing an editor exists.
+    // The ENGINE bus, not Studio's own emitter: `assetGraph.touch` emits there, because the graph is
+    // engine-side and must be able to announce itself without knowing Studio exists.
     engineEventBus.on('ASSET_CHANGED', onAssetChanged)
     return () => { engineEventBus.off('ASSET_CHANGED', onAssetChanged) }
   }, [])

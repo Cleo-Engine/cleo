@@ -1,4 +1,4 @@
-// The editor updating itself from GitHub Releases (electron-updater).
+// Studio updating itself from GitHub Releases (electron-updater).
 //
 // Every release (release.yml) attaches the installers with their `latest.yml` / `latest-mac.yml` /
 // `latest-linux.yml` and block maps, and only then is marked the repository's latest release. This module checks
@@ -16,7 +16,7 @@
 // leading `1.` (tools/bump-version.mjs). That works only while `allowPrerelease` and `fullChangelog` stay off:
 // those paths read the tag as semver, which `v1.1.2.5` is not.
 //
-// Installing is a restart. The editor saves and lets go of its project first (features/updates/restartToUpdate.ts),
+// Installing is a restart. Studio saves and lets go of its project first (features/updates/restartToUpdate.ts),
 // then asks for `updater:install`; the unload guards stand down, because electron-updater starts the installer
 // before it quits the app, and a quit a guard held up would be ended by the installer instead.
 //
@@ -37,9 +37,9 @@ const REPO = { owner: 'arielriveros', repo: 'cleo' };
 /** package.json holds x.y.z; the product version and the release tags are `1.x.y.z` (tools/bump-version.mjs). */
 const PRODUCT_PREFIX = '1.';
 
-/** First check this long after launch: the editor is busy opening a project before that. */
+/** First check this long after launch: Studio is busy opening a project before that. */
 const STARTUP_DELAY_MS = 30_000;
-/** Then every this often, for an editor left open for days. */
+/** Then every this often, for a Studio left open for days. */
 const CHECK_INTERVAL_MS = 4 * 3600_000;
 
 /** The product version of a package version: `1.2.5` -> `1.1.2.5`. */
@@ -167,7 +167,7 @@ function reduce(state, event) {
 
 /**
  * Wire the updater to IPC and start checking. `standDownUnloadGuards` lets every window's next unload through (the
- * shell's `clearedToUnload`): the editor has already saved by the time it asks to install. Returns a handle for
+ * shell's `clearedToUnload`): Studio has already saved by the time it asks to install. Returns a handle for
  * the tests: the current state and a check.
  */
 function registerIpc({

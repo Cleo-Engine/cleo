@@ -230,7 +230,7 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
   switch (p.action) {
     case 'status':
       return {
-        text: `State: ${playState(getHost)}. Play target: ${readPlayTarget()} (play_control always plays in the editor). `
+        text: `State: ${playState(getHost)}. Play target: ${readPlayTarget()} (play_control always plays in Studio). `
           + `${win ? 'The window game\'s logs arrive scoped "Game/<scope>"; play_control stop or pause reach it. ' : ''}Log cursor: ${logCursor()}.`,
       }
     case 'play':
@@ -247,7 +247,7 @@ export async function playControl(p: any, getHost: GetHost, signal?: AbortSignal
       return run(getHost, p, steps, cursor, signal)
     }
     case 'run': {
-      if (!h.engine.isPlayMode) throw new Error(`Nothing is running in the editor (${playState(getHost)}): play or simulate first.`)
+      if (!h.engine.isPlayMode) throw new Error(`Nothing is running in Studio (${playState(getHost)}): play or simulate first.`)
       if (p.input?.length && h.engine.isSimulating)
         throw new Error('input drives the player, and Simulate controls none (its Gameplay input is off): stop and play.')
       // A paused game resumes: starting the session it is already in un-pauses it (SET_PLAY_STATE).

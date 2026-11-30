@@ -7,7 +7,7 @@
 // refuses to shut with nothing said at all.
 //
 // A shell can do better, because `webContents` reports the attempt through `will-prevent-unload`. The
-// main process hands it back here, the editor asks with `confirmDialog` like every other question, and
+// main process hands it back here, Studio asks with `confirmDialog` like every other question, and
 // the shell then carries out or abandons the close/reload. See the unload guard in app-kit/desktop/main.js.
 
 /** What the user was trying to do when `beforeunload` stopped them. */
@@ -20,7 +20,7 @@ export type ShellBridge = {
    * stranding the window behind a dialog that never appeared. Returns an unsubscribe.
    */
   onConfirmUnload(cb: (action: UnloadAction) => void): () => void
-  /** `true` carries out what the user asked for, `false` leaves the editor as it is. */
+  /** `true` carries out what the user asked for, `false` leaves Studio as it is. */
   respondToUnload(allow: boolean): void
 }
 
@@ -34,7 +34,7 @@ export function getShellBridge(): ShellBridge | undefined {
   return shell
 }
 
-/** True only inside a desktop shell new enough to hand its unload attempts to the editor. */
+/** True only inside a desktop shell new enough to hand its unload attempts to Studio. */
 export function hasShellUnloadGuard(): boolean {
   return !!getShellBridge()
 }

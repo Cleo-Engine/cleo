@@ -1,4 +1,4 @@
-// Per-frame AI statistics, accumulated during the control pass and read by the editor's performance
+// Per-frame AI statistics, accumulated during the control pass and read by Studio's performance
 // HUD via `engine.ai.stats`. Must import nothing engine-specific — the same rule `physicsStats` and
 // `sceneStats` follow, and for the same reason: everything that increments it would otherwise need a
 // path back to the module that owns it.

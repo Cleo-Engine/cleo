@@ -131,7 +131,7 @@ export function folderStateKey(projectId?: string): string {
 
 /**
  * A folder project's write journal: the assets written into the cache whose files the folder has not
- * confirmed yet. Non-empty at open means the editor stopped between the two writes.
+ * confirmed yet. Non-empty at open means Studio stopped between the two writes.
  */
 export function folderPendingKey(projectId?: string): string {
   return scoped('cleo_folder_pending', projectId);

@@ -30,7 +30,7 @@ export const FLUID_BRICK = 8;
  * slower than the display still plays smoothly. An occupancy grid of {@link FLUID_BRICK}^3 bricks lets
  * the march jump over empty space.
  *
- * Runtime-only for now: it is not serialized and not offered in the editor, so nothing about it is
+ * Runtime-only for now: it is not serialized and not offered in Studio, so nothing about it is
  * persisted in a scene.
  */
 export class FluidVolumeNode extends Node {

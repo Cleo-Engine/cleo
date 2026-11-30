@@ -24,7 +24,7 @@ member, a computed name or an accessor; the script compile says so, with the lin
 In the Script editor, type `@` where a field or method goes: the list holds the decorators, those that fit
 the member below first, each with its documentation. Picking one writes its arguments for you to fill in,
 offers the input map's actions inside `@onAction('…')`, and adds it to the `cleo/decorators` import. Hovering
-a decorator shows its documentation, and inside its parentheses the editor shows what each argument means.
+a decorator shows its documentation, and inside its parentheses Studio shows what each argument means.
 
 ## Finding nodes: `@child` and `@find`
 
@@ -146,7 +146,7 @@ node, not overridden by templates.
 - **Options**: `label`, `min` / `max` / `step` (a slider, values clamped), `readonly`, `showIf` (`'flag'`
   or `['field', value]`), `multiline` (a text area).
 - The field's **doc comment** is the row's tooltip.
-- Arguments must be literals: the editor reads them without running the script, and ignores one it can't.
+- Arguments must be literals: Studio reads them without running the script, and ignores one it can't.
 
 ## Fields for the inspector and saves
 
@@ -175,7 +175,7 @@ can reach is TYPED with it instead (`cue: SoundName`, `clip: ClipName`): see [At
   `'save' is imported from 'cleo/decorators' now, not 'cleo'`.
 - A derived script inherits its base's decorators. Decorating the same field or method again overrides
   the base's.
-- A decorator's arguments must be written out (`'Muzzle'`, not a variable): the editor reads them from the
+- A decorator's arguments must be written out (`'Muzzle'`, not a variable): Studio reads them from the
   source without running it.
 - Your own decorators work too. A method decorator may return a replacement method; field decorators have
   no instance to initialise, so one that returns an initializer, or calls `context.addInitializer`, is

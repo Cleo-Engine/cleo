@@ -38,7 +38,7 @@ and refers to the backend's by handle. Its conventions hold for every backend:
 - A body's collision geometry is read back as `colliderParts`, **as the backend simulates it**: cannon
   reports a capsule as its cylinder and two end spheres, and a cylinder with the polyhedron it collides as.
   The parts are placed in the body's collider frame (`getColliderFrame`: the centre of mass on cannon).
-  Overlap queries, the trigger↔trigger pass, buoyancy, particle collision and the editor's live trigger
+  Overlap queries, the trigger↔trigger pass, buoyancy, particle collision and Studio's live trigger
   overlay all measure bodies this way, so they measure exactly what the simulation sees.
 
 ## Engine bodies
@@ -81,7 +81,7 @@ not anyone chose it, so it is read as Jolt (project settings version 5); one set
 The choice is a request, read when the engine starts. A backend that cannot load (Rapier or Jolt in a player
 built without it, or a WASM engine that fails to start) falls back to cannon-es, which needs no loading. The log says why, and so
 does `physics.backendFallbackReason`. `physics.backend` is the backend running, and `physics.requestedBackend`
-the one asked for. `?physicsBackend=` in the URL asks for another backend for a comparison, in the editor
+the one asked for. `?physicsBackend=` in the URL asks for another backend for a comparison, in Studio
 and in a web build. Each engine logs its backend at startup:
 
 ```
@@ -124,7 +124,7 @@ bit for bit.
 |---|---|
 | Interface, cannon backend, conformance suite | Done |
 | `PhysicsSystem` steps, queries rays, reads contacts and trigger events, sets gravity and solver iterations through the interface | Done |
-| Overlap queries, trigger↔trigger pass, buoyancy, particle colliders and the editor's trigger overlay read neutral collider descriptions | Done |
+| Overlap queries, trigger↔trigger pass, buoyancy, particle colliders and Studio's trigger overlay read neutral collider descriptions | Done |
 | Terrain, foliage and tilemap colliders, ragdolls and joints on engine bodies | Done |
 | `RigidBody`, `Trigger` and `Shape` stop being cannon objects | Done |
 | The physics worker copies the world through its backend's mirror and replica | Done |

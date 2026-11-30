@@ -1,11 +1,11 @@
-// Debugging from VS Code (Options ▸ Editor ▸ Scripts ▸ Debug scripts with ▸ VS Code; desktop only).
+// Debugging from VS Code (Options ▸ Studio ▸ Scripts ▸ Debug scripts with ▸ VS Code; desktop only).
 //
 // The desktop app serves a debug port that offers only the game windows (app-kit/desktop/debugPort.js), and
 // VS Code's JavaScript debugger attaches there with the workspace's "Attach to the Cleo game" configuration
 // (scriptWorkspace/scaffold.ts launchConfiguration). A game window has one debugger connection, so while VS
 // Code is chosen Cleo's own debugger stays off: this module turns the port on and off with the preference and
-// keeps what the editor must know — is VS Code connected, has it got its breakpoints in on a new game, does
-// it hold the game stopped (a stopped page does not hear the editor's Pause or Restart).
+// keeps what Studio must know — is VS Code connected, has it got its breakpoints in on a new game, does
+// it hold the game stopped (a stopped page does not hear Studio's Pause or Restart).
 
 import { useSyncExternalStore } from 'react';
 import { editorPrefsStore, getEditorPrefs } from '../options/editorPrefs';

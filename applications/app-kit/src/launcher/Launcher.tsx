@@ -1,13 +1,13 @@
 import React from 'react';
 import { cn } from '../ui/cn';
 
-// The full-screen start page every Cleo app opens on -- the editor's project launcher, Cleo Creator's
+// The full-screen start page every Cleo app opens on -- Studio's project launcher, Cleo Creator's
 // home -- and the card its grids are made of. One look for both, so the apps read as one product.
 
 export interface LauncherPageProps {
   /** The wordmark, e.g. "CLEO ENGINE". */
   title: string;
-  /** The app's name under it, e.g. "Editor". */
+  /** The app's name under it, e.g. "Studio". */
   subtitle: string;
   version?: string;
   /** One line above the framed area. */

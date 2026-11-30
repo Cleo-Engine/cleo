@@ -20,7 +20,7 @@ so they open on **Worker**. Choose Main thread again to keep it.
 on one machine. A published game reads the same option; its player carries the worker inline, so it also
 runs from a local folder.
 
-In the editor, Options ▸ Engine ▸ Performance ▸ **Workers** shows where the step runs and what the worker
+In Studio, Options ▸ Engine ▸ Performance ▸ **Workers** shows where the step runs and what the worker
 costs, and its switch sets that same per-machine override. The numbers are also in `physics.stats`
 (`workerStepMs`, `syncMs`, `workerRoundTripMs`, `workerFramesLate`, …) and `physics.workerStatus`.
 
@@ -88,10 +88,10 @@ after it was sent and was ready only 0.2 ms before the next frame, so any frame 
 no result (a *late* frame). On a **cross-origin isolated** page the worker writes each result into a
 `SharedArrayBuffer` instead, and the main thread reads it the moment its frame starts
 (`physics/worker/sharedReply.ts`): the same scene then measured a 1.5 ms round trip and no late frames.
-The editor's and the Creator's dev servers send the headers that isolate the page
+Studio's and the Creator's dev servers send the headers that isolate the page
 (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`, from
 `crossOriginIsolationPlugin` in `applications/app-kit/vite.preset.ts`). So does the desktop shell: the
-packaged editor is served over `app://` and a published desktop game over `game://`, each with the same
+packaged Studio is served over `app://` and a published desktop game over `game://`, each with the same
 two headers (`applications/app-kit/desktop/main.js`, `gameTemplates.js`). A published web game is isolated
 where its host sends them; Publish writes them into a `_headers` file for the hosts that read one. A page
 served without them falls back to messages, which work the same, just later. Performance ▸ Workers shows
@@ -127,7 +127,7 @@ same.
 
 ## Measurements
 
-The Valley example in the editor (dev server, Play, 8-core desktop, 130 bodies of which 12 moving,
+The Valley example in Studio (dev server, Play, 8-core desktop, 130 bodies of which 12 moving,
 2026-11-02):
 
 | | Main thread | Worker |

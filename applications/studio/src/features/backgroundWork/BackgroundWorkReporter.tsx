@@ -6,8 +6,8 @@ import { DelayedTask } from './delayedTask'
 import { shaderRows } from './shaderTask'
 import { giRows, probeRows } from './bakeRows'
 
-// Puts the work the engine does on its own into the editor's progress popup (app-kit ProgressWindow), beside the
-// imports, saves and bakes the editor runs itself:
+// Puts the work the engine does on its own into Studio's progress popup (app-kit ProgressWindow), beside the
+// imports, saves and bakes Studio runs itself:
 // - "Compiling shaders": pipelines built off the main thread (a material, the water, a screen effect that shows
 //   up a while after it is first seen) and the warm-up of the pipelines the project used last session;
 // - "Capturing GI": GI volumes whose probes are still being drawn;

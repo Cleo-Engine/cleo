@@ -136,7 +136,7 @@ describe('planning a push', () => {
     expect(moves.deletes).toEqual([]);
   });
 
-  it('never deletes an asset the editor still has, only one gone from both the explorer and the libraries', () => {
+  it('never deletes an asset Studio still has, only one gone from both the explorer and the libraries', () => {
     const agreed = state([
       ['Assets/Kept.mat', { kind: 'material', guid: 'k' }],
       ['Assets/Gone.mat', { kind: 'material', guid: 'g' }],

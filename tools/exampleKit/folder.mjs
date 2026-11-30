@@ -1,20 +1,20 @@
 // The shipped examples as Cleo project folders (examples/<slug>/), read (and, by examples:sync and examples:add,
-// written) from Node. An example is edited in the desktop editor; these helpers are how the tests, the gallery and
+// written) from Node. An example is edited in desktop Studio; these helpers are how the tests, the gallery and
 // the data tools see what it wrote.
 //
-// A folder is what the desktop editor opens and writes (applications/studio/src/utils/folder/): project.cleo,
+// A folder is what desktop Studio opens and writes (applications/studio/src/utils/folder/): project.cleo,
 // Assets/ with a .meta beside every asset, Blobs/ for the large payloads, Baked/ for GI bakes. These helpers run
-// the editor's own codec over it, so a tool or a test gets the same `BundleData` an import would, and a tool that
-// writes one writes exactly the files the editor would.
+// Studio's own codec over it, so a tool or a test gets the same `BundleData` an import would, and a tool that
+// writes one writes exactly the files Studio would.
 //
 // The rules the codec leaves to its callers, kept here:
 //   - Script sources are stored ONCE, as the .ts file. A bundle may also carry a copy on every scene node that runs
-//     a script, and the editor never saves those copies, so a folder leaves them out: written without them, read
+//     a script, and Studio never saves those copies, so a folder leaves them out: written without them, read
 //     back with them filled in from the library. A .ts edited in VS Code is then what every reader runs.
 //   - A folder's binary data (Blobs/, Baked/, image and audio files) may not be on disk yet: the examples keep it
 //     in a release, listed in data.lock.json (tools/examples/data.mjs). Reading a folder whose data is missing
 //     fails with the command that fetches it, instead of silently dropping the assets.
-//   - A folder is written as the editor would save it once it has opened it (full settings, flattened models,
+//   - A folder is written as Studio would save it once it has opened it (full settings, flattened models,
 //     thumbnail keys, scripts reflected under the current rules: editorNormalize.mjs), so opening an example in
 //     Cleo writes nothing back.
 
@@ -173,7 +173,7 @@ export async function readExampleFolder(dir, { strict = true } = {}) {
   if (strict && read.blocked.length)
     throw new FolderReadError(`${path.basename(dir)}: ${read.blocked.length} file(s) cannot be read: ${read.blocked.slice(0, 3).map(b => `${b.rel} (${b.message})`).join('; ')}`)
   if (strict && read.fixes.size)
-    throw new FolderReadError(`${path.basename(dir)}: ${read.fixes.size} file(s) the editor would rewrite on open: ${[...read.fixes.keys()].slice(0, 3).join(', ')}`)
+    throw new FolderReadError(`${path.basename(dir)}: ${read.fixes.size} file(s) Studio would rewrite on open: ${[...read.fixes.keys()].slice(0, 3).join(', ')}`)
   // The scene nodes' copies, put back; the templates' are read as the folder holds them (a writer refreshes them).
   settleScriptCopies(read.bundle, { fill: true, templates: false })
   return { bundle: read.bundle, project: read.project, refs: read.refs, entries: read.entries }
@@ -183,7 +183,7 @@ export async function readExampleFolder(dir, { strict = true } = {}) {
 // Write
 // ---------------------------------------------------------------------------------------------------
 
-/** Whether the editor has the folder open on this machine right now (.cleo/local/lock.json, a live process). */
+/** Whether Studio has the folder open on this machine right now (.cleo/local/lock.json, a live process). */
 function editorHolds(dir) {
   const f = path.join(dir, '.cleo', 'local', 'lock.json')
   if (!fs.existsSync(f)) return false
@@ -203,16 +203,16 @@ const sameBytes = (file, bytes) => {
 }
 
 /**
- * Write `bundle` (`readBundle`'s shape) to the folder project `dir`, as the desktop editor would store it.
+ * Write `bundle` (`readBundle`'s shape) to the folder project `dir`, as desktop Studio would store it.
  * MUTATES `bundle` (script copies dropped, sources in LF, payloads moved out).
  *
  * Keeps the uid (and the name, unless `name` is given) of an existing project.cleo. Writes only files whose
  * bytes differ, and deletes what the project no longer has, but only inside the folders a project owns
  * (Assets/, Derived/, Baked/, Blobs/, ProjectSettings/): tests, tooling, docs, example.json and the data lock
- * are never touched. Refuses while the editor has the folder open (pass `force` to override).
+ * are never touched. Refuses while Studio has the folder open (pass `force` to override).
  */
 export async function writeExampleFolder(dir, bundle, { name, uid, force = false, dryRun = false } = {}) {
-  if (!force && editorHolds(dir)) throw new Error(`${dir} is open in the Cleo editor: close it first, or the editor and this tool will overwrite each other`)
+  if (!force && editorHolds(dir)) throw new Error(`${dir} is open in the Cleo Studio: close it first, or Studio and this tool will overwrite each other`)
   const { bundleToFolder, folderToBundle, parseProjectFile, blobRel } = folderModules()
 
   let existing = null
@@ -225,11 +225,11 @@ export async function writeExampleFolder(dir, bundle, { name, uid, force = false
   const finalName = name ?? existing?.name ?? bundle.manifest?.projectName ?? path.basename(dir)
 
   lfScripts(bundle)
-  // What the editor would write back on opening the folder, done now (or a checkout opened in Cleo is dirty).
+  // What Studio would write back on opening the folder, done now (or a checkout opened in Cleo is dirty).
   normalizeForEditor(bundle)
   keepScenesCurrent(bundle, () => settleScriptCopies(bundle, { fill: false }))
   // Otherwise scene asset hashes are left as they are: a scene whose script or template changed since it was saved
-  // keeps the old hash, so the editor brings its nodes up to the asset when it opens it, as after any edit.
+  // keeps the old hash, so Studio brings its nodes up to the asset when it opens it, as after any edit.
 
   const { snapshot, notes } = await bundleToFolder(bundle, { uid: finalUid, name: finalName })
   const realNotes = notes.filter(n => !/no saved data/.test(n.message))
@@ -275,7 +275,7 @@ export async function writeExampleFolder(dir, bundle, { name, uid, force = false
 /**
  * Run `refresh` (which may only rewrite templates' copies of their scripts' sources, a cache of the library's) and
  * keep each scene that was current with a template current with it: refreshing a copy changes the template's hash,
- * and a stale hash makes the editor rebuild the template's instances in the scene on open.
+ * and a stale hash makes Studio rebuild the template's instances in the scene on open.
  */
 function keepScenesCurrent(bundle, refresh) {
   const { hashAsset } = folderModules()

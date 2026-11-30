@@ -25,7 +25,7 @@ function loadFaces(): Promise<Faces> {
   return facesPromise;
 }
 
-// One shared env-map cubemap for every preview scene; a GL texture is context-global and the editor
+// One shared env-map cubemap for every preview scene; a GL texture is context-global and Studio
 // renders everything in one context.
 let envmap: Texture | null = null;
 
@@ -39,11 +39,11 @@ let envmap: Texture | null = null;
 let previewSkybox: Skybox | null = null;
 
 /**
- * Give a preview scene the editor's environment cubemap: `scene.environmentMap` drives reflections, and
+ * Give a preview scene Studio's environment cubemap: `scene.environmentMap` drives reflections, and
  * unless `skybox: false` a SkyboxNode draws it as the background. Thumbnail scenes pass `skybox: false`.
  * Resolves once the environment is applied; never rejects — a failed load leaves the scene as-is.
  */
-/** Whether anything in `scene` other than the editor's own nodes is a sky (a sky atmosphere or a skybox). */
+/** Whether anything in `scene` other than Studio's own nodes is a sky (a sky atmosphere or a skybox). */
 export function hasOwnSky(scene: Scene): boolean {
   const stack: Node[] = [...(scene.root.children as Node[])];
   while (stack.length) {
@@ -71,7 +71,7 @@ export async function applyPreviewEnvironment(
     run(() => {
       scene.environmentMap = envmap;
       // Not over a sky of the scene's own: a template that IS an environment (a sky atmosphere, a skybox)
-      // is previewed under its own sky, not the editor's.
+      // is previewed under its own sky, not Studio's.
       if (opts?.skybox !== false && !hasOwnSky(scene)) {
         // Each scene needs its own Skybox: initializeSkybox() is per-node lazy VAO setup, and sharing
         // one instance would re-initialize the same mesh.

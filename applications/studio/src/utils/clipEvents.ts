@@ -1,7 +1,7 @@
 // Events live on the CLIP (`StoredClip.events` in its `.anim`), so they fire wherever it plays: a state, a
 // layer, an action slot, any animator. Machines used to carry their own markers keyed by clip name
 // (`AnimationStateMachine.events`); the engine still fires those, so an unmigrated scene or a published
-// game keeps working, but the editor no longer authors them. `liftMachineEvents` moves them onto the clips
+// game keeps working, but Studio no longer authors them. `liftMachineEvents` moves them onto the clips
 // when an animator is opened.
 //
 // Engine-free (type imports only), so it is unit-tested on its own.

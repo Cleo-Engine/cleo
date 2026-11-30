@@ -3,7 +3,7 @@
 // are uploaded once per frame here instead of per-object per-shader.
 
 // Build-time variants (see programVariants.ts): one shadow filter each, and no cascade-debug tint —
-// only the editor's debug view needs that, and the editor builds the base program.
+// only Studio's debug view needs that, and Studio builds the base program.
 // @variant pcf CLEO_SHADOW_FILTER=0 CLEO_NO_CASCADE_DEBUG
 // @variant poisson CLEO_SHADOW_FILTER=1 CLEO_NO_CASCADE_DEBUG
 
@@ -685,7 +685,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Cascade debug channel: replace the shading with a flat per-cascade tint, modulated by the shadow
     // term so the shadow shapes stay readable inside each coloured band.
-    // Compiled out of the shipped variants (CLEO_NO_CASCADE_DEBUG); only the editor's debug view asks for it.
+    // Compiled out of the shipped variants (CLEO_NO_CASCADE_DEBUG); only Studio's debug view asks for it.
 #ifndef CLEO_NO_CASCADE_DEBUG
     if (u_shadow.u_debugCascades != 0) {
         color = cascadeDebugTint(viewDepth) * mix(0.25, 1.0, 1.0 - sunShadow);

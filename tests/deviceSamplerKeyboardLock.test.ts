@@ -80,7 +80,7 @@ describe('the Keyboard Lock in fullscreen Play', () => {
         expect(sampler.keys.has('Escape')).toBe(false);
     });
 
-    it('takes any key the editor sets as the release key, and nothing else lets go', () => {
+    it('takes any key Studio sets as the release key, and nothing else lets go', () => {
         sampler.preventDefault = true;
         sampler.releaseKey = 'Backquote';
         browser.lockPointer();

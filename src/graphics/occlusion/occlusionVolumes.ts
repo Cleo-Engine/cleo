@@ -90,7 +90,7 @@ export interface VolumeFrameInput {
     readonly cpuOccluded: ((min: ArrayLike<number>, max: ArrayLike<number>) => boolean) | null;
     /** null = no queries this frame (forward pipeline, no device support, queries off). */
     readonly queries: VolumeQueries | null;
-    /** Never hidden, whatever its volume does: the editor's selected node, which the outline redraws. */
+    /** Never hidden, whatever its volume does: Studio's selected node, which the outline redraws. */
     readonly exempt?: object | null;
 }
 

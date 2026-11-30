@@ -445,7 +445,7 @@ export function parseBehaviorTransition(raw: unknown): BehaviorTransition | null
     if (!from || !to) return null;
     const out: BehaviorTransition = { from, to };
     const condition = parseConditionNode(t.condition);
-    // Only a GROUP can gate a transition; a bare leaf is wrapped so the editor always has a root to
+    // Only a GROUP can gate a transition; a bare leaf is wrapped so Studio always has a root to
     // append to, which is the shape ConditionTree expects.
     if (condition) out.condition = 'children' in condition
         ? condition
@@ -459,7 +459,7 @@ export function parseBehaviorTransition(raw: unknown): BehaviorTransition | null
 /**
  * Read a whole machine from anything. Unreadable entries are dropped while their siblings keep order,
  * and a transition naming a state that does not exist is dropped too — it can never fire, and leaving it
- * would show a row in the editor that does nothing.
+ * would show a row in the Studio that does nothing.
  */
 export function parseBehaviorMachine(raw: unknown): BehaviorMachine {
     if (!raw || typeof raw !== 'object') return { parameters: [], states: [], transitions: [] };

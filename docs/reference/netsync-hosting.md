@@ -59,7 +59,7 @@ Moving to another provider is another template and two adapter names: the image 
 3. In `netsync.hosting.json`, set `gatewayUrl` to `wss://play.example.com` and each host's `publicAddress` to the
    VPS's address.
 4. `docker compose up -d`. Open UDP 4433–4434 and TCP 443 in the firewall; keep 4480 and 4490 closed.
-5. In the editor, **Options › Project › NetSync**: turn on **Online play** and set **Allocator** to
+5. In Studio, **Options › Project › NetSync**: turn on **Online play** and set **Allocator** to
    `https://play.example.com`. Publish › Web, and put the web build anywhere (the same VPS behind a web server, or
    a static host).
 

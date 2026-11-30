@@ -31,7 +31,7 @@ export const COLLISION_SHAPE_SELECT = 'COLLISION_SHAPE_SELECT';
  * to keep its fields live without a helper reconcile per move.
  */
 export const COLLISION_SHAPES_EDITED = 'COLLISION_SHAPES_EDITED';
-/** Move the editor camera to look at a shape (payload: a {@link CollisionShapeRef}). `CollisionGizmo` does it. */
+/** Move the Studio camera to look at a shape (payload: a {@link CollisionShapeRef}). `CollisionGizmo` does it. */
 export const COLLISION_SHAPE_FRAME = 'COLLISION_SHAPE_FRAME';
 
 let current: CollisionShapeRef | null = null;

@@ -350,14 +350,14 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   contacts the host, so preparing there runs with no session to keep alive. Skipping it had only moved the compiles
   into the first live frames, under the host's 5 s silence watchdog.
 - **Tests that failed or flaked now pass.**
-  - Sandbox: the Player template test reads its sources from the template's `scripts` map (the editor's format).
+  - Sandbox: the Player template test reads its sources from the template's `scripts` map (Studio's format).
   - Sandbox: the crate test checks the push itself (the hit, 0.3 m/s or more along the shot). Distance is checked
     per backend: cannon caps friction per contact point, so a box on the floor holds about four times its friction.
   - The real-sockets NetSync test builds its peers' scenes before joining and waits on conditions, not fixed sleeps.
   - The 16-peer test does its joins in `beforeAll`, and long host runs yield the event loop (vitest's worker starved).
   - The Play fullscreen test imports a dependency-free module, and the desktop parse tests (play window, unload guard)
     compile in-process rather than spawning `node --check`.
-  - The engine project's test timeout is 30 s, as the editor's is (the 5 s default failed the declaration walk and the
+  - The engine project's test timeout is 30 s, as Studio's is (the 5 s default failed the declaration walk and the
     Rapier worker test on a busy machine). The nav-mesh load budget takes the fastest of three loads.
   - The script workspace's type checks run the TypeScript compiler in-process, keeping the parsed engine declarations
     between checks, instead of a `tsc` process per check. The decorator test checks its seventeen wrong variants in one
@@ -365,13 +365,13 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - The examples' play-through and codec round-trip specs have a 5-minute budget: a big example's data is hundreds of MB.
   - Fix: every example but the Sandbox would have rewritten its `settings.json` on opening: the Published game page's
     two new fields (`graphicsBackend`, `excludedScenes`) were filled in on parse. They now stay absent until set
-    (absent: the editor's API, every scene).
+    (absent: Studio's API, every scene).
   - The examples' host and net suites run in projects of their own, one file at a time, after everything else.
 - **A template's first spawn no longer stalls the game: what a scene can spawn is built with it.** The Sandbox's first
   shot froze the game for 2.7 s on WebGPU and 15 s on WebGL 2 while its muzzle flash's particles and its bullet
   hole's decal compiled. Now the scene's "Compiling shaders" step draws a copy of every template it does not place,
   in front of the camera with its particles emitting, then takes it away; the first shot is a normal frame (27-40 ms
-  measured, cold shader cache, editor Play and Play in window).
+  measured, cold shader cache, Studio Play and Play in window).
   - The copies are inert: no scripts, no physics, no camera, sound or sky of their own, never saved, never an undo
     step, never in a GI or probe capture (core/scene/spawnWarmup.ts; editor publish/spawnables.ts).
   - Sweep frames also run the post effects a script can switch on (depth of field when aiming, chromatic aberration,
@@ -385,7 +385,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - GPU particles' pipelines (simulation, sort, every draw) build off the main thread on WebGPU too, as a material's
     do: a system waits with its steps queued, an emitter is left out of the frame, a lit one draws unlit meanwhile.
     An effect built in code, which nothing prepares, now appears a moment late (one 187 ms frame measured) instead of
-    freezing the window. They are recorded as recipes: the editor warms them next session, a publish ships them.
+    freezing the window. They are recorded as recipes: Studio warms them next session, a publish ships them.
     RHI: `createComputePipelineAsync`.
   - docsMedia harness: `/trace` (the GPU process included), `/eval?target=` for the Play window, `DOCS_MEDIA_CHROME_ARGS`.
 
@@ -449,8 +449,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - No engine change.
 - **A published game runs on the graphics API and the physics backend chosen for it, and a new Options ▸ Project ▸
   Published game page sets everything it is made from.**
-  - **Graphics API:** *Same as the editor* (the Graphics API this editor runs on, read when you publish), *WebGPU* or
-    *WebGL 2*, written into the game's config. Before, every published game started on WebGL 2 whatever the editor
+  - **Graphics API:** *Same as Studio* (the Graphics API this Studio runs on, read when you publish), *WebGPU* or
+    *WebGL 2*, written into the game's config. Before, every published game started on WebGL 2 whatever Studio
     ran on, unless its WebGL 2 fallback was off. A WebGL 2 game always carries its WebGL 2 shaders.
   - **Physics backend:** the project's (the same setting as Engine ▸ Runtime), as before; a published game now says
     in the console what it runs on, and why when a backend fell back, even with its log off.
@@ -515,7 +515,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - Fix: a screen material's pipeline was built for the formats of whichever pass ran before it, so its pass
     missed it and compiled another on the spot. It is now built for the shape of the post chain's buffers.
   - Fix: on WebGPU, a custom material first drawn before the GLSL-to-WGSL translator loaded stayed unbuildable,
-    drawing nothing until its source changed. It is now built once the translator is in. The editor also loads
+    drawing nothing until its source changed. It is now built once the translator is in. Studio also loads
     the translator before a scene with custom materials first draws.
 - **Animator states can play as stop motion.** A state's **Frames** (`AnimationState.fps`, in the state machine
   editor) holds its clip, or every clip of its blend space together, as that many poses a second of game time,
@@ -587,13 +587,13 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     emitter per look up to 32 points a frame, chosen round the camera within a budget; procedural spray, mist and
     foam sprites; a **Spray** amount on the Water node (Ripples and splashes). Shown while editing too.
   - *WebGL2.* The reference backdrop's uniform block shared its name with its texture's sampler, a link error
-    that stopped every program building on WebGL2: the editor never finished opening a project there.
+    that stopped every program building on WebGL2: Studio never finished opening a project there.
   - *WebGPU.* A texture dropped while the frame's encoder still named it (the weather's shelter map, sized after
     the shadow passes had bound its 1x1 stand-in) cost a whole frame at load: "Destroyed texture used in a
     submit". A replaced or dropped GPU texture is now freed once no encoder is recording, and the shelter map is
     sized before the frame's passes.
 
-- **The desktop editor updates itself.**
+- **Desktop Studio updates itself.**
   - *From GitHub Releases.* A little after it starts, and every four hours, the desktop app reads the latest
     release's `latest.yml` (electron-updater, `applications/app-kit/desktop/desktopUpdater.js`) and downloads a newer
     version in the background. The **Update** button at the right end of the menu bar shows the download, then
@@ -606,9 +606,9 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     the release latest only once they are attached. Installer names have no spaces (`Cleo-Studio-Setup-1.2.5.exe`).
     Versions up to v1.1.2.4 have no updater: the first release with one is installed by hand.
   - *What changed, in About.* Help ▸ About shows the running version's CHANGELOG section (a development build:
-    what is unreleased and the release under it), in the editor and in Creator. The same section is the update's
+    what is unreleased and the release under it), in Studio and in Creator. The same section is the update's
     release notes.
-  - *electron-builder is a dependency of the shell*, kept unpacked beside `app.asar`, so the packaged editor can
+  - *electron-builder is a dependency of the shell*, kept unpacked beside `app.asar`, so packaged Studio can
     build a game's installer; it also no longer reads Electron's version from a package that is not shipped.
 - **A game's identity, icon and cover.**
   - *Version and app id.* Options ▸ Project ▸ Published game gains **Version** (semver, into the game's package,
@@ -619,7 +619,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     desktop window's icon, and the executable's, installer's and uninstaller's. The page's `<title>` is the game's.
   - *Cover, captured clean.* **Cover** is the project's card in the project browser. Pick an image, or press the
     camera to capture the view being edited (the focused pane of a split viewport) at 1920×1080 and full detail,
-    with nothing of the editor in it: no grid, gizmos, collider wireframes, icons or selection outline. It is the
+    with nothing of Studio in it: no grid, gizmos, collider wireframes, icons or selection outline. It is the
     movie path (`captureStill` in `src/sequencer/movie/renderStill.ts`), averaged over 16 jittered samples. A capture
     is an image in Assets ▸ Publishing; capturing again replaces it.
   - *Ready for updates.* `game.bin`'s manifest carries `game: { name, version, appId }`, and a desktop installer is
@@ -627,7 +627,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     patches on the desktop, a version check on the web, itch.io and Steam) is `docs/design/game-updates.md`.
 - **The examples are project folders.**
   - *Edit an example as a project.* Each shipped example is a Cleo project folder in `examples/<slug>/` (Valley, Dungeon,
-    Firing Line, Duskwell, Island, Sandbox), edited in the desktop editor and nowhere else: open it with Open Folder
+    Firing Line, Duskwell, Island, Sandbox), edited in desktop Studio and nowhere else: open it with Open Folder
     and what you save is the repository's diff. Opening one and changing nothing writes nothing, so a checkout stays clean (`npm run test:example-folders`
     checks that in the real desktop app). Its scripts are `.ts` files beside the assets that use them; the shared
     `examples/scripts/` folder is gone.
@@ -638,17 +638,17 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     the data an edit stored and drops what nothing references any more, with no network (`npm run examples:lock`),
     telling an edit made here from a lock pulled from elsewhere; a new pack stays local until it is published, and
     CI refuses it until then. The gallery bundles are built from the folders (`npm run examples:bundle`,
-    and on every `editor:dev`, `desktop:dev` and `editor:build`) and are no longer committed.
+    and on every `studio:dev`, `desktop:dev` and `studio:build`) and are no longer committed.
   - *Each example's tests are its own.* `npm test` inside an example folder runs its suites, including the engine,
     editor and host tests that use it as their fixture; the root `npm test` runs them all. Every example is checked
-    to read and write back through the editor's folder codec unchanged, to hold nothing the editor would rewrite on
+    to read and write back through Studio's folder codec unchanged, to hold nothing Studio would rewrite on
     opening it, and its scripts' fields to match their sources.
   - *`cleo/testing` plays a whole project.* `openProject()` loads a project's main scene headless, the way a
     published game loads it (models and their animators, templates, scripts, physics, AI), and steps it;
     `readProject()` gives the project as data. Its `fakeInput` presses reach `@onAction` methods too.
   - *No more generators.* The tools that built or patched the examples (the Sandbox, Duskwell and Island builds,
     the Firing Line ingest, the Valley and Dungeon tools, the souls-demo builder, the headless GI baker) are gone, so
-    nothing overwrites an edit made in the editor. A new example is a project made in the desktop editor at
+    nothing overwrites an edit made in Studio. A new example is a project made in desktop Studio at
     `examples/<slug>`, then `npm run examples:add <slug>`.
 - **Forks in the animator graph.**
   - *A junction, not a state.* A fork takes ways in and hands them on to its ways out. A transition into a fork fires
@@ -658,7 +658,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     the triggers on the path taken are consumed. A way out back into the playing state is passed over. Forks chain.
   - *In groups.* A group whose entry is a fork is entered by one line from each place, and the fork inside picks the
     state. `triggerInfo` follows triggers through forks.
-  - *In the editor.* A fork is a diamond pill on the graph; its ways out are labelled with their rank. Its inspector
+  - *In Studio.* A fork is a diamond pill on the graph; its ways out are labelled with their rank. Its inspector
     lists the ways in and the ways out, which can be reordered. **Dissolve** takes a fork away and keeps what it did.
   - *The Sandbox, untangled.* Take Off (Air), Pick Turn (Turning), Pick Stop and Settle (Stopping) and Pick Run Turn
     (Running Turn): 86 transitions down to 68, and 22 ways into the air down to 11. Player contract 50.
@@ -765,7 +765,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     it, so editing the base moves every variant (an aim pose and its directions). A blend space sample can hold a
     pose instead of a clip (each pose stored once in the blend space however many points it is at), and on an
     additive layer a variant adds what it changes from its base: an aim offset that follows every edit to the aim.
-  - *Edit poses in the editor.* The Skeleton and Animator parts' **Poses**: pick a pose, click a joint and turn it
+  - *Edit poses in Studio.* The Skeleton and Animator parts' **Poses**: pick a pose, click a joint and turn it
     with the rotate gizmo or the numbers, on the character with its weapon in its hand, and every animator and
     blend space holding it follows the drag; in the Animator, with every layer on (`Animator.updateStateMachine`
     swaps the edit in without restarting the machine). New pose (captured from the character), Add variant, Make
@@ -872,7 +872,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - *Published games* keep their saves out of the game's folder: one `.cleosave` file per slot in
     `<app data>/<save folder>/saves` on the desktop, the browser's storage on the web. Options ▸ Project ▸ General
     ▸ Saves names the folder and the game's save version, which `SaveGame.onMigrate` upgrades older saves from.
-  - *In the editor*, a Save card in Properties sets **Saved** and lists a script's saved fields; the Scripts
+  - *In Studio*, a Save card in Properties sets **Saved** and lists a script's saved fields; the Scripts
     panel marks `@save` fields; the new **Saves** panel lists the project's Play saves as the game writes them,
     shows each one's document, and plays from, exports, imports or deletes them.
   - *Examples*: Duskwell's lamps and the Dungeon's bonfires save the game, and both open on a title screen with
@@ -885,7 +885,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   shading models, landscape, water, particles, fire and smoke, weather, the 2D world and 2D physics, cloth,
   input, AI navigation, game UI, cinematics, and the WebGL 2 fallback. Each row shows what leaving it out saves
   and whether the project uses it; Detect from Project sets them from the scenes, templates and scripts.
-  - *In the editor*, a feature left out leaves the Add menu, the New asset menu and the mode selector; a node of
+  - *In Studio*, a feature left out leaves the Add menu, the New asset menu and the mode selector; a node of
     one already in a scene is struck through in the scene tree, with a note in its inspector, and the AI agent
     cannot add one.
   - *Publishing* strips its nodes and render settings and leaves its shaders out: a small game on the 2D preset
@@ -898,7 +898,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     and goal brains, and the yuka library under them), the 2D world (tilemaps, 2D cameras, rooms, parallax) and
     2D physics are each a part of the published player of their own (840 KB between them), loaded at boot
     only by a game built with it. The engine every game ships went from 2.55 MB to 1.77 MB.
-    A published game draws its touch controls itself, positioned on the screen: before, they used the editor's
+    A published game draws its touch controls itself, positioned on the screen: before, they used Studio's
     styles, which a published game does not have. Each feature's size in Project ▸ Features counts its
     code now, not only its shaders. A
     script that names a left-out feature's class (`DecalNode` in a game without Decals) gets an error naming the
@@ -908,7 +908,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     name a feature's module adds that a script uses.
 - **Addons.** Project ▸ Addons turns editor addons on or off per project; the choice travels with the project's
   bundle. An addon that is off is not even loaded. Two come built in:
-  - *MCP server*: the agent link and its **Agent** chip. While it is on, the editor starts the agent host and
+  - *MCP server*: the agent link and its **Agent** chip. While it is on, Studio starts the agent host and
     links to it as the project opens, Claude panel or not, so Claude Code in a terminal or an IDE reaches the
     project without the panel open. The chip shows whenever the addon is on and can always be clicked: it
     says what the link is doing (starting, linked, off, or why the host could not start) and offers Connect
@@ -923,9 +923,9 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   one's general version plus the variants the game draws with (Options ▸ Project ▸ Only used shaders). A small
   physics game is now 9.2 MB in all, where the player alone was 25.7 MB. New
   option *WebGL 2 fallback*: off, the game ships no WebGL 2 shaders and tells a player without WebGPU so.
-- **Published games are 5.8 MB smaller.** The editor's tools no longer ship in a game: the model importers
+- **Published games are 5.8 MB smaller.** Studio's tools no longer ship in a game: the model importers
   (assimp's WASM alone was 5.5 MB), the script compiler and the movie renderer. A published game runs on the
-  engine's runtime (`cleoCore`); the editor installs the importers and the compiler into it. A cannon game's
+  engine's runtime (`cleoCore`); Studio installs the importers and the compiler into it. A cannon game's
   player is 19.8 MB, was 25.7.
 - **Smaller published games on Rapier and Jolt.** The published player is ES modules split into chunks, one
   build for every game where it used to be one file per physics backend. A game ships only the chunks it
@@ -933,7 +933,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   used to carry it twice (about 4.5 MB less for Rapier, 4 MB for Jolt), and a cannon game carries neither. A
   published web build opened straight from its folder now says to serve it over HTTP.
 - **Debugging scripts.** A game playing in a window can be stopped at a line of a script and stepped through,
-  while the editor stays live. See *Debugging scripts* in the editor docs.
+  while Studio stays live. See *Debugging scripts* in Studio docs.
   - *Breakpoints.* Click in the script editor's margin to set one. Right-click it for a conditional breakpoint
     or a logpoint (`hit {other.name}`), which logs to the Console and never stops. Breakpoints follow their
     line as you edit, and wait for a Restart in a script changed since the game started.
@@ -942,11 +942,11 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     show when you hover a name in the stopped script.
   - *Stop on exceptions* (on by default) stops where a script throws, with **Don't stop here again** for an
     error that repeats every frame. Stepping and Pause skip engine code.
-  - *Debug in VS Code.* Choose VS Code in *Options ▸ Editor ▸ Scripts ▸ Debugging*: the desktop app opens a
+  - *Debug in VS Code.* Choose VS Code in *Options ▸ Studio ▸ Scripts ▸ Debugging*: the desktop app opens a
     local debug port that reaches only game windows, the script workspace gets an "Attach to the Cleo game"
     launch configuration, and VS Code's breakpoints, stepping and variables work on the running game. Cleo's
     top bar shows a game stopped in VS Code, and Restart and Stop still reach it. One debugger at a time.
-  - Desktop app only: the editor drives the game window's debugger through the app. In a browser, the
+  - Desktop app only: Studio drives the game window's debugger through the app. In a browser, the
     Debugger panel walks you through the browser's own: Play in window, F12 in the game window, Sources ▸
     cleo-script://. The game window's loading screen and a script tab with breakpoints say so too.
 - **Script errors point at their line.** Scripts run under their own names (`cleo-script:///Player/Hero.ts`)
@@ -954,7 +954,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   `Hero.ts:42`. A script error in the Console links to its line (in VS Code too, if you open scripts there),
   and the script editor marks the lines that failed in the last run. The AI agent's log reader shows the
   line as well.
-- **The agent link catches up with the editor, and tests what it builds** (cleo-mcp 0.6).
+- **The agent link catches up with Studio, and tests what it builds** (cleo-mcp 0.6).
   - *All or nothing.* A `scene_edit` call whose op fails changes nothing, and every op's fields are checked
     before any runs: a retired or misspelt field (`body`, `postion`) is refused by name, with what replaced it.
   - *Undo covers the libraries.* The scripts, materials and templates an agent makes or changes undo with
@@ -978,7 +978,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     **Allow code execution** is the switch).
 
 - **A cleaner Claude panel.** Claude Code's terminal draws on the GPU, so its frames and logo are solid
-  rather than striped, in the editor's colours with an IDE terminal's palette and a little room at the
+  rather than striped, in Studio's colours with an IDE terminal's palette and a little room at the
   edges. The header names what the session is about and has **New session** and **Stop** as one strip;
   hovering the title tells the version and where it started. Ctrl+wheel zooms the terminal's text, and the
   waiting and not-installed screens are proper cards.
@@ -1009,7 +1009,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     tree), drag to re-parent or re-order, script and new-node drops, and dragging a card out to the
     Assets panel or a node field.
 
-- **Docs inside the apps.** The editor and Cleo Creator read their own documentation now.
+- **Docs inside the apps.** Studio and Cleo Creator read their own documentation now.
   - *Help ▸ Documentation* (**F1**) opens the docs in a floating window that leaves the app usable: a
     contents sidebar in the README's order, search over titles, sections and every documented term,
     back / forward, links between pages, styled tables, callouts and highlighted code. Images show as
@@ -1022,26 +1022,26 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   - *Docs checks.* A test renders every page and pins that every tooltip entry can be jumped to and that
     every link between pages lands on a real heading (it found one that did not).
 
-- **Menu bar.** The editor and Cleo Creator share one menu bar: the Cleo logo, then **File**, **Edit**,
+- **Menu bar.** Studio and Cleo Creator share one menu bar: the Cleo logo, then **File**, **Edit**,
   **View**, **Project** and **Help**, each with its commands' icons and shortcuts.
   - *Editor.* File holds Save, Save All and New Scene. Edit holds Undo, Redo and Delete. View holds the new
     **Frame Selected** (**F**: the selected node to the middle of the view being edited, the camera keeping
     its direction) and Reset Layout. Project holds Import, Export and Publish ▸. Help holds Keyboard
     Shortcuts and About. Those buttons left the bar; a status note says what Save and Publish did.
-  - *The logo* opens the projects in the editor and goes home in the Creator; pointing at it runs the
+  - *The logo* opens the projects in Studio and goes home in the Creator; pointing at it runs the
     splash screen's pixel scan.
   - *Creator.* File holds the asset's Save as / Rename / Close and the app's export. View holds Frame,
-    Reset Layout and the WebGL 2 / WebGPU switch. Project opens the editor.
+    Reset Layout and the WebGL 2 / WebGPU switch. Project opens Studio.
   - *Agent link.* The Agent chip sits in the menu bar while the MCP server addon is on (see Addons).
   - *Gizmo axes.* World and local show as a globe and a box rather than W and L.
   - *Desktop title bar.* In the desktop app on Windows and Linux the menu bar is the window's title bar, in
-    the editor and in Cleo Creator: the OS frame is gone, and **Minimize**, **Maximize** / **Restore** and
+    Studio and in Cleo Creator: the OS frame is gone, and **Minimize**, **Maximize** / **Restore** and
     **Close** sit at the bar's right end. Dragging the bar anywhere but its buttons moves the window,
     double-clicking it maximizes, and letting go at the top of the screen maximizes too. Close still asks
     about unsaved work. macOS keeps its own frame.
 
 - **Split viewport.** The viewport divides into two side-by-side, two stacked or four panes, each looking
-  through its own camera: the editor camera, a free perspective camera, or an orthographic Top, Bottom,
+  through its own camera: the Studio camera, a free perspective camera, or an orthographic Top, Bottom,
   Front, Back, Left or Right view.
   - *One editing pane.* The pane you click is the one you edit; selection, gizmos, drag-drop and navigation
     work through it, rendered exactly as a single viewport is.
@@ -1061,14 +1061,14 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 
 - **Play in window.** The ▾ beside Play picks where the game runs: **Play in editor**, in the viewport as
   before, or **Play in window**, in a window and a renderer process of its own. A script stuck in a loop or
-  stopped at a breakpoint stays in there; the editor keeps working.
+  stopped at a breakpoint stays in there; Studio keeps working.
   - *Built as Publish builds it.* Every scene, the open one first, with the textures, sounds, clips and
     templates they use, packed off the main thread. Scripts stay source and are compiled in the window, as
     Play in editor does, and the open Sequencer tabs' unsaved timelines go in too.
-  - *The editor stays editable.* Nothing locks, and the game's log lines arrive in the Console under `Game/…`
-    scopes. **Restart** rebuilds from what the editor holds now while the old game keeps running, then
-    reloads the window. Stop, closing the window, or closing or reloading the editor ends it.
-  - *Desktop and web.* The desktop app creates the window itself, with no access to the editor's files. In a
+  - *Studio stays editable.* Nothing locks, and the game's log lines arrive in the Console under `Game/…`
+    scopes. **Restart** rebuilds from what Studio holds now while the old game keeps running, then
+    reloads the window. Stop, closing the window, or closing or reloading Studio ends it.
+  - *Desktop and web.* The desktop app creates the window itself, with no access to Studio's files. In a
     browser it is a pop-up; a blocked one is reported.
 
 - **The flat 2D frame.** A 2D scene now draws through a frame of its own: the background, one sorted and
@@ -1076,8 +1076,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   of 1 so a pixel shows as it was drawn. None of the 3D frame runs under it any more (shadows, the lighting
   pass, sky, fog, ambient occlusion, reflections, TAA, motion blur, the exposure meter): on a small test
   scene the GPU frame went from 1.9 ms to 0.85 ms and nine full-screen passes went away.
-  - *The engine knows.* A scene's dimension is now part of the scene (`Scene.dimension`), written by the
-    editor and stamped on every 2D scene a build ships, so the published player draws it the same way.
+  - *The engine knows.* A scene's dimension is now part of the scene (`Scene.dimension`), written by
+    Studio and stamped on every 2D scene a build ships, so the published player draws it the same way.
   - *The 2D look.* Switching a scene to 2D gives it no tone curve and bloom only from what an overdrive
     drives past white. Switching back restores the 3D look unless you retuned it.
   - *2.5D.* **Renderer › 2D Scenes › Pipeline › Full 3D** draws the whole 3D frame under a 2D scene again,
@@ -1088,7 +1088,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   colliders, GI probes and Wind field, and those draw nothing there even if they were left on in a 3D scene.
   A 2D scene on the Full 3D pipeline keeps every row. In 2D, **Collision wireframes** now switches the boxes
   of Character Body 2Ds and Collider 2Ds and **Trigger volumes** those of Area 2Ds, which were under
-  **Editor icons**.
+  **Studio icons**.
 - **AI in 2D games.** An AI Controller now drives a Character Body 2D as it drives a 3D Character.
   - *Perception* looks across the picture plane: the cone opens the way the body faces, reaching up and down
     as far as its field of view does, solid tiles and colliders block the line of sight and one-way
@@ -1174,7 +1174,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   a platformer a character jumping past another no longer slips behind it. **By Y**, the default, keeps the
   top-down order.
 - **Batched sprites.** Sprites that share a tileset, a blend and their sides now go out as one instanced
-  draw call instead of one each, in 2D and in 3D, lit or not, and the editor's icons with them.
+  draw call instead of one each, in 2D and in 3D, lit or not, and Studio's icons with them.
   - *The same picture.* The draw order is kept: a sprite joins an earlier batch only where drawing it there
     cannot change a pixel (two additive sprites, or two that do not overlap on screen). Measured against
     the per-sprite path on WebGPU and WebGL2: no difference above frame-to-frame noise.
@@ -1267,7 +1267,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     forward materials, lit particles and lit sprites at their centre. On WebGL2 and WebGPU alike, at
     every quality preset (half resolution on Medium and Low).
   - *Saved with the project.* **Save bake** stores the capture, deflated, beside the scene; it loads in
-    the editor and in a published game without capturing again, and is captured afresh only when the
+    Studio and in a published game without capturing again, and is captured afresh only when the
     geometry round the volume has moved. Moving things (a script's windmill sails, physics props) are
     left out of it. Trees and bushes painted on a landscape are in it, so a canopy shades what is under it.
   - *Reflections that match.* Inside a volume, a light probe's reflection is scaled to the light the
@@ -1291,7 +1291,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     A bake whose scene takes longer than ten seconds to settle (WebGL2 compiling its programs on first
     use) still loads within the minute after, the capture started in its place dropped.
 
-- **Lighting that holds together from noon to midnight.** Torches now light the night in the editor
+- **Lighting that holds together from noon to midnight.** Torches now light the night in Studio
   as they do in the game, and glare no longer floods the screen.
   - *Moonlight in lux.* The Sky Atmosphere's **Moonlight (lux)** replaces the 0-1 share of the sun,
     which put up to 1,000 lux of moon on an edited night. Old scenes keep their share until it is set.
@@ -1429,7 +1429,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   PBR preview materials, and draws the sea and auto-detected lakes with a large-water material; neither
   is exported. The export writes industry-standard files: 16-bit PNG and RAW heights (optional 32-bit
   EXR), RGBA splatmaps and per-surface weight maps whose weights sum to 255, data masks and a manifest.
-  The editor's **Import world** maps each surface onto a slot of a landscape's material (Add missing
+  Studio's **Import world** maps each surface onto a slot of a landscape's material (Add missing
   slots creates them) and Re-apply follows the world's changes. The engine reads the files through
   `decodePngChannels`, `readWorldManifest`, `weightPlanesFromImages` and `weightPlanesToAlphaPlanes`.
 - **Liquids in the FX Creator.** FX has a **Medium**: Gas (the voxel smoke and fire solver) or
@@ -1454,7 +1454,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **Liquid metals.** The FX Creator's Liquid look has **Metallic**: mercury or molten metal is opaque and
   all reflection, its colour tinting the highlight and the mirrored sky, in the bake, the live preview
   (`FluidVolumeNode.liquidMetallic`) and the floor decal. **Surface maps** bakes a liquid sprite's unlit
-  base colour, normal and ORM atlases; synced to the editor, its emitter draws them lit. Presets: Mercury
+  base colour, normal and ORM atlases; synced to Studio, its emitter draws them lit. Presets: Mercury
   splash; Mercury and Molten gold looks; Mercury liquid.
 - **FX Creator viewport.**
   - **Playback bar:** play/pause (Space), start over, speed, and the play-through's progress. It replaces the toolbar's playback controls.
@@ -1502,7 +1502,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     re-enter the state it is in (a second hit replays the flinch).
   - `triggerInfo(trigger)` answers what a trigger plays — its layer, state, clip, rate and real length —
     and `activeTrigger(layer)` which trigger's state a layer is playing.
-  - Trigger names are checked: the editor writes the project's triggers to `.cleo/types/project.d.ts`,
+  - Trigger names are checked: Studio writes the project's triggers to `.cleo/types/project.d.ts`,
     so `setTrigger` and `TriggerName` fields reject a misspelt name in the script and VS Code editors,
     and the inspector only lets a `TriggerName` field pick an existing trigger.
   - States gained **Start at** (`startTime`: one segment of a longer clip), **× param**
@@ -1562,7 +1562,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   the interpolated normal (Oliveira & Policarpo's curved relief mapping, with no vertex attribute or
   import step), and a ray that leaves the relief layer is discarded, so a sphere's outline is bitten
   into by the relief. The march also writes the hit's depth, so other geometry intersects the bumps
-  rather than the polygon. Only the parallax shader variants write depth — the editor now binds them
+  rather than the polygon. Only the parallax shader variants write depth — Studio now binds them
   too — so materials without a height map keep early-Z. **Clip at UV border** stays for flat faces.
 - **Compute-shader tessellation is removed.** It did not hold up well enough to keep: `MeshDisplacer`,
   `Material.displaceLevel`, the Subdivision/Cost rows in the material editor and the `MAX_TESS_LEVEL`
@@ -1621,7 +1621,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   node can now sit under any parent: a static body follows its node when a group is moved or turned, and
   a dynamic body is moved by physics with its node's local pose solved under the parent. New
   `setWorldPosition` / `setWorldQuaternion`; character facing and root motion now work in world space.
-  The editor no longer limits bodies to root-level nodes, or blocks moving a bodied node in the tree.
+  Studio no longer limits bodies to root-level nodes, or blocks moving a bodied node in the tree.
 - **The tileset editor, reworked.** Every value scrubs (drag a field's label) or slides, with reset
   buttons, a square-tile lock, tile-size presets and **Guess**. The atlas dims whatever the slicing leaves
   over, and the Atlas card says how many pixels that is. The atlas and the lighting maps use the material
@@ -1643,8 +1643,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     speed, a pad too.
   - *Dungeon* is the souls game on its own, its way back up to the valley removed; it opens at the
     bonfire.
-  - `tools/valley/split.ts` does the split and prunes each project to the assets it reaches, through the
-    editor's own reference edges and the names scripts use. `build.mjs` runs it after a build;
+  - `tools/valley/split.ts` does the split and prunes each project to the assets it reaches, through
+    Studio's own reference edges and the names scripts use. `build.mjs` runs it after a build;
     `bakeGI.cjs` bakes an example's own scenes by default.
 - **Cinematic sequences.** A new **Sequence** node plays a cinematic: a timeline of tracks that fly a
   camera along a path, cut between cameras, animate properties and call script methods at given moments.
@@ -1696,8 +1696,8 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
     start and speed, a sound's offset and volume keys, a spawn's template, placement and slot, a slot's
     binding. A razor keeps a clip or a sound where it was on the timeline. Every edit is one undo step, and
     a drag records once.
-  - *Previewing in the editor.* Scrubbing shows the sequence in the open scene, with the viewport kept on
-    the editor camera and the inspector reading the playhead; **Pilot** looks through the shot's camera.
+  - *Previewing in Studio.* Scrubbing shows the sequence in the open scene, with the viewport kept on
+    the Studio camera and the inspector reading the playhead; **Pilot** looks through the shot's camera.
     Saving, Play, Simulate and a tab or 2D/3D switch put the scene back first, so a preview is never saved.
     **Export** / **Import** read and write `.sequence.json`.
   - *Render Movie.* **Render…** on the Sequencer's toolbar films the sequence to an MP4 (H.264, HEVC, AV1 or
@@ -1776,10 +1776,10 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   Sandbox's viewmodels, placed as `Pistol Viewmodel`, `AK-47 Viewmodel` and `SAPS-12 Viewmodel`, became `Pistol`,
   `AK-47` and `SAPS-12`; the player script, finding none, hid none, and all three showed in first person and in
   third. The copy now keeps its own name and its place.
-- **A model's place in the library stays out of its file.** In a folder project every `.model` file the editor
+- **A model's place in the library stays out of its file.** In a folder project every `.model` file Studio
   wrote carried the model's position in the library (`order`), so adding or reordering a model rewrote the others,
-  and a reorder made every scene that places them rebuild those models on open. The position now stays in the
-  editor's cache. Scenes saved before this keep their models as placed until they are saved again (the stored
+  and a reorder made every scene that places them rebuild those models on open. The position now stays in
+  Studio's cache. Scenes saved before this keep their models as placed until they are saved again (the stored
   asset hashes moved to version 7).
 - **Fullscreen Play keeps the game UI.** Play's fullscreen took only the canvas, so a HUD (and the touch controls)
   disappeared in it; it now takes the whole viewport panel, the canvas and what is drawn over it together.
@@ -1802,7 +1802,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
 - **Leaving a scene frees it.** A game that moved on with `Game.loadScene` kept the scene it left in memory, every mesh
   of it: the first scene for the rest of the session, and the one before the current one too. The game UI layer
   held them, through a frame loop and React's record of its last render. Back in a small scene after one with
-  160 MB of meshes, a published game now holds 114 MB instead of 598 MB. Play in the editor had the same leak.
+  160 MB of meshes, a published game now holds 114 MB instead of 598 MB. Play in Studio had the same leak.
   The scene left behind is now also taken apart, so anything still holding one of its nodes (a script
   callback never removed, say) keeps that node, not the scene. That also frees a left scene's light-probe atlases.
   A script that awaits `Game.loadScene` resumes on a node of the scene it left, where `this.scene` is null, and a
@@ -1820,14 +1820,14 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   Simulate and Restart now wait until the project, the scene or the import has opened, and their tooltips
   say what they are waiting for.
 - **The Valley's Hamlet GI no longer captures again on every Play.** A GI bake's geometry signature asked a
-  Collider's live body whether it moves, and the editor's scene has none, so the pond's floating crates were
+  Collider's live body whether it moves, and Studio's scene has none, so the pond's floating crates were
   in a bake made in Edit and out of the scene in Play. A dynamic Collider (mass above 0) and everything under it
   now count as moving in both, and the Hamlet GI is re-baked.
 - **Published games keep their retarget corrections.** The packer dropped the rig retarget corrections the
   player reads, so every published character played its corrected clips uncorrected.
 - **Examples open in the desktop app.** Its file server failed on a file that is not there instead of
   answering "not found", so an example that has no project settings file did not open.
-- **Opening a scene no longer tilts its 2D view.** The editor remembered the previous scene's view poses
+- **Opening a scene no longer tilts its 2D view.** Studio remembered the previous scene's view poses
   for the fresh camera an opened scene brings, so switching from one 2D scene to another could come up with
   the 3D camera's angle in the 2D view.
 - **Particles over a tilemap draw once.** Under a perspective camera a scene with a visible tilemap drew its
@@ -1877,7 +1877,7 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   over the panel instead of inside the section, which could cut it off, close it on Esc, and upload an
   image file dropped on the slot. The engine's `Null` placeholder is no longer offered.
 - **Fixed: a scene was marked unsaved on its own.** Anything a node's per-frame update or the physics
-  write-back changed (a decorative script turning a windmill's sails) reached the editor as an edit.
+  write-back changed (a decorative script turning a windmill's sails) reached Studio as an edit.
   Those writes are now counted as the scene ticking (`authoring.derived`), not as authoring, and setting
   `visible` to the value it already has no longer reports a change.
 - **Fixed: bones with exporter numbers did not match.** Sketchfab numbers every node in its glTF

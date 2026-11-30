@@ -5,7 +5,7 @@
 // overlapping action, so the body leads and the extremities follow -- add a seeded drift for life, then pull
 // the hands and feet to their IK goals (timed by the limb root's part) with the engine's analytic two-bone
 // solver. With no parts, or parts that override nothing, every bone follows the keys' own blends. The result is an ordinary glTF-style clip (one rotation
-// channel per moving bone, a translation channel for the hips) that the editor and the player already
+// channel per moving bone, a translation channel for the hips) that Studio and the player already
 // play, retarget and edit.
 //
 // A rotation delta is applied about the bone's OWN axes: local = rest · delta. Pure maths; no engine state.
@@ -28,7 +28,7 @@ export interface BakedClip {
   samplers: { input: number[]; output: number[]; interpolation: 'LINEAR' }[];
   channels: { samplerIndex: number; targetNodeIndex: number; targetPath: 'rotation' | 'translation' }[];
   /**
-   * Clip events. The Motion Creator never authors any (they are set on the clip in the editor); a tool
+   * Clip events. The Motion Creator never authors any (they are set on the clip in Studio); a tool
    * that bakes motions for a game may add its own.
    */
   events?: { time: number; name: string }[];
@@ -469,7 +469,7 @@ export function bakePose(rig: MotionRig, pose: MotionPose): BakedClip {
   }, 'pose');
 }
 
-// --- Poses from clips, and poses for the editor -------------------------------------------------------
+// --- Poses from clips, and poses for Studio -------------------------------------------------------
 
 /**
  * The pose a clip holds at `t` seconds, as an editable pose: each animated joint's rotation as a turn from
@@ -502,7 +502,7 @@ export function poseFromClip(rig: MotionRig, clip: Pick<Animation, 'samplers' | 
 
 /**
  * The pose with its IK goals solved into its bones' rotations: what it looks like, as plain rotations (for
- * a convention with no IK, the editor's Pose asset). A pose without goals comes back as it is.
+ * a convention with no IK, Studio's Pose asset). A pose without goals comes back as it is.
  */
 export function fkPose(rig: MotionRig, pose: MotionPose): MotionPose {
   if (!pose.ik || !Object.keys(pose.ik).length) return pose;
@@ -522,11 +522,11 @@ export function fkPose(rig: MotionRig, pose: MotionPose): MotionPose {
   return { ...rest, bones };
 }
 
-/** A pose bone in the editor's Pose asset convention (`StoredPoseBone`). */
+/** A pose bone in Studio's Pose asset convention (`StoredPoseBone`). */
 export interface EditorPoseBone { name: string; rotation?: number[]; translation?: number[] }
 
 /**
- * A pose in the editor's convention: the editor applies a rotation as `delta × rest` (a turn in the
+ * A pose in Studio's convention: Studio applies a rotation as `delta × rest` (a turn in the
  * parent's space) and adds a translation to the rest one, where these poses turn about the bone's own
  * axes (`rest · delta`). So the turn is re-expressed: `delta = (rest · own) · rest⁻¹`.
  */

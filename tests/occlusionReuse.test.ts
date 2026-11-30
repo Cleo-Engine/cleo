@@ -3,7 +3,7 @@ import { mat4 } from 'gl-matrix';
 import { OcclusionBuffer } from '../src/graphics/occlusion/occlusionBuffer';
 import { OcclusionReuseKey } from '../src/graphics/occlusion/occlusionReuse';
 
-// The CPU occlusion buffer is kept across frames whose inputs did not change (the editor's parked camera)
+// The CPU occlusion buffer is kept across frames whose inputs did not change (Studio's parked camera)
 // instead of being rasterized again. Two things have to hold: the key notices any changed input, and a
 // kept buffer answers exactly as it did, with the per-frame query counters starting again from zero.
 

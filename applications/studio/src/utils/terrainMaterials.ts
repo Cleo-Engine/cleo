@@ -202,7 +202,7 @@ export function assignLandscapeMaterial(
 
 /**
  * Re-apply an EDITED landscape material to every stack layer that links it, keeping each layer's own
- * name, visibility, opacity and mask. The stack counterpart of the per-index sync the editor runs on save.
+ * name, visibility, opacity and mask. The stack counterpart of the per-index sync Studio runs on save.
  */
 export function syncLandscapeMaterialLayers(terrain: Terrain, asset: TerrainMaterialAsset): number {
   const stack = layerStackOf(terrain)
@@ -217,7 +217,7 @@ export function syncLandscapeMaterialLayers(terrain: Terrain, asset: TerrainMate
 /**
  * Push a saved Material asset into every landscape-material SLOT that links it, on one live terrain.
  *
- * A slot holds a COPY of the material (the engine must not depend on the editor's library), with
+ * A slot holds a COPY of the material (the engine must not depend on Studio's library), with
  * `surfaceMaterialId` recording where it came from — so nothing about a slot updates on its own when the
  * source material is edited. This is the path that makes editing "Rock" change every landscape material
  * using rock as its slope slot. Returns how many slots were refreshed.

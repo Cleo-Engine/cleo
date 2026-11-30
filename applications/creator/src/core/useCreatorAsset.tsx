@@ -1,8 +1,8 @@
 // Saved Creator assets: a mode's document with a name, kept in the shared Creator library
-// (app-kit creatorLibrary) that the editor mirrors into every project's /Creator folder.
+// (app-kit creatorLibrary) that Studio mirrors into every project's /Creator folder.
 //
 // A mode works on "Scratch" (its working document, kept in localStorage as before) until **Save as asset**
-// names it. From then on every change re-publishes the asset's files, debounced, and the editor follows
+// names it. From then on every change re-publishes the asset's files, debounced, and Studio follows
 // within a second. Opening an asset (from the Assets explorer: the one place assets are listed, opened,
 // renamed, moved and deleted) loads its document as the working one; the toolbar's asset chip shows the
 // name, renames it, and goes back to Scratch, which stops publishing and keeps that document to go on from.
@@ -26,7 +26,7 @@ export const SCRATCH_NAME = 'untitled';
 export interface PublishInput<D> {
   /** The document the files were built from: a build that finishes after the document moved on is dropped. */
   from: D;
-  /** Every file the editor imports, sidecar JSON included. */
+  /** Every file Studio imports, sidecar JSON included. */
   files: ExportFile[];
   /** Files only the Creator reads back (a user's texture overrides). */
   privateFiles?: ExportFile[];
@@ -199,7 +199,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
 
   const askName = (title: string, defaultValue: string) => promptDialog({
     title, defaultValue, confirmLabel: 'Save',
-    message: 'Saved assets appear in the Cleo Editor under /Creator in every project, and follow every change you make here.',
+    message: 'Saved assets appear in the Cleo Studio under /Creator in every project, and follow every change you make here.',
     validate: v => v.trim() ? null : 'Give the asset a name.',
   });
 
@@ -210,7 +210,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     const id = await createCreatorAsset(kind, name.trim(), docRef.current);
     await refresh();
     choose(id);
-    toast.success(`${name.trim()} is saved and syncs to the editor.`);
+    toast.success(`${name.trim()} is saved and syncs to Studio.`);
   };
 
   const open = async (id: string | null) => {
@@ -229,7 +229,7 @@ export function useCreatorAsset<D>(kind: CreatorAssetKind, doc: D, setDoc: (d: D
     if (!active) return;
     const name = await promptDialog({
       title: 'Rename asset', defaultValue: active.name, confirmLabel: 'Rename',
-      message: 'The files it writes, and its copy in the editor, take the new name.',
+      message: 'The files it writes, and its copy in Studio, take the new name.',
       validate: v => v.trim() ? null : 'Give the asset a name.',
     });
     if (name && name.trim() !== active.name) { await renameCreatorAsset(active.id, name.trim()); await refresh(); }

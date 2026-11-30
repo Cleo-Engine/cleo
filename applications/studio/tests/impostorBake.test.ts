@@ -174,7 +174,7 @@ describe('addPreviewLights', () => {
   it('adds the key and fill without recursing', () => {
     // It recursed. Extracting the pair from `createModelPreviewScene` replaced the body of the new
     // function with a call to itself, and nothing caught it: no test touched the bake path, and the
-    // harness exercises the RENDERER's impostor bucket rather than the editor's baker. One press of
+    // harness exercises the RENDERER's impostor bucket rather than Studio's baker. One press of
     // "Bake impostor" was a stack overflow.
     const added: any[] = [];
     const scene = { addNode: (n: any) => added.push(n) } as any;

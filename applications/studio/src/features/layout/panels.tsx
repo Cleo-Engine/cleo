@@ -101,7 +101,7 @@ function ViewportPanel(_: IDockviewPanelProps) {
       {editorMode === 'texture' && <TextureTabView />}
       {/* Sound mode: the waveform, transport and loop region fill the main area. No 3D preview. */}
       {editorMode === 'soundSample' && <SoundTabView />}
-      {/* Loading splash covers only the viewport; the rest of the editor stays visible */}
+      {/* Loading splash covers only the viewport; the rest of Studio stays visible */}
       {/* Loads that cover only the viewport (opening a scene). The startup splash is full-window, in app.tsx. */}
       <LoadingScreen variant='overlay' />
     </div>
@@ -275,7 +275,7 @@ function useIsSelectedTab(api: IDockviewPanelProps['api']): boolean {
  *
  * Selection is threaded in because this panel renders something OUTSIDE its own box: the reference
  * graph's full-screen modal. Both bottom panels are `renderer: 'always'` (see assertRenderers), so picking
- * the Logger tab does not unmount this one, and a `fixed` overlay it owns would go on covering the editor.
+ * the Logger tab does not unmount this one, and a `fixed` overlay it owns would go on covering Studio.
  */
 function AssetsPanel(props: IDockviewPanelProps) {
   const active = useIsSelectedTab(props.api);

@@ -4,7 +4,7 @@ import {
     imageFromHeights, isPng, type HeightImage,
 } from '../src/terrain/heightmapIO';
 
-// Heightmaps at full precision. The canvas path the editor used gives 8 bits whatever the file holds;
+// Heightmaps at full precision. The canvas path Studio used gives 8 bits whatever the file holds;
 // these pin that 16 bits survive, that RAW works, and that the orientation matches the old import.
 
 const ramp = (w: number, h: number): HeightImage => {

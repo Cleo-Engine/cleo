@@ -1,7 +1,7 @@
 import { buttonVariants, cn, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui'
 import { creatorUrl } from '../creator/creatorUrl'
 
-// The Creator's logo, a copy the editor serves itself (tools/brandIcons.mjs): /creator/brand/ goes through
+// The Creator's logo, a copy Studio serves itself (tools/brandIcons.mjs): /creator/brand/ goes through
 // the dev server's proxy, which has no image to give while the Creator is not running.
 const CREATOR_ICON = `${import.meta.env.BASE_URL}brand/creator-32.png`
 

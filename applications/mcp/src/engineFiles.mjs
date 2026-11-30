@@ -1,13 +1,13 @@
 // @ts-check
-// The engine's declarations and docs, from the editor. A host with no engine checkout beside it (the Cleo
-// Companion) has nothing for `engine_api` to index or `cleo://docs/` to list -- but the editor it is linked to
+// The engine's declarations and docs, from Studio. A host with no engine checkout beside it (the Cleo
+// Companion) has nothing for `engine_api` to index or `cleo://docs/` to list -- but the Studio it is linked to
 // carries both in its bundle (the script workspace's .d.ts tree, the docs viewer's markdown), and they are exactly
-// the engine that editor runs. So the host asks the editor (`engine.files`) and keeps a mirror:
+// the engine that editor runs. So the host asks Studio (`engine.files`) and keeps a mirror:
 //
 //   <root>/dist/**/*.d.ts     the engine's declarations (what `engine_api` indexes)
 //   <root>/docs/**/*.md       the docs
 //   <root>/CLAUDE.md          what this folder is, for the Claude Code that starts here
-//   <root>/.engine-stamp      the editor's stamp of those files: an editor with the same files sends none
+//   <root>/.engine-stamp      Studio's stamp of those files: a Studio with the same files sends none
 //
 // Files are rewritten in place, never by swapping the folder: the hosted Claude Code runs in it (its cwd), and
 // Windows refuses to rename a folder some process stands in. engineApi.mjs notices the change on its own (it
@@ -18,23 +18,23 @@ import path from 'node:path';
 
 const STAMP = '.engine-stamp';
 const TOPS = /** @type {const} */ (['dist', 'docs']);
-/** A relative path the editor may name: plain segments only. */
+/** A relative path Studio may name: plain segments only. */
 const SAFE_REL = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9@_][A-Za-z0-9@_. +-]*(?:\/[A-Za-z0-9@_][A-Za-z0-9@_. +-]*)*$/;
 
 export const WORKSPACE_README = `# Cleo engine reference
 
-This folder is kept by the Cleo Companion. It mirrors the engine of the Cleo editor connected to it:
+This folder is kept by the Cleo Companion. It mirrors the engine of the Cleo Studio connected to it:
 
 - \`dist/\`: the engine's type declarations (\`cleo.d.ts\` is the \`cleo\` module scripts import)
 - \`docs/\`: the engine and editor documentation
 
-Change the project through the \`cleo\` MCP tools, which act on the project open in the editor. Files written
-here are not part of any project and are replaced when the editor's engine changes.
+Change the project through the \`cleo\` MCP tools, which act on the project open in Studio. Files written
+here are not part of any project and are replaced when Studio's engine changes.
 `;
 
 /**
- * Bring `root` up to the editor's files. 'unchanged' when the editor has the same stamp, 'failed' when it could
- * not answer (an editor older than the command, a timeout).
+ * Bring `root` up to Studio's files. 'unchanged' when Studio has the same stamp, 'failed' when it could
+ * not answer (a Studio older than the command, a timeout).
  * @param {{ call: (method: string, params: unknown, opts?: object) => Promise<any> }} bridge
  * @param {string} root
  * @param {(m: string) => void} [log]
@@ -46,11 +46,11 @@ export async function syncEngineFiles(bridge, root, log = () => {}) {
     try {
         result = await bridge.call('engine.files', since ? { since } : {}, { timeoutMs: 60_000, waitForEditorMs: 0 });
     } catch (err) {
-        log(`engine files: the editor did not send them (${/** @type {any} */ (err)?.message ?? err})`);
+        log(`engine files: Studio did not send them (${/** @type {any} */ (err)?.message ?? err})`);
         return 'failed';
     }
     const data = result?.data;
-    if (!data || typeof data.stamp !== 'string') { log('engine files: the editor answered without them'); return 'failed'; }
+    if (!data || typeof data.stamp !== 'string') { log('engine files: Studio answered without them'); return 'failed'; }
     if (data.unchanged) return 'unchanged';
     const n = writeEngineFiles(root, data);
     log(`engine files: ${n.written} written, ${n.removed} removed (stamp ${data.stamp})`);

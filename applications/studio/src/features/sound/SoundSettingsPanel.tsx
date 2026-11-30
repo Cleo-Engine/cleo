@@ -116,7 +116,7 @@ export default function SoundSettingsPanel() {
             title='Decode at load rather than on first play. Worth it for a sound that must not be late.'
           />
           <div className={hintClass}>
-            Preload applies on the next load — this sample is already decoded in the editor.
+            Preload applies on the next load — this sample is already decoded in Studio.
           </div>
         </Section>
 

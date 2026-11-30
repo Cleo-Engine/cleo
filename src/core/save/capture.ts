@@ -58,7 +58,7 @@ function stateOf(node: Node, path: string | null, ctx: EncodeContext): SavedNode
             if (nonZero(body.velocity)) state.v = [body.velocity.x, body.velocity.y, body.velocity.z];
             if (nonZero(body.angularVelocity)) state.w = [body.angularVelocity.x, body.angularVelocity.y, body.angularVelocity.z];
         }
-        // `__`-named variables are the editor's bookkeeping (__scriptId, __templateId, __overrides), which the
+        // `__`-named variables are Studio's bookkeeping (__scriptId, __templateId, __overrides), which the
         // authored scene already carries.
         const vars: Record<string, unknown> = {};
         for (const [name, v] of node.variables) {

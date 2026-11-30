@@ -71,7 +71,7 @@ describe('customShaderResources — screen, sun shadow', () => {
 
     // The lighting's directionalShadow keeps both filters behind a runtime switch, runs one twice to blend
     // cascades and adds the clouds' noise. Pasted into the pencil-sketch screen material it took 71 s to compile
-    // in the desktop editor's Chromium (Electron 31), and the GPU process gave up: the device was lost and Play
+    // in desktop Studio's Chromium (Electron 31), and the GPU process gave up: the device was lost and Play
     // froze. The helper reads one cascade with four taps and must stay that light.
     it('keeps cleoSunShadow to one cascade and four taps: no filter loops, no cascade blend, no clouds', async () => {
         const { assembleCustomFragment } = await import('../src/graphics/systems/customShaders');

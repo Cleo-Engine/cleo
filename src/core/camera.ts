@@ -37,7 +37,7 @@ export class Camera {
   /**
    * For an orthographic camera, how far ahead of it the renderer measures detail from: LOD levels, draw
    * distances, which foliage is admitted and how it dissolves (runtime, not serialized). An orthographic
-   * view has no depth on screen, so a camera standing well back from what it frames -- the editor's Top or
+   * view has no depth on screen, so a camera standing well back from what it frames -- Studio's Top or
    * Front pane -- would otherwise see everything at its coarsest, or culled. 0: from the camera itself.
    * Ignored for a perspective camera.
    */

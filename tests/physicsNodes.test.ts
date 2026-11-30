@@ -168,7 +168,7 @@ describe('a Collider node', () => {
     });
 
     it('builds no body when the scene that authors steps its physics, even for one made in code', () => {
-        // The editor steps its scene's physics while you edit (previews); a Collider in it must stay bodiless.
+        // Studio steps its scene's physics while you edit (previews); a Collider in it must stay bodiless.
         const root = new Node('root');
         const made = new ColliderNode('Made');
         made.mass = 1;

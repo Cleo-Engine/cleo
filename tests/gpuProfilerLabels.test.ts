@@ -44,7 +44,7 @@ function passLabelList(source: string): string[] {
         ['beginFullscreenPass(', 1],
         ['beginDepthPass(', 1],
         ['_runForwardQueue(', 0],
-        // The editor overlay layer's own opener. It wraps `beginFullscreenPass` to clear the buffer
+        // The Studio overlay layer's own opener. It wraps `beginFullscreenPass` to clear the buffer
         // lazily, so its callers name their label here rather than at the wrapped call.
         ['_beginOverlayPass(', 0],
     ];

@@ -212,7 +212,7 @@ export function useSaving(deps: {
           task.setStep(i, ok ? { status: 'done', detail: 'Saved' } : { status: 'failed', error: 'Save failed' });
           if (!ok) failed++;
         } catch (e: any) {
-          Logger.error(`Failed to save "${named[i].tab?.title}": ${e?.message || e}`, 'Editor');
+          Logger.error(`Failed to save "${named[i].tab?.title}": ${e?.message || e}`, 'Studio');
           task.setStep(i, { status: 'failed', error: String(e?.message || e) });
           failed++;
         }

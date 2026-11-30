@@ -19,7 +19,7 @@ export default function RigPickerModal() {
   const { fileName, models } = pendingRigPick
 
   return (
-    // Raised from the editor root, outside every panel's docs scope: the import flow is documented here.
+    // Raised from the Studio root, outside every panel's docs scope: the import flow is documented here.
     <DocScope page='studio/models-and-materials' section='animation-import-and-retargeting'>
       <Modal onClose={() => resolveRigPick(null)} className='w-[420px]'>
         <ModalHeader title='Which character are these clips for?' doc='Character picker'>

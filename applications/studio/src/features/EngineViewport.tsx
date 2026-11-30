@@ -380,7 +380,7 @@ export default function EngineViewport() {
 
     /**
      * Place what an asset source's download made, once it is in: a model at the drop point, a material on the
-     * submesh it was dropped on, a sky as the scene's. The download can take a while, so the editor is checked
+     * submesh it was dropped on, a sky as the scene's. The download can take a while, so Studio is checked
      * again first: the same tab, the drop's parent still there, not playing. When anything changed the asset
      * stays in the library and the user is told where.
      */
@@ -392,7 +392,7 @@ export default function EngineViewport() {
         const parentThere = drop.parent === scene.root || !!scene.getNodeById(drop.parent.id);
         const where = result.kind === 'model' ? 'the model library' : result.kind === 'material' ? 'the material library' : 'the Assets explorer';
         if (live.isPlayMode || live.activeTabId !== drop.tabId || !parentThere) {
-            toast.info(`It is in ${where}: the editor moved on while it downloaded, so it was not placed.`);
+            toast.info(`It is in ${where}: Studio moved on while it downloaded, so it was not placed.`);
             return;
         }
         if (result.kind === 'model') {
@@ -433,10 +433,10 @@ export default function EngineViewport() {
     // view, and a material onto the selected model (every one of its submeshes) rather than the one under a cursor.
     const placeRequestRef = useRef<(payload: SourceDragPayload) => void>(() => {});
     placeRequestRef.current = (payload: SourceDragPayload) => {
-        if (!editorScene || isPlayMode || editorMode === 'sequence') { Logger.warn('Stop the game to place assets', 'Editor'); return; }
-        if (payload.kind === 'hdri' && editorMode !== 'scene') { Logger.warn('A sky can only be set on a scene: open a scene tab', 'Editor'); return; }
+        if (!editorScene || isPlayMode || editorMode === 'sequence') { Logger.warn('Stop the game to place assets', 'Studio'); return; }
+        if (payload.kind === 'hdri' && editorMode !== 'scene') { Logger.warn('A sky can only be set on a scene: open a scene tab', 'Studio'); return; }
         const dropParent = currentDropParent();
-        if (dropParent.isEditorOwned) { Logger.warn('LOD previews are read-only: switch to LOD 0 to add to this model', 'Editor'); return; }
+        if (dropParent.isEditorOwned) { Logger.warn('LOD previews are read-only: switch to LOD 0 to add to this model', 'Studio'); return; }
         const rect = viewportRef.current ? viewRectOf(instance, viewportRef.current) : null;
         const hit = rect ? dropHitAt(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
         const selected = selectedNode ? editorScene.getNodeById(selectedNode) : null;
@@ -445,7 +445,7 @@ export default function EngineViewport() {
             if (!result) return;
             if (result.kind === 'material') {
                 const first = materialDropTarget(selected, undefined);
-                if (!first) { Logger.info(`"${result.material.name}" is in the material library. Select a model to apply it to.`, 'Editor'); return; }
+                if (!first) { Logger.info(`"${result.material.name}" is in the material library. Select a model to apply it to.`, 'Studio'); return; }
                 const count = Math.max(1, first.node.model.submeshes.length);
                 for (let submesh = 0; submesh < count; submesh++) applyDroppedMaterial({ node: first.node, submesh }, result.material, eventEmitter);
                 return;
@@ -475,7 +475,7 @@ export default function EngineViewport() {
         if (!editorScene) return;
         if (editorMode === 'sequence') {
             e.preventDefault();
-            Logger.warn("Sequencer mode can't add to the scene: drop it from the scene tab", 'Editor');
+            Logger.warn("Sequencer mode can't add to the scene: drop it from the scene tab", 'Studio');
             return;
         }
 
@@ -484,7 +484,7 @@ export default function EngineViewport() {
         // and a drop under an editor-owned preview would be neither undoable nor saved.
         if (dropParent.isEditorOwned) {
             e.preventDefault();
-            Logger.warn('LOD previews are read-only: switch to LOD 0 to add to this model', 'Editor');
+            Logger.warn('LOD previews are read-only: switch to LOD 0 to add to this model', 'Studio');
             return;
         }
         // A drop lands in the pane it is aimed at: that pane becomes the editing one first.
@@ -493,13 +493,13 @@ export default function EngineViewport() {
         const point = hit?.point ?? null;
 
         // An asset-source card: download it (or reuse what the project has of it), import it (a model through the
-        // import wizard), then place it where it was dropped, if the editor is still where it was.
+        // import wizard), then place it where it was dropped, if Studio is still where it was.
         if (Array.from(e.dataTransfer.types).includes(SOURCE_ASSET_MIME)) {
             e.preventDefault();
             const payload = decodeSourceDrag(e.dataTransfer);
             if (!payload) return;
             if (payload.kind === 'hdri' && editorMode !== 'scene') {
-                Logger.warn('A sky can only be set on a scene: drop it in a scene tab', 'Editor');
+                Logger.warn('A sky can only be set on a scene: drop it in a scene tab', 'Studio');
                 return;
             }
             const drop = { tabId: activeTabId, parent: dropParent, point, hit };
@@ -514,7 +514,7 @@ export default function EngineViewport() {
             const asset = materials.find(m => m.id === materialId);
             const target = materialDropTarget(hit?.node, hit?.triangle);
             if (!asset) return;
-            if (!target) { Logger.info('Drop a material on a model to apply it', 'Editor'); return; }
+            if (!target) { Logger.info('Drop a material on a model to apply it', 'Studio'); return; }
             applyDroppedMaterial(target, asset, eventEmitter);
             return;
         }

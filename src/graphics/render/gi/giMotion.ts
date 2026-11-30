@@ -6,7 +6,7 @@
  * The node, or any ancestor, moves when it has:
  * - its own `onUpdate`: a script updating it in place (the windmill's sails);
  * - a dynamic Collider (authored mass above 0): it falls and gets pushed, and carries everything under it
- *   (the pond's floating crates). Asked of the AUTHORED mass, never of the live body: the editor's scene
+ *   (the pond's floating crates). Asked of the AUTHORED mass, never of the live body: Studio's scene
  *   never builds bodies and a running one does, and a bake made in Edit must match the scene in Play;
  * - capture only (`linked` false): a live dynamic body nothing authored, one a script made at runtime.
  *   It cannot be seen in Edit, so it never enters the signature.

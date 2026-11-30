@@ -65,7 +65,7 @@ export function buildAiBrainAsset(name: string, kind: AiBrainKind, id?: string):
  * A stored asset read back through the engine's tolerant parsers.
  *
  * Everything crossing into a controller goes through here rather than being assigned raw, for the
- * reason every AI write in the editor already does: the parsers are what drop a subgoal naming a goal
+ * reason every AI write in Studio already does: the parsers are what drop a subgoal naming a goal
  * that no longer exists, refuse a cyclic plan, and discard a fuzzy variable with no sets. A brain
  * assembled by hand — or read from a bundle written by an older build — could otherwise put a
  * controller into a state the runtime cannot step.

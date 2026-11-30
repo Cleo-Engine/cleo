@@ -5,7 +5,7 @@ Everything exported from the `cleo` module, grouped. This is what
 `cleo/decorators`: see [Decorators: cleo/decorators](#decorators-cleodecorators), under Scripting.
 
 Types are marked *(type)*; everything else is a value you can call, construct or read. Most of what
-a game needs is in the first four sections — the rest exists because the editor is written against
+a game needs is in the first four sections — the rest exists because Studio is written against
 the same API your scripts are.
 
 ---
@@ -26,7 +26,7 @@ the same API your scripts are.
 | `cloneNodeJson`, `collectNodeIds`, `remapNodeRefs`, `regenerateNodeIds` | Node-JSON surgery, typed-array aware. |
 | `registerTemplates`, `clearTemplates`, `getTemplate`, `templateNames`, `NodeTemplate` *(type)* | The template (prefab) registry. |
 | `isEditorOnlyNode`, `markEditorOnly` | Flag a node as editor chrome. |
-| `Logger`, `LogEntry` / `LogMethod` / `LogOptions` *(types)* | Categorised logging that reaches the editor console. |
+| `Logger`, `LogEntry` / `LogMethod` / `LogOptions` *(types)* | Categorised logging that reaches the Studio console. |
 | `TypedEmitter`, `engineEventBus`, `EngineEventMap` / `SceneChange` / `ChangeKind` / `StructureOp` / `NodePlacement` *(types)* | The engine event bus. |
 | `HistoryManager`, `HistoryEntry` / `HistoryOptions` *(types)* | Undo/redo. |
 | `sceneStats`, `sceneStatsDetail`, `SceneStats` *(type)* | Per-frame scene cost breakdown. |
@@ -91,9 +91,9 @@ Layout helpers: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `uiProjectToScreen`, 
 | `Color`, `ColorAlpha`, `Vec2`, `Vec3`, `Vec4` | The value attribute types: each a type for a script field and a token of the same name for an engine declaration. See [Attribute types](../scripting/attribute-types.md). |
 | `ClipName`, `SoundName`, `SocketName`, `TemplateName`, `NodeName`, `TriggerName`, `SpriteClipName`, `ActionName`, `SceneName`, `LayerName`, `ParamName` | The name attribute types: a name the inspector lists, a string at runtime. |
 | `PropertyType`, `typeFromAnnotation`, `typeOfToken`, `propertyTypeLabel`, `defaultOf`, `Choice`, `ListOf`, `Integer` | The one type table: what a script annotation or a declaration token means. |
-| `registerAssetTable`, `resolveAsset`, `assetRefOf`, `isAssetRef`, `isNodePathRef`, `relativeNodePath`, `nodeAtRelativePath` | How an asset or node field's stored reference becomes the object (hosts: the player, the editor's Play). |
+| `registerAssetTable`, `resolveAsset`, `assetRefOf`, `isAssetRef`, `isNodePathRef`, `relativeNodePath`, `nodeAtRelativePath` | How an asset or node field's stored reference becomes the object (hosts: the player, Studio's Play). |
 | `SaveGame` | Save slots, globals, loading and migrations. See [Saving and loading](../scripting/save-game.md). |
-| `setSaveStore`, `getSaveStore` | Install where saves go (hosts: the player, the editor's Play). |
+| `setSaveStore`, `getSaveStore` | Install where saves go (hosts: the player, Studio's Play). |
 | `createIndexedDbSaveStore`, `createBridgeSaveStore`, `createMemorySaveStore`, `createTextSaveStore` | The stores: browser storage, a desktop game's files, memory, any text backend. |
 | `parseRuntimeScene`, `resetSaveSession`, `beginSaveSessionFrom`, `captureOutgoing`, `captureScene` | How a host builds runtime scenes through the save session. |
 | `validateSaveDocument`, `migrateSaveDocument`, `isValidSlot`, `SAVE_FORMAT_VERSION` | Reading and checking `.cleosave` documents. |
@@ -308,7 +308,7 @@ Heightmaps: `decodeHeightmap`, `decodePng`, `encodePng16`, `decodeRaw16`, `encod
 `heightsFromImage`, `imageFromHeights`, `sampleHeight`.
 
 Brush falloff: `brushFalloffWeight(t, falloff)` and `brushFalloffExponent(falloff)`. This is the one
-curve that `sculpt`, `paint` and the editor's brush cursor all use.
+curve that `sculpt`, `paint` and Studio's brush cursor all use.
 
 Foliage: `FoliageLayer`, `crossQuadGeometry`, `MAX_INSTANCES`, `FOLIAGE_DRAW_TRIANGLE_BUDGET`,
 `FoliageColliderField`, `DEFAULT_FOLIAGE_COLLIDERS`, and `FoliageKind`, `FoliageParams`,

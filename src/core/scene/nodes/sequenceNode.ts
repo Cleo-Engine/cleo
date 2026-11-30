@@ -51,8 +51,8 @@ export class SequenceNode extends Node {
     /** Start playing the first frame the game runs (never while editing). */
     public autoplay: boolean;
     /**
-     * Runtime, never saved: whether the camera cut takes the scene's camera. The editor turns it off while it
-     * previews, so its viewport keeps the editor camera; the shot camera is then only reported in
+     * Runtime, never saved: whether the camera cut takes the scene's camera. Studio turns it off while it
+     * previews, so its viewport keeps the Studio camera; the shot camera is then only reported in
      * {@link shotCamera}.
      */
     public previewCuts: boolean = true;
@@ -96,7 +96,7 @@ export class SequenceNode extends Node {
 
     /**
      * The library `.sequence` asset this node's copy mirrors, or null. The copy above is what plays (a
-     * published game needs no library); the editor refreshes it from the asset when the asset is saved and
+     * published game needs no library); Studio refreshes it from the asset when the asset is saved and
      * when a scene is opened or published. Like a particle system's `particleSystemId`.
      */
     public get sequenceId(): string | null { return this._sequenceId; }
@@ -209,11 +209,11 @@ export class SequenceNode extends Node {
 
     /**
      * @internal The scene's sequence pass. `running` is "the scene is started and not paused"; `authoring`
-     * means the editor is editing, where autoplay never fires.
+     * means Studio is editing, where autoplay never fires.
      */
     public advanceSequence(delta: number, unscaledDelta: number, running: boolean, authoring: boolean): void {
         // Autoplay is a runtime rule, like spawnOnStart: never in a scene that has them off (an editor's), even in
-        // the frames before the editor's authoring flag is up (a scene still loading) — a sequence played there
+        // the frames before Studio's authoring flag is up (a scene still loading) — a sequence played there
         // would write its first frame into the scene being authored.
         if (this.autoplay && !this._autoplayed && running && !authoring && this.scene?.spawnRulesEnabled !== false) {
             this._autoplayed = true;

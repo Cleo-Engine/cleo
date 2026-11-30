@@ -440,7 +440,7 @@ vec4 cleoScreenReflection(vec3 worldPos, vec3 R) {
  * prelude, and a published game on WebGPU renders a custom material only from WGSL whose hash still
  * matches (`webgpuHalf`). Adding these uniforms and this function to every forward material would have
  * invalidated the stored translation of every one already saved — each would stop drawing on WebGPU
- * until reopened in the editor. Materials that never name the helper assemble exactly as before.
+ * until reopened in Studio. Materials that never name the helper assemble exactly as before.
  */
 const FORWARD_REFLECTION_INTERFACE: PreludeInterface = {
     ...FORWARD_INTERFACE,
@@ -822,7 +822,7 @@ ${dialect === 'vulkan' ? vulkanShadowLibrary() : SHADOWS_SRC}
  * Deliberately NOT directionalShadow. That one keeps both filters (the 3x3 grid and the 16-tap disk) behind
  * a runtime switch, runs one of them twice to blend cascades, and adds the clouds' noise field: dozens of
  * taps and loops the driver unrolls into a screen shader that is large already. The pencil-sketch screen
- * material took 71 s to compile in the desktop editor's Chromium, and the GPU process gave up: the device was
+ * material took 71 s to compile in desktop Studio's Chromium, and the GPU process gave up: the device was
  * lost and Play froze. This reads ONE cascade with four hardware-filtered taps, a soft footprint of about
  * four texels: plenty under a screen effect. No cascade blend and no cloud shadows.
  */
@@ -1131,7 +1131,7 @@ export function screenUserSamplers(uniforms: CustomUniform[]): { name: string; t
 
 /**
  * Why this render mode cannot be translated to WGSL, or null when it can — which is currently every
- * mode. The editor shows this as a distinct verdict from "naga rejected this particular source".
+ * mode. Studio shows this as a distinct verdict from "naga rejected this particular source".
  */
 export function vulkanUnsupportedReason(_renderMode: CustomRenderMode): string | null {
     return null;
@@ -1241,7 +1241,7 @@ const customWgsl = new Map<string, { fragment: string; vertex: string; vertexEnt
 const unbuildable = new Set<string>();
 /**
  * Keys that found NO WGSL on a WebGPU device: no translator yet, and no stored translation of exactly their
- * source. Retried once a translator is installed (`setWgslTranslator`), which the editor loads on demand: built
+ * source. Retried once a translator is installed (`setWgslTranslator`), which Studio loads on demand: built
  * before it, a material stayed unbuildable, drawing nothing, until its source next changed.
  */
 const missingWgsl = new Set<string>();
@@ -1363,7 +1363,7 @@ function fallbackShader(mode: CustomRenderMode): ShaderProgram | null {
 
 /** Custom programs submitted for a background compile and not yet finished, by key. */
 const pendingCompiles = new Map<string, ShaderProgramDescriptor>();
-/** Each pending compile's entry in the shader activity feed (the editor's progress popup), by key. */
+/** Each pending compile's entry in the shader activity feed (Studio's progress popup), by key. */
 const pendingActivity = new Map<string, number>();
 
 /** A background compile is over (done, failed or abandoned): off the activity feed. */
@@ -1551,7 +1551,7 @@ function webgpuHalf(mat: CustomMaterial, key: string): { wgsl?: string;
     const iface = mat.renderMode === 'screen' ? screenInterfaceFor(mat.fragmentSource)
                 : mat.renderMode === 'deferred' ? DEFERRED_INTERFACE : FORWARD_INTERFACE;
     const vulkan = assembleCustomFragment(mat.renderMode, mat.fragmentSource, mat.uniforms, 'vulkan');
-    // A live translator (the editor) wins. Without one — every published game — the WGSL the material
+    // A live translator (Studio) wins. Without one — every published game — the WGSL the material
     // was saved with is used, but only when it was translated from EXACTLY this Vulkan source: the hash
     // covers the user's code and the engine prelude alike, so an engine update that moved a binding
     // invalidates a stored translation instead of binding it wrong.
@@ -1610,7 +1610,7 @@ const reflectionSlots = new WeakMap<CustomMaterial, ReflectionSlot>();
  *
  * Inputs: the `customWgsl` entry (a fresh object per registration, deleted with its key), the mode (the
  * engine samplers and group 3 differ), `mat.type` (the content hash of the source and the uniform
- * declarations) and the `uniforms` array itself, which the editor replaces when a uniform is removed.
+ * declarations) and the `uniforms` array itself, which Studio replaces when a uniform is removed.
  */
 export function customPipelineReflection(mat: CustomMaterial, mode: CustomRenderMode): PipelineReflection {
     const entry = customWgsl.get(mat.type as string);
@@ -1665,7 +1665,7 @@ export type WgslTranslator = (glsl: string) => string;
 
 let translator: WgslTranslator | null = null;
 
-/** Install (or clear, with null) the GLSL -> WGSL translator. Called by the editor once naga is ready. */
+/** Install (or clear, with null) the GLSL -> WGSL translator. Called by Studio once naga is ready. */
 export function setWgslTranslator(next: WgslTranslator | null): void {
     translator = next;
     if (!next) return;
@@ -1687,7 +1687,7 @@ export function customWgslHash(renderMode: CustomRenderMode, fragmentSource: str
     return cyrb53(assembleCustomFragment(renderMode, fragmentSource, uniforms, 'vulkan'));
 }
 
-/** Whether a translator is available — false in a published game, and in the editor before naga loads. */
+/** Whether a translator is available — false in a published game, and in Studio before naga loads. */
 export function hasWgslTranslator(): boolean { return translator !== null; }
 
 /**

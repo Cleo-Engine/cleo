@@ -62,7 +62,7 @@ describe('NavMeshNode', () => {
     });
 
     it('shares one built mesh between nodes baked with identical data', () => {
-        // Every editor Play re-serializes the scene: the play scene's navmesh is byte-identical to the last
+        // Every Studio Play re-serializes the scene: the play scene's navmesh is byte-identical to the last
         // one and a different object, and building it again was the first-chase hitch (navMesh.ts,
         // buildNavMeshShared).
         expect(bakedNode('a').mesh).toBe(bakedNode('b').mesh);

@@ -48,7 +48,7 @@ export async function releaseAssets(repo, release) {
   return { id: v.id, assets }
 }
 
-/** A prerelease that is never the latest (the desktop editor's updater reads the latest). */
+/** A prerelease that is never the latest (desktop Studio's updater reads the latest). */
 export async function createRelease(repo, release, { title, notes }) {
   if (hasGh()) {
     const r = spawnSync('gh', ['release', 'create', release, '--repo', repo, '--prerelease', '--latest=false', '--title', title, '--notes', notes], { stdio: 'inherit', shell })

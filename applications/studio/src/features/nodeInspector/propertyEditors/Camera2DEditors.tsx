@@ -15,7 +15,7 @@ export function Camera2DEditor(props: { node: Camera2DNode }) {
       <Collapsable title='Camera 2D' icon={<CameraIcon />} persistKey='node.camera2D' defaultOpen>
         <div className='w-full p-2'>
           <DeclaredSections node={props.node} of={Camera2DNode} />
-          <Hint className='mt-1'>It takes over in Play. The editor's view stays your own; the frame drawn here is the reference resolution.</Hint>
+          <Hint className='mt-1'>It takes over in Play. Studio's view stays your own; the frame drawn here is the reference resolution.</Hint>
         </div>
       </Collapsable>
     </DocScope>

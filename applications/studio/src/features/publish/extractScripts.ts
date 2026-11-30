@@ -1,6 +1,6 @@
 // Publish-time transform: pull node scripts out of the game data and emit them as real functions in a
 // separate game.scripts.js, so the published game parses them as normal JS instead of eval-ing strings.
-// The factory body comes from the engine's buildFactoryBody — the same function the editor's eval path
+// The factory body comes from the engine's buildFactoryBody — the same function Studio's eval path
 // uses — which also rewrites the script's `import` statements into `__cleoImport(...)` calls.
 // Obfuscation lives in ./obfuscate because that runs in the project worker, which cannot import `cleo`.
 

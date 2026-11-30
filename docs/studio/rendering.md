@@ -3,7 +3,7 @@
 **Options ▸ Engine** has the **Renderer** and **Performance** pages, over a live render (see
 [Options](options.md)). Render settings are saved with the open scene and carried into a published build.
 Each scene keeps its own: when a game switches scenes, the scene it loads brings its exposure, shadows
-and post with it, in the editor's Play and in a published game alike. Changes made during Play are
+and post with it, in Studio's Play and in a published game alike. Changes made during Play are
 undone by **Stop**, whether a script made them or the panel did.
 
 ![The Dungeon example in Play: torch and fire point lights, shadows, bloom](../media/dungeon-torches.jpg)
@@ -317,7 +317,7 @@ Two antialiasers, usable alone or together.
 **Temporal AA** offsets the projection by a fraction of a pixel each frame and accumulates the
 results, so a still image converges on about eight times the sampling; motion vectors carry the
 history across camera and object movement. It resolves inside the scene render, so it applies to
-asset previews as well. The editor grid, gizmos and sprites are drawn afterwards and are never
+asset previews as well. The Studio grid, gizmos and sprites are drawn afterwards and are never
 blended. Its tuning appears once it is on:
 
 - **Sharpness** — contrast-adaptive sharpening (AMD's RCAS) of the resolved image, 0 to 1. It restores
@@ -545,7 +545,7 @@ doing.
 
 ### Grid
 
-The editor's reference grid, on the XZ or XY plane. Editor-only: never rendered in a published game.
+Studio's reference grid, on the XZ or XY plane. Editor-only: never rendered in a published game.
 
 ## What is *not* in this panel
 
@@ -626,7 +626,7 @@ Its sections, in order:
     pipeline has it built **off the main thread** and is drawn once it is ready: it shows up a moment
     late rather than freezing the window. Captures, bakes, thumbnails and movie frames build what they
     draw first, so nothing they keep goes missing.
-  - The editor remembers the pipelines each project built on this machine. It builds them as the project
+  - Studio remembers the pipelines each project built on this machine. It builds them as the project
     opens and holds the loading screen until they are done.
   - It also holds the loading screen for every pipeline the open scene can draw with: custom materials,
     every camera's screen materials, and what is off screen. To find them it draws a few frames that cull

@@ -1,4 +1,4 @@
-// Writing what a folder holds into the editor's cache (IndexedDB) for one project, before its providers
+// Writing what a folder holds into Studio's cache (IndexedDB) for one project, before its providers
 // mount — they then load from the cache exactly as they always have.
 //
 // One path for a cold cache (everything is new) and a warm one (only what changed on disk): each library
@@ -210,6 +210,6 @@ export async function writeDeltaIntoCache(pid: string, delta: FolderDelta, opts:
   // A cold ingest starts the journal afresh: nothing in this cache is waiting for the disk.
   if (opts.cold) await idbDelete(folderPendingKey(pid))
 
-  if (delta.blocked.length) Logger.warn(`${delta.blocked.length} file(s) in the project folder could not be read: ${delta.blocked.slice(0, 3).map(b => `${b.rel} (${b.message})`).join('; ')}`, 'Editor')
+  if (delta.blocked.length) Logger.warn(`${delta.blocked.length} file(s) in the project folder could not be read: ${delta.blocked.slice(0, 3).map(b => `${b.rel} (${b.message})`).join('; ')}`, 'Studio')
   return { fixes, name: delta.project?.name, counts: { upserts: delta.upserts.length, removed: delta.removed.length } }
 }

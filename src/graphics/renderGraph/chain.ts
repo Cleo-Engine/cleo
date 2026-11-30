@@ -1,7 +1,7 @@
 // The post-process chain as DATA: which effects run, and in what order.
 //
 // Pure — no renderer, no device, no scene. `Renderer` turns the resolved chain into graph passes and
-// the editor turns it into rows; both work from the same list, which is the point.
+// Studio turns it into rows; both work from the same list, which is the point.
 //
 // What is reorderable and what is not is a physical question, not a UI one:
 //
@@ -14,7 +14,7 @@
 //   <middle>  god rays, bloom, chromatic aberration and the camera's screen materials. This is the
 //             part the user orders.
 //   present   the single display resolve — exposure, tone curve, LUT, sRGB. Must be last by
-//             definition; the outline composite and the editor's debug blits are variants of it.
+//             definition; the outline composite and Studio's debug blits are variants of it.
 //
 // So the chain this module describes is the MIDDLE. The anchors are not entries and cannot be moved.
 
@@ -124,7 +124,7 @@ export function resolvePostChain(
 }
 
 /**
- * Is this chain equivalent to the default for a camera with this many screen materials? The editor
+ * Is this chain equivalent to the default for a camera with this many screen materials? Studio
  * uses it to decide whether to store an override at all — a camera whose chain matches the default
  * should serialize nothing, so an untouched scene's blob does not change.
  */

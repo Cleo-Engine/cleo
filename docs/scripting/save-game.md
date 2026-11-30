@@ -83,14 +83,14 @@ started.
 > A slot is a file name on the desktop: 1 to 64 letters, digits, `_`, `-` and `.`, not starting with a
 > dot, and none of the names Windows reserves (`CON`, `NUL`, `COM1`...). Anything else throws.
 
-> Saving throws outside of a running game (`SaveGame.available` is false): in the editor while not
+> Saving throws outside of a running game (`SaveGame.available` is false): in Studio while not
 > playing, or in a test with no store.
 
 ## What a save keeps
 
 | Opt-in | Kept |
 |---|---|
-| **Saved** node | Local position, rotation (as a quaternion, exactly) and scale; whether it is asleep; its own body's linear and angular velocity; its node variables (not the editor's `__` ones); that it was removed |
+| **Saved** node | Local position, rotation (as a quaternion, exactly) and scale; whether it is asleep; its own body's linear and angular velocity; its node variables (not Studio's `__` ones); that it was removed |
 | `@save` field | The field's value, on any node, Saved or not |
 | `onSave()` | Whatever it returns, handed to `onRestore(data)` |
 | Saved copy of a template | Made again from its template, under the same id and parent, with its own state and its inner nodes' |
@@ -152,14 +152,14 @@ SaveGame.onMigrate((doc, from) => {
 ```
 
 A save made by a newer engine is refused rather than half read. A node a save names but the new build
-does not have is skipped. One whose id changed (a template rebuilt in the editor) is found again by its
+does not have is skipped. One whose id changed (a template rebuilt in Studio) is found again by its
 name path, so keep the names of Saved nodes and their parents stable between releases.
 
 ## Where saves are kept
 
 | Running in | Saves go to |
 |---|---|
-| The editor (Play, Play in window) | The project's Play saves, listed in the [Saves panel](../studio/saves.md) |
+| Studio (Play, Play in window) | The project's Play saves, listed in the [Saves panel](../studio/saves.md) |
 | A published desktop game | Files in `<app data>/<save folder>/saves`: `%APPDATA%` on Windows |
 | A published web game | The browser's storage for the site, under the game's save folder name |
 

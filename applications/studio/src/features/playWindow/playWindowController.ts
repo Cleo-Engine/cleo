@@ -1,11 +1,11 @@
-// Play in window: the editor side of a game running in a window — and a renderer process — of its own.
+// Play in window: the Studio side of a game running in a window — and a renderer process — of its own.
 //
 // The game page is play.html (src/player/session.tsx). On Play the window opens AT ONCE, inside the click's
 // user activation (a popup opened after a multi-second build would be blocked), and shows its loading
-// screen while the editor builds the game the way Publish does, packs it in the project worker and leaves
+// screen while Studio builds the game the way Publish does, packs it in the project worker and leaves
 // it in the play-session store. The window boots from there; the two talk over the play channel.
 //
-// The editor never enters play mode for this: it stays editable, its Console stays up (the game's log rows
+// Studio never enters play mode for this: it stays editable, its Console stays up (the game's log rows
 // arrive in it), and a change reaches the game on Restart, which rebuilds while the old game keeps running
 // and then reloads the window.
 //
@@ -50,7 +50,7 @@ export type BuildGame = () => Promise<any>;
 export interface WindowPlayDebugHooks {
   /** A session's window is opening. */
   started(sessionId: string): void;
-  /** A build finished: what is about to be packed is the editor's state as of now. */
+  /** A build finished: what is about to be packed is Studio's state as of now. */
   built(sessionId: string): void;
   /** Resolves when the game may boot (the debugger is attached, its breakpoints are in); capped by the hook. */
   ready(sessionId: string): Promise<void>;
@@ -85,7 +85,7 @@ export interface WindowPlayEnv {
   onWindowEvent(cb: (sessionId: string, event: 'closed' | 'crashed', detail?: string) => void): (() => void) | null;
   emitLog(kind: 'add' | 'update', entry: LogEntry): void;
   notify(tone: 'info' | 'warning' | 'error', message: string): void;
-  /** A line for the editor's Console only (no toast): how long the build took, and so on. */
+  /** A line for Studio's Console only (no toast): how long the build took, and so on. */
   log(message: string): void;
   now(): number;
   setTimeout(fn: () => void, ms: number): unknown;
@@ -193,7 +193,7 @@ export class WindowPlayController {
     void this.runBuild(session, false);
   }
 
-  /** Rebuild from the editor's current state and reload the window. The old game runs until then. */
+  /** Rebuild from Studio's current state and reload the window. The old game runs until then. */
   restart(build?: BuildGame): void {
     const session = this.session;
     if (!session) return;
@@ -224,7 +224,7 @@ export class WindowPlayController {
     this.end();
   }
 
-  /** The editor page is going away: take the game window with it. */
+  /** The Studio page is going away: take the game window with it. */
   stopForUnload(): void {
     if (this.session) this.stop();
   }
@@ -299,7 +299,7 @@ export class WindowPlayController {
         break;
       case 'log':
         for (const op of message.ops) {
-          // The game's own Clear stays in the game: it must not wipe the editor's rows.
+          // The game's own Clear stays in the game: it must not wipe Studio's rows.
           if (op.op === 'clear') continue;
           this.env.emitLog(op.op, this.localEntry(session.id, op.entry));
         }

@@ -47,13 +47,13 @@ function menuTemplate(state, actions) {
           { label: 'Remove', click: () => actions.remove(a.origin) },
         ],
       }))
-    : [{ label: 'None yet: an editor is added when you allow it', enabled: false }];
+    : [{ label: 'None yet: a Studio is added when you allow it', enabled: false }];
   return [
     { label: `Cleo Companion ${state.version}`, enabled: false },
     { label: statusLine(state), enabled: false },
     ...linkLines(state.status).map((label) => ({ label, enabled: false })),
     { type: 'separator' },
-    { label: 'Allowed editors', submenu: allowed },
+    { label: 'Allowed Studios', submenu: allowed },
     ...(state.atLogin === null ? [] : [{ label: 'Start at login', type: 'checkbox', checked: state.atLogin, click: () => actions.setAtLogin(!state.atLogin) }]),
     { type: 'separator' },
     ...(state.update ? [{ label: `Restart to update to ${state.update}`, click: actions.installUpdate }] : [{ label: 'Check for updates', click: actions.checkUpdates }]),

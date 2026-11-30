@@ -4,7 +4,7 @@
 //
 //   range  — fetch with a Range header: a desktop game (game:// serves ranges, app-kit/desktop/gameProtocol.js)
 //            and a web build whose host honours Range (most static hosts and dev servers do).
-//   blob   — Play in window: the editor leaves the packed game in IndexedDB as a Blob, which reads lazily.
+//   blob   — Play in window: Studio leaves the packed game in IndexedDB as a Blob, which reads lazily.
 //   buffer — a web host that ignores Range: the file is read once, whole, into one buffer (and tests).
 //
 // No DOM beyond fetch/Blob/streams and no engine imports: index.tsx opens the source before the engine loads.
@@ -198,7 +198,7 @@ async function fetchGame(url: string, init?: RequestInit): Promise<Response> {
         'Run one of these inside this folder, then open the URL it prints:\n' +
         '    npx http-server .\n' +
         '    python -m http.server\n\n' +
-        'Tip: to get a double-click game instead, use Publish → Desktop in the editor.'
+        'Tip: to get a double-click game instead, use Publish → Desktop in Studio.'
       );
     }
     throw new Error(`Could not load game.bin (${(e as any)?.message || e}).`);

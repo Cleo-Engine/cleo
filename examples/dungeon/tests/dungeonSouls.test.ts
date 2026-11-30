@@ -26,7 +26,7 @@ const lf = (s: string) => s.replace(/\r\n/g, '\n');
 // scripts find nodes with findNode('HUD'), moves name their clips, spawns name their templates, sounds
 // are played by node name. Every one of those joins fails silently — a missing clip is a warning and a
 // frozen pose, a missing sound is simply quiet. This suite reads the folder and checks each join, so a
-// rename in the editor or a script breaks a test instead of the demo.
+// rename in Studio or a script breaks a test instead of the demo.
 //
 // It is also the safety net for the ASSET SWAP the example exists for (SOULS_DEMO.md): after replacing
 // a clip, re-running the generator and this suite says whether every reference still resolves.
@@ -53,7 +53,7 @@ const scriptSources = () => SCRIPT_NAMES.filter(f => f.startsWith('Souls') && f.
 const PROJECT = EXAMPLE;
 const present = dataReady(PROJECT);
 
-// Read once, up front, through the editor's own bundle reader: the example is checked in as format 2,
+// Read once, up front, through Studio's own bundle reader: the example is checked in as format 2,
 // whose JSON holds markers into assets.bin rather than the payloads these tests look at. Every test
 // treats what it reads as read-only.
 const dungeon = present ? await readThisExample(PROJECT) : null;
@@ -75,7 +75,7 @@ describe.skipIf(!present)('the Dungeon example project', () => {
     const withScript = (file: string) => everyNode().filter(n => scriptOf(n)?.source?.includes(`export default class ${file}Node`));
     /**
      * A scripted node's copy of its source: inline on the node (a scene's, as the folder codec fills it, or a template
-     * in the older inline form), or in its template's `scripts` map by node id (the editor's form: what a template tab
+     * in the older inline form), or in its template's `scripts` map by node id (Studio's form: what a template tab
      * saves).
      */
     let templateCopies: Map<any, string | undefined> | null = null;
@@ -889,7 +889,7 @@ describe.skipIf(!present)('the Dungeon example project', () => {
             ...['scripts', 'templates', 'models', 'materials', 'animationFields', 'animControllers', 'boneMasks', 'animations', 'rigs', 'particleSystems', 'aiBrains', 'terrainMaterials', 'tilesets']
                 .flatMap(l => library(l).map((a: any) => a.id)),
         ]);
-        // Textures have no library: the editor re-derives a texture record and its source image (same id)
+        // Textures have no library: Studio re-derives a texture record and its source image (same id)
         // from textures/index.json on import, and keeps them at these entries' paths.
         const textureIds = new Set<string>(read('textures/index.json').map((t: any) => t.id));
         for (const e of vfs.entries) {
@@ -973,7 +973,7 @@ describe.skipIf(!present)('the Dungeon example project', () => {
         expect(characterOf(templateOf(player).nodeJson)?.name).toBe('Player');
     });
 
-    it('records the asset hashes the editor computes, so opening the scene rebuilds nothing', () => {
+    it('records the asset hashes Studio computes, so opening the scene rebuilds nothing', () => {
         const hashes = scene().assetHashes;
         for (const t of templates()) expect(hashes[assetHashKey('template', t.id)], t.name).toBe(hashAsset(t));
     });

@@ -1,6 +1,6 @@
 import { beginLoadWithHandoff, continueLoad, handoffFromCurrent, saveHandoff, type LoadHandle, type LoadStepHandle, type LoadStepSpec } from '@cleo/app-kit/feedback/loadingStore'
 
-// The editor startup as one load: app.tsx begins it before a project is open, EngineContext reports
+// Studio startup as one load: app.tsx begins it before a project is open, EngineContext reports
 // every step after that, and the splash stays up until the last one is done.
 //
 // Weights are rough relative durations measured on a mid-range machine: shader compilation dominates a

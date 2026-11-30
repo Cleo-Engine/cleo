@@ -9,7 +9,7 @@ import type { PointerSample } from '../src/input/gestures';
 import type { Vec2 } from '../src/input/processors';
 
 // Three callers compute this geometry — the runtime that reads touches, the overlay that draws the
-// controls, and the editor that places them. If any two disagreed, a stick would be drawn where it
+// controls, and the Studio that places them. If any two disagreed, a stick would be drawn where it
 // cannot be pressed, and only on some aspect ratios. So the tests here are mostly about the aspect
 // ratio, and about the one stateful rule: a stick stays captured by the finger that grabbed it.
 

@@ -23,7 +23,7 @@ import * as edits from './inputMapEdits'
  * published build's `config.input`. There is no separate "apply" step, and deliberately so: the whole
  * value of the live monitor below is that it shows the effect of the edit you just made.
  *
- * The editor's own viewport camera map is NOT shown. It is a host overlay, lives outside the project's
+ * Studio's own viewport camera map is NOT shown. It is a host overlay, lives outside the project's
  * map entirely, and is not the user's to rebind here.
  *
  * Its sections are documented in docs/studio/input.md (headings named as the titles here), which is

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { awaitShaders, type ShaderWaitSource, type SweepFrames } from '../src/graphics/render/shaderSweep';
 import { methodBody } from './helpers/rendererSource';
 
-// Renderer.prepareShaders holds the editor's loading screen until nothing the scene can draw is still building.
+// Renderer.prepareShaders holds Studio's loading screen until nothing the scene can draw is still building.
 // Its frames draw the scene culled by nothing, so what is off screen asks for its pipeline too; it is done when
 // nothing is building and one more such frame, drawn with all of it in, starts nothing new.
 //

@@ -32,13 +32,13 @@ describe('affected: which areas a change touches', () => {
     expect(r.exampleSlugs).toEqual([]);
   });
 
-  it('an editor change is the editor alone; the desktop shell, host, SDK and docs ship with it', () => {
+  it('a Studio change is Studio alone; the desktop shell, host, SDK and docs ship with it', () => {
     for (const p of ['applications/studio/src/app.tsx', 'applications/app-kit/desktop/main.js', 'applications/host/src/x.ts',
       'applications/sdk/src/x.ts', 'docs/studio/options.md'])
       expect(on(affected([p])), p).toEqual(['studio']);
   });
 
-  it('the Cleo Companion and the agent host it ships are their own area; the tool catalog also tests the editor', () => {
+  it('the Cleo Companion and the agent host it ships are their own area; the tool catalog also tests Studio', () => {
     for (const p of ['applications/companion/main.js', 'applications/mcp/src/bridge.mjs', 'applications/mcp/package-lock.json', 'tools/companion/stage.mjs'])
       expect(on(affected([p])), p).toEqual(['companion']);
     for (const p of ['applications/mcp/src/catalog.mjs', 'applications/mcp/src/tools.mjs'])
@@ -62,7 +62,7 @@ describe('affected: which areas a change touches', () => {
       expect(affected([p]).exampleSlugs, p).toBe('all');
   });
 
-  it('the editor codec the bundles are written with is the editor and every example', () => {
+  it('the Studio codec the bundles are written with is Studio and every example', () => {
     const codec = TOOL_SOURCES.filter((f: string) => f.startsWith('applications/'));
     expect(codec.length).toBeGreaterThan(0);
     for (const p of codec) {

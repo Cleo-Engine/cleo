@@ -1,5 +1,5 @@
 // The script debugger wired to the real platform: the desktop shell's relay to the game window
-// (desktopPlay.ts desktopDebug), the breakpoint store, the debugger's switches, and the editor's scripts.
+// (desktopPlay.ts desktopDebug), the breakpoint store, the debugger's switches, and Studio's scripts.
 // Play in window (windowPlay.ts) hands its session hooks to `scriptDebugger()` and routes the shell's
 // debugger events here.
 
@@ -12,7 +12,7 @@ import { desktopDebug, desktopPlay } from '../playWindow/desktopPlay';
 import { openScriptAt } from '../nodeInspector/scriptEditor/scriptReveal';
 
 /**
- * The editor's scripts as the debugger needs them, registered by EngineContext (which owns the library and
+ * Studio's scripts as the debugger needs them, registered by EngineContext (which owns the library and
  * the open tabs' buffers).
  */
 export interface ScriptSourceProvider {
@@ -66,12 +66,12 @@ function browserEnv(): DebugEnv {
 
 let controller: DebugController | null = null;
 
-/** Whether this editor can debug a game at all: the desktop app, with a shell that relays the debugger. */
+/** Whether this Studio can debug a game at all: the desktop app, with a shell that relays the debugger. */
 export function canDebugScripts(): boolean {
   return !!desktopDebug();
 }
 
-/** The editor's script debugger, created on first use. */
+/** Studio's script debugger, created on first use. */
 export function scriptDebugger(): DebugController {
   if (controller) return controller;
   const c = controller = new DebugController(browserEnv());

@@ -115,7 +115,7 @@ export interface FolderSnapshot {
 
 export interface WriteNote { rel?: string; message: string }
 
-/** The image and texture records a bundle that predates them implies: what the editor would mint on open. */
+/** The image and texture records a bundle that predates them implies: what Studio would mint on open. */
 export function deriveImageRecords(bundle: BundleData): { images: ImageAsset[]; textures: TextureAsset[] } {
   const lib = bundle.libraries as Partial<FolderLibraries>
   // A bundle that carries the records (a folder read back, or a bundle written after they were added) is
@@ -287,9 +287,9 @@ export interface FolderReadResult {
   bundle: BundleData & { libraries: BundleLibraries & { images: ImageAsset[]; textures: TextureAsset[] } }
   project: ProjectFile
   identity: IdentityResult
-  /** Files the editor cannot read now. Their cached versions must stay, and nothing may overwrite them. */
+  /** Files Studio cannot read now. Their cached versions must stay, and nothing may overwrite them. */
   blocked: FolderProblem[]
-  /** Files the editor should write back: metas that were missing or wrong, re-minted ids, minted textures. */
+  /** Files Studio should write back: metas that were missing or wrong, re-minted ids, minted textures. */
   fixes: Map<string, string>
   /** rel -> the blob digests it references, for every asset read. */
   refs: Map<string, string[]>
@@ -308,7 +308,7 @@ export interface ReadFolderOptions {
 const asText = (content: string | Uint8Array): string =>
   typeof content === 'string' ? content : new TextDecoder().decode(content)
 
-/** Read a whole folder back into a bundle the editor can load. */
+/** Read a whole folder back into a bundle Studio can load. */
 export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderOptions = {}): Promise<FolderReadResult> {
   const blocked: FolderProblem[] = []
   const fixes = new Map<string, string>()
@@ -490,7 +490,7 @@ export function mintRecord(kind: AssetKind, id: string, fileName: string, bytes?
 }
 
 /**
- * The file name has the last word on an asset's name: renaming a file outside the editor renames the asset.
+ * The file name has the last word on an asset's name: renaming a file outside Studio renames the asset.
  * A byte kind's name IS its file name; any other kind's name is the stem, unless the stem is the name with
  * the explorer's ' (2)' suffix (vfs.ts `stemRepresents`). Overwrites in place, never adds a key.
  */

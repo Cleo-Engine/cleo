@@ -74,7 +74,7 @@ export interface TestWorld {
 }
 export function createTestWorld(options?: { moveActions?: string | string[] }): TestWorld
 
-/** The project folder read the way the editor opens it, as a bundle (manifest, scenes, libraries, vfs, images, sounds). */
+/** The project folder read the way Studio opens it, as a bundle (manifest, scenes, libraries, vfs, images, sounds). */
 export function readProject(root?: string): Promise<any>
 
 /** A project's game, running headless (openProject). */
@@ -111,7 +111,7 @@ export function cleoVitest(options?: CleoVitestOptions): Record<string, unknown>
 `)
 
 // The same declarations where TypeScript's classic `node` resolution looks for a subpath (the project's tsconfig
-// mirrors the in-editor one, which does not read package.json "exports").
+// mirrors the in-Studio one, which does not read package.json "exports").
 fs.writeFileSync(path.join(OUT, 'testing.d.ts'), `export * from './runtime/testing'\n`)
 fs.mkdirSync(path.join(OUT, 'testing'), { recursive: true })
 fs.writeFileSync(path.join(OUT, 'testing', 'vitest.d.ts'), `export * from '../runtime/vitest'\n`)

@@ -1,4 +1,4 @@
-// Per-frame render statistics, accumulated during Renderer.render() and read by the editor's
+// Per-frame render statistics, accumulated during Renderer.render() and read by Studio's
 // performance HUD via `renderer.stats`. Standalone so renderer.ts and mesh.ts share it without a cycle.
 
 export interface RenderStats {
@@ -67,7 +67,7 @@ export interface RenderStats {
     tilemapChunks: number;
     /** Draw calls the 2D pass issued for tiles — one per chunk, or one per depth band when Y-sorted. */
     tilemapDraws: number;
-    /** Sprites the 2D pass and the editor's icon overlay drew (after their screen cull). */
+    /** Sprites the 2D pass and Studio's icon overlay drew (after their screen cull). */
     spritesDrawn: number;
     /** Instanced draw calls those sprites went out in: one per batch (render/sprites2d.ts). */
     spriteDraws: number;

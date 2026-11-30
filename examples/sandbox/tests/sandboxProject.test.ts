@@ -755,7 +755,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
 
     /**
      * The scene as the player starts it, on a real physics world, with an Animator in the model's place: the
-     * Animator the editor would build from the model's skin, the skeleton's clips and the embedded machine.
+     * Animator Studio would build from the model's skin, the skeleton's clips and the embedded machine.
      */
     function play(at?: [number, number, number], ikRig: Record<string, unknown> = {}, character: Record<string, unknown> = {}, yaw?: number, editMachine?: (sm: any) => void) {
         const file = sceneFile();
@@ -1526,7 +1526,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         // A folder lists its templates in explorer order, not in the order the generator made them.
         for (const name of ['Player', 'Sandbox Character', 'Civilian', 'Enemy', 'Environment', 'Course', 'Car']) expect(templates.some((t: any) => t.name === name), name).toBe(true);
         const template = templates.find((t: any) => t.name === 'Player');
-        // The scene lists the templates placed in it, as the editor saves it; the ones scripts spawn by name (the
+        // The scene lists the templates placed in it, as Studio saves it; the ones scripts spawn by name (the
         // shot's effects) are not placed, and a published game bakes every template in the library anyway. The
         // Player is not placed either: the scene's Player Spawn names it.
         const placed = new Set(allNodes(sceneFile().scene).map((n: any) => n.variables?.__templateId?.value).filter(Boolean));
@@ -1572,7 +1572,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             'walkBackDiagonalScale', 'walkFootSpeed', 'walkScale']);
         expect(publics('SandboxCamera')).toEqual(['aimArm', 'aimShoulderOffset', 'crouchDrop', 'pivotHeight', 'shoulderArm', 'shoulderOffset', 'thirdPersonArm']);
         // The template links its nodes to their script assets by `__scriptId` (what Play bakes them from), the scene's
-        // own; a copy of a source it keeps in its `scripts` map (by node id, the editor's format) is the current one.
+        // own; a copy of a source it keeps in its `scripts` map (by node id, Studio's format) is the current one.
         const character = inside.find((n: any) => n.type === 'character');
         const cameraRig = inside.find((n: any) => n.type === 'cameraRig');
         expect(character.variables.__scriptId.value).toBe(library('scripts').find(s => s.name === 'SandboxPlayer').id);
@@ -1766,7 +1766,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const gi = named('GI Volume');
         expect([gi.type, gi.position, gi.giVolume.size, gi.giVolume.probeCounts, gi.giVolume.probeInset])
             .toEqual(['giVolume', [0, 2, 0], [120, 8, 120], [20, 1, 20], 0.5]);
-        // Unbaked, or baked by the editor (it bakes a volume on open): then its bake is in the project's Baked folder.
+        // Unbaked, or baked by Studio (it bakes a volume on open): then its bake is in the project's Baked folder.
         const bake = gi.giVolume.bakeId;
         if (bake) expect(existsSync(join(PROJECT, 'Baked', `${bake}.bake`)), bake).toBe(true);
         const scene = new Scene();
@@ -3539,7 +3539,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             'cameraRig Car Camera Rig', 'camera Car Camera', 'controller Car Controller',
         ]);
         // The body and its windows are the Car Body model (the windows blended: a node of their own), placed under its
-        // asset's name, as the editor names a placed model. Each wheel's mesh is right under its Wheel node (which
+        // asset's name, as Studio names a placed model. Each wheel's mesh is right under its Wheel node (which
         // turns it), turned round on the right so its hub faces out.
         const models = new Map(library('models').map((m: any) => [m.name, m]));
         expect([...models.keys()].filter(n => n.startsWith('Car'))).toEqual(['Car Body']);
@@ -3593,7 +3593,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(inside.find((n: any) => n.type === 'camera').active).toBe(false);
         // The Door Zone looks for the characters.
         expect(inside.find((n: any) => n.type === 'trigger').sensor.mask).toBe(layer('Character'));
-        // The template's copy of its script: inline on its root, or in its `scripts` map by node id (the editor's form).
+        // The template's copy of its script: inline on its root, or in its `scripts` map by node id (Studio's form).
         expect(template.nodeJson.script ?? template.scripts?.[template.nodeJson.id]).toBe(named('Car').script);
     });
 

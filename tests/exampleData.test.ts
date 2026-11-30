@@ -10,7 +10,7 @@ import {
 } from '../tools/examples/data.mjs';
 
 // The examples keep their binary data out of git, in a release, listed in each folder's data.lock.json
-// (tools/examples/data.mjs). An example is edited in the desktop editor, which writes its data straight into the
+// (tools/examples/data.mjs). An example is edited in desktop Studio, which writes its data straight into the
 // folder; `lock` (each example's npm test runs it first) brings the lock up to the folder with no network, and
 // `publish` uploads the packs it changed. These tests run that loop against a local "release" directory. Each
 // example's own tests/project.test.ts holds the repository's folder to its lock.
@@ -112,11 +112,11 @@ describe.skipIf(!SOURCE)('example data in a release', { timeout: 120_000 }, () =
 });
 
 /**
- * An example folder as the editor leaves it after a few edits: a material whose record references blobs, an image
+ * An example folder as Studio leaves it after a few edits: a material whose record references blobs, an image
  * with its meta, a scene naming a bake, and a blob nothing references any more. Two buckets, so a change to one
  * bucket's files can be seen to leave the other's pack alone.
  */
-describe('locking what an edit in the editor stored', () => {
+describe('locking what an edit in Studio stored', () => {
     let work = '';
     let dir = '';
     let release = '';

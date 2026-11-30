@@ -3,7 +3,7 @@ import { LogoMark, useCoarsePixels } from '../feedback/LogoLoader';
 import { cn } from './cn';
 
 /**
- * The Cleo logo at the left end of a menu bar, as a button: the editor's opens the projects, the Creator's
+ * The Cleo logo at the left end of a menu bar, as a button: Studio's opens the projects, the Creator's
  * goes home. Pointing at it runs the splash screen's pixel scan across the logo once (LogoMark); it does
  * not restart mid-pass.
  */

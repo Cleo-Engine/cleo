@@ -70,7 +70,7 @@ Where the output goes, and when the sample is decoded.
 - **Bus** — where the sample's output is mixed: **Master**, **Music**, **SFX** or **UI** (see
   [Buses](#buses)).
 - **Preload** — decode at load rather than on first play, for a sound that must not be late. It
-  applies on the next load: in the editor the sample is already decoded.
+  applies on the next load: in Studio the sample is already decoded.
 
 ## Sound nodes
 
@@ -126,7 +126,7 @@ new one, and a sequence's audio track always plays its sound that way, without t
 sample), and `sound.play({ volume: 0.6 })` sets that play's own volume, on top of the node's, without changing
 the voices still sounding: one Sound node can play every footstep, each as loud as its gait.
 
-Sound emitters show an icon in the viewport when **Editor icons** is on in the debug eye menu. A
+Sound emitters show an icon in the viewport when **Studio icons** is on in the debug eye menu. A
 spatial emitter's falloff sphere (drawn at **Max**) appears only while that emitter is
 selected.
 
@@ -166,7 +166,7 @@ sfx.fadeTo(0, 1.5)
 Full API: [Audio (scripting)](../scripting/audio.md).
 
 > **Sound is silent while you author.** `play()` is a no-op when the scene's sounds are disabled,
-> which is how the editor keeps a scene quiet while you work in it. A sound that does nothing in the
+> which is how Studio keeps a scene quiet while you work in it. A sound that does nothing in the
 > viewport but works in Play is behaving correctly.
 
 ## Publishing

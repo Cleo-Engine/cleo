@@ -86,7 +86,7 @@ export function useRigEditor(deps: {
       scene.root.updateTransforms();
       skinned = firstSkinnedModelNode(holder);
       if (!skinned) {
-        Logger.warn(`"${model.name}" uses this rig but has no skinned mesh — showing the skeleton only`, 'Editor');
+        Logger.warn(`"${model.name}" uses this rig but has no skinned mesh — showing the skeleton only`, 'Studio');
       }
     }
 
@@ -106,7 +106,7 @@ export function useRigEditor(deps: {
       }
       createAnimationEditorScene(scene, proxy?.center ?? [0, 1, 0], proxy?.radius ?? 1.5, { silently: withoutDirty, environment: false });
       if (!model) {
-        Logger.info(`No model uses "${rig.name}" yet — showing its skeleton on its own`, 'Editor');
+        Logger.info(`No model uses "${rig.name}" yet — showing its skeleton on its own`, 'Studio');
       }
     }
 
@@ -121,7 +121,7 @@ export function useRigEditor(deps: {
   const enterRigEditor = (rigId?: string, adoptTabId?: string) => {
     if (!instanceRef.current || !rigId) return;
     const rig = rigsRef.current.find(r => r.id === rigId);
-    if (!rig) { Logger.error('Rig not found', 'Editor'); return; }
+    if (!rig) { Logger.error('Rig not found', 'Studio'); return; }
 
     // Focus-existing is an OPEN-time concern only: on hydration it would find the restored placeholder
     // and no-op, leaving the tab with no runtime.
@@ -162,13 +162,13 @@ export function useRigEditor(deps: {
   /** Persist an edited rig. The working copy lives in RigProvider; this is what its `apply` calls. */
   const saveRig = (rig: RigAsset) => {
     const current = rigsRef.current.find(r => r.id === rig.id);
-    if (!current) { Logger.error('Rig not found', 'Editor'); return; }
+    if (!current) { Logger.error('Rig not found', 'Studio'); return; }
     updateRig(rig.id, rig);
     // `saveTabById` judges a save by whether the tab came out clean, so without this every rig save
     // reports failure and the tab stays dirty forever.
     const open = tabs.find(t => t.kind === 'rig' && t.rigId === rig.id);
     if (open) clearTabDirty(open.id);
-    Logger.info(`Rig "${rig.name}" saved`, 'Editor');
+    Logger.info(`Rig "${rig.name}" saved`, 'Studio');
   };
 
   return { enterRigEditor, setRigPreviewModel, rigPreviewModelId, saveRig, modelsOnRig };

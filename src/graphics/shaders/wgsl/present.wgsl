@@ -32,7 +32,7 @@ struct PresentUniforms {
     /** Edge length of the bound LUT volume; 2 when it is the identity placeholder. */
     u_lutSize: f32,
     // Offscreen thumbnail capture: make the background transparent so asset previews composite over
-    // the editor's UI. Coverage comes from the scene DEPTH (1.0 == nothing was drawn) rather than the
+    // Studio's UI. Coverage comes from the scene DEPTH (1.0 == nothing was drawn) rather than the
     // scene colour's alpha, which carries the bloom mask and would erase dark, non-blooming assets.
     // 0 = opaque background (on-screen), 1 = transparent (thumbnail).
     u_alphaFromDepth: f32,

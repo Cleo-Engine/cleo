@@ -1,5 +1,5 @@
-// What the companion registers with the system: the cleo-companion:// link (a web editor starts the companion with
-// it), starting at login, and its record (companion.json: where it is installed, for the desktop editor and the
+// What the companion registers with the system: the cleo-companion:// link (a web Studio starts the companion with
+// it), starting at login, and its record (companion.json: where it is installed, for desktop Studio and the
 // agent host's own MCP server to start it). Only an installed companion registers anything, so running it from the
 // repository never takes over the link or the login item -- unless CLEO_COMPANION_INTEGRATE=1 says so; and
 // CLEO_COMPANION_INTEGRATE=0 keeps a packaged build under test from registering itself.
@@ -28,7 +28,7 @@ function desktopEntry({ exe, args = '', name = 'Cleo Companion', handlesLink = f
     '[Desktop Entry]',
     'Type=Application',
     `Name=${name}`,
-    'Comment=Runs the Cleo agent host for the Cleo editor',
+    'Comment=Runs the Cleo agent host for the Cleo Studio',
     `Exec=${quoted}${args ? ` ${args}` : ''}${handlesLink ? ' %u' : ''}`,
     ...(icon ? [`Icon=${icon}`] : []),
     'Terminal=false',
@@ -85,7 +85,7 @@ function setStartAtLogin({ app, on, log, env = process.env }) {
 
 /**
  * Record where this companion runs from. The first run of an installed companion also turns start at login on:
- * a web editor cannot start it, so it is there when the editor is. Returns whether this was the first run.
+ * a web Studio cannot start it, so it is there when Studio is. Returns whether this was the first run.
  */
 function writeRecord({ app, file, version, log, env = process.env }) {
   if (!integrates(app, env)) return false;

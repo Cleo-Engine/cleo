@@ -88,7 +88,7 @@ export default function RigSlot(props: { node: Node }) {
     if (!model || !retargetFrom) return
     const nativeId = native?.id ?? ensureRigForModel(model.id)
     const base = rigs.find(r => r.id === nativeId) ?? (nativeId ? nativeRigOf({ rigId: nativeId }, rigs) : undefined)
-    if (!nativeId || !base) { Logger.warn(`"${model.name}" has no skeleton of its own to retarget onto`, 'Editor'); return }
+    if (!nativeId || !base) { Logger.warn(`"${model.name}" has no skeleton of its own to retarget onto`, 'Studio'); return }
     updateRig(nativeId, withOverrides(withRetargetTarget(base, retargetFrom), retargetFrom, pending))
     assign(retargetFrom)
     setRetargetFrom(null); setPending([]); setMapperOpen(false)
@@ -104,7 +104,7 @@ export default function RigSlot(props: { node: Node }) {
     if (!sourceName) return
     if (targetNode === null) { setPendingOverride(sourceName, null); return }
     const targetName = targetSkin?.nodeNames?.get(targetNode)
-    if (!targetName) { Logger.warn('That bone has no name, so the correction cannot be saved.', 'Editor'); return }
+    if (!targetName) { Logger.warn('That bone has no name, so the correction cannot be saved.', 'Studio'); return }
     setPendingOverride(sourceName, targetName)
   }
   const restoreAuto = (sourceNode: number) => {

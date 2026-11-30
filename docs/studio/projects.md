@@ -9,7 +9,7 @@ and even dock layouts are namespaced per project.
 On a fresh install, or when no project can be opened, you get a full-screen **launcher** to create or
 pick a project. It shows the engine version.
 
-**Projects** — the Cleo logo at the left end of the menu bar opens the same browser over the editor, with the open
+**Projects** — the Cleo logo at the left end of the menu bar opens the same browser over Studio, with the open
 project named beside its title. Each project has its own scenes, assets, scripts and layout; nothing
 is shared between them.
 
@@ -21,7 +21,7 @@ examples:
   key).
 - The **Examples** tab is described [below](#examples).
 
-> **Opening another project does not reload the editor.** The window and the graphics device stay, and so do
+> **Opening another project does not reload Studio.** The window and the graphics device stay, and so do
 > the compiled shaders, so the next project opens without the startup's device and shader steps. What the open
 > project holds in memory is closed first: Play stops, edits waiting to be stored are stored, and its textures,
 > sounds and scenes are let go. Opening a new project, installing an example and importing a bundle go the same
@@ -61,8 +61,8 @@ three scenes and two calls.
 ## Export
 
 **Project ▸ Export Project** writes the whole project to a single `.zip`: every scene, all libraries, the folder
-layout, preferences and every texture and audio payload. It is assembled off the main thread, so the
-editor stays responsive.
+layout, preferences and every texture and audio payload. It is assembled off the main thread, so
+Studio stays responsive.
 
 This is your backup, your way to move a project between machines, and your way to hand it to someone
 else.
@@ -93,7 +93,7 @@ running the audit afterwards.
 **Ctrl+S** saves the active tab; **Ctrl+Shift+S** saves all. Unsaved tabs carry a `●`, and the
 Save All button shows how many there are.
 
-Closing the editor with unsaved work warns first, as does switching project or importing over the
+Closing Studio with unsaved work warns first, as does switching project or importing over the
 top of one.
 
 **Unsaved changes** — asked before closing a tab or switching scenes would drop edits. **Save** writes

@@ -3,7 +3,7 @@ import {
     brushDab, clothFromWeights, fillPiece, fillRange, neighboursOf, settingsOf, twinsOf, weightsFromCloth, DEFAULT_CLOTH_SETTINGS,
 } from '../src/physics/cloth/clothPaint';
 
-// The editor's Cloth brush, its pure half (src/physics/cloth/clothPaint.ts).
+// Studio's Cloth brush, its pure half (src/physics/cloth/clothPaint.ts).
 
 /** Two quads side by side, the middle edge duplicated (a UV seam): vertices 1/4 and 2/5 are twins. */
 function seamed() {

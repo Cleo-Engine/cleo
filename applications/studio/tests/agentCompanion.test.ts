@@ -8,7 +8,7 @@ import {
 import { closeOutcome } from '../src/features/agentBridge/bridgeClient'
 import { buildEnginePack, docRel, stampOf } from '../src/features/agentBridge/engineFiles'
 
-// The editor's side of the Cleo Companion (applications/companion): how each build finds an agent host, where
+// Studio's side of the Cleo Companion (applications/companion): how each build finds an agent host, where
 // the installers are, what the companion's close codes leave the link in, and the engine files it mirrors.
 
 const CHROME_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'

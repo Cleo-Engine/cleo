@@ -1,9 +1,9 @@
-// Where the editor's assets must be on disk, against where the folder has them: the moves and removals a
+// Where Studio's assets must be on disk, against where the folder has them: the moves and removals a
 // push makes before any content is compared. Modelled on scriptMirror.planPush, for every kind.
 //
 // Identity is (kind, guid), never the path: an asset whose explorer path changed is RENAMED (with its meta),
 // so git sees a rename and the content is not rewritten. A file is deleted only when its asset is gone
-// from the editor altogether — no explorer entry and no record — never because a library has not loaded.
+// from Studio altogether — no explorer entry and no record — never because a library has not loaded.
 //
 // Pure.
 
@@ -11,7 +11,7 @@ import type { AssetKind } from '../vfs'
 import type { CachedFile } from './folderDelta'
 import { collisionKey, metaRelOf } from './layout'
 
-/** One asset the editor has, and the file it belongs in. */
+/** One asset Studio has, and the file it belongs in. */
 export interface DesiredFile { kind: AssetKind; guid: string; rel: string }
 
 export interface PushMoves {
@@ -38,9 +38,9 @@ export function deleteLimit(assetCount: number): number {
 }
 
 /**
- * `agreed`: the cache state (what the folder holds). `desired`: every asset the editor has a place for.
- * `keep`: identities that exist in the editor without a place right now (a record whose explorer entry is
- * still being made) — never deleted. `blocked`: files the editor could not read — never touched.
+ * `agreed`: the cache state (what the folder holds). `desired`: every asset Studio has a place for.
+ * `keep`: identities that exist in Studio without a place right now (a record whose explorer entry is
+ * still being made) — never deleted. `blocked`: files Studio could not read — never touched.
  */
 export function planPushMoves(
   agreed: Map<string, CachedFile>,

@@ -1,11 +1,11 @@
 // The game data of a project read as a bundle (a project folder through the folder codec, or a bundle), packed
-// the way Play in window packs it: for running a project headless without the editor — the netsync host's
+// the way Play in window packs it: for running a project headless without Studio — the netsync host's
 // development games and tests (applications/host/src/exampleGame.ts), and `openProject` in cleo/testing.
 //
 // The same data a Play-in-window pack carries — scenes, baked templates (scripts injected, materials resolved), the
-// shared animation clips, the input map, the project's settings — built with the editor's own publish helpers.
+// shared animation clips, the input map, the project's settings — built with Studio's own publish helpers.
 // Scripts stay source (the engine compiles them at parse): every scene node that runs a script asset gets the
-// library's source, as the editor's Play does (fanOutScripts), so an edited .ts is what runs. Textures and sounds
+// library's source, as Studio's Play does (fanOutScripts), so an edited .ts is what runs. Textures and sounds
 // are left out (nothing headless draws or plays them). What it does NOT do that Publish does: re-resolve scenes
 // against the asset libraries, strip features, stamp dimensions. Fine for projects saved resolved.
 
@@ -45,7 +45,7 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
     templates: bakeTemplates(libs.templates ?? [], libs.materials, libs.scripts),
     textureBytes: [],
   }
-  // Script modules (shared code scripts import), as the editor resolves them: each script asset's path in the
+  // Script modules (shared code scripts import), as Studio resolves them: each script asset's path in the
   // project's file tree, every scene and template stamped with its scripts' paths, the import closure shipped.
   const scriptPaths = new Map<string, string>(
     (bundle.vfs?.entries ?? []).filter((e: any) => e.kind === 'script').map((e: any) => [e.assetId, e.path] as [string, string]))

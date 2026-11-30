@@ -154,7 +154,7 @@ export async function migrateLegacyProject(): Promise<ProjectMeta | null> {
     prefs: legacy.prefs,
   };
   await saveProjectMeta(meta);
-  Logger.info('Migrated legacy project to multi-scene storage', 'Editor');
+  Logger.info('Migrated legacy project to multi-scene storage', 'Studio');
   return meta;
 }
 

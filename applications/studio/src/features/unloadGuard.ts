@@ -2,9 +2,9 @@ import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
 
 // "Is there unsaved work, and what is it" — kept OUTSIDE React, and the reason is the code that reads it.
 //
-// The editor discards the open project's unsaved work in a few places (opening another project, importing a
+// Studio discards the open project's unsaved work in a few places (opening another project, importing a
 // bundle over the open one, deleting the open project: features/projects/projectSwitch.ts, which swaps the
-// project in place), all plain async functions, not components. Each asks first, in the editor's own dialog
+// project in place), all plain async functions, not components. Each asks first, in Studio's own dialog
 // (features/dialogs/dialogStore.ts), never in the browser's "Leave site?" box. The one reload left (a failed
 // switch's "Reload editor") goes through `reloadDiscarding`, with the native guard stood down.
 //
@@ -61,7 +61,7 @@ export function unloadGuardSuppressed(): boolean {
 }
 
 /**
- * Ask about unsaved work in the editor's own dialog. Returns true when there is nothing to lose, or the
+ * Ask about unsaved work in Studio's own dialog. Returns true when there is nothing to lose, or the
  * user chose to lose it.
  *
  * `action` completes "<action> discards these unsaved edits." — pass a gerund phrase, e.g.
@@ -94,7 +94,7 @@ export function reloadDiscarding(): void {
 }
 
 /**
- * Stand the `beforeunload` guard down for an unload the editor has already prepared for (restarting into an
+ * Stand the `beforeunload` guard down for an unload Studio has already prepared for (restarting into an
  * update: the work was saved, or the user chose to lose it). Returns the re-arm, for when the unload does not
  * happen after all.
  */

@@ -6,7 +6,7 @@ import type { SceneChange } from 'cleo'
  * must never mark a tab unsaved and never become an undo step. See `Node.isEditorOwned` for what qualifies.
  *
  * An engine event carries the answer, computed when it was emitted. That is the only correct source for a
- * removal, which arrives after the node has left the ancestors its ownership came from. An event the editor
+ * removal, which arrives after the node has left the ancestors its ownership came from. An event Studio
  * emits itself carries no stamp, so the node it names is asked instead. A payload with no node is never
  * owned: it is an inspector's "something changed", and it is how most panels mark the tab dirty.
  */

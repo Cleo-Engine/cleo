@@ -3,7 +3,7 @@
 //   import { cleoVitest } from 'cleo/testing/vitest'
 //   export default cleoVitest()
 //
-// Tests live in tests/ (outside Assets/, so the editor never takes them for scripts), run in Node, and get
+// Tests live in tests/ (outside Assets/, so Studio never takes them for scripts), run in Node, and get
 // the engine as `cleo` from the project's own SDK (.cleo/sdk/cleo, linked as node_modules/cleo).
 
 export interface CleoVitestOptions {

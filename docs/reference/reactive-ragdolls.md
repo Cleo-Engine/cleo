@@ -327,7 +327,7 @@ heading steady to the degree.
 | Mapping weight | The animator's physics mapping: `Animator.enablePhysicsMapping`, `Ragdoll.setMapping` |
 | Behaviours with masks | `physics/reactive/behaviours.ts`, each moving the parts of its regions |
 | The task layer | `ReactionController`'s states: animated, hitReact, stagger, falling, tumble, down, getUp, recover, dead |
-| Message parameters | The spec tables of `reactionSet.ts`: defaults, the tolerant parse, the editor's sliders and these docs |
+| Message parameters | The spec tables of `reactionSet.ts`: defaults, the tolerant parse, Studio's sliders and these docs |
 | Animation as input | The animator keeps playing under the body; its pose is what the muscles reach for, and behaviours edit it |
 
 ## The frame

@@ -20,8 +20,8 @@ Open it from the Editor's menu bar (**Creator**). On the web it has a site of it
 `creator.cleoengine.com`, beside the Editor's `studio.cleoengine.com`; the desktop app opens it as a second
 window. Either way the two share one asset library (see [Saved assets](#saved-assets)): on the web the
 Creator reaches the Editor's library through a hidden page of the Editor's site, which works because the two
-subdomains are one site. If the Editor's site cannot be reached, the Creator says **Not syncing with the
-editor** and keeps what you save in its own browser storage.
+subdomains are one site. If the Editor's site cannot be reached, the Creator says **Not syncing with
+Studio** and keeps what you save in its own browser storage.
 
 In development, run `npm run dev:all` at the repository root and go to `http://localhost:8080/creator/`: the
 Creator is served on the Editor's origin, under `/creator/`. `npm run creator:dev` still runs it alone, on port
@@ -33,14 +33,14 @@ Creator is served on the Editor's origin, under `/creator/`. `npm run creator:de
 Laid out like the Editor's: the Cleo logo (**home**; pointing at it runs the splash screen's pixel scan),
 then the menus, the graphics backend in use, and the open tool's name. In the desktop app on Windows and
 Linux it is also the window's title bar, with **Minimize**, **Maximize** and **Close** at its right end, as
-in the [Editor](../studio/interface.md#menu-bar).
+in the [Studio](../studio/interface.md#menu-bar).
 
 | Menu | Holds |
 |---|---|
 | **File** | **Save as Asset…** on Scratch, or **Rename Asset…** on a saved one; **Close Asset** (back to Scratch); the tool's output: **Generate & export**, **Export flipbook**, **Download .glb** or **Download .anim**. See [Saved assets](#saved-assets). |
 | **Edit** | **Undo** and **Redo**, greyed: the Creator keeps no undo history yet. |
 | **View** | **Frame** (**F**), **Reset Layout** (the tool's default panels), and the graphics backend: **WebGL 2** or **WebGPU**. Switching reloads; every tool keeps its document, so nothing is lost. WebGPU runs erosion and the fluid solver on the GPU. |
-| **Project** | **Open Cleo Editor**: the Editor window that opened this one, or a new one. |
+| **Project** | **Open Cleo Studio**: the Studio window that opened this one, or a new one. |
 | **Help** | **Documentation** (F1): these docs in a floating window; **What's This?** (Shift+F1): click any part of the Creator to open its docs; **Keyboard Shortcuts…** (the table below) and **About Cleo Creator…**. They work as in the Editor: see [Help and the docs](../studio/interface.md#help-and-the-docs). |
 
 ### Keyboard shortcuts
@@ -71,7 +71,7 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
 - **Right dock** — **Parameters** first, with the preset name, **Reset** and **Presets ▾** at its top,
   then the tool's other tabs: Materials, LOD, Bake, Export, Parts.
 - **Bottom** — **Assets** and the **Console**, with the World's **Map** and the Motion's **Timeline** beside
-  them. Assets is the editor's own asset explorer, browsing the [saved assets](#saved-assets) of every tool
+  them. Assets is Studio's own asset explorer, browsing the [saved assets](#saved-assets) of every tool
   under `/Foliage`, `/FX`, `/World`, `/Motion`, `/Characters` and `/Poses`: double-click one to open it in
   its tool; rename, duplicate, move into folders or delete it there. **+ Add ▸ Rigged character…**, or
   **Import** beside it, uploads a rigged model as a [character](motion.md#characters); **Import** also takes

@@ -1,7 +1,7 @@
 import type { CameraNode } from '../../core/scene/nodes/cameraNode';
 
 /**
- * The canvas split into equal panes (the editor's multi-pane viewport). One pane is the PRIMARY view:
+ * The canvas split into equal panes (Studio's multi-pane viewport). One pane is the PRIMARY view:
  * `scene.activeCamera`, rendered by the full frame with every temporal effect. The others are PREVIEW
  * views of the same scene through their own camera, rendered after it in the same frame with nothing
  * temporal (Renderer `_renderPreviews`). GL-free, so the arithmetic is testable on its own.

@@ -137,7 +137,7 @@ describe('pose variants: embedding', () => {
     expect(Object.keys(field.poses!)).toEqual(['pose:aim'])
   })
 
-  it('composes a variant at runtime exactly as the editor resolves it', () => {
+  it('composes a variant at runtime exactly as Studio resolves it', () => {
     const lib = library()
     const field = toRuntimeField({ ...aimField(), samples: [{ clipName: poseSampleKey('upMore'), x: 0, poseRef: { assetId: 'rifle', poseId: 'upMore' } }] }, lib)
     // upMore is a variant of a variant: in the table, relative to Aim Up resolved (its base, whole).

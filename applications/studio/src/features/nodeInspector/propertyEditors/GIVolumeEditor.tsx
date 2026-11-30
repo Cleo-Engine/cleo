@@ -48,7 +48,7 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
     try {
       const bytes = await renderer.gi.exportBake(props.node, scene)
       if (!bytes) {
-        Logger.warn(`${props.node.name}: the capture is not complete yet`, 'Editor')
+        Logger.warn(`${props.node.name}: the capture is not complete yet`, 'Studio')
         task.setStep(0, { status: 'skipped', detail: 'The capture is not complete yet' })
         return
       }
@@ -58,10 +58,10 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
       props.node.bakeId = id
       eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node: props.node })
       const size = `${(bytes.byteLength / 1048576).toFixed(1)} MB`
-      Logger.info(`Saved the GI bake of ${props.node.name} (${size})`, 'Editor')
+      Logger.info(`Saved the GI bake of ${props.node.name} (${size})`, 'Studio')
       task.setStep(0, { status: 'done', detail: size })
     } catch (e) {
-      Logger.warn(`Saving the GI bake of ${props.node.name} failed: ${e}`, 'Editor')
+      Logger.warn(`Saving the GI bake of ${props.node.name} failed: ${e}`, 'Studio')
       task.setStep(0, { status: 'failed', error: String(e) })
     } finally {
       task.finish()

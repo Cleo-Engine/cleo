@@ -109,8 +109,8 @@ describe('projectToScreen', () => {
 
     // X is NOT flipped by the projection -- but the engine's camera convention still puts world +X on
     // screen-LEFT for a default-oriented camera, because CameraNode drives `eye = worldPosition +
-    // worldForward` and worldForward is +Z: facing +Z, your right hand points at -X. (This is why the
-    // editor's 2D rig rotates its camera by 180 degrees to make +X read as "right".) Asserting the real
+    // worldForward` and worldForward is +Z: facing +Z, your right hand points at -X. (This is why
+    // Studio's 2D rig rotates its camera by 180 degrees to make +X read as "right".) Asserting the real
     // handedness here rather than the intuitive one is the point of the test.
     it('maps world +X to screen-left for a camera facing +Z, and is symmetric', () => {
         const plusX = projectToScreen(viewProj, vec3.fromValues(5, 0, 10), 800, 600);

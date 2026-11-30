@@ -5,7 +5,7 @@
 // this engine writes, while its GLSL *backend* emits precisely that dialect. See WEBGPU_ROADMAP.md M3.
 //
 // This module is the BUILD side: it loads naga off disk. The procedure itself lives in wgslGlsl.mjs,
-// which the editor also runs (for particle custom code). No naga wasm reaches a player.
+// which Studio also runs (for particle custom code). No naga wasm reaches a player.
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

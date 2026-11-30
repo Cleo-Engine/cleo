@@ -4,7 +4,7 @@
 // (stated once here instead of in every schema) and the conventions an agent otherwise gets wrong. Worked
 // examples live in the tool descriptions they belong to; the long-form knowledge is in the docs resources.
 
-export const INSTRUCTIONS = `Cleo MCP drives a RUNNING Cleo editor (a TypeScript game engine). Every tool acts live on the project open in that editor, and the user watches the viewport.
+export const INSTRUCTIONS = `Cleo MCP drives a RUNNING Cleo Studio (a TypeScript game engine). Every tool acts live on the project open in that editor, and the user watches the viewport.
 
 Fewest calls
 - Act directly: scene_tree to see what exists (header: selection, 2D/3D), node_get for props and world bounds (nodes:[...] for several). No status call first: tools say if no editor is up.
@@ -30,6 +30,6 @@ Engine conventions
 - 2D scenes (dimension 2D): units, not metres (16 art pixels each), on the XY plane, +Y up. Build with camera2D, sprite/animatedSprite (assets:{tileset}), tilemap, body2D (props size), characterBody2D, room2D, parallaxLayer; a Trigger is a props size/offset box. 3D meshes and lights are not drawn there. Tilemaps collide on layer 1. Details: engine_api {"doc":"studio/tilemap-2d.md"}.
 - Animation one-shots play by action NAME (animator.playAction('Attack')); scripts never play clips directly.
 - Prefer existing templates and models (asset_list) to primitives; makeTemplate makes a built object reusable; asset_files sorts the explorer.
-- play_control input also drives the mouse cursor, for games reading Input.mouse: {"at":1,"cursor":[640,360],"mouse":"left"} clicks canvas pixel (640,360); "to":[x,y] drags. It always plays in the editor (a game in its own window is only stopped or paused).
+- play_control input also drives the mouse cursor, for games reading Input.mouse: {"at":1,"cursor":[640,360],"mouse":"left"} clicks canvas pixel (640,360); "to":[x,y] drags. It always plays in Studio (a game in its own window is only stopped or paused).
 
 Engine API: before writing a script, look the API up with engine_api, not whole doc files: {"query":"play animation action"} finds classes, members and doc sections; {"symbol":"Animator.playAction"} gives signature and doc; {"doc":"scripting/node-api.md#transform"} reads one section. Whole docs are resources under cleo://docs/, working example scripts under cleo://examples/.`;

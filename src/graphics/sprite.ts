@@ -53,7 +53,7 @@ const FULL_RECT: [number, number, number, number] = [0, 0, 1, 1];
 
 /**
  * Marks a tileset that was synthesized rather than authored. These draw normally but have no asset in
- * the editor's library, so anything reconciling a scene against that library must skip them.
+ * Studio's library, so anything reconciling a scene against that library must skip them.
  */
 export const INLINE_TILESET_PREFIX = '@';
 export function isInlineTilesetId(id: string | null | undefined): boolean {
@@ -360,7 +360,7 @@ export class Sprite {
 
 /**
  * Read a pre-tileset sprite payload (`{ material: { color, texture, opacity, config } }`). Must live in
- * the engine, not the editor: the player and `Scene.instantiate` have no migration pass in front of them.
+ * the engine, not Studio: the player and `Scene.instantiate` have no migration pass in front of them.
  */
 export function migrateLegacySprite(data: any): {
     tileset: Tileset | null;

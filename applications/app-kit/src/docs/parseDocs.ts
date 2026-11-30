@@ -1,8 +1,8 @@
-// The official docs (Engine/docs/**/*.md) parsed into an index of UI terms, so the editor's tooltips
+// The official docs (Engine/docs/**/*.md) parsed into an index of UI terms, so Studio's tooltips
 // are READ from the docs instead of being written a second time beside each title. Pure: no Vite, no
 // DOM, so the coverage test runs it on plain fs reads.
 //
-// What counts as an entry, strongest first (see "Docs feed the editor's tooltips" in docs/README.md):
+// What counts as an entry, strongest first (see "Docs feed Studio's tooltips" in docs/README.md):
 //   - a heading: its first prose paragraph;
 //   - a table row whose first cell is bold: the last column, the other columns as `meta`;
 //   - `**Term** — description`, in a paragraph, a `- ` bullet or a `1. ` item;

@@ -10,7 +10,7 @@
 //      (gameUi/uiPaint.ts) and written: MP4 through WebCodecs, or numbered PNGs.
 //   4. The sound, mixed offline window by window as the frames pass each window's end, so the MP4 muxes the
 //      two side by side and nothing waits for the end.
-//   5. Whatever happens, the session stopped and the editor given back.
+//   5. Whatever happens, the session stopped and Studio given back.
 
 import {
   SequenceNode, setMovieRender, renderMovie, beginMovieEngine, movieRenderSettings, shutterFromAngle, AudioMixdown,
@@ -135,7 +135,7 @@ export async function runMovieJob(deps: MovieJobDeps, ref: MovieSequenceRef, set
           onSkipped: (root, why) => {
             if (skipped.has(root.id)) return
             skipped.add(root.id)
-            Logger.warn(`"${root.name}" is not in the movie: ${why}.`, 'Editor')
+            Logger.warn(`"${root.name}" is not in the movie: ${why}.`, 'Studio')
           },
         })
         await out.addFrame(canvas, f.timestampUs, f.durationUs, f.index)

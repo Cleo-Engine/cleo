@@ -1,6 +1,6 @@
-// Where the editor's Play keeps a game's saves: IndexedDB 'cleo-play-saves' on the editor's origin, one
-// namespace per project. Play in the editor and Play in window share it (both run on this origin), and the
-// Saves panel reads it. A database of its own, never the editor's 'cleo': a game page must not hold the
+// Where Studio's Play keeps a game's saves: IndexedDB 'cleo-play-saves' on Studio's origin, one
+// namespace per project. Play in Studio and Play in window share it (both run on this origin), and the
+// Saves panel reads it. A database of its own, never Studio's 'cleo': a game page must not hold the
 // project's database open, and wiping Play saves must never touch a project.
 //
 // Imports nothing but 'cleo': the Play-in-window game page (player/session.tsx) uses it too.
@@ -21,7 +21,7 @@ export async function deleteProjectPlaySaves(projectId: string): Promise<void> {
   for (const save of await store.list()) await store.delete(save.slot);
 }
 
-/** What the editor tells a Play-in-window game about saving, in its pack's `config.playSaves`. */
+/** What Studio tells a Play-in-window game about saving, in its pack's `config.playSaves`. */
 export interface PlaySavesConfig {
   /** The project, whose Play saves the game reads and writes. */
   namespace: string;

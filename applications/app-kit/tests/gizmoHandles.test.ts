@@ -146,7 +146,7 @@ describe('placementFor', () => {
 describe('placeHandles', () => {
     it('writes nothing on a second identical frame', () => {
         // Every Node setter emits SCENE_CHANGED and this runs once per animation frame, so an ungated
-        // placement would push a steady stream of events through the editor bus for a still camera.
+        // placement would push a steady stream of events through Studio bus for a still camera.
         const handles = stubHandles('position');
         const f = frame();
         placeHandles(handles, f, false);

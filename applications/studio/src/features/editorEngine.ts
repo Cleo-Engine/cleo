@@ -6,14 +6,14 @@ import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
 import { buildProbeIconDataURL, buildLightIconDataURL, buildSoundIconDataURL, buildDecalIconDataURL, buildParticleIconDataURL, buildForceFieldIconDataURL } from './editorIcons';
 import { EDITOR_CLEAR_COLOR } from './engineContextTypes';
 
-// The editor's one engine, for the whole session: the window, the graphics device and every compiled shader
+// Studio's one engine, for the whole session: the window, the graphics device and every compiled shader
 // stay while projects come and go (features/projects/projectSwitch.ts). EngineContext acquires it when it
 // mounts, the first time building it; a project closing gives its scene back and its assets are dropped, and
 // the next project's EngineContext acquires the same engine.
 
 let engine: CleoEngine | null = null;
 let building: Promise<CleoEngine> | null = null;
-/** What the engine holds before any project: the built-in textures and the editor's own icons. */
+/** What the engine holds before any project: the built-in textures and Studio's own icons. */
 let baselineTextures = new Set<string>();
 /** The renderer's settings before any project applied its own. */
 let pristineRenderSettings: RenderSettings | null = null;
@@ -26,7 +26,7 @@ export interface AcquireOptions {
 }
 
 /**
- * The editor's engine, built the first time (device, shaders, the physics worker, the editor's icons) and the
+ * Studio's engine, built the first time (device, shaders, the physics worker, Studio's icons) and the
  * same one after that, its physics on `physicsBackend` (a world cannot change engines, so another backend
  * means a new physics system). `fresh` says whether it was built just now: only then does its loop need starting.
  */
@@ -64,7 +64,7 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
   return next;
 }
 
-/** The textures the editor itself draws with: the placeholder and the viewport's billboard icons. */
+/** The textures Studio itself draws with: the placeholder and the viewport's billboard icons. */
 function registerEditorTextures(): void {
   const tm = TextureManager.Instance;
   tm.addTextureFromBase64(NullImage, {}, 'Null');
@@ -110,7 +110,7 @@ export async function resetEngineProjectState(): Promise<void> {
   try { await TextureManager.Instance.whenLoaded(); } catch { /* a failed decode settles too */ }
   // Before the textures go: the settings hold some of them (environment, LUT, lens dirt).
   if (pristineRenderSettings) {
-    try { engine.renderer.applyRenderSettings(pristineRenderSettings); } catch (e) { Logger.warn(`Resetting the render settings failed: ${e}`, 'Editor'); }
+    try { engine.renderer.applyRenderSettings(pristineRenderSettings); } catch (e) { Logger.warn(`Resetting the render settings failed: ${e}`, 'Studio'); }
   }
   TextureManager.Instance.clearExcept(baselineTextures);
   AudioManager.Instance.clear();

@@ -1,6 +1,6 @@
 import type { HullQuality } from 'cleo';
 
-// Physics collider shapes as the editor stores them on a node (and as the collision / box-volume
+// Physics collider shapes as Studio stores them on a node (and as the collision / box-volume
 // gizmos edit them). Shared through app-kit so any Cleo application can drive those gizmos.
 
 export type BoxShapeDescription = {
@@ -64,12 +64,12 @@ export type ConvexShapeDescription = {
   vertices: number[][];
   faces: number[][];
   /**
-   * Hull algorithm version: the editor's `HULL_VERSION` (editorHelpers), currently 5. A hull stamped with
+   * Hull algorithm version: Studio's `HULL_VERSION` (editorHelpers), currently 5. A hull stamped with
    * an older one (or none) is rebuilt from its node's mesh by the editor-helper reconciler on load.
    */
   v?: number;
   /**
-   * The meshes it was built from, as paths of node names from its node (the editor's hullSources.ts):
+   * The meshes it was built from, as paths of node names from its node (Studio's hullSources.ts):
    * 'Body' takes that node and everything under it. Absent: every mesh under the node.
    */
   sources?: string[];

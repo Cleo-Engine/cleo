@@ -10,7 +10,7 @@ The **Viewport** runs the simulation continuously and draws it as a real engine 
 scene's sun and hidden behind the ground like anything else in a game. Every parameter change reaches
 the next simulation step, so there is nothing to press to see it; only the region size, **Voxel size**
 and **Seed** start the simulation over. Drag to orbit, right-drag to pan (the mouse is captured while you
-drag), scroll to move closer. The move / rotate / scale buttons top-right of the viewport are the editor's.
+drag), scroll to move closer. The move / rotate / scale buttons top-right of the viewport are Studio's.
 
 ![The Campfire running live in the viewport, on the Rocky trail floor](../media/fx-campfire.gif)
 
@@ -25,7 +25,7 @@ start over, and the speed. Its track is the play-through: a one-shot -- a gas bu
 pour that never stops) runs on and shows a dimmed track.
 
 The solver runs as GPU compute when the engine's device has it (the WebGPU backend), and otherwise as
-the CPU solver in a background worker, so the editor stays responsive either way.
+the CPU solver in a background worker, so Studio stays responsive either way.
 
 Baking lives in the **Bake** tab, beside **Parameters** on the right: see [Bake](#bake). **Export
 flipbook** in the toolbar writes the baked files.
@@ -309,7 +309,7 @@ is previewed on, laid out as the Foliage Creator's. None of it reaches the bake 
 
 | Row | Meaning |
 |---|---|
-| **Grid** | The editor grid on the ground. |
+| **Grid** | The Studio grid on the ground. |
 | **Floor** | A matte ground plane, for the fire light and shadows to land on. |
 | **Sky** | A physical atmosphere behind the effect, which also lights the smoke from the sky. Off is a flat backdrop. |
 | **Wind** | A wind across the stage (see [Wind](#wind)). |
@@ -493,7 +493,7 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 | **Motion vectors** | The flow on screen, for flipbook frame blending that morphs instead of cross-fading. R and G are 0.5 plus the motion to the right and up, in tile widths per frame, times **Motion scale**; a blend shader divides it back out. |
 | **Motion scale** | That encoding's scale, written to the sidecar. |
 | **Emission only** | The fire's light alone, behind the smoke in front of it, for an additive particle layer. |
-| **Surface maps** | A liquid's surface for a lit particle, so the engine lights the sprite with the scene's own lights rather than the bake's. Three atlases cut like the colour atlas: the unlit base colour, with the body's opacity in alpha (`_albedo_flipbook`); a tangent-space normal map, OpenGL convention -- R right, G up, B toward the viewer (`_normal_flipbook`); and an ORM map -- occlusion, roughness and metallic (`_orm_flipbook`). Synced into the editor, the effect's emitter draws them, lit. On a sprite, put the albedo in the tileset's atlas and the normal and ORM maps under its **Lighting maps**, and turn on **Lit**. Suited to liquids you cannot see through (blood, mercury, oil, paint); a clear one like water still reads best from the colour atlas, whose reflections are baked in. |
+| **Surface maps** | A liquid's surface for a lit particle, so the engine lights the sprite with the scene's own lights rather than the bake's. Three atlases cut like the colour atlas: the unlit base colour, with the body's opacity in alpha (`_albedo_flipbook`); a tangent-space normal map, OpenGL convention -- R right, G up, B toward the viewer (`_normal_flipbook`); and an ORM map -- occlusion, roughness and metallic (`_orm_flipbook`). Synced into Studio, the effect's emitter draws them, lit. On a sprite, put the albedo in the tileset's atlas and the normal and ORM maps under its **Lighting maps**, and turn on **Lit**. Suited to liquids you cannot see through (blood, mercury, oil, paint); a clear one like water still reads best from the colour atlas, whose reflections are baked in. |
 | **Floor decal** | A liquid on a solid floor: the film it leaves, seen from above, as a decal flipbook -- base colour with coverage in alpha (`_decal_flipbook`), a normal map of its relief (`_decal_normal_flipbook`) and an ORM map, wet glossy and soaked matte (`_decal_orm_flipbook`); and the settled last frame of each alone (`_decal`, `_decal_normal`, `_decal_orm`). |
 | **Decal max size** | Most pixels a side of a decal frame. A frame covers only where the liquid lies, drawn at the film's own cells (half a droplet), so the stain is as sharp in a 4 m region as in a 1 m one; past this size it is drawn at coarser cells. |
 | **Decal frames** | Frames of the decal flipbook, captured evenly from the release to the settle time. |
@@ -511,7 +511,7 @@ the `size` of floor it covers (the decal box's X and Z: where the liquid lies, n
 `tile` (a frame's pixels, width and height), its `flipbook` (columns, rows, frames, FPS, played once from
 the effect's start and held on the settled frame) and its `albedoOpacity`. A clear liquid only
 darkens the ground, so its colour is near black and its albedo share small, while its roughness lands
-whole: wet ground. In the editor a synced liquid brings two decal materials, the settled frame and the
+whole: wet ground. In Studio a synced liquid brings two decal materials, the settled frame and the
 animated atlases (give the decal the block's flipbook).
 
 ### In the engine
@@ -522,7 +522,7 @@ FPS); a liquid's floor becomes a [Decal](../studio/node-inspector.md#decal) play
 once and holding the settled pool. The Valley and Dungeon examples' flames, blood and splashes are made this way,
 each from a Creator preset, a seed and a few overrides, baked with **Export flipbook**.
 
-![The Valley's bonfire effect, side by side: live in the FX Creator (left) and in the Valley, in the editor, as its baked flipbook on an additive sprite over the bonfire's logs (right)](../media/fx-creator-vs-engine-fire.gif)
+![The Valley's bonfire effect, side by side: live in the FX Creator (left) and in the Valley, in Studio, as its baked flipbook on an additive sprite over the bonfire's logs (right)](../media/fx-creator-vs-engine-fire.gif)
 
 ![A blood spatter, side by side: live in the FX Creator, where the drops fly and land (left), and in the Valley as its baked floor decal, the Blood Drops a hit leaves, spreading and settling on the ground (right)](../media/fx-creator-vs-engine-decal.gif)
 

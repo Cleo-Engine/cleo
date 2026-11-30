@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// On WebGPU a custom material builds from WGSL: the editor's translator (naga, loaded on demand) or the
+// On WebGPU a custom material builds from WGSL: Studio's translator (naga, loaded on demand) or the
 // translation saved with it, which an engine change to the prelude leaves stale. Built before the translator
 // was installed, a material found neither, its program could not be made (not even the magenta fallback), and
 // it stayed unbuildable -- drawing nothing -- until its source next changed. It is built again, translated,

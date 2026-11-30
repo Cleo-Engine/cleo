@@ -71,7 +71,7 @@ export function useRebindCapture(): RebindCapture {
   }, [listeningFor, cancel])
 
   // A panel unmounting mid-capture must not leave the system suspended: with a rebind in flight no
-  // action resolves at all, so the editor's camera would silently stop responding.
+  // action resolves at all, so Studio's camera would silently stop responding.
   useEffect(() => () => { InputSystem.instance.cancelRebind() }, [])
 
   return { listeningFor, start, cancel }

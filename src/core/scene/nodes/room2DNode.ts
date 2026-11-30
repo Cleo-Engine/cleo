@@ -50,7 +50,7 @@ export class Room2DNode extends Node {
     }
 
     /**
-     * What a viewport click selects the room by: a small box at its top-left corner, where the editor
+     * What a viewport click selects the room by: a small box at its top-left corner, where Studio
      * labels it. Never the whole rectangle, which holds everything the room is made of and would take
      * every click aimed at it. `Raycaster` asks for this hook by name.
      */

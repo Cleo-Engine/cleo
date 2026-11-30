@@ -83,7 +83,7 @@ export default function SkeletonTree() {
   const [filter, setFilter] = useState('')
   const treeRef = useRef<TreeApi<JointRow> | undefined>(undefined)
   // Measured for react-arborist's virtualization. The same element scopes the tree's drag-and-drop backend
-  // (see treeDnd) so it cannot disable native drops elsewhere in the editor.
+  // (see treeDnd) so it cannot disable native drops elsewhere in Studio.
   const { ref: viewportRef, element: viewportEl, size } = useElementSize<HTMLDivElement>()
   const dndManager = useScopedDndManager(viewportEl)
   // A row never takes the keyboard from a field outside the tree (see treeFocusGuard).

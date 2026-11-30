@@ -12,11 +12,11 @@ import type { Animation, Skin } from 'cleo/animation/animatedModel';
 
 // The Motion Creator's preview stage: the character on a floor under the sun, playing whatever the panels
 // last baked -- the whole motion, or one pose held while it is being edited. The clip goes through the
-// engine's own animator, the same path the editor and a published game play it with.
+// engine's own animator, the same path Studio and a published game play it with.
 //
 // Every frame (its own rAF) it also carries the character's unskinned parts with the bones they hang
 // from, and draws the skeleton -- joints and bones over everything, the selected bone highlighted --
-// through the renderer's skeleton overlay, the one the editor uses.
+// through the renderer's skeleton overlay, the one Studio uses.
 
 const PREFIX = 'Motion stage · ';
 const CLIP = 'motion';

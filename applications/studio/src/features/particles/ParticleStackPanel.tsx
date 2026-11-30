@@ -14,7 +14,7 @@ import ParamField from './ParamField'
 import { EMITTER_PRESETS } from './emitterPresets'
 
 // The particle editor's Properties panel: the emitter list, then the selected emitter's module stack in
-// its three stages, then its renderer. Niagara's stack, in the editor's own inspector vocabulary — every
+// its three stages, then its renderer. Niagara's stack, in Studio's own inspector vocabulary — every
 // card is a `Collapsable`, every field a `ParamField` generated from the module catalogue.
 //
 // All edits go through `edit`, which clones the working copy, applies a mutation and commits it. Cloning

@@ -2,7 +2,7 @@
 
 The screenshots and GIFs in `docs/media/` come from the bundled **Valley** and **Dungeon** examples (one project
 with two scenes when they were taken; the knight's Valley shots predate the split, which left the Valley as
-scenery with a fly camera). They were captured from the editor and from Play on WebGPU, plus the Foliage and
+scenery with a fly camera). They were captured from Studio and from Play on WebGPU, plus the Foliage and
 FX Creators.
 This folder is the tool that retakes them.
 
@@ -11,7 +11,7 @@ This folder is the tool that retakes them.
 | `valley-hero.jpg` | The knight in the village, in Play | docs/README.md |
 | `valley-run.gif` | Running down the village road, in Play | docs/README.md gallery |
 | `dungeon-torches.jpg`, `dungeon-run.gif` | The Dungeon in Play | editor/rendering.md, gallery |
-| `editor-overview.jpg` | The editor with the Valley open | editor/interface.md, gallery |
+| `editor-overview.jpg` | Studio with the Valley open | editor/interface.md, gallery |
 | `landscape-editor.jpg` | Landscape mode | editor/terrain.md, gallery |
 | `foliage-material.jpg` | A Valley grass material's foliage sections | editor/models-and-materials.md |
 | `debug-views.jpg` | Final / Albedo / Normal / Cascades, 2×2 | editor/rendering.md, gallery |
@@ -68,7 +68,7 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
    Then wait for the boot to settle: `loadState()` in prelude.js lists the boot steps, and none is pending once it has.
 2. **Clean editor views.** Turn the debug overlays off through `cleo_debug_visibility_v1` in localStorage (colliders, triggers, icons, grid), then reload.
 3. **Editor shots** are page screenshots:
-   - `lookAt(pos, target)`, `orbit(...)` and `groundAt(x, z)` place the editor camera;
+   - `lookAt(pos, target)`, `orbit(...)` and `groundAt(x, z)` place the Studio camera;
    - `press(...)` and `editorTab(...)` switch modes and tabs;
    - `openAsset(name)` opens a material or a scene;
    - `renderer().debugView` gives the channel views. Crop to the viewport, `321,100,879,548`.
@@ -104,9 +104,9 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
       workspace's params state (the hook, found through React's fibers from `#root`, whose state has `medium`,
       `regionSize` and `blueCore`; `queue.dispatch(params)`). Frame with the orbit handle; `/record` 4 s.
    2. **Engine side.** Navigate to `/`, re-import the Valley (step 1) so it carries the latest bake, then
-      `lookAt` the subject. Flipbook sprites animate in the editor; the bonfire's flames show there even though
+      `lookAt` the subject. Flipbook sprites animate in Studio; the bonfire's flames show there even though
       the game lights them only on a rest. For a decal, place the camera, press **Simulate** (it carries the
-      editor camera into the running scene, and scripts run), then
+      Studio camera into the running scene, and scripts run), then
       `(await scene()).instantiate('Blood Drops', { position, rotation })` and `/record` at once.
    3. **Compose.** Pair the two recordings frame by frame by their `frames.json` times, each cropped to the
       subject, with a caption bar (Pillow), into a frames folder with its own `frames.json`, then `encode.mjs gif`
@@ -115,7 +115,7 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
 
 ## Known traps
 
-- **Electron 31** (the desktop shell's) loses the WebGPU device as soon as the Valley enters Play: D3D12 `CreateCommittedResource` runs out of memory. The editor's **WebGL2** path does not compile the cloud shader (`u_volume` redefinition). Hence Chrome on WebGPU.
+- **Electron 31** (the desktop shell's) loses the WebGPU device as soon as the Valley enters Play: D3D12 `CreateCommittedResource` runs out of memory. Studio's **WebGL2** path does not compile the cloud shader (`u_volume` redefinition). Hence Chrome on WebGPU.
 - Even in Chrome, the **Valley is near the edge**. Three things lost the device or crashed the tab:
   - resizing the viewport repeatedly;
   - setting the Time of Day to night in Play (it re-bakes the sky);
@@ -124,5 +124,5 @@ The JPEGs were saved with Pillow at quality 88 and 1280 px wide.
   Reload between sessions, and keep each session to one fullscreen resize. There is no night shot for that reason.
 - A **page screenshot per frame** takes about 0.8 s at this size. GIFs come from `Page.startScreencast`, which runs at about 23 fps.
 - Reading a **WebGPU canvas** with `toDataURL` comes back black unless it lands in the task that presented the frame. Page screenshots avoid this.
-- **The editor camera:** forward is +Z, yaw = `atan2(dx, dz)`, and +pitch looks down. A camera placed without `groundAt` can end up inside a hill.
+- **The Studio camera:** forward is +Z, yaw = `atan2(dx, dz)`, and +pitch looks down. A camera placed without `groundAt` can end up inside a hill.
 - **The FX Creator's Night campsite** stage auto-exposes the sky to white; use Outdoor day or Sunset. The explosion presets fill their regions with dark smoke at preview resolution and are not shown.

@@ -1,4 +1,4 @@
-// Equirectangular (lat/long) unwrap of a probe's captured cubemap, for the editor preview thumbnail.
+// Equirectangular (lat/long) unwrap of a probe's captured cubemap, for the Studio preview thumbnail.
 //
 // The screen quad supplies uv in [0,1]; map it to a spherical direction, sample the cube, then tonemap
 // the linear HDR capture down to a displayable sRGB image.

@@ -1,5 +1,5 @@
 // The engine's shader loader, contributed by vite.config.ts and therefore present in every consumer:
-// the editor dev server, the editor build, the player build and both vitest suites.
+// the Studio dev server, the Studio build, the player build and both vitest suites.
 //
 // Vite has no raw rule of its own, so `import shader from './x.vs'` would hand `#version 300 es` to its
 // JS parser. This restores the "shaders are strings" contract the retired webpack loaders provided, so
@@ -36,7 +36,7 @@ export function createShaderLibrary() {
  *   `library`: LIBRARY MODE. Each `.wgsl` import becomes a handle onto the shader library the running game
  *   installs (src/graphics/shaderLibrary.ts) instead of carrying its WGSL, GLSL and reflection inline, and its
  *   translation goes into `library`. The published player builds this way, so a game ships only the shader
- *   text it can use; everything else (the editor, the dev server, the tests) imports shaders inline.
+ *   text it can use; everything else (Studio, the dev server, the tests) imports shaders inline.
  * @returns {import('vite').Plugin}
  */
 export function glslRaw(options = {}) {

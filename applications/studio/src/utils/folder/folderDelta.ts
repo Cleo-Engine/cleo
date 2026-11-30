@@ -1,4 +1,4 @@
-// What changed in a project folder since the editor's cache last agreed with it, as edits to that cache.
+// What changed in a project folder since Studio's cache last agreed with it, as edits to that cache.
 //
 // Opening a folder project compares the main process's listing (every file with its content hash) with the
 // cache state (the hash of every file when the cache last took it in). Only what differs is read and
@@ -64,9 +64,9 @@ export interface FolderDelta {
   settings?: unknown | null
   inputMap?: unknown | null
   bakes: { put: { id: string; bytes: Uint8Array }[]; removed: string[] }
-  /** Files the editor cannot read. The cache keeps what it had for them and nothing may overwrite them. */
+  /** Files Studio cannot read. The cache keeps what it had for them and nothing may overwrite them. */
   blocked: FolderProblem[]
-  /** Files the editor should write back: missing or wrong metas, ids re-minted after a copy. */
+  /** Files Studio should write back: missing or wrong metas, ids re-minted after a copy. */
   fixes: Map<string, string>
   /** The cache state to remember once the delta has been applied. */
   next: Map<string, CachedFile>

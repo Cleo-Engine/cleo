@@ -36,7 +36,7 @@ import type { ActionState } from "../../../input/actionMap";
 export interface NodeSaveInfo {
   /** Authored {@link Node.saved}: transform, dormancy, velocity and variables go into a save. */
   saved: boolean;
-  /** The script fields tagged `@save`, shipped by the editor's build as `saveFields`. */
+  /** The script fields tagged `@save`, shipped by Studio's build as `saveFields`. */
   fields: string[];
   /** Whether the node is in its scene's participant index: saved, `@save` fields, or an `onSave`. */
   participant: boolean;
@@ -50,7 +50,7 @@ export interface NodeSaveInfo {
 
 /** How {@link Node.remove} and {@link Node.despawn} go. */
 export interface DespawnOptions {
-  /** Skip the dissolve and act now. Always the case in the editor's edit mode. */
+  /** Skip the dissolve and act now. Always the case in Studio's edit mode. */
   immediate?: boolean;
   /** Seconds the dissolve takes; defaults to `Scene.despawnFadeSeconds`. */
   fade?: number;
@@ -356,7 +356,7 @@ export class Node {
 
   /**
    * Called when an input action this node cares about changes phase — pressed, held past its hold
-   * time, or released. Actions are authored in the editor's Input panel and named there, so the same
+   * time, or released. Actions are authored in Studio's Input panel and named there, so the same
    * handler works on a keyboard, a gamepad and a touch screen.
    *
    * Fires just before this frame's {@link onUpdate}, so the two agree about what happened. For
@@ -530,8 +530,8 @@ export class Node {
   public removeChild(node: Node, reparent: boolean = false): void {
     // Not a child of this node. Carrying on would `splice(-1, 1)` — silently detaching this node's LAST
     // child, with no event and a dangling parent pointer left behind. A stale undo entry replaying against
-    // a tree that has moved on is how that happens, and the victim is usually an editor helper, since the
-    // editor appends those last.
+    // a tree that has moved on is how that happens, and the victim is usually a Studio helper, since
+    // Studio appends those last.
     if (!this._children.includes(node)) return;
     // A node that is already dormant has had all of this done by despawn(); firing onDespawn again here
     // would deliver it twice.
@@ -721,7 +721,7 @@ export class Node {
    * `Scene.despawnFadeSeconds` (or `options.fade`). The node keeps updating and simulating while it
    * fades -- a ragdoll keeps settling -- and is then {@link despawn}ed (onDespawn, timers cancelled,
    * physics bodies dropped) and unlinked at the next update. `immediate: true` skips the fade, as does
-   * anything in the editor's edit mode.
+   * anything in Studio's edit mode.
    */
   public remove(options: DespawnOptions = {}): void {
     if (this._beginFade('remove', options)) return;
@@ -920,7 +920,7 @@ export class Node {
   /**
    * Put every subtree flagged `spawnOnStart = false` to sleep, without starting anything.
    *
-   * Called by `Scene.parse` so the rule takes effect the moment a scene is built: the editor and the
+   * Called by `Scene.parse` so the rule takes effect the moment a scene is built: Studio and the
    * player both defer `scene.start()`, and the engine renders during the gap. Harmless to run twice.
    */
   public applySpawnRules(): void {
@@ -1147,7 +1147,7 @@ export class Node {
   // Editor-play path: the script is a source string in the scene JSON, compiled here. Published games ship
   // pre-compiled factories instead. A script that fails to compile is reported and skipped.
   //
-  // `path` is the script asset's project path ('/Enemies/Hollow'), stamped by the editor's play build as
+  // `path` is the script asset's project path ('/Enemies/Hollow'), stamped by Studio's play build as
   // `json.scriptPath` (never serialized back) — what `./` and `../` imports resolve against.
   private static _parseScript(node: Node, script: string, path?: string): void {
     try {
@@ -1233,7 +1233,7 @@ export class Node {
     if (json.scale) node.setScale(json.scale);
     node.updateTransforms(parent.worldTransform);
 
-    // Opt-ins to saving: the authored flag, and the `@save` fields the editor's build lists for the script.
+    // Opt-ins to saving: the authored flag, and the `@save` fields Studio's build lists for the script.
     if (json.saved === true || Array.isArray(json.saveFields)) {
       const info = node._saveInfo();
       if (json.saved === true) info.saved = true;
@@ -1269,7 +1269,7 @@ export class Node {
     Node._parseVariables(node, json.variables);
 
     // Restore a class-script's native fields as own properties before the script binds, so its methods read
-    // them directly (`this.speed`). The editor injects `scriptVars` at serialize time.
+    // them directly (`this.speed`). Studio injects `scriptVars` at serialize time.
     Node._parseScriptVars(node, json.scriptVars);
 
     if (json.script)
@@ -1366,7 +1366,7 @@ export class Node {
   public get parent(): Node | null { return this._parent; }
 
   /**
-   * Whether this node is EDITOR-OWNED: put into the scene by the editor for its own purposes, rather than
+   * Whether this node is EDITOR-OWNED: put into the scene by Studio for its own purposes, rather than
    * authored. That covers the free-fly camera, gizmo handles, helper icons, collider and nav wireframes,
    * brush cursors, and preview-tab lights, skyboxes and holders.
    *
@@ -1386,7 +1386,7 @@ export class Node {
    * group's plain children are owned while the light carrying an icon is not.
    *
    * A strict SUPERSET of {@link editorOnly}. That flag is renderer routing ("draw me in the overlay"), and
-   * several owned nodes must stay lit scene content: the preview ground, the preview skybox, the editor
+   * several owned nodes must stay lit scene content: the preview ground, the preview skybox, Studio
    * camera.
    */
   public get isEditorOwned(): boolean {
@@ -2011,14 +2011,14 @@ export class Node {
   }
 
   /**
-   * Notify observers (the editor) that a *property* of this node changed, of the given {@link ChangeKind}.
-   * Gated on {@link authoring.enabled}, so it is a complete no-op outside the editor's edit mode.
+   * Notify observers (Studio) that a *property* of this node changed, of the given {@link ChangeKind}.
+   * Gated on {@link authoring.enabled}, so it is a complete no-op outside Studio's edit mode.
    * Structural changes do NOT go through here: they emit unconditionally, because the Scene relies on
    * them to re-filter its node lists.
    *
    * `prop`/`prev`/`next` are optional detail — a variable name and its old/new value, say.
    *
-   * Never fires for an {@link isEditorOwned} node. The editor moves its own camera, gizmo handles and
+   * Never fires for an {@link isEditorOwned} node. Studio moves its own camera, gizmo handles and
    * helper wireframes every frame, and none of that is a user edit. Nothing needs to hear about it either:
    * Scene re-filters only on structural kinds, so this is the one place the whole flood can be stopped.
    *
@@ -2782,7 +2782,7 @@ export class Node {
    * Say that `aspect` of this node went stale (see {@link DirtyAspect}). What keeps the node itself correct
    * happens now — `'bounds'` dirties its world bounds caches, `'lists'` has the scene rebuild its typed node
    * lists — and the engine channel is told with a `NODE_DIRTY` event, once per node per frame, delivered before
-   * the frame is drawn: everything else that caches something about the node (the editor's selection outline,
+   * the frame is drawn: everything else that caches something about the node (Studio's selection outline,
    * a sync, a bake) listens there instead of being called from here.
    *
    * Subclasses that bake something of their own (a sky light's projection) override it, and call this one.

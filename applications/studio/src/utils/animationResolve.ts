@@ -106,7 +106,7 @@ export function applyRetargetOverrides(
     warnedMissingOverride.add(reportKey)
     Logger.warn(
       `Retarget override skipped: ${missing.length} bone${missing.length === 1 ? '' : 's'} named in a saved ` +
-      `correction no longer exist${missing.length === 1 ? 's' : ''} (${missing.slice(0, 5).join(', ')}).`, 'Editor')
+      `correction no longer exist${missing.length === 1 ? 's' : ''} (${missing.slice(0, 5).join(', ')}).`, 'Studio')
   }
   return out
 }
@@ -239,7 +239,7 @@ export function resolveModelAnimations(
       warnedNoSkin.add(modelAsset.id)
       Logger.warn(
         `"${modelAsset.id}" links ${ids.length} animation${ids.length === 1 ? '' : 's'} but has no skeleton ` +
-        'to retarget onto, so none of them will play.', 'Editor')
+        'to retarget onto, so none of them will play.', 'Studio')
     }
     return []
   }

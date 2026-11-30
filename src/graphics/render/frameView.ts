@@ -85,7 +85,7 @@ export interface FrameView {
     preExposure: number;
     /**
      * The pre-exposure a draw applies right now: `preExposure` while the scene renders, 1 while something
-     * display-referred is drawn with the same programs (the editor's overlay layer). Read by the programs
+     * display-referred is drawn with the same programs (Studio's overlay layer). Read by the programs
      * that carry their own pre-exposure multiply (basic, sprites).
      */
     drawPreExposure: number;

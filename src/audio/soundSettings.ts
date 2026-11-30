@@ -1,7 +1,7 @@
 /**
  * Everything a user decides about a sound, plus the pure math the rest of the audio stack reads.
  *
- * Must stay a leaf: no howler, no Web Audio, no DOM. The editor imports it to type its asset record, the
+ * Must stay a leaf: no howler, no Web Audio, no DOM. Studio imports it to type its asset record, the
  * node tests import it under `environment: 'node'`, and `attenuationAt` is drawn by the viewport gizmo as
  * well as being what the panner reproduces. A single `AudioContext` reference in here would take all three
  * away, so the file that owns the graph (effectRack.ts) is deliberately a separate module.
@@ -333,7 +333,7 @@ export function parseSpatialSettings(raw: unknown): SpatialSettings {
  * The gain a listener `distance` away hears, 0..1.
  *
  * These are the three formulae from the Web Audio `PannerNode` spec, reimplemented rather than measured
- * off a live node, because the editor has to draw the falloff curve for a node that is not playing — and
+ * off a live node, because Studio has to draw the falloff curve for a node that is not playing — and
  * because they are the only part of the spatial path that can be tested without an `AudioContext`.
  * Keeping them here means the gizmo and the panner can never disagree about where a sound goes quiet.
  */

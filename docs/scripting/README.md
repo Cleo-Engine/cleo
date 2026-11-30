@@ -1,7 +1,7 @@
 # Scripting guide
 
 How to write game code for Cleo. Scripts are TypeScript classes that extend a node type and are
-attached to nodes in the editor; public fields become values you can tune per node without touching
+attached to nodes in Studio; public fields become values you can tune per node without touching
 code.
 
 Read [Getting started](getting-started.md) first — it is short and everything else assumes it.

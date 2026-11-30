@@ -307,7 +307,7 @@ const EngineContext = createContext<{
   tilemapBrush: React.MutableRefObject<TilemapBrushState>;
   scripts: Map<string, string>;
   startPlay: () => void;
-  /** Play without control: physics, AI and scripts run, viewed through the editor camera. */
+  /** Play without control: physics, AI and scripts run, viewed through the Studio camera. */
   startSimulate: () => void;
   /**
    * Play's session for a movie render (features/sequencer/movie/): the play scene built and installed, but
@@ -317,7 +317,7 @@ const EngineContext = createContext<{
    */
   startMovieSession: () => Promise<Scene | null>;
   /**
-   * Play in the editor from one of this project's Play saves (the Saves panel): the session is the save's,
+   * Play in Studio from one of this project's Play saves (the Saves panel): the session is the save's,
    * and its scene is the one that starts. Logs and does nothing when the slot cannot be read.
    */
   startPlayFromSave: (slot: string) => Promise<void>;
@@ -397,7 +397,7 @@ const EngineContext = createContext<{
    */
   commitTemplate: (updated: Template, editingTabId?: string) => Template[];
   /**
-   * Take a source edited outside the editor (the script workspace folder) as the new truth for a script:
+   * Take a source edited outside Studio (the script workspace folder) as the new truth for a script:
    * saves it, refreshes any open Script tab's buffer and clears that tab's dirty flag. Returns whether the
    * tab was holding UNSAVED edits that this replaced.
    */
@@ -954,7 +954,7 @@ function createEditorScene(): Scene {
   return scene;
 }
 
-/** The editor's camera preferences, as the shared view camera reads them. Read per frame, so a change applies at once. */
+/** Studio's camera preferences, as the shared view camera reads them. Read per frame, so a change applies at once. */
 export function viewCameraPrefs(): ViewCameraPrefs {
   const prefs = getEditorPrefs();
   return { flySpeed: prefs.cameraFlySpeed, lookSensitivity: prefs.cameraLookSensitivity };
@@ -980,7 +980,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   selectedNodeRef.current = selectedNode;
   const [isGizmoDragging, setIsGizmoDragging] = useState(false);
   const [isPlayMode, setIsPlayMode] = useState(false);
-  // Simulate is a play session nobody controls: the same throwaway play scene, seen through the editor's
+  // Simulate is a play session nobody controls: the same throwaway play scene, seen through Studio's
   // free-fly camera with the Gameplay map off. `isPlayMode` stays true for it, so every edit lock holds.
   // The ref is written synchronously when a session starts; the SET_PLAY_STATE handler reads it.
   const [isSimulating, setIsSimulating] = useState(false);
@@ -1102,7 +1102,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // scene tab's remembered view and is deliberately left alone while an asset tab renders in 3D.
   const previousViewRef = useRef<'2D' | '3D'>('3D');
   /**
-   * Where the editor camera was the last time each rig was on screen, so flipping the view is reversible:
+   * Where the Studio camera was the last time each rig was on screen, so flipping the view is reversible:
    * CHANGE_DIMENSION parks the camera at a fixed 2D pose and restores nothing on the 3D side.
    */
   const viewPoseRef = useRef<Partial<Record<'2D' | '3D', {
@@ -1218,13 +1218,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   usePersistedLibrary(projectSettingsKey(), projectSettings, projectSettingsLoadedRef);
   const projectSettingsRef = useRef(projectSettings);
   projectSettingsRef.current = projectSettings;
-  // Gizmo snap steps follow Options ▸ Editor ▸ Viewport.
+  // Gizmo snap steps follow Options ▸ Studio ▸ Viewport.
   useEffect(() => {
     const sync = () => { const p = getEditorPrefs(); setGizmoSnapSteps({ translate: p.snapTranslate, rotateDeg: p.snapRotateDeg, scale: p.snapScale }); };
     sync();
     return editorPrefsStore.subscribe(sync);
   }, []);
-  // The key that lets the mouse go in Play, from Options ▸ Editor ▸ Viewport ▸ Play, live. It only matters while
+  // The key that lets the mouse go in Play, from Options ▸ Studio ▸ Viewport ▸ Play, live. It only matters while
   // the pointer is locked, so it is set always rather than on Play.
   useEffect(() => {
     const sync = () => { InputSystem.instance.releaseKey = getEditorPrefs().releaseMouseKey; };
@@ -1232,7 +1232,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return editorPrefsStore.subscribe(sync);
   }, []);
 
-  // Live: a change in Options ▸ Engine takes effect on the next frame, in the editor and in Play alike.
+  // Live: a change in Options ▸ Engine takes effect on the next frame, in Studio and in Play alike.
   useEffect(() => {
     const engine = instanceRef.current;
     if (engine) applyEngineRuntime(engine as any, projectSettings.engine, AudioManager.Instance.mixer);
@@ -1244,14 +1244,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   }, [projectSettings.collisionLayers]);
 
   // Push edits straight into the running system, so Play picks up a rebind with no rebuild — and
-  // install the editor's own camera map as an OVERLAY, which is never serialized into a build.
+  // install Studio's own camera map as an OVERLAY, which is never serialized into a build.
   useEffect(() => {
     const input = InputSystem.instance;
     input.setMap(inputMap);
     input.setOverlayMaps([EDITOR_CAMERA_MAP]);
     // `setMap` resets every map to its AUTHORED enable state, so the edit/play split has to be applied
     // again here. Without it, rebinding a key while the game is running would hand the keyboard back to
-    // the editor's camera mid-play. Simulate is the exception: nobody is controlled, so the editor camera
+    // Studio's camera mid-play. Simulate is the exception: nobody is controlled, so the Studio camera
     // keeps the keyboard there exactly as the SET_PLAY_STATE handler set it up.
     if (isPlayModeRef.current && !isSimulatingRef.current) {
       input.disableMap('EditorCamera');
@@ -1345,7 +1345,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // same object when there is nothing to do, and node ids are preserved.
         if (list.length) setModels(prev => prev.length ? prev : list.map(flattenModelAsset));
       } catch (e) {
-        Logger.error(`Failed to load the model library: ${e}`, 'Editor');
+        Logger.error(`Failed to load the model library: ${e}`, 'Studio');
         bootLoadRef.current.step('models').fail(String(e));
       }
       finally {
@@ -1384,7 +1384,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       setMaterials(prev => prev.filter(m => !deadMaterials.has(m.id)));
       materialsRef.current = materialsRef.current.filter(m => !deadMaterials.has(m.id));
     }
-    Logger.info(`Removed ${legacy.length} old LOD level asset${legacy.length === 1 ? '' : 's'} of a model.`, 'Editor');
+    Logger.info(`Removed ${legacy.length} old LOD level asset${legacy.length === 1 ? '' : 's'} of a model.`, 'Studio');
   };
 
   const removeModel = (id: string) => {
@@ -1434,8 +1434,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   // Scripts derived under older reflection rules (before @attribute decided what the inspector shows)
   // re-derive their fields once the explorer has told us where each script lives: a class inheriting fields
-  // from another script is resolved by that path. So does a script file added to a project folder outside the
-  // editor (written in VS Code, say): it comes in as its source alone, and is given here what the editor's own
+  // from another script is resolved by that path. So does a script file added to a project folder outside
+  // Studio (written in VS Code, say): it comes in as its source alone, and is given here what Studio's own
   // New Script would have: whether it is a class or a module, and the node type its class extends (through
   // other scripts' classes), without which it could not attach to anything.
   useEffect(() => {
@@ -1530,25 +1530,25 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             if (v4.repointed) await idbSet(libKey('animationFields'), v4.fields);
             if (r.extracted || r.shared) {
               Logger.info(`Animation library: extracted ${r.extracted} clip${r.extracted === 1 ? '' : 's'}` +
-                (r.shared ? `, ${r.shared} already shared with another model` : ''), 'Editor');
+                (r.shared ? `, ${r.shared} already shared with another model` : ''), 'Studio');
             }
             if (g.created || g.linkedModels || g.linkedAnimations) {
               Logger.info(`Rig library: ${g.created} skeleton${g.created === 1 ? '' : 's'} extracted, ` +
                 `linked to ${g.linkedModels} model${g.linkedModels === 1 ? '' : 's'} and ` +
-                `${g.linkedAnimations} animation${g.linkedAnimations === 1 ? '' : 's'}`, 'Editor');
+                `${g.linkedAnimations} animation${g.linkedAnimations === 1 ? '' : 's'}`, 'Studio');
             }
             if (v4.moved || v4.repointed) {
               Logger.info(
                 `Rig library: ${v4.moved} clip link${v4.moved === 1 ? '' : 's'} moved onto rigs` +
                 (v4.repointed ? `, ${v4.repointed} blend space${v4.repointed === 1 ? '' : 's'} re-pointed` : ''),
-                'Editor');
+                'Studio');
             }
             // Reported, never renamed: a de-duped "walk (2)" would break every state machine naming it,
             // with nothing but a play-time warning to show for it.
             for (const c of v4.clashes) {
               Logger.warn(
                 `Rig "${c.rig}": two animations both provide a clip named "${c.clip}". Kept the first and ` +
-                'skipped the second — link it to a different rig, or rename its clip.', 'Editor');
+                'skipped the second — link it to a different rig, or rename its clip.', 'Studio');
             }
             // UNCONDITIONAL, and that is load-bearing. These libraries have their own plain load effects
             // racing this one, and a `prev.length ? prev : …` guard here loses that race the moment the
@@ -2018,7 +2018,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    */
   const openAnimController = (id: string, adoptTabId?: string) => {
     const asset = animControllersRef.current.find(c => c.id === id);
-    if (!asset) { Logger.error('Controller not found', 'Editor'); return; }
+    if (!asset) { Logger.error('Controller not found', 'Studio'); return; }
     // Focus-existing is an OPEN-time concern: on hydration it would find the restored placeholder itself.
     if (!adoptTabId) {
       const existing = tabs.find(t => t.kind === 'stateMachine' && t.controllerId === id && !t.stateMachineSourceId);
@@ -2028,7 +2028,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const model = modelsRef.current.find(m => !!asset.rigId && m.rigId === asset.rigId)
       ?? (!asset.rigId ? modelsRef.current.find(m => modelAssetIsSkinned(m)) : undefined);
     if (!model) {
-      Logger.warn(`"${asset.name}" needs a character to preview on — link a model to ${asset.rigId ? 'its rig' : 'a rig'} first.`, 'Editor');
+      Logger.warn(`"${asset.name}" needs a character to preview on — link a model to ${asset.rigId ? 'its rig' : 'a rig'} first.`, 'Studio');
       return;
     }
 
@@ -2045,7 +2045,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     scene.root.updateTransforms();
     const skinned = firstSkinnedModelNode(holder);
     if (!skinned?.animator) {
-      Logger.error(`"${model.name}" has no skinned mesh to preview the controller on`, 'Editor');
+      Logger.error(`"${model.name}" has no skinned mesh to preview the controller on`, 'Studio');
       dirtyArmedRef.current = wasArmed;
       return;
     }
@@ -2063,7 +2063,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   /** A new, empty Animator for a skeleton, opened straight away. Returns its id. */
   const createAnimatorForRig = (rigId: string, name?: string): string | null => {
     const rig = rigsRef.current.find(r => r.id === rigId);
-    if (!rig) { Logger.error('Skeleton not found', 'Editor'); return null; }
+    if (!rig) { Logger.error('Skeleton not found', 'Studio'); return null; }
     const asset = buildControllerAsset(name ?? `${rig.name} Animator`, null, rigId);
     // Mirrored eagerly: openAnimController reads the ref, which is a render mirror.
     animControllersRef.current = [...animControllersRef.current, asset];
@@ -2198,9 +2198,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!asset) return false;
     if (!applyScriptAsset(node, asset, scriptsRef.current)) {
       if (scriptKindOfAsset(asset) === 'module')
-        Logger.warn(`"${asset.name}" is a script module — shared code other scripts import. Only a class script can attach to a node.`, 'Editor');
+        Logger.warn(`"${asset.name}" is a script module — shared code other scripts import. Only a class script can attach to a node.`, 'Studio');
       else
-        Logger.warn(`Script "${asset.name}" extends ${asset.baseType}; it cannot attach to a ${node.nodeType} node`, 'Editor');
+        Logger.warn(`Script "${asset.name}" extends ${asset.baseType}; it cannot attach to a ${node.nodeType} node`, 'Studio');
       return false;
     }
     eventEmitter.current.emit('SCENE_CHANGED');
@@ -2257,8 +2257,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // Script button). Working source buffers per-tab (scriptTabSourceRef) until Save.
   const scriptTabSourceRef = useRef(new Map<string, string>());
   const enterScriptEditor = (scriptId?: string, adoptTabId?: string, mint?: ScriptAsset) => {
-    // Options ▸ Editor ▸ Scripts: "Open scripts with VSCode" (desktop only). A restored tab (adoptTabId)
-    // always stays in the editor; anything the external editor cannot open falls back to the built-in one.
+    // Options ▸ Studio ▸ Scripts: "Open scripts with VSCode" (desktop only). A restored tab (adoptTabId)
+    // always stays in Studio; anything the external editor cannot open falls back to the built-in one.
     if (!adoptTabId && getEditorPrefs().scriptOpenWith === 'vscode' && isDesktop()) {
       const created = scriptId ? null : (mint ?? buildScriptAsset('New Script', 'node', defaultScriptClass('New Script', 'node')));
       if (created) addScriptAsset(created);
@@ -2378,7 +2378,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   /**
    * Adopt a source edited in the script workspace folder (VSCode) as the new truth. Must also reconcile the
    * Script TAB — replace its buffer, un-dirty it, and refresh the open Monaco model through the
-   * external-source store — or the next in-editor save clobbers the external edit.
+   * external-source store — or the next in-Studio save clobbers the external edit.
    */
   const adoptExternalScriptSource = (id: string, source: string): { replacedUnsaved: boolean } => {
     const tab = tabsRef.current.find(t => t.kind === 'script' && t.scriptId === id);
@@ -2441,7 +2441,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!fresh.length) return;
     tilesetsRef.current = [...tilesetsRef.current, ...fresh];
     setTilesets(prev => [...prev, ...fresh]);
-    Logger.info(`Migrated ${fresh.length} sprite sheet${fresh.length === 1 ? '' : 's'} to tileset assets`, 'Editor');
+    Logger.info(`Migrated ${fresh.length} sprite sheet${fresh.length === 1 ? '' : 's'} to tileset assets`, 'Studio');
     eventEmitter.current.emit('SCENE_CHANGED');
   };
   /**
@@ -2489,7 +2489,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     setAiBrains(prev => [...prev, ...fresh]);
     Logger.info(
       `Moved ${fresh.length} inline AI brain${fresh.length === 1 ? '' : 's'} into the asset library. ` +
-      `Behaviour is unchanged; save the scene to keep the links.`, 'Editor');
+      `Behaviour is unchanged; save the scene to keep the links.`, 'Studio');
     eventEmitter.current.emit('SCENE_CHANGED');
   };
 
@@ -2509,7 +2509,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       && !libs.terrainMaterials.length && !libs.scripts.length;
     if (empty) {
       // Deferred, not cancelled: the libraries are effect deps, so the commit that delivers them retries.
-      Logger.warn('Startup asset resync deferred: libraries not populated yet, will retry.', 'Editor');
+      Logger.warn('Startup asset resync deferred: libraries not populated yet, will retry.', 'Studio');
       return;
     }
     initialResyncDoneRef.current = true;
@@ -2582,7 +2582,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     const kept = tabsRef.current.filter(stillExists);
     const dropped = tabsRef.current.length - kept.length;
-    if (dropped) Logger.info(`Closed ${dropped} restored tab${dropped === 1 ? '' : 's'} whose asset no longer exists`, 'Editor');
+    if (dropped) Logger.info(`Closed ${dropped} restored tab${dropped === 1 ? '' : 's'} whose asset no longer exists`, 'Studio');
     if (dropped) setTabs(kept);
     tabsRef.current = kept;
     pendingHydrationRef.current = new Set(kept.filter(t => t.kind !== 'scene').map(t => t.id));
@@ -2590,7 +2590,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // Only the visible tab pays for a session at boot; the rest hydrate when they are first clicked.
     let active = kept.find(t => t.id === activeTabIdRef.current) ?? kept[0];
     if (!hydrateTab(active)) {
-      Logger.error(`"${active.title}" could not be reopened — the asset it edits is gone`, 'Editor');
+      Logger.error(`"${active.title}" could not be reopened — the asset it edits is gone`, 'Studio');
       removeTabById(active.id);
       active = kept.find(t => t.id === SCENE_TAB_ID) ?? kept[0];
     }
@@ -2611,7 +2611,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   /**
    * Close the startup splash once every boot step has settled (done, failed or skipped) — not at
    * `isSceneReady`, which comes before the libraries, the resync and the tab restore. A watchdog
-   * closes it regardless after a minute in which nothing moved, naming what never finished, so the editor
+   * closes it regardless after a minute in which nothing moved, naming what never finished, so Studio
    * cannot be stuck. A minute WITHOUT PROGRESS, not a minute in all: compiling a project's shaders can take
    * several on a cold start, and that step reports as it goes (utils/sceneShaders.ts).
    */
@@ -2629,7 +2629,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         const load = currentLoad();
         if (!load || load.id !== boot.id) return;
         const stuck = load.steps.filter(s => s.status === 'pending' || s.status === 'running').map(s => s.label);
-        if (stuck.length) Logger.warn(`Startup splash closed after a minute without progress; still loading: ${stuck.join(', ')}`, 'Editor');
+        if (stuck.length) Logger.warn(`Startup splash closed after a minute without progress; still loading: ${stuck.join(', ')}`, 'Studio');
         boot.finish();
       }, 60_000);
     };
@@ -2673,9 +2673,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // No id list: persist every live texture with source bytes. A texture can belong to the scene
           // without belonging to any library, and the project blob no longer embeds them.
           const written = await persistTextures();
-          if (written) Logger.info(`Stored ${written} texture${written === 1 ? '' : 's'}`, 'Editor');
+          if (written) Logger.info(`Stored ${written} texture${written === 1 ? '' : 's'}`, 'Studio');
         } catch (e) {
-          Logger.error(`Failed to store textures: ${e}`, 'Editor');
+          Logger.error(`Failed to store textures: ${e}`, 'Studio');
         }
       })()); // debounced: an import registers textures and adds assets in a burst
   }, [assetsLoaded, textureEpoch, materials, terrainMaterials, templates, models]);
@@ -2698,9 +2698,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // No id list, same reasoning as textures: a sample can be referenced by the scene without
           // belonging to any library, and the project blob does not embed audio.
           const written = await persistAudio();
-          if (written) Logger.info(`Stored ${written} sound${written === 1 ? '' : 's'}`, 'Editor');
+          if (written) Logger.info(`Stored ${written} sound${written === 1 ? '' : 's'}`, 'Studio');
         } catch (e) {
-          Logger.error(`Failed to store audio: ${e}`, 'Editor');
+          Logger.error(`Failed to store audio: ${e}`, 'Studio');
         }
       })());
   }, [assetsLoaded, soundEpoch, soundSamples]);
@@ -2821,7 +2821,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const engineMaps = () => ({ scripts: scriptsRef.current });
 
   /**
-   * Every Scene alive in the editor: the open scene, plus each asset tab's throwaway edit scene. Scenes that
+   * Every Scene alive in Studio: the open scene, plus each asset tab's throwaway edit scene. Scenes that
    * are NOT live are handled pull-side by resyncScene when they are opened. `exceptTabId` skips the tab
    * doing the saving — essential for the re-instantiating kinds, whose own root carries the propagated id.
    */
@@ -2874,7 +2874,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // library arriving, and resolving against [] there would read as "template deleted".
       const t = templatesRef.current.find(x => x.id === templateId);
       if (!t) {
-        Logger.error(`Template not found (id ${templateId})`, 'Editor');
+        Logger.error(`Template not found (id ${templateId})`, 'Studio');
         dirtyArmedRef.current = wasArmed; // no tab opens, so nothing else would re-arm the one still showing
         return;
       }
@@ -2888,7 +2888,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       if (templateRoot) {
         withoutDirty(() => {
           const refreshed = refreshModelClips(templateRoot, modelsRef.current, animationsRef.current);
-          if (refreshed) Logger.info(`Refreshed animation clips on ${refreshed} model${refreshed === 1 ? '' : 's'} in "${t.name}"`, 'Editor');
+          if (refreshed) Logger.info(`Refreshed animation clips on ${refreshed} model${refreshed === 1 ? '' : 's'} in "${t.name}"`, 'Studio');
           // And what the rig authors on the skin (foot IK, sockets, ragdoll, reactions): a template made before a
           // rig edit is saved with it, as a placed copy gets it when its scene opens.
           applyModelRigData(templateRoot, modelsRef.current);
@@ -2923,7 +2923,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const variant = createVariant(base, name, cryptoRandomId());
     setTemplates(prev => [...prev, variant]);
     templatesRef.current = [...templatesRef.current, variant];
-    Logger.info(`Created "${name}", a variant of "${base.name}"`, 'Editor');
+    Logger.info(`Created "${name}", a variant of "${base.name}"`, 'Studio');
     enterTemplateEditor(variant.id);
   };
 
@@ -2951,7 +2951,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         if (wasSelected) reselectId = rebuilt.id;
         count++;
       }
-      // The rebuilt bodies have no pose until an animator runs, and the editor's do not tick.
+      // The rebuilt bodies have no pose until an animator runs, and Studio's do not tick.
       if (count) showBindPoseForSkinnedModels(scene);
     }
     if (count) {
@@ -2991,7 +2991,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (MAIN_MODES.includes(mode as MainMode)) setMainMode(mode as MainMode);
   };
 
-  // Force skinned models to their bind (T) pose, so the editor shows the default pose: animators don't tick
+  // Force skinned models to their bind (T) pose, so Studio shows the default pose: animators don't tick
   // while the scene is paused, and a model posed by a previous Play run would otherwise stay frozen.
   const showBindPoseForSkinnedModels = (scene: Scene) => {
     for (const node of scene.nodes) {
@@ -3017,7 +3017,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const sourceTabId = activeTabId;
     const source = sourceScene.getNodeById(nodeId);
     if (!(source instanceof ModelNode) || !(source.model instanceof AnimatedModel) || !source.model.hasSkin || !source.animator) {
-      Logger.error('Animation Editor requires a skinned model', 'Editor');
+      Logger.error('Animation Editor requires a skinned model', 'Studio');
       return;
     }
 
@@ -3050,7 +3050,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const cloneRootId = json.id;
     const clone = scene.getNodeById(cloneRootId) as ModelNode | null;
     if (!clone) {
-      Logger.error('Failed to clone model for the Animation Editor', 'Editor');
+      Logger.error('Failed to clone model for the Animation Editor', 'Studio');
       dirtyArmedRef.current = wasArmed; // no tab opens, so nothing else would re-arm the one still showing
       return;
     }
@@ -3177,7 +3177,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     const skin = storeSkin(skinnedModelJsonsOf(model.nodeJson)[0]?.skin);
     const rig = ensureRig(skin, model.name);
-    if (!rig) { Logger.warn(`"${model.name}" has no skeleton, so it cannot have a rig`, 'Editor'); return null; }
+    if (!rig) { Logger.warn(`"${model.name}" has no skeleton, so it cannot have a rig`, 'Studio'); return null; }
     const linked = { ...model, rigId: rig.id };
     // Mirror eagerly: callers await this and immediately link a clip to the returned id, and `modelsRef`
     // is a render mirror (the trap `adoptModelAsset` hit).
@@ -3230,11 +3230,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!bare.length) return 0;
     const controller = pickControllerForRig(model.rigId, animControllersRef.current, usage);
     if (!controller) {
-      Logger.warn(`"${model.name}" has no animation controller, so it will hold its bind pose. Assign one on the Animator row of its Skeleton section.`, 'Editor');
+      Logger.warn(`"${model.name}" has no animation controller, so it will hold its bind pose. Assign one on the Animator row of its Skeleton section.`, 'Studio');
       return 0;
     }
     for (const skinned of bare) skinned.animator!.setStateMachine(instantiateController(controller, machineLibs()));
-    Logger.info(`"${model.name}" had no animation controller; it now uses "${controller.name}", the controller for its rig.`, 'Editor');
+    Logger.info(`"${model.name}" had no animation controller; it now uses "${controller.name}", the controller for its rig.`, 'Studio');
     return bare.length;
   };
 
@@ -3307,8 +3307,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const anim = animationsRef.current.find(a => a.id === animationId);
     // Logged, not silent: the model equivalent used to return here whenever the model had just been
     // adopted, and a drag that did nothing at all left no way to tell why.
-    if (!rig) { Logger.warn(`Cannot link an animation: rig ${rigId} is not in the library`, 'Editor'); return; }
-    if (!anim) { Logger.warn(`Cannot link animation ${animationId}: it is not in the library`, 'Editor'); return; }
+    if (!rig) { Logger.warn(`Cannot link an animation: rig ${rigId} is not in the library`, 'Studio'); return; }
+    if (!anim) { Logger.warn(`Cannot link animation ${animationId}: it is not in the library`, 'Studio'); return; }
     const linked = withAnimationRef(rig, animationId);
     if (linked === rig) return; // already linked
     updateRig(rigId, linked);
@@ -3316,7 +3316,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     applyRigLinks(rigId);
     eventEmitter.current.emit('ANIM_CLIPS_CHANGED');
     eventEmitter.current.emit('SCENE_CHANGED');
-    Logger.info(`Linked "${anim.name}" to rig "${rig.name}"`, 'Editor');
+    Logger.info(`Linked "${anim.name}" to rig "${rig.name}"`, 'Studio');
   };
 
   /** Drop a `.anim` link. Its clips disappear from every placement — applyModelAnimations removes them. */
@@ -3330,7 +3330,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     applyRigLinks(rigId);
     eventEmitter.current.emit('ANIM_CLIPS_CHANGED');
     eventEmitter.current.emit('SCENE_CHANGED');
-    Logger.info(`Unlinked "${animationsRef.current.find(a => a.id === animationId)?.name ?? animationId}" from rig "${rig.name}"`, 'Editor');
+    Logger.info(`Unlinked "${animationsRef.current.find(a => a.id === animationId)?.name ?? animationId}" from rig "${rig.name}"`, 'Studio');
   };
 
   /**
@@ -3370,7 +3370,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const importAnimationFiles = async (files: File[], opts?: { modelId?: string }) => {
     const bundles = groupImportFiles(files);
     if (bundles.length === 0) {
-      Logger.warn('No animation files (.gltf/.glb/.fbx) found in the selection', 'Editor');
+      Logger.warn('No animation files (.gltf/.glb/.fbx) found in the selection', 'Studio');
       return;
     }
 
@@ -3390,7 +3390,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let targetModelId = openTargetModelId ?? opts?.modelId;
     if (!targetModelId) {
       if (!skinnedModels.length) {
-        Logger.error('Import a skinned model first — an animation needs a rig to retarget onto', 'Editor');
+        Logger.error('Import a skinned model first — an animation needs a rig to retarget onto', 'Studio');
         return;
       }
       targetModelId = await new Promise<string | null>(resolve => {
@@ -3400,12 +3400,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           models: skinnedModels.map(m => ({ id: m.id, name: m.name })),
         });
       }) ?? undefined;
-      if (!targetModelId) { Logger.info('Animation import cancelled', 'Editor'); return; }
+      if (!targetModelId) { Logger.info('Animation import cancelled', 'Studio'); return; }
     }
     const targetModel = modelsRef.current.find(m => m.id === targetModelId);
     const targetSkin = cloneModel?.skin ?? modelAssetSkin(targetModel);
     if (!targetModel || !targetSkin) {
-      Logger.error('That model has no skeleton to retarget onto', 'Editor');
+      Logger.error('That model has no skeleton to retarget onto', 'Studio');
       return;
     }
 
@@ -3453,18 +3453,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         catch (e) {
           if (e instanceof ImportCancelled || task.cancelled) {
             setStage(i, 'skipped', 'Cancelled');
-            Logger.info('Animation import cancelled', 'Editor'); continue;
+            Logger.info('Animation import cancelled', 'Studio'); continue;
           }
           setStage(i, 'failed', undefined, String(e));
-          Logger.error(`Failed to parse ${fileName}: ${e}`, 'Editor'); continue;
+          Logger.error(`Failed to parse ${fileName}: ${e}`, 'Studio'); continue;
         }
         if (!parsed.animations.length) {
           setStage(i, 'failed', 'No animation clips in the file');
-          Logger.warn(`No animation clips found in ${fileName}`, 'Editor'); continue;
+          Logger.warn(`No animation clips found in ${fileName}`, 'Studio'); continue;
         }
         if (!parsed.skin) {
           setStage(i, 'failed', 'No skeleton to match against');
-          Logger.warn(`${fileName} has no skeleton to match against`, 'Editor'); continue;
+          Logger.warn(`${fileName} has no skeleton to match against`, 'Studio'); continue;
         }
         const sourceSkin = parsed.skin;
 
@@ -3500,7 +3500,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         });
         if (!decision) {
           setStage(i, 'skipped', 'Cancelled at review');
-          Logger.info(`Import of ${fileName} cancelled`, 'Editor'); continue;
+          Logger.info(`Import of ${fileName} cancelled`, 'Studio'); continue;
         }
         // `decision.mapping` carries the user's re-points. Clips are stored in source-rig space and
         // `resolveAnimationAsset` rebuilds the automatic mapping on every retarget, so the re-points are
@@ -3513,7 +3513,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         const kept = parsed.animations.filter((_: any, n: number) => decision.include[n]);
         if (!kept.length) {
           setStage(i, 'skipped', 'Nothing selected');
-          Logger.info(`No animation clips selected from ${fileName}`, 'Editor'); continue;
+          Logger.info(`No animation clips selected from ${fileName}`, 'Studio'); continue;
         }
         // The modal seeds each box with `clipNameFromFile`, so a placeholder name arrives here already
         // replaced by the file's; this only applies whatever the user left in the box.
@@ -3538,7 +3538,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           ),
           rigId: ensureRig(storeSkin(sourceSkin), animationTargetName(fileName))?.id,
         };
-        if (existing) Logger.info(`"${existing.name}" already holds these clips — linked it instead of storing a copy`, 'Editor');
+        if (existing) Logger.info(`"${existing.name}" already holds these clips — linked it instead of storing a copy`, 'Studio');
         else {
           // Mirrored eagerly: linkAnimationToRig looks the asset up in the ref, which is a render mirror.
           animationsRef.current = [...animationsRef.current, animAsset];
@@ -3556,7 +3556,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           if (overrides.length && targetRig) updateRig(correctionRigId, withOverrides(targetRig, animAsset.rigId, overrides));
         }
         // The link lives on the SKELETON, so every character built on it picks the clips up — this re-resolves
-        // every placement, the node the editor was opened from included.
+        // every placement, the node Studio was opened from included.
         linkAnimationToRig(targetRigId, animAsset.id);
         invalidateAnimationCache(animAsset.id);
 
@@ -3568,7 +3568,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
         const added = namedClips.length;
         imported += added;
-        Logger.info(`Imported ${added} animation clip${added === 1 ? '' : 's'} from ${fileName} into "${targetModel.name}"`, 'Editor');
+        Logger.info(`Imported ${added} animation clip${added === 1 ? '' : 's'} from ${fileName} into "${targetModel.name}"`, 'Studio');
         setStage(i, 'done', `Imported ${added} clip${added === 1 ? '' : 's'}`);
       }
 
@@ -3586,17 +3586,17 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const rt = tabRuntimeRef.current.get(activeTabId);
     const cloneNode = stateMachineTargetId ? activeScene.getNodeById(stateMachineTargetId) : null;
     if (!(cloneNode instanceof ModelNode) || !(cloneNode.model instanceof AnimatedModel) || !cloneNode.model.skin) {
-      Logger.error('Open the Animation Editor for a skinned model first', 'Editor');
+      Logger.error('Open the Animation Editor for a skinned model first', 'Studio');
       return;
     }
     let parsed: { animations: any[]; skin: any };
     try { parsed = await parseAnimationFiles(files); }
     catch (e) {
-      if (e instanceof ImportCancelled) { Logger.info('Skeleton import cancelled', 'Editor'); return; }
-      Logger.error('Failed to parse file: ' + e, 'Editor'); return;
+      if (e instanceof ImportCancelled) { Logger.info('Skeleton import cancelled', 'Studio'); return; }
+      Logger.error('Failed to parse file: ' + e, 'Studio'); return;
     }
     const srcNames: Map<number, string> | undefined = parsed.skin?.nodeNames;
-    if (!srcNames || srcNames.size === 0) { Logger.warn('No bone names found in that file', 'Editor'); return; }
+    if (!srcNames || srcNames.size === 0) { Logger.warn('No bone names found in that file', 'Studio'); return; }
 
     const applyTo = (skin: any): number => {
       if (!skin) return 0;
@@ -3615,7 +3615,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (src instanceof ModelNode && src.model instanceof AnimatedModel) applyTo(src.model.skin);
 
     if (matched === 0) {
-      Logger.warn('No matching bones — load the SAME file this character was imported from (same format/export)', 'Editor');
+      Logger.warn('No matching bones — load the SAME file this character was imported from (same format/export)', 'Studio');
       return;
     }
 
@@ -3629,7 +3629,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     if (rt?.sourceTabId) markTabDirty(rt.sourceTabId, 'animation-skeleton');
     eventEmitter.current.emit('ANIM_CLIPS_CHANGED');
-    Logger.info(`Added bone names to ${matched} joints — animation import now matches by name. Save the project to keep them.`, 'Editor');
+    Logger.info(`Added bone names to ${matched} joints — animation import now matches by name. Save the project to keep them.`, 'Studio');
   };
 
   /**
@@ -3768,7 +3768,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const setActiveTab = (id: string) => {
     const tab = tabsRef.current.find(t => t.id === id);
     if (tab && !hydrateTab(tab)) {
-      Logger.error(`"${tab.title}" could not be reopened — the asset it edits is gone`, 'Editor');
+      Logger.error(`"${tab.title}" could not be reopened — the asset it edits is gone`, 'Studio');
       removeTabById(id);
       return;
     }
@@ -3798,7 +3798,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       withoutDirty(() => {
         const changed = resyncScene(editorSceneRef.current, engineMaps(), currentLibs(), undefined);
         if (changed) {
-          // A rebuilt skinned model has no pose until its animator runs, and the editor's does not tick.
+          // A rebuilt skinned model has no pose until its animator runs, and Studio's does not tick.
           showBindPoseForSkinnedModels(editorSceneRef.current);
           eventEmitter.current.emit('TEXTURES_CHANGED');
           eventEmitter.current.emit('SCENE_CHANGED');
@@ -3806,7 +3806,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           eventEmitter.current.emit('SELECT_NODE', null);
         }
       });
-      Logger.info('Scene reloaded from the current assets', 'Editor');
+      Logger.info('Scene reloaded from the current assets', 'Studio');
       return;
     }
 
@@ -3821,7 +3821,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     pendingHydrationRef.current.add(tab.id);
     if (!hydrateTab(tab)) {
-      Logger.error(`"${tab.title}" could not be reloaded — the asset it edits is gone`, 'Editor');
+      Logger.error(`"${tab.title}" could not be reloaded — the asset it edits is gone`, 'Studio');
       removeTabById(tab.id);
       return;
     }
@@ -3832,7 +3832,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // new one, and `dirtyArmedRef`, which every `enter*Editor` clears on its way through, is never
     // re-armed: no edit anywhere would mark a tab dirty again for the rest of the session.
     if (tab.id === activeTabIdRef.current) applyActiveTab(tab);
-    Logger.info(`"${tab.title}" reloaded from the current assets`, 'Editor');
+    Logger.info(`"${tab.title}" reloaded from the current assets`, 'Studio');
   };
 
   /**
@@ -3844,7 +3844,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    */
   const commitTemplate = (updated: Template, editingTabId?: string): Template[] => {
     const next = templatesRef.current.map(x => x.id === updated.id ? updated : x);
-    const cascaded = cascadeFrom(next, updated.id, msg => Logger.warn(msg, 'Editor'));
+    const cascaded = cascadeFrom(next, updated.id, msg => Logger.warn(msg, 'Studio'));
     const byId = new Map<string, Template>([[updated.id, updated], ...cascaded.map(c => [c.id, c] as const)]);
     setTemplates(prev => prev.map(x => byId.get(x.id) ?? x));
     templatesRef.current = next.map(x => byId.get(x.id) ?? x);
@@ -3873,7 +3873,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     commitTemplate(updated, tab.id);
     reloadTab(tab.id);
     const what = path === undefined ? v.name : (path || v.name);
-    Logger.info(`Reverted "${what}" to "${base.name}"`, 'Editor');
+    Logger.info(`Reverted "${what}" to "${base.name}"`, 'Studio');
   };
 
   /**
@@ -3889,10 +3889,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const base = library.find(x => x.id === newBaseId);
     if (!v || !base) return;
     const rebased = rebaseVariant(library, v, base);
-    if (!rebased) { Logger.warn(`"${v.name}" cannot be based on "${base.name}": it is, or comes from, "${v.name}" itself`, 'Editor'); return; }
+    if (!rebased) { Logger.warn(`"${v.name}" cannot be based on "${base.name}": it is, or comes from, "${v.name}" itself`, 'Studio'); return; }
     commitTemplate(rebased, tab.id);
     reloadTab(tab.id);   // the reloaded tab snapshots the NEW base as the one it diffs against
-    Logger.info(`"${v.name}" is now a variant of "${base.name}"`, 'Editor');
+    Logger.info(`"${v.name}" is now a variant of "${base.name}"`, 'Studio');
   };
 
   /**
@@ -3922,7 +3922,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     root.setVariable(TEMPLATE_ID_VAR, variant.id, 'string');
     withoutDirty(() => syncTemplateInstances(variant.id, variant));
     eventEmitter.current.emit('SCENE_CHANGED');
-    Logger.info(`Created "${name}", a variant of "${base.name}", from the placed copy`, 'Editor');
+    Logger.info(`Created "${name}", a variant of "${base.name}", from the placed copy`, 'Studio');
   };
 
   // Save a template tab back to the library and propagate the change to placed instances.
@@ -3955,9 +3955,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       setTabs(prev => prev.map(x => x.id === tab.id ? { ...x, title: t.name, templateId: tab.templateId ?? t.id } : x));
       clearTabDirty(tab.id);
       const followers = cascaded.length ? ` (${cascaded.length} variant${cascaded.length === 1 ? '' : 's'} updated)` : '';
-      Logger.info(`Template "${t.name}" saved${followers}`, 'Editor');
+      Logger.info(`Template "${t.name}" saved${followers}`, 'Studio');
     } catch (e) {
-      Logger.error('Failed to save template: ' + e, 'Editor');
+      Logger.error('Failed to save template: ' + e, 'Studio');
     }
   };
 
@@ -4143,7 +4143,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         if (existing) { setActiveTab(existing.id); return; }
       }
       const asset = materialsRef.current.find(m => m.id === materialId);
-      if (!asset) { Logger.error('Material not found', 'Editor'); return; }
+      if (!asset) { Logger.error('Material not found', 'Studio'); return; }
       openMaterialTab(asset, adoptTabId);
     } else {
       openMaterialTab(null);
@@ -4227,7 +4227,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // A level generated before levels kept their material links gets them back here (see withLevelLinks).
       const levelJson = raw && lod.generated ? withLevelLinks(raw, asset.nodeJson, i + 1) : raw;
       if (!levelJson) {
-        Logger.warn(`LOD level of "${asset.name}" references a model that no longer exists — dropped`, 'Editor');
+        Logger.warn(`LOD level of "${asset.name}" references a model that no longer exists — dropped`, 'Studio');
         continue;
       }
       // Carry the relinked copy, so the next save stores the links rather than re-deriving them forever.
@@ -4357,7 +4357,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         if (wasSelected) reselectId = newId;
         count++;
       }
-      // A rebuilt skinned model has no pose until its animator runs, and the editor's do not tick.
+      // A rebuilt skinned model has no pose until its animator runs, and Studio's do not tick.
       if (instances.length) showBindPoseForSkinnedModels(scene);
     }
     if (count) {
@@ -4376,7 +4376,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * in the asset left to bring up to date — the model save already updated the one copy that exists.
    * That removed three things from this path per affected material: a full re-bake, an
    * `updateTerrainMaterial` that rewrote the library, and a `deepClone` of the baked meshes into every
-   * open terrain-material tab. Between them they were what exhausted the editor on save.
+   * open terrain-material tab. Between them they were what exhausted Studio on save.
    *
    * Reads the REFS, not the state: every caller reaches here from an async save that has already
    * awaited, so the captured `terrainMaterials`/`models` closures can be a render behind.
@@ -4583,7 +4583,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       tm.addTextureFromBase64(baked.albedo, { mipMap: true }, id);
       tm.addTextureFromBase64(baked.normal, { mipMap: true }, normalId);
       await persistTextures([id, normalId]);
-      Logger.info(`Baked an octahedral impostor for "${asset.name}": ${Math.round(baked.coverage * 100)}% of its views covered.`, 'Editor');
+      Logger.info(`Baked an octahedral impostor for "${asset.name}": ${Math.round(baked.coverage * 100)}% of its views covered.`, 'Studio');
       rule.billboard = { textureId: id, distance: impostorTakeover(rule), octahedral: baked.info, textures: { normal: normalId } };
       eventEmitter.current.emit('SCENE_CHANGED');
       return id;
@@ -4636,12 +4636,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         const previewIds = new Set(session.levelIds.slice(1));
         const isContent = (n: Node) =>
           alive(n) && !previewIds.has(n.id) && !isEditorOwnedName(n.name);
-        // Everything the user left at the scene root, minus the read-only LOD previews and the editor's
+        // Everything the user left at the scene root, minus the read-only LOD previews and Studio's
         // own camera/light. This is the only place content can be.
         const candidates = runtime.scene.root.children.filter(isContent);
 
         if (candidates.length === 0) {
-          Logger.error(`Model "${tab.title}" has no content to save — its root node was deleted.`, 'Editor');
+          Logger.error(`Model "${tab.title}" has no content to save — its root node was deleted.`, 'Studio');
           return;
         }
         if (candidates.length === 1) {
@@ -4662,7 +4662,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             scratch.addChild(c);
           }
           baseRoot = scratch;
-          Logger.info(`Model "${tab.title}": ${candidates.length} root nodes wrapped under a single root.`, 'Editor');
+          Logger.info(`Model "${tab.title}": ${candidates.length} root nodes wrapped under a single root.`, 'Studio');
         }
       }
 
@@ -4713,7 +4713,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       if (!nodeJsonHasModel(asset.nodeJson)) {
         Logger.error(
           `Model "${tab.title}" has no geometry in it — refusing to save, the stored model is unchanged. ` +
-          'Check the Scene panel still shows the model you expect.', 'Editor');
+          'Check the Scene panel still shows the model you expect.', 'Studio');
         return;
       }
 
@@ -4746,9 +4746,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       renderModelAssetThumbnail(engine, asset)
         .then(thumbnail => { if (thumbnail) setModels(p => p.map(x => x.id === asset.id ? { ...x, thumbnail } : x)); })
         .catch(() => {});
-      Logger.info(`Model "${asset.name}" saved`, 'Editor');
+      Logger.info(`Model "${asset.name}" saved`, 'Studio');
     } catch (e) {
-      Logger.error('Failed to save model: ' + e, 'Editor');
+      Logger.error('Failed to save model: ' + e, 'Studio');
     }
   };
 
@@ -4765,7 +4765,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // Only the model's OWN parts: levels 1+ are previews of other assets.
     const levelRoot = scene.getNodeById(session.levelIds[0]);
     const inLevel = (n: Node | null | undefined): boolean => { for (let a = n; a; a = a.parent) if (a === levelRoot) return true; return false; };
-    if (!node || !levelRoot || !inLevel(node)) { Logger.warn('That part is not in this model', 'Editor'); return null; }
+    if (!node || !levelRoot || !inLevel(node)) { Logger.warn('That part is not in this model', 'Studio'); return null; }
 
     const subName = part.submesh !== undefined
       ? (materialsRef.current.find(m => m.id === getMaterialIdsOf(node)[part.submesh!])?.name ?? `Sub-mesh ${part.submesh + 1}`)
@@ -4775,7 +4775,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     try {
       asset = await buildPartAsset(source, node, levelRoot.parent, part.submesh, name);
     } catch (e) {
-      Logger.error(`Could not save the part: ${e}`, 'Editor');
+      Logger.error(`Could not save the part: ${e}`, 'Studio');
       return null;
     }
     addModel(asset);
@@ -4801,9 +4801,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       markTabDirty(tab.id, 'model-extract-part');
       eventEmitter.current.emit('SCENE_CHANGED');
       eventEmitter.current.emit('TEXTURES_CHANGED');
-      Logger.info(`Extracted "${subName}" into the new model "${asset.name}" — save this model to keep the change`, 'Editor');
+      Logger.info(`Extracted "${subName}" into the new model "${asset.name}" — save this model to keep the change`, 'Studio');
     } else {
-      Logger.info(`Saved "${subName}" as the new model "${asset.name}"`, 'Editor');
+      Logger.info(`Saved "${subName}" as the new model "${asset.name}"`, 'Studio');
     }
     return asset.id;
   };
@@ -4827,14 +4827,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const runtime = tabRuntimeRef.current.get(tab.id);
     const session = modelSessions[tab.id];
     if (!runtime || !session) return;
-    if (session.skinned) { Logger.warn('LOD levels are not supported on skinned models yet', 'Editor'); return; }
-    if (modelId === tab.modelId) { Logger.warn('A model cannot be its own LOD level', 'Editor'); return; }
-    if (session.lodRefs.some(l => l.modelId === modelId)) { Logger.warn('That model is already a LOD level', 'Editor'); return; }
+    if (session.skinned) { Logger.warn('LOD levels are not supported on skinned models yet', 'Studio'); return; }
+    if (modelId === tab.modelId) { Logger.warn('A model cannot be its own LOD level', 'Studio'); return; }
+    if (session.lodRefs.some(l => l.modelId === modelId)) { Logger.warn('That model is already a LOD level', 'Studio'); return; }
 
     const source = modelsRef.current.find(m => m.id === modelId);
-    if (!source) { Logger.error('Model asset not found', 'Editor'); return; }
+    if (!source) { Logger.error('Model asset not found', 'Studio'); return; }
     if (nodeJsonHasSkinnedModel(source.nodeJson)) {
-      Logger.warn('Skinned models cannot be LOD levels (static models only)', 'Editor');
+      Logger.warn('Skinned models cannot be LOD levels (static models only)', 'Studio');
       return;
     }
 
@@ -4872,7 +4872,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       eventEmitter.current.emit('TEXTURES_CHANGED');
       eventEmitter.current.emit('SCENE_CHANGED');
     } catch (e) {
-      Logger.error('Failed to add LOD level: ' + e, 'Editor');
+      Logger.error('Failed to add LOD level: ' + e, 'Studio');
     }
   };
 
@@ -4889,11 +4889,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const runtime = tabRuntimeRef.current.get(tab.id);
     const session = modelSessionsRef.current[tab.id];
     if (!runtime || !session || !specs.length) return;
-    if (session.skinned) { Logger.warn('LOD generation supports static meshes only', 'Editor'); return; }
+    if (session.skinned) { Logger.warn('LOD generation supports static meshes only', 'Studio'); return; }
 
     const lod0 = runtime.scene.getNodeById(session.levelIds[0]);
-    if (!lod0) { Logger.error('Model has no level 0 to reduce', 'Editor'); return; }
-    if (hasSkinnedPart(lod0)) { Logger.warn('LOD generation supports static meshes only', 'Editor'); return; }
+    if (!lod0) { Logger.error('Model has no level 0 to reduce', 'Studio'); return; }
+    if (hasSkinnedPart(lod0)) { Logger.warn('LOD generation supports static meshes only', 'Studio'); return; }
 
     const modelId = tab.modelId;
     const task = startTask({
@@ -4998,9 +4998,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       Logger.info(
         `Generated ${specs.length} LOD level${specs.length === 1 ? '' : 's'} for "${tab.title}"` +
         (totalBytesSaved > 0 ? ` — ${(totalBytesSaved / (1024 * 1024)).toFixed(1)} MB less texture data` : ''),
-        'Editor');
+        'Studio');
     } catch (e) {
-      Logger.error('LOD generation failed: ' + e, 'Editor');
+      Logger.error('LOD generation failed: ' + e, 'Studio');
       for (let i = 0; i < specs.length; i++) task.setStep(i, { status: 'failed', error: String(e) });
     } finally {
       task.finish();
@@ -5114,7 +5114,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     modelsRef.current = [...modelsRef.current, asset];
     node.setVariable(MODEL_ID_VAR, asset.id, 'string');
     eventEmitter.current.emit('SCENE_CHANGED');
-    Logger.info(`Added "${asset.name}" to the model library`, 'Editor');
+    Logger.info(`Added "${asset.name}" to the model library`, 'Studio');
     return asset.id;
   };
 
@@ -5122,7 +5122,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const enterModelEditor = (modelId?: string, adoptTabId?: string) => {
     if (!instanceRef.current || !modelId) return;
     const asset = modelsRef.current.find(m => m.id === modelId);
-    if (!asset) { Logger.error('Model not found', 'Editor'); return; }
+    if (!asset) { Logger.error('Model not found', 'Studio'); return; }
 
     // Thumbnail + focus-existing are open-time concerns only — see enterMaterialEditor.
     if (!adoptTabId) {
@@ -5217,9 +5217,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const runModelImport = async (files: File[], options?: ModelImportOptions): Promise<ModelImportResult> => {
     const result: ModelImportResult = { models: [], materials: [] };
     const engine = instanceRef.current;
-    if (!engine) { Logger.error('Engine not ready for import', 'Editor'); return result; }
+    if (!engine) { Logger.error('Engine not ready for import', 'Studio'); return result; }
     let bundles = groupImportFiles(files);
-    if (bundles.length === 0) { Logger.warn('No model files (.gltf/.glb/.obj/.fbx) found in the selection', 'Editor'); return result; }
+    if (bundles.length === 0) { Logger.warn('No model files (.gltf/.glb/.obj/.fbx) found in the selection', 'Studio'); return result; }
     // A source's name for its one model ("Wooden Stool 02"), in place of the file's ("wooden_stool_02_1k").
     if (options?.name && bundles.length === 1) bundles = [{ ...bundles[0], name: options.name }];
     const provenance = options?.provenance;
@@ -5325,7 +5325,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             setStage(i, 'skipped', 'Cancelled');
             continue;
           }
-          Logger.warn(`${e}`, 'Editor');
+          Logger.warn(`${e}`, 'Studio');
           setStage(i, 'failed', undefined, `${e}`);
           continue;
         }
@@ -5345,7 +5345,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         ]);
         const unloadable = byName(parsedResult.textures.unloadable);
         if (unloadable.length)
-          Logger.warn(`"${bundle.name}": ${unloadable.length} texture reference(s) could not be loaded — ${unloadable.map(t => t.name).join(', ')}`, 'Editor');
+          Logger.warn(`"${bundle.name}": ${unloadable.length} texture reference(s) could not be loaded — ${unloadable.map(t => t.name).join(', ')}`, 'Studio');
         const sizeRadius = meshBoundsRadius(root);
         // Distinct materials, and which one each sub-mesh uses. The same serialized-material key dedupes
         // both, so `materialIndex` matches the MaterialAsset each part ends up linked to further down —
@@ -5380,7 +5380,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           });
         });
         if (!decision) {
-          Logger.info(`Import of "${bundle.name}" cancelled`, 'Editor');
+          Logger.info(`Import of "${bundle.name}" cancelled`, 'Studio');
           setStage(i, 'skipped', 'Cancelled at review');
           continue;
         }
@@ -5448,7 +5448,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
           const summary = `${assets.length} grouped model${assets.length === 1 ? '' : 's'}`;
           setStage(i, 'done', summary);
-          Logger.info(`Imported "${bundle.name}" as ${summary} from ${children.length} sub-meshes`, 'Editor');
+          Logger.info(`Imported "${bundle.name}" as ${summary} from ${children.length} sub-meshes`, 'Studio');
           continue;
         }
 
@@ -5472,7 +5472,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
           const summary = `${assets.length} separate model${assets.length === 1 ? '' : 's'}`;
           setStage(i, 'done', summary);
-          Logger.info(`Imported "${bundle.name}" as ${summary}`, 'Editor');
+          Logger.info(`Imported "${bundle.name}" as ${summary}`, 'Studio');
         } else {
           // A file that places the model far from the origin (a scene placement baked into its root
           // matrix) would otherwise open as an empty model tab and drop out of sight when placed.
@@ -5486,10 +5486,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
           const summary = `${children.length} sub-mesh${children.length === 1 ? '' : 'es'}, ${materialIds.length} material${materialIds.length === 1 ? '' : 's'}`;
           setStage(i, 'done', summary);
-          Logger.info(`Imported model "${bundle.name}" (${summary})`, 'Editor');
+          Logger.info(`Imported model "${bundle.name}" (${summary})`, 'Studio');
         }
       } catch (err) {
-        Logger.error(`Failed to import "${bundle.name}": ${err}`, 'Editor');
+        Logger.error(`Failed to import "${bundle.name}": ${err}`, 'Studio');
         setStage(i, 'failed', undefined, `${err}`);
         // Make sure a stuck modal is cleared if we errored mid-review.
         if (pendingResolverRef.current) { pendingResolverRef.current = null; setPendingModelImport(null); }
@@ -5525,7 +5525,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         if (exists) updateModel(asset.id, asset); else addModel(asset);
         withoutDirty(() => {
           // A foliage rule drawing the Creator's impostor follows its new atlas; one with an impostor of
-          // its own (a bake in the editor) keeps it.
+          // its own (a bake in Studio) keeps it.
           const billboard = impostorBillboardOf(asset);
           if (billboard) {
             for (const tm of terrainMaterialsRef.current) {
@@ -5635,7 +5635,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const m of affected) for (const l of lodLevelMaterialLinks(m).get(materialId) ?? []) levels.add(l);
     for (const level of levels) {
       try { await downscaleTextures(levelTextureIds(asset.material, level), level, new Set(maskTextureIds(asset.material))); }
-      catch (e) { Logger.warn(`Could not make smaller textures for LOD${level}: ${e}`, 'Editor'); }
+      catch (e) { Logger.warn(`Could not make smaller textures for LOD${level}: ${e}`, 'Studio'); }
     }
     withoutDirty(() => {
       for (const m of affected) {
@@ -5668,9 +5668,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         setTabs(prev => prev.map(x => x.id === tab.id ? { ...x, materialId: asset.id } : x));
       }
       clearTabDirty(tab.id);
-      Logger.info(`Material "${tab.title}" saved`, 'Editor');
+      Logger.info(`Material "${tab.title}" saved`, 'Studio');
     } catch (e) {
-      Logger.error('Failed to save material: ' + e, 'Editor');
+      Logger.error('Failed to save material: ' + e, 'Studio');
     }
   };
 
@@ -5845,7 +5845,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         if (existing) { setActiveTab(existing.id); return; }
       }
       const asset = terrainMaterialsRef.current.find(m => m.id === terrainMaterialId);
-      if (!asset) { Logger.error('Terrain material not found', 'Editor'); return; }
+      if (!asset) { Logger.error('Terrain material not found', 'Studio'); return; }
       openTerrainMaterialTab(asset, adoptTabId);
     } else {
       openTerrainMaterialTab(null);
@@ -5873,9 +5873,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         setTabs(prev => prev.map(x => x.id === tab.id ? { ...x, terrainMaterialId: asset.id } : x));
       }
       clearTabDirty(tab.id);
-      Logger.info(`Terrain material "${tab.title}" saved`, 'Editor');
+      Logger.info(`Terrain material "${tab.title}" saved`, 'Studio');
     } catch (e) {
-      Logger.error('Failed to save terrain material: ' + e, 'Editor');
+      Logger.error('Failed to save terrain material: ' + e, 'Studio');
     }
   };
 
@@ -5917,7 +5917,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const sameScene = showsOpenScene(previousKind) && showsOpenScene(tab.kind);
     const runtime = tab.kind !== 'scene' ? tabRuntimeRef.current.get(tab.id) : undefined;
     instance.setScene(runtime ? runtime.scene : editorSceneRef.current);
-    // Hide the editor ground grid in (terrain-)material tabs so the preview sphere + its thumbnail stay clean.
+    // Hide Studio ground grid in (terrain-)material tabs so the preview sphere + its thumbnail stay clean.
     // Elsewhere defer to the debug-visibility channel in force rather than forcing it on -- this also runs on
     // the two-phase "Play from an asset tab" path, which would otherwise show the grid over the play session.
     instance.renderer.setGridVisible(
@@ -5950,7 +5950,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // Switch the engine to the active tab's scene whenever the active tab changes.
   useEffect(() => {
     // Play owns the engine's scene while it runs: startPlay installs a built play scene, and letting a tab
-    // switch reinstall an editor scene on top of it would wipe the running game.
+    // switch reinstall a Studio scene on top of it would wipe the running game.
     if (isPlayModeRef.current) return;
     applyActiveTab(tabsRef.current.find(t => t.id === activeTabId) ?? tabsRef.current[0]);
   }, [activeTabId]);
@@ -5990,7 +5990,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // an edit of the active tab. `null` is a subtree still being built. A parse attaches every node
       // before its parent, so a preview character, a thumbnail or a foliage prototype emits a burst of
       // unowned adds whose flag only its topmost holder carries. Any OTHER scene is another document: the
-      // play scene, a background tab, a throwaway thumbnail scene. An event the editor emits itself carries
+      // play scene, a background tab, a throwaway thumbnail scene. An event Studio emits itself carries
       // no `scene` at all, so this never touches the payload-less "something changed" that most panels send.
       if (e?.scene !== undefined && e.scene !== instanceRef.current?.scene) return logDirtySkip('other-scene', e);
       markTabDirty(activeTabIdRef.current, describeChange(e));
@@ -6086,14 +6086,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       }));
       clearTabDirty(SCENE_TAB_ID);
       // Keep the project browser's card honest: its "last opened" ordering and cover image come from the
-      // registry, which nothing else in the editor writes. Best-effort — a failure here must not fail a save.
+      // registry, which nothing else in Studio writes. Best-effort — a failure here must not fail a save.
       void touchProject(
         activeProjectId(),
         projectMetaRef.current?.scenes.find(s => s.id === projectMetaRef.current?.mainSceneId)?.thumbnail,
       ).catch(() => { /* ignore */ });
       return true;
     } catch (e: any) {
-      Logger.error(`Failed to save scene: ${e?.message || e}`, 'Editor');
+      Logger.error(`Failed to save scene: ${e?.message || e}`, 'Studio');
       return false;
     }
   };
@@ -6120,7 +6120,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return `${base} (${n})`;
   };
 
-  /** Serialized blob for a brand-new empty scene (default light; the editor camera is stripped). */
+  /** Serialized blob for a brand-new empty scene (default light; the Studio camera is stripped). */
   const buildEmptySceneData = async () => {
     const tmp = new Scene();
     createEmptyScene(tmp);
@@ -6140,7 +6140,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const data = await buildEmptySceneData();
     await saveSceneData(id, { ...data, savedAt: Date.now() });
     await updateProjectMeta(m => ({ ...m, scenes: [...m.scenes, { id, name: sceneName, updatedAt: Date.now() }] }));
-    Logger.info(`Scene "${sceneName}" created`, 'Editor');
+    Logger.info(`Scene "${sceneName}" created`, 'Studio');
     return id;
   };
 
@@ -6259,7 +6259,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (sceneId === openSceneIdRef.current) { setActiveTabId(SCENE_TAB_ID); return true; }
 
     // Leave play mode first — play snapshots the open scene, and swapping it mid-run would leave the
-    // engine driving a scene the editor no longer shows.
+    // engine driving a scene Studio no longer shows.
     if (startedRef.current) stopPlay();
 
     if (dirtyTabsRef.current[SCENE_TAB_ID]) {
@@ -6356,7 +6356,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // Every shader the scene can draw with, before the overlay lifts, as a project's first scene does.
       await prepareSceneShaders(instanceRef.current?.renderer, scene, load.step('shaders'), shaderPrepAbortRef.current.signal,
                                 undefined, spawnablesOf(scene));
-      Logger.info(`Opened scene "${entry.name}"`, 'Editor');
+      Logger.info(`Opened scene "${entry.name}"`, 'Studio');
       return true;
     } finally {
       openingSceneRef.current = false;
@@ -6373,10 +6373,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     try {
       const step = boot.step('textures').start();
       const loaded = await preloadTextures((done, total) => step.progress(done, total));
-      if (loaded) Logger.info(`Loaded ${loaded} texture${loaded === 1 ? '' : 's'}`, 'Editor');
+      if (loaded) Logger.info(`Loaded ${loaded} texture${loaded === 1 ? '' : 's'}`, 'Studio');
       if (loaded) step.done(); else step.skip('none');
     } catch (e) {
-      Logger.error(`Failed to load textures: ${e}`, 'Editor');
+      Logger.error(`Failed to load textures: ${e}`, 'Studio');
       boot.step('textures').fail(String(e));
     } finally {
       // Settled either way: a failed preload is not going to fill the registry later, and leaving this
@@ -6389,10 +6389,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     try {
       const step = boot.step('audio').start();
       const loaded = await preloadAudio((done, total) => step.progress(done, total));
-      if (loaded) Logger.info(`Loaded ${loaded} sound${loaded === 1 ? '' : 's'}`, 'Editor');
+      if (loaded) Logger.info(`Loaded ${loaded} sound${loaded === 1 ? '' : 's'}`, 'Studio');
       if (loaded) step.done(); else step.skip('none');
     } catch (e) {
-      Logger.error(`Failed to load audio: ${e}`, 'Editor');
+      Logger.error(`Failed to load audio: ${e}`, 'Studio');
       boot.step('audio').fail(String(e));
     } finally {
       setAudioPreloaded(true);
@@ -6402,9 +6402,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // is seen instead of capturing again. A failure only means the volumes capture at runtime.
     try {
       const loaded = await preloadGiBakes();
-      if (loaded) Logger.info(`Loaded ${loaded} GI bake${loaded === 1 ? '' : 's'}`, 'Editor');
+      if (loaded) Logger.info(`Loaded ${loaded} GI bake${loaded === 1 ? '' : 's'}`, 'Studio');
     } catch (e) {
-      Logger.warn(`Failed to load the GI bakes: ${e}`, 'Editor');
+      Logger.warn(`Failed to load the GI bakes: ${e}`, 'Studio');
     }
 
     // Multi-scene project: load the meta (migrating a legacy single-scene 'cleo_project' blob once), then
@@ -6484,7 +6484,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         try {
           const stored = await storedProjectSettings();
           if (!alive) return;
-          // Built the first time (device, shaders, the editor's icons), the same engine after that. Its physics
+          // Built the first time (device, shaders, Studio's icons), the same engine after that. Its physics
           // is read here: a world cannot change physics engines, so another project's backend means a new world.
           const boot = bootLoadRef.current;
           let acquired: Awaited<ReturnType<typeof acquireEditorEngine>>;
@@ -6524,10 +6524,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           eventEmitter.current.emit('TEXTURES_CHANGED');
 
           engine.setScene(editorSceneRef.current);
-          // The editor scene runs unpaused (for camera nav), so disable animator playback and pin
+          // The Studio scene runs unpaused (for camera nav), so disable animator playback and pin
           // skinned models to their bind/T pose — animations only play in Play mode + the Anim Editor.
           editorSceneRef.current.animationsEnabled = false;
-          // ...and for the same reason, no sound: the editor scene is started AND unpaused, so without
+          // ...and for the same reason, no sound: the Studio scene is started AND unpaused, so without
           // this every emitter in the level would fire the moment the project opened.
           editorSceneRef.current.soundsEnabled = false;
           // spawnRulesEnabled is already off — see createEditorScene, which has to set it before the parse
@@ -6542,7 +6542,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // Only a fresh engine's loop needs starting: a second run() would start a second frame loop.
           if (fresh) engine.run();
 
-          // Enable the editor infinite-grid overlay (ground/XZ plane by default), unless it is toggled off.
+          // Enable Studio infinite-grid overlay (ground/XZ plane by default), unless it is toggled off.
           engine.renderer.setGridVisible(debugVisibilityRef.current.grid.editor);
           engine.renderer.setGridPlane('xz');
 
@@ -6563,7 +6563,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           throw e;
         } finally {
           // Always dismiss the splash, even if an asset failed to load,
-          // so the editor never gets stuck behind the loading screen.
+          // so Studio never gets stuck behind the loading screen.
           if (alive) setIsSceneReady(true);
         }
       };
@@ -6599,7 +6599,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const reconcileScheduledRef = useRef(false);
   const suppressReconcileRef = useRef(false);
   // The pending rAF handle, so the effect's cleanup can drop a reconcile queued by the OUTGOING closure —
-  // a scene parse otherwise queues a run that lands a frame into Play with the editor channel's values.
+  // a scene parse otherwise queues a run that lands a frame into Play with Studio channel's values.
   const reconcileRafRef = useRef(0);
   useEffect(() => {
     const runReconcile = () => {
@@ -6622,7 +6622,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // previews (that is its whole job), and play mode always simulates regardless of the flag.
       const liveScene = instanceRef.current?.scene;
       if (liveScene && !isPlayMode && editorMode !== 'particleSystem') liveScene.particlePreview = vis.particles.editor;
-      // A STAGING scene — the animation editors' preview stage — is lit and framed by the editor, not
+      // A STAGING scene — the animation editors' preview stage — is lit and framed by Studio, not
       // authored, so it gets no helper icons at all: an exhaustive table, so a new mode has to decide
       // (see MODE_SHOWS_SCENE_HELPERS). Play is always the game's own scene.
       if (!isPlayMode && !MODE_SHOWS_SCENE_HELPERS[editorMode]) return;
@@ -6632,7 +6632,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // Runtime channel: helpers are rebuilt onto the throwaway play scene, from its own Collider and
           // Trigger nodes. Still __debug__-named, so still stripped from any real publish. No withoutDirty —
           // play mode never marks the tab dirty.
-          // Simulate is watched through the editor's eyes, so it wears the Editor channel's overlays.
+          // Simulate is watched through Studio's eyes, so it wears the Editor channel's overlays.
           const playScene = instanceRef.current?.scene;
           // Triggers come from the physics world, not the authored nodes: a game makes most of its own
           // (hitboxes, hurtboxes on spawned enemies) and switches them many times a second.
@@ -6785,21 +6785,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         CleoEngine.authoringMode = false;
         setIsPlayMode(true);
         setIsSimulating(simulate);
-        // The game swallows the browser's default for the keys it binds; Simulate is the editor's, so
-        // nothing is. Set here and undone on 'stop' — left on, every field in the editor lost W A S D Q E,
+        // The game swallows the browser's default for the keys it binds; Simulate is Studio's, so
+        // nothing is. Set here and undone on 'stop' — left on, every field in Studio lost W A S D Q E,
         // Enter, Escape and the arrows for the rest of the session after the first Play.
         InputSystem.instance.preventDefault = !simulate;
         // Every run starts with the default cursor, whatever a previous run's script set (Input.mouse.hide).
         InputSystem.instance.setCursor('');
         if (simulate) {
-          // Nobody is controlled: the editor camera keeps the keyboard and mouse, the game's controls
+          // Nobody is controlled: the Studio camera keeps the keyboard and mouse, the game's controls
           // stay down (so the player character just stands there), and a click never grabs the pointer.
           InputSystem.instance.pointerLockOnClick = false;
           InputSystem.instance.enableMap('EditorCamera');
           InputSystem.instance.disableMap('Gameplay');
         } else {
           InputSystem.instance.pointerLockOnClick = true;
-          // The editor's camera stands down while the game has the keyboard; the game's maps come up.
+          // Studio's camera stands down while the game has the keyboard; the game's maps come up.
           InputSystem.instance.disableMap('EditorCamera');
           InputSystem.instance.enableMap('Gameplay');
         }
@@ -6807,7 +6807,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         setSelectedNode(null);
         if (instanceRef.current && instanceRef.current.renderer) {
           instanceRef.current.renderer.setSelectedNode(null);
-          // The grid follows its Runtime toggle in game mode (off by default); Simulate is the editor's view.
+          // The grid follows its Runtime toggle in game mode (off by default); Simulate is Studio's view.
           instanceRef.current.renderer.setGridVisible(simulate
             ? debugVisibilityRef.current.grid.editor : debugVisibilityRef.current.grid.runtime);
           // Never render a debug channel in the running game (in case Play is pressed in Options mode).
@@ -6817,7 +6817,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           instanceRef.current.renderer.setExposureMeteringAllowed(true);
           instanceRef.current.renderer.setPostProcessingAllowed(true);
         }
-        // The running game is the only place sounds play. `scene` is the play scene, not the editor's,
+        // The running game is the only place sounds play. `scene` is the play scene, not Studio's,
         // so this never un-silences the authoring one.
         const playScene = instanceRef.current.scene;
         if (playScene) playScene.soundsEnabled = true;
@@ -6846,10 +6846,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         setIsPlayMode(false);
         setIsSimulating(false);
         // Every voice, not just this scene's: a script may have started one on a sample the scene no
-        // longer references, and leaving the editor with audio still playing is never right.
+        // longer references, and leaving Studio with audio still playing is never right.
         AudioManager.Instance.stopAll();
         AudioManager.Instance.resume();
-        // Restore the editor grid when returning to the editor scene, honouring its Editor toggle.
+        // Restore the Studio grid when returning to the Studio scene, honouring its Editor toggle.
         if (instanceRef.current.renderer) {
           instanceRef.current.renderer.setGridVisible(debugVisibilityRef.current.grid.editor);
           // ...and hand metering and post-processing back to whichever tab we are returning to,
@@ -6863,9 +6863,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         InputSystem.instance.releasePointerLock();
         escapeSubRef.current?.();
         escapeSubRef.current = null;
-        // Drop anything the game left held before the editor camera takes the keyboard back.
+        // Drop anything the game left held before the Studio camera takes the keyboard back.
         InputSystem.instance.resetState();
-        // A game that hid or restyled the cursor (Input.mouse.hide / setCursor) must not leave it so in the editor.
+        // A game that hid or restyled the cursor (Input.mouse.hide / setCursor) must not leave it so in Studio.
         InputSystem.instance.setCursor('');
         InputSystem.instance.enableMap('EditorCamera');
         InputSystem.instance.disableMap('Gameplay');
@@ -6936,17 +6936,17 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   /**
    * Release a play scene being thrown away. Guarded twice on purpose: only the scene this ref is holding
-   * is ever released, and never the editor's own scene, which is long-lived and shared with every panel.
+   * is ever released, and never Studio's own scene, which is long-lived and shared with every panel.
    */
   const releasePlayScene = () => {
     const scene = playSceneRef.current;
     playSceneRef.current = null;
     if (!scene || scene === editorSceneRef.current) return;
-    try { scene.dispose(); } catch (e) { Logger.error(`Failed to release the play scene: ${e}`, 'Editor'); }
+    try { scene.dispose(); } catch (e) { Logger.error(`Failed to release the play scene: ${e}`, 'Studio'); }
   };
 
   const buildPlayScene = async (): Promise<Scene> => {
-    // useCache: true — textures already live in TextureManager for in-editor play, so skip re-embedding.
+    // useCache: true — textures already live in TextureManager for in-Studio play, so skip re-embedding.
     const json = await buildGameData({
       scene: editorSceneRef.current,
       scripts: scriptsRef.current,
@@ -7027,16 +7027,16 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!instance || !startedRef.current) return;
     const meta = projectMetaRef.current;
     const target = meta?.scenes.find(s => s.id === nameOrId) ?? meta?.scenes.find(s => s.name === nameOrId);
-    if (!target) { Logger.warn(`loadScene: no scene "${nameOrId}"`, 'Editor'); return; }
+    if (!target) { Logger.warn(`loadScene: no scene "${nameOrId}"`, 'Studio'); return; }
     const { scene, render } = await buildPlaySceneById(target.id, onProgress);
     onProgress?.(0.9, 'Starting');
-    // A simulation keeps watching through the editor camera across a runtime scene switch.
+    // A simulation keeps watching through the Studio camera across a runtime scene switch.
     if (isSimulatingRef.current) carryEditorCamera(instance.scene, scene);
     // Held keys, gestures and edges only — NOT the map. Un-binding the game between scenes would
     // leave the next one dead.
     instance.input.resetState();
     instance.physics.clear();
-    // The scene's own look, as opening it in the editor would give it. Before it starts, so its scripts
+    // The scene's own look, as opening it in Studio would give it. Before it starts, so its scripts
     // can still change it.
     instance.renderer.applyRenderSettings(render);
     instance.setScene(scene);
@@ -7084,10 +7084,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
 
   /**
-   * Simulate views the play scene through the editor's OWN camera node, carried across rather than copied:
+   * Simulate views the play scene through Studio's OWN camera node, carried across rather than copied:
    * its free-fly onUpdate closure goes with it, so navigation keeps working, and Stop hands back the very
    * view the user flew to. Pinned on arrival, or the play scene's first game camera would win the scan.
-   * withoutDirty: it is editor-owned, but leaving the editor scene must not even look like an edit.
+   * withoutDirty: it is editor-owned, but leaving the Studio scene must not even look like an edit.
    */
   const carryEditorCamera = (from: Scene | null | undefined, to: Scene) => {
     const cam = from?.getNodesByName('__editor__Camera').find((n): n is CameraNode => n instanceof CameraNode);
@@ -7098,7 +7098,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     });
     to.setActiveCamera(cam);
   };
-  /** Bring the editor camera home from whatever play scene Simulate left it in, and re-pin it. */
+  /** Bring the Studio camera home from whatever play scene Simulate left it in, and re-pin it. */
   const recallEditorCamera = (from: Scene | null | undefined) => {
     const editor = editorSceneRef.current;
     if (!editor) return;
@@ -7115,7 +7115,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const scene = editorSceneRef.current;
     const instance = instanceRef.current;
     if (!scene || !instance) throw new Error('No scene to play');
-    // Until the project's scene is parsed in (and between a scene switch's halves) the editor's scene is the
+    // Until the project's scene is parsed in (and between a scene switch's halves) Studio's scene is the
     // bare boot scene, and the open id is '' or the old one's: the game would be an empty "Scene".
     if (!scenesLoadedRef.current || !openSceneIdRef.current || openingSceneRef.current)
       throw new Error('The project is still opening; play it once it is open');
@@ -7138,18 +7138,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     });
     const entry = data?.scenes?.[openId]?.scene;
     if (entry) applySequenceWorkingCopiesToJson(entry);
-    // The game window saves where in-editor Play does (the project's Play saves), and may start from one.
+    // The game window saves where in-Studio Play does (the project's Play saves), and may start from one.
     const playSaves: PlaySavesConfig = { namespace: activeProjectId(), ...(options.fromSlot ? { fromSlot: options.fromSlot } : {}) };
     data.config = { ...(data.config ?? {}), playSaves };
     return data;
   };
   const startMovieSession = () => new Promise<Scene | null>(resolve => { void startSession(false, resolve); });
   const startPlayFromSave = async (slot: string) => {
-    if (startedRef.current || isWindowPlayActive()) { Logger.warn('Stop the game first, then play from a save', 'Editor'); return; }
+    if (startedRef.current || isWindowPlayActive()) { Logger.warn('Stop the game first, then play from a save', 'Studio'); return; }
     let doc: SaveDocument | null = null;
     try { doc = await playSaveStore(activeProjectId()).read(slot); }
-    catch (e) { Logger.error(`Play from save: "${slot}" cannot be read: ${(e as Error)?.message ?? e}`, 'Editor'); return; }
-    if (!doc) { Logger.warn(`Play from save: there is no save in "${slot}"`, 'Editor'); return; }
+    catch (e) { Logger.error(`Play from save: "${slot}" cannot be read: ${(e as Error)?.message ?? e}`, 'Studio'); return; }
+    if (!doc) { Logger.warn(`Play from save: there is no save in "${slot}"`, 'Studio'); return; }
     await startSession(false, undefined, doc);
   };
   const startSession = async (simulate: boolean, movie?: (scene: Scene | null) => void, fromSave?: SaveDocument) => {
@@ -7165,11 +7165,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A movie films a fresh session, never one already running.
     if (startedRef.current && movie) { movie(null); return; }
     if (startedRef.current) { eventEmitter.current.emit('SET_PLAY_STATE', simulate ? 'simulate' : 'play'); return; }
-    // A new session only once the project's scene is in the editor: before that (the project opening, a scene
-    // switching) the editor's scene is the bare boot scene or half of a swap. The menu bar's Play waits for
+    // A new session only once the project's scene is in Studio: before that (the project opening, a scene
+    // switching) Studio's scene is the bare boot scene or half of a swap. The menu bar's Play waits for
     // the same (playGate.ts); this covers every other caller.
     if (!scenesLoadedRef.current || openingSceneRef.current) {
-      Logger.warn('Play waits until the project has finished opening', 'Editor');
+      Logger.warn('Play waits until the project has finished opening', 'Studio');
       movie?.(null);
       return;
     }
@@ -7184,7 +7184,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // the tab being left is genuinely not in the build. Say so rather than silently saving it.
       // A Sequencer tab is the exception: its working copy is what Play is for (see applySequenceWorkingCopies).
       if (leaving && leaving.kind !== 'scene' && leaving.kind !== 'sequence' && dirtyTabsRef.current[leaving.id])
-        Logger.info(`Playing the scene — unsaved changes in "${leaving.title}" are not included`, 'Editor');
+        Logger.info(`Playing the scene — unsaved changes in "${leaving.title}" are not included`, 'Studio');
       setMainMode('scene');
       setActiveTab(SCENE_TAB_ID);
       pendingPlayRef.current = true;
@@ -7272,7 +7272,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!instance) return;
     // What the session built, for the project's next one to warm (utils/pipelineWarmup.ts).
     savePipelineRecipes(instance.renderer);
-    // Before the play scene is released: disposing it would take the editor camera down with it.
+    // Before the play scene is released: disposing it would take the Studio camera down with it.
     if (isSimulatingRef.current) recallEditorCamera(playSceneRef.current);
     isSimulatingRef.current = false;
     setSimulatedScene(null);
@@ -7288,12 +7288,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // The session's globals and scene memory end with it; its saves stay, in the project's Play saves.
     setSaveStore(null);
     resetSaveSession();
-    showBindPoseForSkinnedModels(editorSceneRef.current); // back to the default pose in the editor
+    showBindPoseForSkinnedModels(editorSceneRef.current); // back to the default pose in Studio
     eventEmitter.current.emit('SET_PLAY_STATE', 'stop');
   };
   const pausePlay = () => eventEmitter.current.emit('SET_PLAY_STATE', 'pause');
   // A project closing in this window (features/projects/projectSwitch.ts) stops Play or Simulate first: the
-  // play scene goes with the project, and the engine must be back on the editor scene to give it back.
+  // play scene goes with the project, and the engine must be back on the Studio scene to give it back.
   const stopPlayRef = useRef(stopPlay);
   stopPlayRef.current = stopPlay;
   useEffect(() => onProjectUnload(() => { if (startedRef.current) stopPlayRef.current(); }), []);
@@ -7354,21 +7354,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // only ever cleared by an explicit Save, so a reload would otherwise silently drop the work.
   //
   // `beforeunload` can only BLOCK; who asks about it is the host's business, and neither host asks well.
-  // A browser tab puts up Chrome's "Leave site?" box, which the editor cannot theme or word; the Electron
+  // A browser tab puts up Chrome's "Leave site?" box, which Studio cannot theme or word; the Electron
   // shell puts up nothing at all and the window just refuses to close. So the shell hands the attempt
   // back here (features/desktopShell.ts), and the reloads the EDITOR itself starts ask first through
   // features/unloadGuard.ts. What is left for `beforeunload` is the browser's tab close and its reload
   // button — the two the page genuinely cannot own.
   const hasUnsavedWork = savingState === 'saving' || Object.keys(dirtyTabs).length > 0;
   // And while a game plays in the browser: outside fullscreen Chrome keeps Ctrl+W, Ctrl+T and Ctrl+N from the page,
-  // so a game that walks on Ctrl and W would close the editor mid-play. Not in the desktop shell, which binds none
+  // so a game that walks on Ctrl and W would close Studio mid-play. Not in the desktop shell, which binds none
   // of them and would ask about unsaved work there is none of.
   const playingInBrowser = isPlayMode && !isSimulating && !getShellBridge();
   const blocksUnload = hasUnsavedWork || playingInBrowser;
   useEffect(() => {
     if (!blocksUnload) return;
     const handler = (e: BeforeUnloadEvent) => {
-      // Stand down for a reload the editor asked for: it has already put the same question in a dialog
+      // Stand down for a reload Studio asked for: it has already put the same question in a dialog
       // of its own, and letting this fire too would stack the native box on top of the answer.
       if (unloadGuardSuppressed()) return;
       e.preventDefault();
@@ -7409,7 +7409,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return () => { cancelled = true; };
   }, [projectSettingsReady, texturesPreloaded, coverId, textures.length]);
 
-  // The desktop shell's blocked close/reload, answered in the editor's own dialog. Registered once: the
+  // The desktop shell's blocked close/reload, answered in Studio's own dialog. Registered once: the
   // shell only asks when `beforeunload` has already blocked something, so there is always work to lose.
   useEffect(() => {
     const shell = getShellBridge();

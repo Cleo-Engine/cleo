@@ -657,7 +657,7 @@ export function buildNavMesh(data: NavMeshData, options?: NavMeshBuildOptions): 
 /**
  * A content key for baked data: lengths plus a 53-bit hash over the raw words of both arrays.
  *
- * Content, not identity, because the editor's Play re-serializes the scene every session: the data a
+ * Content, not identity, because Studio's Play re-serializes the scene every session: the data a
  * second Play parses is byte-identical and a different object. Hashing words rather than bytes keeps it
  * at ~1 ms for the Valley's 45k-region mesh, against the ~0.5-1.5 s the build it saves costs.
  */

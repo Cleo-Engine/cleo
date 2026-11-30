@@ -12,7 +12,7 @@ import { CloseIcon, ContextMenu, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, cn, t
 import { RerouteAcrossIcon, RerouteDownIcon, TidyIcon } from './graphIcons'
 
 /**
- * The node-graph canvas, shared by every state machine the editor edits.
+ * The node-graph canvas, shared by every state machine Studio edits.
  *
  * Extracted from the animation state machine's graph, which was the only one that had it. The AI
  * behaviour machine is the same shape — named states with layout coordinates, transitions gated by a

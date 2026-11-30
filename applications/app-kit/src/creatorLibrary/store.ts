@@ -1,6 +1,6 @@
-// The Creator library's storage: its own IndexedDB database, `cleo_creator`, beside the editor's `cleo`.
+// The Creator library's storage: its own IndexedDB database, `cleo_creator`, beside Studio's `cleo`.
 //
-// Its own database rather than a store in `cleo`: adding one there means a version bump, which an editor
+// Its own database rather than a store in `cleo`: adding one there means a version bump, which a Studio
 // tab still open at the old version blocks, and a project delete sweeps `cleo` by prefix. Two stores:
 //   'assets'  id -> CreatorAssetMeta. Small; listing reads only this.
 //   'files'   `${id}/${name}` -> { mime, blob }. The payloads, read only for the asset being imported.
@@ -172,7 +172,7 @@ export interface CreatorAssetInput {
   name: string;
   doc: unknown;
   sidecar: Record<string, unknown> | null;
-  /** Every file the editor imports: replaces the asset's previous set. */
+  /** Every file Studio imports: replaces the asset's previous set. */
   files: CreatorFile[];
   /** Files only the Creator reads back; replaces the previous private set. */
   privateFiles?: CreatorFile[];
@@ -190,7 +190,7 @@ export async function putCreatorAsset(input: CreatorAssetInput): Promise<Creator
   const b = current();
   const prev = await b.get(input.id);
   if (prev && !prev.deleted && prev.contentHash === input.contentHash && prev.name === input.name) {
-    // Only the picture changed: stored quietly, no new revision (nothing the editor imports moved).
+    // Only the picture changed: stored quietly, no new revision (nothing Studio imports moved).
     if (input.thumbnail && input.thumbnail !== prev.thumbnail) await b.write({ ...prev, thumbnail: input.thumbnail }, [], []);
     return null;
   }
@@ -209,7 +209,7 @@ export async function putCreatorAsset(input: CreatorAssetInput): Promise<Creator
   return meta;
 }
 
-/** Rename an asset (a new revision: the editor renames its copies). */
+/** Rename an asset (a new revision: Studio renames its copies). */
 export async function renameCreatorAsset(id: string, name: string): Promise<CreatorAssetMeta | null> {
   const b = current();
   const prev = await b.get(id);
@@ -222,7 +222,7 @@ export async function renameCreatorAsset(id: string, name: string): Promise<Crea
 
 /**
  * File an asset in a folder of the Creator explorer ('' for the tool's root). Only the explorer cares, so
- * no new revision: an editor project does not re-import the asset for it. Announced so other windows'
+ * no new revision: a Studio project does not re-import the asset for it. Announced so other windows'
  * explorers follow.
  */
 export async function moveCreatorAsset(id: string, folder: string): Promise<void> {
@@ -237,7 +237,7 @@ export async function moveCreatorAsset(id: string, folder: string): Promise<void
 /**
  * Add one file to a stored asset (or replace it), leaving every other file and the document as they are:
  * the way to keep a cache beside a large file that must never be written again (a video reference's
- * thumbnails and analysis). No new revision and no announcement -- nothing the editor imports changed --
+ * thumbnails and analysis). No new revision and no announcement -- nothing Studio imports changed --
  * and not part of the content hash. Private by default. False: the asset is gone.
  */
 export async function putCreatorFile(id: string, file: CreatorFile, options: { private?: boolean } = {}): Promise<boolean> {

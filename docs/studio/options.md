@@ -6,10 +6,10 @@ node or an asset. It shows three panels over a live viewport, so a change can be
 | Panel | Holds | Scope |
 |---|---|---|
 | **Engine** | How the engine renders and runs this game | Renderer: the open scene. Runtime: the project |
-| **Editor** | How the editor behaves for you | This machine, every project |
+| **Studio** | How Studio behaves for you | This machine, every project |
 | **Project** | What belongs to this game and travels with it | The project (exported in bundles) |
 
-Each panel has its own pages along its top. The page you were on is remembered while the editor is open.
+Each panel has its own pages along its top. The page you were on is remembered while Studio is open.
 
 ## Engine
 
@@ -25,7 +25,7 @@ The live frame-time breakdown: what the frame costs, and where. See
 
 ### Runtime
 
-How every scene runs, project-wide: applied live in the editor's Play and shipped in the published
+How every scene runs, project-wide: applied live in Studio's Play and shipped in the published
 game's config.
 
 **Physics**
@@ -57,7 +57,7 @@ The mix every sound plays through.
 |---|---|---|
 | **Master volume** | 100 % | The audio mixer's master bus. |
 
-## Editor
+## Studio
 
 ### Scripts
 
@@ -99,11 +99,11 @@ How the built-in code editor looks.
 
 ### Viewport
 
-How the editor camera moves, how gizmos snap and how Play lets the mouse go.
+How the Studio camera moves, how gizmos snap and how Play lets the mouse go.
 
-**Editor camera**
+**Studio camera**
 
-How fast the editor camera responds, as multipliers on its normal speeds.
+How fast the Studio camera responds, as multipliers on its normal speeds.
 
 - **Fly speed** — how fast it flies, pans and lifts (WASD/QE, right-drag).
 - **Look sensitivity** — how fast it turns with the mouse.
@@ -123,8 +123,8 @@ The game's hold on the mouse and keyboard in Play, in the viewport and in a Play
   from the list, or press the target icon and then the key. Outside fullscreen the browser also lets
   the mouse go on Esc. In fullscreen Play (the icon at the viewport's top right, in the browser) the game
   holds every key, browser shortcuts such as Ctrl+W included, so this key alone lets the mouse go, and
-  holding Esc leaves fullscreen. Outside fullscreen the browser keeps Ctrl+W, Ctrl+T and Ctrl+N, so the
-  editor asks before the tab closes while a game plays.
+  holding Esc leaves fullscreen. Outside fullscreen the browser keeps Ctrl+W, Ctrl+T and Ctrl+N, so
+  Studio asks before the tab closes while a game plays.
 
 ## Project
 
@@ -170,7 +170,7 @@ Where the game starts, and which of the project's scenes it carries.
 
 What the game runs on, whoever plays it: the same on the web and on the desktop.
 
-- **Graphics API** — what the game draws with. *Same as the editor* is the one this editor is set to run on
+- **Graphics API** — what the game draws with. *Same as Studio* is the one this Studio is set to run on
   (Options ▸ Engine ▸ Renderer ▸ Graphics API, a setting of this machine), read when you publish; *WebGPU* or
   *WebGL 2* fixes it for the project, whoever publishes. A game asked to run on WebGPU where there is none runs on
   WebGL 2 if it carries the WebGL 2 shaders (below), and says it needs WebGPU if not. The game writes what it runs
@@ -184,7 +184,7 @@ What the game runs on, whoever plays it: the same on the web and on the desktop.
   true })`), though the game starts with it off. Anything missed still runs when first needed, drawn by the
   shader's general version (a parallax material then draws flat).
 - **Physics backend** — the physics engine the game simulates with: the project's, the same setting as Options ▸
-  Engine ▸ Runtime. The editor reads it when the project opens; a publish always uses it. A backend that cannot
+  Engine ▸ Runtime. Studio reads it when the project opens; a publish always uses it. A backend that cannot
   load where the game runs falls back to cannon-es, said in the console.
 
 **Window and identity**

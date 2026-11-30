@@ -56,10 +56,10 @@ Consequences, all of them deliberate:
 | **A missing asset** | The slot warns, and the agent still runs the copy it holds. |
 
 Existing scenes are migrated once, automatically: any controller with behaviour authored inline and
-no link gets an asset named `<node> brain` and a link to it. The editor logs how many it moved and
+no link gets an asset named `<node> brain` and a link to it. Studio logs how many it moved and
 reminds you to save.
 
-## The editor
+## Studio
 
 The tab shows one canvas plus an inspector, and a segmented switch in the corner:
 
@@ -220,8 +220,8 @@ An input variable is fed by whatever matches its **name**, in this order: a beha
 motion built-in on the character → a numeric or boolean blackboard entry. There is no second mapping
 table to keep in sync.
 
-A variable matching none of those is never fed and its rules see the bottom of the range — so the
-editor **flags variables that match no known input**. Take that warning seriously; it is the
+A variable matching none of those is never fed and its rules see the bottom of the range — so
+Studio **flags variables that match no known input**. Take that warning seriously; it is the
 difference between a rule that never fires and one you think is firing.
 
 ## Saving

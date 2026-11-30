@@ -1,5 +1,5 @@
 // The save document: what `SaveGame.save` writes and `SaveGame.load` reads back, as plain JSON (a `.cleosave`
-// file). Pure data and pure functions, no engine imports, so stores, the editor's Saves panel and the desktop
+// file). Pure data and pure functions, no engine imports, so stores, Studio's Saves panel and the desktop
 // shell's tests can all read it.
 
 /** What every save document says it is. */

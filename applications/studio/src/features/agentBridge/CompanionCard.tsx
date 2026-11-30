@@ -7,14 +7,14 @@ import {
   type CompanionIndex,
 } from './companion'
 
-// What the editor says while it has no agent host to link to and cannot start one itself: the web editor and the
+// What Studio says while it has no agent host to link to and cannot start one itself: web Studio and the
 // installed desktop app, whose host is the Cleo Companion (companion.ts). Shown in the Agent chip's popover and in
 // the Claude panel. It tells what the link is waiting for -- the user to connect, the companion to run, the user's
 // answer in the companion -- and offers what fits: Connect, the companion's start link, its download.
 
 const LINK = 'text-highlight underline-offset-2 hover:underline'
 
-/** Should the card stand in for the link's own status? Builds whose host the editor cannot start, while unlinked. */
+/** Should the card stand in for the link's own status? Builds whose host Studio cannot start, while unlinked. */
 export function showsCompanionCard(): boolean {
   const b = agentBridge.getSnapshot()
   if (agentBridge.mode === 'unsupported') return true
@@ -57,7 +57,7 @@ export default function CompanionCard({ onAction }: { onAction?: () => void }) {
     return (
       <div className='flex flex-col gap-2'>
         <div className='text-fg'>Install the Cleo Companion</div>
-        <div className='text-dim'>The MCP server and Claude Code run in the Cleo Companion, a small app beside the editor.</div>
+        <div className='text-dim'>The MCP server and Claude Code run in the Cleo Companion, a small app beside Studio.</div>
         {downloadLine ?? <div className='text-dim break-words'>{host.error}</div>}
         <div><Button size='sm' variant='primary' onClick={connect}>Check again</Button></div>
       </div>
@@ -67,7 +67,7 @@ export default function CompanionCard({ onAction }: { onAction?: () => void }) {
   if (b.state === 'approval') {
     return (
       <div className='flex flex-col gap-2'>
-        <div className='text-fg'>Allow this editor in the Cleo Companion</div>
+        <div className='text-fg'>Allow this Studio in the Cleo Companion</div>
         <div className='text-dim'>The companion is asking whether {location.host} may use this computer's agent host. Its window may be behind this one.</div>
       </div>
     )
@@ -75,7 +75,7 @@ export default function CompanionCard({ onAction }: { onAction?: () => void }) {
 
   if (b.state === 'denied' || b.state === 'unapproved' || b.state === 'rejected') {
     const why = b.state === 'denied'
-      ? "The Cleo Companion did not let this editor in. Allow it again from the companion's tray (Allowed editors), then connect."
+      ? "The Cleo Companion did not let this Studio in. Allow it again from the companion's tray (Allowed Studios), then connect."
       : b.state === 'unapproved'
         ? "Nobody answered the Cleo Companion's question in time."
         : `This Cleo Companion does not take editors from ${location.origin}.`
@@ -103,7 +103,7 @@ export default function CompanionCard({ onAction }: { onAction?: () => void }) {
           {started ? ', or install it if it did not start.' : '.'}
         </div>
       ) : (
-        <div className='text-dim'>The first time, the browser asks to let this page reach it, and the companion asks whether to allow this editor.</div>
+        <div className='text-dim'>The first time, the browser asks to let this page reach it, and the companion asks whether to allow this Studio.</div>
       )}
       {downloadLine}
       {!knocking && <div><Button size='sm' variant='primary' onClick={connect}>Connect</Button></div>}

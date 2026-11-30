@@ -106,7 +106,7 @@ export interface PaneState {
   poses: Record<string, (PanePose | null)[]>;
 }
 
-/** Pane 0 is the editor's main camera, always a perspective one; the others default to three ortho views. */
+/** Pane 0 is Studio's main camera, always a perspective one; the others default to three ortho views. */
 export const DEFAULT_PANE_PRESETS: readonly PanePreset[] = ['perspective', 'top', 'front', 'right'];
 
 export function defaultPaneState(): PaneState {
@@ -176,7 +176,7 @@ export function loadPaneState(): PaneState {
 export function savePaneState(state: PaneState): void {
   try {
     localStorage.setItem(lsKey(LS_KEYS.viewportPanes), JSON.stringify(state));
-  } catch { /* quota, or no project open: a lost layout is not worth breaking the editor */ }
+  } catch { /* quota, or no project open: a lost layout is not worth breaking Studio */ }
 }
 
 /**

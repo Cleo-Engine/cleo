@@ -1,12 +1,12 @@
-// Which web editors may use this computer's agent host, as the user answered. A web page cannot hold the host's
+// Which web Studios may use this computer's agent host, as the user answered. A web page cannot hold the host's
 // token, so the host asks here (mcp/src/companionLink.mjs) the first time an origin connects, and the answer is
 // remembered:
 //
 //   approvals.json   {version: 1, origins: {"https://studio.cleoengine.com": {terminal: true, at: "<iso>"}}}
 //
 // `terminal` is the Claude Code terminal, a permission of its own: it is this computer (Claude Code reads and
-// changes files and runs commands), while the MCP server alone acts only on the project open in the editor. A "no"
-// is not remembered: the editor waits until its user clicks Connect again, and is asked again then.
+// changes files and runs commands), while the MCP server alone acts only on the project open in Studio. A "no"
+// is not remembered: Studio waits until its user clicks Connect again, and is asked again then.
 //
 // Dependencies are injected (the dialog, the clock, the file system) so the store and its questions are testable
 // without Electron.
@@ -22,7 +22,7 @@ function questionFor({ origin, client, want, ask }) {
   if (ask === 'terminal') {
     return {
       message: `Let ${host} run Claude Code on this computer?`,
-      detail: `The Cleo editor at ${origin}${project} wants to start Claude Code here, with your own Claude account. `
+      detail: `The Cleo Studio at ${origin}${project} wants to start Claude Code here, with your own Claude account. `
         + 'Claude Code can read and change files and run commands on this computer.',
       checkboxLabel: null,
       checkboxChecked: false,
@@ -30,8 +30,8 @@ function questionFor({ origin, client, want, ask }) {
   }
   return {
     message: `Let ${host} use the Cleo Companion?`,
-    detail: `The Cleo editor at ${origin}${project} wants to connect. AI agents such as Claude Code can then build and `
-      + 'change the project open in it, through the MCP server. You can take this back from the tray (Allowed editors).',
+    detail: `The Cleo Studio at ${origin}${project} wants to connect. AI agents such as Claude Code can then build and `
+      + 'change the project open in it, through the MCP server. You can take this back from the tray (Allowed Studios).',
     checkboxLabel: 'Also let it run Claude Code on this computer (Claude Code can read and change files and run commands)',
     checkboxChecked: Array.isArray(want) && want.includes('terminal'),
   };
@@ -74,7 +74,7 @@ class Approvals {
     this.onChange();
   }
 
-  /** The allowed editors, for the tray. */
+  /** The allowed Studios, for the tray. */
   list() {
     return Object.entries(this.origins).map(([origin, g]) => ({ origin, terminal: g.terminal, at: g.at })).sort((a, b) => a.origin.localeCompare(b.origin));
   }
@@ -99,10 +99,10 @@ class Approvals {
   }
 
   /**
-   * The host's question (`approve`): what may this editor do? Answered from what the user said before, else by
+   * The host's question (`approve`): what may this Studio do? Answered from what the user said before, else by
    * asking them. Resolves to {allow: true|false|null, terminal}.
    * @param {{ origin: string, client: any, want: string[], ask: 'connect' | 'terminal' }} req
-   * @param {AbortSignal} [signal] aborted when the editor stops waiting: the dialog closes
+   * @param {AbortSignal} [signal] aborted when Studio stops waiting: the dialog closes
    */
   decide(req, signal) {
     const known = this.grantOf(req.origin);
@@ -127,7 +127,7 @@ class Approvals {
     return { allow: true, terminal };
   }
 
-  /** The user's answer: {allow, terminal}, or null when the dialog was closed unanswered (the editor gave up). */
+  /** The user's answer: {allow, terminal}, or null when the dialog was closed unanswered (Studio gave up). */
   async question(req, signal) {
     if (this.testAnswer) {
       const parts = this.testAnswer.split(',');

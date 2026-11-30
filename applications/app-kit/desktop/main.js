@@ -22,8 +22,8 @@ const isDev = process.env.CLEO_DEV === '1';
 // --- Hosted application ------------------------------------------------------------------------
 //
 // The shell lives in the app-kit and hosts the Editor. Cleo Creator rides along on the SAME origin, at
-// /creator/ (its build lands in studio/dist/creator; in dev the editor's server proxies it), so the two
-// share IndexedDB and the Creator library syncs into the editor. The editor opens it with window.open,
+// /creator/ (its build lands in studio/dist/creator; in dev Studio's server proxies it), so the two
+// share IndexedDB and the Creator library syncs into Studio. Studio opens it with window.open,
 // which `openCreatorWindows` below turns into a second window.
 const HOSTED_APP = {
   /** Host of the app:// origin the built bundle is served from. */
@@ -39,9 +39,9 @@ const HOSTED_APP = {
   devUrl: process.env.CLEO_DEV_URL || 'http://localhost:8080',
 };
 
-// --- Editor window -----------------------------------------------------------------------------
+// --- Studio window -----------------------------------------------------------------------------
 
-// Window icons (macOS ignores these and uses the bundle's): the colour logo for the editor, the black-and-
+// Window icons (macOS ignores these and uses the bundle's): the colour logo for Studio, the black-and-
 // white one for Creator windows, as their favicons. Made by tools/brandIcons.mjs; package.json packs
 // icons/ into the app, and electron-builder builds the installer and executable icons from the same files.
 const APP_ICON = path.join(__dirname, 'icons', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
@@ -49,7 +49,7 @@ const CREATOR_ICON = path.join(__dirname, 'icons', 'icon-creator.png');
 
 // The built editor references assets by root-absolute URLs (e.g. "/assets/...") that only resolve
 // correctly when served from an origin root. Under file:// those point at the drive root, so we
-// serve the editor's dist/ over a custom "app://" scheme where "/assets/..." maps to dist/assets/...
+// serve Studio's dist/ over a custom "app://" scheme where "/assets/..." maps to dist/assets/...
 const APP_SCHEME = 'app';
 const APP_ORIGIN = `${APP_SCHEME}://${HOSTED_APP.name}`;
 
@@ -75,11 +75,11 @@ function editorRoot() {
 
 // --- The examples ------------------------------------------------------------------------------
 //
-// The editor's gallery reads examples/index.json and the zips it names (applications/studio/src/utils/examples.ts).
-// A packaged editor ships none: they are on the repository's rolling `examples` release (tools/examples/release.mjs),
+// Studio's gallery reads examples/index.json and the zips it names (applications/studio/src/utils/examples.ts).
+// A packaged Studio ships none: they are on the repository's rolling `examples` release (tools/examples/release.mjs),
 // and this process fetches them from there. The page sees them on its own origin, so GitHub's release downloads --
 // which send no CORS headers, and so cannot be read by a page on another origin -- are no obstacle. (The web
-// editor goes through the examples Worker instead.)
+// Studio goes through the examples Worker instead.)
 
 const EXAMPLES_RELEASE = `https://github.com/${desktopUpdater.REPO.owner}/${desktopUpdater.REPO.repo}/releases/download/examples/`;
 const EXAMPLE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -116,7 +116,7 @@ function registerAppProtocol() {
     if (!filePath.startsWith(root + path.sep)) return new Response('Forbidden', { status: 403 });
     // A missing file is a 404, as the dev server answers it. net.fetch of a file:// URL that is not there
     // REJECTS, which the page sees as a network failure (net::ERR_UNEXPECTED) rather than an absent file --
-    // and the editor probes for optional files (an example's libraries/projectSettings.json), so that broke
+    // and Studio probes for optional files (an example's libraries/projectSettings.json), so that broke
     // opening an example in the packaged app.
     if (!fs.existsSync(filePath)) return isolated(new Response('Not found', { status: 404 }));
     return isolated(await net.fetch(pathToFileURL(filePath).toString()));
@@ -125,13 +125,13 @@ function registerAppProtocol() {
 
 // --- Unload guard ------------------------------------------------------------------------------
 //
-// The editor's `beforeunload` handler blocks a close or a reload while a tab has unsaved edits. What it
+// Studio's `beforeunload` handler blocks a close or a reload while a tab has unsaved edits. What it
 // CANNOT do is ask about it: the host owns that dialog. In a browser that is Chrome's "Leave site?" box.
 // Here it is worse than a box — Chromium just cancels the attempt, so the window refuses to close and
 // says nothing at all.
 //
 // `will-prevent-unload` is where the shell gets to answer for itself. Handling it suppresses the default
-// entirely; we bounce the question into the editor, which asks it with `confirmDialog` like every other
+// entirely; we bounce the question into Studio, which asks it with `confirmDialog` like every other
 // question, and then carry out or abandon what the user was doing. It fires for a window close AND for a
 // reload, which is why this replaced an earlier close-only guard.
 //
@@ -166,14 +166,14 @@ ipcMain.on('shell:unload-response', (event, allow) => {
 
 // --- Application menu --------------------------------------------------------------------------
 //
-// The editor draws its own chrome, so Electron's default File/Edit/View/Window/Help bar is just noise.
+// Studio draws its own chrome, so Electron's default File/Edit/View/Window/Help bar is just noise.
 // It cannot simply be removed, though: the menu is also where the keyboard accelerators live. Reload
 // (Ctrl/Cmd+R) is how the unload guard below gets its 'reload' case, DevTools has no other way in, and
 // on macOS Cmd+C/V/X/Z only reach text inputs and Monaco through Edit-menu roles. So the shell installs
 // a minimal menu carrying exactly those, and every window hides the bar (`setMenuBarVisibility(false)`
 // keeps the accelerators live on Windows/Linux; macOS has no per-window bar to hide).
 //
-// The OS frame goes too, on Windows and Linux: the editor's menu bar is the window's title bar, with its
+// The OS frame goes too, on Windows and Linux: Studio's menu bar is the window's title bar, with its
 // own minimize, maximize and close buttons (windowControls.js).
 
 function installAppMenu() {
@@ -203,7 +203,7 @@ function installAppMenu() {
 const appOrigin = () => isDev ? new URL(HOSTED_APP.devUrl).origin : APP_ORIGIN;
 
 /**
- * window.open from a window: a page of the app's own origin (the Creator at /creator/, or the editor from
+ * window.open from a window: a page of the app's own origin (the Creator at /creator/, or Studio from
  * the Creator) opens as another app window that keeps the shell's preload and isolation; anything else
  * is a link and goes to the system browser.
  */
@@ -224,7 +224,7 @@ function openCreatorWindows(win) {
     if (/^https?:$/.test(parsed.protocol)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  // The Creator window can open the editor's links too.
+  // The Creator window can open Studio's links too.
   win.webContents.on('did-create-window', (child) => {
     child.setMenuBarVisibility(false);
     windowControls.track(child);
@@ -267,7 +267,7 @@ function createWindow() {
   win.on('close', () => { closeAttempts.add(rendererId); });
 
   // `beforeunload` said no. Deciding here is what stops Chromium deciding: with this handled there is no
-  // default behaviour, so the editor gets to ask instead of the window silently refusing to close.
+  // default behaviour, so Studio gets to ask instead of the window silently refusing to close.
   win.webContents.on('will-prevent-unload', (event) => {
     const action = closeAttempts.delete(rendererId) ? 'close' : 'reload';
     // Already confirmed: ignore `beforeunload` and let this one through.
@@ -296,15 +296,15 @@ function createWindow() {
     // Its game window goes with it (Play in window).
     play.closeOwnedBy(rendererId);
   });
-  // ...and so it does when the editor's page goes away under it: a reload (only once the unload guard let it
-  // through -- a navigation starts after `beforeunload`), or a crash. The editor's own pagehide does the same,
-  // and so does the game page once the editor's session lock frees; this one needs no page to be alive.
+  // ...and so it does when Studio's page goes away under it: a reload (only once the unload guard let it
+  // through -- a navigation starts after `beforeunload`), or a crash. Studio's own pagehide does the same,
+  // and so does the game page once Studio's session lock frees; this one needs no page to be alive.
   win.webContents.on('did-start-navigation', (details) => {
     if (details && details.isMainFrame && !details.isSameDocument) play.closeOwnedBy(rendererId);
   });
   win.webContents.on('render-process-gone', () => play.closeOwnedBy(rendererId));
 
-  // Dev: the editor's Vite dev server. Prod: the built editor bundle over app://.
+  // Dev: Studio's Vite dev server. Prod: the built editor bundle over app://.
   // `desktop:dev` starts Vite and Electron side by side, so on a cold start the window can open before the
   // server listens. Retry instead of leaving a blank window that needs a manual Ctrl+R.
   if (isDev) {
@@ -322,7 +322,7 @@ function createWindow() {
 // --- One editor per build, and requests to open a project -------------------------------------
 //
 // A project can be opened from outside: `--cleo-open <folder>` (what `npm run play` in a project relaunches
-// the editor with), or a `project.cleo` passed on the command line (the file association; macOS sends it as
+// Studio with), or a `project.cleo` passed on the command line (the file association; macOS sends it as
 // 'open-file'). A second launch of the same build hands its request to the running editor instead of
 // starting a second one on the same projects. The dev and packaged builds have separate userData, hence
 // separate locks: two of them can run at once, and the folder's own lock file keeps them off one project.
@@ -378,7 +378,7 @@ ipcMain.handle('project:take-launch-request', () => {
   return request;
 });
 
-// The online asset libraries the editor's asset-source addons read (features/assetSources). Poly Haven's API terms
+// The online asset libraries Studio's asset-source addons read (features/assetSources). Poly Haven's API terms
 // ask that every call name the software making it, by User-Agent or Referer. A page served from app:// sends no
 // Referer a server can use, and a page cannot set its own User-Agent, so the shell names Cleo for those hosts.
 const ASSET_SOURCE_HOSTS = ['https://*.polyhaven.com/*', 'https://*.polyhaven.org/*'];
@@ -450,7 +450,7 @@ const PLAYER_FILE = /^(?:[\w-]+\/)*[\w-][\w.-]*\.js$/;
 async function writeWebFiles(dir, files) {
   await fsp.mkdir(dir, { recursive: true });
   await fsp.writeFile(path.join(dir, 'index.html'), files.indexHtml, 'utf-8');
-  // The player: game.js, physics-worker.js and the chunks this game needs (see the editor's playerManifest.ts).
+  // The player: game.js, physics-worker.js and the chunks this game needs (see Studio's playerManifest.ts).
   for (const [file, text] of Object.entries(files.playerFiles || {})) {
     if (!PLAYER_FILE.test(file) || file.split('/').some(part => part.startsWith('.')))
       throw new Error(`Refusing to write an unexpected player file: ${file}`);
@@ -460,7 +460,7 @@ async function writeWebFiles(dir, files) {
   }
   await fsp.writeFile(path.join(dir, 'game.scripts.js'), files.scriptsJs || 'window.CLEO_GAME_SCRIPTS = {};\nwindow.CLEO_GAME_MODULES = {};\n', 'utf-8');
   await fsp.writeFile(path.join(dir, 'game.bin'), Buffer.from(files.gameBin));
-  // The game's icon (Options ▸ Project ▸ Published game ▸ Icon), made in the editor: the web page's favicon, the
+  // The game's icon (Options ▸ Project ▸ Published game ▸ Icon), made in Studio: the web page's favicon, the
   // desktop window's icon, and the executable's and installer's.
   for (const [file, bytes] of Object.entries(gameIconFiles(files.icons))) await fsp.writeFile(path.join(dir, file), bytes);
 }
@@ -472,7 +472,7 @@ const ICON_FILES = {
 };
 const ICON_MAX_BYTES = 8 * 1024 * 1024;
 
-/** The icon files a publish writes, `{ 'icon.png': Buffer, 'icon.ico': Buffer }`, from what the editor sent. */
+/** The icon files a publish writes, `{ 'icon.png': Buffer, 'icon.ico': Buffer }`, from what Studio sent. */
 function gameIconFiles(icons) {
   const out = {};
   if (!icons || typeof icons !== 'object') return out;
@@ -513,7 +513,7 @@ ipcMain.handle('publish:web', async (event, files, options) => {
 });
 
 // electron-builder packs a game's installer from inside this process, so it is one of the shell's dependencies
-// rather than a build tool. The packaged editor keeps its dependencies unpacked beside app.asar (`asarUnpack` in
+// rather than a build tool. Packaged Studio keeps its dependencies unpacked beside app.asar (`asarUnpack` in
 // package.json), and loads this one from there: the build runs with `process.noAsar` set (see below), under which
 // nothing inside the archive can be read -- electron-builder's own lazily required modules included.
 function loadElectronBuilder() {
@@ -536,7 +536,7 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
       // 1) The web files + Electron scaffold. main.js serves the folder over game:// (gameProtocol.js), game.bin
       // a byte range at a time; its preload (gamePreload.js) only lends the page its save files (gameSaves.js).
       await writeWebFiles(stage, files);
-      // The running shell's Electron: its npm package is a devDependency, absent from the packaged editor.
+      // The running shell's Electron: its npm package is a devDependency, absent from packaged Studio.
       const electronVersion = process.versions.electron;
       const win0 = (options && options.window) || {};
       const title = typeof win0.title === 'string' && win0.title.trim() ? win0.title.trim().slice(0, 120) : '';
@@ -645,7 +645,7 @@ function isInstallerArtifact(name) {
 
 // --- Project folder IPC ------------------------------------------------------------------------
 //
-// A desktop project is a folder: its files are the truth and the editor's IndexedDB only caches them. Every
+// A desktop project is a folder: its files are the truth and Studio's IndexedDB only caches them. Every
 // read and write of one goes through projectFolder.js (snapshot, watcher, atomic writes, the allowlist).
 // `CLEO_PICK_DIRECTORY` lets a test harness answer the folder dialogs without a native one.
 
@@ -670,7 +670,7 @@ projectFolder.registerIpc({
 
 // --- Movie output IPC --------------------------------------------------------------------------
 //
-// The editor's Render Movie streams its file (or folder of frames) through here; see movieFiles.js.
+// Studio's Render Movie streams its file (or folder of frames) through here; see movieFiles.js.
 
 movieFiles.registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory });
 
@@ -687,12 +687,12 @@ windowControls.registerIpc({ ipcMain, BrowserWindow, screen });
 // Registered before any window exists (this runs at load), so `play` is there for createWindow's handlers.
 
 const play = playWindow.registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, icon: APP_ICON });
-// Their debug port for VS Code (Options ▸ Editor ▸ Scripts ▸ Debug scripts with), only while the editor asks.
+// Their debug port for VS Code (Options ▸ Studio ▸ Scripts ▸ Debug scripts with), only while Studio asks.
 debugPort.registerIpc({ ipcMain, play, product: `Cleo/${app.getVersion()}` });
 
 // --- Dev host IPC ------------------------------------------------------------------------------
 //
-// Play › Multiplayer's local NetSync host, started by the editor instead of in a terminal; see devHostProcess.js.
+// Play › Multiplayer's local NetSync host, started by Studio instead of in a terminal; see devHostProcess.js.
 
 devHostProcess.registerIpc({ ipcMain, app, BrowserWindow, utilityProcess });
 
@@ -704,8 +704,8 @@ agentCompanion.registerIpc({ ipcMain });
 
 // --- Updater IPC -------------------------------------------------------------------------------
 //
-// The editor updating itself from GitHub Releases, and the menu bar's Update button; see desktopUpdater.js.
-// Installing restarts the app: the editor has saved by then, so every window's unload guard stands down.
+// Studio updating itself from GitHub Releases, and the menu bar's Update button; see desktopUpdater.js.
+// Installing restarts the app: Studio has saved by then, so every window's unload guard stands down.
 
 const updater = desktopUpdater.registerIpc({
   ipcMain, BrowserWindow, app, shell,

@@ -2,7 +2,7 @@ import { BASE_CLASS } from '../../utils/scripts'
 import type { BridgeHost } from './bridgeHost'
 
 // The project's asset libraries by the kind names the tools use (applications/mcp/src/catalog.mjs
-// ASSET_KINDS, which the editor suite checks against this list): what asset_list lists and what workspace
+// ASSET_KINDS, which the Studio suite checks against this list): what asset_list lists and what workspace
 // openAsset opens.
 
 export interface LibraryItem { id: string; name: string; note?: string }
@@ -27,7 +27,7 @@ export const LIBRARIES: Record<string, (e: Engine) => LibraryItem[]> = {
   tileset: e => e.tilesets.map(t => ({ id: t.id, name: t.name })),
 }
 
-/** Each kind's tab opener: the editor's own enter*Editor, focusing the tab when it is open already. */
+/** Each kind's tab opener: Studio's own enter*Editor, focusing the tab when it is open already. */
 export const OPENERS: Record<string, (e: Engine, id: string) => void> = {
   template: (e, id) => e.enterTemplateEditor(id),
   model: (e, id) => e.enterModelEditor(id),

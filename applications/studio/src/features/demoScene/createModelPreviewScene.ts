@@ -36,7 +36,7 @@ export function addPreviewLights(scene: Scene): void {
 }
 
 /**
- * Preview scene for a freshly-imported mesh: key + fill directional lights and an editor camera
+ * Preview scene for a freshly-imported mesh: key + fill directional lights and a Studio camera
  * auto-framed to the model's combined bounding sphere (`center`, `radius`), so any model size fits.
  */
 export function createModelPreviewScene(scene: Scene, center: [number, number, number], radius: number): void {

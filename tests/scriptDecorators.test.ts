@@ -36,7 +36,7 @@ function tree(name: string, ...children: Node[]): Node {
     return node;
 }
 
-/** Attach a class script to `node` (already in `scene`), the way the editor's Play does, then start. */
+/** Attach a class script to `node` (already in `scene`), the way Studio's Play does, then start. */
 function scripted(source: string, node = new Node('subject'), scene = new Scene(), others: Node[] = []): any {
     scene.addNode(node);
     for (const o of others) scene.addNode(o);

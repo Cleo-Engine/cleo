@@ -187,7 +187,7 @@ function explainWhereBreakpointsWork(): void {
     toast.info('Breakpoints stop the game in the Cleo desktop app. In the browser: Play in window, press F12 in the game window, and set breakpoints under Sources ▸ cleo-script://.');
   } else if (getEditorPrefs().scriptDebugWith === 'vscode') {
     explained = true;
-    toast.info("Debugging with VS Code (Options ▸ Editor ▸ Scripts): set breakpoints in VS Code. These are for Cleo's own debugger.");
+    toast.info("Debugging with VS Code (Options ▸ Studio ▸ Scripts): set breakpoints in VS Code. These are for Cleo's own debugger.");
   }
 }
 

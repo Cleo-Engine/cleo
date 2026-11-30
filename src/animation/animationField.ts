@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Animation Fields (blend spaces). A field places clips at coordinates in a 1D or 2D parameter space;
 // sampling at a probe point yields per-clip weights that the Animator blends into one pose.
-// Pure data and math — no GL, no scene, no engine imports — so the editor and runtime share it.
+// Pure data and math — no GL, no scene, no engine imports — so Studio and runtime share it.
 // ---------------------------------------------------------------------------
 
 import { wrapSpan, clamp01 } from '../core/math';
@@ -46,7 +46,7 @@ export interface AnimationFieldSample {
     phaseOffset?: number;
     /**
      * Hold this POSE instead of playing a clip (`rateScale` and `phaseOffset` do not apply; a pose has no
-     * cycle). `clipName` is then only the sample's key in the blend, unique per pose: the editor writes
+     * cycle). `clipName` is then only the sample's key in the blend, unique per pose: Studio writes
      * {@link poseSampleKey}, and embeds the pose in the field's table under it (`AnimationField.poses`) rather
      * than here, so a pose at many points is stored once. On an additive layer a pose variant adds what it
      * changes from its base (`AnimationPose.reference`).
@@ -68,7 +68,7 @@ export interface AnimationField {
     /**
      * The poses its POSE samples hold, by sample key (`poseSampleKey`): each once, however many samples place it.
      * A variant there names its base's key (`AnimationPose.base`) and stores only what it changes from it.
-     * Embedded by the editor from the samples' `poseRef`s.
+     * Embedded by Studio from the samples' `poseRef`s.
      */
     poses?: Record<string, AnimationPose>;
     /**

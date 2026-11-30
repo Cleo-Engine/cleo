@@ -42,7 +42,7 @@ function asRead(snapshot: FolderSnapshot): FolderSnapshot {
   return { files, dirs: snapshot.dirs, blobs: snapshot.blobs };
 }
 
-/** A record as a folder stores it: the top-level thumbnail blanked (the editor's cache keeps the real one). */
+/** A record as a folder stores it: the top-level thumbnail blanked (Studio's cache keeps the real one). */
 const withoutThumbnail = (r: any) => (r && typeof r.thumbnail === 'string' ? { ...r, thumbnail: '' } : r);
 
 describe('jsonText', () => {
@@ -337,7 +337,7 @@ describe('a project folder', () => {
     };
     const { snapshot } = await bundleToFolder(bundle, { uid: 'u' });
     const read = await folderToBundle(asRead(snapshot));
-    // The sizes the editor measures are not committed (they would churn every meta on first decode); the
+    // The sizes Studio measures are not committed (they would churn every meta on first decode); the
     // byte size comes back from the file itself.
     expect(read.bundle.libraries.images).toEqual([{ ...image, width: 0, height: 0, byteSize: 4 }]);
     expect(read.bundle.libraries.textures).toEqual([{ ...texture, thumbnail: '' }]);

@@ -7,7 +7,7 @@ interface TopbarProps {
     children: ReactNode;
 }
 
-// Static flex child of the editor column; `relative z-30` keeps the MenuBar's dropdowns above the
+// Static flex child of Studio column; `relative z-30` keeps the MenuBar's dropdowns above the
 // dock's stacking contexts (dockview overlays use z-index inside their own context).
 //
 // In the desktop app's frameless windows (app-kit/desktop/windowControls.js) the bar is also the window's

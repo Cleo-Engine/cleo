@@ -118,7 +118,7 @@ export class SkyLightNode extends Node {
 
     public get needsProjection(): boolean { return this._needsProjection; }
     /**
-     * Force a re-projection on the next frame (the sky changed, or the editor asked): the `'render'` aspect, the
+     * Force a re-projection on the next frame (the sky changed, or Studio asked): the `'render'` aspect, the
      * default. Other aspects (bounds, lists) are not the sky's and leave the projection alone.
      */
     public override markDirty(aspect: DirtyAspect = 'render'): void {
@@ -128,7 +128,7 @@ export class SkyLightNode extends Node {
     public markProjected(): void { this._needsProjection = false; }
 
     public getBoundingBox(): { min: vec3, max: vec3 } {
-        // Scene-wide and unplaceable, so the box exists only to give the editor something to frame.
+        // Scene-wide and unplaceable, so the box exists only to give Studio something to frame.
         const position = this.worldPosition;
         const radius = 1;
         return {

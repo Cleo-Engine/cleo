@@ -21,20 +21,20 @@ From the repo root:
 npm run desktop:dev
 ```
 
-This runs the engine type watcher, the editor dev server (port 8080) and Electron pointed at it. Only the
+This runs the engine type watcher, the Studio dev server (port 8080) and Electron pointed at it. Only the
 Electron window opens; the dev server does not launch a browser (`npm run studio:dev` is the browser
 flavour). Closing the window stops the rest. (Requires `npm install` at the root and `npm ci` in
 `applications/`. The shell's own dependencies are installed on the first run — `tools/ensureDesktop.mjs`,
 the same install as `npm run desktop:install`.)
 
 The Creator is not started: its menu-bar button opens a page saying so. Run `npm run creator:serve`
-alongside to use it — the editor's dev server proxies `/creator/` to it.
+alongside to use it — Studio's dev server proxies `/creator/` to it.
 
 Electron is launched through `dev.js`, which removes `ELECTRON_RUN_AS_NODE` from its environment. VS Code
 sets that variable for processes its extensions spawn, and with it Electron starts as plain Node and no
 window opens.
 
-No engine build is needed first. The editor compiles engine **source** directly through the `cleo` alias
+No engine build is needed first. Studio compiles engine **source** directly through the `cleo` alias
 (vite.config.ts), so engine edits hot-reload like editor edits. `dist/` only carries declarations for the
 script editor's types; `watch:types` (tools/watchTypes.mjs) creates it when missing, prunes declarations
 whose source is gone, and keeps it current. The game player bundle that Publish uses is rebuilt at startup
@@ -51,7 +51,7 @@ npm --prefix desktop start
 
 ## Publish
 
-In the editor toolbar, use **Publish**:
+In the Studio toolbar, use **Publish**:
 
 Each build is saved in a folder named after the game (Options ▸ Project ▸ Published game ▸ Title,
 else the project name) inside the location you pick.
@@ -73,23 +73,23 @@ else the project name) inside the location you pick.
 The published game reuses the prebuilt player bundle in `applications/studio/public/player/`, so run
 `npm --prefix applications/studio run build:player` before publishing.
 
-## Package the editor app
+## Package the Studio app
 
 ```
 npm run desktop:build
 ```
 
-Builds the engine, editor, and player, then runs electron-builder to produce an installer for the
-editor itself (`applications/app-kit/desktop/dist/`).
+Builds the engine, editor, and player, then runs electron-builder to produce an installer for
+Studio itself (`applications/app-kit/desktop/dist/`).
 
-`electron-builder` is a dependency of the shell, not only a build tool: the editor runs it to package a game's
+`electron-builder` is a dependency of the shell, not only a build tool: Studio runs it to package a game's
 installer. So `npm run dist` sets `ALLOW_ELECTRON_BUILDER_AS_PRODUCTION_DEPENDENCY`, and the packaged app keeps its
 `node_modules` unpacked beside `app.asar` (`asarUnpack`), because the game's build runs with `process.noAsar` set and
 can read nothing inside the archive. Each platform ships only its own `app-builder-bin` and `7zip-bin` binaries.
 
 ## Updates
 
-A packaged editor updates itself from this repository's GitHub Releases (`desktopUpdater.js`, electron-updater with
+A packaged Studio updates itself from this repository's GitHub Releases (`desktopUpdater.js`, electron-updater with
 the `github` provider in `package.json`). A little after launch, and every four hours, it reads the latest release's
 `latest.yml` (`latest-mac.yml`, `latest-linux.yml`); a newer version downloads in the background, and the Update
 button at the right end of the menu bar offers to restart into it. Quitting installs it too. macOS builds are not
@@ -97,12 +97,12 @@ signed, which Squirrel.Mac requires, so there an update is only announced and th
 Linux build updates only as an AppImage.
 
 Every release attaches the installers, their `latest*.yml` and their `.blockmap` files (release.yml, `installers`
-job), and is marked the latest release only after that, so an editor never finds a release it cannot download.
+job), and is marked the latest release only after that, so a Studio never finds a release it cannot download.
 Installer names have no spaces (`Cleo-Studio-Setup-1.2.5.exe`): GitHub turns spaces in asset names into dots, which
 the names inside `latest.yml` would no longer match.
 
 Versions up to v1.1.2.4 have no updater: the first release with one is installed by hand, over the old one (same
-`appId`, same one-click per-user NSIS installer). After that, each release reaches every desktop editor.
+`appId`, same one-click per-user NSIS installer). After that, each release reaches every desktop Studio.
 
 To try an update without publishing a release:
 

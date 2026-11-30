@@ -1,5 +1,5 @@
 // The module catalogue: every module type an emitter stack can hold, its stage, its defaults, and the
-// parameter schema the editor renders its card from.
+// parameter schema Studio renders its card from.
 //
 // What a module DOES lives in exactly two places — `particlePack.ts` turns its params into uniforms and
 // LUT rows, and the shared WGSL core applies them — and both are fixed-order. A stack's order is
@@ -13,7 +13,7 @@ import { formatNits, particleLuminanceNits } from '../graphics/particles/particl
 
 export type ParticleStage = 'spawn' | 'init' | 'update';
 
-/** How the editor draws one parameter. The value lives in `module.params[key]`. */
+/** How Studio draws one parameter. The value lives in `module.params[key]`. */
 export type ParamSpec =
     | { key: string; label: string; kind: 'float'; min?: number; max?: number; step?: number; unit?: string; hint?: string; when?: Predicate;
         /** A live reading of the value in other terms, shown beside the field ("≈ 8k nits"). */
@@ -43,7 +43,7 @@ export interface ModuleDefinition {
     stage: ParticleStage;
     label: string;
     description: string;
-    /** At most one instance per emitter. Every module is, today; the flag keeps the editor honest. */
+    /** At most one instance per emitter. Every module is, today; the flag keeps Studio honest. */
     unique: boolean;
     defaults: () => Record<string, any>;
     params: ParamSpec[];
@@ -328,7 +328,7 @@ export const MODULES: readonly ModuleDefinition[] = [
     {
         type: 'customCode', stage: 'update', label: 'Custom Code', unique: true,
         description: 'Your own WGSL, run on every live particle after the built-in update. Runs once compiled.',
-        // `compiled` is written by the editor's Compile and never shown: see particleCustomCode.ts.
+        // `compiled` is written by Studio's Compile and never shown: see particleCustomCode.ts.
         defaults: () => ({ source: DEFAULT_CUSTOM_SOURCE, params: [0, 0, 0, 0], compiled: null }),
         params: [
             { key: 'params', label: 'u_custom (x, y, z, w)', kind: 'vec3', hint: 'Four floats your code reads as `custom.x` ... `custom.w`.' },
@@ -409,7 +409,7 @@ export interface RenderSettings {
     metallic: number;
     /** For `mesh` mode: a built-in shape, or `model` for `meshData`. */
     mesh: ParticleMeshKind;
-    /** The model asset `meshData` was captured from — informational, for the editor and the asset graph. */
+    /** The model asset `meshData` was captured from — informational, for Studio and the asset graph. */
     modelId: string | null;
     /** The captured model geometry, unit diameter. Embedded so a published game needs no model library. */
     meshData: ParticleMeshData | null;

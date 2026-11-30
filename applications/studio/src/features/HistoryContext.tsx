@@ -6,7 +6,7 @@ import { sameSnapshot, shareBuffers } from '../utils/snapshotDiff'
 import { isEditorOwnedChange } from '../utils/editorOwned'
 import { canSnapshot, structureEntry } from '../utils/historyRecording'
 
-// Undo/redo for the editor. One HistoryManager PER TAB, not one shared stack: each asset tab owns its own
+// Undo/redo for Studio. One HistoryManager PER TAB, not one shared stack: each asset tab owns its own
 // throwaway Scene, and a single stack would undo a material edit into the scene tab's graph.
 //
 // Recording is a hybrid: `structure` events (add/remove/reparent/spawn/despawn) get an exact inverse
@@ -212,7 +212,7 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const onChange = (payload?: SceneChange) => {
       const manager = managerFor(activeTabId)
-      // Play-mode churn (scripts spawning bullets) and the editor's own bookkeeping (thumbnail renders,
+      // Play-mode churn (scripts spawning bullets) and Studio's own bookkeeping (thumbnail renders,
       // asset propagation) are not user edits. `withoutDirty` already brackets the latter.
       if (isPlayMode || isDirtySuppressed() || manager.suspended) return
       if (keysSceneRef.current) return

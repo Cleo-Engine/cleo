@@ -25,7 +25,7 @@ export async function openFolderDialog(): Promise<boolean> {
   const bridge = requireProjectBridge()
   const picked = await bridge.pickProject()
   if (!picked.ok) {
-    if (!picked.canceled) Logger.error(String(picked.error ?? 'That folder is not a Cleo project'), 'Editor')
+    if (!picked.canceled) Logger.error(String(picked.error ?? 'That folder is not a Cleo project'), 'Studio')
     return false
   }
   return openFolderProject(picked.root)
@@ -38,15 +38,15 @@ export async function showProjectFolder(rel?: string): Promise<void> {
   await getProjectBridge()?.reveal(s.root, rel)
 }
 
-/** The open project's folder in VS Code (or the editor chosen in Options ▸ Editor ▸ Scripts), at `rel:line`. */
+/** The open project's folder in VS Code (or the editor chosen in Options ▸ Studio ▸ Scripts), at `rel:line`. */
 export async function openProjectInCodeEditor(rel?: string, line?: number): Promise<boolean> {
   const s = folderSession()
   const bridge = getProjectBridge()
   if (!s || !bridge) return false
-  // Pending writes first, so the IDE opens what the editor has.
+  // Pending writes first, so the IDE opens what Studio has.
   await folderSink.flushNow()
   const res = await bridge.launch(s.root, rel, getEditorPrefs().externalEditorCommand, line)
-  if (!res.ok) Logger.error(`Could not open the project folder: ${res.error}`, 'Editor')
+  if (!res.ok) Logger.error(`Could not open the project folder: ${res.error}`, 'Studio')
   return res.ok
 }
 
@@ -62,7 +62,7 @@ export async function removeFolderProject(record: ProjectRecord, opts: { trashFo
   if (root) {
     if (opts.trashFolder) {
       const res = await bridge.trashFolder(root)
-      if (!res.ok) Logger.error(`Could not move the folder to the trash: ${res.error}`, 'Editor')
+      if (!res.ok) Logger.error(`Could not move the folder to the trash: ${res.error}`, 'Studio')
     } else {
       await bridge.forget(root)
     }

@@ -152,7 +152,7 @@ describe('Creator characters', () => {
   });
 });
 
-// The Creator does not author events: they are placed in the editor, on the clip. A re-sync replaces a
+// The Creator does not author events: they are placed in Studio, on the clip. A re-sync replaces a
 // clip with its new bake and must carry the project's events across.
 describe('keepClipEvents', () => {
   const bake = (name: string, events?: { time: number; name: string }[]) => ({ name, samplers: [], ...(events ? { events } : {}) });
@@ -193,7 +193,7 @@ describe('keepClipEvents', () => {
   });
 });
 
-describe('a re-sync keeps the events placed in the editor', () => {
+describe('a re-sync keeps the events placed in Studio', () => {
   const skin = { joints: [{ nodeIndex: 1, inverseBindMatrix: Array(16).fill(0) }], nodeNames: [[1, 'mixamorig:Hips']] };
   const clipOf = (name: string, events?: { time: number; name: string }[]) => ({
     name, samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }],
@@ -218,7 +218,7 @@ describe('a re-sync keeps the events placed in the editor', () => {
     const sync = new CreatorSync(hostWith(animations) as any) as any;
     const m = meta({ id: 'motion_b', kind: 'motion', name: 'Slash', sidecar: { output: { anim: 'Slash.anim.json' } }, fileNames: ['Slash.anim.json'] });
     await sync.upsertMotion(m, [json('Slash.anim.json', { clips: [clipOf('x')], sourceSkin: skin })]);
-    // Placed in the editor.
+    // Placed in Studio.
     animations[0] = { ...animations[0], clips: [{ ...animations[0].clips[0], events: [{ time: 0.2, name: 'hit' }, { time: 0.5, name: 'hitEnd' }] }] };
     const rebake = { ...clipOf('x'), samplers: [{ input: [0, 2], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }] };
     await sync.upsertMotion({ ...m, revision: 4 }, [json('Slash.anim.json', { clips: [rebake], sourceSkin: skin })]);

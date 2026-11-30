@@ -261,11 +261,11 @@ surfaces and the water. The CPU result is always what the Map, the surfaces and 
 ## Surfaces
 
 What the ground is made of, and where: Sand, Grass, Rock, Scree, Snow. An ordered stack, listed top
-first with the base pinned at the bottom, the way the editor's landscape Layers panel lists slots. The
+first with the base pinned at the bottom, the way Studio's landscape Layers panel lists slots. The
 base covers the whole map; each surface above covers what its rules select, over whatever is below it.
 
 The export says only **where** each surface is (splat and weight maps, normalised weights). The
-material that represents it is chosen wherever the maps are used: in the editor, each surface maps onto
+material that represents it is chosen wherever the maps are used: in Studio, each surface maps onto
 a slot of the landscape's material ([Import world](../studio/terrain.md#import-world)). The materials the
 Creator shows are generated for the preview and never exported.
 
@@ -397,7 +397,7 @@ output). With a Paint mask node selected and **Paint** on, the Map is a canvas: 
 
 ## Export
 
-What **Generate & export** writes. Every option here changes the files (and the export hash an editor
+What **Generate & export** writes. Every option here changes the files (and the export hash a Studio
 re-applies on); none changes the preview.
 
 ### Heightmap
@@ -448,7 +448,7 @@ Splat and weight maps are texel-centred over the map square; row 0 is the -Z edg
 | **16-bit masks** | Data masks at 16 bits rather than 8. |
 | **One zip** | Download a single `<name>.zip` rather than separate files. |
 
-`<name>` is the asset's name (`untitled` on Scratch). Saved assets sync to the editor with fixed
+`<name>` is the asset's name (`untitled` on Scratch). Saved assets sync to Studio with fixed
 `world_*` names.
 
 ### Manifest

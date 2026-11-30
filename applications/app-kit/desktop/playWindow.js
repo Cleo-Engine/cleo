@@ -1,25 +1,25 @@
-// Play in window: the game window the editor's Play ▸ Play in window opens
+// Play in window: the game window Studio's Play ▸ Play in window opens
 // (applications/studio/src/features/playWindow/). A BrowserWindow created HERE, by the main process, so that:
 //
 //   - it is its own renderer process. A window the page opens itself (window.open) keeps its opener and, on
 //     the same site, Chromium keeps it in the opener's process; then a script stopped at a breakpoint in
-//     the game would freeze the editor too, which is what this window exists to prevent.
-//   - it has NO preload. The editor's preload exposes file-system IPC (the script workspace, publishing,
+//     the game would freeze Studio too, which is what this window exists to prevent.
+//   - it has NO preload. Studio's preload exposes file-system IPC (the script workspace, publishing,
 //     movie files) whose handlers do not check who calls them; a game's scripts must not reach any of it.
-//     The game page talks to the editor over a BroadcastChannel and reads its data from IndexedDB, both
+//     The game page talks to Studio over a BroadcastChannel and reads its data from IndexedDB, both
 //     same-origin web APIs, so it needs nothing from the shell.
 //
-// The URL is built here from the session id, never taken from the renderer. The editor keeps the session's
+// The URL is built here from the session id, never taken from the renderer. Studio keeps the session's
 // lifecycle; this only creates, focuses and closes windows, and reports what happens to them -- and, when
-// the editor asks for it, holds the script debugger's protocol session on the window (playDebugger.js).
+// Studio asks for it, holds the script debugger's protocol session on the window (playDebugger.js).
 
 const path = require('path');
 const fs = require('fs');
 const { attachDebugger } = require('./playDebugger');
 
 /**
- * Play › Multiplayer's join parameters for a game window, checked one by one: only a host on THIS machine (the
- * editor's dev host), a certificate hash, a short name and plain numbers reach the page's address; anything else
+ * Play › Multiplayer's join parameters for a game window, checked one by one: only a host on THIS machine (
+ * Studio's dev host), a certificate hash, a short name and plain numbers reach the page's address; anything else
  * is dropped. Returns the query to append ('' for none). Pure, for the tests.
  */
 function joinQuery(join) {
@@ -45,7 +45,7 @@ function joinQuery(join) {
   return s ? `&${s}` : '';
 }
 
-/** What the editor's newSessionId() makes (hex), with room to spare. Anything else is refused. */
+/** What Studio's newSessionId() makes (hex), with room to spare. Anything else is refused. */
 const SESSION_ID = /^[0-9a-f]{8,64}$/i;
 
 const MIN_WIDTH = 320;
@@ -79,7 +79,7 @@ function centredBounds(area, width, height) {
 function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, icon }) {
   /**
    * sessionId -> { win, ownerId, owner, debug, debugOptions, navigated, multiplayer }: the play windows open
-   * now, which editor window asked for each, and the script debugger's session on it (null until attached, or
+   * now, which Studio window asked for each, and the script debugger's session on it (null until attached, or
    * when not asked for). `navigated`: the page has committed, so a debugger can attach to it. `multiplayer`: a
    * Play › Multiplayer player's window, one of several.
    */
@@ -119,19 +119,19 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
     const owner = event.sender;
     const ownerId = owner.id;
 
-    // Play › Multiplayer opens a window per player (each with its `join`); the editor closes those itself.
+    // Play › Multiplayer opens a window per player (each with its `join`); Studio closes those itself.
     const multiplayer = !!(options.join && typeof options.join === 'object');
-    // One game window per editor window: a new session replaces the old one's window. Not a player's.
+    // One game window per Studio window: a new session replaces the old one's window. Not a player's.
     if (!multiplayer) for (const entry of [...windows.values()]) if (entry.ownerId === ownerId && !entry.multiplayer) destroy(entry);
 
     const width = clampInt(options.width, MIN_WIDTH, 7680, 1280);
     const height = clampInt(options.height, MIN_HEIGHT, 4320, 720);
     const title = String(options.title || 'Cleo Game').slice(0, 120);
-    // The script debugger, when the editor has one to drive the game with.
+    // The script debugger, when Studio has one to drive the game with.
     const debugOptions = options.debug && typeof options.debug === 'object'
       ? { pauseOnExceptions: !!options.debug.pauseOnExceptions } : null;
     const workAreas = screen.getAllDisplays().map(d => d.workArea);
-    // A player's window goes where the editor spread it (so none sits over another), never where the last Play
+    // A player's window goes where Studio spread it (so none sits over another), never where the last Play
     // in window was; Play in window opens where it was last.
     const placed = multiplayer && options.position && typeof options.position === 'object'
       ? fitSavedBounds({ x: options.position.x, y: options.position.y, width, height }, workAreas) : null;
@@ -154,7 +154,7 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
-        // The game keeps running behind the editor, which is where it will be while you edit.
+        // The game keeps running behind Studio, which is where it will be while you edit.
         backgroundThrottling: false,
         // Nobody clicks inside a freshly opened game window before its music should start.
         autoplayPolicy: 'no-user-gesture-required',
@@ -174,7 +174,7 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
 
     // On the first COMMITTED navigation, not before loadURL: a session attached earlier talks to the
     // about:blank renderer the navigation throws away, and every command but Debugger.enable is lost. Scripts
-    // only run once the editor sends the game its data, well after this. A reload (Restart) keeps the session.
+    // only run once Studio sends the game its data, well after this. A reload (Restart) keeps the session.
     // The VS Code debug port lists the window from then on too.
     contents.once('did-navigate', () => {
       const entry = windows.get(sessionId);
@@ -224,7 +224,7 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
     return { ok: true };
   });
 
-  // The script debugger: one protocol command from the editor that opened the window, allowlisted in
+  // The script debugger: one protocol command from the Studio that opened the window, allowlisted in
   // playDebugger.js. Answers { ok, result } or { ok: false, error } -- never a rejection across IPC.
   ipcMain.handle('play:debug', async (event, sessionId, method, params) => {
     const entry = windows.get(String(sessionId));
@@ -237,7 +237,7 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
     }
   });
 
-  // Attach again after the session was lost. Takes the editor's current exception toggle.
+  // Attach again after the session was lost. Takes Studio's current exception toggle.
   ipcMain.handle('play:debug-attach', (event, sessionId, options) => {
     const entry = windows.get(String(sessionId));
     if (!entry || entry.ownerId !== event.sender.id || entry.win.isDestroyed()) return { ok: false, error: 'No such game window' };
@@ -249,8 +249,8 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
     return { ok: !!entry.debug };
   });
 
-  // Bring the editor window that asks forward: the game stopped at a breakpoint while the player was in the
-  // game window, and the place it stopped is shown in the editor.
+  // Bring the Studio window that asks forward: the game stopped at a breakpoint while the player was in the
+  // game window, and the place it stopped is shown in Studio.
   ipcMain.handle('play:raise-editor', (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed()) return { ok: false };
@@ -260,7 +260,7 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
     return { ok: true };
   });
 
-  /** Close every game window an editor window opened: it closed, crashed or left its page. */
+  /** Close every game window a Studio window opened: it closed, crashed or left its page. */
   function closeOwnedBy(ownerId) {
     for (const entry of [...windows.values()]) if (entry.ownerId === ownerId) destroy(entry);
   }

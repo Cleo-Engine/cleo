@@ -69,9 +69,9 @@ function getWorker(): Worker | null {
   // A worker-level `error` is one of two things, and they must not be treated alike:
   //  - the worker never LOADED (a module in its graph threw at import time). Jobs that never started are
   //    re-run inline so the import still works — but loudly: it used to be silent, and every import of
-  //    a big model then froze the editor with nothing in the log to say why.
-  //  - the worker died MID-JOB (out of memory on a huge file). Re-running that inline would freeze the
-  //    editor on exactly the input that already proved too heavy, so the job fails with an error instead.
+  //    a big model then froze Studio with nothing in the log to say why.
+  //  - the worker died MID-JOB (out of memory on a huge file). Re-running that inline would freeze
+  //    Studio on exactly the input that already proved too heavy, so the job fails with an error instead.
   worker.onerror = (event: ErrorEvent) => {
     const stranded = [...pending.values()];
     pending.clear();
@@ -88,7 +88,7 @@ function getWorker(): Worker | null {
       runImportJob(entry.job, entry.onProgress).then(outcome => entry.resolve(outcome.result), entry.reject);
     }
     if (unavailable)
-      Logger.warn(`The model-import worker failed to start (${detail}); imports will run on the main thread and may freeze the editor.`, 'Import');
+      Logger.warn(`The model-import worker failed to start (${detail}); imports will run on the main thread and may freeze Studio.`, 'Import');
   };
 
   return worker;

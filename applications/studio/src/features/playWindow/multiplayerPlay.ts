@@ -6,7 +6,7 @@
 // On Start the windows open at once, inside the click (a web popup needs its user activation), joined to the dev
 // host's address — known before any game is, as the dev host keeps fixed ports and one certificate. Then the game
 // is built and packed as Play in window packs it, handed to the dev host and to every window's session store,
-// and the windows are told it is ready. Each reports its link and prediction to the editor every second; the dev
+// and the windows are told it is ready. Each reports its link and prediction to Studio every second; the dev
 // host its own status. Stop closes the windows and the host's game.
 //
 // A browser lets one click open ONE pop-up (window.open uses the click's activation up), unless the site has been
@@ -15,8 +15,8 @@
 // in the dialog with an Open button, a click of its own. Open again starts the player on a fresh session, so a
 // page of the old one that comes up after all finds its owner gone and closes itself.
 //
-// The desktop editor runs the dev host itself (app-kit/desktop/devHostProcess.js): when the Dev host address is
-// this machine's and nothing answers there, the dialog asks the shell to start one, and it goes when the editor
+// Desktop Studio runs the dev host itself (app-kit/desktop/devHostProcess.js): when the Dev host address is
+// this machine's and nothing answers there, the dialog asks the shell to start one, and it goes when Studio
 // does. On the web it is the terminal's `npm run host -- --dev`.
 
 import { useSyncExternalStore } from 'react';
@@ -67,9 +67,9 @@ export interface MultiplayerSnapshot {
   devHost: string;
   /** Whether the dev host answered (null: not asked yet). */
   hostReachable: boolean | null;
-  /** The desktop editor is starting the dev host. */
+  /** Desktop Studio is starting the dev host. */
   hostStarting: boolean;
-  /** Why the desktop editor could not start the dev host, or why the one it started stopped. */
+  /** Why desktop Studio could not start the dev host, or why the one it started stopped. */
   hostNote?: string;
   players: MultiplayerPlayer[];
   /** The windows of the running session, one per player, in the players' order. */
@@ -128,7 +128,7 @@ export function windowPlacement(
 
 /**
  * The port of a Dev host address on this machine (http://127.0.0.1, localhost or [::1], with a port), which the
- * desktop editor may start a dev host on; null for any other address. Pure, for the tests.
+ * desktop Studio may start a dev host on; null for any other address. Pure, for the tests.
  */
 export function localDevHostPort(address: string): number | null {
   let url: URL;
@@ -190,7 +190,7 @@ export class MultiplayerPlay {
 
   /**
    * Ask the dev host where players join (before Start: the windows open inside the click). With `start`, on the
-   * desktop, and nothing answering at an address on this machine, the editor starts the dev host there first: the
+   * desktop, and nothing answering at an address on this machine, Studio starts the dev host there first: the
    * dialog asks so when it opens and on Check, never while the address is being typed.
    */
   public async probe(start = false): Promise<boolean> {

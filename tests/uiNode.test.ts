@@ -161,7 +161,7 @@ describe('the UI layout pass', () => {
         scene.start();
     });
 
-    // Started and UNPAUSED, which is what both the editor and a running game actually do. It matters for
+    // Started and UNPAUSED, which is what both Studio and a running game actually do. It matters for
     // world-space UI specifically: CameraNode.update() is what pushes the node's world transform into the
     // Camera, and the node loop (hence that sync) is skipped while paused — so a paused scene would
     // project against a camera that had never been positioned.
@@ -231,7 +231,7 @@ describe('the UI layout pass', () => {
         outer.visible = false;
         solve();
         expect(inner.resolvedVisible).toBe(false);
-        // Still SOLVED though: the editor has to be able to show a rect for a hidden-but-selected node.
+        // Still SOLVED though: Studio has to be able to show a rect for a hidden-but-selected node.
         expect(inner.rect.width).toBeGreaterThan(0);
     });
 
@@ -469,7 +469,7 @@ describe('UI widget behaviour', () => {
 
 describe('every authored setter marks the node dirty', () => {
     // Reflective on purpose. The DOM layer skips any node whose `revision` has not moved, so a setter that
-    // forgets to bump it is invisible in the editor and impossible to spot by reading one class — which is
+    // forgets to bump it is invisible in Studio and impossible to spot by reading one class — which is
     // exactly how all 17 base-class setters once shipped broken (a colour edit did nothing; pivot and
     // rotation never appeared at all). A hand-written list of properties would have the same blind spot as
     // the code it checks, so this walks the prototypes instead and therefore covers properties not yet

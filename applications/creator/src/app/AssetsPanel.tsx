@@ -19,15 +19,15 @@ import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { requestOpen } from '../core/creatorOpen';
 import { useCreatorShell, type Tool } from './shell';
 
-// The Creator's Assets tab: the editor's asset explorer (app-kit AssetExplorer), browsing the shared
+// The Creator's Assets tab: Studio's asset explorer (app-kit AssetExplorer), browsing the shared
 // Creator library -- every saved asset, under a root per kind (/Foliage, /FX, /World, /Motion, /Characters
 // for uploaded rigged models, /Poses for the Motion Creator's library poses, /Video for its reference clips)
 // and the folders filed in it.
 // It is the one place assets are managed: the tools' toolbars only show the asset being edited. **+ Add**
-// uploads a rigged model as a Character (motion/characterImport.ts), the way the editor's + Add imports
+// uploads a rigged model as a Character (motion/characterImport.ts), the way Studio's + Add imports
 // one, or a video as a reference clip; **Import** takes a rigged model the same way, a video, or a
 // `.motion.json` (the Motion Creator's sidecar) as a new motion. Opening an asset switches to its tool and loads it; rename, duplicate, move and delete act
-// on the library itself, so the editor's /Creator mirror follows. Kept live from the library's channel, so
+// on the library itself, so Studio's /Creator mirror follows. Kept live from the library's channel, so
 // a save in this or another window shows up at once.
 
 const ROOT: Record<CreatorAssetKind, string> = {
@@ -271,7 +271,7 @@ export function AssetsPanel() {
     } finally { setImporting(false); }
   };
   const addItems: AddMenuItem[] = [
-    { label: 'Rigged character…', title: 'Upload a rigged model (.fbx, .glb, .gltf): the Motion Creator can animate it, and its clips sync to the editor',
+    { label: 'Rigged character…', title: 'Upload a rigged model (.fbx, .glb, .gltf): the Motion Creator can animate it, and its clips sync to Studio',
       run: () => document.getElementById('creator-character-import')?.click() },
     { label: 'Video reference…', title: 'Upload a video (.mp4, .mov, .webm) to animate over in the Motion Creator: it plays with the motion, frame for frame',
       run: () => document.getElementById('creator-video-import')?.click() },
@@ -293,7 +293,7 @@ export function AssetsPanel() {
                onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void addVideo(file); }} />
       </>}
       toolbarEnd={<span className='ml-auto min-w-0 truncate text-ui-sm text-dim hidden lg:inline'>
-        Saved assets of every tool · double-click to open · they appear in the editor under /Creator
+        Saved assets of every tool · double-click to open · they appear in Studio under /Creator
       </span>}
     />
   );

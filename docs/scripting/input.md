@@ -1,7 +1,7 @@
 # Input
 
 Scripts read **actions** — named verbs like `Jump` and `Move` — never key codes. What drives an
-action is authored in the editor's Input panel and can be rebound by the player, so the same script
+action is authored in Studio's Input panel and can be rebound by the player, so the same script
 runs on a keyboard, a gamepad and a touch screen without changing.
 
 The bindings themselves are documented in [Input bindings](../reference/input-bindings.md); how to
@@ -143,7 +143,7 @@ onUpdate() {
 }
 ```
 
-`pick` finds render geometry the way the editor does and skips UI, terrain and tilemaps; use `pickPhysics`
+`pick` finds render geometry the way Studio does and skips UI, terrain and tilemaps; use `pickPhysics`
 (or `groundPoint`) for the ground.
 
 ## Mouse capture
@@ -175,8 +175,8 @@ InputSystem.releasePointerLock(): void
 ```
 
 While the pointer is locked, a press of the release key lets the mouse go. The press is used up
-there: no action and no `isKeyDown` sees it. Unlocked, the release key is an ordinary key again. The
-editor sets it from **Options ▸ Editor ▸ Viewport ▸ Play ▸ Release mouse**, for Play in the editor and
+there: no action and no `isKeyDown` sees it. Unlocked, the release key is an ordinary key again.
+Studio sets it from **Options ▸ Studio ▸ Viewport ▸ Play ▸ Release mouse**, for Play in Studio and
 for Play in a window.
 
 ### Browser shortcuts
@@ -196,8 +196,8 @@ InputSystem.isKeyboardLocked: boolean   // the whole keyboard is held right now
 ```
 
 A game's own fullscreen button (`element.requestFullscreen()` from a click) is all a published web
-build needs. In the editor, Play has a fullscreen icon in the viewport's top-right corner. Outside
-fullscreen the editor asks before the tab closes while a game plays. The desktop app binds none of
+build needs. In Studio, Play has a fullscreen icon in the viewport's top-right corner. Outside
+fullscreen Studio asks before the tab closes while a game plays. The desktop app binds none of
 these keys, so none of this is needed there.
 
 ## The authored map

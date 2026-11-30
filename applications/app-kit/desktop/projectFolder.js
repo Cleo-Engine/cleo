@@ -7,20 +7,20 @@ const { spawn } = require('child_process');
 const { writeAtomic, renameRetrying, sha256File, sha256Bytes, createMutex, processAlive } = require('./safeFs');
 
 // The main-process half of a folder project: the project's files on disk are the truth, and this module is
-// the only thing that reads or writes them for the editor.
+// the only thing that reads or writes them for Studio.
 //
 // It keeps the script workspace's proven model (this replaced scriptWorkspace.js): THIS process owns the
 // snapshot of what is on disk, and every change report is a full rescan diffed against it — never a raw
 // fs.watch event. fs.watch's duplicate, coalesced and out-of-order events stop mattering; a missed event is
-// recovered by the next scan; and because our own writes update the snapshot as they happen, a write the
-// editor made diffs to nothing. On top of that model:
+// recovered by the next scan; and because our own writes update the snapshot as they happen, a write
+// Studio made diffs to nothing. On top of that model:
 //
 //  - every scan and every write of a root runs through ONE mutex, so a scan that began before a write can
 //    never land after it and resurrect the old content as an "external change";
 //  - a file is hashed only when its size or mtime moved (`.cleo/local/index.json` keeps the last hashes
 //    across sessions), the way git's own index avoids rereading a working tree;
 //  - writes are atomic (a temp file in `.cleo/tmp`, flushed, renamed over the target), and every overwrite
-//    or delete may carry the content hash the editor believes is there: a mismatch means someone else
+//    or delete may carry the content hash Studio believes is there: a mismatch means someone else
 //    changed the file, and the write is refused and reported instead of clobbering their change;
 //  - only the editor-owned parts of the folder are watched — never `.git` or `node_modules`, whose churn
 //    during a checkout or an install would be an event storm — and a report waits while git holds its index
@@ -479,10 +479,10 @@ async function statOf(abs, sha) {
 const toBuffer = (data) => (typeof data === 'string' ? Buffer.from(data, 'utf-8') : Buffer.from(data.buffer, data.byteOffset, data.byteLength));
 
 /**
- * Apply one batch from the editor, in an order a reader of the folder can never see half of:
+ * Apply one batch from Studio, in an order a reader of the folder can never see half of:
  *   blobs first (a file never references a blob that is not there yet), then deletes, folder renames,
- *   file renames, new folders, writes (the editor orders bytes before their meta), and empty-folder removal.
- * Every write or delete carrying `expect` (the content hash the editor last agreed on, or null for "must not
+ *   file renames, new folders, writes (Studio orders bytes before their meta), and empty-folder removal.
+ * Every write or delete carrying `expect` (the content hash Studio last agreed on, or null for "must not
  * exist") is checked against the disk first; a mismatch is skipped and reported in `conflicts`.
  * The snapshot follows every step, so none of this comes back as a change.
  */
@@ -688,7 +688,7 @@ async function copyTree(from, to) {
  * build ships them, `sdkDir`), the `cleo` CLI that `npm run play` runs, and its package.json. Then
  * `node_modules/cleo` is pointed at it (a junction: no admin rights needed on Windows), so VS Code resolves the
  * engine's types before anyone runs `npm install`, and npm keeps the same link afterwards (package.json depends
- * on `file:.cleo/sdk/cleo`). The editor writes the declaration tree on top (it carries those itself).
+ * on `file:.cleo/sdk/cleo`). Studio writes the declaration tree on top (it carries those itself).
  * Skipped when the stamp says this version is already there.
  */
 async function installSdk(rootIn, { version, sdkDir, cliFile, typesHash }) {
@@ -731,7 +731,7 @@ async function installSdk(rootIn, { version, sdkDir, cliFile, typesHash }) {
     await fsp.mkdir(path.dirname(link), { recursive: true });
     await fsp.symlink(pkgDir, link, process.platform === 'win32' ? 'junction' : 'dir');
   }
-  // The editor writes the declaration tree itself, then `.types` with its hash: whether it must, is this.
+  // Studio writes the declaration tree itself, then `.types` with its hash: whether it must, is this.
   let types = null;
   try { types = await fsp.readFile(path.join(pkgDir, '.types'), 'utf-8'); } catch {}
   return {
@@ -740,7 +740,7 @@ async function installSdk(rootIn, { version, sdkDir, cliFile, typesHash }) {
   };
 }
 
-/** `.cleo/local/editor.json`: how the project's `cleo` CLI reaches the editor that has it open. */
+/** `.cleo/local/editor.json`: how the project's `cleo` CLI reaches the Studio that has it open. */
 async function writeEditorRecord(rootIn, record) {
   const root = canonical(rootIn);
   await writeAtomic(path.join(root, LOCAL_DIR, 'editor.json'), JSON.stringify(record, null, 2), path.join(root, TMP_DIR));
@@ -901,7 +901,7 @@ function registerIpc({ ipcMain, BrowserWindow, app, pickDirectory, editorRecord,
     }, { owner: sender.id, force: !!opts.force, allowNew: !!opts.allowNew, trash: (abs) => shell.trashItem(abs) });
     if (res.ok) {
       await remember(res.root, opts.name);
-      // How `npm run play` in this folder finds this editor (machine-local; .cleo/ is never committed).
+      // How `npm run play` in this folder finds this Studio (machine-local; .cleo/ is never committed).
       if (editorRecord) await writeEditorRecord(res.root, editorRecord()).catch(() => {});
     }
     return res;

@@ -60,7 +60,7 @@ export function useAnimationFieldEditor(deps: {
   const enterAnimationFieldEditor = (fieldId?: string, adoptTabId?: string) => {
     if (!instanceRef.current || !fieldId) return;
     const field = animationFieldsRef.current.find(f => f.id === fieldId);
-    if (!field) { Logger.error('Animation field not found', 'Editor'); return; }
+    if (!field) { Logger.error('Animation field not found', 'Studio'); return; }
 
     if (!adoptTabId) {
       const existing = tabs.find(t => t.kind === 'animationField' && t.animationFieldId === fieldId);
@@ -75,7 +75,7 @@ export function useAnimationFieldEditor(deps: {
     if (!model) {
       Logger.error(
         `"${field.name}" blends a rig that no character uses — link the rig to a model to edit the field`,
-        'Editor');
+        'Studio');
       return;
     }
 
@@ -103,7 +103,7 @@ export function useAnimationFieldEditor(deps: {
 
     const skinned = firstSkinnedModelNode(holder);
     if (!skinned) {
-      Logger.error(`"${model.name}" has no skeleton — an animation field needs a skinned model`, 'Editor');
+      Logger.error(`"${model.name}" has no skeleton — an animation field needs a skinned model`, 'Studio');
       dirtyArmedRef.current = wasArmed; // no tab opens, so nothing else would re-arm the one still showing
       return;
     }
@@ -123,13 +123,13 @@ export function useAnimationFieldEditor(deps: {
   /** Create a field for a skinned model asset and open it. Returns the new field's id, or null. */
   const createAnimationFieldForModel = (modelId: string): string | null => {
     const model = modelsRef.current.find(m => m.id === modelId);
-    if (!model) { Logger.error('Model not found', 'Editor'); return null; }
+    if (!model) { Logger.error('Model not found', 'Studio'); return null; }
     // Created FROM a model (that is where the button lives) but owned by its RIG, so every character on
     // that armature shares the blend space instead of each needing its own.
     const rigId = ensureRigForModel(modelId);
-    if (!rigId) { Logger.warn(`"${model.name}" has no rig, so it cannot have a blend space`, 'Editor'); return null; }
+    if (!rigId) { Logger.warn(`"${model.name}" has no rig, so it cannot have a blend space`, 'Studio'); return null; }
     if (!modelAssetIsSkinned(model)) {
-      Logger.warn(`"${model.name}" has no skeleton — only skinned models can be blended in an animation field`, 'Editor');
+      Logger.warn(`"${model.name}" has no skeleton — only skinned models can be blended in an animation field`, 'Studio');
       return null;
     }
     const asset = buildAnimationFieldAsset(`${model.name} Field`, rigId);
@@ -167,7 +167,7 @@ export function useAnimationFieldEditor(deps: {
       markTabDirty(SCENE_TAB_ID, 'animation-field-reembed');
       eventEmitter.current.emit('SCENE_CHANGED');
     }
-    Logger.info(`Animation field "${asset.name}" saved${count ? ` (updated ${count} model${count === 1 ? '' : 's'})` : ''}`, 'Editor');
+    Logger.info(`Animation field "${asset.name}" saved${count ? ` (updated ${count} model${count === 1 ? '' : 's'})` : ''}`, 'Studio');
   };
 
   return { enterAnimationFieldEditor, createAnimationFieldForModel, saveAnimationField };

@@ -8,7 +8,7 @@
 #
 # Severity is deliberately not uniform:
 #
-#   typecheck  WARNS for the engine and the editor. `tsc --noEmit` is the only thing that checks the editor at all
+#   typecheck  WARNS for the engine and Studio. `tsc --noEmit` is the only thing that checks Studio at all
 #              (Vite transforms through esbuild, which strips types without looking at them), so it has to run --
 #              but a type error blocks nothing that a green test suite says is working. It reports as an annotation
 #              plus a job-summary block, and the job stays green. The app-kit and Creator typechecks BLOCK: both
@@ -139,7 +139,7 @@ jobs:
 
       # dist/ is untracked and applications/node_modules/cleo points at it, so the engine's declarations must be
       # emitted before the applications can resolve -- let alone typecheck against -- `cleo`. This is also the
-      # only automated check on that .d.ts tree, which the editor compiles against in strict mode.
+      # only automated check on that .d.ts tree, which Studio compiles against in strict mode.
       - name: Build engine declarations (the applications resolve cleo -> ../../dist)
         run: npm run build
 
@@ -160,15 +160,15 @@ jobs:
         shell: bash
         working-directory: applications/studio
         run: |
-          echo "::warning title=Editor typecheck failed::$(grep -c 'error TS' tsc.log) TypeScript error(s) -- non-blocking"
+          echo "::warning title=Studio typecheck failed::$(grep -c 'error TS' tsc.log) TypeScript error(s) -- non-blocking"
           {
-            echo "### :warning: Editor typecheck failed (non-blocking)"
+            echo "### :warning: Studio typecheck failed (non-blocking)"
             echo '```'
             cat tsc.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Blocking, unlike the editor's: both are new and start clean.
+      # Blocking, unlike Studio's: both are new and start clean.
       - name: Typecheck app-kit
         if: needs.changes.outputs.appkit == 'true'
         working-directory: applications/app-kit

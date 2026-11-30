@@ -93,7 +93,7 @@ function useBackendChoice() {
   return { preference, gpuReason, fallback, choose, status };
 }
 
-/** The editor that opened this window, or a new one: both share this origin's Creator library. */
+/** The Studio that opened this window, or a new one: both share this origin's Creator library. */
 function openEditor() {
   const opener = window.opener as Window | null;
   if (opener && !opener.closed) { opener.focus(); return; }
@@ -106,7 +106,7 @@ const glyph = (d: string) => (
 );
 
 /**
- * The Creator's menu bar, laid out like the editor's (File, Edit, View, Project, Help). Its own component,
+ * The Creator's menu bar, laid out like Studio's (File, Edit, View, Project, Help). Its own component,
  * subscribed to what the open app offers (menuStore), so the app re-publishing every render redraws only
  * this and never the app itself.
  */
@@ -123,9 +123,9 @@ function CreatorMenus({ tool }: { tool: Tool }) {
       id: 'file', label: 'File', items: [
         asset?.active
           ? { kind: 'item', label: 'Rename Asset…', icon: glyph('M4 20h4L19 9l-4-4L4 16Z M13.5 6.5l4 4'),
-              title: 'The files it writes, and its copy in the editor, take the new name', onSelect: () => void asset.rename() }
+              title: 'The files it writes, and its copy in Studio, take the new name', onSelect: () => void asset.rename() }
           : { kind: 'item', label: 'Save as Asset…', icon: glyph('M4 4h11l5 5v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M8 4v5h7'),
-              disabled: !asset, title: 'Name this as an asset: it appears in the editor under /Creator and follows every change',
+              disabled: !asset, title: 'Name this as an asset: it appears in Studio under /Creator and follows every change',
               onSelect: () => void asset?.saveAs() },
         { kind: 'item', label: 'Close Asset', icon: glyph('M6 6l12 12M18 6 6 18'), disabled: !asset?.active,
           title: 'Back to Scratch: stop editing this asset (it stays in the library, in Assets)', onSelect: () => void asset?.open(null) },
@@ -160,8 +160,8 @@ function CreatorMenus({ tool }: { tool: Tool }) {
     },
     {
       id: 'project', label: 'Project', items: [
-        { kind: 'item', label: 'Open Cleo Editor', icon: glyph('M14 4h6v6 M20 4l-9 9 M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'),
-          title: 'Switch to the Cleo Editor. Assets saved here appear there under /Creator, in every project.', onSelect: openEditor },
+        { kind: 'item', label: 'Open Cleo Studio', icon: glyph('M14 4h6v6 M20 4l-9 9 M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'),
+          title: 'Switch to the Cleo Studio. Assets saved here appear there under /Creator, in every project.', onSelect: openEditor },
       ],
     },
     {

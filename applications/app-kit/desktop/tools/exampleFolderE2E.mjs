@@ -1,5 +1,5 @@
 // End-to-end check of the repository's example folders (examples/<slug>/) in the REAL desktop app: each one opens
-// with Open Folder, and opening it, letting the editor settle and flushing what it holds writes nothing, so an
+// with Open Folder, and opening it, letting Studio settle and flushing what it holds writes nothing, so an
 // example opened from a checkout leaves `git status` clean. An edit to one material then changes that material's
 // file and no other.
 //

@@ -215,7 +215,7 @@ describe('an offset collider settles under gravity', () => {
         expect(tiltDegrees(fixed.quaternion)).toBeLessThan(5);
     });
 
-    it('does the same for a convex hull, which is how the editor fits irregular meshes', () => {
+    it('does the same for a convex hull, which is how Studio fits irregular meshes', () => {
         // Exactly what the hull authoring path produces: centroid-local vertices, plus that centroid as
         // the shape offset (PhysicsEditor buildHull writes `offset: hull.center`).
         const vertices = cubeCorners([0, 0, 0]);
@@ -248,7 +248,7 @@ describe('the parse path wires it up', () => {
             scale: [1, 1, 1],
             body: {
                 mass: 2,
-                // What the editor writes for any model whose origin is not at its bounds centre.
+                // What Studio writes for any model whose origin is not at its bounds centre.
                 shapes: [{ type: 'box', width: 1, height: 1, depth: 1, offset: [0, 2, 0], rotation: [0, 0, 0] }],
             },
         } as any);

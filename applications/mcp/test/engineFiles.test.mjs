@@ -1,5 +1,5 @@
 // The engine mirror a host without a checkout (the Cleo Companion) keeps from its editor (engineFiles.mjs): what
-// engine_api indexes there, and that the editor's paths never leave the folder.
+// engine_api indexes there, and that Studio's paths never leave the folder.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -57,7 +57,7 @@ test('a newer editor: files it no longer has go, unchanged ones are not rewritte
     assert.equal(readStamp(root), 's2');
 });
 
-test('sync asks the editor with the stamp it has, and leaves the mirror alone when the editor is older or the same', async () => {
+test('sync asks Studio with the stamp it has, and leaves the mirror alone when Studio is older or the same', async () => {
     const root = tmp();
     /** @type {any[]} */
     const calls = [];
@@ -66,7 +66,7 @@ test('sync asks the editor with the stamp it has, and leaves the mirror alone wh
     assert.deepEqual(calls[0], ['engine.files', {}]);
     assert.equal(await syncEngineFiles(editor((/** @type {any} */ p) => ({ data: { stamp: p.since, unchanged: true } })), root), 'unchanged');
     assert.deepEqual(calls[1], ['engine.files', { since: 's1' }]);
-    const older = { call: async () => { throw new Error('This editor does not know the command "engine.files".'); } };
+    const older = { call: async () => { throw new Error('This Studio does not know the command "engine.files".'); } };
     assert.equal(await syncEngineFiles(older, root), 'failed');
     assert.equal(readStamp(root), 's1');
 });

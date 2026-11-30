@@ -438,7 +438,7 @@ export function WorldWorkspace() {
   };
 
   // Once edits pause, the world is generated at full resolution and published to the Creator library,
-  // which the editor follows. Library files keep fixed `world_*` names (the editor keys its texture ids on
+  // which Studio follows. Library files keep fixed `world_*` names (Studio keys its texture ids on
   // them). An edit that changes no export (the preview's look, a node moved on the canvas) re-publishes
   // the document with the files it has.
   const publishedFrom = useRef<WorldDoc | null>(null);

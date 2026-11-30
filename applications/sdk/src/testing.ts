@@ -45,7 +45,7 @@ export function projectRoot(): string {
   }
 }
 
-/** A file name segment as the editor named it (the folder %-escapes what a file system cannot hold). */
+/** A file name segment as Studio named it (the folder %-escapes what a file system cannot hold). */
 const decodeSegment = (s: string) => (s === '%00' ? '' : s.replace(/%([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))))
 
 /** '@/Player/Hero', '/Player/Hero' or 'Player/Hero' -> the module id '/Player/Hero'. */
@@ -188,7 +188,7 @@ export interface TestWorld {
 let serial = 0
 
 export function createTestWorld(options: { moveActions?: string | string[] } = {}): TestWorld {
-  // A test plays the game, never the editor's authoring view of it.
+  // A test plays the game, never Studio's authoring view of it.
   CleoEngine.authoringMode = false
   if (!registered) useProjectScripts()
   const scene = new Scene()
@@ -252,7 +252,7 @@ export function resetProjectScripts(): void {
 const CONTENT_ROOTS = ['Assets', 'Derived', 'Baked', 'Blobs', 'ProjectSettings']
 
 /**
- * The project folder read the way the editor opens it (the project-folder codec), as a bundle: its manifest,
+ * The project folder read the way Studio opens it (the project-folder codec), as a bundle: its manifest,
  * scenes, libraries (materials, templates, scripts…), explorer tree, images, sounds and bakes. A scene node
  * that runs a script carries the script's source, as Play gives it.
  *

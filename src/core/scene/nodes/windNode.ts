@@ -112,7 +112,7 @@ export class WindNode extends Node {
     }
 
     public getBoundingBox(): { min: vec3, max: vec3 } {
-        // Scene-wide and unplaceable; the box only gives the editor something to frame.
+        // Scene-wide and unplaceable; the box only gives Studio something to frame.
         const p = this.worldPosition;
         return { min: vec3.fromValues(p[0] - 1, p[1] - 1, p[2] - 1), max: vec3.fromValues(p[0] + 1, p[1] + 1, p[2] + 1) };
     }

@@ -5,7 +5,7 @@ copy it to another machine, or open it from both the installed app and a develop
 copy of the project in its internal storage only as a cache, so opening a project is fast; the cache can be
 thrown away at any time, and the folder is read again.
 
-The web editor keeps projects in the browser's storage, as before.
+Web Studio keeps projects in the browser's storage, as before.
 
 ## Choosing a location
 

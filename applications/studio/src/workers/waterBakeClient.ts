@@ -39,7 +39,7 @@ export function runWaterBake(setup: WaterBakeSetup, onProgress: (fraction: numbe
   };
 }
 
-/** The same bake on this thread, in ~30 ms slices so the editor keeps drawing. */
+/** The same bake on this thread, in ~30 ms slices so Studio keeps drawing. */
 function runHere(setup: WaterBakeSetup, onProgress: (fraction: number, seconds: number) => void): WaterBakeRun {
   let cancelled = false;
   const result = (async () => {

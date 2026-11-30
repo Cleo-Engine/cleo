@@ -187,7 +187,7 @@ interface RendererConfig {
     /** Use build-time program variants (implied by `programs`). See programVariants.ts. */
     shaderVariants?: boolean;
     /**
-     * Pipeline recipes to build ahead of use, recorded in the editor and shipped by publish
+     * Pipeline recipes to build ahead of use, recorded in Studio and shipped by publish
      * (`config.graphics.pipelines`). See shaderOptimizer/pipelineRecipes.ts. WebGPU only.
      */
     pipelines?: readonly unknown[];
@@ -359,7 +359,7 @@ export class Renderer {
     constructor(config: RendererConfig) {
         this._config = config;
         this._deferred = config.deferred !== false; // default: deferred on
-        // The canvas ELEMENT exists from construction, deliberately: the editor re-parents it on every
+        // The canvas ELEMENT exists from construction, deliberately: Studio re-parents it on every
         // mode switch and InputSystem binds its listeners to it, both of which can happen before a
         // device has been acquired. Only the context is deferred — see initialize().
         this._canvas = document.createElement('canvas');
@@ -850,7 +850,7 @@ export class Renderer {
     /** Draw one frame. */
     public render(scene: Scene): void {
         // A shader sweep (prepareShaders) draws ITS scene on the frames it asks for, whichever scene is showing:
-        // the editor sweeps the open scene while a restored asset tab is in front.
+        // Studio sweeps the open scene while a restored asset tab is in front.
         // Never a kept frame (a thumbnail or cover capture, a movie frame): those draw the scene they were given.
         const sweep = this._shaderSweep && this._shaderSweep.wanted > 0 && !this._capture.presentTarget && !this._movie.active
             ? this._shaderSweep : null;
@@ -924,7 +924,7 @@ export class Renderer {
     private _shaderSweep: ShaderSweep | null = null;
 
     /**
-     * Build every shader `scene` can draw with before it is shown, and resolve once all of it is in: the editor
+     * Build every shader `scene` can draw with before it is shown, and resolve once all of it is in: Studio
      * holds its loading screen on this, so nothing pops in or stalls the first time it is seen.
      *
      *  - Every custom material on its models and landscapes, and EVERY 3D camera's screen materials (the game
@@ -1287,7 +1287,7 @@ export class Renderer {
      * The flat 2D frame: a 2D scene (`Scene.dimension`) with none of the 3D frame. No shadows, light grid,
      * G-buffer, deferred lighting, sky, clouds, fog, decals, TAA, velocity, motion blur, exposure meter,
      * screen-space passes, probes, GI or occlusion: the background, one sorted and batched 2D pass (tiles,
-     * sprites, particles; render/sprites2d.ts), the editor's chrome, and the post chain at exposure 1.
+     * sprites, particles; render/sprites2d.ts), Studio's chrome, and the post chain at exposure 1.
      *
      * The matrices are set up exactly as the 3D frame sets them, unjittered (nothing resolves a TAA
      * jitter here; a movie's sample jitter still applies), so every pass that reads them -- the grid, the
@@ -1369,7 +1369,7 @@ export class Renderer {
     }
 
     /**
-     * An equirectangular unwrap of a light probe's cubemap as a base64 PNG, for the editor's probe
+     * An equirectangular unwrap of a light probe's cubemap as a base64 PNG, for Studio's probe
      * inspector; '' if the probe is not baked yet. See {@link Capture.renderProbePreview}.
      */
     public renderProbePreview(probe: LightProbeNode, width: number = 256): Promise<string> {
@@ -1520,7 +1520,7 @@ export class Renderer {
 
     /**
      * The sky light's current coefficients, or null before the first projection lands. Read-only, for
-     * inspection: the editor's sky-light panel and the landscape builder's finite/non-zero gate.
+     * inspection: Studio's sky-light panel and the landscape builder's finite/non-zero gate.
      */
     public get skyLightSH(): Float32Array | null {
         return this._sky.skySHValid ? this._sky.skySH : null;
@@ -1702,7 +1702,7 @@ export class Renderer {
 
     /**
      * The CSS height of the view being drawn — the pane in a split layout, else the canvas — which sprite
-     * size caps (the editor's icons) measure against. Canvas pixels are CSS pixels (`resize`).
+     * size caps (Studio's icons) measure against. Canvas pixels are CSS pixels (`resize`).
      */
     private get _viewCssHeight(): number {
         return this._panesLive ? this._paneRects[0].h : this._canvas.clientHeight;
@@ -1710,7 +1710,7 @@ export class Renderer {
 
     // --- Split viewport (render/viewLayout.ts) ----------------------------------------------------
 
-    /** The split the editor asked for, or null for one view filling the canvas. */
+    /** The split Studio asked for, or null for one view filling the canvas. */
     private _layout: ViewLayout | null = null;
     /** Its panes in canvas pixels, recomputed with the canvas size. */
     private _paneRects: PaneRect[] = [];
@@ -1724,7 +1724,7 @@ export class Renderer {
 
     /**
      * Split the canvas into panes (see render/viewLayout.ts), or `null` for one view filling it. The
-     * primary pane always shows `scene.activeCamera` with the full frame; the editor moves focus by
+     * primary pane always shows `scene.activeCamera` with the full frame; Studio moves focus by
      * pinning another camera and naming its pane primary. A layout of one pane is the same as null.
      */
     public setViewLayout(layout: ViewLayout | null): void {
@@ -1750,7 +1750,7 @@ export class Renderer {
     }
 
     /**
-     * Redraw preview pane `index` (every pane when omitted) soon. The editor calls this when the scene
+     * Redraw preview pane `index` (every pane when omitted) soon. Studio calls this when the scene
      * changes; a pane that redraws only on change also redraws when its own camera moves or its size
      * changes, and once a second regardless (`PANE_TRICKLE_MS`), which catches what nothing signals: a
      * shader that finished compiling, a texture that streamed in. At most one such pane redraws per frame
@@ -2030,7 +2030,7 @@ export class Renderer {
     private get _thumbnailMode(): boolean { return this._capture.presentTarget !== null; }
 
     /**
-     * Every pipeline this session has built, as recipes (shaderOptimizer/pipelineRecipes.ts). The editor
+     * Every pipeline this session has built, as recipes (shaderOptimizer/pipelineRecipes.ts). Studio
      * hands them to publish, which writes them into `config.graphics.pipelines` for the player to warm.
      */
     public pipelineRecipes(): PipelineRecipe[] {
@@ -2039,8 +2039,8 @@ export class Renderer {
     }
 
     /**
-     * Build the config's recorded pipelines ahead of use (or `recipes`, as `pipelineRecipes` gives them: the
-     * editor warms what the project needed in its last sessions), off the main thread (WebGPU's
+     * Build the config's recorded pipelines ahead of use (or `recipes`, as `pipelineRecipes` gives them:
+     * Studio warms what the project needed in its last sessions), off the main thread (WebGPU's
      * `createRenderPipelineAsync`), so the first frame that draws each one finds it ready. Resolves when
      * all are done; a no-op on WebGL2. See PipelineCache.warm.
      */
@@ -2064,7 +2064,7 @@ export class Renderer {
      */
     private _detectTemporalCut(scene: Scene): void {
         if (this._view.camera !== this._lastTemporalCamera) {
-            // The commonest cut there is: switching cameras in the editor, or to a cutscene camera.
+            // The commonest cut there is: switching cameras in Studio, or to a cutscene camera.
             this._lastTemporalCamera = this._view.camera;
             this.invalidateTemporalHistory();
             this._captureTemporalCameraState();
@@ -2121,7 +2121,7 @@ export class Renderer {
 
         if (!this._deviceReady) return;
         // Re-establish the surface configuration. Not needed for the resize itself — the swap chain
-        // tracks the canvas — but this method also runs after the editor re-parents the canvas.
+        // tracks the canvas — but this method also runs after Studio re-parents the canvas.
         device.reconfigureSurface();
         // A movie draws at its own size, whatever the viewport does meanwhile: reallocating would only
         // throw its temporal histories away. `endMovie` resizes to the canvas again.
@@ -2175,8 +2175,8 @@ export class Renderer {
     }
 
     public set viewport(viewport: HTMLElement) {
-        // Off whatever holds it now: the old host, or nothing (its host was taken out of the page, as when the
-        // editor closes a project and mounts the next one's viewport).
+        // Off whatever holds it now: the old host, or nothing (its host was taken out of the page, as when
+        // Studio closes a project and mounts the next one's viewport).
         if (this._canvas.parentElement) this._canvas.remove();
         this._viewport = viewport
         this._viewport.appendChild(this._canvas);
@@ -2195,13 +2195,13 @@ export class Renderer {
         this._selectedNodeId = nodeId;
     }
 
-    /** Show/hide the editor infinite grid overlay. Off by default (published builds never draw it). */
+    /** Show/hide Studio infinite grid overlay. Off by default (published builds never draw it). */
     public setGridVisible(visible: boolean): void {
         this._overlays.gridEnabled = visible;
     }
 
     /**
-     * Show every GI Volume's probes in the editor's overlay (the debug visibility menu's GI Probes). A
+     * Show every GI Volume's probes in Studio's overlay (the debug visibility menu's GI Probes). A
      * selected volume shows its own regardless. Off by default; a published build never draws it.
      */
     public setGiProbesVisible(visible: boolean): void {
@@ -2537,7 +2537,7 @@ export class Renderer {
             },
         });
 
-        // --- past the tail: the editor overlay ----------------------------------------------------
+        // --- past the tail: the Studio overlay ----------------------------------------------------
         // Chrome — the grid, gizmos, helper wireframes and helper icons — was drawn into its own
         // buffer during the scene render, so not one pass above this line has seen it. It joins the
         // image HERE, after the display resolve, because it is display-referred: exposure, the tone
@@ -2553,7 +2553,7 @@ export class Renderer {
         // removed — that the grid is in the bloom buffer. The selection outline is a present variant
         // rather than a channel, so it still gets the overlay.
         //
-        // Gated on the flag rather than on being in the editor: `_overlays.overlayDrawn` is set by the scene
+        // Gated on the flag rather than on being in Studio: `_overlays.overlayDrawn` is set by the scene
         // render, which has already finished by the time this graph is built, and a published build
         // leaves it false because a build has no editor nodes to draw.
         //
@@ -2585,7 +2585,7 @@ export class Renderer {
 
     public get canvas(): HTMLCanvasElement { return this._canvas; }
 
-    /** Per-frame render statistics for the editor's performance HUD (last completed frame). See {@link RenderStats}. */
+    /** Per-frame render statistics for Studio's performance HUD (last completed frame). See {@link RenderStats}. */
     public get stats(): RenderStats['stats'] { return this._stats.stats; }
 
     /**
@@ -2674,7 +2674,7 @@ export class Renderer {
      * roughly EV100 5. Metering it automatically is a later change; this is the manual escape hatch,
      * and without it the lux and lumen numbers in the inspector mean nothing to the eye.
      *
-     * Exposure is already per-scene state (the editor stores `config.render` in each scene's blob), so
+     * Exposure is already per-scene state (Studio stores `config.render` in each scene's blob), so
      * a cave and a hillside in one project can each carry their own.
      */
     public get ev100(): number {
@@ -2791,7 +2791,7 @@ export class Renderer {
     }
     /**
      * False once the float-format guard has fired. Read-only: it is a property of the DEVICE, not a
-     * setting, so the editor's toggle keeps reading back what the user chose.
+     * setting, so Studio's toggle keeps reading back what the user chose.
      */
     public get taaSupported(): boolean { return this._temporal.taaSupported; }
     public get motionBlurIntensity(): number { return this._temporal.motionBlurIntensity; }
@@ -2921,7 +2921,7 @@ export class Renderer {
     public set ssrEnabled(enabled: boolean) { this._ssr.ssrEnabled = !!enabled; }
     /**
      * False once the float-format guard has fired. Read-only: a property of the DEVICE, not a setting,
-     * so the editor's toggle keeps reading back what the user chose.
+     * so Studio's toggle keeps reading back what the user chose.
      */
     public get ssrSupported(): boolean { return this._ssr.supported; }
     /** Trace resolution as a fraction of the render size. The targets size themselves on the next frame. */

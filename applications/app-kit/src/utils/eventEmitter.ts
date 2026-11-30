@@ -1,10 +1,10 @@
 /**
- * The editor's event bus, in about thirty lines.
+ * Studio's event bus, in about thirty lines.
  *
  * This used to be node's `events` package, which webpack resolved out of the tree console-feed drags
  * in -- a direct import of an undeclared dependency, kept alive by nothing but npm's hoisting. Vite
  * does not shim node builtins, so rather than declare a node polyfill for a browser app the four
- * methods the editor actually uses (`emit` x180, `on` x45, `off` x36, `removeAllListeners` x1) are
+ * methods Studio actually uses (`emit` x180, `on` x45, `off` x36, `removeAllListeners` x1) are
  * implemented here.
  *
  * Two things this buys beyond dropping a dependency: node's ten-listener

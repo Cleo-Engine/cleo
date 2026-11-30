@@ -12,7 +12,7 @@
  * The single-card bake renders through the GPU (`bakeModelImpostor`), and both its silent failure modes —
  * an empty capture and an opaque one — came from the capture path, not the framing. This bake needs two
  * unlit channels per view, 64 views, a framing that must match the shader exactly and a result the
- * generator (no GPU) can reproduce. A small rasterizer is the one implementation that serves the editor,
+ * generator (no GPU) can reproduce. A small rasterizer is the one implementation that serves Studio,
  * the Valley generator and the unit tests alike.
  *
  * Supersampled and box-filtered down, so needle edges get fractional coverage, and each frame is dilated
@@ -114,7 +114,7 @@ export function rgbaSampler(data: ArrayLike<number>, width: number, height: numb
 
 /**
  * Bake every frame. Synchronous and allocation-bounded; a few seconds for a 30k-triangle tree at the
- * defaults, so the editor runs it behind a busy indicator.
+ * defaults, so Studio runs it behind a busy indicator.
  */
 export function bakeOctahedralImpostor(parts: readonly OctahedralBakePart[],
                                        options: OctahedralBakeOptions = {}): OctahedralBakeResult {

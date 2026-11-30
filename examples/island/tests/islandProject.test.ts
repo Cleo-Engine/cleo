@@ -12,7 +12,7 @@ import { GiBakeRegistry } from '@engine/graphics/render/gi/giBakeRegistry';
 import { decodeWaterBake } from '@engine/water/bake/waterBakeFormat';
 
 // The Island example's water: one Water node per body, the rivers joined to their
-// lake and the sea, and every bake it ships CURRENT against the scene as the editor will load it, with the
+// lake and the sea, and every bake it ships CURRENT against the scene as Studio will load it, with the
 // landscape's saved heights and the scene's static colliders. A bake that does not match its node's
 // signature is silently dropped for the analytic flow, which is what this guards against.
 

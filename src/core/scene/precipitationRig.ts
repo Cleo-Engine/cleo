@@ -57,7 +57,7 @@ interface Slot {
  * Its look (sprite, size, speed, wind) is the highest-priority such volume's.
  *
  * The systems are NOT in the scene tree: never saved, never listed, never picked. Their nodes carry the
- * scene (so the editor's particle preview toggle governs them, as it does every effect) and are
+ * scene (so Studio's particle preview toggle governs them, as it does every effect) and are
  * editor-owned (their per-frame moves are not edits). The renderer draws `systems` beside the scene's own.
  */
 export class PrecipitationRig {

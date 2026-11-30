@@ -74,7 +74,7 @@ function AtlasCard({ asset }: { asset: TilesetAsset }) {
     // window is 0, which would bake a 1x1 grid into the asset permanently.
     const image = await awaitTextureImage(id)
     if (!image) {
-      Logger.warn(`"${id}" is not a usable image — it may still be loading, or may have failed to decode`, 'Editor')
+      Logger.warn(`"${id}" is not a usable image — it may still be loading, or may have failed to decode`, 'Studio')
       return
     }
     patch({ textureId: id, imageWidth: image.naturalWidth, imageHeight: image.naturalHeight })

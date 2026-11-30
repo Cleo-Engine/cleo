@@ -1,8 +1,8 @@
 // The script debugger's half in the main process: a DevTools-protocol session on the game window
-// (playWindow.js), driven by the editor (applications/studio/src/features/scriptDebugger/).
+// (playWindow.js), driven by Studio (applications/studio/src/features/scriptDebugger/).
 //
-// The game runs in a renderer of its own, so a script stopped at a breakpoint stops only the game; the
-// editor stays live and shows where it stopped. The editor cannot reach another renderer's debugger
+// The game runs in a renderer of its own, so a script stopped at a breakpoint stops only the game;
+// Studio stays live and shows where it stopped. Studio cannot reach another renderer's debugger
 // itself — the main process can, through `webContents.debugger` — so this relays:
 //
 //   editor --play:debug (one allowlisted command)--> here --sendCommand--> game window
@@ -19,7 +19,7 @@
 //   - opening DevTools on the window does NOT detach this session;
 //   - Overlay.setPausedInDebuggerMessage needs no Overlay.enable.
 
-/** Commands the editor may send. Everything else is refused before it reaches the page. */
+/** Commands Studio may send. Everything else is refused before it reaches the page. */
 const ALLOWED = new Set([
   'Debugger.enable',
   'Debugger.setBreakpointByUrl',
@@ -54,7 +54,7 @@ function isScriptUrl(url) {
 }
 
 /**
- * What of a protocol event goes on to the editor: null to drop it. A script's parse events are trimmed to
+ * What of a protocol event goes on to Studio: null to drop it. A script's parse events are trimmed to
  * what maps a location back to its file. Pure, for the tests.
  */
 function forwardEvent(method, params) {
@@ -74,7 +74,7 @@ function forwardEvent(method, params) {
   }
 }
 
-/** The pause-on-exceptions state for the editor's toggle. */
+/** The pause-on-exceptions state for Studio's toggle. */
 function exceptionState(pauseOnExceptions) {
   // 'all', not 'uncaught': every script handler runs inside the engine's try/catch, so to V8 a script's
   // error is always caught. With engine code ignored, 'all' stops where a script throws (or where engine
@@ -83,8 +83,8 @@ function exceptionState(pauseOnExceptions) {
 }
 
 /**
- * Attach to a game window and set the session up: Debugger on, engine code ignored, exceptions per the
- * editor's toggle. `emit(payload)` gets every forwarded event as `{ type: 'debug', method, params }`, then
+ * Attach to a game window and set the session up: Debugger on, engine code ignored, exceptions per
+ * Studio's toggle. `emit(payload)` gets every forwarded event as `{ type: 'debug', method, params }`, then
  * `{ type: 'debug-attached' }` once the setup is in, or `{ type: 'debug-detached', reason }`.
  */
 function attachDebugger(contents, emit, options = {}) {

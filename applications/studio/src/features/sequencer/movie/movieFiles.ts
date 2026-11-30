@@ -88,7 +88,7 @@ export async function pickMovieFile(suggestedName: string, extension: string): P
     return desktopFile(bridge, picked.path, picked.name ?? suggestedName)
   }
   const picker = (window as any).showSaveFilePicker
-  if (typeof picker !== 'function') throw new Error('This browser cannot save a file to disk (no File System Access). Use Chrome or Edge, or the desktop editor.')
+  if (typeof picker !== 'function') throw new Error('This browser cannot save a file to disk (no File System Access). Use Chrome or Edge, or desktop Studio.')
   try {
     const handle = await picker({
       suggestedName,
@@ -115,7 +115,7 @@ export async function pickMovieFolder(): Promise<MovieFolder | null> {
     }
   }
   const picker = (window as any).showDirectoryPicker
-  if (typeof picker !== 'function') throw new Error('This browser cannot write a folder (no File System Access). Use Chrome or Edge, or the desktop editor.')
+  if (typeof picker !== 'function') throw new Error('This browser cannot write a folder (no File System Access). Use Chrome or Edge, or desktop Studio.')
   let dir: any
   try {
     dir = await picker({ mode: 'readwrite' })

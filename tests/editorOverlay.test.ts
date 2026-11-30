@@ -7,7 +7,7 @@ import { DEFAULT_BLEND, OVERLAY_BLEND, OVERLAY_COMPOSITE_BLEND } from '../src/gr
 import { rendererSource } from './helpers/rendererSource';
 
 /**
- * The editor overlay layer: grid, gizmos, helper wireframes and helper icons are drawn into a buffer
+ * The Studio overlay layer: grid, gizmos, helper wireframes and helper icons are drawn into a buffer
  * of their own and composited AFTER the post chain, so none of them can bloom, throw a lens-flare
  * ghost, blur into depth of field or move the auto-exposure meter.
  *

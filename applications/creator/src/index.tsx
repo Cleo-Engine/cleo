@@ -15,8 +15,8 @@ attachLogStore();
 // Begun before the first render, so the engine and the sub-app chunk both report into the one load.
 bootLoad();
 
-// The Creator library first: on its own site, the Creator reaches the editor's through a frame, and nothing may read
-// or write the library before that is settled (a no-op on the editor's origin).
+// The Creator library first: on its own site, the Creator reaches Studio's through a frame, and nothing may read
+// or write the library before that is settled (a no-op on Studio's origin).
 const root = document.getElementById('root');
 if (root) void settleEditorLibrary().then(() => ReactDOM.createRoot(root).render(<>
   <App />

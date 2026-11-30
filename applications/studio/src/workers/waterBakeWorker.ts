@@ -1,4 +1,4 @@
-// The water flow bake, off the main thread (water/bake/shallowWater.ts): the editor prepares the setup (it
+// The water flow bake, off the main thread (water/bake/shallowWater.ts): Studio prepares the setup (it
 // reads the scene: ground, obstacles, every water of the system), this runs the solver, reporting how far it
 // has got, and posts the settled water back, one grid per member. One worker per bake; cancelling terminates it.
 import { ShallowWaterBake, type WaterBakeSetup } from 'cleo/water/bake/shallowWater';

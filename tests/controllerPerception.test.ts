@@ -11,7 +11,7 @@ import { moveWorldDirection } from '../src/core/control/intent';
 // it, loses what walks behind it, and remembers where that was for long enough to go and look.
 //
 // The wiring worth pinning is the ORDER and the GATE. Perception runs before the control pass so a
-// brain reads this frame's senses, and it is skipped while authoring -- the editor's scene is started
+// brain reads this frame's senses, and it is skipped while authoring -- Studio's scene is started
 // and unpaused, so `think` already runs while you lay out a level, and paying a raycast per candidate
 // on every frame of every open tab would be felt.
 

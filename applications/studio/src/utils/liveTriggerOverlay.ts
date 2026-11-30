@@ -4,7 +4,7 @@ import type { ShapeDescription } from '../features/EngineContext';
 
 // The trigger volumes physics is actually testing, drawn live while the game plays (Play and Simulate,
 // eye menu ▸ Triggers). The Trigger-node wireframes (editorHelpers section 5) only know the triggers an
-// author placed in the editor; a combat game makes most of its triggers at runtime — a weapon's hitbox
+// author placed in Studio; a combat game makes most of its triggers at runtime — a weapon's hitbox
 // that exists between two animation events, a hurtbox on every spawned enemy, a zone a script attaches —
 // and switches them on and off many times a second. So this reads the physics system instead:
 //
@@ -56,7 +56,7 @@ export type WireBuilder = (shapes: ShapeDescription[], color: [number, number, n
 const round = (v: number) => Math.round(v * 1e6) / 1e6;
 
 /**
- * A trigger's collider parts as the editor's shape descriptions, at their final size (shapes are scaled
+ * A trigger's collider parts as Studio's shape descriptions, at their final size (shapes are scaled
  * when they are built, so these draw at scale 1). A capsule a backend built from a cylinder and a sphere on
  * each end (cannon) comes back as one capsule.
  */

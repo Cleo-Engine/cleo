@@ -39,7 +39,7 @@ export function placeModelAsset(ctx: PlaceModelContext, asset: ModelAsset, paren
   // A LOD-bearing asset instantiates as a LodGroupNode; nesting one inside a model being edited would bake a
   // renderer-driven group into the asset. Keep model assets LodGroup-free inside.
   if (editorMode === 'model' && (asset.lods?.length || (asset.cullDistance ?? 0) > 0)) {
-    Logger.warn('Models with LOD levels or a cull distance cannot be added as parts of another model', 'Editor')
+    Logger.warn('Models with LOD levels or a cull distance cannot be added as parts of another model', 'Studio')
     return null
   }
   const newId = instantiateModelAsset(asset, parent, [...ctx.materials], [...ctx.models], [...ctx.animations])
@@ -53,7 +53,7 @@ export function placeModelAsset(ctx: PlaceModelContext, asset: ModelAsset, paren
   // therefore wins: the dropped part adopts it.
   if (editorMode === 'model' && node) {
     const adopted = adoptModelMaterial(node, parent, [...ctx.materials])
-    if (adopted) Logger.info(`"${asset.name}" adopted the model's material ("${adopted}") so the model stays a single material batch`, 'Editor')
+    if (adopted) Logger.info(`"${asset.name}" adopted the model's material ("${adopted}") so the model stays a single material batch`, 'Studio')
   }
   eventEmitter.emit('TEXTURES_CHANGED')
   eventEmitter.emit('SCENE_CHANGED')
@@ -76,7 +76,7 @@ export function materialDropTarget(node: Node | null | undefined, triangle: numb
 /** Link `asset` to the submesh a drop hit. False, and said in the log, when the node cannot take it. */
 export function applyDroppedMaterial(target: { node: ModelNode; submesh: number }, asset: MaterialAsset, eventEmitter: EventEmitter): boolean {
   if (!canLinkMaterial(target.node, asset)) {
-    Logger.warn(`'${target.node.name}' can only take a PBR material; '${asset.name}' is not one.`, 'Editor')
+    Logger.warn(`'${target.node.name}' can only take a PBR material; '${asset.name}' is not one.`, 'Studio')
     return false
   }
   if (!applyMaterialAsset(target.node, asset, target.submesh)) return false

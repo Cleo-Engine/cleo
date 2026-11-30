@@ -3,7 +3,7 @@ import type { ScriptAsset } from '../../utils/scripts'
 // TypeScript diagnostics for a script, from the SAME checker the script tab uses: Monaco's TS worker with the
 // engine's .d.ts tree and the editor's compiler options (app-kit code/monacoSetup.ts). So what the agent is
 // told is exactly what the user would see as squiggles. Monaco is loaded on first use only (the first check
-// pays for the worker, a few seconds), keeping it out of the editor's startup.
+// pays for the worker, a few seconds), keeping it out of Studio's startup.
 
 export interface ScriptDiagnostic { line: number; column: number; code: number; severity: 'error' | 'warning'; message: string }
 

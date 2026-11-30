@@ -2,7 +2,7 @@ import { brushFalloffWeight } from "../../terrain/brushFalloff";
 import { parseSkinnedCloth, type SkinnedClothData } from "./skinnedClothData";
 
 /**
- * Painting a skinned model's cloth weights (AnimatedModel.skinnedCloth): the pure half of the editor's
+ * Painting a skinned model's cloth weights (AnimatedModel.skinnedCloth): the pure half of Studio's
  * Cloth brush. Weights live here as one float per mesh vertex — 0 skinned, up to 1 free — and are
  * converted to and from the stored, sparse form.
  *

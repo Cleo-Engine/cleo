@@ -196,7 +196,7 @@ export class Tilemap {
     /**
      * A chunk's world box for frustum culling, written to `min`/`max`: local cell math plus `origin` (the owning
      * node's world position), matching how the mesh is built and drawn. `cellToWorld` above would fold in the map's
-     * own origin, which only the per-frame update refreshes, and the editor never runs it. Isometric chunks are
+     * own origin, which only the per-frame update refreshes, and Studio never runs it. Isometric chunks are
      * diamonds whose axis-aligned extent reaches the opposite corners too, so the box is padded by a chunk's width:
      * conservative for every grid kind.
      */
@@ -695,7 +695,7 @@ export class Tilemap {
 
     /**
      * Flatten to JSON, EMBEDDING every referenced tileset in full — `deserialize` then needs no asset
-     * library in scope. The editor re-embeds after a tileset is edited.
+     * library in scope. Studio re-embeds after a tileset is edited.
      */
     public serialize(): any {
         const used = new Set<string>();

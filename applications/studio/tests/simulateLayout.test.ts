@@ -8,7 +8,7 @@ const read = (...p: string[]) => readFileSync(join(__dirname, '..', 'src', ...p)
 const DOCK = () => read('features', 'layout', 'DockLayout.tsx')
 const ENGINE = () => read('features', 'EngineContext.tsx')
 
-describe('Simulate keeps the editor', () => {
+describe('Simulate keeps Studio', () => {
   it('only Play strips the chrome', () => {
     // Play hides the chrome and every options panel; only the Performance lock keeps Engine (performancePlayPin).
     expect(DOCK()).toMatch(/if \(playing && !simulating\) \{\s+const hidden = \[\.\.\.CHROME_PANELS, \.\.\.OPTIONS_PANELS\]/)
@@ -31,7 +31,7 @@ describe('Simulate keeps the editor', () => {
     expect(src).toMatch(/setSimulatedScene\(null\);/)
   })
 
-  it('keeps the editor camera map up when bindings change mid-Simulate', () => {
+  it('keeps the Studio camera map up when bindings change mid-Simulate', () => {
     expect(ENGINE()).toMatch(/if \(isPlayModeRef\.current && !isSimulatingRef\.current\) \{/)
   })
 

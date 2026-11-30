@@ -245,7 +245,7 @@ const near = (a: ArrayLike<number>, b: ArrayLike<number>) => {
  *
  * The change gate is not micro-optimisation. Every Node setter emits SCENE_CHANGED, and this runs once
  * per animation frame for up to seven handles; without the gate a still camera would push ~20 events a
- * frame through the editor's event bus and the history recorder for no reason at all.
+ * frame through Studio's event bus and the history recorder for no reason at all.
  *
  * @param hidden Handles the caller wants suppressed regardless of the frame (play mode, no selection).
  */

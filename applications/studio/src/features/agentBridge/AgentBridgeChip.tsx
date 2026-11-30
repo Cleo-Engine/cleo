@@ -65,12 +65,12 @@ export default function AgentBridgeChip() {
     : 'searching'
   const busy = !!status.activity
   const title =
-    shown === 'connected' ? `An AI agent (Claude, over MCP) is linked to this editor: ${status.server?.name} ${status.server?.version}. ${status.calls} command(s) so far.`
+    shown === 'connected' ? `An AI agent (Claude, over MCP) is linked to this Studio: ${status.server?.name} ${status.server?.version}. ${status.calls} command(s) so far.`
     : shown === 'failed' ? `The MCP server is not running: ${host.error}`
     : shown === 'off' ? 'The agent link is off: no agent can reach this project. Click to connect.'
     : shown === 'standby' ? 'Another editor tab is linked to the agent.'
-    : shown === 'rejected' ? 'The MCP server refused this editor.'
-    : shown === 'approval' ? 'The Cleo Companion is asking whether this editor may connect.'
+    : shown === 'rejected' ? 'The MCP server refused this Studio.'
+    : shown === 'approval' ? 'The Cleo Companion is asking whether this Studio may connect.'
     : shown === 'companion' ? 'No agent is linked: click to connect to the Cleo Companion.'
     : 'Starting the Cleo MCP server and linking to it.'
   const connect = () => { void ensureHost({ connect: true, go: true }); setOpen(false) }
@@ -108,7 +108,7 @@ export default function AgentBridgeChip() {
                 onChange={on => agentBridge.setExecuteAllowed(on)}
                 label='Allow code execution'
                 doc={false}
-                title='Lets the agent run JavaScript inside the editor (the execute_js tool) without asking each time. Turn it off to refuse those requests.'
+                title='Lets the agent run JavaScript inside Studio (the execute_js tool) without asking each time. Turn it off to refuse those requests.'
               />
               <div className='flex gap-1.5 mt-3'>
                 <Button size='sm' variant='ghost' onClick={() => { agentBridge.disconnect(); setOpen(false) }}>Disconnect</Button>
@@ -128,7 +128,7 @@ export default function AgentBridgeChip() {
             <>
               <div className='text-fg mb-2'>
                 {shown === 'standby' && 'Another editor tab is linked to the agent.'}
-                {shown === 'rejected' && 'The MCP server refused this editor (a stale discovery file). Restart the server, or connect again.'}
+                {shown === 'rejected' && 'The MCP server refused this Studio (a stale discovery file). Restart the server, or connect again.'}
                 {shown === 'off' && 'The agent link is off: no agent can reach this project. Connect to let it read and edit the project.'}
               </div>
               <Button size='sm' variant='primary' onClick={connect}>

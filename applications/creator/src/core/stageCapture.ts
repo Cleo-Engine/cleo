@@ -1,5 +1,5 @@
 // A small picture of the current stage, for a saved asset's card in the Assets explorer: the scene as the
-// viewport frames it, offscreen, without the grid. The editor's thumbnails are taken the same way
+// viewport frames it, offscreen, without the grid. Studio's thumbnails are taken the same way
 // (applications/studio/src/utils/modelThumbnails.ts `captureClean`).
 
 import { useCallback } from 'react';

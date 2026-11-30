@@ -1,5 +1,5 @@
-// Claude Code hosted in the editor (terminal.mjs): how it is found and started, the screen mirror that an
-// editor re-attaching gets back, and the environment it is given. One test runs a real pseudo-terminal.
+// Claude Code hosted in Studio (terminal.mjs): how it is found and started, the screen mirror that a
+// Studio re-attaching gets back, and the environment it is given. One test runs a real pseudo-terminal.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -15,7 +15,7 @@ import { parseConversation, promptText } from '../src/claudeSessions.mjs';
 
 const XTERM = { Terminal: headless.Terminal, SerializeAddon: serialize.SerializeAddon };
 
-/** Stands in for the EditorBridge: the frames the editor would get, and `term` ops as the editor sends them. */
+/** Stands in for the EditorBridge: the frames Studio would get, and `term` ops as Studio sends them. */
 class FakeBridge extends EventEmitter {
     constructor() { super(); this.frames = []; }
     sendToEditor(frame) { this.frames.push(frame); return true; }
@@ -141,7 +141,7 @@ test('a .cmd install runs through cmd.exe, a binary directly', { skip: process.p
     assert.equal(viaCmd.args, '/d /s /c "C:\\npm\\claude.cmd --append-system-prompt "two words""');
 });
 
-test('start runs claude with the cleo MCP server, a clean environment and the editor size', async () => {
+test('start runs claude with the cleo MCP server, a clean environment and Studio size', async () => {
     const { bridge, mgr, pty, dataDir } = manager({ env: { PATH: '/bin', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'parent' } });
     await mgr.init();
     bridge.op('start', { cols: 120, rows: 40 });
@@ -164,7 +164,7 @@ test('start runs claude with the cleo MCP server, a clean environment and the ed
     assert.equal(p.opts.env.CLAUDE_CODE_SESSION_ID, undefined);
     assert.equal(p.opts.env.TERM, 'xterm-256color');
     assert.equal(p.opts.env.PATH, '/bin');
-    // The editor's screen is cleared for the new session.
+    // Studio's screen is cleared for the new session.
     assert.deepEqual(bridge.events('snapshot').map(e => e.data), ['']);
     assert.equal(bridge.events('snapshot')[0].state.running, true);
 
@@ -201,7 +201,7 @@ test('output streams in batches, input and resizes reach the terminal, and an ex
     assert.deepEqual(p.written, ['hi\r']);
 });
 
-test('an editor that attaches mid-session gets the screen, and nothing twice', async () => {
+test('a Studio that attaches mid-session gets the screen, and nothing twice', async () => {
     const { bridge, mgr, pty } = manager();
     await mgr.init();
     bridge.op('start', { cols: 60, rows: 10 });
@@ -253,7 +253,7 @@ test('a host that starts again picks the panel\'s conversation back up, and Cont
     saveConversation(first.claudeDir, dataDir, id, [prompt('make the cube spin')]);
     first.mgr.dispose();
 
-    // A new host (the dev server restarted): the editor's first start is `auto`.
+    // A new host (the dev server restarted): Studio's first start is `auto`.
     const again = manager({ dataDir });
     await again.mgr.init();
     assert.equal(again.mgr.state().sessionId, id);

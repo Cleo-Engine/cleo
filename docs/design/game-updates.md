@@ -7,9 +7,9 @@ A Cleo game is published as a web folder, a runnable desktop folder or a desktop
 [Publishing](../studio/publishing.md)). This plan covers what comes after the first release: getting a newer
 build to the players who have an older one, without losing their saves, on every target.
 
-The editor solves the same problem for itself: the desktop editor updates from GitHub Releases through
+Studio solves the same problem for itself: desktop Studio updates from GitHub Releases through
 electron-updater (`applications/app-kit/desktop/desktopUpdater.js`). Games reuse that machinery where they can,
-but a game has needs the editor does not: content changes far more often than code, players may never see a
+but a game has needs Studio does not: content changes far more often than code, players may never see a
 settings page, and stores (Steam, itch.io) bring updaters of their own.
 
 ---
@@ -54,7 +54,7 @@ launcher or a store page can read without unpacking anything else. Its `contentH
 join check) identifies the exact build.
 
 **Open:** installer file names. electron-builder's default (`<Game> Setup 1.0.0.exe`) has spaces, which GitHub
-turns into dots on upload, so the names inside `latest.yml` no longer match. The editor's own installers are
+turns into dots on upload, so the names inside `latest.yml` no longer match. Studio's own installers are
 named without spaces for this reason (`Cleo-Studio-Setup-${version}.${ext}`); games should be too once they are
 meant to be hosted on GitHub (`${appSlug}-Setup-${version}.${ext}`). Left for phase 1, because it changes the
 file a user is used to seeing.
@@ -66,17 +66,17 @@ player contract changes (`PLAYER_CONTRACT` in `playerContract.json`: a newer pac
 player cannot read), when the game's Electron version changes, and for the first update of a game published
 before content patches existed.
 
-**Mechanism: electron-updater in the game shell**, exactly as the editor uses it.
+**Mechanism: electron-updater in the game shell**, exactly as Studio uses it.
 
 - `GAME_MAIN_JS` (`gameTemplates.js`) gains the updater: check at launch (after the first frame, never before),
   download in the background, install on quit, or on the game's say-so (below).
 - The shell today ships no `node_modules` (`files: ['**/*', '!node_modules/**']`, `npmRebuild: false`).
-  electron-updater has to be **bundled into one file** (esbuild, at editor build time, the same way the editor
+  electron-updater has to be **bundled into one file** (esbuild, at editor build time, the same way Studio
   ships its other shell files) and written beside `main.js`, rather than installed into the game.
 - **Feed**, from a new `identity.updates` block in project settings:
   - *None* (the default): no updater is written into the game at all.
   - *GitHub Releases*: owner and repo. Each release is tagged `v<version>` and carries the installers and their
-    `latest*.yml`, as the editor's do. Use the `github` provider (it pins downloads to the tag).
+    `latest*.yml`, as Studio's do. Use the `github` provider (it pins downloads to the tag).
   - *Static URL*: any HTTPS folder holding the newest installer and its `latest*.yml` (`generic` provider). Most
     hosts, an S3 bucket, a CDN.
 - **Script API**, so the game decides how an update looks rather than a system dialog deciding for it:
@@ -155,7 +155,7 @@ Each is its own build of the same game: one game, several publish targets, each 
 
 ## 8. Security
 
-- Feeds over HTTPS only (as the editor's updater: http only to this machine, for testing).
+- Feeds over HTTPS only (as Studio's updater: http only to this machine, for testing).
 - Every download checked by sha512 from a feed fetched over HTTPS; a content patch also by its manifest's
   `contentHash` and app id.
 - No arbitrary code from a patch beyond what `game.scripts.js` already is: a patch replaces the game's own
@@ -178,7 +178,7 @@ Each is its own build of the same game: one game, several publish targets, each 
 
 - Should a publish also **upload** (GitHub Releases through a token, a static host through a configured command),
   or only write the files and leave the upload to the developer? Writing only is phase 1; uploading needs
-  credentials the editor would have to keep outside the project.
+  credentials Studio would have to keep outside the project.
 - One feed per OS, or one feed folder with the three `latest*.yml`? electron-updater reads its own file per OS, so
   one folder works; the publish step has to merge into it rather than replace it.
 - Rolling back: electron-updater does not downgrade by default (`allowDowngrade`). A bad release is fixed by a

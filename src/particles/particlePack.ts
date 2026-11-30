@@ -69,7 +69,7 @@ export function surfaceFlags(render: Pick<RenderSettings, 'lit' | 'shading' | 'r
 
 const SHAPE_KIND: Record<string, number> = {
     point: 0, sphere: 1, hemisphere: 2, cone: 3, box: 4, circle: 5, edge: 6,
-    // Engine-fed points (particleSources.ts): not an authoring shape, never in the editor's list.
+    // Engine-fed points (particleSources.ts): not an authoring shape, never in Studio's list.
     sources: 7,
 };
 /** `u_shape0.x` of an emitter fed spawn points by the engine (SHAPE_SOURCES in chunks/particleSimCore.wgsl). */

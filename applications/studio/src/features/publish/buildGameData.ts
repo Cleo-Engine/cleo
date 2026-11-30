@@ -45,8 +45,8 @@ export interface GameDataSources {
   // Play mode passes `true` (textures already live in TextureManager, skip re-serializing them).
   // Publishing passes `false` so every texture is embedded as base64 in the output.
   useCache?: boolean;
-  // Snapshot of Renderer.getRenderSettings, serialized into `config` so a published game reproduces the
-  // editor's look instead of falling back to renderer defaults.
+  // Snapshot of Renderer.getRenderSettings, serialized into `config` so a published game reproduces
+  // Studio's look instead of falling back to renderer defaults.
   settings?: RenderSettings;
   // The project's input action map. PROJECT-wide, unlike `render` above, which each scene carries its
   // own copy of — two scenes disagreeing about what `Jump` is bound to would be inexplicable to a
@@ -101,7 +101,7 @@ export function injectScriptVars(scene: any, scriptVars: Map<string, Record<stri
 
 /**
  * Put a LEGACY template's id-keyed bodies and triggers back on its nodes, for the runtime to convert as
- * it parses them. The editor converts its library on load (physicsMigration.ts), so only a template
+ * it parses them. Studio converts its library on load (physicsMigration.ts), so only a template
  * that has not been through it yet still has any.
  */
 function inlineLegacyPhysics(root: any, bodies: Record<string, any> = {}, triggers: Record<string, any> = {}): void {

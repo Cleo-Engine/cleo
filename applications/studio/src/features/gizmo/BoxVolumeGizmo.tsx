@@ -5,7 +5,7 @@ import { usePlayback } from '../PlaybackContext';
 import { isWithinTemplateInstance } from '../../utils/templates';
 
 /**
- * The editor's face handles for box VOLUME nodes — light probes, exposure and occlusion volumes: app-kit's
+ * Studio's face handles for box VOLUME nodes — light probes, exposure and occlusion volumes: app-kit's
  * context-free box gizmo (see its header), on the selected node when it is one, outside Play and outside
  * a template instance. Every change announces SCENE_CHANGED and BOX_VOLUME_EDITED.
  */

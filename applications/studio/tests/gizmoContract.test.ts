@@ -77,7 +77,7 @@ describe('the controller', () => {
 
     it('ends the drag on every exit path, including unmount', () => {
         // GIZMO_DRAG_START disables the EditorCamera input map and takes the pointer lock; a missed END
-        // leaves the editor camera dead for the rest of the session. This used to happen on a tab switch.
+        // leaves the Studio camera dead for the rest of the session. This used to happen on a tab switch.
         for (const listener of ['mouseup', 'pointerlockchange', 'keydown', 'blur'])
             expect(CONTROLLER, listener).toContain(`'${listener}'`);
         // The effect cleanup calls it too, which is the unmount path.

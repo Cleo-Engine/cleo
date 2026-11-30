@@ -1,8 +1,8 @@
 import { DOC_FILES } from '../docs/docsSource'
 
-// The engine's declarations and docs as this editor carries them (the script workspace's .d.ts tree, the docs
+// The engine's declarations and docs as this Studio carries them (the script workspace's .d.ts tree, the docs
 // viewer's markdown), for an agent host with no engine checkout beside it: the Cleo Companion mirrors them for its
-// engine_api tool and docs resources (applications/mcp/src/engineFiles.mjs). They are exactly the engine this editor
+// engine_api tool and docs resources (applications/mcp/src/engineFiles.mjs). They are exactly the engine this Studio
 // runs, so an agent looks up the API it will really get.
 
 export interface EngineFile { rel: string; content: string }
@@ -41,7 +41,7 @@ export function stampOf(files: readonly EngineFile[]): string {
 
 const byRel = (a: EngineFile, b: EngineFile) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0)
 
-/** Gather the pack from what the editor carries; `types` is the script workspace's tree (cleoTypes.ts). */
+/** Gather the pack from what Studio carries; `types` is the script workspace's tree (cleoTypes.ts). */
 export function buildEnginePack(types: readonly EngineFile[], docFiles: Record<string, string>): EnginePack {
   const declarations = types
     .filter(f => f.rel.startsWith(ENGINE_PREFIX) && f.rel.endsWith('.d.ts'))
@@ -56,7 +56,7 @@ export function buildEnginePack(types: readonly EngineFile[], docFiles: Record<s
 
 let pack: Promise<EnginePack> | null = null
 
-/** This editor's pack, gathered once (the declarations load on first use: they are a few MB of text). */
+/** This Studio's pack, gathered once (the declarations load on first use: they are a few MB of text). */
 export function enginePack(): Promise<EnginePack> {
   pack ??= import('@cleo/app-kit/code/cleoTypes').then(({ workspaceTypeFiles }) => buildEnginePack(workspaceTypeFiles(), DOC_FILES))
   return pack

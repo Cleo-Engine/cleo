@@ -37,7 +37,7 @@ export function setModelFileImporter(importer: ModelFileImporter | null): void {
 
 function requireModelFileImporter(): ModelFileImporter {
     if (!modelFileImporter)
-        throw new Error('Model: this build reads no model files (import them in the editor; a published game loads its models packed)');
+        throw new Error('Model: this build reads no model files (import them in Studio; a published game loads its models packed)');
     return modelFileImporter;
 }
 
@@ -173,7 +173,7 @@ export class Model {
 
     /**
      * Replace this model's geometry. Three callers, all of which own their mesh outright and never
-     * serialize it: `Terrain._rebuildChunksIfDensityChanged`, the editor's transform gizmo, which
+     * serialize it: `Terrain._rebuildChunksIfDensityChanged`, Studio's transform gizmo, which
      * swaps a handle between a resting and a thicker hover shape (`gizmoHandles.thickenHandles`), and
      * `ClothNode`, whose panel is rebuilt when its size or resolution changes.
      *
@@ -195,7 +195,7 @@ export class Model {
      * Release this model's GPU buffers.
      *
      * Dropping the last JS reference to a `Model` frees NOTHING — the VBO, IBO and VAO are driver
-     * objects the GC cannot reach (see Mesh.dispose). Nothing called this until the editor was found
+     * objects the GC cannot reach (see Mesh.dispose). Nothing called this until Studio was found
      * orphaning a full mesh set on every model re-instantiation, LOD regenerate and scene resync.
      *
      * Call it ONLY where the caller provably owns the mesh and is discarding it for good. It is

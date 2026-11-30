@@ -5,7 +5,7 @@ import { ProjectRecord, loadProjects } from '../../utils/projects'
 import { activeProjectId } from '../../utils/projectScope'
 
 /**
- * The in-editor project browser, opened from the menu bar. A fresh mount each time, which satisfies SVAR's
+ * The in-Studio project browser, opened from the menu bar. A fresh mount each time, which satisfies SVAR's
  * "data is passed once" constraint. The explorer needs an explicit height: inside a modal it has no flex
  * parent to fill.
  */

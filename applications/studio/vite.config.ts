@@ -29,7 +29,7 @@ const CREATOR_NOT_RUNNING = `<!doctype html><meta charset="utf-8"><title>Cleo Cr
 /**
  * A build leaves out public/examples: the local gallery (tools/examples/gallery.mjs) is for the dev server, and a
  * built editor downloads its examples from the `examples` release (utils/examples.ts). Without this, a checkout
- * that ever ran editor:dev would copy several hundred MB of bundles into dist/, and so into a local desktop build.
+ * that ever ran studio:dev would copy several hundred MB of bundles into dist/, and so into a local desktop build.
  */
 function withoutLocalExamples(): Plugin {
   let outDir = ''
@@ -86,13 +86,13 @@ export default mergeConfig(engineConfig, defineConfig({
       allow: [ENGINE_ROOT],
     },
     // Cleo Creator lives at /creator/ on this origin (its own dev server, 8081, serves under that base),
-    // so the two apps share IndexedDB and the Creator library syncs into the editor. `ws` carries the
+    // so the two apps share IndexedDB and the Creator library syncs into Studio. `ws` carries the
     // Creator's HMR when its client connects through here.
     proxy: {
       // CLEO_CREATOR_PORT: a Creator dev server on another port (a second checkout, a test pair).
       '/creator': {
         target: `http://localhost:${CREATOR_PORT}`, ws: true, changeOrigin: true,
-        // `editor:dev` and `desktop:dev` start the editor alone, so the Creator is often not there: say how to
+        // `studio:dev` and `desktop:dev` start Studio alone, so the Creator is often not there: say how to
         // start it rather than answer with Vite's bare 500.
         configure: proxy => proxy.on('error', (_err, _req, res) => {
           if (!('writeHead' in res) || res.headersSent) return
@@ -110,9 +110,9 @@ export default mergeConfig(engineConfig, defineConfig({
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, 'index.html'),
-        // Play in window: the game page the editor opens in a window (and a process) of its own. Built with
-        // the editor, not with the published player (vite.player.config.ts), so it can never be a build
-        // behind the engine the editor runs, and it loads any physics backend as the editor does.
+        // Play in window: the game page Studio opens in a window (and a process) of its own. Built with
+        // Studio, not with the published player (vite.player.config.ts), so it can never be a build
+        // behind the engine Studio runs, and it loads any physics backend as Studio does.
         play: path.resolve(__dirname, 'play.html'),
         // The Creator library's storage frame: Cleo Creator on its own site (creator.cleoengine.com) embeds it to
         // reach this origin's library (app-kit creatorLibrary/frame.ts). Same site, so the frame shares storage.

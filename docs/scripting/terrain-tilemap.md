@@ -38,7 +38,7 @@ const w = terrain.layerWeightsAt(x, z)   // { base, slots: number[], paint: numb
 const onRoad = w.slots[roadSlotIndex] > 0.5
 ```
 
-`paint` is only filled for a landscape that still has legacy paint layers (the editor converts them
+`paint` is only filled for a landscape that still has legacy paint layers (Studio converts them
 to slots on open).
 
 `sampleSplat(x, z, out)` still works, filling the first four weights of the stack; it is the
@@ -63,7 +63,7 @@ interface PaintBrush { radius: number; strength: number; falloff: number; layer:
 terrain.sculpt(hit.point, { mode: 'lower', radius: 3, strength: 4, falloff: 0.5 }, delta)
 ```
 
-The editor's tools go through the fuller form, which takes a brush SHAPE and any of the eleven
+Studio's tools go through the fuller form, which takes a brush SHAPE and any of the eleven
 sculpt tools, and returns the grid rectangle it changed (or null):
 
 ```ts

@@ -6,8 +6,8 @@
 //                  installed here for THIS platform (node-pty is native: a Linux runner compiles it, Windows takes
 //                  its prebuild), pruned of what never runs (sources, other platforms' binaries, TypeScript's
 //                  compiler front ends: engine_api only uses its checker)
-//   config.json    {askableOrigins}: the web editors that may ask to connect (paths.js). CLEO_STUDIO_ORIGIN (the
-//                  repository variable release.yml passes) names the editor's site; CLEO_COMPANION_ORIGINS adds
+//   config.json    {askableOrigins}: web Studios that may ask to connect (paths.js). CLEO_STUDIO_ORIGIN (the
+//                  repository variable release.yml passes) names Studio's site; CLEO_COMPANION_ORIGINS adds
 //                  more, comma-separated (a staging site).
 //
 //   node tools/companion/stage.mjs            (npm run dist in applications/companion runs it first)
@@ -30,7 +30,7 @@ export function askableOriginsFrom(env) {
     const origin = o.trim().replace(/\/+$/, '')
     if (!origin) continue
     const url = new URL(origin)
-    if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error(`${origin}: a web editor that may ask must be https`)
+    if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error(`${origin}: a web Studio that may ask must be https`)
     out.add(url.origin)
   }
   return [...out]
@@ -103,7 +103,7 @@ function main() {
   if (!hasBinary) throw new Error(`node-pty has no binary for ${process.platform}-${process.arch}: the companion could not host Claude Code`)
   const askableOrigins = askableOriginsFrom(process.env)
   fs.writeFileSync(path.join(STAGE, 'config.json'), JSON.stringify({ askableOrigins }, null, 2))
-  console.log(`Staged the agent host (${(size(mcp) / 1048576).toFixed(1)} MB, ${removed} entries pruned); web editors that may ask: ${askableOrigins.join(', ')}`)
+  console.log(`Staged the agent host (${(size(mcp) / 1048576).toFixed(1)} MB, ${removed} entries pruned); web Studios that may ask: ${askableOrigins.join(', ')}`)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

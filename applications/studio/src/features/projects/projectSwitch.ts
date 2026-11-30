@@ -15,8 +15,8 @@ import { resetEngineProjectState } from '../editorEngine'
 import { stopWindowPlay } from '../playWindow/windowPlay'
 
 // Opening another project in the running editor. The window, the engine, its graphics device and its compiled
-// shaders stay; the project's providers unmount, what the closed project left in the engine and in the
-// editor's modules is dropped, and the next project mounts and loads as a startup does, minus the device and
+// shaders stay; the project's providers unmount, what the closed project left in the engine and in
+// Studio's modules is dropped, and the next project mounts and loads as a startup does, minus the device and
 // the shaders. Every route that opens a project comes here: the browser's Open, a new project, installing an
 // example, importing a bundle (as a new project, over the open one, merged into it), deleting the open one.
 //
@@ -24,7 +24,7 @@ import { stopWindowPlay } from '../playWindow/windowPlay'
 //   confirm → the loading screen → stop Play → flush (or, deleting, drop) the waiting writes → unmount →
 //   drain the writes under way → reset the engine and the modules → [create the next project] →
 //   [wipe the deleted one] → [prepare: an import's writes] → activate the next → mount it.
-// Nothing changes before the unmount, so a switch that fails before it leaves the editor as it was.
+// Nothing changes before the unmount, so a switch that fails before it leaves Studio as it was.
 
 /** What app.tsx does for a switch: the providers in and out of the page, and the screens it falls back to. */
 export interface ProjectHost {
@@ -84,7 +84,7 @@ export function isSwitchingProject(): boolean {
  * another switch was already under way.
  */
 export async function switchProject(req: SwitchRequest): Promise<boolean> {
-  if (inFlight) { Logger.warn('A project is already opening', 'Editor'); return false }
+  if (inFlight) { Logger.warn('A project is already opening', 'Studio'); return false }
   if (req.confirm && !(await confirmDiscard(req.confirm))) return false
   inFlight = true
   const from = activeProjectId()
@@ -95,7 +95,7 @@ export async function switchProject(req: SwitchRequest): Promise<boolean> {
   const title = req.title ?? `Opening ${targetName}`
 
   try {
-    // No host (a test, or a page that is not the editor): the old way, a reload into the project.
+    // No host (a test, or a page that is not Studio): the old way, a reload into the project.
     if (!host) {
       if (req.to === null) { if (req.deleting) parkPendingDelete(req.deleting); reloadDiscarding(); return true }
       const target = typeof req.to === 'string' ? req.to : (await createProject(req.to.create.name, req.to.create.options)).id
@@ -105,7 +105,7 @@ export async function switchProject(req: SwitchRequest): Promise<boolean> {
       return true
     }
 
-    // The screen goes up first and stays up: what follows takes the editor out of the page. A load already
+    // The screen goes up first and stays up: what follows takes Studio out of the page. A load already
     // on screen (an example's download, an import's writes) carries on.
     const load = onScreen ?? beginLoad(title, [])
     load.addSteps([{ id: 'unload', label: from ? `Closing ${nameOf(from)}` : 'Closing', weight: 1 }])
@@ -125,7 +125,7 @@ export async function switchProject(req: SwitchRequest): Promise<boolean> {
     lap('unmount')
     const drained = await drainProjectWrites()
     lap('drain')
-    if (drained.timedOut) Logger.warn('Some of the closed project\'s writes were still running after 15 s', 'Editor')
+    if (drained.timedOut) Logger.warn('Some of the closed project\'s writes were still running after 15 s', 'Studio')
     await resetEngineProjectState()
     await resetProjectState()
     setProjectTypes('')
@@ -140,7 +140,7 @@ export async function switchProject(req: SwitchRequest): Promise<boolean> {
         await wipeProject(req.deleting)
         // A write still running could put a key back: then the next boot sweeps it again.
         if (!drained.timedOut) clearPendingDelete(req.deleting)
-        Logger.info(`Deleted "${nameOf(req.deleting)}"`, 'Editor')
+        Logger.info(`Deleted "${nameOf(req.deleting)}"`, 'Studio')
       }
       await req.prepare?.()
       if (target === null) { await host.showLauncher(); return true }
@@ -159,11 +159,11 @@ export async function switchProject(req: SwitchRequest): Promise<boolean> {
     await activateProject(target)
     beginSwitchLoad(title, !!onScreen && !req.title)
     host.mount()
-    Logger.info(`Opened "${typeof req.to === 'string' ? nameOf(target) : targetName}" (closing the last one: ${timing.map(([w, ms]) => `${w} ${ms} ms`).join(', ')})`, 'Editor')
+    Logger.info(`Opened "${typeof req.to === 'string' ? nameOf(target) : targetName}" (closing the last one: ${timing.map(([w, ms]) => `${w} ${ms} ms`).join(', ')})`, 'Studio')
     return true
   } catch (e) {
     const message = `Opening ${targetName} failed: ${(e as Error)?.message ?? e}`
-    Logger.error(message, 'Editor')
+    Logger.error(message, 'Studio')
     host?.showFailure(message)
     return true
   } finally {
@@ -173,7 +173,7 @@ export async function switchProject(req: SwitchRequest): Promise<boolean> {
 
 /** A switch that failed after the old project closed: open it again if it is still there, else the newest, else the launcher. */
 async function recover(from: string, deleted: string | undefined, message: string): Promise<void> {
-  Logger.error(message, 'Editor')
+  Logger.error(message, 'Studio')
   const projects = await loadProjects()
   // A folder project cannot be put back by remounting: its folder was closed. The launcher says why.
   const back = foldersOnly() ? undefined : from && from !== deleted && projects.some(p => p.id === from)

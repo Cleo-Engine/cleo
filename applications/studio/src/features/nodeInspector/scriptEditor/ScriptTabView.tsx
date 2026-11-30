@@ -16,7 +16,7 @@ const MonacoScriptEditor = React.lazy(() => import('./MonacoScriptEditor'))
 
 /**
  * What the script debugger has to say about this script, in the tab's header: that its breakpoints will
- * not stop a game playing in the editor (with the switch to Play in window), or that the game running now
+ * not stop a game playing in Studio (with the switch to Play in window), or that the game running now
  * was built before this script's latest edits.
  */
 function DebugHint({ moduleId }: { moduleId: string }) {
@@ -37,7 +37,7 @@ function DebugHint({ moduleId }: { moduleId: string }) {
   if (prefs.scriptDebugWith === 'vscode' && desktopDebugPort() && hasBreakpoints) {
     return (
       <span className='shrink-0 rounded px-1.5 text-ui-sm text-highlight bg-highlight/10'
-        title="Debug scripts with is set to VS Code (Options ▸ Editor ▸ Scripts), so Cleo's own debugger is off and these breakpoints wait for it.">
+        title="Debug scripts with is set to VS Code (Options ▸ Studio ▸ Scripts), so Cleo's own debugger is off and these breakpoints wait for it.">
         Debugging with VS Code: set breakpoints there
       </span>
     )

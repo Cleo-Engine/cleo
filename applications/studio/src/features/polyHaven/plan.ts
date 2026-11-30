@@ -16,7 +16,7 @@ import type { PhFile, PhFiles } from './api'
 /** Resolutions in increasing size, as Poly Haven names them. */
 export const RESOLUTIONS = ['1k', '2k', '4k', '8k', '16k'] as const
 
-/** The largest HDRI the editor converts: a 16k panorama is half a gigabyte of pixels. */
+/** The largest HDRI Studio converts: a 16k panorama is half a gigabyte of pixels. */
 const HDRI_MAX = '8k'
 
 export interface PlannedFile {

@@ -5,7 +5,7 @@ import { useHistory } from '../HistoryContext'
 import { sortEvents, type ClipEvent } from '../../utils/clipEvents'
 import type { StoredClip } from '../../utils/animationAssets'
 
-// The editor's only writes to a clip: its events, its foot-lock windows, its root-motion flag, and dropping a
+// Studio's only writes to a clip: its events, its foot-lock windows, its root-motion flag, and dropping a
 // legacy edit stack.
 // Motion itself is authored in Cleo Creator.
 //

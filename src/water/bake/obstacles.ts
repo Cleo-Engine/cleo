@@ -2,7 +2,7 @@ import { mat4, quat, vec3 } from 'gl-matrix';
 import { ALL_LAYERS, LAYER, isAllLayers } from '../../physics/collisionLayers';
 
 // What stands in the water when it is baked: every STATIC collider (a Collider with no mass, solid to the
-// solver) as authored — a rock, a pier, a weir, a wall. Read from the authored shapes, because the editor's
+// solver) as authored — a rock, a pier, a weir, a wall. Read from the authored shapes, because Studio's
 // scene has no physics bodies (a Collider builds its body only in a running scene), and the same rule the GI
 // bake uses (render/gi/giMotion.ts): what is authored to move is not an obstacle, so a bake made in Edit
 // matches the scene in Play.
@@ -44,7 +44,7 @@ interface ColliderLike {
  */
 export const OBSTACLE_DRAG = 1.2;
 
-/** Centimetres: what an obstacle's key is rounded to (a tool composing the same transform agrees with the editor). */
+/** Centimetres: what an obstacle's key is rounded to (a tool composing the same transform agrees with Studio). */
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Inside the shape, in its own space. */

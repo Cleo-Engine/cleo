@@ -40,7 +40,7 @@ export interface WorldImportRequest {
   resetRules: boolean
 }
 
-/** A landscape material's slots as the planner reads them, named as the editor shows them. */
+/** A landscape material's slots as the planner reads them, named as Studio shows them. */
 export function importSlotsOf(tm: TerrainMaterial | null | undefined, materials: readonly { id: string; name: string }[]): ImportSlot[] {
   return (tm?.slots ?? []).map(s => ({ id: s.id, name: slotDisplayName(s, materials), manual: s.manual, rule: s.rule }))
 }
@@ -170,7 +170,7 @@ export function useWorldImport(node: LandscapeNode) {
         return true
       })
       if (unpainted.length)
-        Logger.warn(`Import world: ${unpainted.length} slot(s) have no paint channel (all ${MAX_PAINT_LAYERS} are in use) and were not painted.`, 'Editor')
+        Logger.warn(`Import world: ${unpainted.length} slot(s) have no paint channel (all ${MAX_PAINT_LAYERS} are in use) and were not painted.`, 'Studio')
 
       // What a later change to the world re-applies with. Outside history, as the heightmap import's is.
       if (world.creator) {

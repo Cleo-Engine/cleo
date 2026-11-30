@@ -7,10 +7,10 @@
 //   script       the source text; the record (minus the source) in the meta
 //   image/audio  the bytes as they arrived; the record and the store's mime/config in the meta
 //
-// Thumbnails are not committed: the editor re-renders them after every save and GPU output is not
+// Thumbnails are not committed: Studio re-renders them after every save and GPU output is not
 // deterministic, so a committed thumbnail would churn git on every machine. The key is kept with an empty
-// value (`thumbnail` is a NON_STRUCTURAL key of hashAsset, and keeping the key keeps the order), and the
-// editor's cache puts the rendered one back.
+// value (`thumbnail` is a NON_STRUCTURAL key of hashAsset, and keeping the key keeps the order), and
+// Studio's cache puts the rendered one back.
 //
 // Pure, async only for hashing (crypto.subtle). Runs in the project worker and in Node tests.
 
@@ -118,8 +118,8 @@ export interface AssetInput {
 const FILE_SLOTS: Partial<Record<AssetKind, string>> = { script: 'source' }
 
 /**
- * Fields of a byte asset's record that its FILE determines (the decoder fills `byteSize` from it) or that the
- * editor measures lazily the first time it decodes the bytes (the record documents 0 as "not known yet").
+ * Fields of a byte asset's record that its FILE determines (the decoder fills `byteSize` from it) or that
+ * Studio measures lazily the first time it decodes the bytes (the record documents 0 as "not known yet").
  * A meta stores them as 0: otherwise every machine that opened a project would rewrite every image's meta
  * the moment it learned its size.
  */

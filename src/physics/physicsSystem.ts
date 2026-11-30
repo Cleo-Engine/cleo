@@ -260,7 +260,7 @@ export class PhysicsSystem {
    * and back on inside one frame still overlaps, but its new enter must be reported (see Trigger.rearmEpoch).
    */
   private _reportedPairs = new Map<number, { a: PhysicsBody; b: PhysicsBody; ea: number; eb: number }>();
-  /** Every trigger in the world, for the trigger↔trigger pass and the editor's overlay. */
+  /** Every trigger in the world, for the trigger↔trigger pass and Studio's overlay. */
   private _triggers = new Set<Trigger>();
   /** Bumped when a trigger enters or leaves the world; see {@link triggerVersion}. */
   private _localVersion = 0;
@@ -557,7 +557,7 @@ export class PhysicsSystem {
       for (const node of nodes) {
         // A node's OWN body: a Character's `body` is its Collider's, which that collider syncs itself.
         // A Collider or Trigger node built in code (never parsed into a running scene) builds it now -- in a
-        // scene that runs. One that authors (spawn rules off: the editor's) steps physics for its previews,
+        // scene that runs. One that authors (spawn rules off: Studio's) steps physics for its previews,
         // and must never give a Collider it is editing a body.
         if (node.wantsPhysicsBuild && spawnRules) node.buildPhysics();
         const ownBody = node.ownBody;
@@ -658,7 +658,7 @@ export class PhysicsSystem {
         landscape.terrain.setOrigin(landscape.worldPosition);
         landscape.terrain.ensureRegistered(this);
         // Pooled static colliders for collidable foliage near the camera. Driven from here rather than
-        // Scene.update: this is where the world reference is, and the editor never steps physics, which
+        // Scene.update: this is where the world reference is, and Studio never steps physics, which
         // keeps foliage bodies out of authoring mode.
         const cam = this._scene.activeCamera;
         landscape.terrain.updateFoliageColliders(this, cam ? (cam.worldPosition as vec3) : null);
@@ -879,7 +879,7 @@ export class PhysicsSystem {
   public isFrozen(body: PhysicsBody): boolean { return this._frozen.has(body); }
 
   /**
-   * Per-frame timings and counts for the last completed step. Read by the editor's performance HUD.
+   * Per-frame timings and counts for the last completed step. Read by Studio's performance HUD.
    * `rayMs`/`rayCount` cover queries made anywhere in the frame, so the parts do not sum to `frameMs`.
    */
   public get stats(): PhysicsStats { return physicsStats; }
@@ -1049,7 +1049,7 @@ export class PhysicsSystem {
 
   /**
    * Changes whenever a trigger enters or leaves the world, is enabled or disabled, starts or stops
-   * detecting triggers, or is reshaped. What caches trigger state (the editor's overlay) rebuilds on it.
+   * detecting triggers, or is reshaped. What caches trigger state (Studio's overlay) rebuilds on it.
    */
   public get triggerVersion(): number { return triggerState.version + this._localVersion; }
 
@@ -1975,7 +1975,7 @@ export class PhysicsSystem {
   }
 
   /**
-   * How this host makes a physics worker, set once at startup by an app that can (the editor, the
+   * How this host makes a physics worker, set once at startup by an app that can (Studio, the
    * published player): typically `() => new Worker(new URL(...), { type: 'module' })` with the bundler's
    * syntax for physics/worker/physicsWorker.ts. Left null, every world steps on the main thread.
    */

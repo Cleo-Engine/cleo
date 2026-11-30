@@ -40,7 +40,7 @@ export interface TextureConfig {
      * It cannot be corrected in place. The value is baked into every material, scene, bundle and
      * published pack written to date, and nothing in an old record distinguishes "written before the
      * fix" from "written after", so flipping the meaning would silently invert every existing texture.
-     * The editor's `TextureSettings.flipY` is positive and inverts here, at the one boundary; the RHI's
+     * Studio's `TextureSettings.flipY` is positive and inverts here, at the one boundary; the RHI's
      * `TextureConfigureDescriptor.flipY` below is truthful.
      */
     flipY?: boolean;
@@ -503,7 +503,7 @@ export class Texture {
 
     /**
      * Hold the blob: URL the image was decoded from, revoked on delete(). It must NOT be revoked on
-     * load — the editor previews texture cards straight off `texture.data.src`.
+     * load — Studio previews texture cards straight off `texture.data.src`.
      */
     public setObjectUrl(url: string): void {
         if (this._objectUrl && this._objectUrl !== url) URL.revokeObjectURL(this._objectUrl);

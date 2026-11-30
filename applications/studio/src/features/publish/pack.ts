@@ -106,7 +106,7 @@ export interface PackManifest {
   /**
    * Script module SOURCES by module id, only in a pack whose scripts were NOT extracted (Play in window: the
    * scene JSON keeps each node's `script` source and the engine compiles it). A published game moves them
-   * into game.scripts.js (extractScripts), so it never carries this; the only reader is the editor's own
+   * into game.scripts.js (extractScripts), so it never carries this; the only reader is Studio's own
    * play window, built with this packer, so no contract bump either.
    */
   modules?: Record<string, string>;
@@ -119,7 +119,7 @@ export interface PackManifest {
    * The game's shader library: each shipped shader module's text and reflection, by module id, as the
    * published player's own shaders.json has them (publish/shaderSelection.ts picks the part this game uses).
    * The player's shader imports are handles onto it (src/graphics/shaderLibrary.ts). Absent from a Play in
-   * window pack: that page is built by the editor, its shaders inline.
+   * window pack: that page is built by Studio, its shaders inline.
    */
   shaders?: Record<string, { base: any; variants?: Record<string, any> }>;
   config?: any;

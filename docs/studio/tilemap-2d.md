@@ -54,7 +54,7 @@ tiles (not its animation or auto-tile membership); **Clear** removes everything 
 | **Animated** | The tile plays an animation. Turning it on narrows the selection to one tile and goes straight into frame picking (below). |
 | **FPS** | How fast the animation plays, in frames per second. The slider runs to 30; a typed value can go to 120. |
 
-**Animated tiles** — select a tile, turn on **Animated** and the editor goes straight into frame
+**Animated tiles** — select a tile, turn on **Animated** and Studio goes straight into frame
 picking: click tiles on the atlas in the order they play (drag a rectangle to add a row at once),
 right-click a tile to remove its last use, **Done** to keep the frames, or **Cancel** (or Esc) to put the
 tile back exactly as it was before picking — including turning Animated off again if picking started from
@@ -431,7 +431,7 @@ Sprites draw in the order above: by sorting order, then by depth — back to fro
 entity layer, by the base's Y or in scene order, as its [sprite order](#tilemaps) says; in a 2D scene
 without a tilemap, by Z and then scene order. They do not cost a draw call each: sprites that share a **tileset**, a **blending**, the same
 **sides** and **wireframe** setting, and whether they are **Lit**, go out together as one draw, and so do
-the editor's icons. Everything else (tint, opacity, the tile or animation frame, exposure weight, follow
+Studio's icons. Everything else (tint, opacity, the tile or animation frame, exposure weight, follow
 light, soft fade, a lit sprite's light) is the sprite's own and never splits a draw.
 
 The order is kept exactly. A sprite joins an earlier draw only where that cannot change a pixel: two
@@ -447,7 +447,7 @@ clicking a gap selects what is behind it rather than the map.
 
 ## 2D cameras and rooms
 
-In the editor a 2D scene is viewed through an orthographic camera of the editor's own. The wheel zooms,
+In Studio a 2D scene is viewed through an orthographic camera of Studio's own. The wheel zooms,
 and the viewport's 2D/3D switch changes the view without changing the scene's authored dimension.
 
 ### Camera 2D
@@ -469,7 +469,7 @@ orthographic and sized in art pixels:
 - **Confine to rooms** — keep the view inside the room the target stands in, and slide into the next one
   over **room transition** seconds when it crosses over.
 
-Its frame (the reference resolution at its zoom) is drawn in the editor where it stands.
+Its frame (the reference resolution at its zoom) is drawn in the Studio where it stands.
 
 | Field | Meaning |
 |---|---|
@@ -484,7 +484,7 @@ Its frame (the reference resolution at its zoom) is drawn in the editor where it
 ### Room
 
 A **Room** (**Sprites ▸ Room**) is one screen of a 2D world: a rectangle, **size** wide and high, centred
-on the node, outlined in the editor. While the followed node stands in a room, the camera keeps its view
+on the node, outlined in Studio. While the followed node stands in a room, the camera keeps its view
 inside it, centring the view on a room smaller than the screen. Rooms may touch: walking out of one
 slides the camera into the next, and scripts on the followed node and on the room hear `onRoomEnter` and
 `onRoomExit`. Out of every room — falling down a pit, jumping past a room's top — the view stays in the

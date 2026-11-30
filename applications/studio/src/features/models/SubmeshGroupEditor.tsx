@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { TextInput, Select, Button, SectionTitle, cn } from '@cleo/app-kit/ui'
 import { addGroup, movePart, removeGroup, renameGroup, groupOfPart, type PartGroup, type PartInfo } from '../../utils/submeshGroups'
 
-/** MIME for a sub-mesh chip dragged between group columns. Scoped to this editor — nothing else reads it. */
+/** MIME for a sub-mesh chip dragged between group columns. Scoped to this Studio — nothing else reads it. */
 const PART_MIME = 'text/cleo-import-part'
 
 export interface SubmeshGroupEditorProps {
@@ -16,7 +16,7 @@ export interface SubmeshGroupEditorProps {
  * Partition an imported file's sub-meshes into the model assets they will become — one column per asset,
  * chips dragged between them. Shown in ModelImportModal when "separate" and "merge" are both on.
  *
- * Drag is plain HTML5 DnD, deliberately: react-dnd in this editor is confined to the arborist trees
+ * Drag is plain HTML5 DnD, deliberately: react-dnd in this Studio is confined to the arborist trees
  * behind the per-tree scoped manager in utils/treeDnd, and mounting a second backend from a globally
  * mounted modal is what breaks native drops editor-wide. A per-chip <select> mirrors the drag so the
  * choice is reachable without a mouse.

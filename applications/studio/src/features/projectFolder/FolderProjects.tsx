@@ -61,7 +61,7 @@ export default function FolderProjects({ projects, onChanged }: { projects: Proj
     const picked = await requireProjectBridge().pickProject({ title: `Where is "${row.record.name}" now?` })
     if (!picked.ok) return
     const file = await readProjectFile(picked.root)
-    if (!file.ok) { Logger.error(file.error, 'Editor'); return }
+    if (!file.ok) { Logger.error(file.error, 'Studio'); return }
     if (row.record.folder?.uid && file.uid !== row.record.folder.uid) {
       const ok = await confirmDialog({
         title: 'A different project',
@@ -104,7 +104,7 @@ export default function FolderProjects({ projects, onChanged }: { projects: Proj
       if (bundle.manifest.kind !== 'project') throw new Error('That archive is an asset pack, not a project')
       leaving = await installBundleToFolder(bundle, target.root, target.name, { gitInit: target.gitInit, npmInstall: target.npmInstall, load })
     } catch (e) {
-      Logger.error(`Could not import ${file.name}: ${(e as Error)?.message ?? e}`, 'Editor')
+      Logger.error(`Could not import ${file.name}: ${(e as Error)?.message ?? e}`, 'Studio')
     } finally {
       if (!leaving) load.finish()
       setBusy(false)
@@ -140,7 +140,7 @@ export default function FolderProjects({ projects, onChanged }: { projects: Proj
           {legacy.map(p => (
             <div key={p.id} className='flex items-center gap-2'>
               <span className='flex-1 truncate text-ui-sm text-fg'>{p.name}</span>
-              <Button size='sm' onClick={() => void exportStoredProject(p).catch(e => Logger.error(`Could not export ${p.name}: ${e}`, 'Editor'))}>Export .zip…</Button>
+              <Button size='sm' onClick={() => void exportStoredProject(p).catch(e => Logger.error(`Could not export ${p.name}: ${e}`, 'Studio'))}>Export .zip…</Button>
             </div>
           ))}
         </div>

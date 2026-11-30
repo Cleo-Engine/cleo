@@ -91,7 +91,7 @@ describe('a Cel material survives serialize -> parse', () => {
         // The authoring spellings differ from the runtime keys (`base`/`baseTexture`, `ramp`/`rampMap`,
         // `mask`/`maskMap`), exactly as they do for Basic and Blinn-Phong. Anything that walks the
         // serialized `textures` object generically stays correct across that split; a hand-written list
-        // of slot names would not, which is why the editor's reference walks are generic.
+        // of slot names would not, which is why Studio's reference walks are generic.
         const back = Material.parse(Material.Cel(FULL as any).serialize());
         expect(back.textures.get('baseTexture')).toBe('base-id');
         expect(back.textures.get('rampMap')).toBe('ramp-id');

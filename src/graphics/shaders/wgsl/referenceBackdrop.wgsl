@@ -1,4 +1,4 @@
-// Reference backdrop: a picture (an animator's reference video frame) behind the scene, in the editor's
+// Reference backdrop: a picture (an animator's reference video frame) behind the scene, in Studio's
 // overlay layer.
 //
 // Drawn FIRST into the overlay buffer, at depth 1.0 (the far plane) under a LEQUAL test against the scene's

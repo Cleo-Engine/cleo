@@ -60,13 +60,13 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
     return { text: `Capture of ${what(getHost)}, ${shot.width}x${shot.height}${panes.split ? ` (${panes.text}${crop ? '' : ', every pane'})` : ''}.`, image: shot }
   }
 
-  // The editor camera is in use while editing and in Simulate; Play looks through the game's camera.
+  // The Studio camera is in use while editing and in Simulate; Play looks through the game's camera.
   if (h.engine.isPlayMode && !h.engine.isSimulating)
-    throw new Error('focus moves the editor camera, which Play does not look through. Capture without focus, or use simulate.')
+    throw new Error('focus moves the Studio camera, which Play does not look through. Capture without focus, or use simulate.')
   const scene = h.engine.isPlayMode ? engine.scene : h.engine.editorScene
   const node = refIn(h, scene, spec.focus, opts.aliases)
   const camera = engine.scene.activeCamera
-  if (!camera || !camera.isEditorOwned) throw new Error('The editor camera is not available in this tab.')
+  if (!camera || !camera.isEditorOwned) throw new Error('The Studio camera is not available in this tab.')
   const ortho = camera.camera.type === 'orthographic'
   const list = angles(spec)
   if (ortho && list.length > 1)
@@ -92,9 +92,9 @@ export async function takeCapture(getHost: GetHost, spec: CaptureSpec, opts: { a
   const shot = encode(frames.length > 1 ? composite(frames) : frames[0], format)
   const path = nodePath(node, scene.root)
   const angle = (x: { yaw: number; pitch: number }) => `yaw ${Math.round(x.yaw)} pitch ${Math.round(x.pitch)}`
-  if (list.length > 1) note = ` ${list.length} views of ${path}, left to right, top to bottom: ${list.map(angle).join('; ')} (the editor camera was put back).`
+  if (list.length > 1) note = ` ${list.length} views of ${path}, left to right, top to bottom: ${list.map(angle).join('; ')} (the Studio camera was put back).`
   else if (ortho) note = ` Framed ${path} (the orthographic ${panes.preset} view kept its direction and zoomed to fit${spec.yaw !== undefined || spec.pitch !== undefined ? '; yaw and pitch apply only to a perspective view' : ''}).`
-  else note = ` Framed ${path} (the editor camera moved).`
+  else note = ` Framed ${path} (the Studio camera moved).`
   return { text: `Capture of ${what(getHost)}, ${shot.width}x${shot.height}${panes.split ? ` (${panes.text})` : ''}.${note}`, image: shot }
 }
 

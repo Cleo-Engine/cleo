@@ -46,7 +46,7 @@ export type PhysicsBackendSetting = 'cannon' | 'rapier' | 'jolt';
 const PHYSICS_BACKEND_SETTINGS: PhysicsBackendSetting[] = ['cannon', 'rapier', 'jolt'];
 
 /**
- * The graphics API a published game runs on. `editor`: the one this editor runs on (Options > Engine > Renderer, a
+ * The graphics API a published game runs on. `editor`: the one this Studio runs on (Options > Engine > Renderer, a
  * choice of this machine's), read when the game is published.
  */
 export type PublishGraphicsSetting = 'editor' | 'webgpu' | 'webgl2';
@@ -126,7 +126,7 @@ export interface ProjectFeatureSettings {
 }
 
 /**
- * The editor addons this project turns on (Project ▸ Addons; the built-in ones are in features/addons). Per
+ * Studio addons this project turns on (Project ▸ Addons; the built-in ones are in features/addons). Per
  * project, like Godot's editor plugins: they travel with the project's bundle.
  */
 export interface ProjectAddonSettings {
@@ -486,7 +486,7 @@ export function physicsBackendOverride(): PhysicsBackendSetting | null {
 }
 
 /**
- * Push the runtime settings into a live engine (the editor does it on every change and at Play). Not the
+ * Push the runtime settings into a live engine (Studio does it on every change and at Play). Not the
  * physics backend: a world cannot change engines, so that one is read when an engine is constructed.
  */
 export function applyEngineRuntime(

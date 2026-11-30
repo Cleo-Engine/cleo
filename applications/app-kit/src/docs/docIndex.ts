@@ -4,7 +4,7 @@ import { parseDocs, pageIdFromPath, resolveDocLink, type DocIndex } from './pars
 // the dev server, and versioned so useSyncExternalStore re-renders every open tooltip after an edit.
 //
 // The markdown itself comes from the application: `import.meta.glob` takes only a literal pattern, so
-// each app globs its own docs (the editor all of docs/, Cleo Creator docs/creator/) in a module of its
+// each app globs its own docs (Studio all of docs/, Cleo Creator docs/creator/) in a module of its
 // own and hands the result to registerDocSources. That module re-registers on HMR, which is what makes
 // an edited page show up in the open tooltips without a reload.
 

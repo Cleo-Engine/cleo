@@ -176,7 +176,7 @@ describe('breakpoints in the game', () => {
 });
 
 describe('a stop', () => {
-  it('maps the stop to the script and line, raises the editor and shows the line', async () => {
+  it('maps the stop to the script and line, raises Studio and shows the line', async () => {
     const f = fake();
     f.breakpoints = [bp('/Player/Hero', 12)];
     const c = await attached(f);
@@ -245,7 +245,7 @@ describe('a stop', () => {
     c.onProtocolEvent(SESSION, 'Debugger.resumed', {});
     c.onProtocolEvent(SESSION, 'Debugger.paused', { reason: 'other', callFrames: [frame('7', 4)] });
     expect(c.getSnapshot().paused!.reason).toBe('step');
-    // A step is not a new stop: the editor is not raised again, the game not asked.
+    // A step is not a new stop: Studio is not raised again, the game not asked.
     expect(f.log).not.toContain('raise');
     expect(f.log).not.toContain('ping');
     c.stepOut();

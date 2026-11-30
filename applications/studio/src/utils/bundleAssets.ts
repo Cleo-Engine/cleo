@@ -27,7 +27,7 @@ export interface PackBundleResult {
 
 /**
  * Move every payload in `bundle` into a blob, replacing each with a marker.
- * MUTATES `bundle`; the caller sent it in by structured clone, so the editor's own copy is untouched.
+ * MUTATES `bundle`; the caller sent it in by structured clone, so Studio's own copy is untouched.
  */
 export async function packBundleAssets(bundle: BundleData): Promise<PackBundleResult> {
   const writer = new ChunkWriter()

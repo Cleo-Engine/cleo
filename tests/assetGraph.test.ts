@@ -104,7 +104,7 @@ describe('AssetGraph', () => {
             expect(g.dependents(K('texture', 'rock'))).not.toContain(K('texture', 'rock'));
         });
 
-        // Without the visited set this hangs the editor rather than misreporting.
+        // Without the visited set this hangs Studio rather than misreporting.
         it('terminates on a cycle', () => {
             g.setEdges(ref('a', '1'), [{ to: ref('b', '1'), field: 'f' }]);
             g.setEdges(ref('b', '1'), [{ to: ref('c', '1'), field: 'f' }]);

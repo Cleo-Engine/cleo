@@ -85,7 +85,7 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             // box compares against to stop at them: jittered like the scene depth it is read beside.
             '_decalExclusionPass',
             // Every decal box: the DBuffer and emissive passes (before the resolve, jittered) AND the
-            // editor overlay (after it, not) — the `beginModel` situation, decided by the flag.
+            // Studio overlay (after it, not) — the `beginModel` situation, decided by the flag.
             '_setDecalUniforms',
             // Water surfaces (WaterPasses.renderWater): drawn into the scene before the fog and the
             // resolve, so the glints and shorelines are TAA input like the ground they meet.
@@ -93,7 +93,7 @@ describe('the camera projection reaches every pass through one wrapper', () => {
 
             // --- After the resolve: the flag is already false, and these must stay put. ---
             '_drawSkeletonOverlay',
-            // The editor's GI probe spheres, in the overlay layer like the skeleton.
+            // Studio's GI probe spheres, in the overlay layer like the skeleton.
             'drawProbeOverlay',
             // The split viewport's culling ghosts, in a preview pane's overlay layer: a preview never
             // jitters (no TAA phase), and the overlay is after the resolve anyway.
@@ -115,8 +115,8 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             // Smoke-and-fire volumes, ray-marched over the resolved image (`FluidVolumePasses.renderFluidVolumes`).
             'renderFluidVolumes',
             'renderSelectionMask',
-            // The batched sprite pass's raster projection, taken once per draw list (scene sprites and the
-            // editor's icons, both after the resolve): every batch draws through it, and the batch planner
+            // The batched sprite pass's raster projection, taken once per draw list (scene sprites and
+            // Studio's icons, both after the resolve): every batch draws through it, and the batch planner
             // compares screen rectangles projected through it, so they match what the GPU rasterizes.
             '_beginList',
         ].sort());

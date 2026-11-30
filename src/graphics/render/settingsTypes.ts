@@ -409,7 +409,7 @@ export interface RenderSettings {
     ssaoResolutionScale: number;
     shadowMapResolution: number;
     bloomEnabled: boolean;
-    // Shadows. Everything here is authored in the editor's Renderer mode and rides the same blob
+    // Shadows. Everything here is authored in Studio's Renderer mode and rides the same blob
     // through save / publish / the standalone player.
     shadowsEnabled: boolean;
     shadowCascades: number;
@@ -454,7 +454,7 @@ export interface RenderSettings {
 export type Pipeline2D = 'flat' | 'full';
 
 /**
- * The look a scene takes when it is switched to 2D (the editor applies it once, on the switch): authored
+ * The look a scene takes when it is switched to 2D (Studio applies it once, on the switch): authored
  * pixels shown as authored -- no tone curve over the flat frame's exposure of 1 -- and bloom only from what
  * is driven past white (a tileset's or sprite's overdrive), not the soft share of everything physical
  * bloom lends a 3D image, which would haze every pixel edge.

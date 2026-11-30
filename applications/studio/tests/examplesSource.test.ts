@@ -4,7 +4,7 @@ import { resolveExamplesBase, downloadExampleZip, type ExampleEntry } from '../s
 
 /**
  * Where the gallery reads its examples from (utils/examples.ts), and how a release entry's zip is taken in. The
- * web editor cannot read GitHub's release downloads itself (no CORS headers), so it goes through the examples
+ * web Studio cannot read GitHub's release downloads itself (no CORS headers), so it goes through the examples
  * Worker; the desktop shell proxies `examples/` to the release; dev reads the local gallery folders. A zip that does
  * not match the index's sha256 must be refused before anything is unpacked.
  */

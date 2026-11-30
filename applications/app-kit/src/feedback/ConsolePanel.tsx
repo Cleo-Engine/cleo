@@ -42,7 +42,7 @@ function scopeHue(scope: string) {
 
 /**
  * How a row with a script location (a script error, a logpoint) links to it. The app that hosts the panel
- * provides it — the editor opens the script at the line; without a provider rows show no link.
+ * provides it — Studio opens the script at the line; without a provider rows show no link.
  */
 export interface ConsoleSourceLinks {
   /** What the link says (`Hero.ts:42`), or null when the location is not one this app can open. */
@@ -54,7 +54,7 @@ export interface ConsoleSourceLinks {
 export const ConsoleSourceContext = createContext<ConsoleSourceLinks | null>(null);
 
 // Replaces console-feed's <Message> wrapper: the parsed content (`node`) is rendered inside our own row
-// so the timestamp and scope chip get a gutter and colours come from the editor's tokens.
+// so the timestamp and scope chip get a gutter and colours come from Studio's tokens.
 // `content-visibility` lets the browser skip offscreen rows entirely.
 const Row: NonNullable<ComponentOverrides['Message']> = ({ log, node, children: _content, ...rest }) => {
   const entry = log as unknown as ConsoleEntry; // console-feed's Message type doesn't know about scope/search
@@ -66,7 +66,7 @@ const Row: NonNullable<ComponentOverrides['Message']> = ({ log, node, children: 
     <div
       {...rest} // console-feed passes data-method
       className={cn(
-        // select-text: the editor is select-none by default (index.css), and log output is the main thing
+        // select-text: Studio is select-none by default (index.css), and log output is the main thing
         // in it anyone copies.
         'flex items-start gap-2 px-2 py-[3px] border-b border-border-subtle/60 font-mono text-ui leading-4 select-text',
         '[&_*]:font-mono [&_*]:whitespace-pre-wrap',

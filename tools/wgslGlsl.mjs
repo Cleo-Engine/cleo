@@ -2,7 +2,7 @@
 //
 // Split out of wgslTranslate.mjs so it can run in a BROWSER as well as at build time: that module reads
 // the naga wasm off disk with node:fs, while this one imports nothing but the shared layout rules. The
-// build passes in the wasm's `wgsl_to_glsl`; the editor passes in the same function from its own copy of
+// build passes in the wasm's `wgsl_to_glsl`; Studio passes in the same function from its own copy of
 // the wasm, to compile a particle system's custom-code module for WebGL2 (src/particles/particleCustom.ts).
 // One implementation of the renames and the depth-sampler fixups, whichever side runs it.
 
@@ -356,7 +356,7 @@ export function translateWgslWith(wgslToGlsl, wgsl, label = 'shader') {
     return out;
 }
 
-// `CLEO_GLSL_PRUNE=0` keeps every function, for A/B measurement. This module also runs in the editor
+// `CLEO_GLSL_PRUNE=0` keeps every function, for A/B measurement. This module also runs in Studio
 // (particle custom code), where there is no `process`.
 const PRUNE = typeof process === 'undefined' || process.env?.CLEO_GLSL_PRUNE !== '0';
 

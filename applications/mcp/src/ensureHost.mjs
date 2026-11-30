@@ -1,6 +1,6 @@
 // @ts-check
-// Find the Cleo agent host, or start it. Shared by the stdio MCP server (index.mjs) and the editor's dev
-// server (app-kit vite.preset.ts imports this module to start the host for the editor's MCP server addon), so both
+// Find the Cleo agent host, or start it. Shared by the stdio MCP server (index.mjs) and Studio's dev
+// server (app-kit vite.preset.ts imports this module to start the host for Studio's MCP server addon), so both
 // agree on what "running" means: the discovery file names a host whose process is alive and whose port
 // answers.
 
@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HOST_ENTRY = path.join(HERE, 'host.mjs');
 /**
  * This checkout's host version: an older host found running is replaced when the caller asks. Read on each
- * call, because the editor's dev server keeps this module loaded across package updates.
+ * call, because Studio's dev server keeps this module loaded across package updates.
  */
 export function hostVersion() {
     try { return String(JSON.parse(fs.readFileSync(path.join(HERE, '..', 'package.json'), 'utf8')).version); } catch { return '0'; }
@@ -55,7 +55,7 @@ export async function findHost(file = discoveryFilePath()) {
 /**
  * The running host, starting one (detached, so it outlives whoever asked) when there is none.
  *
- * `replaceOutdated`: a host OLDER than this checkout is stopped and replaced, so an editor that needs a newer
+ * `replaceOutdated`: a host OLDER than this checkout is stopped and replaced, so a Studio that needs a newer
  * capability (the hosted terminal) is not stuck with the host an earlier version left running. Never a newer
  * one, so two checkouts settle on the newest rather than taking turns. A Claude Code session the host runs
  * itself must never ask: its MCP server would kill the host it lives in (index.mjs checks CLEO_HOSTED_BY).
@@ -78,7 +78,7 @@ export async function ensureHost(opts = {}) {
     if (env.CLEO_COMPANION_EXE) {
         // A server of the Cleo Companion's (terminal.mjs passes this on): its host lives in the companion app, with
         // the companion's dialogs and tray. Start the app, never a bare host.mjs of its files on Electron as Node,
-        // which would have nobody to ask about web editors.
+        // which would have nobody to ask about web Studios.
         opts.log?.('starting the Cleo Companion');
         const appEnv = { ...withoutClaudeSession(env) };
         delete appEnv.ELECTRON_RUN_AS_NODE;

@@ -4,7 +4,7 @@ import type { SceneChange } from 'cleo';
 /**
  * Debug channel for unsaved-changes (dirty) tracking: logs what dirtied a tab, and verbosely which guard
  * rejected a mark, so a false positive can be pinned to a change kind, node or code path.
- * Output goes to the editor Console panel under the `Dirty` scope, which has its own filter checkbox.
+ * Output goes to Studio Console panel under the `Dirty` scope, which has its own filter checkbox.
  *
  * Toggle at runtime from devtools, no rebuild needed:
  *   cleoDirtyDebug.off()          // silence

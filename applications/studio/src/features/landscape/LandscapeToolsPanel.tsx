@@ -103,7 +103,7 @@ export default function LandscapeToolsPanel() {
               onFiles={async files => {
                 const file = files[0]
                 try { setStamp(await loadStampFile(file)) }
-                catch (err) { Logger.error(`Could not load stamp "${file.name}": ${err instanceof Error ? err.message : err}`, 'Editor') }
+                catch (err) { Logger.error(`Could not load stamp "${file.name}": ${err instanceof Error ? err.message : err}`, 'Studio') }
               }}>
               {stamp ? stamp.name : 'Choose image…'}
             </FileButton>

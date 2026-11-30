@@ -1,9 +1,9 @@
-// Editor preferences: how THIS USER likes the editor to behave, on this machine, across every project —
+// Editor preferences: how THIS USER likes Studio to behave, on this machine, across every project —
 // as opposed to project options (input map, publish defaults, engine runtime), which travel with the
 // project. A module-level store read through useSyncExternalStore, persisted to localStorage, the same
 // shape as codeThemeStore.
 //
-// Pure apart from localStorage, so the engine-facing readers (the gizmo snap, the editor camera) can read
+// Pure apart from localStorage, so the engine-facing readers (the gizmo snap, the Studio camera) can read
 // the current value synchronously every frame without a React render in the loop.
 import { useSyncExternalStore } from 'react';
 
@@ -23,9 +23,9 @@ export interface EditorPrefs {
    * `codium`… Validated again on the desktop side, which only accepts a bare command name.
    */
   externalEditorCommand: string;
-  /** Multiplies the editor camera's fly / pan / lift speed. */
+  /** Multiplies the Studio camera's fly / pan / lift speed. */
   cameraFlySpeed: number;
-  /** Multiplies the editor camera's mouse-look rate. */
+  /** Multiplies the Studio camera's mouse-look rate. */
   cameraLookSensitivity: number;
   /** Ctrl-held gizmo snap steps. */
   snapTranslate: number;
@@ -33,12 +33,12 @@ export interface EditorPrefs {
   snapScale: number;
   /** Keep Options ▸ Engine ▸ Performance docked beside the viewport in Play (the lock on that page). */
   pinPerformanceInPlay: boolean;
-  /** Options ▸ Editor ▸ Scripts ▸ Debug scripts with. VS Code turns Cleo's own debugger off. */
+  /** Options ▸ Studio ▸ Scripts ▸ Debug scripts with. VS Code turns Cleo's own debugger off. */
   scriptDebugWith: ScriptDebugger;
   /** The local port VS Code attaches to (Attach to the Cleo game). */
   vscodeDebugPort: number;
   /**
-   * Options ▸ Editor ▸ Viewport ▸ Play ▸ Release mouse: the key (a `KeyboardEvent.code`) that lets the mouse go in
+   * Options ▸ Studio ▸ Viewport ▸ Play ▸ Release mouse: the key (a `KeyboardEvent.code`) that lets the mouse go in
    * Play. The browser also lets it go on Esc, except in fullscreen Play, where the game holds every key.
    */
   releaseMouseKey: string;

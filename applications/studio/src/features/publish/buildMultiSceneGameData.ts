@@ -51,7 +51,7 @@ export interface MultiSceneSources {
   /** The OPEN scene's live dimension. Its meta can be one save behind, and the live value is the truth. */
   liveDimension?: '2D' | '3D'
   /**
-   * Pipeline recipes the editor recorded this session (Renderer.pipelineRecipes): the player builds them
+   * Pipeline recipes Studio recorded this session (Renderer.pipelineRecipes): the player builds them
    * while its loading screen is up, so a WebGPU game does not compile one on each first draw.
    */
   pipelines?: readonly unknown[]
@@ -67,8 +67,8 @@ export interface MultiSceneSources {
    */
   game?: { name: string; version: string; appId: string }
   /**
-   * The graphics API the game runs on, resolved by the caller (Options ▸ Project ▸ Published game, its "same as the
-   * editor" read as this editor's own): written into config.graphics. Absent (Play in window): the player is told at
+   * The graphics API the game runs on, resolved by the caller (Options ▸ Project ▸ Published game, its "same as
+   * Studio" read as this Studio's own): written into config.graphics. Absent (Play in window): the player is told at
    * boot instead.
    */
   graphicsBackend?: 'webgpu' | 'webgl2'

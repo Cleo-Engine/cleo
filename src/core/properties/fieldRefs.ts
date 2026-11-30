@@ -5,7 +5,7 @@
 //   @attribute door: LightNode = null     stored { $nodePath: '../Gate/Light' }        ->  that node, or null
 //
 // The stored forms are plain JSON and say what they are, so a published game -- which ships no script schema
-// -- needs no field types to resolve them. The editor only ever holds the stored forms (its nodes never run
+// -- needs no field types to resolve them. Studio only ever holds the stored forms (its nodes never run
 // their scripts), which keeps template overrides, variants and undo plain JSON too.
 //
 // An asset is found by id: a texture in the TextureManager, a sound in the AudioManager, and a material or a
@@ -80,7 +80,7 @@ export function rememberAssetRef(obj: object, kind: AssetFieldKind, id: string):
 
 /**
  * The game's shared asset table: each material or tileset a script field names, once, as its serialized
- * JSON. Built by the editor's game data (Play, Play in window, publish), handed over before the scene parses.
+ * JSON. Built by Studio's game data (Play, Play in window, publish), handed over before the scene parses.
  */
 export interface AssetTable {
     materials?: Record<string, unknown>;
@@ -163,7 +163,7 @@ interface PendingField {
 
 const pending = new WeakMap<object, Map<string, PendingField>>();
 /**
- * The nodes whose script has attached: the only ones whose references become objects. The editor's own nodes
+ * The nodes whose script has attached: the only ones whose references become objects. Studio's own nodes
  * never run their scripts, yet their scene starts and calls `fillScriptRefs` all the same; resolved there, a
  * field would hold a node (or null, before a template's children are in) where the inspector, a save and Play
  * read the stored path.
@@ -233,7 +233,7 @@ export function resolveAssetFields(node: Node): void {
  * `@find` (fillScriptRefs): before `onConstruct`, and `final`ly before `onStart`, for what was spawned in
  * between. A node not there by then stays null, reported once unless `optional(field)` (declared `name?:`).
  * A field the script set itself in the meantime is left as the script set it. A node whose script has not
- * attached (the editor's) keeps its paths as stored.
+ * attached (Studio's) keeps its paths as stored.
  */
 export function resolveNodeFields(node: Node, final: boolean, optional?: (field: string) => boolean): void {
     const fields = pending.get(node);
@@ -262,7 +262,7 @@ export function resolveNodeFields(node: Node, final: boolean, optional?: (field:
 }
 
 /**
- * Whether `value` is something a field of `type` can store: what the editor checks before keeping a node's value
+ * Whether `value` is something a field of `type` can store: what Studio checks before keeping a node's value
  * when a field changes type (a `weapon: string` that became `weapon: Material` starts over from its default).
  */
 export function storedValueFits(type: PropertyType, value: unknown): boolean {

@@ -53,7 +53,7 @@ describe('the Valley tour director', () => {
         expect(clouds.ambientIntensity).toBe(2);
     });
 
-    it('reads its lumens as the editor will: no exponent in its field defaults', async () => {
+    it('reads its lumens as Studio will: no exponent in its field defaults', async () => {
         const { readFileSync } = await import('fs');
         const source = exampleScript('/Cinematic/Scripts/Tour Director.script');
         expect(source).not.toMatch(/public \w+: number = [\d.]+e\d/);

@@ -1,13 +1,13 @@
 # Example projects
 
-The editor has a gallery of ready-made projects. Anyone can pick one and get a full copy of it as a new project
+Studio has a gallery of ready-made projects. Anyone can pick one and get a full copy of it as a new project
 of their own: their existing projects are untouched. This is what a first-time visitor sees on the boot launcher
 instead of an empty list.
 
 The examples themselves are **project folders in the repository**, `examples/<slug>/`, edited in the desktop
-editor like any project folder and nowhere else: no tool generates them (see
+Studio like any project folder and nowhere else: no tool generates them (see
 [examples/README.md](../../../examples/README.md)). What the gallery installs is a **bundle built from each
-folder**. A shipped editor downloads it; nothing is built into the editor or its installer.
+folder**. A shipped editor downloads it; nothing is built into Studio or its installer.
 
 ## Where the gallery reads from
 
@@ -17,7 +17,7 @@ folder**. A shipped editor downloads it; nothing is built into the editor or its
 | Desktop (packaged) | `examples/…` on its own origin, which the shell fetches | the same release (`app-kit/desktop/main.js`) |
 | Dev server | `examples/…` | the local gallery, `applications/studio/public/examples/<slug>/` |
 
-The web editor cannot read the release itself: GitHub's release downloads send no `Access-Control-Allow-Origin`
+Web Studio cannot read the release itself: GitHub's release downloads send no `Access-Control-Allow-Origin`
 header, and a page may only read a response from another site that allows it. The Worker
 ([tools/ci/examples-worker](../../../tools/ci/examples-worker/worker.mjs)) fetches each file on the page's behalf
 and adds the header; it stores nothing. The desktop shell fetches the release from its main process, where there
@@ -59,10 +59,10 @@ npm run examples:fetch      # the examples' binary data, from the repository's e
 npm run examples:bundle     # every example folder -> its gallery bundle, and index.json (version 1)
 ```
 
-`editor:dev`, `desktop:dev` and `dev:all` run the same build through `tools/ensureExamples.mjs`. It first brings
+`studio:dev`, `desktop:dev` and `dev:all` run the same build through `tools/ensureExamples.mjs`. It first brings
 each example's data lock up to its folder (`examples:lock`, no network), so data an edit stored is the example's, then
 rebuilds only the examples whose folder changed (a stamp of the folder's files and of the tools that pack it). An
-example whose data has not been fetched is left out with a hint: the dev start goes on. A build of the editor leaves
+example whose data has not been fetched is left out with a hint: the dev start goes on. A build of Studio leaves
 `public/examples` out of `dist/` (vite.config.ts), so a local desktop build carries none of it either.
 
 ```
@@ -81,7 +81,7 @@ The folder is never listed over HTTP, and never needs to be: the library file na
 
 ## Adding an example
 
-1. In the desktop editor, create a new project with its location set to `examples/<slug>`, and build it there.
+1. In desktop Studio, create a new project with its location set to `examples/<slug>`, and build it there.
 2. `npm run examples:add -- <slug> --description "…" [--order <n>]` writes `example.json` (the card: `name`,
    `description`, `order`, the gallery's sort key, and `createdAt`), the repository's tooling files, a README, the
    two shared tests, and its `data.lock.json`.
@@ -98,7 +98,7 @@ The folder is never listed over HTTP, and never needs to be: the library file na
 - **No gallery is normal.** `loadExampleIndex()` treats a missing `index.json` as an empty list, and the Examples tab
   simply does not appear: a checkout without the examples' data, or a web build made without the Worker.
 - **Firebase's SPA rewrite makes missing files look like successes.** `applications/studio/firebase.json` rewrites
-  `"**" → "/index.html"`, so a wrong path returns HTTP 200 carrying the editor's HTML rather than a 404.
+  `"**" → "/index.html"`, so a wrong path returns HTTP 200 carrying Studio's HTML rather than a 404.
   `applications/studio/src/utils/examples.ts` checks every response for that and reports the path; do not remove
   those checks.
 
@@ -109,7 +109,7 @@ The folder is never listed over HTTP, and never needs to be: the library file na
 | [`tools/examples/release.mjs`](../../../tools/examples/release.mjs) | the `examples` release: zips, index, publish |
 | [`tools/ci/examples-worker/worker.mjs`](../../../tools/ci/examples-worker/worker.mjs) | the web gallery's way to the release |
 | [`tools/examples/gallery.mjs`](../../../tools/examples/gallery.mjs) | example folder -> gallery bundle, the stamp, the index |
-| [`tools/exampleKit/folder.mjs`](../../../tools/exampleKit/folder.mjs) | reading and writing example folders from Node, on the editor's folder codec |
+| [`tools/exampleKit/folder.mjs`](../../../tools/exampleKit/folder.mjs) | reading and writing example folders from Node, on Studio's folder codec |
 | [`applications/studio/src/utils/examples.ts`](../src/utils/examples.ts) | where the gallery reads from, the index loader, the zip download, `importExample` |
 | [`applications/studio/src/utils/bundleRead.ts`](../src/utils/bundleRead.ts) | the single reader of the bundle layout, shared with the .zip importer |
 | [`applications/studio/src/features/projects/ExamplesGallery.tsx`](../src/features/projects/ExamplesGallery.tsx) | the cards |

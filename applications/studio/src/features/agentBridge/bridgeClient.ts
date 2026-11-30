@@ -1,4 +1,4 @@
-// The editor's end of the agent bridge: finds a running Cleo MCP server (applications/mcp), connects OUT to
+// Studio's end of the agent bridge: finds a running Cleo MCP server (applications/mcp), connects OUT to
 // it over a loopback WebSocket, and runs the commands it relays through the handler the AgentBridgeHost
 // installs: changes one at a time, pure reads as they come. No React here: a module singleton with a tiny external store, so the menu-bar
 // chip and the host component share one connection.
@@ -6,7 +6,7 @@
 // Wire protocol: see applications/mcp/src/bridge.mjs (the server is the authority on it).
 //
 // Finding the server depends on the build (companion.ts `bridgeMode`):
-//   - dev: the server writes `{port, token}` to a discovery file; the editor's dev server serves that file back
+//   - dev: the server writes `{port, token}` to a discovery file; Studio's dev server serves that file back
 //     at /__cleo/agent-bridge (app-kit vite.preset.ts, agentBridgeDiscoveryPlugin);
 //   - desktop: the installed app's main process reads the Cleo Companion's discovery file (cleoDesktop.agent);
 //   - web: a hosted page reads no file. It knocks on the companion's port with no token, and the companion asks
@@ -34,14 +34,14 @@ export type BridgeState =
   /** Polling for a server; none is running. */
   | 'searching'
   | 'connecting'
-  /** Web: the companion is asking the user whether this editor may connect. */
+  /** Web: the companion is asking the user whether this Studio may connect. */
   | 'approval'
   | 'connected'
   /** Another editor tab took the connection over; this one waits until asked to reconnect. */
   | 'standby'
   /** The server refused our token (a stale discovery file), or this site cannot ask; retried once the file changes. */
   | 'rejected'
-  /** Web: the user did not let this editor in (or took it back). Waits for Connect. */
+  /** Web: the user did not let this Studio in (or took it back). Waits for Connect. */
   | 'denied'
   /** Web: nobody answered the companion's question in time. Waits for Connect. */
   | 'unapproved'
@@ -101,7 +101,7 @@ export interface HelloClient {
   origin: string
   desktop: boolean
   project: { id: string | null; name: string | null }
-  /** What this editor would like beyond tool calls: 'terminal' while the Claude Code addon is on. */
+  /** What this Studio would like beyond tool calls: 'terminal' while the Claude Code addon is on. */
   want?: string[]
 }
 
@@ -174,7 +174,7 @@ class AgentBridgeClient {
 
   // --- terminal channel ----------------------------------------------------------------------------------
 
-  /** Events from the Claude Code the agent host runs for the editor (applications/mcp/src/terminal.mjs). */
+  /** Events from the Claude Code the agent host runs for Studio (applications/mcp/src/terminal.mjs). */
   onTermEvent(cb: (event: any) => void): () => void {
     this.termListeners.add(cb)
     return () => { this.termListeners.delete(cb) }
@@ -204,7 +204,7 @@ class AgentBridgeClient {
   // --- lifecycle -----------------------------------------------------------------------------------------
 
   /**
-   * Installed by AgentBridgeHost once the editor is up. Replaces any previous one. `concurrent` names the
+   * Installed by AgentBridgeHost once Studio is up. Replaces any previous one. `concurrent` names the
    * methods that only read, which need not wait their turn.
    */
   setHost(handler: CommandHandler | null, hello?: () => Promise<HelloClient>, concurrent?: Iterable<string>) {
@@ -221,7 +221,7 @@ class AgentBridgeClient {
     this.schedule(0)
   }
 
-  /** Close the link and stop looking for a host: the Claude panel closed (AgentBridgeHost), or the editor did. */
+  /** Close the link and stop looking for a host: the Claude panel closed (AgentBridgeHost), or Studio did. */
   stop() {
     this.running = false
     if (this.timer !== null) { window.clearTimeout(this.timer); this.timer = null }
@@ -272,7 +272,7 @@ class AgentBridgeClient {
 
   private async poll() {
     if (!this.running || this.socket) return
-    // Not before the editor has installed its host: the hello must name the open project, and a call that
+    // Not before Studio has installed its host: the hello must name the open project, and a call that
     // arrived first would only be refused.
     if (!this.handler) { this.schedule(250); return }
     if (this.mode === 'web') { await this.pollWeb(); return }
@@ -411,7 +411,7 @@ class AgentBridgeClient {
   }
 
   /**
-   * Changes run strictly one after another: the editor is one thread of React state and engine mutation, and
+   * Changes run strictly one after another: Studio is one thread of React state and engine mutation, and
    * two open history transactions would fold into one undo step. Pure reads (the host's `concurrent` list)
    * skip the line, so a look at the scene never waits behind a capture, a Play run or a cold type check.
    */
@@ -435,7 +435,7 @@ class AgentBridgeClient {
     this.set({ activity })
     let reply: object
     try {
-      if (!this.handler) throw new Error('The editor is still starting up; try again in a moment.')
+      if (!this.handler) throw new Error('Studio is still starting up; try again in a moment.')
       reply = { type: 'result', id, ok: true, result: await this.handler(method, params, signal) }
       this.set({ lastError: null })
     } catch (err) {

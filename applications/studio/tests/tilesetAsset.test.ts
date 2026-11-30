@@ -250,7 +250,7 @@ describe('toRuntimeTileset', () => {
 // Sprites embed a tileset the same way tilemaps do, so the same three reconciliation paths have to see
 // them: refresh on library edit, unlink on library delete, and report as a reference. The wrinkle is the
 // INLINE tileset — a helper icon's 1x1 wrapper or a migrated sheet — which has no library asset and must
-// be left strictly alone by all three, or the editor's own light icons blank out on the first scene open.
+// be left strictly alone by all three, or Studio's own light icons blank out on the first scene open.
 
 describe('sprites and the tileset library', () => {
   const sheet = () => buildTilesetAsset('Sheet', 'sheet.png', 64, 64, { tileWidth: 16, tileHeight: 16 });

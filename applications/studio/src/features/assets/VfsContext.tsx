@@ -303,7 +303,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
         if (stored?.entries) {
           const { next, notes } = repairVfs(stored)
           if (notes.length) {
-            Logger.warn(`Repaired the asset index on load: ${notes.join('; ')}`, 'Editor')
+            Logger.warn(`Repaired the asset index on load: ${notes.join('; ')}`, 'Studio')
             idbSet(vfsKey(), next).catch(e => console.warn('Failed to persist the repaired asset index:', e))
           }
           setVfs(next)

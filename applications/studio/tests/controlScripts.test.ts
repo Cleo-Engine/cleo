@@ -5,7 +5,7 @@ import { BASE_CLASS, BASE_TYPE_LABEL, defaultScriptClass, parseScriptVariables }
 import type { ScriptBaseType } from '../src/utils/scripts';
 
 // A script's base class is resolved BY CLASS NAME, through the `import { X } from 'cleo'` line the
-// generated source carries. So the editor's table and the engine's barrel have to agree exactly, and
+// generated source carries. So Studio's table and the engine's barrel have to agree exactly, and
 // nothing checks that at compile time — a typo produces a script that fails to compile at ATTACH time,
 // in the running game, with a message about an undefined identifier.
 //

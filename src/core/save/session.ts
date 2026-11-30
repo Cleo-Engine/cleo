@@ -1,7 +1,7 @@
 // The save SESSION: the game state that outlives a scene — `SaveGame` globals and every visited scene's
 // memory — for one play session. A save writes it out; a load replaces it and rebuilds the scene from it.
 //
-// Hosts (the editor's play mode, the published player) build every runtime scene through
+// Hosts (Studio's play mode, the published player) build every runtime scene through
 // parseRuntimeScene, so a scene the player returns to comes back as they left it, and a loaded save lands in
 // the scene it was made in. Game.loadScene records the scene being left (captureOutgoing).
 
@@ -42,13 +42,13 @@ export function saveSession(): SaveSession {
     return session;
 }
 
-/** @internal Run `fn` whenever the session is reset (a new play session in the editor). */
+/** @internal Run `fn` whenever the session is reset (a new play session in Studio). */
 export function onSaveSessionReset(fn: () => void): void {
     resetHooks.add(fn);
 }
 
 /**
- * Start a new, empty session: no globals, no scene memory, play time from zero. The editor calls this when
+ * Start a new, empty session: no globals, no scene memory, play time from zero. Studio calls this when
  * Play starts and stops; a published game starts with one.
  */
 export function resetSaveSession(): void {

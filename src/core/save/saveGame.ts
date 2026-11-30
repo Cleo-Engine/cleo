@@ -26,7 +26,7 @@ export interface SaveStoreOptions {
     gameVersion?: number;
 }
 
-/** Install (or clear, with null) where saves go. Called by the player and the editor's play mode. */
+/** Install (or clear, with null) where saves go. Called by the player and Studio's play mode. */
 export function setSaveStore(next: SaveStore | null, options: SaveStoreOptions = {}): void {
     store = next;
     if (options.gameVersion !== undefined) gameVersion = Number.isFinite(options.gameVersion) ? Math.max(0, Math.floor(options.gameVersion)) : 0;

@@ -13,7 +13,7 @@ import ExperimentalTag from '../projectFeatures/ExperimentalTag'
 import { missingRequirements, withAddon, withoutAddon } from '../addons/dependencies'
 
 // The new-project dialog: a name, the engine features its games ship (a preset to start from, every box
-// changeable here and later in Project ▸ Features) and the editor addons it turns on. Creating switches to it.
+// changeable here and later in Project ▸ Features) and Studio addons it turns on. Creating switches to it.
 // In the desktop app a project is a folder, so the dialog also asks where it goes (and whether to start a git
 // repository and install the script tools there).
 
@@ -55,7 +55,7 @@ export default function NewProjectModal({ onClose, onCreated }: { onClose: () =>
       if (!await openProject(record.id)) { setBusy(false); onClose() }
     } catch (e) {
       setBusy(false)
-      Logger.error(`Could not create the project: ${e}`, 'Editor')
+      Logger.error(`Could not create the project: ${e}`, 'Studio')
     }
   }
 

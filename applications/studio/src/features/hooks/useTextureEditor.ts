@@ -33,7 +33,7 @@ export function useTextureEditor(deps: {
    */
   const enterTextureEditor = (textureId?: string, adoptTabId?: string) => {
     const asset = textureId ? texturesRef.current.find(t => t.id === textureId) : undefined;
-    if (!asset) { Logger.error('Texture not found', 'Editor'); return; }
+    if (!asset) { Logger.error('Texture not found', 'Studio'); return; }
 
     if (!adoptTabId) {
       const existing = tabsRef.current.find(t => t.kind === 'texture' && t.textureId === asset.id);
@@ -58,7 +58,7 @@ export function useTextureEditor(deps: {
       clearTabDirty(open.id);
       if (open.title !== asset.name) setTabs(prev => prev.map(t => t.id === open.id ? { ...t, title: asset.name } : t));
     }
-    Logger.info(`Texture "${asset.name}" saved`, 'Editor');
+    Logger.info(`Texture "${asset.name}" saved`, 'Studio');
   };
 
   /**

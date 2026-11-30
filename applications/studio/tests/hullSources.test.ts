@@ -28,7 +28,7 @@ function car() {
   body.addChild(mesh('Badge', 0.1))
   root.addChild(node('Body', body, mesh('Glass', 1.5)))
   root.addChild(node('Vehicle', node('Wheels', node('Wheel FL', node('Tyre', mesh('Tyre', 0.6))))))
-  // Not listed: a door is a body of its own, an editor helper is not the scene's, an empty node has nothing.
+  // Not listed: a door is a body of its own, a Studio helper is not the scene's, an empty node has nothing.
   const door = new ColliderNode('Door')
   door.addChild(mesh('Door Panel'))
   root.addChild(door)

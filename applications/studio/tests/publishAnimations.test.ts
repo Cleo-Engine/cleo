@@ -158,7 +158,7 @@ describe('publishing a rig-owned clip list', () => {
 })
 
 // The corrections the author made in the rig editor must reach the exported game. Without them a published
-// build retargets with the automatic match the user explicitly fixed — visibly different from the editor,
+// build retargets with the automatic match the user explicitly fixed — visibly different from Studio,
 // with nothing logged. There is no unit test downstream of this that could notice.
 describe('publishing retarget corrections', () => {
   const src = (file = 'buildMultiSceneGameData.ts') => readFileSync(

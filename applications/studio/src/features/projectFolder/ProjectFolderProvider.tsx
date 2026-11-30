@@ -18,13 +18,13 @@ import { playBlockedReason } from '../playWindow/playGate'
 import { windowPlay } from '../playWindow/windowPlay'
 import { currentLoad } from '@cleo/app-kit/feedback/loadingStore'
 
-// A folder project's link between the mounted editor and its folder: what the editor holds goes to the
-// folder (folderSink), and what changed in the folder outside the editor is counted for the status chip,
+// A folder project's link between the mounted editor and its folder: what Studio holds goes to the
+// folder (folderSink), and what changed in the folder outside Studio is counted for the status chip,
 // which offers a reload. Renders nothing; a project that is not a folder (the web build) skips it all.
 //
 // Mounted inside VfsProvider: it reads the explorer index as well as every library.
 
-/** Changes on disk the editor has not taken in yet. A reload reads the folder again and clears them. */
+/** Changes on disk Studio has not taken in yet. A reload reads the folder again and clears them. */
 const external = { files: new Set<string>(), rootMissing: false, version: 0 }
 const externalListeners = new Set<() => void>()
 const bumpExternal = () => { external.version++; for (const fn of externalListeners) fn() }
@@ -52,7 +52,7 @@ function takeIn(changes: FolderChange[]): void {
 }
 
 /**
- * The live lane: an edit to a script's source that the editor already knows — the everyday case of writing
+ * The live lane: an edit to a script's source that Studio already knows — the everyday case of writing
  * code in VS Code — is taken in at once, the open script tab included, with no reload. Everything else (a
  * new, moved or deleted file, any other kind, a script edit with a changed meta) waits for Reload, which reads
  * the folder through the same path an open does.
@@ -85,7 +85,7 @@ async function takeChanges(adopt: (id: string, source: string) => { replacedUnsa
       const prev = s.state.get(l.rel)!
       s.state.set(l.rel, { ...prev, sha: l.sha })
       const { replacedUnsaved } = adopt(l.guid, source)
-      if (replacedUnsaved) Logger.warn(`${l.rel} changed on disk; its unsaved edits in the script tab were replaced`, 'Editor')
+      if (replacedUnsaved) Logger.warn(`${l.rel} changed on disk; its unsaved edits in the script tab were replaced`, 'Studio')
     }
     scheduleStateSave()
   }

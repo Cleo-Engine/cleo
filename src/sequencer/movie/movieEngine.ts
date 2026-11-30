@@ -116,7 +116,7 @@ export function beginMovieEngine(engine: CleoEngine, node: SequenceNode, options
     const movie: MovieEngine = {
         advance(seconds: number) {
             movieTime += seconds;
-            // The game UI lays out for the movie's frame, whatever the editor's viewport says meanwhile.
+            // The game UI lays out for the movie's frame, whatever Studio's viewport says meanwhile.
             engine.scene?.setUIViewport(options.width, options.height, 1);
             engine.stepFrame(seconds, { render: false });
             track();

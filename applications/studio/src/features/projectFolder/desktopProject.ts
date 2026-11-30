@@ -7,7 +7,7 @@ export interface FileStat { rel: string; size: number; mtimeMs: number; sha: str
 /** A folder as the main process lists it: files outside Blobs/, folders under the data dirs, blob digests. */
 export interface FolderListing { files: FileStat[]; dirs: string[]; blobs: string[] }
 
-/** What changed on disk since the last report, outside the editor. */
+/** What changed on disk since the last report, outside Studio. */
 export interface FolderChange {
   files?: { added: FileStat[]; changed: FileStat[]; removed: string[] }
   dirs?: { added: string[]; removed: string[] }
@@ -17,7 +17,7 @@ export interface FolderChange {
 }
 
 /**
- * One batch of writes. `expect` is the sha the editor last agreed is on disk (null: "must not exist");
+ * One batch of writes. `expect` is the sha Studio last agreed is on disk (null: "must not exist");
  * the main process refuses an overwrite or delete whose file no longer matches, and reports it.
  */
 export interface FolderBatch {

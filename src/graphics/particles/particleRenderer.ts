@@ -163,7 +163,7 @@ export interface ParticleDrawFrame {
     frameLighting?: (pass: RenderPassEncoder, pipeline: RenderPipeline, program: string) => void;
     /**
      * Whether this draw decides what the systems DO: pauses the ones out of view (`offscreen`) and picks
-     * their distance LOD. Default true. A preview pane of the editor (Renderer `_renderPreviews`) draws the
+     * their distance LOD. Default true. A preview pane of Studio (Renderer `_renderPreviews`) draws the
      * same systems through another camera and must leave both as the editing view set them.
      */
     measure?: boolean;
@@ -501,7 +501,7 @@ export class ParticleRenderer {
         return this._shelterFallback.texture;
     }
 
-    /** Whether `node` is shown at all: in the editor, only while the scene previews particles. */
+    /** Whether `node` is shown at all: in Studio, only while the scene previews particles. */
     private static _active(node: ParticleSystemNode): boolean {
         return !node.previewSuppressed;
     }
@@ -891,7 +891,7 @@ export class ParticleRenderer {
     }
 
     /**
-     * The WebGL2 program for `custom`, registered under its own name from the GLSL the editor compiled.
+     * The WebGL2 program for `custom`, registered under its own name from the GLSL Studio compiled.
      * The uniform blocks are the base program's: the custom body reads only what the core already binds.
      */
     private _customRasterProgram(custom: NonNullable<PackedEmitter['custom']>): string {
@@ -1027,7 +1027,7 @@ export class ParticleRenderer {
     }
 
     /**
-     * Build one recorded particle pipeline ahead of use, off the main thread: a remembered recipe (the editor's last
+     * Build one recorded particle pipeline ahead of use, off the main thread: a remembered recipe (Studio's last
      * sessions) or one a published game shipped. Resolves true when it built one. Null when there is nothing to do
      * (built, building, or this device has no off-thread builds).
      */

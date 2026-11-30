@@ -6,7 +6,7 @@ import { Scene } from '../src/core/scene/scene';
 import { giMoves } from '../src/graphics/render/gi/giMotion';
 
 // What a GI volume leaves out of its capture and its bake's geometry signature as "moving". The signature
-// must be the same in Edit (the editor's scene builds no bodies) as in Play (it does), or every Play finds
+// must be the same in Edit (Studio's scene builds no bodies) as in Play (it does), or every Play finds
 // the bake stale and captures again: the Valley's Hamlet GI did, over the pond's floating crates.
 
 const IDENT = { position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] };
@@ -20,7 +20,7 @@ const prop = (mass: number, variables?: object) => ({
     children: [{ type: 'node', name: 'Mesh', id: `m${mass}`, ...IDENT, children: [] }] }],
 });
 
-/** The prop parsed into a scene that authors (the editor's) or one that runs (Play). */
+/** The prop parsed into a scene that authors (Studio's) or one that runs (Play). */
 function sceneWith(json: object, running: boolean): Scene {
   const scene = new Scene();
   scene.spawnRulesEnabled = running;

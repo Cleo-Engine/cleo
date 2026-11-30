@@ -8,7 +8,7 @@ import { Button, TextInput } from '../ui'
 import { baseOf } from './paths'
 import type { FmEntity } from './fileManagerSync'
 
-// The asset explorer's view, shared by the Cleo Editor (its project's assets) and Cleo Creator (its
+// The asset explorer's view, shared by the Cleo Studio (its project's assets) and Cleo Creator (its
 // library): SVAR's file manager in the Cleo skin, with one 28 px toolbar row of our own -- the app's
 // controls, search, the details pane and the view modes. SVAR's toolbar is hidden (filemanager.css).
 //

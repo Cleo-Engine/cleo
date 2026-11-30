@@ -15,7 +15,7 @@ import './loadingQueue.css'
 
 /**
  * Who is loading: the logo (and its pixelated copy, which the logo fills from), the subtitle under CLEO
- * ENGINE ('Editor', 'Creator') and an optional version line. Without a logo the total is a plain bar
+ * ENGINE ('Studio', 'Creator') and an optional version line. Without a logo the total is a plain bar
  * under the steps.
  */
 export interface LoadingBrand {

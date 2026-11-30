@@ -8,7 +8,7 @@ import { attachScriptModules } from '../src/features/publish/buildGameData'
 import { extractScripts, buildScriptsSource } from '../src/features/publish/extractScripts'
 import { TSCONFIG } from '../src/features/projectFolder/scaffoldText'
 
-// The editor half of script modules: what a script IS (a node class or a shared module), what it extends
+// The Studio half of script modules: what a script IS (a node class or a shared module), what it extends
 // through other scripts, which fields it inherits, and which modules a build ships.
 
 const MATH = `export const TAU = Math.PI * 2\nexport function clamp01(v: number) { return Math.max(0, Math.min(1, v)) }`

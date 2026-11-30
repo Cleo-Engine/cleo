@@ -7,7 +7,7 @@ import { HTML5Backend } from 'react-dnd-html5-backend'
  *
  * At its defaults react-dnd's HTML5 backend listens on `window` and force-sets
  * `dataTransfer.dropEffect = 'none'` on every dragover it does not own, killing every NATIVE HTML5 drop
- * in the editor for as long as a tree is mounted. Scoping the backend to the tree's container confines
+ * in Studio for as long as a tree is mounted. Scoping the backend to the tree's container confines
  * that to the tree.
  *
  * A manager is passed rather than arborist's `dndRootElement` prop because react-dnd caches one manager

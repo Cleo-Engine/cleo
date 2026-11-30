@@ -69,7 +69,7 @@ export class GamepadSampler {
     /** Whether a pad has been seen at all this session. Pads stay invisible until a user gesture. */
     public get hasSeenGamepad(): boolean { return this._seenAny; }
 
-    /** Which player slot a `gamepad.index` currently occupies, or -1. For the editor's pad readout. */
+    /** Which player slot a `gamepad.index` currently occupies, or -1. For Studio's pad readout. */
     public slotOf(index: number): number { return this._slots.indexOf(index); }
 
     private static _pads(): readonly (Gamepad | null)[] {

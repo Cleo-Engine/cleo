@@ -112,7 +112,7 @@ export function compose(into: AnimationTransition, out: AnimationTransition): An
 /**
  * Take a fork away and keep what it did: each way into it becomes one transition per way out (in the fork's order,
  * where the way in was, so priorities stay as they were), composed as {@link compose}. A way out into another fork
- * goes on into it. A pair that already has a transition keeps it, and gets no second one (the editor addresses a
+ * goes on into it. A pair that already has a transition keeps it, and gets no second one (Studio addresses a
  * transition by its two ends), as Ungroup does.
  */
 export function dissolveFork(sm: AnimationStateMachine, name: string): AnimationStateMachine {

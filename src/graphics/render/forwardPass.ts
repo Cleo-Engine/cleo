@@ -224,8 +224,8 @@ export class ForwardPass {
         // point in the frame where all four are true at once.
         // Everything BELOW — transparents, sprites, the selection mask — is drawn ON TOP of the
         // resolved image and never enters history. That is why TAA resolves here rather than in
-        // post-processing: the alternative is smearing the editor grid across the viewport every time
-        // the camera moves, which is the first thing anyone notices. The editor chrome that used to be
+        // post-processing: the alternative is smearing the Studio grid across the viewport every time
+        // the camera moves, which is the first thing anyone notices. The Studio chrome that used to be
         // in this list has gone further still — into its own buffer, past the end of the post chain.
         this._temporal.produceVelocity();
         this._temporal.taaResolvePass();
@@ -259,7 +259,7 @@ export class ForwardPass {
         if (this._passes.beginPass('particles')) this._particlePasses.renderParticles(scene, 'nonAdditive');
 
         // Tiles + sprites, depth-sorted together (always transparent, forward). Scene content only —
-        // the editor's icon billboards are filtered out and drawn in the overlay below.
+        // Studio's icon billboards are filtered out and drawn in the overlay below.
         if (this._passes.beginPass('2d')) this._sprites.render2DPass(scene);
 
         // Additive emitters last: embers and sparks are light added on top, so drawn after a smoke sprite

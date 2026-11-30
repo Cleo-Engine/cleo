@@ -1,4 +1,4 @@
-// Where Play runs: in the editor's viewport (the editor's own process), or in a window of its own (its own
+// Where Play runs: in Studio's viewport (Studio's own process), or in a window of its own (its own
 // process — see playWindowController.ts). A property of the machine and of how this person works, not of
 // the project, so it lives in localStorage beside the other per-machine choices and never in a project file.
 

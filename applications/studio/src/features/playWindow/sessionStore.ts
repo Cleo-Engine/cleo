@@ -1,8 +1,8 @@
-// Play in window: where the editor leaves the game's bytes for the game window to pick up.
+// Play in window: where Studio leaves the game's bytes for the game window to pick up.
 //
 // IndexedDB, because both windows share the origin and the browser session on the desktop and on the web,
 // and because a packed game can be hundreds of megabytes: a structured-clone put of one ArrayBuffer never
-// builds a string. A database of its OWN ('cleo-play'), never the editor's 'cleo': a page that opens a
+// builds a string. A database of its OWN ('cleo-play'), never Studio's 'cleo': a page that opens a
 // database at an older version than another page's blocks that page's upgrade, and the game window has no
 // business holding the project's database open at all.
 //
@@ -18,7 +18,7 @@ const BYTES = 'bytes';
 const META = 'meta';
 const VERSION = 1;
 
-/** Leftovers older than this are dropped when an editor starts (a window that crashed, an editor killed). */
+/** Leftovers older than this are dropped when a Studio starts (a window that crashed, a Studio killed). */
 export const STALE_SESSION_MS = 6 * 60 * 60 * 1000;
 
 function open(): Promise<IDBDatabase> {

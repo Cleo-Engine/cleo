@@ -1,6 +1,6 @@
 # Reference — glossary
 
-Terms used throughout the documentation and in the editor's own labels.
+Terms used throughout the documentation and in Studio's own labels.
 
 | Term | Meaning |
 |---|---|
@@ -45,7 +45,7 @@ Terms used throughout the documentation and in the editor's own labels.
 | **LOD** | Level of detail. A ladder of progressively simpler models with takeover distances. |
 | **Main scene** | The scene a published game starts in. |
 | **Measured motion** | Speeds and angles derived from where a body actually went, as opposed to what was commanded. |
-| **Mode** | What the editor is currently for. Decides the viewport's purpose and which panels are visible. |
+| **Mode** | What Studio is currently for. Decides the viewport's purpose and which panels are visible. |
 | **Navmesh** | A baked walkable surface used for pathfinding. Baked from **colliders and terrain**, not render meshes. |
 | **Node** | One thing in a scene: a transform, children, and optionally a body, an animator or a script. |
 | **Node variable** | A named value on a node, with a type and an access modifier, editable in the inspector. |

@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 
 /**
  * Per-category visibility of the viewport's debug/helper overlays, split into an independent EDITOR
- * channel (authoring) and RUNTIME channel (in-editor Play). The state lives in EngineProvider; the
+ * channel (authoring) and RUNTIME channel (in-Studio Play). The state lives in EngineProvider; the
  * reconcilers read it via a ref, and toggling emits DEBUG_VISIBILITY_CHANGED so they re-run.
  * Every helper is an `__editor__`/`__debug__`-named node, which buildGameData strips from any build.
  */
@@ -50,19 +50,19 @@ export interface DebugCategoryMeta {
 export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   { key: 'colliders', label: 'Collision wireframes', runtimeAvailable: true },
   { key: 'triggers', label: 'Trigger volumes', runtimeAvailable: true },
-  // Every marker the editor draws for a node that has no look of its own: the billboards of lights,
+  // Every marker Studio draws for a node that has no look of its own: the billboards of lights,
   // sounds (and a selected spatial sound's falloff sphere), light probes, exposure volumes, decals,
   // particle systems, force fields and navmeshes, the camera bodies, and a 2D world's room outlines and
   // Camera 2D frames. Only the icons: a selected decal's or volume's box is drawn regardless, like the
   // navmesh bake volume, since selecting the node is the request to see it. (A 2D body's box is a
   // collision wireframe and an Area 2D's a trigger volume, under the two rows above.)
-  { key: 'icons', label: 'Editor icons', runtimeAvailable: true },
+  { key: 'icons', label: 'Studio icons', runtimeAvailable: true },
   { key: 'boundingBoxes', label: 'Bounding boxes', runtimeAvailable: true },
   { key: 'skeleton', label: 'Skeletons', runtimeAvailable: true, only: '3D' },
-  // Runtime is the point of this one: a blend driven by MEASURED motion reads 0 everywhere in the editor,
-  // because the editor has no physics. Play is the only place its inputs are real.
+  // Runtime is the point of this one: a blend driven by MEASURED motion reads 0 everywhere in Studio,
+  // because Studio has no physics. Play is the only place its inputs are real.
   { key: 'animation', label: 'Animation blend', runtimeAvailable: true, only: '3D' },
-  // Worth having at runtime as well as in the editor: a bake can look right standing still and be
+  // Worth having at runtime as well as in Studio: a bake can look right standing still and be
   // wrong the moment an agent tries to cross a seam, and the overlay is how you see which.
   { key: 'navMesh', label: 'Navigation mesh', runtimeAvailable: true, only: '3D' },
   // The colliders foliage props get in Play, drawn on the scattered instances near the camera — the same

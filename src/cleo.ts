@@ -1,5 +1,5 @@
-// The whole engine: the runtime (./cleoCore.ts, what a published game ships) and the editor's tools beside
-// it -- the model importers, the script compiler and the movie renderer. The editor, Play in window and the
+// The whole engine: the runtime (./cleoCore.ts, what a published game ships) and Studio's tools beside
+// it -- the model importers, the script compiler and the movie renderer. Studio, Play in window and the
 // tests import this; the published player imports cleo/cleoCore and leaves these out (vite.player.config.ts
 // fails its build if anything there reaches this file).
 export * from "./cleoCore";
@@ -25,12 +25,12 @@ export * from "./modules/vehicles/api";
 // the engine's own name is the renderer's.
 export type { RenderSettings } from "./cleoCore";
 
-// The engine nodes' declared inspector properties (src/properties): the editor generates their rows from them.
+// The engine nodes' declared inspector properties (src/properties): Studio generates their rows from them.
 export * from "./properties";
 
 export { Loader, uniqueTextureId } from "./graphics/loader";
 export type { TextureLoadReport, UnresolvedTexture } from "./graphics/loader";
-// The pure (no DOM, no GL) half of model import, so the editor can run it inside a Web Worker.
+// The pure (no DOM, no GL) half of model import, so Studio can run it inside a Web Worker.
 // Pair with Loader.assembleAssimpModels, which does the GL half on the main thread.
 export { parseAssimpFiles, parseResultTransferables, convertToGltf2FromFiles, readAssimpTextureSlots } from "./graphics/utils/assimpLoader";
 export type { AssimpParseResult, AssimpTextureSlots, ParsedMesh, OutputMaterial } from "./graphics/utils/assimpLoader";
@@ -49,7 +49,7 @@ export {
 } from "./sequencer/movie/renderMovie";
 export { beginMovieEngine, type MovieEngineHandle, type MovieEngineOptions } from "./sequencer/movie/movieEngine";
 export { movieRenderSettings, type MovieQuality } from "./sequencer/movie/movieSettings";
-// One frame captured the way a movie frame is: full detail, nothing of the editor in it (a project's cover).
+// One frame captured the way a movie frame is: full detail, nothing of Studio in it (a project's cover).
 export {
     renderStill, captureStill, StillCancelledError,
     type StillEngine, type StillOptions, type StillProgress, type CaptureStillOptions,
@@ -61,7 +61,7 @@ export {
 
 // The runtime reads model files and compiles script source through what is installed here, rather than
 // importing the tools itself (graphics/model.ts, core/scripting/scriptRuntime.ts).
-// Every optional feature, installed: the editor, Play in window and the tests run the whole engine.
+// Every optional feature, installed: Studio, Play in window and the tests run the whole engine.
 import "./modules/all";
 import { Loader as ModelFileLoader } from "./graphics/loader";
 import { setModelFileImporter } from "./graphics/model";

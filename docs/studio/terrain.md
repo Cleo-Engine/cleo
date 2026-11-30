@@ -52,7 +52,7 @@ coloured per tool and as opaque as the strength.
 
 The keys of Landscape mode, also listed in the **Shortcuts** section of Landscape Tools. They work
 whenever no text field has the focus. The mode and tool keys wait while a mouse button is held,
-because the editor camera flies on WASD and Q / E with the left button down.
+because the Studio camera flies on WASD and Q / E with the left button down.
 
 | Key | Action |
 |---|---|
@@ -94,8 +94,8 @@ the project's Materials, because what the surfaces are is authored in the landsc
 **Landscape Layers** panel shows it, top to bottom:
 
 - **Landscape material** — the one this landscape paints with. Pick it from the library (or drop one
-  on the picker), or **+ New landscape material**, which creates one, assigns it and opens it in the
-  editor. ✎ opens it again.
+  on the picker), or **+ New landscape material**, which creates one, assigns it and opens it in
+  Studio. ✎ opens it again.
 - **Slots** — that material's slots, topmost first, down to the **Ground**, which covers the whole
   terrain and cannot be erased. *Auto* slots blend in by their rule — rock on the slopes, snow up
   high — with no painting. *Paint* slots (**Paint only** in the material) show nowhere until brushed
@@ -259,7 +259,7 @@ to see them on the landscape. Keep collision off anything grass-like.
 ### Collider editor
 
 One prop with its collider drawn over it — drag to orbit, wheel to zoom — beside every dimension of
-the shape. Nothing changes on the rule until **Apply**; **Reset** goes back to the collider the editor
+the shape. Nothing changes on the rule until **Apply**; **Reset** goes back to the collider Studio
 opened with, and **Remove collider** leaves the prop with none.
 
 - **Fit to trunk** — the radius of the bottom of the plant, spanning its lower part: what a character

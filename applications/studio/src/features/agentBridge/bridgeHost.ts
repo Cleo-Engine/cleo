@@ -4,8 +4,8 @@ import type { useHistory } from '../HistoryContext'
 import { resolveNodeRef } from './nodeRefs'
 import { round } from './inspect'
 
-// What every agent command stands on: the editor it acts in, and the checks and waits they share. Each
-// command reads the editor through `getHost()`, which returns the LATEST render's context, never a closure
+// What every agent command stands on: the Studio it acts in, and the checks and waits they share. Each
+// command reads Studio through `getHost()`, which returns the LATEST render's context, never a closure
 // from when the link opened: library arrays are React state, and a command that waited (a capture, a Play
 // start, a tab switch) must see what changed meanwhile.
 
@@ -29,7 +29,7 @@ export function throwIfAborted(signal: AbortSignal | undefined, what?: string): 
 export function ready(getHost: GetHost): BridgeHost {
   const h = getHost()
   if (!h.engine.instance || !h.engine.isSceneReady)
-    throw new Error('The editor is still loading the project; try again in a few seconds.')
+    throw new Error('Studio is still loading the project; try again in a few seconds.')
   return h
 }
 
@@ -88,7 +88,7 @@ export function notFound(kind: string, name: string, list: readonly { name: stri
 
 export const vec = (v: ArrayLike<number>) => Array.from(v, x => round(x))
 
-/** A node ref in `scene`; "@selected" is the editor's selection (taken now unless the caller fixed it). */
+/** A node ref in `scene`; "@selected" is Studio's selection (taken now unless the caller fixed it). */
 export function refIn(h: BridgeHost, scene: Scene, ref: string, aliases?: ReadonlyMap<string, Node>, selectedId: string | null = h.engine.selectedNode): Node {
   return resolveNodeRef(scene, ref, aliases, selectedId)
 }

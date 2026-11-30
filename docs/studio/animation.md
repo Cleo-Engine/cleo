@@ -21,7 +21,7 @@ animator drives them.** Clips are linked to the *skeleton*, never to a single mo
 character built on it plays them.
 
 Motion itself — keys, poses, blending, retiming — is authored in [Cleo Creator ▸
-Motion](../creator/motion.md), and reaches every project's `/Creator` folder by itself. The editor
+Motion](../creator/motion.md), and reaches every project's `/Creator` folder by itself. Studio
 wires clips to characters and plays them: animators, blend spaces, foot placement, sockets, and the
 [events](#events-on-the-clip) that tie a moment of a clip to a script.
 
@@ -60,8 +60,8 @@ Creator ▸ Motion](../creator/motion.md). Here a clip is played on a character,
 
 The **Clip** panel holds:
 
-- **Clips** — the clips in this `.anim`; pick one to play it. A clip made with an older version of the
-  editor may still carry an edit stack (mirror, trim, pose offset, in place, retime). It keeps playing
+- **Clips** — the clips in this `.anim`; pick one to play it. A clip made with an older version of
+  Studio may still carry an edit stack (mirror, trim, pose offset, in place, retime). It keeps playing
   exactly as before, the panel says how many edits are applied, and **Remove** plays the clip as it was
   imported.
 - **Preview character** — with more than one character on the skeleton, which one plays the clip.
@@ -399,7 +399,7 @@ own, and together they are the most common way to make a character vibrate: a sp
 `0.1` satisfies both on alternating frames, so the machine flips state every frame and re-arms a
 cross-fade from a pose that has barely moved. **It looks like a blend problem, and it is not.**
 
-With `± 0.1`, `> 0.1` does not engage until `0.15` and `< 0.1` not until `0.05`. The editor flags a
+With `± 0.1`, `> 0.1` does not engage until `0.15` and `< 0.1` not until `0.05`. Studio flags a
 `>` / `<` pair whose engage points do not separate, and the runtime logs
 `Animation state machine is ping-ponging: …` naming the two states if one slips through.
 
@@ -559,7 +559,7 @@ looks now.
 
 **Poses from Cleo Creator.** Poses made in [Cleo Creator ▸ Motion](../creator/motion.md#poses) reach
 every project's `/Creator/Poses` folder as pose assets on their skeleton's rig, following every change
-made there. They are read-only in the editor (the next sync would undo an edit): show one with its icon,
+made there. They are read-only in Studio (the next sync would undo an edit): show one with its icon,
 and a variant of one goes into the skeleton's own pose asset. States refer to a pose by id, so a rename
 breaks nothing.
 
@@ -752,7 +752,7 @@ Settings** (right) has three sections:
 
 ### Authoring one
 
-1. **Set the axes.** Each axis binds to a parameter and has a range. The editor normalizes each axis
+1. **Set the axes.** Each axis binds to a parameter and has a range. Studio normalizes each axis
    by its own min/max before any distance maths, so a `0…4` speed axis and a `−180…180` direction
    axis carry equal weight — you do not have to match their numeric scales.
 2. **Place the clips** at their coordinates.
@@ -880,7 +880,7 @@ Any node can follow a socket, from the **Socket** section of its inspector:
 character is usually a holder node with its mesh beneath it, so a weapon dropped under the holder is
 the mesh's sibling, not its child.
 
-> **While attached, the node's transform is overwritten every frame**, in the editor too. Move it by
+> **While attached, the node's transform is overwritten every frame**, in Studio too. Move it by
 > editing the socket's offset, not the node.
 
 The follow runs after animation and before camera rigs, so a held item never trails the hand by a

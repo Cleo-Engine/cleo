@@ -246,7 +246,7 @@ export function accessibleNodeVariables(
 
   /**
    * Engine-measured values, offered for Self, Parent and the nearest ancestor with a body — motion built-ins
-   * read 0 on a bodyless node. Self and Parent are UNCONDITIONAL: the editor scene builds no bodies, so the
+   * read 0 on a bodyless node. Self and Parent are UNCONDITIONAL: the Studio scene builds no bodies, so the
    * Collider node is the only usable body test here.
    */
   const builtins = (nodeRef: string, label: string) => {

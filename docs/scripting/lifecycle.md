@@ -116,7 +116,7 @@ screen-door dither as a foliage LOD change.
   halfway.
 - **When the fade ends,** the real despawn or removal happens and `onDespawn` fires.
 - **Immediate cases:** `{ immediate: true }` acts at once. So does a subtree with nothing to draw,
-  and anything done while authoring in the editor.
+  and anything done while authoring in Studio.
 - **During a fade:** `spawn()` cancels it, and a later `remove()` turns a fading despawn into a
   removal.
 

@@ -358,7 +358,7 @@ export class PipelineCache {
         // here, not the program ShaderManager has, so the variant's own source has to replace the base
         // reflection the caller passed — and its name keys the cache, so a filter switch builds anew.
         //
-        // NOT only with variants on: the `Pom` names resolve to their parallax variant in the editor too
+        // NOT only with variants on: the `Pom` names resolve to their parallax variant in Studio too
         // (the base program has the march compiled out), so gating this on `_variants` left WebGPU
         // compiling the base WGSL for every height-mapped material — flat, while WebGL2, which binds the
         // linked program by name, showed the relief.
@@ -470,7 +470,7 @@ export class PipelineCache {
         };
         this._pending.add(key);
         const start = performance.now();
-        // Shown by the editor's progress popup while it builds (shaderActivity.ts).
+        // Shown by Studio's progress popup while it builds (shaderActivity.ts).
         const activity = shaderActivity.begin({ program, builtFor, kind: 'pipeline' });
         device.createRenderPipelineAsync!(this._describe(recipe, vertexModule, module)).then((pipeline) => {
             this._pending.delete(key);
@@ -581,7 +581,7 @@ export class PipelineCache {
     }
 
     /**
-     * Every pipeline this session has built, as recipes (shaderOptimizer/pipelineRecipes.ts). The editor
+     * Every pipeline this session has built, as recipes (shaderOptimizer/pipelineRecipes.ts). Studio
      * hands them to publish, which writes them into `config.graphics.pipelines` for the player to warm.
      */
     public recipes(): PipelineRecipe[] {
@@ -589,7 +589,7 @@ export class PipelineCache {
     }
 
     /**
-     * Build the config's recorded pipelines ahead of use (or `recipes`: the editor's, from the project's last
+     * Build the config's recorded pipelines ahead of use (or `recipes`: Studio's, from the project's last
      * sessions), off the main thread (WebGPU's `createRenderPipelineAsync`), so the first frame that draws
      * each one finds it ready instead of stalling to compile it. Resolves when all are done; a recipe whose
      * program this build does not have is skipped. A draw that wants one still building waits for it
@@ -601,7 +601,7 @@ export class PipelineCache {
         if (!create) return 0;
         let done = 0, warmed = 0;
         this._warmsRunning++;
-        // Its count, for the editor's progress popup (shaderActivity.ts).
+        // Its count, for Studio's progress popup (shaderActivity.ts).
         shaderActivity.setWarm(0, recipes.length);
         const job = async (r: PipelineRecipe) => {
             try {
@@ -622,7 +622,7 @@ export class PipelineCache {
                 Logger.warn(`[shaders] could not warm pipeline '${r.program}': ${e}`, 'Renderer');
             } finally {
                 // Counted apart from the call: `onProgress?.(++done)` skips its arguments when there is no
-                // `onProgress`, which is how the editor warms, and the count never moved.
+                // `onProgress`, which is how Studio warms, and the count never moved.
                 done++;
                 onProgress?.(done, recipes.length);
                 shaderActivity.setWarm(done, recipes.length);

@@ -87,7 +87,7 @@ export default function DialogHost() {
   }, [id, value])
 
   // A real modal, and in the desktop shell there is no browser chrome to tab out into — without this,
-  // Tab walks into the editor behind the backdrop, where clicks do not reach.
+  // Tab walks into Studio behind the backdrop, where clicks do not reach.
   const trapTab = (e: React.KeyboardEvent) => {
     if (e.key !== 'Tab' || !cardRef.current) return
     const focusable = cardRef.current.querySelectorAll<HTMLElement>('input, button')
@@ -105,7 +105,7 @@ export default function DialogHost() {
     // z-[60] so a confirm raised from inside another modal (the Projects modal's delete) sits over it.
     <Modal onClose={cancel} className='w-[440px] max-w-[92vw]' overlayClassName='z-[60]'>
       <div ref={cardRef} onKeyDown={trapTab}>
-        {/* The caller's own words (a question, a warning), not a part of the editor the docs describe. */}
+        {/* The caller's own words (a question, a warning), not a part of Studio the docs describe. */}
         <ModalHeader title={options.title} doc={false} />
 
         {options.message && <Message text={options.message} warn={options.tone === 'warning'} />}

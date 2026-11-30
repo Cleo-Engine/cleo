@@ -118,7 +118,7 @@ export class Capture {
     }
 
     /**
-     * Render an equirectangular unwrap of a light probe's cubemap as a base64 PNG, for the editor's
+     * Render an equirectangular unwrap of a light probe's cubemap as a base64 PNG, for Studio's
      * probe inspector. One fullscreen pass into a private target; '' if the probe is not baked yet.
      */
     public async renderProbePreview(probe: LightProbeNode, width: number = 256): Promise<string> {

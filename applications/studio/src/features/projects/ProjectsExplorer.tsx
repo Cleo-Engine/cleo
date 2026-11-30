@@ -124,7 +124,7 @@ export default function ProjectsExplorer({ projects, onChanged, className = '' }
           break
         }
         await refresh()
-        Logger.info(`Deleted project "${record.name}"`, 'Editor')
+        Logger.info(`Deleted project "${record.name}"`, 'Studio')
       }
     } finally {
       setBusy(false)
@@ -219,7 +219,7 @@ export default function ProjectsExplorer({ projects, onChanged, className = '' }
       // outside, so say so and point at the control that does not depend on either read.
       Logger.warn(
         'Could not tell which project that menu belonged to. Select the project and use the Delete '
-        + 'button in the toolbar.', 'Editor')
+        + 'button in the toolbar.', 'Studio')
     }
     document.addEventListener('contextmenu', onContextMenu, true)
     document.addEventListener('click', onClick, true)

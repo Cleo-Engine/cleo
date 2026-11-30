@@ -1,7 +1,7 @@
 /**
  * The device vocabulary: every physical thing an action can be bound to, and how one is named.
  *
- * Must stay a leaf — no DOM, no Gamepad API, no engine imports. The editor's binding picker, the action
+ * Must stay a leaf — no DOM, no Gamepad API, no engine imports. Studio's binding picker, the action
  * resolver and the tolerant JSON reader all describe sources with these types, and only `deviceSampler`
  * and `gamepadSampler` ever touch a real device. That separation is what lets the resolver be tested
  * under `environment: 'node'` at all.
@@ -13,7 +13,7 @@
  */
 
 /**
- * The `KeyboardEvent.code` values the editor offers in its picker, grouped as a keyboard is laid out.
+ * The `KeyboardEvent.code` values Studio offers in its picker, grouped as a keyboard is laid out.
  * NOT a filter — see {@link KeyCode}. Order is the order the picker shows them in.
  */
 export const KEY_CODES = [
@@ -45,7 +45,7 @@ export const KEY_CODES = [
  * A key binding's code — a `KeyboardEvent.code`, so it names a PHYSICAL key and does not move when the
  * user switches layout (`KeyW` is the same key whether it prints `w` or `z`).
  *
- * The `(string & {})` arm is deliberate and load-bearing: the union half gives the editor autocomplete
+ * The `(string & {})` arm is deliberate and load-bearing: the union half gives Studio autocomplete
  * and a canonical list to render, while the string half means a code this build has never heard of still
  * binds and still fires. Nothing is silently dropped for not being on a list.
  */
@@ -137,7 +137,7 @@ export type StateFlag = typeof STATE_FLAGS[number];
 
 /**
  * A stable string identity for a source. Three things key on it and all three break without it: dedupe
- * of two bindings that read the same thing, modifier suppression (see resolveActions), and the editor's
+ * of two bindings that read the same thing, modifier suppression (see resolveActions), and Studio's
  * "this key is already bound to X" conflict warning.
  *
  * `player` is part of the identity — pad 0's A and pad 1's A are different buttons — but "any pad" and
@@ -179,7 +179,7 @@ const GAMEPAD_LABELS: Record<GamepadButton, string> = {
     home: 'Home',
 };
 
-/** How a source reads in the editor's binding row and in a "press any key" prompt. Display only. */
+/** How a source reads in Studio's binding row and in a "press any key" prompt. Display only. */
 export function sourceLabel(source: BindingSource | ModifierSource): string {
     switch (source.device) {
         case 'key':

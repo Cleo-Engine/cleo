@@ -1,4 +1,4 @@
-// Type-check every example's scripts the way the editor's script editor checks them: `tsc -p examples/<slug>`,
+// Type-check every example's scripts the way Studio's script editor checks them: `tsc -p examples/<slug>`,
 // against this repository's engine declarations (dist/, `npm run build` first).
 //
 //   npm run examples:typecheck [slug…]

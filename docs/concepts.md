@@ -7,7 +7,7 @@ which things happen inside a frame.
 
 A **project** is one game. It owns scenes, assets, an input map, render settings and editor
 preferences, and it is completely isolated from every other project — storage keys, dock layouts
-and libraries are all namespaced. You can have many, and switching between them reloads the editor.
+and libraries are all namespaced. You can have many, and switching between them reloads Studio.
 
 A project is exported as a single `.zip` and imported the same way. See
 [Projects](studio/projects.md).
@@ -33,7 +33,7 @@ empty pivot. Every node has
 - optionally a rigid body, a trigger volume, an animator, a script.
 
 Node types are a fixed set of 31 classes — see [Node types](reference/node-types.md). A plain
-`Node` (called **Empty** in the editor) is a perfectly good thing to build with: it has a
+`Node` (called **Empty** in Studio) is a perfectly good thing to build with: it has a
 transform, it can carry a script, and it can parent other nodes.
 
 Nodes are addressed by name or id (`findNode('Player')`, `scene.getNodeById(id)`), never by path.
@@ -89,7 +89,7 @@ Two things behave differently while merely authoring, and both surprise people:
 
 ## Editor mode
 
-The editor is always in one **mode**, which decides what the viewport is for and which panels are
+Studio is always in one **mode**, which decides what the viewport is for and which panels are
 visible. Five modes are chosen from the top bar (Scene, Landscape/Tilemap, UI, Renderer, Input);
 the rest are entered by opening an asset — opening a material puts you in Material mode, opening a
 script puts you in Script mode. See [Editor modes](studio/modes.md).

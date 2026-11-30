@@ -9,7 +9,7 @@ import { useEventBus } from '../features/EventBusContext'
  *
  * AUTHORING ONLY: in Play and Simulate the scene is a throwaway copy, and a script moving a light is the
  * game running, not a bake going stale. Re-read on SCENE_CHANGED and on a slow poll, because a bake lands
- * on a render frame (time-sliced over several), not on an editor event.
+ * on a render frame (time-sliced over several), not on a Studio event.
  */
 export interface ProbeBakeStatus {
   stale: StaleProbe[]

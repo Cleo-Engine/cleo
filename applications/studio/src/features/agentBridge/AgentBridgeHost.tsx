@@ -12,8 +12,8 @@ import { activeAddons } from '../addons/dependencies'
 const CLAUDE_CODE_ADDON = 'claude-code'
 
 /**
- * Hands the agent bridge (bridgeClient.ts) the editor to act on. Renders nothing. Mounted by the MCP server
- * addon (./addon.tsx) in the editor's background slot, below HistoryProvider, so a command reaches the engine
+ * Hands the agent bridge (bridgeClient.ts) Studio to act on. Renders nothing. Mounted by the MCP server
+ * addon (./addon.tsx) in Studio's background slot, below HistoryProvider, so a command reaches the engine
  * context AND the undo stack.
  *
  * The host is a ref refreshed on every render, read at call time: a command must see the libraries and
@@ -21,14 +21,14 @@ const CLAUDE_CODE_ADDON = 'claude-code'
  *
  * The link runs while the MCP server addon is on, Claude panel or not: it starts the agent host (agentHost.ts)
  * and links to it, so Claude Code in a terminal or an IDE reaches the open project as the panel's does. Turning
- * the addon off unmounts this and closes the link; the editor then makes no call to the agent host at all.
+ * the addon off unmounts this and closes the link; Studio then makes no call to the agent host at all.
  */
 export default function AgentBridgeHost() {
   const engine = useCleoEngine()
   const history = useHistory()
   const hostRef = useRef<BridgeHost>({ engine, history })
   hostRef.current = { engine, history }
-  // Read when the link says hello: the Cleo Companion offers the terminal in its question only to an editor whose
+  // Read when the link says hello: the Cleo Companion offers the terminal in its question only to a Studio whose
   // project has Claude Code on.
   const { projectSettings, projectSettingsReady } = engine
   const claudeCodeOn = activeAddons(projectSettings.addons.enabled).some(a => a.id === CLAUDE_CODE_ADDON)

@@ -1,5 +1,5 @@
 /* The script debugger in Monaco's glyph margin and text (monacoDebug.ts). Shapes, not glyph characters:
-   the editor draws no emoji or icon fonts. Colours from the editor's tokens (app-kit/src/styles/theme.css). */
+   Studio draws no emoji or icon fonts. Colours from Studio's tokens (app-kit/src/styles/theme.css). */
 
 .monaco-editor .cleo-bp {
   cursor: pointer;

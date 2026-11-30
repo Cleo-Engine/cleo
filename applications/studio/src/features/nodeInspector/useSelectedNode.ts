@@ -10,7 +10,7 @@ const LIVE_REFRESH_MS = 250
 // Resolves the current selection independently for each of the Properties and Behaviors panels.
 //
 // While Simulating, the selection lives in the running play scene (`inspectedScene`), and everything but the
-// Transform is read-only: those sections write the editor's persistent stores (bodies, scripts, materials),
+// Transform is read-only: those sections write Studio's persistent stores (bodies, scripts, materials),
 // which would leak a throwaway session's edits into the authored scene. `simulating` lets a panel say so.
 export function useSelectedNode(): { node: Node | null, readOnly: boolean, simulating: boolean } {
   const { inspectedScene, selectedNode, editorMode, isSimulating } = useCleoEngine()

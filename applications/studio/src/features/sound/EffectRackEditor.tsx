@@ -11,8 +11,8 @@ import { CompressorIcon, DelayIcon, DistortionIcon, FilterIcon, ReverbIcon } fro
 // bright, fizzy one. The engine reads this array in order (see EffectRack), so what is on screen is the
 // signal path.
 //
-// Built on the same idioms as `PostChainList` in CameraEditor — the other ordered effect list in the
-// editor — so the two behave identically: ↑/↓ ghost buttons, a per-row toggle, and a placeholder-first
+// Built on the same idioms as `PostChainList` in CameraEditor — the other ordered effect list in
+// Studio — so the two behave identically: ↑/↓ ghost buttons, a per-row toggle, and a placeholder-first
 // Select to add.
 
 const LABELS: Record<EffectKind, string> = {

@@ -80,7 +80,7 @@ export default function SocketPreviews({ targetId }: { targetId?: string | null 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, target?.node.id, editorScene])
 
-  // Take every preview model down with the editor that showed it. Keyed on the scene ONLY: `withoutDirty`
+  // Take every preview model down with the Studio that showed it. Keyed on the scene ONLY: `withoutDirty`
   // is a new function on every render, and as a dependency it ran this cleanup after every render —
   // removing each preview a frame after it was spawned.
   const withoutDirtyRef = useRef(withoutDirty)

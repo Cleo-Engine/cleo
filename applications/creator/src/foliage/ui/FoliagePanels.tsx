@@ -32,8 +32,8 @@ const DEFAULTS: Record<FoliageKind, object> = { grass: DEFAULT_GRASS, rock: DEFA
 const LOD0_BUDGET: Record<FoliageKind, number> = { grass: 1500, rock: 6000, tree: 20000, bush: 8000 };
 
 /**
- * The editor's PBR slot each texture fills. The bark's packed ARM map (`barkOrm`) has no slot of its own:
- * as in the editor, ONE packed image stands in Metallic, Roughness and Occlusion, and each of those can be
+ * Studio's PBR slot each texture fills. The bark's packed ARM map (`barkOrm`) has no slot of its own:
+ * as in Studio, ONE packed image stands in Metallic, Roughness and Occlusion, and each of those can be
  * replaced by a greyscale image of its own (which replaces that channel).
  */
 const SLOT_OF: Partial<Record<TextureKey, PbrTextureSlot>> = {
@@ -41,7 +41,7 @@ const SLOT_OF: Partial<Record<TextureKey, PbrTextureSlot>> = {
   rockNormal: 'normal', barkNormal: 'normal', leavesNormal: 'normal',
   barkMetallic: 'metallic', barkRoughness: 'roughness', barkAo: 'occlusion',
 };
-/** The textures each material samples, in the editor's slot order. */
+/** The textures each material samples, in Studio's slot order. */
 const MATERIAL_TEXTURES: Record<MaterialKey, TextureKey[]> = {
   grass: ['grass'], grassCard: ['grassCard'], rock: ['rockAlbedo', 'rockNormal'], leaves: ['leaves', 'leavesNormal'],
   bark: ['bark', 'barkMetallic', 'barkRoughness', 'barkNormal', 'barkAo'],
@@ -116,7 +116,7 @@ function useGeneratedUrls(): Partial<Record<TextureKey, string>> {
 }
 
 /**
- * One texture slot, drawn as the editor draws it: the slot's name, the image in use (generated, or the
+ * One texture slot, drawn as Studio draws it: the slot's name, the image in use (generated, or the
  * user's), Upload and ✕ (back to generated) on hover. A channel slot with no image of its own shows the
  * packed ARM map it reads from; an `_arm` / `_orm` image dropped on it becomes that packed map.
  */

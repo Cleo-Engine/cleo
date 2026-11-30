@@ -10,7 +10,7 @@ own, and a game ships only those it was built with; so do the physics backends. 
 physics, `scene.physics2D` is null; without weather, nothing falls from `scene.precipitation`; without AI
 navigation, an AI-driven controller sees nothing and its fuzzy and goal brains do not run (its data is kept).
 
-The choice is the project's: it is saved in its Project Settings and travels with its bundle. The editor
+The choice is the project's: it is saved in its Project Settings and travels with its bundle. Studio
 itself keeps everything, so a feature left out still works while you edit; what changes is what you are
 offered and what a publish ships.
 
@@ -32,7 +32,7 @@ reads as *Custom*, and **Save as preset** keeps it on this computer for other pr
 
 ## What turning a feature off does
 
-- **In the editor**, its nodes leave the Add menu, its assets leave the New menu and its mode leaves the
+- **In Studio**, its nodes leave the Add menu, its assets leave the New menu and its mode leaves the
   mode selector. A node already in a scene stays, shown struck through in the scene tree with a note in its
   inspector: it is not shipped. The renderer's settings for it say so too. The AI agent cannot add one.
 - **When publishing**, its nodes are removed from every scene and template (a 2D body's children are kept

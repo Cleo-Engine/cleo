@@ -1,7 +1,7 @@
 import type { BackendKind } from 'cleo';
 
 /**
- * The graphics API the editor asks for when it constructs the engine. A property of the machine, so it
+ * The graphics API Studio asks for when it constructs the engine. A property of the machine, so it
  * must stay out of the project and out of the dock layout.
  *
  * Read exactly once, before `new CleoEngine(...)`: a live context cannot change API underneath the

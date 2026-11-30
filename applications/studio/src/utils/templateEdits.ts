@@ -13,7 +13,7 @@ import type { ScriptAsset } from './scripts'
 
 // Changing a template's definition from outside its tab: a scene node dropped onto a placed copy joins the
 // template (every copy gets it), and a node ejected in the template's tab leaves it for the open scene. Free of
-// React so they run headless; the editor's history, dialogs and tabs are the caller's (useSceneNodeActions).
+// React so they run headless; Studio's history, dialogs and tabs are the caller's (useSceneNodeActions).
 
 /** Where a node stands relative to another: what it would be as that one's child. */
 export interface RelativePose {
@@ -98,7 +98,7 @@ export function addToTemplateRefusal(nodes: readonly Node[], copyRoot: Node, tem
   if (!nodes.length) return 'Nothing to add'
   for (const n of nodes) {
     if (!n.parent) return 'The root stays where it is'
-    if (n.isEditorOwned) return 'The editor owns this node'
+    if (n.isEditorOwned) return 'Studio owns this node'
     if (n === copyRoot || isAncestorOf(n, copyRoot)) return `"${n.name}" holds this copy: it cannot go inside it`
     if (isWithinTemplateInstance(n.parent)) return `"${n.name}" is inside a placed template: change it in that template`
     const ui = uiPlacementRefusal(n, copyRoot)
@@ -207,7 +207,7 @@ export function placeEjected(copied: CopiedNode, parent: Node, maps: EngineMaps,
 export function ejectRefusal(node: Node, root: Node): string | null {
   if (node === root) return 'The root is the template'
   if (!isAncestorOf(root, node)) return 'Not in this template'
-  if (node.isEditorOwned) return 'The editor owns this node'
+  if (node.isEditorOwned) return 'Studio owns this node'
   // A placed copy inside the template shows its insides in the template's tab, but they are its own template's.
   for (let p = node.parent; p && p !== root; p = p.parent)
     if (p.getVariable(TEMPLATE_ID_VAR)) return `Inside "${p.name}", a placed copy: eject it from its own template`

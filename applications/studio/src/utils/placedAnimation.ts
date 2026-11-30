@@ -7,7 +7,7 @@
 // model's content hash replaces every configured character in every scene with a bare one.
 //
 // Must stay ENGINE-FREE — structural types, no `cleo` import — so the root test suite, which cannot
-// resolve the editor's `cleo` → ../dist link, can load it.
+// resolve Studio's `cleo` → ../dist link, can load it.
 // ---------------------------------------------------------------------------------------------------
 
 /** The subset of an Animator this needs. Structural, so a test can hand it a plain object. */

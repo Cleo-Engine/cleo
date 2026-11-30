@@ -2,7 +2,7 @@ import type { Framebuffer } from '../framebuffer';
 
 /**
  * The render targets more than one renderer subsystem reads or writes: the HDR scene buffer and its
- * depth snapshot, the G-buffer, the velocity buffer, the editor overlay layer and the refraction copy.
+ * depth snapshot, the G-buffer, the velocity buffer, the Studio overlay layer and the refraction copy.
  * Allocated by `Renderer._allocateTargets`, sized by `_createTargets` / `_resizeBuffers`; a target only
  * one subsystem uses lives in that subsystem instead.
  *
@@ -26,7 +26,7 @@ export class FrameTargets {
     // Full-res per-pixel velocity. RAW motion: TAA reads the same buffer as motion blur and needs the
     // unscaled delta. Motion blur's tile-res TileMax/NeighborMax stay with motion blur.
     public velocity!: Framebuffer;
-    // The editor overlay layer: grid, gizmos, helper wireframes, helper icons. Its own colour buffer
+    // The Studio overlay layer: grid, gizmos, helper wireframes, helper icons. Its own colour buffer
     // so the post chain never sees any of it, composited over the resolved image in `present`'s wake.
     public overlay!: Framebuffer;
 }

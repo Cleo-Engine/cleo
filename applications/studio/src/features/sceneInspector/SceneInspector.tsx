@@ -126,7 +126,7 @@ function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) 
   );
 }
 
-/** Drop cursor drawn between rows: a capped line in the editor's indigo accent. The dot marks the level
+/** Drop cursor drawn between rows: a capped line in Studio's indigo accent. The dot marks the level
  *  the row would land at. */
 const DropCursor = ({ top, left, indent }: { top: number; left: number; indent: number }) => (
   <div style={{ position: 'absolute', pointerEvents: 'none', top: top - 3, left, right: indent }}
@@ -153,7 +153,7 @@ export default function SceneInspector() {
   };
   const treeRef = useRef<TreeApi<NodeDescription> | undefined>(undefined);
   // react-arborist is virtualized, so it needs real pixel dimensions; the same element also scopes its
-  // drag-and-drop backend, which would otherwise disable every native drop in the editor (see treeDnd).
+  // drag-and-drop backend, which would otherwise disable every native drop in Studio (see treeDnd).
   const { ref: viewportRef, element: viewportEl, size } = useElementSize<HTMLDivElement>();
   const dndManager = useScopedDndManager(viewportEl);
   // Abandoning a rename by clicking into another field must not have the row take the keyboard back.
@@ -166,7 +166,7 @@ export default function SceneInspector() {
   // Sequencer mode keys nodes and never restructures the scene: selection (and the eye, which keys) only.
   const structureLocked = editorMode === 'sequence';
 
-  // In template mode the inspector is rooted at the template node itself, so the editor camera/light
+  // In template mode the inspector is rooted at the template node itself, so the Studio camera/light
   // (siblings under the real scene root) stay hidden. Mesh mode keeps the real scene root: its root row is
   // the drop target and the parent for the LOD level nodes.
   const treeRoot = useCallback((): Node | undefined =>
@@ -305,7 +305,7 @@ export default function SceneInspector() {
 
   // react-arborist clears its selection as it mounts (its provider deselects whenever no `selection` prop
   // is given) and reports that through onSelect. Switching back from the Graph view remounts the tree, and
-  // that report would clear the editor's selection. So an empty report during the mounting commit is
+  // that report would clear Studio's selection. So an empty report during the mounting commit is
   // dropped: the ref callback flags a NEW tree api, the provider's effect runs next (children first), and
   // this panel's own effect, last in the commit, lowers the flag again.
   // Compared against the last api seen, not treeRef: arborist re-runs its imperative handle on every one of
@@ -351,7 +351,7 @@ export default function SceneInspector() {
     // Dropped ONTO a placed copy: offered to its template (every copy gets it), after the user agrees.
     const ontoCopy = editorMode === 'scene' && !!parent.getVariable(TEMPLATE_ID_VAR);
     if (editorMode === 'scene' && isWithinTemplateInstance(parent) && !ontoCopy) {
-      Logger.warn('Cannot move a node into a template instance', 'Editor');
+      Logger.warn('Cannot move a node into a template instance', 'Studio');
       return;
     }
 
@@ -363,7 +363,7 @@ export default function SceneInspector() {
       // Dragging a parent already carries its children; moving them too would flatten the subtree.
       if (node.parent && dragging.has(node.parent.id)) continue;
       if (node === parent || isAncestorOf(node, parent)) {
-        Logger.warn('Cannot move a node to its child', 'Editor');
+        Logger.warn('Cannot move a node to its child', 'Studio');
         continue;
       }
       moving.push(node);
@@ -407,11 +407,11 @@ export default function SceneInspector() {
     const node = editorScene?.getNodeById(id);
     if (!node || name === node.name) return;
     const problem = validateNodeName(name);
-    if (problem) { Logger.warn(problem, 'Editor'); return; }
+    if (problem) { Logger.warn(problem, 'Studio'); return; }
     // Inside a placed template instance only the ROOT's name is the placement's own (an override that a
     // rebuild from the template restores). A child keeps the template's name, which is how it is found.
     if (editorMode === 'scene' && isWithinTemplateInstance(node.parent)) {
-      Logger.warn('Cannot rename a node inside a template instance; rename it in the template', 'Editor');
+      Logger.warn('Cannot rename a node inside a template instance; rename it in the template', 'Studio');
       return;
     }
     if (editorMode === 'scene' && node.getVariable(TEMPLATE_ID_VAR)) setNameOverride(node, name);
@@ -429,7 +429,7 @@ export default function SceneInspector() {
       if (!node) continue;
       // The instance root itself is deletable; only its interior is off limits.
       if (editorMode === 'scene' && isWithinTemplateInstance(node.parent)) {
-        Logger.warn('Cannot delete a node inside a template instance', 'Editor');
+        Logger.warn('Cannot delete a node inside a template instance', 'Studio');
         continue;
       }
       nodes.push(node);
@@ -474,7 +474,7 @@ export default function SceneInspector() {
     if (filtering) setFilteredCollapsed(apply);
   };
 
-  /** Make `ids` the panel's selection, `primary` the editor's. */
+  /** Make `ids` the panel's selection, `primary` Studio's. */
   const selectMany = (ids: string[], primary: string | null) => {
     if (viewRef.current === 'graph') { handleGraphSelect(ids, primary); return; }
     const tree = treeRef.current;
@@ -518,7 +518,7 @@ export default function SceneInspector() {
 
   // --- drops from outside the tree ------------------------------------------------------------------
 
-  // What this panel accepts from elsewhere in the editor. Node-to-node moves must NOT be listed: they
+  // What this panel accepts from elsewhere in Studio. Node-to-node moves must NOT be listed: they
   // belong to react-arborist, and leaving them out stops both drag systems acting on one drop.
   const nativeDrag = (types: readonly string[]) =>
     types.includes(SCRIPT_MIME) ? 'script' : types.includes(NEW_NODE_MIME) ? 'new-node' : null;
@@ -551,9 +551,9 @@ export default function SceneInspector() {
     if (kind === 'script') {
       const scriptId = event.dataTransfer.getData(SCRIPT_MIME);
       const node = targetElement ? editorScene?.getNodeById(targetElement.id) : null;
-      if (!node) { Logger.warn('Drop the script onto a node to attach it', 'Editor'); return; }
+      if (!node) { Logger.warn('Drop the script onto a node to attach it', 'Studio'); return; }
       if (editorMode === 'scene' && isWithinTemplateInstance(node)) {
-        Logger.warn('Cannot attach a script to a template instance', 'Editor');
+        Logger.warn('Cannot attach a script to a template instance', 'Studio');
         return;
       }
       attachScriptToNode(node, scriptId);
@@ -565,7 +565,7 @@ export default function SceneInspector() {
     const parent = targetElement ? editorScene?.getNodeById(targetElement.id) : treeRoot();
     if (!item || !parent) return;
     if (editorMode === 'scene' && isWithinTemplateInstance(parent)) {
-      Logger.warn('Cannot add a node inside a template instance', 'Editor');
+      Logger.warn('Cannot add a node inside a template instance', 'Studio');
       return;
     }
     addItemTo(item, parent, { editorScene, eventEmitter }).catch(err => console.error(err));

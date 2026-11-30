@@ -7,7 +7,7 @@ import { bytesToBase64, bytesToDataUrl } from '@cleo/app-kit/utils/bytes';
 /**
  * Round-trip contract for the `assets.bin` an export bundle now carries.
  *
- * The rule this format lives or dies by: inflating must restore the JSON the editor had BEFORE packing,
+ * The rule this format lives or dies by: inflating must restore the JSON Studio had BEFORE packing,
  * shape included — plain `number[]`, base64 strings, data URLs. Anything else ripples, because
  * `hashAsset` stringifies these objects (a Float32Array stringifies as `{"0":…}`, not `[…]`),
  * `bundleMerge` deep-clones and id-remaps them, and `Scene.parse` reads them. So most of what is
@@ -156,7 +156,7 @@ describe('assets.bin round-trip', () => {
   });
 
   it('restores nested foliage geometry as tuples, sharing bytes with the flat copy of the same mesh', async () => {
-    // The editor's foliage rule baker emits `[[x,y,z], …]` while Model.serialize emits flat arrays.
+    // Studio's foliage rule baker emits `[[x,y,z], …]` while Model.serialize emits flat arrays.
     // Restoring the wrong shape would change the terrain material's content hash for no reason.
     const flat = cube();
     const nested = {
@@ -548,7 +548,7 @@ describe('assets.bin round-trip — typed arrays', () => {
  * A clip's non-destructive edit stack and a rig's shared poses are small JSON structures riding alongside
  * the big float payloads `packClip`/`packSkin` chunk into `assets.bin`. Neither should be touched — but
  * `visit()` recurses into every array of objects it finds, and a shape it half-recognized would be
- * rewritten into a binary marker and come back as something the editor cannot read.
+ * rewritten into a binary marker and come back as something Studio cannot read.
  *
  * The pack is also the reason poses live on the RIG rather than as their own asset kind: `bundleAssets`
  * already chunks a bare `value.skin`, so a rig carrying poses needs no new packing rule at all.

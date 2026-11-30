@@ -68,7 +68,7 @@ THE SOFTWARE.
 
 ## marked (`applications/app-kit`, the docs viewer)
 
-The editor's and Cleo Creator's docs viewer (Help ▸ Documentation, `applications/app-kit/src/docs/viewer`)
+Studio's and Cleo Creator's docs viewer (Help ▸ Documentation, `applications/app-kit/src/docs/viewer`)
 lexes the bundled markdown with [marked](https://github.com/markedjs/marked) and renders its tokens
 itself. marked is distributed under the MIT licence; its licence file also carries the original
 Markdown licence, both reproduced below.

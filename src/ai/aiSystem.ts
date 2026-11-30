@@ -12,7 +12,7 @@ import type { NavPath } from "./navPath";
  * Owned by `CleoEngine`, not by `Scene` — the same shape as `PhysicsSystem`, which is easy to get
  * wrong because `Scene.physics` looks like ownership and is only a back-pointer written by the
  * system's own `scene` setter. Getting it backwards matters for one specific reason: that setter also
- * **clears**. The editor calls `setScene` on every tab switch, and a system that kept per-scene state
+ * **clears**. Studio calls `setScene` on every tab switch, and a system that kept per-scene state
  * across those would leak an agent's route into the next scene it was handed.
  *
  * ## Why this one IS testable, unlike PhysicsSystem
@@ -62,7 +62,7 @@ export class AISystem {
      * Bind to a scene, dropping whatever the previous one left behind.
      *
      * Clearing here rather than at the call site is what `PhysicsSystem.set scene` established, and it
-     * is the reason the editor's six `setScene` call sites do not each need to remember.
+     * is the reason Studio's six `setScene` call sites do not each need to remember.
      */
     public setScene(scene: AISceneLike | null): void {
         this.clear();

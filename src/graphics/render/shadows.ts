@@ -332,7 +332,7 @@ export class ShadowPasses {
     /** A model this large casts into the far cascade alongside the terrain; anything smaller is lost in a texel. */
     private static readonly FAR_CASTER_MIN_RADIUS = 4;
 
-    // ---- Shadow tunables (all authored in the editor's Renderer mode) -----------------------
+    // ---- Shadow tunables (all authored in Studio's Renderer mode) -----------------------
     public shadowsEnabled: boolean = true;
     public shadowDistance!: number;
 
@@ -1852,7 +1852,7 @@ export class ShadowPasses {
         const lightDir = this._sys.lighting.dirOf(light);
         const cam = this._view.camera;
         // Cap the shadowed range so cascades stay tight regardless of the camera far plane
-        // (the editor camera uses far=10000, which otherwise stretches the cascades → jagged).
+        // (the Studio camera uses far=10000, which otherwise stretches the cascades → jagged).
         const shadowFar = Math.min(cam.far, this.shadowDistance);
         const splits = computeCascadeSplits(cam.near, shadowFar, this.cascadeCount,
                                             this.shadowSplitLambda, this._csmSplits);

@@ -6,9 +6,9 @@
 // changes (and drops the link of an asset that was deleted, keeping the copy). Editing a linked pose edits
 // the asset; Make local detaches a copy.
 //
-// What the editor gets (the asset's public files, written while its subject's skeleton is loaded):
+// What Studio gets (the asset's public files, written while its subject's skeleton is loaded):
 //
-//   <stem>.pose.json        the pose in the editor's Pose asset convention, with the skeleton it is on
+//   <stem>.pose.json        the pose in Studio's Pose asset convention, with the skeleton it is on
 //   <stem>.pose-asset.json  the sidecar, its output naming the file above
 //
 // `<stem>` is the asset's name with whitespace as `_`.
@@ -115,7 +115,7 @@ export function withAssetPose(doc: MotionDoc, entry: PoseLibraryEntry): { doc: M
 /**
  * The public files of a Pose asset (see the header). `name` and `assetId` are the library asset's; `rig`
  * and `skin` the subject's skeleton, `rigName` its name ('Mannequin' for the mannequin). IK goals are
- * solved into the bones' rotations first: the editor's poses are rotations only.
+ * solved into the bones' rotations first: Studio's poses are rotations only.
  */
 export function exportPoseAsset(doc: PoseAssetDoc, name: string, assetId: string, rig: MotionRig, skin: ExportSkin, rigName: string): ExportFile[] {
   const stem = fileStem(name);

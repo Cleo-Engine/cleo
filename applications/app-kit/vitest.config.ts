@@ -3,7 +3,7 @@ import engineConfig from '../../vite.config';
 import { appKitAlias } from './vite.preset';
 
 // The app-kit's own suite: the pure stores and math under the shared chrome (dialogs, toasts, gizmo
-// picking and dragging, curve graphs). Same arrangement as the editor's -- node environment, engine
+// picking and dragging, curve graphs). Same arrangement as Studio's -- node environment, engine
 // aliased to source through the shared engine config -- and the same rule: nothing that needs a DOM.
 export default mergeConfig(engineConfig, defineConfig({
     resolve: { alias: appKitAlias },
@@ -13,8 +13,8 @@ export default mergeConfig(engineConfig, defineConfig({
         coverage: {
             provider: 'istanbul',
             reporter: ['text', 'text-summary', 'json-summary', 'lcov'],
-            // An explicit allowlist and a ratchet, as in the editor and engine configs. These came over
-            // with their tests from the editor's list.
+            // An explicit allowlist and a ratchet, as in Studio and engine configs. These came over
+            // with their tests from Studio's list.
             include: [
                 'src/feedback/dialogStore.ts',
                 'src/feedback/loadQueue.ts',

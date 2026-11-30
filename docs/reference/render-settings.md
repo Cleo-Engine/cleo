@@ -1,7 +1,7 @@
 # Reference — render settings
 
 Every field of `RenderSettings`, its type, its default and what it does. These are project-wide,
-authored in the editor's **Renderer** mode ([guide](../studio/rendering.md)), saved with the
+authored in Studio's **Renderer** mode ([guide](../studio/rendering.md)), saved with the
 project and carried into a published build.
 
 From script:

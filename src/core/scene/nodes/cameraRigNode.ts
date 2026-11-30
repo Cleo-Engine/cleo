@@ -294,7 +294,7 @@ export class CameraRigNode extends Node {
 
         // Depth-first so a plain offset node may sit between the rig and its camera, but stopping at
         // the first camera on each branch so a camera nested under a camera does not confuse it. Editor
-        // helpers are skipped by name (`isEditorOwnedName`), so an editor camera is never the one driven.
+        // helpers are skipped by name (`isEditorOwnedName`), so a Studio camera is never the one driven.
         const found: CameraNode[] = [];
         const visit = (node: Node) => {
             for (const child of node.children) {

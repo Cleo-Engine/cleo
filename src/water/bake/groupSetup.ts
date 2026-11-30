@@ -403,7 +403,7 @@ export function prepareWaterBake(body: ResolvedWaterShape, joined: readonly Reso
 
 /**
  * The first shape baked, joined to the rest (and `handOver`): the older list form, for tools and tests that
- * resolve shapes themselves. The editor goes through bakeNode.ts, which also reads the scene's obstacles.
+ * resolve shapes themselves. Studio goes through bakeNode.ts, which also reads the scene's obstacles.
  */
 export function bakeShallowWater(shapes: readonly ResolvedWaterShape[], ground: GroundSampler | null,
                                  options: { maxRes?: number; duration?: number; handOver?: readonly ResolvedWaterShape[] } = {}): WaterInfo {

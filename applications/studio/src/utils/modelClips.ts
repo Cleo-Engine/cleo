@@ -6,7 +6,7 @@
 // addAnimation/removeAnimation/renameAnimation (see refreshModelClips in models.ts), and both halves must
 // move together — which is why the de-duping below mirrors AnimatedModel's exactly.
 //
-// Must stay engine-free (no `cleo` import) so the root test suite, which cannot resolve the editor's
+// Must stay engine-free (no `cleo` import) so the root test suite, which cannot resolve Studio's
 // `cleo` → ../dist link, can exercise it.
 // ---------------------------------------------------------------------------------------------------
 

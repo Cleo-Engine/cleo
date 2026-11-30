@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import './logoLoader.css'
 
 // The Cleo logo as a progress bar: the whole logo shows dimmed and pixelated, and what has loaded turns
-// sharp and lights up from the left, with a faint glow behind it (a gradient bar in the editor's colours,
+// sharp and lights up from the left, with a faint glow behind it (a gradient bar in Studio's colours,
 // cut to the logo's silhouette and blurred). Without `progress`, a pixelated band of light sweeps across
 // the dimmed logo instead. The layers are described in logoLoader.css.
 

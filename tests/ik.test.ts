@@ -161,7 +161,7 @@ describe('solveTwoBone', () => {
     });
 
     // Every one of these is reachable from real data: a target on top of the hip, a zero-length bone from a
-    // rig with a duplicated joint, a chain the editor has only half-assigned.
+    // rig with a duplicated joint, a chain Studio has only half-assigned.
     it('returns identity for degenerate input rather than NaN', () => {
         const identity = (r: { rootDelta: Float32Array | number[]; midDelta: Float32Array | number[] }) => {
             expect(Array.from(r.rootDelta)).toEqual([0, 0, 0, 1]);

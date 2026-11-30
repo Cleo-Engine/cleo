@@ -2,7 +2,7 @@
  * The terrain brush's radial weight: 1 at the centre, easing to 0 at the rim.
  *
  * One function for every consumer, because they must agree to the last digit: `Terrain.sculpt` and
- * `Terrain.paint` apply it, and the editor's brush decal DRAWS it — a cursor whose gradient disagreed
+ * `Terrain.paint` apply it, and Studio's brush decal DRAWS it — a cursor whose gradient disagreed
  * with the stroke would be lying about what the next click does. The decal's radial pattern evaluates
  * `pow(1 - t, exponent)`, so the brush hands it `brushFalloffExponent(falloff)`; see
  * `radialDecalWeight` in core/scene/nodes/decalNode.ts, which the parity test holds against this.

@@ -29,7 +29,7 @@ export interface GoalDefinition {
      * Canvas position in the Goals editor. Authoring only — nothing at runtime reads these.
      *
      * Stored on the goal rather than in a side table so a duplicated controller keeps its layout, the
-     * same arrangement `BehaviorState` already uses. Absent means "never placed", and the editor
+     * same arrangement `BehaviorState` already uses. Absent means "never placed", and Studio
      * auto-lays-out from the goal's index instead.
      */
     x?: number;

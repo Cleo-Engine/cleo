@@ -1,6 +1,6 @@
 /**
  * "Is the user typing?" — the one answer every keyboard consumer shares: the game's input sampler and
- * the editor's letter shortcuts alike.
+ * Studio's letter shortcuts alike.
  *
  * A key aimed at a text field is the user writing, not playing and not commanding: it must reach the
  * field, and nothing listening on the window may act on it or cancel it. The test is by what the key
@@ -33,7 +33,7 @@ export function isTextEntryTarget(target: unknown): boolean {
     if (tag === 'INPUT') return !NON_TEXT_INPUT_TYPES.has(String(el.type ?? 'text').toLowerCase());
     if (el.isContentEditable === true) return true;
     // Monaco takes its keys through a hidden textarea today, but through whatever element it focuses in
-    // general (EditContext puts them on a plain div), so anything inside the editor counts.
+    // general (EditContext puts them on a plain div), so anything inside Studio counts.
     return typeof el.closest === 'function' && !!el.closest('.monaco-editor');
 }
 

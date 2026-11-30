@@ -4,7 +4,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
  * What a published game keeps of a texture or a sound once the engine has it (TextureManager.setRetention,
  * addTextureFromBlob, ensureImage; Sound's `retainSource`). A published game reads each from game.bin and
  * should keep neither its encoded bytes nor, for a texture nothing reads afterwards, its decoded image —
- * while the editor, which sets no retention, keeps everything it always kept (it saves, publishes and
+ * while Studio, which sets no retention, keeps everything it always kept (it saves, publishes and
  * previews from it). Both directions fail quietly: a leak is just memory, and an image released that a
  * UI image or LUT still reads draws blank.
  */
@@ -94,7 +94,7 @@ afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const tm = () => TextureManager.Instance;
 
 describe('textures read from game.bin', () => {
-  it('keep their image and its URL with no retention (the editor), and never their encoded bytes', async () => {
+  it('keep their image and its URL with no retention (Studio), and never their encoded bytes', async () => {
     const { id, loaded } = tm().addTextureFromBlob(image(8, 8), undefined, nextId());
     expect(tm().getTexture(id)).toBeDefined(); // usable at once
     expect(await loaded).toBe(true);
@@ -190,7 +190,7 @@ describe('sounds read from game.bin', () => {
     sound.delete();
   });
 
-  it('keep their bytes and their URL by default (the editor saves and publishes them)', async () => {
+  it('keep their bytes and their URL by default (Studio saves and publishes them)', async () => {
     const bytes = new Uint8Array([1, 2, 3]);
     const sound = new Sound('s3', bytes, 'audio/ogg', { ...DEFAULT_SOUND_SETTINGS, preload: true });
     await new Promise(r => setTimeout(r, 5));

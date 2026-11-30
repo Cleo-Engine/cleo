@@ -203,19 +203,19 @@ export async function awaitSubtreeTexturesReady(root: Node): Promise<void> {
 }
 
 /**
- * `Node.addChild` emits `SCENE_CHANGED` even for a node with no scene attached, and the editor reads that
+ * `Node.addChild` emits `SCENE_CHANGED` even for a node with no scene attached, and Studio reads that
  * as a user edit — so every throwaway scene built here must wrap its mutations in this suppressor.
- * Defaults to a pass-through: thumbnails can be rendered before the editor mounts.
+ * Defaults to a pass-through: thumbnails can be rendered before Studio mounts.
  */
 let silently: <T>(fn: () => T) => T = fn => fn();
 
 /**
- * Install the editor's dirty-suppressor. Called once by EngineContext.
+ * Install Studio's dirty-suppressor. Called once by EngineContext.
  *
  * Also handed to foliageRules, whose prototype flatten parses a throwaway model subtree the same way the
  * builders here do, but from paths (terrain-material loads, the foliage inspector) with no bracket.
  */
-/** Run `f` with the editor's dirty tracking suppressed — for other modules building throwaway scenes. */
+/** Run `f` with Studio's dirty tracking suppressed — for other modules building throwaway scenes. */
 export function thumbnailSilently<T>(f: () => T): T { return silently(f); }
 
 export function setThumbnailDirtySuppressor(fn: <T>(f: () => T) => T): void {
@@ -297,7 +297,7 @@ export async function renderModelAssetThumbnail(engine: CleoEngine, asset: Model
   restoreEmbeddedTextures(asset.textures); // legacy embedded-texture assets
   const root = silently(() => {
     // Editor-owned, so the parse's structural adds under it say so on the event itself. `silently` alone
-    // covers only this synchronous block, and only when the editor has installed a suppressor. The holder
+    // covers only this synchronous block, and only when Studio has installed a suppressor. The holder
     // is never serialized: its one child is lifted out into the preview scene below.
     const holder = markEditorOwned(new Node('__thumb'));
     const clone = deepClone(asset.nodeJson);
@@ -461,7 +461,7 @@ export interface ImpostorBake {
  * "how much of this card survives the cutout".
  *
  * It exists because both ways this bake has failed were SILENT. An empty capture and a fully opaque
- * one are both just a black PNG, and the editor has no transparency checkerboard anywhere, so a
+ * one are both just a black PNG, and Studio has no transparency checkerboard anywhere, so a
  * correct cut-out sheet and a solid black tile look identical against the dark asset panel. One
  * number distinguishes every case: ~0 is a capture that framed nothing, ~1 is a capture whose
  * coverage alpha never got written, and anything between is a real silhouette.
@@ -584,12 +584,12 @@ export async function bakeModelImpostor(engine: CleoEngine, asset: ModelAsset, m
     Logger.print('warn', [`Impostor for "${asset.name}" came back ${Math.round(coverage * 100)}% opaque.`,
                           'The card will draw as a solid rectangle: the runtime cutout discards on',
                           'alpha < 0.5 and nothing in this sheet is below it. The capture writes its',
-                          'coverage alpha from the scene depth in Renderer._presentThumbnail.'], 'Editor');
+                          'coverage alpha from the scene depth in Renderer._presentThumbnail.'], 'Studio');
   else if (coverage < 0.005)
     Logger.print('warn', [`Impostor for "${asset.name}" is empty (${(coverage * 100).toFixed(2)}% covered).`,
-                          'Nothing was inside the capture frustum -- check impostorFraming.'], 'Editor');
+                          'Nothing was inside the capture frustum -- check impostorFraming.'], 'Studio');
   else
-    Logger.info(`Baked impostor for "${asset.name}": ${Math.round(coverage * 100)}% of the sheet covered.`, 'Editor');
+    Logger.info(`Baked impostor for "${asset.name}": ${Math.round(coverage * 100)}% of the sheet covered.`, 'Studio');
 
   const id = impostorTextureId(asset.id);
   // Replace in place: a re-bake must update the card a rule already names, not mint a second one.
@@ -604,7 +604,7 @@ export async function bakeModelImpostor(engine: CleoEngine, asset: ModelAsset, m
  *
  * The patch still exists and still carries the layer stack: it is what the renderer syncs (only nodes in
  * `scene.landscapes` reach `syncPackedLayers`), and the sphere draws with its composite material. The
- * patch is simply hidden, which is exactly what the editor tab's shape switch does.
+ * patch is simply hidden, which is exactly what the Studio tab's shape switch does.
  */
 export async function renderTerrainMaterialAssetThumbnail(engine: CleoEngine, asset: TerrainMaterialAsset): Promise<string> {
   const texIds = restoreEmbeddedTextures(asset.textures);
@@ -624,7 +624,7 @@ export async function renderTerrainMaterialAssetThumbnail(engine: CleoEngine, as
     const ready = createMaterialPreviewScene(s, {
       skybox: false, silently, subjectRadius: TERRAIN_SPHERE_RADIUS,   // see renderMaterialThumbnail
     });
-    // A real terrain patch, the same subject the editor tab previews — see buildTerrainPreviewSubject.
+    // A real terrain patch, the same subject the Studio tab previews — see buildTerrainPreviewSubject.
     const landscape = buildTerrainPreviewSubject(s, tm);
     const sphere = terrainPreviewSphere(landscape.terrain);
     s.addNode(sphere);

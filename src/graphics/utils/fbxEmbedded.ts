@@ -331,7 +331,7 @@ class ByteSink {
 }
 
 // --- Importing an FBX through its glTF2 conversion ----------------------------------------------------
-// Shared by the editor's import worker and Cleo Creator's rigged import: worker-safe (no DOM, no GL).
+// Shared by Studio's import worker and Cleo Creator's rigged import: worker-safe (no DOM, no GL).
 
 /**
  * The first binary .fbx among `files`: its texture info, and a copy without its embedded images for

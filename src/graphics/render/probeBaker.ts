@@ -111,7 +111,7 @@ export class ProbeBaker {
                 private readonly _fullscreen: FullscreenPasses,
                 private readonly _sys: RenderSubsystems) {}
 
-    /** The job in flight, for the editor's status line: the probe and how far it has got (0..1). */
+    /** The job in flight, for Studio's status line: the probe and how far it has got (0..1). */
     public get progress(): { probe: LightProbeNode; kind: ProbeJobKind; fraction: number } | null {
         const job = this._job;
         return job ? { probe: job.probe, kind: job.kind, fraction: job.index / job.steps.length } : null;

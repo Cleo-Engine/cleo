@@ -1,5 +1,5 @@
 // The paint brush for the World's masks: one dab at a map coordinate, with the engine terrain brush's
-// falloff (terrain/brushFalloff), so a mask painted here feathers like a sculpt stroke in the editor.
+// falloff (terrain/brushFalloff), so a mask painted here feathers like a sculpt stroke in Studio.
 // Pure: it changes the pixels it is handed and returns the texels it touched (for the undo history).
 
 import { brushFalloffWeight } from 'cleo/terrain/brushFalloff';

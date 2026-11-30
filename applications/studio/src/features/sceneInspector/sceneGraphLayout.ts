@@ -1,7 +1,7 @@
 // The Scene panel's data model, its filter, and the Graph view's layout.
 //
 // Pure: no React, no DOM, no engine nodes. The tree and the graph both read a NodeDescription snapshot
-// built by SceneInspector, and the editor's node-env test suite can exercise everything here directly.
+// built by SceneInspector, and Studio's node-env test suite can exercise everything here directly.
 
 /** One row of the scene tree, as SceneInspector snapshots it from the engine. */
 export interface NodeDescription {

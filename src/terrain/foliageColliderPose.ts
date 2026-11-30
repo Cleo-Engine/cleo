@@ -1,13 +1,13 @@
 import type { FoliageCollision } from '../graphics/material';
 
 /**
- * The world-space shape of one instance's collider: what the physics body is built from, and what the
- * editor draws (the collider preview and the viewport overlay) — one function, so the three cannot
+ * The world-space shape of one instance's collider: what the physics body is built from, and what
+ * Studio draws (the collider preview and the viewport overlay) — one function, so the three cannot
  * disagree. `size` is FULL extents (x, y, z); a sphere's is its diameter on every axis. `offsetY` lifts
  * the shape's centre above the instance base.
  *
  * `FoliageCollision.width`/`depth` are HALF-widths (a box defaults to the radius each side of centre),
- * which is how every saved collider has always been read; only the editor shows them as full sizes.
+ * which is how every saved collider has always been read; only Studio shows them as full sizes.
  */
 export function foliageColliderPose(col: FoliageCollision, scale: number):
     { shape: FoliageCollision['shape']; size: [number, number, number]; offsetY: number } {

@@ -36,7 +36,7 @@ describe('fromTextureConfig — what a legacy config meant', () => {
     expect(fromTextureConfig({ wrapping: 'repeat', mipMap: false }).mipMap).toBe(false);
   });
 
-  // The engine's own default is clamp. Only the editor's import paths ever said repeat, explicitly.
+  // The engine's own default is clamp. Only Studio's import paths ever said repeat, explicitly.
   it('defaults an absent wrapping to clamp, not to the import paths\' repeat', () => {
     const s = fromTextureConfig({});
     expect([s.wrapU, s.wrapV, s.wrapW]).toEqual(['clamp', 'clamp', 'clamp']);

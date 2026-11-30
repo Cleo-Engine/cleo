@@ -6,7 +6,7 @@ import { injectSaveFields } from '../src/features/publish/buildGameData'
 import { reinstantiate } from '../src/utils/sceneResync'
 import { prepareNodeTypeChange } from '../src/utils/nodeTypeConversion'
 
-// The editor half of saving: a script tags the fields a save keeps with `@save`, and the runtime builds list
+// The Studio half of saving: a script tags the fields a save keeps with `@save`, and the runtime builds list
 // them per node as `saveFields`, because a published game ships no script schema at all. A field the build
 // misses is a value a player's save silently loses.
 
@@ -81,7 +81,7 @@ export default class Derived extends Base {
   })
 })
 
-describe('Saved survives the editor’s rebuilds of a placement', () => {
+describe('Saved survives Studio’s rebuilds of a placement', () => {
   it('is kept when a copy is rebuilt from its asset', () => {
     const scene = new Scene()
     const old = new Node('Lever')

@@ -208,7 +208,7 @@ describe('the tolerant reader', () => {
         expect(parsed.variables[0].sets).toHaveLength(1);
     });
 
-    // A rule that can never fire would otherwise show as a row in the editor that does nothing.
+    // A rule that can never fire would otherwise show as a row in the Studio that does nothing.
     it('drops a rule naming a variable or set that does not exist', () => {
         const parsed = parseFuzzyModel({
             variables: [{ name: 'a', sets: [{ name: 's', left: 0, mid: 1, right: 2 }] }],

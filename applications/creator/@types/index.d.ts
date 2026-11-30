@@ -9,8 +9,8 @@
 // What release.yml builds the web Creator with (the repository variable CLEO_STUDIO_ORIGIN).
 interface ImportMetaEnv {
   /**
-   * The editor's origin, when the Creator is served on a site of its own: its library is reached through the
-   * editor's storage frame there (src/app/editorLibrary.ts). Absent when the Creator is on the editor's origin.
+   * Studio's origin, when the Creator is served on a site of its own: its library is reached through
+   * Studio's storage frame there (src/app/editorLibrary.ts). Absent when the Creator is on Studio's origin.
    */
   readonly VITE_CLEO_STUDIO_ORIGIN?: string
 }

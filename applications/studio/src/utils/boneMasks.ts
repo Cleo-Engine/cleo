@@ -5,7 +5,7 @@
 // or a retarget correction: a name backfill or a re-export cannot repoint it. Being an asset rather than
 // rig data is what lets "Upper Body" be picked by name in any layer of any controller on that rig.
 //
-// The editor works in BRANCHES (tick Spine and everything above the hips follows) but the stored form
+// Studio works in BRANCHES (tick Spine and everything above the hips follows) but the stored form
 // is flat per-bone weights, so the runtime is one lookup per bone.
 //
 // Must stay engine-free so it is unit-testable without a GL context.

@@ -1,12 +1,12 @@
 // @ts-check
 // The agent host's line to the Cleo Companion (applications/companion), when the companion runs it as an Electron
 // utility process: `process.parentPort`. The companion's main process owns everything the host cannot do itself --
-// asking the user whether a web editor may connect (a native dialog), remembering the answers, the tray -- and the
-// host owns the editor link. Messages (structured-clone objects):
+// asking the user whether a web Studio may connect (a native dialog), remembering the answers, the tray -- and the
+// host owns the Studio link. Messages (structured-clone objects):
 //
 //   host -> companion   {type:'ready', port, version}
 //                       {type:'approve', id, origin, client:{app, version, project}, want, ask:'connect'|'terminal'}
-//                       {type:'approve-cancel', id}          (the editor gave up waiting: drop the dialog)
+//                       {type:'approve-cancel', id}          (Studio gave up waiting: drop the dialog)
 //                       {type:'status', editor:{origin, project, via, terminal}|null, peers, terminal:{...}}
 //                       {type:'fatal', code:'port-in-use'|'host-running', message, pid?}
 //   companion -> host   {type:'answer', id, allow:true|false|null, terminal?}

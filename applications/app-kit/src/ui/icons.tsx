@@ -1,6 +1,6 @@
 import React from 'react';
 
-// Shared inline SVG glyphs, for both apps: a 24-unit viewBox and currentColor strokes, like the editor's
+// Shared inline SVG glyphs, for both apps: a 24-unit viewBox and currentColor strokes, like Studio's
 // sceneInspector/iconBase. Sized by the container (width and height are 100%), so a `w-4 h-4` box draws
 // one at 16px. They stand where the UI used to show emoji, which render differently on every platform.
 

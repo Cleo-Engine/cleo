@@ -22,7 +22,7 @@ import { fitOverlayToView, viewRectOf } from '../engine/viewRect';
  *
  * Ctrl snaps to the Options translate step; Escape puts the drag back. Edits go through `onEdited` after
  * the node's body was written; GIZMO_DRAG_START / GIZMO_DRAG_END on `bus` bracket a drag so a host can
- * close one undo step. Context-free: the editor hosts it through features/gizmo/WaterGizmo.tsx.
+ * close one undo step. Context-free: Studio hosts it through features/gizmo/WaterGizmo.tsx.
  */
 
 export interface WaterShapeGizmoViewProps {

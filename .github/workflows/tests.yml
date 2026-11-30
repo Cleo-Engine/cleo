@@ -6,7 +6,7 @@
 # change touched; the defaults are "everything", so a caller that passes nothing still gets the whole gate. The
 # engine closure (an engine change turns on every app) is affected.mjs's, not this file's.
 #
-# The engine and editor suites run vitest with coverage thresholds enforced inside their configs -- 90% statements,
+# The engine and Studio suites run vitest with coverage thresholds enforced inside their configs -- 90% statements,
 # functions and lines over an explicit allowlist of the modules the tests actually target. See the long comment in
 # vitest.config.ts for why the allowlist has to be explicit.
 #
@@ -85,7 +85,7 @@ jobs:
       # root node_modules. That alias is why this job needs no `npm run build:dev` and stays fast.
       - run: npm ci
 
-      - name: Install editor deps
+      - name: Install Studio deps
         run: npm ci
         working-directory: applications
 
@@ -101,16 +101,16 @@ jobs:
 
       - name: Coverage summary
         if: always()
-        run: node tools/coverage-summary.mjs applications/studio/coverage/coverage-summary.json Editor >> "$GITHUB_STEP_SUMMARY"
+        run: node tools/coverage-summary.mjs applications/studio/coverage/coverage-summary.json Studio >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: coverage-editor
+          name: coverage-studio
           path: applications/studio/coverage/lcov.info
           if-no-files-found: warn
 
-  # Same arrangement as the editor job: engine source resolves out of the root install, the apps' dependencies out
+  # Same arrangement as Studio job: engine source resolves out of the root install, the apps' dependencies out
   # of the applications/ workspace install.
   test-app-kit:
     name: Test app-kit

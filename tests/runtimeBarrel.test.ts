@@ -23,7 +23,7 @@ const DEEP_FEATURE_MODULES: Record<string, string[]> = {
     ai: ['ai/yuka.ts', 'ai/navBake.ts', 'ai/interop.ts', 'ai/navGraph2D.ts'],
 };
 
-// A published game runs on src/cleoCore.ts, the engine without the editor's tools: the model importers
+// A published game runs on src/cleoCore.ts, the engine without Studio's tools: the model importers
 // (assimp's WASM alone is 5 MB), the script compiler and the movie renderer. src/cleo.ts is the runtime plus
 // those tools, and installs the importer and the compiler into the runtime rather than having it import them.
 // The player build enforces the same boundary on its real module graph (applications/studio/
@@ -68,7 +68,7 @@ function reach(entry: string): Set<string> {
             specsOf.set(file, specs);
         }
         for (const spec of specs) {
-            // Packages the runtime must not carry: the editor's tools', and the AI feature's yuka.
+            // Packages the runtime must not carry: Studio's tools', and the AI feature's yuka.
             if (spec === 'sucrase' || spec === 'meshoptimizer' || spec === 'yuka') seen.add(`package:${spec}`);
             const next = resolve(file, spec);
             if (next) visit(next);
@@ -106,7 +106,7 @@ function featureRoots(id: string): string[] {
 const FEATURE_IDS = readdirSync(path.join(SRC, 'modules'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
 
 describe('the runtime barrel (cleoCore)', () => {
-    it('reaches none of the editor tools', () => {
+    it('reaches none of Studio tools', () => {
         const reached = [...reach(path.join(SRC, 'cleoCore.ts'))].map(f => f.startsWith('package:') ? f : rel(f));
         const tools = reached.filter(f =>
             f === 'cleo.ts' || f === 'graphics/loader.ts' || /^graphics\/utils\/(assimp|gltfLoader|fbxEmbedded)/.test(f) ||

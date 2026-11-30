@@ -171,7 +171,7 @@ describe('apply', () => {
     await expectQuiet();
   });
 
-  it('refuses to overwrite or delete a file that changed since the editor last saw it', async () => {
+  it('refuses to overwrite or delete a file that changed since Studio last saw it', async () => {
     await makeProject();
     await folder.openFolder(root, send);
     const agreed = sha('{"id":"m1"}\n');
@@ -205,7 +205,7 @@ describe('apply', () => {
   it('a rescan racing a write cannot resurrect the old content as an outside change', async () => {
     await makeProject();
     await folder.openFolder(root, send);
-    // An outside edit schedules a rescan; the editor's write lands while that scan may be running.
+    // An outside edit schedules a rescan; Studio's write lands while that scan may be running.
     await writeFile(path.join(root, 'Assets', 'Props', 'Other.mat'), 'outside');
     const writes = Array.from({ length: 20 }, (_, i) => folder.apply(root, { writes: [{ rel: 'Assets/Props/Rock.mat', data: `mine ${i}` }] }));
     await Promise.all(writes);

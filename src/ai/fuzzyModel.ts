@@ -105,7 +105,7 @@ export function parseFuzzySet(raw: unknown): FuzzySetDefinition | null {
  * Canvas coordinates, kept only when BOTH are present and finite.
  *
  * Half a coordinate is not a position: writing one back would pin the node to x = 0 forever, which
- * looks like the editor losing a layout rather than like a malformed field being ignored.
+ * looks like Studio losing a layout rather than like a malformed field being ignored.
  */
 function coords(raw: Record<string, unknown>): { x: number; y: number } | null {
     return typeof raw.x === 'number' && Number.isFinite(raw.x) &&
@@ -189,7 +189,7 @@ export function parseFuzzyModel(raw: unknown): FuzzyModel {
     for (const entry of (Array.isArray(m.rules) ? m.rules : [])) {
         const rule = parseFuzzyRule(entry);
         // A rule naming a variable or set that does not exist can never fire, and leaving it would
-        // show a row in the editor that does nothing.
+        // show a row in the Studio that does nothing.
         if (rule && resolvableAgainst(variables, rule)) rules.push(rule);
     }
 

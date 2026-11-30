@@ -133,7 +133,7 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
       // next rename would otherwise record a diff whose undo also reverted the rebuild.
       eventEmitter.emit('TERRAIN_EDITED', props.node.id)
     } catch (err) {
-      Logger.error(`Could not rebuild the landscape: ${err instanceof Error ? err.message : err}`, 'Editor')
+      Logger.error(`Could not rebuild the landscape: ${err instanceof Error ? err.message : err}`, 'Studio')
     } finally {
       setBusy(false)
       setRevision(r => r + 1)
@@ -147,7 +147,7 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
       // Full precision, a height RANGE, flips/rotation and a live preview — see HeightmapImportDialog.
       setPendingImport({ image: await decodeHeightmapFile(file), fileName: file.name })
     } catch (err) {
-      Logger.error(`Could not import heightmap "${file.name}": ${err instanceof Error ? err.message : err}`, 'Editor')
+      Logger.error(`Could not import heightmap "${file.name}": ${err instanceof Error ? err.message : err}`, 'Studio')
     } finally {
       setImporting(false)
     }
@@ -168,7 +168,7 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
     try {
       setPendingWorld({ world: await loadCreatorWorld(world), previous: appliedWorld?.id === world.id ? appliedWorld : null })
     } catch (err) {
-      Logger.error(`Could not import the Creator world "${world.name}": ${err instanceof Error ? err.message : err}`, 'Editor')
+      Logger.error(`Could not import the Creator world "${world.name}": ${err instanceof Error ? err.message : err}`, 'Studio')
     } finally {
       setImporting(false)
     }
@@ -181,7 +181,7 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
     try {
       setPendingWorld({ world: await loadWorld(await entriesFromFiles(files)), previous: null })
     } catch (err) {
-      Logger.error(`Could not import the world: ${err instanceof Error ? err.message : err}`, 'Editor')
+      Logger.error(`Could not import the world: ${err instanceof Error ? err.message : err}`, 'Studio')
     } finally {
       setImporting(false)
     }
@@ -207,10 +207,10 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
         mapping: reapplyMapping(appliedWorld.mapping, layers, slots),
         resetRules: false,
       })
-      if (err) Logger.error(err, 'Editor')
-      else Logger.info(`Re-applied “${world.name}” from Cleo Creator`, 'Editor')
+      if (err) Logger.error(err, 'Studio')
+      else Logger.info(`Re-applied “${world.name}” from Cleo Creator`, 'Studio')
     } catch (err) {
-      Logger.error(`Could not re-apply the Creator world "${world.name}": ${err instanceof Error ? err.message : err}`, 'Editor')
+      Logger.error(`Could not re-apply the Creator world "${world.name}": ${err instanceof Error ? err.message : err}`, 'Studio')
     } finally {
       setImporting(false)
       setRevision(r => r + 1)

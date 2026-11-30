@@ -101,7 +101,7 @@ export default function TilemapBrush({ viewportRef }: Props) {
       const node = activeTilemap()
       if (!node) return null
       // Scene.update only ticks nodes once the scene has started, so the map's origin is never refreshed
-      // in the editor; sync it here or every picked cell is offset by however far the node was moved.
+      // in Studio; sync it here or every picked cell is offset by however far the node was moved.
       node.tilemap.setOrigin(node.worldPosition)
       const rect = viewport.getBoundingClientRect()
       const ray = Raycaster.screenToRay(clientX - rect.left, clientY - rect.top, rect.width, rect.height, cam)

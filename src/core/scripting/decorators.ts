@@ -1,4 +1,4 @@
-// Decorators for script classes: what a field or method of a script means to the engine and the editor.
+// Decorators for script classes: what a field or method of a script means to the engine and Studio.
 // Scripts import them from 'cleo/decorators' (src/decorators.ts), not from the 'cleo' barrel; the barrel keeps
 // only the machinery below (applyScriptDecorators, membersOfNode, …).
 //
@@ -16,7 +16,7 @@
 // script compile (scriptDecoratorLowering.ts, which ends each decorated class with a call to
 // applyScriptDecorators), and any compiler that implements the standard (esbuild, in the engine's tests,
 // compiling a script class used directly as a Node subclass). The engine reads it back with
-// membersOfNode() — nodeScripting.ts fills the references, scene.ts routes the actions — and the editor's
+// membersOfNode() — nodeScripting.ts fills the references, scene.ts routes the actions — and Studio's
 // reflection reads the same decorators from the source text.
 //
 // Their doc comments are what the script editors show on hover, in signature help and in the `@` completion

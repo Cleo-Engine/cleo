@@ -8,7 +8,7 @@ import { addonsByCategory } from './registry'
 import { addonOffPrompt, dependentsOf, missingRequirements, withAddon, withoutAddon } from './dependencies'
 import type { AddonManifest } from './types'
 
-// Project ▸ Addons: the editor addons this project turns on (Project Settings ▸ addons, so the choice travels
+// Project ▸ Addons: Studio addons this project turns on (Project Settings ▸ addons, so the choice travels
 // with the project). A change applies at once: AddonHost loads or stops the addon.
 
 export default function AddonsModal({ onClose }: { onClose: () => void }) {

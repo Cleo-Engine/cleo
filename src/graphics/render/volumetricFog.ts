@@ -77,7 +77,7 @@ export class VolumetricFogPasses {
     private _atlasH = 0;
     private _grid: [number, number, number] = [0, 0, 0];
 
-    /** Whether the fog drew this frame (the editor's status line, and tests). */
+    /** Whether the fog drew this frame (Studio's status line, and tests). */
     public producedThisFrame = false;
     /** The volumes that drew this frame, nearest-priority first (the inspector's "not drawn" status). */
     public readonly frameVolumes: VolumetricFogNode[] = [];

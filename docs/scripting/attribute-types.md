@@ -50,12 +50,12 @@ The engine's own nodes use the same types for their properties: a light's colour
 | Another script's class (`door: SoulsDoor`, imported from that script) | The scene's nodes running that script | That node |
 | `X[]`, a list of any type above | A list: one row per entry, Add and ✕ | An array |
 
-**Asset fields** start empty (`= null`). The editor stores the asset's id, and the engine looks the asset up
+**Asset fields** start empty (`= null`). Studio stores the asset's id, and the engine looks the asset up
 when the script attaches, before `onConstruct`. A material or tileset is stored once in the game, however many
 fields and nodes name it, so every field naming it holds the same object. Change that object and the change
 shows wherever the material is used. An id the game does not have leaves the field `null` and logs one warning.
 
-**Node fields** start empty too. The editor stores the path from the script's node to the one picked
+**Node fields** start empty too. Studio stores the path from the script's node to the one picked
 (`../Gate/Lamp`). The path, unlike an id, keeps pointing at the right node in every copy of a template. The
 engine fills the field before `onConstruct`, and again just before `onStart` for a node spawned in between.
 A node still missing then leaves the field `null` with one warning, unless the field is declared `lamp?:`. A
@@ -70,7 +70,7 @@ Each engine node declares its inspector properties with these types (`src/proper
 its rows from them: a light's **Color** row is the `Color` editor a script's field gets, a vehicle's **Towed by** the
 node picker of a `Node` field. A row's tooltip is its row in the docs.
 
-The same declarations name what the rest of the editor shows of a node. The Sequencer calls a track by its row
+The same declarations name what the rest of Studio shows of a node. The Sequencer calls a track by its row
 (`Light › Emission › Color`). The agent tools list a node's rows with their types (`node_get`, `inspector`) and
 write them as the inspector does (`scene_edit`, `props`).
 

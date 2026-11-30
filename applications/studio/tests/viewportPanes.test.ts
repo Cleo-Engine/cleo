@@ -101,7 +101,7 @@ describe('panesAllowed', () => {
 });
 
 describe('lookRotation', () => {
-  it('matches the editor camera\'s own pose: [30,-135,0] at (4,4,4) looks at the origin', () => {
+  it('matches the Studio camera\'s own pose: [30,-135,0] at (4,4,4) looks at the origin', () => {
     const [pitch, yaw, roll] = lookRotation([4, 4, 4], [0, 0, 0]);
     expect(yaw).toBeCloseTo(-135, 5);
     expect(pitch).toBeCloseTo(35.264, 2);

@@ -62,12 +62,12 @@ export interface VolumetricCloudsOptions {
     opacity?: number;         // 0..1 — final composite opacity
     // Sky bake
     bakeIntoSky?: boolean;    // play mode / published games draw the clouds baked into the sky cubemap
-    previewBake?: boolean;    // the editor shows the baked sky instead of the live raymarch
+    previewBake?: boolean;    // Studio shows the baked sky instead of the live raymarch
     bakeResolution?: number;  // cubemap face size of the bake (256 / 512 / 1024)
     autoRebake?: boolean;     // during play, re-bake (a face per frame) once the sun has moved ~2 degrees
 }
 
-/** The sun may move this far (degrees) before a bake reads as stale in the editor. */
+/** The sun may move this far (degrees) before a bake reads as stale in Studio. */
 export const CLOUD_BAKE_STALE_DEGREES = 0.5;
 
 export type CloudBakeStaleness = 'none' | 'never' | 'sun' | 'settings';

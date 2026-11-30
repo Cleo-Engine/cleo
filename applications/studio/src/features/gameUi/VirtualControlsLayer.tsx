@@ -5,7 +5,7 @@ import type { VirtualControl, VirtualLayout } from 'cleo'
 /**
  * The on-screen stick and buttons, drawn as DOM over the WebGL canvas.
  *
- * Shared verbatim between the editor viewport and the published player, so — like {@link UILayer} — it
+ * Shared verbatim between the Studio viewport and the published player, so — like {@link UILayer} — it
  * takes everything as props and reads no React context: the player bundle has no `EngineContext`, and
  * `vite.player.config.ts` forbids anything editor-only from being reachable from its entry.
  *

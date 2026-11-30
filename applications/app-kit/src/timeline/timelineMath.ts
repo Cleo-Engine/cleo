@@ -3,7 +3,7 @@
 // timecode, and the threshold that tells a click from a drag.
 //
 // Lifted from the Creator's Motion timeline (creator/src/motion/ui/TimelinePanel.tsx), where it was written
-// inline, so the editor's Sequencer and that timeline cannot drift apart. Pure: no DOM, no React.
+// inline, so Studio's Sequencer and that timeline cannot drift apart. Pure: no DOM, no React.
 
 /** Zoom bounds, pixels per second. */
 export const MIN_PX_PER_SEC = 20;

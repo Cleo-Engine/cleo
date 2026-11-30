@@ -1,4 +1,4 @@
-// Every shader the open scene can draw with, built before the editor shows it: the loading screen of a project
+// Every shader the open scene can draw with, built before Studio shows it: the loading screen of a project
 // (or of a scene opened in it) holds on this step until the renderer has nothing left to compile for the scene
 // (Renderer.prepareShaders). Custom materials included, and every camera's screen materials, which nothing
 // looks through until Play.
@@ -40,7 +40,7 @@ export function sceneHasCustomMaterials(scene: Scene): boolean {
 }
 
 /**
- * On WebGPU a custom material draws through WGSL translated from its GLSL by naga, which the editor otherwise
+ * On WebGPU a custom material draws through WGSL translated from its GLSL by naga, which Studio otherwise
  * loads only with the material inspector; the translation saved with the material goes stale with any engine
  * change to its prelude. Load the translator before the scene first draws when the scene has custom materials,
  * or they draw nothing (or the magenta fallback) until the inspector is opened.

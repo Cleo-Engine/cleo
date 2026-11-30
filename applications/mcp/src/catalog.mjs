@@ -1,6 +1,6 @@
 // @ts-check
-// What the editor's Add catalog and asset libraries hold, as the tools name them. Plain data with no
-// imports: the editor's suite reads this file and fails when it drifts from the real catalog
+// What Studio's Add catalog and asset libraries hold, as the tools name them. Plain data with no
+// imports: Studio's suite reads this file and fails when it drifts from the real catalog
 // (applications/studio/tests/agentCatalog.test.ts checks it against ADD_ITEMS and the asset.list kinds).
 
 /** Every Add-catalog id a scene_edit create takes as `type`, by the catalog's own categories. */
@@ -20,7 +20,7 @@ export const ADD_TYPES = {
 
 /**
  * The Add-catalog ids whose feature is experimental (src/modules/catalog.ts FeatureDef.experimental): they work,
- * but their settings and look may still change between versions. The editor's suite checks the list against it.
+ * but their settings and look may still change between versions. Studio's suite checks the list against it.
  */
 export const EXPERIMENTAL_TYPES = ['waterVolume', 'cloth'];
 

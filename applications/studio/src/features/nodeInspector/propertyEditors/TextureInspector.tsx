@@ -3,7 +3,7 @@ import type { Material } from 'cleo'
 import { useEventBus } from '../../EventBusContext'
 import TextureSlotPicker from '../../texture/TextureSlotPicker'
 
-// One texture slot of a Material (base colour, normal map, mask…): the editor's shared texture slot picker,
+// One texture slot of a Material (base colour, normal map, mask…): Studio's shared texture slot picker,
 // reading and writing `material.textures[tex]` and the `has<Slot>` flag the shaders branch on.
 
 export default function TextureInspector(props: { tex: string, material: Material }) {

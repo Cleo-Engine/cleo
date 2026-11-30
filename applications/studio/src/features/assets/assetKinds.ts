@@ -722,7 +722,7 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
         ? deps.boneMasks.find(m => m.id === id)
         : deps.poseAssets.find(p => p.id === id)
       if (!asset?.rigId) {
-        Logger.warn(`${KIND_LABEL[kind]} "${asset?.name ?? id}" has no rig to open it in`, 'Editor')
+        Logger.warn(`${KIND_LABEL[kind]} "${asset?.name ?? id}" has no rig to open it in`, 'Studio')
         return false
       }
       deps.enterRigEditor(asset.rigId)

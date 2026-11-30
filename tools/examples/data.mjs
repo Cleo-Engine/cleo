@@ -18,7 +18,7 @@
 //   npm run examples:publish <slug…> [--dry-run] [--to <dir>]   upload the packs not uploaded yet, fill the lock
 //   npm run examples:prune   [--yes]                            list (and with --yes delete) unreferenced packs
 //
-// An example is edited in the desktop editor, which writes its data straight into the folder. `lock` (which each
+// An example is edited in desktop Studio, which writes its data straight into the folder. `lock` (which each
 // example's npm test runs first) brings the lock up to the folder: what the text references is locked, what nothing
 // references any more leaves, and a bucket whose files changed gets a new pack, not uploaded yet (no sha in the lock).
 // It tells an edit made here from a lock that changed elsewhere (a pull) by what this machine last saw the two agree

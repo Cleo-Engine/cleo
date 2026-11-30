@@ -187,8 +187,8 @@ interface Condition {
 }
 ```
 
-Conditions combine into a tree of `and` / `or` groups (`ConditionGroup`), which is what the
-editor's condition-tree widget builds.
+Conditions combine into a tree of `and` / `or` groups (`ConditionGroup`), which is what
+Studio's condition-tree widget builds.
 
 ### The latching band
 
@@ -201,7 +201,7 @@ alternating frames, so the machine flips state every frame and re-arms a cross-f
 that has barely moved.
 
 With `± 0.1`, `> 0.1` does not engage until `0.15` and `< 0.1` not until `0.05`, so the signal has
-to genuinely swing before the machine moves. The editor flags a `>` / `<` pair whose engage points
+to genuinely swing before the machine moves. Studio flags a `>` / `<` pair whose engage points
 do not separate, and the runtime logs `Animation state machine is ping-ponging: …` naming the two
 states if one slips through.
 

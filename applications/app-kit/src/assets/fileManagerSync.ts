@@ -2,7 +2,7 @@
 //
 // SVAR re-initialises its store (collapsing every open folder) whenever its `data` prop changes, so an
 // explorer passes `data` ONCE, at mount, and pushes every later change through the store's own actions.
-// That diff is here, shared by the editor's asset explorer and the Creator's library explorer.
+// That diff is here, shared by Studio's asset explorer and the Creator's library explorer.
 
 import { useEffect, useRef } from 'react'
 import type { IApi } from '@svar-ui/react-filemanager'
@@ -22,10 +22,10 @@ export function safeExec(api: IApi, action: string, cfg: any): void {
     const result = api.exec(action as any, cfg) as unknown
     if (result && typeof (result as Promise<unknown>).catch === 'function') {
       (result as Promise<unknown>).catch(err =>
-        Logger.error(`Asset explorer: "${action}" failed — ${err}`, 'Editor'))
+        Logger.error(`Asset explorer: "${action}" failed — ${err}`, 'Studio'))
     }
   } catch (err) {
-    Logger.error(`Asset explorer: "${action}" failed — ${err}`, 'Editor')
+    Logger.error(`Asset explorer: "${action}" failed — ${err}`, 'Studio')
   }
 }
 
@@ -59,7 +59,7 @@ export function useSyncTreeToStore(
       const cfg: any = { file, parent: dirOf(id), skipProvider: true }
       safeExec(api, 'create-file', cfg)
       if (cfg.newId && cfg.newId !== id)
-        Logger.warn(`Asset explorer: "${id}" collided in the tree and landed on "${cfg.newId}"`, 'Editor')
+        Logger.warn(`Asset explorer: "${id}" collided in the tree and landed on "${cfg.newId}"`, 'Studio')
       have.add(cfg.newId ?? id)
     }
 

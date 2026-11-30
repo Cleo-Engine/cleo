@@ -1,7 +1,7 @@
 /**
  * What a sequence can key on a node: every property path a property track can drive, with its current value.
  *
- * The editor's Sequencer mode keys a node by diffing this list across an edit (any inspector field, a gizmo
+ * Studio's Sequencer mode keys a node by diffing this list across an edit (any inspector field, a gizmo
  * drag), so it has to cover what the inspector edits: the transform, authored visibility, every accessor with
  * a setter, one level into getter-only objects (`light.intensity`, `camera.fov`), plain public fields (a class
  * script's fields live there), a model's material properties and the node's custom variables.
@@ -10,7 +10,7 @@
  * vector). Anything else — objects, long strings, buffers — is not keyable and is left out, as are identity,
  * structure, asset links and per-frame runtime readouts.
  *
- * The walk mirrors the editor agent bridge's `settableProps` (features/agentBridge/inspect.ts), which rounds
+ * The walk mirrors Studio agent bridge's `settableProps` (features/agentBridge/inspect.ts), which rounds
  * for display and caps its output; this one does neither.
  *
  * What the node's classes declare for the inspector (src/properties) names its rows: a declared row whose key

@@ -1,17 +1,17 @@
 # cleo-mcp
 
-Lets an AI agent drive a **running Cleo editor**: build and change scenes, write and attach scripts (with
+Lets an AI agent drive a **running Cleo Studio**: build and change scenes, write and attach scripts (with
 type errors reported back), make materials, look at the viewport, play the game and read its logs. It
-works live on the project you have open, and each change is one step on the editor's undo stack.
+works live on the project you have open, and each change is one step on Studio's undo stack.
 
 There are two ways in:
-- **Claude Code inside the editor.** Click **Claude** in the menu bar. The panel runs the user's own
+- **Claude Code inside Studio.** Click **Claude** in the menu bar. The panel runs the user's own
   `claude` CLI in a terminal, with these tools connected. It signs in with the user's Claude account, so it
   runs on their plan.
 - **External agents** such as Claude Code in any terminal or IDE, or Claude Desktop, through the stdio MCP
   server.
 
-Status: cleo-mcp 0.7. Dev builds of the editor run it from this checkout; the web editor and the installed desktop
+Status: cleo-mcp 0.7. Dev builds of Studio run it from this checkout; web Studio and the installed desktop
 app run it in the **Cleo Companion** (`applications/companion`), see [In the Cleo Companion](#in-the-cleo-companion).
 
 ## Quick start
@@ -21,7 +21,7 @@ cd applications/mcp && npm install          # once
 npm run studio:dev                          # engine root; open a project
 ```
 
-**Claude Code in the editor:** click **Claude** at the right end of the menu bar. That starts the agent host
+**Claude Code in Studio:** click **Claude** at the right end of the menu bar. That starts the agent host
 and then Claude Code (it must be installed: `claude` on the PATH). The first time, Claude Code asks you to
 trust the folder and, if needed, to log in.
 
@@ -35,37 +35,37 @@ For Claude Desktop, put the same command in `claude_desktop_config.json` under `
 
 ```
  Claude panel ──┐                          Claude Code ── stdio ── index.mjs ─┐ (peer)
- (in the editor)│                          Claude Desktop ─ stdio ─ index.mjs ─┤ (peer)
+ (in Studio)│                          Claude Desktop ─ stdio ─ index.mjs ─┤ (peer)
                 ▼                                                               ▼
- Cleo editor ◀──── ws://127.0.0.1 ────▶  agent host (host.mjs)  ◀─────────────┤
+ Cleo Studio ◀──── ws://127.0.0.1 ────▶  agent host (host.mjs)  ◀─────────────┤
  features/agentBridge   (editor connects out)   ├─ bridge.mjs    the one editor link + peer relay
  runs each command,                             └─ terminal.mjs  the user's `claude` in a pty ──┐
  one undo step per call                                          its own index.mjs is a peer ───┘
 ```
 
-- **The agent host** (`src/host.mjs`) is one long-lived background process that owns the editor link.
-  - It is started on demand by `ensureHost.mjs`: when the editor opens a project with the MCP server addon on
-    (via the editor's dev server), or when a stdio MCP server starts.
+- **The agent host** (`src/host.mjs`) is one long-lived background process that owns the Studio link.
+  - It is started on demand by `ensureHost.mjs`: when Studio opens a project with the MCP server addon on
+    (via Studio's dev server), or when a stdio MCP server starts.
   - It exits after 15 minutes with nothing connected.
   - Its log is `~/.cleo/agent-host.log`.
 - **The stdio MCP server** (`src/index.mjs`) is what Claude Code launches. It serves the tool catalog and
   relays every call to the host as a peer, so several Claude sessions share one editor instead of fighting
   over it. `CLEO_MCP_STANDALONE=1` restores the original setup, where the server owns the link itself.
-- **The editor** runs every command against the live project
+- **Studio** runs every command against the live project
   (`applications/studio/src/features/agentBridge/commands.ts`). The project lives in its IndexedDB and
   React state.
-- **Claude Code in the editor** (`src/terminal.mjs`): the host runs the user's own `claude`, unmodified, in
+- **Claude Code in Studio** (`src/terminal.mjs`): the host runs the user's own `claude`, unmodified, in
   a pseudo-terminal (node-pty) and streams it to an xterm.js terminal in the panel
   (`features/agentChat/ClaudeCodeView.tsx`, `terminalStore.ts`, `panelStore.ts`).
   - It is started with `--mcp-config` naming this checkout's stdio server, so the session gets the Cleo
     tools whatever is configured, `--allowedTools "mcp__cleo__*"` so they run without a permission prompt
     each (every change is still one undo step; `execute_js` asks every time regardless), and a short
-    `--append-system-prompt` saying it runs inside the editor. It starts in the engine checkout
+    `--append-system-prompt` saying it runs inside Studio. It starts in the engine checkout
     (`CLEO_CLAUDE_CWD` to change it).
   - It signs in the way Claude Code always does: its own login, through Anthropic. The host never reads,
     stores or passes on a credential, and nothing limits how Claude Code signs in. That is what lets it run
     on the user's Claude plan.
-  - A headless xterm in the host mirrors the screen, so an editor that reloads (or a second tab) gets the
+  - A headless xterm in the host mirrors the screen, so a Studio that reloads (or a second tab) gets the
     exact screen back as a serialized snapshot.
   - A parent Claude Code session's variables (`CLAUDECODE`, its session id, its messaging socket) are
     removed from the host and from the hosted session: the host is often started by one such session's MCP
@@ -75,7 +75,7 @@ For Claude Desktop, put the same command in `claude_desktop_config.json` under `
   - **Conversations** (`src/claudeSessions.mjs`). A fresh session gets an id the host chose
     (`--session-id`); the host then follows Claude Code's record of the process
     (`<config>/sessions/<pid>.json`, which /clear and /resume rewrite) and remembers the conversation in
-    `~/.cleo/claude-code-session.json`. A host that starts again is asked by the editor to carry on
+    `~/.cleo/claude-code-session.json`. A host that starts again is asked by Studio to carry on
     (`start {auto}` → `--resume <id>`), so a dev-server restart or a reboot does not lose the panel's
     conversation. The `sessions` op lists the conversations Claude Code saved for the folder it runs in
     (`<config>/projects/<folder>/*.jsonl`: title, first prompt, where it was started, whether another
@@ -86,7 +86,7 @@ For Claude Desktop, put the same command in `claude_desktop_config.json` under `
   session the host runs itself (`CLEO_HOSTED_BY`) never replaces it: that would kill its own terminal.
 
 **Discovery.** The host writes `~/.cleo/agent-bridge.json` containing `{role, port, token, pid, version}`.
-The editor's Vite dev server serves it to its own pages at `GET /__cleo/agent-bridge`. `POST
+Studio's Vite dev server serves it to its own pages at `GET /__cleo/agent-bridge`. `POST
 /__cleo/agent-host/start` starts the host. Both routes are in `agentBridgeDiscoveryPlugin` in
 `applications/app-kit/vite.preset.ts`, and both refuse cross-site requests.
 
@@ -94,39 +94,39 @@ The editor's Vite dev server serves it to its own pages at `GET /__cleo/agent-br
 - The host listens on loopback only.
 - The Host header must name a loopback address, which stops DNS rebinding.
 - A browser Origin must be a local editor origin or the desktop app's `app://studio`, or (in the companion) one of
-  the web editors it was built to ask about.
+  web Studios it was built to ask about.
 - The first frame must carry the token from the discovery file. This closes the holes behind
   CVE-2025-52882 and CVE-2025-49596. The one exception is the companion's tokenless editors, below: the user
   allows each of them, and the terminal separately.
 - `execute_js` runs without a per-call prompt in the hosted session (the Cleo tools are allowed there), and
-  under an external session's own permission rules. The editor can refuse it entirely (Agent chip, then
+  under an external session's own permission rules. Studio can refuse it entirely (Agent chip, then
   **Allow code execution**).
 
-**Leftovers from earlier versions.** An in-editor API-key chat was removed. If you used it,
+**Leftovers from earlier versions.** An in-Studio API-key chat was removed. If you used it,
 `~/.cleo/agent-host.json` (its saved API key) and `~/.cleo/agent/` (its working folders) are no longer read
 and are safe to delete.
 
 ## In the Cleo Companion
 
-The web editor cannot read a discovery file, and a page cannot start a program. So for the web editor and the
+Web Studio cannot read a discovery file, and a page cannot start a program. So for web Studio and the
 installed desktop app, the host runs inside the **Cleo Companion** (`applications/companion`), a tray app that forks
 `src/host.mjs` as an Electron utility process with `CLEO_COMPANION=1`. In that mode the host:
 
 - has a port and a discovery file of its own: **47616** (`COMPANION_PORT`, discovery.mjs) and
   `~/.cleo/companion/agent-bridge.json`. A dev checkout's host (47615, `~/.cleo/agent-bridge.json`) and the
   companion's never meet. The port is strict: if it is taken, the host exits with code 4 instead of taking
-  another one (a web editor only looks there);
+  another one (a web Studio only looks there);
 - never idles out (the companion stays in the tray); a hosted Claude Code still stops when no editor has been
   linked for `CLEO_AGENT_HOST_IDLE_MS`;
 - lets **tokenless editors** in when the user allows them (protocol 2, below);
-- mirrors the linked editor's engine declarations and docs into `CLEO_ENGINE_ROOT` (`src/engineFiles.mjs`, the
-  editor's `engine.files` command), so `engine_api` and `cleo://docs/` work with no checkout. `cleo://examples/` is
+- mirrors the linked editor's engine declarations and docs into `CLEO_ENGINE_ROOT` (`src/engineFiles.mjs`,
+  Studio's `engine.files` command), so `engine_api` and `cleo://docs/` work with no checkout. `cleo://examples/` is
   empty there;
 - runs the hosted Claude Code in that mirror (`CLEO_CLAUDE_CWD`), with a stdio server started as
   `<companion executable> src/index.mjs` under `ELECTRON_RUN_AS_NODE=1`, so no Node install is needed.
   `CLEO_COMPANION_EXE` tells that server how to start the companion if the host is gone (`ensureHost.mjs`).
 
-The desktop editor reads the companion's discovery file through its main process (`app-kit/desktop/agentCompanion.js`)
+Desktop Studio reads the companion's discovery file through its main process (`app-kit/desktop/agentCompanion.js`)
 and links with the token, as a dev page does.
 
 **Protocol 2: editors without the token.** A hello with no token, from an Origin the host may ask about
@@ -158,7 +158,7 @@ Close codes: `4401` bad token (or a tokenless hello the host cannot take), `4403
 Every tool loads with the session (`_meta["anthropic/alwaysLoad"]`): the whole catalog is about 6k tokens,
 less than the tool-search turn a deferred tool costs on its first use. Inputs are strict: a field a tool
 does not take is refused by name, never dropped. Node refs everywhere: `"/A/B"` path, `"#id"`, a unique
-name, `"$alias"` from an earlier create in the same call, or `"@selected"` (the editor's selection).
+name, `"$alias"` from an earlier create in the same call, or `"@selected"` (Studio's selection).
 
 | Tool | What it does |
 | --- | --- |
@@ -176,7 +176,7 @@ name, `"$alias"` from an earlier create in the same call, or `"@selected"` (the 
 | `logs_read` | Console entries after a cursor; repeated lines collapsed. A window game's logs (`Game/<scope>`) match their plain scope. |
 | `history` | Undo or redo whole steps (not during Play). |
 | `scene_save` | Save the active tab. |
-| `execute_js` | Escape hatch: async JavaScript in the editor page; `await track(node)` before changing a node makes the change undoable. |
+| `execute_js` | Escape hatch: async JavaScript in the Studio page; `await track(node)` before changing a node makes the change undoable. |
 | `engine_api` | The scripting API and docs as small lookups, answered by the server itself (no editor needed): a word search, a class with every member, one member's signatures and doc, or one docs section. |
 
 So *"add a red cube and show me"* is one `scene_edit` (a create op with `material`, `as`, and `capture`),
@@ -185,7 +185,7 @@ So *"add a red cube and show me"* is one `scene_edit` (a create op with `materia
 `play_control {action: "play", input: [{at: 0.2, key: "KeyW", hold: 1.5}], watch: ["/Player"], stopAfter: true}`
 answered with the distance it moved.
 
-**Speed.** The editor runs changes one at a time (two history transactions at once would merge their undo
+**Speed.** Studio runs changes one at a time (two history transactions at once would merge their undo
 steps), but pure reads (`status`, `scene.tree`, `node.get`, `asset.list`, `logs.read`, `script.read`) skip
 that queue, so a look at the scene never waits behind a capture, a Play run or a type check. The script type
 checker loads in the background after the first call. Results are compact JSON and cut at 40,000 characters,
@@ -193,7 +193,7 @@ under Claude Code's 50,000-character limit, past which a result is spilled to a 
 
 **Cancelling.** A call the client cancels (Esc in Claude Code) is cancelled through the whole chain: the
 stdio server passes the request's abort signal to its link, a peer sends `{type:'cancel', id}` to the host,
-the host to the editor, and the editor stops the command (a play run lets go of its keys and stops the
+the host to Studio, and Studio stops the command (a play run lets go of its keys and stops the
 game; a change still queued never starts).
 
 **Precision.** `scene_edit` checks every op's fields before running any, then runs them in one transaction
@@ -202,7 +202,7 @@ that is rolled back whole if an op fails (`HistoryContext.transaction(..., {atom
 node changes (`pushFirst`), so undo removes a new material only once no node uses it. `props` never write
 over an object or an empty link (a sprite's tileset has its own `assets` field), and a miss names the
 nearest property. The Add types and asset kinds the schemas list live in `src/catalog.mjs`, which the
-editor suite checks against the real catalog (`applications/studio/tests/agentCatalog.test.ts`).
+Studio suite checks against the real catalog (`applications/studio/tests/agentCatalog.test.ts`).
 
 **Engine API lookup** (`src/engineApi.mjs`). `engine_api` answers from the engine's own type declarations
 (`dist/**/*.d.ts`, written by `npm run build`): exactly what `import { ... } from 'cleo'` gives a script and
@@ -224,11 +224,11 @@ npm test                    # bridge security, peer relay and cancel, the stdio 
 node scripts/smoke.mjs      # end to end through the host against a running editor (its MCP server addon on): an atomic failure, a quad capture, a cel material, a script patched, a WASD run checked by its numbers, a cancelled run, makeTemplate, undo of all of it (--keep leaves the result, --workspace also makes a scene)
 ```
 
-The editor half is tested by `applications/studio/tests/agentBridge.test.ts` (refs, props, materials, op
+The Studio half is tested by `applications/studio/tests/agentBridge.test.ts` (refs, props, materials, op
 fields), `agentPlayInput.test.ts` (input plans, traces, script patches, pane crops), `agentCatalog.test.ts`
-(the catalog against the editor), `agentFrameNode.test.ts` and `claudePanel.test.ts`.
+(the catalog against Studio), `agentFrameNode.test.ts` and `claudePanel.test.ts`.
 
-To run the smoke test beside a session you are using, give it its own host and editor: start an editor dev
+To run the smoke test beside a session you are using, give it its own host and editor: start a Studio dev
 server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` pointing elsewhere (and
 `CLEO_CLAUDE_PATH` at a stand-in, so the panel does not start a real Claude Code).
 
@@ -239,19 +239,19 @@ server and the smoke script with `CLEO_AGENT_BRIDGE_FILE` and `CLEO_MCP_PORT` po
 | `CLEO_MCP_PORT` | `47615` | Bridge port. If it is busy, a free one is taken, and the discovery file says which. |
 | `CLEO_AGENT_BRIDGE_FILE` | `~/.cleo/agent-bridge.json` | The discovery file. The host's log and the hosted session's MCP config sit next to it. |
 | `CLEO_AGENT_HOST_IDLE_MS` | 15 min | How long the host waits with nothing connected before it exits; also how long a hosted Claude Code keeps running after the last editor left. |
-| `CLEO_CLAUDE_PATH` | (the PATH) | The `claude` the editor's Claude panel runs. |
+| `CLEO_CLAUDE_PATH` | (the PATH) | The `claude` Studio's Claude panel runs. |
 | `CLEO_CLAUDE_CWD` | the engine checkout | The folder it starts in. |
-| `CLEO_MCP_STANDALONE` | (off) | `1`: the stdio server owns the editor link itself, with no host. |
+| `CLEO_MCP_STANDALONE` | (off) | `1`: the stdio server owns the Studio link itself, with no host. |
 | `CLEO_MCP_ALLOWED_ORIGINS` | (none) | Extra exact origins allowed to connect, comma-separated. |
 | `CLEO_COMPANION` | (off) | `1`: companion mode (set by the companion; see [In the Cleo Companion](#in-the-cleo-companion)). |
-| `CLEO_MCP_ASKABLE_ORIGINS` | (none) | Companion mode: the web editors that may ask to connect without the token, comma-separated. |
+| `CLEO_MCP_ASKABLE_ORIGINS` | (none) | Companion mode: web Studios that may ask to connect without the token, comma-separated. |
 | `CLEO_ENGINE_ROOT` | the engine checkout | Where `engine_api` and the docs resources read the engine from. |
 | `CLEO_ENGINE_FROM_STUDIO` | (off) | `1`: mirror the linked editor's engine files into `CLEO_ENGINE_ROOT`. |
 | `CLEO_COMPANION_EXE` | (none) | The companion's executable: what `ensureHost` starts when its host is gone. |
 
 ## Known limits
 
-- **The web editor needs the Cleo Companion**, and a browser that lets a page reach the computer it runs on
+- **Web Studio needs the Cleo Companion**, and a browser that lets a page reach the computer it runs on
   (Chrome, Edge; not Safari).
 - **One editor per host, newest wins.** A second tab takes the link and the first shows "Agent (other
   tab)".

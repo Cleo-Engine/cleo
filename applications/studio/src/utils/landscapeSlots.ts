@@ -3,7 +3,7 @@ import {
   type TerrainMaterialSlot,
 } from 'cleo'
 
-// A landscape as the editor authors it: painted with ONE landscape material (the stack's base). Slot 0 is
+// A landscape as Studio authors it: painted with ONE landscape material (the stack's base). Slot 0 is
 // the ground, the material's own surface, covering everything; slots 1..n blend over it by rule, or —
 // paint only — just where they are brushed, through a mask channel the stack gives each such slot.
 

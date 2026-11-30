@@ -43,7 +43,7 @@ export default function MissingAssetsPopover(
       indexed
         ? `Restored ${indexed} asset${indexed === 1 ? '' : 's'} into ${folder}`
         : 'Re-synced the explorer',
-      'Editor',
+      'Studio',
     )
     setBusy(false)
     onClose()
@@ -55,7 +55,7 @@ export default function MissingAssetsPopover(
     setBusy(true)
     const paths = orphans.map(o => o.path)
     setVfs(prev => applyDelete(prev, paths))
-    Logger.info(`Removed ${paths.length} orphaned index ${paths.length === 1 ? 'entry' : 'entries'}`, 'Editor')
+    Logger.info(`Removed ${paths.length} orphaned index ${paths.length === 1 ? 'entry' : 'entries'}`, 'Studio')
     setBusy(false)
     onClose()
   }

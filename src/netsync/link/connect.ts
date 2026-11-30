@@ -7,7 +7,7 @@ import type { NetLink } from './netLink';
 import { WebTransportLink, type WebTransportLike } from './webTransportLink';
 import { WebSocketLink, openWebSocket, type WebSocketLike } from './webSocketLink';
 
-/** Where a host can be reached. The allocator (or the editor) hands this to a peer. */
+/** Where a host can be reached. The allocator (or Studio) hands this to a peer. */
 export interface HostEndpoint {
     webTransport?: {
         /** `https://host:port/path` */

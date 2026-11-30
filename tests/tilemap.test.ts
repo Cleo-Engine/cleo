@@ -128,7 +128,7 @@ describe('serialization', () => {
         const json = tm.serialize();
         const chunk = json.layers[0].chunks[0];
 
-        // Swap the editor's base64 for the typed array the blob inflater produces.
+        // Swap Studio's base64 for the typed array the blob inflater produces.
         const cells = new Uint32Array(CHUNK_SIZE * CHUNK_SIZE);
         cells[2 * CHUNK_SIZE + 1] = packCell(7);
         delete chunk.data;

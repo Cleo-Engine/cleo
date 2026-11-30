@@ -32,7 +32,7 @@ export function useSoundEditor(deps: {
    */
   const enterSoundEditor = (sampleId?: string, adoptTabId?: string) => {
     const asset = sampleId ? soundSamplesRef.current.find(s => s.id === sampleId) : undefined;
-    if (!asset) { Logger.error('Sound sample not found', 'Editor'); return; }
+    if (!asset) { Logger.error('Sound sample not found', 'Studio'); return; }
 
     if (!adoptTabId) {
       const existing = tabsRef.current.find(t => t.kind === 'soundSample' && t.soundId === asset.id);
@@ -57,7 +57,7 @@ export function useSoundEditor(deps: {
       clearTabDirty(open.id);
       if (open.title !== asset.name) setTabs(prev => prev.map(t => t.id === open.id ? { ...t, title: asset.name } : t));
     }
-    Logger.info(`Sound "${asset.name}" saved`, 'Editor');
+    Logger.info(`Sound "${asset.name}" saved`, 'Studio');
   };
 
   /**

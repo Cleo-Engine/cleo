@@ -4,8 +4,8 @@ import { TEMPLATE_ID_VAR, type Template } from '../src/utils/templates'
 import { OVERRIDES_VAR } from '../src/utils/templateOverrides'
 import { createVariant, jsonPathMap } from '../src/utils/templateVariants'
 
-// Physics saved before colliders and triggers were nodes, loaded into the editor: the engine converts a
-// node's JSON (a body becomes a Collider around it, a trigger a Trigger child), and the editor carries the
+// Physics saved before colliders and triggers were nodes, loaded into Studio: the engine converts a
+// node's JSON (a body becomes a Collider around it, a trigger a Trigger child), and Studio carries the
 // two things only it knows about across -- a template's id-keyed body/trigger maps, and a placed template
 // instance's mark and overrides.
 

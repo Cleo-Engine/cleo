@@ -15,7 +15,7 @@ import type { ParticleModule } from './particleSystemAsset';
 export const CUSTOM_BEGIN = '// @particle-custom-begin';
 export const CUSTOM_END = '// @particle-custom-end';
 
-/** What the editor's Compile stores in the module's `compiled` param. */
+/** What Studio's Compile stores in the module's `compiled` param. */
 export interface CompiledCustomCode {
     /** {@link customCodeKey} of the source this was compiled from. */
     key: string;

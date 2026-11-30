@@ -26,7 +26,7 @@ export interface ParticleProgram {
 
 /**
  * Whether simulation steps use the build-time variants with unused modules compiled out
- * (`particleSim~s<mask>`). Off in the editor, which toggles modules live and would recompile on each
+ * (`particleSim~s<mask>`). Off in Studio, which toggles modules live and would recompile on each
  * toggle; on in a published game, whose emitters are fixed. Set by the Renderer.
  */
 let useSimVariants = false;

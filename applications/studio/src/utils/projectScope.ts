@@ -1,4 +1,4 @@
-// Which project the editor is currently working in, and the key prefix that isolates its data.
+// Which project Studio is currently working in, and the key prefix that isolates its data.
 //
 // A module singleton, not React state: the consumers are `utils/*` key producers called from render-time
 // code, none of which can await. Set only by utils/projects.ts activateProject: at boot, before

@@ -13,7 +13,7 @@ import { isEditorOwnedChange } from './editorOwned'
  * - Editor-owned nodes (the free-fly camera, gizmo handles, helper icons, brush cursors, preview props). The
  *   engine stamps ownership on the payload before a removal detaches the node, so a removal is judged correctly.
  * - Changes to any other scene. The bus is process-global, so every tab's scene, every thumbnail scene and
- *   the play scene reach this listener. The play scene deliberately reuses the editor's node ids, so resolving
+ *   the play scene reach this listener. The play scene deliberately reuses Studio's node ids, so resolving
  *   a parent by id alone would bind the step to the wrong tree.
  * - Changes inside a subtree that is still being built. Its nodes are in no scene yet, and the attach that
  *   finally brings the subtree in is recorded as one step.

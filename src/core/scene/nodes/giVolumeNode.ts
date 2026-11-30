@@ -48,7 +48,7 @@ export const MIN_GI_VOLUME_SIZE = 0.01;
 export const MIN_GI_RAY_DISTANCE = 1;
 /** The largest probe inset: half a spacing puts each probe at the centre of its cell. */
 export const MAX_GI_PROBE_INSET = 0.5;
-/** The inset a volume added in the editor starts with (a saved volume without one keeps 0). */
+/** The inset a volume added in Studio starts with (a saved volume without one keeps 0). */
 export const DEFAULT_NEW_GI_PROBE_INSET = 0.5;
 export const MAX_GI_RAY_DISTANCE = 2000;
 
@@ -211,7 +211,7 @@ export class GIVolumeNode extends Node {
 
     /** Whether the capture must be taken again: nothing captured yet, or the grid or what it sees changed. */
     public get captureRequested(): boolean { return this._captureRequested; }
-    /** Ask for a fresh capture (the editor's Bake button, a static-geometry change). */
+    /** Ask for a fresh capture (Studio's Bake button, a static-geometry change). */
     public requestCapture(): void { this._captureRequested = true; }
     /** The renderer took the capture. */
     public markCaptured(): void { this._captureRequested = false; }

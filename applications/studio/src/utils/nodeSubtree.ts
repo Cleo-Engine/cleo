@@ -49,7 +49,7 @@ export function collectTextureIds(obj: any, set: Set<string>): void {
 
 /**
  * Recursively assign fresh ids to a serialized subtree, filling `map` with oldId -> newId.
- * Passes the editor's own id factory so copied nodes keep the id shape the editor creates elsewhere.
+ * Passes Studio's own id factory so copied nodes keep the id shape Studio creates elsewhere.
  */
 export function regenerateIds(nodeJson: any, map: Map<string, string>): void {
   regenerateNodeIds(nodeJson, map, cryptoRandomId)

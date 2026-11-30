@@ -11,8 +11,8 @@ import { featureSizesFrom, engineEstimate } from '../src/features/projectFeature
 import { ADDON_CATEGORIES, BUILT_IN_ADDONS, addonsByCategory } from '../src/features/addons/registry';
 import type { PlayerBuild } from '../src/features/publish/playerManifest';
 
-// Project ▸ Features and Project ▸ Addons in the editor: the settings they write, where each feature shows in
-// the editor, the checklist's rules, and the built-in addons.
+// Project ▸ Features and Project ▸ Addons in Studio: the settings they write, where each feature shows in
+// Studio, the checklist's rules, and the built-in addons.
 
 const DOCS = path.resolve(__dirname, '../../../docs');
 
@@ -43,7 +43,7 @@ describe('project settings v3 and v4: features and addons', () => {
   });
 });
 
-describe('where a feature shows in the editor', () => {
+describe('where a feature shows in Studio', () => {
   it('names Add menu items that exist, each owned once', () => {
     const ids = new Set(ADD_ITEMS.map(i => i.id));
     const seen = new Set<string>();
@@ -157,7 +157,7 @@ describe('the built-in addons', () => {
     expect(grouped.map(g => g.id)).toEqual(ADDON_CATEGORIES.map(c => c.id).filter(id => BUILT_IN_ADDONS.some(a => a.category === id)));
   });
 
-  it('keeps Poly Haven an experimental Editor addon that a new project leaves off', () => {
+  it('keeps Poly Haven an experimental Studio addon that a new project leaves off', () => {
     const ph = BUILT_IN_ADDONS.find(a => a.id === 'poly-haven');
     expect(ph).toMatchObject({ category: 'editor', experimental: true, defaultOn: false });
     expect(LEGACY_ADDONS).not.toContain('poly-haven');

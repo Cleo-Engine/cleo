@@ -1,6 +1,6 @@
-// A project's OWN generated declarations — what its assets declare that scripts are checked against (the
-// editor writes its animators' trigger names here). Kept apart from cleoTypes.ts, which carries the whole
-// engine declaration tree: the editor sets these from its main bundle, and must not pull that tree in.
+// A project's OWN generated declarations — what its assets declare that scripts are checked against (Studio
+// writes its animators' trigger names here). Kept apart from cleoTypes.ts, which carries the whole
+// engine declaration tree: Studio sets these from its main bundle, and must not pull that tree in.
 
 /**
  * Where they live — in the script workspace, and in Monaco at the same path. The workspace tsconfig already

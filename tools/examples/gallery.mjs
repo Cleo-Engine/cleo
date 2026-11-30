@@ -1,4 +1,4 @@
-// Build the example gallery from the example folders: each examples/<slug>/ becomes the bundle the editor's
+// Build the example gallery from the example folders: each examples/<slug>/ becomes the bundle Studio's
 // Examples tab installs, in applications/studio/public/examples/<slug>/ (gitignored build output), and the
 // catalogue index.json is regenerated. The dev server serves that folder; tools/examples/release.mjs zips these
 // bundles into the `examples` release, which is where a shipped editor downloads them from.
@@ -6,7 +6,7 @@
 //   node tools/examples/gallery.mjs [slug…] [--force]
 //
 // Each example's data lock is brought up to its folder first (tools/examples/data.mjs `lock`, no network), so what
-// an edit in the desktop editor stored is in it. An example whose data is not all on disk (npm run examples:fetch)
+// an edit in desktop Studio stored is in it. An example whose data is not all on disk (npm run examples:fetch)
 // is left out of the gallery, with a hint;
 // with CLEO_EXAMPLES_REQUIRED=1, or `required` (the examples release), that is an error instead. An example whose folder has not
 // changed since its bundle was built is skipped: a stamp of the tools that build it and of every file it reads.
@@ -66,7 +66,7 @@ export async function buildGallery({ slugs, force = false, required = process.en
   const result = { built: [], skipped: [], missing: [] }
   for (const { slug, dir } of examples) {
     const out = path.join(GALLERY_DIR, slug)
-    // The lock first, as npm test does: data an edit in the editor stored (or let go of) is the example's.
+    // The lock first, as npm test does: data an edit in Studio stored (or let go of) is the example's.
     const locked = lock(slug, dir)
     const line = lockSummary(slug, locked)
     if (line) log(`  ${line}`)

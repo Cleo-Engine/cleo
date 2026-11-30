@@ -22,7 +22,7 @@ export type SoundSource =
   /** An AudioSourceAsset. The ordinary case, and the only one the UI ever mints. */
   | { kind: 'audio'; audioId: string }
   /**
-   * The bytes belong to something the editor does not own and there is nothing to re-source — a sample
+   * The bytes belong to something Studio does not own and there is nothing to re-source — a sample
    * registered directly into the AudioManager by a script or an embedder. The settings are still
    * authorable. Only ever minted by the reconciler. Mirrors `TextureSource`'s `runtime` arm.
    */

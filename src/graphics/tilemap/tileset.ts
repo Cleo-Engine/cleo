@@ -1,4 +1,4 @@
-// The runtime half of a tileset: an atlas sliced into a grid, plus per-tile metadata. The editor's
+// The runtime half of a tileset: an atlas sliced into a grid, plus per-tile metadata. Studio's
 // `.tileset` asset is a superset. A TilemapNode EMBEDS a full copy of every tileset it references, so
 // `Tilemap.deserialize` never needs an asset library in scope.
 

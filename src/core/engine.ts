@@ -29,14 +29,14 @@ interface CleoConfig {
     backend?: 'webgl2' | 'webgpu';
     /**
      * The shader programs to build at boot, written by publish from what the game uses (see
-     * `programUsage.ts`). Absent builds every program, as the editor does. Anything missing from the
+     * `programUsage.ts`). Absent builds every program, as Studio does. Anything missing from the
      * list is still built on first use, with a warning.
      */
     programs?: readonly string[];
     /** Use build-time program variants even without a `programs` list. A testing switch. */
     shaderVariants?: boolean;
     /**
-     * Pipeline recipes to build ahead of use (WebGPU), recorded in the editor and written by publish. See
+     * Pipeline recipes to build ahead of use (WebGPU), recorded in Studio and written by publish. See
      * graphics/shaderOptimizer/pipelineRecipes.ts.
      */
     pipelines?: readonly unknown[];
@@ -348,7 +348,7 @@ export class CleoEngine {
 
     // FIRST in the frame: poll the pads, step the gestures, resolve every action. Nothing downstream
     // may read a half-built action table, and physics is downstream. Runs even while paused — a
-    // paused game still has to see the action that unpauses it, and the editor's camera map is live
+    // paused game still has to see the action that unpauses it, and Studio's camera map is live
     // in edit mode. What pausing gates is DELIVERY to scripts, which Scene.update already handles.
     // Each phase timed here, by the loop that runs it — see core/engineStats.ts for what that fixed.
     let mark = performance.now();
@@ -394,7 +394,7 @@ export class CleoEngine {
       return;
     }
 
-    // Sampled here, in the loop that owns the clock: the editor panels that read it unmount when
+    // Sampled here, in the loop that owns the clock: the Studio panels that read it unmount when
     // hidden. Unclamped wall-clock on purpose — a 300ms hitch is precisely what a p95 should show.
     frameHistory.push({
       frameMs: currentTimestamp - this._lastTimestamp,
@@ -425,20 +425,20 @@ export class CleoEngine {
   public setScene(scene: Scene) {
     this._scene = scene;
     // Time scale and hit-stops belong to the scene that set them: never carried into the next one, or back
-    // into the editor when Play stops.
+    // into Studio when Play stops.
     this._dilation.clear();
     this._dilation.base = 1;
     this._scene.update(0, 0, true);
     this._physicsSystem.scene = this._scene;
     // Binding CLEARS, which is the whole reason it goes through the system rather than being assigned:
-    // the editor calls setScene on every tab switch, and per-scene AI state must not ride along.
+    // Studio calls setScene on every tab switch, and per-scene AI state must not ride along.
     this._aiSystem.setScene(this._scene);
     this._scene.ai = this._aiSystem;
   }
 
   /**
    * Let go of the scene, keeping the engine: the loop runs on with nothing to step or draw until
-   * {@link setScene}. The editor does this when it closes a project and opens another in the same window.
+   * {@link setScene}. Studio does this when it closes a project and opens another in the same window.
    */
   public releaseScene(): void {
     this._dilation.clear();
@@ -482,7 +482,7 @@ export class CleoEngine {
   public get viewport(): HTMLElement { return this._viewport; }
 
   /**
-   * Where the view the editor works through sits on screen, in client (CSS) pixels: the editing pane of a
+   * Where the view Studio works through sits on screen, in client (CSS) pixels: the editing pane of a
    * split viewport (`Renderer.setViewLayout`), else the whole viewport element. Pointer tools turn a mouse
    * position into a ray against this rectangle and `scene.activeCamera`, so they work in whichever pane
    * is being edited.

@@ -1,6 +1,6 @@
 // The installed editor's line to the Cleo Companion (applications/companion): the small app that runs the agent
 // host -- the MCP server and the Claude panel's Claude Code -- for editors with no dev server behind them. The page
-// cannot read files, so this reads the companion's discovery file for it (the editor then links with the token,
+// cannot read files, so this reads the companion's discovery file for it (Studio then links with the token,
 // trusted like a dev server's page: no question in the companion), and starts the companion when it is installed
 // but not running. A dev run (desktop:dev) never comes here: its editor finds the checkout's host through the dev
 // server (app-kit vite.preset.ts).
@@ -14,7 +14,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 
-/** The companion host's port: applications/mcp/src/discovery.mjs COMPANION_PORT, and the editor's companion.ts. */
+/** The companion host's port: applications/mcp/src/discovery.mjs COMPANION_PORT, and Studio's companion.ts. */
 const COMPANION_PORT = 47616;
 const START_TIMEOUT_MS = 20000;
 
@@ -47,14 +47,14 @@ function installed(env = process.env) {
 
 /**
  * Start the companion unless its host already runs, and wait for the host. `{ok}`, or `{ok:false, code, error}`
- * with code 'not-installed' (the editor then offers the download) or 'no-start'.
+ * with code 'not-installed' (Studio then offers the download) or 'no-start'.
  */
 async function startCompanion(env = process.env) {
   if (discovery(env)) return { ok: true };
   const app = installed(env);
   if (!app) return { ok: false, code: 'not-installed', error: 'The Cleo Companion is not installed on this computer.' };
   const childEnv = { ...env };
-  // A Claude Code or VS Code that started this editor may have left it: the companion would run as plain Node.
+  // A Claude Code or VS Code that started this Studio may have left it: the companion would run as plain Node.
   delete childEnv.ELECTRON_RUN_AS_NODE;
   try {
     const child = spawn(app.exe, ['--background'], { detached: true, stdio: 'ignore', windowsHide: true, env: childEnv });

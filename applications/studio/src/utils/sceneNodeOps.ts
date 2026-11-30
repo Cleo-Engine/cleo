@@ -14,7 +14,7 @@ import { isWithinTemplateInstance } from './templates'
 // - After a structural edit the caller re-selects the node through null (see useSceneNodeActions): the selection
 //   snapshot taken before it would otherwise be what the next edit of the node is undone to.
 
-/** What the operations need of the undo history (the editor's HistoryContext, or a bare HistoryManager). */
+/** What the operations need of the undo history (Studio's HistoryContext, or a bare HistoryManager). */
 export interface OpHistory {
   beginBatch(label: string): void
   endBatch(): void
@@ -103,7 +103,7 @@ export function uiPlacementRefusal(node: Node, parent: Node): string | null {
 /** Why `node` may not be moved by the panel at all, or null. */
 export function moveRefusal(node: Node, ctx: OpContext): string | null {
   if (node === ctx.treeRoot || !node.parent) return 'The root stays where it is'
-  if (node.isEditorOwned) return 'The editor owns this node'
+  if (node.isEditorOwned) return 'Studio owns this node'
   if (ctx.sceneMode && isWithinTemplateInstance(node.parent)) return 'Inside a placed template: change it in the template'
   return null
 }
@@ -115,7 +115,7 @@ export function swapRefusal(node: Node, ctx: OpContext): string | null {
   const parent = node.parent!
   const grand = parent.parent
   if (parent === ctx.treeRoot || !grand) return 'Its parent is the root'
-  if (parent.isEditorOwned) return 'The editor owns its parent'
+  if (parent.isEditorOwned) return 'Studio owns its parent'
   if (ctx.sceneMode && isWithinTemplateInstance(parent)) return 'Its parent is a placed template: change it in the template'
   return uiPlacementRefusal(node, grand) ?? uiPlacementRefusal(parent, node)
 }

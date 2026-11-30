@@ -1,4 +1,4 @@
-// The editor bridge's security gates and relay, against real sockets on loopback.
+// The Studio bridge's security gates and relay, against real sockets on loopback.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -74,7 +74,7 @@ test('a wrong token is closed with 4401', async () => {
     } finally { await b.close(); }
 });
 
-test('calls relay to the editor and back, errors included', async () => {
+test('calls relay to Studio and back, errors included', async () => {
     const b = await bridge();
     try {
         const ws = await editor(b.port, {
@@ -105,11 +105,11 @@ test('a newer editor replaces the old one, which is told why', async () => {
 test('no editor: a call waits briefly, then explains how to connect one', async () => {
     const b = await bridge();
     try {
-        await assert.rejects(b.call('status', {}, { waitForEditorMs: 50 }), /No Cleo editor is connected/);
+        await assert.rejects(b.call('status', {}, { waitForEditorMs: 50 }), /No Cleo Studio is connected/);
     } finally { await b.close(); }
 });
 
-test('a call that the editor never answers times out with a reason', async () => {
+test('a call that Studio never answers times out with a reason', async () => {
     const b = await bridge();
     try {
         await editor(b.port, { answer: () => new Promise(() => {}) });

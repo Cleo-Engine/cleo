@@ -14,7 +14,7 @@ interface ResolvedSocket {
     offset: mat4;
 }
 
-// Keyed on the Skin object, and re-validated against the sockets ARRAY: the editor replaces the array
+// Keyed on the Skin object, and re-validated against the sockets ARRAY: Studio replaces the array
 // wholesale on every edit, so identity is the whole invalidation rule.
 const cache = new WeakMap<Skin, { sockets: SkinSocket[]; byName: Map<string, ResolvedSocket> }>();
 

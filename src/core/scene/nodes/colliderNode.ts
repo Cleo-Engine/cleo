@@ -21,7 +21,7 @@ export interface ColliderShape {
     radius?: number; numSegments?: number;
     quality?: string; vertices?: number[][]; faces?: number[][]; v?: number;
     /**
-     * A convex hull's: the meshes the editor built it from, as paths of node names from the node ('Body', and
+     * A convex hull's: the meshes Studio built it from, as paths of node names from the node ('Body', and
      * all under it). Authoring data; the physics reads only the vertices and faces.
      */
     sources?: string[];
@@ -42,7 +42,7 @@ export { ALL_LAYERS };
  * rig sees through is cut from the meshes this Collider holds. Its collisions reach `onCollision` on this node
  * itself.
  *
- * The body exists only while the scene runs (Play, a published game, a spawn): the editor's own scene
+ * The body exists only while the scene runs (Play, a published game, a spawn): Studio's own scene
  * authors colliders and never simulates them. Read it as {@link body}.
  */
 export class ColliderNode extends Node {

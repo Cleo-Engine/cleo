@@ -11,7 +11,7 @@ import { ClaudeIcon, NewChatIcon, StopSessionIcon } from './chatIcons'
 import { agentBridge } from '../agentBridge/bridgeClient'
 import { showsCompanionCard } from '../agentBridge/CompanionCard'
 
-// The Claude panel, docked at the right edge of the editor (like an IDE's assistant panel), outside dockview
+// The Claude panel, docked at the right edge of Studio (like an IDE's assistant panel), outside dockview
 // so it stays up in every mode and during Play. It shows the user's own Claude Code CLI, hosted in a terminal
 // by the agent host (ClaudeCodeView). Claude Code signs in with the user's Claude account, so it runs on
 // their plan, and it works on the project through the Cleo MCP tools: each edit is one undo step.
@@ -31,7 +31,7 @@ export default function AgentChatPanel() {
   const ready = t.link === 'ready'
   const card = showsCompanionCard()
   const dot = s.link === 'error' && !card ? 'bg-danger' : card || t.link === 'not-allowed' ? 'bg-dim' : !ready ? 'bg-dim animate-pulse' : term?.running ? 'bg-success-fg' : 'bg-dim'
-  const state = card ? 'Not linked to the Cleo Companion' : t.link === 'not-allowed' ? 'Not allowed for this editor' : s.link === 'error' ? (s.linkError ?? 'No agent host') : !ready ? 'Connecting to the agent host' : term?.running ? 'Running' : 'Not running'
+  const state = card ? 'Not linked to the Cleo Companion' : t.link === 'not-allowed' ? 'Not allowed for this Studio' : s.link === 'error' ? (s.linkError ?? 'No agent host') : !ready ? 'Connecting to the agent host' : term?.running ? 'Running' : 'Not running'
   const about = [
     (t.title ?? t.picked) ? `${t.title ?? t.picked}\n` : null,
     `${term?.claude?.version ? `Claude Code ${term.claude.version}` : 'Claude Code'}: ${state.toLowerCase()}`,

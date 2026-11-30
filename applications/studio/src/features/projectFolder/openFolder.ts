@@ -1,7 +1,7 @@
 // Opening, creating and installing folder projects (the desktop app, where every project is a folder).
 //
 // Opening a folder never trusts the cache: the main process lists every file with its content hash, and
-// what differs from the cache state is read and written into the cache before the editor mounts. On an
+// what differs from the cache state is read and written into the cache before Studio mounts. On an
 // unchanged folder that is a stat walk and nothing else; on a fresh clone it is a full read.
 
 import { Logger } from 'cleo'
@@ -146,7 +146,7 @@ export async function syncCacheFromFolder(pid: string, root: string, load?: Load
       }
       state.set(rel, { ...(prev ?? {}), ...identity, sha: stat.sha })
     }
-    if (!res.ok) Logger.warn(`Could not write ${res.errors.length} fix(es) to the project folder: ${res.errors[0]?.error}`, 'Editor')
+    if (!res.ok) Logger.warn(`Could not write ${res.errors.length} fix(es) to the project folder: ${res.errors[0]?.error}`, 'Studio')
   }
   await saveFolderState(pid, state)
 
@@ -167,7 +167,7 @@ export async function syncCacheFromFolder(pid: string, root: string, load?: Load
 }
 
 /**
- * The journal's other half. A scene saved into the cache whose file the folder never confirmed (the editor
+ * The journal's other half. A scene saved into the cache whose file the folder never confirmed (Studio
  * stopped between the two writes) is pushed by the next session, when its file is still what it was. When
  * the file changed on disk meanwhile too, the disk wins — and the cache's version, about to be replaced, is
  * kept in `.cleo/recovered/<time>/` rather than lost, with a line in the log saying where.
@@ -185,7 +185,7 @@ async function keepUnflushedScenes(pid: string, root: string, delta: FolderDelta
     const rel = [...previous].find(([, f]) => f.kind === 'scene' && f.guid === guid)?.[0] ?? `${guid}.scene`
     if (data) {
       const res = await requireProjectBridge().writeScaffold(root, [{ rel: `.cleo/recovered/${stamp}/${nameOfRel(rel)}.json`, content: JSON.stringify(data) }])
-      if (res.ok) { kept++; Logger.warn(`${rel} changed on disk while the editor's last save of it had not reached the folder; that save is kept in .cleo/recovered/${stamp}/`, 'Editor') }
+      if (res.ok) { kept++; Logger.warn(`${rel} changed on disk while Studio's last save of it had not reached the folder; that save is kept in .cleo/recovered/${stamp}/`, 'Studio') }
     }
     journal.delete(key)
   }
@@ -205,7 +205,7 @@ export async function readProjectFile(root: string): Promise<{ ok: true; name: s
 /** Open the project in `root` in place (the switch asks about unsaved work unless `confirm` is null). */
 export async function openFolderProject(root: string, opts: { confirm?: string | null; title?: string; preloaded?: Preloaded } = {}): Promise<boolean> {
   const file = await readProjectFile(root)
-  if (!file.ok) { Logger.error(`Could not open ${root}: ${file.error}`, 'Editor'); return false }
+  if (!file.ok) { Logger.error(`Could not open ${root}: ${file.error}`, 'Studio'); return false }
   const record = await ensureFolderRecord(root, file.name, file.uid)
   await requireProjectBridge().remember(root, file.name)
   if (opts.preloaded) pendingPreload.set(record.id, opts.preloaded)
@@ -291,16 +291,16 @@ export async function createFolderProject(rootIn: string, name: string, options:
 /** The tooling around a new folder: the scaffold, a git repository, the npm install — none of them fatal. */
 async function finishNewFolder(root: string, name: string, options: FolderProjectOptions): Promise<void> {
   const bridge = requireProjectBridge()
-  try { await writeProjectScaffold(root, name) } catch (e) { Logger.warn(`Could not write the project's tooling files: ${e}`, 'Editor') }
+  try { await writeProjectScaffold(root, name) } catch (e) { Logger.warn(`Could not write the project's tooling files: ${e}`, 'Studio') }
   if (options.gitInit) {
     const res = await bridge.gitInit(root)
-    if (!res.ok) Logger.warn(`git init: ${res.error}`, 'Editor')
+    if (!res.ok) Logger.warn(`git init: ${res.error}`, 'Studio')
   }
   if (options.npmInstall) {
     // In the background: the project opens meanwhile, and only script tooling waits on it.
     void bridge.npmInstall(root).then(res => {
-      if (res.ok) Logger.info('Installed the project\'s script tools (npm install)', 'Editor')
-      else Logger.warn(`npm install in the project folder failed: ${res.error}`, 'Editor')
+      if (res.ok) Logger.info('Installed the project\'s script tools (npm install)', 'Studio')
+      else Logger.warn(`npm install in the project folder failed: ${res.error}`, 'Studio')
     })
   }
 }
@@ -314,11 +314,11 @@ export async function installBundleToFolder(bundle: BundleData, rootIn: string, 
   const load = options.load ?? continueLoad()
   const uid = cryptoRandomId()
   // A bundle may carry a copy of each script's source on the scene nodes that run it (the shipped examples' gallery
-  // bundles do). The editor never saves those (the library is what Play runs), so the folder starts without them,
+  // bundles do). Studio never saves those (the library is what Play runs), so the folder starts without them,
   // as the scene's first save would leave it.
   settleScriptCopies(bundle, { fill: false, templates: false })
   const { snapshot, notes } = await bundleToFolder(bundle, { uid, name })
-  for (const n of notes) Logger.warn(`${n.rel ? `${n.rel}: ` : ''}${n.message}`, 'Editor')
+  for (const n of notes) Logger.warn(`${n.rel ? `${n.rel}: ` : ''}${n.message}`, 'Studio')
   load?.addSteps([{ id: 'folder-write', label: 'Writing the project folder', weight: 3 }])
   const step = load?.step('folder-write')
   step?.start('Writing the project folder')
@@ -361,7 +361,7 @@ export async function takeLaunchProject(): Promise<{ id: string; play: boolean; 
   const request = await bridge.takeLaunchRequest()
   if (!request) return null
   const file = await readProjectFile(request.root)
-  if (!file.ok) { Logger.error(`Could not open ${request.root}: ${file.error}`, 'Editor'); return null }
+  if (!file.ok) { Logger.error(`Could not open ${request.root}: ${file.error}`, 'Studio'); return null }
   const record = await ensureFolderRecord(request.root, file.name, file.uid)
   await bridge.remember(request.root, file.name)
   return { id: record.id, play: request.play, debug: request.debug }

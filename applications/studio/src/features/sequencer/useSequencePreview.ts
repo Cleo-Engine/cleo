@@ -9,10 +9,10 @@ import { registerSequencePreview } from './previewRegistry'
  *
  * The panel owns the clock: it seeks the node every frame while "playing" and on every scrub, and never calls
  * `play()` (an edit scene must not run a playback of its own). Every write is wrapped twice: `asDerived`, so
- * the engine raises no SCENE_CHANGED for it, and the editor's `withoutDirty`, so nothing marks the tab unsaved
+ * the engine raises no SCENE_CHANGED for it, and Studio's `withoutDirty`, so nothing marks the tab unsaved
  * or reaches the undo stack. The node's camera cut only REPORTS its shot while previewing (`previewCuts`
- * off), so the viewport keeps the editor camera; Pilot copies the shot onto that camera instead, and puts the
- * editor camera back when it is turned off or the preview stops.
+ * off), so the viewport keeps the Studio camera; Pilot copies the shot onto that camera instead, and puts the
+ * Studio camera back when it is turned off or the preview stops.
  *
  * `stop()` hands the scene back exactly as authored. It is also registered with previewRegistry, so saving,
  * Play, a tab or 2D/3D switch and opening a scene all call it first.
@@ -40,7 +40,7 @@ export interface SequencePreview {
 
 interface PilotSave { cam: CameraNode; pos: number[]; rot: number[]; fov: number; up: number[] }
 
-/** The editor's camera gizmo (utils/editorHelpers.ts): hidden on the shot camera while piloting, or the view
+/** Studio's camera gizmo (utils/editorHelpers.ts): hidden on the shot camera while piloting, or the view
  *  would look out from inside it. */
 const CAMERA_GIZMO = '__debug__CameraModel'
 
@@ -65,7 +65,7 @@ export function useSequencePreview(node: SequenceNode | null, scene: Scene | nul
 
   const wrap = useCallback(<T,>(fn: () => T): T => withoutDirty(() => asDerived(fn)), [withoutDirty])
 
-  /** The editor's own camera: the pinned one (createEmptyScene `ensureEditorCamera`). */
+  /** Studio's own camera: the pinned one (createEmptyScene `ensureEditorCamera`). */
   const editorCamera = useCallback((): CameraNode | null => (scene?.pinnedCamera as CameraNode | null) ?? null, [scene])
 
   const showGizmo = useCallback(() => {
@@ -84,7 +84,7 @@ export function useSequencePreview(node: SequenceNode | null, scene: Scene | nul
     save.cam.camera.up = vec3.fromValues(save.up[0], save.up[1], save.up[2])
   }, [showGizmo])
 
-  /** Put the shot's view on the editor camera (saving the editor camera's own the first time). */
+  /** Put the shot's view on the Studio camera (saving the Studio camera's own the first time). */
   const pilotTo = useCallback((shot: CameraNode | null) => {
     const cam = editorCamera()
     if (!cam || !shot || cam === shot) return
@@ -99,7 +99,7 @@ export function useSequencePreview(node: SequenceNode | null, scene: Scene | nul
       gizmo.visible = false
       hiddenGizmo.current = { node: gizmo }
     }
-    // The editor camera sits at the scene root, so the shot's world pose is its local one.
+    // The Studio camera sits at the scene root, so the shot's world pose is its local one.
     cam.setPosition(vec3.clone(shot.worldPosition))
     cam.setQuaternion(quat.clone(shot.worldQuaternion))
     cam.camera.fov = shot.camera.fov

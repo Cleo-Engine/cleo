@@ -9,7 +9,7 @@ import { Scene } from '../src/core/scene/scene';
  * holds its node), a leftover listener, a cache — and through that node's parent, children and scene links it
  * kept every node and every mesh of the scene alive. Cut, the holder keeps that node and nothing else.
  *
- * The cut must also be silent: no onDespawn, no SCENE_CHANGED per node, which the editor's tree, history and
+ * The cut must also be silent: no onDespawn, no SCENE_CHANGED per node, which Studio's tree, history and
  * the game UI would all act on for a scene nobody plays any more.
  */
 

@@ -1,4 +1,4 @@
-// The editor's edits, written into the project folder.
+// Studio's edits, written into the project folder.
 //
 // Fed from two sides. React state gives every library, the explorer index and the project's scene list
 // (ProjectFolderProvider passes them in on every change). The stores give what React state does not carry:
@@ -7,11 +7,11 @@
 //
 // A push never trusts a baseline. Each record is encoded the way the folder stores it and its sha256
 // compared with the sha the folder holds (the session's state): equal means nothing to write. Once compared
-// or written, the record OBJECT is remembered, and the editor's mutators replace the object of any asset
+// or written, the record OBJECT is remembered, and Studio's mutators replace the object of any asset
 // they touch — so unchanged assets cost nothing after the first push of a session, and that first push is
-// also what repairs a cache the editor left newer than the folder (a crash between the two writes).
+// also what repairs a cache Studio left newer than the folder (a crash between the two writes).
 //
-// Every overwrite and delete carries the sha the editor last agreed is on disk; the main process refuses the
+// Every overwrite and delete carries the sha Studio last agreed is on disk; the main process refuses the
 // ones whose file someone else changed in the meantime (they are reported, and left for a reload).
 
 import { Logger } from 'cleo'
@@ -36,7 +36,7 @@ import { toJsonText } from '../../utils/folder/jsonText'
 import { getProjectBridge, MAX_BATCH_BYTES, type FolderApplyResult, type FolderBatch } from './desktopProject'
 import { folderSession, journalKey, loadJournal, saveJournal, scheduleStateSave, type FolderSession } from './folderSession'
 
-/** What the editor has, from React state. */
+/** What Studio has, from React state. */
 export interface SinkInputs {
   vfs: VfsIndex
   /** Every library, by its name (LIB_OF_KIND's values). */
@@ -51,7 +51,7 @@ export interface SinkInputs {
 export interface SinkStatus {
   state: 'idle' | 'writing' | 'error' | 'paused'
   message?: string
-  /** Files someone else changed while the editor was about to write them. */
+  /** Files someone else changed while Studio was about to write them. */
   conflicts: string[]
   /** Deletions held for confirmation (more than one push may do unasked). */
   heldDeletes: number
@@ -128,7 +128,7 @@ class FolderSink {
     this.schedule()
   }
 
-  /** The editor has finished loading the project: from here on its state is complete and may be pushed. */
+  /** Studio has finished loading the project: from here on its state is complete and may be pushed. */
   arm(): void {
     if (this.armed) return
     this.armed = true
@@ -212,7 +212,7 @@ class FolderSink {
       this.setStatus({ ...this.status, state: this.status.heldDeletes ? 'paused' : 'idle', message: undefined, conflicts: [...this.conflicted], lastWriteAt: Date.now() })
     } catch (e) {
       const message = String((e as Error)?.message ?? e)
-      Logger.error(`Could not write the project folder: ${message}`, 'Editor')
+      Logger.error(`Could not write the project folder: ${message}`, 'Studio')
       this.setStatus({ ...this.status, state: 'error', message })
     }
   }
@@ -258,7 +258,7 @@ class FolderSink {
     const desired: DesiredFile[] = [...items.values()].map(i => ({ kind: i.kind, guid: i.guid, rel: i.rel }))
     const moves = planPushMoves(s.state, desired, keep, blocked, { allowDeletes: this.allowDeletes })
     if (moves.held.length) {
-      if (this.status.heldDeletes !== moves.held.length) Logger.warn(`The project folder push would delete ${moves.held.length} files; waiting for confirmation`, 'Editor')
+      if (this.status.heldDeletes !== moves.held.length) Logger.warn(`The project folder push would delete ${moves.held.length} files; waiting for confirmation`, 'Studio')
       this.setStatus({ ...this.status, heldDeletes: moves.held.length })
     } else if (this.status.heldDeletes) {
       this.setStatus({ ...this.status, heldDeletes: 0 })
@@ -432,7 +432,7 @@ class FolderSink {
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
       const out = outputs[i]
-      if (!out || out.error) { Logger.warn(`Could not encode ${item.rel}: ${out?.error}`, 'Editor'); continue }
+      if (!out || out.error) { Logger.warn(`Could not encode ${item.rel}: ${out?.error}`, 'Studio'); continue }
       const have = agreedRelOf.get(item.key) === item.rel ? s.state.get(item.rel) : undefined
       const haveMeta = have ? s.state.get(metaRelOf(item.rel)) : undefined
       const wroteContent = have?.sha !== out.contentSha
@@ -490,10 +490,10 @@ class FolderSink {
   /** Take in what a batch reports: conflicts are remembered (and left alone until the folder is read again). */
   private absorb(s: FolderSession, res: FolderApplyResult): void {
     for (const c of res.conflicts ?? []) {
-      if (!this.conflicted.has(c.rel)) Logger.warn(`${c.rel} changed on disk; the editor's version was not written`, 'Editor')
+      if (!this.conflicted.has(c.rel)) Logger.warn(`${c.rel} changed on disk; Studio's version was not written`, 'Studio')
       this.conflicted.add(c.rel)
     }
-    if (res.errors?.length) Logger.warn(`The project folder refused ${res.errors.length} write(s): ${res.errors[0].rel}: ${res.errors[0].error}`, 'Editor')
+    if (res.errors?.length) Logger.warn(`The project folder refused ${res.errors.length} write(s): ${res.errors[0].rel}: ${res.errors[0].error}`, 'Studio')
     void s
   }
 }

@@ -1,4 +1,4 @@
-// A launch that asked to PLAY the project it opens (`npm run play` / `npm run debug` starting the editor):
+// A launch that asked to PLAY the project it opens (`npm run play` / `npm run debug` starting Studio):
 // kept until the project has loaded, then taken by the command host that starts Play in window.
 
 export interface LaunchPlayRequest { id: string; play: boolean; debug: boolean }

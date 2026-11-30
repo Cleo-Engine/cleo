@@ -38,7 +38,7 @@ import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
  *
  * `Node.finishParse` attaches the node to its parent. Eight subclasses used to call `parent.addChild`
  * again on top of that, so every scene load fired a spurious detach + reparent pair per node — which
- * `HistoryContext` and the editor's dirty tracking both listen to. A static method cannot enforce "do not
+ * `HistoryContext` and Studio's dirty tracking both listen to. A static method cannot enforce "do not
  * attach the node yourself", so this suite enforces it instead.
  *
  * `ModelNode` and `LandscapeNode` are absent because they cannot be constructed or parsed without a GL

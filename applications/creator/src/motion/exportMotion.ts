@@ -1,6 +1,6 @@
 // What the Motion Creator writes: the baked clip with the skeleton it was authored on (`<name>.anim.json`,
-// the editor's `.anim` asset shape: clips in source-rig space plus the source skin, so it retargets onto
-// any character), and the sidecar (`<name>.motion.json`) that regenerates it and tells the editor's
+// Studio's `.anim` asset shape: clips in source-rig space plus the source skin, so it retargets onto
+// any character), and the sidecar (`<name>.motion.json`) that regenerates it and tells Studio's
 // Creator sync what to import.
 
 import { sidecar, type ExportFile } from '../core/generator';
@@ -18,7 +18,7 @@ export type ExportSkin = Omit<SkinLike, 'joints'> & {
   name?: string;
 };
 
-/** The skin flattened for JSON: Maps as entry pairs, matrices as plain arrays (the editor's `StoredSkin`). */
+/** The skin flattened for JSON: Maps as entry pairs, matrices as plain arrays (Studio's `StoredSkin`). */
 export function storedSkin(skin: ExportSkin) {
   const pairs = <V,>(m: Map<number, V> | [number, V][] | undefined, f: (v: V) => unknown = v => v) =>
     (m instanceof Map ? [...m.entries()] : Array.isArray(m) ? m : []).map(([k, v]) => [Number(k), f(v)]);

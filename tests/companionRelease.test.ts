@@ -9,7 +9,7 @@ import { askableOriginsFrom, prunable, DEFAULT_ORIGIN } from '../tools/companion
 
 /**
  * How the Cleo Companion ships (tools/companion): what its installer carries beside the app, and what the rolling
- * `companion` release holds. A wrong index is a web editor offering nothing to download; a feed that names
+ * `companion` release holds. A wrong index is a web Studio offering nothing to download; a feed that names
  * another version is every installed companion updating to the wrong thing, or never.
  */
 
@@ -65,7 +65,7 @@ describe('the companion release', () => {
 });
 
 describe("what the companion's installer carries", () => {
-  it('lets the editor\'s site ask (https only), and more sites when the build names them', () => {
+  it('lets Studio\'s site ask (https only), and more sites when the build names them', () => {
     expect(askableOriginsFrom({})).toEqual([DEFAULT_ORIGIN]);
     expect(askableOriginsFrom({ CLEO_STUDIO_ORIGIN: 'https://editor.cleo.example/', CLEO_COMPANION_ORIGINS: 'https://staging.cleo.example, ' }))
       .toEqual(['https://editor.cleo.example', 'https://staging.cleo.example']);

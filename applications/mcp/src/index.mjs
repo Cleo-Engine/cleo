@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // @ts-check
-// cleo-mcp: a Model Context Protocol server (stdio) that lets an LLM agent drive a running Cleo editor.
+// cleo-mcp: a Model Context Protocol server (stdio) that lets an LLM agent drive a running Cleo Studio.
 //
 //   Claude Code:   claude mcp add cleo -- node <engine>/applications/mcp/src/index.mjs
 //
 // It serves the tool catalog (tools.mjs) and the engine docs as resources (resources.mjs), and runs every
-// tool through the Cleo agent host (host.mjs), the one process that owns the editor link. The host is
-// started on demand (ensureHost.mjs), so several Claude sessions, including the one the editor hosts, share
+// tool through the Cleo agent host (host.mjs), the one process that owns the Studio link. The host is
+// started on demand (ensureHost.mjs), so several Claude sessions, including the one Studio hosts, share
 // one editor.
-// CLEO_MCP_STANDALONE=1 skips the host and opens the editor bridge here instead (the original setup).
+// CLEO_MCP_STANDALONE=1 skips the host and opens the Studio bridge here instead (the original setup).
 // stdout carries the MCP protocol, so everything else goes to stderr.
 
 import crypto from 'node:crypto';
@@ -42,13 +42,13 @@ async function main() {
             log(`using the agent host (pid ${host.pid}, port ${host.port})`);
             return serve(new PeerBridge({ resolveHost: () => ensureHost({ log, replaceOutdated }), name: `${PKG.name} ${PKG.version}`, log }), async () => {});
         } catch (err) {
-            log(`no agent host (${/** @type {any} */ (err)?.message ?? err}); opening the editor bridge here instead`);
+            log(`no agent host (${/** @type {any} */ (err)?.message ?? err}); opening the Studio bridge here instead`);
         }
     }
     await standalone();
 }
 
-/** The original setup: this process owns the editor link itself. */
+/** The original setup: this process owns the Studio link itself. */
 async function standalone() {
     const token = crypto.randomBytes(24).toString('base64url');
     const bridge = new EditorBridge({

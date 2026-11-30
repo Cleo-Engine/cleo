@@ -21,7 +21,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
   const model = props.node.model;
   const material = model.material;
 
-  // A terrain paint layer, which mounts this editor whole. HOISTED above `detectShaderType`, which
+  // A terrain paint layer, which mounts this Studio whole. HOISTED above `detectShaderType`, which
   // reads it: at its old position further down it is still in the temporal dead zone when the
   // `useState` below calls that function, which is a ReferenceError on every mount.
   //
@@ -366,7 +366,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
                   onChange={(v) => { setHeightProp('dispScale', v); setDispScale(v); }} />
         </PropertyRow>
         {/* The readout that would have saved a week. A depth in uv is meaningless until you know what a
-            uv unit is worth, and nothing in the editor said. */}
+            uv unit is worth, and nothing in Studio said. */}
         {!isTerrain && (
           <PropertyRow label='Scale'>
             <span className='text-ui text-muted'>
@@ -442,7 +442,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
             {/* PBR plus wind, contact, variation, weather and gusts -- on terrain foliage only. */}
             {!isTerrain && <option value='foliage'>Foliage</option>}
             {/* Terrain is deferred-only and cel is forward-only, so a cel paint layer would silently
-                render as PBR. The Terrain Material inspector mounts this editor whole, which is the
+                render as PBR. The Terrain Material inspector mounts this Studio whole, which is the
                 only way that option would ever be reachable. */}
             {!isTerrain && <option value='cel'>Cel (toon)</option>}
             <option value='custom'>Custom (shader)</option>

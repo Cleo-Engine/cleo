@@ -14,7 +14,7 @@ import type { CameraNode } from "./cameraNode";
 /**
  * Where the player starts: when the scene starts, it makes a copy of its template here, the template's root at
  * this node's position and facing its way (turned about world up only, so the player stands upright). The
- * template is one whose Controller a player drives (see playerTemplate.ts); the editor lists only those.
+ * template is one whose Controller a player drives (see playerTemplate.ts); Studio lists only those.
  *
  * - **Every awake Player Spawn spawns**, so two make two players. One with Spawn on start off waits: it makes its
  *   player when it is woken (`spawn()`), which is how a checkpoint or a second player's start is built.
@@ -22,7 +22,7 @@ import type { CameraNode } from "./cameraNode";
  *   the same ids: a multiplayer host and its peers agree on it as on a placed node, and a save that kept a Saved
  *   copy brings that copy back, which this node then adopts instead of making a second.
  * - **It takes the view**: the copy's first active Camera becomes the scene's camera, unless something already
- *   claimed it (the editor's Simulate keeps its own).
+ *   claimed it (Studio's Simulate keeps its own).
  * - It never spawns while the scene is being edited. There it shows where the player will stand, green when the
  *   template fits and red when it would start inside something.
  *
@@ -64,7 +64,7 @@ export class PlayerSpawnNode extends Node {
     }
 
     /**
-     * @internal The editor's marker reports the template's size here, so a click on the marker's column picks this
+     * @internal Studio's marker reports the template's size here, so a click on the marker's column picks this
      * node (see {@link pickBox}).
      */
     public _setSpawnMarkerExtent(radius: number, height: number): void {

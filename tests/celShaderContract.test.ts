@@ -46,8 +46,8 @@ describe('every CelMaterial member is written by Material.Cel', () => {
 
     it('declares each texture flag beside the slot it gates', () => {
         // The pairing is by naming convention — `TextureInspector` writes `has` + capitalized slot name
-        // — so the flag and the sampler have to agree letter for letter or assigning a texture in the
-        // editor sets a property no shader reads.
+        // — so the flag and the sampler have to agree letter for letter or assigning a texture in
+        // Studio sets a property no shader reads.
         const src = stripLineComments(chunk());
         for (const slot of ['baseTexture', 'rampMap', 'emissiveMap', 'normalMap', 'maskMap']) {
             const flag = 'has' + slot.charAt(0).toUpperCase() + slot.slice(1);

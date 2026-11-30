@@ -3,12 +3,12 @@ import { join, relative } from 'path';
 import { parseDocs, resolveDocKey, resolveTerm, type DocEntry, type DocFrame, type DocIndex } from '@cleo/app-kit/docs/parseDocs';
 
 // Shared by docTooltips.test.ts and tools/docAudit.ts: the docs read off disk, and every literal title in
-// the editor's source matched against them the way the running editor would.
+// Studio's source matched against them the way the running editor would.
 
 export const ENGINE_ROOT = join(__dirname, '..', '..', '..', '..');
 export const DOCS_DIR = join(ENGINE_ROOT, 'docs');
 export const EDITOR_SRC = join(ENGINE_ROOT, 'applications', 'studio', 'src');
-// The shared chrome (renderer and performance panels, options shell...) the editor shows: its titles are
+// The shared chrome (renderer and performance panels, options shell...) Studio shows: its titles are
 // editor UI as much as anything under EDITOR_SRC, so they are held to the same docs.
 export const APP_KIT_SRC = join(ENGINE_ROOT, 'applications', 'app-kit', 'src');
 
@@ -132,7 +132,7 @@ export function scanSource(files = [
 export interface Resolution { site: TitleSite; entry: DocEntry | null; searched: string }
 
 /**
- * Resolve one title the way the editor would, as far as the source shows it: through the DocScopes
+ * Resolve one title the way Studio would, as far as the source shows it: through the DocScopes
  * declared in its own file first, then — standing in for the scopes of whatever hosts it, which the
  * source of one file cannot show — through `fallbackPages` (every editor page, by default). The
  * running editor's `window.cleoDocs.misses()` is the exact check; this one catches a title the docs

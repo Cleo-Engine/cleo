@@ -141,7 +141,7 @@ export default class PlayButtonNode extends UIButtonNode {
 
 ## Showing and hiding
 
-UI is the only node family that **persists `visible`**, so hiding a panel in the editor stays hidden
+UI is the only node family that **persists `visible`**, so hiding a panel in Studio stays hidden
 at runtime.
 
 ```ts

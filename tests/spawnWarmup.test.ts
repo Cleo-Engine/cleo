@@ -127,8 +127,8 @@ describe('mountSpawnWarmup', () => {
     it('is an owned change in an authoring scene: nothing to save, nothing to undo', async () => {
         const scene = new Scene();
         authoring.enabled = true;
-        // Read during the dispatch: the stamps are lazy. The copies are built detached (no scene yet), which the
-        // editor never records; what reaches THIS scene must be owned.
+        // Read during the dispatch: the stamps are lazy. The copies are built detached (no scene yet), which
+        // Studio never records; what reaches THIS scene must be owned.
         const events: { owned: boolean; scene: unknown }[] = [];
         const listener = (e: any) => events.push({ owned: !!e?.editorOwned, scene: e?.scene });
         engineEventBus.on('SCENE_CHANGED', listener);
@@ -153,7 +153,7 @@ describe('mountSpawnWarmup', () => {
         warm.dispose();
     });
 
-    it('steps its particle systems with the editor preview off, without their update or scripts', async () => {
+    it('steps its particle systems with the Studio preview off, without their update or scripts', async () => {
         const scene = new Scene();
         authoring.enabled = true;
         scene.particlePreview = false;

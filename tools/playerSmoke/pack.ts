@@ -4,7 +4,7 @@
 // a floor, a falling crate and a probe node whose script reports what ran to window.CLEO_SMOKE, plus a
 // texture and a sound, to show the game read them from game.bin and kept none of their bytes.
 //
-// Run through vite-node with the editor's vitest config (its aliases): see playerSmoke.mjs.
+// Run through vite-node with Studio's vitest config (its aliases): see playerSmoke.mjs.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { createRequire } from 'node:module';

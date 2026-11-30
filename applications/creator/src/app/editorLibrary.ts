@@ -1,15 +1,15 @@
 // Which Creator library this window uses, settled before anything reads it.
 //
-// Served on the editor's origin (the desktop app's app://studio/creator/, dev through the editor's /creator proxy),
+// Served on Studio's origin (the desktop app's app://studio/creator/, dev through Studio's /creator proxy),
 // the Creator opens the shared library itself: nothing to do. On a site of its own (creator.cleoengine.com, the
-// web build: VITE_CLEO_STUDIO_ORIGIN), it reaches the editor's library through the editor's storage frame
-// (app-kit creatorLibrary/frame.ts); if that does not answer, it keeps a library of its own and says the editor
+// web build: VITE_CLEO_STUDIO_ORIGIN), it reaches Studio's library through Studio's storage frame
+// (app-kit creatorLibrary/frame.ts); if that does not answer, it keeps a library of its own and says Studio
 // will not see what it saves.
 
 import { connectCreatorFrame } from '@cleo/app-kit/creatorLibrary/frame';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 
-/** The editor's origin, when it is not this page's: where the storage frame is. */
+/** Studio's origin, when it is not this page's: where the storage frame is. */
 export function editorOriginToReach(configured: string | undefined, here: string): string | null {
   if (!configured) return null;
   let origin: string;
@@ -26,10 +26,10 @@ export async function settleEditorLibrary(): Promise<void> {
     if (result.connected) return;
     console.warn(`[Creator library] ${result.reason}`);
   } catch (e) {
-    console.warn('[Creator library] could not reach the editor\'s library', e);
+    console.warn('[Creator library] could not reach Studio\'s library', e);
   }
-  toast.warning('What you save here is kept in this browser but will not appear in the editor until it reconnects. Reload to try again.', {
-    title: 'Not syncing with the editor',
+  toast.warning('What you save here is kept in this browser but will not appear in Studio until it reconnects. Reload to try again.', {
+    title: 'Not syncing with Studio',
     duration: 0,
   });
 }

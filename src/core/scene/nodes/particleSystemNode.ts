@@ -57,10 +57,10 @@ const CULLING_MODES: readonly ParticleCullingMode[] = ['auto', 'pause', 'simulat
  * answered from the clock instead.
  *
  * Like a decal's material, the definition is EMBEDDED: the node serializes its own copy, and
- * `particleSystemId` only records which library asset it mirrors so the editor can push edits into it.
+ * `particleSystemId` only records which library asset it mirrors so Studio can push edits into it.
  * A published game therefore needs no particle library at all.
  *
- * In the editor (authoring mode) a system simulates only while `scene.particlePreview` is on — the
+ * In Studio (authoring mode) a system simulates only while `scene.particlePreview` is on — the
  * viewport's "preview particles" toggle — so an open level does not burn GPU time on effects nobody is
  * looking at unless asked to.
  */
@@ -358,7 +358,7 @@ export class ParticleSystemNode extends Node {
     // -----------------------------------------------------------------------------------------------
 
     /**
-     * True while the editor is authoring a scene whose particle preview is switched off. Such a system
+     * True while Studio is authoring a scene whose particle preview is switched off. Such a system
      * neither simulates nor draws — frozen mid-flight particles would read as a bug, not a pause.
      */
     public get previewSuppressed(): boolean {

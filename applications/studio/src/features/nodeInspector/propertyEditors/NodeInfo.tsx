@@ -156,10 +156,10 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
 
       applyAfter();
       if (strandedScript)
-        Logger.warn(`Detached script "${strandedScript.name}": it extends ${strandedScript.baseType} and cannot attach to a ${option.nodeType} node.`, 'Editor');
+        Logger.warn(`Detached script "${strandedScript.name}": it extends ${strandedScript.baseType} and cannot attach to a ${option.nodeType} node.`, 'Studio');
       push({ label: `Change type to ${option.label}`, undo: applyBefore, redo: applyAfter });
     } catch (e) {
-      Logger.error(`Could not change node type to ${option.label}: ${e}`, 'Editor');
+      Logger.error(`Could not change node type to ${option.label}: ${e}`, 'Studio');
     } finally {
       setConverting(false);
     }
@@ -170,7 +170,7 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
     // Same rules as the scene tree's inline rename, kept in one place so the two cannot drift.
     const problem = validateNodeName(nodeName);
     if (problem) {
-      Logger.warn(problem, 'Editor');
+      Logger.warn(problem, 'Studio');
       setNodeName(props.node.name);
       return;
     }
@@ -262,14 +262,14 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
             <Hint className='mt-1 text-warning'>A node below this one is also set to not spawn on start, and will stay dormant when this one spawns. Use <code>spawn(&#123; subtree: true &#125;)</code> to wake the whole group.</Hint>
           }
         </>}
-        {/* Not for an editor-owned node (a LOD preview, a preview tab's holder): the editor built it and
+        {/* Not for an editor-owned node (a LOD preview, a preview tab's holder): Studio built it and
             tracks it, deleting it records nothing and marks nothing, and the tab would stop working. */}
         {props.node.name !== 'root' && !props.node.isEditorOwned && !lock.locked &&
           <div className='mt-2'>
             {/* Synchronous removal, not Node.remove(): that only sets markForRemoval and leaves the node
                 in the tree until a later Scene.update sweep. Anything reading the tree in between — the
                 mesh/template save paths do exactly this — sees a node the user has already deleted, and
-                serialized it. Every other removal site in the editor uses removeNode for this reason
+                serialized it. Every other removal site in Studio uses removeNode for this reason
                 (see sceneResync.ts, addCatalog.ts, PositionGizmo.tsx). */}
             <ButtonWithConfirm onClick={() => editorScene.removeNode(props.node)}>Delete</ButtonWithConfirm>
           </div>

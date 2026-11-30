@@ -170,7 +170,7 @@ function PublishedGameOptions() {
   })
   const shipped = sceneList.filter(s => s.id === startId || !excluded.has(s.id)).length
   const leftOut = sceneList.length - shipped
-  // The editor's own graphics API, which "same as the editor" publishes with.
+  // Studio's own graphics API, which "same as Studio" publishes with.
   const editorBackend = readBackendPreference()
   const apiName = (b: 'webgpu' | 'webgl2') => (b === 'webgpu' ? 'WebGPU' : 'WebGL 2')
   const runsOn = publishGraphicsOf(w) === 'editor' ? editorBackend : publishGraphicsOf(w)
@@ -179,7 +179,7 @@ function PublishedGameOptions() {
     setProjectSettings(prev => ({ ...prev, engine: { ...prev.engine, physicsBackend: b } }))
   const physics = instance?.physics
   const physicsNote = physics && physics.backend !== physicsBackend
-    ? `The editor runs on ${PHYSICS_BACKENDS.find(b => b.request === physics.backend)?.label ?? physics.backend} until the project is opened again; a publish uses this.`
+    ? `Studio runs on ${PHYSICS_BACKENDS.find(b => b.request === physics.backend)?.label ?? physics.backend} until the project is opened again; a publish uses this.`
     : null
 
   return (
@@ -218,7 +218,7 @@ function PublishedGameOptions() {
         <Field label='Graphics API' labelClassName={OPTION_LABEL}>
           <Select className='flex-1' value={publishGraphicsOf(w)}
             onChange={e => setWindow({ graphicsBackend: e.target.value as PublishGraphicsSetting })}>
-            <option value='editor'>Same as the editor ({apiName(editorBackend)})</option>
+            <option value='editor'>Same as Studio ({apiName(editorBackend)})</option>
             <option value='webgpu'>WebGPU</option>
             <option value='webgl2'>WebGL 2</option>
           </Select>

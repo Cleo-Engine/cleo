@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-// The editor's loading screens: one load at a time, a list of named steps with their own counts and
+// Studio's loading screens: one load at a time, a list of named steps with their own counts and
 // timings, and a total weighted by how long each step tends to take.
 //
 // Framework-agnostic on purpose. The pre-engine boot gate (app.tsx) starts the startup load before

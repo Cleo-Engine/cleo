@@ -13,7 +13,7 @@ import '../src/cleo';   // registers the 'cleo' module a script's `import ... fr
 // NaN travelled — into a render setting, a light intensity, a transform — until something far away
 // looked broken. That is the whole reason this file exists: the failure had no symptom at its cause.
 
-/** Attach a class script's source to a fresh node in a started scene, the way the editor does. */
+/** Attach a class script's source to a fresh node in a started scene, the way Studio does. */
 function scripted(source: string): any {
     const scene = new Scene();
     const node = new Node('subject');

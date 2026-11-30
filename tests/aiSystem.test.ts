@@ -59,7 +59,7 @@ describe('AISystem', () => {
         expect(ai.hasNavigation).toBe(false);
     });
 
-    // The reason binding goes through a method at all. The editor calls setScene on every tab switch,
+    // The reason binding goes through a method at all. Studio calls setScene on every tab switch,
     // and per-scene state riding along into the next scene is the bug this prevents.
     it('clears whatever the previous scene left when it is rebound', () => {
         const ai = new AISystem();

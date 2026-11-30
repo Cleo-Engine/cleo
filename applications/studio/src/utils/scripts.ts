@@ -7,7 +7,7 @@ import { cryptoRandomId } from './ids'
 //   class   (the usual) a node script — `export default class XNode extends Node { ... }`, referenced by
 //           many nodes via the SCRIPT_ID_VAR node variable. Handler methods are overrides, and class
 //           FIELDS are the node's variables, held as NATIVE per-node properties at runtime. Access
-//           modifiers are enforced by the editor's type-checker at author time; a leading underscore marks
+//           modifiers are enforced by Studio's type-checker at author time; a leading underscore marks
 //           a field internal and hides it from the inspector's reflection view. A class script may extend
 //           another class script (a shared base class) — see scriptGraph.ts.
 //   module  shared code other scripts import — functions, constants, enums, types — with no default class.

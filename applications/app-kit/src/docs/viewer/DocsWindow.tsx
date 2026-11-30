@@ -14,7 +14,7 @@ import {
 } from './docsViewerStore';
 import { MarkdownView } from './markdown';
 
-// Help > Documentation: the docs, read inside the app. A floating window, not a modal -- the editor keeps
+// Help > Documentation: the docs, read inside the app. A floating window, not a modal -- Studio keeps
 // working under it, so a page can stay open beside the panel it describes. Dragged by its header, resized
 // from its edges, and remembered (position, size, sidebar) per app.
 
@@ -55,7 +55,7 @@ function load(key: string): Stored {
 }
 
 /** The sidebar's groups: one per docs folder, in the order the README first reaches them. */
-const GROUP_NAMES: Record<string, string> = { '': 'Overview', editor: 'Editor', creator: 'Creator', scripting: 'Scripting', reference: 'Reference' };
+const GROUP_NAMES: Record<string, string> = { '': 'Overview', studio: 'Studio', creator: 'Creator', scripting: 'Scripting', reference: 'Reference' };
 
 function groupsOf(order: string[]): Array<{ name: string; pages: string[] }> {
   const groups = new Map<string, string[]>();
@@ -229,7 +229,7 @@ export function DocsWindow({ storageKey }: DocsWindowProps) {
     } else if (inSearch && e.key === 'Enter' && hits[selected]) {
       go(hits[selected].target);
     } else return;
-    // Handled here: the editor's own shortcuts must not also act on it.
+    // Handled here: Studio's own shortcuts must not also act on it.
     e.preventDefault();
     e.stopPropagation();
   };

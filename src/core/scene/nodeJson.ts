@@ -1,5 +1,5 @@
 // Operations on SERIALIZED node subtrees — the `{ id, name, type, children, ... }` shape Node.serialize
-// produces and Node.parse consumes. Pure JSON in, pure JSON out, no GL and no live scene, so the editor's
+// produces and Node.parse consumes. Pure JSON in, pure JSON out, no GL and no live scene, so Studio's
 // asset tooling and the engine's runtime instantiation share one implementation.
 
 import { v4 as uuidv4 } from 'uuid';
@@ -81,7 +81,7 @@ function assignIds(json: any, map: Map<string, string>, newId: (oldId: string) =
  * node references. The remap must be a second pass: a node may reference a sibling that has not been
  * renumbered yet, so references can only be fixed once the whole map exists.
  *
- * @param newId Id factory, for a caller with its own id scheme (the editor's `cryptoRandomId`, or ids derived
+ * @param newId Id factory, for a caller with its own id scheme (Studio's `cryptoRandomId`, or ids derived
  *              from the old one, which it is handed).
  */
 export function regenerateNodeIds(json: any, map: Map<string, string>, newId: (oldId: string) => string = () => uuidv4()): void {

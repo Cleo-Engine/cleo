@@ -1,6 +1,6 @@
 # Editor guide
 
-The Cleo editor is where a game is assembled: scenes, models, materials, terrain, animation, AI, UI,
+The Cleo Studio is where a game is assembled: scenes, models, materials, terrain, animation, AI, UI,
 audio and the published build. This guide covers what every mode, panel and workflow does.
 
 If you are new, read [Core concepts](../concepts.md) first, then
@@ -45,7 +45,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Input](input.md) | Action maps, bindings, processors, rebinding |
 | [Scripting workflow](scripting-workflow.md) | Script assets, the code editor, editing in VS Code |
 | [Debugging scripts](debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |
-| [AI agent link](ai-agent-link.md) | Letting an AI agent (Claude, over MCP) build, script and play-test in the editor |
+| [AI agent link](ai-agent-link.md) | Letting an AI agent (Claude, over MCP) build, script and play-test in Studio |
 | [Multiplayer](multiplayer.md) | Online play: what syncs, Play › Multiplayer with a local host and a window per player, the NetSync readings |
 
 ### Look and ship
@@ -59,7 +59,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Asset sources](asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
 | [Poly Haven](poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
 
-## A first pass through the editor
+## A first pass through Studio
 
 A rough order that gets you from an empty project to something playable, with each step producing
 something you can look at:

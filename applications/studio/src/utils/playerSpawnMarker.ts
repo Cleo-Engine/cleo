@@ -31,7 +31,7 @@ const TONE: Record<Tone, [number, number, number]> = {
 const DEFAULT_EXTENT = { radius: 0.4, bottom: 0, top: 1.8 }
 const RECHECK_MS = 100
 
-/** What the marker's tick needs about a template: the editor library's record. */
+/** What the marker's tick needs about a template: Studio library's record. */
 export interface MarkerTemplate { name: string; nodeJson: unknown }
 export type MarkerTemplateOf = (id: string) => MarkerTemplate | null
 

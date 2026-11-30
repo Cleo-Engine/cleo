@@ -11,7 +11,7 @@ const DB_NAME = 'cleo';
 const STORE = 'kv';
 export const TEXTURE_STORE = 'textures';
 export const AUDIO_STORE = 'audio';
-/** GI Volume bakes keyed by bake id, held as bytes (see the editor's giBakeStore.ts). */
+/** GI Volume bakes keyed by bake id, held as bytes (see Studio's giBakeStore.ts). */
 export const GI_BAKE_STORE = 'giBakes';
 // 3 added the 'audio' store, 4 the 'giBakes' store. The upgrade handler creates whatever is missing, so
 // an older database gains them without touching a single existing row.
@@ -31,9 +31,9 @@ export function openDB(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(AUDIO_STORE)) db.createObjectStore(AUDIO_STORE);
       if (!db.objectStoreNames.contains(GI_BAKE_STORE)) db.createObjectStore(GI_BAKE_STORE);
     };
-    // Another tab holds the DB open at the old version. Must surface: a silent hang here looks like the
-    // editor failing to load.
-    req.onblocked = () => reject(new Error('Cleo storage upgrade blocked — close the editor in other tabs and reload'));
+    // Another tab holds the DB open at the old version. Must surface: a silent hang here looks like
+    // Studio failing to load.
+    req.onblocked = () => reject(new Error('Cleo storage upgrade blocked — close Studio in other tabs and reload'));
     req.onsuccess = () => {
       const db = req.result;
       // A newer version opening in another tab: close rather than block its upgrade; the next call reopens.

@@ -69,7 +69,7 @@ dynamic body is **frozen in place**:
 The project's range is **Options ▸ Engine ▸ Runtime ▸ Simulation range** (`0` = simulate everything, the
 default). A body's **Simulation** setting picks that range, **Always** (never frozen — the player, or
 anything a far-away script depends on) or its own **Custom range**. Distance is measured from the active
-camera: the game camera in Play, the editor camera in Simulate.
+camera: the game camera in Play, the Studio camera in Simulate.
 
 > A frozen character keeps reporting `isGrounded` as it did when it froze, so it never plays a fall.
 > Its script still runs and may still write a velocity; that does not thaw it. A hit or an impulse does.
@@ -218,7 +218,7 @@ orange, the node's other shapes fade, and the viewport edits the shape instead o
   Dragging one moves that face alone. The opposite face stays put and the offset follows. A readout
   shows the size in metres as you drag. A handle on a face turned away from you is drawn faded.
   - Hold **Alt** to grow both sides at once about the centre.
-  - Hold **Ctrl** to snap the size to the translate step set in Options ▸ Editor ▸ Viewport.
+  - Hold **Ctrl** to snap the size to the translate step set in Options ▸ Studio ▸ Viewport.
 - **Move (W)** and **Rotate (E)** drive the shape's **Offset** and **Rotation** with the usual gizmo,
   whose local axes are now the shape's own. The node's own gizmo is hidden meanwhile.
 - **Escape** during a drag puts the shape back as it was. With no drag, Escape, clicking elsewhere, or

@@ -1,4 +1,4 @@
-// `npm run dev`: Electron against the editor's dev server (CLEO_DEV=1, see main.js).
+// `npm run dev`: Electron against Studio's dev server (CLEO_DEV=1, see main.js).
 //
 // A launcher rather than `electron .` because of ELECTRON_RUN_AS_NODE. VS Code sets it for every process its
 // extension host spawns (tasks, agents, extension terminals), and a child inherits it: Electron then starts

@@ -2,7 +2,7 @@
 // tests agree. Every path moves with CLEO_COMPANION_DIR, which isolated tests set (never the user's own folder).
 //
 //   ~/.cleo/companion/              the companion's data folder (also the agent host's: dirname of its discovery file)
-//     agent-bridge.json             the host's discovery file (the desktop editor reads it: app-kit/desktop/agentCompanion.js)
+//     agent-bridge.json             the host's discovery file (desktop Studio reads it: app-kit/desktop/agentCompanion.js)
 //     agent-host.log                the host's log (host.mjs)
 //     companion.log                 the companion's own log, the host's output included
 //     companion.json                {exe, version, pid}: where the companion is installed, for its launchers
@@ -43,7 +43,7 @@ function mcpDir({ packaged, resourcesPath, env = process.env }) {
 }
 
 /**
- * The web editors that may ask to connect: baked in at build time (resources/config.json, written by
+ * Web Studios that may ask to connect: baked in at build time (resources/config.json, written by
  * tools/companion/stage.mjs from CLEO_STUDIO_ORIGIN), plus CLEO_MCP_ASKABLE_ORIGINS. Loopback pages may always ask.
  */
 function askableOrigins({ packaged, resourcesPath, env = process.env }) {

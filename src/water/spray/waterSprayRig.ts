@@ -39,7 +39,7 @@ interface WaterSpray {
  * is edited, and its spray with it. Bodies throw spray only while the game runs (WaterVolumeNode.disturbances).
  *
  * The systems are NOT in the scene tree (never saved, listed or picked), as the rain's are not
- * (core/scene/precipitationRig.ts): they carry the scene (the editor's particle preview toggle governs them) and
+ * (core/scene/precipitationRig.ts): they carry the scene (Studio's particle preview toggle governs them) and
  * are editor-owned. The renderer draws `systems` beside the scene's own. Without the Particles feature there are
  * none: the factory that makes them is that feature's.
  */

@@ -3,7 +3,7 @@ import type { AddonManifest } from './types'
 
 // What an addon needs to run (AddonManifest.requires): an addon is active only while it and everything it requires
 // are on. Pure, over a project's `addons.enabled` list, so AddonHost, Project ▸ Addons and the new-project dialog
-// agree, and tests can check it without an editor.
+// agree, and tests can check it without Studio.
 
 /**
  * The addons that run with `enabled` on: the known ones whose requirements are all active too (a stored list that

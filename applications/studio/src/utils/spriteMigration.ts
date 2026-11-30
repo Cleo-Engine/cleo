@@ -13,7 +13,7 @@ import { awaitTextureImage } from './textureReady'
 // Editor-owned helper sprites (the light and probe icons) must keep their inline tilesets: they are not
 // the user's content and must not appear in the asset explorer.
 
-/** Textures belonging to the editor's own gizmos, which never become library assets. */
+/** Textures belonging to Studio's own gizmos, which never become library assets. */
 function isEditorTexture(textureId: string): boolean {
   return textureId.startsWith('__editor__') || textureId.startsWith('__debug__')
 }

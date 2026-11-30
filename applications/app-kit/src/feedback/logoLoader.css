@@ -1,7 +1,7 @@
 /* The Cleo logo as a progress bar (LogoLoader.tsx).
 
    Four layers in one box, the size of .cleo-logo-size (the sharp logo, hidden), the only one in flow:
-   - .cleo-logo-glow: the "bar behind the logo". A gradient in the editor's colours, cut to the logo's
+   - .cleo-logo-glow: the "bar behind the logo". A gradient in Studio's colours, cut to the logo's
      silhouette (--cleo-logo is the logo's url()), a touch larger than the logo and blurred on the wrapper,
      so it spills past the edges as a faint halo. Like the bar it replaces, the gradient spans only what
      has loaded, brightest at the leading edge. The silhouette is a mask on <i> and the progress window a

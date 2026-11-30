@@ -115,7 +115,7 @@ export function applyMaterialPatch(doc: FoliageDoc, key: MaterialKey, patch: Mat
   for (const [field, value] of Object.entries(patch) as [keyof MaterialPatch, unknown][]) {
     if (value === undefined) continue;
     const link = links[field as Linked] ?? (field === 'windFlutter' ? 'windFlutter' : undefined);
-    // A colour parameter is an Rgba; the editor hands back an Rgb.
+    // A colour parameter is an Rgba; Studio hands back an Rgb.
     if (link && (field === 'translucencyColor' || field === 'dryColor' || field === 'undersideColor')) p[link] = [...(value as number[]).slice(0, 3), 1];
     else if (link) p[link] = value;
     else if (field === 'baseColor' || field === 'emissive') o[field] = value as Rgb;

@@ -4,9 +4,9 @@ import { Node } from '../src/core/scene/nodes/node';
 import { Camera } from '../src/core/camera';
 import { CameraNode } from '../src/core/scene/nodes/cameraNode';
 
-// A host (the editor) renders its viewport through a camera of its own, sitting in the same scene as the
+// A host (Studio) renders its viewport through a camera of its own, sitting in the same scene as the
 // cameras the user authors. Without a pin the winner is whichever active camera comes first in
-// breadth-first order — so a game camera loaded from a saved scene outranked the editor camera appended
+// breadth-first order — so a game camera loaded from a saved scene outranked the Studio camera appended
 // after it, and the viewport both rendered through the game camera and dragged it around. These pin the
 // contract that made authored cameras independent of the viewport again.
 

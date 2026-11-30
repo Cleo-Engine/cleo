@@ -14,7 +14,7 @@ export const PANEL_TITLES: Record<string, string> = {
   tilePalette: 'Tiles', tilemapLayers: 'Layers',
   landscapeTools: 'Landscape Tools', landscapeLayers: 'Landscape Layers',
   rigFootPlacement: 'Foot Placement', rigRagdoll: 'Ragdoll', rigReactions: 'Reactions', rigBoneMasks: 'Bone Masks',
-  optionsEngine: 'Engine', optionsEditor: 'Editor', optionsProject: 'Project',
+  optionsEngine: 'Engine', optionsEditor: 'Studio', optionsProject: 'Project',
   sequencer: 'Sequencer',
 };
 

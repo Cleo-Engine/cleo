@@ -8,12 +8,12 @@ import { importBundleBufferJob, parseJsonBuffer } from '../workers/workerClient'
 // The example projects the gallery installs, from one of two places:
 //
 //   - A RELEASE: one zip per example on the repository's rolling `examples` release, listed in its index.json
-//     (tools/examples/release.mjs; release.yml publishes it). This is every shipped editor. The web editor reads it
+//     (tools/examples/release.mjs; release.yml publishes it). This is every shipped editor. Web Studio reads it
 //     through the examples Worker (VITE_CLEO_EXAMPLES_URL), since GitHub's release downloads send no CORS headers;
-//     the desktop editor asks for `examples/…` and its shell fetches that from the release (app-kit/desktop/main.js).
+//     desktop Studio asks for `examples/…` and its shell fetches that from the release (app-kit/desktop/main.js).
 //     A zip is the bundle at the archive root, opened exactly as Import Project opens one.
 //   - The LOCAL gallery, in dev: a project bundle folder per example under applications/studio/public/examples/<slug>/,
-//     built from examples/<slug>/ by tools/examples/gallery.mjs (every editor:dev rebuilds what changed), so an
+//     built from examples/<slug>/ by tools/examples/gallery.mjs (every studio:dev rebuilds what changed), so an
 //     example's author sees their own edit. A folder is not listable over HTTP and does not need to be: the library
 //     filenames are fixed and `manifest.sceneMetas` names every scene file.
 //
@@ -76,8 +76,8 @@ interface ExampleIndexFile {
 
 /**
  * Fetch one file under the examples base, refusing an SPA fallback.
- * `studio/firebase.json` rewrites `"**" -> "/index.html"`, so a missing path returns HTTP 200 carrying the
- * editor's own HTML rather than a 404. Every response must be checked for being HTML before it is believed.
+ * `studio/firebase.json` rewrites `"**" -> "/index.html"`, so a missing path returns HTTP 200 carrying
+ * Studio's own HTML rather than a 404. Every response must be checked for being HTML before it is believed.
  */
 async function fetchEntry(path: string): Promise<Response | null> {
   const res = await fetch(examplesBase() + path);
@@ -111,7 +111,7 @@ export async function loadExampleIndex(): Promise<ExampleEntry[]> {
   try {
     index = (await fetchJson('index.json')) as ExampleIndexFile | null;
   } catch (e: any) {
-    Logger.error(`Could not read the example index: ${e?.message ?? e}`, 'Editor');
+    Logger.error(`Could not read the example index: ${e?.message ?? e}`, 'Studio');
     return [];
   }
   if (!index || !Array.isArray(index.examples)) return [];
@@ -228,7 +228,7 @@ export async function importExample(
   // Asked BEFORE the download: this ends in a reload into the new project, so anything unsaved in the
   // open one is lost, and finding that out after fetching several megabytes is the wrong order. On the
   // boot launcher there is no open project, so there is nothing unsaved and no dialog appears — which
-  // matters, because DialogHost is mounted by the editor shell and not by the launcher.
+  // matters, because DialogHost is mounted by the Studio shell and not by the launcher.
   if (!alreadyConfirmed && !(await confirmDiscard('Opening an example'))) return false;
   const bundle = entry.zip
     ? await readZipEntry(entry, onProgress)

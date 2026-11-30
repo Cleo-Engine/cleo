@@ -1,4 +1,4 @@
-// The editor's side of the project's `cleo` CLI (`npm run play`, `npm run debug`; app-kit/desktop/controlPipe.js
+// Studio's side of the project's `cleo` CLI (`npm run play`, `npm run debug`; app-kit/desktop/controlPipe.js
 // relays them). Installed once at boot, so the launcher answers too:
 //
 //   ping            which project folder is open
@@ -74,7 +74,7 @@ async function handle(command: ControlCommand): Promise<Record<string, unknown>>
     // Answered when the game starts, or after two minutes of a project that never finished opening.
     return await Promise.race([result, new Promise<PlayResult>(r => setTimeout(() => r({ ok: false, error: 'the project did not finish opening' }), 120_000))])
   } catch (e) {
-    Logger.error(`A command from the project's cleo tool failed: ${(e as Error)?.message ?? e}`, 'Editor')
+    Logger.error(`A command from the project's cleo tool failed: ${(e as Error)?.message ?? e}`, 'Studio')
     return { ok: false, error: String((e as Error)?.message ?? e) }
   }
 }

@@ -1,7 +1,7 @@
-// The web editor's way to two rolling releases: `examples` (the gallery's projects) and `companion` (the Cleo
+// Web Studio's way to two rolling releases: `examples` (the gallery's projects) and `companion` (the Cleo
 // Companion's installers). A page can only read a response another site allows it to (an
 // Access-Control-Allow-Origin header), and GitHub's release downloads -- github.com, then the
-// release-assets.githubusercontent.com it redirects to -- send none, so the editor cannot fetch() them. This Worker
+// release-assets.githubusercontent.com it redirects to -- send none, so Studio cannot fetch() them. This Worker
 // fetches the file on the page's behalf and passes it through with the header added. Nothing is stored: the
 // releases (tools/examples/release.mjs, tools/companion/release.mjs) stay the only copies.
 //
@@ -14,7 +14,7 @@
 //                                      through here
 //
 // Only names of those shapes, and only GET/HEAD/OPTIONS: it serves two releases of one repository, not as an open
-// proxy. REPO, TAG and COMPANION_TAG come from wrangler.toml. The desktop editor does not come through here for the
+// proxy. REPO, TAG and COMPANION_TAG come from wrangler.toml. Desktop Studio does not come through here for the
 // examples: its main process fetches the release directly (app-kit/desktop/main.js).
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -28,7 +28,7 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
   'Access-Control-Expose-Headers': 'Content-Length, ETag',
-  // Under the editor's Cross-Origin-Embedder-Policy an <img> of a thumbnail loads either way (credentialless);
+  // Under Studio's Cross-Origin-Embedder-Policy an <img> of a thumbnail loads either way (credentialless);
   // this keeps it loading under require-corp too.
   'Cross-Origin-Resource-Policy': 'cross-origin',
 }

@@ -1,6 +1,6 @@
 // The companion updating itself: electron-updater, from the rolling `companion` release (package.json `publish`,
 // a generic feed: latest.yml / latest-linux.yml beside the installers, written by electron-builder and uploaded by
-// tools/companion/release.mjs). The same shape as the desktop editor's (app-kit/desktop/desktopUpdater.js): a first
+// tools/companion/release.mjs). The same shape as desktop Studio's (app-kit/desktop/desktopUpdater.js): a first
 // check after a while, then every few hours; downloaded in the background, installed on quit or from the tray.
 
 const STARTUP_DELAY_MS = 30_000;

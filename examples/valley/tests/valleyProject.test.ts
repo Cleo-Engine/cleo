@@ -16,7 +16,7 @@ const lf = (s: string) => s.replace(/\r\n/g, '\n');
 const PROJECT = EXAMPLE;
 const present = dataReady(PROJECT);
 
-// Read through the editor's own bundle reader: the example is checked in as format 2, whose JSON holds
+// Read through Studio's own bundle reader: the example is checked in as format 2, whose JSON holds
 // markers into assets.bin rather than the payloads these tests look at.
 const valley = present ? await readThisExample(PROJECT) : null;
 const read = (...parts: string[]) => valley!.read(...parts);

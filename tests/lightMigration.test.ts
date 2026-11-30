@@ -13,7 +13,7 @@ import { spotShadowFar } from '../src/graphics/shadowMath';
  *
  * The model is `migrateFoliageRule` (graphics/material.ts): engine-side, gated on a UNIT MARKER rather
  * than a version integer, so idempotency is structural. It runs in the light CONSTRUCTORS, which is
- * what makes one hook cover saved scenes, published games, the shipped examples, the editor's preview
+ * what makes one hook cover saved scenes, published games, the shipped examples, Studio's preview
  * scenes and the harness pages — all of which reach a light exactly one way.
  */
 
@@ -32,7 +32,7 @@ describe('light migration — directional', () => {
     });
 
     it('splits a tinted colour by its MAX channel, not its luminance', () => {
-        // Luminance would give components above 1, which the editor's hex colour input can neither
+        // Luminance would give components above 1, which Studio's hex colour input can neither
         // display nor round-trip.
         const light = new DirectionalLight({ diffuse: [1, 0.55, 0.2] });
         expect(Math.max(...Array.from(light.color))).toBeCloseTo(1, 12);

@@ -1,7 +1,7 @@
 import type { AnimationPose } from '../../animation/animationPose';
 
 // Reaction sets: how a skeleton reacts when it is hit, pushed, trips, falls or is thrown from a vehicle — the
-// data a ReactionController (reactionController.ts) runs. Authored on the rig in the editor's Reactions tab
+// data a ReactionController (reactionController.ts) runs. Authored on the rig in Studio's Reactions tab
 // and carried on the skin (Skin.reactionSets), like the ragdoll profile; a skeleton can hold several (a soldier
 // and a civilian on the same rig) and a placed model picks one.
 //
@@ -9,7 +9,7 @@ import type { AnimationPose } from '../../animation/animationPose';
 // stiff as its frequency, as damped as its damping ratio, no stronger than its torque), muscles are set per
 // region of the body, and BEHAVIOURS (protect the head, brace for the ground, clutch a wound, take a step to
 // keep balance...) each own some regions for a while and tell their muscles where to go. Every number here has
-// a spec below — default, range, unit, what it does — which the editor's cards, the tolerant reader and the
+// a spec below — default, range, unit, what it does — which Studio's cards, the tolerant reader and the
 // docs all read, so a parameter exists in one place.
 
 /** Where a set's muscles are tuned. */
@@ -33,7 +33,7 @@ export type BehaviourId =
     | 'hitReact' | 'stepBalance' | 'catchFall' | 'protectHead' | 'landing' | 'airborne' | 'tumble' | 'vehicleBail'
     | 'struck' | 'writhe' | 'relax' | 'rollOver' | 'getUp' | 'armsOut';
 
-/** A pose a behaviour reaches for (a slot): a pose asset in the editor, its bones embedded for the game. */
+/** A pose a behaviour reaches for (a slot): a pose asset in Studio, its bones embedded for the game. */
 export interface ReactionPoseSlot {
     /** The pose asset it came from (editor only). */
     poseRef?: { assetId: string; poseId: string };
@@ -79,11 +79,11 @@ export interface ReactionParamSpec {
     max: number;
     step: number;
     unit?: string;
-    /** One sentence: what it does (the editor's tooltip and the docs' table). */
+    /** One sentence: what it does (Studio's tooltip and the docs' table). */
     doc: string;
 }
 
-/** A behaviour as the editor lists it: its numbers, and the poses and clips it can be given. */
+/** A behaviour as Studio lists it: its numbers, and the poses and clips it can be given. */
 export interface BehaviourSpec {
     id: BehaviourId;
     label: string;

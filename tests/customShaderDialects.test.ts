@@ -106,8 +106,8 @@ describe('assembleCustomFragment — ES 300 (WebGL2)', () => {
 
     it('keeps the user BLOCK alive too, even when the source reads nothing from it', () => {
         for (const dialect of ['es300', 'vulkan'] as const) {
-            // The ordinary case, not a contrived one: every declared uniform is a control in the
-            // editor, and a source edited down to a passthrough stops reading them while they stay
+            // The ordinary case, not a contrived one: every declared uniform is a control in
+            // Studio, and a source edited down to a passthrough stops reading them while they stay
             // declared. naga drops a block nothing reaches, the pipeline comes back without that
             // GROUP, and `setBindGroup(2, ...)` then names an index the layout does not have — which
             // invalidates the command buffer, so the pass is dropped and the material does not draw.

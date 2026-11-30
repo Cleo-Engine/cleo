@@ -1,7 +1,7 @@
 import { agentBridge } from '../agentBridge/bridgeClient'
 
-// Claude Code, hosted in the editor: the agent host runs the user's own `claude` CLI in a pseudo-terminal
-// (applications/mcp/src/terminal.mjs) and this store is the editor's end of it. The process and its screen
+// Claude Code, hosted in Studio: the agent host runs the user's own `claude` CLI in a pseudo-terminal
+// (applications/mcp/src/terminal.mjs) and this store is Studio's end of it. The process and its screen
 // live in the host, so a reload loses nothing: on every new link the terminal attaches and gets the screen
 // back as a snapshot. Output is a stream, not React state, so it goes straight to the one terminal
 // (ClaudeCodeView registers it as the sink); only the session's state goes through the store.
@@ -55,7 +55,7 @@ export type StartHow = { resume?: true | string }
 /**
  * - `idle`: no link to a host yet.
  * - `outdated`: linked to a host that has no terminal (an older one).
- * - `not-allowed`: linked to the Cleo Companion, which the user let this editor into without Claude Code.
+ * - `not-allowed`: linked to the Cleo Companion, which the user let this Studio into without Claude Code.
  * - `attaching`: asked for the screen.
  * - `ready`: the screen is current and output streams.
  */
@@ -74,7 +74,7 @@ export interface TerminalSnapshot {
   picked: string | null
 }
 
-/** Where output goes: the editor's one terminal. */
+/** Where output goes: Studio's one terminal. */
 export interface TerminalSink {
   reset(data: string): void
   write(data: string): void
@@ -245,7 +245,7 @@ export const terminalActions = {
 }
 
 /** Why a host cannot list conversations: it predates them (cleo-mcp before 0.6.1). */
-export const OUTDATED_HOST = 'The agent host running now is older than this editor and cannot list conversations. Reload the editor to update it: Claude Code starts again with it, and its conversation can then be picked up here.'
+export const OUTDATED_HOST = 'The agent host running now is older than this Studio and cannot list conversations. Reload Studio to update it: Claude Code starts again with it, and its conversation can then be picked up here.'
 
 /**
  * What Claude Code takes as a new line in its prompt, rather than sending it: a line feed (Ctrl+J). Shift+Enter
@@ -266,7 +266,7 @@ export function sessionTitle(raw: string): string | null {
 }
 
 /**
- * What a key does in the terminal before xterm sees it: the editor's copy and paste habits (Ctrl+C copies
+ * What a key does in the terminal before xterm sees it: Studio's copy and paste habits (Ctrl+C copies
  * when there is a selection, otherwise it is the program's interrupt; Ctrl+V pastes through the browser so
  * it arrives as one bracketed paste), a new line in the prompt on Shift+Enter or Shift+Space (as in a chat
  * box; xterm would send Shift+Enter as a plain Enter, which sends the prompt), and everything else goes to
