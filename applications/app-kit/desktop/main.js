@@ -16,8 +16,28 @@ const agentCompanion = require('./agentCompanion');
 const debugPort = require('./debugPort');
 const windowControls = require('./windowControls');
 const desktopUpdater = require('./desktopUpdater');
+const dataLocation = require('./dataLocation');
 
 const isDev = process.env.CLEO_DEV === '1';
+
+// --- The data folder ----------------------------------------------------------------------------
+//
+// Where the Windows installer was told to keep Studio's data (cleo-studio.ini beside the executable): userData
+// and the default projects folder move inside it. First, before anything reads userData: the single-instance
+// lock below lives there. A folder that cannot be made (an unplugged drive) is said and Studio stops, rather than
+// quietly writing everything somewhere the user did not choose.
+const dataFolder = dataLocation.apply(app);
+if (dataFolder?.error) {
+  dialog.showErrorBox('Cleo Studio cannot reach its data folder',
+    `Cleo Studio keeps its projects and settings in\n${dataFolder.folder}\n\nbut could not open it (${dataFolder.error}). `
+    + `Reconnect the drive it is on, or reinstall Cleo Studio to choose another folder.\n\n`
+    + `The folder is named in ${path.join(path.dirname(app.getPath('exe')), dataLocation.INI_NAME)}.`);
+  app.exit(1);
+} else if (dataFolder?.migrateError) {
+  dialog.showErrorBox('Cleo Studio started with fresh settings',
+    `Cleo Studio could not copy its earlier settings, projects list and Creator library into its data folder\n`
+    + `${dataFolder.userData}\n\n(${dataFolder.migrateError})\n\nNothing was lost: they are still in ${dataFolder.legacy}.`);
+}
 
 // --- Hosted application ------------------------------------------------------------------------
 //

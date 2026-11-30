@@ -10,7 +10,9 @@ Web Studio keeps projects in the browser's storage, as before.
 ## Choosing a location
 
 Creating a project, installing an example or importing a `.zip` asks where the project's folder goes. By
-default that is a folder named after the project inside `Documents/Cleo Projects`; **Browse…** picks another
+default that is a folder named after the project inside the `Projects` folder of Studio's data folder (chosen
+when installing it: see [Installing](interface.md#installing)), or `Documents/Cleo Projects` for an install from
+before v1.2.1; **Browse…** picks another
 place. A folder that already holds a project is refused (open it with **Open Folder…** instead); any other
 folder, an empty git repository for example, is fine.
 
