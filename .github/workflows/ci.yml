@@ -44,7 +44,6 @@ jobs:
       appkit: ${{ steps.affected.outputs.appkit }}
       editor: ${{ steps.affected.outputs.editor }}
       creator: ${{ steps.affected.outputs.creator }}
-      examples: ${{ steps.affected.outputs.examples }}
       companion: ${{ steps.affected.outputs.companion }}
     steps:
       # Full history: the merge base of the pull request's base and head has to be in the clone.
@@ -189,7 +188,6 @@ jobs:
       appkit: ${{ needs.changes.outputs.appkit == 'true' }}
       editor: ${{ needs.changes.outputs.editor == 'true' }}
       creator: ${{ needs.changes.outputs.creator == 'true' }}
-      examples: ${{ needs.changes.outputs.examples == 'true' }}
       companion: ${{ needs.changes.outputs.companion == 'true' }}
 
   # The one check to require. A job skipped for its area reports `skipped`, which is fine; one that failed or was

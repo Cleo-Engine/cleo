@@ -9,6 +9,10 @@
 # The engine and editor suites run vitest with coverage thresholds enforced inside their configs -- 90% statements,
 # functions and lines over an explicit allowlist of the modules the tests actually target. See the long comment in
 # vitest.config.ts for why the allowlist has to be explicit.
+#
+# The example projects' own suites (examples/<slug>/tests) never run here, nor anywhere else in CI/CD: they play each
+# example on the real data, which only the machine that edited it holds, and they run locally (`npm test` at the root,
+# or in the example's folder). Releasing an example (release.yml's `examples` job) zips it; it does not test it.
 name: Tests
 
 on:
@@ -24,9 +28,6 @@ on:
         type: boolean
         default: true
       creator:
-        type: boolean
-        default: true
-      examples:
         type: boolean
         default: true
       companion:
@@ -48,25 +49,13 @@ jobs:
 
       - run: npm ci
 
-      # The example projects' binary data (examples/*/data.lock.json), from the repository's example-data release,
-      # cached on the locks. Their suites run in this job and the engine's coverage counts on them; and a commit
-      # whose text names data no release holds fails here.
-      - uses: actions/cache@v4
-        with:
-          path: build/example-packs
-          key: example-packs-${{ hashFiles('examples/*/data.lock.json') }}
-          restore-keys: example-packs-
-      - name: Fetch the examples' data
-        run: npm run examples:fetch
-      - name: Check the examples against their locks and the release
-        run: npm run examples:check -- --remote
-
-      # No build step: the suite is pure (node env, no DOM, no GL) and imports the engine source. The examples'
-      # host suites (tick budgets, real sockets) are left out: they measure real time on a busy runner.
+      # No build step: the suite is pure (node env, no DOM, no GL) and imports the engine source. The engine's
+      # projects only (`engine` and `engine on <backend>`): the root config also lists every example's suites, which
+      # never run in CI (see the top of this file). CLEO_TEST_HOST=0 keeps the host suites' projects out of the config.
       - name: Test
         env:
           CLEO_TEST_HOST: '0'
-        run: npm run test:coverage
+        run: npm run test:engine -- --coverage
 
       - name: Coverage summary
         if: always()
@@ -78,37 +67,6 @@ jobs:
           name: coverage-engine
           path: coverage/lcov.info
           if-no-files-found: warn
-
-  # The examples' own suites, when the engine job (which runs them as part of the whole root suite) does not. They
-  # run for an editor change too: they read and write each example through the editor's folder codec (@editor/…).
-  test-examples:
-    name: Test examples
-    if: ${{ !inputs.engine && (inputs.examples || inputs.editor) }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - run: npm ci
-
-      - uses: actions/cache@v4
-        with:
-          path: build/example-packs
-          key: example-packs-${{ hashFiles('examples/*/data.lock.json') }}
-          restore-keys: example-packs-
-      - name: Fetch the examples' data
-        run: npm run examples:fetch
-      - name: Check the examples against their locks and the release
-        run: npm run examples:check -- --remote
-
-      - name: Test
-        env:
-          CLEO_TEST_HOST: '0'
-        run: npm run test:examples
 
   test-editor:
     name: Test editor

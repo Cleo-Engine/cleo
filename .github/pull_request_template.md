@@ -6,6 +6,9 @@
   created with the same text as its body. Write it for someone reading it in six months, not for the
   reviewer reading it today -- the entries already in CHANGELOG.md are the house style.
 
+  Anything already written under `## Unreleased` in CHANGELOG.md is moved in below this text, under
+  the same version heading, so this can be a summary of it rather than a copy.
+
   WHAT SHIPS is what this PR changed (tools/ci/affected.mjs; the engine ships everything):
     - the editor: its site, and the Windows and Linux installers (this release becomes the latest);
     - Cleo Creator: its site;

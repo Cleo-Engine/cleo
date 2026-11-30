@@ -73,6 +73,14 @@ describe.skipIf(!present)('the Dungeon example project', () => {
     let scriptsById: Map<string, any> | null = null;
     const scriptOf = (n: any) => (scriptsById ??= new Map(library('scripts').map((s: any) => [s.id, s]))).get(n.variables?.__scriptId?.value);
     const withScript = (file: string) => everyNode().filter(n => scriptOf(n)?.source?.includes(`export default class ${file}Node`));
+    /**
+     * A scripted node's copy of its source: inline on the node (a scene's, as the folder codec fills it, or a template
+     * in the older inline form), or in its template's `scripts` map by node id (the editor's form: what a template tab
+     * saves).
+     */
+    let templateCopies: Map<any, string | undefined> | null = null;
+    const sourceCopyOf = (n: any): string | undefined => n.script ?? (templateCopies ??= new Map(templates()
+        .flatMap((t: any) => allNodes(t.nodeJson).map((x: any) => [x, t.scripts?.[x.id]] as [any, string | undefined])))).get(n);
     // Each node's parent, over the scene and every template: what Node.collider walks up through.
     let parents: Map<any, any> | null = null;
     const parentOf = (n: any) => (parents ??= new Map([scene().scene, ...templates().map((t: any) => t.nodeJson)]
@@ -92,7 +100,7 @@ describe.skipIf(!present)('the Dungeon example project', () => {
         for (const n of scripted) {
             const asset = scriptOf(n);
             expect(asset, `${n.name} links a missing script`).toBeDefined();
-            expect(n.script).toBe(asset.source);
+            expect(sourceCopyOf(n), n.name).toBe(asset.source);
         }
         const names = SCRIPT_NAMES.filter(f => /^(Souls|Valley)/.test(f));
         for (const asset of library('scripts'))
@@ -435,8 +443,9 @@ describe.skipIf(!present)('the Dungeon example project', () => {
             const asset = brains.get(n.brainId);
             expect(asset, n.name).toBeTruthy();
             expect(asset.kind).toBe('behavior');
-            // The embedded copy is what runs; it must be the asset, or the AI editor shows a different brain.
-            expect(n.behavior).toEqual(asset.machine);
+            // The embedded copy is what runs; it must be the asset, or the AI editor shows a different brain. Compared as
+            // the engine reads both: a saved copy leaves out what is at its default (a state's speedScale of 1).
+            expect(parseBehaviorMachine(n.behavior)).toEqual(parseBehaviorMachine(asset.machine));
             const machine = parseBehaviorMachine(n.behavior);
             expect(machine.states.map(s => s.name)).toEqual(expect.arrayContaining(['Idle', 'Chase', 'Approach', 'Strafe', 'Attack', 'Stagger', 'Return', 'Dead']));
         }

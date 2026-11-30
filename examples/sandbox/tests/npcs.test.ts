@@ -157,7 +157,12 @@ describe.skipIf(!present)(`the Sandbox's NPCs (${TEST_PHYSICS})`, { timeout: 300
         const r = reactionTrail(civ);
         const hits: number[] = [];
         civ.addEventListener('reaction:Hit', (info: any) => hits.push(info?.impulse ?? 0));
+        // The shotgun drawn first, as picking it off the weapon wheel draws it (SandboxCharacter brings `weapon` to the
+        // one wanted): held lowered at the side, its long barrel reaches the floor, and every pellet (cast from the muzzle
+        // in third person) would stop in the ground under it.
+        (p.player as any)._weaponWanted = 3;
         await p.run(1);
+        expect((p.player as any).weapon, 'the shotgun in the hands').toBe(3);
         // The SAPS-12 aimed: its nine pellets inside 2.6 degrees, all on the chest at this range.
         shoot(p, [civ.worldPosition[0], civ.worldPosition[1] + 1.25, civ.worldPosition[2]], 'Shotgun Grip', 2.6);
         await p.run(3, () => { r.note(); });

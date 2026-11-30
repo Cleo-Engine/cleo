@@ -18,7 +18,7 @@ export type Gait = 'stand' | 'walk' | 'jog' | 'sprint'
  *   └─ Character        THIS script's subclass
  *      ├─ Mannequin     the animated model (its own material: blue, red)
  *      ├─ Weapons, Sounds   (an enemy's)
- *      └─ AI Controller     possesses the Character, sees, walks the nav mesh, and thinks with its AI Brain
+ *      └─ AI Controller     controls the Character, sees, walks the nav mesh, and thinks with its AI Brain
  *
  * THE BRAIN is the AI Controller's: an AI Brain asset (Civilian Brain, Enemy Brain: each in its variant's folder, Characters/NPCs/Civilian and /Enemy), a behaviour
  * machine. Its states set the controller's goal (stand, walk the nav mesh to a point, keep away from the player...),

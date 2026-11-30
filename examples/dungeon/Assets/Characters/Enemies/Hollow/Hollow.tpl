@@ -2,40 +2,20 @@
   "id": "35e143260027a44d32989fefabd754b8",
   "name": "Hollow",
   "nodeJson": {
-    "type": "collider",
-    "name": "Hollow Collider",
     "id": "56b1800e328c6e6d3994e95c707768d3",
+    "name": "Hollow Collider",
+    "type": "collider",
     "position": [0, 0, 0],
     "rotation": [0, 0, 0],
     "scale": [1, 1, 1],
-    "collider": {
-      "mass": 70,
-      "linearDamping": 0,
-      "angularDamping": 0,
-      "linearConstraints": [1, 1, 1],
-      "angularConstraints": [0, 0, 0],
-      "friction": 0,
-      "restitution": 0,
-      "simulatePhysics": true,
-      "groundProbeDistance": 0.12,
-      "motionSmoothing": 0,
-      "shapes": [
-        {
-          "type": "capsule",
-          "radius": 0.3,
-          "height": 1.78,
-          "numSegments": 16,
-          "offset": [0, 0.89, 0],
-          "rotation": [0, 0, 0]
-        }
-      ],
-      "layer": 1
-    },
     "children": [
       {
         "id": "0e9b9862e0bc2c939c00abf0790154d9",
         "name": "Enemy",
         "type": "character",
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
         "children": [
           {
             "name": "Hollow",
@@ -1749,7 +1729,7 @@
             "id": "51d19e902434a0a309c85b3ebbab6ea9",
             "name": "HealthAnchor",
             "type": "node",
-            "position": [0, 1.95, 0],
+            "position": [0, 1.9500000476837158, 0],
             "rotation": [0, 0, 0],
             "scale": [1, 1, 1],
             "children": [],
@@ -1861,6 +1841,8 @@
                   "rotation": [0, 0, 0]
                 }
               ],
+              "size": [1, 1],
+              "offset": [0, 0],
               "layer": 512,
               "mask": 1024,
               "detectTriggers": true,
@@ -2087,14 +2069,37 @@
               }
             },
             "spawnOnStart": true,
-            "possessedId": "0e9b9862e0bc2c939c00abf0790154d9",
+            "controlledId": "0e9b9862e0bc2c939c00abf0790154d9",
+            "aimSourceId": null,
+            "navMeshId": null,
             "controlSource": "ai",
-            "brain": "machine",
+            "moveAction": "Move",
+            "lookAction": "Look",
+            "jumpAction": "Jump",
+            "sprintAction": "Sprint",
+            "crouchAction": "",
             "aimSource": "world",
             "driveAimTarget": false,
-            "autoAcquire": false,
-            "targetKey": "target",
             "goal": "idle",
+            "targetKey": "target",
+            "goalPoint": [0, 0, 0],
+            "steering": {
+              "maxSpeed": 3,
+              "arriveRadius": 0.8,
+              "slowRadius": 2.5,
+              "standoff": 1.5,
+              "wanderRadius": 1.2,
+              "wanderDistance": 2.5,
+              "wanderJitter": 90,
+              "separationRadius": 1.5,
+              "avoidDistance": 1.5,
+              "avoidStrength": 1.5
+            },
+            "routeName": "",
+            "flockRadius": 6,
+            "separationWeight": 1.5,
+            "alignmentWeight": 1,
+            "cohesionWeight": 0.8,
             "perception": {
               "fieldOfView": 140,
               "range": 14,
@@ -2102,15 +2107,14 @@
               "reactionTime": 0.35
             },
             "eyeHeight": 1.6,
-            "steering": {
-              "maxSpeed": 3,
-              "arriveRadius": 0.8,
-              "slowRadius": 2.5,
-              "standoff": 1.5,
-              "avoidDistance": 1.5
+            "autoAcquire": false,
+            "repath": {
+              "interval": 0.5,
+              "targetDrift": 1.5
             },
             "waypointRadius": 0.6,
-            "brainId": "86f4c9868d3fa5dae058991a94ba3740",
+            "whiskerCount": 3,
+            "whiskerSpread": 60,
             "behavior": {
               "parameters": [
                 {
@@ -2232,28 +2236,24 @@
                 {
                   "name": "Chase",
                   "goal": "path",
-                  "speedScale": 1,
                   "x": 260,
                   "y": 160
                 },
                 {
                   "name": "Approach",
                   "goal": "seek",
-                  "speedScale": 1,
                   "x": 480,
                   "y": 60
                 },
                 {
                   "name": "Strafe",
                   "goal": "script",
-                  "speedScale": 1,
                   "x": 700,
                   "y": 160
                 },
                 {
                   "name": "Attack",
                   "goal": "script",
-                  "speedScale": 1,
                   "x": 700,
                   "y": 20
                 },
@@ -2741,8 +2741,11 @@
                 }
               ]
             },
-            "script": "import { ControllerNode, Node } from 'cleo'\nimport { attribute } from 'cleo/decorators'\n\n/**\n * Hollow Keep — an enemy's brain script. Attach to the `Brain` child (the LAST child) of every enemy\n * template: a Controller node with Source: AI, Brain: Behaviour machine, linked to the type's AI graph\n * (`<Type> Brain.brain` under /AI).\n *\n * The GRAPH makes every decision — chase, close in, strafe, back off, attack, flinch, give up and walk\n * home — reading perception senses and the enemy's own fields. This script does the two things a graph\n * cannot express, in `onThink` (the last step of the control pass, so this frame's perception is in):\n *\n * 1. **Targeting.** The engine has no factions: perception offers every other Character, and auto-acquire\n *    would have enemies chase each other. So `autoAcquire` is off and the target is the nearest NOTICED\n *    character carrying `targetMarker` (the player sets `isPlayer`). A held target is kept until\n *    perception forgets it. `SoulsEnemy.receiveHit` also writes the attacker in directly, so an enemy hit\n *    from behind turns round.\n *\n * 2. **Home.** `goalPoint` is where the enemy spawned, which the graph's Return state paths back to.\n */\nexport default class SoulsEnemyBrainNode extends ControllerNode {\n  @attribute\n  public targetMarker: string = 'isPlayer'\n\n  onThink(delta: number) {\n    const pawn = this.possessed as any\n    if (!pawn || pawn.isDead) return\n    const key = this.targetKey\n\n    const self = this.possessed.worldPosition\n    // On patrol, \"home\" walks with the enemy: the leash is measured from where it LEFT its route, and\n    // giving up a chase returns it there. Left at the spawn, a patrol that saw the player 25 m down the\n    // road was already past its leash, so it gave up the chase the moment it began and never attacked.\n    if (this.behaviorState === 'Patrol' && pawn.home) pawn.home = [self[0], self[1], self[2]]\n    const home = pawn.home ?? [0, 0, 0]\n    this.goalPoint = [home[0], home[1], home[2]]\n\n    const held = this.getBlackboard(key)\n    const heldId = typeof held === 'string' && held ? held : null\n    let bestId: string = null\n    let bestDistance = Infinity\n    let heldRemembered = false\n    for (const sighting of this.sightings) {\n      const candidate = this.scene?.getNodeById(sighting.id)\n      if (!candidate || !candidate.getVariable(this.targetMarker)) continue\n      if (sighting.id === heldId && sighting.timeSinceSeen <= this.perception.memorySpan) heldRemembered = true\n      if (!sighting.noticed) continue\n      const p = candidate.worldPosition\n      const d = Math.hypot(p[0] - self[0], p[1] - self[1], p[2] - self[2])\n      if (d < bestDistance) { bestDistance = d; bestId = sighting.id }\n    }\n    // A held target written by `receiveHit` or `awaken` survives even unseen for the memory span; a boss\n    // never forgets the player inside its arena.\n    const heldValid = !!heldId && (heldRemembered || pawn.isBoss || this._heldFresh(heldId))\n    this.setBlackboard(key, bestId ?? (heldValid ? heldId : undefined))\n  }\n\n  /**\n   * A target written in from outside perception (a hit from behind) has no sighting yet. Keep it while\n   * it is within perception range, so the enemy turns and closes in rather than shrugging it off.\n   */\n  private _heldFresh(id: string): boolean {\n    const node = this.scene?.getNodeById(id)\n    if (!node || !this.possessed) return false\n    const a = node.worldPosition\n    const b = this.possessed.worldPosition\n    return Math.hypot(a[0] - b[0], a[2] - b[2]) <= this.perception.range\n  }\n}\n",
-            "scriptVars": {}
+            "brain": "machine",
+            "brainId": "86f4c9868d3fa5dae058991a94ba3740",
+            "scriptVars": {
+              "targetMarker": "isPlayer"
+            }
           }
         ],
         "variables": {
@@ -2752,24 +2755,63 @@
             "access": "public"
           }
         },
+        "spawnOnStart": true,
+        "drawDistance": 60,
         "walkSpeed": 2.6,
         "runSpeed": 2.6,
+        "jumpSpeed": 0,
         "turnSpeed": 300,
         "turnThreshold": 170,
-        "acceleration": 12,
-        "facingMode": "velocity",
+        "turnReleaseAngle": 10,
+        "turnSettleSeconds": 0.12,
+        "turnSettleFarSeconds": 0,
         "directionSmoothing": 0.15,
-        "jumpSpeed": 0,
-        "drawDistance": 60,
-        "script": "import { attribute } from 'cleo/decorators'\nimport type { TemplateName } from 'cleo'\nimport SoulsEnemyNode from '@/Characters/Enemies/Base Enemy/Scripts/SoulsEnemy'\n\n/**\n * Hollow Keep — the Hollow: the shambling rank and file. Slow, fragile, swings a club. Everything that\n * makes it a Hollow is here; how it fights is SoulsEnemy's.\n */\nexport default class SoulsHollowNode extends SoulsEnemyNode {\n  @attribute\n  public displayName: string = 'Hollow'\n  @attribute\n  public weaponTemplates: TemplateName[] = ['Club']\n  @attribute\n  public maxHp: number = 160\n  @attribute\n  public hp: number = 160\n  @attribute\n  public defense: number = 0\n  @attribute\n  public maxPoise: number = 25\n  @attribute\n  public poise: number = 25\n  @attribute\n  public soulsReward: number = 120\n  @attribute\n  public moveSpeed: number = 2.6\n}\n",
-        "scriptVars": {},
-        "position": [0, 0, 0],
-        "rotation": [0, 0, 0],
-        "scale": [1, 1, 1]
+        "acceleration": 12,
+        "turnFriction": 0,
+        "moveDirSource": "input",
+        "slopeLimit": 45,
+        "airControl": 1,
+        "coyoteSeconds": 0.12,
+        "jumpBufferSeconds": 0.15,
+        "jumpLockoutSeconds": 0.15,
+        "facingMode": "velocity",
+        "driveWithoutController": false,
+        "script": "import { attribute } from 'cleo/decorators'\nimport type { TemplateName } from 'cleo'\nimport SoulsEnemyNode from '@/Characters/Enemies/Base Enemy/Scripts/SoulsEnemy'\n\n/**\n * Hollow Keep — the Hollow: the shambling rank and file. Slow, fragile, swings a club. Everything that\n * makes it a Hollow is here; how it fights is SoulsEnemy's.\n */\nexport default class SoulsHollowNode extends SoulsEnemyNode {\n  @attribute\n  public displayName: string = 'Hollow'\n  @attribute\n  public weaponTemplates: TemplateName[] = ['Club']\n  @attribute\n  public maxHp: number = 160\n  @attribute\n  public hp: number = 160\n  @attribute\n  public defense: number = 0\n  @attribute\n  public maxPoise: number = 25\n  @attribute\n  public poise: number = 25\n  @attribute\n  public soulsReward: number = 120\n  @attribute\n  public moveSpeed: number = 2.6\n}\n"
       }
-    ]
+    ],
+    "variables": {},
+    "spawnOnStart": true,
+    "collider": {
+      "mass": 70,
+      "linearDamping": 0,
+      "angularDamping": 0,
+      "linearConstraints": [1, 1, 1],
+      "angularConstraints": [0, 0, 0],
+      "friction": 0,
+      "restitution": 0,
+      "simulatePhysics": true,
+      "groundProbeDistance": 0.12,
+      "motionSmoothing": 0,
+      "simulationMode": "project",
+      "simulationRange": 0,
+      "canSleep": false,
+      "layer": 1,
+      "mask": -1,
+      "shapes": [
+        {
+          "type": "capsule",
+          "radius": 0.3,
+          "height": 1.78,
+          "numSegments": 16,
+          "offset": [0, 0.89, 0],
+          "rotation": [0, 0, 0]
+        }
+      ]
+    }
   },
-  "scripts": {},
+  "scripts": {
+    "e510483d258ce1b06a4d968b2e4a86ce": "import { ControllerNode, Node } from 'cleo'\nimport { attribute } from 'cleo/decorators'\n\n/**\n * Hollow Keep — an enemy's brain script. Attach to the `Brain` child (the LAST child) of every enemy\n * template: a Controller node with Source: AI, Brain: Behaviour machine, linked to the type's AI graph\n * (`<Type> Brain.brain` under /AI).\n *\n * The GRAPH makes every decision — chase, close in, strafe, back off, attack, flinch, give up and walk\n * home — reading perception senses and the enemy's own fields. This script does the two things a graph\n * cannot express, in `onThink` (the last step of the control pass, so this frame's perception is in):\n *\n * 1. **Targeting.** The engine has no factions: perception offers every other Character, and auto-acquire\n *    would have enemies chase each other. So `autoAcquire` is off and the target is the nearest NOTICED\n *    character carrying `targetMarker` (the player sets `isPlayer`). A held target is kept until\n *    perception forgets it. `SoulsEnemy.receiveHit` also writes the attacker in directly, so an enemy hit\n *    from behind turns round.\n *\n * 2. **Home.** `goalPoint` is where the enemy spawned, which the graph's Return state paths back to.\n */\nexport default class SoulsEnemyBrainNode extends ControllerNode {\n  @attribute\n  public targetMarker: string = 'isPlayer'\n\n  onThink(delta: number) {\n    const enemy = this.controlled as any\n    if (!enemy || enemy.isDead) return\n    const key = this.targetKey\n\n    const self = this.controlled.worldPosition\n    // On patrol, \"home\" walks with the enemy: the leash is measured from where it LEFT its route, and\n    // giving up a chase returns it there. Left at the spawn, a patrol that saw the player 25 m down the\n    // road was already past its leash, so it gave up the chase the moment it began and never attacked.\n    if (this.behaviorState === 'Patrol' && enemy.home) enemy.home = [self[0], self[1], self[2]]\n    const home = enemy.home ?? [0, 0, 0]\n    this.goalPoint = [home[0], home[1], home[2]]\n\n    const held = this.getBlackboard(key)\n    const heldId = typeof held === 'string' && held ? held : null\n    let bestId: string = null\n    let bestDistance = Infinity\n    let heldRemembered = false\n    for (const sighting of this.sightings) {\n      const candidate = this.scene?.getNodeById(sighting.id)\n      if (!candidate || !candidate.getVariable(this.targetMarker)) continue\n      if (sighting.id === heldId && sighting.timeSinceSeen <= this.perception.memorySpan) heldRemembered = true\n      if (!sighting.noticed) continue\n      const p = candidate.worldPosition\n      const d = Math.hypot(p[0] - self[0], p[1] - self[1], p[2] - self[2])\n      if (d < bestDistance) { bestDistance = d; bestId = sighting.id }\n    }\n    // A held target written by `receiveHit` or `awaken` survives even unseen for the memory span; a boss\n    // never forgets the player inside its arena.\n    const heldValid = !!heldId && (heldRemembered || enemy.isBoss || this._heldFresh(heldId))\n    this.setBlackboard(key, bestId ?? (heldValid ? heldId : undefined))\n  }\n\n  /**\n   * A target written in from outside perception (a hit from behind) has no sighting yet. Keep it while\n   * it is within perception range, so the enemy turns and closes in rather than shrugging it off.\n   */\n  private _heldFresh(id: string): boolean {\n    const node = this.scene?.getNodeById(id)\n    if (!node || !this.controlled) return false\n    const a = node.worldPosition\n    const b = this.controlled.worldPosition\n    return Math.hypot(a[0] - b[0], a[2] - b[2]) <= this.perception.range\n  }\n}\n"
+  },
   "textureIds": [
     "9743922531690de26cc8d3549ff0cbcb",
     "c807130a7f9886f9c728176fb3436919",

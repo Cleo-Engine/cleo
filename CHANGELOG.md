@@ -1763,7 +1763,14 @@ in a hand. Turn-in-place picks the right clip when the camera swings behind.
   `Controllable`, and the Sequencer's Possess track is a Control track. The Controller card's section is
   **Control** and its row **Controlled**. Scenes, templates (variants' diffs too), sequences and old 2D bodies saved
   under the old names still load and are saved under the new ones; scripts calling the old names need the new
-  ones. Player contract 58.
+  ones. Player contract 58. The examples' own scripts use them: the Sandbox's character and car (getting into the
+  car and out of it threw), and the Hollow Keep's enemy brain (its enemies stood still), with the templates that
+  carry them saved again.
+- **A release takes in what is under Unreleased.** The release workflow put the new version's section above
+  `## Unreleased` and left that section where it was, so everything written there stayed headed "Unreleased"
+  under the version that shipped it, and showed again as news in the next -dev build. The Unreleased section
+  now becomes the new version's section, after the pull request's description, which can stay a summary (GitHub
+  caps a description at 65,536 characters and a release's notes at 125,000).
 - **A placed model keeps its name when its asset changes.** Rebuilt from an edited asset (on save, or on the next
   open), a placed copy came back named after the root of the asset's tree and last among its siblings. The
   Sandbox's viewmodels, placed as `Pistol Viewmodel`, `AK-47 Viewmodel` and `SAPS-12 Viewmodel`, became `Pistol`,

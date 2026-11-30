@@ -23,16 +23,16 @@ export default class SoulsEnemyBrainNode extends ControllerNode {
   public targetMarker: string = 'isPlayer'
 
   onThink(delta: number) {
-    const pawn = this.possessed as any
-    if (!pawn || pawn.isDead) return
+    const enemy = this.controlled as any
+    if (!enemy || enemy.isDead) return
     const key = this.targetKey
 
-    const self = this.possessed.worldPosition
+    const self = this.controlled.worldPosition
     // On patrol, "home" walks with the enemy: the leash is measured from where it LEFT its route, and
     // giving up a chase returns it there. Left at the spawn, a patrol that saw the player 25 m down the
     // road was already past its leash, so it gave up the chase the moment it began and never attacked.
-    if (this.behaviorState === 'Patrol' && pawn.home) pawn.home = [self[0], self[1], self[2]]
-    const home = pawn.home ?? [0, 0, 0]
+    if (this.behaviorState === 'Patrol' && enemy.home) enemy.home = [self[0], self[1], self[2]]
+    const home = enemy.home ?? [0, 0, 0]
     this.goalPoint = [home[0], home[1], home[2]]
 
     const held = this.getBlackboard(key)
@@ -51,7 +51,7 @@ export default class SoulsEnemyBrainNode extends ControllerNode {
     }
     // A held target written by `receiveHit` or `awaken` survives even unseen for the memory span; a boss
     // never forgets the player inside its arena.
-    const heldValid = !!heldId && (heldRemembered || pawn.isBoss || this._heldFresh(heldId))
+    const heldValid = !!heldId && (heldRemembered || enemy.isBoss || this._heldFresh(heldId))
     this.setBlackboard(key, bestId ?? (heldValid ? heldId : undefined))
   }
 
@@ -61,9 +61,9 @@ export default class SoulsEnemyBrainNode extends ControllerNode {
    */
   private _heldFresh(id: string): boolean {
     const node = this.scene?.getNodeById(id)
-    if (!node || !this.possessed) return false
+    if (!node || !this.controlled) return false
     const a = node.worldPosition
-    const b = this.possessed.worldPosition
+    const b = this.controlled.worldPosition
     return Math.hypot(a[0] - b[0], a[2] - b[2]) <= this.perception.range
   }
 }

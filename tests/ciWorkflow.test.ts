@@ -44,8 +44,9 @@ describe('ci.yml: the pull-request gate', () => {
 
   it('passes every area to the tests', () => {
     const tests = job(CI, 'tests');
-    for (const area of ['engine', 'appkit', 'editor', 'creator', 'examples'])
+    for (const area of ['engine', 'appkit', 'editor', 'creator', 'companion'])
       expect(tests).toContain(`${area}: \${{ needs.changes.outputs.${area} == 'true' }}`);
+    expect(tests).not.toContain('examples:');
   });
 
   it('has one result job that always runs and fails on any failed or cancelled job', () => {
@@ -64,14 +65,24 @@ describe('tests.yml: one suite per area', () => {
     expect(ifOf(TESTS, 'test-creator')).toBe('inputs.creator');
   });
 
-  it("runs the examples' suites for an examples or editor change, unless the engine job already does", () => {
-    expect(ifOf(TESTS, 'test-examples')).toBe('${{ !inputs.engine && (inputs.examples || inputs.editor) }}');
-    expect(job(TESTS, 'test-examples')).toContain('npm run test:examples');
+  // The user's rule: the example projects' suites run locally only, never in CI/CD. The root config lists them, so
+  // the engine job must select the engine's projects rather than run the whole config, and nothing fetches their data.
+  it("never runs the example projects' suites, nor fetches their data", () => {
+    expect(() => job(TESTS, 'test-examples')).toThrow(/no job/);
+    expect(job(TESTS, 'test-engine')).toContain('npm run test:engine -- --coverage');
+    for (const text of [TESTS, CI]) {
+      expect(text).not.toContain('test:examples');
+      expect(text).not.toContain('examples:fetch');
+    }
+    // The root's `npm test` and `test:coverage` run the whole config, every example's suites with it. (The apps' jobs
+    // run their own folder's `npm test` / `test:coverage`, which hold no example suites.)
+    expect(job(TESTS, 'test-engine')).not.toMatch(/run: npm (run test:coverage|test)\s*$/m);
   });
 
   it('defaults every area to on, so a caller that passes nothing gets the whole gate', () => {
     const inputs = TESTS.slice(TESTS.indexOf('inputs:'), TESTS.indexOf('jobs:'));
-    for (const area of ['engine', 'appkit', 'editor', 'creator', 'examples'])
+    for (const area of ['engine', 'appkit', 'editor', 'creator', 'companion'])
       expect(inputs).toMatch(new RegExp(`${area}:\\n\\s+type: boolean\\n\\s+default: true`));
+    expect(inputs).not.toMatch(/^\s+examples:/m);
   });
 });

@@ -1,7 +1,7 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 import engineConfig from './vite.config';
-import { exampleDirs, exampleProjects } from './tools/exampleKit/vitestPreset';
+import { EXAMPLE_WORKER_EXEC_ARGV, exampleDirs, exampleProjects } from './tools/exampleKit/vitestPreset';
 
 // The engine is overwhelmingly WebGL2-bound and not testable without a GL context. What IS testable is
 // the pure math/data core — BVH traversal, ray-triangle intersection, convex hull generation, base64 —
@@ -34,8 +34,9 @@ export default mergeConfig(engineConfig, defineConfig({
     test: {
         environment: 'node',
         // --expose-gc: a WASM backend's world dropped without dispose is freed when it is collected, and its
-        // heap may not grow (Jolt's is a fixed 128 MB), so the tests collect between them (backendSetup.ts).
-        poolOptions: { forks: { execArgv: ['--expose-gc'] } },
+        // heap may not grow (Jolt's is a fixed 128 MB), so the tests collect between them (backendSetup.ts). And the
+        // examples' 8 GB heap: vitest reads poolOptions here only, not from a project (see EXAMPLE_WORKER_EXEC_ARGV).
+        poolOptions: { forks: { execArgv: EXAMPLE_WORKER_EXEC_ARGV } },
         // What src/cleo.ts installs (the script compiler), for the tests that never import it.
         setupFiles: ['tests/helpers/engineTools.ts'],
         // vitest's 5 s default is a CPU budget nothing here means: a test that walks the published declarations, or

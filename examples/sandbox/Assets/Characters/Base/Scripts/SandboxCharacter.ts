@@ -936,7 +936,7 @@ export default class SandboxCharacterNode extends CharacterNode {
         body.reparent(scene.root)
         body.setRotation([0, Math.atan2(f[0], f[2]) * 180 / Math.PI, 0])
         body.updateTransforms(null)
-        this._ownController?.possess(this)
+        this._ownController?.control(this)
         this._ownController = null
         this._seat = null
         this._carPhase = 'none'
@@ -1098,7 +1098,7 @@ export default class SandboxCharacterNode extends CharacterNode {
         if (ground) body.setPosition([p[0], ground.point[1] + 0.02, p[2]])
         body.updateTransforms(null)
         body.physicsEnabled = true
-        this._ownController?.possess(this)
+        this._ownController?.control(this)
         this._ownController = null
         this._seat = null
         this._carPhase = 'none'

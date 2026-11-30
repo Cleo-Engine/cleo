@@ -1,13 +1,10 @@
 {
   "hosting": {
-    "site": "cleo-editor",
     "public": "dist",
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**",
-      "assets/sponza/**",
-      "assets/mannequin.gltf"
+      "**/node_modules/**"
     ],
     "headers": [
       {

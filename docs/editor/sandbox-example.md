@@ -27,19 +27,19 @@ does. It can:
   rifles, shoot you on sight and take cover when shot at. Every one of them reacts with its whole body when it is
   shot or run over, and gets up again (see [The NPCs](#the-npcs)).
 
-The body every character has is one **Sandbox Character** template; the player is its **Player** variant, placed
-once, and the people are its **Civilian** and **Enemy** variants. The sky is the **Environment** template, the
-course the **Course** template, and the car the **Car** template.
+The body every character has is one **Sandbox Character** template; the player is its **Player** variant, which
+the scene does not place: its **Player Spawn** makes a copy of it where the spawn stands when the scene starts. The
+people are its **Civilian** and **Enemy** variants. The setting (the sun, the sky, the clouds, the ocean and the GI
+Volume) is the **Environment** template, the course the **Course** template, and the car the **Car** template.
 
 The course stands on an open **Ocean** whose surface is 2 m under the ground. It starts at dusk: the sun 9 degrees
 under the horizon, under sunset clouds (the Environment's Volumetric Clouds, the Sunset preset with more and
 smaller clouds). The bounced light on the course is a **GI Volume** over the whole floor, one layer of probes 2 m
-up, 20 by 20 (captured when the scene opens), and a **Light Probe** over the whole scene gives the reflections,
-and the light over the platforms' tops where the GI Volume ends.
+up, 20 by 20 (captured when the scene opens).
 
 **Light setups.** The **Game Manager** node's script (SandboxGameManager) switches three: **1** day, **2** the
 dusk, **3** night (the d-pad's left, up and right on a pad). A setup is where the sun is; the sky, the clouds, the
-moon, the Sky Light, the GI Volume and the Light Probe follow it, and the eye adapts. How dark the dusk and the
+moon, the Sky Light and the GI Volume follow it, and the eye adapts. How dark the dusk and the
 night look is the project's exposure compensation curve, set once in the render settings rather than by the
 script. The scene's **HUD** (its Controls panel, top left) says which setup is on and lists the keys. The setup is the script's
 `setup` field, an `@observable` one: setting it sends the event `sandbox:LightSetup`, which the HUD line answers.
@@ -63,10 +63,11 @@ The body is one template, **Sandbox Character** (`/Characters/Base/Sandbox Chara
 Character and its script (`SandboxCharacter`), the Mannequin, the weapons in its hands and their sounds. On its own it
 stands idle. The player is its variant **Player** (`/Characters/Player/Player.tpl`): the Character's script is
 `SandboxPlayer` (input on top of the body's), and it adds the Camera Rig and its script, the Controller, and its own
-**HUD** (a screen canvas: the crosshair, the ammunition and the reload, so every copy of the Player brings and drives
-its own). An edit to the base (a weapon's grip, the Mannequin's machine) reaches the Player and every NPC. The level is
-two more:
-**Environment** (`/Level/Environment.tpl`: the sun, the sky atmosphere and the sky light) and **Course**
+**HUD** (a screen canvas: the crosshair, the ammunition, the reload and the weapon wheel, so every copy of the Player
+brings and drives its own). An edit to the base (a weapon's grip, the Mannequin's machine) reaches the Player and every
+NPC. The level is two more:
+**Environment** (`/Level/Environment.tpl`: the sun, the sky atmosphere, the sky light, the clouds, the ocean and the GI
+Volume) and **Course**
 (`/Level/Course.tpl`: the merged Static Collision collider with every piece of the course, placed under that name,
 and inside it the parts merged apart for their [collision layers](#collision-layers-stairs-bumps-and-pillars): the
 feet's detail, the stairs' ramps and the pillars).

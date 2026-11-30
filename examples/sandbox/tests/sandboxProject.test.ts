@@ -75,10 +75,32 @@ const allSceneNodes = (scene: any): any[] => { const out: any[] = []; const walk
 
 describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, () => {
     const sceneFile = () => read('scenes', `${read('manifest.json').mainSceneId}.json`);
-    const nodes = () => allNodes(sceneFile().scene);
+    /** The scene's Player Spawn. The player is not placed: the spawn makes a copy of the Player template when the scene starts. */
+    const spawnJson = () => sceneFile().scene.children.find((n: any) => n.type === 'playerSpawn');
+    /** The template the Player Spawn makes the player from. */
+    const playerTemplate = () => library('templates').find((t: any) => t.id === spawnJson().playerSpawn.templateId);
+    /**
+     * The copy of the Player a Player Spawn at `spawn` makes: the template's tree where the spawn stands, turned its way
+     * (PlayerSpawnNode._spawnPlayerCopy), each scripted node carrying its script's source as a game bakes it from
+     * `__scriptId` (a scene read from its folder carries them inline already; a template keeps them apart).
+     */
+    const spawnedPlayer = (spawn: any) => {
+        const copy = JSON.parse(JSON.stringify(playerTemplate().nodeJson));
+        for (const n of allNodes(copy)) {
+            const id = n.variables?.__scriptId?.value;
+            if (id) n.script = library('scripts').find((s: any) => s.id === id)?.source;
+        }
+        return { ...copy, position: [...spawn.position], rotation: [0, spawn.rotation?.[1] ?? 0, 0] };
+    };
+    /** A scene tree as it starts: its Player Spawn replaced by the player it makes. A test moves the player by moving the spawn. */
+    const startedTree = (tree: any = sceneFile().scene) => ({
+        ...tree,
+        children: tree.children.map((c: any) => c.type !== 'playerSpawn' ? c : spawnedPlayer(c)),
+    });
+    const nodes = () => allNodes(startedTree());
     const named = (name: string) => nodes().find(n => n.name === name);
-    /** The player's Character: the Player template's, placed as "Player Collider" (every NPC has a Character too). */
-    const playerJson = () => named('Player Collider').children.find((c: any) => c.type === 'character');
+    /** The player's Character: the Player template's, under its copy's root, the "Player" collider (every NPC has a Character too). */
+    const playerJson = () => named('Player').children.find((c: any) => c.type === 'character');
     /** The Mannequin's rig (the get-up clips came with rigs of their own). */
     const rig = () => library('rigs').find((r: any) => r.name === 'Mannequin');
     const machine = () => named('Mannequin').stateMachine;
@@ -89,16 +111,23 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const metas = read('manifest.json').sceneMetas;
         expect(metas).toHaveLength(1);
         expect(metas[0].dimension).toBe('3D');
-        const collider = named('Player Collider');
+        // The player is not placed: one Player Spawn, awake, makes it from the Player template when the scene starts.
+        const spawns = allNodes(sceneFile().scene).filter((n: any) => n.type === 'playerSpawn');
+        expect(spawns).toHaveLength(1);
+        expect(spawns[0].spawnOnStart).not.toBe(false);
+        expect(playerTemplate().name).toBe('Player');
+        expect(allNodes(sceneFile().scene).some((n: any) => n.type === 'character' && n.team === 'player')).toBe(false);
+        const collider = named('Player');
         expect(collider.type).toBe('collider');
         expect(collider.collider.friction).toBe(0);
         expect(collider.collider.angularConstraints).toEqual([0, 0, 0]);
         const player = collider.children[0];
         expect(player.type).toBe('character');
         const types = player.children.map((c: any) => c.type);
-        expect(types).toEqual(['cameraRig', 'model', 'node', 'node', 'uiRoot', 'controller']);
+        expect(types).toEqual(['cameraRig', 'model', 'node', 'node', 'uiRoot', 'controller', 'node']);
         expect(player.children[2].name).toBe('Weapons');
         expect(player.children[3].name).toBe('Sounds');
+        expect(player.children[6].name).toBe('Footsteps');
         // The Player's own HUD: a screen canvas (the crosshair, the ammunition, the reload).
         expect([player.children[4].name, player.children[4].ui.space]).toEqual(['HUD', 'screen']);
         const [camera] = player.children;
@@ -117,6 +146,37 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             .toEqual(['Static Collision (Foot Detail)', 'Static Collision (See Through)', 'Static Collision (Stair Ramp)']);
     });
 
+    it('starts with the player its Player Spawn makes: where the spawn stands, in control, its camera the view', () => {
+        // The real path that startedTree stands in for: the scene parsed with its spawn, the Player template registered
+        // as a game registers its templates, and the scene started.
+        const template = playerTemplate();
+        registerTemplates([{ id: template.id, name: template.name, node: withoutModels(template.nodeJson) }]);
+        try {
+            const file = sceneFile();
+            const scene = new Scene();
+            scene.parse({ ...file, scene: withoutModels({ ...file.scene, children: file.scene.children.filter((c: any) => c.name !== 'NPCs') }) }, true);
+            const physics = new PhysicsSystem({ gravity: [0, -9.82, 0], backend: TEST_PHYSICS } as any);
+            physics.initialize();
+            physics.layerNames = read('libraries', 'projectSettings.json').collisionLayers;
+            physics.scene = scene;
+            played.push(physics);
+            expect(scene.findNode('Player')).toBeFalsy();
+            scene.start();
+            const roots = [...(scene as any).nodes].filter((n: any) => n.name === 'Player' && n.nodeType === 'collider') as Node[];
+            expect(roots).toHaveLength(1);
+            const [root] = roots;
+            root.updateTransforms(null);
+            expect([...root.worldPosition].map(v => +v.toFixed(3))).toEqual(spawnJson().position.map((v: number) => +v.toFixed(3)));
+            const character = root.children.find((c: any) => c.nodeType === 'character') as Node;
+            const controller = character.children.find((c: any) => c.nodeType === 'controller') as ControllerNode;
+            expect(controller.controlled?.id).toBe(character.id);
+            // The copy's camera is the view: the scene's camera sits inside it.
+            let n: any = scene.activeCamera;
+            while (n && n !== root) n = n.parent;
+            expect(n).toBe(root);
+        } finally { clearTemplates(); }
+    });
+
     // ----- collision layers -------------------------------------------------------------------------
 
     /** The project's collision layers by name, as its settings name them. */
@@ -125,7 +185,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
     it('names its layers: the feet on the steps and the bumps, the capsule on a ramp over each flight, the camera through the pillars', () => {
         const [character, detail, ramp, vehicle] = ['Character', 'Foot Detail', 'Stair Ramp', 'Vehicle'].map(layer);
         expect([character, detail, ramp, vehicle]).toEqual([16, 32, 64, 128]);
-        const collider = named('Player Collider').collider;
+        const collider = named('Player').collider;
         expect(collider.layer).toBe(character);
         // The capsule never meets the steps or the bumps: the ramp stands in for the steps, the ground for the bumps.
         expect(collider.mask & detail).toBe(0);
@@ -701,14 +761,14 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const file = sceneFile();
         const scene = new Scene();
         // The player alone: the NPCs walk, look round and fight on their own (npcs.test.ts plays them).
-        const tree = withoutModels({ ...file.scene, children: file.scene.children.filter((c: any) => c.name !== 'NPCs') });
-        if (at) tree.children.find((c: any) => c.name === 'Player Collider').position = at;
+        const tree = withoutModels(startedTree({ ...file.scene, children: file.scene.children.filter((c: any) => c.name !== 'NPCs') }));
+        if (at) tree.children.find((c: any) => c.name === 'Player').position = at;
         // Facing `yaw` (degrees), the body and the camera behind it.
         if (yaw !== undefined) {
-            tree.children.find((c: any) => c.name === 'Player Collider').rotation = [0, yaw, 0];
+            tree.children.find((c: any) => c.name === 'Player').rotation = [0, yaw, 0];
             for (const n of allNodes(tree)) if (n.type === 'cameraRig') n.yaw = yaw;
         }
-        Object.assign(tree.children.find((c: any) => c.name === 'Player Collider').children.find((c: any) => c.type === 'character'), character);
+        Object.assign(tree.children.find((c: any) => c.name === 'Player').children.find((c: any) => c.type === 'character'), character);
         scene.parse({ ...file, scene: tree }, true);
         const physics = new PhysicsSystem({ gravity: [0, -9.82, 0], backend: TEST_PHYSICS } as any);
         physics.initialize();
@@ -736,7 +796,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         // Where a ModelNode keeps it, for the scripts that fire its triggers (SandboxPlayer getting into the car).
         (model as any).animator = animator;
         scene.start();
-        const collider = scene.findNode('Player Collider') as Node;
+        const collider = scene.findNode('Player') as Node;
         const player = collider.children.find((c: any) => c.nodeType === 'character') as CharacterNode & Record<string, any>;
         const rigs = player.children.filter((c: any) => c.nodeType === 'cameraRig') as CameraRigNode[];
         const trace: string[] = [];
@@ -1442,12 +1502,13 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
     it('prepares the effects its guns spawn with the scene: a copy of each that draws and runs nothing', () => {
         // The first shot froze the game for seconds: the muzzle flash's particles and the bullet hole's decal built
         // their shaders the frame they first appeared. They are templates the scene never places, so they are what
-        // the scene's shader step draws with it (publish/spawnables.ts, core/scene/spawnWarmup.ts).
-        const placed = { nodes: nodes().map((n: any) => ({ getVariable: (k: string) => n.variables?.[k]?.value })) } as any;
+        // the scene's shader step draws with it (publish/spawnables.ts, core/scene/spawnWarmup.ts). So is the Player:
+        // the Player Spawn makes it as the scene starts, and no copy of it is placed (utils/references.ts).
+        const placed = { nodes: allNodes(sceneFile().scene).map((n: any) => ({ getVariable: (k: string) => n.variables?.[k]?.value })) } as any;
         const unplaced = unplacedTemplates(library('templates'), placed);
         const names = unplaced.map(t => t.name);
-        for (const name of ['Muzzle Flash', 'Bullet Impact', 'Bullet Hole', 'Tracer']) expect(names, name).toContain(name);
-        for (const name of ['Player', 'Civilian', 'Enemy', 'Environment', 'Course']) expect(names, name).not.toContain(name);
+        for (const name of ['Muzzle Flash', 'Bullet Impact', 'Bullet Hole', 'Tracer', 'Player']) expect(names, name).toContain(name);
+        for (const name of ['Civilian', 'Enemy', 'Environment', 'Course']) expect(names, name).not.toContain(name);
         const subtrees = spawnableSubtrees(unplaced, library('materials')) as any[];
         const flash = warmCopyJson(subtrees.find(s => s.name === 'Muzzle Flash'));
         const inside = allNodes(flash);
@@ -1460,32 +1521,40 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(hole.some(n => n.type === 'decal')).toBe(true);
     });
 
-    it('is a Player template, placed once, with the attributes each character sets public', () => {
+    it('is a Player template the Player Spawn makes, with the attributes each character sets public', () => {
         const templates = library('templates');
         // A folder lists its templates in explorer order, not in the order the generator made them.
         for (const name of ['Player', 'Sandbox Character', 'Civilian', 'Enemy', 'Environment', 'Course', 'Car']) expect(templates.some((t: any) => t.name === name), name).toBe(true);
         const template = templates.find((t: any) => t.name === 'Player');
         // The scene lists the templates placed in it, as the editor saves it; the ones scripts spawn by name (the
-        // shot's effects) are not placed, and a published game bakes every template in the library anyway.
-        const placed = new Set(nodes().map((n: any) => n.variables?.__templateId?.value).filter(Boolean));
+        // shot's effects) are not placed, and a published game bakes every template in the library anyway. The
+        // Player is not placed either: the scene's Player Spawn names it.
+        const placed = new Set(allNodes(sceneFile().scene).map((n: any) => n.variables?.__templateId?.value).filter(Boolean));
         expect([...read('manifest.json').sceneMetas[0].refs.templateIds].sort()).toEqual([...placed].sort());
         expect([...placed].every(id => templates.some((t: any) => t.id === id))).toBe(true);
-        const instance = named('Player Collider');
-        expect(instance.variables.__templateId.value).toBe(template.id);
+        expect(placed.has(template.id)).toBe(false);
+        expect(spawnJson().playerSpawn.templateId).toBe(template.id);
+        const instance = named('Player');
         const inside = allNodes(template.nodeJson);
         // The weapons: Weapons, then each grip holder, its model instance (a node with the mesh under it) and its Muzzle;
         // under the camera the Viewmodels, each a model and its Muzzle; the Sounds, three shots; the HUD, the crosshair
-        // (a dot and four ticks), the ammunition (its three texts) and the reload.
+        // (a dot and four ticks), the ammunition (its three texts), the reload and the weapon wheel; the Controller;
+        // the Footsteps, six step sounds.
         const weapon = ['node', 'node', 'model', 'node'];
         const viewmodel = ['model', 'node'];
-        const hud = ['uiRoot', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiText', 'uiText', 'uiText', 'uiText'];
+        // The wheel: its ring, its hub (the weapon's name and ammunition), its pointer, and a slot for each choice, every
+        // one labelled with its ammunition, the three weapons' with an icon.
+        const wheel = ['uiPanel', 'uiPanel', 'uiPanel', 'uiText', 'uiText', 'uiPanel', 'uiPanel', 'uiText', 'uiText',
+            'uiPanel', 'uiText', 'uiText', 'uiImage', 'uiPanel', 'uiText', 'uiText', 'uiImage', 'uiPanel', 'uiText', 'uiText', 'uiImage'];
+        const hud = ['uiRoot', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiText', 'uiText', 'uiText', 'uiText', ...wheel];
+        const footsteps = ['node', 'sound', 'sound', 'sound', 'sound', 'sound', 'sound'];
         expect(inside.map((n: any) => n.type)).toEqual(['collider', 'character', 'cameraRig', 'camera', 'node', ...viewmodel, ...viewmodel, ...viewmodel,
-            'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound', ...hud, 'controller']);
-        // The instance holds just what the template holds, and references inside it point inside it.
+            'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound', ...hud, 'controller', ...footsteps]);
+        // The copy the spawn makes holds just what the template holds, and references inside it point inside it.
         expect(allNodes(instance).map((n: any) => n.type)).toEqual(inside.map((n: any) => n.type));
         // The shot cues overlap on their own voices: a held AK-47 rings on over its 4.5 s shot.
         for (const nodes of [inside, allNodes(instance)]) {
-            const cues = nodes.filter((n: any) => n.type === 'sound');
+            const cues = nodes.filter((n: any) => n.type === 'sound' && !/^Footstep /.test(n.name));
             expect(cues.map((n: any) => n.name)).toEqual(['ShotPistol', 'ShotRifle', 'ShotShotgun']);
             for (const cue of cues) {
                 const { voices, whenFull, pitchVariation, volumeVariation } = cue.sound;
@@ -1497,8 +1566,10 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(ids.has(controlledIdOf(controller)) && ids.has(controller.aimSourceId)).toBe(true);
         const publics = (name: string) => library('scripts').find(s => s.name === name).variables
             .filter((v: any) => v.attribute && !v.hidden && v.access === 'public').map((v: any) => v.name).sort();
-        expect(publics('SandboxPlayer')).toEqual(['backDiagonalScale', 'backScale', 'enterTrigger', 'exitTrigger', 'eyeCrouch', 'eyeStand', 'runFootSpeed', 'runFootWeight', 'runTurnSpeed', 'sprintTakeoff',
-            'stairDownRunSpeed', 'stairDownWalkSpeed', 'stairUpRunSpeed', 'stairUpWalkSpeed', 'stairsLayer', 'turnDelay', 'walkBackDiagonalScale', 'walkFootSpeed', 'walkScale']);
+        // The footsteps' own four among them: how loud a step is, from what speed it is a loud one, and the quiet and crouched steps.
+        expect(publics('SandboxPlayer')).toEqual(['backDiagonalScale', 'backScale', 'crouchStep', 'enterTrigger', 'exitTrigger', 'eyeCrouch', 'eyeStand', 'footstepVolume', 'loudStepSpeed', 'quietStep',
+            'runFootSpeed', 'runFootWeight', 'runTurnSpeed', 'sprintTakeoff', 'stairDownRunSpeed', 'stairDownWalkSpeed', 'stairUpRunSpeed', 'stairUpWalkSpeed', 'stairsLayer', 'turnDelay',
+            'walkBackDiagonalScale', 'walkFootSpeed', 'walkScale']);
         expect(publics('SandboxCamera')).toEqual(['aimArm', 'aimShoulderOffset', 'crouchDrop', 'pivotHeight', 'shoulderArm', 'shoulderOffset', 'thirdPersonArm']);
         // The template links its nodes to their script assets by `__scriptId` (what Play bakes them from), the scene's
         // own; a copy of a source it keeps in its `scripts` map (by node id, the editor's format) is the current one.
@@ -1519,14 +1590,15 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const base = templates.get('Sandbox Character');
         expect(base.variant).toBeUndefined();
         for (const name of ['Player', 'Civilian', 'Enemy']) expect(templates.get(name).variant?.baseTemplateId, name).toBe(base.id);
-        // The body: the capsule, the Character, the Mannequin, the weapons and their sounds. A civilian carries none;
-        // an enemy all of them; each NPC has its AI Controller.
+        // The body: the capsule, the Character, the Mannequin, the weapons and their sounds, and the footsteps. A
+        // civilian carries no weapons; an enemy all of them; each NPC has its AI Controller; everyone has footsteps.
         const types = (t: any) => allNodes(t.nodeJson).map((n: any) => n.type);
         const weapon = ['node', 'node', 'model', 'node'];
-        const body = ['collider', 'character', 'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound'];
-        expect(types(base)).toEqual(body);
-        expect(types(templates.get('Civilian'))).toEqual(['collider', 'character', 'model', 'controller']);
-        expect(types(templates.get('Enemy'))).toEqual([...body, 'controller']);
+        const footsteps = ['node', 'sound', 'sound', 'sound', 'sound', 'sound', 'sound'];
+        const armed = ['collider', 'character', 'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound'];
+        expect(types(base)).toEqual([...armed, ...footsteps]);
+        expect(types(templates.get('Civilian'))).toEqual(['collider', 'character', 'model', 'controller', ...footsteps]);
+        expect(types(templates.get('Enemy'))).toEqual([...armed, 'controller', ...footsteps]);
         // SandboxCharacter on the base's Character, each variant's a class of its own built on it.
         const characterOf = (t: any) => allNodes(t.nodeJson).find((n: any) => n.type === 'character');
         const scriptOf = (t: any) => library('scripts').find(s => s.id === characterOf(t).variables.__scriptId.value)?.name;
@@ -1536,7 +1608,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(source('SandboxNpc')).toMatch(/import SandboxCharacterNode from '@\/Characters\/Base\/Scripts\/SandboxCharacter'[\s\S]*class SandboxNpcNode extends SandboxCharacterNode/);
         for (const name of ['SandboxCivilian', 'SandboxEnemy']) expect(source(name), name).toMatch(/import SandboxNpcNode from '@\/Characters\/NPCs\/Scripts\/SandboxNpc'[\s\S]*extends SandboxNpcNode/);
         // The player's model, machine and reactions everywhere: its rig's reaction set on every skin, getting up on
-        // Mixamo's Stand Up (a body on its front or side rolls onto its back first), 0.6 s after it comes to rest.
+        // Getting Up (a body on its front or side rolls onto its back first), 0.6 s after it comes to rest.
         const mannequin = (t: any) => allNodes(t.nodeJson).find((n: any) => n.name === 'Mannequin');
         const player = mannequin(templates.get('Player'));
         for (const name of ['Player', 'Sandbox Character', 'Civilian', 'Enemy']) {
@@ -1545,7 +1617,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             expect(JSON.stringify(m.stateMachine), name).toBe(JSON.stringify(player.stateMachine));
             const sets = m.model.skin.reactionSets;
             const set = sets?.sets?.find((s: any) => s.id === sets.defaultSet);
-            expect(set?.behaviours?.getUp?.clips, name).toEqual({ faceUp: 'Stand Up' });
+            expect(set?.behaviours?.getUp?.clips, name).toEqual({ faceUp: 'Getting Up' });
             expect(set?.behaviours?.getUp?.params?.delay, name).toBe(0.6);
         }
         for (const clip of ['Getting Up', 'Stand Up']) expect(library('animations').some((a: any) => a.name === clip), clip).toBe(true);
@@ -1617,9 +1689,9 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             for (const p of [...brains.values()].find((b: any) => b.name === brainName).machine.parameters)
                 if (p.source.kind === 'builtin') expect(text, `${brainName}: ${p.source.name}`).toMatch(new RegExp(`public (get )?${p.source.name}\\b`));
         }
-        // An enemy carries the rifle, and its shots sound where it is.
+        // An enemy carries the rifle, and its shots sound where it is (its footsteps are nearer things: 1.5 m to 30 m).
         expect(characterOf(templates.get('Enemy')).scriptVars.preferredWeapon).toBe(2);
-        for (const cue of allNodes(templates.get('Enemy').nodeJson).filter((n: any) => n.type === 'sound'))
+        for (const cue of allNodes(templates.get('Enemy').nodeJson).filter((n: any) => n.type === 'sound' && /^Shot/.test(n.name)))
             expect([cue.sound.mode, cue.sound.refDistance, cue.sound.maxDistance], cue.name).toEqual(['spatial', 4, 90]);
     });
 
@@ -1630,7 +1702,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(npcs.filter((n: any) => kind(n) === 'Civilian')).toHaveLength(6);
         expect(npcs.filter((n: any) => kind(n) === 'Enemy')).toHaveLength(4);
         const planar = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[2] - b[2]);
-        const start = named('Player Collider').position;
+        const start = named('Player').position;
         for (const n of npcs) expect(planar(n.position, start), n.name).toBeGreaterThan(8);
         // Two and two: each enemy has its partner within a few metres.
         const enemies = npcs.filter((n: any) => kind(n) === 'Enemy');
@@ -1667,13 +1739,16 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const env = named('Environment'), course = named('Static Collision');
         expect(env.variables.__templateId.value).toBe(templates.get('Environment').id);
         expect(course.variables.__templateId.value).toBe(templates.get('Course').id);
-        expect(env.children.map((c: any) => [c.type, c.name])).toEqual([['light', 'Sun'], ['skyAtmosphere', 'Sky Atmosphere'], ['skyLight', 'Sky Light'], ['volumetricClouds', 'Volumetric Clouds']]);
+        // The Environment is the whole setting: the sun, the sky and its light, the clouds, the ocean and the GI over the floor.
+        expect(env.children.map((c: any) => [c.type, c.name])).toEqual([['light', 'Sun'], ['skyAtmosphere', 'Sky Atmosphere'], ['skyLight', 'Sky Light'],
+            ['volumetricClouds', 'Volumetric Clouds'], ['waterVolume', 'Ocean'], ['giVolume', 'GI Volume']]);
         expect(course.type).toBe('collider');
         expect(allNodes(course).filter((n: any) => n.type === 'collider').reduce((k: number, n: any) => k + n.collider.shapes.length, 0)).toBeGreaterThan(40);
-        // The scene's top level is the placements: the sky, the ocean, the GI over the floor and the light probe over it
-        // all, the Game Manager and its HUD, the player, the car, the props, the course, and the NPCs: the people, what
-        // they look at and hide behind, and the nav mesh they walk.
-        expect(sceneFile().scene.children.map((c: any) => c.name)).toEqual(['Environment', 'Ocean', 'GI Volume', 'Light Probe', 'Game Manager', 'HUD', 'Player Collider', 'Car', 'Props', 'Static Collision', 'NPCs', 'NPC Points', 'NavMesh']);
+        // The scene's top level is the placements: the setting, the Game Manager and its HUD, the car, the props, the
+        // course, the NPCs (the people, what they look at and hide behind, and the nav mesh they walk), and where the
+        // player starts.
+        expect(sceneFile().scene.children.map((c: any) => c.type === 'playerSpawn' ? 'Player Spawn' : c.name))
+            .toEqual(['Environment', 'Game Manager', 'HUD', 'Car', 'Props', 'Static Collision', 'NPCs', 'NPC Points', 'NavMesh', 'Player Spawn']);
         // And the running scene still finds its sun, sky and sky light inside the Environment.
         const scene = new Scene();
         scene.parse({ ...sceneFile(), scene: withoutModels(sceneFile().scene) }, true);
@@ -1681,7 +1756,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect([...(scene as any).lights].some((l: any) => l.name === 'Sun')).toBe(true);
     });
 
-    it('is lit at dusk under sunset clouds, with a GI Volume of one layer over the whole floor and a light probe over it all', () => {
+    it('is lit at dusk under sunset clouds, with a GI Volume of one layer over the whole floor', () => {
         const env = named('Environment');
         // The clouds: the Sunset preset, more of them and smaller, fading into the sky from 9 km.
         const clouds = env.children.find((c: any) => c.type === 'volumetricClouds').clouds;
@@ -1703,9 +1778,6 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         // The floor (at the barrier's foot too) inside the box, past its feather.
         expect(volume.weightAt(vec3.fromValues(0, 0, 0))).toBe(1);
         expect(volume.weightAt(vec3.fromValues(58.9, 0.01, -58.9))).toBe(1);
-        // The light probe: the whole scene, captured from the course's middle.
-        const probe = named('Light Probe');
-        expect([probe.type, probe.size, probe.mode, probe.affectsLighting, probe.affectsReflections, probe.relightDegrees]).toEqual(['lightProbe', [120, 40, 120], 'baked', true, true, 1]);
         // The eye: set once for the day, the dusk and the night (a floor low enough for the night, a curve keeping the
         // dark dark, never ramped by a script), the curve's darkening easing off toward the day.
         const render = sceneFile().config.render;
@@ -2766,7 +2838,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const playerHud = playerJson()
             .children.find((c: any) => c.name === 'HUD');
         expect(playerHud?.type).toBe('uiRoot');
-        expect(playerHud.children.map((c: any) => c.name)).toEqual(['Crosshair', 'Ammunition', 'Reloading']);
+        expect(playerHud.children.map((c: any) => c.name)).toEqual(['Crosshair', 'Ammunition', 'Reloading', 'Weapon Wheel']);
         expect(allNodes(playerHud).filter((n: any) => /^Crosshair/.test(n.name)).map((n: any) => n.name))
             .toEqual(['Crosshair', 'Crosshair Dot', 'Crosshair Top', 'Crosshair Bottom', 'Crosshair Left', 'Crosshair Right']);
         const template = allNodes(templates.get('Player').nodeJson);
@@ -3158,7 +3230,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const toward = [p.collider.worldPosition[0] - e[0], p.collider.worldPosition[1] + 1 - e[1], p.collider.worldPosition[2] - e[2]];
         const l = Math.hypot(toward[0], toward[1], toward[2]);
         const hit = gun.fire([e[0], e[1], e[2]], [toward[0] / l, toward[1] / l, toward[2] / l], 0, body);
-        expect(hit?.node?.name ?? 'nothing').not.toBe('Player Collider');
+        expect(hit?.node?.name ?? 'nothing').not.toBe('Player');
         input.release('Aim');
     });
 
@@ -3521,7 +3593,8 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(inside.find((n: any) => n.type === 'camera').active).toBe(false);
         // The Door Zone looks for the characters.
         expect(inside.find((n: any) => n.type === 'trigger').sensor.mask).toBe(layer('Character'));
-        expect(template.nodeJson.script).toBe(named('Car').script);
+        // The template's copy of its script: inline on its root, or in its `scripts` map by node id (the editor's form).
+        expect(template.nodeJson.script ?? template.scripts?.[template.nodeJson.id]).toBe(named('Car').script);
     });
 
     /** A node of the car's template instance, as parsed into the running scene. */

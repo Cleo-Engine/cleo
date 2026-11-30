@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 /**
@@ -58,8 +58,10 @@ describe('release.yml: what a merge ships', () => {
   it('tests the same areas it ships, through the same tests.yml as ci.yml', () => {
     const tests = job('tests');
     expect(tests).toContain('uses: ./.github/workflows/tests.yml');
-    for (const area of ['engine', 'appkit', 'editor', 'creator', 'examples', 'companion'])
+    for (const area of ['engine', 'appkit', 'editor', 'creator', 'companion'])
       expect(tests).toContain(`${area}: \${{ needs.gate.outputs.${area} == 'true' }}`);
+    // The example projects' suites never run in CI/CD (tests.yml): an examples change is shipped, not tested.
+    expect(tests).not.toContain('examples:');
   });
 
   it('cuts the release without building anything, and never as the latest', () => {
@@ -96,10 +98,20 @@ describe('release.yml: what a merge ships', () => {
     expect(job('deploy-editor')).toContain('entryPoint: ./applications/editor');
     expect(job('deploy-creator')).toContain('entryPoint: ./applications/creator');
     for (const name of ['deploy-editor', 'deploy-creator']) expect(job(name), name).toContain('channelId: live');
+    // The project is the repository's setting, not the files': one variable, one secret, for both deploys.
+    for (const name of ['deploy-editor', 'deploy-creator']) {
+      expect(job(name), name).toContain('projectId: ${{ vars.FIREBASE_PROJECT_ID }}');
+      expect(job(name), name).toContain('firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}');
+      expect(stepNames(name).indexOf('Check the Firebase settings'), name).toBeLessThan(stepNames(name).indexOf('Deploy to Firebase Hosting'));
+    }
+    // The editor is the project's default site (its firebase.json names none); the Creator's site comes from
+    // FIREBASE_CREATOR_SITE, written into its firebase.json before the deploy.
     const editorSite = JSON.parse(readFileSync(join(ROOT, 'applications', 'editor', 'firebase.json'), 'utf-8'));
-    const creatorSite = JSON.parse(readFileSync(join(ROOT, 'applications', 'creator', 'firebase.json'), 'utf-8'));
-    expect(editorSite.hosting.site).toBe('cleo-editor');
-    expect(creatorSite.hosting.site).toBe('cleo-creator');
+    expect(editorSite.hosting.site).toBeUndefined();
+    expect(step('deploy-creator', 'Check the Firebase settings')).toContain('SITE: ${{ vars.FIREBASE_CREATOR_SITE }}');
+    expect(step('deploy-creator', 'Check the Firebase settings')).toContain('j.hosting.site=process.env.SITE');
+    // No file may point a local `firebase deploy` at the old project.
+    for (const app of ['editor', 'creator']) expect(existsSync(join(ROOT, 'applications', app, '.firebaserc')), app).toBe(false);
   });
 
   it('publishes the examples it touched to the examples release', () => {

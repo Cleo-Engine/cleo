@@ -42,7 +42,7 @@ interface CarCamera extends Node {
  *   ├─ Door Zone        a box by the driver's door: Interact there gets in
  *   ├─ Camera Target    what the car's camera rig follows
  *   ├─ Car Camera Rig   SandboxCarCamera, its camera off until someone drives
- *   └─ Car Controller   a player Controller that possesses the Vehicle while it is driven
+ *   └─ Car Controller   a player Controller that controls the Vehicle while it is driven
  *
  * Interact by the door: the character in the Door Zone gets in (it lets go of its own Controller, and this car's
  * Controller takes the Vehicle; the car's camera takes over the view). Parked until the driver is seated. Interact
@@ -212,7 +212,7 @@ export default class SandboxCarNode extends ColliderNode {
         if (!driver.boardVehicle(this._seat, this._enterPoint)) return
         this._driver = driver
         if (rig) this._camera?.takeOver(rig)
-        this._controller?.possess(this._vehicle)
+        this._controller?.control(this._vehicle)
         this._state = 'entering'
     }
 

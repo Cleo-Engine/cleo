@@ -63,10 +63,11 @@ export async function play(setup: Setup, options: { aiDetail?: { perceiveEvery: 
                 if (s.at) c.position = [...s.at];
                 if (s.yaw !== undefined) c.rotation = [0, s.yaw, 0];
             }
-            const collider = scene.children.find((c: any) => c.name === 'Player Collider');
+            // The player is made by the scene's Player Spawn when it starts, where the spawn stands and facing its way.
+            const spawn = scene.children.find((c: any) => c.type === 'playerSpawn');
             if (setup.player) {
-                collider.position = [...setup.player.at];
-                if (setup.player.yaw !== undefined) collider.rotation = [0, setup.player.yaw, 0];
+                spawn.position = [...setup.player.at];
+                if (setup.player.yaw !== undefined) spawn.rotation = [0, setup.player.yaw, 0];
             }
         },
     });

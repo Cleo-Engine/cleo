@@ -14364,7 +14364,6 @@
             "children": [],
             "variables": {},
             "spawnOnStart": true,
-            "possessedId": "809549948e1bb9b51296056aee94e363",
             "aimSourceId": null,
             "navMeshId": null,
             "controlSource": "ai",
@@ -14373,7 +14372,7 @@
             "jumpAction": "Jump",
             "sprintAction": "Sprint",
             "crouchAction": "",
-            "aimSource": "possessed",
+            "aimSource": "controlled",
             "driveAimTarget": true,
             "goal": "idle",
             "targetKey": "target",
@@ -14893,6 +14892,7 @@
             },
             "brain": "machine",
             "brainId": "adca9c4d963cf07335296ec9b468c97e",
+            "controlledId": "809549948e1bb9b51296056aee94e363",
             "id": "3c3236f5676e8cf4ce7e4087978bd196"
           },
           {
@@ -15090,7 +15090,7 @@
         "jumpBufferSeconds": 0.15,
         "jumpLockoutSeconds": 0.22,
         "facingMode": "aim",
-        "driveWhenUnpossessed": false,
+        "driveWithoutController": false,
         "crouchCapsuleHeight": 1.2,
         "crouchSpeed": 0.36,
         "scriptVars": {

@@ -32,6 +32,15 @@ const at = (...p: string[]) => path.join(ROOT, ...p).split(path.sep).join('/')
 /** The backends besides cannon that an example's physics suites run on again. */
 const OTHER_BACKENDS = ['rapier', 'jolt']
 
+/**
+ * The flags every test worker of an example runs with: `--expose-gc` (a WASM physics world dropped without dispose is
+ * freed when collected, backendSetup.ts) and an 8 GB heap. vitest 3 reads `poolOptions` only from the top of the config
+ * it was started with, never from a project's, so these must be set there: `exampleVitest` below for `npm test` in a
+ * folder, and the root's vitest.config.ts for the root run (and CI). Before that, every worker had node's default heap
+ * (about 4 GB), and the Sandbox's suite, which plays its scene some hundreds of times, ran out of it.
+ */
+export const EXAMPLE_WORKER_EXEC_ARGV = ['--expose-gc', '--max-old-space-size=8192']
+
 interface ExampleTests { physicsSuites?: string[]; joltSuites?: string[]; heapMb?: number }
 
 function testsOf(dir: string): ExampleTests {
@@ -88,8 +97,8 @@ export function exampleProjects(dir: string): any[] {
     },
   }))
 
-  // The host suites measure real time (tick budgets, sockets): CLEO_TEST_HOST=0 leaves them out (CI's engine job, whose
-  // runners are too busy for their budgets; the host's own suites never ran in CI either).
+  // The host suites measure real time (tick budgets, sockets): CLEO_TEST_HOST=0 leaves them out (a busy machine blows
+  // their budgets). None of an example's suites run in CI/CD at all: they are a local gate (.github/workflows/tests.yml).
   const hostSuites = process.env.CLEO_TEST_HOST !== '0'
   // The main project locks the example's data first (lockSetup.ts): an edit's new data is in the lock it tests.
   const joltOnly = (tests.joltSuites ?? []).map(s => `tests/${s}.test.ts`)
@@ -121,7 +130,7 @@ export function exampleProjects(dir: string): any[] {
 /** The vitest config of an example folder: `export default exampleVitest(import.meta.url)`. */
 export function exampleVitest(configUrl: string) {
   const dir = path.dirname(fileURLToPath(configUrl))
-  return defineConfig({ test: { projects: exampleProjects(dir) } })
+  return defineConfig({ test: { poolOptions: { forks: { execArgv: EXAMPLE_WORKER_EXEC_ARGV } }, projects: exampleProjects(dir) } })
 }
 
 /** Every example folder in examples/ (with a project.cleo). */

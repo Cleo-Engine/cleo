@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolveBump, prNotes, shouldRelease, DEFAULT_LEVEL } from '../tools/release-pr.mjs';
+// @ts-ignore -- plain .mjs tool, no declarations
+import { addRelease, splitChangelog } from '../tools/changelog.mjs';
 
 /**
  * The two decisions a merged pull request makes for the release pipeline: how far the version moves,
@@ -88,5 +90,55 @@ describe('prNotes', () => {
         // everything there was. A red workflow says so; a blank changelog entry does not.
         expect(() => prNotes('')).toThrow(/empty/);
         expect(() => prNotes('<!-- template only -->\nRelease: fix\n')).toThrow(/empty/);
+    });
+});
+
+describe('addRelease', () => {
+    const FILE = [
+        '# Changelog', '', 'Old header text.', '',
+        '## Unreleased', '', 'What gathered.', '', '### Features', '', '- **Player Spawn.** A node.', '',
+        '## v1.1.2.4 — 2026-09-01', '', 'Previous notes.', '',
+        '## v1.1.0.0 — 2026-08-30', '', 'Older notes.', '',
+    ].join('\n');
+    const release = (text: string, notes = 'From the PR.') =>
+        addRelease(text, '## v1.2.0.0 — 2026-11-29', (unreleased: string) => [notes, unreleased]);
+
+    it('moves what gathered under Unreleased into the release, after the PR notes', () => {
+        const out = release(FILE);
+        expect(out).not.toMatch(/^## Unreleased/m);
+        const section = out.slice(out.indexOf('## v1.2.0.0'), out.indexOf('## v1.1.2.4'));
+        expect(section).toBe('## v1.2.0.0 — 2026-11-29\n\nFrom the PR.\n\nWhat gathered.\n\n### Features\n\n- **Player Spawn.** A node.\n\n');
+    });
+
+    it('keeps every earlier release, in order, and writes its own header', () => {
+        const out = release(FILE);
+        expect(out.startsWith('# Changelog\n')).toBe(true);
+        expect(out).not.toContain('Old header text.');
+        const at = (s: string) => out.indexOf(s);
+        expect(at('## v1.2.0.0')).toBeLessThan(at('## v1.1.2.4'));
+        expect(at('## v1.1.2.4')).toBeLessThan(at('## v1.1.0.0'));
+        expect(out).toContain('Previous notes.');
+        expect(out).toContain('Older notes.');
+    });
+
+    it('drops an empty Unreleased section rather than leave a blank block', () => {
+        const out = release(FILE.replace(/## Unreleased[\s\S]*?(?=## v1\.1\.2\.4)/, '## Unreleased\n\n'));
+        expect(out).not.toMatch(/^## Unreleased/m);
+        expect(out).toContain('## v1.2.0.0 — 2026-11-29\n\nFrom the PR.\n\n## v1.1.2.4');
+    });
+
+    it('works on a file without an Unreleased section, and on a checkout with CRLF line endings', () => {
+        const plain = FILE.replace(/## Unreleased[\s\S]*?(?=## v1\.1\.2\.4)/, '');
+        expect(release(plain)).toContain('## v1.2.0.0 — 2026-11-29\n\nFrom the PR.\n\n## v1.1.2.4');
+        const crlf = release(FILE.replace(/\n/g, '\r\n'));
+        expect(crlf).not.toMatch(/^## Unreleased/m);
+        expect(crlf).toContain('From the PR.\n\nWhat gathered.');
+    });
+
+    it('splits a file into the Unreleased body and the releases after it', () => {
+        const { unreleased, releases } = splitChangelog(FILE);
+        expect(unreleased).toBe('What gathered.\n\n### Features\n\n- **Player Spawn.** A node.');
+        expect(releases.startsWith('## v1.1.2.4')).toBe(true);
+        expect(splitChangelog('# Changelog\n\nNothing yet.\n')).toEqual({ unreleased: '', releases: '' });
     });
 });
