@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { PASS_LABEL_TO_SCOPE, RENDER_PASSES, scopeForPassLabel } from '../src/graphics/gpuProfiler';
+import { rendererSource } from './helpers/rendererSource';
 
 /**
  * The label/scope contract, checked against renderer.ts's actual source text.
@@ -10,7 +11,7 @@ import { PASS_LABEL_TO_SCOPE, RENDER_PASSES, scopeForPassLabel } from '../src/gr
  * gpuProfiler.ts, so a pass boundary and a profiler scope are one thing rather than two lists that
  * drift apart" — and it was false when written: ~40 pass labels against 29 scopes. The docstring is
  * fixed; this file is what keeps the half of the claim that IS true from rotting, because
- * `PASS_LABEL_TO_SCOPE` is the thing WebGPU timings are attributed through and a stale key there is a
+ * `PASS_LABEL_TO_SCOPE` is the thing GPU pass timings are attributed through and a stale key there is a
  * silent hole in the readout rather than a build error.
  *
  * Source-text scanning rather than instrumentation, because the alternative is a live renderer: the
@@ -18,23 +19,34 @@ import { PASS_LABEL_TO_SCOPE, RENDER_PASSES, scopeForPassLabel } from '../src/gr
  * branch that no headless run reaches.
  */
 
-const RENDERER = readFileSync(join(__dirname, '../src/graphics/renderer.ts'), 'utf8');
+// The particle simulation records its own passes (particleRenderer.ts), inside the renderer's scope.
+const RENDERER = rendererSource() + '\n' +
+    readFileSync(join(__dirname, '..', 'src', 'graphics', 'particles', 'particleRenderer.ts'), 'utf-8').replace(/\r\n/g, '\n');
 
 /**
  * Every pass label renderer.ts passes as a literal.
  *
  * Three helpers take a label and one descriptor spells it inline, so all four are read:
- * `_beginFullscreenPass(target, label, …)`, `_beginDepthPass(target, label, layer)`,
+ * `beginFullscreenPass(target, label, …)`, `beginDepthPass(target, label, layer)`,
  * `_runForwardQueue(label, queue)` and a bare `{ label: '…' }`. Arguments are split at paren depth 0
  * rather than by a comma regex, because the first argument is routinely a call of its own
- * (`this._cubeFBO.targetFor(cube, face, 0, false)`) and a naive split lands in the middle of it.
+ * (`this.cubeFBO.targetFor(cube, face, 0, false)`) and a naive split lands in the middle of it.
  */
 function passLabels(source: string): Set<string> {
-    const found = new Set<string>();
+    return new Set(passLabelList(source));
+}
+
+/** The same labels, with duplicates kept, so a label used at two call sites can be counted. */
+function passLabelList(source: string): string[] {
+    const found: string[] = [];
     const helpers: [string, number][] = [
-        ['_beginFullscreenPass(', 1],
-        ['_beginDepthPass(', 1],
+        // Without the underscore: the pass encoder's methods (`this._passes.beginFullscreenPass(`).
+        ['beginFullscreenPass(', 1],
+        ['beginDepthPass(', 1],
         ['_runForwardQueue(', 0],
+        // The Studio overlay layer's own opener. It wraps `beginFullscreenPass` to clear the buffer
+        // lazily, so its callers name their label here rather than at the wrapped call.
+        ['_beginOverlayPass(', 0],
     ];
 
     for (const [helper, argIndex] of helpers) {
@@ -43,12 +55,12 @@ function passLabels(source: string): Set<string> {
             const args = splitArgs(source, at + helper.length);
             const arg = args[argIndex]?.trim();
             const literal = arg?.match(/^'([^']*)'$/);
-            if (literal) found.add(literal[1]);
+            if (literal) found.push(literal[1]);
             at = source.indexOf(helper, at + helper.length);
         }
     }
 
-    for (const m of source.matchAll(/^\s*label: '([^']+)',$/gm)) found.add(m[1]);
+    for (const m of source.matchAll(/^\s*label: '([^']+)',$/gm)) found.push(m[1]);
     return found;
 }
 
@@ -67,6 +79,7 @@ function splitArgs(source: string, from: number): string[] {
 }
 
 const LABELS = passLabels(RENDERER);
+const LABEL_LIST = passLabelList(RENDERER);
 
 describe('PASS_LABEL_TO_SCOPE', () => {
     it('finds the renderer pass labels at all', () => {
@@ -105,7 +118,10 @@ describe('the compose labels', () => {
         for (const label of ['bloom.composite', 'chromatic', 'motionBlur'])
             expect(LABELS.has(label)).toBe(true);
         expect(LABELS.has('compose')).toBe(true);
-        expect((RENDERER.match(/'compose'/g) ?? []).length).toBe(1);
+        // Counted in pass-LABEL position rather than over the file's text: `compose` is also the id of
+        // the render-graph node that owns this step, and a raw match would count that too and then
+        // fail for a reason that has nothing to do with what this guards.
+        expect(LABEL_LIST.filter(label => label === 'compose')).toHaveLength(1);
     });
 
     it('files each renamed label under its own scope', () => {

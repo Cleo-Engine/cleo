@@ -38,8 +38,12 @@ describe('findResources', () => {
         // GLSL ES has only combined samplers, so the pair is one `uniform sampler2D`.
         const resources = findResources(compose('present.wgsl'));
         const pairs = resources.filter(r => r.kind === 'texture' || r.kind === 'sampler');
-        expect(pairs).toHaveLength(4);
-        expect(new Set(pairs.map(r => r.glslName))).toEqual(new Set(['u_screenTexture', 'u_coverageDepth']));
+        // Four pairs: the scene colour, the coverage depth, the 3D colour LUT that chunks/colorLut.wgsl
+        // contributes, and the local exposure regions from chunks/localExposure.wgsl. A 3D texture
+        // collapses exactly like a 2D one.
+        expect(pairs).toHaveLength(8);
+        expect(new Set(pairs.map(r => r.glslName)))
+            .toEqual(new Set(['u_screenTexture', 'u_coverageDepth', 'u_colorLut', 'u_localExposure']));
     });
 
     it('classifies a uniform buffer by its address space, not its type', () => {
@@ -74,9 +78,18 @@ describe('findUniformBlocks', () => {
             .toEqual([
                 { name: 'u_exposure', type: 'f32', offset: 0 },
                 { name: 'u_saturation', type: 'f32', offset: 4 },
-                { name: 'u_alphaFromDepth', type: 'f32', offset: 8 },
+                // An i32 beside the f32s: both are 4-byte aligned, so the grade packs tightly and
+                // this block is the engine's proof that a MIXED scalar block lays out correctly.
+                { name: 'u_toneMapper', type: 'i32', offset: 8 },
+                { name: 'u_lutIntensity', type: 'f32', offset: 12 },
+                { name: 'u_lutSize', type: 'f32', offset: 16 },
+                { name: 'u_alphaFromDepth', type: 'f32', offset: 20 },
+                { name: 'u_purkinjeStrength', type: 'f32', offset: 24 },
+                { name: 'u_nitsPerUnit', type: 'f32', offset: 28 },
+                // A vec4 after eight scalars: 16-byte aligned, which 32 already is.
+                { name: 'u_localExposure', type: 'vec4<f32>', offset: 32 },
             ]);
-        expect(blocks[0].size).toBe(16);   // three f32s, padded to the struct's 16-byte alignment
+        expect(blocks[0].size).toBe(48);   // eight 4-byte scalars, then a vec4
     });
 
     it('does not lose a member to the comment above it', () => {
@@ -94,8 +107,12 @@ describe('findUniformBlocks', () => {
 
 describe('the whole shader tree reflects cleanly', () => {
     // A sweep rather than a list, so a newly converted program is covered the moment it lands.
-    const programs = ['screen.wgsl', 'present.wgsl', 'bloom.wgsl', 'composer.wgsl', 'ssao.wgsl',
-                      'motionBlur.wgsl', 'deferredLighting.wgsl', 'grid.wgsl', 'chromaticAberration.wgsl'];
+    const programs = ['screen.wgsl', 'present.wgsl', 'bloom.wgsl', 'composer.wgsl', 'ssil.wgsl',
+                      'ssr.wgsl', 'ssrResolve.wgsl', 'ssrTemporal.wgsl',
+                      'motionBlur.wgsl', 'deferredLighting.wgsl', 'grid.wgsl', 'chromaticAberration.wgsl',
+                      // Not fullscreen passes: the per-object velocity programs rasterize geometry and
+                      // bind no textures at all, so they exercise the uniform-block half on its own.
+                      'objectVelocity.wgsl', 'objectVelocitySkinned.wgsl', 'objectVelocityBasicSkinned.wgsl'];
 
     it('never reports a resource it could not classify', () => {
         for (const program of programs)
@@ -111,9 +128,16 @@ describe('the whole shader tree reflects cleanly', () => {
     });
 
     it('keeps texture and sampler bindings paired', () => {
-        // Every sampled texture needs a sampler and vice versa. An unpaired one means a binding was
+        // Every SAMPLED texture needs a sampler and vice versa. An unpaired one means a binding was
         // renumbered by hand and the pair fell out of step — which GLSL would not complain about,
         // since it only ever sees the combined name.
+        //
+        // The exception is a texture read only with `textureLoad`, which takes no sampler at all.
+        // Declaring one beside it would be worse than redundant: an unreferenced binding is dropped
+        // from the WebGPU auto-layout, so the engine would hand the pipeline one entry more than the
+        // layout has and invalidate the whole command buffer. cloudUpsample.wgsl documents that trap
+        // at length; chunks/clusteredLights.wgsl is the case this list exists for.
+        const LOAD_ONLY = new Set(['u_lightData']);
         for (const program of programs) {
             const byName = new Map<string, Set<string>>();
             for (const r of findResources(compose(program))) {
@@ -121,8 +145,13 @@ describe('the whole shader tree reflects cleanly', () => {
                 if (!byName.has(r.glslName)) byName.set(r.glslName, new Set());
                 byName.get(r.glslName)!.add(r.kind);
             }
-            for (const [name, kinds] of byName)
+            for (const [name, kinds] of byName) {
+                if (LOAD_ONLY.has(name)) {
+                    expect([...kinds], `${program}:${name} is textureLoad-only`).toEqual(['texture']);
+                    continue;
+                }
                 expect([...kinds].sort(), `${program}:${name}`).toEqual(['sampler', 'texture']);
+            }
         }
     });
 

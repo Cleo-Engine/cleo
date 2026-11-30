@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { quat, vec3 } from 'gl-matrix';
+import { mat4, quat, vec3 } from 'gl-matrix';
 import {
     clamp, damp, dampTime, dampVec3Time, dampAngleDeg, deltaAngleDeg,
-    eulerFromQuatDeg, noise1, fbm1, wrapDegrees, wrapSpan, deltaWrapped, dampWrapped,
+    eulerFromQuatDeg, decomposeTRS, noise1, fbm1, wrapDegrees, wrapSpan, deltaWrapped, dampWrapped, closestOnTriangle,
+    quadClipRect, boxClipRect, rectsOverlap, CLIP_RECT_BOUNDED, CLIP_RECT_UNBOUNDED, CLIP_RECT_CULLED,
 } from '../src/core/math';
+import * as M from '../src/core/math';
 
 describe('damp', () => {
     // The property the whole camera rig rests on. A naive `lerp(a, b, 0.1)` per frame fails this:
@@ -243,5 +245,201 @@ describe('clamp', () => {
         expect(clamp(-5, 0, 1)).toBe(0);
         expect(clamp(5, 0, 1)).toBe(1);
         expect(clamp(0.25, 0, 1)).toBe(0.25);
+    });
+});
+
+describe('decomposeTRS', () => {
+    const split = (m: mat4) => {
+        const t = vec3.create(), r = quat.create(), s = vec3.create();
+        decomposeTRS(m, t, r, s);
+        return { t, r, s };
+    };
+    const recompose = ({ t, r, s }: { t: vec3; r: quat; s: vec3 }) => mat4.fromRotationTranslationScale(mat4.create(), r, t, s);
+    const expectMatClose = (a: mat4, b: mat4) => { for (let i = 0; i < 16; i++) expect(a[i]).toBeCloseTo(b[i], 5); };
+
+    it('round-trips a non-uniformly scaled matrix (gl-matrix getRotation does not)', () => {
+        const q = quat.fromEuler(quat.create(), 30, 50, -20);
+        const m = mat4.fromRotationTranslationScale(mat4.create(), q, [1, 2, 3], [0.5, 2, 3]);
+        const d = split(m);
+        expect(Math.abs(quat.dot(d.r, q))).toBeCloseTo(1, 5);
+        expectMatClose(recompose(d), m);
+    });
+
+    it('stays finite with a zero-scale axis, where gl-matrix returns NaN', () => {
+        const q = quat.fromEuler(quat.create(), 0, 40, 0);
+        const m = mat4.fromRotationTranslationScale(mat4.create(), q, [0, 0, 0], [0, 1, 1]);
+        const d = split(m);
+        for (const v of [...d.t, ...d.r, ...d.s]) expect(Number.isFinite(v)).toBe(true);
+        expect(quat.length(d.r)).toBeCloseTo(1, 6);
+    });
+
+    it('recomposes a mirrored matrix exactly', () => {
+        const q = quat.fromEuler(quat.create(), 10, 20, 30);
+        const m = mat4.fromRotationTranslationScale(mat4.create(), q, [0, 1, 0], [-1, 1, 1]);
+        const d = split(m);
+        expect(d.s[0]).toBeLessThan(0);
+        expectMatClose(recompose(d), m);
+    });
+});
+
+describe('closestOnTriangle', () => {
+    const a = [0, 0, 0], b = [4, 0, 0], c = [0, 0, 4];
+    it('projects onto the face, an edge, or a corner by region', () => {
+        // Above the face: straight down.
+        expect(closestOnTriangle([1, 3, 1], a, b, c)).toEqual([1, 0, 1]);
+        // Beyond the hypotenuse: onto it.
+        const e = closestOnTriangle([3, 0, 3], a, b, c);
+        expect(e[0]).toBeCloseTo(2, 9); expect(e[2]).toBeCloseTo(2, 9);
+        // Past each corner: the corner.
+        expect(closestOnTriangle([-1, 2, -1], a, b, c)).toEqual([0, 0, 0]);
+        expect(closestOnTriangle([6, 0, -1], a, b, c)).toEqual([4, 0, 0]);
+        expect(closestOnTriangle([-1, 0, 6], a, b, c)).toEqual([0, 0, 4]);
+        // Off an edge's side: onto that edge.
+        expect(closestOnTriangle([2, 1, -3], a, b, c)).toEqual([2, 0, 0]);
+    });
+    it('is never farther than any vertex, and agrees with brute force over the face', () => {
+        const rng = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+        for (let i = 0; i < 200; i++) {
+            const p = [rng() * 10 - 3, rng() * 6 - 3, rng() * 10 - 3];
+            const q = closestOnTriangle(p, a, b, c);
+            const d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+            let brute = Infinity;
+            for (let u = 0; u <= 40; u++) for (let v = 0; u + v <= 40; v++) {
+                const x = 4 * u / 40, z = 4 * v / 40;
+                brute = Math.min(brute, Math.hypot(p[0] - x, p[1], p[2] - z));
+            }
+            expect(d).toBeLessThanOrEqual(brute + 1e-9);
+            expect(brute - d).toBeLessThan(0.08);
+        }
+    });
+});
+
+describe('clip rectangles', () => {
+    const out = new Float64Array(8);
+
+    it('projects a placed quad through an orthographic view, padded', () => {
+        const vp = mat4.ortho(mat4.create(), -10, 10, -10, 10, -100, 100);
+        const m = mat4.fromRotationTranslationScale(mat4.create(), [0, 0, 0, 1], [2, 4, 0], [2, 4, 1]);
+        expect(quadClipRect(m, vp, 0.01, 0.02, out, 4)).toBe(CLIP_RECT_BOUNDED);
+        expect(Array.from(out.subarray(4, 8)).map(v => +v.toFixed(6))).toEqual([0.09, 0.18, 0.31, 0.62]);
+    });
+
+    it('is unbounded with a corner behind the eye and culled when wholly behind or off screen', () => {
+        const proj = mat4.perspective(mat4.create(), Math.PI / 3, 1, 0.1, 100);
+        const view = mat4.lookAt(mat4.create(), [0, 0, 0], [0, 0, -1], [0, 1, 0]);
+        const vp = mat4.multiply(mat4.create(), proj, view);
+        // A quad in the eye's plane, rotated to lie along the view axis: one edge in front, one behind.
+        const across = mat4.fromRotationTranslationScale(mat4.create(), quat.setAxisAngle(quat.create(), [0, 1, 0], Math.PI / 2), [0, 0, 0], [4, 1, 1]);
+        expect(quadClipRect(across, vp, 0, 0, out)).toBe(CLIP_RECT_UNBOUNDED);
+        expect(quadClipRect(mat4.fromTranslation(mat4.create(), [0, 0, 5]), vp, 0, 0, out)).toBe(CLIP_RECT_CULLED);
+        expect(quadClipRect(mat4.fromTranslation(mat4.create(), [50, 0, -5]), vp, 0, 0, out)).toBe(CLIP_RECT_CULLED);
+        expect(quadClipRect(mat4.fromTranslation(mat4.create(), [0, 0, -5]), vp, 0, 0, out)).toBe(CLIP_RECT_BOUNDED);
+    });
+
+    it('bounds a box by its eight corners', () => {
+        const vp = mat4.ortho(mat4.create(), -10, 10, -10, 10, -100, 100);
+        expect(boxClipRect(-5, -5, -1, 5, 0, 1, vp, 0, 0, out)).toBe(CLIP_RECT_BOUNDED);
+        expect(Array.from(out.subarray(0, 4)).map(v => +v.toFixed(6))).toEqual([-0.5, -0.5, 0.5, 0]);
+        expect(boxClipRect(20, 20, 0, 30, 30, 0, vp, 0, 0, out)).toBe(CLIP_RECT_CULLED);
+    });
+
+    it('overlaps when rectangles share any point', () => {
+        const r = [0, 0, 1, 1, 1, 0, 2, 1, 1.5, 2, 3, 3];
+        expect(rectsOverlap(r, 0, r, 4)).toBe(true);    // touching edges
+        expect(rectsOverlap(r, 0, r, 8)).toBe(false);
+        expect(rectsOverlap(r, 4, r, 8)).toBe(false);
+    });
+});
+
+describe('upright poses (yawPoseMul / yawPoseInvert / yawPoseLerp)', () => {
+    it('places a pose given in another\'s frame, turned by its yaw (0 faces +Z, 90 faces +X)', () => {
+        const at = M.yawPoseMul([1, 0, 2, 90], [0, 0.5, 1, 30]);
+        // One metre ahead of a pose facing +X is one metre along +X.
+        [2, 0.5, 2, 120].forEach((v, i) => expect(at[i]).toBeCloseTo(v, 6));
+        expect(M.rotateByYaw(0, 0, 1, 90).map(v => +v.toFixed(6))).toEqual([1, 0, 0]);
+    });
+
+    it('undoes a pose with its inverse, either side', () => {
+        const a: M.YawPose = [3, -1, 0.5, -140];
+        for (const p of [M.yawPoseMul(a, M.yawPoseInvert(a)), M.yawPoseMul(M.yawPoseInvert(a), a)])
+            p.forEach(v => expect(Math.abs(v)).toBeLessThan(1e-9));
+    });
+
+    it('goes between two poses straight, turning the short way round', () => {
+        const mid = M.yawPoseLerp([0, 0, 0, 170], [2, 0, 4, -170], 0.5);
+        [1, 0, 2].forEach((v, i) => expect(mid[i]).toBeCloseTo(v, 6));
+        expect(Math.abs(mid[3])).toBeCloseTo(180, 6);
+    });
+});
+
+describe('solveLinear and image-plane lines', () => {
+    it('solves a system, pivoting past a zero on the diagonal', () => {
+        const x = M.solveLinear([[0, 2, 1], [1, 1, 0], [3, 0, 2]], [2, 3, 13])!;
+        [3, 0, 2].forEach((v, i) => expect(x[i]).toBeCloseTo(v, 12));
+        // A least-squares fit through its normal equations: y = 2x + 1 from noisy-free samples.
+        const pts = [[0, 1], [1, 3], [2, 5], [3, 7]];
+        const ata = [[0, 0], [0, 0]], atb = [0, 0];
+        for (const [px, py] of pts) {
+            const row = [px, 1];
+            for (let i = 0; i < 2; i++) { atb[i] += row[i] * py; for (let j = 0; j < 2; j++) ata[i][j] += row[i] * row[j]; }
+        }
+        const [m, c] = M.solveLinear(ata, atb)!;
+        expect(m).toBeCloseTo(2, 12);
+        expect(c).toBeCloseTo(1, 12);
+    });
+
+    it('reports a singular system as null and leaves its arguments alone', () => {
+        const a = [[1, 2], [2, 4]], b = [1, 2];
+        expect(M.solveLinear(a, b)).toBeNull();
+        expect(a).toEqual([[1, 2], [2, 4]]);
+        expect(M.solveLinear([[0, 0], [0, 0]], [0, 0])).toBeNull();
+    });
+
+    it('finds where two image lines cross, and none for parallel ones', () => {
+        const l = M.lineThrough([0, 0], [2, 2]), m = M.lineThrough([0, 4], [4, 0]);
+        const p = M.intersectLines(l, m)!;
+        expect(p[0]).toBeCloseTo(2, 12);
+        expect(p[1]).toBeCloseTo(2, 12);
+        // Every point of a line satisfies it.
+        expect(l[0] * 7 + l[1] * 7 + l[2]).toBeCloseTo(0, 12);
+        expect(M.intersectLines(M.lineThrough([0, 0], [1, 1]), M.lineThrough([0, 1], [1, 2]))).toBeNull();
+        // Nearly parallel lines meet far away (a vanishing point well outside the frame).
+        const far = M.intersectLines(M.lineThrough([0, 0], [100, 1]), M.lineThrough([0, 10], [100, 10.9]))!;
+        expect(far[0]).toBeCloseTo(10000, 6);
+    });
+});
+
+describe('directionFromAim and randomInCone', () => {
+    it('faces where the yaw and pitch of a camera rig look: the inverse of aimFromDirection', () => {
+        for (const [yaw, pitch] of [[0, 0], [90, 0], [-135, 30], [45, -60]]) {
+            const d = M.directionFromAim([0, 0, 0], yaw, pitch) as number[];
+            expect(Math.hypot(d[0], d[1], d[2])).toBeCloseTo(1, 10);
+            const back = M.aimFromDirection(vec3.fromValues(d[0], d[1], d[2]));
+            expect(back.yaw).toBeCloseTo(yaw, 4);
+            expect(back.pitch).toBeCloseTo(pitch, 4);
+        }
+        // +Z ahead at 0, positive pitch DOWN.
+        const down = M.directionFromAim([0, 0, 0], 0, 30) as number[];
+        expect(down[1]).toBeLessThan(0);
+        expect(down[2]).toBeGreaterThan(0);
+    });
+
+    it('spreads directions over the cone, never past it, evenly over its disc', () => {
+        let seed = 7;
+        const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+        for (const dir of [[0, 0, 1], [0, 1, 0], [0.6, -0.8, 0]]) {
+            let outer = 0;
+            for (let k = 0; k < 2000; k++) {
+                const d = M.randomInCone([0, 0, 0], dir, 4, random) as number[];
+                expect(Math.hypot(d[0], d[1], d[2])).toBeCloseTo(1, 10);
+                const angle = Math.acos(Math.min(1, d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2])) * 180 / Math.PI;
+                expect(angle).toBeLessThanOrEqual(4 + 1e-9);
+                if (angle > 4 / Math.SQRT2) outer++;
+            }
+            // Even over the disc: half its area lies outside 1/sqrt(2) of its radius.
+            expect(outer / 2000).toBeGreaterThan(0.45);
+            expect(outer / 2000).toBeLessThan(0.55);
+        }
+        expect(M.randomInCone([0, 0, 0], [0, 0, 1], 0)).toEqual([0, 0, 1]);
     });
 });

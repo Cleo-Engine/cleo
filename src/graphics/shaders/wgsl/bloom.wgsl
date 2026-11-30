@@ -27,6 +27,12 @@ struct BloomUniforms {
     u_exposure: f32,                // the same exposure the final present applies
     // i32 rather than bool: WGSL forbids bool in a uniform buffer. Call sites still pass a boolean.
     u_bloomMaskEnabled: i32,        // restrict bloom to surfaces that set the mask
+    /**
+     * 0 = threshold bloom (only what clears `u_bloomThreshold`, added on top); 1 = physical bloom
+     * (Jimenez 2014): no threshold, the whole image goes into the pyramid and the composite LERPS a small
+     * share of it in — glare in proportion to how bright a thing is, the way a lens scatters it.
+     */
+    u_bloomMode: i32,
 };
 @group(1) @binding(0) var<uniform> u_bloom: BloomUniforms;
 
@@ -73,12 +79,18 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         mask = step(0.5, textureSample(u_bloomMask_texture, u_bloomMask_sampler, uv).a);
     }
 
+    // Physical: everything, unthresholded. The composite takes a fixed share of it (`bloomMix`), so a
+    // source glows in proportion to its energy and nothing switches on or off with the exposure.
+    if (u_bloom.u_bloomMode == 1) { return vec4<f32>(color * mask, 1.0); }
+
     // Perceptual luminance, measured after exposure so the threshold is display-referred.
     let luma = dot(color * u_bloom.u_exposure, vec3<f32>(0.2126, 0.7152, 0.0722));
 
     // Soft-knee curve (Unreal/Unity style): 0 below (threshold - knee), smooth ramp across the knee,
     // then linear (luma - threshold) above. Scaling the colour by contribution/luma keeps its hue.
-    let knee = max(u_bloom.u_bloomKnee, 1e-4);
+    // The knee never reaches past the threshold: wider, its ramp starts below zero, so every pixel down to
+    // black passes a sliver through and the whole frame wears a veil of bloom.
+    let knee = clamp(u_bloom.u_bloomKnee, 1e-4, max(u_bloom.u_bloomThreshold, 1e-4));
     var soft = clamp(luma - (u_bloom.u_bloomThreshold - knee), 0.0, 2.0 * knee);
     soft = (soft * soft) / (4.0 * knee + 1e-5);
     let contribution = max(soft, luma - u_bloom.u_bloomThreshold) / max(luma, 1e-5);

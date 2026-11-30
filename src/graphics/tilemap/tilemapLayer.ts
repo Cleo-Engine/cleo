@@ -179,7 +179,7 @@ export class TilemapLayer {
 
     /**
      * Rebuild a layer from any shape a chunk's cells arrive in: `cellsU32` (pre-decoded, from the
-     * published player), `data` (base64, what the editor saves), `cells` (plain array), or none.
+     * published player), `data` (base64, what Studio saves), `cells` (plain array), or none.
      */
     public static parse(json: any): TilemapLayer {
         const layer = new TilemapLayer(json ?? {});

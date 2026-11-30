@@ -129,16 +129,6 @@ fn skyIrradiance(sky: SkyLight, n: vec3<f32>) -> vec3<f32> {
 // The specular BRDF: Cook-Torrance with a height-correlated visibility term, an energy-conserving
 // diffuse, and multi-scatter compensation. See DIRECT_LIGHTING_ROADMAP.md phase 2.
 //
-// What this replaced, and why each piece went:
-//   - SEPARABLE Smith `G`, which assumes shadowing and masking are independent. They are not, and the
-//     error grows with roughness. The height-correlated VISIBILITY form below also folds in the
-//     `1 / (4 NoV NoL)` denominator, which is what let the `+ 0.001` epsilon go: that epsilon was a
-//     divide-by-zero guard sitting in the numerator's way, biasing every grazing highlight dark.
-//   - `kD = (1 - F)` on the diffuse lobe. No modern reference BRDF has it — Filament, Frostbite and
-//     Disney all use `(1 - metallic) * albedo` alone — and it over-darkened grazing angles.
-//   - Lambert, replaced by Burley, which is what makes a rough dielectric read as one: it lifts the
-//     diffuse response at grazing angles instead of leaving it flat.
-// -----------------------------------------------------------------------------------------------
 
 /**
  * Perceptual-roughness floor.
@@ -231,7 +221,7 @@ fn energyCompensation(f0: vec3<f32>, NoV: f32, roughness: f32) -> vec3<f32> {
 }
 
 /**
- * Specular ambient occlusion (Lagarde, "Moving Frostbite to Physically Based Rendering").
+ * Specular ambient occlusion
  *
  * An AO map and SSAO both answer one question: how much of the HEMISPHERE is blocked. That is the right
  * question for a diffuse lobe, which samples the whole hemisphere, and the wrong one for a specular
@@ -539,7 +529,7 @@ fn evaluateDirectionalLight(light: DirectionalLight, N: vec3<f32>, V: vec3<f32>,
 }
 
 fn evaluatePointLight(light: PointLight, fragPos: vec3<f32>, N: vec3<f32>, V: vec3<f32>,
-                      albedo: vec3<f32>, metallic: f32, roughness: f32) -> vec3<f32> {
+                      albedo: vec3<f32>, metallic: f32, roughness: f32, visibility: f32) -> vec3<f32> {
     let toLight = light.position - fragPos;
     // A sphere light does not go to infinity at its own centre: inside the bulb the whole surface is
     // at one radius, not at zero. Clamped HERE and not inside `distanceAttenuation`, which has a JS
@@ -549,7 +539,7 @@ fn evaluatePointLight(light: PointLight, fragPos: vec3<f32>, N: vec3<f32>, V: ve
     if (attenuation <= 0.0) { return vec3<f32>(0.0); }
     let dist = sqrt(d2);
     let L = toLight / max(dist, 1e-6);
-    let radiance = light.color * (light.intensity * attenuation);
+    let radiance = light.color * (light.intensity * attenuation * visibility);
 
     let perceptual = max(roughness, MIN_PERCEPTUAL_ROUGHNESS);
     let sphere = sphereLightSample(toLight, dist, light.sourceRadius, reflect(-V, N),
@@ -576,4 +566,54 @@ fn evaluateSpotLight(light: SpotLight, fragPos: vec3<f32>, N: vec3<f32>, V: vec3
                                    perceptual * perceptual);
     return shadeSurface(N, V, albedo, metallic, roughness, L, sphere.direction, sphere.normalization,
                         radiance);
+}
+
+/**
+ * Thin-surface transmission: the light that passes THROUGH a leaf or a grass blade and leaves its unlit
+ * side, tinted by `albedo` (the surface colour, already blended toward its translucency tint).
+ *
+ * A thin leaf scatters what it transmits mostly FORWARD, so the glow is something you see when you look
+ * through the leaves toward the light: bright with the sun behind the canopy, faint from the side, barely
+ * there with the sun at your back. Modelled as a small Lambert leak about `-N` plus a forward lobe about
+ * the light's direction as seen from the camera. The lobe must carry the effect: a lobe about `-N` alone
+ * is view-independent, and with foliage cards' outward-bent normals it lit the whole anti-sun half of every
+ * crown from every angle -- a glow painted on the leaves rather than seen through them. The lobe still
+ * wants the light on the far side, softened, because a bent card normal is only a rough orientation.
+ *
+ * ADDITIVE, as game foliage models are (Unreal's Two Sided Foliage): the front face keeps its full diffuse
+ * and this adds the back-lit glow on top. Not strictly energy conserving, but `t` then never changes how
+ * the sun-lit side looks — splitting the albedo by `1 - t` read as shadow on lit leaves. Adds nothing for
+ * an opaque surface, so callers branch on `t > 0` and every other pixel pays only that test.
+ */
+const TRANSMISSION_DIFFUSE: f32 = 0.2;      // leaks through whatever the view
+const TRANSMISSION_FORWARD: f32 = 3.0;      // looking through the leaf at the light
+const TRANSMISSION_SHARPNESS: f32 = 6.0;    // the forward lobe's width: ~35 degrees to half strength
+/** The sky's light seen through the back of a translucent surface, as a share of its full fill. */
+const TRANSMISSION_AMBIENT: f32 = 0.35;
+
+fn thinTransmission(N: vec3<f32>, V: vec3<f32>, L: vec3<f32>, albedo: vec3<f32>, t: f32) -> vec3<f32> {
+    let back = saturate(-dot(N, L));
+    let lobe = pow(saturate(dot(-V, L)), TRANSMISSION_SHARPNESS);
+    let glow = TRANSMISSION_DIFFUSE * back + TRANSMISSION_FORWARD * lobe * (0.35 + 0.65 * back);
+    return albedo * (t * glow / PI);
+}
+
+/** {@link thinTransmission} for the sun. `visibility` is the shadow term, as for the reflected lobe. */
+fn evaluateDirectionalTransmission(light: DirectionalLight, N: vec3<f32>, V: vec3<f32>, albedo: vec3<f32>,
+                                   t: f32, visibility: f32) -> vec3<f32> {
+    if (dot(light.direction, light.direction) <= 1e-6) { return vec3<f32>(0.0); }
+    let L = normalize(-light.direction);
+    return thinTransmission(N, V, L, albedo, t) * light.color * (light.intensity * visibility);
+}
+
+/** {@link thinTransmission} for a spot (a point light is a spot with an open cone). */
+fn evaluateSpotTransmission(light: SpotLight, fragPos: vec3<f32>, N: vec3<f32>, V: vec3<f32>,
+                            albedo: vec3<f32>, t: f32, visibility: f32) -> vec3<f32> {
+    let toLight = light.position - fragPos;
+    let d2 = max(dot(toLight, toLight), light.sourceRadius * light.sourceRadius);
+    let attenuation = distanceAttenuation(d2, light.invRangeSquared);
+    if (attenuation <= 0.0) { return vec3<f32>(0.0); }
+    let L = toLight / max(sqrt(d2), 1e-6);
+    let cone = spotAttenuation(dot(L, normalize(-light.direction)), light.coneScale, light.coneOffset);
+    return thinTransmission(N, V, L, albedo, t) * light.color * (light.intensity * attenuation * cone * visibility);
 }

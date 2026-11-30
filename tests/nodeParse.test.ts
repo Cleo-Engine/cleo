@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import './helpers/features';
 import { CleoEngine } from '../src/core/engine';
 import { Camera } from '../src/core/camera';
 import { Tilemap } from '../src/graphics/tilemap/tilemap';
@@ -10,16 +11,26 @@ import { CameraRigNode } from '../src/core/scene/nodes/cameraRigNode';
 import { TilemapNode } from '../src/core/scene/nodes/tilemapNode';
 import { LightNode } from '../src/core/scene/nodes/lightNode';
 import { LightProbeNode } from '../src/core/scene/nodes/lightProbeNode';
+import { ExposureVolumeNode } from '../src/core/scene/nodes/exposureVolumeNode';
+import { PlayerSpawnNode } from '../src/core/scene/nodes/playerSpawnNode';
+import { GIVolumeNode } from '../src/core/scene/nodes/giVolumeNode';
+import { OcclusionVolumeNode } from '../src/core/scene/nodes/occlusionVolumeNode';
 import { VolumetricCloudsNode } from '../src/core/scene/nodes/volumetricCloudsNode';
 import { SkyAtmosphereNode } from '../src/core/scene/nodes/skyAtmosphereNode';
 import { SkyLightNode } from '../src/core/scene/nodes/skyLightNode';
 import { CameraNode } from '../src/core/scene/nodes/cameraNode';
 import { SpriteNode } from '../src/core/scene/nodes/spriteNode';
 import { AnimatedSpriteNode } from '../src/core/scene/nodes/animatedSpriteNode';
+import { SoundNode } from '../src/core/scene/nodes/soundNode';
 import { UIRootNode } from '../src/core/scene/nodes/ui/uiRoot';
 import { UIPanelNode, UIStackNode, UISpacerNode } from '../src/core/scene/nodes/ui/uiContainers';
 import { UITextNode, UIImageNode } from '../src/core/scene/nodes/ui/uiContent';
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from '../src/core/scene/nodes/ui/uiWidgets';
+import { NavMeshNode } from '../src/core/scene/nodes/navMeshNode';
+import { DecalNode } from '../src/core/scene/nodes/decalNode';
+import { Material } from '../src/graphics/material';
+import { SequenceNode } from '../src/core/scene/nodes/sequenceNode';
+import { parseSequence } from '../src/sequencer/parse';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 
 /**
@@ -27,7 +38,7 @@ import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
  *
  * `Node.finishParse` attaches the node to its parent. Eight subclasses used to call `parent.addChild`
  * again on top of that, so every scene load fired a spurious detach + reparent pair per node — which
- * `HistoryContext` and the editor's dirty tracking both listen to. A static method cannot enforce "do not
+ * `HistoryContext` and Studio's dirty tracking both listen to. A static method cannot enforce "do not
  * attach the node yourself", so this suite enforces it instead.
  *
  * `ModelNode` and `LandscapeNode` are absent because they cannot be constructed or parsed without a GL
@@ -54,12 +65,28 @@ const CASES: { label: string, make: () => Node, cls: Function }[] = [
     { label: 'light-point', make: () => new LightNode('bulb', new PointLight({})), cls: LightNode },
     { label: 'light-spot', make: () => new LightNode('spot', new Spotlight({})), cls: LightNode },
     { label: 'lightProbe', make: () => new LightProbeNode('probe', { size: [4, 4, 4] }), cls: LightProbeNode },
+    { label: 'exposureVolume', make: () => new ExposureVolumeNode('exposure', { size: [4, 4, 4], overrides: { exposureMinEV: 3 } }), cls: ExposureVolumeNode },
+    { label: 'playerSpawn', make: () => { const s = new PlayerSpawnNode('start'); s.templateId = 'tpl-player'; return s; }, cls: PlayerSpawnNode },
+    { label: 'giVolume', make: () => new GIVolumeNode('gi', { size: [6, 3, 6], probeCounts: [4, 2, 4], rays: 256, bakeId: 'b' }), cls: GIVolumeNode },
+    { label: 'occlusionVolume', make: () => {
+        const v = new OcclusionVolumeNode('room', [6, 3, 5]);
+        v.setCull('lights', false);
+        v.setCull('shadows', false);
+        return v;
+    }, cls: OcclusionVolumeNode },
     { label: 'volumetricClouds', make: () => new VolumetricCloudsNode('clouds'), cls: VolumetricCloudsNode },
     { label: 'skyAtmosphere', make: () => new SkyAtmosphereNode('sky'), cls: SkyAtmosphereNode },
     { label: 'skyLight', make: () => new SkyLightNode('sky light'), cls: SkyLightNode },
     { label: 'camera', make: () => new CameraNode('cam', new Camera({ type: 'perspective' })), cls: CameraNode },
     { label: 'sprite', make: () => new SpriteNode('spr', new Sprite(), 'spherical'), cls: SpriteNode },
     { label: 'animatedSprite', make: () => new AnimatedSpriteNode('anim', new Sprite(), { frames: [1, 2], fps: 12, loop: true, constraints: 'cylindrical' }), cls: AnimatedSpriteNode },
+    { label: 'sound-ambient', make: () => new SoundNode('music', { mode: 'ambient' }), cls: SoundNode },
+    { label: 'sound-spatial', make: () => new SoundNode('emitter', { mode: 'spatial', sampleId: 'sample-1' }), cls: SoundNode },
+    { label: 'navMesh', make: () => new NavMeshNode('navigation'), cls: NavMeshNode },
+    // With an embedded material, so the second-trip check also covers the one nested object it carries.
+    { label: 'decal', make: () => new DecalNode('decal', {
+        size: [4, 1, 2], material: Material.PBR({ textures: { baseColorTexture: 'tex-1' } }),
+    }), cls: DecalNode },
     { label: 'uiRoot', make: () => new UIRootNode('UI'), cls: UIRootNode },
     { label: 'uiPanel', make: () => new UIPanelNode('panel'), cls: UIPanelNode },
     { label: 'uiText', make: () => new UITextNode('text'), cls: UITextNode },
@@ -71,6 +98,11 @@ const CASES: { label: string, make: () => Node, cls: Function }[] = [
     { label: 'uiSlider', make: () => new UISliderNode('slider'), cls: UISliderNode },
     { label: 'uiToggle', make: () => new UIToggleNode('toggle'), cls: UIToggleNode },
     { label: 'uiTextInput', make: () => new UITextInputNode('input'), cls: UITextInputNode },
+    { label: 'sequence', make: () => new SequenceNode('tour', {
+        sequence: parseSequence({ name: 'Tour', duration: 4, slots: [{ id: 'cam', name: 'Camera' }],
+            tracks: [{ id: 'cut', type: 'cameraCut', sections: [{ id: 'c', start: 0, end: 4, slot: 'cam' }] }] }),
+        bindings: { cam: 'camera-id' }, autoplay: true,
+    }), cls: SequenceNode },
 ];
 
 /** Parse `json` under a fresh parent, capturing the structural events it emits. */
@@ -121,6 +153,23 @@ describe('parseNodeJson', () => {
             expect(reparentsIn(events)).toEqual([]);
         });
     }
+
+    it("reads a scene's legacy 'occluder' as an occlusion volume of the same size", () => {
+        const { parent } = parseCapturing({ type: 'occluder', name: 'Occluder 1', id: 'occ-1', occluder: { size: [2, 3, 0.5], enabled: false } });
+        const restored = parent.children[0] as OcclusionVolumeNode;
+        expect(restored).toBeInstanceOf(OcclusionVolumeNode);
+        expect(restored.nodeType).toBe('occlusionVolume');
+        expect(restored.size).toEqual([2, 3, 0.5]);
+        expect(restored.enabled).toBe(false);
+        expect(Object.values(restored.cull).every(Boolean)).toBe(true);
+    });
+
+    it('an occlusion volume saved without cull switches hides everything', () => {
+        const { parent } = parseCapturing({ type: 'occlusionVolume', name: 'v', id: 'v-1', occlusionVolume: { size: [1, 1, 1] } });
+        const restored = parent.children[0] as OcclusionVolumeNode;
+        expect(restored.enabled).toBe(true);
+        expect(Object.values(restored.cull).every(Boolean)).toBe(true);
+    });
 
     it('rebuilds a nested subtree, attaching every node exactly once', async () => {
         const root = new UIRootNode('UI');

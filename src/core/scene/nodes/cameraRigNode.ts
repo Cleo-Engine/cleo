@@ -1,13 +1,19 @@
 import { Camera } from "../../camera";
 import { aimFromDirection, boomOffset, collisionRatio, shakeOffsets } from "../../cameraRigMath";
 import { Logger } from "../../logger";
-import { RAD2DEG, clamp, dampAngleDeg, dampTime, dampVec3Time, wrapDegrees } from "../../math";
+import { RAD2DEG, clamp, dampAngleDeg, dampTime, dampVec3Time, wrapDegrees, finiteOr } from "../../math";
 import type { Scene } from "../scene";
 import { unwrapScriptNode } from "./nodeScripting";
 import { mat4, quat, vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { CameraNode } from "./cameraNode";
 import { Node } from "./node";
+import { CAMERA_RIG_PRESETS, type CameraRigPreset } from "./cameraRigPresets";
+import { applyPreset } from "../../presets";
+import { isEditorOwnedName } from "../editorOwnership";
+import { DEFAULT_CAMERA_BLOCKED_BY, DEFAULT_CAMERA_SEE_THROUGH } from "../../../physics/collisionLayers";
+import type { CameraProbeLayers } from "../../../physics/cameraRayFilter";
+import { legacyRigLayers } from "./cameraLayersLegacy";
 
 /**
  * The follow/aim/spring-arm camera rig, driven from the scene late pass.
@@ -64,8 +70,13 @@ export class CameraRigNode extends Node {
     public socketOffset: vec3 = vec3.create();
 
     // --- fov -------------------------------------------------------------------------------------
-    /** Opt-in: while false the rig leaves `camera.fov` alone, so the Camera inspector stays authoritative. */
-    public fovEnabled: boolean = false;
+    private _fovEnabled: boolean = false;
+    /**
+     * The camera's own FOV from before the rig took it over, put back when `fovEnabled` goes off — so a
+     * camera style with its own lens (Isometric's 25 degrees) does not leave the camera stuck at it after
+     * switching to one without. Saved with the rig, because the camera saves whatever FOV the rig wrote.
+     */
+    private _cameraFov: number | null = null;
     public fov: number = 60;
     public fovDamping: number = 0.2;
 
@@ -79,6 +90,24 @@ export class CameraRigNode extends Node {
     public collisionReturnTime: number = 0.35;
     /** Nodes (by id) whose bodies the probe ignores, alongside the follow/lookAt targets. */
     public collisionIgnoreIds: string[] = [];
+    /**
+     * Blocked by: the collision layers (a mask, collisionLayers.ts) that pull the camera in along the arm when
+     * they come between it and the pivot. Default: every layer but See Through and No Camera.
+     */
+    public collisionLayers: number = DEFAULT_CAMERA_BLOCKED_BY;
+    /**
+     * See through: the collision layers the camera looks through instead. The probe passes their bodies, and
+     * the renderer cuts a dithered see-through hole in the meshes of every Collider on one of them (and every
+     * foliage rule whose collision is), around the camera -> pivot line. Wins over {@link collisionLayers} for
+     * a layer in both. 0: nothing is seen through. Default: the See Through layer.
+     */
+    public seeThroughLayers: number = DEFAULT_CAMERA_SEE_THROUGH;
+    /** See-through hole: radius around the camera -> pivot line, metres. */
+    public ditherRadius: number = 1.0;
+    /** See-through hole: 0..1, how much of a blocking surface is dithered away at the hole's centre. */
+    public ditherStrength: number = 0.85;
+    /** The two masks as the probe reads them, refreshed per probe (no allocation per frame). */
+    private readonly _probeLayers: CameraProbeLayers = { blockedBy: DEFAULT_CAMERA_BLOCKED_BY, seeThrough: DEFAULT_CAMERA_SEE_THROUGH };
 
     // --- shake -----------------------------------------------------------------------------------
     public shakePositionAmplitude: vec3 = vec3.fromValues(0.15, 0.15, 0.05);
@@ -162,6 +191,21 @@ export class CameraRigNode extends Node {
         this._lookAtId = id || null;
         this._lookAtNode = null;
         this._warnedDanglingLookAt = false;
+    }
+
+    /** Opt-in: while false the rig leaves `camera.fov` alone, so the Camera inspector stays authoritative. */
+    public get fovEnabled(): boolean { return this._fovEnabled; }
+    public set fovEnabled(on: boolean) {
+        on = !!on;
+        if (on === this._fovEnabled) return;
+        this._fovEnabled = on;
+        if (!on) this._restoreCameraFov(this.camera);
+    }
+
+    private _restoreCameraFov(cam: CameraNode | null): void {
+        if (this._cameraFov === null || !cam) return;
+        if (cam.camera.type === 'perspective') cam.camera.fov = this._cameraFov;
+        this._cameraFov = null;
     }
 
     // --- orbit ------------------------------------------------------------------------------------
@@ -249,11 +293,12 @@ export class CameraRigNode extends Node {
         }
 
         // Depth-first so a plain offset node may sit between the rig and its camera, but stopping at
-        // the first camera on each branch so a camera nested under a camera does not confuse it.
+        // the first camera on each branch so a camera nested under a camera does not confuse it. Editor
+        // helpers are skipped by name (`isEditorOwnedName`), so a Studio camera is never the one driven.
         const found: CameraNode[] = [];
         const visit = (node: Node) => {
             for (const child of node.children) {
-                if (child.name.startsWith('__editor__') || child.name.startsWith('__debug__')) continue;
+                if (isEditorOwnedName(child.name)) continue;
                 if (child instanceof CameraNode) { found.push(child); continue; }
                 visit(child);
             }
@@ -320,6 +365,7 @@ export class CameraRigNode extends Node {
         const boomDistance = vec3.length(boomWorld);
 
         this._updateCollision(dt, snap, boomWorld, boomDistance, worldRotation);
+        this._updateSeeThrough(cam);
 
         cam.setPosition(vec3.scale(CameraRigNode._v3, boomLocal, this._armRatio));
         cam.setQuaternion(quat.identity(CameraRigNode._q1));
@@ -428,12 +474,24 @@ export class CameraRigNode extends Node {
             this.setPosition(this._pivot);
     }
 
+    /** Publish (or withdraw) the see-through hole on the camera this rig drives. */
+    private _updateSeeThrough(cam: CameraNode): void {
+        const see = cam.seeThrough;
+        see.active = this.collisionEnabled && this.seeThroughLayers !== 0;
+        if (!see.active) return;
+        see.layers = this.seeThroughLayers;
+        vec3.copy(see.pivot, this._pivot);
+        see.radius = Math.max(0.05, this.ditherRadius);
+        see.strength = clamp(this.ditherStrength, 0, 1);
+    }
+
     private _updateCollision(dt: number, snap: boolean, boomWorld: vec3, boomDistance: number, worldRotation: quat): void {
         if (!this.collisionEnabled || snap || boomDistance < 1e-4) {
             this._armRatio = 1;
             return;
         }
 
+        // What is on a See through layer does not pull the camera in: it is cut instead (`_updateSeeThrough`).
         const direction = vec3.scale(CameraRigNode._probeDir, boomWorld, 1 / boomDistance);
         const hit = this._probe(direction, boomDistance, worldRotation);
         const target = collisionRatio(hit, boomDistance, this.collisionRadius, this.collisionMinRatio);
@@ -457,6 +515,9 @@ export class CameraRigNode extends Node {
     private _probe(direction: vec3, distance: number, worldRotation: quat): number | null {
         const physics = this._scene?.physics;
         if (!physics) return null;
+        const layers = this._probeLayers;
+        layers.blockedBy = this.collisionLayers;
+        layers.seeThrough = this.seeThroughLayers;
 
         // cannon has no sphere-cast, so approximate the probe sphere with four rays offset around
         // the centre one.
@@ -480,7 +541,7 @@ export class CameraRigNode extends Node {
             // A cannon ray is a segment, so the boom length goes into the endpoint.
             vec3.scaleAndAdd(to, from, direction, distance);
 
-            const hit = physics.raycastCamera(from, to, this._rejectHit);
+            const hit = physics.raycastCamera(from, to, this._rejectHit, layers);
             if (hit !== null && (nearest === null || hit < nearest)) nearest = hit;
         }
         return nearest;
@@ -512,7 +573,9 @@ export class CameraRigNode extends Node {
     };
 
     private _updateFov(cam: CameraNode, dt: number, rigid: boolean): void {
-        if (!this.fovEnabled || cam.camera.type !== 'perspective') return;
+        if (!this._fovEnabled) { this._restoreCameraFov(cam); return; }
+        if (cam.camera.type !== 'perspective') return;
+        if (this._cameraFov === null) this._cameraFov = cam.camera.fov;
         this._currentFov = rigid ? this.fov : dampTime(this._currentFov, this.fov, this.fovDamping, dt);
         cam.camera.fov = this._currentFov;
     }
@@ -559,6 +622,11 @@ export class CameraRigNode extends Node {
 
     // --- serialization ------------------------------------------------------------------------------
 
+    /** Applies a preset by id (see CAMERA_RIG_PRESETS) or a preset object. Returns false for an unknown id. */
+    public applyPreset(idOrPreset: string | CameraRigPreset): boolean {
+        return applyPreset(this, CAMERA_RIG_PRESETS, idOrPreset);
+    }
+
     protected _serializePayload(): any {
         return {
 
@@ -591,6 +659,7 @@ export class CameraRigNode extends Node {
                     fovEnabled: this.fovEnabled,
                     fov: this.fov,
                     fovDamping: this.fovDamping,
+                    ...(this._cameraFov !== null ? { cameraFov: this._cameraFov } : {}),
 
                     collisionEnabled: this.collisionEnabled,
                     collisionRadius: this.collisionRadius,
@@ -598,6 +667,10 @@ export class CameraRigNode extends Node {
                     collisionPullTime: this.collisionPullTime,
                     collisionReturnTime: this.collisionReturnTime,
                     collisionIgnoreIds: [...this.collisionIgnoreIds],
+                    collisionLayers: this.collisionLayers,
+                    seeThroughLayers: this.seeThroughLayers,
+                    ditherRadius: this.ditherRadius,
+                    ditherStrength: this.ditherStrength,
 
                     shakePositionAmplitude: [...this.shakePositionAmplitude],
                     shakeRotationAmplitude: [...this.shakeRotationAmplitude],
@@ -609,7 +682,6 @@ export class CameraRigNode extends Node {
     public static parse(parent: Node, json: any) {
         const node = new CameraRigNode(json.name, json.id);
 
-        const num = (value: any, fallback: number) => typeof value === 'number' && isFinite(value) ? value : fallback;
         const bool = (value: any, fallback: boolean) => typeof value === 'boolean' ? value : fallback;
         const v3 = (out: vec3, value: any) => { if (Array.isArray(value) && value.length >= 3) vec3.set(out, +value[0], +value[1], +value[2]); };
 
@@ -629,37 +701,44 @@ export class CameraRigNode extends Node {
         if (json.aimMode === 'orbit' || json.aimMode === 'lookAt' || json.aimMode === 'none')
             node.aimMode = json.aimMode;
         v3(node.lookAtOffset, json.lookAtOffset);
-        node.aimDamping = num(json.aimDamping, node.aimDamping);
-        node.yawSensitivity = num(json.yawSensitivity, node.yawSensitivity);
-        node.pitchSensitivity = num(json.pitchSensitivity, node.pitchSensitivity);
+        node.aimDamping = finiteOr(json.aimDamping, node.aimDamping);
+        node.yawSensitivity = finiteOr(json.yawSensitivity, node.yawSensitivity);
+        node.pitchSensitivity = finiteOr(json.pitchSensitivity, node.pitchSensitivity);
         node.invertPitch = bool(json.invertPitch, node.invertPitch);
         node.yawMin = typeof json.yawMin === 'number' ? json.yawMin : -Infinity;
         node.yawMax = typeof json.yawMax === 'number' ? json.yawMax : Infinity;
-        node.pitchMin = num(json.pitchMin, node.pitchMin);
-        node.pitchMax = num(json.pitchMax, node.pitchMax);
-        node._yaw = num(json.yaw, node._yaw);
-        node._pitch = num(json.pitch, node._pitch);
+        node.pitchMin = finiteOr(json.pitchMin, node.pitchMin);
+        node.pitchMax = finiteOr(json.pitchMax, node.pitchMax);
+        node._yaw = finiteOr(json.yaw, node._yaw);
+        node._pitch = finiteOr(json.pitch, node._pitch);
 
-        node.armLength = num(json.armLength, node.armLength);
+        node.armLength = finiteOr(json.armLength, node.armLength);
         v3(node.socketOffset, json.socketOffset);
 
         node.fovEnabled = bool(json.fovEnabled, node.fovEnabled);
-        node.fov = num(json.fov, node.fov);
-        node.fovDamping = num(json.fovDamping, node.fovDamping);
+        node.fov = finiteOr(json.fov, node.fov);
+        node.fovDamping = finiteOr(json.fovDamping, node.fovDamping);
         node._currentFov = node.fov;
+        node._cameraFov = typeof json.cameraFov === 'number' && Number.isFinite(json.cameraFov) ? json.cameraFov : null;
 
         node.collisionEnabled = bool(json.collisionEnabled, node.collisionEnabled);
-        node.collisionRadius = num(json.collisionRadius, node.collisionRadius);
-        node.collisionMinRatio = num(json.collisionMinRatio, node.collisionMinRatio);
-        node.collisionPullTime = num(json.collisionPullTime, node.collisionPullTime);
-        node.collisionReturnTime = num(json.collisionReturnTime, node.collisionReturnTime);
+        node.collisionRadius = finiteOr(json.collisionRadius, node.collisionRadius);
+        node.collisionMinRatio = finiteOr(json.collisionMinRatio, node.collisionMinRatio);
+        node.collisionPullTime = finiteOr(json.collisionPullTime, node.collisionPullTime);
+        node.collisionReturnTime = finiteOr(json.collisionReturnTime, node.collisionReturnTime);
         node.collisionIgnoreIds = Array.isArray(json.collisionIgnoreIds)
             ? json.collisionIgnoreIds.filter((id: any) => typeof id === 'string') : [];
+        // Saved with a `collisionMode` ('retract' or 'dither') before rigs chose layers: the masks that did it.
+        const layers = legacyRigLayers(json);
+        node.collisionLayers = layers.blockedBy;
+        node.seeThroughLayers = layers.seeThrough;
+        node.ditherRadius = finiteOr(json.ditherRadius, node.ditherRadius);
+        node.ditherStrength = finiteOr(json.ditherStrength, node.ditherStrength);
 
         v3(node.shakePositionAmplitude, json.shakePositionAmplitude);
         v3(node.shakeRotationAmplitude, json.shakeRotationAmplitude);
-        node.shakeFrequency = num(json.shakeFrequency, node.shakeFrequency);
-        node.shakeDecay = num(json.shakeDecay, node.shakeDecay);
+        node.shakeFrequency = finiteOr(json.shakeFrequency, node.shakeFrequency);
+        node.shakeDecay = finiteOr(json.shakeDecay, node.shakeDecay);
 
         // _commonParse adds the node to its parent — do not addChild again.
         Node.finishParse(node, parent, json);

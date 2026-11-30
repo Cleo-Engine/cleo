@@ -4,17 +4,18 @@
 // Binding through `ShaderManager` rather than `Shader.use()` is load-bearing: it keeps `setUniform`'s
 // `_boundShader` current and the harness's shader-coverage measurement intact.
 
-import { gl } from '../../glContext';
-import { GLState } from '../../systems/glState';
+import { gl } from './glContext';
+import { GLState } from './glState';
 import { ShaderManager } from '../../systems/shaderManager';
-import type { Shader } from '../../shader';
+import type { Shader } from './webgl2Shader';
 import {
     glCompare, glBlendFactor, glBlendOperation, glCullMode, glFrontFace,
     glTopology, glIndexType, indexByteSize,
 } from './glEnums';
 import { frameStats, setViewportSize } from '../../renderStats';
-import { isTriangleTopology } from '../types';
+import { isTriangleTopology, uniformTargetBlend } from '../types';
 import { glDevice } from './webgl2Device';
+import type { WebGL2OcclusionQuerySet } from './webgl2Queries';
 import type { WebGL2Texture, WebGL2Buffer, WebGL2Framebuffer } from './webgl2Device';
 import type {
     RenderPipelineDescriptor, BindGroupDescriptor, ShaderModuleDescriptor,
@@ -112,45 +113,44 @@ export class WebGL2RenderPipeline implements RenderPipeline {
         // Through ShaderManager, not Shader.use(): see the note at the top of this file.
         ShaderManager.Instance.bind(this.module.program);
 
-        // `always` + no writes IS "no depth interaction". Must not issue `gl.depthFunc`: that is
-        // CONTEXT state and would leak past this pipeline into the next legacy draw.
+        // `always` + no writes IS "no depth interaction": depth test off, and `gl.depthFunc` left as the
+        // next depth-testing pipeline will set it.
         const noDepth = !this.depthStencil
             || (this.depthStencil.depthCompare === 'always' && !this.depthStencil.depthWriteEnabled);
         if (!noDepth) {
             GLState.depthTest(true);
             GLState.depthMask(this.depthStencil!.depthWriteEnabled);
-            gl.depthFunc(glCompare(this.depthStencil!.depthCompare));
+            GLState.depthFunc(glCompare(this.depthStencil!.depthCompare));
+            GLState.polygonOffset(this.depthStencil!.depthBiasSlopeScale ?? 0, this.depthStencil!.depthBias ?? 0);
         } else {
             // Mask as well as disable: DEPTH_TEST off still lets writes through on some drivers.
             GLState.depthTest(false);
             GLState.depthMask(false);
+            GLState.polygonOffset(0, 0);
         }
 
         const cull = glCullMode(this.primitive.cullMode);
         if (cull === null) GLState.cull(false);
         else { GLState.cull(true); GLState.cullFace(cull); }
-        gl.frontFace(glFrontFace(this.primitive.frontFace));
+        GLState.frontFace(glFrontFace(this.primitive.frontFace));
 
-        // WebGL2 blends globally, so target 0 decides; a multi-target blend must fail loudly here.
-        const blending = this.colorTargets.filter(t => t.blend);
-        if (blending.length > 1)
-            throw new Error(`${this.label}: WebGL2 cannot blend colour targets independently`);
-
-        const blend = this.colorTargets[0]?.blend;
+        // WebGL2 blends globally: several targets may blend only if they all blend identically, and
+        // anything it cannot express throws here rather than blending under the wrong state.
+        const blend = uniformTargetBlend(this.colorTargets, this.label);
         if (blend) {
             GLState.blend(true);
-            gl.blendFuncSeparate(
+            GLState.blendFuncSeparate(
                 glBlendFactor(blend.color.srcFactor), glBlendFactor(blend.color.dstFactor),
                 glBlendFactor(blend.alpha.srcFactor), glBlendFactor(blend.alpha.dstFactor));
-            gl.blendEquationSeparate(
+            GLState.blendEquationSeparate(
                 glBlendOperation(blend.color.operation), glBlendOperation(blend.alpha.operation));
         } else {
             GLState.blend(false);
         }
 
         const mask = this.colorTargets[0]?.writeMask;
-        gl.colorMask(mask ? mask[0] : true, mask ? mask[1] : true,
-                     mask ? mask[2] : true, mask ? mask[3] : true);
+        GLState.colorMask(mask ? mask[0] : true, mask ? mask[1] : true,
+                          mask ? mask[2] : true, mask ? mask[3] : true);
     }
 
     public destroy(): void { /* the program is owned by ShaderManager */ }
@@ -278,6 +278,13 @@ export class WebGL2BindGroup implements BindGroup {
 // ------------------------------------------------------------------------------------------------
 
 export class WebGL2RenderPassEncoder implements RenderPassEncoder {
+    /**
+     * The pass's occlusion queries, from its descriptor (immediate mode: begin/end issue at once), and
+     * what `end()` tells the device — the close of the pass's timed span.
+     */
+    constructor(private readonly _queries: WebGL2OcclusionQuerySet | null = null,
+                private readonly _onEnd: (() => void) | null = null) {}
+
     private _pipeline: WebGL2RenderPipeline | null = null;
     /** Next free texture unit. Groups bind consecutively from 0, in the order they are set. */
     private _nextUnit = 0;
@@ -320,15 +327,16 @@ export class WebGL2RenderPassEncoder implements RenderPassEncoder {
         this._indexFormat = format;
     }
 
-    public draw(vertexCount: number, instanceCount: number = 1, firstVertex: number = 0): void {
-        const topology = this._beginDraw();
+    public draw(vertexCount: number, instanceCount: number = 1, firstVertex: number = 0, firstInstance: number = 0): void {
+        const topology = this._beginDraw(firstInstance);
         if (instanceCount > 1) gl.drawArraysInstanced(topology, firstVertex, vertexCount, instanceCount);
         else gl.drawArrays(topology, firstVertex, vertexCount);
         this._countDraw(vertexCount, instanceCount);
     }
 
-    public drawIndexed(indexCount: number, instanceCount: number = 1, firstIndex: number = 0): void {
-        const topology = this._beginDraw();
+    public drawIndexed(indexCount: number, instanceCount: number = 1, firstIndex: number = 0,
+                       _baseVertex: number = 0, firstInstance: number = 0): void {
+        const topology = this._beginDraw(firstInstance);
         const type = glIndexType(this._indexFormat);
         const offset = firstIndex * indexByteSize(this._indexFormat);
         if (instanceCount > 1) gl.drawElementsInstanced(topology, indexCount, type, offset, instanceCount);
@@ -336,13 +344,27 @@ export class WebGL2RenderPassEncoder implements RenderPassEncoder {
         this._countDraw(indexCount, instanceCount);
     }
 
+    public beginOcclusionQuery(index: number): void { this._queries?.begin(index); }
+    public endOcclusionQuery(): void { this._queries?.end(); }
+
+    /** WebGL2 has no indirect draws: `capabilities.hasIndirectDraw` is unset here. */
+    public drawIndexedIndirect(): void {
+        throw new Error('drawIndexedIndirect: WebGL2 has no indirect draws (capabilities.hasIndirectDraw)');
+    }
+
     // Bind the VAO this draw needs and flush pending uniform writes. The VAO is built from the
     // PIPELINE's layouts over this encoder's buffers, and cached on the device.
-    private _beginDraw(): number {
+    private _beginDraw(firstInstance: number): number {
         if (!this._pipeline) throw new Error('draw before setPipeline');
+        // WebGL2 has no base instance: `instance_index` is naga's `gl_InstanceID + naga_vs_first_instance`,
+        // and an instance-rate attribute would NOT be offset — so such a pipeline must draw from 0.
+        if (firstInstance !== 0 && this._pipeline.vertexLayouts.some(l => l.stepMode === 'instance'))
+            throw new Error(`${this._pipeline.label}: firstInstance with instance-rate vertex buffers`);
         GLState.bindVAO(glDevice().vertexArrayFor(this._pipeline, this._vertexBuffers, this._indexBuffer));
         // Uniform writes upload once, immediately before the draw that reads them.
         ShaderManager.Instance.flushBound();
+        // The per-object record (graphics/objectTable.ts); a no-op for a program that does not read it.
+        this._pipeline.module.shader.setFirstInstance(firstInstance);
         return glTopology(this._pipeline.primitive.topology);
     }
 
@@ -360,6 +382,7 @@ export class WebGL2RenderPassEncoder implements RenderPassEncoder {
         if (this._ended) return;
         this._ended = true;
         this._pipeline?.module.shader.flushUniformBlocks();
+        this._onEnd?.();
     }
 }
 
@@ -368,11 +391,13 @@ export class WebGL2RenderPassEncoder implements RenderPassEncoder {
  * still be written for the deferred model.
  */
 export class WebGL2CommandEncoder implements CommandEncoder {
-    constructor(private readonly _beginPass: (target: RenderTarget, descriptor: any) => void) {}
+    constructor(private readonly _beginPass: (target: RenderTarget, descriptor: any) => void,
+                private readonly _endPass: (() => void) | null = null) {}
 
     public beginRenderPass(target: RenderTarget, descriptor: any): RenderPassEncoder {
         this._beginPass(target, descriptor);
-        return new WebGL2RenderPassEncoder();
+        return new WebGL2RenderPassEncoder((descriptor?.occlusionQuerySet as WebGL2OcclusionQuerySet | undefined) ?? null,
+                                           this._endPass);
     }
 
     /** Always throws: WebGL2 has no compute stage. Check `capabilities.hasCompute` first. */
@@ -386,5 +411,6 @@ export class WebGL2CommandEncoder implements CommandEncoder {
         glDevice().copyTexture(source as WebGL2TextureView, destination as WebGL2TextureView, width, height);
     }
 
-    public finish(): void { /* WebGL2 issued everything as it was recorded */ }
+    /** WebGL2 issued everything as it was recorded; finishing only closes a submission epoch. */
+    public finish(): void { glDevice().endSubmission(); }
 }

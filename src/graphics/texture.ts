@@ -1,16 +1,13 @@
-import { GLState } from "./systems/glState";
 import { bytesToDataUrl } from "../core/base64";
 import { Logger } from "../core/logger";
+import { LogTally, plural } from "../core/logTally";
 import { resolveTextureFormat } from "./rhi/textureFormat";
-import { glTextureFormat, glTextureTarget, glAddressMode, glMinFilter } from "./rhi/webgl2/glEnums";
 import { device } from "./rhi/deviceHandle";
 import type { TextureView as RhiTextureView } from './rhi/resources';
 import type { CommandEncoder } from './rhi/device';
-import { WebGL2Texture } from "./rhi/webgl2/webgl2Device";
 import type { Texture as RhiTexture } from "./rhi/resources";
-import { WebGL2TextureView } from "./rhi/webgl2/webgl2Commands";
 import { TextureUsage } from "./rhi/types";
-import type { TextureFormat, TextureDimension, AddressMode } from "./rhi/types";
+import type { TextureFormat, TextureDimension, AddressMode, TextureConfigureDescriptor } from "./rhi/types";
 
 // Float-texture capability, as the device reported it at boot.
 function floatSupport(): { floatRenderable: boolean; floatFilterable: boolean } {
@@ -30,12 +27,44 @@ function reportFloatDowngrade(requested: TextureFormat, actual: TextureFormat): 
     );
 }
 
+// One line per load, not one per texture: a project creates hundreds.
+const TEXTURE_TALLY = new LogTally('Texture', ['textures'], c => `Created ${plural(c.textures, 'texture')}`);
+
+/** The three wrap modes, as `TextureConfig` spells them. */
+export type WrapMode = 'clamp' | 'repeat' | 'mirror';
+
 export interface TextureConfig {
+    /**
+     * INVERTED, historically: `false` — the default — means the image IS flipped on upload.
+     *
+     * It cannot be corrected in place. The value is baked into every material, scene, bundle and
+     * published pack written to date, and nothing in an old record distinguishes "written before the
+     * fix" from "written after", so flipping the meaning would silently invert every existing texture.
+     * Studio's `TextureSettings.flipY` is positive and inverts here, at the one boundary; the RHI's
+     * `TextureConfigureDescriptor.flipY` below is truthful.
+     */
     flipY?: boolean;
     usage?: 'color' | 'depth';
-    wrapping?: 'clamp' | 'repeat' | 'mirror';
+    /** Both axes at once. `wrapU`/`wrapV`/`wrapW` override it per axis when given. */
+    wrapping?: WrapMode;
+    wrapU?: WrapMode;
+    wrapV?: WrapMode;
+    /** The third axis of a 3D volume. Ignored by 2D and cube targets. */
+    wrapW?: WrapMode;
     mipMap?: boolean;
     mipMapFilter?: 'nearest' | 'linear';
+    /** Minification within a level. Defaults to linear. */
+    minFilter?: 'nearest' | 'linear';
+    /** Magnification. Defaults to linear; `nearest` is what keeps pixel art sharp when zoomed in. */
+    magFilter?: 'nearest' | 'linear';
+    /**
+     * Samples along the axis of anisotropy; 1 (the default) disables it. Clamped to the device limit,
+     * and ignored unless minification, magnification and the mip filter are all linear.
+     */
+    anisotropy?: number;
+    /** The mip range the sampler may read. Omitted means the whole chain. */
+    lodMin?: number;
+    lodMax?: number;
     precision?: 'low' | 'high';
     target?: 'texture2D' | 'cubemap' | 'texture3D' | 'texture2DArray';
     /** Colour channels. Defaults to RGBA; 'r' is a single-channel target for scalar buffers. */
@@ -55,6 +84,23 @@ export interface TextureConfig {
      * attachment usage, requires {@link size}, and is ignored on WebGL2.
      */
     storage?: boolean;
+    /**
+     * A texture that is only ever SAMPLED OR LOADED: never rendered into, never read back.
+     *
+     * Two consequences, both needed by the clustered light grid (see `graphics/lightGrid.ts`). It is
+     * exempt from the float-to-RGBA8 fallback — see `TextureFormatRequest.loadOnly` for why that is
+     * sound — and it asks for no render-attachment usage, so a format that is loadable but not
+     * attachable is still allocatable.
+     *
+     * It says nothing about FILTERING, which is configured on the sampler either way. The light grid
+     * happens to read with `textureLoad`, but the colour-grading LUT (`graphics/colorGrading.ts`) is
+     * the same shape — uploaded from the CPU, then sampled trilinearly — and sets this for the usage
+     * flags alone: a 3D texture has no business asking for render-attachment usage, which WebGPU
+     * constrains by dimension.
+     */
+    loadOnly?: boolean;
+    /** Rendered into or storage-written, never filtered. See `TextureFormatRequest.unfiltered`. */
+    unfiltered?: boolean;
 }
 
 /** The six images of a cubemap, in GL face order. Every face is required. */
@@ -73,8 +119,7 @@ const ADDRESS_MODES: Readonly<Record<'clamp' | 'repeat' | 'mirror', AddressMode>
 };
 
 export class Texture {
-    // The device-owned texture, typed by the RHI interface. `bind`/`unbind` are the only WebGL2-only
-    // operations, and they cast at their call sites.
+    // The device-owned texture, typed by the RHI interface.
     private readonly _gpu: RhiTexture;
     private _width: number = 0;
     private _height: number = 0;
@@ -88,22 +133,24 @@ export class Texture {
     private _source: { bytes: Uint8Array; mime: string } | null = null;
     private _sourceUri: string | null = null; // memoized data URL for _source
     private _objectUrl: string | null = null; // blob: URL backing _data's src; revoked on delete()
+    private _released = false; // the decoded image was let go after upload (releaseImage)
     private _flipY: boolean;
+    private _addressU!: AddressMode;
+    private _addressV!: AddressMode;
+    private _addressW!: AddressMode;
+    private _minFilterMode: 'nearest' | 'linear' = 'linear';
+    private _magFilterMode: 'nearest' | 'linear' = 'linear';
+    private _anisotropy: number = 1;
+    private _lodMin: number | undefined;
+    private _lodMax: number | undefined;
     private _usage: 'color' | 'depth';
     private _precision: 'low' | 'high';
-    private _wrapping: number;
     private _addressMode: AddressMode;
     private _mipMapFilter: 'nearest' | 'linear' = 'linear';
-    private _target: number;
-    private _internalFormat: number;
     private _mipMap: boolean;
-    private _minFilter: number;
-    private _format: number;
-    private _type: number;
-    // Unit this texture was last bound to, so `unbind()` releases that unit rather than assuming 0.
-    private _boundSlot: number = 0;
     // Definite-assignment: written by the constructor, immediately below.
     private _resolvedFormat!: TextureFormat;
+    private _downgraded: boolean = false;
 
     constructor(options?: TextureConfig) {
         this._flipY = options?.flipY || false;
@@ -115,17 +162,23 @@ export class Texture {
                      : options?.target === 'texture3D' ? '3d'
                      : options?.target === 'texture2DArray' ? '2d-array'
                      : '2d';
-        this._target = glTextureTarget(dimension);
 
+        // `wrapping` is the both-axes shorthand every existing caller passes; the per-axis fields
+        // override it. `_addressMode` stays the U axis, which is what the legacy `config` getter reports.
         this._addressMode = ADDRESS_MODES[options?.wrapping ?? 'clamp'];
-        this._wrapping = glAddressMode(this._addressMode);
+        this._addressU = ADDRESS_MODES[options?.wrapU ?? options?.wrapping ?? 'clamp'];
+        this._addressV = ADDRESS_MODES[options?.wrapV ?? options?.wrapping ?? 'clamp'];
+        this._addressW = ADDRESS_MODES[options?.wrapW ?? options?.wrapping ?? 'clamp'];
 
         // Format policy, including the float-to-RGBA8 fallback, lives in rhi/textureFormat.ts.
         const resolved = resolveTextureFormat(
-            { usage: this._usage, precision: this._precision, channels: options?.channels, format: options?.format },
+            { usage: this._usage, precision: this._precision, channels: options?.channels,
+              format: options?.format, loadOnly: options?.loadOnly,
+              unfiltered: options?.unfiltered },
             floatSupport(),
         );
         this._resolvedFormat = resolved.format;
+        this._downgraded = resolved.downgraded;
         if (resolved.downgraded) reportFloatDowngrade(resolved.requested, resolved.format);
 
         // Dimensions up front when the caller named them — see TextureConfig.size.
@@ -143,9 +196,13 @@ export class Texture {
             ...(size?.depth !== undefined ? { depthOrArrayLayers: size.depth } : {}),
             usage: this._usage === 'depth'
                 ? TextureUsage.RENDER_ATTACHMENT | TextureUsage.TEXTURE_BINDING
-                  | TextureUsage.COPY_SRC | TextureUsage.COPY_DST   // _copyDepth blits between targets
+                  | TextureUsage.COPY_SRC | TextureUsage.COPY_DST   // PassEncoder.copyDepth blits between targets
                 // STORAGE_BINDING replaces attachment usage rather than joining it — asking for both
                 // narrows the formats WebGPU accepts.
+                // A load-only data texture asks for nothing else: no attachment, no readback. See
+                // `TextureConfig.loadOnly`.
+                : options?.loadOnly
+                    ? TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST
                 : options?.storage
                     ? TextureUsage.TEXTURE_BINDING | TextureUsage.COPY_DST | TextureUsage.STORAGE_BINDING
                     // COPY_SRC too: a colour target can be read back (thumbnails, probe preview,
@@ -154,48 +211,57 @@ export class Texture {
                       | TextureUsage.RENDER_ATTACHMENT | TextureUsage.COPY_SRC,
         });
 
-        const triple = glTextureFormat(resolved.format);
-        this._internalFormat = triple.internalFormat;
-        this._format = triple.format;
-        this._type = triple.type;
         this._channels = this._usage === 'depth' ? 1 : (options?.channels === 'r' ? 1 : 4);
 
         const filter = options?.mipMapFilter === 'nearest' ? 'nearest' : 'linear';
         this._mipMapFilter = filter;
-        this._minFilter = glMinFilter(filter, this._mipMap ? filter : null);
+        // Minification used to be forced to the mip filter, so a texture could not be minified with
+        // `nearest` while blending between levels with `linear`. They are independent now, and both
+        // default to the old fused value so nothing that omits them changes.
+        this._minFilterMode = options?.minFilter ?? filter;
+        this._magFilterMode = options?.magFilter ?? 'linear';
+        this._anisotropy = Math.max(1, Math.round(options?.anisotropy ?? 1));
+        this._lodMin = options?.lodMin;
+        this._lodMax = options?.lodMax;
 
-        this._gpu.configure({
-            format: resolved.format,
-            addressMode: this._addressMode,
-            minFilter: this._mipMap ? (filter === 'nearest' ? 'nearest' : 'linear-mipmap-linear')
-                                    : filter,
-            flipY: this._flipY,
+        this._gpu.configure(this._samplingDescriptor());
+    }
+
+    /** The device-facing form of this texture's sampling state. The one place the flipY sense flips. */
+    private _samplingDescriptor(): TextureConfigureDescriptor {
+        return {
+            format: this._resolvedFormat,
+            addressModeU: this._addressU,
+            addressModeV: this._addressV,
+            addressModeW: this._addressW,
+            minFilter: this._minFilterMode,
+            magFilter: this._magFilterMode,
+            mipmapFilter: this._mipMap ? this._mipMapFilter : null,
+            maxAnisotropy: this._anisotropy,
+            ...(this._lodMin !== undefined ? { lodMinClamp: this._lodMin } : {}),
+            ...(this._lodMax !== undefined ? { lodMaxClamp: this._lodMax } : {}),
+            // `TextureConfig.flipY` reads backwards for compatibility (see its doc comment); the
+            // descriptor is truthful, so the inversion happens exactly here and nowhere else.
+            flipY: !this._flipY,
             isDepth: this._usage === 'depth',
-        });
+        };
     }
 
     /** The format actually allocated, which is not necessarily the one requested. */
     public get format(): TextureFormat { return this._resolvedFormat; }
+    /**
+     * Whether the format policy had to fall back — this is NOT the format that was asked for.
+     *
+     * `reportFloatDowngrade` warns once per format and then throws the fact away, which is enough for
+     * a human reading the console and no use at all to a feature that has to decide whether it can
+     * run. A pass whose correctness depends on signed or HDR values should test this and disable
+     * itself loudly rather than render something wrong (see `Renderer._checkTaaFormats`).
+     */
+    public get downgraded(): boolean { return this._downgraded; }
 
-    /** The device-owned handle. Everything below still binds and uploads through it directly. */
-    private get _texture(): WebGLTexture { return (this._gpu as WebGL2Texture).handle; }
-
-    /** Bind for sampling at a texture UNIT. WebGL2 only — WebGPU binds through bind groups. */
-    public bind(slot: number = 0): void {
-        if (device.backend !== 'webgl2') return;
-        (this._gpu as WebGL2Texture).bind(slot);
-    }
-
-    /** Release whichever unit this texture was last bound to. A no-op off WebGL2. */
-    public unbind(): void {
-        if (device.backend !== 'webgl2') return;
-        (this._gpu as WebGL2Texture).unbind();
-    }
-
-    /** Close an upload: record the dimensions it established, then release the upload unit. */
+    /** Close an upload: record the dimensions it established. (The device releases its upload unit.) */
     private _finishUpload(): void {
         this._syncGpuSize();
-        this.unbind();
     }
 
     public create(data: HTMLImageElement | CubemapFaces | null, width: number = 0, height: number = 0): void {
@@ -206,23 +272,14 @@ export class Texture {
 
         if (this._gpu.dimension === '2d') {
             const img = data as HTMLImageElement | null;
-            if (img) {
-                Logger.print('info', ['Creating texture with image:', {
-                    width: img.width,
-                    height: img.height,
-                    complete: img.complete,
-                    naturalWidth: img.naturalWidth,
-                    naturalHeight: img.naturalHeight,
-                    src: img.src?.substring(0, 50) + '...'
-                }], 'Texture');
-
-                if (!img.complete || img.naturalWidth === 0) {
-                    Logger.error('Image not properly loaded before texture creation', 'Texture');
-                    this._finishUpload();
-                    return;
-                }
+            if (img && (!img.complete || img.naturalWidth === 0)) {
+                Logger.error('Image not properly loaded before texture creation', 'Texture');
+                this._finishUpload();
+                return;
             }
             this._gpu.upload2D(img, this._width, this._height, this._mipMap);
+            // Image textures only: a null upload is a render target, re-allocated on every resize.
+            if (img) TEXTURE_TALLY.add({ textures: 1 });
         } else {
             // Null data on a cubemap allocates six empty faces; a no-op would leave it incomplete.
             const faces = data as CubemapFaces | null;
@@ -248,10 +305,40 @@ export class Texture {
         this._finishUpload();
     }
 
+    /**
+     * Create the texture from GENERATED pixels, exactly as if they were a decoded image: RGBA8 rows
+     * top-down, uploaded through the same path (flip, mipmaps, sampling) an image takes, so an atlas laid
+     * out like an image file (a sprite sheet, cell 0 top-left) samples like one. What the engine's own
+     * particle sprites are made with (graphics/particles/builtinSprites.ts).
+     */
+    public createFromPixels(rgba: Uint8ClampedArray, width: number, height: number): void {
+        this._data = null;
+        this._width = width;
+        this._height = height;
+        this._syncGpuSize();   // allocate before uploading - see _syncGpuSize
+        this._gpu.upload2D(new ImageData(rgba as Uint8ClampedArray<ArrayBuffer>, width, height), width, height, this._mipMap);
+        this._finishUpload();
+    }
+
     /** Upload a sub-rectangle of RGBA bytes (row-major, tightly packed) into an existing data texture. */
     public updateRegion(x: number, y: number, width: number, height: number, data: Uint8Array): void {
         this._gpu.uploadRegion(x, y, width, height, data);
-        this.unbind();
+    }
+
+    /**
+     * Fill the texture from any browser picture source -- a canvas, a decoded video frame, an ImageBitmap --
+     * at its size, reallocating when that changed. The image path (flip, mipmaps when the texture has them),
+     * for pictures that change every frame: a reference video drawn behind the scene.
+     */
+    public uploadSource(source: TexImageSource, width: number, height: number): void {
+        this._data = null;
+        if (width !== this._width || height !== this._height) {
+            this._width = width;
+            this._height = height;
+            this._syncGpuSize();
+        }
+        this._gpu.upload2D(source, width, height, this._mipMap);
+        this._finishUpload();
     }
 
     public updateImg(data: HTMLImageElement | null): void {
@@ -333,10 +420,56 @@ export class Texture {
         this._finishUpload();
     }
 
+    /**
+     * Allocate an empty COLOUR texture array with immutable storage: `layers` slices of `width` x
+     * `height`, with a full mip chain when `mipMap`. Requires `target: 'texture2DArray'` and colour
+     * usage. Storage is immutable on both backends, so a different size or layer count needs a new
+     * Texture — call this once per texture.
+     *
+     * Filled by rendering into {@link layerView} (then {@link generateMipmaps}), or by {@link writeLayer}.
+     */
+    public createColorArray(width: number, height: number, layers: number, mipMap: boolean): void {
+        if (this._gpu.dimension !== '2d-array') {
+            Logger.error('createColorArray requires a texture created with target: "texture2DArray"', 'Texture');
+            return;
+        }
+        this._width = Math.max(1, width);
+        this._height = Math.max(1, height);
+        this._depth = Math.max(1, layers);
+        this._mipMap = mipMap;
+        this._syncGpuSize();   // allocate before uploading - see _syncGpuSize
+        this._gpu.allocateArray(this._width, this._height, this._depth, this._levelCount());
+        // The mip filter is a SAMPLER property the constructor settled from its own `mipMap`; re-state
+        // it now that the chain's existence is known.
+        this._gpu.configure(this._samplingDescriptor());
+        this._finishUpload();
+    }
+
+    /**
+     * Write RGBA8 bytes (tightly packed rows) into a rectangle of ONE layer, mip 0, unflipped — the
+     * paint-mask upload, which sends only the rectangle a brush dab touched.
+     */
+    public writeLayer(layer: number, x: number, y: number, width: number, height: number, data: Uint8Array): void {
+        device.writeTexture(this._gpu, data, width, height, 0, layer, x, y);
+    }
+
+    /** ONE layer of mip 0 as a render attachment — what a bake draws a layer into. */
+    public layerView(layer: number): RhiTextureView {
+        const generation = this._gpu.generation;
+        if (!this._layerViews || this._layerViews.generation !== generation)
+            this._layerViews = { generation, views: new Map() };
+        let view = this._layerViews.views.get(layer);
+        if (!view) {
+            view = device.createTextureView(this._gpu, 0, layer);
+            this._layerViews.views.set(layer, view);
+        }
+        return view;
+    }
+    private _layerViews: { generation: number; views: Map<number, RhiTextureView> } | null = null;
+
     /** Toggle hardware depth comparison on a depth array/2D target. */
     public setDepthCompare(enabled: boolean): void {
         this._gpu.setCompareMode(enabled);
-        this.unbind();
     }
 
     /**
@@ -345,12 +478,12 @@ export class Texture {
      */
     public generateMipmaps(encoder?: CommandEncoder): void {
         this._gpu.generateMipmaps(encoder);
-        this.unbind();
     }
 
     public delete(): void {
         // Before the destroy: a memoised view outlives the storage it names.
         this._views = null;
+        this._layerViews = null;
         this._gpu.destroy();
         if (this._objectUrl) { URL.revokeObjectURL(this._objectUrl); this._objectUrl = null; }
     }
@@ -370,7 +503,7 @@ export class Texture {
 
     /**
      * Hold the blob: URL the image was decoded from, revoked on delete(). It must NOT be revoked on
-     * load — the editor previews texture cards straight off `texture.data.src`.
+     * load — Studio previews texture cards straight off `texture.data.src`.
      */
     public setObjectUrl(url: string): void {
         if (this._objectUrl && this._objectUrl !== url) URL.revokeObjectURL(this._objectUrl);
@@ -382,6 +515,29 @@ export class Texture {
         if (this._objectUrl) { URL.revokeObjectURL(this._objectUrl); this._objectUrl = null; }
     }
 
+    /**
+     * Let go of the decoded image (and the blob: URL it was decoded from) once it is on the GPU. Nothing
+     * uploads from it again — mipmaps are rebuilt on the device — so only a reader of {@link data} misses it:
+     * a published game releases the images nothing reads (TextureManager.setRetention) and asks for one back
+     * with TextureManager.ensureImage. The size stays.
+     */
+    public releaseImage(): void {
+        if (this._gpu.dimension !== '2d' || !this._data) return;
+        this._data = null;
+        this._released = true;
+        this.revokeObjectUrl();
+    }
+
+    /** Whether {@link releaseImage} let the decoded image go (and it has not been adopted back). */
+    public get released(): boolean { return this._released; }
+
+    /** Take a decoded image back as {@link data} WITHOUT uploading it: what ensureImage hands a released texture. */
+    public adoptImage(image: HTMLImageElement, objectUrl: string | null): void {
+        this._data = image;
+        this._released = false;
+        if (objectUrl) this.setObjectUrl(objectUrl);
+    }
+
     /** The original bytes as a data URL, or null if not created from bytes. Encoded once, then memoized. */
     public get sourceUri(): string | null {
         if (this._sourceUri) return this._sourceUri;
@@ -389,7 +545,6 @@ export class Texture {
         this._sourceUri = bytesToDataUrl(this._source.bytes, this._source.mime);
         return this._sourceUri;
     }
-    public get texture(): WebGLTexture { return this._texture; }
 
     /** The device-owned texture, typed by the RHI. Prefer this over `gpu`, which casts to WebGL2. */
     public get rhiTexture(): RhiTexture { return this._gpu; }
@@ -426,18 +581,78 @@ export class Texture {
         attachment: RhiTextureView | null;
         sampled: RhiTextureView | null;
     } | null = null;
+    /**
+     * The config this texture would be rebuilt from. This is what `serializeTextureData` writes into a
+     * scene, a bundle and a published pack, so ANY authored field missing here is silently lost at save.
+     *
+     * Still incomplete: `size` and `storage` are deliberately absent. `Scene.parse` re-registers from
+     * this, and both change ALLOCATION rather than sampling — emitting them would make a restored data
+     * texture allocate differently from the one that was saved. `channels` is absent for the same
+     * reason, and because `format` below already pins what it was inferring.
+     */
     public get config(): TextureConfig {
+        const wrap = (mode: AddressMode): WrapMode =>
+            mode === 'clamp-to-edge' ? 'clamp' : mode === 'repeat' ? 'repeat' : 'mirror';
         return {
             flipY: this._flipY,
             usage: this._usage,
-            wrapping: this._addressMode === 'clamp-to-edge' ? 'clamp' : this._addressMode === 'repeat' ? 'repeat' : 'mirror',
+            // Kept for readers older than the per-axis fields; they see the U axis, which is what the
+            // single `wrapping` meant when it set both.
+            wrapping: wrap(this._addressMode),
+            wrapU: wrap(this._addressU),
+            wrapV: wrap(this._addressV),
+            wrapW: wrap(this._addressW),
             mipMap: this._mipMap,
             mipMapFilter: this._mipMapFilter,
+            minFilter: this._minFilterMode,
+            magFilter: this._magFilterMode,
+            anisotropy: this._anisotropy,
+            ...(this._lodMin !== undefined ? { lodMin: this._lodMin } : {}),
+            ...(this._lodMax !== undefined ? { lodMax: this._lodMax } : {}),
             precision: this._precision,
+            format: this._resolvedFormat,
             target: this._gpu.dimension === '2d' ? 'texture2D'
                   : this._gpu.dimension === '3d' ? 'texture3D'
                   : this._gpu.dimension === '2d-array' ? 'texture2DArray' : 'cubemap'
         }
+    }
+
+    /**
+     * Retune a LIVE texture's sampling without rebuilding it — what the texture editor drives.
+     *
+     * Only sampler state is settled here. `mipMap` is a property of the UPLOAD (the chain has to exist
+     * before it can be filtered between), so turning it on re-derives the chain from the pixels already
+     * on the device; turning it off only changes the sampler. `flipY` is not settable at all: it is
+     * applied as the bytes are unpacked, so changing it means re-uploading the image, which is the
+     * caller's business.
+     *
+     * Returns false when mipmaps were requested on a texture with nothing uploaded yet.
+     */
+    public applySettings(options: TextureConfig): boolean {
+        const wanted = options.mipMap ?? this._mipMap;
+        const gaining = wanted && !this._mipMap;
+
+        this._addressMode = ADDRESS_MODES[options.wrapping ?? 'clamp'];
+        this._addressU = ADDRESS_MODES[options.wrapU ?? options.wrapping ?? 'clamp'];
+        this._addressV = ADDRESS_MODES[options.wrapV ?? options.wrapping ?? 'clamp'];
+        this._addressW = ADDRESS_MODES[options.wrapW ?? options.wrapping ?? 'clamp'];
+        this._mipMapFilter = options.mipMapFilter === 'nearest' ? 'nearest' : 'linear';
+        this._minFilterMode = options.minFilter ?? this._mipMapFilter;
+        this._magFilterMode = options.magFilter ?? 'linear';
+        this._anisotropy = Math.max(1, Math.round(options.anisotropy ?? 1));
+        this._lodMin = options.lodMin;
+        this._lodMax = options.lodMax;
+        this._mipMap = wanted;
+
+        // The chain must exist before the sampler is told to read it, or the texture samples as
+        // incomplete and comes back black. Size first: it is what fixes the level count.
+        if (gaining) {
+            if (!this._width || !this._height) { this._mipMap = false; return false; }
+            this._syncGpuSize();
+            this._gpu.generateMipmaps();
+        }
+        this._gpu.configure(this._samplingDescriptor());
+        return true;
     }
 
     /** Slices of a 3D volume or layers of a 2D array; 0 for plain 2D and cubemap textures. */
@@ -454,10 +669,11 @@ export class Texture {
     private _syncGpuSize(): void {
         const slices = (this._gpu.dimension === '3d' || this._gpu.dimension === '2d-array')
             ? Math.max(1, this._depth) : 1;
-        // Levels of a full chain over the larger dimension, which is what generateMipmap produces.
-        const levels = this._mipMap
-            ? Math.floor(Math.log2(Math.max(1, this._width, this._height))) + 1
-            : 1;
-        this._gpu.setSize(this._width, this._height, slices, levels);
+        this._gpu.setSize(this._width, this._height, slices, this._levelCount());
+    }
+
+    /** Levels of a full chain over the larger dimension, which is what generateMipmap produces. */
+    private _levelCount(): number {
+        return this._mipMap ? Math.floor(Math.log2(Math.max(1, this._width, this._height))) + 1 : 1;
     }
 }

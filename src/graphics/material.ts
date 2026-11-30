@@ -1,9 +1,34 @@
+import { defaultBlendRule, parseBlendRule, cloneBlendRule, legacyAutoRule } from '../terrain/terrainLayers';
+import type { TerrainBlendRule } from '../terrain/terrainLayers';
+import { finiteOr } from '../core/math';
+import { normaliseWaterLook, type WaterLook } from '../water/waterLook';
+
 interface MaterialConfig {
     side?: 'front' | 'back' | 'double';
     transparent?: boolean;
     castShadow?: boolean;
     probeable?: boolean;
+    /**
+     * Whether decals land on this surface. On (absent) by default; `false` keeps every decal off it (bullet holes off a
+     * character, say), on every decal route. Serialized only when false, so older materials keep their bytes.
+     * See `DecalPasses.decalReceiverPass`.
+     */
+    receiveDecals?: boolean;
     wireframe?: boolean;
+    /**
+     * Pull this surface toward the camera in CLIP space, for geometry that is coplanar with what it
+     * describes. 0 (the default) is off.
+     *
+     * The odd one out in this struct: every other field ends up on a pipeline or in a uniform, while
+     * this one is consumed by the renderer, which folds it into the projection matrix it hands the
+     * draw. See `Renderer._nudgedProjection`.
+     *
+     * Units are NDC depth, so ~1e-4 is a sensible starting point and the same value works at 5 metres
+     * and at 5 kilometres. That distance-independence is the whole point: a Studio overlay lifted by
+     * a constant in WORLD space cannot work, because one depth ULP grows as z-squared and overtakes
+     * any fixed lift — measured, at about 180 units on a `far: 10000` scene.
+     */
+    depthNudge?: number;
 }
 
 interface BasicProperties extends HeightConfig {
@@ -37,7 +62,7 @@ interface BasicProperties extends HeightConfig {
     displacementMap?: string;
 }
 
-interface DefaultProperties extends HeightConfig {
+interface DefaultProperties extends HeightConfig, UvConfig {
     diffuse?: number[];
     specular?: number[];
     ambient?: number[];
@@ -75,7 +100,64 @@ interface DefaultProperties extends HeightConfig {
     }
 }
 
-interface PBRProperties {
+/**
+ * The Cel (toon) model. Not a physical response at all: the Lambert term is quantized into flat bands,
+ * the specular lobe is thresholded into a hard shape, and the rim is an artistic term no light in the
+ * scene contributes to. See chunks/celForward.wgsl.
+ *
+ * Deliberately narrower than `DefaultProperties`: there is no `reflectivity` and no specular MAP,
+ * because cel has no environment reflection to author and never packs a texture (which is what leaves
+ * texture unit 1 free for the ramp — see `Renderer._textureSlot`).
+ */
+interface CelProperties extends HeightConfig, UvConfig {
+    diffuse?: number[];
+    ambient?: number[];
+    /** Tint of the hard highlight. Not a reflectance — nothing in this model conserves energy. */
+    specular?: number[];
+    emissive?: number[];
+    emissiveIntensity?: number;
+    /** Width of the Blinn lobe that `specularThreshold` then cuts. */
+    shininess?: number;
+    opacity?: number;
+    /** See `DefaultProperties.alphaCutoff`; the rule is identical across every shading model. */
+    alphaCutoff?: number;
+
+    /** Step count for the quantizer. Ignored entirely when a ramp texture is assigned. */
+    bands?: number;
+    /**
+     * Edge width as a FRACTION OF ONE BAND, so the same number means the same thing at three bands and
+     * at eight. Shared by the band edges, the specular cut and the rim cut, so one control softens the
+     * whole material consistently.
+     */
+    bandSoftness?: number;
+    /** The lobe value the hard highlight cuts at. Higher is a smaller highlight. */
+    specularThreshold?: number;
+
+    rimColor?: number[];
+    /** Fresnel exponent. Higher is a tighter rim. */
+    rimPower?: number;
+    rimStrength?: number;
+
+    textures?: {
+        base?: string;
+        /**
+         * The light response as a 1-D gradient, sampled at `v = 0.5`. When assigned it REPLACES the
+         * numeric bands wholesale — which is the only way to express a hue shift into shadow, something
+         * no step count can do.
+         *
+         * Must be clamp-wrapped or its darkest band bleeds onto its brightest at `u = 1`. That is the
+         * engine default (see `Texture`), so it costs the author nothing.
+         */
+        ramp?: string;
+        emissive?: string;
+        normal?: string;
+        mask?: string;
+        /** See `DefaultProperties.textures.displacementMap`. Inert here, kept for slot parity. */
+        displacementMap?: string;
+    }
+}
+
+interface PBRProperties extends UvConfig {
     baseColor?: number[];
     metallic?: number;
     roughness?: number;
@@ -91,6 +173,24 @@ interface PBRProperties {
      * Ignored where `metallic` is 1: a conductor's F0 is its base colour, not a scalar.
      */
     reflectance?: number;
+    /**
+     * Thin-surface diffuse transmission, 0..1. Default 0.
+     *
+     * The share of diffuse light that passes THROUGH the surface instead of bouncing off its lit side:
+     * a leaf or a grass blade with the sun behind it glows in its own colour rather than going black.
+     * glTF's `KHR_materials_diffuse_transmission` means the same thing by `diffuseTransmissionFactor`,
+     * which is what the importer reads into it. The glow is ADDED on top: the lit side shades exactly as
+     * an opaque surface, and specular is untouched. Dielectric only: it travels through the
+     * G-buffer as a NEGATIVE metallic, so a translucent surface is never metallic.
+     */
+    translucency?: number;
+    /**
+     * The colour light comes through in, and how far it blends toward it: `[r, g, b, blend]`. Back-lit
+     * leaves turn yellow-green, autumn ones orange; `translucency` stays the intensity. Matched to the
+     * surface's own brightness, so it recolours the glow without changing how strong it is. Default
+     * `[1, 1, 1, 0]`: no tint.
+     */
+    translucencyTint?: number[];
     opacity?: number;
     /**
      * glTF `alphaMode: MASK`. Below this base-colour alpha the fragment is discarded; the surface
@@ -112,12 +212,8 @@ interface PBRProperties {
      */
     emissiveIntensity?: number;
     /**
-     * Height relief depth. UV units on an ordinary material, where the parallax march offsets texture
-     * coordinates; WORLD METRES on a terrain layer, where it moves the terrain's own vertices.
-     *
-     * The two are different quantities because they do different things, and pretending otherwise is
-     * what made terrain relief unauthorable: a shared unit meant the terrain number changed meaning with
-     * the terrain's size.
+     * Parallax relief depth, in the unit `depthSpace` names (world units, or a fraction of one texture
+     * repeat).
      */
     displacementScale?: number;
     /**
@@ -130,20 +226,17 @@ interface PBRProperties {
      */
     invertHeight?: boolean;
     /**
-     * Discard where the parallax ray walks off the edge of the face, so the SILHOUETTE follows the
-     * height field instead of staying a straight polygon edge.
+     * Also discard where the parallax ray walks off the edge of its uv TILE, so a flat face's border
+     * follows the height field instead of staying a straight polygon edge.
      *
-     * Off by default, and it has to be: the test is against the 0..1 uv rectangle, which is a real
-     * border only on a surface mapped 0..1 (a cube face, a quad). A tiled surface has no border there
-     * and would come out punched with a grid of holes.
+     * Curved silhouettes need no flag — the march bends with the surface and discards a ray that leaves
+     * the relief layer (see `parallaxOcclusion`). A FLAT face has no curvature to bend with, so its only
+     * border is the uv one. Off by default, and it has to be: the 0..1 tile is a real border only on a
+     * surface mapped 0..1 per face (a cube face, a quad); tiled ground has none there.
      */
     clipSilhouette?: boolean;
     /** Unit for `displacementScale`. See {@link HeightConfig.depthSpace} — this is the same flag. */
     depthSpace?: 'world' | 'uv';
-    /** Whether the parallax march runs. See {@link HeightConfig.parallax} — the same flag. */
-    parallax?: boolean;
-    /** Compute-tessellation level. See {@link HeightConfig.displaceLevel}. */
-    displaceLevel?: number;
     textures?: {
         baseColorTexture?: string;
         /**
@@ -192,21 +285,14 @@ export function applyMask(material: Material, mask: string | undefined | null,
 }
 
 /**
- * What a height field does, and where.
+ * What a height field does: parallax occlusion mapping, and nothing else.
  *
- * On an ORDINARY material it is parallax occlusion mapping: the fragment stage offsets texture
- * coordinates and never moves a vertex, so a silhouette stays a straight polygon edge and the relief
- * flattens under a grazing view. Cheap and resolution-independent.
- *
- * On a TERRAIN paint layer it raises the terrain's own vertices — always, with no mode to choose. Real
- * geometry, so it silhouettes and self-occludes. Only terrain can do this, because only terrain rebuilds
- * its vertices from a field it owns; a mesh's vertices are what `Model.serialize()` writes, so
- * displacing them would be saved over the authored asset. See `Terrain._displacementAt`.
- *
- * `displacementScale` is read in each mode's natural unit: tiled uv for the march (which offsets texture
- * coordinates and has no world scale of its own), world metres for terrain (which moves vertices, and
- * where an artist is asking for "three centimetres of gravel"). Terrains authored before the terrain unit
- * changed are migrated on load by `Terrain.deserialize`.
+ * A PBR material with a height map ALWAYS marches it (there is no on/off flag — the map being there is
+ * the request). The fragment stage walks a ray through the field, offsets every texture fetch to the
+ * hit, discards rays that leave the relief layer on a curved surface (so silhouettes are bitten into),
+ * and writes the hit's depth so other geometry intersects the relief rather than the polygon. See
+ * `chunks/parallax.wgsl`. No vertex is ever moved: geometric displacement was tried (a compute
+ * tessellator) and removed.
  */
 
 /** Everything on the height slot except the texture itself. */
@@ -234,32 +320,313 @@ export interface HeightConfig {
      * `depthUnit: 'metres'` in a saved terrain is the double-migration hazard that marker guards.
      */
     depthSpace?: 'world' | 'uv';
-    /**
-     * Subdivision level for compute tessellation, or 0 for none.
-     *
-     * On the MATERIAL, beside the height map it displaces by, rather than on the model — the surface
-     * decides how it wants to be represented, and a material carried onto another mesh brings its relief
-     * with it. Each level multiplies the triangle count by four, so this is a small number; see
-     * `MAX_TESS_LEVEL`.
-     *
-     * WebGPU only. WebGL2 has no compute stage, so it is inert there and the mesh draws as authored —
-     * the intended fallback, not an error.
-     */
-    displaceLevel?: number;
-    /**
-     * Whether the PARALLAX MARCH runs. OFF EVERYWHERE, including for an asset that predates the flag.
-     *
-     * That last part is a deliberate REMOVAL, not the usual legacy-preservation rule every other marker
-     * in this file follows. The behaviour was withdrawn rather than re-defaulted: the editor no longer
-     * offers a control for it, so a material that kept marching would have no way to stop. Displacement
-     * replaced it for the case it was being used for — POM cannot move a silhouette and it flattens at
-     * steep angles, and on the photogrammetry scan that drove this (25.6 degrees of median dihedral,
-     * 80.4 at p90) it never looked like anything but a smear.
-     *
-     * The march itself survives in `chunks/pbrGBuffer.wgsl` and `chunks/pbrForward.wgsl` and still
-     * honours this flag, so an asset that explicitly stores `true` re-enables it.
-     */
-    parallax?: boolean;
+}
+
+/** How a material maps its textures onto a surface. See {@link UvConfig}. */
+export type UvProjection = 'mesh' | 'box' | 'triplanar';
+export type UvSpace = 'object' | 'world';
+
+/**
+ * Texture mapping for the lit material types (Blinn-Phong, Cel, PBR) — chunks/uvProjection.wgsl.
+ *
+ * `'mesh'` reads the geometry's own uv, tiled and offset — Unity's Tiling & Offset. `'box'` and
+ * `'triplanar'` ignore the uv and PROJECT the texture along the surface's axes in metres instead, which is
+ * what keeps it from stretching on scaled geometry: a primitive's uv runs 0..1 per face whatever its size,
+ * so a 10 m wall built from a unit cube shows one squashed repeat. Box picks each face's dominant axis
+ * (walls, floors, props); triplanar blends all three by the normal (rocks, anything organic). Unreal's
+ * world-aligned textures and Godot's UV1 Triplanar are the same idea.
+ *
+ * Every field is optional and absent means "as before", so an asset written before this existed loads in
+ * mesh mode with tiling 1 — bit-identical.
+ */
+export interface UvConfig {
+    uvProjection?: UvProjection;
+    /** Projection space: `'object'` (default) sticks to the object and follows its scale; `'world'` lines
+     *  adjacent pieces up seamlessly but swims if the object moves. */
+    uvSpace?: UvSpace;
+    /** Repeats per uv unit (mesh) or per `uvWorldSize` (projections). Default [1, 1]. */
+    uvTiling?: [number, number];
+    uvOffset?: [number, number];
+    /** Metres per texture repeat for box and triplanar. Default 1. */
+    uvWorldSize?: number;
+    /** Triplanar blend sharpness (1 = soft, 16 = nearly a box). Default 4. */
+    uvBlend?: number;
+}
+
+const UV_PROJECTION_CODE: Record<UvProjection, number> = { mesh: 0, box: 1, triplanar: 2 };
+const UV_PROJECTION_NAME: UvProjection[] = ['mesh', 'box', 'triplanar'];
+const pairOr = (v: unknown, d: [number, number]): [number, number] =>
+    Array.isArray(v) && v.length >= 2 ? [finiteOr(v[0], d[0]), finiteOr(v[1], d[1])] : d;
+
+/** Write a material's mapping into its properties, defaults included — every lit material carries them. */
+export function applyUvMapping(material: Material, cfg: UvConfig = {}): void {
+    const tiling = pairOr(cfg.uvTiling, [1, 1]);
+    const offset = pairOr(cfg.uvOffset, [0, 0]);
+    material.properties.set('uvTransform', [tiling[0], tiling[1], offset[0], offset[1]]);
+    material.properties.set('uvProjection', UV_PROJECTION_CODE[cfg.uvProjection ?? 'mesh'] ?? 0);
+    material.properties.set('uvSpace', cfg.uvSpace === 'world' ? 1 : 0);
+    material.properties.set('uvWorldSize', Math.max(1e-3, finiteOr(cfg.uvWorldSize, 1)));
+    material.properties.set('uvBlend', Math.max(1, finiteOr(cfg.uvBlend, 4)));
+}
+
+/** The mapping a material holds, as authoring config. */
+export function uvConfigOf(material: Material): Required<UvConfig> {
+    const t = material.properties.get('uvTransform') ?? [1, 1, 0, 0];
+    return {
+        uvProjection: UV_PROJECTION_NAME[material.properties.get('uvProjection') ?? 0] ?? 'mesh',
+        uvSpace: material.properties.get('uvSpace') === 1 ? 'world' : 'object',
+        uvTiling: [t[0], t[1]],
+        uvOffset: [t[2], t[3]],
+        uvWorldSize: material.properties.get('uvWorldSize') ?? 1,
+        uvBlend: material.properties.get('uvBlend') ?? 4,
+    };
+}
+
+/**
+ * The mapping as serialized JSON: ONLY the fields that differ from the defaults, so every material that
+ * never touched them serializes byte-for-byte as before (asset hashes, and the scenes gated on them,
+ * stay put).
+ */
+function uvJson(material: Material): UvConfig {
+    const c = uvConfigOf(material);
+    const out: UvConfig = {};
+    if (c.uvProjection !== 'mesh') out.uvProjection = c.uvProjection;
+    if (c.uvSpace !== 'object') out.uvSpace = c.uvSpace;
+    if (c.uvTiling[0] !== 1 || c.uvTiling[1] !== 1) out.uvTiling = c.uvTiling;
+    if (c.uvOffset[0] !== 0 || c.uvOffset[1] !== 0) out.uvOffset = c.uvOffset;
+    if (c.uvWorldSize !== 1) out.uvWorldSize = c.uvWorldSize;
+    if (c.uvBlend !== 4) out.uvBlend = c.uvBlend;
+    return out;
+}
+
+/**
+ * How a material answers the scene's wind (chunks/foliageWind.wgsl), on any shading model.
+ *
+ * `windStrength` is the lean at full gust, as a fraction of the plant's height (0 = no wind — the
+ * default, and what every existing asset means). `windStiffness` slows and damps it: grass ~0.6, a
+ * young tree ~1.5, an old trunk ~3. A foliage layer bends as ONE plant, so a tree's bark and needles
+ * stay attached: the renderer takes the strongest of a prototype's materials for all of its parts.
+ *
+ * `windRole` is how THIS material's surfaces move within that shared bend: `'plant'` rides it rigidly
+ * (bark, a grass mesh, a rock that leans), `'leaves'` adds its own sprig sway and flutter on top, scaled
+ * by `windFlutter` (0..1) — the trunk sways like a tree and the canopy moves like grass.
+ */
+export type WindRole = 'plant' | 'leaves';
+
+export interface WindConfig {
+    windStrength?: number;
+    windStiffness?: number;
+    windRole?: WindRole;
+    windFlutter?: number;
+}
+
+const WIND_FLUTTER_DEFAULT = 0.5;
+
+export function applyWind(material: Material, cfg: WindConfig): void {
+    material.properties.set('windStrength', Math.max(0, finiteOr(cfg.windStrength, 0)));
+    material.properties.set('windStiffness', Math.max(0.05, finiteOr(cfg.windStiffness, 1)));
+    material.properties.set('windRole', cfg.windRole === 'leaves' ? 'leaves' : 'plant');
+    material.properties.set('windFlutter', Math.min(1, Math.max(0, finiteOr(cfg.windFlutter, WIND_FLUTTER_DEFAULT))));
+}
+
+/** A material's wind response, defaults filled in. */
+export function windConfigOf(material: Material): Required<WindConfig> {
+    const flutter = material.properties.get('windFlutter');
+    return {
+        windStrength: Number(material.properties.get('windStrength') ?? 0) || 0,
+        windStiffness: Number(material.properties.get('windStiffness') ?? 1) || 1,
+        windRole: material.properties.get('windRole') === 'leaves' ? 'leaves' : 'plant',
+        windFlutter: typeof flutter === 'number' && Number.isFinite(flutter) ? flutter : WIND_FLUTTER_DEFAULT,
+    };
+}
+
+/** Wind as serialized JSON: only what differs from the defaults, so no existing asset's bytes change. */
+function windJson(material: Material): WindConfig {
+    const c = windConfigOf(material);
+    const out: WindConfig = {};
+    if (c.windStrength !== 0) out.windStrength = c.windStrength;
+    if (c.windStiffness !== 1) out.windStiffness = c.windStiffness;
+    if (c.windRole !== 'plant') out.windRole = c.windRole;
+    if (c.windFlutter !== WIND_FLUTTER_DEFAULT) out.windFlutter = c.windFlutter;
+    return out;
+}
+
+/**
+ * How a material answers what moves THROUGH it (graphics/foliageInteraction.ts): a character walking
+ * through grass, a body rolling into a bush, a blast. Like wind, a foliage layer bends as ONE plant, so the
+ * strongest of a prototype's materials speaks for all of its parts.
+ *
+ * `interactBend` is how far it gives way, 0..1 (0 = rigid, the default and what every existing asset
+ * means; tall grass ~0.8, a bush ~0.6, a tree ~0.05). `interactRecovery` is how long it takes to spring
+ * back once the pusher has gone, in seconds (the bend fades as exp(-age / recovery)).
+ */
+export interface InteractionConfig {
+    interactBend?: number;
+    interactRecovery?: number;
+}
+
+const INTERACT_RECOVERY_DEFAULT = 1;
+
+export function applyInteraction(material: Material, cfg: InteractionConfig): void {
+    material.properties.set('interactBend', Math.min(1, Math.max(0, finiteOr(cfg.interactBend, 0))));
+    material.properties.set('interactRecovery', Math.min(10, Math.max(0.1, finiteOr(cfg.interactRecovery, INTERACT_RECOVERY_DEFAULT))));
+}
+
+/** A material's interaction response, defaults filled in. */
+export function interactionConfigOf(material: Material): Required<InteractionConfig> {
+    return {
+        interactBend: Number(material.properties.get('interactBend') ?? 0) || 0,
+        interactRecovery: Number(material.properties.get('interactRecovery') ?? INTERACT_RECOVERY_DEFAULT) || INTERACT_RECOVERY_DEFAULT,
+    };
+}
+
+/** Interaction as serialized JSON: only what differs from the defaults. */
+function interactionJson(material: Material): InteractionConfig {
+    const c = interactionConfigOf(material);
+    const out: InteractionConfig = {};
+    if (c.interactBend !== 0) out.interactBend = c.interactBend;
+    if (c.interactRecovery !== INTERACT_RECOVERY_DEFAULT) out.interactRecovery = c.interactRecovery;
+    return out;
+}
+
+/**
+ * The rest of a FOLIAGE material's behaviour (Material.Foliage), beside wind and interaction. All of it runs
+ * only in the foliage shader variants (chunks/foliageSurface.wgsl), so no other material pays for it.
+ *
+ * Variation -- a field of one asset should not look like copies: per plant (hashed from where it stands),
+ * `variationHue` turns the hue by up to that many turns either way, `variationValue` brightens or darkens by
+ * up to that fraction, and `variationDry` is the share of plants that go toward `dryColor`.
+ *
+ * Weather (from the scene's WeatherNode) -- `wetResponse` is how much rain darkens the plant and makes it
+ * glossy, `snowCover` how much snow settles on its up-facing surfaces, `weightDroop` how far wet or snow
+ * weighs it down (a fraction of its height).
+ *
+ * Gusts -- `rippleSheen` brightens a field where a gust front passes (the waves across a meadow);
+ * `leafFlip` turns leaves in the gusts to show `undersideColor`, their paler backs (leaves only).
+ */
+export interface FoliageSurfaceConfig {
+    variationHue?: number;
+    variationValue?: number;
+    variationDry?: number;
+    dryColor?: number[];
+    wetResponse?: number;
+    snowCover?: number;
+    weightDroop?: number;
+    rippleSheen?: number;
+    leafFlip?: number;
+    undersideColor?: number[];
+}
+
+const FOLIAGE_SURFACE_DEFAULTS: Required<FoliageSurfaceConfig> = {
+    variationHue: 0, variationValue: 0, variationDry: 0, dryColor: [0.55, 0.47, 0.24],
+    wetResponse: 0, snowCover: 0, weightDroop: 0, rippleSheen: 0, leafFlip: 0, undersideColor: [0.72, 0.78, 0.6],
+};
+const FOLIAGE_SURFACE_RANGES: Record<string, [number, number]> = {
+    variationHue: [0, 0.5], variationValue: [0, 1], variationDry: [0, 1], wetResponse: [0, 1],
+    snowCover: [0, 1], weightDroop: [0, 1], rippleSheen: [0, 1], leafFlip: [0, 1],
+};
+const rgbOr = (v: unknown, fallback: number[]): number[] =>
+    Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every(x => typeof x === 'number' && Number.isFinite(x))
+        ? v.slice(0, 3).map(x => Math.min(1, Math.max(0, x as number))) : [...fallback];
+
+/** Set the foliage surface values that `cfg` carries (absent ones keep what the material has). */
+export function applyFoliageSurface(material: Material, cfg: FoliageSurfaceConfig): void {
+    for (const [key, [lo, hi]] of Object.entries(FOLIAGE_SURFACE_RANGES)) {
+        const v = (cfg as any)[key];
+        if (v !== undefined) material.properties.set(key, Math.min(hi, Math.max(lo, finiteOr(v, (FOLIAGE_SURFACE_DEFAULTS as any)[key]))));
+    }
+    if (cfg.dryColor !== undefined) material.properties.set('dryColor', rgbOr(cfg.dryColor, FOLIAGE_SURFACE_DEFAULTS.dryColor));
+    if (cfg.undersideColor !== undefined) material.properties.set('undersideColor', rgbOr(cfg.undersideColor, FOLIAGE_SURFACE_DEFAULTS.undersideColor));
+}
+
+/** A material's foliage surface values, defaults filled in. */
+export function foliageSurfaceOf(material: Material): Required<FoliageSurfaceConfig> {
+    const out: any = {};
+    for (const key of Object.keys(FOLIAGE_SURFACE_RANGES)) {
+        const v = material.properties.get(key);
+        out[key] = typeof v === 'number' && Number.isFinite(v) ? v : (FOLIAGE_SURFACE_DEFAULTS as any)[key];
+    }
+    out.dryColor = rgbOr(material.properties.get('dryColor'), FOLIAGE_SURFACE_DEFAULTS.dryColor);
+    out.undersideColor = rgbOr(material.properties.get('undersideColor'), FOLIAGE_SURFACE_DEFAULTS.undersideColor);
+    return out;
+}
+
+/** The foliage surface as serialized JSON: only what differs from the defaults. */
+export function foliageSurfaceJson(material: Material): FoliageSurfaceConfig {
+    const c = foliageSurfaceOf(material);
+    const out: any = {};
+    for (const [key, value] of Object.entries(c)) {
+        const d = (FOLIAGE_SURFACE_DEFAULTS as any)[key];
+        if (Array.isArray(value) ? value.some((x, i) => x !== d[i]) : value !== d) out[key] = value;
+    }
+    return out;
+}
+
+/**
+ * What a NEW foliage material starts with in Studio: sways a little, gives way, varies, answers the
+ * weather. (A parsed one starts from the engine defaults -- all off -- and takes what its JSON carries.)
+ */
+export const FOLIAGE_STARTER: WindConfig & InteractionConfig & FoliageSurfaceConfig = {
+    windStrength: 0.2, windStiffness: 1, windRole: 'plant', windFlutter: 0.3,
+    interactBend: 0.6, interactRecovery: 1.2,
+    variationHue: 0.03, variationValue: 0.12, variationDry: 0.1,
+    wetResponse: 0.5, snowCover: 0.5, weightDroop: 0.3, rippleSheen: 0.4,
+};
+
+/**
+ * Whether this material runs the foliage behaviour (wind, interaction, variation, weather, gusts): a
+ * FOLIAGE material. Its shading `type` stays 'pbr' -- it draws through every PBR program unchanged -- and
+ * only terrain foliage layers look at this, to pick the foliage variants.
+ */
+export function isFoliageMaterial(m: { foliage?: boolean; type?: string } | null | undefined): boolean {
+    return !!m && m.foliage === true && m.type === 'pbr';
+}
+
+/**
+ * Make a PBR material a FOLIAGE material, or back. Turning it into foliage fills every foliage surface value
+ * it lacks with the (off) default: they are uniforms, and a missing one would inherit the previous foliage
+ * draw's. Its wind and interaction settings, kept on any material, come back into effect as they were.
+ */
+export function setFoliage(material: Material, on: boolean): void {
+    material.foliage = on && material.type === 'pbr';
+    if (!material.foliage) return;
+    const missing: any = {};
+    for (const [key, value] of Object.entries(FOLIAGE_SURFACE_DEFAULTS))
+        if (!material.properties.has(key)) missing[key] = value;
+    applyFoliageSurface(material, missing);
+}
+
+/**
+ * How much of the camera's exposure an emissive surface takes, 0..1 (HDRP's emission "exposure weight",
+ * the same as `Sprite.exposureWeight`). 1, the default, is physical: the glow is a luminance like any
+ * other, so it is faint at noon and fierce in a cave. Lower weights hold it closer to one look in every
+ * exposure — a rune or a magic bolt that must read the same by day and by night. The renderer divides
+ * the emissive term by `exposure^(1 - weight)` at upload; the tonemapper multiplies by the whole exposure.
+ */
+export function emissiveExposureWeightOf(material: Material): number {
+    const w = Number(material.properties.get('emissiveExposureWeight'));
+    return Number.isFinite(w) ? Math.min(1, Math.max(0, w)) : 1;
+}
+
+/** Set the weight; 1 removes the property, so a material that never used it keeps its bytes. */
+export function setEmissiveExposureWeight(material: Material, weight: number | undefined): void {
+    const w = Number(weight);
+    if (!Number.isFinite(w) || w >= 1) material.properties.delete('emissiveExposureWeight');
+    else material.properties.set('emissiveExposureWeight', Math.max(0, w));
+}
+
+function emissiveWeightJson(material: Material): { emissiveExposureWeight?: number } {
+    const w = emissiveExposureWeightOf(material);
+    return w < 1 ? { emissiveExposureWeight: w } : {};
+}
+
+/** The mapping fields of a serialized material, for the factories. */
+function uvFieldsOf(m: any): UvConfig {
+    return {
+        uvProjection: UV_PROJECTION_NAME.includes(m?.uvProjection) ? m.uvProjection : undefined,
+        uvSpace: m?.uvSpace === 'world' ? 'world' : undefined,
+        uvTiling: m?.uvTiling, uvOffset: m?.uvOffset, uvWorldSize: m?.uvWorldSize, uvBlend: m?.uvBlend,
+    };
 }
 
 /**
@@ -277,9 +644,6 @@ export function applyHeight(material: Material, height: string | undefined | nul
     // Defaults to WORLD, so anything authored from now on carries a unit the shader can scale. Only
     // `parse` passes 'uv', for assets written before the unit existed — see HeightConfig.
     material.properties.set('depthInWorld', (cfg.depthSpace ?? 'world') === 'world');
-    // Off unless asked for. Only `parse` passes true, for assets written before the flag existed.
-    material.properties.set('parallax', cfg.parallax === true);
-    material.properties.set('displaceLevel', Math.max(0, Math.floor(cfg.displaceLevel ?? 0)));
     material.properties.set('invertHeight', cfg.invertHeight ? true : false);
     material.properties.set('clipSilhouette', cfg.clipSilhouette ? true : false);
     material.properties.set('hasDisplacementMap', height ? true : false);
@@ -292,11 +656,31 @@ enum MaterialType {
     BasicSkinned = 'basicSkinned',
     DefaultSkinned = 'blinn_phongSkinned',
     PBR = 'pbr',
-    Terrain = 'terrain'
+    // Forward-only, like Blinn-Phong: `GeometryPass.inGBuffer` excludes both, and the forward overlay draws
+    // them. A cel material CANNOT go through the deferred pass — the G-buffer carries no shading-model
+    // id and the lighting pass is Cook-Torrance, so the bands and the rim would simply be lost.
+    Cel = 'cel',
+    CelSkinned = 'celSkinned',
+    Terrain = 'terrain',
+    // A LIT sprite's private material (Sprite.lit): never authored, never serialized, drawn by the 2D
+    // pass alone with the `spriteLit` program (six-way lightmaps, surface maps or flat).
+    SpriteLit = 'spriteLit'
+}
+
+/** A `translucencyTint` made safe: four finite numbers, colour and blend clamped to 0..1; none -> no tint. */
+export function translucencyTintOf(v: unknown): number[] {
+    if (!Array.isArray(v) || v.length < 4 || !v.slice(0, 4).every(x => typeof x === 'number' && Number.isFinite(x))) return [1, 1, 1, 0];
+    return v.slice(0, 4).map(x => Math.min(1, Math.max(0, x as number)));
 }
 
 export class Material {
     public type: MaterialType = MaterialType.Basic;
+    /**
+     * A FOLIAGE material (Material.Foliage): PBR shading plus the foliage behaviour, which only the foliage
+     * shader variants of terrain foliage layers run. Serialized as `type: 'foliage'`; in memory the shading
+     * type stays PBR so every PBR path draws it unchanged. Meaningful on PBR materials only.
+     */
+    public foliage = false;
     public properties: Map<string, any>;
     public textures: Map<string, string>;
     public config: MaterialConfig;
@@ -309,7 +693,9 @@ export class Material {
             transparent: config?.transparent || false,
             castShadow: config?.castShadow === undefined ? true : config.castShadow,
             probeable: config?.probeable === undefined ? true : config.probeable,
-            wireframe: config?.wireframe || false
+            wireframe: config?.wireframe || false,
+            depthNudge: config?.depthNudge || 0,
+            ...(config?.receiveDecals === false ? { receiveDecals: false } : {}),
         };
     }
 
@@ -320,6 +706,12 @@ export class Material {
         material.properties.set('opacity', properties.opacity || 1.0);
 
         material.properties.set('hasTexture', properties.texture ? true : false);
+        // Not serialized: a runtime multiplier the renderer sets per sprite draw from its tileset's overdrive.
+        // Must exist on every Basic material all the same — an unset uniform reads 0 and draws black.
+        material.properties.set('intensity', 1.0);
+        // Not serialized either: a sprite's soft fade, set per draw from Sprite.softness (0 = off).
+        material.properties.set('softness', 0);
+        material.properties.set('depthParams', [0.1, 1000, 0, 0]);
 
         if (properties.texture) {
             const tex = properties.texture;
@@ -329,6 +721,36 @@ export class Material {
         applyMask(material, properties.mask, properties.alphaCutoff);
         applyHeight(material, properties.displacementMap, properties);
 
+        return material;
+    }
+
+    /**
+     * A lit sprite's material (Sprite.lit), drawn by `spriteLit.wgsl`: `texture` is the tile atlas (the
+     * colour, or the base colour beside surface maps), `mapA`/`mapB` the tileset's lighting maps (six-way
+     * positive/negative, or normal/ORM). Everything else is set per draw by the 2D pass: the light, the
+     * sprite's frame, the soft fade. Defaults keep an unset uniform from drawing black or inheriting.
+     */
+    public static SpriteLit(properties: BasicProperties, config?: MaterialConfig): Material {
+        const material = new Material(config);
+        material.type = MaterialType.SpriteLit;
+        material.properties.set('color', properties.color || [1.0, 1.0, 1.0]);
+        material.properties.set('opacity', properties.opacity ?? 1.0);
+        material.properties.set('hasTexture', properties.texture ? true : false);
+        material.properties.set('intensity', 1.0);
+        material.properties.set('softness', 0);
+        material.properties.set('depthParams', [0.1, 1000, 0, 0]);
+        material.properties.set('mode', 0);
+        material.properties.set('hasOrm', false);
+        material.properties.set('sunDir', [0, 1, 0]);
+        material.properties.set('sunColor', [0, 0, 0]);
+        material.properties.set('ambient', [0, 0, 0]);
+        material.properties.set('keyDir', [0, 1, 0]);
+        material.properties.set('keyColor', [0, 0, 0]);
+        material.properties.set('right', [1, 0, 0]);
+        material.properties.set('up', [0, 1, 0]);
+        material.properties.set('back', [0, 0, -1]);
+        material.properties.set('lightRadius', 0);
+        if (properties.texture) material.textures.set('texture', properties.texture);
         return material;
     }
 
@@ -373,6 +795,7 @@ export class Material {
 
         applyMask(material, properties.textures?.mask, properties.alphaCutoff);
         applyHeight(material, properties.textures?.displacementMap, properties);
+        applyUvMapping(material, properties);
 
         material.properties.set('hasReflectivityMap', properties.textures?.reflectivity ? true : false);
 
@@ -380,6 +803,62 @@ export class Material {
             const tex = properties.textures.reflectivity;
             material.textures.set('reflectivityMap', tex);
         }
+
+        return material;
+    }
+
+    /**
+     * A Cel (toon) material.
+     *
+     * The defaults are chosen so a material created with no arguments already READS as cel shading —
+     * three bands, a compact highlight and a visible rim. A cel material with one band, no highlight and
+     * no rim is indistinguishable from a broken shader, which is why `rimStrength` does not default to 0
+     * the way an additive term normally would.
+     */
+    public static Cel(properties: CelProperties = {}, config?: MaterialConfig): Material {
+        const material = new Material(config);
+        material.type = MaterialType.Cel;
+        material.properties.set('diffuse', properties.diffuse || [1.0, 1.0, 1.0]);
+        // Falls back to the diffuse tint rather than to grey: the darkest band should read as a dark
+        // version of the surface, not as an unrelated colour.
+        material.properties.set('ambient', properties.ambient || properties.diffuse || [1.0, 1.0, 1.0]);
+        material.properties.set('specular', properties.specular || [1.0, 1.0, 1.0]);
+        material.properties.set('emissive', properties.emissive || [0.0, 0.0, 0.0]);
+        material.properties.set('emissiveIntensity',
+                                properties.emissiveIntensity === undefined ? 1.0 : properties.emissiveIntensity);
+        material.properties.set('shininess', properties.shininess || 32.0);
+        material.properties.set('opacity', properties.opacity === undefined ? 1.0 : properties.opacity);
+
+        // 3 is the canonical toon count — shadow, mid, lit. 2 reads as a cutout and 4+ starts to look
+        // like a gradient again.
+        material.properties.set('bands', properties.bands === undefined ? 3 : properties.bands);
+        // 2% of a band: visually a hard edge, but wide enough to antialias the terminator at 1080p.
+        material.properties.set('bandSoftness',
+                                properties.bandSoftness === undefined ? 0.02 : properties.bandSoftness);
+        // With shininess 32 this puts a compact highlight on a sphere rather than a hemisphere-wide wash.
+        material.properties.set('specularThreshold',
+                                properties.specularThreshold === undefined ? 0.5 : properties.specularThreshold);
+
+        material.properties.set('rimColor', properties.rimColor || [1.0, 1.0, 1.0]);
+        material.properties.set('rimPower', properties.rimPower === undefined ? 4.0 : properties.rimPower);
+        material.properties.set('rimStrength',
+                                properties.rimStrength === undefined ? 0.35 : properties.rimStrength);
+
+        material.properties.set('hasBaseTexture', properties.textures?.base ? true : false);
+        if (properties.textures?.base) material.textures.set('baseTexture', properties.textures.base);
+
+        material.properties.set('hasRampMap', properties.textures?.ramp ? true : false);
+        if (properties.textures?.ramp) material.textures.set('rampMap', properties.textures.ramp);
+
+        material.properties.set('hasEmissiveMap', properties.textures?.emissive ? true : false);
+        if (properties.textures?.emissive) material.textures.set('emissiveMap', properties.textures.emissive);
+
+        material.properties.set('hasNormalMap', properties.textures?.normal ? true : false);
+        if (properties.textures?.normal) material.textures.set('normalMap', properties.textures.normal);
+
+        applyMask(material, properties.textures?.mask, properties.alphaCutoff);
+        applyHeight(material, properties.textures?.displacementMap, properties);
+        applyUvMapping(material, properties);
 
         return material;
     }
@@ -393,6 +872,8 @@ export class Material {
         // 0.5 -> F0 0.04, which is what every dielectric was hardcoded to before this existed. That
         // default is what makes the whole change a no-op on content authored before it.
         material.properties.set('reflectance', properties.reflectance === undefined ? 0.5 : properties.reflectance);
+        material.properties.set('translucency', Math.min(1, Math.max(0, properties.translucency ?? 0)));
+        material.properties.set('translucencyTint', translucencyTintOf(properties.translucencyTint));
         material.properties.set('opacity', properties.opacity === undefined ? 1.0 : properties.opacity);
         material.properties.set('emissiveFactor', properties.emissiveFactor || [0.0, 0.0, 0.0]);
         material.properties.set('emissiveIntensity',
@@ -430,36 +911,44 @@ export class Material {
         applyMask(material, tex.mask, properties.alphaCutoff);
 
         applyHeight(material, tex.displacementMap, properties);
+        applyUvMapping(material, properties);
 
         return material;
     }
 
     /**
-     * Terrain splat material: up to 4 tiled layers blended by an RGBA splat map, with optional per-layer
-     * height/slope masking. Seeds defaults only — `Terrain` owns the splat and layer textures.
+     * A FOLIAGE material: shades exactly as PBR (same properties, same G-buffer), and is the one material
+     * type terrain foliage layers draw through the foliage variants -- wind, interaction, per-plant variation,
+     * weather and gusts. `foliage` carries those settings; absent ones stay off.
+     */
+    public static Foliage(properties: PBRProperties = {}, config?: MaterialConfig,
+                          foliage: WindConfig & InteractionConfig & FoliageSurfaceConfig = {}): Material {
+        const material = Material.PBR(properties, config);
+        setFoliage(material, true);
+        applyWind(material, foliage);
+        applyInteraction(material, foliage);
+        applyFoliageSurface(material, foliage);
+        return material;
+    }
+
+    /**
+     * The landscape's composite material: its layer stack (a base and paint layers, up to
+     * MAX_TERRAIN_SURFACES surfaces) composited by chunks/terrainStack.wgsl. Seeds an EMPTY stack — every
+     * surface uniform zero, so the flat base colour shows — and `TerrainLayerStack.sync` writes the rest
+     * each frame. Owns no textures of its own; the stack binds its masks and layer arrays.
      */
     public static Terrain(properties: { baseColor?: number[] } = {}, config?: MaterialConfig): Material {
         const material = new Material(config);
         material.type = MaterialType.Terrain;
         material.properties.set('u_baseColor', properties.baseColor || [0.38, 0.5, 0.28]);
-        material.properties.set('u_layerCount', 0);
-        material.properties.set('u_useAuto', 0);
-        for (let i = 0; i < 4; i++) {
-            material.properties.set(`u_tiling${i}`, 20);
-            material.properties.set(`u_auto${i}`, 0);
-            material.properties.set(`u_hRange${i}`, [0, 100]);
-            material.properties.set(`u_sRange${i}`, [0, 1]);
-            // Per-layer PBR-blend surface factors (Terrain.setLayer overwrites these from the layer material).
-            material.properties.set(`u_color${i}`, [1, 1, 1]);
-            material.properties.set(`u_metallic${i}`, 0);
-            material.properties.set(`u_roughness${i}`, 1);
-            material.properties.set(`u_hasAlbedo${i}`, 0);
-            material.properties.set(`u_hasNormal${i}`, 0);
-            material.properties.set(`u_hasHeight${i}`, 0);
-            material.properties.set(`u_invertHeight${i}`, 0);
-            material.properties.set(`u_dispScale${i}`, 0.05);
-            material.properties.set(`u_heightBlend${i}`, 0);
-        }
+        material.properties.set('u_surfCount', 0);
+        material.properties.set('u_debugSurface', -1);
+        material.properties.set('u_snowLayer', -1);
+        material.properties.set('u_elevRemap', [1, 0]);
+        // Whole arrays, always: the uniform writer stops at the input's length, so a short array would
+        // leave the tail of the block holding whatever the previous material wrote there.
+        for (const name of ['u_surfColor', 'u_surfMaterial', 'u_surfFlags', 'u_surfElevation', 'u_surfSlope', 'u_surfNoise', 'u_surfBlend', 'u_surfShade'])
+            material.properties.set(name, new Float32Array(16 * 4));
         return material;
     }
 
@@ -474,9 +963,13 @@ export class Material {
             transparent: this.config.transparent,
             castShadow: this.config.castShadow,
             probeable: this.config.probeable,
+            ...(this.config.receiveDecals === false ? { receiveDecals: false } : {}),
         };
-        const normalizeType = (t: string) => t === 'basicSkinned' ? 'basic' : (t === 'blinn_phongSkinned' ? 'blinn_phong' : t);
+        const normalizeType = (t: string) => t === 'basicSkinned' ? 'basic'
+            : t === 'blinn_phongSkinned' ? 'blinn_phong'
+            : t === 'celSkinned' ? 'cel' : t;
         const type = normalizeType(this.type as any);
+        const isFoliage = type === 'pbr' && this.foliage;
 
         if (type === 'basic') {
             return {
@@ -487,6 +980,9 @@ export class Material {
                 displacementScale: this.properties.get('dispScale'),
                 invertHeight: this.properties.get('invertHeight'),
                 clipSilhouette: this.properties.get('clipSilhouette'),
+                ...windJson(this),
+                ...interactionJson(this),
+                ...emissiveWeightJson(this),
                 textures: {
                     texture: this.textures.get('texture'),
                     mask: this.textures.get('maskMap'),
@@ -496,11 +992,15 @@ export class Material {
             };
         } else if (type === 'pbr') {
             return {
-                type,
+                type: isFoliage ? 'foliage' : type,
                 baseColor: this.properties.get('baseColor'),
                 metallic: this.properties.get('metallic'),
                 roughness: this.properties.get('roughness'),
                 reflectance: this.properties.get('reflectance'),
+                // Omitted at 0, so a material that never used it serialises exactly as it did before.
+                ...(this.properties.get('translucency') ? { translucency: this.properties.get('translucency') } : {}),
+                // Omitted while it blends nothing, for the same reason.
+                ...(this.properties.get('translucencyTint')?.[3] ? { translucencyTint: [...this.properties.get('translucencyTint')] } : {}),
                 opacity: this.properties.get('opacity'),
                 alphaCutoff: this.properties.get('alphaCutoff'),
                 emissiveFactor: this.properties.get('emissiveFactor'),
@@ -510,10 +1010,13 @@ export class Material {
                 // written before this existed implies — so the read in `parse` must stay forever. PBR
                 // only: it is the one branch whose shaders actually march.
                 depthSpace: this.properties.get('depthInWorld') === false ? 'uv' : 'world',
-                parallax: this.properties.get('parallax') === true,
-                displaceLevel: this.properties.get('displaceLevel') ?? 0,
                 invertHeight: this.properties.get('invertHeight'),
                 clipSilhouette: this.properties.get('clipSilhouette'),
+                ...uvJson(this),
+                ...windJson(this),
+                ...interactionJson(this),
+                ...(isFoliage ? foliageSurfaceJson(this) : {}),
+                ...emissiveWeightJson(this),
                 // Fixed keys, not a dump of the map: that keeps the derived `ormTexture` out of assets.
                 textures: {
                     baseColorTexture: this.textures.get('baseColorTexture'),
@@ -524,6 +1027,44 @@ export class Material {
                     emissiveMap: this.textures.get('emissiveMap'),
                     displacementMap: this.textures.get('displacementMap'),
                     mask: this.textures.get('maskMap')
+                },
+                config: cfg
+            };
+        } else if (type === 'cel') {
+            return {
+                type,
+                diffuse: this.properties.get('diffuse'),
+                ambient: this.properties.get('ambient'),
+                specular: this.properties.get('specular'),
+                emissive: this.properties.get('emissive'),
+                emissiveIntensity: this.properties.get('emissiveIntensity'),
+                shininess: this.properties.get('shininess'),
+                opacity: this.properties.get('opacity'),
+                alphaCutoff: this.properties.get('alphaCutoff'),
+                bands: this.properties.get('bands'),
+                bandSoftness: this.properties.get('bandSoftness'),
+                specularThreshold: this.properties.get('specularThreshold'),
+                rimColor: this.properties.get('rimColor'),
+                rimPower: this.properties.get('rimPower'),
+                rimStrength: this.properties.get('rimStrength'),
+                displacementScale: this.properties.get('dispScale'),
+                invertHeight: this.properties.get('invertHeight'),
+                clipSilhouette: this.properties.get('clipSilhouette'),
+                ...uvJson(this),
+                ...windJson(this),
+                ...interactionJson(this),
+                ...emissiveWeightJson(this),
+                // The AUTHORING spellings, which differ from the runtime map keys (`base` vs
+                // `baseTexture`, `ramp` vs `rampMap`, `mask` vs `maskMap`) exactly as the Basic and
+                // Blinn-Phong branches do. Anything walking these generically stays correct;
+                // a hand-maintained list would not.
+                textures: {
+                    base: this.textures.get('baseTexture'),
+                    ramp: this.textures.get('rampMap'),
+                    normal: this.textures.get('normalMap'),
+                    emissive: this.textures.get('emissiveMap'),
+                    mask: this.textures.get('maskMap'),
+                    displacementMap: this.textures.get('displacementMap')
                 },
                 config: cfg
             };
@@ -540,6 +1081,10 @@ export class Material {
                 displacementScale: this.properties.get('dispScale'),
                 invertHeight: this.properties.get('invertHeight'),
                 clipSilhouette: this.properties.get('clipSilhouette'),
+                ...uvJson(this),
+                ...windJson(this),
+                ...interactionJson(this),
+                ...emissiveWeightJson(this),
                 textures: {
                     base: this.textures.get('baseTexture'),
                     specular: this.textures.get('specularMap'),
@@ -556,9 +1101,20 @@ export class Material {
 
     /** Rebuild a Material from the JSON produced by serialize(). Missing/legacy 'default' type -> Blinn-Phong. */
     public static parse(m: any): Material {
-        m = m || {};
+        const material = Material._parseShading(m || {});
+        // Every shading model can answer the wind; written only when the asset carries it.
+        if (m && (m.windStrength !== undefined || m.windStiffness !== undefined
+                  || m.windRole !== undefined || m.windFlutter !== undefined)) applyWind(material, m);
+        if (m && (m.interactBend !== undefined || m.interactRecovery !== undefined)) applyInteraction(material, m);
+        if (m && m.emissiveExposureWeight !== undefined) setEmissiveExposureWeight(material, m.emissiveExposureWeight);
+        if (material.foliage) applyFoliageSurface(material, m);
+        return material;
+    }
+
+    private static _parseShading(m: any): Material {
         // A serialized TerrainMaterial carries the extra terrain/foliage fields; delegate to its subclass.
         if (m.terrainMaterial) return TerrainMaterial.parse(m);
+        if (m.waterMaterial) return WaterMaterial.parse(m);
         // Route on the discriminator flag OR a `custom:`/`customGeom:` type prefix — a blob without the
         // flag must still reconstruct as a CustomMaterial, not a base Material carrying a custom type.
         if (m.customMaterial ||
@@ -569,7 +1125,8 @@ export class Material {
             wireframe: m.config?.wireframe,
             transparent: m.config?.transparent,
             castShadow: m.config?.castShadow,
-            probeable: m.config?.probeable
+            probeable: m.config?.probeable,
+            receiveDecals: m.config?.receiveDecals,
         };
         const type: string = m.type || 'blinn_phong';
         if (type === 'basic') {
@@ -586,14 +1143,17 @@ export class Material {
                 invertHeight: !!m.invertHeight,
                 clipSilhouette: !!m.clipSilhouette,
             }, config);
-        } else if (type === 'pbr') {
-            return Material.PBR({
+        } else if (type === 'pbr' || type === 'foliage') {
+            const pbr = Material.PBR({
+                ...uvFieldsOf(m),
                 baseColor: m.baseColor || [1, 1, 1],
                 metallic: m.metallic ?? 0.0,
                 roughness: m.roughness ?? 1.0,
                 // `??`, so a project saved before reflectance existed reloads at the neutral 0.5
                 // rather than at 0, which would strip the specular off every dielectric in it.
                 reflectance: m.reflectance ?? 0.5,
+                translucency: m.translucency ?? 0,
+                translucencyTint: m.translucencyTint,
                 opacity: m.opacity ?? 1.0,
                 // Left undefined when absent rather than forced to 0: applyMask needs to tell "no
                 // cutoff stored" from "cutoff explicitly off", so a mask can still pick up its 0.5
@@ -609,12 +1169,6 @@ export class Material {
                 // it would silently reinterpret every stored depth as world units. `applyHeight` defaults
                 // the other way (world) for anything CREATED rather than parsed.
                 depthSpace: m.depthSpace === 'world' ? 'world' : 'uv',
-                // `=== true`, NOT `!== false` — and it is the one marker here that does not preserve
-                // old behaviour. An old asset's silence reads as OFF because the march was WITHDRAWN,
-                // not re-defaulted, and the editor has no control left that could switch it back off.
-                // An asset that explicitly stored `true` still marches.
-                parallax: m.parallax === true,
-                displaceLevel: Number(m.displaceLevel ?? 0),
                 invertHeight: !!m.invertHeight,
                 clipSilhouette: !!m.clipSilhouette,
                 // `metallicRoughnessTexture` is the pre-split key; Material.PBR fans it out to both slots.
@@ -630,9 +1184,48 @@ export class Material {
                     mask: m.textures?.mask
                 }
             }, config);
+            // Foliage shades as PBR; the type is what routes it to the foliage variants. Its foliage
+            // surface values are read in `parse`, after the wind and interaction.
+            if (type === 'foliage') setFoliage(pbr, true);
+            return pbr;
+        } else if (type === 'cel') {
+            const texData = m.textures || {};
+            return Material.Cel({
+                ...uvFieldsOf(m),
+                diffuse: m.diffuse,
+                ambient: m.ambient,
+                specular: m.specular,
+                emissive: m.emissive,
+                emissiveIntensity: m.emissiveIntensity,
+                shininess: m.shininess,
+                opacity: m.opacity,
+                // Passed through UNDEFINED when absent, never `?? 0`: `applyMask` reads the absence as
+                // "no threshold stated" and supplies 0.5 whenever a mask is present, which is how a
+                // cutout authored before the property existed keeps working. A literal 0 would mean
+                // "explicitly off" and switch the cutout off instead.
+                alphaCutoff: m.alphaCutoff,
+                bands: m.bands,
+                bandSoftness: m.bandSoftness,
+                specularThreshold: m.specularThreshold,
+                rimColor: m.rimColor,
+                rimPower: m.rimPower,
+                rimStrength: m.rimStrength,
+                displacementScale: m.displacementScale ?? 0.05,
+                invertHeight: !!m.invertHeight,
+                clipSilhouette: !!m.clipSilhouette,
+                textures: {
+                    base: texData.base,
+                    ramp: texData.ramp,
+                    normal: texData.normal,
+                    emissive: texData.emissive,
+                    mask: texData.mask,
+                    displacementMap: texData.displacementMap
+                }
+            }, config);
         } else { // 'blinn_phong' (or legacy 'default')
             const texData = m.textures || {};
             return Material.Default({
+                ...uvFieldsOf(m),
                 diffuse: m.diffuse,
                 specular: m.specular,
                 ambient: m.ambient,
@@ -670,11 +1263,19 @@ export interface FoliageCollision {
     radius?: number;
     /** Cylinder/box height. */
     height?: number;
-    /** Box footprint (defaults to `radius * 2` when absent). */
+    /**
+     * Box footprint as HALF-widths: the box reaches this far each side of centre (defaulting to the
+     * radius). Studio shows and edits them as full sizes; `foliageColliderPose` is the one reader.
+     */
     width?: number;
     depth?: number;
     /** Shape centre above the instance base. Defaults to half the height (or the radius for a sphere). */
     offsetY?: number;
+    /**
+     * The collision layer its bodies are on (one bit, collisionLayers.ts). Absent: Default. A camera rig that
+     * sees through it sees through these instances: its boom passes them and the renderer cuts them.
+     */
+    layer?: number;
 }
 
 /** Marker stamped on a rule whose `density` is expressed in instances per square metre. */
@@ -735,7 +1336,7 @@ export interface TerrainFoliageRule {
      *
      * Optional because it is migrated in, not required: {@link foliageRuleKey} falls back through
      * `modelId` to `name`, so a rule authored before this existed keeps working and converges on an id
-     * the next time the editor writes it.
+     * the next time Studio writes it.
      */
     id?: string;
     /** Display name. Also what exclude lists reference, so it is NOT an identity — see `id`. */
@@ -752,12 +1353,35 @@ export interface TerrainFoliageRule {
     models?: any[];
     /** Additional detail levels, ascending by the camera distance at which each takes over. */
     lods?: { models: any[]; distance: number }[];
-    /** Optional impostor: past `distance`, instances draw as textured cross-quads (the farthest LOD). */
-    billboard?: { textureId: string; distance: number } | null;
+    /**
+     * Optional impostor: past `distance`, instances draw as their baked stand-in (the farthest LOD) — a
+     * textured cross-quad card, or with `octahedral` set an N x N atlas of views (`textureId`) and their
+     * normals (`textures.normal`) drawn on one camera-facing quad (terrain/octahedralImpostor.ts).
+     */
+    billboard?: {
+        textureId: string; distance: number;
+        octahedral?: { frames: number; radius: number; center: [number, number, number] };
+        textures?: { normal?: string };
+    } | null;
+    /**
+     * Side of the baked impostor in pixels: the card (512 default; 1024 for large, close-ish trees), or the
+     * whole atlas of an octahedral bake. Editor-side.
+     */
+    impostorSize?: number;
+    /** Which impostor "Bake impostor" makes: `'octahedral'` (the default) or the single-view `'card'`. Editor-side. */
+    impostorKind?: 'octahedral' | 'card';
     /** Hide instances beyond this camera distance; 0/absent = the renderer's global foliage cull. */
     cullDistance?: number;
     /** Rasterize these instances into the shadow cascades. Off by default: one instanced draw per cell per cascade. */
     castShadows?: boolean;
+    /**
+     * Wind response of a BILLBOARD rule, which has no material of its own (see `WindConfig`). A mesh
+     * rule's plants answer the wind through their materials instead.
+     */
+    windStrength?: number;
+    windStiffness?: number;
+    /** A billboard's flutter, 0..1 (see WindConfig): above 0 its tufts move like leaves, not rigidly. */
+    windFlutter?: number;
     /** Instances per SQUARE METRE — the same unit for the brush disc and whole-terrain generation. */
     density?: number;
     /** Unit marker for `density`. Absent = legacy per-100x100-tile; see {@link migrateFoliageRule}. */
@@ -766,6 +1390,99 @@ export interface TerrainFoliageRule {
     maxScale?: number;
     /** Static physics proxy spawned for nearby instances. Absent/null = never collidable (grass). */
     collision?: FoliageCollision | null;
+    /**
+     * How a MESH instance stands: 'up' (default, upright whatever the slope -- trees, grass), 'normal'
+     * (tilted to the ground under it -- rocks bedded into a slope), or 'free' (a random orientation --
+     * scattered stones). Billboards always stand up.
+     */
+    orientation?: FoliageOrientation;
+}
+
+/** See {@link TerrainFoliageRule.orientation}. */
+export type FoliageOrientation = 'up' | 'normal' | 'free';
+export const FOLIAGE_ORIENTATIONS: readonly FoliageOrientation[] = ['up', 'normal', 'free'];
+
+/**
+ * One further surface of a landscape material, blended over the material's own surface (slot 0) by its
+ * own rule — rock on steep ground, snow above a height, scree at the foot of a cliff.
+ */
+export interface TerrainMaterialSlot {
+    /** Stable identity, for Studio's list keys and asset links. Never shown. */
+    id: string;
+    name: string;
+    /** The surface: a Basic, Blinn-Phong or PBR material. Never a TerrainMaterial. */
+    material: Material;
+    /**
+     * Editor-side link to the Material library asset this surface was taken from, so an edit to that
+     * asset can propagate. The engine ignores it. Deliberately NOT `materialId`: every walker that
+     * treats `materialId` as a TERRAIN-material reference would misfile it.
+     */
+    surfaceMaterialId: string | null;
+    /** UV repeats across the whole landscape. */
+    tiling: number;
+    rule: TerrainBlendRule;
+    /** Whether foliage may scatter where this surface dominates. Off for rock, scree, water. */
+    allowFoliage: boolean;
+    /**
+     * Paint only: the surface appears ONLY where it has been brushed (roads, paths), its rule then
+     * limiting it further. On a landscape's base the stack gives such a slot a mask channel of its own
+     * (`TerrainLayerStack.slotChannel`); in a paint layer it is meaningless and ignored.
+     */
+    manual: boolean;
+    /** Normal-map strength on the landscape: 1 as authored. Optional; absent reads as 1. */
+    normalStrength?: number;
+    /** Break up visible tiling, 0 off .. 1 full. Optional; absent reads as 0. */
+    antiTiling?: number;
+    /**
+     * Foliage that grows ONLY where this surface is the dominant one of the landscape material —
+     * grass on a grass slot, pines on a forest slot. Independent of `allowFoliage`, which governs the
+     * material's whole-landscape rules alone. Optional; absent = none.
+     */
+    foliageInclude?: TerrainFoliageRule[];
+    /**
+     * Foliage names kept off wherever this surface shows (weight >= 0.15): a road slot excluding the
+     * grass. Applies to whole-landscape rules and to every other surface's rules alike.
+     */
+    foliageExclude?: string[];
+}
+
+/** Where a foliage rule of a landscape material grows: everywhere, on the Ground, or on one slot (by id). */
+export type TerrainFoliageScope = 'all' | 'ground' | { slotId: string };
+
+/**
+ * Every foliage rule a landscape material carries, with where it grows: the whole-landscape list, the
+ * Ground's own, then each slot's. The ONE walker — anything that needs "all of this material's foliage"
+ * (geometry resolution, reference graphs, publishing, model/material sync) goes through it, so a rule
+ * authored on a slot can never be invisible to one of them.
+ */
+export function terrainFoliageRules(tm: {
+    foliageInclude?: TerrainFoliageRule[]; groundFoliageInclude?: TerrainFoliageRule[];
+    slots?: { id: string; foliageInclude?: TerrainFoliageRule[] }[];
+}): { rule: TerrainFoliageRule; scope: TerrainFoliageScope }[] {
+    const out: { rule: TerrainFoliageRule; scope: TerrainFoliageScope }[] = [];
+    for (const rule of tm.foliageInclude ?? []) out.push({ rule, scope: 'all' });
+    for (const rule of tm.groundFoliageInclude ?? []) out.push({ rule, scope: 'ground' });
+    for (const slot of tm.slots ?? [])
+        for (const rule of slot.foliageInclude ?? []) out.push({ rule, scope: { slotId: slot.id } });
+    return out;
+}
+
+/** Just the rules of {@link terrainFoliageRules}. Works on a live material or its serialized JSON. */
+export function allTerrainFoliageRules(tm: Parameters<typeof terrainFoliageRules>[0] | null | undefined): TerrainFoliageRule[] {
+    return tm ? terrainFoliageRules(tm).map(e => e.rule) : [];
+}
+
+/** A new slot's id. Unique enough for a list key; the engine never compares it. */
+export function newTerrainSlotId(): string {
+    return `slot_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+}
+
+/**
+ * Old height blend (an `exp(k * h)` weight exponent, authored 0..8) as the new rule's 0..1 transition
+ * sharpness. Not an exact equivalence — the two operators differ — but monotone, with 0 still meaning off.
+ */
+export function legacyHeightBlendToRule(heightBlend: number): number {
+    return Math.max(0, Math.min(1, (heightBlend || 0) / 8));
 }
 
 /**
@@ -820,6 +1537,32 @@ export class TerrainMaterial extends Material {
     public foliageInclude: TerrainFoliageRule[] = [];
     /** Foliage names kept off this material even when a neighbouring material would place them. */
     public foliageExclude: string[] = [];
+    /** Foliage that grows only where the Ground (slot 0) dominates. See {@link TerrainMaterialSlot.foliageInclude}. */
+    public groundFoliageInclude: TerrainFoliageRule[] = [];
+    /** Foliage names kept off wherever the Ground shows. See {@link TerrainMaterialSlot.foliageExclude}. */
+    public groundFoliageExclude: string[] = [];
+    /**
+     * Where this material's OWN surface (slot 0) appears within the layer that paints it. Ignored when
+     * the material is a landscape's BASE: the base's first surface covers everything, rules or not,
+     * because there is nothing under it to show through.
+     *
+     * Supersedes `auto` / `hRange` / `sRange` / `heightBlend`, which it is migrated from on parse (see
+     * `legacyAutoRule`) and which remain only for the paths that still read them.
+     */
+    public rule: TerrainBlendRule = defaultBlendRule();
+    /** Whether foliage may scatter where slot 0 dominates. */
+    public allowFoliage: boolean = true;
+    /** Surfaces 1..n, each blended over the ones before it by its own rule. See {@link TerrainMaterialSlot}. */
+    public slots: TerrainMaterialSlot[] = [];
+    /**
+     * Editor-side link to the Material library asset slot 0's surface was copied from (see
+     * {@link setTerrainSurfaceFrom}), the slot-0 twin of `TerrainMaterialSlot.surfaceMaterialId`.
+     */
+    public surfaceMaterialId: string | null = null;
+    /** The ground's normal-map strength on the landscape (1 = as authored). */
+    public normalStrength: number = 1;
+    /** Break up the ground's visible tiling, 0 off .. 1 full. */
+    public antiTiling: number = 0;
 
     /** Build a terrain paint-layer material whose surface is the given base shading model. */
     public static Create(baseType: TerrainBaseType, properties: any = {}, config?: MaterialConfig): TerrainMaterial {
@@ -842,8 +1585,8 @@ export class TerrainMaterial extends Material {
         // shape that `terrainMaterials.ts`, `bundleMerge.ts` and `references.ts` each had to special-case.
         //
         // `parse` still READS the old top-level key, and must forever: asset JSON on disk is never
-        // rewritten until that asset is re-saved, and the shipped 3d-example stores its height ids there
-        // and nowhere else.
+        // rewritten until that asset is re-saved, and older projects store their height ids there and
+        // nowhere else.
         return {
             ...super.serialize(), // base surface shape, keyed by this.type (basic/pbr/blinn_phong)
             terrainMaterial: true,
@@ -859,11 +1602,33 @@ export class TerrainMaterial extends Material {
             // A mesh rule's baked prototypes are NOT written when it has a `modelId`: they are a derived
             // cache of that model asset, and persisting them put a full copy of every tree in every
             // terrain material that scattered it — and a second copy in every scene blob, since a scene
-            // serializes its layer materials too. The editor rebuilds them on load
+            // serializes its layer materials too. Studio rebuilds them on load
             // (resolveFoliageRuleGeometry). A rule with no `modelId` has nothing to rebuild FROM, so it
             // keeps carrying its geometry.
             foliageInclude: this.foliageInclude.map(r => stripDerivedFoliageGeometry(r)),
             foliageExclude: [...this.foliageExclude],
+            // Written only when used, so a material without per-surface foliage serializes as before.
+            ...(this.groundFoliageInclude.length ? { groundFoliageInclude: this.groundFoliageInclude.map(r => stripDerivedFoliageGeometry(r)) } : {}),
+            ...(this.groundFoliageExclude.length ? { groundFoliageExclude: [...this.groundFoliageExclude] } : {}),
+            rule: cloneBlendRule(this.rule),
+            allowFoliage: this.allowFoliage,
+            surfaceMaterialId: this.surfaceMaterialId,
+            normalStrength: this.normalStrength,
+            antiTiling: this.antiTiling,
+            slots: this.slots.map(s => ({
+                id: s.id,
+                name: s.name,
+                material: s.material.serialize(),
+                surfaceMaterialId: s.surfaceMaterialId,
+                tiling: s.tiling,
+                rule: cloneBlendRule(s.rule),
+                allowFoliage: s.allowFoliage,
+                manual: s.manual,
+                normalStrength: s.normalStrength ?? 1,
+                antiTiling: s.antiTiling ?? 0,
+                ...(s.foliageInclude?.length ? { foliageInclude: s.foliageInclude.map(r => stripDerivedFoliageGeometry(r)) } : {}),
+                ...(s.foliageExclude?.length ? { foliageExclude: [...s.foliageExclude] } : {}),
+            })),
         };
     }
 
@@ -882,7 +1647,7 @@ export class TerrainMaterial extends Material {
         tm.sRange = m.sRange ? [m.sRange[0], m.sRange[1]] : [0, 1];
         // LEGACY READ, and it stays. Terrain used to serialize its height map as a top-level sibling of
         // `textures`; it now rides inside `textures` like every other slot (see serialize above). Every
-        // project saved before that — the shipped 3d-example included — has the id ONLY out here, and
+        // project saved before that has the id ONLY out here, and
         // nothing rewrites an asset until the user re-saves it. Dropping this line loads those terrains
         // with no height at all: `u_hasHeight{i}` goes to 0 and the height-aware blend silently becomes a
         // plain linear splat, with nothing logged.
@@ -893,7 +1658,7 @@ export class TerrainMaterial extends Material {
         // multiplied by `terrainSize / tiling` while terrain relief was geometry, and undoing that needs
         // the terrain size — which this function does not have and the stamp does not carry. It is done
         // where both are in hand: `Terrain.deserialize` for an embedded layer material, and
-        // `unmigrateTerrainMaterialDepth` on the editor side for a library asset.
+        // `unmigrateTerrainMaterialDepth` on the Studio side for a library asset.
         // CARRIED THROUGH UNCHANGED, deliberately. There was a migration here that flipped this on
         // load for assets written before terrain honoured the depth-map convention, so that nothing
         // already authored would change on screen — and it cancelled the very fix it accompanied.
@@ -908,11 +1673,103 @@ export class TerrainMaterial extends Material {
         tm.foliageInclude = Array.isArray(m.foliageInclude)
             ? m.foliageInclude.map((r: any) => migrateFoliageRule({ ...r })) : [];
         tm.foliageExclude = Array.isArray(m.foliageExclude) ? [...m.foliageExclude] : [];
+        tm.groundFoliageInclude = Array.isArray(m.groundFoliageInclude)
+            ? m.groundFoliageInclude.map((r: any) => migrateFoliageRule({ ...r })) : [];
+        tm.groundFoliageExclude = Array.isArray(m.groundFoliageExclude) ? [...m.groundFoliageExclude] : [];
+        // MIGRATION, permanent like the height-slot read above: every material saved before rules
+        // existed carries its mask as `auto` / `hRange` / `sRange` and its blend as `heightBlend`.
+        // `hRange` was WORLD Y; a material cannot know which landscape it will sit on, so it is read as
+        // metres above the origin — the same number for every landscape at y = 0, which is all of them
+        // in practice. `Terrain.deserialize` re-bases the embedded copy for a landscape that was moved.
+        if (m.rule) tm.rule = parseBlendRule(m.rule);
+        else {
+            tm.rule = legacyAutoRule(!!m.auto, m.hRange, m.sRange);
+            tm.rule.heightBlend = legacyHeightBlendToRule(m.heightBlend ?? 0);
+        }
+        tm.allowFoliage = m.allowFoliage !== false;
+        tm.surfaceMaterialId = typeof m.surfaceMaterialId === 'string' ? m.surfaceMaterialId : null;
+        tm.normalStrength = finiteOr(m.normalStrength, 1);
+        tm.antiTiling = finiteOr(m.antiTiling, 0);
+        tm.slots =Array.isArray(m.slots) ? m.slots.map((s: any) => TerrainMaterial.parseSlot(s)) : [];
         return tm;
+    }
+
+    /** Read one slot. Its surface is parsed as a PLAIN material even if it was saved as a terrain one. */
+    public static parseSlot(s: any): TerrainMaterialSlot {
+        s = s || {};
+        return {
+            id: typeof s.id === 'string' && s.id ? s.id : newTerrainSlotId(),
+            name: typeof s.name === 'string' ? s.name : 'Slot',
+            material: Material.parse({ ...(s.material ?? {}), terrainMaterial: undefined }),
+            surfaceMaterialId: typeof s.surfaceMaterialId === 'string' ? s.surfaceMaterialId : null,
+            tiling: typeof s.tiling === 'number' && isFinite(s.tiling) ? s.tiling : 20,
+            rule: parseBlendRule(s.rule),
+            allowFoliage: s.allowFoliage !== false,
+            manual: s.manual === true,
+            normalStrength: finiteOr(s.normalStrength, 1),
+            antiTiling: finiteOr(s.antiTiling, 0),
+            ...(Array.isArray(s.foliageInclude) && s.foliageInclude.length
+                ? { foliageInclude: s.foliageInclude.map((r: any) => migrateFoliageRule({ ...r })) } : {}),
+            ...(Array.isArray(s.foliageExclude) && s.foliageExclude.length ? { foliageExclude: [...s.foliageExclude] } : {}),
+        };
     }
 }
 
-/** The editor material a custom shader was seeded from (its "extend" base), or null when written from scratch. */
+/**
+ * Make `material` the landscape material's OWN surface (slot 0): its shading model, properties, textures
+ * and config are copied over — the same steps {@link TerrainMaterial.Create} takes — while the terrain
+ * fields (tiling, rule, slots, foliage) stay. Property and texture maps are copied, never shared.
+ */
+export function setTerrainSurfaceFrom(tm: TerrainMaterial, material: Material): void {
+    tm.type = material.type;
+    tm.properties = new Map(material.properties);
+    tm.textures = new Map(material.textures);
+    tm.config = { ...material.config };
+    if (material.properties.has('invertHeight')) tm.invertHeight = !!material.properties.get('invertHeight');
+    const depth = material.properties.get('displacementScale');
+    if (typeof depth === 'number' && isFinite(depth)) tm.displacementScale = depth;
+}
+
+/**
+ * A landscape material copy that can be edited without touching the original: the slot LIST, each slot
+ * object and every rule are new, while slot surfaces, property maps and foliage prototypes are SHARED.
+ *
+ * What the landscape panel edits through — mutate the copy, then `stack.setBase(copy)` — because the
+ * layer stack's undo snapshots are object references (`StackLayersSnapshot`) and must never see the
+ * old material change. A surface Material is only ever REPLACED by an edit, so sharing it is safe.
+ */
+export function shallowCloneTerrainMaterial(tm: TerrainMaterial): TerrainMaterial {
+    const c = new TerrainMaterial(tm.config);
+    c.type = tm.type;
+    c.properties = tm.properties;
+    c.textures = tm.textures;
+    c.config = tm.config;
+    c.tiling = tm.tiling;
+    c.auto = tm.auto;
+    c.hRange = [tm.hRange[0], tm.hRange[1]];
+    c.sRange = [tm.sRange[0], tm.sRange[1]];
+    c.displacementScale = tm.displacementScale;
+    c.invertHeight = tm.invertHeight;
+    c.heightBlend = tm.heightBlend;
+    c.foliageInclude = [...tm.foliageInclude];
+    c.foliageExclude = [...tm.foliageExclude];
+    c.groundFoliageInclude = [...tm.groundFoliageInclude];
+    c.groundFoliageExclude = [...tm.groundFoliageExclude];
+    c.rule = cloneBlendRule(tm.rule);
+    c.allowFoliage = tm.allowFoliage;
+    c.surfaceMaterialId = tm.surfaceMaterialId;
+    c.normalStrength = tm.normalStrength;
+    c.antiTiling = tm.antiTiling;
+    c.slots = tm.slots.map(s => ({
+        ...s, rule: cloneBlendRule(s.rule),
+        // Own arrays, never the original's: an edit to the clone's slot foliage must not reach it.
+        ...(s.foliageInclude ? { foliageInclude: [...s.foliageInclude] } : {}),
+        ...(s.foliageExclude ? { foliageExclude: [...s.foliageExclude] } : {}),
+    }));
+    return c;
+}
+
+/** Studio material a custom shader was seeded from (its "extend" base), or null when written from scratch. */
 export type CustomBaseType = 'basic' | 'blinn_phong' | 'pbr' | null;
 
 /**
@@ -965,7 +1822,7 @@ export class CustomMaterial extends Material {
     public uniforms: CustomUniform[] = [];
 
     /**
-     * The WGSL this material's source last translated to. Written by the editor's Compile button, never
+     * The WGSL this material's source last translated to. Written by Studio's Compile button, never
      * at runtime — naga does not ship to players.
      */
     public compiledWgsl: string | null = null;
@@ -976,7 +1833,14 @@ export class CustomMaterial extends Material {
      */
     public compiledWgslType: string | null = null;
 
-    /** Create a bare custom material. Callers (the editor) seed `fragmentSource`/`uniforms` from customShaders' templates, then `refreshType()`. */
+    /**
+     * `customWgslHash` of the Vulkan GLSL `compiledWgsl` was translated from. What a published game —
+     * which has no translator — checks before using the stored WGSL, because it also catches an engine
+     * prelude that changed under an unchanged material.
+     */
+    public compiledWgslHash: string | null = null;
+
+    /** Create a bare custom material. Callers (Studio) seed `fragmentSource`/`uniforms` from customShaders' templates, then `refreshType()`. */
     public static Create(baseType: CustomBaseType, renderMode: CustomRenderMode = 'forward', config?: MaterialConfig): CustomMaterial {
         const m = new CustomMaterial(config);
         m.baseType = baseType;
@@ -1009,6 +1873,7 @@ export class CustomMaterial extends Material {
             customMaterial: true,
             compiledWgsl: this.compiledWgsl,
             compiledWgslType: this.compiledWgslType,
+            compiledWgslHash: this.compiledWgslHash,
             renderMode: this.renderMode,
             baseType: this.baseType,
             fragmentSource: this.fragmentSource,
@@ -1021,6 +1886,7 @@ export class CustomMaterial extends Material {
                 transparent: this.config.transparent,
                 castShadow: this.config.castShadow,
                 probeable: this.config.probeable,
+                ...(this.config.receiveDecals === false ? { receiveDecals: false } : {}),
             },
         };
     }
@@ -1033,6 +1899,7 @@ export class CustomMaterial extends Material {
             transparent: m.config?.transparent,
             castShadow: m.config?.castShadow,
             probeable: m.config?.probeable,
+            receiveDecals: m.config?.receiveDecals,
         });
         cm.renderMode = m.renderMode === 'deferred' ? 'deferred' : m.renderMode === 'screen' ? 'screen' : 'forward';
         cm.baseType = m.baseType ?? null;
@@ -1042,9 +1909,42 @@ export class CustomMaterial extends Material {
             : [];
         cm.compiledWgsl = typeof m.compiledWgsl === 'string' ? m.compiledWgsl : null;
         cm.compiledWgslType = typeof m.compiledWgslType === 'string' ? m.compiledWgslType : null;
+        cm.compiledWgslHash = typeof m.compiledWgslHash === 'string' ? m.compiledWgslHash : null;
         for (const [k, v] of Object.entries(m.properties ?? {})) cm.properties.set(k, toPlainValue(v));
         for (const [k, v] of Object.entries(m.textures ?? {})) if (v) cm.textures.set(k, v as string);
         cm.refreshType();
         return cm;
+    }
+}
+
+/**
+ * A WATER material: how a Water node's surface looks (water/waterLook.ts), drawn only by the water surface
+ * renderer (render/water.ts). Its own base shading is a translucent basic tint of the shallow colour, so the
+ * asset still previews (and shows on a model it is dropped on) as something water-coloured.
+ */
+export class WaterMaterial extends Material {
+    public look: WaterLook;
+
+    constructor(look?: Partial<WaterLook>) {
+        super({ transparent: true, castShadow: false });
+        this.type = 'basic' as any;
+        this.look = normaliseWaterLook(look ?? {});
+        this.syncBase();
+    }
+
+    /** Keep the base tint (what a model shows it as) the look's shallow colour. */
+    public syncBase(): void {
+        this.properties.set('color', [...this.look.shallowColor]);
+        this.properties.set('opacity', 0.75);
+        this.properties.set('hasTexture', false);
+    }
+
+    public serialize(): any {
+        return { ...super.serialize(), waterMaterial: true, look: JSON.parse(JSON.stringify(this.look)) };
+    }
+
+    public static parse(m: any): WaterMaterial {
+        const wm = new WaterMaterial(m?.look);
+        return wm;
     }
 }

@@ -1,18 +1,43 @@
-# The unit-test gate, as a reusable workflow. Called by ci.yml (every push and PR) and by release.yml
-# (before anything is tagged or published), so the bar a release has to clear is literally the same file
-# as the bar a merge has to clear, rather than a copy of it that drifts.
+# The unit-test gate, as a reusable workflow. Called by ci.yml (every pull request to main) and by release.yml
+# (before anything is tagged or published), so the bar a release has to clear is literally the same file as the bar
+# a merge has to clear, rather than a copy of it that drifts.
 #
-# Both suites run vitest with coverage thresholds enforced inside their configs -- 90% statements,
-# functions and lines over an explicit allowlist of the modules the tests actually target. See the long
-# comment in vitest.config.ts for why the allowlist has to be explicit.
+# Each suite runs only for the areas its caller says changed (tools/ci/affected.mjs). The callers pass what the
+# change touched; the defaults are "everything", so a caller that passes nothing still gets the whole gate. The
+# engine closure (an engine change turns on every app) is affected.mjs's, not this file's.
+#
+# The engine and Studio suites run vitest with coverage thresholds enforced inside their configs -- 90% statements,
+# functions and lines over an explicit allowlist of the modules the tests actually target. See the long comment in
+# vitest.config.ts for why the allowlist has to be explicit.
+#
+# The example projects' own suites (examples/<slug>/tests) never run here, nor anywhere else in CI/CD: they play each
+# example on the real data, which only the machine that edited it holds, and they run locally (`npm test` at the root,
+# or in the example's folder). Releasing an example (release.yml's `examples` job) zips it; it does not test it.
 name: Tests
 
 on:
   workflow_call:
+    inputs:
+      engine:
+        type: boolean
+        default: true
+      appkit:
+        type: boolean
+        default: true
+      studio:
+        type: boolean
+        default: true
+      creator:
+        type: boolean
+        default: true
+      companion:
+        type: boolean
+        default: true
 
 jobs:
   test-engine:
     name: Test engine
+    if: inputs.engine
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,9 +49,13 @@ jobs:
 
       - run: npm ci
 
-      # No build step: the suite is pure (node env, no DOM, no GL) and imports the engine source.
+      # No build step: the suite is pure (node env, no DOM, no GL) and imports the engine source. The engine's
+      # projects only (`engine` and `engine on <backend>`): the root config also lists every example's suites, which
+      # never run in CI (see the top of this file). CLEO_TEST_HOST=0 keeps the host suites' projects out of the config.
       - name: Test
-        run: npm run test:coverage
+        env:
+          CLEO_TEST_HOST: '0'
+        run: npm run test:engine -- --coverage
 
       - name: Coverage summary
         if: always()
@@ -39,8 +68,9 @@ jobs:
           path: coverage/lcov.info
           if-no-files-found: warn
 
-  test-editor:
-    name: Test editor
+  test-studio:
+    name: Test Studio
+    if: inputs.studio
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,26 +80,104 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # The root install is here for resolution, not for a build: editor/vitest.config.ts aliases `cleo`
+      # The root install is here for resolution, not for a build: applications/studio/vitest.config.ts aliases `cleo`
       # to the engine source, whose own imports (cannon-es, gl-matrix, uuid, sucrase) resolve out of the
       # root node_modules. That alias is why this job needs no `npm run build:dev` and stays fast.
       - run: npm ci
 
-      - name: Install editor deps
+      - name: Install Studio deps
         run: npm ci
-        working-directory: editor
+        working-directory: applications
+
+      # The published player (public/player/, git-ignored): tests/playerBundles.test.ts checks its chunk graph --
+      # which files every game ships, and that each physics backend sits in its own part -- and skips without it.
+      - name: Build the published player
+        run: npx vite build --config vite.player.config.ts
+        working-directory: applications/studio
 
       - name: Test
         run: npm run test:coverage
-        working-directory: editor
+        working-directory: applications/studio
 
       - name: Coverage summary
         if: always()
-        run: node tools/coverage-summary.mjs editor/coverage/coverage-summary.json Editor >> "$GITHUB_STEP_SUMMARY"
+        run: node tools/coverage-summary.mjs applications/studio/coverage/coverage-summary.json Studio >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: coverage-editor
-          path: editor/coverage/lcov.info
+          name: coverage-studio
+          path: applications/studio/coverage/lcov.info
           if-no-files-found: warn
+
+  # Same arrangement as Studio job: engine source resolves out of the root install, the apps' dependencies out
+  # of the applications/ workspace install.
+  test-app-kit:
+    name: Test app-kit
+    if: inputs.appkit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install application deps
+        run: npm ci
+        working-directory: applications
+
+      - name: Test app-kit
+        run: npm test
+        working-directory: applications/app-kit
+
+  test-creator:
+    name: Test Cleo Creator
+    if: inputs.creator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install application deps
+        run: npm ci
+        working-directory: applications
+
+      - name: Test Cleo Creator
+        run: npm test
+        working-directory: applications/creator
+
+  # The Cleo Companion (applications/companion) and the agent host it ships (applications/mcp): the host's own suite
+  # (node --test, with node-pty built for Linux by npm ci), the companion's logic (node --test, no Electron needed),
+  # and the root tests of how it ships (its release index and the Worker routes it is downloaded through).
+  test-companion:
+    name: Test the Cleo Companion
+    if: inputs.companion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Test the agent host
+        run: npm ci && npm test
+        working-directory: applications/mcp
+
+      - name: Test the companion
+        run: npm test
+        working-directory: applications/companion
+
+      - name: Test how it ships
+        run: npm ci && npx vitest run tests/companionRelease.test.ts tests/examplesWorker.test.ts

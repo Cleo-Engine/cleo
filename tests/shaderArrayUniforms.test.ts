@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { setGLContext } from '../src/graphics/glContext';
-import { Shader } from '../src/graphics/shader';
+import { setGLContext } from '../src/graphics/rhi/webgl2/glContext';
+import { Shader } from '../src/graphics/rhi/webgl2/webgl2Shader';
 
 /**
  * Array uniforms, reachable by their bare name.
@@ -132,5 +132,23 @@ describe('Shader — array uniforms by bare name', () => {
         const before = calls.length;
         expect(() => shader.setUniform('u_notAThing', 1)).not.toThrow();
         expect(calls.length).toBe(before);
+    });
+});
+
+// A scalar uniform equal to the last value this program was given is not re-sent: GL keeps uniforms per
+// program, and every gl.uniform* call is made by Shader. The case that pays is a WebGL2 bind group
+// setting each sampler to its texture unit on every draw.
+describe('scalar uniforms already holding the value', () => {
+    it('are not re-sent; a new value, or an array, always is', () => {
+        shader.setUniform('u_exposure', 1.5);
+        shader.setUniform('u_exposure', 1.5);
+        shader.setUniform('u_exposure', 2);
+        shader.setUniform('u_exposure', 2);
+        shader.setUniform('u_cascadeSplits', [1, 2, 3, 4]);
+        shader.setUniform('u_cascadeSplits', [1, 2, 3, 4]);
+        expect(calls.map(c => `${c.fn} ${c.location}`)).toEqual([
+            'uniform1f u_exposure', 'uniform1f u_exposure',
+            'uniform1fv u_cascadeSplits[0]', 'uniform1fv u_cascadeSplits[0]',
+        ]);
     });
 });

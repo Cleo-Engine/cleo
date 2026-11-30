@@ -1,0 +1,150 @@
+/* The Cleo logo as a progress bar (LogoLoader.tsx).
+
+   Four layers in one box, the size of .cleo-logo-size (the sharp logo, hidden), the only one in flow:
+   - .cleo-logo-glow: the "bar behind the logo". A gradient in Studio's colours, cut to the logo's
+     silhouette (--cleo-logo is the logo's url()), a touch larger than the logo and blurred on the wrapper,
+     so it spills past the edges as a faint halo. Like the bar it replaces, the gradient spans only what
+     has loaded, brightest at the leading edge. The silhouette is a mask on <i> and the progress window a
+     mask on its parent: nested, so neither needs mask-composite, and the blur on the outermost wrapper
+     sees the result.
+   - .cleo-logo-rest: the logo outside the window, dimmed, so it reads as the empty bar.
+   - .cleo-logo-window: the logo inside the window, at full brightness.
+   Both windows show the same span, and the rest its complement: up to --cleo-progress (determinate), or
+   a band at --cleo-sweep that crosses the logo (.cleo-logo-sweep, indeterminate).
+   The pixels: the progress bar's rest is the pixelated logo and its window the sharp one, so the logo
+   comes into focus as it loads; the sweep's rest is the sharp logo and its band of light the pixelated
+   one. .cleo-logo-px is brand/logo-pixel.png (30 columns, tools/brandIcons.mjs), stretched over the box
+   with nearest-neighbour scaling; it covers exactly what logo.png covers, so the layers line up.
+   Each app's index.html repeats the sweep as literal CSS for its pre-bundle splash; keep them looking
+   alike. */
+
+@property --cleo-progress {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+@property --cleo-sweep {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: -25%;
+}
+
+.cleo-logo-loader {
+  position: relative;
+  isolation: isolate;
+  transition: --cleo-progress 300ms ease-out;
+}
+
+.cleo-logo-loader .cleo-logo-size {
+  display: block;
+  width: 100%;
+  height: auto;
+  visibility: hidden;
+}
+
+.cleo-logo-loader .cleo-logo-rest,
+.cleo-logo-loader .cleo-logo-window {
+  position: absolute;
+  inset: 0;
+}
+
+.cleo-logo-loader .cleo-logo-rest > img,
+.cleo-logo-loader .cleo-logo-window > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cleo-logo-loader .cleo-logo-px {
+  image-rendering: pixelated;
+}
+
+.cleo-logo-loader .cleo-logo-rest {
+  opacity: 0.3;
+  -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--cleo-progress) * 1.1 - 10%), #000 calc(var(--cleo-progress) * 1.1));
+          mask-image: linear-gradient(90deg, transparent calc(var(--cleo-progress) * 1.1 - 10%), #000 calc(var(--cleo-progress) * 1.1));
+}
+
+.cleo-logo-loader .cleo-logo-window {
+  /* A soft leading edge, scaled so 0% shows nothing and 100% shows everything. */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--cleo-progress) * 1.1 - 10%), transparent calc(var(--cleo-progress) * 1.1));
+          mask-image: linear-gradient(90deg, #000 calc(var(--cleo-progress) * 1.1 - 10%), transparent calc(var(--cleo-progress) * 1.1));
+}
+
+.cleo-logo-loader .cleo-logo-glow {
+  position: absolute;
+  inset: 0;
+  transform: scale(1.05);
+  /* A variable, so a small logo (LogoMark in a menu bar) can keep its halo to its own size. */
+  filter: blur(var(--cleo-glow-blur, 12px));
+  animation: cleo-logo-breathe 2.4s ease-in-out infinite;
+}
+
+.cleo-logo-loader .cleo-logo-glow i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(var(--border)), rgb(var(--primary)) 55%, #8fb4ff) no-repeat;
+  background-size: calc(var(--cleo-progress) * 1.1) 100%;
+  -webkit-mask: var(--cleo-logo) center / contain no-repeat;
+          mask: var(--cleo-logo) center / contain no-repeat;
+}
+
+/* One clock for every layer: --cleo-sweep inherits, so the rest, the window and the glow move as one. */
+.cleo-logo-loader.cleo-logo-sweep {
+  animation: cleo-logo-sweep 1.4s ease-in-out infinite;
+}
+
+.cleo-logo-loader.cleo-logo-sweep .cleo-logo-rest {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--cleo-sweep) - 25%), transparent var(--cleo-sweep), #000 calc(var(--cleo-sweep) + 25%));
+          mask-image: linear-gradient(90deg, #000 calc(var(--cleo-sweep) - 25%), transparent var(--cleo-sweep), #000 calc(var(--cleo-sweep) + 25%));
+}
+
+.cleo-logo-loader.cleo-logo-sweep .cleo-logo-window {
+  -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--cleo-sweep) - 25%), #000 var(--cleo-sweep), transparent calc(var(--cleo-sweep) + 25%));
+          mask-image: linear-gradient(90deg, transparent calc(var(--cleo-sweep) - 25%), #000 var(--cleo-sweep), transparent calc(var(--cleo-sweep) + 25%));
+}
+
+.cleo-logo-loader.cleo-logo-sweep .cleo-logo-glow {
+  opacity: 0.85;
+  animation: none;
+}
+
+.cleo-logo-loader.cleo-logo-sweep .cleo-logo-glow i {
+  background-image: linear-gradient(90deg, rgb(var(--primary)), #8fb4ff);
+  background-size: 100% 100%;
+}
+
+/* LogoMark: the logo as a button's face. Sharp and fully lit at rest, with the sweep's masks in place but
+   the band parked off the left edge (--cleo-sweep's initial -25%); .cleo-logo-scanning runs the sweep's
+   clock ONCE, so the pixelated band crosses the logo a single time. Its halo is scaled to its size. */
+.cleo-logo-loader.cleo-logo-mark {
+  animation: none;
+  --cleo-glow-blur: 3px;
+}
+
+.cleo-logo-loader.cleo-logo-mark .cleo-logo-rest {
+  opacity: 1;
+}
+
+.cleo-logo-loader.cleo-logo-mark .cleo-logo-glow {
+  opacity: 0;
+}
+
+.cleo-logo-loader.cleo-logo-mark.cleo-logo-scanning {
+  animation: cleo-logo-sweep 0.9s ease-in-out 1;
+}
+
+.cleo-logo-loader.cleo-logo-mark.cleo-logo-scanning .cleo-logo-glow {
+  opacity: 0.9;
+}
+
+@keyframes cleo-logo-sweep {
+  from { --cleo-sweep: -25%; }
+  to { --cleo-sweep: 125%; }
+}
+
+@keyframes cleo-logo-breathe {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}

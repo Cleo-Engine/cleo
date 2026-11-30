@@ -67,6 +67,14 @@ export interface Texture extends GpuResource {
     /** Allocate an empty depth array — the shadow cascades. `compare` selects a comparison sampler. */
     allocateDepthArray(size: number, layers: number, compare: boolean): void;
 
+    /**
+     * Allocate an empty COLOUR array: `layers` slices of `width` x `height`, `levels` mips each, sampled
+     * with the state {@link configure} settled. Immutable storage, so a change of size, layer count or
+     * level count needs a NEW texture — how `LayeredDepthFramebuffer` handles the depth arrays too.
+     * Filled per layer by rendering into a one-layer view, or by {@link Device.writeTexture}.
+     */
+    allocateArray(width: number, height: number, layers: number, levels: number): void;
+
     /** Turn the comparison sampler on or off. Reading a shadow texture without it is undefined. */
     setCompareMode(enabled: boolean): void;
 
@@ -106,7 +114,7 @@ export interface Sampler extends GpuResource {
 
 /**
  * A compiled shader module — WGSL on WebGPU, the GLSL ES 300 generated from it on WebGL2. Diagnostics
- * come back through `compilationInfo` rather than by throwing, so the editor can show the log either way.
+ * come back through `compilationInfo` rather than by throwing, so Studio can show the log either way.
  */
 export interface ShaderModule extends GpuResource {
     /** Stages this module provides, ORed. A WGSL module usually carries vertex and fragment both. */
@@ -142,6 +150,23 @@ export interface BindGroup extends GpuResource {
  * An immutable compute program: the module, plus the layouts its bind groups must satisfy. Minimal on
  * purpose — the engine has one compute workload, and a general system built on it would be premature.
  */
+/**
+ * A pool of OCCLUSION queries: did any sample of a draw pass the depth test. Bound to a render pass through
+ * its descriptor (`RenderPassDescriptor.occlusionQuerySet`), each query wrapped around draws with the pass
+ * encoder's `beginOcclusionQuery`/`endOcclusionQuery`. Results come back frames later and NEVER block:
+ * `resolve` records the readback of a frame's queries, `poll` hands over whatever has completed.
+ */
+export interface OcclusionQuerySet extends GpuResource {
+    readonly capacity: number;
+    /**
+     * Read back queries 0..count-1 of the pass just ended, under `tag` (the caller's frame number).
+     * Record it into the same encoder as that pass, after it. A full readback ring drops the frame.
+     */
+    resolve(encoder: unknown, count: number, tag: number): void;
+    /** The oldest completed readback — one 0/1 per query — or null. Call once a frame, or more to drain. */
+    poll(): { tag: number; count: number; visible: Uint8Array } | null;
+}
+
 export interface ComputePipeline extends GpuResource {
     /** Layouts this pipeline binds, indexed by group. */
     readonly bindGroupLayouts: readonly BindGroupLayout[];

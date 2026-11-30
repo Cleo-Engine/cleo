@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { vec3 } from 'gl-matrix';
 import {
-    solveTwoBone, applyTwoBone, ikTuning, validateIkRig, swingReleaseWeight,
+    kneePole, solveTwoBone, applyTwoBone, ikTuning, validateIkRig, swingReleaseWeight, stepFootLock, footLockWeight,
     IK_DEFAULTS, DEFAULT_MAX_REACH, TwoBoneSolve, IkRig,
-} from '../src/graphics/ik';
-import { skeletonTopology, isAncestorJoint } from '../src/graphics/skeletonTopology';
+} from '../src/animation/ik';
+import { skeletonTopology, isAncestorJoint } from '../src/animation/skeletonTopology';
 import { mat4 } from 'gl-matrix';
-import type { Skin } from '../src/graphics/animatedModel';
+import type { Skin } from '../src/animation/animatedModel';
 
 // The two-bone solve, tested by its PROPERTIES rather than its arithmetic: the tip lands on the target, the
 // bones keep their lengths, the knee keeps pointing the way it was pointing, and none of the degenerate
@@ -161,7 +161,7 @@ describe('solveTwoBone', () => {
     });
 
     // Every one of these is reachable from real data: a target on top of the hip, a zero-length bone from a
-    // rig with a duplicated joint, a chain the editor has only half-assigned.
+    // rig with a duplicated joint, a chain Studio has only half-assigned.
     it('returns identity for degenerate input rather than NaN', () => {
         const identity = (r: { rootDelta: Float32Array | number[]; midDelta: Float32Array | number[] }) => {
             expect(Array.from(r.rootDelta)).toEqual([0, 0, 0, 1]);
@@ -364,3 +364,131 @@ describe('validateIkRig', () => {
     });
 });
 
+describe('kneePole', () => {
+    const fwd = vec3.fromValues(0, 0, 1);
+    it('sends a straight leg’s knee forward', () => {
+        const pole = kneePole([0, 2, 0], [0, 1, 0], [0, 0, 0], fwd)!;
+        expect(pole[2]).toBeGreaterThan(1);
+        expect(pole[0]).toBeCloseTo(0, 6);
+    });
+    it('keeps the clip’s own bend when the knee is clearly bent forward', () => {
+        const pole = kneePole([0, 2, 0], [0.2, 1, 0.5], [0, 0, 0], fwd)!;
+        // Along the knee's own offset from the hip-ankle line, sideways component included.
+        expect(pole[0]).toBeGreaterThan(0.2);
+        expect(pole[2]).toBeGreaterThan(0.5);
+    });
+    it('overrides a knee animated bending backwards', () => {
+        const pole = kneePole([0, 2, 0], [0, 1, -0.3], [0, 0, 0], fwd)!;
+        expect(pole[2]).toBeGreaterThan(0);
+    });
+    it('keeps a strafing knee bent out sideways, even a little behind', () => {
+        // A sideways step swings the knee out past the line across the body. Read as "behind", it used to be sent
+        // straight ahead: the knee jumped 20 to 35 cm whenever a lock or foot placement solved the leg.
+        const pole = kneePole([0, 2, 0], [0.4, 1, -0.1], [0, 0, 0], fwd)!;
+        expect(pole[0]).toBeGreaterThan(0.8);
+        expect(pole[2]).toBeLessThan(0);
+    });
+    it('turns the pole smoothly as a knee swings from ahead to behind, never by a jump', () => {
+        let prev: vec3 | null = null, worst = 0;
+        for (let deg = 0; deg <= 180; deg += 1) {
+            const a = deg * Math.PI / 180;
+            const pole = kneePole([0, 2, 0], [0.3 * Math.sin(a), 1, 0.3 * Math.cos(a)], [0, 0, 0], fwd)!;
+            const dir = vec3.normalize(vec3.create(), vec3.sub(vec3.create(), pole, [0.3 * Math.sin(a), 1, 0.3 * Math.cos(a)]));
+            if (prev) worst = Math.max(worst, Math.acos(Math.min(1, vec3.dot(prev, dir))) * 180 / Math.PI);
+            prev = dir;
+        }
+        // A degree of bend turned at a time: the pole turns a few degrees at most, never flips.
+        expect(worst).toBeLessThan(8);
+        // And as the bend shrinks toward straight.
+        let last: vec3 | null = null, worstSize = 0;
+        for (let k = 0; k <= 100; k++) {
+            const off = 0.15 * k / 100;
+            const pole = kneePole([0, 2, 0], [off, 1, 0], [0, 0, 0], fwd)!;
+            const dir = vec3.normalize(vec3.create(), vec3.sub(vec3.create(), pole, [off, 1, 0]));
+            if (last) worstSize = Math.max(worstSize, Math.acos(Math.min(1, vec3.dot(last, dir))) * 180 / Math.PI);
+            last = dir;
+        }
+        expect(worstSize).toBeLessThan(8);
+    });
+    it('makes mirrored near-straight legs bend the same way', () => {
+        // Noise of opposite sign in each leg: the old pose-derived axis bent them opposite ways.
+        const solveKnee = (dx: number) => {
+            const root = vec3.fromValues(0, 2, 0), mid = vec3.fromValues(dx, 1, 0), tip = vec3.fromValues(0, 0, 0);
+            const r = solveTwoBone({ root, mid, tip, target: [0, 0.5, 0], pole: kneePole(root, mid, tip, fwd) });
+            return vec3.transformQuat(vec3.create(), vec3.sub(vec3.create(), mid, root), r.rootDelta);
+        };
+        const left = solveKnee(0.004), right = solveKnee(-0.004);
+        expect(left[2]).toBeGreaterThan(0.3);
+        expect(right[2]).toBeCloseTo(left[2], 2);
+    });
+});
+
+
+describe('stepFootLock', () => {
+    const tuning = { lockRelease: 0.2 };
+
+    it('plants a free foot at full alpha, then holds it', () => {
+        const lock = { alpha: 0 };
+        expect(stepFootLock(lock, true, 0, 0.1, tuning)).toBe('plant');
+        expect(lock.alpha).toBe(1);
+        expect(stepFootLock(lock, true, 0.5, 0.1, tuning)).toBe('hold');
+    });
+
+    it('fades out over lockRelease once the foot lifts, and never fades IN', () => {
+        const lock = { alpha: 1 };
+        expect(stepFootLock(lock, false, 0, 0.1, tuning)).toBe('release');
+        expect(lock.alpha).toBeCloseTo(0.5);
+        expect(stepFootLock(lock, false, 0, 0.1, tuning)).toBe('drop');
+        expect(lock.alpha).toBe(0);
+    });
+
+    it('re-plants a foot that lands again while still fading out', () => {
+        const lock = { alpha: 0.4 };
+        expect(stepFootLock(lock, true, 0.3, 0.1, tuning)).toBe('plant');
+        expect(lock.alpha).toBe(1);
+    });
+
+    it('lets go of a planted foot left too far behind, and drops it at once past twice that', () => {
+        const lock = { alpha: 1 };
+        expect(stepFootLock(lock, true, 1.2, 0.1, tuning)).toBe('release');
+        expect(stepFootLock(lock, true, 1.3, 0.05, tuning)).toBe('release');
+        const teleported = { alpha: 1 };
+        expect(stepFootLock(teleported, true, 2.5, 0.01, tuning)).toBe('drop');
+        expect(teleported.alpha).toBe(0);
+        // A foot already lifting swings far from its lock by nature: it fades out instead of snapping.
+        const lifting = { alpha: 0.6 };
+        expect(stepFootLock(lifting, false, 2.5, 0.02, tuning)).toBe('release');
+        expect(lifting.alpha).toBeCloseTo(0.5);
+    });
+
+    it('blends into a lock over lockBlendIn, and a foot planted again mid-release keeps its point', () => {
+        const blend = { lockRelease: 0.2, lockBlendIn: 0.1 };
+        const lock = { alpha: 0, planted: false };
+        expect(stepFootLock(lock, true, 0, 0.05, blend)).toBe('plant');
+        expect(lock.alpha).toBeCloseTo(0.5);
+        expect(lock.planted).toBe(true);
+        expect(stepFootLock(lock, true, 0, 0.05, blend)).toBe('hold');
+        expect(lock.alpha).toBeCloseTo(1);
+        expect(stepFootLock(lock, false, 0, 0.1, blend)).toBe('release');
+        expect(lock.planted).toBe(false);
+        expect(lock.alpha).toBeCloseTo(0.5);
+        // Down again before it has gone: the same lock, rising again from where it was.
+        expect(stepFootLock(lock, true, 0.3, 0.025, blend)).toBe('hold');
+        expect(lock.alpha).toBeCloseTo(0.75);
+    });
+
+    it('eases the lock weight with the smooth curve, and leaves it straight by default', () => {
+        expect(footLockWeight(0.25, 'linear')).toBeCloseTo(0.25);
+        expect(footLockWeight(0.25, 'smooth')).toBeCloseTo(0.15625);
+        expect(footLockWeight(1, 'smooth')).toBe(1);
+        expect(ikTuning({ feet: [] }).lockBlendCurve).toBe('linear');
+        expect(ikTuning({ feet: [] }).lockBlendIn).toBe(0);
+    });
+
+    it('fills the lock tuning in, off by default', () => {
+        const t = ikTuning({ feet: [] });
+        expect(t.footLock).toBe(0);
+        expect(ikTuning({ feet: [], footLock: 3 }).footLock).toBe(1);
+        expect(t.lockDistance).toBeGreaterThan(0);
+    });
+});

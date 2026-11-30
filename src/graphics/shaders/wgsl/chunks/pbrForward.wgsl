@@ -1,3 +1,7 @@
+#include "./alphaCutout.wgsl"
+#include "./shIrradiance.wgsl"
+#include "./areaLights.wgsl"
+#include "./translucencyTint.wgsl"
 // Forward PBR (metallic-roughness) shading, shared by the plain and skinned programs.
 //
 // Computes the same Cook-Torrance result as deferredLighting.wgsl from the same light structures — the
@@ -8,11 +12,9 @@
 // Uses VertexOutput and tbnOf() without including chunks/modelVarying.wgsl: whichever vertex chunk the
 // program included already brought them in, and a second definition is a compile error.
 
-/** Mip of the environment cube taken at full roughness. Declared here rather than shared for the
- *  same reason the light counts are: the include resolver has no include-once guard. */
+/** Mip of the environment cube taken at full roughness. Declared here rather than in a shared chunk
+ *  because the include resolver has no include-once guard and a duplicate `const` is a compile error. */
 const MAX_REFLECTION_LOD: f32 = 4.0;
-const MAX_POINT_LIGHTS: i32 = 16;
-const MAX_SPOTLIGHTS: i32 = 8;
 
 // Samplers are separate globals named `u_material_<field>`, not members of the material struct: WGSL
 // has no opaque types in a struct, and no legal identifier generates a dotted GLSL name.
@@ -50,6 +52,10 @@ struct PBRMaterial {
      * nothing says so.
      */
     alphaCutoff: f32,
+    /** Thin-surface diffuse transmission, 0..1. See the same member in chunks/pbrGBuffer.wgsl. */
+    translucency: f32,
+    /** The transmitted light's tint (rgb) and blend (a). See chunks/translucencyTint.wgsl. */
+    translucencyTint: vec4<f32>,
     // Every flag is an i32: WGSL forbids bool in a uniform buffer. Call sites still pass booleans.
     hasBaseColorTexture: i32,
     // Occlusion, roughness and metallic are authored as separate maps and combined into ONE texture by
@@ -110,32 +116,28 @@ struct PBRMaterial {
      */
     depthInWorld: i32,
     /**
-     * Whether the parallax march runs at all, independent of the height map being present.
+     * Also discard where the march's hit uv leaves the fragment's own uv TILE, so a FLAT face's
+     * silhouette follows the height field instead of staying a straight polygon edge.
      *
-     * The map also feeds compute-tessellated displacement and terrain's height-aware blend, and POM is
-     * the wrong tool for most surfaces: it cannot move a silhouette and it flattens at steep angles.
-     * Off for anything authored from now on; on when parsing an asset with no marker, because that was
-     * the only behaviour when it was written. See `HeightConfig.parallax`.
-     */
-    parallax: i32,
-    /**
-     * Discard where the march's hit uv leaves the 0..1 rectangle, so the SILHOUETTE follows the height
-     * field instead of staying a straight polygon edge.
+     * Curved surfaces need no flag: the march bends its ray with the surface and discards a ray that
+     * climbs back out of the relief layer (see parallaxOcclusion), which bites the outline of a sphere
+     * or a cylinder on its own. A flat face has no curvature to bend with — its only border is the uv
+     * one, and that is what this tests. Clipping cannot add geometry; it only removes fragments, so a
+     * corner gets BITTEN INTO rather than made bumpy.
      *
-     * This is the only thing parallax can do about a border. The march is a fragment-stage trick that
-     * offsets texture coordinates and never moves a vertex, so an outline is untouched by construction —
-     * the reference this follows has flat-edged quads for exactly that reason. Clipping cannot add
-     * geometry either; it only removes fragments, so a corner gets BITTEN INTO rather than made bumpy.
+     * Off by default and not inferrable: the tile is a real border only where the surface is mapped
+     * 0..1 per face (a cube face, a quad). Tiled ground has no border there.
      *
-     * Off by default and not inferrable: the test is against the 0..1 uv rectangle, which is a real
-     * border only where the surface is mapped 0..1 (a cube face, a quad). Tiled ground has no border
-     * there and would come out punched with a grid of holes.
-     *
-     * Depth is NOT modified — see the G-buffer note below on why frag_depth is refused — so shadows and
-     * intersections still see the unclipped surface, and on a closed back-face-culled mesh a clipped
-     * fragment shows the background rather than the inside of the notch.
+     * Shadow casters still see the unclipped surface (the shadow passes do not march), and on a closed
+     * back-face-culled mesh a clipped fragment shows the background rather than the inside of the notch.
      */
     clipSilhouette: i32,
+    /**
+     * The camera's view-projection (GL convention, unjittered), for the parallax hit's PIXEL DEPTH
+     * OFFSET — see `parallaxDepth`. Per-frame camera state riding in the material block for the same
+     * reason `viewPos` does; written beside it in `Renderer._applyMaterialProperties`.
+     */
+    viewProj: mat4x4<f32>,
     /**
      * Geometric specular antialiasing, on or off. Renderer state, not a material constant — the same
      * reason `viewPos` and `sunDirection` below ride in this block: the deferred geometry stage has no
@@ -145,20 +147,36 @@ struct PBRMaterial {
      * called in uniform control flow.
      */
     specularAA: i32,
+    /**
+     * Texture mapping — chunks/uvProjection.wgsl. Tiling u/v and offset u/v (every mode); projection
+     * 0 mesh uv / 1 box / 2 triplanar; space 0 object / 1 world; metres per repeat; triplanar sharpness.
+     */
+    uvTransform: vec4<f32>,
+    uvProjection: i32,
+    uvSpace: i32,
+    uvWorldSize: f32,
+    uvBlend: f32,
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
+
+/** This material's mapping settings, for chunks/uvProjection.wgsl. */
+fn materialUv() -> UvParams {
+    return UvParams(u_material.uvTransform, u_material.uvProjection, u_material.uvSpace,
+                    u_material.uvWorldSize, u_material.uvBlend);
+}
 
 struct ForwardLighting {
     u_view: mat4x4<f32>,        // only to get the view-space depth that selects a cascade
     u_dirLight: DirectionalLight,
     u_skyLight: SkyLight,
-    u_pointLights: array<PointLight, 16>,
-    u_spotlights: array<SpotLight, 8>,
+    /**
+     * The light probes' irradiance at THIS draw (LightingPasses.probeLightingAt at the object's centre):
+     * radiance-form SH like `u_skyLight`'s, already x intensity x pre-exposure.
+     */
+    u_probeSH: array<vec4<f32>, 9>,
     u_viewPos: vec3<f32>,
     /** Scene-wide indirect fill, in internal radiance units. Replaces the per-light ambient. */
     u_sceneAmbient: vec3<f32>,
-    u_numPointLights: i32,
-    u_numSpotlights: i32,
     u_useEnvMap: i32,
     u_envMapLinear: i32,        // env cube is linear HDR (a light probe) -> skip the sRGB decode
     /** 0 restores the pre-phase-4 behaviour of occluding both lobes by the same hemisphere term. */
@@ -166,11 +184,26 @@ struct ForwardLighting {
     /** 0 lets a normal-mapped surface keep reflecting the sky along rays that point into itself. */
     u_horizonOcclusion: i32,
     u_isTransparent: i32,       // set by the renderer from material.config.transparent
+    /** How much of the scene ambient and sky light the probes replace at this draw: 0 none, 1 all. */
+    u_probeShare: f32,
+    /**
+     * The frame's pre-exposure (graphics/preExposure.ts). The lights, ambient and sky light arrive already
+     * multiplied by it; the environment cube and the emissive are absolute, so this program scales them.
+     */
+    u_preExposure: f32,
 };
 @group(1) @binding(3) var<uniform> u_lighting: ForwardLighting;
 
+/**
+ * The UN-normalised length of the normal-map texel `getNormal` decoded (1 with no map, or a projected
+ * one): the spread a far mip averaged out of the bumps, which `normalMapRoughness` folds into the lobe.
+ */
+var<private> cleoNormalMapLength: f32 = 1.0;
+
 /** The shading normal, flipped for a BACK face — see chunks/pbrGBuffer.wgsl. */
-fn getNormal(in: VertexOutput, front: bool, uv: vec2<f32>, ddx: vec2<f32>, ddy: vec2<f32>) -> vec3<f32> {
+fn getNormal(in: VertexOutput, front: bool, su: SurfaceUv, uv: vec2<f32>) -> vec3<f32> {
+    let ddx = su.dx0;
+    let ddy = su.dy0;
     // The ORIGINAL tbn, not the parallax frame - this is a normal-map decode, and its bitangent sign
     // is the engine-wide green-channel convention. See chunks/parallax.wgsl.
     let tbn = tbnOf(in);
@@ -179,36 +212,75 @@ fn getNormal(in: VertexOutput, front: bool, uv: vec2<f32>, ddx: vec2<f32>, ddy: 
         // Explicit gradients from the UN-offset uv; see the twin in chunks/pbrGBuffer.wgsl.
         var n = textureSampleGrad(u_material_normalMap_texture, u_material_normalMap_sampler,
                                   uv, ddx, ddy).rgb;
-        n = normalize(n * 2.0 - 1.0);
+        n = n * 2.0 - 1.0;
+        // Its length before normalising: what a far mip averaged away (see normalMapRoughness).
+        if (su.mode == UV_MESH) { cleoNormalMapLength = length(n); }
+        n = normalize(n);
         N = normalize(tbn * n);
+        // Never let a degenerate frame (or map texel) make the normal NaN: see safeNormalize.
+        N = select(tbn[2], N, dot(N, N) > 1e-12);
+        // A projected surface has no vertex tangents for its charts; see chunks/uvProjection.wgsl.
+        if (su.mode != UV_MESH) {
+            N = projectedNormal(u_material_normalMap_texture, u_material_normalMap_sampler, su, uv, tbn[2]);
+        }
     }
     if (!front) { N = -N; }
     return N;
 }
 
+#if CLEO_POM
+/**
+ * The `pom` variants' output: the colour, and the parallax hit's depth (see parallaxDepth). Only
+ * those variants write frag_depth, because writing it costs early-Z for the whole draw.
+ */
+struct PomForwardOut {
+    // NOT `color`: naga's GLSL backend names the fragment output after this member, and the stage
+    // already has a local `color` (vec3) — the two collide and WebGL2 rejects the program.
+    @location(0) pomColor: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+#endif
+
 @fragment
 // See chunks/pbrGBuffer.wgsl for why this is a separate parameter and not a VertexOutput member.
+#if CLEO_POM
+fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> PomForwardOut {
+#else
 fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+#endif
     // The shadow library reads the fragment coordinate through a module-scope global, because only an
     // entry point receives @builtin(position). Publish it before calling in.
     cleoFragCoord = in.position.xy;
+    // A despawn dissolve (and, on instanced draws, the foliage LOD crossfade): see chunks/modelVarying.
+    if (!lodFadeKeeps(in.lodFade, in.position.xy)) { discard; }
+    // The camera see-through hole (chunks/cameraHole.wgsl): off unless this draw opted in.
+    if (!cameraHoleKeeps(in.camHole, in.camHoleParams, in.position.xy)) { discard; }
 
     let fragPos = in.fragPos;
 
     // Gradients and the parallax frame, in UNIFORM control flow - above the discard and every
     // per-fragment branch below. See the twin in chunks/pbrGBuffer.wgsl for why that matters.
-    let ddx = dpdx(in.uv);
-    let ddy = dpdy(in.uv);
+    // The material's mapping (mesh uv / box / triplanar), with its gradients — taken here, in uniform
+    // control flow. `ddx`/`ddy` are chart 0's, which is THE chart in mesh and box modes.
+    let su = surfaceUvOf(in, materialUv());
+    let ddx = su.dx0;
+    let ddy = su.dy0;
     let toEye = normalize(u_lighting.u_viewPos - fragPos);
     let basis = parallaxFrame(fragPos, ddx, ddy, tbnOf(in), toEye);
     let frame = basis.frame;
 
-    var uv = in.uv;
+    var uv = su.uv0;
     var selfShadow = 1.0;
-    // `parallax`, not just the map being present: the height map is also what a
-    // compute-tessellated displacement reads, and a mesh with real geometry must not ALSO
-    // march the same field per fragment.
-    if (u_material.hasDisplacementMap != 0 && u_material.parallax != 0) {
+    // The hit's window depth: the rasterised one unless the march moves it (the `pom` variant only).
+    var pomDepth = in.position.z;
+    // A height map IS the request — there is no separate switch. Not on triplanar: three blended
+    // charts have no single surface for a ray to march.
+    //
+    // Compiled into the `pom` variants ONLY (programVariants.ts), Studio included: those are the
+    // programs that write frag_depth, and writing it costs early-Z for the whole draw, so a material
+    // that does not march must never pay for it. The base and `flat` programs take the #else.
+#if CLEO_POM
+    if (u_material.hasDisplacementMap != 0 && su.mode != UV_TRIPLANAR) {
         let invert = u_material.invertHeight != 0;
         let dims = vec2<f32>(textureDimensions(u_material_displacementMap_texture, 0));
         // One LOD, hoisted: the fade, the step count and every fetch in both marches read it, so they
@@ -228,8 +300,13 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
                            u_material.clipSilhouette != 0);
         let hit = parallaxOcclusion(u_material_displacementMap_texture,
                                     u_material_displacementMap_sampler,
-                                    in.uv, ddx, ddy, vTan, depth, dims, lod, invert);
-        uv = hit.xy;
+                                    su.uv0, ddx, ddy, vTan, depth, dims,
+                                    parallaxCurvature(basis, toEye), basis.worldPerUv, lod, invert);
+        // THE CURVED SILHOUETTE: the ray climbed back out of the relief layer without meeting the
+        // field, so there is no surface along this pixel's ray. See parallaxOcclusion.
+        if (hit.miss) { discard; }
+        uv = hit.uv;
+        pomDepth = parallaxDepth(in.position.z, fragPos, toEye, hit.dist, u_material.viewProj);
         // Safe here: ddx/ddy were taken in uniform control flow at the top of the stage and every fetch
         // below is textureSampleGrad, so this introduces no derivative under a per-fragment branch.
         //
@@ -238,9 +315,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
         // is not the "grid of holes" the note above once claimed but near-total erasure of the mesh.
         // `floor(in.uv)` is 0 for a 0..1 chart, so this is identical where the feature is meant to be
         // used and merely local where it is not.
-        let tile = floor(in.uv);
+        let tile = floor(su.uv0);
         if (u_material.clipSilhouette != 0
-            && (any(hit.xy < tile) || any(hit.xy > tile + vec2<f32>(1.0)))) { discard; }
+            && (any(hit.uv < tile) || any(hit.uv > tile + vec2<f32>(1.0)))) { discard; }
         // The sun comes from the light list this pass already shades with, not from u_transform, so
         // the two can never disagree about where it is.
         let sunDir = u_lighting.u_dirLight.direction;
@@ -248,28 +325,37 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
             let lTan = parallaxToTangent(frame, normalize(-sunDir));
             selfShadow = parallaxShadow(u_material_displacementMap_texture,
                                         u_material_displacementMap_sampler,
-                                        uv, lTan, hit.z, depth, lod, invert);
+                                        uv, lTan, hit.h, depth, lod, invert);
         }
     }
+#else
+    // CLEO_POM=0 (or undefined — the base program): for materials that never march (no height map,
+    // or triplanar). It still READS the height map, behind a test no material passes: WebGPU builds the
+    // bind-group layout from what the shader uses, and both variants share one bind group.
+    if (u_material.dispScale < -1e30) {
+        selfShadow = textureSampleLevel(u_material_displacementMap_texture,
+                                        u_material_displacementMap_sampler, su.uv0, 0.0).r;
+    }
+#endif
 
     // Base colour / albedo. Every fetch from here down reads the parallax-offset uv - all of them, or
     // the maps come apart.
     // The mask cutout, before the base-colour fetch: a discarded fragment writes no G-buffer at all.
     // Explicit gradients from the UN-offset uv, like every other fetch below.
     if (u_material.hasMaskMap != 0 && u_material.alphaCutoff > 0.0) {
-        let mask = textureSampleGrad(u_material_maskMap_texture, u_material_maskMap_sampler,
-                                     uv, ddx, ddy).r;
+        let mask = cutoutAlpha(sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, uv).r,
+                               su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
         if (mask < u_material.alphaCutoff) { discard; }
     }
 
     var albedo = u_material.baseColor;
     if (u_material.hasBaseColorTexture != 0) {
-        let texel = textureSampleGrad(u_material_baseColorTexture_texture,
-                                      u_material_baseColorTexture_sampler, uv, ddx, ddy);
+        let texel = sampleSurface(u_material_baseColorTexture_texture, u_material_baseColorTexture_sampler, su, uv);
         // See chunks/pbrGBuffer.wgsl — the same cutout, applied before the lighting work below.
         // Only when there is no mask texture — that one has already been tested above.
         if (u_material.hasMaskMap == 0 && u_material.alphaCutoff > 0.0
-            && texel.a < u_material.alphaCutoff) { discard; }
+            && cutoutAlpha(texel.a, su.dx0, su.dy0, textureDimensions(u_material_baseColorTexture_texture, 0))
+               < u_material.alphaCutoff) { discard; }
         albedo *= toLinear(texel.rgb);
     }
 
@@ -279,16 +365,16 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     var roughness = u_material.roughness;
     var ao = 1.0;
     if (u_material.hasMetallicMap != 0 || u_material.hasRoughnessMap != 0 || u_material.hasOcclusionMap != 0) {
-        let orm = textureSampleGrad(u_material_ormTexture_texture, u_material_ormTexture_sampler,
-                                    uv, ddx, ddy).rgb;
+        let orm = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv).rgb;
         if (u_material.hasOcclusionMap != 0) { ao = orm.r; }
         if (u_material.hasRoughnessMap != 0) { roughness = orm.g; }
         if (u_material.hasMetallicMap != 0) { metallic = orm.b; }
     }
 
-    let N = getNormal(in, front, uv, ddx, ddy);
-    // Inline, where the deferred twin bakes it into the G-buffer instead. Same filter, same constants,
-    // so a surface still shades identically down both paths.
+    let N = getNormal(in, front, su, uv);
+    // Inline, where the deferred twin bakes it into the G-buffer instead. Same filters, same constants,
+    // so a surface still shades identically down both paths: the normal map's own mips, then the geometry.
+    roughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, u_material.specularAA);
     roughness = filterSpecularRoughness(roughness, N, u_material.specularAA);
     let V = normalize(u_lighting.u_viewPos - fragPos);
 
@@ -301,8 +387,26 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
 
     // Scene-wide indirect fill. This was the DIRECTIONAL light's own `ambient`, which every path added
     // to every pixel whether or not that light reached it — per-light in name, scene-wide in behaviour.
+    // Translucency is ADDITIVE (see thinTransmission): the lit face shades exactly as an opaque one and
+    // the transmission adds the glow through the unlit side. Scaling the front by `1 - t` made sun-lit
+    // leaves read as shadowed.
+    let translucency = saturate(u_material.translucency);
+    // What comes through the back: the surface's colour, blended toward its transmission tint.
+    let surfaceAlbedo = transmissionAlbedo(albedo, u_material.translucencyTint.rgb, u_material.translucencyTint.a);
+    let frontAlbedo = albedo;
+    // Where a light probe lights this object, its irradiance takes the probes' share of the fill, as the
+    // deferred pass blends them per pixel; `(1 - metallic)` on the probe term, as there.
+    let fallbackShare = 1.0 - u_lighting.u_probeShare;
     var ambientDiffuse = (u_lighting.u_sceneAmbient
-                          + skyIrradiance(u_lighting.u_skyLight, N)) * albedo;
+                          + skyIrradiance(u_lighting.u_skyLight, N)) * frontAlbedo * fallbackShare;
+    if (u_lighting.u_probeShare > 0.0) {
+        ambientDiffuse += shEval(u_lighting.u_probeSH, N) * (1.0 / PI) * (1.0 - metallic) * frontAlbedo;
+    }
+    if (translucency > 0.0) {
+        var back = (u_lighting.u_sceneAmbient + skyIrradiance(u_lighting.u_skyLight, -N)) * fallbackShare;
+        if (u_lighting.u_probeShare > 0.0) { back += shEval(u_lighting.u_probeSH, -N) * (1.0 / PI); }
+        ambientDiffuse += back * surfaceAlbedo * (translucency * TRANSMISSION_AMBIENT);
+    }
     var ambientSpecular = vec3<f32>(0.0);
     if (u_lighting.u_useEnvMap != 0) {
         let R = reflect(normalize(fragPos - u_lighting.u_viewPos), N);
@@ -310,6 +414,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
                                       roughness * MAX_REFLECTION_LOD).rgb;
         var env = toLinear(envC);
         if (u_lighting.u_envMapLinear != 0) { env = envC; }
+        env *= u_lighting.u_preExposure;
         // The DFG pair is the ENERGY, replacing the `kS` Fresnel this used to use. The roughness ramp
         // covers what the mip chain cannot: `generateMipmap` box-filters each face on its own, which is
         // not a GGX prefilter and does not cross face seams on WebGL2. Identical to deferredLighting,
@@ -328,17 +433,39 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     // self-shadow belongs. The deferred twin cannot do this — it has no light list — and folds
     // selfShadow into albedo instead; see chunks/pbrGBuffer.wgsl.
     let viewDepth = -(u_lighting.u_view * vec4<f32>(fragPos, 1.0)).z;
-    Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, albedo, metallic, roughness,
-                                   (1.0 - directionalShadow(fragPos, N, viewDepth)) * selfShadow);
-
-    for (var i = 0; i < u_lighting.u_numPointLights; i++) {
-        Lo += evaluatePointLight(u_lighting.u_pointLights[i], fragPos, N, V, albedo, metallic, roughness);
+    let sunShadowN = select(N, -N, translucency > 0.0 && dot(N, -u_lighting.u_dirLight.direction) < 0.0);
+    let sunVisibility = (1.0 - directionalShadow(fragPos, sunShadowN, viewDepth)) * selfShadow;
+    Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, frontAlbedo, metallic, roughness, sunVisibility);
+    if (translucency > 0.0) {
+        Lo += evaluateDirectionalTransmission(u_lighting.u_dirLight, N, V, surfaceAlbedo, translucency,
+                                              sunVisibility);
     }
 
-    for (var i = 0; i < u_lighting.u_numSpotlights; i++) {
-        let sl = u_lighting.u_spotlights[i];
-        Lo += evaluateSpotLight(sl, fragPos, N, V, albedo, metallic, roughness,
-                                1.0 - spotShadowFor(i, fragPos, N, sl.position));
+    // Every punctual light that reaches THIS fragment, and no others. The two loops this replaced ran
+    // over fixed 16- and 8-element arrays for every fragment in the scene, including lights whose own
+    // falloff guarantees they contribute nothing here.
+    let cluster = cleoClusterOf(cleoFragCoord, viewDepth);
+    let first = cleoClusterOffset(cluster);
+    let count = cleoClusterCount(cluster);
+    for (var i = 0; i < count; i++) {
+        let cl = cleoLight(cleoClusterLight(first + i));
+        if (cleoLightReaches(cl.light, fragPos)) {
+            let shadowN = select(N, -N, translucency > 0.0 && dot(N, cl.light.position - fragPos) < 0.0);
+            let ext = cleoAreaIndex(cl);
+            var visibility = 0.0;
+            if (ext >= 0) {
+                let area = cleoAreaLight(cl, ext);
+                visibility = cleoAreaVisibility(cl, area, fragPos, shadowN);
+                Lo += evaluateAreaLight(area, fragPos, N, V, frontAlbedo, metallic, roughness, visibility);
+            } else {
+                visibility = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
+                                                    fragPos, shadowN, cl.light.position);
+                Lo += evaluateSpotLight(cl.light, fragPos, N, V, frontAlbedo, metallic, roughness, visibility);
+            }
+            if (translucency > 0.0) {
+                Lo += evaluateSpotTransmission(cl.light, fragPos, N, V, surfaceAlbedo, translucency, visibility);
+            }
+        }
     }
 
     // Occlusion came out of the ORM fetch above, and the two indirect lobes take DIFFERENT amounts of
@@ -365,16 +492,18 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     var color = ambientDiffuse * ao + ambientSpecular * specularAO + Lo;
 
     // Emission (sRGB-decoded map). Output stays LINEAR HDR — tonemap and gamma happen at the present.
+    var emission = u_material.emissiveFactor * u_material.emissiveIntensity;
     if (u_material.hasEmissiveMap != 0) {
-        color += toLinear(textureSampleGrad(u_material_emissiveMap_texture,
-                                            u_material_emissiveMap_sampler,
-                                            uv, ddx, ddy).rgb)
-                 * u_material.emissiveFactor * u_material.emissiveIntensity;
-    } else {
-        color += u_material.emissiveFactor * u_material.emissiveIntensity;
+        emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv).rgb);
     }
+    // Stored pre-exposed, and below the half-float ceiling (graphics/preExposure.ts HDR_STORE_MAX).
+    color = min(color + emission * u_lighting.u_preExposure, vec3<f32>(32768.0));
 
     var alpha = 1.0;
     if (u_lighting.u_isTransparent != 0) { alpha = u_material.opacity; }
+#if CLEO_POM
+    return PomForwardOut(vec4<f32>(color, alpha), pomDepth);
+#else
     return vec4<f32>(color, alpha);
+#endif
 }

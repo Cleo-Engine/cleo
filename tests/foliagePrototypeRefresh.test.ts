@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { setGLContext } from '../src/graphics/glContext';
+import { setGLContext } from '../src/graphics/rhi/webgl2/glContext';
 import { WebGL2Device } from '../src/graphics/rhi/webgl2/webgl2Device';
 import { setDevice } from '../src/graphics/rhi/deviceHandle';
 import { FoliageLayer } from '../src/terrain/foliage';
@@ -185,7 +185,7 @@ describe('retired prototype meshes are handed back for disposal', () => {
 });
 
 /**
- * The two ends of the LOD chain that the editor UI silently broke.
+ * The two ends of the LOD chain that Studio UI silently broke.
  *
  * `rule.lods` is what makes the renderer's per-cell detail selection run at all: with a single level it
  * skips the whole band and draws LOD0 at every distance, which is exactly what "I generated LODs and

@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import './helpers/features';
 import { REFERENCE_ILLUMINANCE } from '../src/graphics/lighting';
+import { rendererSource, methodBody, expectAbsent } from './helpers/rendererSource';
 
 /**
  * The auto-exposure maths, ported to JS so the parts that are easy to get wrong can be checked without
@@ -24,7 +26,7 @@ import { REFERENCE_ILLUMINANCE } from '../src/graphics/lighting';
  */
 
 /** Must match `LOG_LUM_MIN` / `LOG_LUM_MAX` in exposureMeter.wgsl and `LOG_LUMINANCE_WINDOW`. */
-const LOG_LUM_MIN = -12;
+const LOG_LUM_MIN = -22;
 const LOG_LUM_MAX = 8;
 const KEY = 0.18;
 
@@ -33,7 +35,7 @@ const evForExposure = (e: number) => Math.log2(REFERENCE_ILLUMINANCE / (1.2 * Ma
 
 /** The shader's encode, and the renderer's decode. */
 const encode = (luminance: number) =>
-    Math.min(1, Math.max(0, (Math.log2(Math.max(luminance, 1e-6)) - LOG_LUM_MIN) / (LOG_LUM_MAX - LOG_LUM_MIN)));
+    Math.min(1, Math.max(0, (Math.log2(Math.max(luminance, 1e-8)) - LOG_LUM_MIN) / (LOG_LUM_MAX - LOG_LUM_MIN)));
 const decode = (t: number) => Math.pow(2, LOG_LUM_MIN + t * (LOG_LUM_MAX - LOG_LUM_MIN));
 
 /** `_onExposureSample`: average luminance to the EV the adaptation chases. */
@@ -71,16 +73,18 @@ describe('the EV100 relation auto-exposure writes through', () => {
 });
 
 describe('the log-luminance encode', () => {
-    it('round-trips through 8 bits to better than a tenth of a stop', () => {
-        // The number comes back as one byte, because readPixels refuses a float target on WebGL2.
+    it('round-trips through two bytes to better than a hundredth of a stop', () => {
+        // The number comes back as two bytes (readPixels refuses a float target on WebGL2), decoded as
+        // `(hi + lo / 255) / 255` by `_readExposureSample`.
         let worstStops = 0;
         for (let log2L = LOG_LUM_MIN; log2L <= LOG_LUM_MAX; log2L += 0.13) {
             const L = Math.pow(2, log2L);
-            const quantised = Math.round(encode(L) * 255) / 255;
+            const v = encode(L) * 255, hi = Math.floor(v), lo = Math.round((v - hi) * 255);
+            const quantised = (hi + lo / 255) / 255;
             worstStops = Math.max(worstStops, Math.abs(Math.log2(decode(quantised)) - log2L));
         }
-        // 20 stops over 255 steps is 0.078 per step, so half a step is the floor.
-        expect(worstStops).toBeLessThan(0.05);
+        // 30 stops over 65,025 steps.
+        expect(worstStops).toBeLessThan(0.01);
     });
 
     it('saturates rather than wrapping outside the window', () => {
@@ -195,57 +199,58 @@ describe('adaptation', () => {
 });
 
 describe('the authored exposure is kept apart from the metered one', () => {
-    const RENDERER = readFileSync(join(__dirname, '..', 'src', 'graphics', 'renderer.ts'), 'utf-8');
+    const RENDERER = rendererSource();
 
     it('serializes the AUTHORED value, not whatever the meter was at', () => {
         // `exposure: this._exposure` made a scene's saved exposure depend on where the camera happened
         // to be pointing when Save was pressed.
-        expect(RENDERER).toContain('exposure: this._baseExposure,');
+        expect(RENDERER).toContain('exposure: this._autoExposure.baseExposure,');
     });
 
     it('never lets the meter write the authored value', () => {
-        // The meter owns `_exposure`; `_baseExposure` is written only by the setters and by
+        // The meter owns `FrameView.exposure`; `baseExposure` is written only by the setters and by
         // applyRenderSettings. If the adaptation touched it, suppressing metering would leave a preview
         // sitting on the last adapted value, which is the bug this split exists to remove.
-        const fn = RENDERER.slice(RENDERER.indexOf('private _adaptExposure('));
-        expect(fn.slice(0, fn.indexOf('\n    }'))).not.toContain('_baseExposure');
+        const fn = methodBody('_adaptExposure');
+        expectAbsent(fn, 'baseExposure', 'this._view.exposure =');
     });
 
     it('resolves the exposure ABOVE the thumbnail early-return', () => {
-        // The ordering IS the feature. `screenshotOffscreen` sets `_presentTarget`, and
+        // The ordering IS the feature. `screenshotOffscreen` sets `Capture.presentTarget`, and
         // `_applyPostProcessing` returns on it before the metering pass — so a thumbnail never meters,
         // and without a resolve above that return it would render at the scene's last metered value.
         // Two thumbnails a second apart then come out at different brightnesses.
         const post = RENDERER.slice(RENDERER.indexOf('private _applyPostProcessing('));
-        const body = post.slice(0, post.indexOf('this._presentThumbnail()'));
-        expect(body).toContain('this._resolveExposure();');
+        const body = post.slice(0, post.indexOf('this._capture.presentThumbnail()'));
+        expect(body).toContain('this._autoExposure.resolveExposure();');
     });
 
     it("renders a preview at a FIXED exposure, not the project's", () => {
         // The distinction this got wrong once. Using the project's authored value looks reasonable and
         // is not: a scene saved while auto-exposure had opened up on a dim interior banks a very large
-        // exposure, and every preview in the editor then renders blown out. A constant is also what
+        // exposure, and every preview in Studio then renders blown out. A constant is also what
         // keeps thumbnails comparable with each other and stable as the scene is retuned.
-        expect(RENDERER).toContain('this._exposure = Renderer.PREVIEW_EXPOSURE;');
+        expect(RENDERER).toContain('this._view.exposure = AutoExposure.PREVIEW_EXPOSURE;');
         expect(RENDERER).toContain('PREVIEW_EXPOSURE = 2.0');
-        const fn = RENDERER.slice(RENDERER.indexOf('private _resolveExposure()'));
-        const body = fn.slice(0, fn.indexOf('\n    }'));
+        const body = methodBody('resolveExposure');
         // The offscreen thumbnail path counts as a preview whichever tab it was taken from.
-        expect(body).toContain('!this._exposureMeteringAllowed || this._presentTarget');
+        expect(body).toContain('!this.exposureMeteringAllowed || this._sys.capture.presentTarget');
     });
 
     it('leaves a manual exposure alone when metering is merely switched off', () => {
         // Auto-exposure off project-wide is not a preview: the artist's own exposure has to stand.
-        const fn = RENDERER.slice(RENDERER.indexOf('private _resolveExposure()'));
-        const body = fn.slice(0, fn.indexOf('\n    }'));
-        expect(body).toContain('if (!this._autoExposureEnabled) this._exposure = this._baseExposure;');
-        expect(RENDERER).toContain('return this._autoExposureEnabled && this._exposureMeteringAllowed;');
+        // Exactly, unless an exposure volume around the camera sets a manual EV of its own.
+        const body = methodBody('resolveExposure');
+        expect(body).toContain('if (!this._effAutoWas) {');
+        expect(body).toContain(': this.baseExposure;');
+        // ...and never in a flat 2D frame, which is display-referred at an exposure of 1 (render/frame2d.ts).
+        expect(RENDERER).toContain('return this.effExposure.autoExposureEnabled && this.exposureMeteringAllowed && !this._view.flat2D;');
     });
 });
 
 describe('metering is suppressed outside the scene tab', () => {
     const editorFile = (...parts: string[]) =>
-        readFileSync(join(__dirname, '..', 'editor', 'src', 'features', ...parts), 'utf-8');
+        readFileSync(join(__dirname, '..', 'applications', 'studio', 'src', 'features', ...parts), 'utf-8');
 
     // The declarations live in the types module; the WIRING that reads them is in the provider.
     const TYPES = editorFile('engineContextTypes.ts');
@@ -271,11 +276,14 @@ describe('metering is suppressed outside the scene tab', () => {
         for (const kind of tabKinds()) expect(table, `no TAB_METERS_EXPOSURE entry for '${kind}'`).toHaveProperty(kind);
     });
 
-    it('allows it for the scene tab and nothing else', () => {
+    it('allows it for the scene tab, and the Sequencer tab that shows the same scene, and nothing else', () => {
         const table = tableEntries();
         expect(table.scene).toBe(true);
+        // A Sequencer tab has no preview scene of its own: it shows the open scene, and keys its lights and
+        // exposure, so it meters like the scene tab.
+        expect(table.sequence).toBe(true);
         for (const [kind, on] of Object.entries(table))
-            if (kind !== 'scene') expect(on, `'${kind}' is a preview and must not meter`).toBe(false);
+            if (kind !== 'scene' && kind !== 'sequence') expect(on, `'${kind}' is a preview and must not meter`).toBe(false);
     });
 
     it('drives it from all three places the renderer is configured per context', () => {
@@ -291,7 +299,7 @@ describe('metering is suppressed outside the scene tab', () => {
 describe('the shader and the renderer agree on the window', () => {
     const SHADER = readFileSync(
         join(__dirname, '..', 'src', 'graphics', 'shaders', 'wgsl', 'exposureMeter.wgsl'), 'utf-8');
-    const RENDERER = readFileSync(join(__dirname, '..', 'src', 'graphics', 'renderer.ts'), 'utf-8');
+    const RENDERER = rendererSource();
 
     it('uses the same encode window on both sides', () => {
         // Two copies of one constant, and a disagreement is silent: the exposure just settles somewhere
@@ -329,6 +337,29 @@ describe('the shader and the renderer agree on the window', () => {
     it('meters the lit scene rather than the composed frame', () => {
         // After bloom, exposure and bloom chase each other: bloom brightens, the meter darkens, which
         // moves bloom's display-referred threshold, and round again.
-        expect(RENDERER).toContain('this._textureBindGroup(pipeline, 0, [this._sceneFBO.colors[0]])');
+        expect(methodBody('meterPass')).toContain("'exposureMeter', ExposureMeterProgram, [this._targets.scene.colors[0]]");
+    });
+
+    it('never snaps its first reading to an empty frame', () => {
+        // A scene still loading meters at the floor of the window; snapping to that opened every load on
+        // the darkest adaptation there is, a white screen that took the slow eye-adaptation to undo.
+        const src = readFileSync(join(__dirname, '../src/graphics/render/autoExposure.ts'), 'utf-8');
+        const body = src.slice(src.indexOf('private _onExposureSample('), src.indexOf('private _exposureTargetEV'));
+        expect(body).toMatch(/if \(!this\.exposureMetered && !\(encoded > AutoExposure\.EMPTY_FRAME_SAMPLE\)\) return;/);
+        // An empty frame encodes to the floor, and a moonlit scene well above the threshold.
+        expect(encode(1e-12)).toBeLessThanOrEqual(0.5 / 255);
+        expect(encode(2e-6)).toBeGreaterThan(0.5 / 255);
+    });
+
+    it('meters before the transparents, particles and sprites are drawn', () => {
+        // A flame, embers or a glint are a few pixels many stops above the world; metered, they pump the
+        // camera dark every time a fire comes into view.
+        const forward = readFileSync(join(__dirname, '../src/graphics/render/forwardPass.ts'), 'utf-8');
+        const overlay = forward.slice(forward.indexOf('this._radiance.capture();'));
+        const meter = overlay.indexOf('this._host.meterScene();');
+        expect(meter).toBeGreaterThan(-1);
+        expect(meter).toBeLessThan(overlay.indexOf("beginPass('transparent')"));
+        expect(meter).toBeLessThan(overlay.indexOf("beginPass('particles')"));
+        expect(meter).toBeLessThan(overlay.indexOf("beginPass('2d')"));
     });
 });

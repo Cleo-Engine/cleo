@@ -5,8 +5,8 @@ node_modules
 examples/assets/terrain/*
 *.zip
 
-# Generated standalone game player bundle (built by `npm --prefix editor run build:player`)
-editor/public/player/
+# Generated standalone game player bundle (built by `npm --prefix applications/studio run build:player`)
+applications/studio/public/player/
 
 # vitest coverage reports (root and editor)
 coverage/
@@ -14,3 +14,14 @@ coverage/
 # Rust build output for the vendored naga WASM artifact. The artifact itself
 # (src/graphics/rhi/webgpu/naga/) IS committed — see tools/naga-wasm/README.md.
 tools/naga-wasm/target/
+
+CLAUDE.md
+.claude
+graphify-out
+
+# The example gallery: built from examples/<slug>/ by tools/examples/gallery.mjs (npm run examples:bundle), never
+# committed. Dev only: a built editor downloads its examples from the `examples` release (tools/examples/release.mjs).
+applications/studio/public/examples/
+
+# wrangler's local state (tools/ci/examples-worker: `npx wrangler dev`).
+.wrangler/

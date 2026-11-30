@@ -2,21 +2,27 @@
 // position from depth, and computes PBR (Cook-Torrance) lighting for every opaque pixel. All lights
 // are uploaded once per frame here instead of per-object per-shader.
 
+// Build-time variants (see programVariants.ts): one shadow filter each, and no cascade-debug tint —
+// only Studio's debug view needs that, and Studio builds the base program.
+// @variant pcf CLEO_SHADOW_FILTER=0 CLEO_NO_CASCADE_DEBUG
+// @variant poisson CLEO_SHADOW_FILTER=1 CLEO_NO_CASCADE_DEBUG
+
 #include "./chunks/fullscreen.wgsl"
 // Cascaded shadow maps. Every uniform and every sampling function lives in the shared chunk, so this
 // pass, the forward materials, custom materials and the god rays cannot drift apart.
 #include "./chunks/shadows.wgsl"
 #include "./chunks/pbrLighting.wgsl"
+#include "./chunks/shIrradiance.wgsl"
+#include "./chunks/clusteredLights.wgsl"
+#include "./chunks/areaLights.wgsl"
 #include "./chunks/octNormal.wgsl"
-
-// Mirrors shaders/constants.glsl. Spelled out here rather than included because the GLSL constants
-// file has no WGSL twin and these are the only two values this shader needs from it.
-const MAX_POINT_LIGHTS: i32 = 16;
-const MAX_SPOTLIGHTS: i32 = 8;
+#include "./chunks/translucencyTint.wgsl"
 
 const MAX_REFLECTION_LOD: f32 = 4.0;
-/** Relative depth difference beyond which an AO neighbour is treated as a different surface. */
+/** Relative depth difference beyond which an AO/SSIL neighbour is treated as a different surface. */
 const AO_DEPTH_TOLERANCE: f32 = 0.02;
+/** Rec. 709 luminance, for the GI Volumes' reflection normalization. */
+const GI_LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
 
 // --- G-buffer -----------------------------------------------------------------------------------
 @group(0) @binding(0) var u_gAlbedoMetallic_texture: texture_2d<f32>;    // rgb = albedo, a = metallic
@@ -27,64 +33,112 @@ const AO_DEPTH_TOLERANCE: f32 = 0.02;
 @group(0) @binding(5) var u_gEmissiveAO_sampler: sampler;
 @group(0) @binding(6) var u_gDepth_texture: texture_depth_2d;             // non-linear depth
 @group(0) @binding(7) var u_gDepth_sampler: sampler;
+// SSIL (ssil.wgsl): rgb = one bounce of nearby indirect light as E/pi, a = screen-space visibility.
 @group(0) @binding(8) var u_ssao_texture: texture_2d<f32>;
 @group(0) @binding(9) var u_ssao_sampler: sampler;
+// Screen-space reflections (ssr.ts): rgb = reflected light, normalised as a prefiltered cube is, and
+// a = the share of the reflection the screen answered. The pass samples 13 textures, inside the 16 GLSL
+// ES 3.00 guarantees (tests/deferredLightingSamplers.test.ts).
+@group(0) @binding(10) var u_ssr_texture: texture_2d<f32>;
+@group(0) @binding(11) var u_ssr_sampler: sampler;
+// GI Volumes (render/gi/giSystem.ts): rgb = the volumes' irradiance (E/pi, pre-exposed, x intensity, summed
+// over their claims), a = the share they claimed. The most specific indirect diffuse: it claims first.
+@group(0) @binding(12) var u_gi_texture: texture_2d<f32>;
+@group(0) @binding(13) var u_gi_sampler: sampler;
 
 // --- IBL ----------------------------------------------------------------------------------------
 //
-// Up to 2 light-probe slots with oriented-box influence volumes, selected PER PIXEL with a feathered
-// (smoothstep) boundary. Slot samplers are separate scalars rather than an array — a sampler array
-// cannot be indexed dynamically in GLSL ES 3.00, which the generated GLSL still has to obey. Holding
-// the slot count at 2 keeps this shader inside the 16-sampler ES 3.00 guaranteed minimum.
-@group(2) @binding(0) var u_irradiance0_texture: texture_cube<f32>;      // diffuse irradiance
-@group(2) @binding(1) var u_irradiance0_sampler: sampler;
-@group(2) @binding(2) var u_prefiltered0_texture: texture_cube<f32>;     // prefiltered specular (mip = roughness)
-@group(2) @binding(3) var u_prefiltered0_sampler: sampler;
-@group(2) @binding(4) var u_irradiance1_texture: texture_cube<f32>;
-@group(2) @binding(5) var u_irradiance1_sampler: sampler;
-@group(2) @binding(6) var u_prefiltered1_texture: texture_cube<f32>;
-@group(2) @binding(7) var u_prefiltered1_sampler: sampler;
-@group(2) @binding(8) var u_brdfLUT_texture: texture_2d<f32>;            // BRDF LUT, shared by both slots
-@group(2) @binding(9) var u_brdfLUT_sampler: sampler;
-// Fallback crude environment reflection (used where no probe volume applies)
-@group(2) @binding(10) var u_envMap_texture: texture_cube<f32>;
-@group(2) @binding(11) var u_envMap_sampler: sampler;
+// A light probe's two lobes reach this pass two different ways.
+//
+// LIGHTING (diffuse): every lighting probe in view, as nine spherical-harmonic coefficients in the uniform
+// block (`u_lightProbeSH`), looped over per pixel. A room's probe lights the room whether the camera is in
+// it or looking in through the door. See render/probeLighting.ts, whose CPU twin of the loop lights
+// forward draws, particles and sprites the same way.
+//
+// REFLECTIONS (specular): the same way. Every reflecting probe in view, its prefiltered environment one
+// layer of the octahedral reflection atlas (render/reflectionAtlas.ts), looped over per pixel in the same
+// claim order, so a polished floor reflects its room's probe from the street as from inside. ONE sampler
+// with a dynamic layer, which GLSL ES 3.00 allows where it forbids a dynamically indexed sampler array.
+@group(2) @binding(0) var u_reflectionAtlas_texture: texture_2d_array<f32>;  // layer = probe, mip = roughness
+@group(2) @binding(1) var u_reflectionAtlas_sampler: sampler;
+@group(2) @binding(2) var u_brdfLUT_texture: texture_2d<f32>;            // BRDF LUT
+@group(2) @binding(3) var u_brdfLUT_sampler: sampler;
+// The environment reflection where no probe volume applies: the scene's environment map (8-bit sRGB,
+// box-filtered mips) or, without one, the sky light's sky GGX-prefiltered (linear HDR, mip = roughness).
+// Which one is `u_envMapMode`.
+@group(2) @binding(4) var u_envMap_texture: texture_cube<f32>;
+@group(2) @binding(5) var u_envMap_sampler: sampler;
+
+/** Lighting probes per frame. Must match MAX_LIGHTING_PROBES in render/probeLighting.ts. */
+const MAX_LIGHT_PROBES: i32 = 16;
+/** Reflecting probes per frame. Must match MAX_REFLECTION_PROBES in render/reflectionAtlas.ts. */
+const MAX_REFLECTION_PROBES: i32 = 16;
+/** The atlas's border, a fraction of each mip's side. Must match REFLECTION_BORDER in reflectionAtlas.ts. */
+const REFLECTION_BORDER: f32 = 0.0625;
 
 // --- Lights: structs and the BRDF come from chunks/pbrLighting.wgsl ------------------------------
 
 struct Lighting {
     u_invViewProj: mat4x4<f32>,     // reconstruct world position from depth
     u_view: mat4x4<f32>,
-    u_probeInvVolume0: mat4x4<f32>, // world -> unit-cube volume space (inside = |xyz| <= 0.5)
-    u_probeInvVolume1: mat4x4<f32>,
+    /** The lighting probes, most specific (smallest volume) first: world -> unit cube, per probe. */
+    u_lightProbeInvVolume: array<mat4x4<f32>, 16>,
+    /** Their irradiance, 9 radiance-form SH coefficients each (probe i at 9i), x intensity x pre-exposure. */
+    u_lightProbeSH: array<vec4<f32>, 144>,
+    /** xyz = the feather as a fraction of the unit cube, w = 1 for an unbounded probe. */
+    u_lightProbeBlend: array<vec4<f32>, 16>,
+    /** The reflecting probes, in the same claim order: world -> unit cube (inside = |xyz| <= 0.5). */
+    u_reflProbeInvVolume: array<mat4x4<f32>, 16>,
+    /** xyz = the feather, w = 1 unbounded. */
+    u_reflProbeBlend: array<vec4<f32>, 16>,
+    /** x = atlas layer, y = intensity x pre-exposure, z = 1 box projection, w unused. */
+    u_reflProbeParams: array<vec4<f32>, 16>,
+    /** xyz = where the probe captured (its world position), for box projection. */
+    u_reflProbeCapture: array<vec4<f32>, 16>,
+    /**
+     * Their irradiance's LUMINANCE, L0 and L1 (x the constant term, yzw the linear one in the normal's x,
+     * y, z), E/pi x intensity x pre-exposure: what the GI Volumes' reflection normalization compares the
+     * volumes' light with. x = 0 for a probe with none projected yet, which is left as it is.
+     */
+    u_reflProbeIrradiance: array<vec4<f32>, 16>,
 
     u_dirLight: DirectionalLight,
     u_skyLight: SkyLight,
-    u_pointLights: array<PointLight, 16>,
-    u_spotlights: array<SpotLight, 8>,
 
     u_viewPos: vec3<f32>,
     /** Scene-wide indirect fill, in internal radiance units. Replaces the per-light ambient. */
     u_sceneAmbient: vec3<f32>,
-    u_probeBlend0: vec3<f32>,       // per-axis feather as a fraction of the unit cube (0 = hard edge)
-    u_probeBlend1: vec3<f32>,
+    /** The sky light's intensity x tint, on the sky reflection (`u_envMapMode` 2). */
+    u_skyReflectionScale: vec3<f32>,
     /** One AO texel in this pass's UV space; (0,0) means the AO buffer is full resolution. */
     u_ssaoTexelSize: vec2<f32>,
+    /** The same for the SSR buffer. */
+    u_ssrTexelSize: vec2<f32>,
+    /** The same for the GI buffer. */
+    u_giTexelSize: vec2<f32>,
 
-    u_iblIntensity0: f32,
-    u_iblIntensity1: f32,
-    u_numPointLights: i32,
-    u_numSpotlights: i32,
-    u_probeCount: i32,              // 0 = no baked probes -> flat ambient / crude env fallback
+    /** Scale on SSIL's bounce (`.rgb`); 0 leaves its visibility as plain ambient occlusion. */
+    u_ssilIntensity: f32,
+    u_reflProbeCount: i32,          // reflecting probes in u_reflProbe*: 0 = the environment fallback alone
+    u_lightProbeCount: i32,         // lighting probes in u_lightProbe*: 0 = the ambient and sky light alone
     // i32 rather than bool: WGSL forbids bool in a uniform buffer.
-    u_probeUnbounded0: i32,         // true = legacy whole-scene probe (weight 1 everywhere)
-    u_probeUnbounded1: i32,
-    u_useEnvMap: i32,
+    /** 0 = no environment reflection, 1 = the scene environment map, 2 = the prefiltered sky. */
+    u_envMapMode: i32,
     u_ssaoEnabled: i32,
     /** 0 restores the pre-phase-4 behaviour of occluding both lobes by the same hemisphere term. */
     u_specularOcclusion: i32,
     /** 0 lets a normal-mapped surface keep reflecting the sky along rays that point into itself. */
     u_horizonOcclusion: i32,
+    /** Whether the SSR pass produced a result THIS frame (SsrPasses.ssrProducedThisFrame). */
+    u_ssrEnabled: i32,
+    /** Whether the GI Volumes' apply produced a result THIS frame (GiSystem.producedThisFrame). */
+    u_giEnabled: i32,
+    /**
+     * The frame's pre-exposure (graphics/preExposure.ts). The lights, ambient, sky light, probes and sky
+     * reflection arrive multiplied by it; the G-buffer emissive and the scene environment map are
+     * absolute, so this pass scales those two itself.
+     */
+    u_preExposure: f32,
 };
 @group(1) @binding(0) var<uniform> u_lighting: Lighting;
 
@@ -178,47 +232,74 @@ struct IndirectLight {
 };
 
 /**
- * Split-sum IBL from one probe slot's cubemaps.
- *
- * The slot's textures are passed by value rather than indexed, because a sampler array cannot be
- * indexed dynamically in the GLSL this compiles down to.
+ * The split sum's environment BRDF for reflectance `F0`, from the baked LUT's pair (brdf.wgsl): `F0 * A + B`.
+ * The pair already integrates Fresnel over the GGX lobe, so nothing multiplies a Fresnel term onto it.
  */
-fn probeIBL(irr: texture_cube<f32>, irrSampler: sampler,
-            pref: texture_cube<f32>, prefSampler: sampler,
-            N: vec3<f32>, V: vec3<f32>, albedo: vec3<f32>,
-            metallic: f32, roughness: f32, F0: vec3<f32>) -> IndirectLight {
-    let NoV = max(dot(N, V), 0.0);
-    let F = fresnelSchlickRoughness(NoV, F0, roughness);
-    // `(1 - metallic)` alone, matching `accumulateLight`. The `(1 - F)` factor this used to carry is
-    // not in any modern reference BRDF and double-counted Fresnel; a metal's reflection and its
-    // highlight have to split energy the same way or one of them is wrong.
-    let kD = vec3<f32>(1.0 - metallic);
-    let R = reflect(-V, N);
-    let prefiltered = textureSampleLevel(pref, prefSampler, R, roughness * MAX_REFLECTION_LOD).rgb;
-    let brdf = textureSampleLevel(u_brdfLUT_texture, u_brdfLUT_sampler,
-                                  vec2<f32>(NoV, roughness), 0.0).rg;
+fn envSplitSum(F0: vec3<f32>, brdf: vec2<f32>) -> vec3<f32> {
+    return F0 * brdf.x + vec3<f32>(brdf.y);
+}
 
-    var result: IndirectLight;
-    result.diffuse = kD * textureSampleLevel(irr, irrSampler, N, 0.0).rgb * albedo;
-    // The split-sum term uses the REAL baked LUT, which this pass has bound and the forward paths
-    // cannot. Only the multi-scatter multiplier is the analytic fit — deliberately, so that a surface
-    // shaded forward and the same surface shaded deferred recover the same amount of energy.
-    result.specular = prefiltered * (F * brdf.x + brdf.y) * energyCompensation(F0, NoV, roughness);
-    return result;
+/** The atlas uv a direction is sampled at: reflectionAtlas.ts `octAtlasUv`. */
+fn reflectionAtlasUv(dir: vec3<f32>) -> vec2<f32> {
+    let e = octEncode(dir);
+    return vec2<f32>(REFLECTION_BORDER) + (e * 0.5 + vec2<f32>(0.5)) * (1.0 - 2.0 * REFLECTION_BORDER);
 }
 
 /**
- * Fetch ambient occlusion, upsampling depth-aware when the AO buffer is smaller than this pass.
+ * Box projection (parallax correction, Lagarde's local cubemap): the reflected ray from `worldPos` meets
+ * the probe's box somewhere, and the probe saw that point in the direction from where it captured, not
+ * along `R` — which is what puts a room's walls in the right place on its floor. The intersection runs in
+ * the box's unit cube, where `t` is the same as in the world (the map is affine). Unbounded or flagged off,
+ * `R` unchanged.
+ */
+fn boxProjected(R: vec3<f32>, worldPos: vec3<f32>, invVolume: mat4x4<f32>, capture: vec3<f32>) -> vec3<f32> {
+    let o = (invVolume * vec4<f32>(worldPos, 1.0)).xyz;
+    let d = (invVolume * vec4<f32>(R, 0.0)).xyz;
+    // The exit distance along d from inside the box: the nearest of the three far planes.
+    let safe = select(d, vec3<f32>(1e-6), abs(d) < vec3<f32>(1e-6));
+    let tFar = (sign(safe) * 0.5 - o) / safe;
+    let t = max(min(tFar.x, min(tFar.y, tFar.z)), 0.0);
+    return normalize(worldPos + R * t - capture);
+}
+
+/** Split-sum specular IBL from one reflecting probe's atlas layer, along `dir` (R, or box-projected). */
+fn probeReflection(layer: i32, dir: vec3<f32>, N: vec3<f32>, V: vec3<f32>, roughness: f32, F0: vec3<f32>) -> vec3<f32> {
+    let NoV = max(dot(N, V), 0.0);
+    let prefiltered = textureSampleLevel(u_reflectionAtlas_texture, u_reflectionAtlas_sampler,
+                                         reflectionAtlasUv(dir), layer, roughness * MAX_REFLECTION_LOD).rgb;
+    let brdf = textureSampleLevel(u_brdfLUT_texture, u_brdfLUT_sampler,
+                                  vec2<f32>(NoV, roughness), 0.0).rg;
+    // The split-sum term uses the REAL baked LUT, which this pass has bound and the forward paths
+    // cannot. Only the multi-scatter multiplier is the analytic fit — deliberately, so that a surface
+    // shaded forward and the same surface shaded deferred recover the same amount of energy.
+    //
+    // `F0 * A + B`, Karis's split sum: the LUT's two terms ARE the Fresnel integral (brdf.wgsl: A takes
+    // (1 - Fc), B takes Fc over the lobe). Scaling A by a Schlick Fresnel of NoV on top, as this used to,
+    // counted Fresnel twice, and most at grazing angles: rough ground and cliffs seen across the valley
+    // reflected two to three times what they should and read glossy from a distance. See `envSplitSum`.
+    return prefiltered * envSplitSum(F0, brdf) * energyCompensation(F0, NoV, roughness);
+}
+
+/** Lighting probe `i`'s irradiance at a surface facing `n`, as a probe's irradiance cube gave it (E/pi). */
+fn lightProbeIrradiance(i: i32, n: vec3<f32>) -> vec3<f32> {
+    let base = i * 9;
+    var sh: array<vec4<f32>, 9>;
+    for (var k = 0; k < 9; k++) { sh[k] = u_lighting.u_lightProbeSH[base + k]; }
+    return shEval(sh, n) * (1.0 / PI);
+}
+
+/**
+ * Fetch a buffer smaller than this pass — SSIL's or SSR's — upsampling it depth-aware.
  *
- * A plain bilinear fetch blends the four nearest AO texels regardless of what geometry they belong to.
- * At half resolution that blends a foreground silhouette's AO into the background behind it and vice
- * versa, which reads as a halo hugging every object edge. Weighting each tap by how close its depth is
- * to this pixel's confines the blend to texels that are actually on the same surface; where none are (a
- * hard depth discontinuity) it falls back to the single nearest tap, which is aliased but correct
+ * A plain bilinear fetch blends the four nearest texels regardless of what geometry they belong to. At
+ * half resolution that blends a foreground silhouette's AO (or reflection) into the background behind it
+ * and vice versa, which reads as a halo hugging every object edge. Weighting each tap by how close its
+ * depth is to this pixel's confines the blend to texels that are actually on the same surface; where none
+ * are (a hard depth discontinuity) it falls back to the single nearest tap, which is aliased but correct
  * rather than smeared.
  *
- * Skipped entirely when the AO buffer is already full resolution — there is nothing to reconstruct, and
- * the hardware bilinear fetch is exact.
+ * Skipped entirely when the buffer is already full resolution (`texelSize` x <= 0) — there is nothing to
+ * reconstruct, and the hardware bilinear fetch is exact.
  */
 // `textureSampleLevel`, not `textureSample`: this helper is reached from a loop and from behind
 // an early return, which WGSL treats as NON-UNIFORM control flow - and implicit-LOD sampling is
@@ -226,36 +307,36 @@ fn probeIBL(irr: texture_cube<f32>, irrSampler: sampler,
 // only be called from uniform control flow". An invalid module means an invalid pipeline, and an
 // invalid pipeline draws nothing while its pass still clears. Explicit level 0 is exactly what the
 // implicit form resolved to anyway: every texture sampled here is screen-sized and un-mipped.
-fn sampleAO(uv: vec2<f32>, centerDepth: f32) -> f32 {
-    if (u_lighting.u_ssaoEnabled == 0) { return 1.0; }
-    if (u_lighting.u_ssaoTexelSize.x <= 0.0) {
-        return textureSampleLevel(u_ssao_texture, u_ssao_sampler, uv, 0.0).r;   // full-res: nothing to do
+fn depthAwareUpsample(tex: texture_2d<f32>, smp: sampler, uv: vec2<f32>, centerDepth: f32,
+                      texelSize: vec2<f32>) -> vec4<f32> {
+    if (texelSize.x <= 0.0) {
+        return textureSampleLevel(tex, smp, uv, 0.0);   // full-res: nothing to do
     }
 
-    // The four AO texels surrounding this pixel, and the depths they were computed from.
+    // The four texels surrounding this pixel, and the depths they were computed from.
     var offsets = array<vec2<f32>, 4>(
         vec2<f32>(-0.5, -0.5), vec2<f32>(0.5, -0.5),
         vec2<f32>(-0.5,  0.5), vec2<f32>(0.5,  0.5),
     );
 
-    var total = 0.0;
+    var total = vec4<f32>(0.0);
     var weightSum = 0.0;
-    var nearest = 1.0;
+    var nearest = vec4<f32>(0.0);
     var nearestDelta = 1e9;
 
     for (var i = 0; i < 4; i++) {
-        let tapUV = uv + offsets[i] * u_lighting.u_ssaoTexelSize;
-        let ao = textureSampleLevel(u_ssao_texture, u_ssao_sampler, tapUV, 0.0).r;
+        let tapUV = uv + offsets[i] * texelSize;
+        let tap = textureSampleLevel(tex, smp, tapUV, 0.0);
         // Compare in linear-ish terms: raw device depth is wildly non-linear, so a fixed epsilon on it
         // would be far too strict near the camera and far too loose in the distance. Dividing by the
         // centre depth makes the tolerance relative, which behaves at both ends.
         let d = textureSampleLevel(u_gDepth_texture, u_gDepth_sampler, tapUV, 0);
         let delta = abs(d - centerDepth) / max(centerDepth, 1e-5);
 
-        if (delta < nearestDelta) { nearestDelta = delta; nearest = ao; }
+        if (delta < nearestDelta) { nearestDelta = delta; nearest = tap; }
 
         let w = 1.0 - smoothstep(0.0, AO_DEPTH_TOLERANCE, delta);
-        total += ao * w;
+        total += tap * w;
         weightSum += w;
     }
 
@@ -263,6 +344,75 @@ fn sampleAO(uv: vec2<f32>, centerDepth: f32) -> f32 {
     // rather than averaging across the edge.
     if (weightSum < 1e-4) { return nearest; }
     return total / weightSum;
+}
+
+/** SSIL: bounce in `.rgb`, visibility in `.a`. Disabled reads as no bounce and full visibility. */
+fn sampleSSIL(uv: vec2<f32>, centerDepth: f32) -> vec4<f32> {
+    if (u_lighting.u_ssaoEnabled == 0) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+    return depthAwareUpsample(u_ssao_texture, u_ssao_sampler, uv, centerDepth, u_lighting.u_ssaoTexelSize);
+}
+
+/** SSR: reflected light in `.rgb`, its share in `.a`. Disabled reads as no share at all. */
+fn sampleSSR(uv: vec2<f32>, centerDepth: f32) -> vec4<f32> {
+    if (u_lighting.u_ssrEnabled == 0) { return vec4<f32>(0.0); }
+    let s = depthAwareUpsample(u_ssr_texture, u_ssr_sampler, uv, centerDepth, u_lighting.u_ssrTexelSize);
+    // One bad texel would otherwise be lit into the frame and then reflected again next frame.
+    let ok = all(s >= vec4<f32>(0.0)) && all(s.rgb <= vec3<f32>(6.0e4)) && s.a <= 1.0;
+    return select(vec4<f32>(0.0), s, ok);
+}
+
+/**
+ * The GI Volumes' light, computed at reduced resolution (giResolve.wgsl), brought up to this pixel.
+ *
+ * Depth alone, as `depthAwareUpsample` weighs SSIL and SSR, is not enough here: a volume's light depends
+ * on the surface's NORMAL, and at a crease — a wall meeting the floor — the depths on either side agree
+ * while the light does not, so a depth-only blend paints a band of floor light up the foot of every wall.
+ * Each of the four low-resolution texels round the pixel is weighed by its bilinear share, by how close the
+ * depth it was computed at is to this pixel's, and by how closely the normal it was computed with
+ * (`pow(n . N, 8)`) matches; read at the G-buffer texel the resolve took it from (`giSourceTexel`), so the
+ * comparison is exact. Where none agrees (a silhouette, a thin edge), the best-matching one.
+ */
+fn giUpsample(centerDepth: f32, N: vec3<f32>) -> vec4<f32> {
+    let full = vec2<f32>(textureDimensions(u_gNormalRoughness_texture));
+    let low = vec2<f32>(textureDimensions(u_gi_texture));
+    // This pixel's centre in the low-resolution grid, whose texel centres sit at +0.5.
+    let here = (floor(cleoFragCoord) + vec2<f32>(0.5)) * low / full - vec2<f32>(0.5);
+    let q0 = floor(here);
+    let f = here - q0;
+    var total = vec4<f32>(0.0);
+    var weightSum = 0.0;
+    var best = vec4<f32>(0.0);
+    var bestScore = -1.0;
+    for (var i = 0; i < 4; i++) {
+        let o = vec2<f32>(f32(i & 1), f32((i >> 1u) & 1));
+        let q = clamp(q0 + o, vec2<f32>(0.0), low - vec2<f32>(1.0));
+        let tap = textureLoad(u_gi_texture, vec2<i32>(q), 0);
+        let src = vec2<i32>(floor(q * full / low));
+        // Depth SAMPLED at the texel's centre: naga's GLSL cannot textureLoad a depth texture.
+        let d = textureSampleLevel(u_gDepth_texture, u_gDepth_sampler, (vec2<f32>(src) + vec2<f32>(0.5)) / full, 0);
+        let n = octDecode(textureLoad(u_gNormalRoughness_texture, src, 0).rg);
+        let depthW = 1.0 - smoothstep(0.0, AO_DEPTH_TOLERANCE, abs(d - centerDepth) / max(centerDepth, 1e-5));
+        let score = depthW * pow(saturate(dot(N, n)), 8.0);
+        let w = mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y) * score;
+        total += tap * w;
+        weightSum += w;
+        if (score > bestScore) { bestScore = score; best = tap; }
+    }
+    if (weightSum < 1e-4) { return best; }
+    return total / weightSum;
+}
+
+/** GI Volumes: claimed irradiance in `.rgb`, the claim in `.a`. Disabled reads as nothing claimed. */
+fn sampleGI(uv: vec2<f32>, centerDepth: f32, N: vec3<f32>) -> vec4<f32> {
+    if (u_lighting.u_giEnabled == 0) { return vec4<f32>(0.0); }
+    var s: vec4<f32>;
+    if (u_lighting.u_giTexelSize.x <= 0.0) {
+        s = textureSampleLevel(u_gi_texture, u_gi_sampler, uv, 0.0);   // full resolution: nothing to do
+    } else {
+        s = giUpsample(centerDepth, N);
+    }
+    let ok = all(s >= vec4<f32>(0.0)) && all(s.rgb <= vec3<f32>(6.0e4)) && s.a <= 1.0001;
+    return select(vec4<f32>(0.0), vec4<f32>(s.rgb, min(s.a, 1.0)), ok);
 }
 
 @fragment
@@ -282,14 +432,23 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                                          u_gNormalRoughness_sampler, uv, 0.0);
     let emissiveAO = textureSampleLevel(u_gEmissiveAO_texture, u_gEmissiveAO_sampler, uv, 0.0);
 
+    // The alpha is SIGNED: a translucent dielectric (leaf, grass) stores `-translucency` where metallic
+    // would be — see chunks/pbrGBuffer.wgsl. Transmission is ADDITIVE: the lit face shades exactly as an
+    // opaque one, and `thinTransmission` below adds the glow through the unlit side. Scaling the front by
+    // `1 - translucency` (energy conserving) made sun-lit leaves read as shadowed.
+    let translucency = max(-albedoMetallic.a, 0.0);
+    let metallic = max(albedoMetallic.a, 0.0);
     let albedo = albedoMetallic.rgb;
-    let metallic = albedoMetallic.a;
+    // A translucent texel stores its transmission tint where reflectance goes (chunks/translucencyTint.wgsl):
+    // what comes through the back is the albedo blended toward it, and its specular is the default level.
+    let tint = select(vec4<f32>(1.0, 1.0, 1.0, 0.0), unpackTranslucencyTint(normalRoughness.b), translucency > 0.0);
+    let surfaceAlbedo = transmissionAlbedo(albedo, tint.rgb, tint.a);
     // Two channels, not three — see chunks/octNormal.wgsl. The third now carries the dielectric
     // specular level, which is why every non-metal in the scene no longer has identical reflectivity.
     let N = octDecode(vec2<f32>(normalRoughness.x, normalRoughness.y));
-    let reflectance = normalRoughness.b;
+    let reflectance = select(normalRoughness.b, 0.5, translucency > 0.0);
     let roughness = normalRoughness.a;
-    let emissive = emissiveAO.rgb;
+    let emissive = emissiveAO.rgb * u_lighting.u_preExposure;
     let ao = emissiveAO.a;
 
     let worldPos = reconstructWorldPos(uv, depth);
@@ -300,7 +459,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // `dielectricF0(reflectance)`, not the 0.04 literal this used to hardcode. A conductor still takes
     // its base colour; what changes is that water, skin and a gemstone stop sharing one specular level.
     let F0 = mix(vec3<f32>(dielectricF0(reflectance)), albedo, metallic);
-    let ssao = sampleAO(uv, depth);
+    let ssil = sampleSSIL(uv, depth);
 
     // Fallback indirect term used where no probe volume applies: the scene ambient as a simple fill
     // floor, plus a crude env reflection when a map is present. The sky light is scene-wide indirect: it
@@ -310,12 +469,32 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var indirect: IndirectLight;
     indirect.diffuse = (u_lighting.u_sceneAmbient
                         + skyIrradiance(u_lighting.u_skyLight, N)) * albedo;
+    // A translucent surface also takes the fill arriving at its BACK face, through itself.
+    if (translucency > 0.0) {
+        indirect.diffuse += (u_lighting.u_sceneAmbient + skyIrradiance(u_lighting.u_skyLight, -N))
+                          * surfaceAlbedo * (translucency * TRANSMISSION_AMBIENT);
+    }
     indirect.specular = vec3<f32>(0.0);
-    if (u_lighting.u_useEnvMap != 0) {
+    if (u_lighting.u_envMapMode == 2) {
+        // The sky, GGX-prefiltered exactly as a probe's capture is (SkyPasses.updateSkyReflection), so it
+        // takes the probe's split-sum term and no roughness ramp: the blur is real here.
         let NoV = max(dot(N, V), 0.0);
         let R = reflect(-V, N);
-        let env = textureSampleLevel(u_envMap_texture, u_envMap_sampler, R,
-                                     roughness * MAX_REFLECTION_LOD).rgb;
+        let sky = textureSampleLevel(u_envMap_texture, u_envMap_sampler, R, roughness * MAX_REFLECTION_LOD).rgb;
+        let brdf = textureSampleLevel(u_brdfLUT_texture, u_brdfLUT_sampler, vec2<f32>(NoV, roughness), 0.0).rg;
+        indirect.specular = sky * u_lighting.u_skyReflectionScale * envSplitSum(F0, brdf)
+                          * energyCompensation(F0, NoV, roughness);
+    } else if (u_lighting.u_envMapMode == 1) {
+        let NoV = max(dot(N, V), 0.0);
+        let R = reflect(-V, N);
+        // DECODED: the environment map is six 8-bit images holding sRGB-encoded colour (scene.ts builds
+        // it from them, and the engine has no sRGB texture format to decode on read). Read raw, every
+        // reflection of it was the encoded value treated as light — roughly twice too bright in the
+        // midtones, and brighter than the same cube reflected by a forward material, which decodes.
+        // The engine's own decode (chunks/tonemap.wgsl toLinear), as forward and the sky light use.
+        let env = pow(textureSampleLevel(u_envMap_texture, u_envMap_sampler, R,
+                                         roughness * MAX_REFLECTION_LOD).rgb, vec3<f32>(2.2))
+                  * u_lighting.u_preExposure;
         // TWO SEPARATE FACTORS that used to be one, and the distinction is the whole point.
         //
         // The DFG pair is ENERGY: how much of the incoming environment a surface of this roughness and
@@ -335,68 +514,139 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                           * energyCompensation(F0, NoV, roughness) * sharpnessFade;
     }
 
-    if (u_lighting.u_probeCount > 0) {
-        // Priority blend: slot 0 (nearest/bounded first — see Scene.probesForFrame) claims its weight,
-        // slot 1 fills what remains, and the fallback covers the rest. A single unbounded probe reduces
-        // to w0 = 1 -> exactly the legacy full-IBL result. Both lobes blend by the SAME weights: the
-        // split is about how they are occluded, not about where they come from.
-        let w0 = probeWeight(worldPos, u_lighting.u_probeInvVolume0, u_lighting.u_probeBlend0,
-                             u_lighting.u_probeUnbounded0);
-        var w1 = 0.0;
-        if (u_lighting.u_probeCount > 1) {
-            w1 = probeWeight(worldPos, u_lighting.u_probeInvVolume1, u_lighting.u_probeBlend1,
-                             u_lighting.u_probeUnbounded1);
-        }
-        let c0 = w0;
-        let c1 = w1 * (1.0 - w0);
-        let rest = (1.0 - w0) * (1.0 - w1);
-        indirect.diffuse *= rest;
-        indirect.specular *= rest;
-        if (c0 > 0.0) {
-            let probe = probeIBL(u_irradiance0_texture, u_irradiance0_sampler,
-                                 u_prefiltered0_texture, u_prefiltered0_sampler,
-                                 N, V, albedo, metallic, roughness, F0);
-            let k = u_lighting.u_iblIntensity0 * c0;
-            indirect.diffuse += probe.diffuse * k;
-            indirect.specular += probe.specular * k;
-        }
-        if (c1 > 0.0) {
-            let probe = probeIBL(u_irradiance1_texture, u_irradiance1_sampler,
-                                 u_prefiltered1_texture, u_prefiltered1_sampler,
-                                 N, V, albedo, metallic, roughness, F0);
-            let k = u_lighting.u_iblIntensity1 * c1;
-            indirect.diffuse += probe.diffuse * k;
-            indirect.specular += probe.specular * k;
-        }
+    // LIGHTING from the light probes: every one whose volume holds this pixel, the most specific (smallest)
+    // first, each claiming its feathered weight of what the ones before it left; the ambient and the sky
+    // light keep the rest. The probes and their order are the frame's, not the camera's
+    // (render/probeLighting.ts), so a room is as dark seen through its door as from inside it.
+    //
+    // `(1 - metallic)` on the probe term, matching `accumulateLight`: a metal has no diffuse. The `(1 - F)`
+    // factor this once carried is not in any modern reference BRDF and double-counted Fresnel.
+    //
+    // The GI Volumes claim FIRST: theirs is the most specific light there is, per point inside the box
+    // rather than one value for it. What they leave the probes share as before.
+    // An ADDITIVE volume's claim is not in `a`: its light goes on top of the fill rather than in its place.
+    let gi = sampleGI(uv, depth, N);            // rgb = sum of claim x E/pi (pre-exposed, x intensity), a = share replaced
+    var fallbackShare = 1.0 - gi.a;
+    var probeDiffuse = gi.rgb;
+    var probeBack = gi.rgb;                  // a translucent surface's back takes the front's GI (v1)
+    for (var i = 0; i < min(u_lighting.u_lightProbeCount, MAX_LIGHT_PROBES); i++) {
+        if (fallbackShare <= 1e-3) { break; }
+        let blend = u_lighting.u_lightProbeBlend[i];
+        let w = probeWeight(worldPos, u_lighting.u_lightProbeInvVolume[i], blend.xyz, i32(blend.w));
+        if (w <= 0.0) { continue; }
+        let claim = w * fallbackShare;
+        probeDiffuse += lightProbeIrradiance(i, N) * claim;
+        if (translucency > 0.0) { probeBack += lightProbeIrradiance(i, -N) * claim; }
+        fallbackShare -= claim;
+        if (fallbackShare <= 1e-3) { break; }
     }
+    indirect.diffuse = indirect.diffuse * fallbackShare + probeDiffuse * (1.0 - metallic) * albedo;
+    if (translucency > 0.0) {
+        // The fill through the back face, as the fallback above takes it.
+        indirect.diffuse += probeBack * surfaceAlbedo * (translucency * TRANSMISSION_AMBIENT);
+    }
+
+    // REFLECTIONS from the reflecting probes, as the lighting above: each claims its feathered weight of what
+    // the ones before it left, the smallest box first, and the environment fallback keeps the rest. The same
+    // answer wherever the camera is.
+    //
+    // Normalized by the GI Volumes where they light the pixel (Lagarde & de Rousiers 2014): a probe saw its
+    // room's light once, from one point, so where the volumes put more or less light on this surface than
+    // the probe received, its reflection scales by the same ratio. A corner reflects darker than the middle
+    // of the room, and a room the volumes darken stops reflecting the brighter light its probe captured.
+    // The sky reflection, below, scales the same way against the open sky's light: a room with no probe
+    // of its own no longer mirrors the bright sky from its floor. Additive volumes replace nothing (`a` 0),
+    // so under them the reflections stay the fill's, unscaled.
+    let giLum = select(0.0, dot(gi.rgb, GI_LUMA) / max(gi.a, 1e-4), gi.a > 1e-3);
+    var envShare = 1.0;
+    var probeSpecular = vec3<f32>(0.0);
+    let Rv = reflect(-V, N);
+    for (var i = 0; i < min(u_lighting.u_reflProbeCount, MAX_REFLECTION_PROBES); i++) {
+        let blend = u_lighting.u_reflProbeBlend[i];
+        let w = probeWeight(worldPos, u_lighting.u_reflProbeInvVolume[i], blend.xyz, i32(blend.w));
+        if (w <= 0.0) { continue; }
+        let params = u_lighting.u_reflProbeParams[i];
+        var dir = Rv;
+        if (params.z > 0.5 && blend.w < 0.5) {
+            dir = boxProjected(Rv, worldPos, u_lighting.u_reflProbeInvVolume[i], u_lighting.u_reflProbeCapture[i].xyz);
+        }
+        let claim = w * envShare;
+        var norm = 1.0;
+        let irr = u_lighting.u_reflProbeIrradiance[i];
+        if (gi.a > 1e-3 && irr.x > 0.0) {
+            let probeLum = max(irr.x + dot(irr.yzw, N), 0.05 * irr.x);
+            norm = mix(1.0, clamp(giLum / probeLum, 0.0, 2.0), gi.a);
+        }
+        probeSpecular += probeReflection(i32(params.x), dir, N, V, roughness, F0) * (params.y * claim * norm);
+        envShare -= claim;
+        if (envShare <= 1e-3) { break; }
+    }
+    var envNorm = 1.0;
+    if (gi.a > 1e-3 && u_lighting.u_envMapMode == 2) {
+        let open = dot(u_lighting.u_sceneAmbient + skyIrradiance(u_lighting.u_skyLight, N), GI_LUMA);
+        if (open > 0.0) { envNorm = mix(1.0, clamp(giLum / open, 0.0, 1.0), gi.a); }
+    }
+    indirect.specular = indirect.specular * (envShare * envNorm) + probeSpecular;
 
     // Distance in front of the camera, which is what selects a cascade.
     let viewDepth = -(u_lighting.u_view * vec4<f32>(worldPos, 1.0)).z;
 
     var Lo = vec3<f32>(0.0);
 
-    Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, albedo, metallic, roughness,
-                                   1.0 - directionalShadow(worldPos, N, viewDepth));
-
-    for (var i = 0; i < u_lighting.u_numPointLights; i++) {
-        Lo += evaluatePointLight(u_lighting.u_pointLights[i], worldPos, N, V, albedo, metallic, roughness);
+    // Once, and reused by the cascade tint below: every call inlines the whole cascade filter (two
+    // cascades, both filter loops), and a second call doubled the program the driver has to compile.
+    //
+    // A translucent pixel lit from BEHIND looks the shadow up with its normal turned toward the light.
+    // The lookup offsets along the normal; along the unflipped one it would step away from the sun,
+    // into the leaf's own shadow, and the transmission would shadow itself out. The reflected lobe is
+    // zero on that side anyway, so the one lookup serves both.
+    let sunL = -u_lighting.u_dirLight.direction;
+    let sunShadowN = select(N, -N, translucency > 0.0 && dot(N, sunL) < 0.0);
+    let sunShadow = directionalShadow(worldPos, sunShadowN, viewDepth);
+    Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, albedo, metallic, roughness, 1.0 - sunShadow);
+    if (translucency > 0.0) {
+        Lo += evaluateDirectionalTransmission(u_lighting.u_dirLight, N, V, surfaceAlbedo, translucency,
+                                              1.0 - sunShadow);
     }
 
-    for (var i = 0; i < u_lighting.u_numSpotlights; i++) {
-        let sl = u_lighting.u_spotlights[i];
-        Lo += evaluateSpotLight(sl, worldPos, N, V, albedo, metallic, roughness,
-                                1.0 - spotShadowFor(i, worldPos, N, sl.position));
+    // Every punctual light that reaches THIS fragment, out of however many the scene has. The two
+    // fixed-length loops this replaced ran over 16 point and 8 spot slots for every pixel on screen.
+    let cluster = cleoClusterOf(cleoFragCoord, viewDepth);
+    let first = cleoClusterOffset(cluster);
+    let count = cleoClusterCount(cluster);
+    for (var i = 0; i < count; i++) {
+        let cl = cleoLight(cleoClusterLight(first + i));
+        if (cleoLightReaches(cl.light, worldPos)) {
+            // Same normal turn as the sun's, for the same reason.
+            let shadowN = select(N, -N, translucency > 0.0 && dot(N, cl.light.position - worldPos) < 0.0);
+            let ext = cleoAreaIndex(cl);
+            var visibility = 0.0;
+            if (ext >= 0) {
+                // An area light: the panel's own integral (chunks/areaLights.wgsl). Its transmission
+                // below stays the spot's its record also is.
+                let area = cleoAreaLight(cl, ext);
+                visibility = cleoAreaVisibility(cl, area, worldPos, shadowN);
+                Lo += evaluateAreaLight(area, worldPos, N, V, albedo, metallic, roughness, visibility);
+            } else {
+                visibility = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
+                                                    worldPos, shadowN, cl.light.position);
+                Lo += evaluateSpotLight(cl.light, worldPos, N, V, albedo, metallic, roughness, visibility);
+            }
+            if (translucency > 0.0) {
+                Lo += evaluateSpotTransmission(cl.light, worldPos, N, V, surfaceAlbedo, translucency, visibility);
+            }
+        }
     }
 
     // Output LINEAR HDR radiance. Exposure, tonemap and sRGB encode are applied once at the final
     // present. Unlit "basic" materials arrive as zero albedo + authored emissive, so they pass straight
     // through here and are tonemapped uniformly with everything else.
     //
-    // The two indirect lobes take DIFFERENT occlusion. `ao` (the material's map) and `ssao` both measure
+    // The two indirect lobes take DIFFERENT occlusion. `ao` (the material's map) and SSIL's visibility both measure
     // how much of the hemisphere is blocked, which is the right question for diffuse and the wrong one
     // for a narrow specular cone — see `computeSpecularAO`. Multiplying both by the same number is what
     // used to strip the reflection off a polished floor standing in a corner.
-    let diffuseAO = ao * ssao;
+    let diffuseAO = ao * ssil.a;
     var specularAO = diffuseAO;
     if (u_lighting.u_specularOcclusion != 0) {
         specularAO = computeSpecularAO(max(dot(N, V), 0.0), diffuseAO, roughness);
@@ -405,23 +655,49 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // of the specular lobe survives. One multiply here covers BOTH indirect specular sources — the
     // probe blend and the env fallback — which is why it is applied to the factor and not to either
     // term. The geometric normal is rebuilt from depth; see `geometricNormal`.
+    var horizon = 1.0;
     if (u_lighting.u_horizonOcclusion != 0) {
         let Ng = geometricNormal(uv, depth, worldPos);
-        specularAO *= horizonOcclusion(reflect(-V, N), Ng);
+        horizon = horizonOcclusion(reflect(-V, N), Ng);
     }
-    var color = indirect.diffuse * diffuseAO + indirect.specular * specularAO + Lo + emissive;
+    specularAO *= horizon;
+    var specular = indirect.specular * specularAO;
+
+    // Screen-space reflections, over whichever environment reflection the probe blend above settled on.
+    // The SSR light is already normalised the way a prefiltered cube is (see ssrResolve.wgsl), so it
+    // takes the very split-sum term `probeReflection` applies — the two cannot disagree about energy. Only the
+    // environment's share takes the specular occlusion: a ray that FOUND something has its occlusion in
+    // it already, and a corner's mirror reflection of the wall beside it is not darkened by that wall.
+    // Horizon occlusion is a statement about the ray direction rather than about nearby geometry, so it
+    // applies to both.
+    let ssr = sampleSSR(uv, depth);
+    if (ssr.a > 0.0) {
+        let NoV = max(dot(N, V), 0.0);
+        let brdf = textureSampleLevel(u_brdfLUT_texture, u_brdfLUT_sampler, vec2<f32>(NoV, roughness), 0.0).rg;
+        let ssrSpecular = ssr.rgb * envSplitSum(F0, brdf) * energyCompensation(F0, NoV, roughness) * horizon;
+        specular = mix(specular, ssrSpecular, ssr.a);
+    }
+    var color = indirect.diffuse * diffuseAO + specular + Lo + emissive;
+    // SSIL's bounce: the light the occluders above send back, in the directions `ssil.a` just took the
+    // ambient away from — so this replaces what AO removed rather than adding on top of it. Diffuse
+    // only, hence (1 - metallic); the material AO still applies, as it does to every indirect term.
+    color += albedo * (1.0 - metallic) * ssil.rgb * (u_lighting.u_ssilIntensity * ao);
 
     // Cascade debug channel: replace the shading with a flat per-cascade tint, modulated by the shadow
     // term so the shadow shapes stay readable inside each coloured band.
+    // Compiled out of the shipped variants (CLEO_NO_CASCADE_DEBUG); only Studio's debug view asks for it.
+#ifndef CLEO_NO_CASCADE_DEBUG
     if (u_shadow.u_debugCascades != 0) {
-        color = cascadeDebugTint(viewDepth)
-              * mix(0.25, 1.0, 1.0 - directionalShadow(worldPos, N, viewDepth));
+        color = cascadeDebugTint(viewDepth) * mix(0.25, 1.0, 1.0 - sunShadow);
     }
+#endif
 
     // Alpha = bloom-eligibility mask: 1 for lit PBR-model surfaces (PBR / terrain / foliage), 0 for
     // unlit "basic" pixels (which write zero albedo). Sampled by the bloom bright-pass so only lit
     // material surfaces bloom.
     var bloomMask = 0.0;
     if (dot(albedo, albedo) > 0.0) { bloomMask = 1.0; }
-    return vec4<f32>(color, bloomMask);
+    // Below the half-float ceiling (graphics/preExposure.ts HDR_STORE_MAX): a dark-adapted camera's
+    // pre-exposure can push a sunlit glint past it, and an Inf is turned to black downstream.
+    return vec4<f32>(min(color, vec3<f32>(32768.0)), bloomMask);
 }

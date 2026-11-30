@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { mat4, quat, vec3 } from 'gl-matrix';
-import { Animator } from '../src/graphics/animator';
-import type { AnimatedModel, Animation, Skin } from '../src/graphics/animatedModel';
+import { Animator } from '../src/animation/animator';
+import type { AnimatedModel, Animation, Skin } from '../src/animation/animatedModel';
 
 // Root motion: a clip flagged `rootMotion` has its ROOT bone's translation/rotation delta applied to the
 // character (the nearest bodied ancestor, else the model node) each frame, while the root bone itself is
@@ -40,10 +40,14 @@ interface DuckNode {
     position: vec3;
     quaternion: quat;
     worldQuaternion: quat;
+    worldPosition: vec3;
     setPosition(v: vec3): void;
     setQuaternion(q: quat): void;
+    setWorldPosition(v: vec3): void;
+    setWorldQuaternion(q: quat): void;
     parent: DuckNode | null;
     body: { setQuaternion(q: quat): void; q: quat } | null;
+    ownBody: { setQuaternion(q: quat): void; q: quat } | null;
     currentSpeed: number;
 }
 
@@ -55,10 +59,16 @@ function makeNode(opts?: { parent?: DuckNode | null; withBody?: boolean }): Duck
         position, quaternion,
         // Parentless test nodes: world rotation == local rotation. Kept in sync on setQuaternion.
         worldQuaternion: quaternion,
+        worldPosition: position,
         setPosition(v) { vec3.copy(position, v); },
         setQuaternion(q) { quat.copy(quaternion, q); },
+        // At the root world == local; a world rotation also turns the body, as Node.setWorldQuaternion does.
+        setWorldPosition(v) { vec3.copy(position, v); },
+        setWorldQuaternion(q) { quat.copy(quaternion, q); body?.setQuaternion(q); },
         parent: opts?.parent ?? null,
         body,
+        // The body's owner (Animator._nearestBodiedNode walks owners, as the engine's Node.ownBody).
+        ownBody: body,
         currentSpeed: 0,
     };
 }
@@ -119,6 +129,30 @@ describe('Animator — root motion', () => {
         const r = quat.create();
         mat4.getRotation(r, a.getFinalBoneMatrices()[0]);
         expect(quat.getAxisAngle(vec3.create(), r)).toBeCloseTo(0); // ~identity: no residual rotation on the mesh
+    });
+
+    it('walks the way it has turned: a quarter turn, then a step, goes where the clip goes', () => {
+        // Turn 90 degrees left (+Y) over the first half, then step 1 m along the way it now faces: +X in the clip.
+        const s = Math.sin(Math.PI / 4), c = Math.cos(Math.PI / 4);
+        const clip: Animation = {
+            name: 'turnThenStep', rootMotion: true,
+            samplers: [
+                { input: [0, 0.5, 1], output: [0, 0, 0, 1, 0, s, 0, c, 0, s, 0, c], interpolation: 'LINEAR' },
+                { input: [0, 0.5, 1], output: [0, 0, 0, 0, 0, 0, 1, 0, 0], interpolation: 'LINEAR' },
+            ],
+            channels: [
+                { samplerIndex: 0, targetNodeIndex: 0, targetPath: 'rotation' },
+                { samplerIndex: 1, targetNodeIndex: 0, targetPath: 'translation' },
+            ],
+        };
+        const node = makeNode();
+        const a = makeAnimator([clip], node);
+        a.playAnimationByName('turnThenStep', false, false);
+        a.play();
+        for (let k = 0; k < 12; k++) a.update(1 / 12 - 1e-4);
+        // Not turned twice: the step goes along +X, as in the clip, not along -Z.
+        expect(node.position[0]).toBeCloseTo(1, 1);
+        expect(Math.abs(node.position[2])).toBeLessThan(0.05);
     });
 
     it('drives the nearest bodied ancestor, pushing rotation into its physics body', () => {
@@ -184,6 +218,32 @@ describe('Animator — root motion', () => {
         expect(Math.abs(axis[2])).toBeLessThan(0.05);
     });
 
+    // The regression for "a turn-in-place swings in from the opposite direction when it ends": the node
+    // already holds the clip's +90, so the FADING-OUT pose must keep its root pinned too. Re-sampled raw,
+    // it showed the hips at +90 on top of the node's +90 and the blend slerped the mesh back from +180.
+    it('keeps the outgoing root bone pinned while cross-fading out of a finished root-motion clip', () => {
+        const node = makeNode();
+        const idle: Animation = {
+            name: 'idle',
+            samplers: [{ input: [0, 1], output: [0, 0, 0, 1, 0, 0, 0, 1], interpolation: 'LINEAR' }],
+            channels: [{ samplerIndex: 0, targetNodeIndex: 0, targetPath: 'rotation' }],
+        };
+        const a = makeAnimator([rmRotateY('turn', 1), idle], node);
+        a.blendTime = 0.3;
+        a.playAnimationByName('turn', false, false);
+        a.play();
+        a.update(0.5);
+        a.update(0.6); // past the end: the clip finishes and holds
+        expect(quat.getAxisAngle(vec3.create(), node.quaternion)).toBeCloseTo(Math.PI / 2, 2);
+
+        a.playAnimationByName('idle', true, true);
+        a.update(0.05); // early in the fade: the outgoing pose dominates
+
+        const r = quat.create();
+        mat4.getRotation(r, a.getFinalBoneMatrices()[0]);
+        expect(quat.getAxisAngle(vec3.create(), r)).toBeCloseTo(0, 3);
+    });
+
     it('stops driving the node once a field takes over', () => {
         const node = makeNode();
         const a = makeAnimator([rmTranslate('walk', 2, 1)], node);
@@ -195,5 +255,156 @@ describe('Animator — root motion', () => {
         a.playField({ mode: '1d', xAxis: { name: 'Speed', min: 0, max: 1 }, samples: [{ clipName: 'walk', x: 0 }] }, 0);
         a.update(0.5);
         expect(node.position[0]).toBeCloseTo(afterClip); // the field does not extract root motion
+    });
+});
+
+// A Mixamo rig keeps its bones in centimetres under an `Armature` node scaled 0.01, so the root's channel
+// says 100 for a one-metre step. Read raw, root motion threw the character a hundred times too far — the
+// Hollow Keep enemies' death clip launched their bodies across the map.
+describe('Animator — root motion units', () => {
+    const scaledSkin = (): Skin => ({
+        joints: [{ nodeIndex: 0, parentIndex: 1, inverseBindMatrix: mat4.create() } as any],
+        nodeParents: new Map([[0, 1]]),
+        nodeTransforms: new Map([[0, mat4.create()], [1, mat4.fromScaling(mat4.create(), [0.01, 0.01, 0.01])]]),
+    });
+
+    it('converts the root bone units through the armature scale', () => {
+        const node = makeNode();
+        const a = new Animator({ skin: scaledSkin(), animations: [rmTranslate('fall', 100, 1)] } as unknown as AnimatedModel, node as any);
+        a.playAnimationByName('fall', false, false);
+        a.play();
+        a.update(1);
+        expect(node.position[0]).toBeCloseTo(1, 4);
+    });
+
+    it('and through the character node scale', () => {
+        const node: any = makeNode();
+        node.worldTransform = mat4.fromScaling(mat4.create(), [2, 2, 2]);
+        const a = new Animator({ skin: scaledSkin(), animations: [rmTranslate('fall', 100, 1)] } as unknown as AnimatedModel, node);
+        a.playAnimationByName('fall', false, false);
+        a.play();
+        a.update(1);
+        expect(node.position[0]).toBeCloseTo(2, 4);
+    });
+});
+
+describe('Animator — foot IK under an action', () => {
+    it('fades foot IK out with an action that asks for none (a roll), and back in after', () => {
+        const a: any = makeAnimator([rmTranslate('walk', 1, 1)], makeNode());
+        expect(a._stateIkWeight()).toBe(1);
+        a._overlays = [{ kind: 'slot', action: { ikWeight: 0 }, presence: 1 }];
+        expect(a._stateIkWeight()).toBe(0);
+        a._overlays[0].presence = 0.25;                 // fading in, or out
+        expect(a._stateIkWeight()).toBeCloseTo(0.75, 6);
+        a._overlays[0].action = null;                   // over
+        expect(a._stateIkWeight()).toBe(1);
+    });
+});
+
+describe('Animator — root motion from an action', () => {
+    // A model with no machine auto-plays its FIRST clip in the base layer; give it a still one so the
+    // only thing playing the roll is the action.
+    const still = (): Animation => ({ ...rmTranslate('still', 0, 1), rootMotion: false });
+    it('extracts the travel for the script instead of moving the mesh or the character', () => {
+        const node: any = makeNode();
+        node.worldTransform = mat4.create();
+        const clip = rmTranslate('roll', 2, 1);
+        clip.rootMotion = false;   // an in-place-flagged import still carries its travel in the root channel
+        const a = makeAnimator([still(), clip], node);
+        a.playAction('roll', { rootMotion: true, blendIn: 0.001 });
+        a.update(0.5);
+        const d = a.consumeRootMotion();
+        expect(d[0]).toBeCloseTo(1, 4);
+        expect(node.position[0]).toBe(0);            // the script decides what moves
+        expect(a.consumeRootMotion()[0]).toBe(0);    // consumed
+        a.update(0.25);
+        expect(a.consumeRootMotion()[0]).toBeCloseTo(0.5, 4);
+    });
+
+    it('joins a clip part-way (startTime): travel and events count only from there', () => {
+        const node: any = makeNode();
+        node.worldTransform = mat4.create();
+        const clip = rmTranslate('combo', 2, 1);
+        clip.rootMotion = false;
+        clip.events = [{ time: 0.25, name: 'early' }, { time: 0.75, name: 'late' }];
+        const a = makeAnimator([still(), clip], node);
+        const fired: string[] = [];
+        a.onAnimationEvent((name: string) => fired.push(name));
+        a.playAction('combo', { rootMotion: true, blendIn: 0.001, startTime: 0.5 });
+        a.update(0.25);
+        expect(a.consumeRootMotion()[0]).toBeCloseTo(0.5, 4);   // 0.5 s -> 0.75 s of a 2 m / 1 s clip
+        expect(fired).toEqual(['late']);
+    });
+
+    it('leaves the travel alone without the option', () => {
+        const node: any = makeNode();
+        node.worldTransform = mat4.create();
+        const a = makeAnimator([still(), rmTranslate('roll', 2, 1)], node);
+        a.playAction('roll', { blendIn: 0.001 });
+        a.update(0.5);
+        expect(a.consumeRootMotion()[0]).toBe(0);
+        expect(node.position[0]).toBe(0);
+    });
+});
+
+describe('Animator ? an Actions layer state that extracts its root travel', () => {
+    const still = (): Animation => ({ ...rmTranslate('still', 0, 1), rootMotion: false });
+    const actions = (extra: object = {}) => ({
+        parameters: [{ name: 'Roll', type: 'trigger' as const, default: false }],
+        states: [{ name: 'Idle', clipName: 'still', loop: true, speed: 1, isEntry: true }],
+        transitions: [],
+        events: [],
+        layers: [{
+            name: 'Actions',
+            states: [
+                { name: 'Off', clipName: '', loop: true, speed: 1, isEntry: true },
+                { name: 'Roll', clipName: 'roll', loop: false, speed: 1, extractRootMotion: true, ikWeight: 0, ...extra },
+            ],
+            transitions: [{ from: '*', to: 'Roll', conditions: [], condition: { op: 'and' as const, children: [{ param: 'Roll', op: 'trigger' as const }] }, blendTime: 0.001 }],
+        }],
+    });
+
+    it('hands the travel to consumeRootMotion instead of moving anything', () => {
+        const node: any = makeNode();
+        node.worldTransform = mat4.create();
+        const clip = rmTranslate('roll', 2, 1);
+        clip.rootMotion = false;
+        const a = makeAnimator([still(), clip], node);
+        a.setStateMachine(actions());
+        a.checkTriggers(); a.update(1 / 60);
+        a.consumeRootMotion();
+        a.setTrigger('Roll');
+        a.checkTriggers();
+        a.update(0.5);
+        expect(a.layerStateName('Actions')).toBe('Roll');
+        expect(a.consumeRootMotion()[0]).toBeCloseTo(1, 4);
+        expect(node.position[0]).toBe(0);
+        a.update(0.25);
+        expect(a.consumeRootMotion()[0]).toBeCloseTo(0.5, 4);
+    });
+
+    it('collects nothing from a state that does not ask', () => {
+        const node: any = makeNode();
+        node.worldTransform = mat4.create();
+        const clip = rmTranslate('roll', 2, 1);
+        clip.rootMotion = false;
+        const a = makeAnimator([still(), clip], node);
+        a.setStateMachine(actions({ extractRootMotion: false }));
+        a.setTrigger('Roll');
+        a.checkTriggers();
+        a.update(0.5);
+        expect(a.consumeRootMotion()[0]).toBe(0);
+    });
+
+    it('lowers foot IK by the layer state\'s weight, as far as the layer shows', () => {
+        const a: any = makeAnimator([still(), rmTranslate('roll', 2, 1)], makeNode());
+        a.setStateMachine(actions());
+        a.checkTriggers(); a.update(1 / 60);
+        expect(a._stateIkWeight()).toBe(1);                 // at rest: the layer adds nothing
+        a.setTrigger('Roll');
+        a.checkTriggers(); a.update(1 / 60);
+        expect(a._stateIkWeight()).toBe(0);
+        a._overlays[0].presence = 0.25;
+        expect(a._stateIkWeight()).toBeCloseTo(0.75, 6);
     });
 });

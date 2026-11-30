@@ -1,6 +1,6 @@
 // Unlit INSTANCED vertex stage. The GLSL twin is materials/basicInstanced.vs.
 //
-// Used by the editor's skeleton overlay to draw many joint spheres and bone connectors in one call. The
+// Used by Studio's skeleton overlay to draw many joint spheres and bone connectors in one call. The
 // per-instance model matrix arrives at locations 5-8, replacing u_model. The base geometry is
 // POSITION-ONLY — its VAO is initialised with the single-attribute shadowMap shader — so the uv is a
 // constant, present only so this links against a fragment stage that samples when hasTexture is set.

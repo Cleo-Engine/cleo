@@ -1,7 +1,7 @@
 import { device } from '../rhi/deviceHandle';
 import { Texture } from "../texture";
 import type { ShaderProgram } from "../rhi/shaderProgram";
-import type { ShaderModule, RenderPipeline } from '../rhi/resources';
+import type { ShaderModule, RenderPipeline, TextureView as RhiTextureView } from '../rhi/resources';
 import type { TextureFormat } from '../rhi/types';
 import { ShaderStage } from '../rhi/types';
 import { screenQuadLayout } from '../rhi/vertexLayouts';
@@ -12,13 +12,14 @@ import { setViewportSize } from "../renderStats";
 import { Logger } from "../../core/logger";
 import { cyrb53 } from "../material";
 import ChannelPackProgram from '../shaders/wgsl/channelPack.wgsl';
+import ColorDilateProgram from '../shaders/wgsl/colorDilate.wgsl';
 import type { Material } from "../material";
 
 // -------------------------------------------------------------------------------------------------
 // Channel packing: bake separately authored metallic/roughness/occlusion maps into one GPU texture and
 // hand the material a derived slot. The layout is glTF's ORM, so an imported pre-packed map takes the
 // identity fast path. Costs VRAM — the pack is allocated IN ADDITION to its sources, which stay
-// resident for the editor's previews.
+// resident for Studio's previews.
 // -------------------------------------------------------------------------------------------------
 
 /** One destination channel: a channel of a source texture, or a constant. */
@@ -52,6 +53,13 @@ export interface PackSpec {
 /** Prefix on every packer-owned texture id. Derived textures are never authored, serialized or listed. */
 export const PACKED_ID_PREFIX = '__packed__';
 
+/**
+ * The derived slot holding a cutout material's edge-padded base colour (see colorDilate.wgsl). The
+ * renderer binds it in place of `baseColorTexture` whenever it is present; the authored slot is never
+ * touched, so nothing derived can reach an asset.
+ */
+export const DILATED_BASE_SLOT = 'baseColorDilated';
+
 /** Whether `id` names a packer-derived texture rather than an authored source map. */
 export function isDerivedTextureId(id: string | undefined | null): boolean {
     return !!id && id.startsWith(PACKED_ID_PREFIX);
@@ -61,6 +69,12 @@ interface CacheEntry {
     id: string;
     texture: Texture;
     lastFrame: number;
+    /**
+     * A dilation's source texture OBJECT. Ids are reused when a texture is replaced in place (an
+     * impostor re-bake removes and re-adds under the same id), so the id alone would keep serving the
+     * padded copy of the previous image.
+     */
+    source?: Texture;
 }
 
 interface Binding {
@@ -80,6 +94,12 @@ export class TexturePacker {
     // The spec each material is bound to, so a per-frame `sync` is a string compare. WEAK: materials are
     // replaced wholesale and never disposed, so there is no hook to unregister from.
     private _bindings: WeakMap<Material, Binding> = new WeakMap();
+
+    // The dilation each material is bound to. Separate from `_bindings`, which holds ONE derived slot
+    // per material and is already the ORM pack's.
+    private _dilations: WeakMap<Material, string> = new WeakMap();
+    private _dilateModule: ShaderModule | null = null;
+    private readonly _dilatePipelines = new Map<TextureFormat, RenderPipeline>();
 
     private _module: ShaderModule | null = null;
     private readonly _pipelines = new Map<TextureFormat, RenderPipeline>();
@@ -107,6 +127,7 @@ export class TexturePacker {
         switch (material.type as string) {
             case 'pbr':
                 this._syncPBR(material, frame);
+                this._syncDilation(material, frame);
                 break;
             case 'blinn_phong':
             case 'blinn_phongSkinned':
@@ -169,6 +190,181 @@ export class TexturePacker {
             // Nothing reads the ORM alpha; leaving it free keeps a channel available for later.
             a: { constant: 1, ignored: true }
         }, flags, frame);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Cutout edge padding
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * A cutout material (alphaCutoff > 0) gets its base colour edge-padded under what the cutout hides.
+     * See colorDilate.wgsl for why a black-backed grass map otherwise turns black at a distance and keeps
+     * a dark fringe up close. Coverage is the mask map's red when there is one, else base alpha.
+     */
+    private _syncDilation(material: Material, frame: number): void {
+        const base = material.textures.get('baseColorTexture');
+        const mask = material.textures.get('maskMap');
+        const cutoff = Number(material.properties.get('alphaCutoff') ?? 0);
+        if (!base || !(cutoff > 0) || isDerivedTextureId(base)) {
+            if (this._dilations.has(material) || material.textures.has(DILATED_BASE_SLOT)) {
+                this._dilations.delete(material);
+                material.textures.delete(DILATED_BASE_SLOT);
+            }
+            return;
+        }
+        // Quantised, so a slider drag re-bakes in steps rather than on every pixel of travel.
+        const key = `dilate:${base}|${mask ?? '@alpha'}|${Math.round(cutoff * 100)}`;
+        const cached = this._freshDilation(key, base);
+        if (cached) {
+            cached.lastFrame = frame;
+            if (this._dilations.get(material) === key && material.textures.get(DILATED_BASE_SLOT) === cached.id) return;
+        }
+        const id = cached ? cached.id : this._bakeDilation(key, base, mask ?? null, cutoff, frame);
+        if (!id) { material.textures.delete(DILATED_BASE_SLOT); this._dilations.delete(material); return; }
+        material.textures.set(DILATED_BASE_SLOT, id);
+        this._dilations.set(material, key);
+    }
+
+    /**
+     * The edge-padded copy of a texture whose OWN alpha is its cutout — a foliage billboard's card or a
+     * mesh layer's baked impostor, which the renderer binds directly rather than through a material.
+     * Bakes on first request; call only where no pass is open (`_ensurePackedTextures`). Null while the
+     * source is decoding.
+     */
+    public ensureDilated(textureId: string, cutoff: number, frame: number): string | null {
+        const key = `dilate:${textureId}|@alpha|${Math.round(cutoff * 100)}`;
+        const cached = this._freshDilation(key, textureId);
+        if (cached) { cached.lastFrame = frame; return cached.id; }
+        return this._bakeDilation(key, textureId, null, cutoff, frame);
+    }
+
+    /** The baked copy {@link ensureDilated} made, without baking — for draw time, inside a pass. */
+    public dilatedId(textureId: string, cutoff: number): string | null {
+        const entry = this._cache.get(`dilate:${textureId}|@alpha|${Math.round(cutoff * 100)}`);
+        return entry && entry.source === TextureManager.Instance.getTexture(textureId) ? entry.id : null;
+    }
+
+    /** A cached dilation of `sourceId`, or null — dropping one whose source was replaced under its id. */
+    private _freshDilation(key: string, sourceId: string): CacheEntry | null {
+        const entry = this._cache.get(key);
+        if (!entry) return null;
+        if (entry.source === TextureManager.Instance.getTexture(sourceId)) return entry;
+        entry.texture.delete();
+        TextureManager.Instance.removeTexture(entry.id);
+        this._cache.delete(key);
+        return null;
+    }
+
+    /** The push-pull chain of colorDilate.wgsl. Returns null while a source is still decoding. */
+    private _bakeDilation(key: string, baseId: string, maskId: string | null, cutoff: number,
+                          frame: number): string | null {
+        const base = TextureManager.Instance.getTexture(baseId);
+        const mask = maskId ? TextureManager.Instance.getTexture(maskId) : base;
+        if (!base || !mask || base.width === 0 || base.height === 0 || mask.width === 0 || mask.height === 0) return null;
+
+        const shader = this._ensureDilateShader();
+        const quad = this._ensureQuad();
+        const width = Math.min(base.width, TexturePacker.MAX_SIZE);
+        const height = Math.min(base.height, TexturePacker.MAX_SIZE);
+        const wrapping = base.config.wrapping;
+        const scratch: Texture[] = [];
+        const level = (w: number, h: number): Texture => {
+            const t = new Texture({ mipMap: false, precision: 'low', wrapping });
+            t.create(null, w, h);
+            scratch.push(t);
+            return t;
+        };
+        const pass = (mode: number, out: Texture, a: Texture, b: Texture) =>
+            this._renderDilate(mode, out, a, b, maskId ? 0 : 3, cutoff, shader, quad);
+
+        // Push: seed at full size, then halve down to 1x1.
+        const push: Texture[] = [level(width, height)];
+        pass(0, push[0], base, mask);
+        for (let top = push[0]; top.width > 1 || top.height > 1; top = push[push.length - 1]) {
+            const next = level(Math.max(1, top.width >> 1), Math.max(1, top.height >> 1));
+            pass(1, next, top, top);
+            push.push(next);
+        }
+        // Pull: the 1x1 mean seeds the fill, then each level fills its holes from the one below it.
+        let filled = level(1, 1);
+        pass(4, filled, push[push.length - 1], push[push.length - 1]);
+        for (let i = push.length - 2; i >= 0; i--) {
+            const out = level(push[i].width, push[i].height);
+            pass(2, out, push[i], filled);
+            filled = out;
+        }
+        // Final: the filled colour with the base map's own alpha, mipmapped. Every level of the chain now
+        // averages blade colours into blade colours.
+        const output = new Texture({ mipMap: true, precision: 'low', wrapping });
+        output.create(null, width, height);
+        pass(3, output, filled, base);
+        output.generateMipmaps();
+        for (const t of scratch) t.delete();
+
+        const id = PACKED_ID_PREFIX + cyrb53(key);
+        TextureManager.Instance.addTexture(output, id);
+        this._cache.set(key, { id, texture: output, lastFrame: frame, source: base });
+        return id;
+    }
+
+    /** One fullscreen pass of colorDilate.wgsl into `out`. Same shape as {@link _renderPack}. */
+    private _renderDilate(mode: number, out: Texture, a: Texture, b: Texture, maskChannel: number,
+                          cutoff: number, shader: ShaderProgram, quad: Mesh): void {
+        const target = device.createRenderTarget({ label: 'colorDilate', colorViews: [out.attachmentView] });
+        const pipeline = this._dilatePipeline(shader, out.rhiTexture.format);
+        setViewportSize(out.width, out.height);
+        const encoder = device.createCommandEncoder('colorDilate');
+        const pass = encoder.beginRenderPass(target, {
+            label: 'colorDilate',
+            colorAttachments: [{ target: 0, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
+        });
+        pass.setViewport(0, 0, out.width, out.height);
+        pass.setPipeline(pipeline);
+        ShaderManager.Instance.bind('colorDilate');
+        ShaderManager.Instance.setUniform('u_mode', mode);
+        ShaderManager.Instance.setUniform('u_maskChannel', maskChannel);
+        ShaderManager.Instance.setUniform('u_cutoff', cutoff);
+        pass.setBindGroup(0, device.createBindGroup({
+            label: 'colorDilate:group0',
+            layout: pipeline.layoutForGroup(0)!,
+            entries: [{ binding: 0, textureView: a.sampledView }, { binding: 2, textureView: b.sampledView }],
+        }));
+        pass.setVertexBuffer(0, quad.vertexBuffer);
+        pass.setIndexBuffer(quad.indexBuffer!, quad.indexFormat);
+        pass.drawIndexed(quad.indexCount, 1, 0);   // not a counted pass: a one-off bake is not a frame
+        pass.end();
+        encoder.finish();
+    }
+
+    // Cached per output format, like `_packPipeline`.
+    private _dilatePipeline(shader: ShaderProgram, format: TextureFormat): RenderPipeline {
+        const existing = this._dilatePipelines.get(format);
+        if (existing) return existing;
+        if (!this._dilateModule) this._dilateModule = device.createShaderModule({
+            label: 'colorDilate', program: 'colorDilate',
+            stage: ShaderStage.VERTEX | ShaderStage.FRAGMENT,
+            source: ColorDilateProgram.wgsl,
+            entryPoints: ColorDilateProgram.entryPoints,
+            resources: ColorDilateProgram.resources,
+        });
+        const pipeline = device.createRenderPipeline({
+            label: 'colorDilate',
+            vertex: this._dilateModule, fragment: this._dilateModule,
+            vertexLayouts: screenQuadLayout(shader.attributes),
+            primitive: { topology: 'triangle-list', cullMode: 'none', frontFace: 'ccw' },
+            colorTargets: [{ format }],
+        });
+        this._dilatePipelines.set(format, pipeline);
+        return pipeline;
+    }
+
+    // Self-registers on first use, like the pack program.
+    private _ensureDilateShader(): ShaderProgram {
+        const existing = ShaderManager.Instance.find('colorDilate');
+        if (existing) return existing;
+        const shader = device.createShaderProgram({ label: 'colorDilate', ...ColorDilateProgram });
+        ShaderManager.Instance.addShader('colorDilate', shader);
+        return shader;
     }
 
     /**
@@ -295,7 +491,7 @@ export class TexturePacker {
      */
     private _bake(key: string, spec: PackSpec, sources: string[], frame: number): string | null {
         const shader = this._ensureShader();
-        const quad = this._ensureQuad(shader);
+        const quad = this._ensureQuad();
         const textures = sources.map(id => TextureManager.Instance.getTexture(id)!);
 
         let width = 1, height = 1;
@@ -331,6 +527,50 @@ export class TexturePacker {
         const output = new Texture({ mipMap: true, precision: 'low', wrapping });
         output.create(null, width, height);
 
+        this._renderPack(spec, textures, sources, output.attachmentView, output.rhiTexture.format,
+                         width, height, shader, quad);
+        output.generateMipmaps();
+
+        const id = PACKED_ID_PREFIX + cyrb53(key);
+        TextureManager.Instance.addTexture(output, id);
+        this._cache.set(key, { id, texture: output, lastFrame: frame });
+        return id;
+    }
+
+    /**
+     * Render `spec` into ONE LAYER of an existing 2D array, resampled to the array's size. Returns false
+     * while a source is still decoding — the caller retries, exactly as it does for {@link resolve}.
+     *
+     * Always a real bake, never the identity path: an array layer is its own storage, so even a spec
+     * that `resolve` would hand back verbatim has to be copied in. An all-constant spec is fine here
+     * (a surface with no maps still needs its tint-neutral layer), unlike in `resolve`.
+     *
+     * Mips are the CALLER's job: an array bakes several layers and regenerates its chain once.
+     */
+    public bakeInto(spec: PackSpec, target: Texture, layer: number): boolean {
+        const channels = [spec.r, spec.g, spec.b, spec.a];
+        const sources: string[] = [];
+        for (const source of channels) {
+            if ('constant' in source) continue;
+            const texture = TextureManager.Instance.getTexture(source.textureId);
+            if (!texture || texture.width === 0 || texture.height === 0) return false;
+            if (!sources.includes(source.textureId)) sources.push(source.textureId);
+        }
+        const shader = this._ensureShader();
+        const quad = this._ensureQuad();
+        const textures = sources.map(id => TextureManager.Instance.getTexture(id)!);
+        // A bind group may not have a hole, and an all-constant spec has no source to alias: bind the
+        // placeholder, which the shader never reads because every channel is a constant.
+        if (textures.length === 0) textures.push(TextureManager.Instance.getTexture(this._placeholderId())!);
+        this._renderPack(spec, textures, sources, target.layerView(layer), target.rhiTexture.format,
+                         target.width, target.height, shader, quad);
+        return true;
+    }
+
+    /** The draw half of a bake: one fullscreen pass of the pack shader into `view`. */
+    private _renderPack(spec: PackSpec, textures: Texture[], sources: string[], view: RhiTextureView,
+                        format: TextureFormat, width: number, height: number,
+                        shader: ShaderProgram, quad: Mesh): void {
         const channels = [spec.r, spec.g, spec.b, spec.a];
         const srcIndex = channels.map(source => 'constant' in source ? -1 : sources.indexOf(source.textureId));
         const srcChannel = channels.map(source => 'constant' in source ? 0 : source.channel);
@@ -340,9 +580,9 @@ export class TexturePacker {
         // WebGL2 framebuffer now surfaces the way every other target does rather than through a check
         // only this bake had.
         const target = device.createRenderTarget({
-            label: 'channelPack', colorViews: [output.attachmentView],
+            label: 'channelPack', colorViews: [view],
         });
-        const pipeline = this._packPipeline(shader, output.rhiTexture.format);
+        const pipeline = this._packPipeline(shader, format);
 
         // The viewport is the OUTPUT's size, and `setViewportSize` must be told — `renderStats`
         // charges shaded area by it.
@@ -377,13 +617,6 @@ export class TexturePacker {
         pass.drawIndexed(quad.indexCount, 1, 0);   // not a counted pass: a one-off bake is not a frame
         pass.end();
         encoder.finish();
-
-        output.generateMipmaps();
-
-        const id = PACKED_ID_PREFIX + cyrb53(key);
-        TextureManager.Instance.addTexture(output, id);
-        this._cache.set(key, { id, texture: output, lastFrame: frame });
-        return id;
     }
 
     // The pack pipeline, cached per output format: a WebGPU pipeline is a real object and would
@@ -430,11 +663,10 @@ export class TexturePacker {
     // A private screen quad. Its V pairing is the BACKEND's, as `Renderer`'s shared quad picks it: a
     // GL texture's v=0 is its bottom row and a WebGPU texture's its top, so one pairing for both
     // mirrors the pack vertically on one of them.
-    private _ensureQuad(shader: ShaderProgram): Mesh {
+    private _ensureQuad(): Mesh {
         if (this._quad) return this._quad;
         const quad = new Mesh();
-        quad.initializeVAO(shader.attributes);
-        const v0 = device.backend === 'webgl2' ? 0 : 1;   // the V that belongs with clip-space y = -1
+        const v0 = device.capabilities.conventions.originTopLeft ? 1 : 0;   // the V that belongs with clip-space y = -1
         const v1 = 1 - v0;
         quad.create([-1, -1, 0, 0, v0,  1, -1, 0, 1, v0,
                       1,  1, 0, 1, v1, -1,  1, 0, 0, v1], 12, [0, 1, 2, 0, 2, 3]);

@@ -1,16 +1,49 @@
-# Cuts a release: runs the tests, bumps the version, writes the changelog, tags, builds, publishes and
-# deploys -- and on a breaking release, also builds and attaches the desktop installers.
+# Ships a merge: when a pull request from `development` is merged into `main`, test and ship what it changed.
 #
-# The version scheme is 1.<breaking>.<feature>.<fix>. npm only accepts three-component semver, so the
-# leading `1.` is a fixed product-line prefix that exists only in tags and in the UI -- package.json
-# stores the remaining x.y.z. tools/bump-version.mjs owns that mapping and is the only thing that
-# rewrites the three package.json files, their lockfiles and src/version.ts. See CHANGELOG.md.
+#   gate ─► tests ─► release ─┬► build-studio ─┬► deploy-studio   (Firebase site FIREBASE_STUDIO_SITE: studio.cleoengine.com)
+#                             │                └► installers [ubuntu, windows] ─► publish-latest
+#                             ├► build-creator ─► deploy-creator  (Firebase site FIREBASE_CREATOR_SITE: creator.cleoengine.com)
+#                             ├► examples                         (the rolling `examples` release)
+#                             ├► companion [ubuntu, windows] ─► companion-publish   (the rolling `companion` release)
+#                             └► worker                           (the Cloudflare Worker web Studio reads through)
 #
-# Manual on purpose. Almost every commit in this repo is a `feat:`, so an automatic
-# conventional-commit bump would advance the feature digit on nearly every merge to main.
+# WHAT SHIPS. tools/ci/affected.mjs reads the pull request's own changes (merge-base..head) and names the areas they
+# touched; the engine is the dependency of everything, so an engine change ships every app and every example. A
+# Studio change builds it once (web and desktop), deploys it, and packages the Windows and Linux installers
+# from that same build. A Creator change builds and deploys the Creator's own site. An examples change re-zips the
+# examples it touched into the `examples` release, which Studio's gallery downloads from (web and desktop). A
+# Cleo Companion change (the tray app, or the agent host it ships) packages its Windows and Linux installers onto
+# the rolling `companion` release, which Studio offers as a download and installed companions update from.
+#
+# EVERY MERGE THAT SHIPS SOMETHING IS A RELEASE: a version, a CHANGELOG.md entry, a tag and a GitHub Release with the
+# PR's notes. Only a release that carries installers is marked latest, which is what every desktop Studio's updater
+# reads (app-kit/desktop/desktopUpdater.js): a notes-only release (the Creator, the examples) never moves it.
+#
+# THE CHANGELOG IS THE PULL REQUEST DESCRIPTION. tools/release-pr.mjs is the one place that reads a PR -- it strips
+# the template's HTML comments, drops the `Release:` marker and demotes top-level headings so they nest under the
+# version -- and tools/changelog.mjs still owns the file's shape. The description becomes the GitHub Release body
+# too, so the two cannot disagree. Whatever gathered under CHANGELOG.md's `## Unreleased` follows it in the new
+# version's section (and the Unreleased heading goes), so the description can stay a summary: GitHub caps a PR body
+# at 65,536 characters and a Release body at 125,000.
+#
+# HOW FAR IT BUMPS. A `release:breaking` / `release:feature` / `release:fix` label on the PR decides; failing that,
+# a `Release: <level>` line in the description; failing that, `fix`. A `no-release` label skips the release
+# entirely, and so does a merge from any branch other than `development`, or one that changed nothing that ships
+# (prose, the PR template). Two release labels is an error rather than a coin toss -- see tools/release-pr.mjs.
+#
+# The version scheme is 1.<breaking>.<feature>.<fix>. npm only accepts three-component semver, so the leading `1.`
+# is a fixed product-line prefix that exists only in tags and in the UI -- package.json stores the remaining x.y.z.
+# tools/bump-version.mjs owns that mapping and is the only thing that rewrites the three package.json files, their
+# lockfiles and src/version.ts.
+#
+# `workflow_dispatch` survives as the manual fallback: it ships everything, and takes its notes from the commit list
+# (there is no pull request to read when a human triggers it by hand).
 name: Release
 
 on:
+  pull_request:
+    types: [closed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       bump:
@@ -23,38 +56,144 @@ on:
           - feature    # y -- major features
           - breaking   # x -- breaking changes
 
-# Pushing the bump commit and the tag, and creating the GitHub Release.
+# Pushing the bump commit and the tag, and creating and editing GitHub Releases.
 permissions:
   contents: write
 
+# Two merges landing close together must not race each other's push to main, and cancelling a release
+# that has already tagged is far worse than making the second one wait.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  # The same file ci.yml calls, so nothing can be released past a suite that a merge would have been
-  # blocked on. Typechecks are NOT re-run here: they are advisory in ci.yml, and a warning that does not
-  # block a merge has no business blocking a release either.
+  # Whether this event releases at all, how far, and what it ships. A JOB rather than an `if:` on each job below,
+  # because a skipped job has no outputs for the next one to read -- and because "no release, and here is why" is
+  # worth saying out loud in the run summary instead of leaving as a grey skip.
+  gate:
+    name: Decide
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.decide.outputs.release }}
+      bump: ${{ steps.decide.outputs.bump }}
+      engine: ${{ steps.affected.outputs.engine }}
+      appkit: ${{ steps.affected.outputs.appkit }}
+      studio: ${{ steps.affected.outputs.studio }}
+      creator: ${{ steps.affected.outputs.creator }}
+      examples: ${{ steps.affected.outputs.examples }}
+      example_slugs: ${{ steps.affected.outputs.example_slugs }}
+      companion: ${{ steps.affected.outputs.companion }}
+      worker: ${{ steps.affected.outputs.worker }}
+    steps:
+      # Full history: the merge base of the pull request's base and head has to be in the clone.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Which areas changed
+        id: affected
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            node tools/ci/affected.mjs --base "$BASE" --head "$HEAD"
+          else
+            node tools/ci/affected.mjs --all
+          fi
+
+      - name: Decide
+        id: decide
+        env:
+          # The body is untrusted text written by whoever opened the PR. It travels as an environment
+          # variable and is never interpolated into a shell line; a `${{ }}` inside a `run:` would
+          # paste it into the script itself, which is a shell injection with extra steps.
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          EVENT: ${{ github.event_name }}
+          MANUAL_BUMP: ${{ inputs.bump }}
+          SHIPS: ${{ steps.affected.outputs.any }}
+        run: |
+          set -euo pipefail
+
+          decline() {
+            echo 'release=false' >> "$GITHUB_OUTPUT"
+            echo 'bump=' >> "$GITHUB_OUTPUT"
+            echo "### No release: $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+
+          if [ "$EVENT" = workflow_dispatch ]; then
+            echo 'release=true' >> "$GITHUB_OUTPUT"
+            echo "bump=$MANUAL_BUMP" >> "$GITHUB_OUTPUT"
+            echo "### Manual release ($MANUAL_BUMP) of everything, notes from the commit list" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          [ "$MERGED" = true ] || decline 'the pull request was closed without merging.'
+          [ "$HEAD_REF" = development ] || decline "merged from '$HEAD_REF'; only 'development' cuts a release."
+          case "$PR_LABELS" in *'"no-release"'*) decline 'the no-release label is set.' ;; esac
+          [ "$SHIPS" = true ] || decline 'nothing it changed ships (prose, the PR template, generated files).'
+
+          # Writes release= and bump=. Fails loudly on two release labels rather than picking one.
+          node tools/release-pr.mjs --level
+
+          # The notes are rendered here too, and thrown away, purely so an empty or comment-only
+          # description fails in twenty seconds rather than after the whole suite has run.
+          node tools/release-pr.mjs --notes "$RUNNER_TEMP/notes-check.md"
+          echo "### Releasing $(node tools/release-pr.mjs --level) from '$HEAD_REF'" >> "$GITHUB_STEP_SUMMARY"
+
+  # The same file ci.yml calls, for the same areas, so nothing can be released past a suite that a merge would have
+  # been blocked on. Typechecks are NOT re-run here: they are advisory in ci.yml, and a warning that does not block
+  # a merge has no business blocking a release either.
   tests:
     name: Unit tests
+    needs: gate
+    if: needs.gate.outputs.release == 'true'
     uses: ./.github/workflows/tests.yml
+    with:
+      engine: ${{ needs.gate.outputs.engine == 'true' }}
+      appkit: ${{ needs.gate.outputs.appkit == 'true' }}
+      studio: ${{ needs.gate.outputs.studio == 'true' }}
+      creator: ${{ needs.gate.outputs.creator == 'true' }}
+      companion: ${{ needs.gate.outputs.companion == 'true' }}
 
+  # The version, the changelog, the tag and the GitHub Release (notes only: the jobs below attach what they build).
   release:
     name: Bump, tag & publish
     runs-on: ubuntu-latest
-    needs: tests
-    # A release is only ever cut from main; the workflow pushes there unconditionally.
-    if: github.ref == 'refs/heads/main'
+    needs: [gate, tests]
+    # A change that tests nothing (the Worker alone) leaves `tests` with every job skipped.
+    if: ${{ !cancelled() && needs.gate.outputs.release == 'true' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
     outputs:
       version: ${{ steps.bump.outputs.version }}
 
     steps:
-      # Full history and tags: the changelog diffs against the previous tag, and the editor build reads
-      # `git describe --exact-match` to decide whether it may drop the `-dev` suffix.
+      # `ref: main` explicitly: on a `pull_request` event `github.ref` is refs/pull/N/merge, which is
+      # not a branch anything can be pushed back to. The merge commit is already on main by the time
+      # `closed` fires, so this is the tree that was just approved.
+      #
+      # Full history and tags: the manual changelog path diffs against the previous tag.
       - uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      # Before anything is written. A description that somehow survives the gate but not this would
+      # otherwise fail with the version already rewritten in the working tree.
+      - name: Release notes from the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node tools/release-pr.mjs --notes "$RUNNER_TEMP/notes.md"
 
       # Fatal here, unlike in ci.yml, where the same check only warns: a hand-edit that moved one of the
       # four version sites and not the others would otherwise be baked into a tag that cannot be moved.
@@ -63,32 +202,36 @@ jobs:
 
       - name: Bump version
         id: bump
-        run: node tools/bump-version.mjs ${{ inputs.bump }}
+        run: node tools/bump-version.mjs ${{ needs.gate.outputs.bump }}
 
       - name: Update changelog
+        if: github.event_name == 'pull_request'
+        run: node tools/changelog.mjs --release-from ${{ steps.bump.outputs.version }} "$RUNNER_TEMP/notes.md"
+
+      # The manual path has no pull request to read, so it falls back to the commit list between tags.
+      - name: Update changelog (manual)
+        if: github.event_name == 'workflow_dispatch'
         run: node tools/changelog.mjs --release ${{ steps.bump.outputs.version }} "$RUNNER_TEMP/notes.md"
 
-      # Commit and tag BEFORE building. The editor stamps its version from `git describe --exact-match`
-      # on HEAD, so a build made before the tag exists ships labelled `-dev` -- the artifact attached to
-      # the release would then disagree with the release it is attached to.
+      # Commit and tag BEFORE anything builds. The apps stamp their version from `git describe --exact-match` on
+      # HEAD, so a build made before the tag exists ships labelled `-dev` -- the build jobs check this tag out.
       - name: Commit and tag
         run: |
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           # Explicit paths rather than `-a`: on a first release CHANGELOG.md is untracked, and `-a` skips it.
-          git add package.json package-lock.json src/version.ts CHANGELOG.md editor/package.json editor/package-lock.json desktop/package.json desktop/package-lock.json
+          git add package.json package-lock.json src/version.ts CHANGELOG.md applications/package.json applications/package-lock.json applications/app-kit/package.json applications/creator/package.json applications/studio/package.json applications/app-kit/desktop/package.json applications/app-kit/desktop/package-lock.json applications/companion/package.json applications/companion/package-lock.json
           git commit -m 'chore(release): v${{ steps.bump.outputs.version }}'
           git tag 'v${{ steps.bump.outputs.version }}'
 
-      - name: Build engine and editor
-        run: npm ci && npm run build && npm run editor:install && npm run editor:build
-
-      - name: Package editor bundle
-        run: cd editor/dist && zip -qr "$RUNNER_TEMP/cleo-editor-v${{ steps.bump.outputs.version }}.zip" .
-
+      # GitHub suppresses workflow triggers for pushes made with the default GITHUB_TOKEN, so this push starts
+      # nothing; ci.yml does not run on pushes anyway.
       - name: Push
         run: git push --atomic origin HEAD:main 'refs/tags/v${{ steps.bump.outputs.version }}'
 
+      # Not the latest release: desktop Studios update from whatever GitHub calls latest, and this one has no
+      # installers yet (and, for a Creator- or examples-only merge, never will). `publish-latest` marks it once the
+      # installers are attached.
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -96,39 +239,21 @@ jobs:
           gh release create 'v${{ steps.bump.outputs.version }}' \
             --title 'v${{ steps.bump.outputs.version }}' \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            "$RUNNER_TEMP/cleo-editor-v${{ steps.bump.outputs.version }}.zip"
+            --latest=false
 
-      # CI will NOT fire for the push above -- GitHub suppresses workflow triggers for pushes made with
-      # the default GITHUB_TOKEN -- so ci.yml's deploy job never runs for a release commit. Without this
-      # step the live editor would keep serving the previous, `-dev`-labelled build. It reuses the build
-      # from two steps up, so it costs nothing extra.
-      - name: Deploy to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          entryPoint: ./editor
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CLEO_EDITOR }}
-          channelId: live
-          projectId: cleo-editor
+      - name: Summary
+        run: echo "### Released v${{ steps.bump.outputs.version }} (${{ needs.gate.outputs.bump }})" >> "$GITHUB_STEP_SUMMARY"
 
-  # Breaking releases only. Three runners each doing a full engine + editor + player build before
-  # electron-builder even starts is by far the most expensive thing in this repo, and an installer is
-  # worth handing out for "the shape of your project files changed" -- not for a fix digit. Everything
-  # else in the release is already published by the job above; this only adds assets to it.
-  installers:
-    name: Desktop installer (${{ matrix.os }})
-    needs: release
-    if: inputs.bump == 'breaking'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      # One platform failing to package should not withhold the two that succeeded.
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-
+  # Studio, built once at the tag: the web build for its site, then the same build with the Creator embedded at
+  # /creator/ (one origin, app://studio, the way the desktop shell serves both) for the installers.
+  build-studio:
+    name: Build Studio
+    needs: [gate, release]
+    if: needs.gate.outputs.studio == 'true'
+    runs-on: ubuntu-latest
     steps:
-      # The tag the release job just pushed, not the branch head: buildVersion.js reads
-      # `git describe --exact-match` off HEAD, and only an exact tag match drops the `-dev` suffix.
+      # The tag the release job just pushed, not the branch head: buildVersion.js reads `git describe
+      # --exact-match` off HEAD, and only an exact tag match drops the `-dev` suffix.
       - uses: actions/checkout@v4
         with:
           ref: v${{ needs.release.outputs.version }}
@@ -139,39 +264,400 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # electron-builder packages ../editor/dist as extraResources, so the editor must be built first --
-      # and with the production engine, since this is what ships in the installer.
-      - name: Build engine and editor
-        run: npm ci && npm run build && npm run editor:install && npm run editor:build
+      - name: Install
+        run: npm ci && npm run apps:install
 
-      # Nothing here is signed. Without this, electron-builder hunts for a keychain identity on macOS and
-      # fails the job; unsigned is the honest outcome, not a silent one.
+      # build:player's prebuild hook builds the engine (dist/); Studio and the player compile engine SOURCE
+      # through Vite, so nothing else needs sequencing. The examples are not in this build: the gallery downloads
+      # them (CLEO_EXAMPLES_URL, the examples Worker, on the web; the desktop shell proxies the release).
+      - name: Build Studio
+        env:
+          VITE_CLEO_EXAMPLES_URL: ${{ vars.CLEO_EXAMPLES_URL }}
+          VITE_CLEO_CREATOR_URL: ${{ vars.CLEO_CREATOR_URL }}
+        run: |
+          npm run build:player
+          cd applications/studio && npx vite build
+
+      - name: Upload the web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-studio
+          path: applications/studio/dist
+          if-no-files-found: error
+
+      # The Creator's default (embedded) mode: base /creator/, built into Studio's dist/creator.
+      - name: Embed the Creator for the desktop app
+        working-directory: applications/creator
+        run: npx vite build
+
+      - name: Upload the desktop build
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-studio
+          path: applications/studio/dist
+          if-no-files-found: error
+
+  deploy-studio:
+    name: Deploy Studio
+    needs: [release, build-studio]
+    runs-on: ubuntu-latest
+    steps:
+      # For firebase.json, which lives beside the build. It names no site: the deploy names it. The project has three
+      # sites: cleoengine.com is the Cleo web page, deployed from its own repository and never from here (it may be
+      # the project's default site, which a firebase.json without a site would deploy to); studio.cleoengine.com is
+      # this app's; creator.cleoengine.com the Creator's.
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-studio
+          path: applications/studio/dist
+
+      # The project lives in the repository's settings, not here: FIREBASE_PROJECT_ID and FIREBASE_STUDIO_SITE
+      # (variables) and FIREBASE_SERVICE_ACCOUNT (secret, a service account's JSON key). Said plainly when one is
+      # missing, rather than as the deploy action's own error; the site is written into firebase.json, so a deploy
+      # can only land on the site named.
+      - name: Check the Firebase settings
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+          SITE: ${{ vars.FIREBASE_STUDIO_SITE }}
+          HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        run: |
+          [ -n "$PROJECT" ] || { echo "::error title=No Firebase project::set the repository variable FIREBASE_PROJECT_ID"; exit 1; }
+          [ -n "$SITE" ] || { echo "::error title=No Studio site::set the repository variable FIREBASE_STUDIO_SITE"; exit 1; }
+          [ "$HAS_KEY" = true ] || { echo "::error title=No Firebase key::set the repository secret FIREBASE_SERVICE_ACCOUNT"; exit 1; }
+          node -e "const fs=require('fs'),f='applications/studio/firebase.json',j=JSON.parse(fs.readFileSync(f,'utf8'));j.hosting.site=process.env.SITE;fs.writeFileSync(f,JSON.stringify(j,null,2)+'\n')"
+          echo "deploying to site $SITE of project $PROJECT"
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          entryPoint: ./applications/studio
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+
+  # The Creator on its own site. Its library reaches Studio's through a hidden frame of Studio's origin
+  # (app-kit creatorLibrary/frame.ts), which works because studio.cleoengine.com and creator.cleoengine.com are one
+  # site: CLEO_STUDIO_ORIGIN names it.
+  build-creator:
+    name: Build Cleo Creator
+    needs: [gate, release]
+    if: needs.gate.outputs.creator == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci && npm run apps:install
+
+      - name: Build the Creator for its own site
+        env:
+          VITE_CLEO_STUDIO_ORIGIN: ${{ vars.CLEO_STUDIO_ORIGIN }}
+        run: npm run creator:build:web
+
+      - name: Upload the web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-creator
+          path: applications/creator/dist
+          if-no-files-found: error
+
+  deploy-creator:
+    name: Deploy Cleo Creator
+    needs: [release, build-creator]
+    runs-on: ubuntu-latest
+    steps:
+      # For applications/creator/firebase.json: the Creator is the project's second site, served at
+      # creator.cleoengine.com.
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-creator
+          path: applications/creator/dist
+
+      # As Studio's, with FIREBASE_CREATOR_SITE: the Creator's site id (Firebase keeps site ids unique across every
+      # project, so whatever was free when the site was made). It replaces the site firebase.json names.
+      - name: Check the Firebase settings
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+          SITE: ${{ vars.FIREBASE_CREATOR_SITE }}
+          HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        run: |
+          [ -n "$PROJECT" ] || { echo "::error title=No Firebase project::set the repository variable FIREBASE_PROJECT_ID"; exit 1; }
+          [ -n "$SITE" ] || { echo "::error title=No Creator site::set the repository variable FIREBASE_CREATOR_SITE"; exit 1; }
+          [ "$HAS_KEY" = true ] || { echo "::error title=No Firebase key::set the repository secret FIREBASE_SERVICE_ACCOUNT"; exit 1; }
+          node -e "const fs=require('fs'),f='applications/creator/firebase.json',j=JSON.parse(fs.readFileSync(f,'utf8'));j.hosting.site=process.env.SITE;fs.writeFileSync(f,JSON.stringify(j,null,2)+'\n')"
+          echo "deploying to site $SITE of project $PROJECT"
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          entryPoint: ./applications/creator
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+
+  # Every Studio release. Desktop Studio updates itself from these (app-kit/desktop/desktopUpdater.js): it reads
+  # the latest release's latest.yml / latest-linux.yml and downloads the installer beside it, so a release without
+  # them is one no desktop Studio ever reaches. Windows and Linux; macOS is no longer built, so a macOS Studio sees
+  # no further updates. Both legs package the one Studio build that build-studio made, rather than rebuilding it.
+  installers:
+    name: Desktop installer (${{ matrix.os }})
+    needs: [gate, release, build-studio]
+    if: needs.gate.outputs.studio == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # One platform failing to package should not withhold the one that succeeded.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # electron-builder (applications/app-kit/desktop) packages ../../studio/dist as extraResources: Studio
+      # with the Creator embedded, as build-studio made it.
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-studio
+          path: applications/studio/dist
+
+      # extraResources ships these too (the project SDK and the dedicated NetSync host): built here, or the
+      # installer carries whatever an earlier checkout left, or nothing. The SDK is built on the engine's dist/.
+      - name: Build the SDK and the host
+        run: npm ci && npm run build && npm run build:sdk && npm run host:install && npm run build:host
+
+      # electron-builder puts build/release-notes.md into latest.yml as `releaseNotes`: what the Update
+      # button shows before the update, the same section Help > About shows after it (buildVersion.js).
+      - name: Release notes for the updater
+        shell: bash
+        run: |
+          mkdir -p applications/app-kit/desktop/build
+          node tools/changelogSection.mjs '${{ needs.release.outputs.version }}' > applications/app-kit/desktop/build/release-notes.md
+
+      # Nothing here is signed; unsigned is the honest outcome, not a silent one (Windows updates install
+      # unsigned). `npm run dist` builds with `--publish never`: the package.json `publish` block only tells
+      # electron-builder to write latest*.yml and app-update.yml, and the step below uploads.
       - name: Build installer
-        working-directory: desktop
+        working-directory: applications/app-kit/desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm ci && npm run dist
 
-      # bash on all three runners so one glob works everywhere. nullglob because each runner produces
-      # exactly one of these three and an unmatched glob would otherwise reach gh as a literal filename.
-      # --clobber keeps a re-run of a failed matrix leg from colliding with what it uploaded last time.
+      # bash on both runners so one glob works everywhere. nullglob because each runner produces exactly one of
+      # these and an unmatched glob would otherwise reach gh as a literal filename. --clobber keeps a re-run of a
+      # failed matrix leg from colliding with what it uploaded last time.
       #
       # Matched on the package version rather than by extension alone: electron-builder never cleans
       # dist/, so a bare *.exe also picks up whatever a previous build left there. A hosted runner starts
       # empty and would not hit that, but attaching a stale installer to a release is not a failure mode
       # worth leaving open. Note this is the package.json version (x.y.z), not the 1.x.y.z tag.
+      #
+      # With them go the updater's files: the latest*.yml this runner wrote (checked to name this version, since
+      # an updater trusts it) and the block maps a later update downloads only the changed parts with.
       - name: Attach to release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           shopt -s nullglob
-          pkg=$(node -p "require('./desktop/package.json').version")
-          installers=(desktop/dist/*"$pkg"*.exe desktop/dist/*"$pkg"*.dmg desktop/dist/*"$pkg"*.AppImage)
+          pkg=$(node -p "require('./applications/app-kit/desktop/package.json').version")
+          dist=applications/app-kit/desktop/dist
+          installers=("$dist"/*"$pkg"*.exe "$dist"/*"$pkg"*.AppImage)
           if [ ${#installers[@]} -eq 0 ]; then
             echo "::error title=No installer::electron-builder produced nothing matching $pkg"
-            ls -l desktop/dist || true
+            ls -l "$dist" || true
             exit 1
           fi
-          printf 'uploading: %s\n' "${installers[@]}"
-          gh release upload 'v${{ needs.release.outputs.version }}' --clobber "${installers[@]}"
+          feeds=("$dist"/latest*.yml)
+          if [ ${#feeds[@]} -eq 0 ]; then
+            echo "::error title=No update feed::electron-builder wrote no latest*.yml (is the publish block in package.json?)"
+            ls -l "$dist" || true
+            exit 1
+          fi
+          for feed in "${feeds[@]}"; do
+            grep -q "^version: $pkg\$" "$feed" || { echo "::error title=Stale update feed::$feed does not name $pkg"; cat "$feed"; exit 1; }
+          done
+          blockmaps=("$dist"/*"$pkg"*.blockmap)
+          printf 'uploading: %s\n' "${installers[@]}" "${feeds[@]}" "${blockmaps[@]}"
+          gh release upload 'v${{ needs.release.outputs.version }}' --clobber "${installers[@]}" "${feeds[@]}" "${blockmaps[@]}"
+
+  # Only now is the release the latest one, which is what every desktop Studio's updater reads. After the installers
+  # rather than before, so no Studio finds a release it cannot download. `always()` so one platform failing to
+  # package does not hold the other back: that platform's Studios see a missing latest*.yml, which they take as
+  # "nothing new" until the next release. Never for a release without installers (Studio did not change, or
+  # its build failed): that would point every updater at a release with nothing to download.
+  publish-latest:
+    name: Mark the release latest
+    needs: [gate, release, installers]
+    if: always() && needs.release.result == 'success' && needs.gate.outputs.studio == 'true' && needs.installers.result != 'skipped' && needs.installers.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit 'v${{ needs.release.outputs.version }}' --latest --repo "$GITHUB_REPOSITORY"
+
+  # The example projects Studio's gallery installs, one zip each, on the rolling `examples` release (never the
+  # latest): only the examples this merge touched are rebuilt, the rest keep their zips. tools/examples/release.mjs
+  # builds each bundle from examples/<slug>/ with its data from the example-data release.
+  examples:
+    name: Publish examples
+    needs: [gate, release]
+    if: needs.gate.outputs.examples == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # The bundle writer runs Studio's folder codec, whose imports resolve out of the workspace install.
+      - name: Install
+        run: npm ci && npm run apps:install
+
+      - uses: actions/cache@v4
+        with:
+          path: build/example-packs
+          key: example-packs-${{ hashFiles('examples/*/data.lock.json') }}
+          restore-keys: example-packs-
+
+      # `all`, or the slugs this merge touched (word-split on purpose: one argument each).
+      - name: Fetch the examples' data
+        env:
+          SLUGS: ${{ needs.gate.outputs.example_slugs }}
+        run: |
+          if [ "$SLUGS" = all ]; then set --; else set -- $SLUGS; fi
+          npm run examples:fetch -- "$@"
+          npm run examples:check -- --remote "$@"
+
+      - name: Build and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SLUGS: ${{ needs.gate.outputs.example_slugs }}
+        run: |
+          if [ "$SLUGS" = all ]; then set -- --all; else set -- $SLUGS; fi
+          npm run examples:release -- --publish "$@"
+
+  # The Cleo Companion's installers (applications/companion: the tray app that runs the agent host for the web and
+  # desktop Studios), one per platform, built at the tag. Each platform's runner stages the agent host for itself
+  # (tools/companion/stage.mjs: node-pty is native, compiled on Linux, a prebuild on Windows) with web Studio's
+  # origin baked in (CLEO_STUDIO_ORIGIN: the site whose page may ask the companion to connect). ubuntu-22.04, not
+  # latest: the older glibc keeps the compiled node-pty loadable on older distributions. Nothing is signed, as for
+  # Studio's installers. They go up as artifacts; companion-publish puts them on the release.
+  companion:
+    name: Companion installer (${{ matrix.os }})
+    needs: [gate, release]
+    if: needs.gate.outputs.companion == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # One platform failing should not withhold the other: the release keeps the failed one's last installer.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Stage the agent host
+        env:
+          CLEO_STUDIO_ORIGIN: ${{ vars.CLEO_STUDIO_ORIGIN }}
+        run: node tools/companion/stage.mjs
+
+      # `--publish never`: the package.json `publish` block only makes electron-builder write latest*.yml and
+      # app-update.yml (the companion's update feed); companion-publish uploads.
+      - name: Build installer
+        working-directory: applications/companion
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npm ci && npx electron-builder --publish never
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: companion-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            applications/companion/dist/Cleo-Companion-*
+            applications/companion/dist/latest*.yml
+
+  # The installers onto the rolling `companion` release (never the latest, so no desktop Studio's updater reads it),
+  # with the index web Studio reads through the Worker: tools/companion/release.mjs checks each update feed names
+  # this version and its installer, and keeps the last installer of a platform whose build failed. `always()` so one
+  # platform failing does not hold the other back.
+  companion-publish:
+    name: Publish the Cleo Companion
+    needs: [gate, release, companion]
+    if: always() && needs.release.result == 'success' && needs.gate.outputs.companion == 'true' && needs.companion.result != 'skipped' && needs.companion.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: companion-*
+          path: build/companion-built
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run companion:release -- --from build/companion-built --publish
+
+  # The Cloudflare Worker web Studio downloads examples and finds the Cleo Companion through (GitHub's release
+  # downloads send no CORS headers, so a page cannot read them). Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+  worker:
+    name: Deploy the examples Worker
+    needs: [gate, release]
+    if: needs.gate.outputs.worker == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: tools/ci/examples-worker

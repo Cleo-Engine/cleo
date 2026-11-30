@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { mat4 } from 'gl-matrix';
-import { skeletonTopology, isAncestorJoint, nearestCommonAncestor } from '../src/graphics/skeletonTopology';
-import { humanoidRigOf } from '../src/graphics/animationRetarget';
-import type { Skin } from '../src/graphics/animatedModel';
+import { skeletonTopology, isAncestorJoint, nearestCommonAncestor } from '../src/animation/skeletonTopology';
+import { humanoidRigOf } from '../src/animation/animationRetarget';
+import type { Skin } from '../src/animation/animatedModel';
 
 // A Skin says who a joint's parent is in GLTF NODE indices, while everything that consumes a skeleton works
 // in JOINT indices — the ones that index getFinalBoneMatrices(). Five places used to bridge that themselves.
@@ -211,7 +211,7 @@ describe('nearestCommonAncestor', () => {
 // _Scaling` chains between every pair of bones; its glTF2 exporter adds an `<armature>_node` wrapper above
 // the root joint carrying the file's unit scale.
 //
-// Treating such a joint as a fresh root — which this module used to do — flattens the tree, so the editor
+// Treating such a joint as a fresh root — which this module used to do — flattens the tree, so Studio
 // draws no bone segments at all, and poses every bone relative to the model origin instead of its parent.
 // ---------------------------------------------------------------------------------------------------
 

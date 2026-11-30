@@ -3,7 +3,9 @@
 // only flagged stale from here, which keeps the model testable and worker-safe.
 
 // Aliased because `Material` is not imported here but the physics one reads better named for what it is.
-import { Body, Box, ConvexPolyhedron, Vec3, World, Material as PhysicsMaterial } from 'cannon-es';
+import { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE } from '../../physics2d/types';
+import { PhysicsBody } from '../../physics/physicsBody';
+import type { PhysicsSystem } from '../../physics/physicsSystem';
 import { vec3 } from 'gl-matrix';
 import { Logger } from '../../core/logger';
 import {
@@ -11,8 +13,9 @@ import {
 } from './cellMath';
 import {
     CELL_EMPTY, CHUNK_SIZE, cellFlipX, cellFlipY, cellKey, cellRot90, cellTile, chunkCoord, chunkKey,
-    packCell,
+    packCell, type TileChunk,
 } from './chunk';
+import { TileMesh } from './tileMesh';
 import { TilemapLayer, TilemapLayerConfig } from './tilemapLayer';
 import { Tileset } from './tileset';
 import { greedyMerge } from './tilemapCollision';
@@ -37,6 +40,9 @@ export interface TileOrientation {
     rot90?: boolean;
 }
 
+/** How sprites order inside a tilemap's entity band. See `Tilemap.entitySort`. */
+export type EntitySort = 'y' | 'none';
+
 /** Ceiling on cells a single bucket fill may touch. The map is infinite; a mis-click must not be. */
 export const DEFAULT_FILL_LIMIT = 100000;
 
@@ -54,13 +60,25 @@ export class Tilemap {
      * tiles and nothing else.
      */
     public entityLayer: number = 0;
+    /**
+     * How sprites order inside the entity layer's band. 'y' (the default, a top-down map): by the Y of their
+     * base, so a character lower on screen draws in front, and against a Y-sorted layer's tile rows. 'none'
+     * (a side view): on top of the entity layer's tiles, by sorting order and then scene order, never by
+     * height, so a character jumping past another does not slip behind it.
+     */
+    public entitySort: EntitySort = 'y';
+    /**
+     * Build 3D physics colliders from the solid tiles (the default), for 3D bodies on the XY plane. Off for a
+     * map only 2D character bodies walk on: they read its cells directly (src/physics2d), and the 3D boxes
+     * would be built and rebuilt for nothing.
+     */
+    public colliders3D: boolean = true;
     /** Half-extent along Z given to generated colliders, so a body on the XY plane actually hits them. */
     public collisionDepth: number = 0.5;
 
     private _origin: vec3 = vec3.create();
-    private _world: World | null = null;
-    private _physicsMaterial: PhysicsMaterial | null = null;
-    private _bodies: Map<number, Body[]> = new Map();
+    private _physics: PhysicsSystem | null = null;
+    private _bodies: Map<number, PhysicsBody[]> = new Map();
     private _dirtyBodies: Set<number> = new Set();
     private _lastBodyBuild = 0;
     private _registered = false;
@@ -159,6 +177,38 @@ export class Tilemap {
         return [p[0] + this._origin[0], p[1] + this._origin[1]];
     }
 
+    /**
+     * The mesh a chunk of `layer` draws with: built on first use, rebuilt when its cells changed, and its animated
+     * tiles' UVs re-patched otherwise. The renderer's 2D pass asks the map for it, so the renderer holds no tile
+     * code of its own (the map is the 2D world feature's).
+     */
+    public chunkMesh(layer: TilemapLayer, chunk: TileChunk, tileset: Tileset): TileMesh {
+        if (!chunk.mesh) chunk.mesh = new TileMesh();
+        if (chunk.meshDirty) {
+            chunk.mesh.build(chunk, layer, tileset, this._grid, this._time);
+            chunk.meshDirty = false;
+        } else if (chunk.animated) {
+            chunk.mesh.patchAnimatedUVs(tileset, this._time);
+        }
+        return chunk.mesh;
+    }
+
+    /**
+     * A chunk's world box for frustum culling, written to `min`/`max`: local cell math plus `origin` (the owning
+     * node's world position), matching how the mesh is built and drawn. `cellToWorld` above would fold in the map's
+     * own origin, which only the per-frame update refreshes, and Studio never runs it. Isometric chunks are
+     * diamonds whose axis-aligned extent reaches the opposite corners too, so the box is padded by a chunk's width:
+     * conservative for every grid kind.
+     */
+    public chunkWorldBox(chunk: TileChunk, origin: ArrayLike<number>, min: number[], max: number[]): void {
+        const g = this._grid;
+        const c0 = cellToWorld(g, chunk.cx * CHUNK_SIZE, chunk.cy * CHUNK_SIZE);
+        const c1 = cellToWorld(g, (chunk.cx + 1) * CHUNK_SIZE, (chunk.cy + 1) * CHUNK_SIZE);
+        const padX = CHUNK_SIZE * g.cellWidth, padY = CHUNK_SIZE * g.cellHeight;
+        min[0] = origin[0] + Math.min(c0[0], c1[0]) - padX; min[1] = origin[1] + Math.min(c0[1], c1[1]) - padY; min[2] = origin[2] - 1;
+        max[0] = origin[0] + Math.max(c0[0], c1[0]) + padX; max[1] = origin[1] + Math.max(c0[1], c1[1]) + padY; max[2] = origin[2] + 1;
+    }
+
     /** Cell containing a world-space point. Always succeeds — the grid is infinite. */
     public worldToCell(x: number, y: number): [number, number] {
         return worldToCell(this._grid, x - this._origin[0], y - this._origin[1]);
@@ -196,6 +246,37 @@ export class Tilemap {
             if (this.tilesetOf(i)?.isSolid(index)) return true;
         }
         return false;
+    }
+
+    /**
+     * What cell (col, row) is to the 2D physics (src/physics2d): solid, a one-way platform, a slope (its
+     * floor heights at the left and right edges written into `slope`), or nothing -- across every layer that
+     * collides, solid winning over a slope over a one-way platform. A collision layer's tiles are solid; a
+     * tile is otherwise what its tileset says (TileMeta.slope, oneWay, solid). A slope flipped on X is
+     * mirrored; one flipped on Y (a ceiling slope) is taken as solid.
+     */
+    public collision2DAt(col: number, row: number, slope: [number, number]): number {
+        let best: number = TILE_NONE;
+        for (let i = 0; i < this._layers.length; i++) {
+            const layer = this._layers[i];
+            if (!this._layerCollides(layer)) continue;
+            const packed = layer.get(col, row);
+            const index = cellTile(packed);
+            if (index < 0) continue;
+            if (layer.cfg.collision) return TILE_SOLID;
+            const meta = this.tilesetOf(i)?.metaOf(index);
+            if (!meta) continue;
+            if (meta.slope && !cellFlipY(packed)) {
+                if (best !== TILE_SLOPE) {
+                    const flip = cellFlipX(packed);
+                    slope[0] = flip ? meta.slope[1] : meta.slope[0];
+                    slope[1] = flip ? meta.slope[0] : meta.slope[1];
+                    best = TILE_SLOPE;
+                }
+            } else if (meta.slope || meta.solid) return TILE_SOLID;
+            else if (meta.oneWay && best === TILE_NONE) best = TILE_ONE_WAY;
+        }
+        return best;
     }
 
     public solidAtWorld(x: number, y: number): boolean {
@@ -420,14 +501,10 @@ export class Tilemap {
         for (const key of this._bodies.keys()) this._dirtyBodies.add(key);
     }
 
-    /**
-     * Create or refresh the static colliders and keep them registered with the world. `material` is
-     * required even with no friction settings: cannon honours a ContactMaterial only when BOTH bodies carry one.
-     */
-    public ensureRegistered(world: World, material?: PhysicsMaterial): void {
+    /** Create or refresh the static colliders and keep them in `physics`' world. They collide as the default surface. */
+    public ensureRegistered(physics: PhysicsSystem): void {
         if (this._disposed) return;
-        this._world = world;
-        if (material) this._physicsMaterial = material;
+        this._physics = physics;
 
         if (!this._registered) {
             this._registered = true;
@@ -437,11 +514,25 @@ export class Tilemap {
         }
         // Re-add anything a world reset dropped.
         for (const bodies of this._bodies.values())
-            for (const body of bodies) if (world.bodies.indexOf(body) === -1) world.addBody(body);
+            for (const body of bodies) if (!physics.hasBody(body)) this._add(physics, body);
 
         // Throttled so a continuous paint drag in play mode can't rebuild colliders every frame.
         if (this._dirtyBodies.size > 0 && Date.now() - this._lastBodyBuild > BODY_REBUILD_MS)
             this._rebuildDirtyBodies();
+    }
+
+    /**
+     * Take this map's 3D colliders out of the world, keeping everything else (it still draws, and 2D bodies
+     * still walk on it): what `colliders3D` off means. They come back with the next `ensureRegistered`.
+     */
+    public removeColliders(physics?: PhysicsSystem): void {
+        if (!this._registered && this._bodies.size === 0) return;
+        const p = physics || this._physics;
+        for (const bodies of this._bodies.values())
+            for (const body of bodies) { if (p) p.removeBody(body); }
+        this._bodies.clear();
+        this._dirtyBodies.clear();
+        this._registered = false;
     }
 
     /** Static bodies currently in the world for this tilemap. Surfaced in the physics HUD. */
@@ -451,16 +542,22 @@ export class Tilemap {
         return n;
     }
 
+    /** Add a collider, which a malformed custom tile outline can make the physics backend refuse. */
+    private _add(physics: PhysicsSystem, body: PhysicsBody): void {
+        try { physics.addBody(body); }
+        catch (e) { Logger.error((e as Error).toString(), 'Tilemap'); }
+    }
+
     private _rebuildDirtyBodies(): void {
-        const world = this._world;
-        if (!world) return;
+        const physics = this._physics;
+        if (!physics) return;
         for (const key of this._dirtyBodies) {
             const existing = this._bodies.get(key);
-            if (existing) { for (const b of existing) world.removeBody(b); this._bodies.delete(key); }
+            if (existing) { for (const b of existing) physics.removeBody(b); this._bodies.delete(key); }
             const built = this._buildChunkBodies(key);
             if (built.length > 0) {
                 this._bodies.set(key, built);
-                for (const b of built) world.addBody(b);
+                for (const b of built) this._add(physics, b);
             }
         }
         this._dirtyBodies.clear();
@@ -505,12 +602,11 @@ export class Tilemap {
 
     // Bodies for one chunk. Square grids greedy-merge into boxes; isometric and hexagonal ones emit one
     // convex prism per solid cell, since merging those needs outline extraction and decomposition.
-    private _buildChunkBodies(key: number): Body[] {
+    private _buildChunkBodies(key: number): PhysicsBody[] {
         const cx = Math.floor(key / 0x10000) - 0x8000;
         const cy = (key % 0x10000) - 0x8000;
         const { solid, shaped } = this._chunkSolids(cx, cy);
-        const bodies: Body[] = [];
-        const mat = this._physicsMaterial ?? undefined;
+        const bodies: PhysicsBody[] = [];
         const depth = Math.max(0.01, this.collisionDepth);
         const g = this._grid;
 
@@ -520,36 +616,33 @@ export class Tilemap {
                 const r0 = cy * CHUNK_SIZE + box.r0, r1 = cy * CHUNK_SIZE + box.r1;
                 const x0 = c0 * g.cellWidth, x1 = (c1 + 1) * g.cellWidth;
                 const y0 = -(r1 + 1) * g.cellHeight, y1 = -r0 * g.cellHeight;
-                const body = new Body({ mass: 0, material: mat });
-                body.addShape(new Box(new Vec3((x1 - x0) / 2, (y1 - y0) / 2, depth)));
-                body.position.set(
-                    this._origin[0] + (x0 + x1) / 2,
-                    this._origin[1] + (y0 + y1) / 2,
-                    this._origin[2],
-                );
+                const body = new PhysicsBody({
+                    name: 'tilemap',
+                    position: [this._origin[0] + (x0 + x1) / 2, this._origin[1] + (y0 + y1) / 2, this._origin[2]],
+                });
+                body.addCollider({ shape: { kind: 'box', halfExtents: [(x1 - x0) / 2, (y1 - y0) / 2, depth] } });
                 bodies.push(body);
             }
         } else {
             for (let lr = 0; lr < CHUNK_SIZE; lr++) {
                 for (let lc = 0; lc < CHUNK_SIZE; lc++) {
                     if (!solid[lr * CHUNK_SIZE + lc]) continue;
-                    const body = this._prismBody(cx * CHUNK_SIZE + lc, cy * CHUNK_SIZE + lr, null, depth, mat);
+                    const body = this._prismBody(cx * CHUNK_SIZE + lc, cy * CHUNK_SIZE + lr, null, depth);
                     if (body) bodies.push(body);
                 }
             }
         }
 
         for (const s of shaped) {
-            const body = this._prismBody(s.col, s.row, s.shape, depth, mat);
+            const body = this._prismBody(s.col, s.row, s.shape, depth);
             if (body) bodies.push(body);
         }
         return bodies;
     }
 
     // A static convex prism for one cell, its footprint extruded along Z. Built around the cell's
-    // CENTRE with the body carrying the offset — cannon validates face planes against the origin.
-    private _prismBody(col: number, row: number, shape: number[] | null, depth: number,
-                       mat: PhysicsMaterial | undefined): Body | null {
+    // CENTRE with the body carrying the offset — a backend may validate face planes against the origin.
+    private _prismBody(col: number, row: number, shape: number[] | null, depth: number): PhysicsBody | null {
         const centre = cellToWorld(this._grid, col, row);
         let poly: number[];
         if (shape) {
@@ -566,9 +659,9 @@ export class Tilemap {
         const n = poly.length / 2;
         if (n < 3) return null;
 
-        const vertices: Vec3[] = [];
-        for (let i = 0; i < n; i++) vertices.push(new Vec3(poly[i * 2], poly[i * 2 + 1], depth));
-        for (let i = 0; i < n; i++) vertices.push(new Vec3(poly[i * 2], poly[i * 2 + 1], -depth));
+        const vertices: [number, number, number][] = [];
+        for (let i = 0; i < n; i++) vertices.push([poly[i * 2], poly[i * 2 + 1], depth]);
+        for (let i = 0; i < n; i++) vertices.push([poly[i * 2], poly[i * 2 + 1], -depth]);
 
         const faces: number[][] = [];
         faces.push(Array.from({ length: n }, (_, i) => i));                  // front, CCW from +Z
@@ -578,29 +671,23 @@ export class Tilemap {
             faces.push([i, n + i, n + j, j]);
         }
 
-        try {
-            const body = new Body({ mass: 0, material: mat });
-            body.addShape(new ConvexPolyhedron({ vertices, faces }));
-            body.position.set(this._origin[0] + centre[0], this._origin[1] + centre[1], this._origin[2]);
-            return body;
-        } catch (e) {
-            Logger.error((e as Error).toString(), 'Tilemap');
-            return null;
-        }
+        const body = new PhysicsBody({ name: 'tilemap', position: [this._origin[0] + centre[0], this._origin[1] + centre[1], this._origin[2]] });
+        body.addCollider({ shape: { kind: 'convex', vertices, faces } });
+        return body;
     }
 
     /** Release every GPU and physics resource. Idempotent — PhysicsSystem may call it repeatedly. */
-    public dispose(world?: World): void {
+    public dispose(physics?: PhysicsSystem): void {
         if (this._disposed) return;
         this._disposed = true;
-        const w = world || this._world;
+        const p = physics || this._physics;
         for (const bodies of this._bodies.values())
-            for (const body of bodies) { if (w) w.removeBody(body); }
+            for (const body of bodies) { if (p) p.removeBody(body); }
         this._bodies.clear();
         this._dirtyBodies.clear();
         for (const layer of this._layers)
             for (const chunk of layer.chunks.values()) { chunk.mesh?.dispose(); chunk.mesh = null; }
-        this._world = null;
+        this._physics = null;
         this._registered = false;
     }
 
@@ -608,7 +695,7 @@ export class Tilemap {
 
     /**
      * Flatten to JSON, EMBEDDING every referenced tileset in full — `deserialize` then needs no asset
-     * library in scope. The editor re-embeds after a tileset is edited.
+     * library in scope. Studio re-embeds after a tileset is edited.
      */
     public serialize(): any {
         const used = new Set<string>();
@@ -621,6 +708,8 @@ export class Tilemap {
         return {
             grid: { ...this._grid },
             entityLayer: this.entityLayer,
+            ...(this.entitySort !== 'y' ? { entitySort: this.entitySort } : {}),
+            ...(this.colliders3D ? {} : { colliders3D: false }),
             collisionDepth: this.collisionDepth,
             layers: this._layers.map(l => l.serialize()),
             tilesets,
@@ -630,6 +719,8 @@ export class Tilemap {
     public static deserialize(json: any): Tilemap {
         const tm = new Tilemap(json?.grid ?? { kind: 'orthogonal', cellWidth: 1, cellHeight: 1 });
         tm.entityLayer = json?.entityLayer ?? 0;
+        tm.entitySort = json?.entitySort === 'none' ? 'none' : 'y';
+        tm.colliders3D = json?.colliders3D !== false;
         tm.collisionDepth = json?.collisionDepth ?? 0.5;
         for (const tj of json?.tilesets ?? []) {
             const ts = Tileset.parse(tj);

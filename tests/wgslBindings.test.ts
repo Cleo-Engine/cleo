@@ -17,14 +17,29 @@ describe('samplerBindingsOf', () => {
         const found = samplerBindingsOf(`
             @group(0) @binding(0) var t: texture_2d<f32>;
             @group(0) @binding(1) var s: sampler;
+            fn f() -> vec4<f32> { return textureSample(t, s, vec2<f32>(0.0)); }
         `);
         expect([...(found.get(0) ?? [])]).toEqual([1]);
+    });
+
+    // A pipeline's AUTOMATIC layout leaves out every binding the shader never uses, so a sampler
+    // synthesised for an unused declaration names a binding the layout lacks and the group is rejected.
+    // naga keeps such declarations (a GLSL texelFetch on a combined sampler) — the Valley pond's black frame.
+    it('reports nothing for a sampler that is declared but never used', () => {
+        const found = samplerBindingsOf(`
+            @group(3) @binding(6) var light: texture_2d<f32>;
+            @group(3) @binding(7)
+            var light_s: sampler;
+            fn f() -> vec4<f32> { return textureLoad(light, vec2<i32>(0), 0); }
+        `);
+        expect(found.size).toBe(0);
     });
 
     it('finds a comparison sampler', () => {
         const found = samplerBindingsOf(`
             @group(3) @binding(0) var shadows: texture_depth_2d_array;
             @group(3) @binding(1) var shadowCmp: sampler_comparison;
+            fn f() -> f32 { return textureSampleCompare(shadows, shadowCmp, vec2<f32>(0.0), 0, 0.5); }
         `);
         expect([...(found.get(3) ?? [])]).toEqual([1]);
     });
@@ -61,15 +76,22 @@ describe('samplerBindingsOf', () => {
         const found = samplerBindingsOf(`
             @group(0) @binding(1) var a: sampler;
             @group(2) @binding(3) var b: sampler;
+            fn f() { _ = a; _ = b; }
         `);
         expect([...(found.get(0) ?? [])]).toEqual([1]);
         expect([...(found.get(2) ?? [])]).toEqual([3]);
     });
 
     it('agrees with the engine\'s own shaders', () => {
-        // screen.wgsl: one texture + its sampler. present.wgsl: two pairs, the second a depth texture.
+        // screen.wgsl: one texture + its sampler. present.wgsl: four pairs — the scene colour, a
+        // depth texture, the 3D colour LUT that chunks/colorLut.wgsl contributes at 4/5, and the local
+        // exposure regions chunks/localExposure.wgsl contributes at 6/7.
         expect([...(samplerBindingsOf(ScreenProgram.wgsl).get(0) ?? [])]).toEqual([1]);
-        expect([...(samplerBindingsOf(PresentProgram.wgsl).get(0) ?? [])]).toEqual([1, 3]);
+        // Sorted: the set is what the backend cares about, and DECLARATION order is not stable —
+        // an included chunk's bindings are inlined ahead of the including file's own, so the LUT's
+        // sampler at 5 is seen first.
+        expect([...(samplerBindingsOf(PresentProgram.wgsl).get(0) ?? [])].sort((a, b) => a - b))
+            .toEqual([1, 3, 5, 7]);
     });
 });
 
@@ -85,5 +107,16 @@ describe('declaredGroupsOf', () => {
     it('reports none for a module that binds nothing', () => {
         expect(declaredGroupsOf('@vertex fn vs_main() -> @builtin(position) vec4<f32> { return vec4<f32>(0.0); }'))
             .toEqual([]);
+    });
+
+    it('does not read a group out of a comment', () => {
+        // The caller asks the pipeline for a layout per index it gets back, and `getBindGroupLayout`
+        // THROWS for one the shaders never declared. chunks/clusteredLights.wgsl explains at length why
+        // it does not use `@group(4)`, and that sentence must not take every lit program down with it.
+        expect(declaredGroupsOf(`
+            // this was @group(4), which WebGPU will not accept
+            /* @group(5) neither would this */
+            @group(0) @binding(0) var t: texture_2d<f32>;
+        `)).toEqual([0]);
     });
 });

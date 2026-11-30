@@ -4,6 +4,7 @@
 import type { Device } from './device';
 import type { Buffer } from './resources';
 import { BufferUsage } from './types';
+import { frameStats } from '../renderStats';
 
 /** One writable leaf, as the `.wgsl` loader reflects it. */
 export interface UniformMember {
@@ -25,7 +26,7 @@ export interface UniformBlockLayout {
 
 // How to write one member: N elements of M components, each `stride` bytes apart. Every type collapses
 // onto this shape once, here, so the writer stays branch-free at call time.
-interface WriteShape {
+export interface WriteShape {
     readonly offset: number;
     readonly elements: number;
     readonly components: number;
@@ -113,6 +114,8 @@ function shapeOf(member: UniformMember): WriteShape {
  */
 export class UniformSet {
     private readonly _cpu: ArrayBuffer;
+    /** The block as bytes, for the upload — one view for the set's life, not one per flush. */
+    private readonly _bytes: Uint8Array;
     private readonly _floats: Float32Array;
     private readonly _ints: Int32Array;
     private readonly _shapes = new Map<string, WriteShape>();
@@ -127,10 +130,13 @@ export class UniformSet {
     private _cursor = -1;
     /** Bumped whenever {@link buffer} becomes a different object, so bind groups over it get rebuilt. */
     private _generation = 0;
+    /** Arenas outgrown this frame, destroyed at the next {@link resetCursor} (after their draws submitted). */
+    private readonly _retired: Buffer[] = [];
 
     constructor(public readonly layout: UniformBlockLayout, device: Device,
                 alignment: number = DEFAULT_UNIFORM_OFFSET_ALIGNMENT, label = 'program') {
         this._cpu = new ArrayBuffer(layout.size);
+        this._bytes = new Uint8Array(this._cpu);
         this._floats = new Float32Array(this._cpu);
         this._ints = new Int32Array(this._cpu);
 
@@ -147,6 +153,19 @@ export class UniformSet {
             // Suffix aliases, so `u_present.u_exposure` is also reachable as `u_exposure`.
             for (const alias of suffixesOf(member.name))
                 if (!this._shapes.has(alias)) this._shapes.set(alias, shape);
+            // A custom material's `bool` is carried as `int <name>_b` (naga rejects a bool member; see
+            // `declareUniforms` in customShaders.ts), but every call site still writes the bare name.
+            // Without this alias `u_useEnvMap` never reached the water's block on WebGPU: the probe
+            // reflection stayed off and the pond mirrored the pale sky fallback instead.
+            // naga also appends `_` to any identifier ending in a DIGIT (it keeps those for its own
+            // numbered names), so `u_ripple0` arrives as `u_ripple0_` -- and the pond's ripples, fed by
+            // name, never moved on WebGPU.
+            const bare = shape.integer && member.name.endsWith('_b') ? member.name.slice(0, -2)
+                       : /\d_$/.test(member.name) ? member.name.slice(0, -1) : null;
+            if (bare) {
+                for (const alias of [bare, ...suffixesOf(bare)])
+                    if (!this._shapes.has(alias)) this._shapes.set(alias, shape);
+            }
         }
     }
 
@@ -171,24 +190,23 @@ export class UniformSet {
 
     /**
      * Write a value by name; false when this block declares no such member. A value shorter than the
-     * member is written in full and the tail left alone.
+     * member is written in full and the tail left alone. The block turns dirty only when a stored number
+     * actually changed: the renderer re-sends per-pass values (the camera, the lights) before every draw,
+     * and an unchanged block keeps its slot at the next {@link flush} instead of uploading a copy.
      */
     public set(name: string, value: unknown): boolean {
         const shape = this._shapes.get(name);
         if (!shape) return false;
-
-        const target = shape.integer ? this._ints : this._floats;
-        const source = toNumbers(value);
-        let written = 0;
-
-        for (let element = 0; element < shape.elements && written < source.length; element++) {
-            // Byte offset -> typed-array index; exact, since every WGSL uniform offset is a multiple of 4.
-            const base = (shape.offset + element * shape.stride) >> 2;
-            for (let c = 0; c < shape.components && written < source.length; c++)
-                target[base + c] = source[written++];
-        }
-        this._dirty = true;
+        this.write(shape, value);
         return true;
+    }
+
+    /** Where `name` lives in this block, or undefined. Resolved once per name by {@link ProgramUniforms}. */
+    public shapeOf(name: string): WriteShape | undefined { return this._shapes.get(name); }
+
+    /** {@link set} with the member already resolved (see {@link shapeOf}). */
+    public write(shape: WriteShape, value: unknown): void {
+        if (writeShape(shape, shape.integer ? this._ints : this._floats, value)) this._dirty = true;
     }
 
     /**
@@ -200,13 +218,16 @@ export class UniformSet {
         this._dirty = false;
         if (this._cursor + 1 >= this._slots) this._grow(device);
         else this._cursor++;
-        device.writeBuffer(this._buffer, this._cursor * this.slotSize, new Uint8Array(this._cpu));
+        device.writeBuffer(this._buffer, this._cursor * this.slotSize, this._bytes);
+        frameStats.uniformUploads++;
+        frameStats.uniformUploadBytes += this._bytes.byteLength;
     }
 
-    // Double the arena and start again at its first slot. The OLD buffer must NOT be destroyed: draws
-    // already recorded hold bind groups over it. Dropping the reference is enough.
+    // Double the arena and start again at its first slot. The OLD buffer must NOT be destroyed yet: draws
+    // already recorded hold bind groups over it. It is retired, and destroyed once they have been submitted.
     private _grow(device: Device): void {
         this._slots *= 2;
+        this._retired.push(this._buffer);
         this._buffer = this._allocate(device);
         this._generation++;
         this._cursor = 0;
@@ -219,19 +240,32 @@ export class UniformSet {
     public resetCursor(): void {
         this._cursor = -1;
         this._dirty = true;
+        // Submitted by now, so nothing still to run reads them. WebGPU keeps a destroyed buffer alive until
+        // the work already queued against it completes.
+        for (const old of this._retired) old.destroy();
+        this._retired.length = 0;
     }
 
-    public destroy(): void { this._buffer.destroy(); }
+    public destroy(): void {
+        this._buffer.destroy();
+        for (const old of this._retired) old.destroy();
+        this._retired.length = 0;
+    }
 }
 
 /**
  * Every uniform block one PROGRAM declares, written by name and bound by group. A name goes to EVERY
  * block declaring it — `u_view` lives in two, and writing only the first leaves the other zeroed.
  */
+/** One block member a name writes: the block, and where in it. */
+interface UniformRoute { readonly set: UniformSet; readonly shape: WriteShape }
+
 export class ProgramUniforms {
     private readonly _sets: UniformSet[] = [];
-    // Resolved name -> every set that declares it, memoised. A miss caches null.
-    private readonly _route = new Map<string, UniformSet[] | null>();
+    // Resolved name -> every member it writes (block AND place), memoised. A miss caches null. Holding
+    // the member, not just the block, makes a write one map lookup instead of two — it runs for every
+    // uniform of every draw.
+    private readonly _route = new Map<string, UniformRoute[] | null>();
 
     constructor(device: Device, blocks: readonly UniformBlockLayout[], label = 'program',
                 alignment: number = DEFAULT_UNIFORM_OFFSET_ALIGNMENT) {
@@ -251,17 +285,24 @@ export class ProgramUniforms {
      * error — the renderer sets uniforms only some programs have, and every call site relies on that.
      */
     public set(name: string, value: unknown): boolean {
-        const cached = this._route.get(name);
-        if (cached !== undefined) return cached !== null && this._writeAll(cached, name, value);
-        const matches = this._sets.filter(set => set.has(name));
-        this._route.set(name, matches.length ? matches : null);
-        return matches.length > 0 && this._writeAll(matches, name, value);
+        let routes = this._route.get(name);
+        if (routes === undefined) {
+            const found: UniformRoute[] = [];
+            for (const set of this._sets) {
+                const shape = set.shapeOf(name);
+                if (shape) found.push({ set, shape });
+            }
+            routes = found.length ? found : null;
+            this._route.set(name, routes);
+        }
+        if (routes === null) return false;
+        for (let i = 0; i < routes.length; i++) routes[i].set.write(routes[i].shape, value);
+        return true;
     }
 
-    private _writeAll(sets: readonly UniformSet[], name: string, value: unknown): boolean {
-        let written = false;
-        for (const set of sets) written = set.set(name, value) || written;
-        return written;
+    /** Whether any block declares `name`. */
+    public declares(name: string): boolean {
+        return this._sets.some(set => set.has(name));
     }
 
     /** Upload every block that changed, each into a fresh slot. One call, immediately before a draw. */
@@ -299,12 +340,47 @@ function suffixesOf(name: string): string[] {
     return out;
 }
 
-// Coerce whatever the renderer passed into a flat run of numbers. Booleans become 0/1: WGSL forbids
-// `bool` in a uniform buffer, so every shader flag is an `i32`.
-function toNumbers(value: unknown): ArrayLike<number> {
-    if (typeof value === 'number') return [value];
-    if (typeof value === 'boolean') return [value ? 1 : 0];
-    if (ArrayBuffer.isView(value)) return value as unknown as ArrayLike<number>;
-    if (Array.isArray(value)) return value.map(v => (typeof v === 'boolean' ? (v ? 1 : 0) : v));
-    return [];
+// Write whatever the renderer passed into `target` at `shape`, and say whether any stored number changed.
+// Booleans become 0/1 (WGSL forbids `bool` in a uniform buffer, so every shader flag is an `i32`); the
+// typed array's own store does that coercion, and the float rounding, so a change is judged by reading the
+// slot back rather than by comparing the value handed in. Nothing here allocates: this runs for every
+// uniform of every draw, and the scalar and array cases used to build a fresh array each time.
+function writeShape(shape: WriteShape, target: Float32Array | Int32Array, value: unknown): boolean {
+    if (typeof value === 'number' || typeof value === 'boolean') {
+        const i = shape.offset >> 2, before = target[i];
+        target[i] = value as number;
+        return target[i] !== before;   // NaN never equals itself: written, and reported as a change
+    }
+    if (value instanceof Float32Array) return writeTyped(shape, target, value);
+    if (ArrayBuffer.isView(value) || Array.isArray(value)) return writeGeneric(shape, target, value as ArrayLike<number>);
+    return false;
+}
+
+// Split by SOURCE kind so each copy loop stays monomorphic: one loop fed a Float32Array on one call and a
+// number[] on the next goes polymorphic, and V8 then boxes every element it reads.
+function writeTyped(shape: WriteShape, target: Float32Array | Int32Array, source: Float32Array): boolean {
+    let written = 0, changed = false;
+    for (let element = 0; element < shape.elements && written < source.length; element++) {
+        // Byte offset -> typed-array index; exact, since every WGSL uniform offset is a multiple of 4.
+        const base = (shape.offset + element * shape.stride) >> 2;
+        for (let c = 0; c < shape.components && written < source.length; c++) {
+            const before = target[base + c];
+            target[base + c] = source[written++];
+            if (target[base + c] !== before) changed = true;
+        }
+    }
+    return changed;
+}
+
+function writeGeneric(shape: WriteShape, target: Float32Array | Int32Array, source: ArrayLike<number>): boolean {
+    let written = 0, changed = false;
+    for (let element = 0; element < shape.elements && written < source.length; element++) {
+        const base = (shape.offset + element * shape.stride) >> 2;
+        for (let c = 0; c < shape.components && written < source.length; c++) {
+            const before = target[base + c];
+            target[base + c] = source[written++];
+            if (target[base + c] !== before) changed = true;
+        }
+    }
+    return changed;
 }

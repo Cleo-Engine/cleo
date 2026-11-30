@@ -14,7 +14,7 @@ export interface NodeTemplate {
 const byId = new Map<string, NodeTemplate>();
 const byName = new Map<string, NodeTemplate>();
 
-/** Replace the template table. Called once at boot by the player / the editor's play bootstrap. */
+/** Replace the template table. Called once at boot by the player / Studio's play bootstrap. */
 export function registerTemplates(templates: NodeTemplate[] | undefined | null): void {
     clearTemplates();
     for (const template of templates ?? []) {
@@ -36,6 +36,14 @@ export function clearTemplates(): void {
 /** Look a template up by name or by id (name first — that is what a script writes). */
 export function getTemplate(nameOrId: string): NodeTemplate | undefined {
     return byName.get(nameOrId) ?? byId.get(nameOrId);
+}
+
+/**
+ * Every registered template, by id, in registration order: those sharing a name too, which
+ * {@link templateNames} lists once. What a scene can spawn, for the shader sweep (spawnWarmup.ts).
+ */
+export function registeredTemplates(): NodeTemplate[] {
+    return [...byId.values()];
 }
 
 /** Every registered template's name, in registration order. For diagnostics and editor tooling. */

@@ -1,3 +1,5 @@
+#include "./alphaCutout.wgsl"
+#include "./shIrradiance.wgsl"
 // Forward Blinn-Phong shading, shared by the plain and skinned programs.
 //
 // Uses the light STRUCTS from chunks/pbrLighting.wgsl (the same lights feed both material models) but
@@ -11,9 +13,6 @@
 // position a few hundred units out is only good to about half a unit — many shadow texels. WGSL has no
 // precision qualifiers at all and naga emits `precision highp float` for the whole module, so the
 // hazard cannot arise here.
-
-const MAX_POINT_LIGHTS: i32 = 16;
-const MAX_SPOTLIGHTS: i32 = 8;
 
 @group(0) @binding(0) var u_material_baseTexture_texture: texture_2d<f32>;
 @group(0) @binding(1) var u_material_baseTexture_sampler: sampler;
@@ -50,22 +49,42 @@ struct BlinnPhongMaterial {
     hasMaskMap: i32,
     /** Cutout threshold for the mask above; 0 disables it. See chunks/basicGBuffer.wgsl. */
     alphaCutoff: f32,
+    /**
+     * Texture mapping — chunks/uvProjection.wgsl. Tiling u/v and offset u/v (every mode); projection
+     * 0 mesh uv / 1 box / 2 triplanar; space 0 object / 1 world; metres per repeat; triplanar sharpness.
+     */
+    uvTransform: vec4<f32>,
+    uvProjection: i32,
+    uvSpace: i32,
+    uvWorldSize: f32,
+    uvBlend: f32,
 };
 @group(1) @binding(1) var<uniform> u_material: BlinnPhongMaterial;
+
+/** This material's mapping settings, for chunks/uvProjection.wgsl. */
+fn materialUv() -> UvParams {
+    return UvParams(u_material.uvTransform, u_material.uvProjection, u_material.uvSpace,
+                    u_material.uvWorldSize, u_material.uvBlend);
+}
 
 struct BlinnPhongLighting {
     u_view: mat4x4<f32>,        // only to get the view-space depth that selects a cascade
     u_dirLight: DirectionalLight,
     u_skyLight: SkyLight,
-    u_pointLights: array<PointLight, 16>,
-    u_spotlights: array<SpotLight, 8>,
+    /**
+     * The light probes' irradiance at THIS draw (LightingPasses.probeLightingAt at the object's centre):
+     * radiance-form SH like `u_skyLight`'s, already x intensity x pre-exposure.
+     */
+    u_probeSH: array<vec4<f32>, 9>,
     u_viewPos: vec3<f32>,
     /** Scene-wide indirect fill, in internal radiance units. Replaces the per-light ambient. */
     u_sceneAmbient: vec3<f32>,
-    u_numPointLights: i32,
-    u_numSpotlights: i32,
     u_useEnvMap: i32,
     u_envMapLinear: i32,        // env cube is linear HDR (a light probe) -> skip the sRGB decode
+    /** The frame's pre-exposure: the lights arrive multiplied by it; the env cube and emissive do not. */
+    u_preExposure: f32,
+    /** How much of the scene ambient and sky light the probes replace at this draw: 0 none, 1 all. */
+    u_probeShare: f32,
 };
 @group(1) @binding(3) var<uniform> u_lighting: BlinnPhongLighting;
 
@@ -94,25 +113,17 @@ fn computeDirectionalLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<
     return (1.0 - shadow) * radiance * (diff * materialDiffuse + spec * materialSpecular);
 }
 
-fn computePointLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<f32>, light: PointLight,
-                     materialDiffuse: vec3<f32>, materialSpecular: vec3<f32>) -> vec3<f32> {
-    let toLight = light.position - fragPos;
-    let d2 = dot(toLight, toLight);
-    let attenuation = distanceAttenuation(d2, light.invRangeSquared);
-    if (attenuation <= 0.0) { return vec3<f32>(0.0); }
-
-    let lightDir = normalize(toLight);
-    let diff = max(dot(normal, lightDir), 0.0);
-    let halfwayDir = normalize(lightDir + viewDir);
-    let spec = pow(max(dot(normal, halfwayDir), 0.0), u_material.shininess);
-
-    let radiance = light.color * (light.intensity * attenuation);
-    return radiance * (diff * materialDiffuse + spec * materialSpecular);
-}
-
-fn computeSpotlight(index: i32, fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<f32>,
-                    light: SpotLight,
-                    materialDiffuse: vec3<f32>, materialSpecular: vec3<f32>) -> vec3<f32> {
+/**
+ * One clustered punctual light. Both types come through here.
+ *
+ * The point-light twin this used to sit beside is gone. A point light is uploaded as a spot whose
+ * cone covers everything (`coneScale = 0`, `coneOffset = 1`), and `spotAttenuation` then returns
+ * exactly 1.0 — so the two functions computed the same number for it, one of them via a multiply by
+ * one. See chunks/clusteredLights.wgsl.
+ */
+fn computePunctualLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<f32>,
+                        light: SpotLight, visibility: f32,
+                        materialDiffuse: vec3<f32>, materialSpecular: vec3<f32>) -> vec3<f32> {
     let toLight = light.position - fragPos;
     let d2 = dot(toLight, toLight);
     let attenuation = distanceAttenuation(d2, light.invRangeSquared);
@@ -120,13 +131,12 @@ fn computeSpotlight(index: i32, fragPos: vec3<f32>, normal: vec3<f32>, viewDir: 
 
     let lightDir = normalize(toLight);
     let cone = spotAttenuation(dot(lightDir, normalize(-light.direction)), light.coneScale, light.coneOffset);
-    let shadow = spotShadowFor(index, fragPos, normal, light.position);
 
     let diff = max(dot(normal, lightDir), 0.0);
     let halfwayDir = normalize(lightDir + viewDir);
     let spec = pow(max(dot(normal, halfwayDir), 0.0), u_material.shininess);
 
-    let radiance = light.color * (light.intensity * attenuation * cone * (1.0 - shadow));
+    let radiance = light.color * (light.intensity * attenuation * cone * visibility);
     return radiance * (diff * materialDiffuse + spec * materialSpecular);
 }
 
@@ -135,16 +145,23 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // The shadow library reads the fragment coordinate through a module-scope global, because only an
     // entry point receives @builtin(position). Publish it before calling in.
     cleoFragCoord = in.position.xy;
+    // A despawn dissolve (and, on instanced draws, the foliage LOD crossfade): see chunks/modelVarying.
+    if (!lodFadeKeeps(in.lodFade, in.position.xy)) { discard; }
+    // The camera see-through hole (chunks/cameraHole.wgsl): off unless this draw opted in.
+    if (!cameraHoleKeeps(in.camHole, in.camHoleParams, in.position.xy)) { discard; }
 
     let fragPos = in.fragPos;
     let tbn = tbnOf(in);
+    // The material's mapping, with its gradients, in uniform control flow (chunks/uvProjection.wgsl).
+    let su = surfaceUvOf(in, materialUv());
 
     // `alphaCutoff`, not the literal 0.5 this used to hardcode. The threshold is now a per-material
     // property shared with Basic and PBR. Existing content is unaffected: Material.Default defaults it
     // to 0.5 whenever a mask is present, and `parse` applies the same default to anything saved before
     // the property existed — so a project authored against the old constant reloads unchanged.
     if (u_material.hasMaskMap != 0 && u_material.alphaCutoff > 0.0) {
-        let mask = textureSample(u_material_maskMap_texture, u_material_maskMap_sampler, in.uv).r;
+        let mask = cutoutAlpha(sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, su.uv0).r,
+                               su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
         if (mask < u_material.alphaCutoff) { discard; }
     }
 
@@ -152,16 +169,19 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let viewDir = normalize(u_lighting.u_viewPos - fragPos);
 
     if (u_material.hasNormalMap != 0) {
-        var n = textureSample(u_material_normalMap_texture, u_material_normalMap_sampler, in.uv).rgb;
-        n = normalize(n * 2.0 - 1.0);
-        normal = normalize(tbn * n);
+        if (su.mode == UV_MESH) {
+            var n = sampleSurface(u_material_normalMap_texture, u_material_normalMap_sampler, su, su.uv0).rgb;
+            n = normalize(n * 2.0 - 1.0);
+            normal = normalize(tbn * n);
+        } else {
+            normal = projectedNormal(u_material_normalMap_texture, u_material_normalMap_sampler, su, su.uv0, tbn[2]);
+        }
     }
 
     // Decode the sRGB base colour once to linear; reuse it for both diffuse and ambient tints.
     var baseTex = vec3<f32>(1.0);
     if (u_material.hasBaseTexture != 0) {
-        baseTex = toLinear(textureSample(u_material_baseTexture_texture,
-                                         u_material_baseTexture_sampler, in.uv).rgb);
+        baseTex = toLinear(sampleSurface(u_material_baseTexture_texture, u_material_baseTexture_sampler, su, su.uv0).rgb);
     }
 
     let matAmbient = u_material.ambient * baseTex;
@@ -173,28 +193,36 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var matSpecular = u_material.specular;
     var reflectivity = u_material.reflectivity;
     if (u_material.hasSpecularMap != 0 || u_material.hasReflectivityMap != 0) {
-        let specRefl = textureSample(u_material_specularReflectivityMap_texture,
-                                     u_material_specularReflectivityMap_sampler, in.uv);
+        let specRefl = sampleSurface(u_material_specularReflectivityMap_texture, u_material_specularReflectivityMap_sampler, su, su.uv0);
         if (u_material.hasSpecularMap != 0) { matSpecular *= toLinear(specRefl.rgb); }
         if (u_material.hasReflectivityMap != 0) { reflectivity = specRefl.a; }
     }
 
     // Single ambient term: the SCENE ambient plus its sky light, against the material's own ambient
     // tint. Zeroed when the scene sets neither.
-    var result = (u_lighting.u_sceneAmbient
-                  + skyIrradiance(u_lighting.u_skyLight, normal)) * matAmbient;
+    // Where a light probe lights this object, its irradiance takes the probes' share of the fill.
+    var fill = (u_lighting.u_sceneAmbient + skyIrradiance(u_lighting.u_skyLight, normal))
+             * (1.0 - u_lighting.u_probeShare);
+    if (u_lighting.u_probeShare > 0.0) { fill += shEval(u_lighting.u_probeSH, normal) * (1.0 / PI); }
+    var result = fill * matAmbient;
 
     result += computeDirectionalLight(fragPos, normal, viewDir, u_lighting.u_dirLight,
                                       matDiffuse, matSpecular);
 
-    for (var i = 0; i < u_lighting.u_numPointLights; i++) {
-        result += computePointLight(fragPos, normal, viewDir, u_lighting.u_pointLights[i],
-                                    matDiffuse, matSpecular);
-    }
-
-    for (var i = 0; i < u_lighting.u_numSpotlights; i++) {
-        result += computeSpotlight(i, fragPos, normal, viewDir, u_lighting.u_spotlights[i],
-                                   matDiffuse, matSpecular);
+    // Every punctual light that reaches THIS fragment. `u_view` is in the block for the cascade
+    // depth already, so the cluster lookup costs one transform that was being paid regardless.
+    let clusterDepth = -(u_lighting.u_view * vec4<f32>(fragPos, 1.0)).z;
+    let cluster = cleoClusterOf(cleoFragCoord, clusterDepth);
+    let first = cleoClusterOffset(cluster);
+    let count = cleoClusterCount(cluster);
+    for (var i = 0; i < count; i++) {
+        let cl = cleoLight(cleoClusterLight(first + i));
+        if (cleoLightReaches(cl.light, fragPos)) {
+            result += computePunctualLight(fragPos, normal, viewDir, cl.light,
+                                           cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
+                                                                  fragPos, normal, cl.light.position),
+                                           matDiffuse, matSpecular);
+        }
     }
 
     if (u_lighting.u_useEnvMap != 0) {
@@ -203,18 +231,17 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let envC = textureSample(u_envMap_texture, u_envMap_sampler, R).rgb;
         var env = toLinear(envC);
         if (u_lighting.u_envMapLinear != 0) { env = envC; }
-        let reflection = env * matSpecular;
+        let reflection = env * matSpecular * u_lighting.u_preExposure;
         result = mix(result, reflection, reflectivity / 2.0);
     }
 
     // Emissive (sRGB-decoded map). Output stays LINEAR HDR — tonemap and gamma happen at the present.
+    var emission = u_material.emissive * 1.25 * u_material.emissiveIntensity;
     if (u_material.hasEmissiveMap != 0) {
-        result += toLinear(textureSample(u_material_emissiveMap_texture, u_material_emissiveMap_sampler,
-                                         in.uv).rgb)
-                  * u_material.emissive * 1.25 * u_material.emissiveIntensity;
-    } else {
-        result += u_material.emissive * 1.25 * u_material.emissiveIntensity;
+        emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, su.uv0).rgb);
     }
+    // Stored pre-exposed, and below the half-float ceiling (graphics/preExposure.ts HDR_STORE_MAX).
+    result = min(result + emission * u_lighting.u_preExposure, vec3<f32>(32768.0));
 
     return vec4<f32>(result, u_material.opacity);
 }

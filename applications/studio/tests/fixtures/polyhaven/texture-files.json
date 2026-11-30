@@ -1,0 +1,236 @@
+{
+ "Diffuse": {
+  "2k": {
+   "jpg": {
+    "size": 2411538,
+    "md5": "6b571a7ad07c745b34a1d93cb793a075",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_03/brown_planks_03_diff_2k.jpg"
+   },
+   "png": {
+    "size": 8002844,
+    "md5": "3dd1ee7a28aeb0a8c7071de3d91f43cd",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_planks_03/brown_planks_03_diff_2k.png"
+   }
+  },
+  "1k": {
+   "jpg": {
+    "size": 570668,
+    "md5": "6c9fdc21afcdf171d0a39999392a70f4",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_diff_1k.jpg"
+   },
+   "png": {
+    "size": 1935737,
+    "md5": "1ff618bced3911f983caef2884fb8daa",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_planks_03/brown_planks_03_diff_1k.png"
+   }
+  }
+ },
+ "nor_dx": {
+  "2k": {
+   "jpg": {
+    "size": 2390191,
+    "md5": "1f6500433d2bb6accfe0be8ab310bff8",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_03/brown_planks_03_nor_dx_2k.jpg"
+   },
+   "png": {
+    "size": 6710367,
+    "md5": "40bf8d2160081f7967446ec9c5504589",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_planks_03/brown_planks_03_nor_dx_2k.png"
+   }
+  },
+  "1k": {
+   "jpg": {
+    "size": 501862,
+    "md5": "6606177d0b58d86f1c87753a2edf9031",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_nor_dx_1k.jpg"
+   },
+   "png": {
+    "size": 1642307,
+    "md5": "9ebd663b4f74390a163570740d6de4c7",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_planks_03/brown_planks_03_nor_dx_1k.png"
+   }
+  }
+ },
+ "nor_gl": {
+  "2k": {
+   "jpg": {
+    "size": 2425492,
+    "md5": "9755feb6ca7bef5ef01a4137dd55959b",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_03/brown_planks_03_nor_gl_2k.jpg"
+   },
+   "png": {
+    "size": 6710258,
+    "md5": "63a01acd63a5bbc299cdb151f3e2e2b9",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_planks_03/brown_planks_03_nor_gl_2k.png"
+   }
+  },
+  "1k": {
+   "jpg": {
+    "size": 516860,
+    "md5": "4944cb903b7d7c4029310deb8a51d69e",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_nor_gl_1k.jpg"
+   },
+   "png": {
+    "size": 1642309,
+    "md5": "ffb014e92b15cc8292e2f31cc12a443e",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_planks_03/brown_planks_03_nor_gl_1k.png"
+   }
+  }
+ },
+ "Bump": {
+  "2k": {
+   "jpg": {
+    "size": 2548653,
+    "md5": "ba135d56f93a6babcd5aa606b51df0c3",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_03/brown_planks_03_bump_2k.jpg"
+   },
+   "png": {
+    "size": 3985018,
+    "md5": "01ac63bde06049481117900aaa69641c",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_planks_03/brown_planks_03_bump_2k.png"
+   }
+  },
+  "1k": {
+   "jpg": {
+    "size": 620163,
+    "md5": "f515c02a3c68cef2fd44eea1ce1c84f9",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_bump_1k.jpg"
+   },
+   "png": {
+    "size": 986846,
+    "md5": "0818dc306a4386a878036d29899d5ed3",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_planks_03/brown_planks_03_bump_1k.png"
+   }
+  }
+ },
+ "arm": {
+  "2k": {
+   "jpg": {
+    "size": 600422,
+    "md5": "e6873e993041a5d7163bab4d938e759f",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_03/brown_planks_03_arm_2k.jpg"
+   },
+   "png": {
+    "size": 5381952,
+    "md5": "f6c48aff5a6b22015f879f674a7c36f6",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_planks_03/brown_planks_03_arm_2k.png"
+   }
+  },
+  "1k": {
+   "jpg": {
+    "size": 126038,
+    "md5": "ce863d98248b4f7005a238b182e70b60",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_arm_1k.jpg"
+   },
+   "png": {
+    "size": 1233375,
+    "md5": "a8180df240751cc000357bb5f67b961d",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_planks_03/brown_planks_03_arm_1k.png"
+   }
+  }
+ },
+ "AO": {
+  "2k": {
+   "jpg": {
+    "size": 1607427,
+    "md5": "13f1043f597114b56befbecd126271c5",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_03/brown_planks_03_ao_2k.jpg"
+   },
+   "png": {
+    "size": 3118078,
+    "md5": "6d2a89fc22378a9429754d6f75899a48",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_planks_03/brown_planks_03_ao_2k.png"
+   }
+  },
+  "1k": {
+   "jpg": {
+    "size": 349764,
+    "md5": "63195ca0a087628655d978cf53970f5c",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_ao_1k.jpg"
+   },
+   "png": {
+    "size": 742029,
+    "md5": "d081292345e68e572c7dd71bf898051f",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_planks_03/brown_planks_03_ao_1k.png"
+   }
+  }
+ },
+ "Displacement": {
+  "2k": {
+   "jpg": {
+    "size": 314265,
+    "md5": "be7577458e3d6cbab4ddc5069d954cff",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_03/brown_planks_03_disp_2k.jpg"
+   },
+   "png": {
+    "size": 7355914,
+    "md5": "062ed440978767860bbd53ecc3f99846",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_planks_03/brown_planks_03_disp_2k.png"
+   }
+  },
+  "1k": {
+   "jpg": {
+    "size": 97324,
+    "md5": "a8f664d53283221a849146a0b41d7c0b",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_disp_1k.jpg"
+   },
+   "png": {
+    "size": 1851115,
+    "md5": "0015033674f71e35413895b698abdc67",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_planks_03/brown_planks_03_disp_1k.png"
+   }
+  }
+ },
+ "Rough": {
+  "2k": {
+   "jpg": {
+    "size": 1015477,
+    "md5": "8477d7bce2b6812537fa93fab99ed4e7",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_03/brown_planks_03_rough_2k.jpg"
+   },
+   "png": {
+    "size": 7481836,
+    "md5": "c7c6d0a396a550d705a4f1ecb276f65d",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_planks_03/brown_planks_03_rough_2k.png"
+   }
+  },
+  "1k": {
+   "jpg": {
+    "size": 222197,
+    "md5": "7c205220c96d8fc72b1fae2ae8d7ccb6",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_rough_1k.jpg"
+   },
+   "png": {
+    "size": 1828448,
+    "md5": "ab9beeb4f928c53040396035b4a1e79a",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_planks_03/brown_planks_03_rough_1k.png"
+   }
+  }
+ },
+ "spec": {
+  "2k": {
+   "jpg": {
+    "size": 1521719,
+    "md5": "8a98bb243132851de13dc3e034016bba",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_03/brown_planks_03_spec_2k.jpg"
+   },
+   "png": {
+    "size": 2949556,
+    "md5": "c6b995874360a7cb940ebe399ff4be6f",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_planks_03/brown_planks_03_spec_2k.png"
+   }
+  },
+  "1k": {
+   "jpg": {
+    "size": 362076,
+    "md5": "20ae234fd3c50ce565b31b06b4f5c7dc",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_03/brown_planks_03_spec_1k.jpg"
+   },
+   "png": {
+    "size": 736477,
+    "md5": "6dd9a1d753086871be4c1b127fccb6a2",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_planks_03/brown_planks_03_spec_1k.png"
+   }
+  }
+ }
+}

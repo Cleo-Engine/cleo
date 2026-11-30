@@ -3,6 +3,7 @@ import { Node } from "./scene/nodes/node";
 import { isUINodeType } from "./scene/nodes/nodeType";
 import { Camera } from "./camera";
 import { BVH } from "./bvh";
+import { rayBoxIntersection } from "./math";
 
 export interface Ray {
     origin: vec3;
@@ -13,6 +14,11 @@ export interface RaycastHit {
     node: Node;
     distance: number;
     point: vec3;
+    /**
+     * The triangle hit, as an index into the node's geometry (its index buffer / 3), when the hit was refined
+     * against the mesh's BVH. Absent for an AABB-granularity hit. `Model.submeshOfTriangle` names its submesh.
+     */
+    triangle?: number;
 }
 
 export class Raycaster {
@@ -84,73 +90,14 @@ export class Raycaster {
         };
     }
     
-    /** Ray-sphere intersection test. */
-    private static raySphereIntersection(
-        ray: Ray, 
-        center: vec3, 
-        radius: number
-    ): number | null {
-        const oc = vec3.create();
-        vec3.subtract(oc, ray.origin, center);
-        
-        const a = vec3.dot(ray.direction, ray.direction);
-        const b = 2.0 * vec3.dot(oc, ray.direction);
-        const c = vec3.dot(oc, oc) - radius * radius;
-        
-        const discriminant = b * b - 4 * a * c;
-        
-        if (discriminant < 0) {
-            return null;
-        }
-        
-        const t1 = (-b - Math.sqrt(discriminant)) / (2 * a);
-        const t2 = (-b + Math.sqrt(discriminant)) / (2 * a);
-        
-        if (t1 > 0) return t1;
-        if (t2 > 0) return t2;
-        return null;
-    }
-    
-    /** Ray-box (AABB) intersection test. */
-    private static rayBoxIntersection(
-        ray: Ray, 
-        min: vec3, 
-        max: vec3
-    ): number | null {
-        let tMin = -Infinity;
-        let tMax = Infinity;
-        
-        for (let i = 0; i < 3; i++) {
-            if (Math.abs(ray.direction[i]) < 1e-8) {
-                if (ray.origin[i] < min[i] || ray.origin[i] > max[i]) {
-                    return null;
-                }
-            } else {
-                const t1 = (min[i] - ray.origin[i]) / ray.direction[i];
-                const t2 = (max[i] - ray.origin[i]) / ray.direction[i];
-                
-                const tNear = Math.min(t1, t2);
-                const tFar = Math.max(t1, t2);
-                
-                tMin = Math.max(tMin, tNear);
-                tMax = Math.min(tMax, tFar);
-                
-                if (tMin > tMax) {
-                    return null;
-                }
-            }
-        }
-        
-        if (tMax < 0) {
-            return null;
-        }
-        
-        return tMin > 0 ? tMin : tMax;
-    }
-    
     /** Bounding box for any node, via the node's own getBoundingBox. */
     private static getBoundingBox(node: Node): { min: vec3, max: vec3 } {
-        return node.getBoundingBox();
+        // A node may pick by a box other than its bounds: a DecalNode (its bounds are a projection volume
+        // that encloses what it lands on) and a NavMeshNode (its bake volume spans the level), whose
+        // volumes would swallow every click aimed at what is inside them. Both pick by their icon. Duck-typed
+        // so this module does not import a node class (the node graph is full of cycles).
+        const pickBox = (node as { pickBox?: () => { min: vec3, max: vec3 } }).pickBox;
+        return pickBox ? pickBox.call(node) : node.getBoundingBox();
     }
     
     /**
@@ -184,16 +131,18 @@ export class Raycaster {
             }
 
             const boundingBox = this.getBoundingBox(node);
-            const distance = this.rayBoxIntersection(ray, boundingBox.min, boundingBox.max);
+            const distance = rayBoxIntersection(ray.origin, ray.direction, boundingBox.min, boundingBox.max);
             if (distance === null || distance <= 0 || distance >= maxDistance) continue;
 
             const bvh = precise ? node.getBVH() : null;
             if (bvh) {
-                const preciseDistance = this.raycastBVH(ray, node, bvh);
-                if (preciseDistance === null || preciseDistance >= maxDistance) continue;
+                const precise = this.raycastBVH(ray, node, bvh);
+                if (precise === null || precise.t >= maxDistance) continue;
                 const hitPoint = vec3.create();
-                vec3.scaleAndAdd(hitPoint, ray.origin, ray.direction, preciseDistance);
-                hits.push({ node, distance: preciseDistance, point: hitPoint });
+                vec3.scaleAndAdd(hitPoint, ray.origin, ray.direction, precise.t);
+                hits.push(precise.triangle === undefined
+                    ? { node, distance: precise.t, point: hitPoint }
+                    : { node, distance: precise.t, point: hitPoint, triangle: precise.triangle });
             } else {
                 const hitPoint = vec3.create();
                 vec3.scaleAndAdd(hitPoint, ray.origin, ray.direction, distance);
@@ -207,14 +156,15 @@ export class Raycaster {
 
     /**
      * Refines a hit against a node's object-space BVH. Returns the world-space distance of the nearest
-     * triangle hit, or null when the ray misses the geometry.
+     * triangle hit and that triangle, or null when the ray misses the geometry.
      */
-    private static raycastBVH(ray: Ray, node: Node, bvh: BVH): number | null {
+    private static raycastBVH(ray: Ray, node: Node, bvh: BVH): { t: number; triangle?: number } | null {
         const inv = mat4.create();
         // Singular transform (e.g. zero scale) → can't invert; fall back to the AABB distance.
         if (!mat4.invert(inv, node.worldTransform)) {
             const box = node.getBoundingBox();
-            return this.rayBoxIntersection(ray, box.min, box.max);
+            const t = rayBoxIntersection(ray.origin, ray.direction, box.min, box.max);
+            return t === null ? null : { t };
         }
 
         // Origin transforms as a point, direction as a vector with translation stripped but scale KEPT
@@ -227,6 +177,6 @@ export class Raycaster {
         const hit = bvh.raycast(localOrigin, localDir);
         if (!hit) return null;
 
-        return hit.t;
+        return { t: hit.t, triangle: hit.triangle };
     }
 }

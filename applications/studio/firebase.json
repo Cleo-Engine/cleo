@@ -1,0 +1,43 @@
+{
+  "hosting": {
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "/creator-library.html",
+        "headers": [
+          { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" },
+          { "key": "Cross-Origin-Resource-Policy", "value": "same-site" },
+          { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://creator.cleoengine.com" },
+          { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      }
+    ],
+    "redirects": [
+      {
+        "source": "/creator{,/**}",
+        "destination": "https://creator.cleoengine.com/",
+        "type": 302
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "emulators": {
+    "hosting": {
+      "port": 5000
+    },
+    "ui": {
+      "enabled": true
+    },
+    "singleProjectMode": true
+  }
+}

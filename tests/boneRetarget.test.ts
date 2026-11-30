@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { mat4, quat, vec3 } from 'gl-matrix';
 import {
     buildBoneMapping, applyManualMapping, mappingReport, retargetAnimation,
-} from '../src/graphics/animationRetarget';
-import type { Animation, Skin } from '../src/graphics/animatedModel';
+} from '../src/animation/animationRetarget';
+import type { Animation, Skin } from '../src/animation/animatedModel';
 
 // The retarget is only trustworthy if two identities hold: an identical rig must reproduce the clip
 // unchanged, and feeding a rig its OWN bind pose must return the target's bind pose. If either fails the
@@ -352,6 +352,83 @@ describe('retargetAnimation — translation handling', () => {
         expect(out0[1]).toBeCloseTo(3.0, 5);
     });
 
+    /**
+     * The armature-scale case, with the numbers it was actually found on.
+     *
+     * A Mixamo clip is authored in CENTIMETRES (hips 105.5 from an unscaled parent). The mannequin it
+     * retargets onto stores the same skeleton with the cm->m conversion on its ARMATURE, so its hips sit
+     * at local [0.09, 3.63, -97.70] under a 0.01-scaled parent.
+     *
+     * The ratio that rescales the motion has to be measured in the same space the motion is written back
+     * into, and that space is LOCAL — the scaled offset is added onto the target's local rest. Reading
+     * the WORLD bind instead folds the armature's 0.01 into the numerator only: the ratio came out at
+     * 0.00034 rather than 0.93, and an 86 cm death-collapse arrived as 0.03. The character died standing
+     * upright.
+     */
+    it('measures the hips ratio in LOCAL space, so an armature scale cannot leak into it', () => {
+        const centimetres = skinOf([
+            { name: 'Armature', parent: -1, t: [0, 0, 0] },
+            { name: 'Hips', parent: 0, t: [0, 105.5, 0] },
+            { name: 'Spine', parent: 1, t: [0, 20, 0] },
+        ]);
+        const metres = (() => {
+            const skin = skinOf([
+                { name: 'Armature', parent: -1, t: [0, 0, 0] },
+                // The mannequin's real rest: same height, stored down -Z.
+                { name: 'Hips', parent: 0, t: [0.09, 3.63, -97.7] },
+                { name: 'Spine', parent: 1, t: [0, 20, 0] },
+            ]);
+            const armature = mat4.create();
+            mat4.scale(armature, armature, [0.01, 0.01, 0.01]);
+            skin.nodeTransforms!.set(0, armature);
+            return skin;
+        })();
+
+        const clip: Animation = {
+            name: 'die',
+            samplers: [{ input: [0, 1], output: [0, 105.5, 0, 0, 19.5, 0], interpolation: 'LINEAR' }],
+            channels: [{ samplerIndex: 0, targetNodeIndex: 1, targetPath: 'translation' }],
+        };
+        const m = buildBoneMapping([clip], centimetres, metres);
+        // Different proportions, so this is genuinely the cross-rig path and not a raw copy.
+        expect(m.sameRig).toBe(false);
+
+        const out = retargetAnimation(clip, centimetres, metres, m);
+        const ch = out.channels.find(c => c.targetPath === 'translation')!;
+        const v = out.samplers[ch.samplerIndex].output;
+
+        // 86 cm of fall, scaled by 97.77/105.5 = 0.927 for the slightly shorter target.
+        const fall = Math.hypot(v[3] - v[0], v[4] - v[1], v[5] - v[2]);
+        expect(fall).toBeCloseTo(86 * 97.77 / 105.5, 1);
+        // Reading the world bind would have folded the armature's 0.01 in and collapsed this to ~0.03.
+        expect(fall).toBeGreaterThan(10);
+    });
+
+    /**
+     * The axis case. A rig stored Z-up has its hips height in Z, and reading component [1] finds
+     * whatever small lateral value happens to sit in Y — which was the other half of the same bug.
+     */
+    it('measures the hips ratio by magnitude, so a Z-up rest pose is not read as zero height', () => {
+        const yUp = skinOf([{ name: 'Hips', parent: -1, t: [0, 1, 0] }, { name: 'Spine', parent: 0, t: [0, 0.2, 0] }]);
+        // Same height, stored down -Z with a small Y lateral — the shape a converted FBX rig has.
+        const zUp = skinOf([{ name: 'Hips', parent: -1, t: [0, 0.04, -2] }, { name: 'Spine', parent: 0, t: [0, 0.2, 0] }]);
+
+        const clip: Animation = {
+            name: 'bob',
+            samplers: [{ input: [0, 1], output: [0, 1, 0, 0, 2, 0], interpolation: 'LINEAR' }],
+            channels: [{ samplerIndex: 0, targetNodeIndex: 0, targetPath: 'translation' }],
+        };
+        const m = buildBoneMapping([clip], yUp, zUp);
+        const out = retargetAnimation(clip, yUp, zUp, m);
+        const ch = out.channels.find(c => c.targetPath === 'translation')!;
+        const values = out.samplers[ch.samplerIndex].output;
+
+        // Target hips are |[0, 0.04, -2]| = 2.0004 from their parent against the source's 1, so a
+        // 1-unit rise becomes ~2. Reading component [1] would have measured 0.04 and given ~0.04.
+        const rise = Math.hypot(values[3] - values[0], values[4] - values[1], values[5] - values[2]);
+        expect(rise).toBeCloseTo(2.0004, 3);
+    });
+
     it('drops scale channels entirely', () => {
         // The clip must animate the bone that DIFFERS (the hips) for the rig to read as cross-rig — sameRig
         // is judged over the animated set, and a clip touching only identical bones is legitimately same-rig
@@ -589,5 +666,180 @@ describe('retarget from a SKINLESS animation source (Mixamo "Without Skin")', ()
         const m = buildBoneMapping([clip], s.skin, t.skin);
         expect(m.entries.every(e => e.targetNode !== null)).toBe(true);
         expect(m.sameRig).toBe(true);
+    });
+});
+
+// `rootMotion` says something about the CLIP — "drive the character from this clip's root delta" — not
+// about the skeleton it happens to be playing on, so it has to survive being re-pointed at another rig.
+// It used not to: `retargetAnimation` rebuilt the clip as `{name, samplers, channels}` and dropped it.
+// Studio's toggle wrote it to the `.anim` asset, the asset resolved onto every character, and the flag was
+// thrown away on the way — root motion silently off, with nothing logged and the toggle still showing on.
+describe('retargetAnimation — clip flags survive', () => {
+    it('carries rootMotion through the verbatim same-rig path', () => {
+        const s = skinOf(rig(''));
+        const clip: Animation = { ...clipOf('walk', [{ node: 0, rot: qy(10) }]), rootMotion: true };
+        const m = buildBoneMapping([clip], s, s);
+        expect(m.sameRig).toBe(true);                       // ...so this exercises the raw branch
+        expect(retargetAnimation(clip, s, s, m).rootMotion).toBe(true);
+    });
+
+    it('carries rootMotion through the cross-rig delta path', () => {
+        // Source forearm rests rotated vs the target's, so the correction is non-identity and the clip
+        // takes the delta branch rather than the verbatim copy.
+        const source = rig('');
+        source[4] = { name: 'LeftForeArm', parent: 3, t: [0.2, 0, 0], r: qy(90) as any };
+        const ss = skinWithIBM(source);
+        const ts = skinWithIBM(rig(''));
+        const clip: Animation = { ...clipOf('walk', [{ node: 4, rot: qy(90) }]), rootMotion: true };
+        const m = buildBoneMapping([clip], ss, ts);
+        expect(m.sameRig).toBe(false);                      // ...so this exercises the delta branch
+        expect(retargetAnimation(clip, ss, ts, m).rootMotion).toBe(true);
+    });
+
+    it('leaves rootMotion absent when the source clip never set it', () => {
+        const s = skinOf(rig(''));
+        const clip = clipOf('walk', [{ node: 0, rot: qy(10) }]);
+        expect(retargetAnimation(clip, s, s, buildBoneMapping([clip], s, s)).rootMotion).toBeUndefined();
+    });
+
+    it('does NOT carry assetId — the resolve layer owns that stamp', () => {
+        // `AnimatedModel.serialize` drops any clip carrying an assetId, so inventing one here would make a
+        // hand-built clip silently unsaveable. animationResolve.ts stamps it after the retarget instead.
+        const s = skinOf(rig(''));
+        const clip: Animation = { ...clipOf('walk', [{ node: 0, rot: qy(10) }]), assetId: 'anim-1' };
+        expect(retargetAnimation(clip, s, s, buildBoneMapping([clip], s, s)).assetId).toBeUndefined();
+    });
+});
+
+// ---------------------------------------------------------------------------------------------------
+// Skeletons that do not match bone for bone. The retarget used to drop an unmatched source bone's motion,
+// let the LAST of two sources on one target win, and leave an undriven target bone rigid. Each case below is
+// judged on what matters: the world orientation at the end of the chain must equal the source's.
+// ---------------------------------------------------------------------------------------------------
+
+const qx = (deg: number) => Array.from(quat.setAxisAngle(quat.create(), [1, 0, 0], deg * Math.PI / 180)) as [number, number, number, number];
+const qz = (deg: number) => Array.from(quat.setAxisAngle(quat.create(), [0, 0, 1], deg * Math.PI / 180));
+
+/** World rotation of a node from a one-key clip: animated locals where a channel exists, rest elsewhere. */
+function worldRot(skin: Skin, clip: Animation, node: number): quat {
+    const chain: number[] = [];
+    for (let n: number | undefined = node; n !== undefined; n = skin.nodeParents?.get(n)) chain.unshift(n);
+    const q = quat.create();
+    for (const n of chain) {
+        const ch = clip.channels.find(c => c.targetNodeIndex === n && c.targetPath === 'rotation');
+        const local = ch
+            ? quat.fromValues(...(clip.samplers[ch.samplerIndex].output.slice(0, 4) as [number, number, number, number]))
+            : mat4.getRotation(quat.create(), skin.nodeTransforms!.get(n)! as any);
+        quat.multiply(q, q, quat.normalize(local, local));
+    }
+    return quat.normalize(q, q);
+}
+const sameRot = (a: quat, b: quat) => expect(Math.abs(quat.dot(a, b))).toBeCloseTo(1, 5);
+
+/** Local rotation of `bind` with a delta on top: a source pose relative to its own rest. */
+const posed = (bind: number[] | undefined, delta: number[]) =>
+    Array.from(quat.normalize(quat.create(), quat.multiply(quat.create(), (bind ?? [0, 0, 0, 1]) as any, delta as any)));
+
+describe('retarget — skeletons that do not match bone for bone', () => {
+    it('MERGES a 3-bone spine onto 2: the chest carries both upper spine bones', () => {
+        const src: BoneSpec[] = [
+            { name: 'Hips', parent: -1, t: [0, 1, 0] },
+            { name: 'Spine', parent: 0, t: [0, 0.1, 0] },
+            { name: 'Spine1', parent: 1, t: [0, 0.1, 0], r: qx(20) },
+            { name: 'Spine2', parent: 2, t: [0, 0.1, 0], r: qx(-20) },
+            { name: 'Neck', parent: 3, t: [0, 0.1, 0] },
+        ];
+        const tgt: BoneSpec[] = [
+            { name: 'hips', parent: -1, t: [0, 1, 0] },
+            { name: 'spine', parent: 0, t: [0, 0.15, 0] },
+            { name: 'chest', parent: 1, t: [0, 0.15, 0] },
+            { name: 'neck', parent: 2, t: [0, 0.1, 0] },
+        ];
+        const s = skinWithIBM(src), t = skinWithIBM(tgt);
+        const clip = clipOf('bend', [
+            { node: 1, rot: posed(undefined, qz(10)) },
+            { node: 2, rot: posed(src[2].r, qz(20)) },
+            { node: 3, rot: posed(src[3].r, qz(30)) },
+        ]);
+        const m = buildBoneMapping([clip], s, t);
+        expect(m.entries.filter(e => e.targetNode === 2).map(e => e.sourceName)).toEqual(['Spine1', 'Spine2']);
+        const out = retargetAnimation(clip, s, t, m);
+        expect(out.channels.filter(c => c.targetNodeIndex === 2 && c.targetPath === 'rotation')).toHaveLength(1);
+        sameRot(worldRot(t, out, 2), worldRot(s, clip, 3)); // target chest ends where source Spine2 does
+        sameRot(worldRot(t, out, 1), worldRot(s, clip, 1));
+    });
+
+    it('SHARES a 2-bone spine across 3: the middle bone bends, the end still matches', () => {
+        const src: BoneSpec[] = [
+            { name: 'Hips', parent: -1, t: [0, 1, 0] },
+            { name: 'Spine', parent: 0, t: [0, 0.15, 0] },
+            { name: 'Chest', parent: 1, t: [0, 0.15, 0] },
+            { name: 'Neck', parent: 2, t: [0, 0.1, 0] },
+        ];
+        const tgt: BoneSpec[] = [
+            { name: 'hips', parent: -1, t: [0, 1, 0] },
+            { name: 'spine_01', parent: 0, t: [0, 0.1, 0] },
+            { name: 'spine_02', parent: 1, t: [0, 0.1, 0], r: qx(15) },
+            { name: 'spine_03', parent: 2, t: [0, 0.1, 0], r: qx(-15) },
+            { name: 'neck_01', parent: 3, t: [0, 0.1, 0] },
+        ];
+        const s = skinWithIBM(src), t = skinWithIBM(tgt);
+        const clip = clipOf('bend', [{ node: 1, rot: qz(10) }, { node: 2, rot: qz(40) }]);
+        const m = buildBoneMapping([clip], s, t);
+        expect(m.entries.map(e => e.targetNode)).toEqual([1, 3]); // spine_02 has no source
+        const out = retargetAnimation(clip, s, t, m);
+        const mid = out.channels.find(c => c.targetNodeIndex === 2 && c.targetPath === 'rotation');
+        expect(mid).toBeTruthy(); // it moves now
+        sameRot(worldRot(t, out, 3), worldRot(s, clip, 2)); // the chain still ends where the source chest does
+        // ...and the 40 degrees are split, not dumped on one joint: the middle bone carries a real part of it.
+        const restMid = quat.fromValues(...qx(15));
+        const midLocal = quat.fromValues(...(out.samplers[mid!.samplerIndex].output.slice(0, 4) as [number, number, number, number]));
+        const moved = quat.getAngle(restMid, midLocal) * 180 / Math.PI;
+        expect(moved).toBeGreaterThan(10);
+        expect(moved).toBeLessThan(30);
+    });
+
+    it('FOLDS a clavicle the target lacks into the upper arm', () => {
+        const src: BoneSpec[] = [
+            { name: 'Hips', parent: -1, t: [0, 1, 0] },
+            { name: 'Spine', parent: 0, t: [0, 0.3, 0] },
+            { name: 'LeftShoulder', parent: 1, t: [0.05, 0.1, 0], r: qx(10) },
+            { name: 'LeftArm', parent: 2, t: [0.1, 0, 0], r: qx(-10) },
+        ];
+        const tgt: BoneSpec[] = [
+            { name: 'hips', parent: -1, t: [0, 1, 0] },
+            { name: 'spine', parent: 0, t: [0, 0.3, 0] },
+            { name: 'upperarm_l', parent: 1, t: [0.15, 0.1, 0] },
+        ];
+        const s = skinWithIBM(src), t = skinWithIBM(tgt);
+        const clip = clipOf('shrug', [
+            { node: 2, rot: posed(src[2].r, qz(25)) },
+            { node: 3, rot: posed(src[3].r, qz(-40)) },
+        ]);
+        const m = buildBoneMapping([clip], s, t);
+        expect(m.entries.find(e => e.sourceName === 'LeftShoulder')?.targetNode).toBeNull();
+        const out = retargetAnimation(clip, s, t, m);
+        sameRot(worldRot(t, out, 2), worldRot(s, clip, 3));
+        expect(mappingReport(clip, s, t, m).missingBones).toEqual([]); // merged, not lost
+    });
+
+    it('holds a bone dropped ON PURPOSE at rest instead of merging it', () => {
+        const src: BoneSpec[] = [
+            { name: 'Hips', parent: -1, t: [0, 1, 0] },
+            { name: 'Spine', parent: 0, t: [0, 0.3, 0] },
+            { name: 'LeftShoulder', parent: 1, t: [0.05, 0.1, 0] },
+            { name: 'LeftArm', parent: 2, t: [0.1, 0, 0] },
+        ];
+        const tgt: BoneSpec[] = [
+            { name: 'hips', parent: -1, t: [0, 1, 0] },
+            { name: 'spine', parent: 0, t: [0, 0.3, 0] },
+            { name: 'upperarm_l', parent: 1, t: [0.15, 0.1, 0] },
+        ];
+        const s = skinWithIBM(src), t = skinWithIBM(tgt);
+        const clip = clipOf('shrug', [{ node: 2, rot: qz(25) }, { node: 3, rot: qz(-40) }]);
+        const m = applyManualMapping(buildBoneMapping([clip], s, t), 2, null);
+        const out = retargetAnimation(clip, s, t, m);
+        // Only the arm's own -40 reaches the target: the shrug was dropped.
+        sameRot(worldRot(t, out, 2), quat.fromValues(...(qz(-40) as [number, number, number, number])));
     });
 });

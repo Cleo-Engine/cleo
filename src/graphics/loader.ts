@@ -1,12 +1,13 @@
 import { Geometry } from "../core/geometry";
-import { Material } from "./material";
+import { Material, applyFoliageSurface, applyInteraction, applyWind, setFoliage } from "./material";
 import { OutputMaterial, AssimpParseResult, AssimpTextureSlots, loadAssimpModel, parseMaterial, convertToGltf2FromFiles, parseAssimpFiles } from "./utils/assimpLoader";
 import { GLTFLoader, ImportTransform, GltfParseResult } from "./utils/gltfLoader";
 // A cycle (model.ts imports Loader), but benign: Model is only referenced inside method bodies.
 import { Model } from "./model";
-import { AnimatedModel, Animation, Skin } from "./animatedModel";
+import { AnimatedModel, Animation, Skin } from "../animation/animatedModel";
 import { TextureManager } from "./systems/textureManager";
 import { Logger } from "../core/logger";
+import { loadImage, imageToArray } from "./imageLoad";
 
 /** Resolve an asset path against the current environment's base path. */
 
@@ -39,7 +40,7 @@ function textureBaseName(path: string): string {
 }
 
 /** An id like `base`, or `base (2)` if that is already registered. Ids are user-visible names here. */
-function uniqueTextureId(base: string): string {
+export function uniqueTextureId(base: string): string {
     const taken = TextureManager.Instance.textures;
     if (!taken.has(base)) return base;
     for (let n = 2; ; n++) {
@@ -202,7 +203,7 @@ export class Loader {
      */
     public static async loadModelsFromFile(files: File[]): Promise<{name: string, geometry: Geometry, material: Material, transform?: ImportTransform}[]> {
         // Check if this is a GLTF file
-        const gltfFile = files.find(f => f.name.toLowerCase().endsWith('.gltf'));
+        const gltfFile = files.find(f => /\.(gltf|glb)$/i.test(f.name));
         if (gltfFile) {
             const gltfLoader = new GLTFLoader();
             return await gltfLoader.loadFromFiles(files);
@@ -225,7 +226,7 @@ export class Loader {
      * `aiTextureType_HEIGHT`, which it does not look for, and it has nowhere to put `AMBIENT` or
      * `SPECULAR` at all. Read back from the same scene via `readAssimpTextureSlots` and merged here so
      * the images are registered through the SAME `uniqueTextureId` path as the glTF's own, rather than
-     * racing the editor's uploader for the name. A slot the glTF did provide always wins.
+     * racing Studio's uploader for the name. A slot the glTF did provide always wins.
      */
     public static assembleGltfModels(
         parsed: GltfParseResult,
@@ -241,7 +242,7 @@ export class Loader {
          * hard. A uv seam always splits regardless — averaging a tangent across one is wrong.
          */
         weldCreaseDeg: number = 0
-    ): { name: string, model: Model | AnimatedModel, transform?: ImportTransform }[] {
+    ): { name: string, model: Model | AnimatedModel, transform?: ImportTransform, bone?: { node: number; name?: string; offset: number[] } }[] {
         const cfg = { wrapping: 'repeat' as const };
 
         // Which material/slot first referenced each image, so an unresolved one can name its origin.
@@ -282,14 +283,25 @@ export class Loader {
         // (`..\..\ScanForge\foo_Normal.jpg`), so it is matched on BASENAME against the upload — the same
         // rule `findFile` uses for the glTF's own relative URIs. Memoised, because several slots and
         // several materials routinely point at one image and each registration is a GPU texture.
+        //
+        // Images EMBEDDED in the source come first: an .fbx usually carries its maps inside it, and
+        // looking only at the upload reported every one of them as "missing, link it manually".
         const recoveredIds = new Map<string, string | undefined>();
+        const embedded = parsed.embedded ?? [];
         const resolveRecovered = (raw: string | undefined, from: string): string | undefined => {
             if (!raw) return undefined;
             const base = textureBaseName(raw);
             if (recoveredIds.has(base)) return recoveredIds.get(base);
-            const file = files.find(f => f.name.toLowerCase() === base.toLowerCase());
+            const inside = embedded.find(e => e.name.toLowerCase() === base.toLowerCase());
+            const file = inside ? undefined : files.find(f => f.name.toLowerCase() === base.toLowerCase());
             let id: string | undefined;
-            if (!file) report?.missingFiles.push({ name: base, from });
+            if (inside) {
+                try { id = TextureManager.Instance.addTextureFromBytes(inside.bytes, inside.mime, { ...cfg, mipMap: false }); }
+                catch (error) {
+                    Logger.print('warn', ['Failed to load embedded texture:', error], 'Loader');
+                    report?.unloadable.push({ name: base, from });
+                }
+            } else if (!file) report?.missingFiles.push({ name: base, from });
             else {
                 try { id = TextureManager.Instance.addTextureFromFile(file, cfg, uniqueTextureId(file.name)); }
                 catch (error) {
@@ -317,12 +329,14 @@ export class Loader {
                 }
             }
 
-            return Material.PBR({
+            const material = Material.PBR({
                 baseColor: d.baseColor,
                 metallic: d.metallic,
                 roughness: d.roughness,
                 opacity: d.opacity,
                 alphaCutoff: d.alphaCutoff ?? 0,
+                translucency: d.translucency ?? 0,
+                translucencyTint: d.translucencyTint,
                 emissiveFactor: d.emissiveFactor,
                 emissiveIntensity: d.emissiveIntensity ?? 1,
                 textures
@@ -330,6 +344,10 @@ export class Loader {
                 side: d.doubleSided ? 'double' : 'front',
                 transparent: d.transparent,
             });
+            if (d.wind) applyWind(material, d.wind);
+            if (d.interaction) applyInteraction(material, d.interaction);
+            if (d.foliage) { setFoliage(material, true); applyFoliageSurface(material, d.foliage); }
+            return material;
         });
 
         return parsed.meshes.map(mesh => {
@@ -350,17 +368,30 @@ export class Loader {
             // from its own face) and `_calculateTangents` degenerates to per-face. Both the lighting and
             // the parallax chart come out faceted, and no amount of per-pixel interpolation can fix data
             // that is not smooth. `weldSmooth` is a no-op on an already-shared mesh.
-            const geometry = weldCreaseDeg > 0 ? raw.weldSmooth(weldCreaseDeg) : raw;
+            //
+            // A skinned mesh's joint indices and weights go THROUGH the weld: it renumbers the vertices,
+            // and arrays left in the old order hand every vertex another vertex's bones — invisible in
+            // the bind pose, an explosion of the mesh as soon as a clip moves a bone.
+            const skinned = !!(mesh.jointIndices && mesh.jointWeights);
+            let geometry = raw;
+            let jointIndices = mesh.jointIndices, jointWeights = mesh.jointWeights;
+            if (weldCreaseDeg > 0) {
+                const welded = raw.weldSmoothWith(weldCreaseDeg, skinned
+                    ? [{ data: mesh.jointIndices!, components: 4 }, { data: mesh.jointWeights!, components: 4 }]
+                    : []);
+                geometry = welded.geometry;
+                if (skinned) [jointIndices, jointWeights] = welded.attributes;
+            }
             const material = materials[mesh.materialIndex] ?? Material.PBR({});
 
-            const model = mesh.jointIndices && mesh.jointWeights
+            const model = skinned
                 ? new AnimatedModel(
                     geometry, material,
                     mesh.skinIndex !== undefined ? parsed.skins[mesh.skinIndex] : undefined,
-                    mesh.jointIndices, mesh.jointWeights, parsed.animations)
+                    jointIndices, jointWeights, parsed.animations)
                 : new Model(geometry, material);
 
-            return { name: mesh.name, model, transform: mesh.transform };
+            return { name: mesh.name, model, transform: mesh.transform, ...(mesh.bone ? { bone: mesh.bone } : {}) };
         });
     }
 
@@ -470,37 +501,14 @@ export class Loader {
         return models;
     }
 
-    public static async loadImage(path: string): Promise<HTMLImageElement> {
-        return new Promise((resolve, reject) => {
-            const image = new Image();
-            image.src = path;
-            image.onload = () => resolve(image);
-            image.onerror = (err) => reject(err);
-        });
+    /** Load an image element from a URL or data URI (see imageLoad.ts, which the runtime imports instead). */
+    public static loadImage(path: string): Promise<HTMLImageElement> {
+        return loadImage(path);
     }
 
+    /** Decode an image from a URL or data URI into RGBA8 pixels (see imageLoad.ts). */
     public static ImageToArray(path: string): Promise<{data: Uint8Array, width: number, height: number}> {
-        return new Promise((resolve, reject) => {
-            const image = new Image();
-            image.src = path;
-            image.onload = () => {
-                const data = new Uint8Array(image.width * image.height * 4);
-                const canvas = document.createElement('canvas');
-                canvas.width = image.width;
-                canvas.height = image.height;
-                const context = canvas.getContext('2d');
-                if (!context) throw new Error('Failed to create canvas context');
-                context.drawImage(image, 0, 0);
-                const imageData = context.getImageData(0, 0, image.width, image.height);
-                data.set(imageData.data);
-                resolve({
-                    data: data,
-                    width: image.width,
-                    height: image.height
-                });
-            };
-            image.onerror = (err) => reject(err);
-        });
+        return imageToArray(path);
     }
 
     /** Load skinned, animated models from file paths. glTF only; other formats fall back to {@link loadModelsFromPath}. */
@@ -518,7 +526,7 @@ export class Loader {
     /** Load skinned, animated models from uploaded files. glTF only; other formats fall back to {@link loadModelsFromFile}. */
     public static async loadAnimatedModelsFromFile(files: File[]): Promise<{name: string, model: AnimatedModel, transform?: ImportTransform}[]> {
         // Check if this is a GLTF file
-        const gltfFile = files.find(f => f.name.toLowerCase().endsWith('.gltf'));
+        const gltfFile = files.find(f => /\.(gltf|glb)$/i.test(f.name));
         if (gltfFile) {
             const gltfLoader = new GLTFLoader();
             return await gltfLoader.loadAnimatedFromFiles(files);
@@ -530,13 +538,13 @@ export class Loader {
 
     /**
      * Parse animation clips and their source skeleton from an uploaded model file, for retargeting.
-     * glTF natively; glb/fbx/obj convert to glTF2 via assimp first. Returns the first model's clips.
+     * glTF/glb natively; fbx/obj convert to glTF2 via assimp first. Returns the first model's clips.
      */
     public static async loadAnimationsFromFile(files: File[]): Promise<{ animations: Animation[]; skin: Skin | null }> {
-        const hasGltf = files.some(f => f.name.toLowerCase().endsWith('.gltf'));
+        const hasGltf = files.some(f => /\.(gltf|glb)$/i.test(f.name));
         let parseFiles = files;
         if (!hasGltf) {
-            // glb/fbx/obj/… → convert to glTF2 (preserves skeleton + animations + node names).
+            // fbx/obj/… → convert to glTF2 (preserves skeleton + animations + node names).
             parseFiles = await convertToGltf2FromFiles(files);
         }
         const gltfLoader = new GLTFLoader();

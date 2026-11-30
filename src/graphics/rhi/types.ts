@@ -86,20 +86,51 @@ export function textureByteSize(
 // ------------------------------------------------------------------------------------------------
 
 export type AddressMode = 'clamp-to-edge' | 'repeat' | 'mirror-repeat';
+export type FilterMode = 'nearest' | 'linear';
 
 /**
  * The sampling and colour-space state a texture applies to every upload that follows — a property of
  * the texture, not of a write. Depth overrides it: forced to NEAREST/CLAMP whatever was asked for.
+ *
+ * May be applied MORE THAN ONCE. Re-configuring retunes a texture that already holds pixels, which is
+ * what lets Studio change wrap/filter/anisotropy without re-decoding the image — see
+ * `Texture.applySettings`. A backend must therefore treat this as a write to live state, not as part
+ * of construction.
  */
 export interface TextureConfigureDescriptor {
     readonly format: TextureFormat;
-    readonly addressMode: AddressMode;
-    readonly minFilter: 'nearest' | 'linear' | 'linear-mipmap-linear';
-    /** Images arrive top-left-origin and GL samples bottom-left; false flips on upload. */
+    /** Per axis. W addresses the third axis of a 3D volume and is ignored by 2D and cube targets. */
+    readonly addressModeU: AddressMode;
+    readonly addressModeV: AddressMode;
+    readonly addressModeW: AddressMode;
+    readonly minFilter: FilterMode;
+    readonly magFilter: FilterMode;
+    /**
+     * The filter BETWEEN mip levels, or null for "this texture has no mip chain" — the exact pair
+     * {@link glMinFilter} takes, rather than WebGL2's fused single enum. Fusing them here used to lose
+     * the chain on a nearest-minified texture, which had no spelling in the old union.
+     */
+    readonly mipmapFilter: FilterMode | null;
+    /**
+     * Samples along the axis of anisotropy; 1 disables it. Backends clamp to
+     * {@link DeviceCapabilities.maxAnisotropy}, and force it back to 1 unless all three filters are
+     * linear — WebGPU rejects such a sampler outright, and WebGL2 would silently ignore it.
+     */
+    readonly maxAnisotropy: number;
+    /** The mip range the sampler may read. Omitted means the whole chain. */
+    readonly lodMinClamp?: number;
+    readonly lodMaxClamp?: number;
+    /**
+     * TRUE flips the image vertically on upload. Images arrive top-left-origin and GL samples
+     * bottom-left, so an unflipped upload reads upside down.
+     *
+     * Note the polarity: `TextureConfig.flipY` one layer up means the OPPOSITE, and has to, because its
+     * `false` default is baked into every project saved to date. `Texture`'s constructor is the one
+     * place that inverts, and this descriptor is truthful from here down.
+     */
     readonly flipY: boolean;
     readonly isDepth: boolean;
 }
-export type FilterMode = 'nearest' | 'linear';
 
 export interface SamplerDescriptor {
     addressModeU?: AddressMode;
@@ -114,6 +145,9 @@ export interface SamplerDescriptor {
      */
     compare?: CompareFunction;
     maxAnisotropy?: number;
+    /** The mip range this sampler may read. Omitted means the whole chain. */
+    lodMinClamp?: number;
+    lodMaxClamp?: number;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -266,12 +300,70 @@ export const ADDITIVE_BLEND: BlendState = {
     alpha: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
 };
 
+/**
+ * An additive sprite (fire, glows): its colour, weighted by its own alpha, is added to what is behind it.
+ * Destination alpha is left alone, as in `DEFAULT_BLEND`, because it is the bloom mask.
+ */
+export const SPRITE_ADDITIVE_BLEND: BlendState = {
+    color: { srcFactor: 'src-alpha', dstFactor: 'one', operation: 'add' },
+    alpha: { srcFactor: 'zero',      dstFactor: 'one', operation: 'add' },
+};
+
+/**
+ * The Studio overlay layer, and the ONE sanctioned exception to the rule above. That buffer is not
+ * the scene buffer: it is composited over the finished image after the post chain, so its alpha is
+ * genuine COVERAGE and every draw has to accumulate it. `DEFAULT_BLEND` here would leave alpha at
+ * the cleared 0 and the whole layer would composite invisibly.
+ */
+export const OVERLAY_BLEND: BlendState = {
+    color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+    alpha: { srcFactor: 'one',       dstFactor: 'one-minus-src-alpha', operation: 'add' },
+};
+
+/**
+ * Premultiplied `over`, for putting that layer onto the resolved image. The overlay composite shader
+ * multiplies by alpha on the way out, so the source factor is `one` rather than `src-alpha`.
+ */
+export const OVERLAY_COMPOSITE_BLEND: BlendState = {
+    color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+    alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+};
+
 export interface ColorTargetState {
     format: TextureFormat;
     /** Absent means blending is disabled for this target. */
     blend?: BlendState;
     /** Per-channel write mask, RGBA order. Defaults to all four enabled. */
     writeMask?: [boolean, boolean, boolean, boolean];
+}
+
+function sameComponent(a: BlendComponent, b: BlendComponent): boolean {
+    return a.srcFactor === b.srcFactor && a.dstFactor === b.dstFactor && a.operation === b.operation;
+}
+
+/** Field-by-field equality of two blend states. */
+export function blendStatesEqual(a: BlendState, b: BlendState): boolean {
+    return sameComponent(a.color, b.color) && sameComponent(a.alpha, b.alpha);
+}
+
+/**
+ * The single blend state a backend that blends EVERY colour target alike can apply for `targets` —
+ * WebGL2 without `OES_draw_buffers_indexed`, which is the only kind this engine drives.
+ *
+ * Several blending targets are fine exactly when they all blend, and all blend the same way: GL then
+ * does precisely what WebGPU does per target. The decal buffer relies on this — three attachments,
+ * one premultiplied "over" each. Anything else cannot be expressed and must fail loudly rather than
+ * blend one attachment under another's state.
+ *
+ * At most one blending target keeps the historical rule: target 0 decides.
+ */
+export function uniformTargetBlend(targets: readonly ColorTargetState[], label = 'pipeline'): BlendState | undefined {
+    const blending = targets.filter(t => t.blend);
+    if (blending.length <= 1) return targets[0]?.blend;
+    const first = blending[0].blend!;
+    if (blending.length !== targets.length || !blending.every(t => blendStatesEqual(t.blend!, first)))
+        throw new Error(`${label}: WebGL2 cannot blend colour targets independently`);
+    return first;
 }
 
 export interface DepthStencilState {
@@ -311,6 +403,11 @@ export interface ColorAttachmentDescriptor {
     storeOp: StoreOp;
     /** RGBA. Only read when `loadOp` is `'clear'`. */
     clearValue?: [number, number, number, number];
+    /**
+     * The z slice to render into when the attachment is a 3D texture's view — required there, as WebGPU
+     * requires it, and set per pass: a volume baked slice by slice is one target and one pass per slice.
+     */
+    depthSlice?: number;
 }
 
 export interface DepthAttachmentDescriptor {
@@ -323,6 +420,8 @@ export interface DepthAttachmentDescriptor {
 }
 
 export interface RenderPassDescriptor {
+    /** Occlusion queries this pass's draws may record into (`RenderPassEncoder.beginOcclusionQuery`). */
+    occlusionQuerySet?: import('./resources').OcclusionQuerySet;
     /**
      * What this pass is called: debug marker, GPU-timing row, and the WebGPU profiler's attribution key.
      * NOT the same name space as `RenderPass` in gpuProfiler.ts — `PASS_LABEL_TO_SCOPE` is the mapping.

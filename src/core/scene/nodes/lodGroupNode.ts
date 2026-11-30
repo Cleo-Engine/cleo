@@ -1,4 +1,3 @@
-import { Terrain } from "../../../terrain/terrain";
 import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { ModelNode } from "./modelNode";
@@ -26,6 +25,16 @@ export class LodGroupNode extends Node {
     private _applyActiveLod(): void {
         for (let i = 0; i < this._children.length; i++)
             this._children[i].setLodVisible(!this._distanceCulled && i === this._activeLod);
+    }
+
+    /**
+     * Show every level at once (true), or go back to the active one (false). For a frame that draws everything
+     * the group can show, so each level's materials are built before the camera first comes near or goes far
+     * (Renderer.prepareShaders); never left on.
+     */
+    public showAllLevels(all: boolean): void {
+        if (all) for (const child of this._children) child.setLodVisible(true);
+        else this._applyActiveLod();
     }
 
     /**

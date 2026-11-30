@@ -1,0 +1,148 @@
+{
+  "id": "ca06ff713b185345b51a97b6acc92ff9",
+  "name": "Rifle",
+  "thumbnail": "",
+  "textureIds": [
+    "7f52f31ae3774a6671320d18acd590d9",
+    "a13d482458670e23d0c854270416585d",
+    "b41058e0fc2b48723b5e52e553e3936a",
+    "f69b348b6d4c8ff9981859501aed1dc3",
+    "2db0ca4fe50d0f548d9d3dd84e0501c0",
+    "284890b17935dacd530505c30bbda932"
+  ],
+  "materialIds": [
+    "f195dfa3599454f37bc2ff758680cba0",
+    "f66b43db39788756b85c02801e3ee7f4"
+  ],
+  "nodeJson": {
+    "id": "6e3ce8d2412b84f1394e2a41feaeab98",
+    "name": "Rifle",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "spawnOnStart": true,
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "f195dfa3599454f37bc2ff758680cba0",
+        "access": "public"
+      },
+      "__materialIds": {
+        "type": "string",
+        "value": "[\"f195dfa3599454f37bc2ff758680cba0\",\"f66b43db39788756b85c02801e3ee7f4\"]",
+        "access": "public"
+      }
+    },
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "0d06570272961547b5f1a6ff5937ba5f10dba2803185de2db256555e3595ede9",
+            "l": 275616
+          },
+          "normals": {
+            "h": "abb5dbbc67bb87d919dece0ae4211be8b862a64219e035761c47a4d4c118ae8a",
+            "l": 275616
+          },
+          "empty": [
+            "tangents",
+            "bitangents"
+          ],
+          "texCoords": {
+            "h": "2ddcc51bd099697210b8cc41c3637fe1d326fc85834e37f88a136e4376c0aeb8",
+            "l": 183744
+          },
+          "indices": {
+            "h": "d9f301184cdbca8b18be5fb9a2755d183054ccc7b00c208139d201a2c10cc692",
+            "l": 148278,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 1,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "textures": {
+          "baseColorTexture": "7f52f31ae3774a6671320d18acd590d9",
+          "metallicRoughnessTexture": "a13d482458670e23d0c854270416585d",
+          "occlusionMap": "a13d482458670e23d0c854270416585d",
+          "normalMap": "b41058e0fc2b48723b5e52e553e3936a"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      },
+      "materials": [
+        {
+          "type": "pbr",
+          "baseColor": [1, 1, 1],
+          "metallic": 1,
+          "roughness": 1,
+          "reflectance": 0.5,
+          "opacity": 1,
+          "emissiveFactor": [0, 0, 0],
+          "emissiveIntensity": 1,
+          "textures": {
+            "baseColorTexture": "7f52f31ae3774a6671320d18acd590d9",
+            "metallicRoughnessTexture": "a13d482458670e23d0c854270416585d",
+            "occlusionMap": "a13d482458670e23d0c854270416585d",
+            "normalMap": "b41058e0fc2b48723b5e52e553e3936a"
+          },
+          "config": {
+            "side": "double",
+            "wireframe": false,
+            "transparent": false,
+            "castShadow": true,
+            "probeable": true
+          }
+        },
+        {
+          "type": "pbr",
+          "baseColor": [1, 1, 1],
+          "metallic": 1,
+          "roughness": 1,
+          "reflectance": 0.5,
+          "opacity": 1,
+          "emissiveFactor": [0, 0, 0],
+          "emissiveIntensity": 1,
+          "textures": {
+            "baseColorTexture": "f69b348b6d4c8ff9981859501aed1dc3",
+            "metallicRoughnessTexture": "2db0ca4fe50d0f548d9d3dd84e0501c0",
+            "occlusionMap": "2db0ca4fe50d0f548d9d3dd84e0501c0",
+            "normalMap": "284890b17935dacd530505c30bbda932"
+          },
+          "config": {
+            "side": "double",
+            "wireframe": false,
+            "transparent": false,
+            "castShadow": true,
+            "probeable": true
+          }
+        }
+      ],
+      "submeshes": [
+        {
+          "start": 0,
+          "count": 21678
+        },
+        {
+          "start": 21678,
+          "count": 52461
+        }
+      ]
+    }
+  }
+}

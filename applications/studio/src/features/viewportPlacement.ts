@@ -1,0 +1,103 @@
+import { Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, type Node, type Scene } from 'cleo'
+import type { CubemapFaces } from 'cleo/graphics/texture'
+import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
+import { instantiateModelAsset, adoptModelMaterial, type ModelAsset } from '../utils/models'
+import { applyMaterialAsset, canLinkMaterial, type MaterialAsset } from '../utils/materials'
+import type { AnimationAsset } from '../utils/animationAssets'
+import { isWithinTemplateInstance } from '../utils/templates'
+import { removeExistingSky } from './sceneInspector/addCatalog'
+import type { EditorMode } from './engineContextTypes'
+
+// Putting assets into the scene where something was dropped: a model asset at a point, a material on the surface
+// under the cursor, an HDRI as the scene's sky. Shared by the viewport's own drops (EngineViewport) and an asset
+// source's (features/assetSources), which place what a download made once it is in the library.
+
+/** Move `node` to a world point; setPosition is parent-local, and a template drop parent can have a transform. */
+export function placeAt(node: Node, worldPoint: ArrayLike<number>, parent: Node): void {
+  const p = Vec.vec3.fromValues(worldPoint[0], worldPoint[1], worldPoint[2])
+  const toLocal = Vec.mat4.invert(Vec.mat4.create(), parent.worldTransform)
+  const local = toLocal ? Vec.vec3.transformMat4(Vec.vec3.create(), p, toLocal) : p
+  node.setPosition([local[0], local[1], local[2]])
+}
+
+export interface PlaceModelContext {
+  editorScene: Scene
+  editorMode: EditorMode
+  eventEmitter: EventEmitter
+  materials: readonly MaterialAsset[]
+  models: readonly ModelAsset[]
+  animations: readonly AnimationAsset[]
+  adoptRigController: (modelId: string, onlyRoot?: Node | null) => number
+}
+
+/**
+ * Instance a model asset under `parent` at `point` (the cursor's drop point), the way a drop from the Assets explorer
+ * does. Returns the new root's id, or null when the drop is refused (said in the log). Selection is the caller's.
+ */
+export function placeModelAsset(ctx: PlaceModelContext, asset: ModelAsset, parent: Node, point: ArrayLike<number> | null): string | null {
+  const { editorScene, editorMode, eventEmitter } = ctx
+  // A LOD-bearing asset instantiates as a LodGroupNode; nesting one inside a model being edited would bake a
+  // renderer-driven group into the asset. Keep model assets LodGroup-free inside.
+  if (editorMode === 'model' && (asset.lods?.length || (asset.cullDistance ?? 0) > 0)) {
+    Logger.warn('Models with LOD levels or a cull distance cannot be added as parts of another model', 'Studio')
+    return null
+  }
+  const newId = instantiateModelAsset(asset, parent, [...ctx.materials], [...ctx.models], [...ctx.animations])
+  const node = editorScene.getNodeById(newId)
+  if (node && point) placeAt(node, point, parent)
+  // A dropped character has no state machine of its own; give it its rig's controller, or it stands in its bind
+  // pose when it walks.
+  if (node && editorMode !== 'model') ctx.adoptRigController(asset.id, node)
+  // A model is one Geometry + one Material, and the renderer draws in material batches, so every part of a model
+  // must share its material for the whole asset to batch as one. In the model editor the edited model's material
+  // therefore wins: the dropped part adopts it.
+  if (editorMode === 'model' && node) {
+    const adopted = adoptModelMaterial(node, parent, [...ctx.materials])
+    if (adopted) Logger.info(`"${asset.name}" adopted the model's material ("${adopted}") so the model stays a single material batch`, 'Studio')
+  }
+  eventEmitter.emit('TEXTURES_CHANGED')
+  eventEmitter.emit('SCENE_CHANGED')
+  return newId
+}
+
+/**
+ * The mesh a material dropped at a raycast hit goes on, and which of its submeshes, or null when the hit is not one
+ * a drop may change: not a model, a part of a template instance (its template owns its materials), or an
+ * editor-owned helper.
+ */
+export function materialDropTarget(node: Node | null | undefined, triangle: number | undefined): { node: ModelNode; submesh: number } | null {
+  if (!(node instanceof ModelNode) || node.isEditorOwned || isWithinTemplateInstance(node)) return null
+  const model = node.model
+  if (!model) return null
+  // A skinned model is picked by its bounds, with no triangle: its first slot.
+  return { node, submesh: triangle !== undefined && model instanceof Model ? model.submeshOfTriangle(triangle) : 0 }
+}
+
+/** Link `asset` to the submesh a drop hit. False, and said in the log, when the node cannot take it. */
+export function applyDroppedMaterial(target: { node: ModelNode; submesh: number }, asset: MaterialAsset, eventEmitter: EventEmitter): boolean {
+  if (!canLinkMaterial(target.node, asset)) {
+    Logger.warn(`'${target.node.name}' can only take a PBR material; '${asset.name}' is not one.`, 'Studio')
+    return false
+  }
+  if (!applyMaterialAsset(target.node, asset, target.submesh)) return false
+  eventEmitter.emit('TEXTURES_CHANGED')
+  eventEmitter.emit('SCENE_CHANGED')
+  eventEmitter.emit('SELECT_NODE', target.node.id)
+  return true
+}
+
+/**
+ * Make six faces the scene's sky: a new Skybox in place of the user's sky (a Skybox or a Sky Atmosphere; the asset
+ * tabs' own preview sky is editor-owned and stays), lighting the scene's reflections too, as Scene ▸ Use skybox does.
+ */
+export function setSceneSky(ctx: { editorScene: Scene; eventEmitter: EventEmitter }, name: string, faces: CubemapFaces): SkyboxNode {
+  // `removeExistingSky(ctx, kind)` removes the OTHER kind, to make room for `kind`: both, to replace either.
+  removeExistingSky(ctx, 'skybox')
+  removeExistingSky(ctx, 'skyAtmosphere')
+  const node = new SkyboxNode(name, new Skybox(faces))
+  ctx.editorScene.root.addChild(node)
+  ctx.editorScene.environmentMap = node.skybox.texture
+  ctx.eventEmitter.emit('SCENE_CHANGED')
+  ctx.eventEmitter.emit('SELECT_NODE', node.id)
+  return node
+}

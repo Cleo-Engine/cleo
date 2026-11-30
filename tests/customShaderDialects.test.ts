@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { assembleCustomFragment, customSeedTemplate, vulkanUnsupportedReason } from '../src/graphics/systems/customShaders';
+import { assembleCustomFragment, customSeedTemplate, customShaderResources, retypeDepthTextures, usedResources, vulkanUnsupportedReason } from '../src/graphics/systems/customShaders';
+import { PBRProgram } from '../src/graphics/render/programs';
 import type { CustomUniform } from '../src/graphics/material';
 
 /**
@@ -92,19 +93,21 @@ describe('assembleCustomFragment — ES 300 (WebGL2)', () => {
             for (const name of ['u_screenTexture', 'u_depth', 'u_mask'])
                 expect(screen, `${dialect} ${name}`).toContain(`texture(${name}, vec2(0.0)).r`);
 
-            // Forward adds the environment cube and the spot shadows — the shadow library binds four
-            // group-3 entries and `shadowCalculation()` reaches only the two cascade ones.
+            // Forward adds the environment cube, the spot and point shadows, and the clustered light
+            // data texture — the shadow library binds six group-3 entries and `shadowCalculation()`
+            // reaches only the two cascade ones, and a material need not touch the light grid at all.
             const forward = assembleCustomFragment('forward', 'vec4 fragment() { return vec4(1.0); }',
                                                    [], dialect);
             expect(forward, dialect).toContain('texture(u_envMap, vec3(0.0, 0.0, 1.0)).r');
-            expect(forward, dialect).toContain('spotShadowFor(0, fragPos, getNormal(), fragPos)');
+            expect(forward, dialect).toContain('cleoPunctualVisibility(0, 0, fragPos, getNormal(), fragPos)');
+            expect(forward, dialect).toContain('cleoLightTexel(0).r');
         }
     });
 
     it('keeps the user BLOCK alive too, even when the source reads nothing from it', () => {
         for (const dialect of ['es300', 'vulkan'] as const) {
-            // The ordinary case, not a contrived one: every declared uniform is a control in the
-            // editor, and a source edited down to a passthrough stops reading them while they stay
+            // The ordinary case, not a contrived one: every declared uniform is a control in
+            // Studio, and a source edited down to a passthrough stops reading them while they stay
             // declared. naga drops a block nothing reaches, the pipeline comes back without that
             // GROUP, and `setBindGroup(2, ...)` then names an index the layout does not have — which
             // invalidates the command buffer, so the pass is dropped and the material does not draw.
@@ -201,8 +204,8 @@ describe('assembleCustomFragment — ES 300 (WebGL2)', () => {
 
         // Structs come BEFORE the block that has members of them, functions after — a Vulkan block
         // member needs its type already declared, and the generated chunk arrives as one blob.
-        expect(src.indexOf('struct PointLight')).toBeLessThan(src.indexOf('u_pointLights'));
-        expect(src.indexOf('u_pointLights')).toBeLessThan(src.indexOf('float DistributionGGX'));
+        expect(src.indexOf('struct DirectionalLight')).toBeLessThan(src.indexOf('u_dirLight;'));
+        expect(src.indexOf('u_dirLight;')).toBeLessThan(src.indexOf('float DistributionGGX'));
 
         // Exactly one PI. The chunk brings its own and COMMON_BODY already declared one.
         expect(src.match(/const float PI\b/g)).toHaveLength(1);
@@ -285,10 +288,15 @@ vec4 fragment() {
     vec3 V = normalize(u_viewPos - fragPos);
     vec3 Lo = evaluateDirectionalLight(u_dirLight, N, V, u_tint, 0.0, u_rough,
                                        1.0 - shadowCalculation() * 0.5);
-    for (int i = 0; i < u_numPointLights; ++i)
-        Lo += evaluatePointLight(u_pointLights[i], fragPos, N, V, u_tint, 0.0, u_rough);
-    for (int i = 0; i < u_numSpotlights; ++i)
-        Lo += u_spotlights[i].color * u_spotlights[i].coneScale;
+    int cluster = cleoClusterOf(gl_FragCoord.xy, cleoViewDepth());
+    int first = cleoClusterOffset(cluster);
+    int count = cleoClusterCount(cluster);
+    for (int i = 0; i < count; ++i) {
+        ClusteredLight cl = cleoLight(cleoClusterLight(first + i));
+        Lo += evaluateSpotLight(cl.light, fragPos, N, V, u_tint, 0.0, u_rough,
+                                cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
+                                                       fragPos, N, cl.light.position));
+    }
     accumulateLight(N, V, u_tint, 0.0, u_rough, -u_dirLight.direction, u_sceneAmbient, Lo);
     if (u_useEnvMap) Lo += texture(u_envMap, reflect(-V, N)).rgb * 0.1;
     return vec4(Lo * texture(u_mask, fragTexCoord).r, 1.0);
@@ -305,6 +313,74 @@ vec4 fragment() {
         expect(wgsl).toContain('struct DirectionalLight');
         expect(wgsl).toContain('texture_depth_2d_array');   // the shadow cascades survived the split
         expect(wgsl).toContain('sampler_comparison');
+    });
+
+    // The opaque scene behind a TRANSPARENT forward material: its depth (a DEPTH texture on WebGPU, which
+    // `retypeDepthTextures` must retype) and its colour, read through the documented helpers.
+    it('translates the scene helpers a transparent material refracts with', () => {
+        const body = `
+vec4 fragment() {
+    vec2 uv = cleoScreenUV();
+    float thickness = cleoHasScene() ? cleoSceneViewDepth(uv) - cleoFragViewDepth() : 1.0;
+    vec3 behind = cleoSceneColor(uv + vec2(0.01));
+    return vec4(behind * exp(-thickness), smoothstep(0.0, 0.2, thickness));
+}
+`;
+        const es = assembleCustomFragment('forward', body, []);
+        for (const name of ['u_sceneDepth', 'u_sceneColor', 'u_resolution', 'u_depthParams'])
+            expect(es, name).toContain(name);
+        const wgsl = glslToWgsl(assembleCustomFragment('forward', body, [], 'vulkan'), 'fragment');
+        expect(wgsl).toContain('u_sceneDepth_t');
+        expect(wgsl).toContain('u_sceneColor_t');
+    });
+
+    // Screen-space reflection off a transparent surface. The helper and its two uniforms join the prelude
+    // ONLY for a material whose source calls it: the stored-WGSL hash covers the whole prelude, so adding
+    // them to every forward material would have invalidated the saved translation of each one.
+    it('translates the screen reflection helper, and gives it only to the materials that call it', () => {
+        const body = `
+vec4 fragment() {
+    vec3 R = reflect(normalize(fragPos - u_viewPos), getNormal());
+    vec4 ssr = cleoScreenReflection(fragPos, R);
+    return vec4(mix(vec3(0.2, 0.3, 0.4), ssr.rgb, ssr.a), 1.0);
+}
+`;
+        const es = assembleCustomFragment('forward', body, []);
+        for (const name of ['cleoScreenReflection', 'u_ssrProjection', 'u_ssrParams']) expect(es, name).toContain(name);
+        const wgsl = glslToWgsl(assembleCustomFragment('forward', body, [], 'vulkan'), 'fragment');
+        expect(wgsl).toContain('u_ssrParams');
+
+        // The march samples inside a loop and behind early returns, where WebGPU rejects implicit-LOD
+        // sampling — the module, and with it the material, never draws. Its readers sample explicitly...
+        const fnBody = (name: string) => {
+            const at = wgsl.indexOf(`fn ${name}(`);
+            expect(at, name).toBeGreaterThan(-1);
+            return wgsl.slice(at, wgsl.indexOf('\n}\n', at));
+        };
+        for (const name of ['_cleoReflectDepth', '_cleoReflectColor', 'cleoScreenReflection'])
+            expect(fnBody(name), name).not.toMatch(/textureSample\(/);
+        // ...and the depth one, once retyped to a depth texture, takes the integer level WGSL requires.
+        const retyped = retypeDepthTextures(wgsl, ['u_sceneDepth']);
+        expect(retyped).toMatch(/textureSampleLevel\(u_sceneDepth_t, [^;]*, i32\([^;]*\)\)/);
+
+        const plain = 'vec4 fragment() { return vec4(cleoSceneColor(cleoScreenUV()), 1.0); }';
+        for (const dialect of ['es300', 'vulkan'] as const) {
+            const prelude = assembleCustomFragment('forward', plain, [], dialect);
+            expect(prelude).not.toContain('u_ssrParams');
+            expect(prelude).not.toContain('cleoScreenReflection');
+        }
+    });
+
+    // The water sample (docs/scripting/samples/water.glsl): a material that uses every
+    // scene helper, with the uniforms it was made with.
+    it('translates the water sample material', async () => {
+        const { WATER_SOURCE, WATER_UNIFORMS } = await import('../docs/scripting/samples/water.mjs');
+        const wgsl = glslToWgsl(assembleCustomFragment('forward', WATER_SOURCE, WATER_UNIFORMS, 'vulkan'), 'fragment');
+        expect(wgsl).toContain('@fragment');
+        expect(wgsl).toContain('u_normalMap_t');
+        // It reflects what is on screen, through the opt-in helper.
+        expect(WATER_SOURCE).toContain('cleoScreenReflection');
+        expect(wgsl).toContain('u_ssrParams');
     });
 
     // Every SEED template, through naga. These are the scaffolds a new custom material starts from, so
@@ -404,16 +480,30 @@ void surface(inout Surface s) {
     });
 
     // The three things that used to make FORWARD untranslatable, each checked where it now lands.
-    it('carries the lights as block members, not as loose struct uniforms', () => {
+    it('carries the sun as a block member, not as a loose struct uniform', () => {
         const built = assembleCustomFragment('forward', 'vec4 fragment() { return vec4(1.0); }', [],
                                              'vulkan');
         expect(built).not.toContain('uniform struct');
         expect(built).toContain('struct DirectionalLight {');
         expect(built).toContain('    DirectionalLight u_dirLight;');
-        // A literal length, not MAX_POINT_LIGHTS: a block member's array size has to be a constant
-        // expression already in scope, and the constants are rendered after the uniforms.
-        expect(built).toContain('    PointLight u_pointLights[16];');
-        expect(built).toContain('    SpotLight u_spotlights[8];');
+    });
+
+    it('has no fixed light arrays left in the block', () => {
+        // The point of the whole clustered-lighting change. `u_pointLights[16]` / `u_spotlights[8]`
+        // were the cap: not a budget, just the length of a std140 array, with a scene's seventeenth
+        // point light silently dropped. Punctual lights now arrive through the light data texture.
+        for (const dialect of ['es300', 'vulkan'] as const) {
+            const built = assembleCustomFragment('forward', 'vec4 fragment() { return vec4(1.0); }', [],
+                                                 dialect);
+            expect(built, dialect).not.toContain('u_pointLights');
+            expect(built, dialect).not.toContain('u_spotlights');
+            expect(built, dialect).not.toContain('u_numPointLights');
+            expect(built, dialect).not.toContain('u_numSpotlights');
+            // What replaced them: the addressing block and the accessors that read it.
+            expect(built, dialect).toContain('struct ClusterUniforms {');
+            expect(built, dialect).toContain('int cleoClusterOf(');
+            expect(built, dialect).toContain('ClusteredLight cleoLight(');
+        }
     });
 
     it('gives the shadow library explicit bindings and splits its comparison samplers', () => {
@@ -428,5 +518,26 @@ void surface(inout Surface s) {
         const es = assembleCustomFragment('forward', 'vec4 fragment() { return vec4(1.0); }', []);
         expect(es).toMatch(/uniform\s+highp\s+sampler2DArrayShadow\s+u_shadowCascades;/);
         expect(es).toContain('layout(std140) uniform');
+    });
+});
+
+// The bindings a forward material's pipeline is reflected with must be the ones WebGPU's automatic layout has,
+// which is what each stage's ENTRY POINT reaches. Measured live on Dawn: an unlit forward material's layout of
+// group 3 is bindings 2-6 (the light loop reaches the spot and point maps), with no cascades, because nothing
+// calls shadowCalculation(); naming binding 0 anyway invalidated every frame. Run on naga's real output.
+describe('a forward material reflected for WebGPU', () => {
+    const group3 = (body: string) => {
+        const fragment = glslToWgsl(assembleCustomFragment('forward', body, [], 'vulkan'), 'fragment');
+        const vertex = { wgsl: (PBRProgram as any).wgsl as string, entry: (PBRProgram as any).entryPoints.vertex as string };
+        return usedResources(customShaderResources('forward', []), { wgsl: fragment, entry: 'main' }, vertex)
+            .filter(r => r.group === 3).map(r => r.binding);
+    };
+
+    it('leaves out the sun cascades of a material that never asks for its shadow', () => {
+        expect(group3('vec4 fragment() { return vec4(1.0, 0.5, 0.2, 1.0); }')).toEqual([2, 3, 4, 5, 6]);
+    });
+
+    it('keeps them for one that calls shadowCalculation()', () => {
+        expect(group3('vec4 fragment() { return vec4(vec3(1.0 - shadowCalculation()), 1.0); }')).toEqual([0, 1, 2, 3, 4, 5, 6]);
     });
 });

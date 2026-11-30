@@ -5,7 +5,7 @@
 import { Logger } from '../../../core/logger';
 import { frameStats, setViewportSize } from '../../renderStats';
 import { ShaderManager } from '../../systems/shaderManager';
-import { samplerBindingsOf, declaredGroupsOf } from './wgslBindings';
+import { samplerBindingsOf, declaredGroupsOf, MAX_BIND_GROUPS } from './wgslBindings';
 import {
     gpuTextureFormat, rhiTextureFormat, gpuTextureDimension, gpuViewDimension, layersForDimension,
     gpuBufferUsage, gpuTextureUsage, gpuAddressMode, gpuFilterMode, gpuCompare,
@@ -20,7 +20,7 @@ import type { BindGroupEntry,
 } from '../device';
 import type {
     Buffer, Texture, TextureView, Sampler, ShaderModule, BindGroup, BindGroupLayout,
-    RenderPipeline, RenderTarget, ComputePipeline,
+    RenderPipeline, RenderTarget, ComputePipeline, OcclusionQuerySet,
 } from '../resources';
 import type { ShaderProgram, ShaderProgramDescriptor } from '../shaderProgram';
 import type { UniformBlockLayout } from '../uniformSet';
@@ -30,6 +30,7 @@ import type { PrimitiveTopology,
     VertexBufferLayout, PrimitiveState, DepthStencilState, ColorTargetState, RenderPassDescriptor,
     ShaderStageFlags, IndexFormat, BlendState, ShaderResource, TextureConfigureDescriptor, AddressMode,
 } from '../types';
+import { resolveSampler, samplerKey } from '../samplerState';
 import { TEXTURE_FORMAT_INFO, textureByteSize, isDepthFormat, ShaderStage, TextureUsage,
          isTriangleTopology } from '../types';
 
@@ -38,7 +39,10 @@ const SCOPE = 'WebGPU';
 // What a texture is sampled with until `configure` says otherwise, so `uploadBytes` can record an
 // address mode on a texture that was never configured.
 const DEFAULT_SAMPLING: TextureConfigureDescriptor = {
-    format: 'rgba8unorm', addressMode: 'clamp-to-edge', minFilter: 'linear', flipY: false, isDepth: false,
+    format: 'rgba8unorm',
+    addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge', addressModeW: 'clamp-to-edge',
+    minFilter: 'linear', magFilter: 'linear', mipmapFilter: null,
+    maxAnisotropy: 1, flipY: true, isDepth: false,
 };
 
 // `copyTextureToBuffer` requires each row to start on a 256-byte boundary — a validation rule, not a
@@ -239,7 +243,13 @@ class WebGPUTexture implements Texture {
                 private readonly _queue: GPUQueue,
                 private readonly _onDestroy: () => void,
                 private readonly _recreate: ((d: TextureDescriptor) => GPUTexture) | null = null,
-                private readonly _mips: WebGPUMipGenerator | null = null) {
+                private readonly _mips: WebGPUMipGenerator | null = null,
+                /**
+                 * Frees a GPUTexture this replaces or drops. Not at once: a command buffer still being
+                 * recorded may name it, and WebGPU refuses that buffer's submit ("Destroyed texture used in
+                 * a submit") and drops the frame. See WebGPUDevice._releaseTexture.
+                 */
+                private readonly _release: (handle: GPUTexture) => void = handle => handle.destroy()) {
         this._descriptor = descriptor;
         this.label = descriptor.label ?? 'texture';
         this.format = descriptor.format;
@@ -260,8 +270,17 @@ class WebGPUTexture implements Texture {
 
     private _config: TextureConfigureDescriptor | null = null;
 
-    /** Remembered for the sampler this texture will be paired with; nothing to apply to the texture. */
-    public configure(descriptor: TextureConfigureDescriptor): void { this._config = descriptor; }
+    /**
+     * Remembered for the sampler this texture will be paired with; nothing to apply to the texture.
+     *
+     * A RE-configure bumps {@link generation}, which is what makes retuning a live texture visible: the
+     * renderer keys its bind-group cache on `(texture, generation)` (`Renderer._textureGroupKey`), and a
+     * group holding the old sampler would otherwise be reused for the life of the pipeline.
+     */
+    public configure(descriptor: TextureConfigureDescriptor): void {
+        if (this._config) this.generation++;
+        this._config = descriptor;
+    }
 
     /** The state {@link configure} recorded, for the sampler the bind group pairs with this texture. */
     public get samplingConfig(): TextureConfigureDescriptor | null { return this._config; }
@@ -287,11 +306,15 @@ class WebGPUTexture implements Texture {
 
     /**
      * Raw RGBA8 bytes, and the ADDRESS MODE they are sampled with. The mode must be honoured: this
-     * backend keeps sampler state in `_config`, and the SSAO rotation noise depends on repeating.
+     * backend keeps sampler state in `_config`, and a tiled pattern (the old SSAO rotation noise was
+     * one) depends on repeating.
      */
     public uploadBytes(data: Uint8Array, width: number, height: number, wrapping: AddressMode): void {
         this.uploadRegion(0, 0, width, height, data);
-        this._config = { ...(this._config ?? DEFAULT_SAMPLING), addressMode: wrapping };
+        this._config = {
+            ...(this._config ?? DEFAULT_SAMPLING),
+            addressModeU: wrapping, addressModeV: wrapping, addressModeW: wrapping,
+        };
     }
 
     public uploadRegion(x: number, y: number, width: number, height: number, data: Uint8Array): void {
@@ -314,6 +337,14 @@ class WebGPUTexture implements Texture {
     public allocateDepthArray(size: number, _layers: number, compare: boolean = true): void {
         this._requireSize(size, size, 'allocateDepthArray');
         this.setCompareMode(compare);
+    }
+
+    /** `setSize` already created the array at this size, layer count and level count; assert it did. */
+    public allocateArray(width: number, height: number, layers: number, levels: number): void {
+        this._requireSize(width, height, 'allocateArray');
+        if (this.depthOrArrayLayers !== Math.max(1, layers) || this.mipLevelCount !== Math.max(1, levels))
+            throw new Error(`${this.label}: allocateArray expects ${layers} layers x ${levels} mips, but ` +
+                            `this texture has ${this.depthOrArrayLayers} x ${this.mipLevelCount} - call setSize first`);
     }
 
     // Assert that `setSize` already allocated what this call assumes. An empty body is what a caller
@@ -354,7 +385,7 @@ class WebGPUTexture implements Texture {
         // caller is about to come back with real numbers.
         if (width <= 0 || height <= 0) return;
 
-        this.handle.destroy();
+        this._release(this.handle);
         // Before the new handle exists, so anything reading it mid-flight compares unequal rather than
         // equal-to-something-destroyed.
         this.generation++;
@@ -371,7 +402,7 @@ class WebGPUTexture implements Texture {
     private _copyExternal(source: TexImageSource, width: number, height: number,
                           mipLevel: number, layer: number): void {
         this._queue.copyExternalImageToTexture(
-            { source: source as GPUCopyExternalImageSource, flipY: !(this._config?.flipY ?? true) },
+            { source: source as GPUCopyExternalImageSource, flipY: this._config?.flipY ?? true },
             { texture: this.handle, mipLevel, origin: { x: 0, y: 0, z: layer } },
             { width, height, depthOrArrayLayers: 1 });
     }
@@ -391,7 +422,7 @@ class WebGPUTexture implements Texture {
     public destroy(): void {
         if (this._destroyed) return;
         this._destroyed = true;
-        if (this._owned) this.handle.destroy();
+        if (this._owned) this._release(this.handle);
         this._onDestroy();
     }
 }
@@ -431,6 +462,8 @@ class WebGPUSampler implements Sampler {
             mipmapFilter: gpuFilterMode(descriptor.mipmapFilter ?? 'nearest'),
             ...(descriptor.compare ? { compare: gpuCompare(descriptor.compare) } : {}),
             maxAnisotropy: Math.max(1, Math.floor(descriptor.maxAnisotropy ?? 1)),
+            ...(descriptor.lodMinClamp !== undefined ? { lodMinClamp: descriptor.lodMinClamp } : {}),
+            ...(descriptor.lodMaxClamp !== undefined ? { lodMaxClamp: descriptor.lodMaxClamp } : {}),
         });
     }
 
@@ -667,10 +700,23 @@ class WebGPURenderTarget implements RenderTarget {
 // Command recording
 // ------------------------------------------------------------------------------------------------
 
-class WebGPURenderPassEncoder implements RenderPassEncoder {
+export class WebGPURenderPassEncoder implements RenderPassEncoder {
     private _ended = false;
     /** Remembered from `setPipeline`, for the triangle count in `_countDraw`. */
     private _topology: PrimitiveTopology = 'triangle-list';
+
+    // What this pass has bound, so a call that would set the same state again is skipped — a measured
+    // Valley frame repeated 42% of its state calls (a sorted geometry run re-sets one pipeline per draw,
+    // occlusion queries one cube's buffers per query, every draw the uniform group a draw that changed
+    // nothing still has). A pass gets a FRESH encoder and WebGPU resets all pass state at
+    // `beginRenderPass`, so nothing here outlives the pass. Auto layouts make every pipeline's groups its
+    // own objects, so an identical object at an index is the very binding a draw validates against.
+    private readonly _groups: (GPUBindGroup | null)[] = [null, null, null, null];
+    private readonly _vertexBuffers: (GPUBuffer | null)[] = [];
+    private readonly _vertexOffsets: number[] = [];
+    private _indexBuffer: GPUBuffer | null = null;
+    private _indexFormat: GPUIndexFormat | null = null;
+    private _indexOffset = -1;
 
     constructor(private readonly _pass: GPURenderPassEncoder,
                 private readonly _device: GPUDevice) {}
@@ -682,9 +728,16 @@ class WebGPURenderPassEncoder implements RenderPassEncoder {
     public setPipeline(pipeline: RenderPipeline): void {
         const p = pipeline as WebGPURenderPipeline;
         this._topology = p.primitive.topology;
-        this._pass.setPipeline(p.handle);
-        for (const { group, handle } of p.emptyBindGroups(this._device))
-            this._pass.setBindGroup(group, handle);
+        if (p !== this._pipeline) {
+            this._pass.setPipeline(p.handle);
+            frameStats.rhiStateCalls++;
+            for (const { group, handle } of p.emptyBindGroups(this._device))
+                this._bindGroup(group, handle);
+        } else {
+            // Same pipeline: its empty groups are still bound — nothing this pass set since could have
+            // replaced them without setting another pipeline first.
+            frameStats.rhiStateCallsSaved++;
+        }
 
         // Bind the PROGRAM here, or a pass that never calls `bind` itself writes its uniforms into
         // whichever program the previous pass left bound. The blocks themselves are bound at draw
@@ -707,23 +760,52 @@ class WebGPURenderPassEncoder implements RenderPassEncoder {
         program.flushUniformBlocks();
         if (this._pipeline && program instanceof WebGPUShaderProgram)
             for (const { group, handle } of this._pipeline.uniformGroupsFor(program, this._device))
-                this._pass.setBindGroup(group, handle);
+                this._bindGroup(group, handle);
+    }
+
+    /** `setBindGroup` without offsets, skipped when that very group is already at `group`. */
+    private _bindGroup(group: number, handle: GPUBindGroup): void {
+        if (this._groups[group] === handle) { frameStats.rhiStateCallsSaved++; return; }
+        this._groups[group] = handle;
+        this._pass.setBindGroup(group, handle);
+        frameStats.rhiStateCalls++;
     }
 
     public setBindGroup(group: number, bindGroup: BindGroup, dynamicOffsets?: readonly number[]): void {
         const handle = (bindGroup as WebGPUBindGroup).handle;
+        if (!dynamicOffsets) { this._bindGroup(group, handle); return; }
         // The third argument must be OMITTED when there are no offsets, never passed as `undefined`:
-        // `setBindGroup` is overloaded on ARGUMENT COUNT, and an explicit undefined throws.
-        if (dynamicOffsets) this._pass.setBindGroup(group, handle, Array.from(dynamicOffsets));
-        else this._pass.setBindGroup(group, handle);
+        // `setBindGroup` is overloaded on ARGUMENT COUNT, and an explicit undefined throws. With offsets
+        // the call always goes through, and the slot is forgotten: the same group at other offsets is
+        // other state.
+        this._pass.setBindGroup(group, handle, Array.from(dynamicOffsets));
+        this._groups[group] = null;
+        frameStats.rhiStateCalls++;
     }
 
     public setVertexBuffer(slot: number, buffer: Buffer, offset: number = 0): void {
-        this._pass.setVertexBuffer(slot, (buffer as WebGPUBuffer).handle, offset);
+        const handle = (buffer as WebGPUBuffer).handle;
+        if (this._vertexBuffers[slot] === handle && this._vertexOffsets[slot] === offset) {
+            frameStats.rhiStateCallsSaved++;
+            return;
+        }
+        this._vertexBuffers[slot] = handle;
+        this._vertexOffsets[slot] = offset;
+        this._pass.setVertexBuffer(slot, handle, offset);
+        frameStats.rhiStateCalls++;
     }
 
     public setIndexBuffer(buffer: Buffer, format: IndexFormat, offset: number = 0): void {
-        this._pass.setIndexBuffer((buffer as WebGPUBuffer).handle, gpuIndexFormat(format), offset);
+        const handle = (buffer as WebGPUBuffer).handle, f = gpuIndexFormat(format);
+        if (this._indexBuffer === handle && this._indexFormat === f && this._indexOffset === offset) {
+            frameStats.rhiStateCallsSaved++;
+            return;
+        }
+        this._indexBuffer = handle;
+        this._indexFormat = f;
+        this._indexOffset = offset;
+        this._pass.setIndexBuffer(handle, f, offset);
+        frameStats.rhiStateCalls++;
     }
 
     public setViewport(x: number, y: number, width: number, height: number): void {
@@ -734,17 +816,38 @@ class WebGPURenderPassEncoder implements RenderPassEncoder {
         this._pass.setScissorRect(x, y, width, height);
     }
 
-    public draw(vertexCount: number, instanceCount: number = 1, firstVertex: number = 0): void {
+    public draw(vertexCount: number, instanceCount: number = 1, firstVertex: number = 0, firstInstance: number = 0): void {
+        if (firstInstance !== 0) this._checkFirstInstance();
         this._flushUniforms();
-        this._pass.draw(vertexCount, instanceCount, firstVertex);
+        this._pass.draw(vertexCount, instanceCount, firstVertex, firstInstance);
         this._countDraw(vertexCount, instanceCount);
     }
 
     public drawIndexed(indexCount: number, instanceCount: number = 1, firstIndex: number = 0,
-                       baseVertex: number = 0): void {
+                       baseVertex: number = 0, firstInstance: number = 0): void {
+        if (firstInstance !== 0) this._checkFirstInstance();
         this._flushUniforms();
-        this._pass.drawIndexed(indexCount, instanceCount, firstIndex, baseVertex);
+        this._pass.drawIndexed(indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
         this._countDraw(indexCount, instanceCount);
+    }
+
+    // WebGPU offsets instance-rate attribute fetch by `firstInstance`; WebGL2 cannot. A pipeline with an
+    // instance-rate buffer must therefore draw from instance 0, or the two backends would disagree.
+    private _checkFirstInstance(): void {
+        if (this._pipeline?.vertexLayouts.some(l => l.stepMode === 'instance'))
+            throw new Error(`${this._pipeline.label}: firstInstance with instance-rate vertex buffers`);
+    }
+
+    public beginOcclusionQuery(index: number): void { this._pass.beginOcclusionQuery(index); }
+    public endOcclusionQuery(): void { this._pass.endOcclusionQuery(); }
+
+    public drawIndexedIndirect(indirectBuffer: Buffer, indirectOffset: number): void {
+        this._flushUniforms();
+        this._pass.drawIndexedIndirect((indirectBuffer as WebGPUBuffer).handle, indirectOffset);
+        // The counts live on the GPU, so only the call is counted — never its triangles.
+        frameStats.drawCalls++;
+        frameStats.rhiDrawCalls++;
+        frameStats.instancedDrawCalls++;
     }
 
     // The per-frame counters. Mirrors `WebGL2RenderPassEncoder._countDraw` exactly, instanced charging
@@ -805,6 +908,88 @@ interface TimestampStaging {
     /** Pass labels in query order, so index 2i/2i+1 is `labels[i]`'s begin/end. */
     labels: string[];
     state: 'free' | 'submitted' | 'mapping' | 'ready';
+}
+
+/** Readbacks of occlusion results in flight. A full ring drops a frame's results, never waits. */
+const OCCLUSION_STAGING_RING = 4;
+
+/**
+ * Occlusion queries on WebGPU: an `occlusion` query set bound to a render pass through its descriptor, its
+ * resolve buffer, and a staging ring mapped for reading once each submission completes — the timestamp
+ * collector's shape (below), for sample counts instead of times. A count above zero is "visible".
+ */
+class WebGPUOcclusionQuerySet implements OcclusionQuerySet {
+    public readonly handle: GPUQuerySet;
+    public readonly capacity: number;
+    private readonly _resolve: GPUBuffer;
+    private readonly _ring: { buffer: GPUBuffer; tag: number; count: number; state: 'free' | 'submitted' | 'mapping' | 'ready' }[] = [];
+    private _destroyed = false;
+
+    constructor(device: GPUDevice, capacity: number, public readonly label: string) {
+        this.capacity = Math.max(1, Math.floor(capacity));
+        this.handle = device.createQuerySet({ label, type: 'occlusion', count: this.capacity });
+        this._resolve = device.createBuffer({
+            label: `${label}-resolve`, size: this.capacity * 8,
+            usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+        });
+        for (let i = 0; i < OCCLUSION_STAGING_RING; i++) {
+            this._ring.push({
+                buffer: device.createBuffer({
+                    label: `${label}-staging-${i}`, size: this.capacity * 8,
+                    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+                }),
+                tag: -1, count: 0, state: 'free',
+            });
+        }
+    }
+
+    /** Record the resolve and copy into the encoder holding the pass. Mapping waits for `poll`. */
+    public resolve(encoder: unknown, count: number, tag: number): void {
+        if (this._destroyed || count <= 0) return;
+        const staging = this._ring.find(e => e.state === 'free');
+        if (!staging) return;
+        const n = Math.min(count, this.capacity);
+        const enc = (encoder as WebGPUCommandEncoder).gpuEncoder;
+        enc.resolveQuerySet(this.handle, 0, n, this._resolve, 0);
+        enc.copyBufferToBuffer(this._resolve, 0, staging.buffer, 0, n * 8);
+        staging.tag = tag;
+        staging.count = n;
+        staging.state = 'submitted';
+    }
+
+    /**
+     * Start mapping what was submitted since the last call (its encoder has been submitted by now: this
+     * runs at the start of a frame), and hand over the oldest readback that has finished.
+     */
+    public poll(): { tag: number; count: number; visible: Uint8Array } | null {
+        if (this._destroyed) return null;
+        let ready: (typeof this._ring)[number] | null = null;
+        for (const entry of this._ring) {
+            if (entry.state === 'ready' && (!ready || entry.tag < ready.tag)) ready = entry;
+            else if (entry.state === 'submitted') {
+                entry.state = 'mapping';
+                entry.buffer.mapAsync(GPUMapMode.READ).then(
+                    () => { if (!this._destroyed) entry.state = 'ready'; },
+                    () => { entry.state = 'free'; },
+                );
+            }
+        }
+        if (!ready) return null;
+        const samples = new BigUint64Array(ready.buffer.getMappedRange(0, ready.count * 8));
+        const visible = new Uint8Array(ready.count);
+        for (let i = 0; i < ready.count; i++) visible[i] = samples[i] !== BIGINT_ZERO ? 1 : 0;
+        ready.buffer.unmap();
+        ready.state = 'free';
+        return { tag: ready.tag, count: visible.length, visible };
+    }
+
+    public destroy(): void {
+        if (this._destroyed) return;
+        this._destroyed = true;
+        this.handle.destroy();
+        this._resolve.destroy();
+        for (const entry of this._ring) entry.buffer.destroy();
+    }
 }
 
 /**
@@ -937,15 +1122,28 @@ class WebGPUCommandEncoder implements CommandEncoder {
                  * Called after `queue.submit` to release every uniform slot this submission read. The
                  * reset point is exactly there — a frame boundary is too late for a many-draw pass.
                  */
-                private readonly _onSubmit: () => void = () => {},
-                label?: string) {
+                private readonly _onSubmit: (encoder: WebGPUCommandEncoder) => void = () => {},
+                label?: string,
+                /** Called once, when this encoder first records anything. See WebGPUDevice._recording. */
+                private readonly _onRecord: (encoder: WebGPUCommandEncoder) => void = () => {}) {
         this._encoder = _device.createCommandEncoder({ label: label ?? 'commands' });
     }
 
+    /** The raw encoder, for a resource that records its own commands (WebGPUOcclusionQuerySet.resolve). */
+    public get gpuEncoder(): GPUCommandEncoder { this._markRecorded(); return this._encoder; }
+
+    private _recorded = false;
+    private _markRecorded(): void {
+        if (this._recorded) return;
+        this._recorded = true;
+        this._onRecord(this);
+    }
+
     /** The raw encoder, for device-internal work (readback copies) that rides on the same submission. */
-    public get raw(): GPUCommandEncoder { return this._encoder; }
+    public get raw(): GPUCommandEncoder { this._markRecorded(); return this._encoder; }
 
     public beginRenderPass(target: RenderTarget, descriptor: RenderPassDescriptor): RenderPassEncoder {
+        this._markRecorded();
         const rt = target as WebGPURenderTarget;
 
         // An attachment the descriptor does not mention must still be listed, or WebGPU rejects the
@@ -960,6 +1158,7 @@ class WebGPUCommandEncoder implements CommandEncoder {
                 ...(loadOp === 'clear'
                     ? { clearValue: toGpuColor(declared?.clearValue) }
                     : {}),
+                ...(declared?.depthSlice !== undefined ? { depthSlice: declared.depthSlice } : {}),
             };
         });
 
@@ -994,10 +1193,12 @@ class WebGPUCommandEncoder implements CommandEncoder {
                       && queryIndex + 1 < TIMESTAMP_QUERY_CAPACITY;
         if (timed) this._timedPasses.push(descriptor.label);
 
+        const queries = descriptor.occlusionQuerySet as WebGPUOcclusionQuerySet | undefined;
         return new WebGPURenderPassEncoder(this._encoder.beginRenderPass({
             label: descriptor.label,
             colorAttachments,
             ...(depthStencilAttachment ? { depthStencilAttachment } : {}),
+            ...(queries ? { occlusionQuerySet: queries.handle } : {}),
             ...(timed ? {
                 timestampWrites: {
                     querySet: timestamps!.querySet!,
@@ -1024,6 +1225,7 @@ class WebGPUCommandEncoder implements CommandEncoder {
      * submission and orders against the passes around it. Not timestamped.
      */
     public beginComputePass(label?: string): ComputePassEncoder {
+        this._markRecorded();
         return new WebGPUComputePassEncoder(
             this._encoder.beginComputePass({ label: label ?? 'compute' }));
     }
@@ -1035,7 +1237,7 @@ class WebGPUCommandEncoder implements CommandEncoder {
         // to share a command buffer with the passes whose timestamps it is resolving.
         this._timestamps?.recordResolve(this._encoder, this._timedPasses);
         this._device.queue.submit([this._encoder.finish()]);
-        this._onSubmit();
+        this._onSubmit(this);
     }
 }
 
@@ -1133,7 +1335,8 @@ export class WebGPUDevice implements Device {
         const texture = new WebGPUTexture(descriptor, handle, true, this._device.queue,
                                           () => this._textures.delete(texture),
                                           d => this._createGpuTexture(d),
-                                          this._mipGenerator);
+                                          this._mipGenerator,
+                                          gpuTexture => this._releaseTexture(gpuTexture));
         this._textures.add(texture);
         return texture;
     }
@@ -1144,7 +1347,11 @@ export class WebGPUDevice implements Device {
 
         // A view onto ONE layer is `2d`, never `2d-array`/`cube` — that is how a cascade or a cube face
         // becomes an attachment. A whole-texture view keeps the texture's own dimension.
-        const wholeTexture = tex.depthOrArrayLayers === 1;
+        //
+        // An ARRAY is always narrowed, even with a single layer: this is an attachment view, and a
+        // one-layer `2d-array` view is not one every implementation accepts as a render target. A
+        // landscape with exactly one surface has exactly that texture.
+        const wholeTexture = tex.depthOrArrayLayers === 1 && tex.dimension !== '2d-array';
         const dimension = wholeTexture ? gpuViewDimension(tex.dimension) : '2d';
         const arrayLayerCount = wholeTexture ? tex.depthOrArrayLayers : 1;
 
@@ -1186,18 +1393,27 @@ export class WebGPUDevice implements Device {
         const compare = depth && texture.compareEnabled;
         // A depth texture may only be FILTERED through a comparison sampler; sampled ordinarily it
         // must take a non-filtering one, or WebGPU refuses the bind group.
-        const filter = depth && !compare ? 'nearest' as const
-                     : (c?.minFilter === 'nearest' ? 'nearest' as const : 'linear' as const);
-        const key = c ? `${c.addressMode}|${filter}|${compare}` : `default|${filter}|${compare}`;
+        // Every rule about which sampler a texture may legally take lives in resolveSampler, so both
+        // backends apply the same ones and the same asset reads the same way on either device.
+        const r = resolveSampler(c, {
+            isDepth: depth, compare, maxAnisotropy: this.capabilities.maxAnisotropy,
+        });
+
+        const key = samplerKey(r);
         let sampler = this._samplers.get(key);
         if (!sampler) {
             sampler = this.createSampler({
-                addressModeU: c?.addressMode ?? 'clamp-to-edge',
-                addressModeV: c?.addressMode ?? 'clamp-to-edge',
-                addressModeW: c?.addressMode ?? 'clamp-to-edge',
-                magFilter: filter,
-                minFilter: filter,
-                mipmapFilter: !depth && c?.minFilter === 'linear-mipmap-linear' ? 'linear' : 'nearest',
+                addressModeU: r.addressModeU,
+                addressModeV: r.addressModeV,
+                addressModeW: r.addressModeW,
+                magFilter: r.magFilter,
+                minFilter: r.minFilter,
+                // WebGPU has no "no mip chain" spelling: a single-level texture never reaches level 1,
+                // so 'nearest' is the cheap way to name a filter that will not be used.
+                mipmapFilter: r.mipmapFilter ?? 'nearest',
+                ...(r.maxAnisotropy > 1 ? { maxAnisotropy: r.maxAnisotropy } : {}),
+                ...(r.lodMinClamp !== undefined ? { lodMinClamp: r.lodMinClamp } : {}),
+                ...(r.lodMaxClamp !== undefined ? { lodMaxClamp: r.lodMaxClamp } : {}),
                 ...(compare ? { compare: 'less' as const } : {}),
             });
             this._samplers.set(key, sampler);
@@ -1257,6 +1473,25 @@ export class WebGPUDevice implements Device {
     }
 
     public createRenderPipeline(descriptor: RenderPipelineDescriptor): RenderPipeline {
+        const { gpu, groups, vertex, fragment } = this._renderPipelineDescriptor(descriptor);
+        const handle = this._scoped(gpu.label!, 'render pipeline',
+                                    () => this._device.createRenderPipeline(gpu));
+        return new WebGPURenderPipeline(descriptor, handle, groups, [vertex, fragment]);
+    }
+
+    /**
+     * The same pipeline, compiled by the driver off the main thread. What the renderer's pipeline warm-up
+     * (shaderOptimizer/pipelineRecipes.ts) uses, so a recorded list builds while a loading screen is up
+     * instead of one stall per first draw. A rejection carries the validation message, against the label.
+     */
+    public async createRenderPipelineAsync(descriptor: RenderPipelineDescriptor): Promise<RenderPipeline> {
+        const { gpu, groups, vertex, fragment } = this._renderPipelineDescriptor(descriptor);
+        const handle = await this._device.createRenderPipelineAsync(gpu);
+        return new WebGPURenderPipeline(descriptor, handle, groups, [vertex, fragment]);
+    }
+
+    /** The GPU descriptor for a render pipeline, and the bind groups its two modules declare. */
+    private _renderPipelineDescriptor(descriptor: RenderPipelineDescriptor) {
         const vertex = descriptor.vertex as WebGPUShaderModule;
         const fragment = descriptor.fragment as WebGPUShaderModule;
 
@@ -1300,18 +1535,79 @@ export class WebGPUDevice implements Device {
             ...(descriptor.depthStencil ? { depthStencil: toGpuDepthStencil(descriptor.depthStencil) } : {}),
         };
 
-        const handle = this._device.createRenderPipeline(pipelineDescriptor);
-
         // `layout: 'auto'` derives the bind-group layouts from the shaders, so the groups a pipeline has
         // are the union of what its two modules declare — and asking for any other index throws.
         const groups = Array.from(new Set([...vertex.groups, ...fragment.groups])).sort((a, b) => a - b);
-        return new WebGPURenderPipeline(descriptor, handle, groups, [vertex, fragment]);
+        this._checkGroupIndices(pipelineDescriptor.label!, groups);
+        return { gpu: pipelineDescriptor, groups, vertex, fragment };
+    }
+
+    /**
+     * Build something inside its own validation error scope, so a failure is reported AGAINST THE
+     * LABEL that caused it.
+     *
+     * A pipeline that fails validation is still handed back as an object, and every use of it from
+     * then on says only `is invalid due to a previous error` — against the bind group, the pass, the
+     * command buffer, the submit. The message that actually says WHY goes to `uncapturederror`,
+     * unlabelled, ahead of a flood of consequences that repeats every frame, which is exactly where it
+     * gets scrolled away. Popping the scope here pins it to the pipeline's name instead.
+     *
+     * The scope resolves a microtask later, so the log arrives after the caller has moved on. That is
+     * why it names the label rather than relying on its position in the console.
+     */
+    private _scoped<T>(label: string, kind: string, build: () => T): T {
+        this._device.pushErrorScope('validation');
+        const made = build();
+        void this._device.popErrorScope().then((error) => {
+            if (error) Logger.error(`${kind} "${label}" is invalid: ${error.message}`, SCOPE);
+        });
+        return made;
+    }
+
+    /**
+     * Say which shader is at fault before the driver stops being able to. A group index at or above
+     * `maxBindGroups` fails pipeline creation outright, and from then on WebGPU reports only "invalid
+     * due to a previous error" — against the pass, the command buffer and the submit, never the
+     * shader. The uncaptured-error handler cannot recover the name either, because the pipeline it
+     * would ask is the invalid object.
+     */
+    private _checkGroupIndices(label: string, groups: readonly number[]): void {
+        const limit = this._device.limits.maxBindGroups;
+        const over = groups.filter(group => group >= limit);
+        if (!over.length) return;
+        Logger.error(`${label}: declares ${over.map(g => `@group(${g})`).join(', ')}, but this device `
+                     + `allows ${limit} bind groups (0-${limit - 1}). Groups are numbered by ROLE, so `
+                     + `a new one must SHARE a group rather than take the next index.`, SCOPE);
+    }
+
+    public createOcclusionQuerySet(capacity: number, label?: string): OcclusionQuerySet {
+        return new WebGPUOcclusionQuerySet(this._device, capacity, label ?? 'occlusion');
     }
 
     public createComputePipeline(descriptor: ComputePipelineDescriptor): ComputePipeline {
         const module = descriptor.compute as WebGPUShaderModule;
-        const handle = this._device.createComputePipeline({
-            label: descriptor.label ?? 'compute-pipeline',
+        const label = descriptor.label ?? 'compute-pipeline';
+        this._checkGroupIndices(label, module.groups);
+        const handle = this._scoped(label, 'compute pipeline', () => this._device.createComputePipeline(
+            WebGPUDevice._computeDescriptor(label, module)));
+        return new WebGPUComputePipeline(descriptor, handle, module.groups, module);
+    }
+
+    /**
+     * The same pipeline, compiled by the driver off the main thread: a first particle simulation waits for it
+     * instead of the window waiting on the compile. A rejection carries the validation message, against the label.
+     */
+    public async createComputePipelineAsync(descriptor: ComputePipelineDescriptor): Promise<ComputePipeline> {
+        const module = descriptor.compute as WebGPUShaderModule;
+        const label = descriptor.label ?? 'compute-pipeline';
+        this._checkGroupIndices(label, module.groups);
+        const handle = await this._device.createComputePipelineAsync(WebGPUDevice._computeDescriptor(label, module));
+        return new WebGPUComputePipeline(descriptor, handle, module.groups, module);
+    }
+
+    private static _computeDescriptor(label: string, module: WebGPUShaderModule): GPUComputePipelineDescriptor {
+        return {
+            label,
             layout: 'auto',
             compute: {
                 module: module.handle,
@@ -1319,8 +1615,7 @@ export class WebGPUDevice implements Device {
                 // to fall back on.
                 entryPoint: module.entryPoints.compute,
             },
-        });
-        return new WebGPUComputePipeline(descriptor, handle, module.groups, module);
+        };
     }
 
     public createRenderTarget(descriptor: RenderTargetDescriptor): RenderTarget {
@@ -1457,15 +1752,19 @@ export class WebGPUDevice implements Device {
     }
 
     public writeTexture(texture: Texture, data: ArrayBufferView, width: number, height: number,
-                        mipLevel: number = 0, arrayLayer: number = 0): void {
+                        mipLevel: number = 0, arrayLayer: number = 0, x: number = 0, y: number = 0): void {
         const tex = texture as WebGPUTexture;
         const bytesPerTexel = TEXTURE_FORMAT_INFO[tex.format].bytesPerTexel;
         this._device.queue.writeTexture(
-            { texture: tex.handle, mipLevel, origin: { x: 0, y: 0, z: arrayLayer } },
-            data.buffer as ArrayBuffer,
+            { texture: tex.handle, mipLevel, origin: { x, y, z: arrayLayer } },
+            // The VIEW, not its whole ArrayBuffer: the browser ships everything from `offset` to the
+            // end of what it is handed to the GPU process, so `data.buffer` + `byteOffset` sent the
+            // rest of a caller's staging buffer with every upload (the object table's 256 KB scratch,
+            // once per flush — ~3.6 MB a frame in Play for ~20 KB of real rows).
+            data as ArrayBufferView<ArrayBuffer>,
             // No 256-byte rule here: the alignment requirement applies to buffer COPIES, not to
             // `writeTexture`, which takes the tightly packed rows a caller naturally has.
-            { offset: data.byteOffset, bytesPerRow: width * bytesPerTexel, rowsPerImage: height },
+            { offset: 0, bytesPerRow: width * bytesPerTexel, rowsPerImage: height },
             { width, height, depthOrArrayLayers: 1 },
         );
     }
@@ -1474,7 +1773,55 @@ export class WebGPUDevice implements Device {
 
     public createCommandEncoder(label?: string): CommandEncoder {
         return new WebGPUCommandEncoder(this._device, this._timestamps,
-                                        () => this.releaseUniformSlots(), label);
+                                        encoder => this._submitted(encoder), label,
+                                        encoder => this._recording.set(encoder, this._submitCount));
+    }
+
+    /**
+     * Encoders that have recorded work and not been submitted yet. Uniform slots — and the arenas a
+     * program outgrew — may only be released once NONE is left: a helper that submits its own encoder
+     * mid-frame (a readback, a bake) used to release them while the frame's encoder still held draws
+     * reading them, and WebGPU rejected the frame's submit ("used in submit while destroyed").
+     */
+    private readonly _recording = new Map<WebGPUCommandEncoder, number>();
+    private _submitCount = 0;
+
+    /** See {@link Device.submissionEpoch}. */
+    public get submissionEpoch(): number { return this._submissionEpoch; }
+    private _submissionEpoch = 0;
+
+    private _submitted(encoder: WebGPUCommandEncoder): void {
+        this._submitCount++;
+        this._recording.delete(encoder);
+        // An encoder that recorded and was then dropped without a submit would hold the slots forever and
+        // double every arena each frame. Nothing outlives a frame, so one still open after this many
+        // submits is abandoned, not pending.
+        for (const [open, since] of this._recording)
+            if (this._submitCount - since > 64) this._recording.delete(open);
+        if (this._recording.size === 0) {
+            this.releaseUniformSlots();
+            this._submissionEpoch++;
+            this._destroyReleasedTextures();
+        }
+    }
+
+    /**
+     * GPUTextures dropped or replaced (a resize, a target reallocated) while an encoder was recording. One
+     * the frame's encoder already names (a shadow pass bound the weather's shelter map, then the shelter
+     * was reallocated at its size) must outlive that encoder's submit: destroyed before it, WebGPU rejects
+     * the submit and the whole frame is lost. Once no encoder is recording, nothing unsubmitted can name
+     * them, and WebGPU keeps a destroyed texture alive for the work already queued against it.
+     */
+    private readonly _releasedTextures: GPUTexture[] = [];
+
+    private _releaseTexture(handle: GPUTexture): void {
+        if (this._recording.size > 0) this._releasedTextures.push(handle);
+        else handle.destroy();
+    }
+
+    private _destroyReleasedTextures(): void {
+        for (const handle of this._releasedTextures) handle.destroy();
+        this._releasedTextures.length = 0;
     }
 
     /** See {@link Device.setTimestampCollection}. Everything it needs lives in `TimestampCollector`. */
@@ -1489,6 +1836,23 @@ export class WebGPUDevice implements Device {
      * Read a colour attachment back to the CPU. Rows must start on 256-byte boundaries, the copy must
      * be submitted before it can be mapped, and the padding is stripped to give callers a tight buffer.
      */
+    public async readBuffer(buffer: Buffer, offset: number, size: number): Promise<ArrayBuffer> {
+        // Copies are 4-byte aligned in offset and size.
+        const start = offset & ~3;
+        const bytes = alignUp(offset + size - start, 4);
+        const staging = this._device.createBuffer({
+            label: 'readback.buffer', size: bytes, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+        });
+        const encoder = this._device.createCommandEncoder({ label: 'readback.buffer' });
+        encoder.copyBufferToBuffer((buffer as WebGPUBuffer).handle, start, staging, 0, bytes);
+        this._device.queue.submit([encoder.finish()]);
+        await staging.mapAsync(GPUMapMode.READ);
+        const out = staging.getMappedRange().slice(offset - start, offset - start + size);
+        staging.unmap();
+        staging.destroy();
+        return out;
+    }
+
     public async readPixels(view: TextureView, x: number, y: number,
                             width: number, height: number): Promise<Uint8Array> {
         const source = view as WebGPUTextureView;
@@ -1533,6 +1897,7 @@ export class WebGPUDevice implements Device {
     public destroy(): void {
         if (this._destroyed) return;
         this._destroyed = true;
+        this._destroyReleasedTextures();
         this._timestamps.destroy();
         for (const buffer of Array.from(this._buffers)) buffer.destroy();
         for (const texture of Array.from(this._textures)) texture.destroy();
@@ -1571,9 +1936,10 @@ const OPTIONAL_FEATURES: GPUFeatureName[] = [
     'depth32float-stencil8',
 ];
 
-// How many bind groups the engine's shaders declare: 0 textures, 1 uniforms, 2 probe cubes, 3 shadows.
-// Also the default `maxBindGroups` and a common adapter maximum, so it is a CEILING, not a preference.
-const REQUIRED_BIND_GROUPS = 4;
+// How many bind groups the engine's shaders declare: 0 textures, 1 uniforms, 2 probe cubes, and 3 for
+// the per-frame lighting — the shadow maps and the clustered light grid, which SHARE it. See
+// MAX_BIND_GROUPS: four is a ceiling, not a preference, and the sharing is what it forces.
+const REQUIRED_BIND_GROUPS = MAX_BIND_GROUPS;
 
 /**
  * Acquire a WebGPU device, or explain why not. Returns null rather than throwing on every "this
@@ -1644,10 +2010,20 @@ export async function acquireWebGPUDevice(
         floatFilterable: device.features.has('float32-filterable'),
         hasCompute: true,
         hasStorageBuffers: true,
+        hasIndirectDraw: true,
+        hasOcclusionQuery: true,
         hasTimestampQuery: device.features.has('timestamp-query'),
         // WebGPU has no anisotropy limit query; 16 is the ceiling every implementation accepts.
         maxAnisotropy: 16,
         preferredCanvasFormat,
+        conventions: {
+            clipDepthZeroToOne: true,
+            originTopLeft: true,
+            readbackRowsTopDown: true,
+            writeTextureConvertsFloatToHalf: false,
+            pipelineCreationCompiles: true,
+            runtimeShaderLanguage: 'wgsl',
+        },
         ...(info?.description || info?.vendor
             ? {
                 adapterInfo: {

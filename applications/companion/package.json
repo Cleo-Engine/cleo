@@ -1,0 +1,90 @@
+{
+  "name": "cleo-companion",
+  "version": "1.2.4",
+  "description": "Cleo Companion: the tray app that runs the Cleo agent host (MCP server and Claude Code) for the web and desktop Studios",
+  "main": "main.js",
+  "author": "Ariel Riveros",
+  "license": "ISC",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "stage": "node ../../tools/companion/stage.mjs",
+    "dist": "node ../../tools/companion/stage.mjs && electron-builder --publish never",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "build": {
+    "appId": "com.cleo.companion",
+    "productName": "Cleo Companion",
+    "executableName": "cleo-companion",
+    "files": [
+      "main.js",
+      "hostProcess.js",
+      "approvals.js",
+      "osIntegration.js",
+      "trayMenu.js",
+      "companionUpdater.js",
+      "paths.js",
+      "icons/**"
+    ],
+    "extraResources": [
+      {
+        "from": "build/stage/mcp",
+        "to": "mcp"
+      },
+      {
+        "from": "build/stage/mcp/node_modules",
+        "to": "mcp/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "build/stage/config.json",
+        "to": "config.json"
+      }
+    ],
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/arielriveros/cleo/releases/download/companion/"
+      }
+    ],
+    "protocols": [
+      {
+        "name": "Cleo Companion",
+        "schemes": [
+          "cleo-companion"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icons/icon.ico"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "icons/icon.png",
+      "category": "Development"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "artifactName": "Cleo-Companion-Setup-${version}.${ext}"
+    },
+    "appImage": {
+      "artifactName": "Cleo-Companion-${version}-${arch}.${ext}"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

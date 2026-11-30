@@ -1,12 +1,44 @@
-import { Loader } from "../loader";
+import { loadImage } from "../imageLoad";
 import { CubemapFaces, Texture, TextureConfig } from "../texture";
 import { parseBase64DataUri } from "../../core/base64";
 import { Logger } from "../../core/logger";
 import { v4 as uuidv4 } from 'uuid';
 
+/**
+ * Decode an encoded image through a blob: URL into an `HTMLImageElement` (never an ImageBitmap: see
+ * addTextureFromBytes). The URL comes back with it, owned by the caller; revoked here only on failure.
+ */
+function decodeBlob(blob: Blob): Promise<{ image: HTMLImageElement; url: string }> {
+    const url = URL.createObjectURL(blob);
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve({ image, url });
+        image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('the image did not decode')); };
+        image.src = url;
+    });
+}
+
+/**
+ * What a published game keeps of a texture once its image is on the GPU (see {@link TextureManager.setRetention}).
+ * Studio sets none and keeps everything: it saves, publishes and previews from what it kept.
+ */
+export interface TextureRetention {
+    /** Keep the decoded image of `id` (`width` x `height`) after upload, because something reads it. */
+    keep(id: string, width: number, height: number): boolean;
+    /** The encoded image of `id` once more, for {@link TextureManager.ensureImage}; null when it cannot be had. */
+    reload(id: string): Promise<Blob | null>;
+}
+
 export class TextureManager {
     private static _instance: TextureManager | null = null;
     private _textures: Map<string, Texture>;
+    /** Images still decoding into a registered texture. See {@link pendingLoads}. */
+    private _pending = 0;
+    private _idle: (() => void)[] = [];
+    private _retention: TextureRetention | null = null;
+    /** ensureImage decodes in flight, by id, so concurrent askers share one. */
+    private _reloading = new Map<string, Promise<boolean>>();
+    private _imageRevision = 0;
 
     private constructor() {
         this._textures = new Map<string, Texture>();
@@ -28,17 +60,54 @@ export class TextureManager {
         return identifier;
     }
 
+    /**
+     * Textures registered whose image has not arrived yet: they draw as nothing (or their fallback) until it
+     * does. A movie render waits for none before each frame ({@link whenLoaded}).
+     */
+    public get pendingLoads(): number { return this._pending; }
+
+    /** Resolves once no texture is still loading (at once when none is). */
+    public whenLoaded(): Promise<void> {
+        if (this._pending === 0) return Promise.resolve();
+        return new Promise(resolve => this._idle.push(resolve));
+    }
+
+    /**
+     * Moves whenever a texture's decoded image arrives ({@link Texture.data}): a reader that found an image
+     * missing (still loading, or released) knows to look again.
+     */
+    public get imageRevision(): number { return this._imageRevision; }
+
+    /**
+     * What to keep of each texture after upload. A published game sets one, so a texture read from game.bin
+     * keeps neither its encoded bytes nor, unless `keep` says so, its decoded image; null (Studio's)
+     * keeps both, as always.
+     */
+    public setRetention(retention: TextureRetention | null): void { this._retention = retention; }
+
+    private _beginLoad(): void { this._pending++; }
+
+    private _endLoad(): void {
+        this._pending = Math.max(0, this._pending - 1);
+        if (this._pending > 0) return;
+        const waiting = this._idle;
+        this._idle = [];
+        for (const resolve of waiting) resolve();
+    }
+
     public addTextureFromPath(path: string, config?: TextureConfig, id?: string): string {
         const identifier = id || uuidv4();
         const texture = new Texture(config);
         this._textures.set(identifier, texture);
-        Loader.loadImage(path).then((image: HTMLImageElement) => {
+        this._beginLoad();
+        loadImage(path).then((image: HTMLImageElement) => {
             texture.create(image, image.width, image.height);
+            this._imageRevision++;
         }).catch((err) => {
             // Drop the texture rather than let the load promise surface as an unhandled rejection.
             Logger.print('warn', ['Failed to load texture from path:', path, err], 'Texture');
             this._textures.delete(identifier);
-        });
+        }).finally(() => this._endLoad());
         return identifier;
     }
 
@@ -54,6 +123,7 @@ export class TextureManager {
     ): string {
         const texture = new Texture(config);
         texture.create(data, data.width, data.height);
+        this._imageRevision++;
         if (source) texture.setSource(source.bytes, source.mime);
         const identifier = id || uuidv4();
         return this.addTexture(texture, identifier);
@@ -75,15 +145,20 @@ export class TextureManager {
         this._textures.set(identifier, texture);
 
         const image = new Image();
+        this._beginLoad();
         image.onerror = () => {
             Logger.error('Failed to load image from data URI', 'Texture');
             this.createFallbackTexture(texture, identifier);
+            this._endLoad();
         };
         image.onload = () => {
-            if (image.width > 0 && image.height > 0 && image.complete)
+            if (image.width > 0 && image.height > 0 && image.complete) {
                 texture.create(image, image.width, image.height);
-            else
+                this._imageRevision++;
+            } else {
                 this.createFallbackTexture(texture, identifier);
+            }
+            this._endLoad();
         };
         image.src = base64;
 
@@ -155,12 +230,85 @@ export class TextureManager {
         };
 
         const image = new Image();
+        this._beginLoad();
         image.onload = () => {
-            if (image.width > 0 && image.height > 0) texture.create(image, image.width, image.height);
-            else drop(`Invalid image dimensions from bytes: ${image.width}x${image.height}`);
+            if (image.width > 0 && image.height > 0) {
+                texture.create(image, image.width, image.height);
+                this._imageRevision++;
+            } else {
+                drop(`Invalid image dimensions from bytes: ${image.width}x${image.height}`);
+            }
+            this._endLoad();
         };
-        image.onerror = () => drop('Failed to decode texture bytes');
+        image.onerror = () => { drop('Failed to decode texture bytes'); this._endLoad(); };
         image.src = url;
+    }
+
+    /**
+     * Register a texture whose encoded image arrives as `blob` (or a promise of one) and is decoded and
+     * uploaded when it does. Keeps no copy of the encoded bytes, so such a texture cannot be serialized: what a
+     * published game does with the textures it reads from game.bin. The id is usable at once, as with
+     * {@link addTextureFromBytes}; `loaded` resolves true once the image is on the GPU (false if it never gets
+     * there, the texture then being dropped). With a {@link setRetention} policy the decoded image is let go
+     * after upload unless the policy keeps it.
+     */
+    public addTextureFromBlob(blob: Blob | Promise<Blob>, config?: TextureConfig, id?: string): { id: string; loaded: Promise<boolean> } {
+        const identifier = id || uuidv4();
+        const texture = new Texture(config);
+        this._textures.set(identifier, texture);
+        this._beginLoad();
+        const loaded = Promise.resolve(blob)
+            .then(b => decodeBlob(b))
+            .then(({ image, url }) => {
+                // Removed or replaced while it decoded: nothing to upload into.
+                if (this._textures.get(identifier) !== texture) { URL.revokeObjectURL(url); return false; }
+                texture.setObjectUrl(url);
+                if (!(image.width > 0 && image.height > 0)) throw new Error(`invalid image dimensions ${image.width}x${image.height}`);
+                texture.create(image, image.width, image.height);
+                this._imageRevision++;
+                if (this._retention && !this._retention.keep(identifier, image.naturalWidth, image.naturalHeight)) texture.releaseImage();
+                return true;
+            })
+            .catch(err => {
+                Logger.warn(`Failed to decode texture "${identifier}": ${err?.message ?? err}`, 'Texture');
+                texture.revokeObjectUrl();
+                if (this._textures.get(identifier) === texture) this._textures.delete(identifier);
+                return false;
+            })
+            .finally(() => this._endLoad());
+        return { id: identifier, loaded };
+    }
+
+    /**
+     * Decode a released texture's image again (see {@link setRetention}) for a reader of {@link Texture.data}:
+     * a UI image a script pointed at a texture nothing showed before, say. Resolves true once `data` is there
+     * (at once when it never left); concurrent calls share one decode. Never re-uploads: the GPU copy is
+     * already right.
+     */
+    public ensureImage(id: string): Promise<boolean> {
+        const texture = this._textures.get(id);
+        if (!texture) return Promise.resolve(false);
+        if (!texture.released) return Promise.resolve(!!texture.data);
+        const pending = this._reloading.get(id);
+        if (pending) return pending;
+        const retention = this._retention;
+        if (!retention) return Promise.resolve(false);
+        const job = retention.reload(id)
+            .then(blob => (blob ? decodeBlob(blob) : null))
+            .then(decoded => {
+                if (!decoded) return false;
+                if (this._textures.get(id) !== texture) { URL.revokeObjectURL(decoded.url); return false; }
+                texture.adoptImage(decoded.image, decoded.url);
+                this._imageRevision++;
+                return true;
+            })
+            .catch(err => {
+                Logger.warn(`Could not decode texture "${id}" again: ${err?.message ?? err}`, 'Texture');
+                return false;
+            })
+            .finally(() => this._reloading.delete(id));
+        this._reloading.set(id, job);
+        return job;
     }
 
     public addTextureFromFile(file: File, config?: TextureConfig, id?: string): string | undefined {
@@ -173,12 +321,14 @@ export class TextureManager {
         // a late registration lets an import serialize before the texture has decoded.
         this._textures.set(identifier, texture);
 
+        this._beginLoad();
         file.arrayBuffer()
             .then(buf => this._decodeInto(texture, identifier, new Uint8Array(buf), file.type || 'image/png'))
             .catch(() => {
                 Logger.print('warn', ['Failed to read texture file:', file.name], 'Texture');
                 this._textures.delete(identifier);
-            });
+            })
+            .finally(() => this._endLoad());
 
         return identifier;
     }
@@ -221,7 +371,7 @@ export class TextureManager {
 
     /**
      * Snapshot textures as `{ id, data, config }` records. Pass `ids` for a subset — a caller that needs
-     * a handful must, since filtering a whole-project snapshot afterwards is the editor's worst stall.
+     * a handful must, since filtering a whole-project snapshot afterwards is Studio's worst stall.
      */
     public serializeTextureData(ids?: Iterable<string>): any {
         const textures: {id: string, data: string, config: any}[] = [];
@@ -327,6 +477,20 @@ export class TextureManager {
         // Release the blob: URL only. The GPU texture is left alone — other holders may still draw it.
         this._textures.get(id)?.revokeObjectUrl();
         this._textures.delete(id);
+    }
+
+    /**
+     * Forget every texture but those in `keep`, and free each one's GPU texture: a project closing in a window
+     * that goes on to open another (Studio). Nothing may draw the dropped ones afterwards, so the scene that
+     * used them must be gone first.
+     */
+    public clearExcept(keep: ReadonlySet<string>): void {
+        for (const [id, texture] of [...this._textures]) {
+            if (keep.has(id)) continue;
+            this._textures.delete(id);
+            texture.delete();
+        }
+        this._imageRevision++;
     }
 
     public get textures(): Map<string, Texture> {

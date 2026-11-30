@@ -1,10 +1,7 @@
 import { Mesh } from './mesh';
-// Runtime import, but not a cycle: meshDisplacer takes `Model` as a TYPE only.
-import { MeshDisplacer } from './systems/meshDisplacer';
 import { Material } from './material';
 import { Geometry } from '../core/geometry';
-import { Loader } from './loader';
-import { ImportTransform } from './utils/gltfLoader';
+import type { ImportTransform } from './utils/gltfLoader';
 import { Logger } from '../core/logger';
 
 interface FromPathptions {
@@ -17,8 +14,45 @@ interface FromFileOptions {
     material?: Material;
 }
 
+/** A model file read into meshes: what {@link Model.fromPath} and {@link Model.fromFile} build models from. */
+export type ImportedMesh = { name: string, geometry: Geometry, material: Material, transform?: ImportTransform };
+
+/**
+ * What reads model files (FBX, OBJ, glTF...) for {@link Model.fromPath} and {@link Model.fromFile}: the model
+ * loader (loader.ts, with assimp's 5 MB of WASM and the glTF reader). Installed by the full engine (src/cleo.ts)
+ * rather than imported here, so a published game, which loads its models packed and never reads a model
+ * file, does not carry the importers.
+ */
+export interface ModelFileImporter {
+    loadModelsFromPath(filePaths: string[]): Promise<ImportedMesh[]>;
+    loadModelsFromFile(files: File[]): Promise<ImportedMesh[]>;
+}
+
+let modelFileImporter: ModelFileImporter | null = null;
+
+/** Install what {@link Model.fromPath} and {@link Model.fromFile} read files with (src/cleo.ts installs the loader). */
+export function setModelFileImporter(importer: ModelFileImporter | null): void {
+    modelFileImporter = importer;
+}
+
+function requireModelFileImporter(): ModelFileImporter {
+    if (!modelFileImporter)
+        throw new Error('Model: this build reads no model files (import them in Studio; a published game loads its models packed)');
+    return modelFileImporter;
+}
+
 /** One slice of a model's index buffer, drawn with `materials[i]`. */
 export type Submesh = { start: number; count: number };
+
+/** The index of the submesh whose index range holds `triangle`'s first index, or 0 when none does (see Model.submeshOfTriangle). */
+export function submeshOfTriangle(submeshes: readonly Submesh[], triangle: number): number {
+    const first = triangle * 3;
+    for (let i = 0; i < submeshes.length; i++) {
+        const s = submeshes[i];
+        if (first >= s.start && first < s.start + s.count) return i;
+    }
+    return 0;
+}
 
 /**
  * A geometry's buffers as they go into a serialized model — **typed arrays, copied**.
@@ -69,7 +103,7 @@ export class Model {
 
     public static fromPath(config: FromPathptions): Promise<{name: string, model: Model, transform?: ImportTransform}[]> {
         return new Promise<{name: string, model: Model, transform?: ImportTransform}[]>((resolve, reject) => {
-            Loader.loadModelsFromPath(config.filePaths)
+            Promise.resolve().then(() => requireModelFileImporter().loadModelsFromPath(config.filePaths))
             .then((meshes) => {
                 const models: {name: string, model: Model, transform?: ImportTransform}[] = [];
                 for (const mesh of meshes)
@@ -86,7 +120,7 @@ export class Model {
 
     public static fromFile(config: FromFileOptions): Promise<{name: string, model: Model, transform?: ImportTransform}[]> {
         return new Promise<{name: string, model: Model, transform?: ImportTransform}[]>((resolve, reject) => {
-            Loader.loadModelsFromFile(config.files)
+            Promise.resolve().then(() => requireModelFileImporter().loadModelsFromFile(config.files))
             .then((meshes) => {
                 const models: {name: string, model: Model, transform?: ImportTransform}[] = [];
                 for (const mesh of meshes)
@@ -138,16 +172,19 @@ export class Model {
 
 
     /**
-     * Replace this model's geometry. **Terrain chunks only** — see
-     * `Terrain._rebuildChunksIfDensityChanged`, which is its one caller.
+     * Replace this model's geometry. Three callers, all of which own their mesh outright and never
+     * serialize it: `Terrain._rebuildChunksIfDensityChanged`, Studio's transform gizmo, which
+     * swaps a handle between a resting and a thicker hover shape (`gizmoHandles.thickenHandles`), and
+     * `ClothNode`, whose panel is rebuilt when its size or resolution changes.
      *
      * Chunks are built in the terrain's constructor, before any layer exists, so the first `setLayer` is
      * when the real vertex density becomes knowable and every chunk has to be rebuilt at it. That
      * changes the vertex COUNT, and `Mesh.updateVertexData` is a fixed-size write. Bumping the version
      * makes
      * `ModelNode.initialized` go false, which re-runs `initializeModel` and therefore `Mesh.create`,
-     * which reallocates. Nothing else should call this: an ordinary model's geometry is the authored
-     * asset, and `serialize()` writes it.
+     * which reallocates. Nothing beyond those two should call it: an ordinary model's geometry is the
+     * authored asset, and `serialize()` writes it. The bar is ownership — a model whose geometry is a
+     * shared asset, or that anything else may serialize, must not be swapped under its users.
      */
     public setGeometry(geometry: Geometry): void {
         if (this._geometry === geometry) return;
@@ -158,7 +195,7 @@ export class Model {
      * Release this model's GPU buffers.
      *
      * Dropping the last JS reference to a `Model` frees NOTHING — the VBO, IBO and VAO are driver
-     * objects the GC cannot reach (see Mesh.dispose). Nothing called this until the editor was found
+     * objects the GC cannot reach (see Mesh.dispose). Nothing called this until Studio was found
      * orphaning a full mesh set on every model re-instantiation, LOD regenerate and scene resync.
      *
      * Call it ONLY where the caller provably owns the mesh and is discarding it for good. It is
@@ -167,11 +204,6 @@ export class Model {
      * no error at all. Safe to call twice.
      */
     public dispose(): void {
-        // Before the mesh, and not optional: a displaced model owns a tessellated vertex buffer of its
-        // own — 9.9 MB at level 3 on a 3941-triangle mesh, 33.8 at level 4 — held in a map keyed by this
-        // object. Every material tab that previews a displaced material mints a fresh Model, so without
-        // this, opening and closing one a few times is hundreds of megabytes the GPU never gets back.
-        MeshDisplacer.Instance.release(this);
         this._mesh.dispose();
     }
 
@@ -185,4 +217,13 @@ export class Model {
     public get submeshes(): Submesh[] { return this._submeshes; }
     /** True when this model needs one draw call per material rather than a single whole-buffer draw. */
     public get hasSubmeshes(): boolean { return this._submeshes.length > 1; }
+
+    /**
+     * Which submesh (material slot) holds `triangle`, a triangle index into the geometry (a raycast hit's
+     * `triangle`): the slot whose index range covers its first index. 0 for a single-draw model, and for a
+     * triangle no range covers.
+     */
+    public submeshOfTriangle(triangle: number): number {
+        return submeshOfTriangle(this._submeshes, triangle);
+    }
 }

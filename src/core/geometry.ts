@@ -1,5 +1,7 @@
 import { vec2, vec3 } from "gl-matrix";
 import { BVH } from "./bvh";
+// A leaf: decoding an image needs nothing else from graphics (see imageLoad.ts).
+import { imageToArray } from "../graphics/imageLoad";
 
 /** Anything the constructor accepts for a vertex attribute: flat typed/plain arrays, or the legacy
  *  array-of-tuples shape. */
@@ -299,9 +301,26 @@ export class Geometry {
      * over are shared, and `_calculateTangents` measures its own handedness, so seams stay split.
      */
     public weldSmooth(creaseDeg: number = 45): Geometry {
+        return this.weldSmoothWith(creaseDeg, []).geometry;
+    }
+
+    /**
+     * {@link weldSmooth}, carrying extra PER-VERTEX attributes through the weld — a skinned mesh's joint
+     * indices and weights. The weld renumbers vertices, so any array indexed by the old vertex order is
+     * wrong afterwards; passing it here returns it in the new order. The attributes also join the weld
+     * key, so two corners are only shared when their influences agree too.
+     *
+     * This is not optional for skinning. Welding a skinned mesh and keeping its old joint arrays gives
+     * every vertex some OTHER vertex's bones: in the bind pose every bone matrix is ~identity, so the
+     * model looks perfect at rest and explodes the moment a clip moves a bone.
+     */
+    public weldSmoothWith<T extends ArrayLike<number>>(
+        creaseDeg: number, attributes: readonly { data: T; components: number }[],
+    ): { geometry: Geometry; attributes: Float32Array[] } {
         const P = this._positions, U = this._uvs, I = this._indices;
         const triCount = Math.floor(I.length / 3);
-        if (triCount === 0 || P.length < 9) return this;
+        if (triCount === 0 || P.length < 9)
+            return { geometry: this, attributes: attributes.map(a => Float32Array.from(a.data as ArrayLike<number>)) };
 
         const cosCrease = Math.cos(Math.max(0, Math.min(180, creaseDeg)) * Math.PI / 180);
         const hasUvs = U.length >= this.vertexCount * 2;
@@ -360,14 +379,20 @@ export class Geometry {
         // positions are uv seams, and averaging a tangent across one would be wrong.
         const remap = new Map<string, number>();
         const positions: number[] = [], normals: number[] = [], uvs: number[] = [];
+        const carried: number[][] = attributes.map(() => []);
         const indices = new Uint32Array(triCount * 3);
         for (let corner = 0; corner < triCount * 3; corner++) {
-            const v = I[corner] * 3, v2 = I[corner] * 2, o3 = corner * 3;
+            const vertex = I[corner];
+            const v = vertex * 3, v2 = vertex * 2, o3 = corner * 3;
             const nx = Math.round(cn[o3] * 1e4) / 1e4;
             const ny = Math.round(cn[o3 + 1] * 1e4) / 1e4;
             const nz = Math.round(cn[o3 + 2] * 1e4) / 1e4;
             const u = hasUvs ? U[v2] : 0, w = hasUvs ? U[v2 + 1] : 0;
-            const key = `${P[v]},${P[v + 1]},${P[v + 2]}|${u},${w}|${nx},${ny},${nz}`;
+            let key = `${P[v]},${P[v + 1]},${P[v + 2]}|${u},${w}|${nx},${ny},${nz}`;
+            for (const a of attributes) {
+                const base = vertex * a.components;
+                for (let c = 0; c < a.components; c++) key += (c ? ',' : '|') + a.data[base + c];
+            }
             let index = remap.get(key);
             if (index === undefined) {
                 index = positions.length / 3;
@@ -375,6 +400,10 @@ export class Geometry {
                 positions.push(P[v], P[v + 1], P[v + 2]);
                 normals.push(cn[o3], cn[o3 + 1], cn[o3 + 2]);
                 if (hasUvs) uvs.push(u, w);
+                for (let k = 0; k < attributes.length; k++) {
+                    const a = attributes[k], base = vertex * a.components;
+                    for (let c = 0; c < a.components; c++) carried[k].push(a.data[base + c]);
+                }
             }
             indices[corner] = index;
         }
@@ -382,8 +411,9 @@ export class Geometry {
         // Empty tangents, so the constructor rebuilds them over the SHARED vertices — which is the
         // second half of the point. Recomputing is not optional: the old ones index a vertex set that
         // no longer exists.
-        return new Geometry(new Float32Array(positions), new Float32Array(normals),
-                            new Float32Array(uvs), EMPTY_F32, EMPTY_F32, indices);
+        const geometry = new Geometry(new Float32Array(positions), new Float32Array(normals),
+                                      new Float32Array(uvs), EMPTY_F32, EMPTY_F32, indices);
+        return { geometry, attributes: carried.map(values => new Float32Array(values)) };
     }
     /**
      * World units spanned by ONE UV UNIT on this mesh — `sqrt(surfaceArea / uvArea)`.
@@ -422,37 +452,6 @@ export class Geometry {
         }
         if (!(world > 0) || !(chart > 0)) return 1;
         return Math.sqrt(world / chart);
-    }
-
-    /**
-     * Mean triangle edge length in UV SPACE — how much of the chart one edge of this mesh spans.
-     *
-     * The number that decides how finely a height map can be carried by geometry, and it is not
-     * derivable from the triangle count. A displacement bake band-limits to the mip matching its output
-     * vertex spacing, and that spacing is `meanUvEdge / segments` in uv, i.e.
-     * `meanUvEdge * textureWidth / segments` in texels. Guessing it from `sqrt(triangleCount)` instead —
-     * which this originally did — conflates mesh density with CHART density, and is wrong by orders of
-     * magnitude on exactly the meshes that looked worst: an 8-triangle ramp whose faces each carry a
-     * 0..1 chart was read as 181 texels per edge when the truth is 512, so it sampled mip 7.5 of a 4096
-     * map (a 16x16 image) and displaced by a near-constant.
-     *
-     * Measured over EDGES rather than from the uv area: an irregular or sliver-heavy chart has an area
-     * that says little about its edges, and edges are what the subdivision divides.
-     *
-     * Returns 0 for a mesh with no usable chart, which callers should read as "cannot band-limit".
-     */
-    public meanUvEdge(): number {
-        const U = this._uvs, I = this._indices;
-        if (I.length < 3 || U.length < 2) return 0;
-        let total = 0, count = 0;
-        for (let i = 0; i + 2 < I.length; i += 3) {
-            const a = I[i] * 2, b = I[i + 1] * 2, c = I[i + 2] * 2;
-            total += Math.hypot(U[b] - U[a], U[b + 1] - U[a + 1]);
-            total += Math.hypot(U[c] - U[b], U[c + 1] - U[b + 1]);
-            total += Math.hypot(U[a] - U[c], U[a + 1] - U[c + 1]);
-            count += 3;
-        }
-        return count > 0 ? total / count : 0;
     }
 
     /**
@@ -1508,18 +1507,13 @@ export class Geometry {
     }
 
     public static async Terrain(heightmapPath: string): Promise<Geometry> {
-        // Imported lazily so this module stays a leaf: a top-level import of the loader closes a cycle
-        // back to this file and drags in every GL module. `webpackMode: "eager"` keeps it in the one
-        // library bundle instead of emitting a lazily-fetched chunk.
-        const { Loader } = await import(/* webpackMode: "eager" */ "../graphics/loader");
-
         return new Promise<Geometry>((resolve, reject) => {
             const positions: [number, number, number][] = [];
             const normals: [number, number, number][] = [];
             const uvs: [number, number][] = [];
             const indices: number[] = [];
 
-            Loader.ImageToArray(heightmapPath).then((image: { data: Uint8Array, width: number, height: number }) => {
+            imageToArray(heightmapPath).then((image: { data: Uint8Array, width: number, height: number }) => {
                 const width = image.width;
                 const height = image.height;
     

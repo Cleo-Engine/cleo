@@ -1,0 +1,854 @@
+{
+  "id": "4ea4b39298c3f7b212dbcd1dceaa8011",
+  "name": "Pistol Poses",
+  "rigId": "1ca1de6215e2febc1b4ec0cb651189eb",
+  "poses": [
+    {
+      "id": "84db9869bcc491c6027e5bda6bbfc1d7",
+      "name": "Aim",
+      "bones": [
+        {
+          "name": "mixamorig1:Hips",
+          "rotation": [0.03804, -0.45363, -0.04558, 0.88921]
+        },
+        {
+          "name": "mixamorig1:Spine",
+          "rotation": [0.05725, 0.08404, -0.01353, 0.99472]
+        },
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.02327, 0.06855, 0.00568, 0.99736]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.02394, 0.06865, 0.00414, 0.99734]
+        },
+        {
+          "name": "mixamorig1:Neck",
+          "rotation": [0.09809, 0.06656, -0.02458, 0.99265]
+        },
+        {
+          "name": "mixamorig1:Head",
+          "rotation": [0.00616, 0.17389, 0.06955, 0.98229]
+        },
+        {
+          "name": "mixamorig1:LeftShoulder",
+          "rotation": [0.02546, 0.05222, -0.09581, 0.9937]
+        },
+        {
+          "name": "mixamorig1:LeftArm",
+          "rotation": [0.26291, -0.1824, 0.46502, 0.82545]
+        },
+        {
+          "name": "mixamorig1:LeftForeArm",
+          "rotation": [0.10605, 0.03515, 0.60736, 0.78653]
+        },
+        {
+          "name": "mixamorig1:LeftHand",
+          "rotation": [-0.27006, -0.43781, -0.38722, 0.76515]
+        },
+        {
+          "name": "mixamorig1:LeftHandThumb1",
+          "rotation": [0.0259, -0.04792, -0.16889, 0.98413]
+        },
+        {
+          "name": "mixamorig1:LeftHandThumb2",
+          "rotation": [-0.18872, 0.04563, 0.12488, 0.97299]
+        },
+        {
+          "name": "mixamorig1:LeftHandThumb3",
+          "rotation": [-0.01188, 0.02487, 0.36137, 0.93201]
+        },
+        {
+          "name": "mixamorig1:LeftHandIndex1",
+          "rotation": [0.25957, 0.01309, -0.02817, 0.96522]
+        },
+        {
+          "name": "mixamorig1:LeftHandIndex2",
+          "rotation": [0.4569, 0.00089, -0.08047, 0.88587]
+        },
+        {
+          "name": "mixamorig1:LeftHandIndex3",
+          "rotation": [0.1815, 0.00225, -0.03958, 0.98259]
+        },
+        {
+          "name": "mixamorig1:LeftHandMiddle1",
+          "rotation": [0.31826, -0.00922, 0.04016, 0.94711]
+        },
+        {
+          "name": "mixamorig1:LeftHandMiddle2",
+          "rotation": [0.45254, 0.00186, -0.07874, 0.88826]
+        },
+        {
+          "name": "mixamorig1:LeftHandMiddle3",
+          "rotation": [0.35992, 0.00238, -0.04594, 0.93185]
+        },
+        {
+          "name": "mixamorig1:LeftHandRing1",
+          "rotation": [0.31525, -0.04651, 0.07678, 0.94475]
+        },
+        {
+          "name": "mixamorig1:LeftHandRing2",
+          "rotation": [0.5373, -0.00796, -0.07777, 0.83976]
+        },
+        {
+          "name": "mixamorig1:LeftHandRing3",
+          "rotation": [0.17417, -0.00027, -0.04047, 0.98388]
+        },
+        {
+          "name": "mixamorig1:LeftHandPinky1",
+          "rotation": [0.24303, -0.06317, 0.16423, 0.95393]
+        },
+        {
+          "name": "mixamorig1:LeftHandPinky2",
+          "rotation": [0.45386, -0.00026, -0.07807, 0.88765]
+        },
+        {
+          "name": "mixamorig1:LeftHandPinky3",
+          "rotation": [0.25854, 0.00208, -0.05053, 0.96468]
+        },
+        {
+          "name": "mixamorig1:RightShoulder",
+          "rotation": [-0.12954, 0.01691, -0.03815, 0.9907]
+        },
+        {
+          "name": "mixamorig1:RightArm",
+          "rotation": [0.4361, -0.02351, -0.7567, 0.48649]
+        },
+        {
+          "name": "mixamorig1:RightForeArm",
+          "rotation": [0.07389, -0.01262, -0.19288, 0.97835]
+        },
+        {
+          "name": "mixamorig1:RightHand",
+          "rotation": [-0.27879, 0.45737, 0.21983, 0.81533]
+        },
+        {
+          "name": "mixamorig1:RightHandThumb1",
+          "rotation": [0.17626, -0.16898, 0.10516, 0.96401]
+        },
+        {
+          "name": "mixamorig1:RightHandThumb2",
+          "rotation": [-0.17283, -0.18695, 0.10882, 0.9609]
+        },
+        {
+          "name": "mixamorig1:RightHandThumb3",
+          "rotation": [-0.14001, -0.02291, 0.34711, 0.92703]
+        },
+        {
+          "name": "mixamorig1:RightHandIndex1",
+          "rotation": [0.18158, -0.01099, 0.01854, 0.98314]
+        },
+        {
+          "name": "mixamorig1:RightHandIndex2",
+          "rotation": [0.38009, 0.00041, 0.06208, 0.92286]
+        },
+        {
+          "name": "mixamorig1:RightHandIndex3",
+          "rotation": [0.4305, -0.00401, 0.06297, 0.90038]
+        },
+        {
+          "name": "mixamorig1:RightHandMiddle1",
+          "rotation": [0.40737, -0.05816, 0.0989, 0.90603]
+        },
+        {
+          "name": "mixamorig1:RightHandMiddle2",
+          "rotation": [0.78034, -0.00138, 0.10603, 0.6163]
+        },
+        {
+          "name": "mixamorig1:RightHandMiddle3",
+          "rotation": [0.18903, -0.00097, 0.0231, 0.9817]
+        },
+        {
+          "name": "mixamorig1:RightHandRing1",
+          "rotation": [0.41913, -0.00218, -0.00149, 0.90792]
+        },
+        {
+          "name": "mixamorig1:RightHandRing2",
+          "rotation": [0.72037, 0.0019, 0.10102, 0.68619]
+        },
+        {
+          "name": "mixamorig1:RightHandRing3",
+          "rotation": [0.4587, 0.00064, 0.06453, 0.88624]
+        },
+        {
+          "name": "mixamorig1:RightHandPinky1",
+          "rotation": [0.41977, 0.02344, -0.03656, 0.90659]
+        },
+        {
+          "name": "mixamorig1:RightHandPinky2",
+          "rotation": [0.53044, -0.00107, 0.08289, 0.84366]
+        },
+        {
+          "name": "mixamorig1:RightHandPinky3",
+          "rotation": [0.45037, -0.00123, 0.06892, 0.89018]
+        }
+      ]
+    },
+    {
+      "id": "1a2877d723c117d21c4a0efb89646798",
+      "name": "Reload",
+      "bones": [
+        {
+          "name": "mixamorig1:Hips",
+          "rotation": [-0.033729, -0.045873, -0.026675, 0.998021]
+        },
+        {
+          "name": "mixamorig1:Spine",
+          "rotation": [0.051566, 0.015677, 0.022414, 0.998295]
+        },
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.020911, 0.002004, 0.013833, 0.999684]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.013719, 0.002119, 0.014303, 0.999801]
+        },
+        {
+          "name": "mixamorig1:Neck",
+          "rotation": [0.101764, -0.005087, 0.001143, 0.994795]
+        },
+        {
+          "name": "mixamorig1:Head",
+          "rotation": [0.170573, -0.010897, -0.000598, 0.985285]
+        },
+        {
+          "name": "mixamorig1:LeftShoulder",
+          "rotation": [-0.008024, -0.234689, -0.225515, 0.945516]
+        },
+        {
+          "name": "mixamorig1:LeftArm",
+          "rotation": [0.482664, 0.131956, 0.032604, 0.865194]
+        },
+        {
+          "name": "mixamorig1:LeftForeArm",
+          "rotation": [0.183193, 0.009764, 0.54835, 0.815878]
+        },
+        {
+          "name": "mixamorig1:LeftHand",
+          "rotation": [-0.558871, 0.264429, 0.310385, 0.722082]
+        },
+        {
+          "name": "mixamorig1:LeftHandThumb1",
+          "rotation": [0.111358, 0.078224, -0.010685, 0.990639]
+        },
+        {
+          "name": "mixamorig1:LeftHandThumb2",
+          "rotation": [-0.066057, 0.005941, -0.099052, 0.992869]
+        },
+        {
+          "name": "mixamorig1:LeftHandThumb3",
+          "rotation": [-0.15092, -0.075999, 0.079679, 0.982394]
+        },
+        {
+          "name": "mixamorig1:LeftHandIndex1",
+          "rotation": [0.154789, 0.090919, -0.022104, 0.983507]
+        },
+        {
+          "name": "mixamorig1:LeftHandIndex2",
+          "rotation": [0.187791, -0.002097, -0.01718, 0.982056]
+        },
+        {
+          "name": "mixamorig1:LeftHandIndex3",
+          "rotation": [0.257343, -0.019759, 0.023591, 0.96583]
+        },
+        {
+          "name": "mixamorig1:LeftHandMiddle1",
+          "rotation": [0.124337, 0.098369, 0.032904, 0.986803]
+        },
+        {
+          "name": "mixamorig1:LeftHandMiddle2",
+          "rotation": [0.345263, 0.005902, -0.026837, 0.938104]
+        },
+        {
+          "name": "mixamorig1:LeftHandMiddle3",
+          "rotation": [0.397076, -0.002256, -0.044035, 0.916726]
+        },
+        {
+          "name": "mixamorig1:LeftHandRing1",
+          "rotation": [0.033342, 0.026906, 0.022397, 0.998831]
+        },
+        {
+          "name": "mixamorig1:LeftHandRing2",
+          "rotation": [0.59209, 0.033071, -0.035795, 0.804397]
+        },
+        {
+          "name": "mixamorig1:LeftHandRing3",
+          "rotation": [0.288247, 0.023296, -0.0813, 0.953814]
+        },
+        {
+          "name": "mixamorig1:LeftHandPinky1",
+          "rotation": [-0.037271, -0.064057, 0.078836, 0.994129]
+        },
+        {
+          "name": "mixamorig1:LeftHandPinky2",
+          "rotation": [0.396941, 0.00138, -0.045031, 0.916738]
+        },
+        {
+          "name": "mixamorig1:LeftHandPinky3",
+          "rotation": [0.261116, 0.000578, -0.030305, 0.964832]
+        },
+        {
+          "name": "mixamorig1:RightShoulder",
+          "rotation": [-0.008933, 0.212111, 0.226668, 0.950553]
+        },
+        {
+          "name": "mixamorig1:RightArm",
+          "rotation": [0.60451, -0.245239, -0.06524, 0.755096]
+        },
+        {
+          "name": "mixamorig1:RightForeArm",
+          "rotation": [-0.298618, 0.150611, -0.563767, 0.755189]
+        },
+        {
+          "name": "mixamorig1:RightHand",
+          "rotation": [0.132237, 0.507461, -0.428815, 0.735605]
+        },
+        {
+          "name": "mixamorig1:RightHandThumb1",
+          "rotation": [0.036394, -0.20061, -0.011289, 0.97893]
+        },
+        {
+          "name": "mixamorig1:RightHandThumb2",
+          "rotation": [-0.072723, -0.001663, 0.184165, 0.9802]
+        },
+        {
+          "name": "mixamorig1:RightHandThumb3",
+          "rotation": [-0.068355, 0.036936, 0.242005, 0.967159]
+        },
+        {
+          "name": "mixamorig1:RightHandIndex1",
+          "rotation": [0.007766, -0.000851, 0.037727, 0.999258]
+        },
+        {
+          "name": "mixamorig1:RightHandIndex2",
+          "rotation": [0.058534, -0.000315, 0.008684, 0.998248]
+        },
+        {
+          "name": "mixamorig1:RightHandIndex3",
+          "rotation": [0.289692, -0.000004, 0.02868, 0.95669]
+        },
+        {
+          "name": "mixamorig1:RightHandMiddle1",
+          "rotation": [-0.01199, -0.037012, 0.058919, 0.997504]
+        },
+        {
+          "name": "mixamorig1:RightHandMiddle2",
+          "rotation": [0.734117, -0.004869, 0.064036, 0.675979]
+        },
+        {
+          "name": "mixamorig1:RightHandMiddle3",
+          "rotation": [0.602738, 0.001473, 0.047417, 0.796528]
+        },
+        {
+          "name": "mixamorig1:RightHandRing1",
+          "rotation": [0.02829, 0.106254, 0.02134, 0.993707]
+        },
+        {
+          "name": "mixamorig1:RightHandRing2",
+          "rotation": [0.811282, -0.003239, 0.074369, 0.579896]
+        },
+        {
+          "name": "mixamorig1:RightHandRing3",
+          "rotation": [0.669453, 0.002872, 0.056647, 0.740686]
+        },
+        {
+          "name": "mixamorig1:RightHandPinky1",
+          "rotation": [-0.035587, 0.137511, -0.002562, 0.989857]
+        },
+        {
+          "name": "mixamorig1:RightHandPinky2",
+          "rotation": [0.687856, -0.002978, 0.051144, 0.724037]
+        },
+        {
+          "name": "mixamorig1:RightHandPinky3",
+          "rotation": [0.639856, 0.000672, 0.043725, 0.76725]
+        }
+      ]
+    },
+    {
+      "id": "5ca5e0a8fba0442f4724ef8bfd655885",
+      "name": "Aim Right 90 Up 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.21108, -0.33828, 0.01027, 0.91701]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.25959, -0.40456, -0.004, 0.87688]
+        }
+      ]
+    },
+    {
+      "id": "c3ec9bdce359aae094a05b6925f2c8bc",
+      "name": "Aim Right 90 Up 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.08395, -0.35008, 0.01261, 0.93286]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.10871, -0.42104, 0.02049, 0.90027]
+        }
+      ]
+    },
+    {
+      "id": "850c7ea51761f96846585c0c9013e361",
+      "name": "Aim Right 90",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.04383, -0.34304, 0.01421, 0.93819]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.04414, -0.41408, 0.04321, 0.90814]
+        }
+      ]
+    },
+    {
+      "id": "71222d6763c2bd4b6119195429ae2652",
+      "name": "Aim Right 90 Down 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.16926, -0.31763, 0.01505, 0.93286]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.19456, -0.38422, 0.06354, 0.90027]
+        }
+      ]
+    },
+    {
+      "id": "cc91fd13cec9ac30e01c6f2d523a9b08",
+      "name": "Aim Right 90 Down 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.28933, -0.27414, 0.0151, 0.91701]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.33811, -0.33199, 0.08085, 0.87688]
+        }
+      ]
+    },
+    {
+      "id": "d78ba497cdf75fd3e469a21ebff71ed3",
+      "name": "Aim Right 45 Up 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.19941, -0.18066, 0.09535, 0.95839]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.25872, -0.2116, 0.09137, 0.93805]
+        }
+      ]
+    },
+    {
+      "id": "4263f3261542dcf3032164422de0b731",
+      "name": "Aim Right 45 Up 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.08889, -0.18205, 0.05183, 0.97789]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.11906, -0.21758, 0.05774, 0.96703]
+        }
+      ]
+    },
+    {
+      "id": "443ce9ef4687f192b54bce44d9b5f0e9",
+      "name": "Aim Right 45",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.02226, -0.17423, 0.00722, 0.98443]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.0226, -0.21196, 0.02212, 0.97677]
+        }
+      ]
+    },
+    {
+      "id": "39dbde2b96606b4067d3c4731194f653",
+      "name": "Aim Right 45 Down 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.13228, -0.1575, -0.03777, 0.97789]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.16305, -0.19506, -0.01469, 0.96703]
+        }
+      ]
+    },
+    {
+      "id": "7f2eb926b561f2f93952b20d435c0cda",
+      "name": "Aim Right 45 Down 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.23935, -0.13197, -0.0824, 0.95839]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.29909, -0.16708, -0.05186, 0.93805]
+        }
+      ]
+    },
+    {
+      "id": "9bc32ec12779eb1d6ed6b89e113306a1",
+      "name": "Aim Up 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.16615, -0.01446, 0.16335, 0.97237]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.22761, -0.00655, 0.16976, 0.95882]
+        }
+      ]
+    },
+    {
+      "id": "30d709395f236add1541c6a2b33852b0",
+      "name": "Aim Up 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.08365, -0.00728, 0.08224, 0.99307]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.11499, -0.00331, 0.08577, 0.98965]
+        }
+      ]
+    },
+    {
+      "id": "256f629616d0b777efbab593ba1cdf87",
+      "name": "Aim Centre",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": []
+    },
+    {
+      "id": "6f83d035c17005a5d18df725d3581c5a",
+      "name": "Aim Down 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.08365, 0.00728, -0.08224, 0.99307]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.11499, 0.00331, -0.08577, 0.98965]
+        }
+      ]
+    },
+    {
+      "id": "01174f369901bea6cb4a90043bd65f4b",
+      "name": "Aim Down 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.16615, 0.01446, -0.16335, 0.97237]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.22761, 0.00655, -0.16976, 0.95882]
+        }
+      ]
+    },
+    {
+      "id": "46a00ea66650b45b56c936b5eb58c136",
+      "name": "Aim Left 45 Up 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.11352, 0.15342, 0.21229, 0.95839]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.16894, 0.19929, 0.2276, 0.93805]
+        }
+      ]
+    },
+    {
+      "id": "82ba7bd07204331552ad97b470c9a2c4",
+      "name": "Aim Left 45 Up 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.06885, 0.16832, 0.10324, 0.97789]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.09723, 0.21135, 0.10357, 0.96703]
+        }
+      ]
+    },
+    {
+      "id": "66fffa51351e0a412e205b2ac32d143e",
+      "name": "Aim Left 45",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.02226, 0.17423, -0.00722, 0.98443]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.0226, 0.21196, -0.02212, 0.97677]
+        }
+      ]
+    },
+    {
+      "id": "1708d8f26797c611f2b26b5b4b71eb2e",
+      "name": "Aim Left 45 Down 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.02546, 0.17123, -0.11731, 0.97789]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.05324, 0.20129, -0.14662, 0.96703]
+        }
+      ]
+    },
+    {
+      "id": "2058c78ade1189f6c41327ccd74f52f5",
+      "name": "Aim Left 45 Down 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [0.07357, 0.15921, -0.22524, 0.95839]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.12857, 0.17939, -0.26711, 0.93805]
+        }
+      ]
+    },
+    {
+      "id": "b56e13b9fa430fca3feb4e58e9ea53fa",
+      "name": "Aim Left 90 Up 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.04283, 0.31618, 0.23936, 0.91701]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.08497, 0.39464, 0.26098, 0.87688]
+        }
+      ]
+    },
+    {
+      "id": "30fb837dc7a3d3dd10bbd7351b22278f",
+      "name": "Aim Left 90 Up 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.04453, 0.3389, 0.11371, 0.93286]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.06611, 0.41601, 0.10991, 0.90027]
+        }
+      ]
+    },
+    {
+      "id": "807ea3af2b495628d8f90bebeda3c571",
+      "name": "Aim Left 90",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.04383, 0.34304, -0.01421, 0.93819]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.04414, 0.41408, -0.04321, 0.90814]
+        }
+      ]
+    },
+    {
+      "id": "72da8228aa5a5437cbde9eecb7158bad",
+      "name": "Aim Left 90 Down 30",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.04078, 0.32881, -0.14136, 0.93286]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [-0.01973, 0.38925, -0.19393, 0.90027]
+        }
+      ]
+    },
+    {
+      "id": "f6635ed3ebe6a337a03451cdf44abf86",
+      "name": "Aim Left 90 Down 60",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:Spine1",
+          "rotation": [-0.03542, 0.29625, -0.26473, 0.91701]
+        },
+        {
+          "name": "mixamorig1:Spine2",
+          "rotation": [0.00644, 0.34191, -0.33784, 0.87688]
+        }
+      ]
+    },
+    {
+      "id": "b943992dc35875463960444409b8f13e",
+      "name": "Low Ready",
+      "baseRef": {
+        "assetId": "4ea4b39298c3f7b212dbcd1dceaa8011",
+        "poseId": "84db9869bcc491c6027e5bda6bbfc1d7"
+      },
+      "bones": [
+        {
+          "name": "mixamorig1:RightArm",
+          "rotation": [0.08632, -0.451, 0.18382, 0.86911]
+        },
+        {
+          "name": "mixamorig1:RightForeArm",
+          "rotation": [-0.18857, -0.29229, -0.02474, 0.93723]
+        },
+        {
+          "name": "mixamorig1:RightHand",
+          "rotation": [0.13726, 0.04216, 0.0249, 0.98932]
+        },
+        {
+          "name": "mixamorig1:LeftArm",
+          "rotation": [0.29922, 0.34681, 0.00158, 0.88892]
+        },
+        {
+          "name": "mixamorig1:LeftForeArm",
+          "rotation": [-0.398, 0.21236, -0.28362, 0.8462]
+        },
+        {
+          "name": "mixamorig1:LeftHand",
+          "rotation": [-0.15203, 0.07924, 0.29947, 0.93858]
+        },
+        {
+          "name": "mixamorig1:Neck",
+          "rotation": [-0.06565, 0.00997, -0.01527, 0.99768]
+        },
+        {
+          "name": "mixamorig1:Head",
+          "rotation": [-0.09478, -0.00042, -0.03795, 0.99477]
+        }
+      ]
+    }
+  ]
+}

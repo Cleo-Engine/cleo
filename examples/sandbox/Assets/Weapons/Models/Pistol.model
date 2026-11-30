@@ -1,0 +1,117 @@
+{
+  "id": "cff74fd3ba284bef822bc97fe751259f",
+  "name": "Pistol",
+  "thumbnail": "",
+  "textureIds": [
+    "880ad90c3a8471539dc565c21a347e21",
+    "aa64235601ef8da0e0e3dae6ffe374ac",
+    "5073b8b9c1e71bc77274e26734456daf"
+  ],
+  "materialIds": [
+    "3c9ebb84b31ae857e661c45292798cc4"
+  ],
+  "nodeJson": {
+    "id": "8a32e82eb1e0cb9c0a87b3bea9cb2194",
+    "name": "Pistol",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "spawnOnStart": true,
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "3c9ebb84b31ae857e661c45292798cc4",
+        "access": "public"
+      },
+      "__materialIds": {
+        "type": "string",
+        "value": "[\"3c9ebb84b31ae857e661c45292798cc4\"]",
+        "access": "public"
+      }
+    },
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "3e56e1915ab2a476859f9209b1d579431dd774000b33cd0f5749cfb88ed5348f",
+            "l": 53484
+          },
+          "normals": {
+            "h": "4677e683948f8ddfb3d589c4ec7bd1cedb9ed06f7741ed1d5340bda7017b5864",
+            "l": 53484
+          },
+          "empty": [
+            "tangents",
+            "bitangents"
+          ],
+          "texCoords": {
+            "h": "0a515a8a3f2364448699e01e5800705901e5b85874ed2a4b6a02406de8e7cedd",
+            "l": 35656
+          },
+          "indices": {
+            "h": "be2f0737631e2b6585ab7795a2cd66c14d507be5feee1894f7ecdc42d89e5f5f",
+            "l": 26472,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 1,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "textures": {
+          "baseColorTexture": "880ad90c3a8471539dc565c21a347e21",
+          "metallicRoughnessTexture": "aa64235601ef8da0e0e3dae6ffe374ac",
+          "occlusionMap": "aa64235601ef8da0e0e3dae6ffe374ac",
+          "normalMap": "5073b8b9c1e71bc77274e26734456daf"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      },
+      "materials": [
+        {
+          "type": "pbr",
+          "baseColor": [1, 1, 1],
+          "metallic": 1,
+          "roughness": 1,
+          "reflectance": 0.5,
+          "opacity": 1,
+          "emissiveFactor": [0, 0, 0],
+          "emissiveIntensity": 1,
+          "textures": {
+            "baseColorTexture": "880ad90c3a8471539dc565c21a347e21",
+            "metallicRoughnessTexture": "aa64235601ef8da0e0e3dae6ffe374ac",
+            "occlusionMap": "aa64235601ef8da0e0e3dae6ffe374ac",
+            "normalMap": "5073b8b9c1e71bc77274e26734456daf"
+          },
+          "config": {
+            "side": "double",
+            "wireframe": false,
+            "transparent": false,
+            "castShadow": true,
+            "probeable": true
+          }
+        }
+      ],
+      "submeshes": [
+        {
+          "start": 0,
+          "count": 13236
+        }
+      ]
+    }
+  }
+}

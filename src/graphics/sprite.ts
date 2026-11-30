@@ -2,6 +2,7 @@ import { Geometry } from '../core/geometry';
 import { Mesh } from './mesh';
 import { Material } from './material';
 import { Tileset } from '../graphics/tilemap/tileset';
+import { finiteOr } from '../core/math';
 
 // A sprite is a unit quad textured from ONE TILE of a Tileset, via `Tileset.uvOf`.
 //
@@ -9,6 +10,8 @@ import { Tileset } from '../graphics/tilemap/tileset';
 // a material asset; and the tileset is EMBEDDED on serialize, so `parse` needs no asset library in scope.
 
 export type SpriteSide = 'front' | 'back' | 'double';
+/** How a sprite composites: `alpha` draws over what is behind it, `additive` adds light to it (fire, glows). */
+export type SpriteBlend = 'alpha' | 'additive';
 
 export interface SpriteOptions {
     tileset?: Tileset | null;
@@ -18,14 +21,39 @@ export interface SpriteOptions {
     transparent?: boolean;
     side?: SpriteSide;
     wireframe?: boolean;
+    blend?: SpriteBlend;
+    exposureWeight?: number;
+    softness?: number;
+    lit?: boolean;
+    /** Burn with a light: the NAME of a point or spot light near the sprite (see `followLight`). */
+    followLight?: string | null;
+    /** How much of the followed light's flicker the sprite takes, 0..1 (default 1). */
+    followAmount?: number;
+    /** Draw order among sprites: higher draws later, on top (see `sortingOrder`). Default 0. */
+    sortingOrder?: number;
+    /** The point of the image at the node's origin, (0, 0) bottom-left to (1, 1) top-right (see `pivot`). */
+    pivot?: [number, number];
+    /** Mirror the image left to right (see `flipX`). */
+    flipX?: boolean;
+    /** Mirror the image top to bottom (see `flipY`). */
+    flipY?: boolean;
 }
+
+/** A soft-fade distance: non-negative metres, capped where it stops meaning "near the surface". */
+const softnessOf = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(10, Math.max(0, v)) : 0);
+const unitOr1 = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
+/** A sorting order: a whole number, 0 for anything that is not a finite one (as a particle emitter's). */
+const orderOf = (v: unknown): number => Math.floor(finiteOr(v, 0));
+/** A pivot: two finite numbers, the centre for anything else. Not clamped: a pivot may sit outside the image. */
+const pivotOf = (v: unknown): [number, number] =>
+    Array.isArray(v) && v.length >= 2 ? [finiteOr(v[0], 0.5), finiteOr(v[1], 0.5)] : [0.5, 0.5];
 
 /** Full-quad UVs, for a sprite with no tileset. Matches what `Tileset.uvOf` returns for a 1x1 set. */
 const FULL_RECT: [number, number, number, number] = [0, 0, 1, 1];
 
 /**
  * Marks a tileset that was synthesized rather than authored. These draw normally but have no asset in
- * the editor's library, so anything reconciling a scene against that library must skip them.
+ * Studio's library, so anything reconciling a scene against that library must skip them.
  */
 export const INLINE_TILESET_PREFIX = '@';
 export function isInlineTilesetId(id: string | null | undefined): boolean {
@@ -42,12 +70,34 @@ export class Sprite {
   private _tileIndex: number;
   private _tint: [number, number, number];
   private _opacity: number;
+  private _blend: SpriteBlend;
+  private _exposureWeight: number;
+  private _softness: number;
+  private _lit: boolean;
+  private _followLight: string | null;
+  private _followAmount: number;
+  private _sortingOrder: number;
+  private _pivot: [number, number];
+  private _flipX: boolean;
+  private _flipY: boolean;
+  /** A lit sprite's private material, made on first lit draw (see {@link drawMaterial}). */
+  private _litMaterial: Material | null = null;
 
   constructor(options?: SpriteOptions) {
       this._tileset = options?.tileset ?? null;
       this._tileIndex = Math.max(0, Math.floor(options?.tileIndex ?? 0));
       this._tint = options?.tint ?? [1, 1, 1];
       this._opacity = options?.opacity ?? 1;
+      this._blend = options?.blend === 'additive' ? 'additive' : 'alpha';
+      this._exposureWeight = unitOr1(options?.exposureWeight);
+      this._softness = softnessOf(options?.softness);
+      this._lit = options?.lit === true;
+      this._followLight = typeof options?.followLight === 'string' && options.followLight ? options.followLight : null;
+      this._followAmount = unitOr1(options?.followAmount);
+      this._sortingOrder = orderOf(options?.sortingOrder);
+      this._pivot = pivotOf(options?.pivot);
+      this._flipX = options?.flipX === true;
+      this._flipY = options?.flipY === true;
       this._material = Material.Basic(
           { color: this._tint, opacity: this._opacity, texture: this._tileset?.textureId },
           {
@@ -124,10 +174,127 @@ export class Sprite {
   public set side(value: SpriteSide) { this._material.config.side = value; }
   public get wireframe(): boolean { return this._material.config.wireframe === true; }
   public set wireframe(value: boolean) { this._material.config.wireframe = value; }
+  public get blend(): SpriteBlend { return this._blend; }
+  public set blend(value: SpriteBlend) { this._blend = value === 'additive' ? 'additive' : 'alpha'; }
+  /**
+   * How much the camera's exposure brightens the sprite, 0..1. A sprite is unlit: at 1 (the default) its
+   * colour reaches the screen multiplied by the exposure like everything lit, so a flame that reads right in
+   * daylight is a white smear once the exposure opens for a night or a dungeon (a thousand times, for a
+   * torch-lit room). At 0 it shows at the same brightness under any exposure. In between it still brightens
+   * in the dark, by that fraction of the stops. The same idea as an emissive "exposure weight".
+   */
+  public get exposureWeight(): number { return this._exposureWeight; }
+  public set exposureWeight(value: number) { this._exposureWeight = unitOr1(value); }
+
+  /**
+   * Soft fade, in metres. 0 (the default) is a plain depth test, so a flame set into its torch is cut along
+   * a hard line where it goes into the torch head. Above 0 the sprite fades out over that distance as it
+   * nears the opaque surface behind it (a soft particle), so the line melts away. It is still depth-tested
+   * as it stands: whatever is in front of it -- the torch head seen from below, a wall -- hides it. A flame
+   * wants a few centimetres to a little over a decimetre.
+   */
+  public get softness(): number { return this._softness; }
+  public set softness(value: number) { this._softness = softnessOf(value); }
+
+  /**
+   * Burn with a light (graphics/lightFlicker.ts): the NAME of a point or spot light near the sprite — a
+   * sibling, or under an ancestor a level or two up, as a torch's Flame and Light sit under the torch.
+   * The sprite's brightness then follows that light's flicker, so the flame swells on the beat its light
+   * does. A name rather than an id so a template's instances each follow their own light. Null: steady.
+   */
+  public get followLight(): string | null { return this._followLight; }
+  public set followLight(value: string | null) { this._followLight = typeof value === 'string' && value ? value : null; }
+  /** How much of the followed light's flicker the sprite takes: 0 none, 1 all of it. */
+  public get followAmount(): number { return this._followAmount; }
+  public set followAmount(value: number) { this._followAmount = unitOr1(value); }
+
+  /**
+   * Sorting order, the artist's word on draw order: higher draws later, on top, whatever the distances say.
+   * In 3D, sprites draw by sorting order first and back to front within one; in a 2D scene it offsets the
+   * sprite's band from the tilemap's entity layer, as a particle emitter's sorting order does, so 1 draws
+   * over the next layer up. A whole number; 0 (the default) leaves the order to depth.
+   */
+  public get sortingOrder(): number { return this._sortingOrder; }
+  public set sortingOrder(value: number) { this._sortingOrder = orderOf(value); }
+
+  /**
+   * The point of the image that sits at the node's origin: (0, 0) its bottom-left corner, (1, 1) its
+   * top-right, (0.5, 0.5) -- the default -- its centre. A character standing on the ground pivots at its
+   * feet, so its position is where it stands and flipping it turns it about its own body.
+   */
+  public get pivot(): [number, number] { return this._pivot; }
+  public set pivot(value: [number, number]) { this._pivot = pivotOf(value); }
+  /** Mirror the image left to right, about the pivot: a character facing the other way. */
+  public get flipX(): boolean { return this._flipX; }
+  public set flipX(value: boolean) { this._flipX = value === true; }
+  /** Mirror the image top to bottom, about the pivot. */
+  public get flipY(): boolean { return this._flipY; }
+  public set flipY(value: boolean) { this._flipY = value === true; }
+
+  /**
+   * The quad `tileIndex` draws as, in the node's units before its scale, into `out`: its tile's pixel size
+   * over the tileset's pixels per unit, or a unit quad when the tileset has none (the legacy rule: size by
+   * scale).
+   */
+  public quadSize(tileIndex: number, out: [number, number]): [number, number] {
+      const ts = this._tileset;
+      const ppu = ts?.pixelsPerUnit ?? 0;
+      if (!ts || ppu <= 0) { out[0] = 1; out[1] = 1; return out; }
+      ts.sizeOf(tileIndex, out);
+      out[0] /= ppu; out[1] /= ppu;
+      return out;
+  }
+
+  /**
+   * Lit: the sprite takes the scene's light instead of showing its texture as it is -- the sun (and the
+   * shadows it casts on the sprite), the sky and ambient light, and the strongest light near it. How, its
+   * tileset decides (Tileset.lighting): with six-way lightmaps, the effect relit from the light's direction
+   * (smoke, steam); with a normal map, its surface shaded (a liquid's splash); with neither, flat, as a
+   * lit particle. Off (the default), unlit, as it always was.
+   */
+  public get lit(): boolean { return this._lit; }
+  public set lit(value: boolean) { this._lit = value === true; }
+
+  /**
+   * The material this sprite DRAWS with: the private Basic one, or for a lit sprite its private lit one,
+   * kept in step with the tint, opacity, sides and tileset (its texture and lighting maps) on every call.
+   * Renderer-internal, as {@link material} is.
+   */
+  public drawMaterial(): Material {
+      if (!this._lit) return this._material;
+      const lit = this._litMaterial ??= Material.SpriteLit({ color: this._tint, opacity: this._opacity }, {
+          transparent: true, side: 'double', wireframe: false, castShadow: false, probeable: false,
+      });
+      const cfg = this._material.config;
+      lit.config.transparent = cfg.transparent;
+      lit.config.side = cfg.side;
+      lit.config.wireframe = cfg.wireframe;
+      lit.properties.set('color', this._tint);
+      lit.properties.set('opacity', this._opacity);
+      const ts = this._tileset;
+      const set = (slot: string, id: string | null | undefined) => { if (id) lit.textures.set(slot, id); else lit.textures.delete(slot); };
+      set('texture', ts?.textureId);
+      lit.properties.set('hasTexture', !!ts?.textureId);
+      const mode = ts ? ts.lighting : 'flat';
+      set('mapA', mode === 'sixWay' ? ts!.sixWayPositiveTextureId : mode === 'surface' ? ts!.normalTextureId : null);
+      set('mapB', mode === 'sixWay' ? ts!.sixWayNegativeTextureId : mode === 'surface' ? ts!.ormTextureId : null);
+      lit.properties.set('mode', mode === 'sixWay' ? 1 : mode === 'surface' ? 2 : 0);
+      lit.properties.set('hasOrm', mode === 'surface' && !!ts!.ormTextureId);
+      return lit;
+  }
 
   /** Texture-space rect [u0, v0, u1, v1] of the tile this sprite shows. */
   public uvRect(): [number, number, number, number] {
       return this.uvRectOf(this._tileIndex);
+  }
+
+  /**
+   * {@link uvRectOf} into `out` without allocating: what the batched 2D pass reads per sprite per frame. The
+   * same float32 values `uvRectOf` copies out of `Tileset.uvOf`.
+   */
+  public uvRectInto(tileIndex: number, out: Float32Array): Float32Array {
+      if (!this._tileset) { out[0] = 0; out[1] = 0; out[2] = 1; out[3] = 1; return out; }
+      return this._tileset.uvOf(tileIndex, out);
   }
 
   /** `uvRect` for an arbitrary tile — what AnimatedSpriteNode resolves its current frame through. */
@@ -154,6 +321,16 @@ export class Sprite {
           transparent: this._material.config.transparent,
           side: this._material.config.side,
           wireframe: this._material.config.wireframe,
+          // Only when set, so an alpha sprite serializes as it always did.
+          ...(this._blend === 'additive' ? { blend: 'additive' } : {}),
+          ...(this._exposureWeight < 1 ? { exposureWeight: this._exposureWeight } : {}),
+          ...(this._softness > 0 ? { softness: this._softness } : {}),
+          ...(this._lit ? { lit: true } : {}),
+          ...(this._followLight ? { followLight: this._followLight, ...(this._followAmount < 1 ? { followAmount: this._followAmount } : {}) } : {}),
+          ...(this._sortingOrder !== 0 ? { sortingOrder: this._sortingOrder } : {}),
+          ...(this._pivot[0] !== 0.5 || this._pivot[1] !== 0.5 ? { pivot: [this._pivot[0], this._pivot[1]] } : {}),
+          ...(this._flipX ? { flipX: true } : {}),
+          ...(this._flipY ? { flipY: true } : {}),
       };
   }
 
@@ -167,13 +344,23 @@ export class Sprite {
           transparent: data?.transparent ?? migrated.transparent,
           side: data?.side ?? migrated.side,
           wireframe: data?.wireframe ?? migrated.wireframe,
+          blend: data?.blend,
+          exposureWeight: data?.exposureWeight,
+          softness: data?.softness,
+          lit: data?.lit === true,
+          followLight: data?.followLight ?? null,
+          followAmount: data?.followAmount,
+          sortingOrder: data?.sortingOrder,
+          pivot: data?.pivot,
+          flipX: data?.flipX === true,
+          flipY: data?.flipY === true,
       });
   }
 }
 
 /**
  * Read a pre-tileset sprite payload (`{ material: { color, texture, opacity, config } }`). Must live in
- * the engine, not the editor: the player and `Scene.instantiate` have no migration pass in front of them.
+ * the engine, not Studio: the player and `Scene.instantiate` have no migration pass in front of them.
  */
 export function migrateLegacySprite(data: any): {
     tileset: Tileset | null;

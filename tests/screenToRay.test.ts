@@ -10,7 +10,7 @@ import { Raycaster } from '../src/core/raycaster';
 
 const W = 1600, H = 900;   // 16:9, the shape a real editor viewport actually has
 
-/** A camera at +Z looking back down -Z at the z = 0 plane — the editor's 2D rig. */
+/** A camera at +Z looking back down -Z at the z = 0 plane — Studio's 2D rig. */
 function camera2D(patch: Partial<Record<'left' | 'right' | 'top' | 'bottom', number>> = {}): Camera {
     const cam = new Camera({ type: 'orthographic', near: 0.1, far: 100 });
     cam.left = patch.left ?? -4;
@@ -121,7 +121,7 @@ describe('Raycaster.screenToRay — orthographic', () => {
         expect(a.direction[0]).toBeCloseTo(b.direction[0], 6);
         expect(a.direction[1]).toBeCloseTo(b.direction[1], 6);
         expect(a.direction[2]).toBeCloseTo(b.direction[2], 6);
-        // Looking down -Z from +Z, as the editor's 2D rig does.
+        // Looking down -Z from +Z, as Studio's 2D rig does.
         expect(a.direction[2]).toBeCloseTo(-1, 6);
     });
 

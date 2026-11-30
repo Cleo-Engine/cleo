@@ -55,18 +55,22 @@ export const DEFAULT_SOURCE_RADIUS = 0.05;
 export const DEFAULT_SCENE_AMBIENT_LUX = 0.1 * REFERENCE_ILLUMINANCE;
 
 /**
- * The shader-side light array sizes. Hand-matched to `array<PointLight, N>` in the four lighting
- * blocks, and gated by `npm run harness:uniforms`, which compares every computed offset against a real
- * driver — a mismatch here moves every member after the array and the whole block reads garbage.
+ * The most lights a scene will number, and therefore the most it can light with.
  *
- * They live here rather than in the renderer because the SCENE has to know them too: it stops
- * numbering lights at the cap, and a light past it gets index -1 instead of an out-of-range slot.
- * `systems/customShaders.ts` does not use these — it derives the same numbers from the reflected
- * layout of `pbr.wgsl`, which is a stronger check and available to it because it already imports the
- * program.
+ * A MEMORY budget, not a shader one, and that distinction is the whole point of this constant. What
+ * it replaced was `MAX_POINT_LIGHTS = 16` / `MAX_SPOTLIGHTS = 8`: the lengths of `array<PointLight,
+ * 16>` and `array<SpotLight, 8>` in four separate uniform blocks, hand-matched across eight files,
+ * every one of which had to be edited in lockstep. A scene's seventeenth point light was dropped, and
+ * every fragment in the scene looped over all twenty-four slots whether a light reached it or not.
+ *
+ * Lights now travel in a data texture and are assigned to the clusters they can reach (see
+ * `graphics/clusters.ts`), so nothing in any shader is sized by this. It bounds the record region of
+ * that texture — 64 bytes a light, so 64 KB here — and it is raisable by editing this line alone.
+ *
+ * It lives here rather than in the renderer because the SCENE has to know it: numbering stops at the
+ * cap, and a light past it gets index -1 rather than a record that does not exist.
  */
-export const MAX_POINT_LIGHTS = 16;
-export const MAX_SPOTLIGHTS = 8;
+export const MAX_LIGHTS = 1024;
 
 /** Fraction of peak brightness at which a legacy falloff curve is treated as having ended. */
 const LEGACY_RANGE_CUTOFF = 1 / 256;
@@ -91,7 +95,7 @@ interface LightProperties {
 /** The magnitude a legacy colour carried, and the unit colour left behind once it is taken out.
  *
  * `max`, deliberately, not luminance: dividing `[1, 0.55, 0.2]` by its luminance gives components
- * above 1, which the editor's hex colour input can neither show nor round-trip. `max` always leaves a
+ * above 1, which Studio's hex colour input can neither show nor round-trip. `max` always leaves a
  * colour inside the cube, with the brightest channel pinned at 1.
  */
 function splitMagnitude(colour: vec3 | undefined): { color: vec3; magnitude: number } {
@@ -130,6 +134,36 @@ export function legacyFalloffDistance(constant: number, linear: number, quadrati
 /** A legacy light's effective range: where its attenuation reaches 1/256 of peak. */
 export function legacyRange(constant: number, linear: number, quadratic: number): number {
     return Math.max(0.01, legacyFalloffDistance(constant, linear, quadratic, LEGACY_RANGE_CUTOFF, 100));
+}
+
+/**
+ * One key of an exposure compensation curve: at a metered scene EV100 of `[0]`, trim the exposure by
+ * `[1]` stops (positive is brighter, as on a camera). Unreal's `ExposureCompensationCurve`.
+ */
+export type ExposureCurveKey = [ev100: number, stops: number];
+
+/**
+ * The compensation, in stops, a curve gives at a metered EV100: piecewise linear between keys, held
+ * flat past the first and last one, and 0 for an empty curve.
+ *
+ * This is where art direction lives once lights keep real values. A 2,000 lm torch is the same torch at
+ * noon and at midnight; what changes is the eye, and a fully adapted eye would lift a moonlit night to
+ * a grey day. Keying a negative trim on the dark end of the scene EV keeps a night a night (and a cave
+ * a cave) without touching a single light. Keys need not be sorted.
+ */
+export function exposureCurveStops(curve: readonly ExposureCurveKey[] | undefined, ev100: number): number {
+    if (!curve || curve.length === 0 || !Number.isFinite(ev100)) return 0;
+    const keys = curve.length > 1 ? [...curve].sort((a, b) => a[0] - b[0]) : curve;
+    if (ev100 <= keys[0][0]) return keys[0][1];
+    const last = keys[keys.length - 1];
+    if (ev100 >= last[0]) return last[1];
+    for (let i = 1; i < keys.length; i++) {
+        const [e1, s1] = keys[i];
+        if (ev100 > e1) continue;
+        const [e0, s0] = keys[i - 1];
+        return e1 === e0 ? s1 : s0 + (s1 - s0) * (ev100 - e0) / (e1 - e0);
+    }
+    return last[1];
 }
 
 /**
@@ -203,8 +237,8 @@ export function legacyAmbientFromSceneJson(json: any): vec3 | null {
 export class Light {
     private _color: vec3;
     /**
-     * Set when this light's numbers came out of the legacy migration rather than being authored. The
-     * editor uses it to explain an absurd-looking intensity and to offer a reset; nothing in the
+     * Set when this light's numbers came out of the legacy migration rather than being authored.
+     * Studio uses it to explain an absurd-looking intensity and to offer a reset; nothing in the
      * renderer reads it.
      */
     public legacyFalloff: boolean = false;
@@ -272,6 +306,8 @@ export interface PointLightProperties extends LightProperties {
     range?: number;
     /** Radius of the emitting sphere, in metres. Widens the specular highlight and softens shadows. */
     sourceRadius?: number;
+    /** Flicker (graphics/lightFlicker.ts): how far the intensity wanders, as a fraction, and how fast. */
+    flicker?: { amount?: number, speed?: number };
 
     /** @deprecated Pre-photometric attenuation denominator. */
     constant?: number;
@@ -292,9 +328,23 @@ abstract class PunctualLight extends Light {
     private _range: number;
     private _sourceRadius: number;
 
+    /**
+     * Flicker (graphics/lightFlicker.ts): the fraction the intensity wanders by, 0 = steady. Intensity only —
+     * a flickering light keeps its cached shadow map. Followers (`followLight` on sprites and particle
+     * systems) take the same beat.
+     */
+    public flickerAmount: number = 0;
+    /** Roughly the swells per second of the flicker's slowest layer. */
+    public flickerSpeed: number = 7;
+
     constructor(properties: PointLightProperties) {
         super(properties);
         this._sourceRadius = properties.sourceRadius ?? DEFAULT_SOURCE_RADIUS;
+        const flicker = properties.flicker;
+        if (flicker) {
+            this.flickerAmount = Math.min(1, Math.max(0, +(flicker.amount ?? 0) || 0));
+            this.flickerSpeed = Math.max(0, Number.isFinite(+(flicker.speed as number)) ? +(flicker.speed as number) : 7);
+        }
 
         if (properties.unit === LIGHT_UNIT || properties.intensity !== undefined) {
             this._intensity = properties.intensity ?? DEFAULT_LUMENS;
@@ -327,7 +377,7 @@ abstract class PunctualLight extends Light {
     /** `1 / range^2`, which is the form the falloff wants — computed here so the shader does not divide. */
     public get invRangeSquared(): number { return 1 / (this._range * this._range); }
 
-    /** Reset to the defaults a freshly added light would have. What the editor's reset button calls. */
+    /** Reset to the defaults a freshly added light would have. What Studio's reset button calls. */
     public resetToPhysicalDefaults(): void {
         this._intensity = DEFAULT_LUMENS;
         this._range = DEFAULT_RANGE;
@@ -355,10 +405,15 @@ export class Spotlight extends PunctualLight {
         this._outerCutOff = properties.outerCutOff ?? 35.5;
     }
 
+    /** Inner half-angle, degrees. The outer cone moves out with it: there must be room for the falloff. */
     public get cutOff(): number { return this._cutOff; }
-    public set cutOff(value: number) { this._cutOff = value; }
+    public set cutOff(value: number) {
+        this._cutOff = value;
+        if (this._outerCutOff <= value) this._outerCutOff = value + 0.01;
+    }
+    /** Outer half-angle, degrees: always a little wider than the inner one. */
     public get outerCutOff(): number { return this._outerCutOff; }
-    public set outerCutOff(value: number) { this._outerCutOff = value; }
+    public set outerCutOff(value: number) { this._outerCutOff = Math.max(value, this._cutOff + 0.01); }
 
     /**
      * The cone falloff, pre-solved into the `saturate(cosAngle * scale + offset)` the shader wants.
@@ -373,4 +428,107 @@ export class Spotlight extends PunctualLight {
         const scale = 1 / Math.max(cosInner - cosOuter, 1e-4);
         return [scale, -cosOuter * scale];
     }
+}
+
+// -----------------------------------------------------------------------------------------------
+// AREA LIGHTS: a glowing rectangle or disk, shaded exactly by linearly transformed cosines
+// (chunks/areaLights.wgsl, Heitz et al. 2016) rather than as a point with a radius.
+// -----------------------------------------------------------------------------------------------
+
+export type AreaLightShape = 'rect' | 'disk';
+export const AREA_LIGHT_SHAPES: readonly AreaLightShape[] = ['rect', 'disk'];
+
+/** A ceiling panel's flux: about two 1500 lm bulbs' worth, from a metre by half a metre. */
+export const DEFAULT_AREA_LUMENS = 2000;
+export const DEFAULT_AREA_WIDTH = 1;
+export const DEFAULT_AREA_HEIGHT = 0.5;
+/** The smallest side an area light keeps: below a centimetre it is a point light. */
+export const MIN_AREA_LIGHT_SIZE = 0.01;
+
+export interface AreaLightProperties extends PointLightProperties {
+    /** 'rect' (width x height) or 'disk' (width is the diameter). */
+    shape?: AreaLightShape;
+    /** Metres along the light's local X. A disk's diameter. */
+    width?: number;
+    /** Metres along the light's local Y. Ignored by a disk. */
+    height?: number;
+    /** Emits from both faces (a hanging tube, a lantern panel) instead of the front one only. */
+    twoSided?: boolean;
+}
+
+/**
+ * An emitting rectangle or disk. It lies in the light's local XY plane and emits along its forward
+ * (local +Z, the way a spot points), from that face only unless `twoSided`.
+ *
+ * Its brightness is LUMENS, the luminous flux out of the whole emitter, spread evenly (Lambertian), so
+ * its radiance is `lm / (pi x area)` from one face and half that from each of two. Resizing a light
+ * keeps its flux and changes how bright its face is, which is what a lamp of a given wattage does.
+ *
+ * In the light record it travels as the point or spot an old shader path can shade without knowing
+ * areas exist (render/lighting.ts, chunks/areaLights.wgsl): a one-sided light as a hemisphere spot of
+ * the panel's on-axis intensity, a two-sided one as a point of its flux, both the size of a sphere of
+ * the same area.
+ */
+export class AreaLight extends PunctualLight {
+    private _shape: AreaLightShape;
+    private _width: number;
+    private _height: number;
+    public twoSided: boolean;
+
+    constructor(properties: AreaLightProperties = { unit: LIGHT_UNIT }) {
+        super({ ...properties, unit: LIGHT_UNIT, intensity: properties.intensity ?? DEFAULT_AREA_LUMENS });
+        this._shape = properties.shape === 'disk' ? 'disk' : 'rect';
+        this._width = sizeOr(properties.width, DEFAULT_AREA_WIDTH);
+        this._height = sizeOr(properties.height, DEFAULT_AREA_HEIGHT);
+        this.twoSided = !!properties.twoSided;
+    }
+
+    public get shape(): AreaLightShape { return this._shape; }
+    public set shape(value: AreaLightShape) { this._shape = value === 'disk' ? 'disk' : 'rect'; }
+    /** Metres along local X; a disk's diameter. */
+    public get width(): number { return this._width; }
+    public set width(value: number) { this._width = sizeOr(value, this._width); }
+    /** Metres along local Y. A disk is round: its height is its width. */
+    public get height(): number { return this._shape === 'disk' ? this._width : this._height; }
+    public set height(value: number) { this._height = sizeOr(value, this._height); }
+
+    /** The emitting face's area, square metres. */
+    public get area(): number {
+        return this._shape === 'disk' ? Math.PI * 0.25 * this._width * this._width : this._width * this._height;
+    }
+
+    /** Radius of the sphere of the same area: the size an old shader path (and a shadow's softness) sees. */
+    public get equivalentRadius(): number { return Math.sqrt(this.area / Math.PI); }
+
+    /** An area light's size is its shape's; the point lights' radius does not apply. */
+    public get sourceRadius(): number { return this.equivalentRadius; }
+    public set sourceRadius(_value: number) { /* its size comes from width and height */ }
+
+    /**
+     * What the light record carries as the INTENSITY (internal scale, steady): the candela of the point or
+     * spot an old path shades it as. One-sided, the panel's on-axis intensity `lm / pi`; two-sided, the
+     * isotropic `lm / 4pi` of a point light of the same flux.
+     */
+    public get internalIntensity(): number {
+        return this.intensity / (this.twoSided ? 4 * Math.PI : Math.PI) / REFERENCE_ILLUMINANCE;
+    }
+
+    /** Radiance of the face over {@link internalIntensity}: `1 / area` one-sided, `2 / area` two-sided. */
+    public get radianceScale(): number { return (this.twoSided ? 2 : 1) / Math.max(this.area, 1e-8); }
+
+    /** The face's radiance on the internal scale: `lm / (pi x area x faces)`. */
+    public get internalRadiance(): number { return this.internalIntensity * this.radianceScale; }
+
+    public resetToPhysicalDefaults(): void {
+        super.resetToPhysicalDefaults();
+        this.intensity = DEFAULT_AREA_LUMENS;
+        this._shape = 'rect';
+        this._width = DEFAULT_AREA_WIDTH;
+        this._height = DEFAULT_AREA_HEIGHT;
+        this.twoSided = false;
+    }
+}
+
+function sizeOr(value: number | undefined, fallback: number): number {
+    return Number.isFinite(value) && (value as number) > 0 ? Math.max(MIN_AREA_LIGHT_SIZE, value as number) : fallback;
 }

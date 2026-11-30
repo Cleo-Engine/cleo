@@ -1,0 +1,54 @@
+# Addons
+
+Addons extend Studio, and Project ▸ Addons turns them on or off for this project. An addon brings a panel, a dock tab,
+a top-bar button, an online asset library or a background service. Like Godot's editor plugins, the choice is the
+project's: it is saved in its Project Settings and travels with its bundle, so one project can have an addon on and
+another off.
+
+An addon that is off is not loaded at all: none of its code runs and none of its panels appear. Turning one
+on or off applies at once.
+
+Some addons need another one. Such an addon runs only while the one it needs is on: until then its switch
+is greyed, with a note naming what it needs. Turning off an addon that others need turns them off too, after
+asking.
+
+An addon marked **Experimental** works, but what it does may still change in a later version.
+
+## Built-in addons
+
+The addons that come with Studio, grouped the way Project ▸ Addons lists them.
+
+### Studio
+
+Addons that add to Studio itself: its panels, its tools and where its assets come from.
+
+- **Poly Haven** *(experimental)* — Poly Haven's free CC0 models, materials and HDRI skies in a **Poly Haven** dock tab.
+  Drag one onto the viewport or the Assets explorer and it is downloaded, imported and placed. Off until a project
+  turns it on. See [Poly Haven](poly-haven.md) and [Asset sources](asset-sources.md).
+
+### AI
+
+Addons that let an AI agent work on the project.
+
+- **MCP server** — the Cleo MCP server and the agent link, through which an AI agent reads and edits the
+  open project: Claude Code in Studio, in a terminal or in an IDE, or Claude Desktop. While it is on, the
+  **Agent** chip in the menu bar shows the link. Turning it off closes the link, so no agent can reach the
+  project. In web Studio and the desktop app, the agent host runs in the Cleo Companion, a small app you
+  install once. See [AI agent link](ai-agent-link.md).
+- **Claude Code** *(experimental)* — a Claude Code terminal beside Studio, working on the open project through the MCP
+  server. It needs the **MCP server** addon. Turning it off ends its running session; the agent link stays
+  up for other agents.
+
+A project made before addons existed has both AI addons on, and so does a project whose Claude Code was on before the
+MCP server became an addon of its own. A new project chooses in the new-project dialog; the AI addons start on there
+and Poly Haven starts off.
+
+## Addon dock tabs
+
+An addon's dock tab opens beside the panel it belongs with the first time the addon is turned on, and from then on
+stays where you put it, like any other panel. It hides while a game plays and in Options mode, the way the Logger
+does, and Reset Layout puts it back in its first place. Turning the addon off closes its tab.
+
+Addons come with Studio for now. The addon contract (`features/addons/types.ts` in Studio) is what
+an addon from elsewhere would implement: a manifest (name, category, docs page, the dock tabs it brings) and a module
+that, turned on, hands Studio its components and its asset sources.

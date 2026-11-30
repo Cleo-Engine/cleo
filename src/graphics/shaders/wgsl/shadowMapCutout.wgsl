@@ -1,3 +1,5 @@
+#include "./chunks/alphaCutout.wgsl"
+#include "./chunks/objectData.wgsl"
 // Alpha-cutout depth pass for a masked mesh using the lit (PBR / Blinn-Phong) vertex layout.
 //
 // One of FOUR cutout depth variants, and the split is forced rather than tidy. `texCoord` sits at
@@ -39,8 +41,8 @@ struct VertexOutput {
     @location(0) uv: vec2<f32>,
 };
 
+// The caster's world matrix comes from the per-object table (chunks/objectData.wgsl).
 struct ShadowMapUniforms {
-    u_model: mat4x4<f32>,
     u_lightSpace: mat4x4<f32>,
 };
 @group(1) @binding(0) var<uniform> u_shadow: ShadowMapUniforms;
@@ -52,16 +54,18 @@ fn vs_main(
     @location(2) texCoord: vec2<f32>,
     @location(3) tangent: vec3<f32>,
     @location(4) bitangent: vec3<f32>,
+    @builtin(instance_index) objectIndex: u32,
 ) -> VertexOutput {
     var out: VertexOutput;
     out.uv = texCoord;
-    out.position = u_shadow.u_lightSpace * u_shadow.u_model * vec4<f32>(position, 1.0);
+    out.position = u_shadow.u_lightSpace * objectModel(objectIndex) * vec4<f32>(position, 1.0);
     return out;
 }
 
 @fragment
 fn fs_main(in: VertexOutput) {
     let texel = textureSample(u_texture_texture, u_texture_sampler, in.uv);
-    let coverage = select(texel.a, texel.r, u_cutout.u_useRed != 0);
+    let coverage = cutoutAlpha(select(texel.a, texel.r, u_cutout.u_useRed != 0),
+                               dpdx(in.uv), dpdy(in.uv), textureDimensions(u_texture_texture, 0));
     if (coverage < u_cutout.u_cutoff) { discard; }
 }

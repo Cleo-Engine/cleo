@@ -1,15 +1,21 @@
 import { Mesh } from './mesh';
 import { Geometry } from '../core/geometry';
-import { Loader } from './loader';
+import { loadImage } from './imageLoad';
 import { CubemapFaces, Texture } from './texture';
-import { TextureManager } from '../cleo';
+import { TextureManager } from './systems/textureManager';
 
 export class Skybox {
     private readonly _boxMesh: Mesh = new Mesh();
     private readonly _skyboxTexture: Texture;
     private readonly _geometry: Geometry = Geometry.Cube();
 
-    constructor(cubemapFaces: CubemapFaces | null) {
+    /**
+     * @param texture An already-uploaded cubemap to draw instead of uploading `cubemapFaces` again —
+     *                Studio's preview scenes draw the same cube they light with, and a second copy of a
+     *                2048² cubemap is ~130 MB of GPU memory and a ~250 ms blocking upload.
+     */
+    constructor(cubemapFaces: CubemapFaces | null, texture?: Texture) {
+        if (texture) { this._skyboxTexture = texture; return; }
         this._skyboxTexture = new Texture({ target: 'cubemap', flipY: true });
         if (cubemapFaces)
             this._skyboxTexture.create(cubemapFaces, cubemapFaces.posX?.width, cubemapFaces.posX?.height);
@@ -20,12 +26,12 @@ export class Skybox {
     public static fromFiles(files: {posX: string, negX: string, posY: string, negY: string, posZ: string, negZ: string}): Promise<Skybox> {
         return new Promise((resolve, reject) => {
             const promises = [
-                Loader.loadImage(files.posX),
-                Loader.loadImage(files.negX),
-                Loader.loadImage(files.posY),
-                Loader.loadImage(files.negY),
-                Loader.loadImage(files.posZ),
-                Loader.loadImage(files.negZ)
+                loadImage(files.posX),
+                loadImage(files.negX),
+                loadImage(files.posY),
+                loadImage(files.negY),
+                loadImage(files.posZ),
+                loadImage(files.negZ)
             ];
             Promise.all(promises).then((images) => {
                 const cubemapFaces: CubemapFaces = {

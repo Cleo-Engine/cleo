@@ -1,0 +1,214 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body {
+    font-family: var(--font-ui);
+    height: 100%;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+}
+/* The inherited default. Without it, anything with no explicit text class falls back to the browser's
+   16px — which is what used to make PropertyRow labels and table-hosted inputs oversized. Set on body,
+   not html, so rem units (--radius) keep keying off the 16px root. */
+body { font-size: var(--text-ui); }
+
+/* ============================================================================
+   Design tokens — the single source of truth for Studio's look.
+   Colors are stored as space-separated RGB channels so Tailwind's opacity
+   modifiers work (e.g. `bg-surface/95`). The Tailwind theme maps each semantic
+   name to `rgb(var(--token) / <alpha-value>)` (see tailwind.config.js).
+   ========================================================================== */
+:root {
+  /* Surfaces (dark -> light) */
+  --bg:             15 17 23;    /* #0f1117  app background */
+  --surface-sunken: 20 22 32;    /* #141620  toolbars, status bar, sunken areas */
+  --surface:        27 30 39;    /* #1b1e27  panels, cards */
+  --surface-raised: 32 32 36;    /* #202024  section bodies, rows, popovers */
+  --control:        59 59 59;    /* #3b3b3b  inputs, buttons, tabs */
+  --control-hover:  69 69 69;    /* #454545  control hover */
+
+  /* Borders / accent */
+  --border:         45 45 119;   /* #2d2d77  signature purple-blue border/accent */
+  --border-subtle:  31 31 63;    /* #1f1f3f  dim borders, resizers, active-tab bg */
+  --menubar:        24 0 68;     /* #180044  deep-purple menu-bar gradient edge */
+
+  /* Brand / primary */
+  --primary:        50 106 204;  /* #326acc */
+  --primary-hover:  42 89 169;   /* #2a59a9 */
+  --primary-active: 36 75 142;   /* #244b8e */
+  --selected:       44 44 255;   /* #2c2cff  selected segmented button / active accent */
+  --highlight:      143 143 255; /* #8f8fff  bright indigo accent text/border */
+
+  /* Text */
+  --text:       229 231 235;     /* #e5e7eb */
+  --text-muted: 154 164 178;     /* #9aa4b2 */
+  --text-dim:   138 138 160;     /* #8a8aa0  helper/caption text */
+
+  /* Feedback */
+  --danger:              239 68 68;   /* #ef4444 */
+  --danger-hover:        185 28 28;   /* #b91c1c */
+  --danger-surface:      123 27 27;   /* #7b1b1b  confirm-button fill */
+  --danger-surface-hover:160 32 32;   /* #a02020 */
+  --danger-border:       170 34 34;   /* #aa2222 */
+  --success:             44 122 44;   /* #2c7a2c  create/confirm actions */
+  --success-hover:       53 133 53;   /* #358535 */
+  --warning:             255 210 122; /* #ffd27a  caution text */
+  /* Readable status TEXT on dark surfaces. The fills above are for buttons and badges; as text on
+     --surface they are too dark to read, which is why stray red-300 / green-300 crept in. */
+  --danger-fg:           252 165 165; /* #fca5a5  error text */
+  --success-fg:          134 239 172; /* #86efac  ok / done text */
+
+  /* Scrim behind modals and overlays, used with an opacity (`bg-scrim/60`). */
+  --scrim:               0 0 0;
+
+  /* Scene-tree node accent. Cyan deliberately: the selection accent is indigo (--selected/--highlight),
+     so an indigo UI row would read as "selected" at a glance in the one place that must stay unambiguous. */
+  --node-ui: 110 214 235;  /* #6ed6eb  UI element rows in the scene tree */
+
+  /* Sequencer mode's chrome. A Sequencer tab looks just like Scene mode (same scene, tree and inspector) but
+     every change there is a key, not an edit, so its panel headers turn light orange (dockview.css). */
+  --sequence-tint:        253 186 116; /* #fdba74  header strip */
+  --sequence-tint-mid:    254 215 170; /* #fed7aa  a group's shown tab */
+  --sequence-tint-strong: 255 237 213; /* #ffedd5  the focused group's shown tab */
+  --sequence-tint-fg:      67  20   7; /* #431407  header text on it */
+
+  /* Axis colors (vector inputs) */
+  --axis-x: 255 125 125;   /* #ff7d7d */
+  --axis-y: 125 255 125;   /* #7dff7d */
+  --axis-z: 125 125 255;   /* #7d7dff */
+
+  /* Shape / type */
+  --radius: 0.375rem;
+  --font-mono: Consolas, monaco, monospace;
+
+  /* Typography — the inspector baseline (what the Rigid Body section resolves to). Every label, value
+     and control fetches from these; the .type-* classes below bind them to a role. */
+  --font-ui:          var(--font-mono);
+  --text-ui:          12px;  /* labels, values, controls */
+  --text-ui-sm:       11px;  /* section titles */
+  --text-ui-xs:       10px;  /* hints, badges, axis letters */
+  --text-ui-lg:       13px;  /* Collapsable section headers */
+  --text-ui-2xs:      9px;   /* the tightest badges: type dots, access glyph labels */
+  --text-doc:         14px;  /* docs viewer: body text */
+  --text-ui-xl:       15px;  /* docs viewer: h3 */
+  --text-ui-2xl:      18px;  /* docs viewer: h2 */
+  --text-ui-3xl:      22px;  /* docs viewer: page title */
+  --weight-ui:        400;
+  --weight-ui-strong: 600;   /* section headers */
+
+  /* The docs viewer's prose. A proportional face for long reading; code, tables' code spans and the
+     window chrome stay on the UI's monospace. Point it at var(--font-mono) to read the docs in it too. */
+  --font-doc: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+
+  /* Code-block highlighting in the docs viewer (docs/viewer/highlight.ts) -- the script editor's dark
+     theme, so a snippet in the docs reads like the same snippet in Monaco. */
+  --code-keyword:  197 134 192;  /* #c586c0 */
+  --code-string:   206 145 120;  /* #ce9178 */
+  --code-number:   181 206 168;  /* #b5cea8 */
+  --code-comment:  106 153  85;  /* #6a9955 */
+  --code-type:      78 201 176;  /* #4ec9b0 */
+  --code-function: 220 220 170;  /* #dcdcaa */
+  --code-decorator: 228 143 199; /* #e48fc7, the script editor's decorator rose */
+}
+
+@layer base {
+  html, body { @apply h-full w-full antialiased; }
+  body { background-color: rgb(var(--bg)); color: rgb(var(--text)); }
+  a { @apply text-primary hover:brightness-125; }
+  ::selection { background: rgb(var(--primary) / 0.35); color: rgb(var(--text)); }
+  /* Editor chrome is not a document. Every drag here is a gesture — moving a graph node, scrubbing a
+     slider, sweeping a tree — and the browser's default is to start a text selection under it and leave
+     whatever it swept over highlighted in blue. Off by default; text actually worth copying opts back in,
+     either below or with a `select-text` utility (which wins, being in the utilities layer). */
+  body { @apply select-none; }
+  /* Form controls are listed explicitly: an ancestor `user-select: none` otherwise blocks selecting the
+     text inside them in Chromium. `.monaco-editor` covers the script editor. */
+  input, textarea, [contenteditable='true'], .monaco-editor { @apply select-text; }
+}
+
+@layer components {
+  /* Typography roles. Kept as component classes rather than Tailwind theme keys because Tailwind emits
+     both font-family and font-weight utilities under the same `font-*` prefix, so a `ui` key in both
+     would collide on `.font-ui`. Utilities still outrank these, so a deliberate local override works. */
+  .type-label   { font-family: var(--font-ui); font-size: var(--text-ui);    font-weight: var(--weight-ui); }
+  .type-value   { font-family: var(--font-ui); font-size: var(--text-ui);    font-weight: var(--weight-ui); }
+  .type-hint    { font-family: var(--font-ui); font-size: var(--text-ui-xs); font-weight: var(--weight-ui); }
+  .type-section { font-family: var(--font-ui); font-size: var(--text-ui-sm); font-weight: var(--weight-ui); }
+  .type-header  { font-family: var(--font-ui); font-size: var(--text-ui-lg); font-weight: var(--weight-ui-strong); }
+
+  .panel { @apply rounded-md border border-border bg-surface-raised shadow-md; }
+  .panel-header { @apply px-2 py-1 text-ui uppercase tracking-wide text-muted bg-gradient-to-b from-border/20 to-transparent; }
+
+  .input { @apply bg-control text-fg border border-border rounded px-2 py-1; }
+  .select { @apply bg-control text-fg border border-border rounded px-2 py-1; }
+
+  .btn { @apply px-3 py-1 rounded border border-border bg-control hover:bg-control-hover text-fg; }
+  .btn-primary { @apply px-3 py-1 rounded text-fg border border-primary-active bg-primary hover:bg-primary-hover; }
+  .btn-danger { @apply px-3 py-1 rounded text-fg border border-danger bg-danger hover:bg-danger-hover; }
+  .btn-ghost { @apply px-2 py-1 rounded border border-border hover:bg-control; }
+  .icon-button { @apply inline-flex items-center justify-center rounded border border-border bg-control hover:bg-control-hover; width: 28px; height: 28px; }
+
+  .resizer-x { @apply w-1 cursor-col-resize bg-border-subtle hover:w-1.5 hover:bg-border transition-all; }
+  .resizer-y { @apply h-1 cursor-row-resize bg-border-subtle hover:h-1.5 hover:bg-border transition-all; }
+
+  .tab { @apply px-2 py-1 rounded border border-transparent text-muted hover:text-fg hover:border-border; }
+  .tab-active { @apply bg-border-subtle text-fg border border-border; }
+
+  .toolbar { @apply h-10 flex items-center gap-2 px-2 bg-surface-sunken border-b border-border shadow; }
+  .status-bar { @apply h-6 flex items-center gap-2 px-2 bg-surface-sunken border-t border-border text-ui text-muted; }
+}
+
+/* Modern dark scrollbars (overrides) */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: rgb(var(--surface-sunken)); }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgb(var(--control)) 0%, rgb(var(--border)) 100%); border-radius: 6px; border: 1px solid rgb(var(--surface)); }
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, rgb(var(--control-hover)) 0%, rgb(var(--primary-hover)) 100%); }
+/* Firefox */
+* { scrollbar-color: rgb(var(--control)) rgb(var(--surface-sunken)); scrollbar-width: thin; }
+
+input[type="file"] { display: none; }
+
+/* Modern slider styling. The part up to the thumb is a gradient, darkest at the start and brightest at
+   the thumb (like the loading bar), over the plain control colour: one layer sized to --slider-fill, which
+   the Slider component sets per slider (to the thumb's centre). Without the var the whole track is the
+   gradient. */
+input[type="range"] { -webkit-appearance: none; appearance: none; height: 1rem; background: transparent; }
+input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, rgb(var(--border)), rgb(var(--primary))) 0 0 / var(--slider-fill, 100%) 100% no-repeat, rgb(var(--control)); height: 6px; border-radius: 9999px; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 9999px; background: rgb(var(--text)); border: 2px solid rgb(var(--surface)); margin-top: -4px; box-shadow: 0 0 0 1px rgb(var(--border)); }
+input[type="range"]::-moz-range-track { background: linear-gradient(90deg, rgb(var(--border)), rgb(var(--primary))) 0 0 / var(--slider-fill, 100%) 100% no-repeat, rgb(var(--control)); height: 6px; border-radius: 9999px; }
+input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none; border-radius: 9999px; background: rgb(var(--text)); box-shadow: 0 0 0 1px rgb(var(--border)); }
+
+/* Focus styles */
+:focus-visible { outline: 2px solid rgb(var(--primary)); outline-offset: 2px; }
+
+/* Docs viewer (docs/viewer): highlighted code tokens, and the fade that marks the entry a link, F1 or
+   What's This? jumped to. */
+.cleo-code-keyword  { color: rgb(var(--code-keyword)); }
+.cleo-code-string   { color: rgb(var(--code-string)); }
+.cleo-code-number   { color: rgb(var(--code-number)); }
+.cleo-code-comment  { color: rgb(var(--code-comment)); font-style: italic; }
+.cleo-code-type     { color: rgb(var(--code-type)); }
+.cleo-code-function { color: rgb(var(--code-function)); }
+.cleo-code-decorator { color: rgb(var(--code-decorator)); }
+@keyframes cleo-docs-flash {
+  0%, 35% { background-color: rgb(var(--selected) / 0.28); box-shadow: 0 0 0 4px rgb(var(--selected) / 0.28); }
+  100%    { background-color: transparent; box-shadow: 0 0 0 4px transparent; }
+}
+.cleo-docs-flash { animation: cleo-docs-flash 1.8s ease-out; border-radius: 4px; }
+
+/* Help > What's This?: every element shows the help cursor while the mode waits for a click. */
+html.cleo-whats-this, html.cleo-whats-this * { cursor: help !important; }
+
+/* Alpha checkerboard behind the texture viewer. Two offset conic gradients rather than an image, so it
+   scales with the zoom control's own container and needs no asset. Tinted from the surface tokens so it
+   reads as chrome rather than as part of the picture. */
+.cleo-texture-checker {
+  background-color: rgb(var(--surface-sunken));
+  background-image:
+    linear-gradient(45deg, rgb(var(--control)) 25%, transparent 25%, transparent 75%, rgb(var(--control)) 75%),
+    linear-gradient(45deg, rgb(var(--control)) 25%, transparent 25%, transparent 75%, rgb(var(--control)) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}

@@ -1,9 +1,10 @@
-import { Shape } from "../../../physics/shape";
 import type { Scene } from "../scene";
 import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
-import { SkyAtmosphereNode } from "./skyAtmosphereNode";
+import type { WindNode } from "./windNode";
+import { VOLUMETRIC_CLOUDS_PRESETS, type VolumetricCloudsPreset } from "./volumetricCloudsPresets";
+import { applyPreset } from "../../presets";
 
 /**
  * Raymarched volumetric clouds. Scene singleton.
@@ -26,6 +27,7 @@ export interface VolumetricCloudsOptions {
     sunDirection?: [number, number, number]; // override travel direction (used when useSceneSun=false)
     sunColor?: [number, number, number];
     sunIntensity?: number;
+    useSkyAmbient?: boolean;  // true = ambient from the scene's Sky Light when it has one (colours below are the fallback)
     ambientColor?: [number, number, number];  // sky-side ambient
     ambientIntensity?: number;
     groundColor?: [number, number, number];    // ground bounce tint on cloud bottoms
@@ -34,9 +36,18 @@ export interface VolumetricCloudsOptions {
     silverIntensity?: number; // silver-lining boost near the sun
     silverSpread?: number;    // silver-lining angular spread
     powderStrength?: number;  // 0..1 — dark-edge (powder) effect
-    absorption?: number;      // Beer's-law extinction coefficient
+    absorption?: number;      // extinction multiplier: 1 = 0.05 per metre at full density (real cumulus)
+    albedo?: number;          // 0..1 — single-scattering albedo, scattering / extinction (clouds ~0.98)
+    phaseBackG?: number;      // -0.99..0 — anisotropy of the back-scatter lobe of the dual-lobe phase
+    phaseBackWeight?: number; // 0..1 — share of the back-scatter lobe
+    msOctaves?: number;       // 1..4 — multiple-scattering octaves (1 = single scattering only)
+    msScatter?: number;       // 0..1 — per-octave scattering attenuation (a)
+    msExtinction?: number;    // 0..1 — per-octave extinction attenuation (b); kept >= msScatter
+    msEccentricity?: number;  // 0..1 — per-octave phase eccentricity attenuation (c)
+    hazeDistance?: number;    // world units — aerial-perspective fade distance (0 = off)
     // Animation
-    windDirection?: [number, number, number]; // x/z used; drifts the cloud field over time
+    useSceneWind?: boolean;   // true = drift the way the scene's Wind node blows, at windSpeed × its strength
+    windDirection?: [number, number, number]; // x/z used; drifts the cloud field over time (no scene wind)
     windSpeed?: number;
     detailWindFactor?: number; // detail layer drifts faster than the base by this factor
     // Quality
@@ -49,7 +60,17 @@ export interface VolumetricCloudsOptions {
     // Render
     enabled?: boolean;
     opacity?: number;         // 0..1 — final composite opacity
+    // Sky bake
+    bakeIntoSky?: boolean;    // play mode / published games draw the clouds baked into the sky cubemap
+    previewBake?: boolean;    // Studio shows the baked sky instead of the live raymarch
+    bakeResolution?: number;  // cubemap face size of the bake (256 / 512 / 1024)
+    autoRebake?: boolean;     // during play, re-bake (a face per frame) once the sun has moved ~2 degrees
 }
+
+/** The sun may move this far (degrees) before a bake reads as stale in Studio. */
+export const CLOUD_BAKE_STALE_DEGREES = 0.5;
+
+export type CloudBakeStaleness = 'none' | 'never' | 'sun' | 'settings';
 
 /**
  * Scene-wide volumetric cloud layer. Holds only configuration, no GPU resources — the renderer
@@ -72,6 +93,7 @@ export class VolumetricCloudsNode extends Node {
     private _sunDirection: [number, number, number];
     private _sunColor: [number, number, number];
     private _sunIntensity: number;
+    private _useSkyAmbient: boolean;
     private _ambientColor: [number, number, number];
     private _ambientIntensity: number;
     private _groundColor: [number, number, number];
@@ -81,7 +103,16 @@ export class VolumetricCloudsNode extends Node {
     private _silverSpread: number;
     private _powderStrength: number;
     private _absorption: number;
+    private _albedo: number;
+    private _phaseBackG: number;
+    private _phaseBackWeight: number;
+    private _msOctaves: number;
+    private _msScatter: number;
+    private _msExtinction: number;
+    private _msEccentricity: number;
+    private _hazeDistance: number;
     // Animation
+    private _useSceneWind: boolean;
     private _windDirection: [number, number, number];
     private _windSpeed: number;
     private _detailWindFactor: number;
@@ -95,6 +126,17 @@ export class VolumetricCloudsNode extends Node {
     // Render
     private _enabled: boolean;
     private _opacity: number;
+    // Sky bake
+    private _bakeIntoSky: boolean;
+    private _previewBake: boolean;
+    private _bakeResolution: number;
+    private _autoRebake: boolean;
+    // Runtime bake state (not serialized: the bake is redone at load)
+    private _bakedSunDir: [number, number, number] | null = null;
+    private _bakedAt = 0;
+    private readonly _bakedWindOffset: [number, number, number] = [0, 0, 0];
+    private _bakedSignature = '';
+    private _bakeRequested = false;
 
     constructor(name: string, options: VolumetricCloudsOptions = {}, id: string = uuidv4()) {
         super(name, 'volumetricClouds', id);
@@ -113,6 +155,7 @@ export class VolumetricCloudsNode extends Node {
         this._sunDirection = options.sunDirection ?? [-0.5, -0.8, -0.35];
         this._sunColor = options.sunColor ?? [1.0, 0.95, 0.85];
         this._sunIntensity = options.sunIntensity ?? 10.0;
+        this._useSkyAmbient = options.useSkyAmbient ?? true;
         this._ambientColor = options.ambientColor ?? [0.55, 0.65, 0.8];
         this._ambientIntensity = options.ambientIntensity ?? 1.0;
         this._groundColor = options.groundColor ?? [0.4, 0.4, 0.42];
@@ -120,9 +163,18 @@ export class VolumetricCloudsNode extends Node {
         this._phaseG = options.phaseG ?? 0.5;
         this._silverIntensity = options.silverIntensity ?? 0.6;
         this._silverSpread = options.silverSpread ?? 0.08;
-        this._powderStrength = options.powderStrength ?? 0.5;
+        this._powderStrength = options.powderStrength ?? 0.25;
         this._absorption = options.absorption ?? 1.0;
+        this._albedo = options.albedo ?? 0.98;
+        this._phaseBackG = options.phaseBackG ?? -0.25;
+        this._phaseBackWeight = options.phaseBackWeight ?? 0.2;
+        this._msOctaves = options.msOctaves ?? 3;
+        this._msScatter = options.msScatter ?? 0.5;
+        this._msExtinction = options.msExtinction ?? 0.5;
+        this._msEccentricity = options.msEccentricity ?? 0.5;
+        this._hazeDistance = options.hazeDistance ?? 35000;
 
+        this._useSceneWind = options.useSceneWind ?? true;
         this._windDirection = options.windDirection ?? [1.0, 0.0, 0.2];
         this._windSpeed = options.windSpeed ?? 12.0;
         this._detailWindFactor = options.detailWindFactor ?? 2.0;
@@ -140,6 +192,15 @@ export class VolumetricCloudsNode extends Node {
 
         this._enabled = options.enabled ?? true;
         this._opacity = options.opacity ?? 1.0;
+
+        this._bakeIntoSky = options.bakeIntoSky ?? false;
+        this._previewBake = options.previewBake ?? false;
+        this._bakeResolution = VolumetricCloudsNode._bakeSize(options.bakeResolution ?? 512);
+        this._autoRebake = options.autoRebake ?? true;
+    }
+
+    private static _bakeSize(v: number): number {
+        return v >= 1024 ? 1024 : v >= 512 ? 512 : 256;
     }
 
     // --- Shape ---
@@ -173,6 +234,8 @@ export class VolumetricCloudsNode extends Node {
     public set sunColor(v: [number, number, number]) { this._sunColor = v; }
     public get sunIntensity(): number { return this._sunIntensity; }
     public set sunIntensity(v: number) { this._sunIntensity = Math.max(0, v); }
+    public get useSkyAmbient(): boolean { return this._useSkyAmbient; }
+    public set useSkyAmbient(v: boolean) { this._useSkyAmbient = v; }
     public get ambientColor(): [number, number, number] { return this._ambientColor; }
     public set ambientColor(v: [number, number, number]) { this._ambientColor = v; }
     public get ambientIntensity(): number { return this._ambientIntensity; }
@@ -191,14 +254,48 @@ export class VolumetricCloudsNode extends Node {
     public set powderStrength(v: number) { this._powderStrength = Math.min(1, Math.max(0, v)); }
     public get absorption(): number { return this._absorption; }
     public set absorption(v: number) { this._absorption = Math.max(0, v); }
+    public get albedo(): number { return this._albedo; }
+    public set albedo(v: number) { this._albedo = Math.min(1, Math.max(0, v)); }
+    public get phaseBackG(): number { return this._phaseBackG; }
+    public set phaseBackG(v: number) { this._phaseBackG = Math.min(0, Math.max(-0.99, v)); }
+    public get phaseBackWeight(): number { return this._phaseBackWeight; }
+    public set phaseBackWeight(v: number) { this._phaseBackWeight = Math.min(1, Math.max(0, v)); }
+    public get msOctaves(): number { return this._msOctaves; }
+    public set msOctaves(v: number) { this._msOctaves = Math.min(4, Math.max(1, Math.round(v))); }
+    public get msScatter(): number { return this._msScatter; }
+    public set msScatter(v: number) { this._msScatter = Math.min(1, Math.max(0, v)); }
+    public get msExtinction(): number { return this._msExtinction; }
+    public set msExtinction(v: number) { this._msExtinction = Math.min(1, Math.max(0, v)); }
+    public get msEccentricity(): number { return this._msEccentricity; }
+    public set msEccentricity(v: number) { this._msEccentricity = Math.min(1, Math.max(0, v)); }
+    public get hazeDistance(): number { return this._hazeDistance; }
+    public set hazeDistance(v: number) { this._hazeDistance = Math.max(0, v); }
 
     // --- Animation ---
+    public get useSceneWind(): boolean { return this._useSceneWind; }
+    public set useSceneWind(v: boolean) { this._useSceneWind = v; }
     public get windDirection(): [number, number, number] { return this._windDirection; }
     public set windDirection(v: [number, number, number]) { this._windDirection = v; }
     public get windSpeed(): number { return this._windSpeed; }
     public set windSpeed(v: number) { this._windSpeed = v; }
     public get detailWindFactor(): number { return this._detailWindFactor; }
     public set detailWindFactor(v: number) { this._detailWindFactor = v; }
+
+    /**
+     * The drift the renderer actually uses, written to `out` as [x, y, z] direction and returned speed.
+     * Following a visible scene Wind, the clouds blow its way at windSpeed × its strength — windSpeed reads
+     * as the altitude wind at strength 1, and a calm wind (strength 0) stills the sky. Otherwise, or with no
+     * Wind in the scene, the node's own direction and speed.
+     */
+    public resolveWind(wind: WindNode | null, out: [number, number, number] | Float32Array): number {
+        if (this._useSceneWind && wind && wind.visible) {
+            const [x, z] = wind.directionXZ;
+            out[0] = x; out[1] = 0; out[2] = z;
+            return this._windSpeed * wind.strength;
+        }
+        out[0] = this._windDirection[0]; out[1] = this._windDirection[1]; out[2] = this._windDirection[2];
+        return this._windSpeed;
+    }
 
     // --- Quality ---
     public get steps(): number { return this._steps; }
@@ -219,6 +316,69 @@ export class VolumetricCloudsNode extends Node {
     public set enabled(v: boolean) { this._enabled = v; }
     public get opacity(): number { return this._opacity; }
     public set opacity(v: number) { this._opacity = Math.min(1, Math.max(0, v)); }
+
+    // --- Sky bake ---
+    public get bakeIntoSky(): boolean { return this._bakeIntoSky; }
+    public set bakeIntoSky(v: boolean) { this._bakeIntoSky = v; }
+    public get previewBake(): boolean { return this._previewBake; }
+    public set previewBake(v: boolean) { this._previewBake = v; }
+    public get bakeResolution(): number { return this._bakeResolution; }
+    public set bakeResolution(v: number) { this._bakeResolution = VolumetricCloudsNode._bakeSize(v); }
+    public get autoRebake(): boolean { return this._autoRebake; }
+    public set autoRebake(v: boolean) { this._autoRebake = v; }
+
+    /** Sun direction (TOWARD the sun) of the current bake, or null before the first one. */
+    public get bakedSunDir(): [number, number, number] | null { return this._bakedSunDir; }
+    /** `performance.now()` seconds the current bake was taken at. */
+    public get bakedAt(): number { return this._bakedAt; }
+    /** How far the wind had carried the clouds when the current bake was taken (world metres): the frozen drift. */
+    public get bakedWindOffset(): readonly number[] { return this._bakedWindOffset; }
+    /** True once Regenerate was asked for and the renderer has not started on it yet. */
+    public get bakeRequested(): boolean { return this._bakeRequested; }
+    /** Ask the renderer for a fresh bake (the inspector's Regenerate). */
+    public requestBake(): void { this._bakeRequested = true; }
+    /** Renderer-facing: a bake has started, so the request is taken. */
+    public takeBakeRequest(): void { this._bakeRequested = false; }
+    /**
+     * Renderer-facing: a bake finished at `time` (wall-clock seconds), lit by `sunDir`, with the clouds
+     * where the wind had carried them by then (`windOffset`, world metres).
+     */
+    public markBaked(sunDir: ArrayLike<number>, time: number, signature = this.bakeSignature(),
+                     windOffset?: ArrayLike<number>): void {
+        this._bakedSunDir = [sunDir[0], sunDir[1], sunDir[2]];
+        this._bakedAt = time;
+        this._bakedSignature = signature;
+        if (windOffset) for (let i = 0; i < 3; i++) this._bakedWindOffset[i] = windOffset[i];
+    }
+    /** Every field that changes what a bake looks like, as one comparable string. */
+    public bakeSignature(): string {
+        const { bakeIntoSky, previewBake, autoRebake, enabled, ...look } = this._serializePayload().clouds;
+        return JSON.stringify(look);
+    }
+    /**
+     * Whether the current bake still matches the node and `toSun` (direction TOWARD the sun, null when
+     * the scene has no sun): 'never' before any bake, 'sun' once the sun has moved past
+     * CLOUD_BAKE_STALE_DEGREES, 'settings' when a look-affecting field changed since.
+     */
+    public bakeStaleness(toSun: ArrayLike<number> | null): CloudBakeStaleness {
+        if (!this._bakedSunDir) return 'never';
+        if (toSun) {
+            const len = Math.hypot(toSun[0], toSun[1], toSun[2]) || 1;
+            const dot = (toSun[0] * this._bakedSunDir[0] + toSun[1] * this._bakedSunDir[1]
+                         + toSun[2] * this._bakedSunDir[2]) / len;
+            if (dot < Math.cos(CLOUD_BAKE_STALE_DEGREES * Math.PI / 180)) return 'sun';
+        }
+        return this._bakedSignature === this.bakeSignature() ? 'none' : 'settings';
+    }
+
+    /**
+     * Applies a weather / time-of-day preset by id (see VOLUMETRIC_CLOUDS_PRESETS) or a preset object.
+     * Quality, enabled, opacity, useSceneSun, useSceneWind and useSkyAmbient are left untouched. Returns false
+     * for an unknown id.
+     */
+    public applyPreset(idOrPreset: string | VolumetricCloudsPreset): boolean {
+        return applyPreset(this, VOLUMETRIC_CLOUDS_PRESETS, idOrPreset);
+    }
 
     public getBoundingBox(): { min: vec3, max: vec3 } {
         const position = this.worldPosition;
@@ -245,6 +405,7 @@ export class VolumetricCloudsNode extends Node {
                         sunDirection: this._sunDirection,
                         sunColor: this._sunColor,
                         sunIntensity: this._sunIntensity,
+                        useSkyAmbient: this._useSkyAmbient,
                         ambientColor: this._ambientColor,
                         ambientIntensity: this._ambientIntensity,
                         groundColor: this._groundColor,
@@ -254,6 +415,15 @@ export class VolumetricCloudsNode extends Node {
                         silverSpread: this._silverSpread,
                         powderStrength: this._powderStrength,
                         absorption: this._absorption,
+                        albedo: this._albedo,
+                        phaseBackG: this._phaseBackG,
+                        phaseBackWeight: this._phaseBackWeight,
+                        msOctaves: this._msOctaves,
+                        msScatter: this._msScatter,
+                        msExtinction: this._msExtinction,
+                        msEccentricity: this._msEccentricity,
+                        hazeDistance: this._hazeDistance,
+                        useSceneWind: this._useSceneWind,
                         windDirection: this._windDirection,
                         windSpeed: this._windSpeed,
                         detailWindFactor: this._detailWindFactor,
@@ -264,7 +434,11 @@ export class VolumetricCloudsNode extends Node {
                         resolutionScale: this._resolutionScale,
                         temporalUpscale: this._temporalUpscale,
                         enabled: this._enabled,
-                        opacity: this._opacity
+                        opacity: this._opacity,
+                        bakeIntoSky: this._bakeIntoSky,
+                        previewBake: this._previewBake,
+                        bakeResolution: this._bakeResolution,
+                        autoRebake: this._autoRebake
                     },
         };
     }

@@ -15,6 +15,8 @@
     "removeComments": false,
     "preserveConstEnums": true,
     "moduleResolution": "node",
+    // `node` resolution predates package.json "exports", so subpath imports need spelling out here.
+    "paths": { "meshoptimizer/decoder": ["./node_modules/meshoptimizer/meshopt_decoder.d.ts"] },
     // es2020 rather than es6 purely to permit `import()`. For static imports the emit is identical
     // ESM; the only addition is dynamic import (used once, eagerly, in Geometry.Terrain to keep
     // geometry.ts free of a circular dependency on the cleo barrel).
@@ -24,7 +26,9 @@
     // or String.padStart — all of which the engine already calls and all of which exist in every browser
     // that can supply a WebGL2 context. Declaring the lib separately from the emit target tells the
     // checker the truth about the runtime without changing a single byte of emitted output.
-    "lib": ["es2020", "dom"],
+    // esnext.disposable: Rapier's typings declare `[Symbol.dispose]` on its WASM objects (types only).
+    // es2021.weakref: the Jolt backend frees a world dropped without dispose (FinalizationRegistry, WeakRef).
+    "lib": ["es2020", "es2021.weakref", "dom", "esnext.disposable"],
     "allowJs": true,
     "declaration": true,
     "sourceMap": true,
@@ -33,9 +37,15 @@
   },
   // `src/cleo.ts` is the engine's entry point and pulls in everything it exports. The WebGPU
   // backend is NOT among them — nothing imports it yet — so it has to be named here or it is
-  // typechecked by nothing at all.
+  // typechecked by nothing at all. Nor is src/modules/loaders.ts (the published player's feature loaders: the full
+  // engine installs every feature through ./modules/all.ts instead), and the player imports it from dist/.
+  // src/decorators.ts ('cleo/decorators' in scripts) is reached through cleoCore.ts, and named for clarity.
   "files": [
-    "src/cleo.ts", "src/glsl.d.ts", "src/webgpu.d.ts", "src/webglHandles.d.ts", "src/wgsl.d.ts",
-    "src/graphics/rhi/webgpu/webgpuDevice.ts", "src/graphics/rhi/webgpu/webgpuShaderProgram.ts"
+    "src/cleo.ts", "src/decorators.ts", "src/glsl.d.ts", "src/webgpu.d.ts", "src/webglHandles.d.ts", "src/wgsl.d.ts",
+    "src/graphics/rhi/webgpu/webgpuDevice.ts", "src/graphics/rhi/webgpu/webgpuShaderProgram.ts",
+    "src/modules/loaders.ts",
+    // NetSync (docs/design/netsync.md) is not in the cleo barrel yet; named so it is typechecked.
+    "src/netsync/index.ts",
+    "src/graphics/rhi/null/nullDevice.ts"
   ],
 }

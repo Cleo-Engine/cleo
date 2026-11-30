@@ -42,7 +42,7 @@ describe('foliage density unit migration', () => {
   });
 
   it('stamps the unit on serialize so hand-built rules are never re-migrated', () => {
-    // The editor's inspector pushes rules straight onto a live material, bypassing parse entirely.
+    // Studio's inspector pushes rules straight onto a live material, bypassing parse entirely.
     const tm = TerrainMaterial.Create('blinn_phong');
     tm.foliageInclude = [{ kind: 'billboard', name: 'grass', density: 2.0 }];
 
