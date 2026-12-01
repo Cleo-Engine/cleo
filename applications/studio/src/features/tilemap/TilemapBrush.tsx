@@ -128,6 +128,8 @@ export default function TilemapBrush({ viewportRef }: Props) {
       // Written in place: `positions` is the geometry's live buffer, and the cursor node is rebuilt
       // whenever the point count changes, so the length always matches. The memoized BVH is left stale,
       // which is harmless — the raycaster skips __editor__ nodes.
+      // Re-uploaded in the layout the node packed it with (`vertexAttributes`), never a fixed list: the
+      // Basic material packs only position + uv, and a wider write overflows the buffer under WebGPU.
       const geometry = cursor.model.geometry
       const positions = geometry.positions
       positions.fill(0)
@@ -146,7 +148,7 @@ export default function TilemapBrush({ viewportRef }: Props) {
         const pts: [number, number][] = [[left, bottom], [right, bottom], [right, top], [left, top]]
         pts.forEach(([px, py], i) => { positions[i * 3] = px; positions[i * 3 + 1] = py })
       }
-      if (cursor.initialized) cursor.model.mesh.updateVertexData(geometry.getData(['position', 'normal', 'uv']))
+      if (cursor.initialized) cursor.model.mesh.updateVertexData(geometry.getData([...cursor.vertexAttributes]))
       cursor.setPosition([origin[0], origin[1], origin[2] + 0.02])
       setCursorShown(cursor, true)
     }
