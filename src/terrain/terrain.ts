@@ -1095,6 +1095,22 @@ export class Terrain {
         return layer;
     }
 
+    /**
+     * Replace `layer` with one of `rule`'s kind holding the same placement, at the same place in the list. The old
+     * layer's buffers are released as {@link removeFoliageLayer} releases them.
+     */
+    private _rekindFoliageLayer(layer: FoliageLayer, rule: TerrainFoliageRule): FoliageLayer {
+        const next = FoliageLayer.fromRule(rule);
+        next.setNormalSampler(this._normalSampler);
+        next.takePlacementFrom(layer);
+        const i = this._foliage.indexOf(layer);
+        layer.dispose();
+        if (i >= 0) this._foliage[i] = next; else this._foliage.push(next);
+        if (this._foliageByKey.get(layer.key) === layer) this._foliageByKey.delete(layer.key);
+        this._foliageByKey.set(next.key, next);
+        return next;
+    }
+
     /** Lazily create (or reuse) the runtime foliage layer for a prototype. */
     private _resolveFoliageLayer(rule: TerrainFoliageRule): FoliageLayer {
         let layer = this._findFoliageLayer(rule);
@@ -1113,18 +1129,40 @@ export class Terrain {
      * `rescatterOnDensityChange` is the one opt-in that can discard placement, and only for a layer
      * whose rule density actually moved — see regenerateFoliageForRule. Callers propagating an asset
      * edit pass it; callers restoring a scene do not, because nothing changed there to warrant it.
-     * An empty layer is never scattered into: that is generateFoliageEverywhere's job, and the
-     * `skipAutoGenerate` contract exists precisely to keep an edit from populating a bare terrain.
+     *
+     * `scatterNewRules` (the same callers) scatters a rule that has no layer at all — one just added, or deleted
+     * and added again — on its own, but only on a landscape that already grows foliage. Without it such a rule grew
+     * nothing until "Generate foliage everywhere", which replaces every other layer's placement too. A bare terrain
+     * is still never populated by an edit (the `skipAutoGenerate` contract), and an existing layer left empty on
+     * purpose is never refilled.
+     *
+     * Returns the names of the rules scattered anew and of those whose scatter hit the per-layer instance ceiling
+     * (MAX_INSTANCES): their density asks for more than a layer holds, so it no longer shows.
      */
-    public refreshFoliagePrototypes(opts?: { rescatterOnDensityChange?: boolean }): void {
-        for (const { rule } of this._activeFoliageRules()) {
-            const layer = this._findFoliageLayer(rule);
-            if (!layer) continue;
+    public refreshFoliagePrototypes(opts?: { rescatterOnDensityChange?: boolean; scatterNewRules?: boolean }): { scattered: string[]; clipped: string[] } {
+        const scattered: string[] = [], clipped: string[] = [];
+        const grows = !!opts?.scatterNewRules && this._foliage.some(l => l.count > 0);
+        for (const entry of this._activeFoliageRules()) {
+            const { rule } = entry;
+            let layer = this._findFoliageLayer(rule);
+            if (!layer) {
+                if (!grows) continue;
+                const r = this._scatterRule(rule, entry.layerIndex, entry.surface);
+                r.layer?.commit();
+                if (r.placed > 0) scattered.push(rule.name);
+                if (r.clipped) clipped.push(rule.name);
+                continue;
+            }
+            // A plant swapped from a grass card to a model, or back, keeps its id and so finds its old layer; but a
+            // layer's kind is fixed (a card and a mesh are drawn and sized differently), so the plant moves to a
+            // layer of its new kind, every instance standing where it stood.
+            if (layer.kind !== rule.kind) layer = this._rekindFoliageLayer(layer, rule);
             const had = layer.count;
             const { densityChanged } = layer.setPrototype(rule);
-            if (densityChanged && opts?.rescatterOnDensityChange && had > 0)
-                this.regenerateFoliageForRule(rule);
+            if (densityChanged && opts?.rescatterOnDensityChange && had > 0 && this._rescatter(entry).clipped)
+                clipped.push(rule.name);
         }
+        return { scattered, clipped };
     }
 
     /**
@@ -1259,13 +1297,17 @@ export class Terrain {
     public regenerateFoliageForRule(rule: TerrainFoliageRule): number {
         const key = foliageRuleKey(rule);
         const entry = this._activeFoliageRules().find(r => foliageRuleKey(r.rule) === key);
-        if (!entry) return 0;
+        return entry ? this._rescatter(entry).placed : 0;
+    }
+
+    /** Clear one active rule's layer and scatter it again; how many it placed and whether the ceiling stopped it. */
+    private _rescatter(entry: { rule: TerrainFoliageRule; layerIndex: number; surface?: number }): { placed: number; clipped: boolean } {
         const layer = this._findFoliageLayer(entry.rule);
-        if (!layer) return 0;
+        if (!layer) return { placed: 0, clipped: false };
         layer.clear();
         const r = this._scatterRule(entry.rule, entry.layerIndex, entry.surface);
         layer.commit();
-        return r.placed;
+        return { placed: r.placed, clipped: r.clipped };
     }
 
     /**

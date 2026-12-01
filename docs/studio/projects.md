@@ -6,8 +6,9 @@ and even dock layouts are namespaced per project.
 
 ## The launcher and the browser
 
-On a fresh install, or when no project can be opened, you get a full-screen **launcher** to create or
-pick a project. It shows the engine version.
+Studio starts on a full-screen **launcher** to create or pick a project. It shows the engine version. A project
+with **Open at startup** on (Options ▸ Project ▸ General) opens straight away instead, and so does a project the
+launch asked for (a double-clicked `project.cleo`, `npm run play`). A reload reopens the project you were in.
 
 **Projects** — the Cleo logo at the left end of the menu bar opens the same browser over Studio, with the open
 project named beside its title. Each project has its own scenes, assets, scripts and layout; nothing

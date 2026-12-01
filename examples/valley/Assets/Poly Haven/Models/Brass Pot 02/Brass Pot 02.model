@@ -1,0 +1,115 @@
+{
+  "id": "4cc8c0a5bd0d19f29059a4cc16606e3a",
+  "name": "Brass Pot 02",
+  "nodeJson": {
+    "id": "1224ca64-5cb9-45a0-b001-a3e77805cc3b",
+    "name": "Brass Pot 02",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "e98a7fefebadc93fdd918e47d04bb5a8",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "9256d214ee221d89ca024dd556954f36174e60fbedd57d5169a40ca9d9eac89e",
+            "l": 25032
+          },
+          "normals": {
+            "h": "15e201ff94e91f092afe0a9cb6ba627fd85c8c93585a7053463a5863abc2fb0f",
+            "l": 25032
+          },
+          "tangents": {
+            "h": "8b079680164cde29f1dba16141da0ccd47014a3e87d3d088243f835ba1209725",
+            "l": 25032
+          },
+          "bitangents": {
+            "h": "71ca56082b688b3acd577ce8d49c8ee32779b00510a0ab88dda146ba0d55a80b",
+            "l": 25032
+          },
+          "texCoords": {
+            "h": "ab6cb09f0ec39390612d930459c2e91006cf94a27c8b9521299cd35fbc1ba920",
+            "l": 16688
+          },
+          "indices": {
+            "h": "72ab9fa9ec32244d41fc4db48e7e62077431c052b8cae708c58339ea254fc8bd",
+            "l": 20064,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 1,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "brass_pot_02_diff_1k.jpg",
+          "metallicMap": "brass_pot_02_arm_1k.jpg",
+          "roughnessMap": "brass_pot_02_arm_1k.jpg",
+          "normalMap": "brass_pot_02_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "brass_pot_02_diff_1k.jpg",
+    "brass_pot_02_arm_1k.jpg",
+    "brass_pot_02_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "e98a7fefebadc93fdd918e47d04bb5a8"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "brass_pot_02",
+    "name": "Brass Pot 02",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/brass_pot_02",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rico Cilliers"
+      }
+    ],
+    "downloadedAt": 1796050099654
+  }
+}

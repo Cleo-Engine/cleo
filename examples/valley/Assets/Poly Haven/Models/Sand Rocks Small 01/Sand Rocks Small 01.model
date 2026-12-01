@@ -1,0 +1,120 @@
+{
+  "id": "628c424f13272ffd9ca8e21ccb1409cd",
+  "name": "Sand Rocks Small 01",
+  "nodeJson": {
+    "id": "5cf565b0-7860-469d-bf95-06d5e2fdb20b",
+    "name": "Sand Rocks Small 01",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "5a940ab75bed534c99622a79355fcb37",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "559f2a5e18ae6960da47c01e1d5b7426ae00ae46fea20d5c4051a2901fec5045",
+            "l": 4642284
+          },
+          "normals": {
+            "h": "c796e0937e03af2ab5ac349466ed77c23a9b4f6be1a272f10cbd048fb5584110",
+            "l": 4642284
+          },
+          "tangents": {
+            "h": "aaf973ce40f8f1ed97684222c8e1d5e6c22bb9db2ecd54500dd27a62b239fe07",
+            "l": 4642284
+          },
+          "bitangents": {
+            "h": "a674927a247ea9a8ead9c5e1035113f6c1f8ba4f733407ad9b1035d078c09d5c",
+            "l": 4642284
+          },
+          "texCoords": {
+            "h": "7c9b1cf7d92950fdf80a5308dae2654f73ff6424fd673fa4120fb40c526c8081",
+            "l": 3094856
+          },
+          "indices": {
+            "h": "df799ccb3139aa09495880047f4ed8c34439f5a53a3204095cd7b3772426e296",
+            "l": 8873628,
+            "bits": 32
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 0,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "sand_rocks_small_01_diff_1k.jpg",
+          "metallicMap": "sand_rocks_small_01_arm_1k.jpg",
+          "roughnessMap": "sand_rocks_small_01_arm_1k.jpg",
+          "normalMap": "sand_rocks_small_01_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "sand_rocks_small_01_diff_1k.jpg",
+    "sand_rocks_small_01_arm_1k.jpg",
+    "sand_rocks_small_01_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "5a940ab75bed534c99622a79355fcb37"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "sand_rocks_small_01",
+    "name": "Sand Rocks Small 01",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/sand_rocks_small_01",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rob Tuytel",
+        "role": "Photography, processing"
+      },
+      {
+        "name": "Rico Cilliers",
+        "role": "cleanup"
+      }
+    ],
+    "downloadedAt": 1796049217576
+  }
+}

@@ -1,4 +1,4 @@
-import { InputSystem, layoutVirtualControls } from 'cleo';
+import { InputSystem, hasTouchScreen, layoutVirtualControls } from 'cleo';
 import type { VirtualControl } from 'cleo';
 
 // The published player's on-screen stick and buttons, as plain DOM (no React: a game without Game UI ships none).
@@ -7,11 +7,6 @@ import type { VirtualControl } from 'cleo';
 //
 // It DRAWS ONLY. Touches are read by the engine's own pointer listeners on the canvas, which is why every element
 // here takes no pointer events. Hidden on a device without a touch screen.
-
-/** Whether this device has a touch screen. */
-function hasTouch(): boolean {
-  return ('ontouchstart' in window) || (navigator.maxTouchPoints ?? 0) > 0;
-}
 
 interface ControlView {
   readonly id: string;
@@ -26,7 +21,7 @@ const PRESSED = 'rgba(255,255,255,0.28)';
 
 /** Draw `controls` over `root` (#ui-root) on a touch screen; returns what removes them. */
 export function mountVirtualControls(root: HTMLElement, controls: readonly VirtualControl[]): () => void {
-  if (controls.length === 0 || !hasTouch()) return () => {};
+  if (controls.length === 0 || !hasTouchScreen()) return () => {};
   const host = document.createElement('div');
   Object.assign(host.style, { position: 'absolute', inset: '0', pointerEvents: 'none', userSelect: 'none' });
   host.setAttribute('aria-hidden', 'true');

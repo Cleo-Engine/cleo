@@ -32,9 +32,12 @@ export function createAssetEditScene(scene: Scene, silently?: <T>(fn: () => T) =
 /**
  * Take the viewing light out of an asset-edit scene whose content has a sun of its own (an Environment template):
  * the first directional light is the one the sky and the shadows use, and the viewing light was added first.
+ *
+ * @returns Whether the content has its own sun, so the tab is lit by its own content (and its own sky) rather
+ *   than Studio's preview rig. Such a tab meters exposure like a scene: see `tabMetersExposure`.
  */
-export function yieldPreviewLight(scene: Scene, content: Node | null | undefined): void {
-  if (!content) return;
+export function yieldPreviewLight(scene: Scene, content: Node | null | undefined): boolean {
+  if (!content) return false;
   const stack: Node[] = [content];
   let sun = false;
   while (stack.length && !sun) {
@@ -42,7 +45,8 @@ export function yieldPreviewLight(scene: Scene, content: Node | null | undefined
     if (n instanceof LightNode && n.light instanceof DirectionalLight) sun = true;
     stack.push(...(n.children as Node[]));
   }
-  if (!sun) return;
+  if (!sun) return false;
   const light = scene.root.children.find(n => n.name === PREVIEW_LIGHT_NAME);
   if (light) scene.removeNode(light);
+  return true;
 }

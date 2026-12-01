@@ -254,6 +254,17 @@ export function resetScriptModules(): void {
     loadingStack.length = 0;
     lastCycle = null;
     resetScriptChannels();
+    for (const hook of resetHooks) hook();
+}
+
+const resetHooks = new Set<() => void>();
+
+/**
+ * What else a reset clears: state scripts set through an engine API that outlives a scene (the loading screen's
+ * style, the start-up cards). Registered by those modules, so this one imports none of them.
+ */
+export function onScriptModulesReset(hook: () => void): void {
+    resetHooks.add(hook);
 }
 
 /** The user module ids currently known (sources registered for the eval path). */

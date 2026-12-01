@@ -69,10 +69,13 @@ export async function applyPreviewEnvironment(
     // would swallow genuine edits made while the cubemap is still loading.
     const run = opts?.silently ?? (<T,>(fn: () => T): T => fn());
     run(() => {
-      scene.environmentMap = envmap;
       // Not over a sky of the scene's own: a template that IS an environment (a sky atmosphere, a skybox)
-      // is previewed under its own sky, not Studio's.
-      if (opts?.skybox !== false && !hasOwnSky(scene)) {
+      // is previewed under its own sky, not Studio's — drawn AND reflected, as a scene shows it. An
+      // environment map outranks the atmosphere's sky reflection, so setting it here made such a template's
+      // water and glossy surfaces reflect Studio's cubemap.
+      const ownSky = hasOwnSky(scene);
+      if (!ownSky) scene.environmentMap = envmap;
+      if (opts?.skybox !== false && !ownSky) {
         // Each scene needs its own Skybox: initializeSkybox() is per-node lazy VAO setup, and sharing
         // one instance would re-initialize the same mesh.
         // Drawn from the env map's own cube: the same six faces, uploaded once rather than twice.

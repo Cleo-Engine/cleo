@@ -129,6 +129,16 @@ export interface PackManifest {
    * 2026-11-21 and from Play in window's. No player reads it yet, so no contract bump.
    */
   game?: { name: string; version: string; appId: string };
+  /**
+   * How the game's loading screens look and the intro cards it starts with (Options ▸ Project ▸ Published game ▸
+   * Splash and loading), as the engine's LoadingScreen style and Splash cards, images named by texture id. Only
+   * what differs from Cleo's own splash; absent when nothing does. A published page carries the same in
+   * `window.CLEO_GAME_INFO`, which the player prefers (its images are files the page shows before game.bin loads).
+   * Player contract 59.
+   */
+  splash?: { style: Record<string, unknown>; cards: { image?: string; text?: string; seconds: number }[]; madeWithCleo: boolean };
+  /** The startup script's module id: run as the game starts, before anything loads (contract 59). */
+  startupScript?: string;
   geometries: Record<string, PackedGeometry>;
   textures: PackedTexture[];
   /** Absent on games published before audio existed, which read back as games with no sound. */
@@ -384,6 +394,8 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
     ...(data?.shaderLibrary ? { shaders: data.shaderLibrary } : {}),
     config: data?.config,
     ...(data?.game ? { game: data.game } : {}),
+    ...(data?.splash ? { splash: data.splash } : {}),
+    ...(typeof data?.startupScript === 'string' && data.startupScript ? { startupScript: data.startupScript } : {}),
     geometries,
     textures,
     sounds,

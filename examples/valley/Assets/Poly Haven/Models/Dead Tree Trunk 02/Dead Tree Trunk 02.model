@@ -1,0 +1,120 @@
+{
+  "id": "7414387e8a6829215c5744182958d13a",
+  "name": "Dead Tree Trunk 02",
+  "nodeJson": {
+    "id": "96dc9585-be78-4c9a-bfe3-3682e1d4bf5f",
+    "name": "Dead Tree Trunk 02",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "43adf4430354869aafa329012f7227c6",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "e85cdc952976feba73a5eb45ff8191267829f6af4ab6962120b548e22b313c69",
+            "l": 553344
+          },
+          "normals": {
+            "h": "021353abd5c9e5fd0e7f359df0255985c02f06322f8758d99c6b881c64294f57",
+            "l": 553344
+          },
+          "tangents": {
+            "h": "7edd50f23436febb633a420b5231297885154220320a39d390ff79046a717df2",
+            "l": 553344
+          },
+          "bitangents": {
+            "h": "d99de5eed814d2ecb3a7976463b99a645bf16f8a82bcf0bc9669ee4e7fd85e97",
+            "l": 553344
+          },
+          "texCoords": {
+            "h": "39710ae389d20b7c32f40b1958a30ebde867fbbb414fee6ce5961388285d62f0",
+            "l": 368896
+          },
+          "indices": {
+            "h": "fe1cdb6276609b188707bf4e5cd6e0c76e1a42a3c5625b17ed3ad377aa34da52",
+            "l": 498768,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 0,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "dead_tree_trunk_02_diff_1k.jpg",
+          "metallicMap": "dead_tree_trunk_02_arm_1k.jpg",
+          "roughnessMap": "dead_tree_trunk_02_arm_1k.jpg",
+          "normalMap": "dead_tree_trunk_02_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "dead_tree_trunk_02_diff_1k.jpg",
+    "dead_tree_trunk_02_arm_1k.jpg",
+    "dead_tree_trunk_02_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "43adf4430354869aafa329012f7227c6"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "dead_tree_trunk_02",
+    "name": "Dead Tree Trunk 02",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/dead_tree_trunk_02",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Jenelle van Heerden",
+        "role": "Photography"
+      },
+      {
+        "name": "Rico Cilliers",
+        "role": "processing"
+      }
+    ],
+    "downloadedAt": 1796049143069
+  }
+}

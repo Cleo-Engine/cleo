@@ -52,7 +52,9 @@ The new scene brings its own render settings: what its scene saved, applied befo
 scene's scripts can still change them in `onStart`, and what the last scene's scripts changed does
 not follow the player into the next.
 
-With `loadingScreen`, the switch is covered by a loading screen showing a heading and a progress bar.
+With `loadingScreen`, the switch is covered by the game's loading screen: Cleo's logo filling with progress, the
+load's `title` under the heading (in place of the game's name) and the stage, in the look the project's Splash and loading settings give it, unless a script restyled
+it or put up its own (`LoadingScreen`, see [Loading screens and intro cards](loading-screens.md)).
 The screen belongs to the host, not to either scene, so it stays up across the swap. It lifts once the
 new scene's first frames run smoothly. The progress is the host's real stages:
 

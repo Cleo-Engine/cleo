@@ -1,6 +1,6 @@
 import {
   Node, ModelNode, AnimatedModel, TerrainFoliageRule, Vec, disposeModelSubtree,
-  DEFAULT_FOLIAGE_DENSITY, FOLIAGE_DENSITY_UNIT, markEditorOwned,
+  DEFAULT_FOLIAGE_DENSITY, FOLIAGE_DENSITY_UNIT, markEditorOwned, foliageRuleKey,
 } from 'cleo'
 import { ModelAsset, resolvedLods } from './models'
 import { MaterialAsset, resolveMaterialRefs } from './materials'
@@ -189,6 +189,8 @@ export function buildFoliageRuleFromModelAsset(asset: ModelAsset, existing?: Ter
     // The rule's own impostor wins; a model that came with one (Cleo Creator's trees) lends it otherwise.
     billboard: existing?.billboard ?? impostorBillboardOf(asset),
     impostorSize: existing?.impostorSize ?? (existing?.billboard ? undefined : asset.impostor?.size),
+    // Which impostor the next bake makes: authored on the rule, so a re-sync keeps it.
+    ...(existing?.impostorKind ? { impostorKind: existing.impostorKind } : {}),
     // Authored on the RULE like the impostor, not derived from the asset, so a re-sync must carry it.
     // Leaving it out silently cleared the inspector's own checkbox every time the button was pressed.
     castShadows: existing?.castShadows,
@@ -275,4 +277,134 @@ export function resolveFoliageRuleGeometry(rule: any): any {
     // half-populated, and the layer simply keeps its previous prototypes.
   }
   return rule
+}
+
+// ---- Plants added or swapped from a slot (features/terrainMaterials/FoliageSlot.tsx) ----------------------------
+
+/**
+ * A name for a new plant: `wanted` when no rule of the material has it (a plant deleted and added again keeps its
+ * name, so the keep-off lists that name it still apply), else suffixed with how many rules there are.
+ */
+export function uniqueFoliageName(wanted: string, existing: readonly Pick<TerrainFoliageRule, 'name'>[]): string {
+  return existing.some(r => r.name === wanted) ? `${wanted}_${existing.length}` : wanted
+}
+
+/** A new plant drawn with a library model (and its LOD levels), linked to it. */
+export function newRuleFromModel(asset: ModelAsset, existing: readonly TerrainFoliageRule[],
+                                 library?: ModelAsset[], materials?: MaterialAsset[]): TerrainFoliageRule {
+  const rule = buildFoliageRuleFromModelAsset(asset, undefined, library, materials)
+  rule.name = uniqueFoliageName(rule.name, existing)
+  return rule
+}
+
+/** A new grass card: a billboard of `texture`, at the billboard density. */
+export function newRuleFromTexture(texture: { id: string; name?: string }, existing: readonly TerrainFoliageRule[]): TerrainFoliageRule {
+  return {
+    // A billboard has no modelId to fall back on, so this id is what keeps its layer through a rename.
+    id: cryptoRandomId(),
+    kind: 'billboard',
+    name: uniqueFoliageName(texture.name || texture.id, existing),
+    textureId: texture.id,
+    density: DEFAULT_FOLIAGE_DENSITY.billboard, densityUnit: FOLIAGE_DENSITY_UNIT,
+    minScale: 0.8, maxScale: 1.4,
+  }
+}
+
+/**
+ * A new plant drawn with a model imported from a file, embedded in the rule (`model`: its Model.serialize()). Nothing
+ * links it to a library asset, so its id is the only thing that keeps its layer through a rename.
+ */
+export function newRuleFromImported(model: any, name: string, existing: readonly TerrainFoliageRule[]): TerrainFoliageRule {
+  return {
+    id: cryptoRandomId(),
+    kind: 'mesh', // rendering mode: real geometry, as opposed to 'billboard'
+    name: uniqueFoliageName(name, existing),
+    model,
+    density: DEFAULT_FOLIAGE_DENSITY.mesh, densityUnit: FOLIAGE_DENSITY_UNIT,
+    minScale: 0.8, maxScale: 1.4,
+  }
+}
+
+/** What a plant is drawn with, for a swap. */
+export type FoliageSource =
+  | { kind: 'model'; asset: ModelAsset }
+  | { kind: 'texture'; texture: { id: string; name?: string } }
+  /** A model imported from a file: its Model.serialize() and the name it came with. */
+  | { kind: 'imported'; model: any; name: string }
+
+/**
+ * The name a plant would have been given for what it is drawn with: its model asset's, its texture's (by name), or
+ * its imported model's. A plant still called that was named automatically, so a swap renames it.
+ */
+export function foliageSourceName(rule: TerrainFoliageRule, library: readonly Pick<ModelAsset, 'id' | 'name'>[],
+                                  textures: readonly { id: string; name: string }[]): string | undefined {
+  if (rule.kind === 'billboard') return rule.textureId ? (textures.find(t => t.id === rule.textureId)?.name ?? rule.textureId) : undefined
+  const modelId = rule.modelId ?? rule.meshId
+  if (modelId) return library.find(m => m.id === modelId)?.name
+  return undefined
+}
+
+/**
+ * The plant `rule` drawn with something else. It stays the same plant: its id (so its scattered layer and every
+ * placed instance), density, scale, orientation, shadows, wind and collider layer, and its name unless that was
+ * still the old model's or texture's own. The impostor goes when the model changes (it is a picture of the old
+ * one: bake again), and a collider is refitted to the new model, keeping its shape and layer.
+ *
+ * `refit` fits a collider of a shape to the new prototype (fitColliderToTrunk); `oldSourceName` is the name the
+ * old model or texture had, to tell an automatic name from the user's.
+ */
+export function swapRuleSource(rule: TerrainFoliageRule, source: FoliageSource, opts: {
+  library?: ModelAsset[]; materials?: MaterialAsset[]; oldSourceName?: string
+  refit?: (models: any[], shape: Collision['shape']) => TerrainFoliageRule['collision'] | null
+} = {}): TerrainFoliageRule {
+  const keepName = !opts.oldSourceName || rule.name !== opts.oldSourceName
+  const kept = {
+    // The key its layer is filed under, made its id: a rule saved before rules had ids is filed under its model's
+    // id, which a swap changes, so a fresh id would orphan everything it placed.
+    id: rule.id ?? foliageRuleKey(rule),
+    density: rule.density, densityUnit: FOLIAGE_DENSITY_UNIT,
+    minScale: rule.minScale, maxScale: rule.maxScale,
+    castShadows: rule.castShadows,
+  }
+  if (source.kind === 'texture') {
+    return {
+      ...kept,
+      kind: 'billboard',
+      name: keepName ? rule.name : (source.texture.name || source.texture.id),
+      textureId: source.texture.id,
+      windStrength: rule.windStrength, windStiffness: rule.windStiffness, windFlutter: rule.windFlutter,
+    }
+  }
+  if (source.kind === 'imported') {
+    const next: TerrainFoliageRule = {
+      ...kept,
+      kind: 'mesh',
+      name: keepName ? rule.name : source.name,
+      model: source.model,
+      orientation: rule.orientation,
+      collision: rule.collision ?? null,
+    }
+    if (rule.collision && opts.refit) next.collision = refitted(rule.collision, opts.refit([source.model], rule.collision.shape))
+    return next
+  }
+  const sameModel = rule.modelId === source.asset.id
+  // The rule passed as `existing` carries what the plant keeps; the impostor only when the model is the same.
+  const base: TerrainFoliageRule = { ...rule, ...kept, billboard: sameModel ? rule.billboard : undefined, impostorSize: sameModel ? rule.impostorSize : undefined }
+  const next = buildFoliageRuleFromModelAsset(source.asset, base, opts.library, opts.materials)
+  next.name = keepName ? rule.name : source.asset.name
+  if (!sameModel) {
+    // A picture of the old model would stand in for the new one: the model's own impostor, if it has one, instead.
+    next.billboard = impostorBillboardOf(source.asset)
+    next.impostorSize = source.asset.impostor?.size
+  }
+  if (rule.collision && opts.refit && !sameModel) next.collision = refitted(rule.collision, opts.refit(next.models ?? [], rule.collision.shape))
+  return next
+}
+
+type Collision = NonNullable<TerrainFoliageRule['collision']>
+
+/** A collider fitted to a new model, on the layer the old one was on; the old one when nothing could be fitted. */
+function refitted(old: Collision, fitted: TerrainFoliageRule['collision'] | null): Collision {
+  if (!fitted) return old
+  return old.layer !== undefined ? { ...fitted, layer: old.layer } : fitted
 }

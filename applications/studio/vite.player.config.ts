@@ -6,6 +6,7 @@ import engineConfig from '../../vite.config'
 import { appKitAlias } from '../app-kit/vite.preset'
 import { buildVersionDefines } from './buildVersion'
 import { contract } from './src/features/publish/playerContract.json'
+import { fillGamePage } from '../../src/core/screens/cleoPage'
 // @ts-expect-error -- a plain .mjs shared with the engine's vite.config.ts; it has no declarations.
 import { glslRaw, createShaderLibrary } from '../../tools/viteGlsl.mjs'
 
@@ -219,7 +220,8 @@ function playerAssets(): Plugin {
         // What each module adds to the chunk once minified: where the bytes are.
         moduleBytes: Object.fromEntries(Object.entries(c.modules).map(([id, m]) => [repoRelative(id), m.renderedLength])),
       }]))
-      this.emitFile({ type: 'asset', fileName: 'index.html', source: readFileSync(PLAYER_HTML) })
+      // Cleo's start-up screen written in, with a placeholder name: Publish fills it again for each game.
+      this.emitFile({ type: 'asset', fileName: 'index.html', source: fillGamePage(readFileSync(PLAYER_HTML, 'utf8'), { name: 'Cleo Game', version: '' }) })
       this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify(manifest, null, 2) })
       this.emitFile({ type: 'asset', fileName: 'shaders.json', source: shadersJson })
       this.emitFile({ type: 'asset', fileName: 'build.report.json', source: JSON.stringify(report, null, 1) })

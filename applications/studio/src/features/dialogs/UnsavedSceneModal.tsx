@@ -16,9 +16,11 @@ export default function UnsavedSceneModal() {
       <ModalHeader title='Unsaved changes' doc='studio/projects#saving::Unsaved changes' />
 
       <div className='px-4 py-3 text-ui text-fg'>
+        {/* Worded to read for one tab or several: the tab menu's Close Others / Close All name every unsaved
+            tab they close ("A, B and 2 more"). */}
         <p>
-          <span className='font-semibold text-fg'>{sceneName}</span> has unsaved changes. Save them
-          before {action === 'close' ? 'closing it' : 'switching scenes'}?
+          Unsaved changes in <span className='font-semibold text-fg'>{sceneName}</span>. Save them
+          before {action === 'close' ? 'closing' : 'switching scenes'}?
         </p>
       </div>
 

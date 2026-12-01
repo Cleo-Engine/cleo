@@ -21,6 +21,7 @@ Input.heldSeconds(action: string): number
 Input.phase(action: string): 'idle' | 'started' | 'performed' | 'canceled'
 Input.state(action: string): Readonly<ActionState>
 Input.device(action: string): DeviceKind | null  // what last drove it
+Input.hasTouchScreen: boolean                    // the on-screen controls are drawn
 ```
 
 An unknown action name reads idle rather than throwing, so a typo is a silent no-op — check the
@@ -145,6 +146,18 @@ onUpdate() {
 
 `pick` finds render geometry the way Studio does and skips UI, terrain and tilemaps; use `pickPhysics`
 (or `groundPoint`) for the ground.
+
+## Prompts for the player's device
+
+`Input.device(action)` names the device that drove an action this frame: `'key'`, `'gamepad'`, `'virtual'` (an
+on-screen control) and so on, or null while it is idle. Remember the last one a player pressed to word a prompt
+for what they hold: *Shift*, *RB* or *the Dash button*. Before they have pressed anything (a title screen),
+`Input.hasTouchScreen` says whether the on-screen controls are drawn.
+
+```ts
+const touch = (this.lastDevice ?? (Input.hasTouchScreen ? 'virtual' : 'key')) === 'virtual'
+this.say(touch ? 'Dash: the Dash button' : 'Dash: Shift')
+```
 
 ## Mouse capture
 

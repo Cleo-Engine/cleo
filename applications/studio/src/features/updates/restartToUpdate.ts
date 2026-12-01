@@ -5,6 +5,8 @@ import { getUpdaterBridge } from '@cleo/app-kit/platform/desktopUpdater'
 import { confirmDiscard, standDownUnloadGuard, whenSaveSettled } from '../unloadGuard'
 import { drainProjectWrites, flushProjectWrites, runProjectUnloadHooks } from '../../utils/projectLifecycle'
 import { stopWindowPlay } from '../playWindow/windowPlay'
+import { reopenAtNextLaunch } from '../../utils/projects'
+import { activeProjectId } from '../../utils/projectScope'
 
 /**
  * The Update button's Restart now: get Studio ready to be closed, then ask the shell to install the
@@ -44,12 +46,15 @@ export async function restartToUpdate(): Promise<void> {
   }
 
   const reArm = standDownUnloadGuard()
+  // The updated Studio opens this project again, not the startup project or the project selector a launch shows.
+  reopenAtNextLaunch(activeProjectId())
   try {
     const result = await bridge.install()
     if (!result?.ok) throw new Error(result?.error || 'The update could not be installed.')
     Logger.info('Restarting to install the update', 'Studio')
   } catch (e: any) {
     reArm()
+    reopenAtNextLaunch(null)
     const message = String(e?.message ?? e)
     Logger.error(`Update failed: ${message}`, 'Studio')
     toast.error(`The update could not be installed: ${message}`)

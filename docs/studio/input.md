@@ -134,6 +134,10 @@ fractions of the screen, so the layout holds at any resolution.
 
 They appear only when the device reports a touch screen — there is no separate enable switch.
 
+While the game runs, a finger on it is game input only: the browser does not pan or zoom the page under it
+(that would cancel a held stick), and a tap is not also a left click. A touch is placed in the game view's own
+pixels, so the controls answer where they are drawn in Studio's viewport as in a published game.
+
 Bindings name a control by its id, so one action can be driven by a key, a stick and an on-screen
 control at once.
 

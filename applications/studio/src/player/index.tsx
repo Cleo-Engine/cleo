@@ -1,4 +1,4 @@
-import { hideLoadingWhenSmooth, setLoadingText, showError } from './pageStatus';
+import { hideLoadingWhenSmooth, setBootProgress, showError } from './pageStatus';
 import { readGameHeader } from './unpack';
 import { openGameUrl } from './gameSource';
 import { netsyncFromAllocator, netsyncFromUrl } from './netsyncJoin';
@@ -37,10 +37,12 @@ async function loadFeatures(ids: readonly string[]): Promise<void> {
 
 async function boot(): Promise<void> {
   // A host that ignores Range sends the whole file at once: the only wait worth a percentage.
+  setBootProgress('download', 0, 'Loading');
   const { source, prefix } = await openGameUrl('./game.bin', (done, total) =>
-    setLoadingText(`Downloading game data ${Math.floor((done / total) * 100)} %`));
+    setBootProgress('download', (done / total) * 0.8, `Downloading game data ${Math.floor((done / total) * 100)} %`));
   const header = await readGameHeader(source, prefix);
   if (header.manifest.shaders) installShaderLibrary(header.manifest.shaders);
+  setBootProgress('download', 0.85, 'Loading the engine');
   const { bootPlayer } = await import('./boot');
   await bootPlayer({
     source,

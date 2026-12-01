@@ -609,6 +609,9 @@ export class SkyPasses {
     /** The physical sky's sun (internal scale), as of the last `updateSkyAtmosphere`; null = artistic. */
     private _skySun: number | null = null;
 
+    /** The sun disc the last `_renderAtmosphereFaces` described; the bake hands it to the node for the draw. */
+    private _bakedSunDisc: SkyAtmosphereNode['bakedSunDisc'] = null;
+
     /**
      * What a physical sky's single-scattering integral is multiplied by, standing in for the light it
      * leaves out: multiple scattering, and the aerosols a clean Mie term barely has. Calibrated on the
@@ -669,15 +672,23 @@ export class SkyPasses {
     // (tonemapped) cubemap so the existing 'skybox' draw can sample it unchanged.
     private _bakeSkyAtmosphere(node: SkyAtmosphereNode, sun: [number, number, number]): void {
         const res = node.resolution;
-        if (!node.cubemap || node.cubemapResolution !== res) {
+        if (!node.cubemap || !node.displayCubemap || node.cubemapResolution !== res) {
             const levels = Math.floor(Math.log2(res)) + 1;
             const cube = new Texture({ target: 'cubemap', precision: 'high', mipMap: true });
             cube.createCubemapTarget(res, levels);
-            node.setCubemap(cube, res);
+            const display = new Texture({ target: 'cubemap', precision: 'high', mipMap: true });
+            display.createCubemapTarget(res, levels);
+            node.setCubemap(cube, res, display);
         }
         const cube = node.cubemap!;
         this._renderAtmosphereFaces(node, sun, cube, res, SkyPasses._ALL_FACES);
         this._passes.generateMipsAfterRender(cube);
+        // The visible sky's copy, the same sky without the sun disc: the draw adds the disc per pixel
+        // (`bakedSunDisc`), since a disc a few texels across in the cube drew as blocky HDR steps.
+        const display = node.displayCubemap!;
+        this._renderAtmosphereFaces(node, sun, display, res, SkyPasses._ALL_FACES, false);
+        this._passes.generateMipsAfterRender(display);
+        node.bakedSunDisc = this._bakedSunDisc;
         node.markBaked(sun);
         node.bakedNightRatio = this._nightRatio;
         node.bakedSunIlluminance = this._skySun ?? NaN;
@@ -699,7 +710,7 @@ export class SkyPasses {
      * atmosphere's own bake and the cloud-sky bake, which paints the clouds over a fresh copy of it.
      */
     private _renderAtmosphereFaces(node: SkyAtmosphereNode, sun: ArrayLike<number>, cube: Texture, res: number,
-                                   faces: readonly number[]): void {
+                                   faces: readonly number[], sunDisc: boolean = true): void {
         this._shaderManager.bind('skyAtmosphere');
         // One pipeline for all six faces. `builtFor: 'irradiance'` — the unit cube's stride comes from
         // THAT program, not the drawing one. `target` explicitly: built before any pass opens.
@@ -733,7 +744,16 @@ export class SkyPasses {
         this._shaderManager.setUniform('u_planetRadius', node.planetRadius);
         this._shaderManager.setUniform('u_atmosphereRadius', node.atmosphereRadius);
         this._shaderManager.setUniform('u_sunDiskSize', node.sunDiskSize);
+        this._shaderManager.setUniform('u_sunDisc', sunDisc ? 1 : 0);
         this._shaderManager.setUniform('u_exposure', node.exposure);
+        // The disc as the bake would add it (skyAtmosphere.wgsl), for the sky draw to add per pixel over the
+        // display cube that leaves it out.
+        const discRadiance = (physical ? physicalSun! / (Math.PI * sunDisk * sunDisk) : node.sunIntensity * 0.35) * node.exposure;
+        this._bakedSunDisc = {
+            dir: [sun[0], sun[1], sun[2]],
+            cosRadius: Math.cos(sunDisk),
+            radiance: [node.sunColor[0] * discRadiance, node.sunColor[1] * discRadiance, node.sunColor[2] * discRadiance],
+        };
         this._shaderManager.setUniform('u_groundColor', node.groundColor);
         this._shaderManager.setUniform('u_viewSteps', node.viewSteps);
         this._shaderManager.setUniform('u_lightSteps', node.lightSteps);
@@ -785,12 +805,15 @@ export class SkyPasses {
         const node = scene.skyAtmosphere;
         if (!node || !node.fogEnabled || !node.cubemap || node.fogMaxOpacity <= 0 || node.fogDensity <= 0) return;
 
+        // The CLEAN atmosphere, never the cloud-baked sky: fog is the colour of the air at the horizon, and
+        // sampling clouds into it painted them onto every fogged hillside. And the copy WITHOUT the sun disc:
+        // with the sun on the horizon, the blurred horizon sample in its heading took in the disc's radiance and
+        // the fog over the sky drew it as a pillar of white light standing on the sun.
+        const atmosphere = node.displayCubemap ?? node.cubemap;
         const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'skyFog', false);
-        this._fullscreen.bind(pass, 'skyFog', SkyFogProgram, [this._targets.sceneDepth.depth, node.cubemap], DEFAULT_BLEND);
+        this._fullscreen.bind(pass, 'skyFog', SkyFogProgram, [this._targets.sceneDepth.depth, atmosphere], DEFAULT_BLEND);
 
         this._shaderManager.bind('skyFog');
-        // The CLEAN atmosphere, never the cloud-baked sky: fog is the colour of the air at the horizon, and
-        // sampling clouds into it painted them onto every fogged hillside.
         this._shaderManager.setUniform('u_invViewProj', this._view.invViewProj);
         this._shaderManager.setUniform('u_viewPos', this._view.camera.position);
         this._shaderManager.setUniform('u_fogDensity', node.fogDensity);
@@ -816,7 +839,8 @@ export class SkyPasses {
      * viewed from inside. Both meshes carry position only, so both use `builtFor: 'skybox'` (12 bytes).
      */
     private _drawSky(pass: RenderPassEncoder, cubemap: Texture, mesh: Mesh,
-                     view: mat4, proj: mat4, linearInput: boolean): void {
+                     view: mat4, proj: mat4, linearInput: boolean,
+                     sunDisc: SkyAtmosphereNode['bakedSunDisc'] = null, planetRadius: number = 0): void {
         const pipeline = this._pipelines.get('skybox', SkyboxProgram, {
             cullMode: 'none',
             depthStencil: DEPTH_TEST,
@@ -831,6 +855,17 @@ export class SkyPasses {
         this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(proj));
         this._shaderManager.setUniform('u_linearInput', linearInput);
         this._shaderManager.setUniform('u_preExposure', this._view.preExposure);
+        // The sun disc, per pixel, over a cube baked without it (see SkyAtmosphereNode.displayCubemap).
+        this._shaderManager.setUniform('u_sunDisc', sunDisc ? 1 : 0);
+        if (sunDisc) {
+            this._shaderManager.setUniform('u_sunDiscDir', sunDisc.dir);
+            this._shaderManager.setUniform('u_sunDiscCos', sunDisc.cosRadius);
+            this._shaderManager.setUniform('u_sunDiscRadiance', sunDisc.radiance);
+            // Where the bake's viewer, 1 m above the planet, starts seeing the ground: the disc stops there as
+            // the baked one did (`viewHitsGround` in skyAtmosphere.wgsl). Never below the horizon of a tiny planet.
+            const r = Math.max(planetRadius, 1);
+            this._shaderManager.setUniform('u_sunDiscHorizonY', -Math.sqrt(2 * r + 1) / (r + 1));
+        }
         pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [cubemap]));
         this._passes.recordDraw(pass, mesh, 0, 0);
     }
@@ -848,8 +883,14 @@ export class SkyPasses {
         const atmo = scene.skyAtmosphere;
         const sky = this._atmosphereSkyCube(scene);
         if (atmo && sky) {
-            // A baked atmosphere cube is linear HDR; a user cubemap is sRGB-authored.
-            this._drawSky(pass, sky, this.iblCubeMesh, camera.viewMatrix, proj, true);
+            // A baked atmosphere cube is linear HDR; a user cubemap is sRGB-authored. The clear sky is drawn
+            // from its copy without the sun disc, the disc added per pixel; a cloud-baked sky keeps the disc it
+            // was painted over, since its clouds have to cover it.
+            const display = sky === atmo.cubemap ? atmo.displayCubemap : null;
+            if (display && atmo.bakedSunDisc)
+                this._drawSky(pass, display, this.iblCubeMesh, camera.viewMatrix, proj, true, atmo.bakedSunDisc, atmo.planetRadius);
+            else
+                this._drawSky(pass, sky, this.iblCubeMesh, camera.viewMatrix, proj, true);
             return true;
         }
         if (scene.skybox) {

@@ -1,0 +1,60 @@
+{
+  "id": "e98a7fefebadc93fdd918e47d04bb5a8",
+  "name": "Brass Pot 02 pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 1,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "brass_pot_02_diff_1k.jpg",
+      "metallicMap": "brass_pot_02_arm_1k.jpg",
+      "roughnessMap": "brass_pot_02_arm_1k.jpg",
+      "normalMap": "brass_pot_02_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "brass_pot_02_diff_1k.jpg",
+    "brass_pot_02_arm_1k.jpg",
+    "brass_pot_02_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "brass_pot_02",
+    "name": "Brass Pot 02",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/brass_pot_02",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rico Cilliers"
+      }
+    ],
+    "downloadedAt": 1796050099654
+  }
+}

@@ -3,7 +3,7 @@ import { UINode, UIRootNode, declarationOf } from 'cleo';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import { UI_ICONS, CanvasIcon } from '../../sceneInspector/uiIcons';
 import { TransformIcon, AppearanceIcon } from '../sectionIcons';
-import { DocScope } from '@cleo/app-kit/ui';
+import { ACTIVE_TINT, DocScope } from '@cleo/app-kit/ui';
 import { useEventBus } from '../../EventBusContext';
 import { DeclaredSection } from '../../properties/DeclaredSections';
 
@@ -74,10 +74,10 @@ function AnchorPicker({ node, onChange }: { node: UINode, onChange: () => void }
                     key={preset.key}
                     type='button'
                     title={preset.title}
-                    className={`flex items-center justify-center h-7 rounded border transition-colors ${
+                    className={`flex items-center justify-center h-7 rounded-md border transition-colors ${
                         active?.key === preset.key
-                            ? 'bg-selected border-fg text-fg'
-                            : 'bg-control border-control text-muted hover:bg-control-hover hover:text-fg'}`}
+                            ? `${ACTIVE_TINT} border-transparent`
+                            : 'bg-control/60 border-transparent text-muted hover:bg-control-hover hover:text-fg'}`}
                     onClick={() => {
                         node.anchorMin = [...preset.min] as [number, number];
                         node.anchorMax = [...preset.max] as [number, number];

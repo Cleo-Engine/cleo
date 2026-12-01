@@ -1377,6 +1377,17 @@ export class Renderer {
     }
 
     /**
+     * Stop the work a scene left running in the renderer: its GI volumes (captures, bakes loading) and its light-probe
+     * job. For a host that releases a scene to open another project in the same engine (CleoEngine.releaseScene);
+     * without it the old scene's volumes and probe job stay registered, and a host showing their progress keeps
+     * showing it.
+     */
+    public releaseSceneWork(): void {
+        this._gi.releaseAll();
+        this._capture.probes.releaseAll();
+    }
+
+    /**
      * The light-probe bake in progress, if any (render/probeBaker.ts): which probe, whether a full bake,
      * a relight or a filter, and how far through its steps (0..1). One runs at a time, a step a frame.
      */

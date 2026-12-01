@@ -1,4 +1,4 @@
-import { Game, Input, Logger, Node, SaveGame, UIButtonNode, UIRootNode } from 'cleo'
+import { Game, Input, Logger, Node, SaveGame, UIButtonNode, UIRootNode, UITextNode } from 'cleo'
 import type { ActionName } from 'cleo'
 import { attribute } from 'cleo/decorators'
 
@@ -10,11 +10,12 @@ import { attribute } from 'cleo/decorators'
  *       Heading     "Duskwell"                              uiText
  *       Continue    loads the last checkpoint's save        uiButton
  *       New Game    starts again from the beginning         uiButton
- *       Hint        the keys                                uiText
+ *       Hint        the keys (the on-screen buttons on a    uiText
+ *                   touch screen)
  *
  * It shows only when there is a save to go back to and this session did not come from one: a first game
  * goes straight in, and so does one the title already let through (the `started` global, kept in every
- * save). While it shows the game is paused. Jump picks Continue and Dash picks New Game, or click.
+ * save). While it shows the game is paused. Jump picks Continue and Dash picks New Game, or click or tap.
  *
  * It listens in a LATE UPDATE, which runs every frame paused or not: no node's onUpdate runs while paused.
  */
@@ -56,6 +57,11 @@ export default class DuskTitle extends UIRootNode {
   public open(): void {
     this.isOpen = true
     this.visible = true
+    // A touch screen has no Space or Shift: name the on-screen buttons, which carry the actions' names.
+    if (Input.hasTouchScreen) {
+      const hint = this._find('Hint') as UITextNode
+      if (hint) hint.text = `${this.continueAction}  Continue   ·   ${this.newGameAction}  New game`
+    }
     Game.pause()
     Input.releaseMouse()
   }

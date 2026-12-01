@@ -296,7 +296,7 @@ function Mapper(props: RetargetMapperProps) {
             const tgtName = tgt !== undefined && tgt !== null ? targetSkin.nodeNames?.get(tgt) : undefined
             return (
               <button key={j.node} type='button'
-                className={cn('w-full flex items-center gap-1.5 px-2 py-0.5 text-left text-ui-sm hover:bg-control', isSel && 'bg-selected')}
+                className={cn('w-full flex items-center gap-1.5 px-2 py-0.5 text-left text-ui-sm hover:bg-control', isSel && 'bg-accent/20 text-accent-fg hover:bg-accent/25')}
                 title={side === 'source' ? SOURCE_LABEL[st as SourceStatus] : TARGET_LABEL[st as TargetStatus]}
                 onMouseEnter={() => setHover({ side, node: j.node })} onMouseLeave={() => setHover(null)}
                 onClick={() => {

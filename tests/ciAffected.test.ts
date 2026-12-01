@@ -92,9 +92,9 @@ describe('affected: which areas a change touches', () => {
   });
 
   it('writes one GITHUB_OUTPUT line per area, then any and the example slugs', () => {
-    expect(outputLines(affected(['examples/duskwell/a', 'examples/island/b']))).toEqual([
+    expect(outputLines(affected(['examples/duskwell/a', 'examples/sandbox/b']))).toEqual([
       'engine=false', 'appkit=false', 'studio=false', 'creator=false', 'examples=true', 'companion=false', 'worker=false',
-      'any=true', 'example_slugs=duskwell island',
+      'any=true', 'example_slugs=duskwell sandbox',
     ]);
     expect(outputLines(everything()).at(-1)).toBe('example_slugs=all');
   });

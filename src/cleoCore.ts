@@ -266,7 +266,7 @@ export type { VirtualLayout, VirtualReading, VirtualState, VirtualTouch } from "
 export { createDeviceSnapshot, createResolveState, resolveFrame } from "./input/resolveActions";
 // The runtime halves: DeviceSampler/GamepadSampler touch the DOM and the Gamepad API, InputSystem wires
 // them to the resolver, and `Input` is the facade a user script imports.
-export { DeviceSampler } from "./input/deviceSampler";
+export { DeviceSampler, hasTouchScreen } from "./input/deviceSampler";
 export { isTextEntryEvent, isTextEntryTarget } from "./input/textEntry";
 export { GamepadSampler } from "./input/gamepadSampler";
 export { InputSystem } from "./input/inputSystem";
@@ -538,6 +538,21 @@ export type { NetCallOptions, NetCallTarget, NetEventTarget, SceneNet } from "./
 export { TimeDilation, type DilateOptions } from "./core/timeDilation";
 export { showLoadingOverlay, nextFrame, whenFramesSmooth } from "./core/loadingOverlay";
 export type { LoadingOverlay, LoadingOverlayOptions } from "./core/loadingOverlay";
+// Loading screens and intro cards: LoadingScreen and Splash for scripts; the rest for the hosts (player, Studio).
+export {
+    LoadingScreen, openScreen, setGameIdentity, gameIdentity, setBaseScreenStyle, setScreenAssets, screenAssets,
+    setImageResolver, resetScreens, resolveImageRef, resolveLook, lookSignature, steadyView, ensureScreenStyles,
+} from "./core/screens/loadingScreen";
+export type {
+    ImageRef, LoadingScreenStyle, LoadingScreenInfo, LoadingScreenView, LoadingScreenFactory, OpenScreenOptions, ScreenAssets,
+} from "./core/screens/loadingScreen";
+export { Splash, CardTimeline, setBaseStartCards, startCards, madeWithCleoCard, SPLASH_DEFAULT_SECONDS, SPLASH_DEFAULT_FADE } from "./core/screens/splash";
+export type { SplashCard, SplashPlayOptions, CardFrame } from "./core/screens/splash";
+export {
+    cleoScreenCss, cleoScreenMarkup, cleoScreenRootHtml, lookFromStyle, gameSubtitle, CLEO_LOOK_DEFAULTS, cleoFontFace,
+    CLEO_BRAND_FONT_FAMILY,
+} from "./core/screens/cleoLook";
+export type { ResolvedScreenLook, LookStyle } from "./core/screens/cleoLook";
 export type { GameHost, LoadProgressListener, LoadSceneOptions } from "./core/game";
 // Saving and loading game state: `SaveGame` for scripts; the store and runtime-scene parse for hosts.
 export * from "./core/save";

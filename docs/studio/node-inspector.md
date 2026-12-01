@@ -457,7 +457,7 @@ A physically based sky, baked to a cubemap whenever the sun moves, with air and 
 | **Sun Color** | The sun's colour in the sky. |
 | **Physical Units** | Light the sky with the scene light's own lux, so the sky, the sun disc and their reflections share one scale with what the sun lights. |
 | **Sun Intensity** | The sky's sun, on the artistic scale (without Physical Units). |
-| **Sun Disk Size** | The sun disc's apparent size, in degrees. |
+| **Sun Disk Size** | The sun disc's apparent size, in degrees. The disc is drawn per pixel, so it stays round at any sky resolution. |
 | **Rayleigh Scatter** | How strongly the air scatters: the blue of the sky. |
 | **Rayleigh Height** | The height, in metres, over which the air thins by about two-thirds. |
 | **Mie Scatter** | How strongly the haze scatters: the glow round the sun. |

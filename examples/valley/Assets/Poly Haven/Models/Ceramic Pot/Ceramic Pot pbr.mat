@@ -1,0 +1,60 @@
+{
+  "id": "0b4a5cc5537e1d4b92fcea7a96baf73f",
+  "name": "Ceramic Pot pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 1,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "ceramic_pot_diff_1k.jpg",
+      "metallicMap": "ceramic_pot_arm_1k.jpg",
+      "roughnessMap": "ceramic_pot_arm_1k.jpg",
+      "normalMap": "ceramic_pot_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "ceramic_pot_diff_1k.jpg",
+    "ceramic_pot_arm_1k.jpg",
+    "ceramic_pot_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "ceramic_pot",
+    "name": "Ceramic Pot",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/ceramic_pot",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Aron Łyczek"
+      }
+    ],
+    "downloadedAt": 1796050012413
+  }
+}

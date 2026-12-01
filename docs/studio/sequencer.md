@@ -307,8 +307,8 @@ left out. While the render runs Studio is busy: the dialog shows the latest fram
 how long is left. **Cancel** keeps the frames rendered so far as a shorter, valid movie.
 
 A game that starts its cinematic from a menu of its own can see what is being filmed in `Game.movieRender`
-([Sequences in scripts](../scripting/scene-and-game.md#movies)); the Valley's start menu goes straight into
-the tour when the tour is rendered.
+([Sequences in scripts](../scripting/scene-and-game.md#movies)). A sequence that plays by itself (**Autoplay**, as the
+Valley's tour does) is filmed from where the render starts.
 
 It takes as long as it takes: samples x frames renders. The Valley's tour at 1080p, 30 fps and 16 samples
 is about 190,000 renders. Leave desktop Studio rendering in the background; a browser tab must stay

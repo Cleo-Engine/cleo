@@ -113,7 +113,13 @@ export function syncScripts(bundle) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  // Loaded here, not at the top: folder.mjs writes through editorNormalize.mjs, which runs syncScripts.
+  // Not awaited at the top level: folder.mjs imports THIS module (through editorNormalize.mjs), so a top-level
+  // await on it waited for this module to finish evaluating, which waited for it. Node gave up ("unsettled
+  // top-level await") and the sync did nothing.
+  main().catch(e => { console.error(e); process.exitCode = 1 })
+}
+
+async function main() {
   const { listExamples, readExampleFolder, writeExampleFolder } = await import('./folder.mjs')
   const { lock } = await import('../examples/data.mjs')
   const only = process.argv.slice(2)

@@ -134,6 +134,31 @@
                 "button": "dpadRight"
               },
               "part": "right"
+            },
+            {
+              "id": "move:14",
+              "source": {
+                "device": "virtual",
+                "control": "moveStick",
+                "axis": "x"
+              },
+              "part": "x"
+            },
+            {
+              "id": "move:15",
+              "source": {
+                "device": "virtual",
+                "control": "moveStick",
+                "axis": "y"
+              },
+              "part": "y",
+              "processors": [
+                {
+                  "kind": "deadzone",
+                  "min": 0.6,
+                  "max": 0.95
+                }
+              ]
             }
           ],
           "processors": [
@@ -166,6 +191,13 @@
                 "device": "gamepad",
                 "button": "a"
               }
+            },
+            {
+              "id": "jump:3",
+              "source": {
+                "device": "virtual",
+                "control": "jump"
+              }
             }
           ]
         },
@@ -192,6 +224,13 @@
               "source": {
                 "device": "gamepad",
                 "button": "x"
+              }
+            },
+            {
+              "id": "attack:3",
+              "source": {
+                "device": "virtual",
+                "control": "attack"
               }
             }
           ]
@@ -227,13 +266,53 @@
                 "device": "gamepad",
                 "button": "b"
               }
+            },
+            {
+              "id": "dash:4",
+              "source": {
+                "device": "virtual",
+                "control": "dash"
+              }
             }
           ]
         }
       ]
     }
   ],
-  "virtualControls": [],
+  "virtualControls": [
+    {
+      "id": "moveStick",
+      "kind": "stick",
+      "x": 0.14,
+      "y": 0.74,
+      "radius": 0.16,
+      "deadzone": 0.18
+    },
+    {
+      "id": "attack",
+      "kind": "button",
+      "x": 0.72,
+      "y": 0.84,
+      "radius": 0.09,
+      "label": "Attack"
+    },
+    {
+      "id": "dash",
+      "kind": "button",
+      "x": 0.86,
+      "y": 0.52,
+      "radius": 0.085,
+      "label": "Dash"
+    },
+    {
+      "id": "jump",
+      "kind": "button",
+      "x": 0.89,
+      "y": 0.78,
+      "radius": 0.1,
+      "label": "Jump"
+    }
+  ],
   "touch": {
     "tapMaxSeconds": 0.25,
     "tapMaxPixels": 12,

@@ -29,7 +29,10 @@ export function useTitleBarDrag(bridge: WindowBridge | undefined) {
       e.preventDefault();               // no text selection, no focus change
       e.currentTarget.setPointerCapture(e.pointerId);
       dragging.current = true;
-      void bridge.dragStart();
+      // When the press happened, in Date.now() time: the event's own timestamp, aged by the monotonic clock (so
+      // a wall clock that jumped since the page loaded does not matter). The main process compares it with
+      // the OS's last release of the button, which it hears at once even while this page is busy.
+      void bridge.dragStart(Date.now() - (performance.now() - e.timeStamp));
     },
     onPointerUp: end,
     onPointerCancel: end,

@@ -117,6 +117,21 @@ export class ProbeBaker {
         return job ? { probe: job.probe, kind: job.kind, fraction: job.index / job.steps.length } : null;
     }
 
+    /**
+     * Drop the job in flight and every probe's GPU side: the scene they belong to was released (another project
+     * opened). The next scene's probes start from nothing, as on a first load.
+     */
+    public releaseAll(): void {
+        if (this._job) this._abort(this._job);
+        this._job = null;
+        for (const [probe, gpu] of this._gpu) {
+            if (probe.reflectionLayer >= 0) this.atlas.layers.release(probe.reflectionLayer);
+            probe.reflectionLayer = -1;
+            for (const face of gpu.faces) face.destroy();
+        }
+        this._gpu.clear();
+    }
+
     /** Whether `probe` has a captured scene to relight. */
     public hasGBuffer(probe: LightProbeNode): boolean {
         const gpu = this._gpu.get(probe);

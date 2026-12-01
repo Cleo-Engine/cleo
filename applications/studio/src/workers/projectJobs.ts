@@ -25,6 +25,12 @@ export interface PublishFiles {
   scriptsJs: string;   // per-game scripts as real functions (game.scripts.js)
   /** The game's icon (features/publish/gameIcons.ts), when the project has one: icon.png and icon.ico. */
   icons?: { png: ArrayBuffer; ico: ArrayBuffer };
+  /**
+   * What the page's splash shows (features/publish/splashFiles.ts), by its path beside index.html: Cleo's logo
+   * (cleo/logo.png, cleo/logo-pixel.png), the wordmarks' typeface (cleo/outfit.ttf and its licence) and the project's
+   * splash pictures (splash/<texture id>.<ext>).
+   */
+  images?: Record<string, ArrayBuffer>;
 }
 
 /** Player templates are fetched same-origin on the main thread and handed to the job. */
@@ -47,6 +53,8 @@ export type ProjectJob =
       zip: boolean;
       /** The game's icon files, shipped beside index.html. */
       icons?: { png: ArrayBuffer; ico: ArrayBuffer };
+      /** The splash's image files (PublishFiles.images). */
+      images?: Record<string, ArrayBuffer>;
     }
   | { kind: 'exportBundle'; bundle: BundleData }
   | { kind: 'importBundle'; buffer: ArrayBuffer }
@@ -135,6 +143,7 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>): Promis
     gameBin,
     scriptsJs,
     ...(job.icons ? { icons: job.icons } : {}),
+    ...(job.images ? { images: job.images } : {}),
   };
 
   if (!job.zip) return { result: { kind: 'publish', files, warnings }, transfer: [gameBin] };
@@ -148,6 +157,7 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>): Promis
     archive.file('icon.png', job.icons.png);
     archive.file('icon.ico', job.icons.ico);
   }
+  for (const [file, bytes] of Object.entries(job.images ?? {})) archive.file(file, bytes);
   const zipped = await archive.generateAsync({ type: 'arraybuffer' });
 
   return { result: { kind: 'publish', zip: zipped, warnings }, transfer: [zipped] };

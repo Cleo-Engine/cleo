@@ -27,6 +27,8 @@ export const FeaturesIcon = () => (<S><rect x='3' y='4' width='18' height='4' rx
 export const AddonsIcon = () => (<S><path d='M9 4h3.5a1.5 1.5 0 0 1 3 0H19v4.5a1.5 1.5 0 0 1 0 3V16h-3.5a1.5 1.5 0 0 0-3 0H9v-3.5a1.5 1.5 0 0 0 0-3Z' /><path d='M5 8v12h12' /></S>);
 // Panel grid — restore the default dock layout.
 export const LayoutIcon = () => (<S><rect x='3' y='4' width='18' height='16' rx='1.5' /><path d='M9 4v16M9 12h12' /></S>);
+// An arrow coming round on itself — View ▸ Reload Studio.
+export const ReloadIcon = () => (<S><path d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3' /><path d='M19.5 4v4h-4' /></S>);
 // Stacked folders — the project browser.
 export const ProjectsIcon = () => (<S><path d='M3 8V6a1 1 0 0 1 1-1h4l2 2h6a1 1 0 0 1 1 1v1' /><path d='M2.5 10h17l-1.6 8.2a1 1 0 0 1-1 .8H5.1a1 1 0 0 1-1-.8Z' /></S>);
 // Corner brackets round a dot — View ▸ Frame Selected.

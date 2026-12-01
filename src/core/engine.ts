@@ -441,6 +441,8 @@ export class CleoEngine {
    * {@link setScene}. Studio does this when it closes a project and opens another in the same window.
    */
   public releaseScene(): void {
+    // The scene's GI volumes and light-probe work stop with it (and stop being reported as under way).
+    this._renderer?.releaseSceneWork();
     this._dilation.clear();
     this._dilation.base = 1;
     this._physicsSystem.releaseScene();

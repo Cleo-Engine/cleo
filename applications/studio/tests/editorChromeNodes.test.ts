@@ -95,6 +95,13 @@ describe('the tilemap stroke', () => {
     expect(TILEMAP_BRUSH).toMatch(/push\(\{\s*label: stroke\.label,/)
     expect(TILEMAP_BRUSH).toContain("eventEmitter.emit('SCENE_CHANGED')")
   })
+
+  it('re-uploads the cursor in the layout its mesh was packed with', () => {
+    // The Basic material packs position + uv (20 bytes a vertex); a fixed position/normal/uv list wrote
+    // 32, which WebGPU rejects as a write past the end of the buffer on every hover.
+    expect(code(TILEMAP_BRUSH)).toMatch(/updateVertexData\(geometry\.getData\(\[\.\.\.cursor\.vertexAttributes\]\)\)/)
+    expect(code(TILEMAP_BRUSH)).not.toMatch(/getData\(\[\s*'/)
+  })
 })
 
 describe('removeExistingSky', () => {

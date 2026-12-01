@@ -23,8 +23,31 @@ struct SkyboxUniforms {
     u_linearInput: i32,
     /** The frame's pre-exposure (graphics/preExposure.ts): the sky is stored multiplied by it like every source. */
     u_preExposure: f32,
+    /**
+     * 1 = add the SkyAtmosphere's sun disc here, per pixel: the cube drawn is its display copy, baked WITHOUT the
+     * disc. Baked in, a disc a few texels across at HDR radiance came out of bilinear filtering as blocky steps —
+     * stripes, with the sun on the horizon. 0 for a user skybox and a cloud-baked sky.
+     */
+    u_sunDisc: i32,
+    /** cos of the disc's angular radius. */
+    u_sunDiscCos: f32,
+    /** Toward the sun, as the sky was baked for. */
+    u_sunDiscDir: vec3<f32>,
+    /** Below this view-direction y the bake's viewer (1 m above the planet) sees ground, and the disc stops. */
+    u_sunDiscHorizonY: f32,
+    /** The disc's linear radiance: sun colour x disc radiance x the atmosphere's exposure. */
+    u_sunDiscRadiance: vec3<f32>,
 };
 @group(1) @binding(1) var<uniform> u_sky: SkyboxUniforms;
+
+/** The sun disc skyAtmosphere.wgsl would have baked into this direction: same size, edge, cut-offs and radiance. */
+fn sunDisc(dir: vec3<f32>) -> vec3<f32> {
+    let sunDir = normalize(u_sky.u_sunDiscDir);
+    let diskCos = u_sky.u_sunDiscCos;
+    let sunCos = dot(dir, sunDir);
+    if (dir.y <= u_sky.u_sunDiscHorizonY || sunDir.y <= -0.02 || sunCos <= diskCos) { return vec3<f32>(0.0); }
+    return u_sky.u_sunDiscRadiance * smoothstep(diskCos, mix(diskCos, 1.0, 0.35), sunCos);
+}
 
 @vertex
 fn vs_main(@location(0) position: vec3<f32>) -> VertexOutput {
@@ -47,6 +70,7 @@ fn vs_main(@location(0) position: vec3<f32>) -> VertexOutput {
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var c = textureSample(u_skybox_texture, u_skybox_sampler, in.dir).rgb;
     if (u_sky.u_linearInput == 0) { c = toLinear(c); }   // sRGB user cubemap -> linear
+    if (u_sky.u_sunDisc != 0) { c += sunDisc(normalize(in.dir)); }
 
     // Bloom mask (alpha): the baked SkyAtmosphere (u_linearInput) feeds bloom so its sun/sky glow
     // blooms; a plain user cubemap is treated as flat background and stays out of the bloom pass.

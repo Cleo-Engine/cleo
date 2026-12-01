@@ -1,4 +1,4 @@
-// Studio's loading screen: app-kit's, branded 'Studio' with the build version and the colour logo.
+// Studio's loading screen: app-kit's, branded 'Studio' with the build version and the blue glass logo.
 import SharedLoadingScreen from '@cleo/app-kit/feedback/LoadingScreen'
 import type { LoadState } from '@cleo/app-kit/feedback/loadingStore'
 // A value import is safe here: version.ts compiles to two string constants and pulls in nothing.

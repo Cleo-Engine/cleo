@@ -1,8 +1,10 @@
-// Builds every small copy of the Cleo logo from the two masters in applications/app-kit/src/assets/logo:
-// the loading-screen logo and its pixelated copy, and the favicons, which each app serves from its
-// public/brand/ (Studio the colour logo, the Creator the black-and-white one); Studio's
-// Creator-button icon; and the desktop shell's window/installer icons. The outputs
-// are committed, so no build depends on this; run it again (`npm run brand:icons`) when a master changes.
+// Builds every copy of the Cleo logo from the masters in applications/app-kit/src/assets/logo, Cleo.png and the
+// Cleo.svg it was drawn from (clear glass), with glass-palette.json (the blue glass, see "The glass" below):
+// the loading-screen logo and its pixelated copy, and the favicons, which each app serves from its public/brand/
+// (Studio the blue glass, the Creator the clear logo and its vector); Studio's Creator-button icon; the desktop
+// shell's and the Companion's window, tray and installer icons; and Cleo-glass.png, the blue master the website
+// makes its copies from. It also copies the brand typeface, Outfit (assets/fonts/outfit), beside each app's logo.
+// The outputs are committed, so no build depends on this; run it again (`npm run brand:icons`) when a master changes.
 //
 // Plain Node, no image library: the PNGs are decoded and encoded here with zlib, and resampled with an
 // area average in premultiplied linear light (straight sRGB averaging darkens the soft glassy edges).
@@ -286,23 +288,233 @@ const PIXEL_COLS = 30;
 /** A square icon: the artwork centred with a little padding, which is what launchers and tabs expect. */
 const icon = (src, rect, size) => encodePng(render(src, rect, size, size, size * 0.9));
 
-const color = toFloat(decodePng(path.join(masters, 'cleo_color.png')));
-const bw = toFloat(decodePng(path.join(masters, 'cleo_bw.png')));
-const colorRect = alphaBounds(fromFloat(color));
-const bwRect = alphaBounds(fromFloat(bw));
+// ------------------------------------------------------------------------------------------ The glass
 
-for (const [app, src, rect] of [['editor', color, colorRect], ['creator', bw, bwRect]]) {
+// The masters are colourless glass: Cleo.png, and Cleo.svg it was drawn from. Studio's logo is the same glass in
+// the blue and violet the logo had before, kept in glass-palette.json: for the old colour logo, the colour of each
+// band of lightness (256 bands, averaged in linear light) and how much of the logo was at each lightness (its
+// cumulative histogram). That file was made once from the old logo (`node tools/brandIcons.mjs --palette <old
+// master.png>`), so the old artwork itself is no longer needed.
+//
+// A pixel of the new logo becomes glass in three steps:
+//   1. Its lightness is matched to the old logo's distribution (the share of the new logo at or below it is the
+//      old logo's share at or below the match), eased a little toward its own, and takes the old colour there.
+//   2. The colour is turned toward the old logo's body blue and saturated, since averaging the old logo's cyan
+//      and violet at each lightness leaves a greyer periwinkle than either.
+//   3. Its rim lights up: a soft band inside the silhouette, sky blue at the top right fading to violet at the
+//      bottom left, as light catches the edge of the old glass.
+
+const GLASS = {
+    /** How far the matched lightness eases toward the new logo's own (0: fully matched). */
+    soften: 0.12,
+    /** Lightness bands added after matching (negative: deeper glass). */
+    lift: -12,
+    /** The body's hue in degrees, how far toward it each colour turns, and the saturation gain. */
+    hue: 226, hueMix: 0.6, saturation: 1.2,
+    /** The rim: its strength, its width as a share of the artwork's width, and its two colours. */
+    rim: 0.72, rimWidth: 0.015, rimSky: [135, 202, 255], rimViolet: [228, 182, 250],
+};
+
+/** A colour's lightness band, 0..255: luminance in linear light, back in sRGB steps. */
+const band = (r, g, b) => toSrgb(0.2126 * toLinear[r] + 0.7152 * toLinear[g] + 0.0722 * toLinear[b]);
+
+/** The cumulative share of the artwork's (mostly opaque) pixels at or below each lightness band. */
+function lightnessCdf({ data }) {
+    const counts = new Float64Array(256);
+    let total = 0;
+    for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 128) continue;
+        counts[band(data[i], data[i + 1], data[i + 2])]++;
+        total++;
+    }
+    const cdf = new Float64Array(256);
+    let run = 0;
+    for (let i = 0; i < 256; i++) { run += counts[i]; cdf[i] = run / Math.max(1, total); }
+    return cdf;
+}
+
+/** glass-palette.json from the old colour master: each band's mean colour (gaps filled in) and the histogram. */
+function derivePalette(file) {
+    const img = decodePng(file);
+    const sums = Array.from({ length: 256 }, () => [0, 0, 0, 0]);
+    for (let i = 0; i < img.data.length; i += 4) {
+        if (img.data[i + 3] < 128) continue;
+        const s = sums[band(img.data[i], img.data[i + 1], img.data[i + 2])];
+        s[0] += toLinear[img.data[i]]; s[1] += toLinear[img.data[i + 1]]; s[2] += toLinear[img.data[i + 2]]; s[3]++;
+    }
+    const known = sums.map(s => (s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : null));
+    const colors = known.map((c, i) => {
+        if (c) return c;
+        let lo = i - 1, hi = i + 1;
+        while (lo >= 0 && !known[lo]) lo--;
+        while (hi < 256 && !known[hi]) hi++;
+        if (lo < 0) return known[hi];
+        if (hi > 255) return known[lo];
+        const t = (i - lo) / (hi - lo);
+        return known[lo].map((v, k) => v + (known[hi][k] - v) * t);
+    });
+    const hex = c => '#' + c.map(v => toSrgb(v).toString(16).padStart(2, '0')).join('');
+    return {
+        about: 'Cleo\'s blue glass: the old colour logo\'s colour at each lightness band (sRGB, 0..255) and its cumulative histogram. Made by tools/brandIcons.mjs --palette; read by the same tool.',
+        colors: colors.map(hex),
+        cdf: [...lightnessCdf(img)].map(v => Math.round(v * 1e5) / 1e5),
+    };
+}
+
+/** `rgb` (sRGB bytes) turned `mix` of the way toward `hue` degrees, its saturation times `gain`. */
+function towardHue(rgb, hue, mix, gain) {
+    const [r, g, b] = rgb.map(v => v / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    if (!d) return rgb;
+    const s = Math.min(1, (d / (1 - Math.abs(2 * l - 1))) * gain);
+    let h = (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+    h = (h + ((((hue - h + 540) % 360) - 180) * mix) + 360) % 360;
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    const [rr, gg, bb] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return [rr + m, gg + m, bb + m].map(v => Math.round(Math.max(0, Math.min(1, v)) * 255));
+}
+
+/** For each lightness band of `src`, its glass colour (steps 1 and 2) as sRGB bytes. */
+function glassTable(src, palette) {
+    const cdfNew = lightnessCdf(src);
+    let lo = 0, hi = 255;
+    while (lo < 255 && cdfNew[lo] < 0.02) lo++;
+    while (hi > 0 && cdfNew[hi] > 0.98) hi--;
+    const colors = palette.colors.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+    return Array.from({ length: 256 }, (_, b) => {
+        // The middle of this band's share, so a band that holds many pixels lands in the middle of its match.
+        const share = ((b > 0 ? cdfNew[b - 1] : 0) + cdfNew[b]) / 2;
+        let o = 0;
+        while (o < 255 && palette.cdf[o] < share) o++;
+        const own = 40 + ((b - lo) / Math.max(1, hi - lo)) * 215;
+        const matched = Math.round(Math.max(0, Math.min(255, o * (1 - GLASS.soften) + own * GLASS.soften + GLASS.lift)));
+        return towardHue(colors[matched], GLASS.hue, GLASS.hueMix, GLASS.saturation);
+    });
+}
+
+/** A box blur of one channel, `passes` times (three is close to a gaussian). */
+function blurChannel(channel, width, height, radius, passes = 3) {
+    let a = Float32Array.from(channel);
+    const b = new Float32Array(channel.length);
+    const clamp = (v, n) => Math.min(n - 1, Math.max(0, v));
+    for (let p = 0; p < passes; p++) {
+        for (let y = 0; y < height; y++) {
+            const row = y * width;
+            let s = 0;
+            for (let x = -radius; x <= radius; x++) s += a[row + clamp(x, width)];
+            for (let x = 0; x < width; x++) {
+                b[row + x] = s / (2 * radius + 1);
+                s += a[row + clamp(x + radius + 1, width)] - a[row + clamp(x - radius, width)];
+            }
+        }
+        for (let x = 0; x < width; x++) {
+            let s = 0;
+            for (let y = -radius; y <= radius; y++) s += b[clamp(y, height) * width + x];
+            for (let y = 0; y < height; y++) {
+                a[y * width + x] = s / (2 * radius + 1);
+                s += b[clamp(y + radius + 1, height) * width + x] - b[clamp(y - radius, height) * width + x];
+            }
+        }
+    }
+    return a;
+}
+
+/** The clear master as Studio's blue glass (steps 1 to 3), its alpha kept. */
+function glassRaster(img, rect, palette) {
+    const table = glassTable(img, palette);
+    const { width, height } = img;
+    const alpha = new Float32Array(width * height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = img.data[i * 4 + 3] / 255;
+    const near = blurChannel(alpha, width, height, Math.max(1, Math.round(rect.w * GLASS.rimWidth)));
+    const sky = GLASS.rimSky.map(v => toLinear[v]), violet = GLASS.rimViolet.map(v => toLinear[v]);
+    const data = new Uint8Array(img.data);
+    for (let i = 0; i < alpha.length; i++) {
+        if (!data[i * 4 + 3]) continue;
+        const color = table[band(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])].map(v => toLinear[v]);
+        // How close to the silhouette's edge (1 at it, 0 well inside), and where along the diagonal the pixel is.
+        const edge = Math.max(0, Math.min(1, (1 - near[i]) * 2.2)) * alpha[i] * GLASS.rim;
+        const x = i % width, y = (i - x) / width;
+        const t = Math.max(0, Math.min(1, ((rect.x + rect.w - x) / rect.w + (y - rect.y) / rect.h) / 2));
+        for (let k = 0; k < 3; k++) {
+            const rim = sky[k] + (violet[k] - sky[k]) * t;
+            data[i * 4 + k] = toSrgb(color[k] + (rim - color[k]) * edge);
+        }
+    }
+    return { width, height, data };
+}
+
+/**
+ * The vector for a brand folder, cropped to exactly what `logo(…)`'s PNG covers (so the sharp and the pixel layers
+ * line up), its editor metadata dropped. Only the clear logo has one: the glass's rim is the raster's.
+ */
+function logoSvg(text, raster, rect, long) {
+    const view = /viewBox="([\d.\s-]+)"/.exec(text);
+    if (!view) throw new Error('Cleo.svg has no viewBox');
+    const [vx, vy, vw, vh] = view[1].trim().split(/\s+/).map(Number);
+    const kx = vw / raster.width, ky = vh / raster.height;
+    const { scale, w, h } = logoCanvas(rect, long);
+    // The PNG's canvas in master pixels: render() centres the artwork, so the margin is split evenly.
+    const sx = rect.x - (w - rect.w * scale) / 2 / scale, sy = rect.y - (h - rect.h * scale) / 2 / scale;
+    const box = [vx + sx * kx, vy + sy * ky, (w / scale) * kx, (h / scale) * ky].map(v => +v.toFixed(3)).join(' ');
+    const out = text
+        .replace(/<\?xpacket[\s\S]*?\?>/g, '')
+        .replace(/<metadata>[\s\S]*?<\/metadata>/, '')
+        .replace(/<svg\b([^>]*)>/, (_, attrs) => `<svg${attrs.replace(/\s(id|data-name|viewBox|width|height)="[^"]*"/g, '')} viewBox="${box}" width="${w}" height="${h}">`)
+        .replace(/\n\s*\n/g, '\n');
+    return Buffer.from(out, 'utf8');
+}
+
+// --------------------------------------------------------------------------------------------- Run
+
+const paletteArg = process.argv.indexOf('--palette');
+if (paletteArg >= 0) {
+    const file = process.argv[paletteArg + 1];
+    if (!file) throw new Error('--palette needs the old colour master: node tools/brandIcons.mjs --palette <file.png>');
+    write('applications/app-kit/src/assets/logo/glass-palette.json', Buffer.from(JSON.stringify(derivePalette(file), null, 1) + '\n'));
+    process.exit(0);
+}
+
+/** The brand logos' long side: twice the loader's largest drawn size, so they stay sharp on a HiDPI screen. */
+const LOGO_LONG = 800;
+
+const palette = JSON.parse(readFileSync(path.join(masters, 'glass-palette.json'), 'utf8'));
+const clearImg = decodePng(path.join(masters, 'Cleo.png'));
+const svgText = readFileSync(path.join(masters, 'Cleo.svg'), 'utf8');
+const rect = alphaBounds(clearImg);
+const glassImg = glassRaster(clearImg, rect, palette);
+const clear = toFloat(clearImg);
+const glass = toFloat(glassImg);
+
+// The blue master at full size, trimmed to the artwork: what the website's brand script (Page/scripts/brand.py)
+// makes its copies from.
+write('applications/app-kit/src/assets/logo/Cleo-glass.png', encodePng(render(glass, rect, rect.w + 8, rect.h + 8, Math.max(rect.w, rect.h))));
+
+// Studio's are the blue glass, the Creator's the clear logo as drawn (and its vector).
+for (const [app, src] of [['studio', glass], ['creator', clear]]) {
     const dir = `applications/${app}/public/brand`;
-    write(`${dir}/logo.png`, logo(src, rect, 400));
-    write(`${dir}/logo-pixel.png`, logoPixels(src, rect, 400, PIXEL_COLS));
+    if (src === clear) write(`${dir}/logo.svg`, logoSvg(svgText, clearImg, rect, LOGO_LONG));
+    write(`${dir}/logo.png`, logo(src, rect, LOGO_LONG));
+    write(`${dir}/logo-pixel.png`, logoPixels(src, rect, LOGO_LONG, PIXEL_COLS));
     write(`${dir}/favicon-32.png`, icon(src, rect, 32));
     write(`${dir}/icon-192.png`, icon(src, rect, 192));
 }
 // Studio's "Creator" button (features/assets/CreatorButton.tsx) shows the Creator's logo from
 // Studio's own public/: the Creator's copy is behind a dev proxy that is empty while it is not running.
-write('applications/studio/public/brand/creator-32.png', icon(bw, bwRect, 32));
+write('applications/studio/public/brand/creator-32.png', icon(clear, rect, 32));
 
-const desktop = 'applications/app-kit/desktop/icons';
-write(`${desktop}/icon.png`, icon(color, colorRect, 512));
-write(`${desktop}/icon.ico`, encodeIco([16, 24, 32, 48, 64, 128, 256].map(size => ({ size, png: icon(color, colorRect, size) }))));
-write(`${desktop}/icon-creator.png`, icon(bw, bwRect, 256));
+// The desktop shell's window, executable and installer icons, and the Companion's (its tray and its installer).
+const ico = src => encodeIco([16, 24, 32, 48, 64, 128, 256].map(size => ({ size, png: icon(src, rect, size) })));
+for (const dir of ['applications/app-kit/desktop/icons', 'applications/companion/icons']) {
+    write(`${dir}/icon.png`, icon(glass, rect, 512));
+    write(`${dir}/icon.ico`, ico(glass));
+}
+write('applications/app-kit/desktop/icons/icon-creator.png', icon(clear, rect, 256));
+
+// The brand typeface, Outfit (the wordmarks: CLEO ENGINE and the app's name under it), beside each app's logo with its
+// licence: the pre-bundle splash and app-kit's theme.css load it from brand/outfit.ttf, and Publish ships the same file
+// with a game (cleo/outfit.ttf). The variable font: every weight in one file.
+const fonts = path.join(root, 'applications', 'app-kit', 'src', 'assets', 'fonts', 'outfit');
+for (const app of ['studio', 'creator']) {
+    write(`applications/${app}/public/brand/outfit.ttf`, readFileSync(path.join(fonts, 'Outfit-VariableFont_wght.ttf')));
+    write(`applications/${app}/public/brand/outfit-OFL.txt`, readFileSync(path.join(fonts, 'OFL.txt')));
+}

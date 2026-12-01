@@ -148,7 +148,8 @@ describe('the runtime barrel (cleoCore)', () => {
     });
 
     it('exports the runtime, and the full engine adds only the tools', () => {
-        for (const name of ['CleoEngine', 'Scene', 'Node', 'Renderer', 'PhysicsSystem', 'Vec'])
+        // LoadingScreen and Splash too: a published game's scripts restyle its screens and play its cards.
+        for (const name of ['CleoEngine', 'Scene', 'Node', 'Renderer', 'PhysicsSystem', 'Vec', 'LoadingScreen', 'Splash', 'openScreen'])
             expect((Core as any)[name], name).toBeDefined();
         for (const name of ['Loader', 'GLTFLoader', 'parseAssimpFiles', 'readFbxTextures', 'renderMovie', 'beginMovieEngine']) {
             expect((Core as any)[name], name).toBeUndefined();

@@ -6,6 +6,8 @@
 // that names no asset cannot come back.
 
 import type { EditorTab, TabKind } from '../features/EngineContext';
+import { TAB_ASSET_KIND } from '../features/engineContextTypes';
+import type { AssetKind } from './vfs';
 import { LS_KEYS, lsKey } from './lsScope';
 
 // Per-project: this names asset ids that exist in exactly one project.
@@ -65,6 +67,19 @@ export function assetIdOfTab(tab: EditorTab): string | null {
   if (!field) return null;
   const value = tab[field];
   return typeof value === 'string' && value ? value : null;
+}
+
+/**
+ * The asset a tab edits, as the asset explorer indexes it (kind + id): what the tab menu's "Reveal in Asset
+ * Explorer" finds. Null for a tab with no asset of its own: the scene tab (its asset is whichever scene is open),
+ * a node's state machine, and an unsaved "New Material"-style tab.
+ */
+export function assetRefOfTab(tab: EditorTab): { kind: AssetKind; assetId: string } | null {
+  const assetId = assetIdOfTab(tab);
+  if (!assetId) return null;
+  if (isControllerTab(tab)) return { kind: 'animController', assetId };
+  const kind = TAB_ASSET_KIND[tab.kind];
+  return kind ? { kind, assetId } : null;
 }
 
 /**

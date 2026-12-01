@@ -138,6 +138,11 @@ The project's name and main scene, and how its saves are kept.
 - **Name** — the project's name in the projects list and on the menu bar's logo button.
 - **Main scene** — the scene a published game starts in (the **Start scene** of the Published game page). Scenes
   load each other from scripts after that.
+- **Open at startup** — this project opens as soon as Studio starts, in the browser or the desktop app, instead of
+  the project selector. One project at a time: while another one opens at startup, a warning names it, and
+  turning this on (or **Replace**) makes this project the startup one in its place. It belongs to this browser or
+  this desktop app, not to the project, so a bundle or a copy of the folder does not carry it. A reload, and
+  Restart to install an update, still reopen the project you were in.
 
 **Saves**
 
@@ -212,6 +217,27 @@ build fills the page it is embedded in, so only the title applies there.
 - **Window size** — the desktop window's size at launch, in pixels.
 - **Start fullscreen** / **Resizable window** — how the desktop window opens, and whether the player
   may resize it.
+
+**Splash and loading**
+
+What the game shows while it starts and while it switches scenes, and the cards it plays first. Left empty, it is
+Cleo's own splash, the one Studio opens with, with the game's title and version under it. Scripts can change all
+of it: see [Loading screens and intro cards](../scripting/loading-screens.md). **Preview** shows the start-up
+screen with made-up progress, then the cards; **Reset splash** goes back to Cleo's.
+
+- **Heading** — the large line. Empty = CLEO ENGINE.
+- **Subtitle** — the line under it. Empty = the game's title and version, `Duskwell (1.0.2)`.
+- **Background** / **Text colour** / **Accent colour** — the screen's colours; the accent is the logo's glow
+  and the bar's. The cross goes back to Cleo's.
+- **Background image** — a picture covering the screen, behind the logo.
+- **Logo** — the image that fills with progress: Cleo's, an image of the project's (pick it beside), or none,
+  which shows a plain bar.
+- **Intro cards** — full-screen cards played one after another as the game starts, before its first scene:
+  each an image, a line of text, or both, shown for its seconds. A key, a click or a touch skips one. Loading
+  goes on behind them.
+- **Made with Cleo** — a *Made with Cleo Engine* card before the others.
+- **Startup script** — a script run as the game starts, before anything has loaded: it can restyle the
+  screens, put up its own, and choose the cards. A script that fails is reported and skipped.
 
 ### NetSync
 

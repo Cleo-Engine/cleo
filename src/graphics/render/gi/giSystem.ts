@@ -360,6 +360,18 @@ export class GiSystem {
         return [...node.size, ...node.probeCounts, node.probeInset, node.rays, node.maxRayDistance, node.captureResolution, ...t].join(',');
     }
 
+    /**
+     * Forget every volume (their GPU stores freed) and what was said about their bakes: the scene they belong to was
+     * released (another project opened). The next scene's volumes are set up from scratch on its first frame.
+     */
+    public releaseAll(): void {
+        for (const v of this._volumes.values()) this._release(v);
+        this._volumes.clear();
+        this._batch = null;
+        this.staleBakes.clear();
+        this.outdatedBakes.clear();
+    }
+
     private _sync(scene: Scene): void {
         let changed = false;
         const present = scene.giVolumes;

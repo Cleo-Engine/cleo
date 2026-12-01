@@ -1,0 +1,65 @@
+{
+  "id": "43adf4430354869aafa329012f7227c6",
+  "name": "Dead Tree Trunk 02 pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "dead_tree_trunk_02_diff_1k.jpg",
+      "metallicMap": "dead_tree_trunk_02_arm_1k.jpg",
+      "roughnessMap": "dead_tree_trunk_02_arm_1k.jpg",
+      "normalMap": "dead_tree_trunk_02_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "dead_tree_trunk_02_diff_1k.jpg",
+    "dead_tree_trunk_02_arm_1k.jpg",
+    "dead_tree_trunk_02_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "dead_tree_trunk_02",
+    "name": "Dead Tree Trunk 02",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/dead_tree_trunk_02",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Jenelle van Heerden",
+        "role": "Photography"
+      },
+      {
+        "name": "Rico Cilliers",
+        "role": "processing"
+      }
+    ],
+    "downloadedAt": 1796049143069
+  }
+}

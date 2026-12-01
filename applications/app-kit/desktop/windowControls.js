@@ -55,10 +55,9 @@ function track(win) {
   };
   for (const event of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) win.on(event, report);
   win.on('blur', () => endDrag(win, false));
-  win.on('closed', () => { endDrag(win, false); buttonDown.delete(win); });
+  win.on('closed', () => { endDrag(win, false); lastRelease.delete(win); });
   if (typeof win.hookWindowMessage === 'function' && process.platform === 'win32') {
-    win.hookWindowMessage(WM_LBUTTONDOWN, () => { buttonDown.set(win, true); });
-    win.hookWindowMessage(WM_LBUTTONUP, () => { buttonDown.set(win, false); endDrag(win); });
+    win.hookWindowMessage(WM_LBUTTONUP, () => { lastRelease.set(win, Date.now()); endDrag(win); });
   }
 }
 
@@ -74,13 +73,18 @@ const DRAG_TICK_MS = 16;
 const drags = new Map();
 
 /**
- * Window -> whether the left button is down, from the OS's own messages (Windows only; absent = not known).
- * The page reports a press and a release only when its main thread gets to them, which while a project
- * loads can be seconds late. These messages reach this process at once: the release ends a drag then and
- * there, and a press the page reports after the button already came up starts nothing.
+ * Window -> when the OS last said the left button came up (`Date.now()`), from the window's own messages (Windows
+ * only). The page reports a press and a release only when its main thread gets to them, which while a project
+ * loads can be seconds late; this message reaches this process at once. The release ends a drag then and there,
+ * and a press the page reports with a time before the latest release (it is reporting it late: the button is
+ * already up) starts nothing.
+ *
+ * Only the release is watched, never the press. The press goes to Chromium's input window, a child of the
+ * top-level one, and never reaches this hook; the release does, through the mouse capture the press takes. When
+ * this kept a down/up flag instead, it saw releases and no presses, so after the first click anywhere the flag
+ * read "up" forever and every drag was refused: the bar never moved the window (2026-11-30).
  */
-const buttonDown = new Map();
-const WM_LBUTTONDOWN = 0x0201;
+const lastRelease = new Map();
 const WM_LBUTTONUP = 0x0202;
 
 /** Follow the cursor one step. Exported through `_dragStep` for the tests, which drive it without a timer. */
@@ -126,10 +130,15 @@ function endDrag(win, release = true) {
   win.maximize();
 }
 
-function startDrag(win, screen) {
+/**
+ * Start following the cursor for a press on the bar. `pressedAt` is when the press happened (`Date.now()` time,
+ * from the page's event): a press from before the latest OS release was reported late, the button is already up,
+ * and there is nothing to drag. Without a time (an older page) the press is taken as it comes.
+ */
+function startDrag(win, screen, pressedAt) {
   if (!win || win.isDestroyed() || win.isFullScreen()) return;
-  // The page saw the press late: the button is already up, so there is nothing to drag.
-  if (buttonDown.get(win) === false) return;
+  const released = lastRelease.get(win);
+  if (released !== undefined && typeof pressedAt === 'number' && Number.isFinite(pressedAt) && pressedAt <= released) return;
   endDrag(win, false);
   const cursor = screen.getCursorScreenPoint();
   const bounds = win.getBounds();
@@ -144,7 +153,7 @@ function startDrag(win, screen) {
 function registerIpc({ ipcMain, BrowserWindow, screen }) {
   const from = (event) => BrowserWindow.fromWebContents(event.sender);
 
-  ipcMain.handle('window:drag-start', (event) => { startDrag(from(event), screen); });
+  ipcMain.handle('window:drag-start', (event, pressedAt) => { startDrag(from(event), screen, pressedAt); });
   ipcMain.handle('window:drag-end', (event) => { const win = from(event); if (win) endDrag(win); });
 
   ipcMain.handle('window:minimize', (event) => { from(event)?.minimize(); });
@@ -167,5 +176,5 @@ function registerIpc({ ipcMain, BrowserWindow, screen }) {
 
 module.exports = {
   FRAMELESS, FRAMELESS_ARG, frameOptions, withFrame, track, registerIpc,
-  _dragStep: dragStep, _drags: drags, _buttonDown: buttonDown,
+  _dragStep: dragStep, _drags: drags, _lastRelease: lastRelease,
 };

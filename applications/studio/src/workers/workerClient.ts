@@ -141,6 +141,8 @@ export interface PublishJobInput {
   zip: boolean;
   /** The game's icon files (features/publish/gameIcons.ts), shipped beside index.html. */
   icons?: { png: ArrayBuffer; ico: ArrayBuffer };
+  /** The splash's image files (features/publish/splashFiles.ts), by their path beside index.html. */
+  images?: Record<string, ArrayBuffer>;
 }
 
 export interface PublishJobOutput {

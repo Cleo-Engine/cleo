@@ -9,6 +9,7 @@ import { glslRaw } from '../../tools/viteGlsl.mjs'
 import engineConfig from '../../vite.config'
 import { agentBridgeDiscoveryPlugin, appKitAlias, crossOriginIsolationPlugin, nagaAssetsPlugin } from '../app-kit/vite.preset'
 import { buildVersionDefines } from './buildVersion'
+import { fillGamePage } from '../../src/core/screens/cleoPage'
 
 const ENGINE_ROOT = path.resolve(__dirname, '../..')
 
@@ -41,6 +42,27 @@ function withoutLocalExamples(): Plugin {
   }
 }
 
+/**
+ * Play in window's page (play.html) opens on the splash a published game does (src/core/screens/cleoPage.ts), with
+ * Studio's own copy of Cleo's logo. The game's name and version are not known until its pack is read: the player
+ * (boot.tsx) then puts up the screen with them in place of this one.
+ */
+function playPageSplash(): Plugin {
+  let base = '/'
+  return {
+    name: 'cleo:play-page-splash',
+    configResolved(config) { base = config.base },
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, ctx) {
+        if (path.basename(ctx.filename) !== 'play.html') return html
+        return fillGamePage(html, { name: 'Cleo Game', version: '' },
+          { logo: base + 'brand/logo.png', logoPixels: base + 'brand/logo-pixel.png' }, base + 'brand/outfit.ttf')
+      },
+    },
+  }
+}
+
 // The shared engine config (../vite.config.ts) contributes the shader plugin and the `cleo` ->
 // ../src/cleo.ts alias, so the dev server, this build, the player build and both test suites resolve and
 // transform engine source identically. Everything below is editor-specific.
@@ -59,7 +81,7 @@ export default mergeConfig(engineConfig, defineConfig({
   // glslRaw() comes from the shared engine config; react() and nagaAssets() are the editor-only pair.
   // Cross-origin isolated (see crossOriginIsolation): the physics worker's replies go through shared memory.
   // agentBridgeDiscovery() is dev-only: it lets the page find a running Cleo MCP server (applications/mcp).
-  plugins: [crossOriginIsolationPlugin(), react(), nagaAssetsPlugin('/'), agentBridgeDiscoveryPlugin(), withoutLocalExamples()],
+  plugins: [crossOriginIsolationPlugin(), react(), nagaAssetsPlugin('/'), agentBridgeDiscoveryPlugin(), withoutLocalExamples(), playPageSplash()],
 
   worker: {
     // Both project workers are ES modules (see workers/*Client.ts, which pass { type: 'module' }); this

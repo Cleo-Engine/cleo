@@ -35,6 +35,11 @@ module.exports = {
         },
         selected: rgbVar('--selected'),
         highlight: rgbVar('--highlight'),
+        // A control's active state (ui/activeStyles.ts): `bg-accent/20`, `ring-accent/40`, `text-accent-fg`.
+        accent: {
+          DEFAULT: rgbVar('--accent'),
+          fg: rgbVar('--accent-fg'),
+        },
         fg: rgbVar('--text'),
         muted: rgbVar('--text-muted'),
         dim: rgbVar('--text-dim'),

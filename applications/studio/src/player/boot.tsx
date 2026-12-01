@@ -1,11 +1,12 @@
-import { CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf } from 'cleo';
-import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene } from 'cleo';
+import { CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources } from 'cleo';
+import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard } from 'cleo';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
 import { collectUiTextureIds, type GameHeader } from './unpack';
 import { buildGameScene, installGameContent } from './gameContent';
 import type { GameSource } from './gameSource';
 import { pool } from './byteSpans';
-import { showError, setLoadingText } from './pageStatus';
+import { showError, setLoadingText, setBootProgress, setStartupView } from './pageStatus';
 // The page status helpers, for the pages that import them from here (session.tsx).
 export { showError, setLoadingText, hideLoadingWhenSmooth } from './pageStatus';
 import { PLAYER_CONTRACT } from '../features/publish/pack';
@@ -53,6 +54,11 @@ export interface PlayerBootOptions {
   saveStore?: SaveStore;
   /** A save to start from instead of a fresh game (Play from save): its scene is the one that starts. */
   startFromSave?: () => Promise<SaveDocument | null>;
+  /**
+   * Where Cleo's logo and the brand typeface are served for the loading screens: a published game has cleo/logo.png
+   * and cleo/outfit.ttf beside it (Publish writes them); Play in window passes Studio's own brand files.
+   */
+  screenAssets?: { logo: string; logoPixels: string; font?: string };
   /** A failure past boot: a scene switch that threw. Defaults to {@link showError}. */
   onError?: (err: unknown) => void;
   /**
@@ -156,6 +162,42 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // Script names of the features the game goes without, which then say so rather than read undefined.
   setAbsentFeatureNames(data?.config?.absentApi ?? null);
 
+  // The loading screens and intro cards (src/core/screens): the game's name and version, the project's Splash and
+  // loading settings (from the page Publish wrote, else the pack's), Cleo's logo, and texture images read from
+  // game.bin. Then the startup script, which may restyle or replace all of it, and the start-up screen, opened over
+  // the one the page shows (#cleo-loading) so the two are one element where they look alike.
+  const packedTextures = new Map((data.textures ?? []).map(t => [t.id, t]));
+  const readTexture = (t: { o: number; l: number; mime: string }) => source.readBlob(header.blobStart + t.o, t.l, t.mime);
+  const pageInfo = (window as any).CLEO_GAME_INFO as GamePageInfo | undefined;
+  const packSplash = ((data as any).splash ?? {}) as { style?: LoadingScreenStyle; cards?: SplashCard[]; madeWithCleo?: boolean };
+  const splash = pageInfo ?? packSplash;
+  const gameInfo = ((data as any).game ?? {}) as { name?: string; version?: string };
+  setGameIdentity({
+    name: pageInfo?.name || gameInfo.name || data?.config?.window?.title || document.title,
+    version: pageInfo?.version ?? gameInfo.version ?? '',
+  });
+  setScreenAssets(options.screenAssets ?? { ...CLEO_LOGO_FILES, font: CLEO_BRAND_FONT.font });
+  setBaseScreenStyle((splash.style ?? null) as LoadingScreenStyle | null);
+  setBaseStartCards((splash.cards ?? null) as SplashCard[] | null, { madeWithCleo: !!splash.madeWithCleo });
+  setImageResolver(async id => {
+    const t = packedTextures.get(id);
+    return t ? URL.createObjectURL(await readTexture(t)) : null;
+  });
+  // Script modules (shared code scripts import), keyed by module id: a published game's precompiled, a pack that
+  // kept its sources' (Play in window) registered too. Evaluated lazily on first import and kept for the whole
+  // session, so a module's state survives Game.loadScene. Set here, before anything imports one: the startup script.
+  setScriptModuleProvider(id => ((window as any).CLEO_GAME_MODULES ?? {})[id]);
+  addScriptModuleSources(data.modules);
+  const startupScript = (data as any).startupScript;
+  if (typeof startupScript === 'string' && startupScript) {
+    try { resolveScriptModule(startupScript); }
+    catch (e) { console.error(`The startup script ${startupScript} failed, so the game starts without it:`, e); }
+  }
+  setStartupView(openScreen('startup', {}, document.body, { adopt: document.getElementById('cleo-loading') }));
+  // The game's intro cards play over the start-up screen while loading goes on behind them; the first scene starts
+  // once they have ended.
+  const introCards = Splash.play(startCards()).catch(() => { /* cards never hold the game back */ });
+
   // Startup shader profile: every program's build time is recorded (shaderStats) and readable from
   // devtools as CLEO_SHADER_STATS. `?shaderProfile` (the desktop build: launch with --shader-profile)
   // also finishes the GPU after each build, so queued driver work is charged to the right program.
@@ -199,12 +241,13 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // Everything below this line constructs or resizes GPU resources, so the device must exist first.
   // With a progress callback the engine takes the yielding boot path: shaders compile in parallel (when
   // the driver allows) while the loading screen stays live and counts them.
+  setBootProgress('device', 0, 'Starting the graphics');
   await engine.initialize({
     onProgress: (phase, done, total) => {
-      if (phase === 'shaders') setLoadingText(`Compiling shaders ${done} / ${total}`);
+      if (phase === 'shaders') setBootProgress('device', 0.1 + 0.9 * (total > 0 ? done / total : 1), `Compiling shaders ${done} / ${total}`);
     },
   });
-  setLoadingText('Loading…');
+  setBootProgress('textures', 0, 'Loading…');
   // What the game runs on, said even with the Logger off (a shipped game's): a backend it fell back from would
   // otherwise go unnoticed.
   reportBackends(engine, backend);
@@ -254,8 +297,6 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // Kept: the images something reads after upload — a UI image shows its texture's (as an <img>), the colour
   // grading pass reads a LUT strip's. Anything else asked for later (a script pointing a UI image elsewhere)
   // is read from game.bin and decoded again (TextureManager.ensureImage).
-  const packedTextures = new Map((data.textures ?? []).map(t => [t.id, t]));
-  const readTexture = (t: { o: number; l: number; mime: string }) => source.readBlob(header.blobStart + t.o, t.l, t.mime);
   const uiTextures = new Set<string>();
   for (const entry of Object.values(data.scenes ?? {})) collectUiTextureIds(entry.scene, uiTextures);
   for (const t of (data.templates ?? [])) collectUiTextureIds(t.node, uiTextures);
@@ -278,7 +319,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   const texturesLoaded = pool(textureJobs, ASSET_READS, async job => {
     try { job.give(await readTexture(job.t)); } catch (e) { job.fail(e); }
     await job.loaded;
-    setLoadingText(`Loading textures ${++texturesDone} / ${textureJobs.length}`);
+    ++texturesDone;
+    setBootProgress('textures', texturesDone / textureJobs.length, `Loading textures ${texturesDone} / ${textureJobs.length}`);
   });
 
   // Sounds are global and referenced by id, exactly like textures — and registered BEFORE any scene is
@@ -320,8 +362,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
         timeoutMs: first ? 120_000 : 30_000,
         onProgress: (done, total) => {
           if (total <= 0) return;
-          if (first) setLoadingText(`Compiling shaders ${Math.min(done, total)} / ${total}`);
           onProgress?.(0.8 + 0.1 * Math.min(1, done / total), 'Compiling shaders');
+          if (first) setLoadingText(`Compiling shaders ${Math.min(done, total)} / ${total}`);
         },
       });
       Logger.info(`[shaders] ${report.built} built before the scene started${warmup.count ? ` (${warmup.count} it can spawn)` : ''}`, 'Player');
@@ -334,11 +376,9 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   let started = 0;
 
   // How the engine finds a node's precompiled script: consulted whenever a node has no `script`
-  // source, including nodes created later by scene.instantiate (matched through their __sourceId).
+  // source, including nodes created later by scene.instantiate (matched through their __sourceId). (The script
+  // modules' provider was set before the startup script ran.)
   setScriptProvider(id => ((window as any).CLEO_GAME_SCRIPTS ?? {})[id]);
-  // Script modules (shared code scripts import), keyed by module id. Evaluated lazily on first import
-  // and kept for the whole session, so a module's state survives Game.loadScene.
-  setScriptModuleProvider(id => ((window as any).CLEO_GAME_MODULES ?? {})[id]);
 
   const table = data.scenes ?? {};
   let currentId = data.entry in table ? data.entry : Object.keys(table)[0];
@@ -389,9 +429,12 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // A NetSync peer's scene (`hold`) too: NetSyncClient.join builds it BEFORE it contacts the host, so this runs with
     // no session yet to keep alive. Skipped, the compiles only moved to the first live frames, where the host's
     // silence watchdog closes a peer that stalls.
-    await prepareForStart(scene, started++ === 0, onProgress);
+    const first = started++ === 0;
+    await prepareForStart(scene, first, onProgress);
     onProgress?.(0.9, 'Starting');
     if (hold) return () => { scene.start(); options.onSceneStarted?.(entry.name); };
+    // The intro cards the game plays as it starts: its first scene opens as they end, not behind them.
+    if (first) await introCards;
     await new Promise<void>(resolve => setTimeout(() => { scene.start(); resolve(); }, 100));
     options.onSceneStarted?.(entry.name);
   };
@@ -456,6 +499,6 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     net.onJoined?.(client);
     return { engine, currentSceneName: () => table[currentId]?.name ?? '' };
   }
-  await Promise.all([texturesLoaded, startScene(currentId)]);
+  await Promise.all([texturesLoaded, startScene(currentId, (fraction, stage) => setBootProgress('scene', fraction, stage))]);
   return { engine, currentSceneName: () => table[currentId]?.name ?? '' };
 }

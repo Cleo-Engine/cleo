@@ -120,6 +120,11 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
       startFromSave: saveStore && fromSlot ? () => saveStore.read(fromSlot) : undefined,
       // Studio's own graphics API, so the game draws as it does in Studio's viewport.
       graphicsBackend: readBackendPreference(),
+      // Cleo's logo for the game's loading screens: Studio's own brand files (a published game ships copies).
+      screenAssets: {
+        logo: `${import.meta.env.BASE_URL}brand/logo.png`, logoPixels: `${import.meta.env.BASE_URL}brand/logo-pixel.png`,
+        font: `${import.meta.env.BASE_URL}brand/outfit.ttf`,
+      },
       physicsWorkerFactory: createPhysicsWorker,
       onSceneStarted: name => setState({ phase: handle?.engine.isPaused ? 'paused' : 'running', scene: name }),
       onError: fail,

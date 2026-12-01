@@ -3,7 +3,8 @@
 // scene members throw. Everything else forwards straight to CleoEngine.instance.
 
 import { CleoEngine } from "./engine";
-import { showLoadingOverlay, whenFramesSmooth } from "./loadingOverlay";
+import { whenFramesSmooth } from "./loadingOverlay";
+import { openScreen } from "./screens/loadingScreen";
 import { Logger } from "./logger";
 import type { RenderSettings } from "../graphics/renderer";
 import type { SequenceNode, SequencePlayOptions } from "./scene/nodes/sequenceNode";
@@ -72,8 +73,9 @@ export function setMovieRender(info: MovieRenderInfo | null): void {
 
 export interface LoadSceneOptions {
   /**
-   * Cover the switch with a loading screen and a progress bar, lifted once the new scene runs smoothly.
-   * `true` for the default heading, or `{ title }`.
+   * Cover the switch with the game's loading screen, lifted once the new scene runs smoothly: Cleo's (the logo
+   * filling with progress) unless the game restyled it or brought its own (`LoadingScreen`). `true`, or
+   * `{ title }` to show under the heading in place of the game's name.
    */
   loadingScreen?: boolean | { title?: string };
 }
@@ -94,10 +96,10 @@ export function loadSceneInternal(nameOrId: string, options: LoadSceneOptions, o
 async function runLoad(h: GameHost, nameOrId: string, options: LoadSceneOptions): Promise<void> {
   const screen = options.loadingScreen;
   const overlay = screen
-    ? showLoadingOverlay(CleoEngine.instance?.viewport, typeof screen === 'object' ? screen : {})
+    ? openScreen('scene', { title: typeof screen === 'object' ? screen.title : undefined, scene: nameOrId }, CleoEngine.instance?.viewport)
     : null;
   const report: LoadProgressListener = (fraction, stage) => {
-    overlay?.set(fraction, stage);
+    overlay?.update(fraction, stage);
     for (const listener of progressListeners) {
       try { listener(fraction, stage); } catch { /* a listener's failure is not the load's */ }
     }
@@ -108,7 +110,7 @@ async function runLoad(h: GameHost, nameOrId: string, options: LoadSceneOptions)
     report(1, '');
     if (overlay) await whenFramesSmooth();
   } finally {
-    overlay?.hide();
+    void overlay?.close();
   }
 }
 

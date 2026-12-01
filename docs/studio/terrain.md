@@ -206,10 +206,40 @@ grow, whichever list it comes from: **Exclude foliage — whole landscape** keep
 material shows, **Keep off Ground** wherever the ground shows, and **Keep off this slot** wherever that
 slot shows — a road keeping the grass and the trees off.
 
-Each rule names a model or a billboard texture and a **density** — typed per 10 × 10 m block so a
-sparse prop reads as a whole number, stored per m² — with an estimate of how many instances that
-means over a 200 × 200 terrain. Rules also carry LOD levels and can bake an **impostor** — a billboard
-stand-in used past the distance where real geometry stops being worth it.
+Each rule is a plant, shown as a card: its slot, its name, its density and scale, and three folds for
+the rest. Rules also carry LOD levels and can bake an **impostor** — a billboard stand-in used past the
+distance where real geometry stops being worth it.
+
+**Plant slot** — the picture at the left of a card: what the plant is drawn with, a model or a grass
+card's texture. Click it to pick another from a searchable list of the project's models and textures,
+or drop one on it from the Assets panel; a model file (.glb, .gltf with its files, .obj) or an image
+dropped from your computer is imported first. Swapping keeps the plant: everything it already placed
+stays where it stands, along with its density, scale, look and collider layer. Its name follows the
+new model or texture only if it still had the old one's. A new model brings its own impostor, if it
+has one; otherwise bake one again. Swapping a model for a texture turns the plant into a grass card.
+
+**Add a plant** — the dashed slot after the cards. Drop a model or texture on it, or click it to pick
+one. A model from the library stays linked to it, LOD levels included; a texture becomes a grass card.
+The plant grows across the landscape when the material is saved, if the landscape already grows
+foliage.
+
+**Density** — how many plants grow per 10 × 10 m block, so a sparse prop reads as a whole number; it
+is stored per m². The slider is logarithmic, from 0.01 (a lone tree) to 1000 (a lawn), and the box
+beside it takes an exact number. Under the name, the card estimates how many instances that means over
+a 200 × 200 terrain, in red past the 200,000 one layer holds.
+
+**Scale** — each plant is scaled by a random factor between these two.
+
+**Placement & look** — whether the plant casts shadows and how it stands (a model's **Orientation**),
+or how a grass card moves in the wind (**Wind lean/stiffness** and **Wind flutter**). Its header
+sums these up while it is closed.
+
+**LOD & impostor** — a model's LOD levels and where each takes over, **re-sync** to rebuild from the
+model, the **Impostor** kind and size, **Bake impostor**, and **Billboard beyond**: the texture drawn
+past the distance beside it, which a bake fills in.
+
+**Collision** — a model's collider: its **Shape**, its **Collision layer**, the fitted size, and
+**Fit trunk**, **Fit bounds** and **Edit collider…**. See [Foliage colliders](#foliage-colliders).
 
 **Bake impostor** makes one of two kinds, chosen by the rule's **Impostor** setting:
 
@@ -243,15 +273,16 @@ Changing it re-orients what is already placed without moving anything. Billboard
 A foliage collider still stands upright, so a tilted rock is best given a sphere collider.
 
 > Foliage automatically refreshes when the model or material it uses is saved. Layers are keyed by a
-> stable rule id, so renaming a rule does not orphan what it already placed.
+> stable rule id, so renaming a rule, or swapping what it is drawn with, does not orphan what it already
+> placed.
 
 ## Foliage colliders
 
 Foliage instances can carry pooled colliders, created **near the camera** rather than for every
 instance — 200,000 colliders would be neither useful nor affordable. Configure this per rule.
 
-A mesh rule's **Collision** picks the shape: cylinder, box or sphere, or none to walk straight
-through. A newly picked shape starts fitted to the trunk; **Fit trunk** and **Fit bounds** refit it,
+The **Shape** in a mesh rule's **Collision** fold picks the collider: cylinder, box or sphere, or none to
+walk straight through. A newly picked shape starts fitted to the trunk; **Fit trunk** and **Fit bounds** refit it,
 and **Edit collider…** opens the collider editor. Only instances within 40 m of the camera get a
 body, and the nearest win once 256 are live. Turn on **Foliage colliders** in the viewport's eye menu
 to see them on the landscape. Keep collision off anything grass-like.

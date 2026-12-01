@@ -16,9 +16,13 @@ import { collectPrograms } from '../../applications/studio/src/features/publish/
 import { programModules } from '../../src/graphics/render/programs';
 import { FEATURES, FEATURE_PRESETS, enabledFeatures } from '../../src/modules/catalog';
 import { featureApiNames } from 'cleo';
+import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, fillGamePage } from '../../src/core/screens/cleoPage';
 
 const ROOT = path.resolve(__dirname, '../..');
 const PLAYER = path.join(ROOT, 'applications/studio/public/player');
+const BRAND = path.join(ROOT, 'applications/studio/public/brand');
+/** Who every smoke game is: its page's splash shows it, and the startup script reads it back. */
+const GAME = { name: 'Smoke Game', version: '1.2.3' };
 const require = createRequire(import.meta.url);
 const templates = require(path.join(ROOT, 'applications/app-kit/desktop/gameTemplates.js'));
 
@@ -37,10 +41,15 @@ export interface SmokeCase {
   graphics?: 'webgpu' | 'webgl2';
   /** A features preset the game is built with (Project ▸ Features): its left-out shaders are not shipped. */
   preset?: string;
+  /**
+   * Runs a startup script (Options ▸ Project ▸ Published game ▸ Splash and loading): it puts up a loading screen of
+   * its own and plays one intro card, and the first scene must start only after the card.
+   */
+  startup?: boolean;
 }
 
 export const CASES: SmokeCase[] = [
-  { name: 'cannon-worker', backend: 'cannon', worker: 'on', programList: true, webgl2: true },
+  { name: 'cannon-worker', backend: 'cannon', worker: 'on', programList: true, webgl2: true, startup: true },
   { name: 'cannon-inline', backend: 'cannon', worker: 'off', programList: false, webgl2: true },
   { name: 'rapier-worker', backend: 'rapier', worker: 'on', programList: true, webgl2: true },
   { name: 'jolt-webgpu', backend: 'jolt', worker: 'on', programList: true, webgl2: false },
@@ -68,6 +77,7 @@ const probe = (wantWorker: boolean) => `function(__cleoImport, __cleoExports) {
   const deferred = [];
   this.onUpdate = function () {
     if (frames === 0) {
+      if (window.CLEO_SMOKE_STARTUP) window.CLEO_SMOKE_STARTUP.sceneAt = performance.now();
       cleo.Events.on('smoke:Later', (v) => deferred.push(v));
       cleo.Events.post('smoke:Later', 1);
     }
@@ -83,6 +93,8 @@ const probe = (wantWorker: boolean) => `function(__cleoImport, __cleoExports) {
       executor: physics.executor,
       crateY: crate ? crate.worldPosition[1] : null,
       graphics: engine.renderer && engine.renderer.backend ? engine.renderer.backend : null,
+      // What the startup script saw and its screen was told (STARTUP_SCRIPT), when the game has one.
+      startup: window.CLEO_SMOKE_STARTUP ? JSON.parse(JSON.stringify(window.CLEO_SMOKE_STARTUP)) : null,
       // The texture and sound the game read from game.bin, and how it read it (gameSource.ts).
       texture: (() => { const t = cleo.TextureManager.Instance.getTexture("smoke-checker.png"); return t ? { width: t.width, height: t.height, released: t.released } : null; })(),
       pendingTextures: cleo.TextureManager.Instance.pendingLoads,
@@ -142,6 +154,25 @@ const probe = (wantWorker: boolean) => `function(__cleoImport, __cleoExports) {
       window.CLEO_SMOKE_WATCH(new WeakRef(engine.scene), smoke, cleo.Game.loadScene('Second'));
     })();
   };
+}`;
+
+/**
+ * The startup script, as Publish writes a script module: it runs before anything has loaded, reads the game's name
+ * and version, puts up a loading screen of its own (recording what the engine tells it) and plays one intro card.
+ */
+const STARTUP_SCRIPT = `function(__cleoImport, __cleoExports) {
+  const cleo = __cleoImport('cleo');
+  const report = { ranAt: performance.now(), identity: cleo.gameIdentity(), opened: [], updates: 0, backwards: 0, last: 0, closed: false, sceneAt: null };
+  window.CLEO_SMOKE_STARTUP = report;
+  cleo.LoadingScreen.use(function (container, info) {
+    report.opened.push(info.kind + ':' + info.game.name + ' (' + info.game.version + ')');
+    container.style.background = '#102030';
+    return {
+      update: function (fraction) { report.updates++; if (fraction < report.last) report.backwards++; report.last = fraction; },
+      close: function () { report.closed = true; },
+    };
+  });
+  cleo.Splash.atStart([{ text: 'Smoke card', seconds: 1, fade: 0.1 }]);
 }`;
 
 /**
@@ -245,6 +276,7 @@ export function writeSmokeGames(out: string) {
     const data: any = gameData(c, enabled);
     // What Publish does (buildMultiSceneGameData, publishClient): the program list, then the shaders for it.
     if (c.programList) data.config.graphics.programs = collectPrograms(data, data.config.render);
+    if (c.startup) data.startupScript = '/Boot/Smoke';
     // What buildMultiSceneGameData and publishClient do with the features the game is built without.
     data.config.features = [...enabled].sort();
     const absentApi: Record<string, string> = {};
@@ -263,12 +295,19 @@ export function writeSmokeGames(out: string) {
       mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
       writeFileSync(path.join(dir, f), text);
     }
-    writeFileSync(path.join(dir, 'index.html'), withModulePreloads(indexHtml, build, files));
+    // The page as Publish writes it: the game's splash in it, and Cleo's logo beside it.
+    writeFileSync(path.join(dir, 'index.html'), fillGamePage(withModulePreloads(indexHtml, build, files), GAME));
+    mkdirSync(path.join(dir, 'cleo'), { recursive: true });
+    writeFileSync(path.join(dir, CLEO_LOGO_FILES.logo), readFileSync(path.join(BRAND, 'logo.png')));
+    writeFileSync(path.join(dir, CLEO_LOGO_FILES.logoPixels), readFileSync(path.join(BRAND, 'logo-pixel.png')));
+    writeFileSync(path.join(dir, CLEO_BRAND_FONT.font), readFileSync(path.join(BRAND, 'outfit.ttf')));
+    writeFileSync(path.join(dir, CLEO_BRAND_FONT.license), readFileSync(path.join(BRAND, 'outfit-OFL.txt')));
     const bin = Buffer.from(packGameBin(data).buffer);
     bytes += bin.byteLength;
     writeFileSync(path.join(dir, 'game.bin'), bin);
     writeFileSync(path.join(dir, 'game.scripts.js'),
-      `window.CLEO_GAME_SCRIPTS = {};\nwindow.CLEO_GAME_MODULES = {};\n${SCENE_WATCH}\nwindow.CLEO_GAME_SCRIPTS['probe'] = ${probe(c.worker === 'on')};\n`);
+      `window.CLEO_GAME_SCRIPTS = {};\nwindow.CLEO_GAME_MODULES = {};\n${SCENE_WATCH}\nwindow.CLEO_GAME_SCRIPTS['probe'] = ${probe(c.worker === 'on')};\n`
+      + (c.startup ? `window.CLEO_GAME_MODULES['/Boot/Smoke'] = ${STARTUP_SCRIPT};\n` : ''));
     // The shell Publish writes. The harness passes --user-data-dir, which wins over the data folder, so every case
     // shares one profile (and its shader cache) and its saves land in <profile>/saves.
     templates.writeDesktopShell(dir, { window: { title: `smoke ${c.name}`, width: 640, height: 360 }, savesFolder: 'Cleo Smoke' });

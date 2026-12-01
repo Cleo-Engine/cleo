@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Logger, isDefaultInputMap } from "cleo";
 import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf } from "./options/projectSettings";
 import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
+import { splashFiles, type SplashFiles } from "./publish/splashFiles";
 import { useCleoEngine, KIND_LABEL } from "./EngineContext";
 import { useVfs } from "./assets/VfsContext";
 import { buildMultiSceneGameData, PublishCanceledError } from "./publish/buildMultiSceneGameData";
@@ -18,7 +19,7 @@ import { importBundleJob } from "../workers/workerClient";
 import { exportBundle } from "../utils/bundleExport";
 import { applyBundleReplace, applyBundleMerge, applyBundleAsNewProject, IMPORT_WRITE_STEPS } from "../utils/bundleImport";
 import { beginLoad, useLoad, type LoadStepSpec } from "@cleo/app-kit/feedback/loadingStore";
-import { confirmDiscard } from "./unloadGuard";
+import { confirmDiscard, reloadDiscarding } from "./unloadGuard";
 import type { BundleData } from "../utils/bundle";
 import ImportBundleModal from "./dialogs/ImportBundleModal";
 import { startTask } from "@cleo/app-kit/feedback/progressStore";
@@ -28,7 +29,7 @@ import { UndoGlyph, RedoGlyph } from "./UndoButtons";
 import { useHistory } from "./HistoryContext";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
 import { actionTargets } from "./sceneInspector/panelSelection";
-import { AboutDialog, AppMenuBar, BookIcon, Button, LogoButton, MenuItem, ShortcutsDialog, UpdateButton, UpdateIcon, UpdateStatusLine, WhatsThisIcon, cn, type MenuSpec } from "@cleo/app-kit/ui";
+import { ACTIVE_TINT, AboutDialog, AppMenuBar, BookIcon, Button, LogoButton, MenuItem, ShortcutsDialog, UpdateButton, UpdateIcon, UpdateStatusLine, WhatsThisIcon, cn, type MenuSpec } from "@cleo/app-kit/ui";
 import { checkForUpdates, getUpdaterBridge, productVersion, setUpdatePanelOpen, useUpdaterState } from "@cleo/app-kit/platform/desktopUpdater";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
 import { restartToUpdate } from "./updates/restartToUpdate";
@@ -36,7 +37,7 @@ import { openDocumentation } from "@cleo/app-kit/docs/viewer/DocsViewerHost";
 import { startWhatsThis } from "@cleo/app-kit/docs/whatsThis";
 import {
   SaveIcon, ImportIcon, ExportIcon, PublishIcon, ChevronDownIcon,
-  SpinnerIcon, CheckIcon, AlertIcon, LayoutIcon,
+  SpinnerIcon, CheckIcon, AlertIcon, LayoutIcon, ReloadIcon,
   PlayGlyph, SimulateGlyph, PauseGlyph, StopGlyph, RestartGlyph, PlayWindowIcon, PlayEditorIcon,
   FrameIcon, DeleteIcon, KeyboardIcon, InfoIcon, WebIcon, DesktopIcon, InstallerIcon, FeaturesIcon, AddonsIcon,
 } from "./topbarIcons";
@@ -81,7 +82,7 @@ function Transport({ title, disabled, active, accent, activeClass, onClick, pair
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'w-[30px] h-[25px] p-0 rounded-none border-0 border-r border-control-hover last:border-r-0 disabled:opacity-40',
+        'w-[30px] h-[25px] p-0 rounded-none border-0 border-r border-fg/10 last:border-r-0 disabled:opacity-40',
         paired && 'bg-transparent border-r-0 disabled:opacity-100 disabled:hover:bg-transparent',
         active ? activeClass : cn('text-muted', accent),
         className,
@@ -264,7 +265,7 @@ export default function MenuBar() {
   // (script obfuscation, asset packing, zipping), which runs in the project worker.
   const runPublish = async (
     title: string,
-    ship: (data: any, icons: GameIconFiles | null) => Promise<string>,
+    ship: (data: any, icons: GameIconFiles | null, splash: SplashFiles) => Promise<string>,
   ) => {
     setPublishing(title);
     const task = startTask({ title, steps: ['Serializing scene', 'Building & writing files'] });
@@ -336,7 +337,11 @@ export default function MenuBar() {
         // The game's icon, made from its image (gameIcons.ts): none keeps the default one.
         const icon = await gameIconFiles(projectSettings.identity.icon, textures);
         for (const warning of icon.warnings) Logger.warn(warning, 'Publish');
-        message = await ship(data, icon.files);
+        // The splash the page opens with (Options ▸ Project ▸ Published game ▸ Splash and loading): the game's name
+        // and version in Cleo's look, or the project's, and the images it shows.
+        const splash = await splashFiles(projectSettings, game, textures);
+        for (const warning of splash.warnings) Logger.warn(warning, 'Publish');
+        message = await ship(data, icon.files, splash.files);
       } catch (e: any) {
         task.setStep(1, { status: 'failed', error: String(e?.message ?? e) });
         throw e;
@@ -356,15 +361,15 @@ export default function MenuBar() {
   // saves into a folder of this name; the browser download is a slug of it.
   const gameName = projectSettings.publish.title.trim() || projectName.trim();
   const onPublishWeb = () => runPublish('Publishing web build',
-    (data, icons) => publishWeb(data, gameName || undefined, { icons }));
+    (data, icons, splash) => publishWeb(data, gameName || undefined, { icons, splash }));
 
   const onPublishDesktop = (installer: boolean) =>
     runPublish(installer ? 'Publishing desktop installer' : 'Publishing desktop build',
-      (data, icons) => publishDesktop(data, {
+      (data, icons, splash) => publishDesktop(data, {
         installer, name: gameName || undefined, window: projectSettings.publish,
         savesFolder: resolveSaveFolder(projectSettings, projectName),
         appId: data.game?.appId, version: data.game?.version,
-      }, { icons }));
+      }, { icons, splash }));
 
   // Play in window. The window opens inside this click (a web popup needs its user activation) and the
   // build follows; pressed while a window game runs, Play resumes it or brings its window forward.
@@ -430,6 +435,12 @@ export default function MenuBar() {
     : savingState === 'error' ? { icon: <AlertIcon />, text: 'Save failed', tone: 'text-danger-fg' }
     : null;
 
+  // View ▸ Reload Studio. Asked in Studio's own dialog, then reloaded with the page's guard stood down, so the
+  // question is not asked a second time by the desktop shell's unload confirm.
+  const reloadStudio = async () => {
+    if (await confirmDiscard('Reloading Studio')) reloadDiscarding();
+  };
+
   const stopped = playState === 'stopped';
   const menus: MenuSpec[] = [
     {
@@ -464,6 +475,14 @@ export default function MenuBar() {
         { kind: 'separator' },
         { kind: 'item', label: 'Reset Layout', icon: <LayoutIcon />, title: 'Restore the default panel layout',
           disabled: !stopped, onSelect: () => eventEmitter.emit('RESET_DOCK_LAYOUT') },
+        // The desktop app has no Ctrl+R (app-kit/desktop/main.js): a stray press threw the page away. A browser
+        // has its own reload, so the item is the desktop's.
+        ...(desktop ? [
+          { kind: 'separator' as const },
+          { kind: 'item' as const, label: 'Reload Studio', icon: <ReloadIcon />,
+            title: 'Reload Studio and reopen this project. Unsaved changes are asked about first',
+            onSelect: () => void reloadStudio() },
+        ] : []),
       ],
     },
     {
@@ -581,7 +600,7 @@ export default function MenuBar() {
         )}
       </div>
       <div className='relative flex items-center h-full gap-1.5' ref={targetsRef}>
-        <div className='flex items-center rounded overflow-hidden border border-control-hover my-[2px]'>
+        <div className='flex items-center rounded-md overflow-hidden border border-fg/10 my-[2px]'>
           {/* Never gated by the active tab. Play runs the game scene from anywhere: startPlay switches to
               the scene tab itself, and Stop returns to the tab you pressed it from. Play in window builds
               from the scene tab's scene whichever tab is in front, and never leaves it. */}
@@ -589,7 +608,7 @@ export default function MenuBar() {
               mark, with no divider. They are still two buttons, so the mark plays and the chevron opens the
               menu. The frame carries Play's fill and dimming for both, so a running game lights the whole
               segment; a chevron that is fixed while Play is not dims only its own mark. */}
-          <div className={cn('flex border-r border-control-hover', playLit ? 'bg-success' : 'bg-control', playDisabled && 'opacity-40')}>
+          <div className={cn('flex border-r border-fg/10', playLit ? 'bg-success' : 'bg-control', playDisabled && 'opacity-40')}>
             <Transport
               paired className='w-[22px] justify-end'
               title={startBlocked ? openingReason!
@@ -621,7 +640,7 @@ export default function MenuBar() {
           <Transport
             title={startBlocked ? openingReason! : 'Simulate — run physics, AI and scripts, viewed from the Studio camera'}
             disabled={startBlocked || windowActive || playState === 'simulating' || sessionKind === 'play'}
-            active={playState === 'simulating'} activeClass='bg-primary hover:bg-primary text-fg'
+            active={playState === 'simulating'} activeClass={cn(ACTIVE_TINT, 'ring-0 bg-accent/40 hover:bg-accent/45')}
             accent='hover:text-primary' onClick={() => onSimulate()}
           >
             <SimulateGlyph />
@@ -630,7 +649,7 @@ export default function MenuBar() {
             title='Pause'
             disabled={windowActive ? (windowSession.status !== 'running' || debugStopped || vscodeStopped) : (playState === 'paused' || playState === 'stopped')}
             active={windowActive ? windowSession.status === 'paused' : playState === 'paused'}
-            activeClass='bg-selected hover:bg-selected text-fg'
+            activeClass={cn(ACTIVE_TINT, 'ring-0 bg-accent/40 hover:bg-accent/45')}
             accent='hover:text-fg' onClick={() => onPause()}
           >
             <PauseGlyph />

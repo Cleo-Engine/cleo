@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PHYSICS_BACKENDS } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import InputMapPanel from '../input/InputMapPanel'
 import { Button, Field, Hint, NumberInput, Section, Select, TextInput, Toggle, cn } from '@cleo/app-kit/ui'
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
-import { loadProjects, renameProject } from '../../utils/projects'
+import { loadProjects, openable, renameProject, setStartupProject, startupProjectId } from '../../utils/projects'
+import { AlertIcon } from '../topbarIcons'
 import { activeProjectId } from '../../utils/projectScope'
 import { OptionsPageBody, OptionsShell, OPTION_LABEL, useMarkOptionPageShown, useOptionsPage } from '@cleo/app-kit/ui/OptionsShell'
 import {
@@ -14,6 +15,7 @@ import {
 } from './projectSettings'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import GameIdentityRows from './GameIdentityRows'
+import SplashOptions from './SplashOptions'
 
 // Options ▸ Project: what belongs to THIS game and travels with it — its name, its saves, its published game (the
 // scene it starts in and the scenes it carries, what it runs on, how it presents itself), online play, the input map
@@ -119,6 +121,7 @@ function GeneralOptions() {
             {sceneList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Field>
+        <OpenAtStartupField projectId={projectId} />
       </Section>
 
       <Section title='Saves'>
@@ -268,6 +271,8 @@ function PublishedGameOptions() {
         </Field>
       </Section>
 
+      <SplashOptions projectName={name} />
+
       <Button size='sm' variant='ghost' onClick={() => setWindow({ ...d })}>
         Reset publish options
       </Button>
@@ -331,6 +336,45 @@ function NetSyncOptions() {
         </div>
       </Section>
     </OptionsPageBody>
+  )
+}
+
+/**
+ * Open at startup: this project opens as soon as Studio starts, in the browser or the desktop app, instead of the
+ * project selector. One project at a time: while another holds it, a warning names that one, and turning this on (or
+ * Replace) makes this one the startup project in its place. The setting belongs to this install, not to the project
+ * (utils/projects.ts `setStartupProject`), so a bundle or a cloned folder does not carry it.
+ */
+function OpenAtStartupField({ projectId }: { projectId: string }) {
+  const [startup, setStartup] = useState<{ id: string | null; name: string | null }>({ id: null, name: null })
+  const refresh = useCallback(async () => {
+    const [id, list] = await Promise.all([startupProjectId(), loadProjects()])
+    // A startup project that is gone, or that this app cannot open (a browser project on the desktop), is no one's.
+    const record = id ? list.find(p => p.id === id && openable(p)) : undefined
+    setStartup(record ? { id: record.id, name: record.name } : { id: null, name: null })
+  }, [])
+  useEffect(() => { void refresh() }, [refresh])
+
+  const on = !!projectId && startup.id === projectId
+  const other = startup.id && startup.id !== projectId ? startup.name : null
+  const set = (value: boolean) => { void setStartupProject(value ? projectId : null).then(refresh) }
+
+  return (
+    <Field label='Open at startup' labelClassName={OPTION_LABEL}>
+      <span className='flex flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
+        <Toggle checked={on} disabled={!projectId} onChange={set} />
+        {other && (
+          <span className='flex min-w-0 items-center gap-1.5 text-ui-sm text-warning' role='status'>
+            <span className='shrink-0' aria-hidden><AlertIcon /></span>
+            <span className='min-w-0 truncate' title={`${other} opens when Studio starts`}>
+              <span className='font-semibold'>{other}</span> opens at startup
+            </span>
+            <Button size='sm' className='shrink-0' title={`Open this project at startup instead of ${other}`}
+              onClick={() => set(true)}>Replace</Button>
+          </span>
+        )}
+      </span>
+    </Field>
   )
 }
 

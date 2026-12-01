@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { dataReady, readThisExample } from '@tools/exampleKit/testKit';
 import { layerByName } from '@engine/physics/collisionLayers';
 // The whole engine: it registers itself as the scripts' 'cleo' module, so the demo's scripts run headless.
-import { Scene, CleoEngine, ControllerNode, AISystem, NavGraph2D, parseNavGraph2D, EDGE_JUMP, setGameHost, SaveGame, setSaveStore, createMemorySaveStore, parseRuntimeScene, resetSaveSession } from 'cleo';
+import { Scene, CleoEngine, ControllerNode, AISystem, NavGraph2D, parseNavGraph2D, EDGE_JUMP, setGameHost, SaveGame, setSaveStore, createMemorySaveStore, parseRuntimeScene, resetSaveSession, InputSystem } from 'cleo';
 import type { CharacterBody2DNode } from 'cleo';
 import { fakeInput } from '@engine-tests/helpers/fakeInput';
 import { injectSaveFields } from '@studio/features/publish/buildGameData';
@@ -399,5 +399,58 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         expect(player.position[0]).toBeCloseTo(40.5, 3);
         expect(player.position[1]).toBeCloseTo(2, 2);
         scene.stop?.();
+    });
+
+    it('names the buttons of what the player plays with: keys, pad, or the on-screen controls', () => {
+        const { scene, player } = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
+        const p = player as any;
+        const device = vi.spyOn(InputSystem.instance, 'device').mockReturnValue(null);
+        const dashPrompt = () => { p.collect('dash'); return p.notice; };
+        try {
+            run(scene, 0.1);
+            // Nothing pressed yet, on a desktop: the keys.
+            expect(dashPrompt()).toBe('Dash: Shift or L');
+            // A jump from the on-screen button: from then on, the buttons on the screen.
+            device.mockImplementation(action => (action === 'Jump' ? 'virtual' : null));
+            run(scene, FRAME);
+            device.mockReturnValue(null);
+            run(scene, 0.1);
+            expect(dashPrompt()).toBe('Dash: the Dash button');
+            device.mockImplementation(action => (action === 'Attack' ? 'gamepad' : null));
+            run(scene, FRAME);
+            expect(dashPrompt()).toBe('Dash: RB or B');
+        } finally {
+            device.mockRestore();
+            scene.stop?.();
+        }
+        // Nothing pressed yet, on a touch screen: the buttons on the screen.
+        const fresh = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
+        vi.stubGlobal('window', { ontouchstart: null });
+        try {
+            (fresh.player as any).collect('dash');
+            expect((fresh.player as any).notice).toBe('Dash: the Dash button');
+        } finally {
+            vi.unstubAllGlobals();
+            fresh.scene.stop?.();
+        }
+    });
+
+    it('names the on-screen buttons on the title screen of a touch screen', () => {
+        const hintOf = (touchScreen: boolean) => {
+            const { scene } = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
+            if (touchScreen) vi.stubGlobal('window', { ontouchstart: null });
+            try {
+                const title = scene.findNode('Title') as any;
+                title.open();
+                const hint = (title as any)._find('Hint').text;
+                title.close();
+                return hint;
+            } finally {
+                vi.unstubAllGlobals();
+                scene.stop?.();
+            }
+        };
+        expect(hintOf(false)).toBe('Space  Continue   ·   Shift  New game');
+        expect(hintOf(true)).toBe('Jump  Continue   ·   Dash  New game');
     });
 });

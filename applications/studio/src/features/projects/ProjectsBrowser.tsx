@@ -62,7 +62,7 @@ function BrowserTab({ label, active, onClick }: { label: string; active: boolean
       className={
         'px-3 text-ui-sm font-semibold leading-none cursor-pointer border-b-2 -mb-px ' +
         (active
-          ? 'text-fg border-highlight'
+          ? 'text-fg border-accent'
           : 'text-dim border-transparent hover:text-fg')
       }>
       {label}

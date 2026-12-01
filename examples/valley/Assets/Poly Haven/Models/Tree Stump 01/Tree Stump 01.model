@@ -1,0 +1,115 @@
+{
+  "id": "ea2dac5921e4546ea59e712c049a8e5a",
+  "name": "Tree Stump 01",
+  "nodeJson": {
+    "id": "a28411ad-3522-4ad3-b00c-b9a1402ea660",
+    "name": "Tree Stump 01",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "de893a127f2936280742ba1cf8f29133",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "af721894663a3999051b47efb8c9054d65eff4752b0818798f5d605bc580684c",
+            "l": 269664
+          },
+          "normals": {
+            "h": "311fe9e4093830c1cb454ff1009bf34d9d0489e2c59ec9e11ce75330bfc243c5",
+            "l": 269664
+          },
+          "tangents": {
+            "h": "9acb5e43c1b9bcb1838f058ce6bc9bae51660713e9a5e2fcdaaa5e9587400fbe",
+            "l": 269664
+          },
+          "bitangents": {
+            "h": "b3150db189b0747d61c8c5611b3dcf96e88f59640c5d4ad9ab7494051e17c1d3",
+            "l": 269664
+          },
+          "texCoords": {
+            "h": "201a9daa36852c34012127edd68cceeb33bd16dac4f46a82104251ec6b204518",
+            "l": 179776
+          },
+          "indices": {
+            "h": "056155c3e4d96959690f6f7a79bc6ff6f09cd906cf1909eb7e90bb84611da9a6",
+            "l": 246276,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 0,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "tree_stump_01_diff_1k.jpg",
+          "metallicMap": "tree_stump_01_arm_1k.jpg",
+          "roughnessMap": "tree_stump_01_arm_1k.jpg",
+          "normalMap": "tree_stump_01_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "tree_stump_01_diff_1k.jpg",
+    "tree_stump_01_arm_1k.jpg",
+    "tree_stump_01_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "de893a127f2936280742ba1cf8f29133"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "tree_stump_01",
+    "name": "Tree Stump 01",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/tree_stump_01",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rob Tuytel"
+      }
+    ],
+    "downloadedAt": 1796049165881
+  }
+}

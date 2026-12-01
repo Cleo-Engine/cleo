@@ -42,7 +42,7 @@ Each is as large as its landscape is, and as high: its slopes are a real landsca
 
 | Preset | Size, relief | What it is |
 |---|---|---|
-| **Island** | 2 km, 280 m | An island in open sea: a massif off its centre, valleys to a coast of bays and headlands, a lake in a valley spilling to the sea. What the Island example is built from. |
+| **Island** | 2 km, 280 m | An island in open sea: a massif off its centre, valleys to a coast of bays and headlands, a lake in a valley spilling to the sea. |
 | **Coastal range** | 4 km, 900 m | Mountains falling straight to the sea, their valleys drowned into long bays. |
 | **Alpine massif** | 8 km, 2.2 km | High mountains: sharp ridges, deep valleys, snow above about 1800 m. |
 | **Rolling hills** | 4 km, 170 m | Rounded hills and broad vales, a stream in every fold. |

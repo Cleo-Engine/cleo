@@ -1,0 +1,60 @@
+{
+  "id": "56878eb0f8667966a8a428dee44dd78e",
+  "name": "Wooden Candlestick pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "wooden_candlestick_diff_1k.jpg",
+      "metallicMap": "wooden_candlestick_arm_1k.jpg",
+      "roughnessMap": "wooden_candlestick_arm_1k.jpg",
+      "normalMap": "wooden_candlestick_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "wooden_candlestick_diff_1k.jpg",
+    "wooden_candlestick_arm_1k.jpg",
+    "wooden_candlestick_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "wooden_candlestick",
+    "name": "Wooden Candlestick",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/wooden_candlestick",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Josh Dean"
+      }
+    ],
+    "downloadedAt": 1796050308358
+  }
+}

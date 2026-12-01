@@ -29,8 +29,9 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
   // absent and the menu bar draws no buttons. `onState` reports maximized / fullscreen so the middle button
   // can show Restore; it returns an unsubscribe, and the raw listener never escapes here. `dragStart` /
   // `dragEnd` bracket a press on the bar: in between, the main process moves the window with the cursor.
+  // `dragStart` carries when the press happened, so a press reported after the button came up starts nothing.
   window: process.argv.includes('--cleo-frameless') ? {
-    dragStart: () => ipcRenderer.invoke('window:drag-start'),
+    dragStart: (pressedAt) => ipcRenderer.invoke('window:drag-start', typeof pressedAt === 'number' ? pressedAt : undefined),
     dragEnd: () => ipcRenderer.invoke('window:drag-end'),
     minimize: () => ipcRenderer.invoke('window:minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),

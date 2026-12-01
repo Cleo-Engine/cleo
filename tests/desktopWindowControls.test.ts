@@ -82,9 +82,9 @@ function fakeScreen() {
 
 /** registerIpc against a fake ipcMain, with every handler acting on `win`. */
 function handlersFor(win: ReturnType<typeof fakeWindow>, screen = fakeScreen()) {
-  const handlers: Record<string, (event: unknown) => unknown> = {};
+  const handlers: Record<string, (event: unknown, ...args: unknown[]) => unknown> = {};
   controls.registerIpc({
-    ipcMain: { handle: (channel: string, fn: (event: unknown) => unknown) => { handlers[channel] = fn; } },
+    ipcMain: { handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => { handlers[channel] = fn; } },
     BrowserWindow: { fromWebContents: () => win },
     screen,
   });
@@ -106,7 +106,8 @@ describe('the desktop title bar', () => {
   it('handles in main exactly what the preload invokes, under the names the bridge calls', () => {
     for (const [channel, method] of Object.entries(INVOKED)) {
       expect(CONTROLS, `windowControls.js never handles ${channel}`).toContain(`ipcMain.handle('${channel}'`);
-      expect(PRELOAD, `preload.js never invokes ${channel}`).toContain(`ipcRenderer.invoke('${channel}')`);
+      // No closing parenthesis: drag-start also carries the press's time.
+      expect(PRELOAD, `preload.js never invokes ${channel}`).toContain(`ipcRenderer.invoke('${channel}'`);
       expect(PRELOAD).toMatch(new RegExp(`\\b${method}\\s*:`));
       expect(BRIDGE, `desktopWindow.ts does not check ${method}`).toContain(`'${method}'`);
     }
@@ -255,32 +256,63 @@ describe('the desktop title bar', () => {
   });
 
   it.runIf(process.platform === 'win32')('ends a drag on the OS release, and ignores a press the page reports after it', () => {
-    const WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
+    const WM_LBUTTONUP = 0x0202;
     const win = fakeWindow();
     controls.track(win);
     try {
       // A drag under way: the OS release ends it at once, before the busy page's pointerup.
-      win.hooks[WM_LBUTTONDOWN]();
       const d = dragOn(win, { x: 300, y: 60 });
       clearInterval(d.drag.timer);
       d.move(400, 160);
       win.hooks[WM_LBUTTONUP]();
       expect(controls._drags.has(win)).toBe(false);
+      const released = controls._lastRelease.get(win);
 
-      // The page reports the next press only after the button came up: nothing to drag.
-      d.h['window:drag-start']({});
+      // The page reports a press from before that release only now: the button is already up, nothing to drag.
+      d.h['window:drag-start']({}, released - 40);
       expect(controls._drags.has(win)).toBe(false);
 
-      // A fresh press is honoured again.
-      win.hooks[WM_LBUTTONDOWN]();
-      d.h['window:drag-start']({});
+      // A press after it is honoured.
+      d.h['window:drag-start']({}, released + 5);
       expect(controls._drags.has(win)).toBe(true);
       d.h['window:drag-end']({});
     } finally {
       for (const drag of controls._drags.values()) clearInterval(drag.timer);
       controls._drags.clear();
-      controls._buttonDown.delete(win);
+      controls._lastRelease.delete(win);
     }
+  });
+
+  it.runIf(process.platform === 'win32')('drags after clicks whose press the hook never saw (the bar never moved)', () => {
+    // The press goes to Chromium's input window and never reaches the top-level window's hook; only the release
+    // does, through the press's mouse capture. A down/up flag read "up" forever after the first click, and
+    // refused every drag. Releases alone must not hold a later press back.
+    const WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
+    const win = fakeWindow();
+    controls.track(win);
+    try {
+      expect(win.hooks[WM_LBUTTONDOWN]).toBeUndefined();
+      for (let i = 0; i < 4; i++) win.hooks[WM_LBUTTONUP]();   // clicks around the window
+      const h = handlersFor(win);
+      h['window:drag-start']({}, Date.now() + 1);              // then a press on the bar
+      expect(controls._drags.has(win)).toBe(true);
+      h['window:drag-end']({});
+
+      // A page that sends no press time (an older one) still drags.
+      h['window:drag-start']({});
+      expect(controls._drags.has(win)).toBe(true);
+      h['window:drag-end']({});
+    } finally {
+      for (const drag of controls._drags.values()) clearInterval(drag.timer);
+      controls._drags.clear();
+      controls._lastRelease.delete(win);
+    }
+  });
+
+  it('sends when the press happened, from the bar through the preload to the drag', () => {
+    expect(PRELOAD).toMatch(/dragStart: \(pressedAt\) => ipcRenderer\.invoke\('window:drag-start', /);
+    expect(CONTROLS).toMatch(/'window:drag-start', \(event, pressedAt\) => \{ startDrag\(from\(event\), screen, pressedAt\)/);
+    expect(BRIDGE).toMatch(/dragStart\(pressedAt\?: number\): Promise<void>/);
   });
 
   it('packs windowControls.js into the desktop app', () => {

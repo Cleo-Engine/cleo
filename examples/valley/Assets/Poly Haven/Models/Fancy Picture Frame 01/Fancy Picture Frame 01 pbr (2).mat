@@ -1,0 +1,65 @@
+{
+  "id": "7e46f86df7ebc877185606afab1f67f4",
+  "name": "Fancy Picture Frame 01 pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "fancy_picture_frame_01_canvas_diff_1k.jpg",
+      "metallicMap": "fancy_picture_frame_01_canvas_rough_1k.jpg",
+      "roughnessMap": "fancy_picture_frame_01_canvas_rough_1k.jpg",
+      "normalMap": "fancy_picture_frame_01_canvas_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "fancy_picture_frame_01_canvas_diff_1k.jpg",
+    "fancy_picture_frame_01_canvas_rough_1k.jpg",
+    "fancy_picture_frame_01_canvas_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "fancy_picture_frame_01",
+    "name": "Fancy Picture Frame 01",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/fancy_picture_frame_01",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rob Tuytel",
+        "role": "Scan & Painting"
+      },
+      {
+        "name": "Rico Cilliers",
+        "role": "modeling"
+      }
+    ],
+    "downloadedAt": 1796049510731
+  }
+}

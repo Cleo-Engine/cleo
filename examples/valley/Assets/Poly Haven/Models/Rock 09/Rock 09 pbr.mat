@@ -1,0 +1,60 @@
+{
+  "id": "55ff94931ee003bd11486f93421a7cac",
+  "name": "Rock 09 pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "rock_09_diff_1k.jpg",
+      "metallicMap": "rock_09_arm_1k.jpg",
+      "roughnessMap": "rock_09_arm_1k.jpg",
+      "normalMap": "rock_09_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "rock_09_diff_1k.jpg",
+    "rock_09_arm_1k.jpg",
+    "rock_09_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "rock_09",
+    "name": "Rock 09",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/rock_09",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Jenelle van Heerden"
+      }
+    ],
+    "downloadedAt": 1796049414547
+  }
+}

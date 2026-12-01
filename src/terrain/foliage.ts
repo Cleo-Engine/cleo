@@ -920,6 +920,19 @@ export class FoliageLayer {
         this._rebuild();
     }
 
+    /**
+     * Stand an instance wherever `other`'s stand, with their yaw, at sizes drawn from this layer's own range: a card's
+     * scale is its size in metres and a mesh's multiplies its model, so the old sizes would not carry over.
+     */
+    public takePlacementFrom(other: FoliageLayer): void {
+        const { minScale, maxScale } = this.params;
+        const out = other._instances.slice();
+        for (let i = 0; i < out.length; i += 5) out[i + 4] = minScale + Math.random() * (maxScale - minScale);
+        this._instances = out;
+        this._dirty = false;
+        this._rebuild();
+    }
+
     /** Append one instance at an exact position without rebuilding: `yaw` (radians) and `scale` as given,
      *  else random (scale from the params' range). Call {@link commit} once after a batch of pushes.
      *  Returns false when the instance ceiling is reached, so callers can report the clipping instead of

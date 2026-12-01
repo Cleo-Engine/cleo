@@ -1,4 +1,4 @@
-import { Material, TerrainMaterial, Terrain, TextureManager, setTerrainSurfaceFrom, allTerrainFoliageRules } from 'cleo'
+import { Material, TerrainMaterial, Terrain, TextureManager, setTerrainSurfaceFrom, allTerrainFoliageRules, Logger, MAX_INSTANCES } from 'cleo'
 import { cryptoRandomId } from './ids'
 import { deepClone } from '@cleo/app-kit/utils/deepClone'
 import { resolveFoliageRuleGeometry } from './foliageRules'
@@ -35,6 +35,8 @@ export function collectFoliageRuleTextureIds(rules: any, set: Set<string>): void
   for (const r of rules) {
     if (r?.textureId) set.add(r.textureId)
     if (r?.billboard?.textureId) set.add(r.billboard.textureId)
+    // An octahedral impostor's normals sit beside its views, in the billboard's own `textures` map.
+    for (const id of Object.values(r?.billboard?.textures ?? {})) if (typeof id === 'string' && id) set.add(id)
     collectModelTextureIds(r?.model, set)
     if (Array.isArray(r?.models)) for (const m of r.models) collectModelTextureIds(m, set)
     if (Array.isArray(r?.lods))
@@ -49,6 +51,9 @@ export function collectFoliageLayerTextureIds(layers: any, set: Set<string>): vo
   for (const f of layers) {
     if (f?.textureId) set.add(f.textureId)
     if (f?.billboardTextureId) set.add(f.billboardTextureId)
+    // The octahedral impostor's normals: without them the scene's references miss the texture, and the asset
+    // graph calls it unused.
+    if (f?.billboardNormalTextureId) set.add(f.billboardNormalTextureId)
     for (const level of f?.levels ?? [])
       for (const m of level?.models ?? [])
         if (m?.material?.textures) for (const id of m.material.textures.values()) set.add(id)
@@ -141,6 +146,19 @@ export function unmigrateTerrainMaterialDepth(tm: TerrainMaterial, asset: Terrai
 }
 
 /**
+ * Say what a material save did to the scattered foliage: the rules it scattered for the first time (added since,
+ * or deleted and added again), and those whose density asks for more instances than a layer holds.
+ */
+function reportFoliageRefresh(result: { scattered: string[]; clipped: string[] } | undefined): void {
+  if (!result) return
+  if (result.scattered.length)
+    Logger.info(`Scattered the new foliage: ${result.scattered.join(', ')}.`, 'Studio')
+  if (result.clipped.length)
+    Logger.warn(`${result.clipped.join(', ')}: the density asks for more than a foliage layer holds (${MAX_INSTANCES.toLocaleString()} instances), `
+      + 'so it is capped and spread over everywhere the plant may grow. Lower the density, or keep the plant to a smaller area.', 'Studio')
+}
+
+/**
  * Assign a terrain-material asset to a terrain paint layer (0..3): restore textures, parse, link by id.
  *
  * When the material defines foliage, the layer covers some of the terrain, and nothing has been scattered
@@ -163,8 +181,10 @@ export function applyTerrainMaterialToLayer(
   // `rescatterOnDensityChange` is opt-in and only the terrain-material SAVE passes it: density is the
   // one rule field the existing instances cannot answer for, so that layer is re-scattered. Opening a
   // scene deliberately does not — re-rolling a user's foliage as a side effect of opening a file would
-  // be the worst possible moment for it.
-  terrain.refreshFoliagePrototypes({ rescatterOnDensityChange: opts?.rescatterOnDensityChange })
+  // be the worst possible moment for it. The save also scatters a rule added since (see reportFoliageRefresh).
+  reportFoliageRefresh(terrain.refreshFoliagePrototypes({
+    rescatterOnDensityChange: opts?.rescatterOnDensityChange, scatterNewRules: opts?.rescatterOnDensityChange,
+  }))
   if (opts?.skipAutoGenerate) return
   const alreadyScattered = terrain.foliage.some(f => f.count > 0)
   if (allTerrainFoliageRules(tm).length > 0 && !alreadyScattered && terrain.layerCoverage(index) > 0.05)
@@ -193,7 +213,9 @@ export function assignLandscapeMaterial(
   if (target === 'base') stack.setBase(tm, asset.id)
   else if (!stack.updatePaintLayer(target, { material: tm, materialId: asset.id })) return false
   layersChanged(terrain)
-  terrain.refreshFoliagePrototypes({ rescatterOnDensityChange: opts?.rescatterOnDensityChange })
+  reportFoliageRefresh(terrain.refreshFoliagePrototypes({
+    rescatterOnDensityChange: opts?.rescatterOnDensityChange, scatterNewRules: opts?.rescatterOnDensityChange,
+  }))
   if (opts?.skipAutoGenerate) return true
   const alreadyScattered = terrain.foliage.some(f => f.count > 0)
   if (target === 'base' && allTerrainFoliageRules(tm).length > 0 && !alreadyScattered) terrain.generateFoliageEverywhere()

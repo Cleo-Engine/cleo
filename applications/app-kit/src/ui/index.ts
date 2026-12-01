@@ -5,6 +5,8 @@ export { cn } from './cn';
 
 export { labelClass, valueClass, hintClass, sectionTitleClass, hintAffordance } from './typography';
 
+export { ACTIVE_TINT, ACTIVE_TINT_HOVER, TAB_INDICATOR, TAB_BASE, TAB_ACTIVE } from './activeStyles';
+
 export { Button, buttonVariants, ButtonWithConfirm } from './Button';
 export type { ButtonProps, ButtonWithConfirmProps } from './Button';
 

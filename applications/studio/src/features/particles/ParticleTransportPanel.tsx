@@ -77,7 +77,7 @@ export default function ParticleTransportPanel() {
             }
           return (
             <div key={def.id}
-                 className={cn('flex items-center gap-2 rounded px-1 py-0.5 cursor-pointer', def.id === emitterId ? 'bg-selected' : 'hover:bg-control')}
+                 className={cn('flex items-center gap-2 rounded px-1 py-0.5 cursor-pointer', def.id === emitterId ? 'bg-accent/20 text-accent-fg' : 'hover:bg-control')}
                  onClick={() => selectEmitter(def.id)}>
               <span className='w-28 truncate text-ui text-fg'>{def.name}</span>
               <div className='relative h-3 flex-1 rounded bg-control'>

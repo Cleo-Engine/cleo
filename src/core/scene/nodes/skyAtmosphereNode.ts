@@ -166,6 +166,7 @@ export class SkyAtmosphereNode extends Node {
     // Runtime bake state (not serialized)
     private _cubemap: Texture | null = null;
     private _cubemapResolution: number = 0;
+    private _displayCubemap: Texture | null = null;
     private _needsBake: boolean = true;
     private _lastSunDir: [number, number, number] = [0, -1, 0];
 
@@ -404,8 +405,23 @@ export class SkyAtmosphereNode extends Node {
      */
     public bakedNightRatio: number = NaN;
 
+    /**
+     * The sun disc the display cube leaves out, as of the last bake (runtime only): the direction toward the sun
+     * the sky was baked for, the cosine of the disc's angular radius, and its linear radiance (sun colour x disc
+     * radiance x the node's exposure). The sky draw adds it per pixel. Null before the first bake.
+     */
+    public bakedSunDisc: { dir: [number, number, number]; cosRadius: number; radiance: [number, number, number] } | null = null;
+
     // --- Runtime bake state (renderer-facing) ---
+    /** The baked sky WITH the sun disc: what the sky light, reflections and probes are derived from. */
     public get cubemap(): Texture | null { return this._cubemap; }
+    /**
+     * The same sky WITHOUT the sun disc, at the same resolution: what is drawn as the visible sky (the disc is
+     * added per pixel, see `bakedSunDisc`) and what the fog takes its colour from. A disc baked into the cube came
+     * out as blocky steps — a few texels of HDR radiance under bilinear filtering — which read as stripes with the
+     * sun on the horizon, and the fog's blurred horizon sample smeared it into a pillar of light.
+     */
+    public get displayCubemap(): Texture | null { return this._displayCubemap; }
     public get cubemapResolution(): number { return this._cubemapResolution; }
     public get needsBake(): boolean { return this._needsBake; }
     public get lastSunDir(): [number, number, number] { return this._lastSunDir; }
@@ -418,9 +434,11 @@ export class SkyAtmosphereNode extends Node {
         super.markDirty(aspect);
     }
     /** Store a freshly-created render-target cubemap (disposes any previous one). */
-    public setCubemap(cube: Texture, resolution: number): void {
+    public setCubemap(cube: Texture, resolution: number, display: Texture | null = null): void {
         if (this._cubemap && this._cubemap !== cube) this._cubemap.delete();
+        if (this._displayCubemap && this._displayCubemap !== display) this._displayCubemap.delete();
         this._cubemap = cube;
+        this._displayCubemap = display;
         this._cubemapResolution = resolution;
     }
     /** Mark the current cubemap as up-to-date for the given sun direction. */

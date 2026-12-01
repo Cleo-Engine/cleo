@@ -1,0 +1,60 @@
+{
+  "id": "ec672258c448e06732b3d14c404d9ec0",
+  "name": "Wicker Basket 02 pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "wicker_basket_02_diff_1k.jpg",
+      "metallicMap": "wicker_basket_02_arm_1k.jpg",
+      "roughnessMap": "wicker_basket_02_arm_1k.jpg",
+      "normalMap": "wicker_basket_02_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "wicker_basket_02_diff_1k.jpg",
+    "wicker_basket_02_arm_1k.jpg",
+    "wicker_basket_02_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "wicker_basket_02",
+    "name": "Wicker Basket 02",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/wicker_basket_02",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Kuutti Siitonen"
+      }
+    ],
+    "downloadedAt": 1796049646058
+  }
+}
