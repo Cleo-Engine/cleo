@@ -1,5 +1,5 @@
 // A SEA'S WAVES, after afl_ext's "Very fast procedural ocean" (Shadertoy MdXyzX, MIT licence, see
-// THIRD_PARTY_NOTICES.md): a sum of waves each shaped exp(sin(theta) - 1), a sharp crest over a broad flat
+// ATTRIBUTIONS.md): a sum of waves each shaped exp(sin(theta) - 1), a sharp crest over a broad flat
 // trough as wind waves are, running in scattered directions, every wave DRAGGING the shorter ones after it:
 // the point the next wave is evaluated at slides along the wave by its slope, so the small waves crowd onto
 // the crests of the big ones and stretch out in their troughs. That coupling is what makes a sum of waves
