@@ -73,6 +73,15 @@ export function shouldLockKeyboard(state: { preventDefault: boolean; pointerLock
 
 type KeyboardLockApi = { lock?: (codes?: string[]) => Promise<void>; unlock?: () => void };
 
+/**
+ * Whether this device has a touch screen: what decides whether the on-screen controls are drawn, and what a game
+ * asks before it names a button to press. False outside a browser.
+ */
+export function hasTouchScreen(): boolean {
+    if (typeof window === 'undefined') return false;
+    return ('ontouchstart' in window) || ((typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0) > 0;
+}
+
 export class DeviceSampler {
     private _canvas: HTMLElement | null = null;
     private _abort: AbortController | null = null;
@@ -96,8 +105,10 @@ export class DeviceSampler {
     private readonly _released = new Set<MouseButton>();
     private readonly _held = new Map<MouseButton, number>();
     private _cursor = '';
+    /** The canvas's own `touch-action`, put back when the sampler lets it go. */
+    private _touchActionWas = '';
 
-    /** Touch samples accumulated since the last frame, in arrival order. */
+    /** Touch samples accumulated since the last frame, in arrival order, in canvas pixels. */
     private _samples: PointerSample[] = [];
     private _gestureState: GestureState = createGestureState();
     private _virtualState: VirtualState = createVirtualState();
@@ -131,6 +142,11 @@ export class DeviceSampler {
     public initialize(canvas: HTMLElement): void {
         this.dispose();
         this._canvas = canvas;
+        // A finger on the game is game input. Left to the browser, a drag is a pan and two fingers a zoom, and the
+        // moment it takes one it cancels the pointer (`pointercancel`): a held on-screen stick let go a few pixels
+        // into every push, and a double tap on a button zoomed the page.
+        this._touchActionWas = canvas.style.touchAction ?? '';
+        canvas.style.touchAction = 'none';
         const controller = new AbortController();
         this._abort = controller;
         const options = { signal: controller.signal } as AddEventListenerOptions;
@@ -169,6 +185,7 @@ export class DeviceSampler {
     /** Detach every listener and forget all held state. Total, unlike the old `clear()`. */
     public dispose(): void {
         this.setCursor('');
+        if (this._canvas) this._canvas.style.touchAction = this._touchActionWas;
         this._abort?.abort();
         this._abort = null;
         this._canvas = null;
@@ -423,25 +440,44 @@ export class DeviceSampler {
 
     private _onPointerDown = (event: PointerEvent): void => {
         if (event.pointerType === 'mouse') return;          // the mouse path above already has it
-        this._samples.push({ id: event.pointerId, x: event.clientX, y: event.clientY, phase: 'down' });
-        this._updateNormalized(event.clientX, event.clientY);
+        if (this.preventDefault) {
+            // Cancelled so the browser emulates no mouse after it. A tap is otherwise followed by a mousedown and a
+            // mouseup, which read as a left click: every tap on an on-screen Jump also fired whatever the left button
+            // is bound to, and asked for the pointer lock. The emulated mousedown is also what moves focus, so a text
+            // field is let go here, as the mouse path lets it go.
+            event.preventDefault();
+            const active = typeof document !== 'undefined' ? document.activeElement : null;
+            if (isTextEntryTarget(active)) (active as HTMLElement).blur();
+        }
+        this._pushSample(event, 'down');
     };
 
     private _onPointerMove = (event: PointerEvent): void => {
         if (event.pointerType === 'mouse') return;
-        this._samples.push({ id: event.pointerId, x: event.clientX, y: event.clientY, phase: 'move' });
-        this._updateNormalized(event.clientX, event.clientY);
+        this._pushSample(event, 'move');
     };
 
     private _onPointerUp = (event: PointerEvent): void => {
         if (event.pointerType === 'mouse') return;
-        this._samples.push({ id: event.pointerId, x: event.clientX, y: event.clientY, phase: 'up' });
+        this._pushSample(event, 'up');
     };
 
     private _onPointerCancel = (event: PointerEvent): void => {
         if (event.pointerType === 'mouse') return;
-        this._samples.push({ id: event.pointerId, x: event.clientX, y: event.clientY, phase: 'cancel' });
+        this._pushSample(event, 'cancel');
     };
+
+    /**
+     * Record a touch in CANVAS pixels, the space the on-screen controls are laid out in (their overlay covers the
+     * canvas). Page coordinates matched only while the canvas sat at the page's corner, as in a published game: in
+     * Studio's viewport every touch missed its control by the width of the panels beside it.
+     */
+    private _pushSample(event: PointerEvent, phase: PointerSample['phase']): void {
+        const rect = this._canvas?.getBoundingClientRect();
+        const x = event.clientX - (rect?.left ?? 0), y = event.clientY - (rect?.top ?? 0);
+        this._samples.push({ id: event.pointerId, x, y, phase });
+        if (phase === 'down' || phase === 'move') this._setPointer(rect, x, y);
+    }
 
     private _onPointerLockChange = (): void => {
         this._pointerLocked = document.pointerLockElement === this._canvas;
@@ -467,10 +503,15 @@ export class DeviceSampler {
         const canvas = this._canvas;
         if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        this._normX = (clientX - rect.left) / rect.width;
-        this._normY = (clientY - rect.top) / rect.height;
-        this._pxX = clientX - rect.left;
-        this._pxY = clientY - rect.top;
+        this._setPointer(rect, clientX - rect.left, clientY - rect.top);
+    }
+
+    /** The pointer at canvas pixel (`x`, `y`) of a canvas whose box is `rect`. */
+    private _setPointer(rect: { width: number; height: number } | undefined, x: number, y: number): void {
+        if (!rect || rect.width <= 0 || rect.height <= 0) return;
+        this._normX = x / rect.width;
+        this._normY = y / rect.height;
+        this._pxX = x;
+        this._pxY = y;
     }
 }

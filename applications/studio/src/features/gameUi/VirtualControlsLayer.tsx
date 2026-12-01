@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { InputSystem, layoutVirtualControls } from 'cleo'
+import { InputSystem, hasTouchScreen, layoutVirtualControls } from 'cleo'
 import type { VirtualControl, VirtualLayout } from 'cleo'
 
 /**
@@ -24,17 +24,11 @@ export interface VirtualControlsLayerProps {
   alwaysShow?: boolean
 }
 
-/** Whether this device actually has a touch screen. Re-checked on nothing: it does not change. */
-function hasTouch(): boolean {
-  if (typeof window === 'undefined') return false
-  return ('ontouchstart' in window) || (navigator.maxTouchPoints ?? 0) > 0
-}
-
 export default function VirtualControlsLayer({ controls, alwaysShow }: VirtualControlsLayerProps) {
   const host = useRef<HTMLDivElement>(null)
   const [layouts, setLayouts] = useState<VirtualLayout[]>([])
   const [pressed, setPressed] = useState<ReadonlyMap<string, Deflection>>(new Map())
-  const visible = alwaysShow || hasTouch()
+  const visible = alwaysShow || hasTouchScreen()
 
   // Lay the controls out for the CURRENT box, and tell the engine the same box, so a hit test and this
   // drawing cannot disagree. Re-run on resize, which on a phone means every rotation.

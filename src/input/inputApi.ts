@@ -18,6 +18,7 @@ import type { ActionListener, Unsubscribe } from "./inputSystem";
 import type { ActionState } from "./actionMap";
 import type { DeviceKind } from "./inputSources";
 import { mouse } from "./mouseApi";
+import { hasTouchScreen } from "./deviceSampler";
 
 export const Input = {
     /**
@@ -122,6 +123,15 @@ export const Input = {
 
     get isMouseCaptured(): boolean {
         return InputSystem.instance.isPointerLocked;
+    },
+
+    /**
+     * Whether this device has a touch screen, which is when the on-screen controls are drawn. For a prompt
+     * shown before the player has touched anything (a title screen's); after that, `device(action)` says
+     * what they are actually using (`'virtual'` for an on-screen control).
+     */
+    get hasTouchScreen(): boolean {
+        return hasTouchScreen();
     },
 
     /**

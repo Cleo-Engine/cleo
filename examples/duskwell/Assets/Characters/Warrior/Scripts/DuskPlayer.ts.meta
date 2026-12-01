@@ -492,6 +492,15 @@
         "hidden": true
       },
       {
+        "name": "_device",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
+      },
+      {
         "name": "_jumpHeld",
         "type": {
           "kind": "boolean"

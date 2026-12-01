@@ -27,6 +27,16 @@ Sections written before that are generated commit lists.
 - **The wordmarks in Outfit:** CLEO ENGINE and Studio, Creator or the game's name under it, on every splash,
   loading screen, launcher and About box (published games ship the font beside the page, with its licence).
 - Player contract 59: rebuild the player (`npm run build:player`) before publishing.
+- **Duskwell plays on a touch screen:** a stick and Jump, Attack and Dash buttons are drawn over the game on a phone or
+  tablet. The stick reads Down only when pulled down on purpose, so a thumb that drifts low while running still jumps
+  rather than dropping through the platform. The title screen and the dash pickup name the on-screen buttons there.
+- **On-screen controls work on a real phone:** the browser no longer takes a finger on the game for a pan or a zoom,
+  which cancelled a held stick a few pixels into every push; a tap is no longer followed by the browser's emulated
+  left click, which fired whatever the left mouse button is bound to; and in Studio's Play a touch lands on the control
+  drawn under it, not on one offset by the panels beside the viewport. `Input.hasTouchScreen` tells a script whether
+  the controls are showing.
+- `npm run examples:sync` re-reflects script fields again: it had stopped doing anything ("unsettled top-level
+  await").
 
 ## v1.2.1.0 — 2026-11-30
 

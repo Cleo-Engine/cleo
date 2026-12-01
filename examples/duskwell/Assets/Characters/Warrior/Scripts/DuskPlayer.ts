@@ -114,6 +114,8 @@ export default class DuskPlayer extends CharacterBody2DNode {
   private _touching: Node[] = []
   private _notice: string = ''
   private _noticeAge: number = 99
+  /** The device the player last pressed one of this game's buttons with (see `_buttonFor`), '' before any. */
+  private _device: string = ''
   // The moves' memory, kept per substep in onMove2D.
   private _jumpHeld: boolean = false
   private _dashPress: number = 0
@@ -152,11 +154,23 @@ export default class DuskPlayer extends CharacterBody2DNode {
   public say(text: string) { this._notice = text; this._noticeAge = 0 }
 
   /**
+   * A prompt's button for what the player plays with: the keys, the pad, or the on-screen controls. Judged by
+   * the last of this game's buttons they pressed; before any, by whether the screen is a touch screen.
+   */
+  private _buttonFor(keys: string, pad: string, touch: string): string {
+    const device = this._device || (Input.hasTouchScreen ? 'virtual' : 'key')
+    if (device === 'virtual' || device === 'touch') return touch
+    if (device === 'gamepad' || device === 'gamepadAxis') return pad
+    return keys
+  }
+
+  /**
    * Once a frame, after the Player Controller wrote this frame's intent and before the 2D physics moves the
    * body: read this game's own buttons, and take the controls away while hurt or dead.
    */
   onUpdate(delta: number) {
     this._noticeAge += delta
+    this._device = Input.device(this.jumpAction) ?? Input.device(this.attackAction) ?? Input.device(this.dashAction) ?? this._device
     this._jumpHeld = Input.pressed(this.jumpAction)
     if (Input.started(this.dashAction)) this._dashPress = 0.12
     if (this._dead) {
@@ -421,7 +435,7 @@ export default class DuskPlayer extends CharacterBody2DNode {
   public collect(kind: string, amount: number = 1) {
     if (kind === 'diamond') { this.diamonds += amount; return }
     if (kind === 'heart') { this.heal(amount); this.say('Health restored'); return }
-    if (kind === 'dash') { this.hasDash = true; this.say('Dash: Shift or L'); return }
+    if (kind === 'dash') { this.hasDash = true; this.say(`Dash: ${this._buttonFor('Shift or L', 'RB or B', `the ${this.dashAction} button`)}`); return }
     if (kind === 'doubleJump') { this.hasDoubleJump = true; this.say('Double jump: jump again in the air'); return }
     if (kind === 'wallJump') { this.hasWallJump = true; this.say('Wall jump: hold toward a wall, then jump'); return }
   }

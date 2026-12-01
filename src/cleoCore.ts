@@ -266,7 +266,7 @@ export type { VirtualLayout, VirtualReading, VirtualState, VirtualTouch } from "
 export { createDeviceSnapshot, createResolveState, resolveFrame } from "./input/resolveActions";
 // The runtime halves: DeviceSampler/GamepadSampler touch the DOM and the Gamepad API, InputSystem wires
 // them to the resolver, and `Input` is the facade a user script imports.
-export { DeviceSampler } from "./input/deviceSampler";
+export { DeviceSampler, hasTouchScreen } from "./input/deviceSampler";
 export { isTextEntryEvent, isTextEntryTarget } from "./input/textEntry";
 export { GamepadSampler } from "./input/gamepadSampler";
 export { InputSystem } from "./input/inputSystem";

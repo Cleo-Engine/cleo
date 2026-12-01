@@ -9,13 +9,17 @@ It is edited in desktop Studio, as the project folder `examples/duskwell`
 
 ## Playing
 
-| Action | Keyboard | Gamepad |
-|---|---|---|
-| Move | A / D or the arrows | left stick or d-pad |
-| Jump (hold for higher) | Space or K | A |
-| Attack (again during a swing, or just after it, for the next of three) | J or left mouse | X |
-| Dash (once found) | Left Shift or L | RB or B |
-| Drop through a platform | Down + Jump | Down + A |
+| Action | Keyboard | Gamepad | Touch screen |
+|---|---|---|---|
+| Move | A / D or the arrows | left stick or d-pad | the stick, bottom left |
+| Jump (hold for higher) | Space or K | A | Jump |
+| Attack (again during a swing, or just after it, for the next of three) | J or left mouse | X | Attack |
+| Dash (once found) | Left Shift or L | RB or B | Dash |
+| Drop through a platform | Down + Jump | Down + A | stick pulled down + Jump |
+
+On a phone or tablet a stick and three buttons are drawn over the game (Options ▸ Project ▸ Input ▸ On-screen
+controls), and only there. The stick reads Down only when it is pulled down on purpose, so a thumb that drifts low
+while running still jumps. The title screen and the dash pickup name the buttons of whatever you play with.
 
 **The Gate** is where you wake: a step to hop, stone platforms you can jump up through and stand on, and four
 diamonds. The lamp by the east door is a **checkpoint**: walk past it to light it, and you come back there,
