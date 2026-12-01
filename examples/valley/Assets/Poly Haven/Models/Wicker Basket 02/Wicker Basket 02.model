@@ -1,0 +1,207 @@
+{
+  "id": "6670c3bbf1d1cf2e4e476757585e776b",
+  "name": "Wicker Basket 02",
+  "nodeJson": {
+    "id": "088fe0c5-74a7-420a-a710-3813f20072ef",
+    "name": "Wicker Basket 02",
+    "type": "node",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [
+      {
+        "id": "ae645716-da80-4704-a9b6-80c549a6a9b7",
+        "name": "wicker_basket_02_base",
+        "type": "model",
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {
+          "__materialId": {
+            "type": "string",
+            "value": "ec672258c448e06732b3d14c404d9ec0",
+            "access": "public"
+          }
+        },
+        "spawnOnStart": true,
+        "model": {
+          "geometry": {
+            "$geo": {
+              "positions": {
+                "h": "2b40da355bb681f6e1bd9c015867a874f68fa375cbb2253adef5563dd9a18a86",
+                "l": 77580
+              },
+              "normals": {
+                "h": "a40aa1691438e60513236a475fe2c9ce786c3c9d9edffbd21850e97f9034cd93",
+                "l": 77580
+              },
+              "tangents": {
+                "h": "2c01b85fc9c549f60a0b5b40990bdb44bbf8b70fa64f064f0a886767f57f02b9",
+                "l": 77580
+              },
+              "bitangents": {
+                "h": "27d1fc91c4946810a302bc73fc41575ba779c0fa21c47d9ffd6d15dbabdf4060",
+                "l": 77580
+              },
+              "texCoords": {
+                "h": "79eaaaf6830bb209a1fc36b5443fbe850c890f915cf794ea594a03ebb4ff4527",
+                "l": 51720
+              },
+              "indices": {
+                "h": "19929a025a818298ae5c36d29bde88be563a91847dd600847551d69aace9006c",
+                "l": 68028,
+                "bits": 16
+              },
+              "typed": true
+            }
+          },
+          "material": {
+            "type": "pbr",
+            "baseColor": [1, 1, 1],
+            "metallic": 0,
+            "roughness": 1,
+            "reflectance": 0.5,
+            "opacity": 1,
+            "alphaCutoff": 0,
+            "emissiveFactor": [0, 0, 0],
+            "emissiveIntensity": 1,
+            "displacementScale": 0.05,
+            "depthSpace": "world",
+            "invertHeight": false,
+            "clipSilhouette": false,
+            "textures": {
+              "baseColorTexture": "wicker_basket_02_diff_1k.jpg",
+              "metallicMap": "wicker_basket_02_arm_1k.jpg",
+              "roughnessMap": "wicker_basket_02_arm_1k.jpg",
+              "normalMap": "wicker_basket_02_nor_gl_1k.jpg"
+            },
+            "config": {
+              "side": "double",
+              "wireframe": false,
+              "transparent": false,
+              "castShadow": true,
+              "probeable": true
+            }
+          }
+        },
+        "animationMappings": null,
+        "stateMachine": null,
+        "ragdoll": null
+      },
+      {
+        "id": "f56c25c8-2aca-442a-bedb-c8fea4488975",
+        "name": "wicker_basket_02_lid",
+        "type": "model",
+        "position": [0.14905740320682526, 0.0994185134768486, -0.03513522446155548],
+        "rotation": [-117.58975219726562, 76.73658752441406, 179.99996948242188],
+        "scale": [1.0000001192092896, 1, 1.0000001192092896],
+        "children": [],
+        "variables": {
+          "__materialId": {
+            "type": "string",
+            "value": "ec672258c448e06732b3d14c404d9ec0",
+            "access": "public"
+          }
+        },
+        "spawnOnStart": true,
+        "model": {
+          "geometry": {
+            "$geo": {
+              "positions": {
+                "h": "e77412fbee8d34dc2ba713e5dad715a3efeb9bd85a52f998e54a25b767507be4",
+                "l": 44472
+              },
+              "normals": {
+                "h": "f90dbb85982aaf62a296231c9ee5b0b80b4fee4bc438082f4d4e5b83d39194a5",
+                "l": 44472
+              },
+              "tangents": {
+                "h": "13f74316f68b81a82c8cc4151d11b3bd24933d5c17ad7db7833162826da32e02",
+                "l": 44472
+              },
+              "bitangents": {
+                "h": "c6425941df387030522e7bf65a1a3892c578c3a3fb6bcd098cef5b98bdcda5f8",
+                "l": 44472
+              },
+              "texCoords": {
+                "h": "be5b32328c3037edaa14c49f26e4ec396e7616c92fce9363c097d6413099f36a",
+                "l": 29648
+              },
+              "indices": {
+                "h": "2d8087625856927cbd9410727b51bb52d05281df7e6a5c2dabc384398b1c1fde",
+                "l": 39072,
+                "bits": 16
+              },
+              "typed": true
+            }
+          },
+          "material": {
+            "type": "pbr",
+            "baseColor": [1, 1, 1],
+            "metallic": 0,
+            "roughness": 1,
+            "reflectance": 0.5,
+            "opacity": 1,
+            "alphaCutoff": 0,
+            "emissiveFactor": [0, 0, 0],
+            "emissiveIntensity": 1,
+            "displacementScale": 0.05,
+            "depthSpace": "world",
+            "invertHeight": false,
+            "clipSilhouette": false,
+            "textures": {
+              "baseColorTexture": "wicker_basket_02_diff_1k.jpg",
+              "metallicMap": "wicker_basket_02_arm_1k.jpg",
+              "roughnessMap": "wicker_basket_02_arm_1k.jpg",
+              "normalMap": "wicker_basket_02_nor_gl_1k.jpg"
+            },
+            "config": {
+              "side": "double",
+              "wireframe": false,
+              "transparent": false,
+              "castShadow": true,
+              "probeable": true
+            }
+          }
+        },
+        "animationMappings": null,
+        "stateMachine": null,
+        "ragdoll": null
+      }
+    ],
+    "variables": {},
+    "spawnOnStart": true
+  },
+  "textureIds": [
+    "wicker_basket_02_diff_1k.jpg",
+    "wicker_basket_02_arm_1k.jpg",
+    "wicker_basket_02_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "ec672258c448e06732b3d14c404d9ec0"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "wicker_basket_02",
+    "name": "Wicker Basket 02",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/wicker_basket_02",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Kuutti Siitonen"
+      }
+    ],
+    "downloadedAt": 1796049646058
+  }
+}

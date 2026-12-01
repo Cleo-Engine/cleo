@@ -94,7 +94,7 @@ export type GiSubsystem = Pick<GiSystem,
     'producedThisFrame' | 'enabled' | 'resolutionScale' | 'raysPerFrame' | 'sunThreshold' | 'shadowTexel' |
     'shadowMaxSize' | 'fillDrawsPerFrame' | 'multiBounce' | 'texture' | 'targetWidth' | 'targetHeight' | 'supported' |
     'settled' | 'staleBakes' | 'outdatedBakes' | 'update' | 'resolve' | 'drawProbeOverlay' | 'lightingAt' | 'ambientAt' |
-    'isCaptured' | 'exportBake' | 'describe'>;
+    'isCaptured' | 'exportBake' | 'describe' | 'releaseAll'>;
 
 export function createNullGi(): GiSubsystem {
     const t = GI_TIERS.high;
@@ -105,7 +105,7 @@ export function createNullGi(): GiSubsystem {
         texture: null, targetWidth: 0, targetHeight: 0, supported: false, settled: true,
         staleBakes: new Set(), outdatedBakes: new Set(),
         update() {}, resolve: () => false, drawProbeOverlay() {}, lightingAt: () => 0, ambientAt: () => 0,
-        isCaptured: () => false, exportBake: async () => null, describe: () => [],
+        isCaptured: () => false, exportBake: async () => null, describe: () => [], releaseAll() {},
     };
 }
 

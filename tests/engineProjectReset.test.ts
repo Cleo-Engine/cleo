@@ -3,9 +3,13 @@ import { PhysicsSystem } from '../src/physics/physicsSystem';
 import { TextureManager } from '../src/graphics/systems/textureManager';
 import { LoopbackPort } from '../src/physics/worker/ports';
 import { makeBody, sphere } from './helpers/physicsBodies';
+import { CleoEngine } from '../src/core/engine';
+import { GiSystem } from '../src/graphics/render/gi/giSystem';
+import { ProbeBaker } from '../src/graphics/render/probeBaker';
 
 // What Studio needs of the engine to open another project in the same window (applications/studio's
-// features/projects/projectSwitch.ts): a physics system it can let go of, and textures it can drop.
+// features/projects/projectSwitch.ts): a physics system it can let go of, a renderer that stops the old scene's GI and
+// light-probe work, and textures it can drop.
 
 describe('closing a project in a running engine', () => {
   it('disposes a physics system: its bodies, its worker and its world', () => {
@@ -35,6 +39,48 @@ describe('closing a project in a running engine', () => {
     expect(p.bodies.length).toBe(0);
     expect(p.capabilities).not.toBeNull();
     expect(() => p.update(1 / 60)).not.toThrow();
+  });
+
+  it('stops the released scene\'s GI and light-probe work, so nothing goes on reporting it', () => {
+    // The engine hands the release to the renderer.
+    const calls: string[] = [];
+    const engine = {
+      _renderer: { releaseSceneWork: () => calls.push('renderer') },
+      _dilation: { clear() {}, base: 1 }, _physicsSystem: { releaseScene: () => calls.push('physics') },
+      _aiSystem: { clear() {} }, _scene: {},
+    };
+    CleoEngine.prototype.releaseScene.call(engine as any);
+    expect(calls).toEqual(['renderer', 'physics']);
+    expect(engine._scene).toBeUndefined();
+
+    // The GI volumes go, their GPU stores freed, and with them what was said about their bakes.
+    const freed: string[] = [];
+    const store = (name: string) => ({ destroy: () => freed.push(name), delete: () => freed.push(name) });
+    const node = { id: 'hamlet', name: 'Hamlet GI' };
+    const volume = { node, hit: store('hit'), radiance: store('radiance'), cubes: store('cubes'), shadow: store('shadow'),
+      probes: 8, base: 0, states: [], sweep: { idle: false } };
+    const gi = Object.assign(Object.create(GiSystem.prototype), {
+      _volumes: new Map([[node, volume]]), _batch: { volume }, staleBakes: new Set(['hamlet']), outdatedBakes: new Set(['hamlet']),
+    });
+    expect(gi.describe()).toHaveLength(1);
+    gi.releaseAll();
+    expect(gi.describe()).toEqual([]);
+    expect(freed.sort()).toEqual(['cubes', 'hit', 'radiance', 'shadow']);
+    expect(gi.staleBakes.size + gi.outdatedBakes.size).toBe(0);
+
+    // The probe job in flight is dropped, and every probe's reflection layer and faces given back.
+    const released: number[] = [];
+    const probe = { name: 'Street Probe', reflectionLayer: 2 };
+    const baker = Object.assign(Object.create(ProbeBaker.prototype), {
+      _job: { probe, kind: 'relight', steps: [{}, {}], index: 1, layer: 5, generation: 1 },
+      _gpu: new Map([[probe, { faces: [store('face'), store('face')] }]]),
+      atlas: { generation: 1, layers: { release: (layer: number) => released.push(layer) } },
+    });
+    expect(baker.progress).not.toBeNull();
+    baker.releaseAll();
+    expect(baker.progress).toBeNull();
+    expect(released.sort()).toEqual([2, 5]);
+    expect(probe.reflectionLayer).toBe(-1);
   });
 
   it('drops every texture but the ones kept, freeing each one\'s GPU texture', () => {

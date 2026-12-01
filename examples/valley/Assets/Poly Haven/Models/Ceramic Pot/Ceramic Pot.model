@@ -1,0 +1,115 @@
+{
+  "id": "c0045f5709a53aaf782be399dfafdab4",
+  "name": "Ceramic Pot",
+  "nodeJson": {
+    "id": "f5d10b50-caf2-4294-81c5-72c985579503",
+    "name": "Ceramic Pot",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "0b4a5cc5537e1d4b92fcea7a96baf73f",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "b71d0e1ac44cf424d814f2dcf303e0d434d7bdc5ddd334ec0b1ac815f43d4cb6",
+            "l": 24900
+          },
+          "normals": {
+            "h": "de2e3e66b4b058ed08b7961f078133b461825c2f539fef1db907187002f8a332",
+            "l": 24900
+          },
+          "tangents": {
+            "h": "9ffa86a06f5f174db45566b985f8855a73612ac471190f3720d58d4d8fde4307",
+            "l": 24900
+          },
+          "bitangents": {
+            "h": "80804309befb8b3beed5effbdec35212ab83b9a6999c243966600bfce147c5ac",
+            "l": 24900
+          },
+          "texCoords": {
+            "h": "cfb4c18ed091b52df7d2e1adaa8c019899e0f53357c8068fac32e7455bce5199",
+            "l": 16600
+          },
+          "indices": {
+            "h": "fe9f8559b1a671e5919f431be6d4adc87f0e4cd0089d2c23e65a5e8765862d42",
+            "l": 21552,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 1,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "ceramic_pot_diff_1k.jpg",
+          "metallicMap": "ceramic_pot_arm_1k.jpg",
+          "roughnessMap": "ceramic_pot_arm_1k.jpg",
+          "normalMap": "ceramic_pot_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "ceramic_pot_diff_1k.jpg",
+    "ceramic_pot_arm_1k.jpg",
+    "ceramic_pot_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "0b4a5cc5537e1d4b92fcea7a96baf73f"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "ceramic_pot",
+    "name": "Ceramic Pot",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/ceramic_pot",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Aron Łyczek"
+      }
+    ],
+    "downloadedAt": 1796050012413
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "id": "de893a127f2936280742ba1cf8f29133",
+  "name": "Tree Stump 01 pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "tree_stump_01_diff_1k.jpg",
+      "metallicMap": "tree_stump_01_arm_1k.jpg",
+      "roughnessMap": "tree_stump_01_arm_1k.jpg",
+      "normalMap": "tree_stump_01_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "tree_stump_01_diff_1k.jpg",
+    "tree_stump_01_arm_1k.jpg",
+    "tree_stump_01_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "tree_stump_01",
+    "name": "Tree Stump 01",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/tree_stump_01",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rob Tuytel"
+      }
+    ],
+    "downloadedAt": 1796049165881
+  }
+}

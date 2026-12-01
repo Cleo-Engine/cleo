@@ -23,7 +23,7 @@ publishing the result as a self-contained web page or desktop application.
 
 Every picture here is from the bundled **Valley** and **Dungeon** examples (Projects ▸ Examples),
 captured from Studio and from Play on WebGPU, back when the two were one project (the Valley now
-ships as scenery with a fly camera; the knight plays in the Dungeon). [tools/docsMedia](../tools/docsMedia/README.md) retakes them.
+ships as scenery shown by a looping cinematic tour; the knight plays in the Dungeon). [tools/docsMedia](../tools/docsMedia/README.md) retakes them.
 
 | | |
 |---|---|

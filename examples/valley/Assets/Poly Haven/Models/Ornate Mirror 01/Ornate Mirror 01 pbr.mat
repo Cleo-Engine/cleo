@@ -1,0 +1,60 @@
+{
+  "id": "11cdcfdd4ca676fab9c4f3cb66fd4837",
+  "name": "Ornate Mirror 01 pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 1,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "ornate_mirror_01_diff_1k.jpg",
+      "metallicMap": "ornate_mirror_01_arm_1k.jpg",
+      "roughnessMap": "ornate_mirror_01_arm_1k.jpg",
+      "normalMap": "ornate_mirror_01_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "ornate_mirror_01_diff_1k.jpg",
+    "ornate_mirror_01_arm_1k.jpg",
+    "ornate_mirror_01_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "ornate_mirror_01",
+    "name": "Ornate Mirror 01",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/ornate_mirror_01",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "James Ray Cock"
+      }
+    ],
+    "downloadedAt": 1796049938101
+  }
+}

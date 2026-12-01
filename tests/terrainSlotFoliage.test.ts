@@ -146,3 +146,64 @@ describe('per-surface foliage data', () => {
         expect(allTerrainFoliageRules(JSON.parse(JSON.stringify(tm.serialize()))).length).toBe(3);
     });
 });
+
+describe('a landscape material saved after its foliage changed', () => {
+    it('scatters a plant added (or deleted and added again) on a landscape that already grows foliage, alone', () => {
+        const t = landscape(tm => { tm.slots[0].foliageInclude = [rule('grass tuft', 'g1')]; });
+        t.generateFoliageEverywhere();
+        const tufts = t.foliage.find(f => f.name === 'grass tuft')!.count;
+        // The author adds a flower to the grass slot and saves: it grows, and the grass keeps its placement.
+        t.layerStack.base.material.slots[0].foliageInclude!.push(rule('flower', 'f1', 0.2));
+        const result = t.refreshFoliagePrototypes({ rescatterOnDensityChange: true, scatterNewRules: true });
+        expect(result.scattered).toEqual(['flower']);
+        expect(t.foliage.find(f => f.name === 'flower')!.count).toBeGreaterThan(20);
+        expect(t.foliage.find(f => f.name === 'grass tuft')!.count).toBe(tufts);
+    });
+
+    it('never populates a bare landscape, and never refills a layer left empty', () => {
+        const bare = landscape(tm => { tm.slots[0].foliageInclude = [rule('grass tuft', 'g1')]; });
+        expect(bare.refreshFoliagePrototypes({ rescatterOnDensityChange: true, scatterNewRules: true }).scattered).toEqual([]);
+        expect(bare.foliage.reduce((n, f) => n + f.count, 0)).toBe(0);
+
+        const t = landscape(tm => { tm.slots[0].foliageInclude = [rule('grass tuft', 'g1'), rule('flower', 'f1', 0.2)]; });
+        t.generateFoliageEverywhere();
+        t.foliage.find(f => f.name === 'flower')!.clear();
+        t.refreshFoliagePrototypes({ rescatterOnDensityChange: true, scatterNewRules: true });
+        expect(t.foliage.find(f => f.name === 'flower')!.count).toBe(0);
+    });
+
+    it('moves a plant swapped between a grass card and a model to a layer of its new kind, every instance in place', () => {
+        const t = landscape(tm => { tm.slots[0].foliageInclude = [rule('grass tuft', 'g1')]; });
+        t.generateFoliageEverywhere();
+        const where = () => {
+            const layer = t.foliage.find(f => f.key === 'g1')!;
+            const out: number[] = [], spots: string[] = [];
+            for (let i = 0; layer.instanceAt(i, out); i++) spots.push(`${out[0].toFixed(3)},${out[2].toFixed(3)},${out[3].toFixed(3)}`);
+            return { kind: layer.kind, spots: spots.sort() };
+        };
+        const before = where();
+        expect(before.kind).toBe('mesh');
+        expect(before.spots.length).toBeGreaterThan(20);
+
+        // The card's slot swaps the model for a texture: the same id, now a billboard.
+        const list = t.layerStack.base.material.slots[0].foliageInclude!;
+        list[0] = { kind: 'billboard', id: 'g1', name: 'grass tuft', textureId: 'tuft', density: 0.4, minScale: 1, maxScale: 1 } as TerrainFoliageRule;
+        t.refreshFoliagePrototypes({ rescatterOnDensityChange: true, scatterNewRules: true });
+        expect(where()).toEqual({ kind: 'billboard', spots: before.spots });
+        expect(t.foliage.filter(f => f.key === 'g1').length).toBe(1);
+
+        list[0] = rule('grass tuft', 'g1');
+        t.refreshFoliagePrototypes({ rescatterOnDensityChange: true, scatterNewRules: true });
+        expect(where()).toEqual({ kind: 'mesh', spots: before.spots });
+        expect(t.foliage.length).toBe(1);
+    });
+
+    it('names a plant whose density asks for more than a layer holds', () => {
+        const t = landscape(tm => { tm.slots[0].foliageInclude = [rule('grass tuft', 'g1')]; });
+        t.generateFoliageEverywhere();
+        // Far past MAX_INSTANCES over this 32 m landscape's grass.
+        t.layerStack.base.material.slots[0].foliageInclude![0].density = 400;
+        const result = t.refreshFoliagePrototypes({ rescatterOnDensityChange: true, scatterNewRules: true });
+        expect(result.clipped).toEqual(['grass tuft']);
+    });
+});

@@ -1,0 +1,60 @@
+{
+  "id": "cdb6fc2d2a5681a5267fabdda536519d",
+  "name": "Potted Plant 01 pbr",
+  "material": {
+    "type": "pbr",
+    "baseColor": [1, 1, 1],
+    "metallic": 0,
+    "roughness": 1,
+    "reflectance": 0.5,
+    "opacity": 1,
+    "alphaCutoff": 0,
+    "emissiveFactor": [0, 0, 0],
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false,
+    "textures": {
+      "baseColorTexture": "potted_plant_01_pot_diff_1k.jpg",
+      "metallicMap": "potted_plant_01_pot_rough_1k.jpg",
+      "roughnessMap": "potted_plant_01_pot_rough_1k.jpg",
+      "normalMap": "potted_plant_01_pot_nor_gl_1k.jpg"
+    },
+    "config": {
+      "side": "double",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    }
+  },
+  "textureIds": [
+    "potted_plant_01_pot_diff_1k.jpg",
+    "potted_plant_01_pot_rough_1k.jpg",
+    "potted_plant_01_pot_nor_gl_1k.jpg"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "potted_plant_01",
+    "name": "Potted Plant 01",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/potted_plant_01",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rico Cilliers"
+      }
+    ],
+    "downloadedAt": 1796049364109
+  }
+}

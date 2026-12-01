@@ -1,0 +1,115 @@
+{
+  "id": "4023d005e71fb68a95ecf2e796c9a135",
+  "name": "Brass Vase 03",
+  "nodeJson": {
+    "id": "714c35d6-d9be-4f99-a321-0ef6cc0f3823",
+    "name": "Brass Vase 03",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "0a55a9956a618786e05f28d1976f9edd",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "a948c2ce05d1bb61d982f17d5ab7c87ba47a8c0be3a21cfce465784cb2fd41c9",
+            "l": 18540
+          },
+          "normals": {
+            "h": "c128935c3461804d0b0e21017ca2a528002383d8ec20b5de96d72bfc21515476",
+            "l": 18540
+          },
+          "tangents": {
+            "h": "0986ab744224d4f1fa1a3c19925c6e17eb7e3af6bbaae6deae252e076f01ff34",
+            "l": 18540
+          },
+          "bitangents": {
+            "h": "0f03ea97755a527aa5c52bee69abc4d5789a8c56412812106b12b21baf6e69c1",
+            "l": 18540
+          },
+          "texCoords": {
+            "h": "8f7ababd3055e05dad1e9b8a5767c8deefb27ff890d03437b44e238c452425ed",
+            "l": 12360
+          },
+          "indices": {
+            "h": "d0ab2236b7ec91bbb1c741b77de154a526ff44e103e3b09681dfcf9e12bc8e6d",
+            "l": 15696,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 1,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "brass_vase_03_diff_1k.jpg",
+          "metallicMap": "brass_vase_03_arm_1k.jpg",
+          "roughnessMap": "brass_vase_03_arm_1k.jpg",
+          "normalMap": "brass_vase_03_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "brass_vase_03_diff_1k.jpg",
+    "brass_vase_03_arm_1k.jpg",
+    "brass_vase_03_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "0a55a9956a618786e05f28d1976f9edd"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "brass_vase_03",
+    "name": "Brass Vase 03",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/brass_vase_03",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rico Cilliers"
+      }
+    ],
+    "downloadedAt": 1796050438101
+  }
+}

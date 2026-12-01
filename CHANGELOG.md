@@ -37,6 +37,24 @@ Sections written before that are generated commit lists.
   the controls are showing.
 - `npm run examples:sync` re-reflects script fields again: it had stopped doing anything ("unsettled top-level
   await").
+- **The Island example is gone.** The World Creator's Island preset stays. Its data packs stay in the example-data
+  release, and the next examples release drops its gallery zip.
+- **The Valley plays its cinematic tour as it starts, on a loop:** no start menu, no free camera, no Day Cycle (the
+  tour keys its own day). Its meadows have twice the grass, its shrubs and junipers are back, and its GI bakes are
+  taken again.
+- **Foliage rules:** a plant added to a landscape material, or deleted and added again, now grows when the material
+  is saved, without "Generate foliage everywhere" (which replaces every other plant's placement); it keeps its plain
+  name, so the paths and roads that kept it off still do; and a density that asks for more than a foliage layer holds
+  (200,000 instances) is said in the console instead of silently capped.
+- **Foliage as plant cards** in the landscape material editor: each plant shows what it is drawn with in a slot, with
+  its name, a density slider (0.01 to 1000 per 10 × 10 m, logarithmic, beside the exact number) and its scale; the
+  rest folds away under Placement & look, LOD & impostor and Collision. Drop a model or texture from Assets (or a
+  model or image file) on a plant's slot, or click it to pick one by name, to swap what the plant is drawn with: it
+  keeps everything it placed, its density, scale and look, even from a grass card to a model. The dashed slot after
+  the cards adds a plant the same way, in place of the texture list, import button and model list. The impostor's
+  texture is picked in a texture slot, and the exclude list shows each plant's picture.
+- **Opening another project stops the last one's GI and light-probe work:** its "Capturing GI" and "Baking light
+  probes" progress no longer stays on screen.
 
 ## v1.2.1.0 — 2026-11-30
 

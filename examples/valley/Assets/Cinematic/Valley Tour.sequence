@@ -7,7 +7,7 @@
     "duration": 405,
     "fps": 30,
     "clock": "game",
-    "loop": false,
+    "loop": true,
     "slots": [
       {
         "id": "camera",

@@ -1,0 +1,115 @@
+{
+  "id": "8c47e82356a8b5f5db06590ba2b86dce",
+  "name": "Wooden Candlestick",
+  "nodeJson": {
+    "id": "6cadcb87-14b0-4a90-8841-edd01c16a060",
+    "name": "Wooden Candlestick",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "56878eb0f8667966a8a428dee44dd78e",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "fb89c5701f2dc5a01c4cc4e7627acda5c1dd1983fbb5e1118969c781a2bf89eb",
+            "l": 1358136
+          },
+          "normals": {
+            "h": "5f743619153c0d9d8f2501dcff3f61937b56f7bfe12fcf5608098892c03d5193",
+            "l": 1358136
+          },
+          "tangents": {
+            "h": "18249b820c4012ea87c32825e5eefaecf23984ca8f982f9af5d5ab64bee4f1e3",
+            "l": 1358136
+          },
+          "bitangents": {
+            "h": "77ae3bce1e656b45dfc82eb34b719b525491b68a7a25b769188079361f4ccb1b",
+            "l": 1358136
+          },
+          "texCoords": {
+            "h": "9583b477859bf2d1905116ca35915af5d5f1c17fc63fa9b271f58605f3a8d641",
+            "l": 905424
+          },
+          "indices": {
+            "h": "132d93c03d9701b9f74609b5c7540785dc3d7a15083795e06d5d04e385490cc0",
+            "l": 2555904,
+            "bits": 32
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 0,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "wooden_candlestick_diff_1k.jpg",
+          "metallicMap": "wooden_candlestick_arm_1k.jpg",
+          "roughnessMap": "wooden_candlestick_arm_1k.jpg",
+          "normalMap": "wooden_candlestick_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "front",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "wooden_candlestick_diff_1k.jpg",
+    "wooden_candlestick_arm_1k.jpg",
+    "wooden_candlestick_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "56878eb0f8667966a8a428dee44dd78e"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "wooden_candlestick",
+    "name": "Wooden Candlestick",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/wooden_candlestick",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Josh Dean"
+      }
+    ],
+    "downloadedAt": 1796050308358
+  }
+}

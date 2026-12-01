@@ -102,6 +102,13 @@
                   "max": 0.95
                 }
               ]
+            },
+            {
+              "id": "move:stick",
+              "source": {
+                "device": "virtual",
+                "control": "moveStick"
+              }
             }
           ],
           "processors": [
@@ -207,59 +214,39 @@
                   "factor": -4
                 }
               ]
+            },
+            {
+              "id": "look:touch",
+              "source": {
+                "device": "touch",
+                "gesture": "drag"
+              }
             }
           ]
         },
         {
-          "name": "Ascend",
+          "name": "Jump",
           "kind": "button",
           "bindings": [
             {
-              "id": "ascend:space",
+              "id": "jump:space",
               "source": {
                 "device": "key",
                 "code": "Space"
               }
             },
             {
-              "id": "ascend:e",
-              "source": {
-                "device": "key",
-                "code": "KeyE"
-              }
-            },
-            {
-              "id": "ascend:pad",
+              "id": "jump:pad",
               "source": {
                 "device": "gamepad",
-                "button": "rightBumper"
-              }
-            }
-          ]
-        },
-        {
-          "name": "Descend",
-          "kind": "button",
-          "bindings": [
-            {
-              "id": "descend:c",
-              "source": {
-                "device": "key",
-                "code": "KeyC"
+                "button": "a"
               }
             },
             {
-              "id": "descend:q",
+              "id": "jump:virtual",
               "source": {
-                "device": "key",
-                "code": "KeyQ"
-              }
-            },
-            {
-              "id": "descend:pad",
-              "source": {
-                "device": "gamepad",
-                "button": "leftBumper"
+                "device": "virtual",
+                "control": "jump"
               }
             }
           ]
@@ -285,14 +272,48 @@
           ]
         },
         {
-          "name": "Fly Speed",
+          "name": "Fire",
+          "kind": "button",
+          "bindings": [
+            {
+              "id": "fire:mouse",
+              "source": {
+                "device": "mouse",
+                "button": "left"
+              }
+            },
+            {
+              "id": "fire:pad",
+              "source": {
+                "device": "gamepad",
+                "button": "rightTrigger"
+              }
+            },
+            {
+              "id": "fire:tap",
+              "source": {
+                "device": "touch",
+                "gesture": "tap"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Zoom",
           "kind": "axis",
           "bindings": [
             {
-              "id": "speed:wheel",
+              "id": "zoom:wheel",
               "source": {
                 "device": "pointer",
                 "axis": "wheelY"
+              }
+            },
+            {
+              "id": "zoom:pinch",
+              "source": {
+                "device": "touch",
+                "gesture": "pinch"
               }
             }
           ]
@@ -324,36 +345,35 @@
               "part": "down"
             },
             {
-              "id": "nav:w",
+              "id": "nav:left",
               "source": {
                 "device": "key",
-                "code": "KeyW"
+                "code": "ArrowLeft"
               },
-              "part": "up"
+              "part": "left"
             },
             {
-              "id": "nav:s",
+              "id": "nav:right",
               "source": {
                 "device": "key",
-                "code": "KeyS"
+                "code": "ArrowRight"
               },
-              "part": "down"
+              "part": "right"
             },
             {
-              "id": "nav:dpadUp",
+              "id": "nav:padX",
               "source": {
-                "device": "gamepad",
-                "button": "dpadUp"
+                "device": "gamepadAxis",
+                "axis": "leftStickX"
               },
-              "part": "up"
-            },
-            {
-              "id": "nav:dpadDown",
-              "source": {
-                "device": "gamepad",
-                "button": "dpadDown"
-              },
-              "part": "down"
+              "part": "x",
+              "processors": [
+                {
+                  "kind": "deadzone",
+                  "min": 0.5,
+                  "max": 0.95
+                }
+              ]
             },
             {
               "id": "nav:padY",
@@ -384,13 +404,6 @@
               }
             },
             {
-              "id": "submit:space",
-              "source": {
-                "device": "key",
-                "code": "Space"
-              }
-            },
-            {
               "id": "submit:pad",
               "source": {
                 "device": "gamepad",
@@ -404,10 +417,10 @@
           "kind": "button",
           "bindings": [
             {
-              "id": "cancel:backspace",
+              "id": "cancel:escape",
               "source": {
                 "device": "key",
-                "code": "Backspace"
+                "code": "Escape"
               }
             },
             {
@@ -423,13 +436,6 @@
           "name": "Pause",
           "kind": "button",
           "bindings": [
-            {
-              "id": "pause:p",
-              "source": {
-                "device": "key",
-                "code": "KeyP"
-              }
-            },
             {
               "id": "pause:escape",
               "source": {
@@ -449,7 +455,24 @@
       ]
     }
   ],
-  "virtualControls": [],
+  "virtualControls": [
+    {
+      "id": "moveStick",
+      "kind": "stick",
+      "x": 0.15,
+      "y": 0.76,
+      "radius": 0.11,
+      "deadzone": 0.12
+    },
+    {
+      "id": "jump",
+      "kind": "button",
+      "x": 0.87,
+      "y": 0.78,
+      "radius": 0.07,
+      "label": "Jump"
+    }
+  ],
   "touch": {
     "tapMaxSeconds": 0.25,
     "tapMaxPixels": 12,

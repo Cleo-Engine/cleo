@@ -1,0 +1,115 @@
+{
+  "id": "b2130cb43a515612133230101bbc7db0",
+  "name": "Wooden Bowl 02",
+  "nodeJson": {
+    "id": "e60b0a03-316a-4167-b404-e3b901429a92",
+    "name": "Wooden Bowl 02",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "c667611d43ebc2527885aad168073724",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "623e300d6d93bb7341884995d5f9e54e1f96016b1ede53ae27a34d9a1bb74aa7",
+            "l": 33060
+          },
+          "normals": {
+            "h": "f1492287d6b72f5a18e1719ad92533e6cd87c3452c176c767e851fd63383b424",
+            "l": 33060
+          },
+          "tangents": {
+            "h": "f6bc1a5d2ee5c3cd55d82a6f7cf759bbe992fb2fc37fea8ee297f12483cdd3c2",
+            "l": 33060
+          },
+          "bitangents": {
+            "h": "0f3f1114844c1a4033604fef1fadd4157cbdf4dd8d223ac5280f5333e1f0542d",
+            "l": 33060
+          },
+          "texCoords": {
+            "h": "fe9033cc4b8f4fb895e2ca8736d0f9746da8fc494282d21ae4c243240e5eb1bb",
+            "l": 22040
+          },
+          "indices": {
+            "h": "9fda3503effcae4bbc9584570826d897e0a95b7a522bae2ec422a91c8f211831",
+            "l": 27996,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 0,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "wooden_bowl_02_diff_1k.jpg",
+          "metallicMap": "wooden_bowl_02_arm_1k.jpg",
+          "roughnessMap": "wooden_bowl_02_arm_1k.jpg",
+          "normalMap": "wooden_bowl_02_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "wooden_bowl_02_diff_1k.jpg",
+    "wooden_bowl_02_arm_1k.jpg",
+    "wooden_bowl_02_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "c667611d43ebc2527885aad168073724"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "wooden_bowl_02",
+    "name": "Wooden Bowl 02",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/wooden_bowl_02",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Kuutti Siitonen"
+      }
+    ],
+    "downloadedAt": 1796050038613
+  }
+}

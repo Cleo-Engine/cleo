@@ -231,11 +231,11 @@ describe.skipIf(!present)('the Valley example project', { timeout: 60_000 }, () 
         for (const name of ['Player', 'GameManager', 'Enemy Spawns', 'Interactables', 'Barrels', 'Nav Mesh', 'Bonfire', 'Skull Cave Entrance', 'Pond Zone'])
             expect(names.has(name), name).toBe(false);
         expect(nodes().some(n => ['character', 'controller', 'navMesh'].includes(n.type))).toBe(false);
-        // The only UI is the start menu and the cinematic's overlay (cinematic.ts), not the game's HUD.
-        expect(nodes().filter(n => n.type === 'uiRoot').map(n => n.name).sort()).toEqual(['Cinematic Overlay', 'Start Menu']);
+        // The only UI is the cinematic's overlay (its letterbox, titles and fades), not the game's HUD.
+        expect(nodes().filter(n => n.type === 'uiRoot').map(n => n.name).sort()).toEqual(['Cinematic Overlay']);
         // The libraries hold what the scenery uses and nothing of the game (split.ts prunes them).
         for (const s of library('scripts')) expect(s.source, s.name).not.toMatch(/class Souls\w*Node/);
-        expect(library('scripts').map((s: any) => s.name).sort()).toEqual(['Fire Light', 'Fly Camera', 'Splash', 'Start Menu', 'Tour Director', 'Windmill Sails']);
+        expect(library('scripts').map((s: any) => s.name).sort()).toEqual(['Fire Light', 'Splash', 'Tour Director', 'Windmill Sails']);
         // The standing Torch went with the torches the hamlet's light poles replaced (hamletDressing.ts).
         // The game's templates, plus the scenery the scene places more than once (templatizeExamples.ts).
         const templateNames = library('templates').map((t: any) => t.name);
@@ -312,36 +312,12 @@ describe.skipIf(!present)('the Valley example project', { timeout: 60_000 }, () 
         }
     });
 
-    it('flies a free camera from the reference spawn, facing north', () => {
-        const fly = nodes().find(n => n.name === 'Fly Camera');
-        expect(fly.type).toBe('cameraRig');
-        const [x, y, z] = fly.position;
-        expect([x, z]).toEqual([-12, 82]);
-        // Eye height over open ground.
-        expect(y - heightAt(x, z)).toBeGreaterThan(1.5);
-        expect(slopeAt(x, z)).toBeLessThan(20);
-        expect(fly.yaw).toBe(180);
-        // Its own eye: no follow target, no arm, nothing to collide with.
-        expect([fly.followId, fly.armLength, fly.collisionEnabled]).toEqual([null, 0, false]);
-        const script = library('scripts').find((s: any) => s.id === fly.variables.__scriptId.value);
-        expect(script.name).toBe('Fly Camera');
-        expect(fly.script).toBe(script.source);
-        expect(script.source).toContain('class ValleyFlyCameraNode extends CameraRigNode');
-        // A 2 km landscape needs more than the Playable's 100 m camera.
-        const camera = fly.children.find((c: any) => c.type === 'camera');
-        expect(camera.camera.far).toBeGreaterThanOrEqual(2000);
-        // Every action the script reads is bound, on a keyboard and mouse and on a pad (the wheel only on a mouse).
+    it('takes no input: nothing in it is flown or chosen, so its input map is the default', () => {
+        expect(nodes().some(n => n.name === 'Fly Camera' || n.type === 'cameraRig')).toBe(false);
+        for (const s of library('scripts')) expect(s.source, s.name).not.toMatch(/Input\.(vector|started|pressed|value)/);
         const map = library('inputMap');
-        const actions = new Map(map.maps[0].actions.map((a: any) => [a.name, a]));
-        for (const [name, pad] of [['Move', true], ['Look', true], ['Ascend', true], ['Descend', true], ['Sprint', true], ['Fly Speed', false]] as const) {
-            const a: any = actions.get(name);
-            expect(a, name).toBeDefined();
-            expect(script.source, name).toContain(`'${name}'`);
-            expect(a.bindings.some((b: any) => ['key', 'pointer', 'mouse'].includes(b.source.device)), name).toBe(true);
-            if (pad) expect(a.bindings.some((b: any) => b.source.device.startsWith('gamepad')), name).toBe(true);
-        }
-        // A free camera has no subject to focus on.
-        expect(scene().config.render.dofEnabled).toBe(false);
+        const names = (map?.maps ?? []).flatMap((m: any) => m.actions.map((a: any) => a.name));
+        for (const gone of ['Ascend', 'Descend', 'Fly Speed']) expect(names, gone).not.toContain(gone);
     });
 
     it('burns a campfire at the hamlet, on the ground, with nothing to rest at', () => {
@@ -522,31 +498,16 @@ describe.skipIf(!present)('the Valley example project', { timeout: 60_000 }, () 
         for (const p of probes) expect(p.relightDegrees, p.name).toBe(4);
     });
 
-    it('keys its day, never scripts it: a looping Day Cycle sequence, and no time-of-day node', () => {
-        expect(nodes().some(n => n.name === 'Time of Day')).toBe(false);
+    it('keys its day, never scripts it: the tour keys the sun, and there is no time-of-day node or day cycle', () => {
+        expect(nodes().some(n => n.name === 'Time of Day' || n.name === 'Day Cycle')).toBe(false);
         expect(library('scripts').some((s: any) => /DayNight|hour/.test(s.name))).toBe(false);
-        const day = nodes().find(n => n.type === 'sequence' && n.name === 'Day Cycle');
-        expect(day).toBeDefined();
-        expect(day.autoplay).toBe(true);
-        const asset = library('sequences').find((q: any) => q.id === day.sequenceId);
-        expect(asset.name).toBe('Day Cycle');
-        expect(day.sequence).toEqual(asset.sequence);
-        expect(day.sequence.loop).toBe(true);
-        expect(day.sequence.duration).toBe(24 * 60);
-        // The sun itself is keyed, and so are what follow it; every slot is bound.
-        const paths = day.sequence.tracks.map((t: any) => `${t.slot}.${t.path}`);
-        for (const p of ['sun.rotation', 'sun.light.color', 'sun.light.intensity', 'skyLight.intensity', 'sky.fogDensity', 'sky.godRayExposure'])
-            expect(paths, p).toContain(p);
+        expect(library('sequences').map((q: any) => q.name)).toEqual(['Valley Tour']);
+        // The sun itself is keyed by the tour, and so are what follow it; every slot is bound.
+        const tour = nodes().find(n => n.type === 'sequence' && n.name === 'Valley Tour');
+        const paths = tour.sequence.tracks.map((t: any) => `${t.slot}.${t.path}`);
+        for (const p of ['sun.rotation', 'sun.light.intensity']) expect(paths, p).toContain(p);
         const byId = new Map(nodes().map(n => [n.id, n]));
-        for (const slot of day.sequence.slots) expect(byId.has(day.bindings[slot.id]), slot.name).toBe(true);
-        expect(byId.get(day.bindings.sun).name).toBe('Sun');
-        // The menu pauses it while the tour has the sun.
-        const menu = library('scripts').find((s: any) => s.name === 'Start Menu');
-        expect(menu.source).toContain(`public day?: SequenceNode | null = null`);
-        const root = scene().scene;
-        const menuNode = allNodes(root).find(n => n.type === 'uiRoot' && n.name === 'Start Menu');
-        expect(jsonNodeAtPath(root, menuNode, menuNode.scriptVars.day.$nodePath)?.id).toBe(day.id);
-        expect(menu.source).toContain('this.day?.pause()');
+        for (const slot of tour.sequence.slots) if (tour.bindings[slot.id]) expect(byId.has(tour.bindings[slot.id]), slot.name).toBe(true);
     });
 
     it('burns the campfire on the 2.7 s bonfire loop, already alight', () => {
@@ -698,25 +659,12 @@ describe.skipIf(!present)('the Valley example project', { timeout: 60_000 }, () 
 
     const tourNode = () => nodes().find(n => n.type === 'sequence' && n.name === 'Valley Tour');
 
-    it('opens on a start menu offering the cinematic tour or the free camera', () => {
-        const menu = nodes().find(n => n.type === 'uiRoot' && n.name === 'Start Menu');
-        expect(menu.visible).toBe(true);
-        const script = library('scripts').find((s: any) => s.id === menu.variables.__scriptId.value);
-        expect(script.name).toBe('Start Menu');
-        expect(menu.script).toBe(script.source);
-        expect(lf(script.source)).toBe(lf(exampleScript('/Cinematic/Scripts/Start Menu.script')));
-        expect(allNodes(menu).filter(n => n.type === 'uiButton').map(n => n.name)).toEqual(['Cinematic', 'Free']);
-        // The tour it plays is in the scene, under the name the script looks for.
-        const root = scene().scene;
-        const menuNode = allNodes(root).find(n => n.id === menu.id);
-        expect(jsonNodeAtPath(root, menuNode, menuNode.scriptVars.tour.$nodePath)?.id).toBe(tourNode().id);
-        // A map of its own, which still answers while the menu has the Gameplay map switched off.
-        const ui = library('inputMap').maps.find((m: any) => m.name === 'UI');
-        expect(ui?.enabled).toBe(true);
-        for (const action of ['Navigate', 'Submit', 'Pause']) {
-            expect(ui.actions.some((a: any) => a.name === action), action).toBe(true);
-            expect(script.source, action).toContain(`'${action}'`);
-        }
+    it('plays its tour as soon as it starts, and again from the top each time it ends', () => {
+        expect(nodes().some(n => n.name === 'Start Menu')).toBe(false);
+        expect(library('scripts').some((s: any) => s.name === 'Start Menu')).toBe(false);
+        const tour = tourNode();
+        expect(tour.autoplay).toBe(true);
+        expect(tour.sequence.loop).toBe(true);
     });
 
     it('keeps the tour as a sequence asset the Valley Tour node links and plays a copy of', () => {

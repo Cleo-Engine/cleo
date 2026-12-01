@@ -1,0 +1,115 @@
+{
+  "id": "1e3fccbc51c71b962e14a1e1867f4e20",
+  "name": "Ornate Mirror 01",
+  "nodeJson": {
+    "id": "97b4121c-22e3-4308-8807-d41011c5dd5e",
+    "name": "Ornate Mirror 01",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "11cdcfdd4ca676fab9c4f3cb66fd4837",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "0c6082ef968b219ff6e0cef3ce022a96eac2661419b48bea3d75f75da0e85f3b",
+            "l": 107736
+          },
+          "normals": {
+            "h": "4baf7bbea7521b66cf947601a9694e2ea4a85446964fc32533de171e18b94819",
+            "l": 107736
+          },
+          "tangents": {
+            "h": "5ddd8335f3797db988af1be9375002c0670968547849d3dbe2f5b21f48c9a0c0",
+            "l": 107736
+          },
+          "bitangents": {
+            "h": "036260589547c50fca29ed5829781a24c977f9b9878a72c02b9ef9eb2affd174",
+            "l": 107736
+          },
+          "texCoords": {
+            "h": "c3b22587a5eb22a876103f4a670c86c8f87bb77a2f390e40c40837f1b45a777b",
+            "l": 71824
+          },
+          "indices": {
+            "h": "92275a29d4a5a796a37f5846c1af6d5a4727fc2bcb9cbc7e5a16290d7a5025b7",
+            "l": 85476,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 1,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "ornate_mirror_01_diff_1k.jpg",
+          "metallicMap": "ornate_mirror_01_arm_1k.jpg",
+          "roughnessMap": "ornate_mirror_01_arm_1k.jpg",
+          "normalMap": "ornate_mirror_01_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "ornate_mirror_01_diff_1k.jpg",
+    "ornate_mirror_01_arm_1k.jpg",
+    "ornate_mirror_01_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "11cdcfdd4ca676fab9c4f3cb66fd4837"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "ornate_mirror_01",
+    "name": "Ornate Mirror 01",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/ornate_mirror_01",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "James Ray Cock"
+      }
+    ],
+    "downloadedAt": 1796049938101
+  }
+}

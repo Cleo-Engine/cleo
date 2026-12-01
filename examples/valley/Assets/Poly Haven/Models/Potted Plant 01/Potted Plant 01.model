@@ -1,0 +1,284 @@
+{
+  "id": "391420c4d026ea1d3f898f46eae6a4d8",
+  "name": "Potted Plant 01",
+  "nodeJson": {
+    "id": "a3bbadbc-9b53-48ec-a2b2-341e12fbaff5",
+    "name": "Potted Plant 01",
+    "type": "node",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [
+      {
+        "id": "564b3929-12b0-4ab6-9a7e-35beccd60a63",
+        "name": "potted_plant_01_stem",
+        "type": "model",
+        "position": [0, 0, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {
+          "__materialId": {
+            "type": "string",
+            "value": "cdb6fc2d2a5681a5267fabdda536519d",
+            "access": "public"
+          },
+          "__materialIds": {
+            "type": "string",
+            "value": "[\"cdb6fc2d2a5681a5267fabdda536519d\",\"8ed0244cf1556e2201b3c3861c4190ac\"]",
+            "access": "public"
+          }
+        },
+        "spawnOnStart": true,
+        "model": {
+          "geometry": {
+            "$geo": {
+              "positions": {
+                "h": "ae757f8851ee600d9434355c80a5337f40a311ae1cb848a08c7ce3076ac7f6a2",
+                "l": 928512
+              },
+              "normals": {
+                "h": "f0e9427677fcdff64c9dd9a78181503dfb116bc79ba94a2fd325401f6fa2b038",
+                "l": 928512
+              },
+              "tangents": {
+                "h": "4da2e30aefe50e5f44d87308672818676ac1f31a1a12f28a6e8d9d1b65121aa5",
+                "l": 928512
+              },
+              "bitangents": {
+                "h": "2a8d46bcc031dba81e38efecaff31793456bdc04946fe112cdfca1870e6006eb",
+                "l": 928512
+              },
+              "texCoords": {
+                "h": "e5659f38202abef69173ee0fd25eae4d3932f15c7912169f5a415fad13993913",
+                "l": 619008
+              },
+              "indices": {
+                "h": "5dc44749de4026d3583fc2fa52ddc419eab7d72d65509573a36c242a2497fa27",
+                "l": 1432176,
+                "bits": 32
+              },
+              "typed": true
+            }
+          },
+          "material": {
+            "type": "pbr",
+            "baseColor": [1, 1, 1],
+            "metallic": 0,
+            "roughness": 1,
+            "reflectance": 0.5,
+            "opacity": 1,
+            "alphaCutoff": 0,
+            "emissiveFactor": [0, 0, 0],
+            "emissiveIntensity": 1,
+            "displacementScale": 0.05,
+            "depthSpace": "world",
+            "invertHeight": false,
+            "clipSilhouette": false,
+            "textures": {
+              "baseColorTexture": "potted_plant_01_pot_diff_1k.jpg",
+              "metallicMap": "potted_plant_01_pot_rough_1k.jpg",
+              "roughnessMap": "potted_plant_01_pot_rough_1k.jpg",
+              "normalMap": "potted_plant_01_pot_nor_gl_1k.jpg"
+            },
+            "config": {
+              "side": "double",
+              "wireframe": false,
+              "transparent": false,
+              "castShadow": true,
+              "probeable": true
+            }
+          },
+          "materials": [
+            {
+              "type": "pbr",
+              "baseColor": [1, 1, 1],
+              "metallic": 0,
+              "roughness": 1,
+              "reflectance": 0.5,
+              "opacity": 1,
+              "alphaCutoff": 0,
+              "emissiveFactor": [0, 0, 0],
+              "emissiveIntensity": 1,
+              "displacementScale": 0.05,
+              "depthSpace": "world",
+              "invertHeight": false,
+              "clipSilhouette": false,
+              "textures": {
+                "baseColorTexture": "potted_plant_01_pot_diff_1k.jpg",
+                "metallicMap": "potted_plant_01_pot_rough_1k.jpg",
+                "roughnessMap": "potted_plant_01_pot_rough_1k.jpg",
+                "normalMap": "potted_plant_01_pot_nor_gl_1k.jpg"
+              },
+              "config": {
+                "side": "double",
+                "wireframe": false,
+                "transparent": false,
+                "castShadow": true,
+                "probeable": true
+              }
+            },
+            {
+              "type": "pbr",
+              "baseColor": [1, 1, 1],
+              "metallic": 0,
+              "roughness": 1,
+              "reflectance": 0.5,
+              "opacity": 1,
+              "alphaCutoff": 0.5,
+              "emissiveFactor": [0, 0, 0],
+              "emissiveIntensity": 1,
+              "displacementScale": 0.05,
+              "depthSpace": "world",
+              "invertHeight": false,
+              "clipSilhouette": false,
+              "textures": {
+                "baseColorTexture": "potted_plant_01_leaves_diff_1k.jpg",
+                "metallicMap": "potted_plant_01_leaves_rough_1k.jpg",
+                "roughnessMap": "potted_plant_01_leaves_rough_1k.jpg",
+                "normalMap": "potted_plant_01_leaves_nor_gl_1k.jpg"
+              },
+              "config": {
+                "side": "double",
+                "wireframe": false,
+                "transparent": false,
+                "castShadow": true,
+                "probeable": true
+              }
+            }
+          ],
+          "submeshes": [
+            {
+              "start": 0,
+              "count": 37344
+            },
+            {
+              "start": 37344,
+              "count": 320700
+            }
+          ]
+        },
+        "animationMappings": null,
+        "stateMachine": null,
+        "ragdoll": null
+      },
+      {
+        "id": "23322065-9f37-4054-a5ed-56ff99ed4153",
+        "name": "potted_plant_01_pebbles",
+        "type": "model",
+        "position": [0, -0.013706685975193977, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1.0021867752075195, 1.0021867752075195, 1.0021867752075195],
+        "children": [],
+        "variables": {
+          "__materialId": {
+            "type": "string",
+            "value": "cdb6fc2d2a5681a5267fabdda536519d",
+            "access": "public"
+          }
+        },
+        "spawnOnStart": true,
+        "model": {
+          "geometry": {
+            "$geo": {
+              "positions": {
+                "h": "af1a55385997cecb9656c9d4f05f55726043e53037e1df14f5bd4df8f9efa372",
+                "l": 438900
+              },
+              "normals": {
+                "h": "8767cc62aeb33d01635d259c9fa4521be2aeb69b356f9c09276a05cdfb94ca58",
+                "l": 438900
+              },
+              "tangents": {
+                "h": "e2895623a9704d842b0eaa121d6c032161056670c58311b224b27763c9f55a60",
+                "l": 438900
+              },
+              "bitangents": {
+                "h": "4638715d9b6ce8d3cc9906034f20763a217f5df42c954b26995a8777a5ea910f",
+                "l": 438900
+              },
+              "texCoords": {
+                "h": "066a4f15d283fd500700295f358a86a230d24180b15e695976e2134bada0855c",
+                "l": 292600
+              },
+              "indices": {
+                "h": "d991cbe5db19662874ef94ba975fe157eb12a83be55eb9a9d4e9dd59402ef85b",
+                "l": 341268,
+                "bits": 16
+              },
+              "typed": true
+            }
+          },
+          "material": {
+            "type": "pbr",
+            "baseColor": [1, 1, 1],
+            "metallic": 0,
+            "roughness": 1,
+            "reflectance": 0.5,
+            "opacity": 1,
+            "alphaCutoff": 0,
+            "emissiveFactor": [0, 0, 0],
+            "emissiveIntensity": 1,
+            "displacementScale": 0.05,
+            "depthSpace": "world",
+            "invertHeight": false,
+            "clipSilhouette": false,
+            "textures": {
+              "baseColorTexture": "potted_plant_01_pot_diff_1k.jpg",
+              "metallicMap": "potted_plant_01_pot_rough_1k.jpg",
+              "roughnessMap": "potted_plant_01_pot_rough_1k.jpg",
+              "normalMap": "potted_plant_01_pot_nor_gl_1k.jpg"
+            },
+            "config": {
+              "side": "double",
+              "wireframe": false,
+              "transparent": false,
+              "castShadow": true,
+              "probeable": true
+            }
+          }
+        },
+        "animationMappings": null,
+        "stateMachine": null,
+        "ragdoll": null
+      }
+    ],
+    "variables": {},
+    "spawnOnStart": true
+  },
+  "textureIds": [
+    "potted_plant_01_pot_diff_1k.jpg",
+    "potted_plant_01_pot_rough_1k.jpg",
+    "potted_plant_01_pot_nor_gl_1k.jpg",
+    "potted_plant_01_leaves_diff_1k.jpg",
+    "potted_plant_01_leaves_rough_1k.jpg",
+    "potted_plant_01_leaves_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "cdb6fc2d2a5681a5267fabdda536519d",
+    "8ed0244cf1556e2201b3c3861c4190ac"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "potted_plant_01",
+    "name": "Potted Plant 01",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/potted_plant_01",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rico Cilliers"
+      }
+    ],
+    "downloadedAt": 1796049364109
+  }
+}

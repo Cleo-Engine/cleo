@@ -1,0 +1,197 @@
+{
+  "id": "c60af93808215b8975d638e9f2696381",
+  "name": "Fancy Picture Frame 01",
+  "nodeJson": {
+    "id": "cb6aaad1-4674-41c5-93da-b650b2a81021",
+    "name": "Fancy Picture Frame 01",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "bedb0c2819c8d176f85fd2330c40b7d7",
+        "access": "public"
+      },
+      "__materialIds": {
+        "type": "string",
+        "value": "[\"bedb0c2819c8d176f85fd2330c40b7d7\",\"7e46f86df7ebc877185606afab1f67f4\"]",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "730c10a879065f1e4730b8e497e814573ea1343d997275434a69adbbd61e63fc",
+            "l": 7620
+          },
+          "normals": {
+            "h": "15675831357a5e003464c54f3ae173fc8d6c6c959e03785642412dd0105c010e",
+            "l": 7620
+          },
+          "tangents": {
+            "h": "63fb54784f2d657006052fe22a7cbe579ea81499a99557b55669064859ad78d3",
+            "l": 7620
+          },
+          "bitangents": {
+            "h": "96c2b565348538deef5897fb389a8fb1f76ea4d51d437fce2447c1ee9d795d7d",
+            "l": 7620
+          },
+          "texCoords": {
+            "h": "39202f5df9090c69429a14e32d4787c1b13ad42db584821af0f7705b3d191def",
+            "l": 5080
+          },
+          "indices": {
+            "h": "a86c932ff53f923ffba8805289e275deeb9c813fe65b072230c342089ea807a5",
+            "l": 5628,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 0,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "fancy_picture_frame_01_diff_1k.jpg",
+          "metallicMap": "fancy_picture_frame_01_rough_1k.jpg",
+          "roughnessMap": "fancy_picture_frame_01_rough_1k.jpg",
+          "normalMap": "fancy_picture_frame_01_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      },
+      "materials": [
+        {
+          "type": "pbr",
+          "baseColor": [1, 1, 1],
+          "metallic": 0,
+          "roughness": 1,
+          "reflectance": 0.5,
+          "opacity": 1,
+          "alphaCutoff": 0,
+          "emissiveFactor": [0, 0, 0],
+          "emissiveIntensity": 1,
+          "displacementScale": 0.05,
+          "depthSpace": "world",
+          "invertHeight": false,
+          "clipSilhouette": false,
+          "textures": {
+            "baseColorTexture": "fancy_picture_frame_01_diff_1k.jpg",
+            "metallicMap": "fancy_picture_frame_01_rough_1k.jpg",
+            "roughnessMap": "fancy_picture_frame_01_rough_1k.jpg",
+            "normalMap": "fancy_picture_frame_01_nor_gl_1k.jpg"
+          },
+          "config": {
+            "side": "double",
+            "wireframe": false,
+            "transparent": false,
+            "castShadow": true,
+            "probeable": true
+          }
+        },
+        {
+          "type": "pbr",
+          "baseColor": [1, 1, 1],
+          "metallic": 0,
+          "roughness": 1,
+          "reflectance": 0.5,
+          "opacity": 1,
+          "alphaCutoff": 0,
+          "emissiveFactor": [0, 0, 0],
+          "emissiveIntensity": 1,
+          "displacementScale": 0.05,
+          "depthSpace": "world",
+          "invertHeight": false,
+          "clipSilhouette": false,
+          "textures": {
+            "baseColorTexture": "fancy_picture_frame_01_canvas_diff_1k.jpg",
+            "metallicMap": "fancy_picture_frame_01_canvas_rough_1k.jpg",
+            "roughnessMap": "fancy_picture_frame_01_canvas_rough_1k.jpg",
+            "normalMap": "fancy_picture_frame_01_canvas_nor_gl_1k.jpg"
+          },
+          "config": {
+            "side": "double",
+            "wireframe": false,
+            "transparent": false,
+            "castShadow": true,
+            "probeable": true
+          }
+        }
+      ],
+      "submeshes": [
+        {
+          "start": 0,
+          "count": 2808
+        },
+        {
+          "start": 2808,
+          "count": 6
+        }
+      ]
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "fancy_picture_frame_01_diff_1k.jpg",
+    "fancy_picture_frame_01_rough_1k.jpg",
+    "fancy_picture_frame_01_nor_gl_1k.jpg",
+    "fancy_picture_frame_01_canvas_diff_1k.jpg",
+    "fancy_picture_frame_01_canvas_rough_1k.jpg",
+    "fancy_picture_frame_01_canvas_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "bedb0c2819c8d176f85fd2330c40b7d7",
+    "7e46f86df7ebc877185606afab1f67f4"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "fancy_picture_frame_01",
+    "name": "Fancy Picture Frame 01",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/fancy_picture_frame_01",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Rob Tuytel",
+        "role": "Scan & Painting"
+      },
+      {
+        "name": "Rico Cilliers",
+        "role": "modeling"
+      }
+    ],
+    "downloadedAt": 1796049510731
+  }
+}

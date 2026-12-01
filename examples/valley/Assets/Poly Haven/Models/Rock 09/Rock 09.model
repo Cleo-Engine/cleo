@@ -1,0 +1,115 @@
+{
+  "id": "5a18f1a65f591a3ad7eb3bbdacdca76e",
+  "name": "Rock 09",
+  "nodeJson": {
+    "id": "c08cf6d7-b12d-4c95-8535-85c9d2b4a82c",
+    "name": "Rock 09",
+    "type": "model",
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1],
+    "children": [],
+    "variables": {
+      "__materialId": {
+        "type": "string",
+        "value": "55ff94931ee003bd11486f93421a7cac",
+        "access": "public"
+      }
+    },
+    "spawnOnStart": true,
+    "model": {
+      "geometry": {
+        "$geo": {
+          "positions": {
+            "h": "a4bbab50a2e964cc6d39051bb063cf88436bc454bd0ee115b00fe4152ae4b7ab",
+            "l": 79536
+          },
+          "normals": {
+            "h": "1de2b8e2f9175368f3c57f9df5eb1fd81651da5297d7ac27cd33ea2473473823",
+            "l": 79536
+          },
+          "tangents": {
+            "h": "52ef121b03f4fd6f704a2bc62cb85f50046dcfdd5d7083d0f674a3c6c0f551b3",
+            "l": 79536
+          },
+          "bitangents": {
+            "h": "10692a9a050041f317ef923cfcf9217b8e51a03f17723785809118f7c052fece",
+            "l": 79536
+          },
+          "texCoords": {
+            "h": "275bc40b9da3ef2a548d2a7afe030a43942960efdf795d8e2c91a916ac08ed1d",
+            "l": 53024
+          },
+          "indices": {
+            "h": "0654501bbeb6d15dc03a505062e346cb45b654e751ec47592aff2683662beb2f",
+            "l": 74496,
+            "bits": 16
+          },
+          "typed": true
+        }
+      },
+      "material": {
+        "type": "pbr",
+        "baseColor": [1, 1, 1],
+        "metallic": 0,
+        "roughness": 1,
+        "reflectance": 0.5,
+        "opacity": 1,
+        "alphaCutoff": 0,
+        "emissiveFactor": [0, 0, 0],
+        "emissiveIntensity": 1,
+        "displacementScale": 0.05,
+        "depthSpace": "world",
+        "invertHeight": false,
+        "clipSilhouette": false,
+        "textures": {
+          "baseColorTexture": "rock_09_diff_1k.jpg",
+          "metallicMap": "rock_09_arm_1k.jpg",
+          "roughnessMap": "rock_09_arm_1k.jpg",
+          "normalMap": "rock_09_nor_gl_1k.jpg"
+        },
+        "config": {
+          "side": "double",
+          "wireframe": false,
+          "transparent": false,
+          "castShadow": true,
+          "probeable": true
+        }
+      }
+    },
+    "animationMappings": null,
+    "stateMachine": null,
+    "ragdoll": null
+  },
+  "textureIds": [
+    "rock_09_diff_1k.jpg",
+    "rock_09_arm_1k.jpg",
+    "rock_09_nor_gl_1k.jpg"
+  ],
+  "materialIds": [
+    "55ff94931ee003bd11486f93421a7cac"
+  ],
+  "thumbnail": "",
+  "provenance": {
+    "sourceId": "poly-haven",
+    "sourceName": "Poly Haven",
+    "kind": "model",
+    "assetId": "rock_09",
+    "name": "Rock 09",
+    "variant": "1k",
+    "pageUrl": "https://polyhaven.com/a/rock_09",
+    "license": {
+      "id": "CC0-1.0",
+      "name": "CC0 1.0 Universal",
+      "url": "https://polyhaven.com/license",
+      "attributionRequired": false,
+      "commercialUse": true
+    },
+    "authors": [
+      {
+        "name": "Jenelle van Heerden"
+      }
+    ],
+    "downloadedAt": 1796049414547
+  }
+}
