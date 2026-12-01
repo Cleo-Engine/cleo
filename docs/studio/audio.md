@@ -126,7 +126,8 @@ new one, and a sequence's audio track always plays its sound that way, without t
 sample), and `sound.play({ volume: 0.6 })` sets that play's own volume, on top of the node's, without changing
 the voices still sounding: one Sound node can play every footstep, each as loud as its gait.
 
-Sound emitters show an icon in the viewport when **Studio icons** is on in the debug eye menu. A
+Sound emitters show an icon in the viewport when **Studio icons** is on in the debug eye menu (a
+speaker for a spatial emitter, a waveform for an ambient one), and are picked by it. A
 spatial emitter's falloff sphere (drawn at **Max**) appears only while that emitter is
 selected.
 

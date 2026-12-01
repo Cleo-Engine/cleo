@@ -51,6 +51,12 @@ export function ContextMenu({ at, onClose, items, label = 'Menu', children, clas
     point(nextSelectable(rows, from - 1, 1));
   }, [rows, point]);
 
+  // The point the menu opened at, as one object for as long as it is open. Built anew on every render, it re-ran the
+  // panel's placement on each one, and a submenu row reports where it is on every commit (MenuPanel): the panel moved,
+  // the row moved, its report re-rendered this, and a hover and a click landing together never settled ("Maximum
+  // update depth exceeded" took the whole project down).
+  const anchor = useMemo(() => (at ? new DOMRect(at.x, at.y, 0, 0) : null), [at]);
+
   const inside = useCallback((t: EventTarget | null) =>
     t instanceof Node && !!panelEl.current?.contains(t), []);
 
@@ -73,12 +79,11 @@ export function ContextMenu({ at, onClose, items, label = 'Menu', children, clas
   }, [at, onClose, inside, rows]);
 
   if (!at) return null;
-  const anchor = new DOMRect(at.x, at.y, 0, 0);
 
   if (rows) {
     return createPortal(
       <MenuPanel
-        {...menu.panelProps} anchor={anchor} placement='below' label={label}
+        {...menu.panelProps} anchor={anchor!} placement='below' label={label}
         panelRef={el => { panelEl.current = el; }}
       />,
       document.body,

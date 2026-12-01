@@ -8,6 +8,7 @@ import { setGLContext, setDevice, WebGL2Device } from 'cleo';
 
 const {
   newRuleFromModel, newRuleFromTexture, newRuleFromImported, swapRuleSource, uniqueFoliageName, foliageSourceName,
+  withFoliageRulePatched,
 } = await import('../src/utils/foliageRules');
 
 const bakedGeometry = () => ({
@@ -152,5 +153,40 @@ describe('swapping what a plant is drawn with', () => {
     expect(foliageSourceName(planted(), library, [])).toBe('Oak');
     expect(foliageSourceName({ kind: 'billboard', name: 'x', textureId: 't1' } as any, library, [{ id: 't1', name: 'Tuft' }])).toBe('Tuft');
     expect(foliageSourceName({ kind: 'mesh', name: 'x', model: {} } as any, library, [])).toBeUndefined();
+  });
+});
+
+// The Landscape-mode plant popup saves its numbers into the landscape material's JSON (EngineContext.patchFoliageRule).
+describe('withFoliageRulePatched', () => {
+  const geometry = { positions: [1, 2, 3] };
+  const material = () => ({
+    type: 'pbr',
+    foliageInclude: [{ id: 'oak', name: 'Oak', kind: 'mesh', density: 0.05, models: [geometry] }],
+    groundFoliageInclude: [{ id: 'clover', name: 'Clover', kind: 'billboard', density: 2 }],
+    slots: [
+      { id: 's1', name: 'Grass', foliageInclude: [{ id: 'tuft', name: 'Tuft', kind: 'billboard', density: 4, minScale: 0.5, maxScale: 1 }] },
+      { id: 's2', name: 'Road' },
+    ],
+  });
+
+  it('patches the rule wherever it sits, copying only the lists on the way', () => {
+    const before = material();
+    const slotNext = withFoliageRulePatched(before, 'tuft', { density: 8, maxScale: 1.5 });
+    expect(slotNext.slots[0].foliageInclude[0]).toMatchObject({ id: 'tuft', density: 8, minScale: 0.5, maxScale: 1.5 });
+    expect(before.slots[0].foliageInclude[0].density).toBe(4);     // the input is untouched
+    expect(slotNext.slots[1]).toBe(before.slots[1]);                 // what holds no such rule is shared
+    expect(slotNext.foliageInclude).toBe(before.foliageInclude);
+
+    const wholeNext = withFoliageRulePatched(before, 'oak', { density: 0.1 });
+    expect(wholeNext.foliageInclude[0].density).toBe(0.1);
+    expect(wholeNext.foliageInclude[0].models[0]).toBe(geometry);   // baked geometry is never cloned
+    expect(withFoliageRulePatched(before, 'clover', { minScale: 2 }).groundFoliageInclude[0].minScale).toBe(2);
+  });
+
+  it('finds a legacy rule without an id by its model, and says when there is no such rule', () => {
+    const legacy = { foliageInclude: [{ name: 'Pine', kind: 'mesh', modelId: 'pine-model', density: 0.02 }] };
+    expect(withFoliageRulePatched(legacy, 'pine-model', { density: 0.03 }).foliageInclude[0].density).toBe(0.03);
+    expect(withFoliageRulePatched(legacy, 'nothing', { density: 1 })).toBeNull();
+    expect(withFoliageRulePatched(null, 'oak', { density: 1 })).toBeNull();
   });
 });

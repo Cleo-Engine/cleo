@@ -141,7 +141,9 @@ describe('mountSpawnWarmup', () => {
         expect(inScene.every(e => e.owned)).toBe(true);
     });
 
-    it('puts the copies in front of the camera', async () => {
+    // A sweep frame culls nothing, so the copies draw (and build their pipelines) wherever they are; where they are,
+    // nobody must see them: they used to stand in front of the camera, by the world origin when a project opens.
+    it('puts the copies behind the camera, shrunk out of sight', async () => {
         const scene = new Scene();
         const cam = new CameraNode('cam', new Camera({ type: 'perspective' }));
         cam.camera.position = vec3.fromValues(10, 2, 0);
@@ -149,8 +151,18 @@ describe('mountSpawnWarmup', () => {
         scene.addNode(cam);
         const warm = mountSpawnWarmup(scene, [await muzzleFlash()]);
         const holder = scene.root.children.find(c => c.name === SPAWN_WARMUP_HOLDER)!;
-        expect([...holder.position].map(v => +v.toFixed(3))).toEqual([10, 2, -4]);
+        expect([...holder.position].map(v => +v.toFixed(3))).toEqual([10, 2, 4]);
+        for (const s of holder.scale) expect(s).toBeCloseTo(0.001, 6);
         warm.dispose();
+    });
+
+    it('leaves nothing behind when attaching the copies throws', async () => {
+        const scene = new Scene();
+        // The holder is attached before the add is announced: a throw from there must not strand it.
+        const attach = scene.addNode.bind(scene);
+        scene.addNode = (n: Node) => { attach(n); throw new Error('a listener failed'); };
+        expect(() => mountSpawnWarmup(scene, [{ id: 'm', name: 'Mesh', type: 'node' }])).toThrow('a listener failed');
+        expect(scene.root.children.some(c => c.name === SPAWN_WARMUP_HOLDER)).toBe(false);
     });
 
     it('steps its particle systems with the Studio preview off, without their update or scripts', async () => {

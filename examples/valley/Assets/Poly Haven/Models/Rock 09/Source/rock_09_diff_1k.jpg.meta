@@ -1,0 +1,35 @@
+{
+  "cleo": 1,
+  "guid": "rock_09_diff_1k.jpg",
+  "kind": "image",
+  "created": 1796133929063,
+  "record": {
+    "id": "rock_09_diff_1k.jpg",
+    "name": "rock_09_diff_1k.jpg",
+    "mime": "image/jpeg",
+    "width": 0,
+    "height": 0,
+    "byteSize": 0,
+    "origin": "import",
+    "created": 1796133928993
+  },
+  "importer": {
+    "mime": "image/jpeg",
+    "config": {
+      "flipY": false,
+      "usage": "color",
+      "wrapping": "repeat",
+      "wrapU": "repeat",
+      "wrapV": "repeat",
+      "wrapW": "repeat",
+      "mipMap": true,
+      "mipMapFilter": "linear",
+      "minFilter": "linear",
+      "magFilter": "linear",
+      "anisotropy": 1,
+      "precision": "low",
+      "format": "rgba8unorm",
+      "target": "texture2D"
+    }
+  }
+}

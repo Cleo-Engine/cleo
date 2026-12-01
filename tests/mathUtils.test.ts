@@ -443,3 +443,30 @@ describe('directionFromAim and randomInCone', () => {
         expect(M.randomInCone([0, 0, 0], [0, 0, 1], 0)).toEqual([0, 0, 1]);
     });
 });
+
+// A collision shape under the pointer (Studio's shape menu): a ray met by a box turned in the world.
+describe('rayOrientedBoxIntersection', () => {
+    const turned = (deg: number) => {
+        const q = quat.setAxisAngle(quat.create(), [0, 1, 0], deg * Math.PI / 180);
+        return [0, 1, 2].map(a => { const u = vec3.create(); u[a] = 1; return vec3.transformQuat(u, u, q); });
+    };
+
+    it('meets an axis-aligned box as rayBoxIntersection does', () => {
+        const t = M.rayOrientedBoxIntersection([0, 0, 10], [0, 0, -1], [0, 0, 0], turned(0), [1, 1, 1]);
+        expect(t).toBeCloseTo(9, 6);
+    });
+
+    it('takes the turn into account: a long thin box turned 90 degrees is hit end-on where it reaches', () => {
+        // 4 m long along its own x, 0.2 m thin: turned about y, its length lies along the world z.
+        const axes = turned(90);
+        expect(M.rayOrientedBoxIntersection([0, 0, 10], [0, 0, -1], [0, 0, 0], axes, [2, 0.1, 0.1])).toBeCloseTo(8, 5);
+        // Off to the side by a metre: it would hit the unturned box, not the turned one.
+        expect(M.rayOrientedBoxIntersection([1, 0, 10], [0, 0, -1], [0, 0, 0], axes, [2, 0.1, 0.1])).toBeNull();
+        expect(M.rayOrientedBoxIntersection([1, 0, 10], [0, 0, -1], [0, 0, 0], turned(0), [2, 0.1, 0.1])).toBeCloseTo(9.9, 5);
+    });
+
+    it('gives the exit from inside, and nothing for a box behind the ray', () => {
+        expect(M.rayOrientedBoxIntersection([0, 0, 0], [0, 0, -1], [0, 0, 0], turned(30), [1, 1, 1])).toBeGreaterThan(0);
+        expect(M.rayOrientedBoxIntersection([0, 0, 10], [0, 0, 1], [0, 0, 0], turned(30), [1, 1, 1])).toBeNull();
+    });
+});

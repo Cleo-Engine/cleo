@@ -9,7 +9,7 @@ import {
 } from '../graphics/material';
 import type { FoliageOrientation } from '../graphics/material';
 import { parseOctahedralInfo, type OctahedralImpostorInfo } from './octahedralImpostor';
-import { hash01 } from '../core/math';
+import { hash01, rayBoxIntersection } from '../core/math';
 import { LAYER } from '../physics/collisionLayers';
 import { legacyFoliageCollisionLayer } from '../core/scene/nodes/cameraLayersLegacy';
 
@@ -1084,6 +1084,76 @@ export class FoliageLayer {
         out[0] = this._instances[b]; out[1] = this._instances[b + 1]; out[2] = this._instances[b + 2];
         out[3] = this._instances[b + 3]; out[4] = this._instances[b + 4];
         return true;
+    }
+
+    /** A copy of every instance record, stride 5 [x, y, z, yaw, scale]: what {@link setInstances} puts back. */
+    public instanceRecords(): number[] {
+        return this._instances.slice();
+    }
+
+    /** Replace every instance with `records` (stride 5; past MAX_INSTANCES dropped) and rebuild once. */
+    public setInstances(records: ArrayLike<number>): void {
+        const n = Math.min(Math.floor(records.length / 5), MAX_INSTANCES) * 5;
+        const out = new Array<number>(n);
+        for (let i = 0; i < n; i++) out[i] = records[i];
+        this._instances = out;
+        this._dirty = false;
+        this._rebuild();
+    }
+
+    /** The prototype's own box at scale 1 (LOD0's models together; a card's unit cross quad). */
+    public prototypeBounds(): { min: [number, number, number]; max: [number, number, number] } {
+        if (this.kind === 'billboard') return { min: [-0.5, 0, -0.5], max: [0.5, 1, 0.5] };
+        const min: [number, number, number] = [Infinity, Infinity, Infinity];
+        const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+        for (const m of this.levels[0].models) {
+            // `boundingBox`, never `bvh` (see _instanceExtent).
+            const b = m.geometry.boundingBox;
+            for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], b.min[k]); max[k] = Math.max(max[k], b.max[k]); }
+        }
+        if (!(max[0] >= min[0])) return { min: [-0.5, 0, -0.5], max: [0.5, 1, 0.5] };
+        return { min, max };
+    }
+
+    /**
+     * The nearest instance a ray hits, as drawn: each instance's prototype box, turned, tilted and scaled as it
+     * stands. `maxT` bounds the ray (the ground behind it); `keep` is the share of each cell drawn
+     * ({@link foliageDensityScale}); an instance whose base is farther than `maxEyeDistance` from `origin` is not
+     * drawn (0 = no limit). `t` is in units of `dir`'s length. Null on a miss.
+     */
+    public pickInstance(origin: ArrayLike<number>, dir: ArrayLike<number>, maxT: number, keep = 1, maxEyeDistance = 0): { index: number; t: number } | null {
+        if (this.count === 0) return null;
+        const o = vec3.fromValues(origin[0], origin[1], origin[2]);
+        const d = vec3.fromValues(dir[0], dir[1], dir[2]);
+        const box = this.prototypeBounds();
+        const bmin = vec3.fromValues(box.min[0], box.min[1], box.min[2]);
+        const bmax = vec3.fromValues(box.max[0], box.max[1], box.max[2]);
+        const reach2 = maxEyeDistance > 0 ? maxEyeDistance * maxEyeDistance : Infinity;
+        const inv = quat.create(), lo = vec3.create(), ld = vec3.create();
+        let best: { index: number; t: number } | null = null;
+        for (const cell of this.cells) {
+            const tc = rayBoxIntersection(o, d, vec3.fromValues(cell.min[0], cell.min[1], cell.min[2]), vec3.fromValues(cell.max[0], cell.max[1], cell.max[2]));
+            if (tc === null || tc > maxT || (best && tc > best.t)) continue;
+            const take = keep >= 1 ? cell.indices.length : Math.min(cell.indices.length, Math.ceil(cell.indices.length * Math.max(0, keep)));
+            for (let j = 0; j < take; j++) {
+                const i = cell.indices[j];
+                const b = i * 5;
+                const px = this._instances[b], py = this._instances[b + 1], pz = this._instances[b + 2], s = this._instances[b + 4];
+                const ex = px - o[0], ey = py - o[1], ez = pz - o[2];
+                if (ex * ex + ey * ey + ez * ez > reach2 || !(s > 0)) continue;
+                // The ray in the instance's own space: o' = R⁻¹(o − p)/s, d' = R⁻¹d/s, with the same t.
+                quat.invert(inv, this._instanceRotation(this._q, i, b));
+                vec3.set(lo, -ex, -ey, -ez);
+                vec3.transformQuat(lo, lo, inv);
+                vec3.scale(lo, lo, 1 / s);
+                vec3.transformQuat(ld, d, inv);
+                vec3.scale(ld, ld, 1 / s);
+                const t = rayBoxIntersection(lo, ld, bmin, bmax);
+                if (t === null || t < 0 || t > maxT) continue;
+                if (!best || t < best.t) best = { index: i, t };
+            }
+        }
+        return best;
     }
 
     /** Largest absolute local-space coordinate of the instance geometry, scaled by the max instance scale.

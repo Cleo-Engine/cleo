@@ -13,6 +13,8 @@ import { useFileManagerBridge, FM_MODE_KEY } from './useFileManagerBridge'
 import { useDragOutPatch, folderDropTarget, DROP_TARGET_CLASS } from './useDragOutPatch'
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from '../assetSources/dragPayload'
 import { useSourceIngest } from '../assetSources/useSourceIngest'
+import { useMissingSourceTextures, useSourceRepair } from '../assetSources/useSourceRepair'
+import { missingFor, type MissingSourceGroup } from '../assetSources/repair'
 import { isCreatorPath } from '../creator/creatorPins'
 import { runUpload } from './uploadRouter'
 import { badgeStyles, folderIconFor, iconFor, thumbnailOf } from './assetKinds'
@@ -335,6 +337,32 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     parent: landingFolderRef.current,
   }), [apiRef, landingFolderRef])
 
+  // Downloaded textures whose images the project lost (assetSources/repair.ts), for the menu's repair row.
+  const missingSource = useMissingSourceTextures()
+  const missingSourceRef = useRef(missingSource)
+  missingSourceRef.current = missingSource
+  const repairSource = useSourceRepair()
+  /** The missing downloads the item the menu was opened on needs (a folder: everything under it). */
+  const menuRepairRef = useRef<MissingSourceGroup[]>([])
+  const missingUnder = useCallback((path: string, folder: boolean): MissingSourceGroup[] => {
+    if (!missingSourceRef.current.length) return []
+    const d = depsRef.current
+    const idsOf = (kind: string, assetId: string): readonly string[] =>
+      kind === 'texture' ? [assetId]
+        : kind === 'model' ? d.models.find(m => m.id === assetId)?.textureIds ?? []
+        : kind === 'material' ? d.materials.find(m => m.id === assetId)?.textureIds ?? []
+        : []
+    const ids: string[] = []
+    if (folder) {
+      const prefix = path.endsWith('/') ? path : `${path}/`
+      for (const [p, e] of pathIndexRef.current) if (p.startsWith(prefix)) ids.push(...idsOf(e.kind, e.assetId))
+    } else {
+      const e = pathIndexRef.current.get(path)
+      if (e) ids.push(...idsOf(e.kind, e.assetId))
+    }
+    return missingFor(missingSourceRef.current, ids)
+  }, [pathIndexRef, depsRef])
+
   // The template a "Create Variant" click applies to: the item the menu was opened on.
   const menuTemplateRef = useRef<string | null>(null)
   const menuOptions = useCallback((mode: TContextMenuType, item?: { id: string }): IFileMenuOption[] => {
@@ -348,16 +376,24 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     if (mode !== 'file' && mode !== 'folder' && mode !== 'multiselect') return options
     const entry = mode === 'file' && item ? pathIndexRef.current.get(item.id) : undefined
     menuTemplateRef.current = entry?.kind === 'template' ? entry.assetId : null
-    if (menuTemplateRef.current) return [{ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' }, ...options]
-    return options
-  }, [pathIndexRef])
+    // Something downloaded whose images are gone offers to download them again.
+    menuRepairRef.current = item && mode !== 'multiselect' ? missingUnder(item.id, mode === 'folder') : []
+    const extra: IFileMenuOption[] = []
+    if (menuTemplateRef.current) extra.push({ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' })
+    if (menuRepairRef.current.length) {
+      const n = menuRepairRef.current.reduce((sum, g) => sum + g.textures.length, 0)
+      extra.push({ id: 'cleo-download-missing', icon: 'wxi-download', text: `Download ${n} missing file${n === 1 ? '' : 's'} again` })
+    }
+    return extra.length ? [...extra, ...options] : options
+  }, [pathIndexRef, missingUnder])
 
   // SVAR's performAction is a closed switch over built-in action ids, so a custom option's click runs
   // through the shared view's document-level catch (AssetExplorer `menuActions`).
   const menuActions = useMemo(() => ({
     'cleo-new-folder': () => { newFolder() },
     'cleo-create-variant': () => { if (menuTemplateRef.current) depsRef.current.createTemplateVariant(menuTemplateRef.current) },
-  }), [newFolder, depsRef])
+    'cleo-download-missing': () => { const groups = menuRepairRef.current; if (groups.length) void repairSource(groups) },
+  }), [newFolder, depsRef, repairSource])
 
   // The explorer's entire chrome is ONE 28px row; every saved pixel goes to the card area below, which at
   // a 30vh bottom bar has only ~130px for a full card row.

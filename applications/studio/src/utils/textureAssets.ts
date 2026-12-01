@@ -253,6 +253,11 @@ export type LiveTexture = {
   height: number
   /** The compressed bytes the texture retained, or null for a built-in or path-loaded one. */
   source: { mime: string; byteLength: number } | null
+  /**
+   * Its bytes are still on the way (TextureManager.isAwaitingBytes: a File being read). `source` is null for
+   * now but will not stay so, so nothing is decided about it yet.
+   */
+  pending?: boolean
 }
 
 /**
@@ -266,10 +271,14 @@ export type LiveTexture = {
  *
  * A texture that retained its bytes gets an ImageAsset under THE SAME ID (see images.ts on why that moves
  * no bytes) and an image-sourced TextureAsset. One with no retained bytes gets a `runtime` texture and no
- * image.
+ * image. One whose bytes are still being read (`pending`) gets nothing yet, and `pending` says so: minted
+ * then, it was filed as `runtime` for good and its bytes never reached a save (a .gltf's external maps).
+ *
+ * A `runtime` record whose texture HAS bytes now (re-downloaded, or stored by an older build that minted it
+ * too early) is upgraded to an image-sourced one, keeping its name, settings and provenance.
  *
  * Returns the same arrays when nothing changed, so the caller can assign the result unconditionally
- * without causing a render.
+ * without causing a render. An upgraded record is a NEW object in `textures`; untouched ones are the same.
  */
 export function reconcileTextureAssets(
   live: LiveTexture[],
@@ -281,32 +290,46 @@ export function reconcileTextureAssets(
    * the id instead would make the explorer rename its entry to the hash.
    */
   nameHint?: (kind: 'image' | 'texture', id: string) => string | undefined,
-): { images: ImageAsset[]; textures: TextureAsset[]; changed: boolean } {
+): { images: ImageAsset[]; textures: TextureAsset[]; changed: boolean; pending: boolean } {
   const haveImage = new Set(images.map(i => i.id))
-  const haveTexture = new Set(textures.map(t => t.id))
+  const recordOf = new Map(textures.map(t => [t.id, t]))
+  const minted = new Set<string>()
 
   const newImages: ImageAsset[] = []
   const newTextures: TextureAsset[] = []
+  const upgraded = new Map<string, TextureAsset>()
+  let pending = false
+
+  const mintImage = (t: LiveTexture, bytes: { mime: string; byteLength: number }) => {
+    haveImage.add(t.id)
+    newImages.push({
+      id: t.id,
+      name: nameHint?.('image', t.id) ?? t.id,
+      mime: bytes.mime,
+      width: t.width,
+      height: t.height,
+      byteSize: bytes.byteLength,
+      origin: 'import',
+      created: Date.now(),
+    })
+  }
 
   for (const t of live) {
-    if (!t.id || haveTexture.has(t.id)) continue
-
+    if (!t.id || minted.has(t.id) || upgraded.has(t.id)) continue
+    if (t.pending) { pending = true; continue }
     const bytes = t.source
-    if (bytes && !haveImage.has(t.id)) {
-      haveImage.add(t.id)
-      newImages.push({
-        id: t.id,
-        name: nameHint?.('image', t.id) ?? t.id,
-        mime: bytes.mime,
-        width: t.width,
-        height: t.height,
-        byteSize: bytes.byteLength,
-        origin: 'import',
-        created: Date.now(),
-      })
+    const record = recordOf.get(t.id)
+    if (record) {
+      if (record.source.kind === 'runtime' && bytes) {
+        if (!haveImage.has(t.id)) mintImage(t, bytes)
+        upgraded.set(t.id, withSource(record, { kind: 'image', imageId: t.id }))
+      }
+      continue
     }
 
-    haveTexture.add(t.id)
+    if (bytes && !haveImage.has(t.id)) mintImage(t, bytes)
+
+    minted.add(t.id)
     newTextures.push(buildTextureAsset(
       t.id,
       // A texture id is a filename on every path that mints one, so the stem is the readable half. The
@@ -319,13 +342,14 @@ export function reconcileTextureAssets(
     ))
   }
 
-  if (!newImages.length && !newTextures.length)
-    return { images, textures, changed: false }
+  if (!newImages.length && !newTextures.length && !upgraded.size)
+    return { images, textures, changed: false, pending }
 
   return {
     images: newImages.length ? [...images, ...newImages] : images,
-    textures: [...textures, ...newTextures],
+    textures: [...(upgraded.size ? textures.map(t => upgraded.get(t.id) ?? t) : textures), ...newTextures],
     changed: true,
+    pending,
   }
 }
 

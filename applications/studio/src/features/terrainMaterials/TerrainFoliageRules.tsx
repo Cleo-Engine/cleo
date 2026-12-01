@@ -17,8 +17,10 @@ import {
 import { describeCollider, fitColliderToBounds, fitColliderToTrunk } from '../../utils/foliageColliderFit'
 import FoliageColliderModal from './FoliageColliderModal'
 import FoliageSlot, { FoliageThumb, type FoliagePick } from './FoliageSlot'
+import { FoliageDensityRow, FoliageScaleRow } from './FoliageRuleQuickFields'
+import { useFoliageRuleFocus } from './foliageRuleFocus'
 import TextureSlotPicker from '../texture/TextureSlotPicker'
-import { Button, DocHover, NumberInput, Select, Slider, TextInput, Toggle, cn, hintClass, labelClass, useDocEntry } from '@cleo/app-kit/ui'
+import { Button, DocHover, NumberInput, Select, TextInput, Toggle, cn, hintClass, labelClass, useDocEntry } from '@cleo/app-kit/ui'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 
 // One foliage list of a landscape material and the foliage names kept off it: the whole-landscape list,
@@ -29,18 +31,8 @@ import { toast } from '@cleo/app-kit/feedback/toastStore'
 // Each plant is a card: its slot (what it is drawn with — pick or drop a model or texture to swap it), its name, the
 // density and scale every plant needs, and three folds for the rest. The empty slot after the cards adds a plant.
 
-/** Area (units²) the density field is shown per: a 10 × 10 block. */
-const DENSITY_BLOCK = 100
 /** Terrain side length the density estimate is quoted against (matches the Landscape panel's default). */
 const ESTIMATE_SIZE = 200
-/** The density slider's reach per 10 × 10 block, as powers of ten: 0.01 (a lone tree) to 1000 (a lawn). */
-const LOG_MIN = -2, LOG_MAX = 3
-
-/** Where a per-block density sits on the logarithmic slider, 0..1. */
-const densityToSlider = (perBlock: number): number =>
-  perBlock <= 0 ? 0 : Math.min(1, Math.max(0, (Math.log10(perBlock) - LOG_MIN) / (LOG_MAX - LOG_MIN)))
-/** The per-block density at a slider position, to two significant figures so a drag lands on a readable number. */
-const sliderToDensity = (t: number): number => +Math.pow(10, LOG_MIN + t * (LOG_MAX - LOG_MIN)).toPrecision(2)
 
 /** A refitted or re-edited collider keeps the collision layer the rule's old one was on. */
 const keepLayer = (r: TerrainFoliageRule, c: FoliageCollision | null): FoliageCollision | null =>
@@ -117,6 +109,8 @@ export default function TerrainFoliageRules({ material, rules, exclude, setExclu
   const [, force] = useState(0)
   // Index of the rule whose collider editor is open.
   const [colliderRule, setColliderRule] = useState(-1)
+  // The plant the Landscape-mode popup's "Edit in the landscape material editor" asked for: scrolled to and outlined.
+  const focused = useFoliageRuleFocus(rules)
   const mat = material
   // `exclude` is the CURRENT list: the parent re-reads it on every change.
   const changed = () => { onChange(); force(x => x + 1) }
@@ -280,13 +274,14 @@ export default function TerrainFoliageRules({ material, rules, exclude, setExclu
   }
 
   const card = (r: TerrainFoliageRule, i: number) => {
-    const perBlock = +((r.density ?? DEFAULT_FOLIAGE_DENSITY.mesh) * DENSITY_BLOCK).toFixed(3)
     const estimate = estimateFor(r)
     const kind = kindOf(r)
     const mesh = r.kind === 'mesh'
     return (
       // Keyed by the rule, not its place: after a delete, a card's inputs must not show the next rule's.
-      <div key={foliageRuleKey(r) ?? i} className='border border-border rounded bg-surface p-2 space-y-1.5'>
+      <div key={foliageRuleKey(r) ?? i} data-foliage-rule={foliageRuleKey(r)}
+        className={cn('border rounded bg-surface p-2 space-y-1.5 transition-colors duration-700',
+          focused === foliageRuleKey(r) ? 'border-accent' : 'border-border')}>
         <div className='flex gap-2'>
           <FoliageSlot rule={r} busy={importing === i} onPick={p => void swapFrom(i, p)} />
           <div className='flex-1 min-w-0 flex flex-col gap-1'>
@@ -304,22 +299,8 @@ export default function TerrainFoliageRules({ material, rules, exclude, setExclu
           </div>
         </div>
 
-        {/* Per 10 × 10 block so sparse props read as whole numbers (5 trees, not 0.05); the rule and the engine keep
-            instances per unit². The slider is logarithmic: a lone tree and a lawn are five orders of magnitude apart. */}
-        <div className='flex items-center gap-1'>
-          <Slider className='flex-1 min-w-0 my-0' label='Density' readout={false} min={0} max={1} step={0.001}
-            title='Plants per 10 × 10 block (100 m²): the same for the brush and for whole-terrain generation.'
-            value={densityToSlider(perBlock)} onChange={t => patchRule(i, { density: sliderToDensity(t) / DENSITY_BLOCK })} />
-          <NumberInput step={0.5} min={0} className='w-14 px-1 py-0.5' value={perBlock}
-            onChange={v => patchRule(i, { density: Math.max(0, v) / DENSITY_BLOCK })} />
-          <span className='text-ui-xs text-dim w-9 shrink-0'>/10×10</span>
-        </div>
-        <div className='flex items-center gap-2'>
-          <span className={cn(label, 'w-[70px] shrink-0')} title='Each plant is scaled by a random factor between these.'>Scale</span>
-          <NumberInput step={0.1} className={num} value={r.minScale ?? 0.8} onChange={v => patchRule(i, { minScale: v })} />
-          <span className='text-dim'>–</span>
-          <NumberInput step={0.1} className={num} value={r.maxScale ?? 1.4} onChange={v => patchRule(i, { maxScale: v })} />
-        </div>
+        <FoliageDensityRow rule={r} onDensity={density => patchRule(i, { density })} />
+        <FoliageScaleRow rule={r} onScale={patch => patchRule(i, patch)} />
 
         <Fold title='Placement & look' summary={[
           mesh ? ORIENTATION_LABEL[r.orientation ?? 'up'] : (r.windStrength ? `wind ${r.windStrength}` : 'still'),

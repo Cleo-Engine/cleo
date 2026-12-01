@@ -5,6 +5,7 @@ import { Camera } from '../core/camera';
 import { Scene } from '../core/scene/scene';
 import { LightNode } from '../core/scene/nodes/lightNode';
 import type { LightProbeNode } from '../core/scene/nodes/lightProbeNode';
+import type { Node } from '../core/scene/nodes/node';
 import { type ExposureCurveKey, REFERENCE_ILLUMINANCE } from './lighting';
 import { lightFlickerClock } from './lightFlicker';
 import { Mesh } from './mesh';
@@ -2204,6 +2205,40 @@ export class Renderer {
 
     public setSelectedNode(nodeId: string | null): void {
         this._selectedNodeId = nodeId;
+    }
+
+    /**
+     * Studio's viewport icon (SpriteNode.editorIcon) under a point of the view `camera` last drew, in CSS pixels
+     * from that view's top-left, as it was drawn: its clamped size, fanned out from icons on the same spot. The
+     * nearest when several overlap, with its view depth so a caller can tell whether geometry hides it; null when
+     * none is there. A collapsed stack of icons (the "+n" badge, {@link setEditorIconPointer}) has no owner and
+     * `count` icons; a single icon's count is 1.
+     */
+    public editorIconAt(x: number, y: number, camera: Camera): { owner: Node | null; depth: number; count: number } | null {
+        const hit = this._sprites.editorIconAt(x, y, camera);
+        return hit ? { owner: hit.owner, depth: hit.depth, count: hit.count } : null;
+    }
+
+    /**
+     * Where the pointer is over the view `camera` draws, in CSS pixels from its top-left, or null when it is over
+     * none: viewport icons crowded on one spot collapse into a "+n" badge, which fans out while the pointer is on
+     * it (and on the block it fanned out into).
+     */
+    public setEditorIconPointer(camera: Camera | null, x = 0, y = 0): void {
+        this._sprites.setEditorIconPointer(camera, x, y);
+    }
+
+    /**
+     * The texture of the "+n" badge a crowd of `count` viewport icons collapses into, or null while there is none
+     * yet (the crowd is then fanned out). Unset, crowds always fan out.
+     */
+    public setEditorIconStackTexture(texture: ((count: number) => string | null) | null): void {
+        this._sprites.editorIconStackTexture = texture;
+    }
+
+    /** Whether a crowd of viewport icons glides as it fans out and folds back into its "+n" badge (on), or jumps. */
+    public setEditorIconMotion(on: boolean): void {
+        this._sprites.editorIconMotion = on;
     }
 
     /** Show/hide Studio infinite grid overlay. Off by default (published builds never draw it). */

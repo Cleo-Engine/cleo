@@ -1429,12 +1429,17 @@ export class GiSystem {
     }
 
     /** The volumes' state, for the harness and Studio. */
-    public describe(): { id: string; name: string; probes: number; base: number; captured: number; active: number; idle: boolean }[] {
+    /**
+     * Each volume's probes: how many are captured and lit. `loading` while its saved capture is still being read
+     * (or the scene round it settling before the bake is judged): none is captured yet, but none is being drawn either.
+     */
+    public describe(): { id: string; name: string; probes: number; base: number; captured: number; active: number; idle: boolean; loading: boolean }[] {
         return [...this._volumes.values()].map(v => ({
             id: v.node.id, name: v.node.name, probes: v.probes, base: v.base,
             captured: v.states.filter(s => s !== GI_PROBE_UNCAPTURED).length,
             active: v.states.filter(s => s === GI_PROBE_ACTIVE).length,
             idle: v.sweep.idle,
+            loading: v.loading || !!v.pendingBake || !!v.bakeCheck,
         }));
     }
 

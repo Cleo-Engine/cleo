@@ -42,7 +42,10 @@ through the menus and their items, Enter chooses, Esc closes.
 **Frame Selected** brings the selected node to the middle of the view being edited (in a
 [split viewport](scene-authoring.md#split-viewport), the pane being edited). The camera keeps the way it
 looks and moves along it until the node fills the view; an orthographic view slides across and zooms
-instead. It moves the Studio camera only, so it does nothing during Play.
+instead. A node picked by its icon (a volume, the sky, a light, a sound) is framed at its own position, a
+few metres off, not across everything it reaches: framing the sky atmosphere brings its icon to the
+middle instead of backing away to take in the whole sky. It moves the Studio camera only, so it does
+nothing during Play.
 
 After the menus come, when there is something to say:
 
@@ -301,8 +304,10 @@ The bakes there:
 
 - **Baking water flow**: the flow bake of a water and the waters joined to it. It keeps running when you
   select something else; cancel it from its card.
-- **Capturing GI**: each GI Volume still capturing its probes, with how many are done.
-- **Baking light probes**: the probe being captured, relit after a light changed, or filtered.
+- **Capturing GI**: each GI Volume still capturing its probes, with how many are done. A volume loading its saved
+  capture is not listed: it captures nothing.
+- **Baking light probes**: the probe capturing its scene. A relight (a light changed, the sun moved) takes a few
+  frames and is not listed. Play starts from the probes Studio captured, so it only relights them.
 - **Baking nav mesh**, **Baking impostor**, **Saving GI bake**: one card each, while they run.
 
 **Compiling shaders** lists the shaders being built in the background:

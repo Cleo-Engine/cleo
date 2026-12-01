@@ -3,7 +3,7 @@ import type { RenderSettings } from 'cleo';
 import NullImage from '../images/null.png';
 import { installPhysicsWorker } from '../workers/physicsWorkerHost';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
-import { buildProbeIconDataURL, buildLightIconDataURL, buildSoundIconDataURL, buildDecalIconDataURL, buildParticleIconDataURL, buildForceFieldIconDataURL } from './editorIcons';
+import { registerViewportIcons, viewportIconStackTextures } from './viewportIcons';
 import { EDITOR_CLEAR_COLOR } from './engineContextTypes';
 
 // Studio's one engine, for the whole session: the window, the graphics device and every compiled shader
@@ -59,6 +59,8 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
   installPhysicsWorker();
   pristineRenderSettings = next.renderer.getRenderSettings();
   registerEditorTextures();
+  // The "+n" badge viewport icons crowded on one spot collapse into (features/viewportIcons.ts).
+  next.renderer.setEditorIconStackTexture(viewportIconStackTextures(TextureManager.Instance));
   baselineTextures = new Set(TextureManager.Instance.textures.keys());
   engine = next;
   return next;
@@ -68,18 +70,9 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
 function registerEditorTextures(): void {
   const tm = TextureManager.Instance;
   tm.addTextureFromBase64(NullImage, {}, 'Null');
-  // The viewport icons: mipmapped, since they are drawn small far away and at most 64 CSS px up close
-  // (editorIcons' ICON_RASTER_SCALE, editorHelpers' ICON_MAX_PX).
-  tm.addTextureFromBase64(buildLightIconDataURL(), { mipMap: true }, '__editor__light_icon');
-  // Light-probe viewport billboard icon, rasterised to a PNG so it can be a sprite texture.
-  tm.addTextureFromBase64(buildProbeIconDataURL(), { mipMap: true }, '__editor__probe_icon');
-  // Sound-emitter viewport billboard icon, same arrangement as the two above.
-  tm.addTextureFromBase64(buildSoundIconDataURL(), { mipMap: true }, '__editor__sound_icon');
-  // Decal viewport billboard icon (editorHelpers' ensureDecalIcon).
-  tm.addTextureFromBase64(buildDecalIconDataURL(), { mipMap: true }, '__editor__decal_icon');
-  // Particle system and force field billboards (editorHelpers' ensureEffectIcon).
-  tm.addTextureFromBase64(buildParticleIconDataURL(), { mipMap: true }, '__editor__particle_icon');
-  tm.addTextureFromBase64(buildForceFieldIconDataURL(), { mipMap: true }, '__editor__forcefield_icon');
+  // The viewport icons (features/viewportIcons.ts): each node type's Scene-tree glyph on a badge, mipmapped since
+  // they are drawn small far away and at most 64 CSS px up close (editorHelpers' ICON_MAX_PX).
+  registerViewportIcons(tm);
 }
 
 /** The engine, if it has been built (null before the first project opened). */

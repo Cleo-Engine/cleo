@@ -41,7 +41,7 @@ describe('which probe goes next (nextProbeJob)', () => {
         const relit = baked('relit', 1); relit.relight();
         const live = baked('live', 2, { mode: 'realtime', updateFrequency: 0 });
         const all = [live, relit, asked, lost, fresh];
-        expect(nextProbeJob(all, cam, 1000, yes)).toEqual({ probe: fresh, kind: 'bake' });
+        expect(nextProbeJob(all, cam, 1000, p => p !== fresh)).toEqual({ probe: fresh, kind: 'bake' });
         fresh.setBakedMaps(fakeCube()); fresh.reflectionLayer = 1; fresh.takeBakeRequests();
         expect(nextProbeJob(all, cam, 1000, yes)).toEqual({ probe: lost, kind: 'filter' });
         lost.reflectionLayer = 2;
@@ -50,6 +50,14 @@ describe('which probe goes next (nextProbeJob)', () => {
         expect(nextProbeJob(all, cam, 1000, yes)).toEqual({ probe: relit, kind: 'relight' });
         relit.takeBakeRequests();
         expect(nextProbeJob(all, cam, 1000, yes)).toEqual({ probe: live, kind: 'bake' });
+    });
+
+    // Play starts on a copy of the scene Studio shows: the copy of a probe Studio captured shares that capture
+    // (ProbeBaker._adoptCaptures), so it is only lit, not captured again on every Play.
+    it('only relights a never-baked probe whose scene is captured already', () => {
+        const copy = place(new LightProbeNode('play copy'), 0);
+        expect(nextProbeJob([copy], cam, 0, yes)).toEqual({ probe: copy, kind: 'relight' });
+        expect(nextProbeJob([copy], cam, 0, () => false)).toEqual({ probe: copy, kind: 'bake' });
     });
 
     it('bakes a probe asked to relight that has no captured scene', () => {

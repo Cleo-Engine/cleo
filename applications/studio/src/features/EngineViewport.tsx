@@ -1,9 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useEngineViewport } from '@cleo/app-kit/engine/useEngineViewport';
 import { useCleoEngine } from "./EngineContext";
-import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode } from "cleo";
+import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, allTerrainFoliageRules, foliageRuleKey } from "cleo";
+import FoliageRulePopover, { type PlantTarget } from "./terrainMaterials/FoliageRulePopover";
+import { stackMaterials } from "../utils/terrainAccess";
+import { pickedByIcon } from "../utils/viewportPick";
 import TransformGizmo from "./gizmo/TransformGizmo";
 import CollisionGizmo from "./gizmo/CollisionGizmo";
+import CollisionShapeMenu from "./gizmo/CollisionShapeMenu";
 import BoxVolumeGizmo from "./gizmo/BoxVolumeGizmo";
 import WaterGizmo from "./gizmo/WaterGizmo";
 import { useCollisionShapeSelection } from "./gizmo/collisionSelection";
@@ -97,6 +101,9 @@ export default function EngineViewport() {
     // The right-click menu on a node in the view: the Scene panel's (useSceneNodeActions).
     const nodeActions = useSceneNodeActions();
     const viewportMenu = useContextMenu('Node');
+    // Landscape mode's right-click on a plant (FoliageRulePopover).
+    const [plantTarget, setPlantTarget] = useState<PlantTarget | null>(null);
+    const closePlant = useCallback(() => setPlantTarget(null), []);
     const openNodeMenuRef = useRef<(event: MouseEvent, id: string) => void>(() => {});
     openNodeMenuRef.current = (event, id) => viewportMenu.open(event, nodeActions.nodeEntries([id]));
     const isGizmoDraggingRef = useRef(false);
@@ -115,6 +122,29 @@ export default function EngineViewport() {
         instance, viewportRef, mainScene, sceneKey: openSceneId, eventEmitter,
         allowed: panesAllowed({ editorMode, isPlayMode, viewDimension, isSceneReady }),
     });
+
+    // Where the pointer is over the view, for the viewport icons crowded on one spot: their "+n" badge fans out
+    // while the pointer is on it (Renderer.setEditorIconPointer), and folds back once it leaves.
+    useEffect(() => {
+        const viewport = viewportRef.current;
+        if (!viewport || !instance) return;
+        const leave = () => instance.renderer?.setEditorIconPointer(null);
+        const move = (event: MouseEvent) => {
+            const camera = instance.scene?.activeCamera?.camera;
+            const rect = viewRectOf(instance, viewport);
+            if (!camera || !rect) { leave(); return; }
+            // The crowd glides open only while Studio's Animations switch is on (`<html data-cleo-motion>`).
+            instance.renderer?.setEditorIconMotion(document.documentElement.dataset.cleoMotion !== 'off');
+            instance.renderer?.setEditorIconPointer(camera, event.clientX - rect.left, event.clientY - rect.top);
+        };
+        viewport.addEventListener('mousemove', move);
+        viewport.addEventListener('mouseleave', leave);
+        return () => {
+            viewport.removeEventListener('mousemove', move);
+            viewport.removeEventListener('mouseleave', leave);
+            leave();
+        };
+    }, [instance]);
 
     useEffect(() => {
         if (!viewportRef.current || !instance) return;
@@ -167,20 +197,48 @@ export default function EngineViewport() {
             if (!instance.scene || !instance.scene.activeCamera) return undefined;
             // The view the active camera draws into: the editing pane of a split viewport.
             const rect = viewRectOf(instance, viewportRef.current)!;
-            const ray = Raycaster.screenToRay(
-                event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height, instance.scene.activeCamera.camera);
+            const camera = instance.scene.activeCamera.camera;
+            const x = event.clientX - rect.left, y = event.clientY - rect.top;
+            // In scene mode a placed template instance behaves as one object: a hit on any of its children is its root.
+            const asPicked = (node: Node) => (editorMode === 'scene' ? (templateInstanceRootOf(node) ?? node) : node);
+            // A viewport icon first: icons draw over the scene, so the one under the pointer is what was clicked. It is
+            // how a volume, the sky, a light or a sound is picked (utils/viewportPick.ts). A crowd's "+n" badge picks
+            // nothing and keeps the selection: it fans out under the pointer, and its icons are clicked then.
+            const icon = instance.renderer.editorIconAt(x, y, camera);
+            if (icon) return icon.owner ? asPicked(icon.owner) : undefined;
+            const ray = Raycaster.screenToRay(x, y, rect.width, rect.height, camera);
             // Exclude gizmo nodes so a stray ray can never select the transform gizmo itself (the gizmo has its
-            // own grab raycast in PositionGizmo).
-            const allNodes = Array.from(inspectedScene.nodes).filter(n => !(n as any).isGizmo);
+            // own grab raycast in PositionGizmo), and the nodes picked only through their icons.
+            const allNodes = Array.from(inspectedScene.nodes).filter(n => !(n as any).isGizmo && !pickedByIcon(n));
             const hits = Raycaster.raycast(ray, allNodes);
-            if (hits.length > 0) {
-                const hit = hits[0].node;
-                return editorMode === 'scene' ? (templateInstanceRootOf(hit) ?? hit) : hit;
-            }
+            if (hits.length > 0) return asPicked(hits[0].node);
             // Nothing ordinary was hit. Terrain and tilemaps are deliberately skipped by Raycaster.raycast (a
             // terrain has its own analytic picker; a tilemap's box spans everything it has ever painted), so they
             // get their own pass here.
             return pickGroundNode(ray);
+        };
+
+        /**
+         * The plant under the pointer on any visible landscape (Terrain.pickFoliage, as the renderer draws it), and
+         * the library landscape material its rule comes from; its popup opens there. Nothing when no plant is hit.
+         */
+        const openPlantAt = (event: MouseEvent) => {
+            const cam = instance.scene?.activeCamera?.camera;
+            if (!cam) return;
+            const rect = viewRectOf(instance, viewportRef.current)!;
+            const ray = Raycaster.screenToRay(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height, cam);
+            const sceneFoliageDistance = instance.renderer?.foliageCullDistance ?? 0;
+            let best: { node: LandscapeNode; layerKey: string; distance: number } | null = null;
+            for (const node of Array.from(editorScene.landscapes) as LandscapeNode[]) {
+                if (!node.visible || !node.terrain) continue;
+                const hit = node.terrain.pickFoliage(ray.origin, ray.direction, { sceneFoliageDistance });
+                if (hit && (!best || hit.distance < best.distance)) best = { node, layerKey: hit.layer.key, distance: hit.distance };
+            }
+            if (!best) return;
+            const owner = stackMaterials(best.node.terrain).find(e =>
+                allTerrainFoliageRules(e.material).some(r => foliageRuleKey(r) === best!.layerKey));
+            if (!owner) { toast.info("This plant's rule is no longer in its landscape material."); return; }
+            setPlantTarget({ at: { x: event.clientX, y: event.clientY }, landscapeId: best.node.id, layerKey: best.layerKey, terrainMaterialId: owner.materialId });
         };
 
         /**
@@ -193,6 +251,8 @@ export default function EngineViewport() {
             if (inOverlay(event.target)) return;
             if (wasDraggingRef.current) { wasDraggingRef.current = false; setIsDragging(false); return; }
             if (isPlayMode && !isSimulating) return;
+            // Landscape mode: a right-click on a plant opens its rule's quick popup (FoliageRulePopover).
+            if (editorMode === 'landscape') { openPlantAt(event); return; }
             if (editorMode !== 'scene' && editorMode !== 'template') return;
             try {
                 const picked = pickAt(event);
@@ -585,6 +645,7 @@ export default function EngineViewport() {
              data-node-shortcuts
              onContextMenu={(e) => e.preventDefault()}>
             {viewportMenu.element}
+            <FoliageRulePopover target={editorMode === 'landscape' ? plantTarget : null} onClose={closePlant} />
             {/* Logger.debug(...) toasts, bottom-left, in every editor mode. Self-expires after 10s. */}
             <DebugOverlay />
             {/* A frame and a header over each pane while the viewport is split. Renders nothing otherwise. */}
@@ -636,6 +697,12 @@ export default function EngineViewport() {
                 viewportRef={viewportRef}
             />}
             {collisionShapes && <CollisionGizmo
+                selectedNodeId={selectedNode}
+                viewportRef={viewportRef}
+            />}
+            {/* A shape's menu (double-click, or a dot's right-click): mounted while the tab is, since a double-click's
+                first click can select something that has no gizmo. */}
+            {(editorMode === 'scene' || editorMode === 'template') && !isPlayMode && <CollisionShapeMenu
                 selectedNodeId={selectedNode}
                 viewportRef={viewportRef}
             />}

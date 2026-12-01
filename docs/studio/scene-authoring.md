@@ -207,9 +207,31 @@ creating one if there is none — so you cannot accidentally strand a button in 
 **Camera:** left-drag orbits, right-drag pans, wheel zooms. The pointer is only captured past a
 small threshold, so a click still selects.
 
-**Selection:** click to select, click empty space to deselect. Template instances select as one
-object. Terrain and tilemaps use analytic pickers — a tilemap only registers a hit where a tile is
-actually painted.
+**Selection:** click to select, click empty space (the sky included) to deselect. Template instances
+select as one object, and the outline goes round all of it: every model and sprite in the instance, so
+a template made of two models is outlined as one shape. Terrain and tilemaps use analytic pickers — a
+tilemap only registers a hit where a tile is actually painted.
+
+**Icons:** a node that has nothing of its own to click is picked by its icon, and only by it. That
+covers the volumes (light probes, GI, exposure, occlusion and fog volumes, water, fluids, navmeshes,
+decals, 3D triggers), the environment (sky atmosphere, skybox, sky light, volumetric clouds, wind,
+weather) and the lights, sounds, particle systems and force fields. A click inside a GI volume or a fog
+volume picks what you clicked, never the volume around it. Each icon is that node's own Scene tree
+picture on a round badge, coloured by kind: a light's badge in the light's colour; probes and GI in
+cyans; water blue; the sky and weather pale blue; sounds green; effects orange; navmeshes and
+triggers lime. Icons draw over the scene, between 28 and 64 pixels tall, so a probe inside a house or
+the sky at the origin can be seen and clicked from anywhere. Two icons on the same spot sit side by
+side. Three or more (the environment nodes usually all sit at the origin, and a village's lamps seen
+from across the map land on one spot) fold into one dark **+n** badge that counts them, up to 99+.
+Point at the badge and its icons glide out of it into a row, or a small block for a big crowd, where
+each icon can be clicked. They glide back into the badge once the pointer leaves the block. With
+**Animations** off in Options ▸ Studio ▸ Interface, they jump instead. A selected icon is outlined by a
+ring round its badge; when it is folded into a **+n** badge, that badge carries the ring. The parts of a
+placed template instance show no icons: the instance is one object, picked by what it draws, so a
+village of lamp templates does not wear a badge per light and per ember. The icon on the instance's
+root stays, so a template that draws nothing, such as a lone sound, can still be clicked. The parts'
+icons show in the template's own tab, where those parts are what you edit. With **Studio icons** off
+in the eye menu, these nodes are picked from the Scene tree.
 
 Selection is disabled in the modes where it would not mean anything: landscape, tilemap, UI,
 renderer, input, material, terrain material, animation and blend space.
@@ -454,9 +476,9 @@ animation and template tabs.
 
 | Category | Default (editor) |
 |---|---|
-| Collision wireframes | on — in 2D, the boxes of Character Body 2Ds and Collider 2Ds |
-| Trigger volumes | on — in 2D, the boxes of Triggers |
-| Studio icons | on — the markers of nodes that draw nothing of their own: lights, sounds, light probes, exposure volumes, decals, particle systems, force fields, navmeshes and cameras, and a 2D world's rooms and Camera 2D frames |
+| Collision wireframes | on — in 2D, the boxes of Character Body 2Ds and Collider 2Ds; the selected Collider's shows anyway |
+| Trigger volumes | on — in 2D, the boxes of Triggers; the selected 3D Trigger's shows anyway |
+| Studio icons | on — the markers of nodes that draw nothing of their own, and what those nodes are picked by: lights, sounds, the volumes (light probes, GI, exposure, occlusion and fog volumes, water, fluids, navmeshes, decals, 3D triggers), the environment (sky atmosphere, skybox, sky light, clouds, wind, weather), particle systems, force fields and cameras, and a 2D world's rooms and Camera 2D frames |
 | Bounding boxes | off |
 | Skeletons | off |
 | Animation blend | off |
@@ -469,7 +491,8 @@ animation and template tabs.
 | Reference grid | on |
 
 An icon grows as the camera nears it until it is 64 pixels tall, then stays that size, so it is never
-a blurred close-up of its picture; the same holds when zooming in 2D.
+a blurred close-up of its picture, and it never shrinks below 28 pixels, so it can be found across the
+whole scene; the same holds when zooming in 2D.
 
 **Animation blend** shows, in a corner of the viewport, every link from an animated model's
 parameters to its pose, sampled live, with how much each value moved over the last second (a settled

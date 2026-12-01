@@ -1615,6 +1615,25 @@ export function rayBoxIntersection(origin: vec3, direction: vec3, min: vec3, max
     return tMin > 0 ? tMin : tMax;
 }
 
+/**
+ * Ray against an oriented box: its `centre`, its three unit `axes` and its `half` extent along each. The ray is
+ * taken into the box's frame and met by slabs ({@link rayBoxIntersection}): the entry `t`, the exit one from inside,
+ * or null.
+ */
+export function rayOrientedBoxIntersection(origin: ArrayLike<number>, direction: ArrayLike<number>, centre: ArrayLike<number>,
+                                           axes: readonly ArrayLike<number>[], half: ArrayLike<number>): number | null {
+    const d = [origin[0] - centre[0], origin[1] - centre[1], origin[2] - centre[2]];
+    const o = vec3.create(), r = vec3.create(), min = vec3.create(), max = vec3.create();
+    for (let a = 0; a < 3; a++) {
+        const axis = axes[a];
+        o[a] = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2];
+        r[a] = direction[0] * axis[0] + direction[1] * axis[1] + direction[2] * axis[2];
+        min[a] = -half[a];
+        max[a] = half[a];
+    }
+    return rayBoxIntersection(o, r, min, max);
+}
+
 /** Closest point on segment ab to p. */
 export function closestOnSegment(p: Vec3Tuple, a: Vec3Tuple, b: Vec3Tuple): Vec3Tuple {
     const ab = sub3(b, a);
@@ -1781,6 +1800,121 @@ export const CLIP_RECT_BOUNDED = 0;
 export const CLIP_RECT_UNBOUNDED = 1;
 /** Nothing of it can reach the screen: wholly behind the eye, or wholly past one side of the view. */
 export const CLIP_RECT_CULLED = 2;
+
+/**
+ * The scale that brings something `onScreenPx` tall within [`minPx`, `maxPx`] on screen (either bound 0 for none):
+ * 1 when it is already inside, so it is left exactly as it is. What keeps Studio's viewport icons readable far
+ * away and unblown-up close.
+ */
+export function screenSizeClampFactor(onScreenPx: number, minPx: number, maxPx: number): number {
+    if (!(onScreenPx > 0)) return 1;
+    if (maxPx > 0 && onScreenPx > maxPx) return maxPx / onScreenPx;
+    if (minPx > 0 && onScreenPx < minPx) return minPx / onScreenPx;
+    return 1;
+}
+
+/** One icon as {@link fanOutScreenIcons} lays it out: its centre on screen and its size, in the same units. */
+export interface ScreenIcon { x: number; y: number; size: number }
+
+/**
+ * The block a group of icons fans out into ({@link fanOutScreenIcons}): its centre (the group's mean centre), the
+ * size of one cell (the largest icon, plus the gap when there are two or more) and how many columns and rows it
+ * takes: one row up to five, then as many rows as keep it about twice as wide as tall.
+ */
+export interface ScreenIconBlock { cx: number; cy: number; cell: number; cols: number; rows: number }
+
+/** How many icons a fanned-out group lays side by side before it wraps into rows. */
+const FAN_ROW_MAX = 5;
+
+/** The block `members` (indices into `icons`) fan out into, `gap` apart. */
+export function screenIconBlock(icons: readonly ScreenIcon[], members: readonly number[], gap: number): ScreenIconBlock {
+    let cx = 0, cy = 0, cell = 0;
+    for (const m of members) { cx += icons[m].x; cy += icons[m].y; cell = Math.max(cell, icons[m].size); }
+    const count = Math.max(1, members.length);
+    const cols = count <= FAN_ROW_MAX ? count : Math.ceil(Math.sqrt(count * 2));
+    return { cx: cx / count, cy: cy / count, cell: count > 1 ? cell + gap : cell, cols, rows: Math.ceil(count / cols) };
+}
+
+/**
+ * The crowds among `icons`: icons whose centres are within `near` x the larger one's size of each other
+ * (transitively) are one group, and two groups whose fanned-out blocks ({@link screenIconBlock}, `gap` apart) would
+ * overlap are merged into one, until none do (or a few rounds have passed). Every icon is in exactly one group, a
+ * lone icon in a group of its own; each group lists its icons by index, in the order given.
+ */
+export function screenIconGroups(icons: readonly ScreenIcon[], gap: number, near = 0.6): number[][] {
+    const n = icons.length;
+    // Groups of icons on (about) the same spot, transitively.
+    const owner = new Int32Array(n).fill(-1);
+    let groups: number[][] = [];
+    for (let i = 0; i < n; i++) {
+        if (owner[i] >= 0) continue;
+        const members = [i];
+        owner[i] = i;
+        for (let k = 0; k < members.length; k++) {
+            const a = icons[members[k]];
+            for (let j = i + 1; j < n; j++) {
+                if (owner[j] >= 0) continue;
+                const b = icons[j];
+                const reach = near * Math.max(a.size, b.size);
+                if (Math.abs(a.x - b.x) <= reach && Math.abs(a.y - b.y) <= reach) { owner[j] = i; members.push(j); }
+            }
+        }
+        groups.push(members);
+    }
+    // Blocks that overlap are one crowd: merge them and lay it out again, until none do (or a few rounds have passed).
+    for (let round = 0; round < 4 && groups.length > 1; round++) {
+        const boxes = groups.map(g => screenIconBlock(icons, g, gap));
+        const merged = groups.map((_, i) => i);
+        const root = (i: number): number => (merged[i] === i ? i : (merged[i] = root(merged[i])));
+        let any = false;
+        for (let a = 0; a < groups.length; a++) for (let b = a + 1; b < groups.length; b++) {
+            const p = boxes[a], q = boxes[b];
+            const overlapX = Math.abs(p.cx - q.cx) < (p.cols * p.cell + q.cols * q.cell) / 2;
+            const overlapY = Math.abs(p.cy - q.cy) < (p.rows * p.cell + q.rows * q.cell) / 2;
+            if (overlapX && overlapY && root(a) !== root(b)) { merged[root(b)] = root(a); any = true; }
+        }
+        if (!any) break;
+        const byRoot = new Map<number, number[]>();
+        for (let g = 0; g < groups.length; g++) {
+            const r = root(g);
+            const list = byRoot.get(r) ?? [];
+            list.push(...groups[g]);
+            byRoot.set(r, list);
+        }
+        groups = [...byRoot.values()];
+    }
+    for (const g of groups) g.sort((p, q) => p - q);
+    return groups;
+}
+
+/**
+ * Icons that land on the same spot (a scene's environment nodes all at the origin, a lamp and its probe), spread
+ * out so each can be seen and clicked: each group of two or more ({@link screenIconGroups}, or the `groups` given)
+ * is laid out on its block's grid ({@link screenIconBlock}), `gap` apart, centred on the group's mean centre, so a
+ * crowd seen from far away stays a block where it stands rather than a row across the view. Left to right by where
+ * each icon was, icons on the very same spot in the order given (sort them by something stable). Returns the shift
+ * of each icon, [dx, dy] pairs in its units; a lone icon's (and one in no group given) is zero.
+ */
+export function fanOutScreenIcons(icons: readonly ScreenIcon[], gap: number, near = 0.6,
+                                  groups: readonly (readonly number[])[] = screenIconGroups(icons, gap, near)): Float32Array {
+    const out = new Float32Array(icons.length * 2);
+    for (const group of groups) {
+        const count = group.length;
+        if (count < 2) continue;
+        // Left to right by where they were (half a unit counts as the same place), then in the order given.
+        const members = [...group].sort((p, q) => (Math.abs(icons[p].x - icons[q].x) < 0.5 ? p - q : icons[p].x - icons[q].x));
+        const { cx, cy, cell, cols, rows } = screenIconBlock(icons, members, gap);
+        for (let k = 0; k < count; k++) {
+            const m = members[k];
+            const row = Math.floor(k / cols), col = k % cols;
+            // The last row is centred on its own, when it is short.
+            const inRow = row === rows - 1 ? count - row * cols : cols;
+            out[2 * m] = cx + (col - (inRow - 1) / 2) * cell - icons[m].x;
+            out[2 * m + 1] = cy + (row - (rows - 1) / 2) * cell - icons[m].y;
+        }
+    }
+    return out;
+}
 
 /**
  * The clip-space (NDC) rectangle a placed unit quad covers: the corners `m x (+-0.5, +-0.5, 0, 1)` (the quad

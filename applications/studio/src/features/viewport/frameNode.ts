@@ -1,5 +1,6 @@
 import type { CameraNode, Node } from 'cleo'
 import { userChildren } from '../agentBridge/nodeRefs'
+import { pickedByIcon } from '../../utils/viewportPick'
 
 // Putting a camera on a node: the agent's capture framing (an orbit at a set angle) and Studio's
 // View ▸ Frame Selected (the camera keeps its direction). An orthographic camera is framed along its own
@@ -26,6 +27,9 @@ export function subtreeBounds(node: Node): SubtreeBounds | null {
   const radius = Math.max(0.25, Math.hypot(size[0], size[1], size[2]) / 2)
   return { min, max, center, size, radius }
 }
+
+/** The radius framed round a node framed at its position (one picked by its icon): a few metres round its icon. */
+const POINT_FRAME_RADIUS = 2
 
 /** How much room a framing leaves around what it frames: the bounds take 1/1.15 of the view. */
 const FRAME_MARGIN = 1.15
@@ -110,14 +114,16 @@ export function frameOrtho(camera: CameraNode, center: ArrayLike<number>, half: 
  * (`frameOrtho`). The caller brings world transforms up to date first.
  */
 export function frameKeepingView(camera: CameraNode, node: Node): void {
-  const b = subtreeBounds(node)
+  // A node picked by its icon (a volume, the sky, a light: utils/viewportPick.ts) is framed at where it stands, as
+  // the icon is, not by its extent: a sky atmosphere's box is the whole scene, a GI volume's a whole house.
+  const b = pickedByIcon(node) ? null : subtreeBounds(node)
   const wp = node.worldPosition
   const center = b?.center ?? [wp[0], wp[1], wp[2]]
   if (camera.camera.type === 'orthographic') {
-    frameOrtho(camera, center, b ? b.size.map(s => s / 2) : [1, 1, 1])
+    frameOrtho(camera, center, b ? b.size.map(s => s / 2) : [POINT_FRAME_RADIUS, POINT_FRAME_RADIUS, POINT_FRAME_RADIUS])
     return
   }
-  const radius = b?.radius ?? 1
+  const radius = b?.radius ?? POINT_FRAME_RADIUS
   const cam = camera.camera
   // The narrower of the two half-angles: a tall, thin pane fits the node across its width.
   const halfV = (cam.fov ?? 60) * Math.PI / 360

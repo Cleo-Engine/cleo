@@ -95,6 +95,19 @@ its project folder. Saving or editing the asset keeps it.
 The project uses provenance to know what it already holds: the browser ticks those cards, and a drop places the copy
 the project has instead of downloading it again.
 
+### Missing files
+
+A downloaded texture whose image the project no longer holds draws as nothing, and its inspector says the image is
+missing. Provenance is enough to get it back: **Download again from <Source>** in the texture's inspector, or
+**Download N missing files again** on the right-click menu of a model, material, texture or folder in the Assets
+panel, downloads the same asset at the same resolution and puts each missing image back under its texture, in the
+texture's `Source/` folder. Everything that used the texture draws it again, and the next save keeps the image.
+Dropping or adding an asset whose images are missing does the same before placing it. The source's addon has to be
+on (**Project ▸ Addons**).
+
+Earlier versions of Studio could lose the images of a downloaded model this way, and of any `.gltf` imported with its
+texture files beside it: the textures were filed as having no image while their files were still being read.
+
 ## Network
 
 The browser reads the source's catalogue and images, and downloads its files, straight from the source's servers. On

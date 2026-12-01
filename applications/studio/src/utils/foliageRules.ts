@@ -408,3 +408,27 @@ function refitted(old: Collision, fitted: TerrainFoliageRule['collision'] | null
   if (!fitted) return old
   return old.layer !== undefined ? { ...fitted, layer: old.layer } : fitted
 }
+
+/**
+ * A serialized landscape material (TerrainMaterialAsset.material) with the rule keyed `ruleKey` (foliageRuleKey)
+ * patched, wherever it sits (the whole landscape, the Ground or a slot), or null when no rule has that key.
+ * Copies only the lists on the way to the rule: a rule's baked prototype geometry is shared, never cloned.
+ */
+export function withFoliageRulePatched(material: any, ruleKey: string, patch: Partial<TerrainFoliageRule>): any | null {
+  if (!material) return null
+  let found = false
+  const patchList = (list: any[] | undefined) => {
+    if (!Array.isArray(list) || !list.some(r => r && foliageRuleKey(r) === ruleKey)) return list
+    found = true
+    return list.map(r => (r && foliageRuleKey(r) === ruleKey ? { ...r, ...patch } : r))
+  }
+  const next = { ...material }
+  if ('foliageInclude' in material) next.foliageInclude = patchList(material.foliageInclude)
+  if ('groundFoliageInclude' in material) next.groundFoliageInclude = patchList(material.groundFoliageInclude)
+  if (Array.isArray(material.slots))
+    next.slots = material.slots.map((s: any) => {
+      const list = patchList(s?.foliageInclude)
+      return list === s?.foliageInclude ? s : { ...s, foliageInclude: list }
+    })
+  return found ? next : null
+}

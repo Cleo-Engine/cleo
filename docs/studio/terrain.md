@@ -129,6 +129,23 @@ Scatter the foliage rules of the landscape material, or switch to **Erase**.
 - A surface with **Allow landscape foliage** off rejects the whole-landscape foliage — no grass on the
   rock slot. Its own foliage list still grows there.
 
+### Right-click a plant
+
+In Landscape mode, right-click any tree, bush or tuft of grass for a popup of its rule, without opening the landscape
+material. It names the plant and how many of it stand on this landscape.
+
+- **Density** — the same number as the plant's card in the material, per 10 × 10 m block. Here it thins or thickens
+  the plants of this landscape **where they stand**: lower, and a share of them goes; higher, and new ones grow
+  beside the ones there, only where the plant may grow. Nothing is scattered over the whole landscape again, so a
+  forest painted by hand keeps its shape, and dragging back to the number you started from brings back exactly the
+  plants you had. A landscape holds at most 200,000 of a plant.
+- **Scale** — each plant's random size range. A change gives every plant of this kind a new size where it stands.
+- **Edit in the landscape material editor** (the icon at the top right) opens the material on that plant's card.
+
+Both numbers are saved to the landscape material, and the plants are an unsaved change of the scene. Closing the
+popup makes the whole visit one undo step. Another landscape painted with the same material keeps its plants and
+takes the new numbers for its next brush strokes. A right-drag still pans the view.
+
 ## Landscape materials
 
 A landscape material (`.tmat`) is everything a landscape is painted with. Open one to get:

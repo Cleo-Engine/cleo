@@ -81,7 +81,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     assetsLoaded,
     materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
     particleSystems, sequences, animControllers, boneMasks, poseAssets,
-    images, textures, addImage, addTextureAsset,
+    images, textures, addImage, addTextureAsset, updateTextureAsset,
     audioSources, soundSamples, addAudioSource, addSoundSample,
   } = useAssetLibrary()
 
@@ -121,6 +121,9 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
    * arrays would produce a duplicate record set that then loses to the real read. `assetsLoaded` now
    * waits on the image and texture libraries too (see EngineContext's predicate).
    */
+  // Bumped when textures that were still reading their bytes have them: the id list did not change, so
+  // nothing else would run the reconciler again for them.
+  const [bytesArrived, setBytesArrived] = useState(0)
   useEffect(() => {
     // And the stored index read, so a minted record can take its name from the entry already there.
     if (!assetsLoaded || !texturesPreloaded || !isSceneReady || !vfsLoaded) return
@@ -134,6 +137,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
         width: texture?.width ?? 0,
         height: texture?.height ?? 0,
         source: source ? { mime: source.mime, byteLength: source.bytes.byteLength } : null,
+        pending: tm.isAwaitingBytes(id),
       }
     })
     // Names from the explorer's own entries where it has them: a bundle's index names every texture, and
@@ -146,13 +150,24 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
       else if (e.kind === 'image') named.set(`image:${e.assetId}`, baseOf(e.path))
     }
     const next = reconcileTextureAssets(live, images, textures, (kind, id) => named.get(`${kind}:${id}`))
-    if (!next.changed) return
-    // Added one at a time through the library actions rather than by replacing the arrays: those actions
-    // are what the persistence hook and the live-GPU retune are wired to.
-    for (const image of next.images) if (!images.some(i => i.id === image.id)) addImage(image)
-    // A texture an asset source downloaded carries where it came from (assetSources/textureHints.ts).
-    for (const texture of next.textures) if (!textures.some(t => t.id === texture.id)) addTextureAsset(withTextureHint(texture))
-  }, [assetsLoaded, texturesPreloaded, isSceneReady, vfsLoaded, textureIds, images, textures, addImage, addTextureAsset])
+    let cancelled = false
+    // Some are still reading their bytes: decide those once every load has landed.
+    if (next.pending) void tm.whenLoaded().then(() => { if (!cancelled) setBytesArrived(n => n + 1) })
+    if (next.changed) {
+      // Added one at a time through the library actions rather than by replacing the arrays: those actions
+      // are what the persistence hook and the live-GPU retune are wired to.
+      for (const image of next.images) if (!images.some(i => i.id === image.id)) addImage(image)
+      const current = new Map(textures.map(t => [t.id, t]))
+      for (const texture of next.textures) {
+        const was = current.get(texture.id)
+        // A texture an asset source downloaded carries where it came from (assetSources/textureHints.ts).
+        if (!was) addTextureAsset(withTextureHint(texture))
+        // A `runtime` record whose bytes are here now: it becomes image-sourced, so a save keeps them.
+        else if (was !== texture) updateTextureAsset(texture.id, texture)
+      }
+    }
+    return () => { cancelled = true }
+  }, [assetsLoaded, texturesPreloaded, isSceneReady, vfsLoaded, textureIds, images, textures, addImage, addTextureAsset, updateTextureAsset, bytesArrived])
 
   // Sounds live in the AudioManager singleton, not React state; mirror their ids here and refresh on the
   // events that add or remove them. The exact shape of the texture mirror above.

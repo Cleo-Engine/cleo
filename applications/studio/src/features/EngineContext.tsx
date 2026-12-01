@@ -117,7 +117,8 @@ import {
   collectReferencedAnimationIds, buildSceneRefs, collectReferencedParticleSystemIds, collectReferencedPoseAssetIds,
 } from "../utils/references";
 import { CreatorSync } from "./creator/creatorSync";
-import { impostorBillboardOf } from "../utils/foliageRules";
+import { impostorBillboardOf, withFoliageRulePatched } from "../utils/foliageRules";
+import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
@@ -289,6 +290,12 @@ const EngineContext = createContext<{
   editingMaterialName: string | null;
   setActiveMaterialName: (name: string) => void;
   enterTerrainMaterialEditor: (terrainMaterialId?: string) => void;
+  /**
+   * Change one plant's rule of a landscape material from outside its editor (the Landscape-mode right-click popup):
+   * the asset is saved, every live landscape drawing it takes the numbers in place (never a re-scatter), and an open
+   * editor tab of the material has its copy patched. False when the material has no rule with that key.
+   */
+  patchFoliageRule: (terrainMaterialId: string, ruleKey: string, patch: Partial<TerrainFoliageRule>) => boolean;
   editingTerrainMaterialName: string | null;
   editingTerrainMaterialNode: Node | null;
   refreshTerrainMaterialPreview: () => void;
@@ -731,6 +738,7 @@ const EngineContext = createContext<{
     editingMaterialName: null,
     setActiveMaterialName: () => {},
     enterTerrainMaterialEditor: () => {},
+    patchFoliageRule: () => false,
     editingTerrainMaterialName: null,
     editingTerrainMaterialNode: null,
     refreshTerrainMaterialPreview: () => {},
@@ -5888,6 +5896,48 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
   };
 
+  /**
+   * One plant's rule changed from outside the landscape material editor (the Landscape-mode right-click popup):
+   * the asset saved with it, every live landscape that draws it given the new numbers IN PLACE (a scale range
+   * re-rolls sizes where the plants stand; density moves only future brush strokes here, the popup thins or
+   * thickens the landscape it was opened on itself), and an open editor tab of that material patched too, or its
+   * next save would put the old numbers back. Never `rescatterOnDensityChange`: a region placed by hand is kept.
+   */
+  const patchFoliageRule = (terrainMaterialId: string, ruleKey: string, patch: Partial<TerrainFoliageRule>): boolean => {
+    const asset = terrainMaterialsRef.current.find(m => m.id === terrainMaterialId);
+    const material = asset ? withFoliageRulePatched(asset.material, ruleKey, patch) : null;
+    if (!asset || !material) return false;
+    const next: TerrainMaterialAsset = { ...asset, material };
+    terrainMaterialsRef.current = terrainMaterialsRef.current.map(x => (x.id === terrainMaterialId ? next : x));
+    updateTerrainMaterial(terrainMaterialId, next);
+    const patchLive = (tm: Parameters<typeof allTerrainFoliageRules>[0]) => {
+      let hit = false;
+      for (const r of allTerrainFoliageRules(tm)) if (r && foliageRuleKey(r) === ruleKey) { Object.assign(r, patch); hit = true; }
+      return hit;
+    };
+    const densityOnly = Object.keys(patch).every(k => k === 'density') && typeof patch.density === 'number';
+    withoutDirty(() => {
+      for (const scene of liveScenes()) {
+        for (const ln of Array.from(scene.landscapes) as LandscapeNode[]) {
+          const terrain = ln.terrain;
+          if (!terrain) continue;
+          let touched = false;
+          for (const entry of stackMaterials(terrain)) if (entry.materialId === terrainMaterialId && patchLive(entry.material)) touched = true;
+          if (!touched) continue;
+          // Density alone moves no plant (it is what the brush places at next): no prototype rebuild for it, which
+          // re-parses every level of a model on each step of a slider drag.
+          if (densityOnly) { for (const layer of terrain.foliage) if (layer.key === ruleKey) layer.params.density = patch.density!; }
+          else terrain.refreshFoliagePrototypes();
+        }
+      }
+    });
+    for (const [tabId, rt] of tabRuntimeRef.current.entries()) {
+      const tab = tabsRef.current.find(t => t.id === tabId);
+      if (tab?.kind === 'terrainMaterial' && tab.terrainMaterialId === terrainMaterialId && (rt as any).tm) patchLive((rt as any).tm);
+    }
+    return true;
+  };
+
   const setActiveTerrainMaterialName = (name: string) => {
     setTabs(prev => prev.map(t => (t.id === activeTabId && t.kind === 'terrainMaterial') ? { ...t, title: name } : t));
     markTabDirty(activeTabId, 'terrain-material-rename');
@@ -6655,6 +6705,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // filled only for Play.
           withoutDirty(() => reconcileEditorHelpers(activeScene, vis, 'editor', selectedNodeRef.current, {
             playerTemplate: id => templatesRef.current.find(t => t.id === id) ?? null,
+            // A template tab shows its template's parts with their icons; a placed copy anywhere else does not.
+            editedTemplateRootId: editorMode === 'template' ? tabRuntimeRef.current.get(activeTabIdRef.current)?.rootId ?? null : null,
           }));
         }
       } finally { suppressReconcileRef.current = false; }
@@ -7527,7 +7579,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const sessionActions = useStableActions({
     enterTemplateEditor, createTemplateVariant, revertVariantChanges, createVariantFromInstance, rebaseTemplateVariant,
     enterMaterialEditor, enterFoliageMaterialEditor, createMaterialForNode, setActiveMaterialName,
-    enterTerrainMaterialEditor, refreshTerrainMaterialPreview, setActiveTerrainMaterialName,
+    enterTerrainMaterialEditor, patchFoliageRule, refreshTerrainMaterialPreview, setActiveTerrainMaterialName,
     setPreviewShape, previewElevationLegend,
     enterStateMachineEditor, commitAnimationStateMachine, registerAnimationApply, registerTilesetApply,
     importAnimationFiles, importSkeletonNames, commitIkRig, currentIkRig, renameAnimationClip, removeAnimationClip, resolveAnimationImport, resolveRigPick,
@@ -7633,6 +7685,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       editingMaterialName,
       setActiveMaterialName,
       enterTerrainMaterialEditor,
+      patchFoliageRule,
       editingTerrainMaterialName,
       editingTerrainMaterialNode,
       refreshTerrainMaterialPreview,

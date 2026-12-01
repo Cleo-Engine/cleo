@@ -20,8 +20,16 @@ import type { Scene } from './scene';
 // The holder's name (editorNodes.ts): `__editor__` makes it, and all under it, editor-owned.
 export { SPAWN_WARMUP_HOLDER };
 
-/** How far in front of the camera the copies are put: on screen, close enough for a decal's box to be in view. */
-const AHEAD = 4;
+/**
+ * Where the copies are put: BEHIND the camera, this far, and shrunk to {@link WARM_SCALE}. A sweep frame culls
+ * nothing (no frustum, occlusion or draw-distance test, every LOD level), so each copy is still drawn and asks for
+ * its pipelines, but nobody sees it: they used to stand 4 m in front of the camera, which on opening a project is
+ * by the world origin, and wherever a sweep ran with the view showing (the splash gone, a Play start's small
+ * overlay) a few unplaced props stood there with no node in the Scene tree.
+ */
+const BEHIND = 4;
+/** The copies' size: a prop a few millimetres across, its shadow under a texel, its particles too small to see. */
+const WARM_SCALE = 0.001;
 
 /**
  * The node types a copy keeps: what draws. Every other type becomes a plain node (its transform and children kept),
@@ -80,8 +88,8 @@ interface WarmStepper { warmStep(dt: number): void }
 const isStepper = (n: Node): n is Node & WarmStepper => typeof (n as any).warmStep === 'function';
 
 /**
- * Mount an inert copy of each subtree in `scene`, in front of its camera, under one editor-owned holder: never an
- * unsaved change, an undo step or part of a save, and hidden from the scene tree. The copies are built while the
+ * Mount an inert copy of each subtree in `scene`, behind its camera and shrunk out of sight (see BEHIND), under one
+ * editor-owned holder: never an unsaved change, an undo step or part of a save, and hidden from the scene tree. The copies are built while the
  * holder is detached, so nothing in them starts on the way in; one that fails to parse is logged and left out.
  */
 export function mountSpawnWarmup(scene: Scene, subtrees: readonly unknown[]): SpawnWarmup {
@@ -103,13 +111,22 @@ export function mountSpawnWarmup(scene: Scene, subtrees: readonly unknown[]): Sp
     const camera = scene.activeCamera?.camera;
     if (camera) {
         const v = camera.viewMatrix, at = camera.position;
-        holder.setPosition(vec3.fromValues(at[0] - v[2] * AHEAD, at[1] - v[6] * AHEAD, at[2] - v[10] * AHEAD));
+        holder.setPosition(vec3.fromValues(at[0] + v[2] * BEHIND, at[1] + v[6] * BEHIND, at[2] + v[10] * BEHIND));
     }
+    holder.setUniformScale(WARM_SCALE);
     const steppers: (Node & WarmStepper)[] = [];
     const collect = (n: Node) => { if (isStepper(n)) steppers.push(n); for (const c of n.children) collect(c); };
     collect(holder);
 
-    scene.addNode(holder);
+    try {
+        scene.addNode(holder);
+    } catch (e) {
+        // The holder is in the scene before the add announces it, so a listener that throws would leave the copies
+        // there for good, the caller holding no handle to take them away: take them away here.
+        if (holder.parent) scene.removeNode(holder);
+        disposeModelSubtree(holder);
+        throw e;
+    }
     let mounted = true;
     return {
         count,

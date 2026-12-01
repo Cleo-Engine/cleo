@@ -45,6 +45,8 @@ describe('the bake rows', () => {
       { id: 'a', name: 'Hall GI', probes: 200, captured: 50 },
       { id: 'b', name: 'Done GI', probes: 64, captured: 64 },
       { id: 'c', name: '', probes: 0, captured: 0 },
+      // Its saved capture still loading: not a capture, so no row (it read as one on every open and Play).
+      { id: 'd', name: 'Saved GI', probes: 300, captured: 0, loading: true },
     ])).toEqual([{ key: 'gi:a', name: 'Hall GI', detail: '50 of 200 probes', progress: 0.25 }])
   })
 

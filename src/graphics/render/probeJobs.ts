@@ -44,7 +44,7 @@ export interface ProbeJobChoice { probe: LightProbeNode; kind: ProbeJobKind }
 
 /**
  * The next probe job: of the probes that need one, the most urgent, nearest the camera within a tier.
- *  0. never baked (it lights nothing until it is): a bake;
+ *  0. never baked (it lights nothing until it is): a bake, or a relight when its scene is captured already;
  *  1. baked, but with no reflection in the atlas (the atlas was regrown): a filter;
  *  2. a bake asked for (the Bake button, a resolution change): a bake;
  *  3. a relight asked for (a time of day, a light changed): a relight, or a bake when no G-buffer exists;
@@ -60,7 +60,8 @@ export function nextProbeJob(probes: Iterable<LightProbeNode>, camera: ArrayLike
         let tier: number;
         let kind: ProbeJobKind;
         const due = probe.mode === 'realtime' && (now - probe.lastBakeTime) >= probe.updateFrequency * 1000;
-        if (!probe.hasBakedMaps) { tier = 0; kind = 'bake'; }
+        // A probe with a captured scene already (Play's copy of a probe Studio captured) only needs it lit.
+        if (!probe.hasBakedMaps) { tier = 0; kind = hasGBuffer(probe) ? 'relight' : 'bake'; }
         else if (probe.affectsReflections && probe.reflectionLayer < 0) { tier = 1; kind = 'filter'; }
         else if (probe.needsBake) { tier = 2; kind = 'bake'; }
         else if (probe.needsRelight) { tier = 3; kind = hasGBuffer(probe) ? 'relight' : 'bake'; }

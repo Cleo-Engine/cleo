@@ -209,8 +209,9 @@ have to type dimensions, and selects it, so its handles are up straight away.
 
 ### Editing shapes in the viewport
 
-With a Collider or a Trigger selected, each of its shapes shows a small dot at its centre: red on a
-Collider, green on a Trigger. Click a dot, or a row's title in its inspector, to select that shape. Its wireframe turns
+With a Collider or a Trigger selected, its wireframe shows even when the debug eye menu hides collision
+wireframes or trigger volumes, and each of its shapes shows a small dot at its centre: red on a Collider, green
+on a Trigger. Click a dot, or a row's title in its inspector, to select that shape. Its wireframe turns
 orange, the node's other shapes fade, and the viewport edits the shape instead of the node:
 
 - **Square handles** sit on both faces of every axis the shape can be sized along: all six faces of a
@@ -224,12 +225,26 @@ orange, the node's other shapes fade, and the viewport edits the shape instead o
 - **Escape** during a drag puts the shape back as it was. With no drag, Escape, clicking elsewhere, or
   selecting any node goes back to editing the node.
 
+**Double-click a shape** in the viewport, or **right-click its dot**, to select it and open its menu:
+
+- **Replace with** turns it into a box, sphere, capsule or cylinder filling the same space, keeping its offset
+  and rotation. A box becomes the sphere around it; a cylinder becomes the capsule of its radius and length.
+- **Duplicate** puts a copy right after it in the list and selects the copy.
+- **Frame** brings it to the middle of the view.
+- **Delete** removes it.
+
+These are the same actions as the shape's row in the inspector, and each one is one undo step. The double-click
+means a shape of the node selected when it began. Its first click may select whatever lies under the shape, the
+landscape under a fence post for example; the double-click selects the Collider again. Where shapes overlap, the
+double-click takes the nearest one in front of you. A shape you are standing inside, such as the hull of the
+house the camera is in, is taken only when nothing else is under the pointer.
+
 Each drag is one undo step, and the inspector shows the new values as you drag. Handles follow the
 node's scale and rotation exactly as the physics does. On a non-uniformly scaled node, that means a
 sphere grows with the largest axis, and a capsule or cylinder grows radially with the larger of X and Z.
 
-The handles are not shown in Play or Simulate, on a placed template instance (which is read-only here),
-or for a channel whose wireframes are switched off in the debug eye menu. A convex hull and a plane can
+The handles and the menu are not shown in Play or Simulate, or on a placed template instance (which is
+read-only here). A convex hull and a plane can
 be moved and rotated but not sized: a hull's size is its Definition, and a plane has no size.
 
 > ### Use a capsule for characters, not a box

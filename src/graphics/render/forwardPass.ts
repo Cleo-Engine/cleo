@@ -34,6 +34,7 @@ import type { LightingPasses } from './lighting';
 import type { SkyPasses } from './sky';
 import { ShaderManager } from '../systems/shaderManager';
 import type { RenderSubsystems } from './subsystems';
+import { selectionDrawables } from './editorOverlays';
 
 /** The skinned twin of each forward program that has one. */
 const FORWARD_SKINNED: Readonly<Record<string, string>> = {
@@ -270,13 +271,10 @@ export class ForwardPass {
         // post chain, which is the whole point: nothing between those two moments can see it.
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
-        // Selection silhouette mask (consumed by the post-process outline pass).
-        const selectedSprites: SpriteNode[] = [];
-        if (this._host.selectedNodeId)
-            for (const node of scene.sprites)
-                if (node.visible && node.id === this._host.selectedNodeId) selectedSprites.push(node);
+        // Selection silhouette mask (consumed by the post-process outline pass): the selected node's whole subtree.
+        const selection = selectionDrawables(this._host.selectedNodeId ? scene.getNodeById(this._host.selectedNodeId) : null);
         this._passes.scope('outlineMask');
-        this._sys.overlays.renderSelectionMask(selectedNodes, selectedSprites);
+        this._sys.overlays.renderSelectionMask(selection.models, selection.sprites);
     }
 
     /** Whether any transparent node in `queue` carries a material that reads the scene colour. */
@@ -417,12 +415,9 @@ export class ForwardPass {
         // `EditorOverlays._renderGrid` was only ever reached from the deferred path.
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
-        // Selection silhouette mask (consumed by the post-process outline pass).
-        const selectedSprites: SpriteNode[] = [];
-        if (this._host.selectedNodeId)
-            for (const node of scene.sprites)
-                if (node.visible && node.id === this._host.selectedNodeId) selectedSprites.push(node);
-        this._sys.overlays.renderSelectionMask(selectedNodes, selectedSprites);
+        // Selection silhouette mask (consumed by the post-process outline pass): the selected node's whole subtree.
+        const selection = selectionDrawables(this._host.selectedNodeId ? scene.getNodeById(this._host.selectedNodeId) : null);
+        this._sys.overlays.renderSelectionMask(selection.models, selection.sprites);
     }
 
     /**

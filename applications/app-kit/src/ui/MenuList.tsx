@@ -146,6 +146,20 @@ export function MenuPanel({ items, anchor, placement, active, onActive, onChoose
     }
   }, [anchor, placement, items.length]);
 
+  // Where the pointed-at submenu row is, for its submenu to open beside it: reported when the row pointed at, the
+  // panel's place or the rows change, never from the row's ref. A ref callback written inline runs on every commit,
+  // and its report (a state update in useMenuState) made the next one: a hover and a click landing together kept
+  // the menu re-rendering until React gave up ("Maximum update depth exceeded"), taking the project down with it.
+  const rowEls = useRef(new Map<number, HTMLButtonElement>());
+  const onRowRectRef = useRef(onRowRect);
+  onRowRectRef.current = onRowRect;
+  useLayoutEffect(() => {
+    if (items[active]?.kind !== 'submenu') return;
+    const el = rowEls.current.get(active);
+    if (el) onRowRectRef.current(active, el.getBoundingClientRect());
+    // A submenu opened from the keyboard has no place yet: opening it is a change too.
+  }, [active, pos, items, !!sub, !!sub?.anchor]);
+
   return (
     <div
       ref={el => { ref.current = el; panelRef?.(el); }}
@@ -172,7 +186,7 @@ export function MenuPanel({ items, anchor, placement, active, onActive, onChoose
             aria-disabled={!enabled || undefined}
             // Not `disabled`: a disabled button shows no tooltip, and a disabled row's tooltip says why it is off.
             title={entry.title}
-            ref={el => { if (el && entry.kind === 'submenu' && i === active) onRowRect(i, el.getBoundingClientRect()); }}
+            ref={el => { if (el) rowEls.current.set(i, el); else rowEls.current.delete(i); }}
             onMouseEnter={e => { if (enabled) { onActive(i); if (entry.kind === 'submenu') onRowRect(i, e.currentTarget.getBoundingClientRect()); } }}
             onClick={() => { if (enabled) onChoose(entry, i); }}
             className={cn(ROW, enabled ? 'cursor-pointer' : 'cursor-default text-dim',
@@ -274,7 +288,8 @@ export function useMenuState(items: MenuEntry[] | null, opts: MenuStateOptions) 
     setLevels(lv => {
       if (lv[k]?.active !== i || !lv[k + 1]) return lv;
       const prev = lv[k + 1].anchor;
-      if (prev && prev.top === rect.top && prev.left === rect.left) return lv;
+      // Within half a pixel is the same place: a row re-measured on a fractional position must not re-render the menu.
+      if (prev && Math.abs(prev.top - rect.top) < 0.5 && Math.abs(prev.left - rect.left) < 0.5) return lv;
       const out = lv.slice();
       out[k + 1] = { ...out[k + 1], anchor: rect };
       return out;

@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
 import ProvenanceSection from '../assetSources/ProvenanceSection'
-import { DocScope, Field, Section, SegmentedControl, TextInput, Toggle, hintClass } from '@cleo/app-kit/ui'
+import { Button, DocScope, Field, Section, SegmentedControl, TextInput, Toggle, hintClass } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useTexture } from './TextureContext'
+import { useMissingSourceTextures, useSourceRepair } from '../assetSources/useSourceRepair'
+import { missingFor } from '../assetSources/repair'
 import type { FilterMode, WrapMode } from '../../utils/textureAssets'
 
 // The texture inspector, hosted in the Properties panel. Named for what it edits rather than
@@ -26,6 +28,10 @@ const DATA_SLOTS = ['normalMap', 'metallicMap', 'roughnessMap', 'occlusionMap', 
 export default function TextureSettingsPanel() {
   const { asset, image, patch, rename } = useTexture()
   const { materials } = useCleoEngine()
+  // Downloaded, and its image is gone: it can be downloaded again (assetSources/repair.ts).
+  const missingSource = useMissingSourceTextures()
+  const repairSource = useSourceRepair()
+  const missing = useMemo(() => (asset ? missingFor(missingSource, [asset.id]) : []), [asset, missingSource])
 
   /**
    * Materials binding this texture to a slot whose colour space disagrees with the authored one.
@@ -71,8 +77,16 @@ export default function TextureSettingsPanel() {
               ? `${image?.name ?? asset.source.imageId}${image?.byteSize ? ` · ${Math.round(image.byteSize / 1024)} KB` : ''}`
               : asset.source.kind === 'pack'
                 ? 'Channel pack'
-                : 'Provided by the engine — this texture has no stored image.'}
+                : missing.length
+                  ? `Its image is missing: it was not kept when ${missing[0].sourceName} brought it in.`
+                  : 'Provided by the engine — this texture has no stored image.'}
           </div>
+          {missing.length > 0 && (
+            <Button size='sm' className='mt-1' onClick={() => void repairSource(missing)}
+              title={`Download "${missing[0].name}" (${missing[0].variant}) from ${missing[0].sourceName} again and keep its image this time`}>
+              Download again from {missing[0].sourceName}
+            </Button>
+          )}
         </Section>
 
         <Section title='Wrapping' className='mb-0'>

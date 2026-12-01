@@ -9,7 +9,8 @@ import { Material, TerrainMaterial, TerrainFoliageRule, foliageRuleKey } from '.
 import { imageToArray } from '../graphics/imageLoad';
 import { Logger } from '../core/logger';
 import { authoring } from '../core/eventBus';
-import { FoliageLayer } from './foliage';
+import { FoliageLayer, MAX_INSTANCES, foliageDensityScale, foliageEffectiveCull } from './foliage';
+import { hash01, seededRandom } from '../core/math';
 import { TerrainLayerStack, defaultMaskResolution, legacyAlbedoMaterial, type TerrainLayerWeights } from './terrainLayerStack';
 import { deriveSurface, legacyAutoRule, type SurfaceMaterialLike } from './terrainLayers';
 import { DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from './terrainSurfaceArrays';
@@ -1359,6 +1360,106 @@ export class Terrain {
             prevT = t; prevDiff = diff;
         }
         return null;
+    }
+
+    /**
+     * The foliage instance under a ray, as drawn (Studio's right-click on a plant): the nearest instance whose
+     * prototype box the ray enters before it reaches the ground, among those drawn (each layer's thinning and cull
+     * distance; `sceneFoliageDistance` is the renderer's `foliageCullDistance`). A tuft of grass is a small target,
+     * so a ray that hits none picks the instance standing nearest the ground hit, within `nearRadius` metres.
+     * Null when there is none.
+     */
+    public pickFoliage(origin: ArrayLike<number>, dir: ArrayLike<number>,
+                       opts: { maxDistance?: number; sceneFoliageDistance?: number; nearRadius?: number } = {}):
+        { layer: FoliageLayer; index: number; point: vec3; distance: number } | null {
+        const o = vec3.fromValues(origin[0], origin[1], origin[2]);
+        const d = vec3.normalize(vec3.create(), vec3.fromValues(dir[0], dir[1], dir[2]));
+        if (!(vec3.length(d) > 0)) return null;
+        const maxDistance = opts.maxDistance ?? 10000;
+        const ground = this.raycast(o, d, maxDistance);
+        const tGround = ground ? vec3.distance(o, ground) : maxDistance;
+        const sceneCull = opts.sceneFoliageDistance ?? 0;
+        let best: { layer: FoliageLayer; index: number; t: number } | null = null;
+        for (const layer of this._foliage) {
+            if (!layer.count) continue;
+            const hit = layer.pickInstance(o, d, tGround + 0.05, foliageDensityScale(layer), foliageEffectiveCull(layer, sceneCull));
+            if (hit && (!best || hit.t < best.t)) best = { layer, index: hit.index, t: hit.t };
+        }
+        if (best) {
+            const point = vec3.scaleAndAdd(vec3.create(), o, d, best.t);
+            return { layer: best.layer, index: best.index, point, distance: best.t };
+        }
+        if (!ground) return null;
+        const r = opts.nearRadius ?? 0.75;
+        let near: { layer: FoliageLayer; index: number } | null = null;
+        let nearD2 = r * r;
+        for (const layer of this._foliage) {
+            if (!layer.count) continue;
+            const cull = foliageEffectiveCull(layer, sceneCull);
+            if (cull > 0 && tGround > cull) continue;
+            layer.forEachInstanceNear(ground[0], ground[2], r, (index, ix, _iy, iz) => {
+                const d2 = (ix - ground[0]) ** 2 + (iz - ground[2]) ** 2;
+                if (d2 <= nearD2) { nearD2 = d2; near = { layer, index }; }
+            }, foliageDensityScale(layer));
+        }
+        if (!near) return null;
+        const found = near as { layer: FoliageLayer; index: number };
+        return { layer: found.layer, index: found.index, point: ground, distance: tGround };
+    }
+
+    /**
+     * Thin or thicken a layer's plants IN PLACE, from `baseline` (its records as they were, stride 5, see
+     * FoliageLayer.instanceRecords): `ratio` 0.5 keeps half of them, 2 doubles them. Never a re-scatter, so a layer
+     * placed by hand or by region keeps its shape.
+     * - Thinning keeps the instances whose hash (of where they stand) is under `ratio`: lowering it only ever takes
+     *   more away, and the same ratio from the same baseline is the same subset, so a slider dragged back restores.
+     * - Thickening keeps every one and adds twins beside random ones (a plant's spread to two and a half of it
+     *   away), only where this plant's rule may grow and within the landscape. Seeded by the baseline, so a higher
+     *   ratio adds to the same twins.
+     * Returns how many the layer holds now and whether MAX_INSTANCES stopped the growth.
+     */
+    public retuneFoliageDensity(layer: FoliageLayer, baseline: ArrayLike<number>, ratio: number): { count: number; clipped: boolean } {
+        const n = Math.floor(baseline.length / 5);
+        const r = Number.isFinite(ratio) ? Math.max(0, ratio) : 1;
+        const out: number[] = [];
+        let clipped = false;
+        if (r <= 1) {
+            for (let i = 0; i < n; i++) {
+                const b = i * 5;
+                // As saved (float32), so the subset is the same after a reload.
+                if (r >= 1 || hash01(Math.fround(baseline[b]), Math.fround(baseline[b + 2]), Math.fround(baseline[b + 3]), 0xd3a5) < r)
+                    out.push(baseline[b], baseline[b + 1], baseline[b + 2], baseline[b + 3], baseline[b + 4]);
+            }
+        } else {
+            for (let i = 0; i < n * 5; i++) out.push(baseline[i]);
+            const entry = this._activeFoliageRules().find(e => foliageRuleKey(e.rule) === layer.key);
+            const wanted = Math.round(n * (r - 1));
+            const extra = Math.min(wanted, Math.max(0, MAX_INSTANCES - n));
+            if (extra < wanted) clipped = true;
+            if (entry && n > 0 && extra > 0) {
+                const rng = seededRandom((0x5f1a9e ^ Math.imul(n, 0x9e3779b1)) >>> 0);
+                const { min, max } = layer.prototypeBounds();
+                const footprint = Math.max(Math.abs(min[0]), Math.abs(max[0]), Math.abs(min[2]), Math.abs(max[2]));
+                const { minScale, maxScale } = layer.params;
+                const reach = Math.max(0.5, footprint * (minScale + maxScale) / 2);
+                const half = this._cfg.size / 2;
+                let added = 0;
+                for (let tries = 0; added < extra && tries < extra * 4; tries++) {
+                    const j = Math.floor(rng() * n) * 5;
+                    const a = rng() * Math.PI * 2, dist = reach * (1 + rng() * 1.5);
+                    const yaw = rng() * Math.PI * 2, scale = minScale + rng() * (maxScale - minScale);
+                    const x = baseline[j] + Math.cos(a) * dist, z = baseline[j + 2] + Math.sin(a) * dist;
+                    const lx = x - this._origin[0], lz = z - this._origin[2];
+                    if (Math.abs(lx) > half || Math.abs(lz) > half) continue;
+                    if (!this._foliageAllowedAt(entry.rule.name, entry.layerIndex, this.layerWeightsAt(lx, lz), entry.surface)) continue;
+                    if (out.length / 5 >= MAX_INSTANCES) { clipped = true; break; }
+                    out.push(x, this._origin[1] + this.heightAt(lx, lz), z, yaw, scale);
+                    added++;
+                }
+            }
+        }
+        layer.setInstances(out);
+        return { count: layer.count, clipped };
     }
 
     // --- physics ------------------------------------------------------------------------------
