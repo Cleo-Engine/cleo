@@ -15,6 +15,9 @@ import { HELP, readSettings } from './settings';
 import { DevHost } from './devHost';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+// Desktop Studio runs the dev host as an Electron utility process, which since Electron 37 only warns on an unhandled
+// rejection instead of ending: a host that failed to start would sit there while Studio waits minutes for it. End it.
+process.on('unhandledRejection', (e) => { console.error(e); process.exit(1); });
 if (process.argv.includes('--help') || process.argv.includes('-h')) { console.log(HELP); process.exit(0); }
 const settings = readSettings(process.argv.slice(2), process.env);
 const log = createLog(settings.log);

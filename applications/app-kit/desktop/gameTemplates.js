@@ -149,7 +149,7 @@ function gamePackageJson(name, electronVersion, version = '1.0.0') {
     description: 'A game built with the Cleo engine',
     main: 'main.js',
     scripts: { start: 'electron .' },
-    devDependencies: { electron: '^' + (electronVersion || '31.7.0') }
+    devDependencies: { electron: '^' + (electronVersion || '45.5.0') }
   }, null, 2);
 }
 
@@ -165,6 +165,8 @@ function gameReadme(name) {
     'npm install',
     'npm start',
     '```',
+    '',
+    'It needs Node.js 22.12 or later. The first `npm start` downloads the Electron runtime (over 100 MB).',
     '',
     'This opens the game in an Electron window. All game data — scenes, meshes and textures —',
     'is packed into `game.bin`, which `game.js` reads over the `game://` scheme `main.js` serves.',

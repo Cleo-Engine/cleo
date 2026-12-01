@@ -318,22 +318,29 @@ The bakes there:
 **Compiling shaders** lists the shaders being built in the background:
 - a material, the water, a particle effect or a screen effect seen for the first time, which shows up once
   its shader is ready;
-- the shaders the project used last session, rebuilt as it opens, with their count.
+- an effect switched on in the render settings for the first time, such as bloom or depth of field, which
+  appears a moment later.
 
 Work over in under half a second shows no card.
 
 Opening a project, or a scene in it, holds its loading screen on **Compiling shaders** until every shader
-the scene can draw with is built, wherever the camera is:
+the scene can draw with is built, wherever the camera is. Only what the project uses is built:
 - every material and its level-of-detail meshes, the water and the particles, including what is off
   screen or past a draw distance;
 - custom materials;
 - the screen materials of every camera, including the game camera that only Play looks through;
 - **what the scene can spawn**: every template it does not place (a muzzle flash, an impact, a bullet hole a
   script instantiates), drawn with it in front of the camera, its particles emitting, then taken away;
-- the effects a script can switch on in play, whatever the scene starts with: depth of field when aiming,
-  bloom, FXAA, motion blur and the lens effects run once; reflections, indirect light, TAA, fog, clouds, auto
-  exposure and the other shadow filter, which keep buffers of their own, have their shaders built without running;
-- at startup, the engine's own shaders first, in the same count.
+- the effects that are on in the render settings, and those the project's scripts can switch on in play (a
+  script that names any setting of the effect, such as `dofEnabled` or `bloomIntensity`): depth of field when
+  aiming, bloom, FXAA, motion blur and the lens effects run once; reflections, indirect light, TAA, auto
+  exposure and the other shadow filter, which keep buffers of their own, have their shaders built without
+  running. Fog and clouds are built when the scene has them;
+- at startup, the shaders every project needs first (the lighting, the sky, the grid and gizmos), in the same
+  count.
+
+An effect that is neither on nor named by a script is built the first time it is switched on, and appears a
+moment later. A kind of node the scene did not have, added while you edit, is built the first time it is drawn.
 
 The copies of what the scene can spawn run no scripts, make no physics, are never saved and never mark the
 scene unsaved. A template added or edited after the scene opened is built when Play starts, under a short

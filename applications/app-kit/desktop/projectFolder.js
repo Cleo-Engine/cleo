@@ -759,9 +759,12 @@ function trySpawn(command, args, opts = {}) {
     const cmd = win && ['code', 'git', 'npm'].includes(command) ? (command === 'git' ? 'git' : `${command}.cmd`) : command;
     let child;
     try {
-      child = spawn(win ? quote(cmd) : cmd, win ? args.map(quote) : args, {
+      const options = {
         detached: !opts.wait, stdio: opts.wait ? 'pipe' : 'ignore', cwd: opts.cwd, shell: win, windowsVerbatimArguments: win,
-      });
+      };
+      // Windows runs it through the shell (code/npm are .cmd files), as ONE quoted command line: an args array
+      // beside `shell: true` is deprecated since Node 24 (DEP0190), which Electron 45 runs on.
+      child = win ? spawn([quote(cmd), ...args.map(quote)].join(' '), options) : spawn(cmd, args, options);
     } catch { resolve({ ok: false }); return; }
     let settled = false;
     let output = '';

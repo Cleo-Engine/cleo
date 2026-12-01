@@ -36,6 +36,8 @@ import { OcclusionBuffer } from './occlusion/occlusionBuffer';
 import type { OcclusionVolumeNode } from '../core/scene/nodes/occlusionVolumeNode';
 import { EXTRA_LOGICAL_NAMES, FILTER_DEPENDENT, physicalFor, type ShadowFilter } from './programVariants';
 import { EffectPrefetch } from './render/effectPrefetch';
+import { formatShaderReport, type ShaderReportBuild } from './render/shaderReport';
+import { effectsShippedIn, SWITCHABLE_EFFECTS, type SwitchableEffect } from './render/switchableEffects';
 import { gpuProfiler, initializeGpuProfiler, RENDER_PASSES, RenderPass } from './gpuProfiler';
 import { cpuProfiler } from './cpuProfiler';
 import { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from '../terrain/terrainLayerSizes';
@@ -53,7 +55,7 @@ import { QUALITY_TIERS, FXAA_SEARCH_STEPS, clampFinite } from './render/settings
 import type { DebugView, OcclusionMode, QualityPreset, ToneMapper, RenderSettings, QualityTier, TaaHistoryFilter, FxaaQuality, SkeletonOverlay, Pipeline2D, ReferenceBackdrop } from './render/settingsTypes';
 import { TemporalPasses } from './render/temporal';
 import { AutoExposure } from './render/autoExposure';
-import { PostEffects } from './render/postEffects';
+import { PostEffects, type PostStage } from './render/postEffects';
 import type { VolumetricCloudPasses } from './render/clouds';
 import type { DecalPasses } from './render/decals';
 import { createNullClouds, createNullDecals, createNullFluids, createNullFog, createNullFoliage, createNullGi, createNullParticles, createNullWater, RENDER_FACTORY } from './render/featureSubsystems';
@@ -134,7 +136,7 @@ export interface SweepWarmup {
 
 /** Options of {@link Renderer.prepareShaders}. */
 export interface PrepareShadersOptions {
-    /** Builds finished of builds started so far, the warm-up of remembered recipes included. Both grow. */
+    /** Builds finished of builds started so far, a warm-up of recorded recipes included. Both grow. */
     onProgress?: (done: number, total: number) => void;
     /** Stop waiting (the project closing). Resolves with what was still building. */
     signal?: AbortSignal;
@@ -142,12 +144,40 @@ export interface PrepareShadersOptions {
     timeoutMs?: number;
     /** What the scene can spawn, mounted in it for the sweep (spawnWarmup.ts's mountSpawnWarmup). */
     warmup?: SweepWarmup;
+    /**
+     * The switchable effects the project can turn on in play (render/switchableEffects.ts: those its scripts
+     * name), prepared whatever their settings, with those on now. Absent: a published game prepares what its
+     * program list ships, anything else every switchable effect.
+     */
+    switchable?: ReadonlySet<SwitchableEffect>;
 }
 
 /** A shader sweep in progress (Renderer.prepareShaders): the scene its frames draw, and how many it still wants. */
 interface ShaderSweep extends SweepFrames {
     readonly scene: Scene;
     readonly warmup?: SweepWarmup;
+    /**
+     * Every frame drawn while it waits, sweep or not: when the last began, and the gaps over 100 ms between
+     * them, summed and the longest. On WebGPU a pipeline built at once freezes the window after its call
+     * returns, so these are what show it.
+     */
+    lastFrameAt: number;
+    stalledMs: number;
+    longestStallMs: number;
+    /** The switchable effects its frames run whatever their settings; null for every one. */
+    readonly forced: ReadonlySet<SwitchableEffect> | null;
+}
+
+/** A frame began at `t` while `sweep` waits: a gap over 100 ms since the last one counts as held up. */
+function noteSweepFrame(sweep: ShaderSweep, t: number): void {
+    if (sweep.lastFrameAt > 0) {
+        const gap = t - sweep.lastFrameAt;
+        if (gap > 100) {
+            sweep.stalledMs += gap;
+            sweep.longestStallMs = Math.max(sweep.longestStallMs, gap);
+        }
+    }
+    sweep.lastFrameAt = t;
 }
 
 /** Every custom material `scene` can draw with: on its models, its landscapes, and every 3D camera's screen materials. */
@@ -187,6 +217,11 @@ interface RendererConfig {
     programs?: readonly string[];
     /** Use build-time program variants (implied by `programs`). See programVariants.ts. */
     shaderVariants?: boolean;
+    /**
+     * Build only the core and editor programs at boot; a project's own are built by `ensurePrograms`, the rest
+     * on first use. Studio's. Ignored with `programs`. See ProgramRegistry.lazy.
+     */
+    lazyPrograms?: boolean;
     /**
      * Pipeline recipes to build ahead of use, recorded in Studio and shipped by publish
      * (`config.graphics.pipelines`). See shaderOptimizer/pipelineRecipes.ts. WebGPU only.
@@ -378,7 +413,7 @@ export class Renderer {
             get capabilities() { return renderer._capabilities; },
             get deviceReady() { return renderer._deviceReady; },
             get device() { return renderer.device; },
-        }, config.programs, !!config.shaderVariants, this._subsystems);
+        }, config.programs, !!config.shaderVariants, this._subsystems, !!config.lazyPrograms);
         this._pipelines = new PipelineCache(this._programs, this._view, this._passes, parseRecipes(config.pipelines));
         this._bindGroups = new BindGroupCache({
             // The frame's cascades, or a light-probe capture's own map while one is being baked.
@@ -725,6 +760,7 @@ export class Renderer {
         this._configureDefaultState();
         const programs = this._programs.programsToBuild();
         const built = new Map<Omit<ShaderProgramDescriptor, 'label'>, ShaderProgram>();
+        const bootStart = performance.now(); // wall-clock: how long the boot build took, for the shader report
         shaderStats.phase = 'init';
         try {
             // Submitting everything first still pays even here: while the first finish blocks, the
@@ -734,6 +770,7 @@ export class Renderer {
         } finally {
             shaderStats.phase = 'lazy';
         }
+        shaderStats.boot = { programs: programs.length, ms: performance.now() - bootStart }; // wall-clock: as above
         this._shaderManager.setResolver(name => this._programs.buildOnDemand(name));
         this._createTargets();
     }
@@ -754,6 +791,7 @@ export class Renderer {
         const built = new Map<Omit<ShaderProgramDescriptor, 'label'>, ShaderProgram>();
         const yieldToBrowser = () => new Promise<void>(resolve => setTimeout(resolve, 0));
         onProgress?.(0, programs.length);
+        const bootStart = performance.now(); // wall-clock: how long the boot build took, for the shader report
         try {
             shaderStats.phase = 'init';
             this._programs.prefetchPrograms(programs);
@@ -776,6 +814,7 @@ export class Renderer {
         } finally {
             shaderStats.phase = 'lazy';
         }
+        shaderStats.boot = { programs: programs.length, ms: performance.now() - bootStart }; // wall-clock: as above
         this._shaderManager.setResolver(name => this._programs.buildOnDemand(name));
         this._createTargets();
         // The recorded pipelines (config.graphics.pipelines), while the loading screen is still up: on
@@ -855,6 +894,8 @@ export class Renderer {
         // Never a kept frame (a thumbnail or cover capture, a movie frame): those draw the scene they were given.
         const sweep = this._shaderSweep && this._shaderSweep.wanted > 0 && !this._capture.presentTarget && !this._movie.active
             ? this._shaderSweep : null;
+        // wall-clock: frames held up while a sweep waits, for its report
+        if (this._shaderSweep && !this._capture.presentTarget && !this._movie.active) noteSweepFrame(this._shaderSweep, performance.now()); // wall-clock: as above
         if (sweep) scene = sweep.scene;
         // Set active camera
         if (!scene.activeCamera) return;
@@ -934,12 +975,13 @@ export class Renderer {
      *  - A few frames of the scene drawn with nothing culled (no frustum or occlusion test, every LOD level,
      *    nothing a draw distance hides), so every material, water body and particle system off screen asks for
      *    its pipeline too. On WebGPU those are built off the main thread (PipelineCache.getOrDefer).
-     *  - Any warm-up of remembered recipes still under way (`warmPipelines`).
+     *  - Any warm-up of a published game's recorded pipelines still under way (`warmPipelines`).
      *  - With `warmup`, copies of what the scene can spawn (a muzzle flash, a bullet hole) drawn with it, their
      *    particle systems emitting: a template only a script instantiates otherwise met its pipelines the frame
      *    it first appeared, and a GPU particle system or a decal compiles on the spot.
-     *  - In these frames, the post effects a script can switch on (depth of field, chromatic aberration, lens
-     *    flare, vignette, film grain) run whatever their settings, so turning one on later builds nothing.
+     *  - In these frames, the switchable effects the project can use (`switchable`: those its scripts can turn on,
+     *    and those on now; render/switchableEffects.ts) run whatever their settings, so turning one on in play
+     *    builds nothing. Another, switched on later, is built off the main thread then (PostEffects.stageReady).
      *
      * It resolves when nothing is building and one more such frame, drawn with all of it in, starts nothing
      * new. Builds that compile on the spot are done when their frame is. A viewport that draws no frame for a
@@ -949,7 +991,9 @@ export class Renderer {
         const t0 = performance.now(); // wall-clock: how long the build took, for the log
         const customs = customMaterialsOf(scene);
         const screens = customs.filter(m => m.renderMode === 'screen');
-        const sweep: ShaderSweep = { scene, wanted: 0, rendered: 0, warmup: options.warmup };
+        const forced = this._sweepEffects(options.switchable);
+        const sweep: ShaderSweep = { scene, wanted: 0, rendered: 0, warmup: options.warmup,
+                                     lastFrameAt: 0, stalledMs: 0, longestStallMs: 0, forced };
         this._shaderSweep = sweep;
         // The effects a script can switch on that keep history (reflections, indirect light, TAA, fog, clouds,
         // exposure, the other shadow filter): their pipelines asked for by key, once, without running them.
@@ -959,7 +1003,7 @@ export class Renderer {
         try {
             result = await awaitShaders({
                 poll: () => {
-                    if (!prefetched) { prefetched = true; this._prefetchEffects(scene, prefetch); }
+                    if (!prefetched) { prefetched = true; this._prefetchEffects(scene, prefetch, forced); }
                     // Each call starts a custom program's compile or, once it is in, registers it.
                     for (const mat of customs) ensureCustomShader(mat, { background: true });
                     for (const mat of screens) if (customShaderReady(mat)) this._post.screenMaterialPipeline(mat, 'prefetch');
@@ -981,31 +1025,99 @@ export class Renderer {
         const remaining = this._pipelines.pendingBuilds + pendingCustomCompiles() + this._programs.compileQueue.pendingCount
             + this._particlePasses.pendingPipelines;
         const seconds = (performance.now() - t0) / 1000; // wall-clock: as above
-        if (result.timedOut) Logger.warn(`[shaders] still building ${remaining} after ${seconds.toFixed(0)} s; the rest builds as it is drawn`, 'Renderer');
-        else if (result.built) {
-            const spawned = options.warmup?.count ? `, with ${options.warmup.count} it can spawn` : '';
-            Logger.info(`[shaders] the scene's shaders are built (${result.built} in ${seconds.toFixed(1)} s${spawned})`, 'Renderer');
-        }
+        this._reportShaders(t0, seconds, result, remaining, sweep, customs.length, options.warmup?.count ?? 0);
         return { built: result.built, remaining, frames: sweep.rendered, timedOut: result.timedOut, seconds,
                  spawnables: options.warmup?.count ?? 0 };
     }
 
     /**
+     * The switchable effects a sweep runs whatever their settings: `switchable` (what the project's scripts can
+     * turn on) or, without it, what a published game's program list ships, each with the effects on right now
+     * (motion blur runs only while something moves, so the sweep has to ask for it). Null, every effect, when
+     * neither is known.
+     */
+    private _sweepEffects(switchable: ReadonlySet<SwitchableEffect> | undefined): ReadonlySet<SwitchableEffect> | null {
+        const list = switchable ?? (this._programs.programList ? effectsShippedIn(this._programs.programList) : null);
+        if (!list) return null;
+        const out = new Set<SwitchableEffect>(list);
+        for (const effect of this._effectsOn()) out.add(effect);
+        return out;
+    }
+
+    /** The switchable effects the current settings have on. */
+    private _effectsOn(): SwitchableEffect[] {
+        const post = this._post, temporal = this._temporal;
+        const on: [SwitchableEffect, boolean][] = [
+            ['bloom', post.bloomIntensity > 0],
+            ['chromatic', post.chromaticAberrationStrength > 0],
+            ['depthOfField', post.dofEnabled && post.dofMaxBlur > 0],
+            ['lensFlare', post.lensFlareIntensity > 0],
+            ['vignette', post.vignetteStrength > 0],
+            ['filmGrain', post.filmGrainIntensity > 0],
+            ['fxaa', post.fxaaEnabled],
+            ['motionBlur', temporal.motionBlurEnabled && temporal.motionBlurIntensity > 0],
+            ['taa', temporal.taaEnabled],
+            ['ssr', this._ssr.ssrEnabled],
+            ['ssil', this._ssil.ssaoEnabled || this._ssil.ssilEnabled],
+            ['autoExposure', this._autoExposure.autoExposureEnabled],
+        ];
+        return on.filter(([, yes]) => yes).map(([effect]) => effect);
+    }
+
+    /** Whether this frame is a sweep frame that runs `effect` whatever its settings (see {@link _sweepEffects}). */
+    private _sweepForces(effect: SwitchableEffect): boolean {
+        if (!this._visibility.sweeping) return false;
+        const forced = this._shaderSweep?.forced;
+        return !forced || forced.has(effect);
+    }
+
+    /** Count of {@link prepareShaders} reports written, so the engine's boot is reported with the first only. */
+    private _shaderReports = 0;
+
+    /** Write the one log line about a finished {@link prepareShaders} (render/shaderReport.ts). */
+    private _reportShaders(t0: number, seconds: number, result: ShaderWaitResult, remaining: number,
+                           sweep: ShaderSweep, customs: number, spawnables: number): void {
+        const first = this._shaderReports++ === 0;
+        const pipelines = { sync: 0, async: 0, warm: 0 };
+        for (const r of shaderStats.pipelines) if (r.at >= t0) pipelines[r.mode]++;
+        const webgpu = this.backend === 'webgpu';
+        const slowest: ShaderReportBuild[] = webgpu
+            ? shaderStats.slowestPipelines(Infinity, t0).filter(r => r.mode !== 'sync').slice(0, 5)
+                .map(r => ({ name: r.program, ms: r.ms }))
+            : shaderStats.records.filter(r => first || r.at >= t0).sort((a, b) => b.ms - a.ms).slice(0, 5)
+                .map(r => ({ name: r.label, ms: r.ms }));
+        const warm = this._pipelines.lastWarm;
+        const forced = sweep.forced;
+        const line = formatShaderReport({
+            backend: this.backend, seconds, built: result.built, remaining, timedOut: result.timedOut, pipelines,
+            stalledMs: sweep.stalledMs, longestStallMs: sweep.longestStallMs,
+            effects: forced ? SWITCHABLE_EFFECTS.filter(e => forced.has(e)) : null,
+            spawnables, customs, slowest,
+            boot: first ? shaderStats.boot : null,
+            warm: warm && pipelines.warm > 0 ? warm : null,
+        });
+        if (result.timedOut) Logger.warn(line, 'Renderer');
+        else Logger.info(line, 'Renderer');
+    }
+
+    /**
      * Ask for the pipelines of the effects a script can switch on that keep history (render/effectPrefetch.ts),
      * each subsystem by the shapes its passes draw in; and, where the programs are built per shadow filter (a
-     * published game), the deferred lighting of the other filter, which switching it builds on the spot. A failure
-     * here only means that effect builds when it first runs, as before.
+     * published game), the deferred lighting of the other filter, which switching it builds on the spot. Only
+     * those in `forced` (null: all), the sweep's switchable effects; fog and clouds when the scene has them. A
+     * failure here only means that effect builds when it first runs, as before.
      */
-    private _prefetchEffects(scene: Scene, prefetch: EffectPrefetch): void {
-        const each: [string, () => void][] = [
-            ['TAA', () => this._temporal.prefetchPipelines(prefetch)],
-            ['reflections', () => this._ssr.prefetchPipelines(prefetch)],
-            ['indirect light', () => this._ssil.prefetchPipelines(prefetch)],
-            ['scene radiance', () => this._radiance.prefetchPipelines(prefetch)],
-            ['volumetric fog', () => this._fog.prefetchPipelines(prefetch, scene)],
-            ['clouds', () => this._clouds.prefetchPipelines(prefetch, scene)],
-            ['auto exposure', () => this._autoExposure.prefetchPipelines(prefetch)],
-            ['shadow filter', () => {
+    private _prefetchEffects(scene: Scene, prefetch: EffectPrefetch, forced: ReadonlySet<SwitchableEffect> | null): void {
+        const wants = (...effects: SwitchableEffect[]) => !forced || effects.some(e => forced.has(e));
+        const each: [string, boolean, () => void][] = [
+            ['TAA', wants('taa'), () => this._temporal.prefetchPipelines(prefetch)],
+            ['reflections', wants('ssr'), () => this._ssr.prefetchPipelines(prefetch)],
+            ['indirect light', wants('ssil'), () => this._ssil.prefetchPipelines(prefetch)],
+            ['scene radiance', wants('ssr', 'ssil'), () => this._radiance.prefetchPipelines(prefetch)],
+            ['volumetric fog', true, () => this._fog.prefetchPipelines(prefetch, scene)],
+            ['clouds', true, () => this._clouds.prefetchPipelines(prefetch, scene)],
+            ['auto exposure', wants('autoExposure'), () => this._autoExposure.prefetchPipelines(prefetch)],
+            ['shadow filter', wants('shadowFilter'), () => {
                 if (!this._programs.variants) return;
                 const other: ShadowFilter = this._programs.filter() === 1 ? 0 : 1;
                 const physical = physicalFor('deferredLighting', other);
@@ -1016,7 +1128,8 @@ export class Renderer {
                                       { vertex: 'model', builtFor: 'deferredLighting' }, this._targets.scene.renderTarget);
             }],
         ];
-        for (const [name, run] of each) {
+        for (const [name, wanted, run] of each) {
+            if (!wanted) continue;
             try { run(); }
             catch (e) { Logger.warn(`[shaders] could not prepare ${name}: ${(e as Error)?.message ?? e}`, 'Renderer'); }
         }
@@ -1136,10 +1249,13 @@ export class Renderer {
         // A shader sweep frame (prepareShaders) runs it whatever its settings: a script switching it on later
         // finds its pipelines built, and the velocity pass it needs runs too (every model's draw, see _selectMover).
         // Its tile buffers are made at boot, so this allocates nothing.
+        // Last, once it would run: its pipelines, built off the main thread the first time it does (WebGPU); the
+        // chain keeps its plain head until they are in.
         this._temporal.motionBlurWillRun = this._view.hasPrevViewProj && this._passEnabled['motionBlur'] && !this._thumbnailMode
-                                  && (this._visibility.sweeping
+                                  && (this._sweepForces('motionBlur')
                                       || (this._temporal.motionBlurEnabled && this._temporal.motionBlurIntensity > 0.0
-                                          && (this._temporal.cameraMoved() || this._temporal.anyObjectMoved)));
+                                          && (this._temporal.cameraMoved() || this._temporal.anyObjectMoved)))
+                                  && this._temporal.motionBlurReady(this._post.chainTarget());
         this._temporal.velocityProducedThisFrame = false;
         // Cleared here rather than after the composite: `_buildPostGraph` reads it to decide whether
         // to add the composite node at all, and that runs after the whole scene render.
@@ -2051,8 +2167,23 @@ export class Renderer {
     }
 
     /**
+     * Build the programs `names` asks for (logical names, programUsage.ts: what a scene uses) that the boot left
+     * out, linked side by side, before the frames that draw with them: a lazy boot's ({@link RendererConfig.lazyPrograms})
+     * catching up with the project it opens. Anything it misses still builds on first use. Resolves with how many
+     * it built; on WebGPU, where building a program compiles nothing, that costs nothing either.
+     */
+    public ensurePrograms(names: Iterable<string>, onProgress?: (done: number, total: number) => void,
+                          signal?: AbortSignal): Promise<number> {
+        if (!this._deviceReady) return Promise.resolve(0);
+        return this._programs.ensurePrograms(names, onProgress, signal);
+    }
+
+    /** Whether the boot built only the core and editor programs ({@link RendererConfig.lazyPrograms}). */
+    public get lazyPrograms(): boolean { return this._programs.lazy; }
+
+    /**
      * Build the config's recorded pipelines ahead of use (or `recipes`, as `pipelineRecipes` gives them:
-     * Studio warms what the project needed in its last sessions), off the main thread (WebGPU's
+     * a publish recorded from a Studio session), off the main thread (WebGPU's
      * `createRenderPipelineAsync`), so the first frame that draws each one finds it ready. Resolves when
      * all are done; a no-op on WebGL2. See PipelineCache.warm.
      */
@@ -2387,10 +2518,12 @@ export class Renderer {
         const materials = this._postProcessingAllowed && !this._view.preview ? (scene.activeCamera?.screenMaterials ?? []) : [];
         const chain = this._postProcessingAllowed && !this._view.preview
             ? resolvePostChain(scene.activeCamera?.postChain, materials.length) : [];
-        // A shader sweep frame (prepareShaders) runs the effects a script may switch on whatever their settings, so
-        // their pipelines are built before the scene opens: one turned on in play (depth of field when aiming)
-        // would otherwise compile on the spot.
-        const sweeping = this._visibility.sweeping;
+        // A shader sweep frame (prepareShaders) runs the effects the project can switch on whatever their settings,
+        // so their pipelines are built before the scene opens: one turned on in play (depth of field when aiming)
+        // would otherwise compile on the spot. Any other effect, switched on later, has its pipelines built off the
+        // main thread (PostEffects.stageReady): the chain passes it by until they are in, as a screen material's.
+        const forced = (effect: SwitchableEffect) => this._sweepForces(effect);
+        const ready = (stage: PostStage) => this._post.stageReady(stage);
         for (const entry of chain) {
             if (!entry.enabled) continue;
             const materialIndex = materialIndexOf(entry.effect);
@@ -2448,7 +2581,7 @@ export class Renderer {
                 // Two nodes rather than one, because the pyramid and the composite are separately
                 // switchable in the profiler and only the composite consumes a chain stage. Fused,
                 // switching the composite off would advance the ping-pong onto an unwritten buffer.
-                if ((this._post.bloomIntensity <= 0 && !sweeping) || !this._passEnabled['bloom.bright']) continue;
+                if ((this._post.bloomIntensity <= 0 && !forced('bloom')) || !this._passEnabled['bloom.bright'] || !ready('bloom')) continue;
                 const from = src;
                 graph.addPass({
                     id: 'bloom.generate', scope: 'bloom.bright', reads: [from],
@@ -2465,7 +2598,8 @@ export class Renderer {
             }
 
             if (entry.effect === 'chromatic') {
-                if ((this._post.chromaticAberrationStrength <= 0 && !sweeping) || !this._passEnabled['chromatic']) continue;
+                if ((this._post.chromaticAberrationStrength <= 0 && !forced('chromatic')) || !this._passEnabled['chromatic']
+                    || !ready('chromatic')) continue;
                 const from = src, to = flip();
                 graph.addPass({
                     id: 'chromatic', scope: 'chromatic', reads: [from], writes: [to],
@@ -2479,7 +2613,8 @@ export class Renderer {
                 // `_temporal.depthSource()` is only filled outside thumbnail mode, but the whole chain is
                 // bypassed for `_capture.presentTarget` before this runs, so there is no stale-depth path here.
                 // Not in a flat 2D frame, which takes no depth snapshot to focus by.
-                if (((!this._post.dofEnabled || this._post.dofMaxBlur <= 0) && !sweeping) || !this._passEnabled['dof.coc'] || this._view.flat2D) continue;
+                if (((!this._post.dofEnabled || this._post.dofMaxBlur <= 0) && !forced('depthOfField')) || !this._passEnabled['dof.coc'] || this._view.flat2D) continue;
+                if (!ready('depthOfField')) continue;
                 const from = src, to = flip();
                 const half = { kind: 'scaled' as const, scale: 0.5 };
                 const coc = graph.declare({ ...hdr, name: 'dof.coc', size: half, lifetime: 'transient' });
@@ -2496,7 +2631,7 @@ export class Renderer {
             if (entry.effect === 'lensFlare') {
                 // The god-rays shape: composited additively INTO the stage it reads, so it consumes no
                 // chain stage. `readWrites` is what tells the pool it may not lend that buffer out.
-                if ((this._post.lensFlareIntensity <= 0 && !sweeping) || !this._passEnabled['lensFlare']) continue;
+                if ((this._post.lensFlareIntensity <= 0 && !forced('lensFlare')) || !this._passEnabled['lensFlare'] || !ready('lensFlare')) continue;
                 const inPlace = src;
                 const scratch = graph.declare({
                     ...hdr, name: 'lensFlare.scratch', size: { kind: 'scaled', scale: 0.5 },
@@ -2510,7 +2645,7 @@ export class Renderer {
             }
 
             if (entry.effect === 'vignette') {
-                if ((this._post.vignetteStrength <= 0 && !sweeping) || !this._passEnabled['vignette']) continue;
+                if ((this._post.vignetteStrength <= 0 && !forced('vignette')) || !this._passEnabled['vignette'] || !ready('vignette')) continue;
                 const from = src, to = flip();
                 graph.addPass({
                     id: 'vignette', scope: 'vignette', reads: [from], writes: [to],
@@ -2521,7 +2656,7 @@ export class Renderer {
             }
 
             if (entry.effect === 'filmGrain') {
-                if ((this._post.filmGrainIntensity <= 0 && !sweeping) || !this._passEnabled['filmGrain']) continue;
+                if ((this._post.filmGrainIntensity <= 0 && !forced('filmGrain')) || !this._passEnabled['filmGrain'] || !ready('filmGrain')) continue;
                 const from = src, to = flip();
                 graph.addPass({
                     id: 'filmGrain', scope: 'filmGrain', reads: [from], writes: [to],
@@ -2536,8 +2671,8 @@ export class Renderer {
         // final scene image only: the overlay is composited after the present, so the grid and gizmos
         // keep their crisp lines.
         // Always in a preview pane, which has no TAA to antialias it, and never a debug channel.
-        if ((this._post.fxaaEnabled || this._view.preview || sweeping) && this._passEnabled['fxaa']
-            && (this._debugViews.debugView === 'final' || this._view.preview)) {
+        if ((this._post.fxaaEnabled || this._view.preview || forced('fxaa')) && this._passEnabled['fxaa']
+            && (this._debugViews.debugView === 'final' || this._view.preview) && ready('fxaa')) {
             const from = src, to = flip();
             graph.addPass({
                 id: 'fxaa', scope: 'fxaa', reads: [from], writes: [to],

@@ -37,3 +37,24 @@ export function projectLsKeys(projectId: string): string[] {
   } catch { /* ignore */ }
   return out;
 }
+
+/**
+ * Per-project keys Studio no longer writes, by name: `cleo_pipeline_recipes` held every WebGPU pipeline a project
+ * had ever built (up to 600), and each startup built them all again before the project showed. A project now
+ * builds what its scene uses (utils/sceneShaders.ts), so the lists are only taking up the origin's quota.
+ */
+const RETIRED_LS_KEYS: readonly string[] = ['cleo_pipeline_recipes'];
+
+/** Remove every project's retired keys (RETIRED_LS_KEYS). Once per startup; returns how many it removed. */
+export function dropRetiredLsKeys(storage: Pick<Storage, 'length' | 'key' | 'removeItem'> = localStorage): number {
+  const doomed: string[] = [];
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      const name = key?.match(/^p:[^:]*:(.+)$/)?.[1];
+      if (key && name && RETIRED_LS_KEYS.includes(name)) doomed.push(key);
+    }
+    for (const key of doomed) storage.removeItem(key);
+  } catch { /* no storage: nothing to tidy */ }
+  return doomed.length;
+}

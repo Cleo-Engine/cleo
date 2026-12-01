@@ -78,7 +78,7 @@ function handleLine(line, reply) {
 function attach(webContents) {
   target = webContents;
   ready = false;
-  webContents.on('did-start-navigation', (_e, _url, isInPlace, isMainFrame) => { if (isMainFrame && !isInPlace) ready = false; });
+  webContents.on('did-start-navigation', (details) => { if (details.isMainFrame && !details.isSameDocument) ready = false; });
 }
 
 function registerIpc({ ipcMain, allow }) {

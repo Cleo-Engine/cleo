@@ -17,9 +17,8 @@ import { EditorSessionsContext, type EditorSessionsContextValue } from "./Editor
 import { useStableActions } from "@cleo/app-kit/utils/useStableActions";
 import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../utils/dirtyDebug";
 import { isEditorOwnedChange } from "../utils/editorOwned";
-import { savePipelineRecipes, warmProjectPipelines } from "../utils/pipelineWarmup";
-import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, type CountedShaders, type SpawnableSource } from "../utils/sceneShaders";
-import { resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts } from "cleo";
+import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
+import { resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
 import type { SaveDocument } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
@@ -2619,7 +2618,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // the engine's own programs at startup: one "Compiling shaders" from the first shader to the last.
     void prepareSceneShaders(instanceRef.current?.renderer, editorSceneRef.current,
                              bootLoadRef.current.step('shaders'), shaderPrepAbortRef.current.signal,
-                             engineShadersRef.current, spawnablesOf(editorSceneRef.current));
+                             engineShadersRef.current, spawnablesOf(editorSceneRef.current), scriptEffects);
   }, [assetsLoaded, isSceneReady]);
 
   /**
@@ -2807,6 +2806,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const subtrees = spawnableSubtrees(templates, materialsRef.current, scriptAssetsRef.current);
     return only ? subtrees : [...subtrees, ...await particleCopiesOf(scene, true)];
   };
+  /**
+   * The effects the project's scripts can switch on in play (render/switchableEffects.ts), for a shader step: those
+   * are prepared with the scene whatever its settings, and any other effect builds when it is first switched on.
+   */
+  const scriptEffects: EffectSource = () => effectsNamedIn(scriptAssetsRef.current.map(a => a.source));
   // Mirrored during RENDER, never in a useEffect: effects run in DECLARATION order, these are declared far
   // below the boot resync effect, and resyncing against mirrors still holding [] unlinks every asset in the
   // scene. Plain "latest value" mirrors, so assigning during render is idempotent.
@@ -6376,6 +6380,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       dirtyArmedRef.current = false;
       const scene = editorSceneRef.current;
       load.step('parse').start();
+      // The scene's programs, linked side by side before the parse reads their attributes (one at a time otherwise).
+      await ensureScenePrograms(instanceRef.current?.renderer, sceneProgramSource(data, scriptAssetsRef.current), load.step('parse'));
       await yieldToPaint();
       scene.environmentMap = null; // parse only sets it when the JSON has one — don't leak the old scene's
       applyGameData(data, { ...engineMaps(), scene, renderer: instanceRef.current?.renderer, templates: templatesRef.current });
@@ -6415,7 +6421,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       load.step('finish').done();
       // Every shader the scene can draw with, before the overlay lifts, as a project's first scene does.
       await prepareSceneShaders(instanceRef.current?.renderer, scene, load.step('shaders'), shaderPrepAbortRef.current.signal,
-                                undefined, spawnablesOf(scene));
+                                undefined, spawnablesOf(scene), scriptEffects);
       Logger.info(`Opened scene "${entry.name}"`, 'Studio');
       return true;
     } finally {
@@ -6495,6 +6501,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         }
       }
       if (data) {
+        // The scene's programs, linked side by side while the engine's own finish (one shaders step, one count),
+        // before the parse reads their attributes: the engine booted with its core and editor ones only.
+        engineShadersRef.current = await ensureScenePrograms(instanceRef.current?.renderer, sceneProgramSource(data, scriptAssetsRef.current),
+                                                             boot.step('shaders'), engineShadersRef.current);
         // The parse is synchronous: let the splash show this step before it starts.
         sceneStep.start(meta.scenes.find(s => s.id === targetId)?.name ?? '');
         await yieldToPaint();
@@ -6525,9 +6535,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // registers without its WGSL and draws nothing until the material inspector loads naga.
     await ensureTranslatorFor(instanceRef.current?.renderer, editorSceneRef.current);
     sceneStep.done(meta.scenes.find(s => s.id === meta!.openSceneId)?.name ?? '');
-    // WebGPU: the pipelines this project needed last time, started now (utils/pipelineWarmup.ts) so they build
-    // while the libraries and tabs load. The scene's shader step (prepareSceneShaders) waits for the last of them.
-    void warmProjectPipelines(instanceRef.current?.renderer);
   };
 
   useEffect(() => {
@@ -6630,16 +6637,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
       // Tracked: a project switch requested while this load still runs waits for it before another opens.
       trackProjectWrite(initializeEngine()).catch(() => { /* reported above */ });
-      // The pipelines this session built, remembered for the project's next one (utils/pipelineWarmup.ts).
-      const rememberPipelines = () => savePipelineRecipes(instanceRef.current?.renderer);
-      window.addEventListener('pagehide', rememberPipelines);
       return () => {
         alive = false;
         // A shader build still being waited on belongs to this project's scene.
         shaderPrepAbortRef.current.abort();
-        window.removeEventListener('pagehide', rememberPipelines);
-        // Before the next project opens: the active project is still this one.
-        rememberPipelines();
         CleoEngine.eventEmitter.off('SCENE_CHANGED', bridge);
         releaseEngineProject();
         instanceRef.current = null;
@@ -7298,7 +7299,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       const load = beginLoad('Starting the game', [{ id: 'shaders', label: 'Compiling shaders', weight: 1 }], 'overlay', { showAfterMs: 150 });
       try {
         await prepareSceneShaders(instance.renderer, editorSceneRef.current, load.step('shaders'), shaderPrepAbortRef.current.signal,
-                                  undefined, spawnablesOf(editorSceneRef.current, fresh));
+                                  undefined, spawnablesOf(editorSceneRef.current, fresh), scriptEffects);
       } finally { load.finish(); }
     }
     const savedSceneId = fromSave && fromSave.scene.id !== openSceneIdRef.current
@@ -7346,8 +7347,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A movie session that ended early (an error before its engine took over) leaves the loop detached.
     instance?.attachLoop();
     if (!instance) return;
-    // What the session built, for the project's next one to warm (utils/pipelineWarmup.ts).
-    savePipelineRecipes(instance.renderer);
     // Before the play scene is released: disposing it would take the Studio camera down with it.
     if (isSimulatingRef.current) recallEditorCamera(playSceneRef.current);
     isSimulatingRef.current = false;

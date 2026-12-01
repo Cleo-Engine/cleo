@@ -29,12 +29,18 @@ interface CleoConfig {
     backend?: 'webgl2' | 'webgpu';
     /**
      * The shader programs to build at boot, written by publish from what the game uses (see
-     * `programUsage.ts`). Absent builds every program, as Studio does. Anything missing from the
+     * `programUsage.ts`). Absent builds every program (unless `lazyPrograms`). Anything missing from the
      * list is still built on first use, with a warning.
      */
     programs?: readonly string[];
     /** Use build-time program variants even without a `programs` list. A testing switch. */
     shaderVariants?: boolean;
+    /**
+     * Build only the core and editor programs at boot, and each project's own before its scene shows
+     * (`Renderer.ensurePrograms`); anything else is built on first use. Studio's, whose one engine opens
+     * project after project. Ignored with `programs`.
+     */
+    lazyPrograms?: boolean;
     /**
      * Pipeline recipes to build ahead of use (WebGPU), recorded in Studio and written by publish. See
      * graphics/shaderOptimizer/pipelineRecipes.ts.
@@ -166,6 +172,7 @@ export class CleoEngine {
                                     backend: config?.graphics?.backend,
                                     programs: config?.graphics?.programs,
                                     shaderVariants: config?.graphics?.shaderVariants,
+                                    lazyPrograms: config?.graphics?.lazyPrograms,
                                     pipelines: config?.graphics?.pipelines });
     this._physicsSystem = new PhysicsSystem({
       gravity: config?.physics?.gravity || [0, -9.81, 0],

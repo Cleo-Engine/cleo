@@ -650,6 +650,24 @@ export class TemporalPasses {
         this._passes.endFullscreenPass(pass);
     }
 
+    /**
+     * Whether motion blur's pipelines are built, its gather drawing into a buffer shaped like `chain` (the post
+     * chain's). Those missing are asked for off the main thread (PipelineCache.getOrDefer, WebGPU), all at once,
+     * and the frame goes without the blur until they are in: switched on later than the scene's shader sweep, it
+     * shows a moment late instead of freezing the window while they compile. Elsewhere they are built here.
+     */
+    public motionBlurReady(chain: RenderTarget): boolean {
+        // Made at the first resize; before that the passes build their own, as they always have.
+        if (!this.velocityTileFBO?.colors.length || !this.velocityNeighborFBO?.colors.length
+            || !this._targets.velocity?.colors.length) return true;
+        let ready = true;
+        if (!this._pipelines.fullscreenOrDefer('motionBlurVelocity', MotionBlurVelocityProgram, this._targets.velocity.renderTarget)) ready = false;
+        if (!this._pipelines.fullscreenOrDefer('motionBlurTileMax', MotionBlurTileMaxProgram, this.velocityTileFBO.renderTarget)) ready = false;
+        if (!this._pipelines.fullscreenOrDefer('motionBlurNeighborMax', MotionBlurNeighborMaxProgram, this.velocityNeighborFBO.renderTarget)) ready = false;
+        if (!this._pipelines.fullscreenOrDefer('motionBlur', MotionBlurGatherProgram, chain)) ready = false;
+        return ready;
+    }
+
     // UE5-style tile reconstruction motion blur: velocity -> TileMax -> NeighborMax -> jittered
     // gather. Reads the lit scene (_targets.scene) and writes the blurred result into the head of the post
     // chain, replacing the plain scene->compose copy so the rest of the chain is unchanged.

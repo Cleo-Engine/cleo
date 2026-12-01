@@ -12,6 +12,7 @@ import { programTable } from './programs';
 import { setParticleSimVariants } from '../particles/particlePrograms';
 import type { PipelineCacheHost } from './pipelineCache';
 import { ShaderManager } from '../systems/shaderManager';
+import { PROGRAM_CLASS } from '../programClass';
 import type { RenderSubsystems } from './subsystems';
 
 /** What ProgramRegistry reads from the renderer that owns it: its own state, not another subsystem's. */
@@ -22,8 +23,8 @@ export interface ProgramRegistryHost {
 }
 
 /**
- * The shader programs a session has: which the boot builds (all of them in Studio, a published
- * list in a game), build-time variants and the shadow filter their aliases point at, programs built
+ * The shader programs a session has: which the boot builds (the core and editor ones in Studio, which then
+ * ensures each project's own; every one for a renderer told nothing; a published list in a game), build-time variants and the shadow filter their aliases point at, programs built
  * on first use with a stand-in drawing while they compile, and the filter switch that waits for its
  * variants before swapping. Also the program side of PipelineCache: the variant filter, a logical
  * name's physical program, and a program's descriptor. Split out of Renderer.
@@ -33,11 +34,13 @@ export class ProgramRegistry implements PipelineCacheHost {
 
     /**
      * `programs` is a published game's program list (`config.programs`); `shaderVariants` turns on
-     * build-time variants without one (`config.shaderVariants`).
+     * build-time variants without one (`config.shaderVariants`); `lazy` boots only the core and editor
+     * programs and leaves the rest to {@link ensurePrograms} and first use (`config.lazyPrograms`: Studio).
      */
     constructor(private readonly _host: ProgramRegistryHost, programs: readonly string[] | undefined,
-                shaderVariants: boolean, private readonly _sys: RenderSubsystems) {
+                shaderVariants: boolean, private readonly _sys: RenderSubsystems, lazy: boolean = false) {
         this.programList = programs ? new Set(programs) : null;
+        this.lazy = lazy && !programs;
         this.variants = !!programs || shaderVariants;
         // A published list names the filter its variants were built for.
         if (programs?.some(n => /~poisson(\.pom)?$/.test(n))) this.variantFilter = 1;
@@ -47,8 +50,19 @@ export class ProgramRegistry implements PipelineCacheHost {
     /** Build-time variants in use: a published program list, or `config.shaderVariants`. */
     public readonly variants: boolean;
 
-    /** The published program list; null builds every program, as Studio does. */
+    /** The published program list; null builds every program, or with {@link lazy} what is asked for. */
     public readonly programList: ReadonlySet<string> | null;
+
+    /**
+     * The boot builds only the programs every session needs (PROGRAM_CLASS `core` and `editor`); a project's
+     * own are built before its scene shows ({@link ensurePrograms}) and anything else on first use. Studio,
+     * where one session opens project after project: linking the whole table at every startup (146 programs on
+     * WebGL 2) was most of its "Compiling shaders" wait.
+     */
+    public readonly lazy: boolean;
+
+    /** Whether every program is built at boot: a renderer told neither a published list nor {@link lazy}. */
+    public get buildsAll(): boolean { return this.programList === null && !this.lazy; }
 
     /** The shadow filter the variant aliases point at, which can trail the shadow filter setting mid-swap. */
     public variantFilter: ShadowFilter = 0;
@@ -75,7 +89,8 @@ export class ProgramRegistry implements PipelineCacheHost {
     }, () => !!this._host.capabilities?.parallelShaderCompile && !shaderStats.syncEach && !shaderStats.blockingCompiles);
 
     /**
-     * The programs this boot builds. Studio: the whole table, plus the parallax (`pom`) variants
+     * The programs this boot builds. Lazy (Studio): the core and editor ones (see {@link lazy}). Otherwise
+     * without variants: the whole table, plus the parallax (`pom`) variants
      * for the current shadow filter — those are the only programs that march and write frag_depth, so
      * the base programs never do, and building them up front keeps the first height-mapped material
      * from stalling a frame on a synchronous compile. With variants: each family's base
@@ -86,6 +101,8 @@ export class ProgramRegistry implements PipelineCacheHost {
     public programsToBuild(): readonly (readonly [string, Omit<ShaderProgramDescriptor, 'label'>])[] {
         const table = programTable();
         for (const [name, descriptor] of table) this._tableDescriptors.set(name, descriptor);
+        // Lazy: what every session needs; a name the classification does not know is built too, to be safe.
+        if (!this.variants && this.lazy) return table.filter(([name]) => PROGRAM_CLASS[name] !== 'feature');
         if (!this.variants) {
             // Every always-variant name, except the lazy ones an opt-in feature builds on first use.
             const pom = new Set(Object.keys(EXTRA_LOGICAL_NAMES).filter(n => !LAZY_LOGICAL_NAMES.has(n))
@@ -323,6 +340,70 @@ export class ProgramRegistry implements PipelineCacheHost {
         if (!this._host.capabilities?.parallelShaderCompile) return true;
         const [name, descriptor] = entry;
         return this._host.device.isShaderProgramReady?.({ ...descriptor, label: name }) ?? true;
+    }
+
+    /**
+     * Build `names` (logical program names, programUsage.ts: what a project's scene uses) that are not built
+     * yet, all submitted at once so the driver links them side by side, and resolve when every one is in:
+     * what a lazy boot ({@link lazy}) left out, ahead of the frames that would otherwise link them one at a
+     * time on first use. Without variants a variant name (`particleSim~s9`) means its base program, which is
+     * what such a session draws with; a variant it does pick is compiled in the background on first use
+     * ({@link buildOnDemand}). A name no table entry provides (a custom material's) is skipped. Reports
+     * `(done, total)` as they finish, and resolves with how many it built.
+     */
+    public async ensurePrograms(names: Iterable<string>, onProgress?: (done: number, total: number) => void,
+                                signal?: AbortSignal): Promise<number> {
+        const entries: (readonly [string, Omit<ShaderProgramDescriptor, 'label'>])[] = [];
+        const seen = new Set<string>();
+        for (const name of names) {
+            const physical = this._ensureName(name);
+            if (seen.has(physical)) continue;
+            seen.add(physical);
+            if (this._shaderManager.find(physical)) continue;
+            const descriptor = this.descriptorFor(physical);
+            if (!descriptor) continue;
+            const built = this._builtByDescriptor.get(descriptor);
+            if (built) { this._registerProgram(physical, built); continue; }
+            entries.push([physical, descriptor]);
+        }
+        if (!entries.length) return 0;
+        const activities = entries.map(([program]) => shaderActivity.begin({ program, kind: 'program' }));
+        const yieldToBrowser = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+        const built = this._builtByDescriptor as Map<Omit<ShaderProgramDescriptor, 'label'>, ShaderProgram>;
+        let done = 0;
+        onProgress?.(0, entries.length);
+        try {
+            this.prefetchPrograms(entries);
+            let sliceStart = performance.now();
+            for (let i = 0; i < entries.length; i++) {
+                while (!this.programReady(entries[i])) {
+                    if (signal?.aborted) return done;
+                    await yieldToBrowser();
+                    sliceStart = performance.now();
+                }
+                // Another caller (a frame's on-demand build) may have built it meanwhile.
+                if (!this._shaderManager.find(entries[i][0])) this.buildProgram(entries[i], built);
+                shaderActivity.end(activities[i]);
+                activities[i] = -1;
+                onProgress?.(++done, entries.length);
+                if (performance.now() - sliceStart > 12) {
+                    await yieldToBrowser();
+                    sliceStart = performance.now();
+                }
+            }
+        } finally {
+            for (const activity of activities) if (activity >= 0) shaderActivity.end(activity);
+        }
+        return done;
+    }
+
+    /** The physical program {@link ensurePrograms} builds for a logical `name`. */
+    private _ensureName(name: string): string {
+        if (!this.variants && !(name in EXTRA_LOGICAL_NAMES)) {
+            const split = splitPhysical(name);
+            if (split) return split[0];
+        }
+        return this.physicalOf(name);
     }
 
     // One program can carry two names, and they must be the SAME object: uniform state lives on the

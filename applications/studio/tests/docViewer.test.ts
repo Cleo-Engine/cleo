@@ -131,8 +131,8 @@ describe('links between pages', () => {
             if (!existsSync(join(DOCS_DIR, inDocs))) broken.push(`${page}: ${href} (no file docs/${inDocs})`);
             continue;
           }
-          // The few links out of docs/: the example projects, the changelog, the media tooling.
-          if (!/^(\.\.\/)+(examples|CHANGELOG\.md|tools)\b/.test(href)) broken.push(`${page}: ${href} (outside docs/)`);
+          // The few links out of docs/: the example projects, the changelog, the system requirements, the media tooling.
+          if (!/^(\.\.\/)+(examples|CHANGELOG\.md|REQUIREMENTS\.md|tools)\b/.test(href)) broken.push(`${page}: ${href} (outside docs/)`);
           continue;
         }
         if (!index.pages.has(link.page)) { broken.push(`${page}: ${href} (no page ${link.page})`); continue; }

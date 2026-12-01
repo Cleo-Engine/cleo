@@ -15,6 +15,7 @@ import { ProjectFolderProvider } from './features/projectFolder/ProjectFolderPro
 import { setLaunchPlayRequest } from './features/projectFolder/launchRequests'
 import { installControlHost } from './features/projectFolder/controlHost'
 import { reloadDiscarding } from './features/unloadGuard'
+import { dropRetiredLsKeys } from './utils/lsScope'
 import { Button } from '@cleo/app-kit/ui'
 
 type BootState =
@@ -50,6 +51,8 @@ export default function App() {
     // finished steps over, and they show first.
     // The project's `cleo` CLI (npm run play / debug) can drive this Studio from here on, the launcher included.
     installControlHost()
+    // What older versions stored that nothing reads any more (the remembered WebGPU pipelines).
+    dropRetiredLsKeys()
     const load = beginBootLoad()
     const step = load.step('project').start()
     void (async () => {

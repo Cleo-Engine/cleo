@@ -48,6 +48,10 @@ async function build(options: AcquireOptions): Promise<CleoEngine> {
       // outcome through `backendFallbackReason`, which Renderer Settings shows. Read here because a context's
       // API cannot change once resources exist on it.
       backend: readBackendPreference(),
+      // Only the core and editor programs at boot: each project's own are linked before its scene parses
+      // (utils/sceneShaders.ts ensureScenePrograms) and anything else when it is first drawn. Linking the whole
+      // table made every startup compile every shader the engine has, whatever the project used.
+      lazyPrograms: true,
     },
     // The project's choice, or the URL's; Options ▸ Engine ▸ Runtime says when the running one differs.
     physics: { backend: options.physicsBackend },

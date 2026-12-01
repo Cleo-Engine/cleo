@@ -204,9 +204,10 @@ export class LightingPasses {
                 if (seen.has(program)) continue;
                 seen.add(program);
                 out.push(name);
-            } else if (!this._sys.programs.programList) {
-                // Studio builds everything: a name not registered yet is one the bind below should
-                // build (or report), as it always did.
+            } else if (this._sys.programs.buildsAll) {
+                // A renderer that builds everything at boot: a name not registered yet is one the bind below
+                // should build (or report), as it always did. A lazy one (Studio) leaves it to the draw that
+                // first wants it, like a published game.
                 out.push(name);
             }
         }

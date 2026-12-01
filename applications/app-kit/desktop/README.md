@@ -5,7 +5,10 @@ feature for exporting optimized, standalone games.
 
 It lives in the app-kit (`applications/app-kit/desktop`) as a standalone npm project with its own
 lockfile, outside the `applications/` workspace: electron-builder needs electron in a local
-`node_modules`. It hosts the Editor, the only app that ships on desktop for now; everything
+`node_modules`. It runs on Electron 45 (Chromium 156, Node 24; installing it needs Node 22.12 or later).
+Since Electron 42, `npm install` does not download Electron's runtime: the package fetches it the first time it
+is run or required. `npm run desktop:dev` (`tools/ensureDesktop.mjs`) does that up front, and reinstalls when the
+installed Electron is not the version `package.json` asks for. It hosts the Editor, the only app that ships on desktop for now; everything
 app-specific is the `HOSTED_APP` block at the top of `main.js` (plus `extraResources` in
 `package.json`).
 
@@ -68,7 +71,8 @@ else the project name) inside the location you pick.
   electron-builder from a temporary copy of the runnable folder, under the project's app id and with its icon.
   On Windows it is a wizard: the player picks the install folder and whether to create desktop and
   Start Menu shortcuts (`GAME_INSTALLER_NSH` in `gameTemplates.js`)
-  (needs network access to download Electron).
+  (needs network access to download Electron). The game runs on Studio's own Electron version. On Windows its
+  build checks that `dxcompiler.dll` is beside the game's exe and copies Studio's in if not (see below).
 
 The published game reuses the prebuilt player bundle in `applications/studio/public/player/`, so run
 `npm --prefix applications/studio run build:player` before publishing.
@@ -86,6 +90,11 @@ Studio itself (`applications/app-kit/desktop/dist/`).
 installer. So `npm run dist` sets `ALLOW_ELECTRON_BUILDER_AS_PRODUCTION_DEPENDENCY`, and the packaged app keeps its
 `node_modules` unpacked beside `app.asar` (`asarUnpack`), because the game's build runs with `process.noAsar` set and
 can read nothing inside the archive. Each platform ships only its own `app-builder-bin` and `7zip-bin` binaries.
+
+On Windows, WebGPU compiles shaders with DXC, which needs `dxcompiler.dll` beside the exe: without it Chromium falls
+back to FXC, many times slower, and the Valley paid about 85 s of shader compiles on every launch. Electron 45's
+runtime ships the DLL (Electron 31's did not). `afterPack.js` checks it is in every Windows build of Studio, copies it
+in from `node_modules/electron/dist` if not, and fails the build when it can find none (`dxcompiler.js`).
 
 ## Updates
 

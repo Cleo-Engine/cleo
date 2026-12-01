@@ -17,7 +17,8 @@ export default mergeConfig(engineConfig, defineConfig({
     resolve: { alias: appKitAlias },
     build: {
         ssr: true,
-        // Electron 31 ships Node 20; a user's own Node may be newer, never older than that.
+        // Node 20 syntax: Electron 45 ships Node 24 and a user's own Node is 22.12 or later (Electron's own floor),
+        // both newer, so this still runs everywhere the project is opened.
         target: 'node20',
         outDir: here('./dist/cleo/runtime'),
         emptyOutDir: true,
