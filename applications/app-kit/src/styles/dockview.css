@@ -61,8 +61,38 @@
   --cleo-dv-indicator: rgb(var(--accent));
   --cleo-dv-indicator-dim: rgb(var(--accent) / 0.35);
 }
-.dockview-theme-cleo .dv-tabs-container > .dv-tab {
+/* :where() keeps this at the specificity of one class, so the vendor's .dv-tab--shifting / .dv-tab--dragging
+   transitions (the theme's tabAnimation: 'smooth' slide) win while a tab moves. */
+.dockview-theme-cleo :where(.dv-tabs-container > .dv-tab) {
   transition: background-color 120ms, color 120ms;
+}
+
+/* The drop preview (dndOverlayMounting: 'absolute') glides between targets; the vendor's 300ms trails the pointer.
+   Every vendor theme hides it for the instant it jumps to another container, so it never sweeps across the dock. */
+.dockview-theme-cleo .dv-drop-target-container {
+  --dv-transition-duration: 160ms;
+}
+.dockview-theme-cleo .dv-drop-target-container .dv-drop-target-anchor.dv-drop-target-anchor-container-changed {
+  opacity: 0;
+  transition: none;
+}
+
+/* Motion is the application's switch (ui/motion.ts: <html data-cleo-motion>), not the OS's prefers-reduced-motion,
+   which the vendor obeys by dropping every tab transition: Windows reports "reduce" whenever its own animation effects
+   are off. So the slide's transitions are declared again here, as the vendor writes them, and dropped only when the
+   application's motion is off. */
+.dockview-theme-cleo .dv-tab.dv-tab--shifting {
+  transition: transform var(--dv-transition-duration, 200ms) ease-out, margin-left var(--dv-transition-duration, 200ms) ease-out,
+    margin-right var(--dv-transition-duration, 200ms) ease-out, margin-top var(--dv-transition-duration, 200ms) ease-out,
+    margin-bottom var(--dv-transition-duration, 200ms) ease-out !important;
+}
+.dockview-theme-cleo .dv-tab.dv-tab--dragging {
+  transition: width var(--dv-transition-duration, 200ms) ease-out, padding var(--dv-transition-duration, 200ms) ease-out,
+    margin var(--dv-transition-duration, 200ms) ease-out, opacity var(--dv-transition-duration, 200ms) ease-out !important;
+}
+[data-cleo-motion="off"] .dockview-theme-cleo .dv-tabs-container .dv-tab,
+[data-cleo-motion="off"] .dockview-theme-cleo .dv-drop-target-container .dv-drop-target-anchor {
+  transition: none !important;
 }
 /* No divider lines between flat tabs (the vendor draws one before every tab but the first). */
 .dockview-theme-cleo .dv-tabs-container.dv-horizontal .dv-tab:not(:first-child)::before,

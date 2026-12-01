@@ -9,9 +9,17 @@ import {
   SerializedDockview,
 } from 'dockview-react';
 import '../styles/dockview.css';
+import { attachDockMotion } from './dockMotion';
 
-/** The dockview skin every Cleo application uses (see styles/dockview.css). */
-export const cleoDockTheme: DockviewTheme = { name: 'cleo', className: 'dockview-theme-cleo', colorScheme: 'dark' };
+/**
+ * The dockview skin every Cleo application uses (see styles/dockview.css). Tabs slide apart while one is dragged over
+ * a strip and glide into place on the drop (`tabAnimation`); the drop preview is one rectangle that glides between
+ * targets rather than a box redrawn in each group (`dndOverlayMounting`). The panels' own glides are dockMotion.ts.
+ */
+export const cleoDockTheme: DockviewTheme = {
+  name: 'cleo', className: 'dockview-theme-cleo', colorScheme: 'dark',
+  tabAnimation: 'smooth', dndOverlayMounting: 'absolute',
+};
 
 /**
  * Make panel `id` the immovable centre anchor: no tab header and no dropping into it; edge drops beside
@@ -66,10 +74,14 @@ export interface DockShellProps {
  */
 export function DockShell({ components, tabComponent, storageKey, version, buildDefault, anchorPanel = 'viewport', onReady }: DockShellProps) {
   const apiRef = useRef<DockviewApi | null>(null);
+  const motionRef = useRef<{ dispose(): void } | null>(null);
+  useEffect(() => () => { motionRef.current?.dispose(); motionRef.current = null; }, []);
 
   const handleReady = useCallback((event: DockviewReadyEvent) => {
     const api = event.api;
     apiRef.current = api;
+    motionRef.current?.dispose();
+    motionRef.current = attachDockMotion(api);
     const stored = loadDockLayout(storageKey, version);
     let restored = false;
     if (stored) {

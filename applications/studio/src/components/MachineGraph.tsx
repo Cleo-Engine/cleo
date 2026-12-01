@@ -5,6 +5,8 @@ import {
   type Node as RFNode, type Edge as RFEdge, type Connection, type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import './graphEdges.css'
+import { focusEdges, useEdgeFocus } from './graphEdgeFocus'
 import RoutedEdge from '../features/animation/RoutedEdge'
 import { insertPoint, type ReroutePoint } from '../features/animation/reroutes'
 import { token } from '@cleo/app-kit/utils/cssTokens'
@@ -129,7 +131,7 @@ export interface GraphLinkModel {
   b: string
   forward: boolean
   backward: boolean
-  /** Short summary of the gate, drawn on the line. */
+  /** Short summary of the gate, drawn on the line while it is lit (graphEdgeFocus: its state hovered or selected). */
   label: string
   /** The edge's identity when `a|b` is not unique (several lines join one pair) or not what it stands for. */
   key?: string
@@ -386,6 +388,8 @@ const rerouteOf = (id: string): { lineId: string; index: number } => {
   const cut = id.lastIndexOf('#')
   return { lineId: id.slice(REROUTE_PREFIX.length, cut), index: Number(id.slice(cut + 1)) }
 }
+/** A hovered or selected reroute point lights its own line (graphEdgeFocus). */
+const rerouteLineOf = (id: string): string | null => (isReroute(id) ? rerouteOf(id).lineId : null)
 
 interface RerouteData extends Record<string, unknown> {
   axis: 'h' | 'v'
@@ -479,8 +483,14 @@ function Flow(props: MachineGraphProps) {
     grid: token('--control'),
     minimapMask: token('--scrim', 0.5),
     minimapNode: token('--control-hover'),
+    litEdge: token('--accent-fg'),
   }), [])
   const { screenToFlowPosition, fitView } = useReactFlow()
+
+  // Lines are drawn faint and unlabelled; those of the hovered and the selected states light up with their labels.
+  // Derived for drawing only: `edges` stays the canvas's state, so a hover never touches the rebuild below.
+  const { focus, hovering, onNodeMouseEnter, onNodeMouseLeave } = useEdgeFocus(nodes, rerouteLineOf)
+  const drawnEdges = useMemo(() => focusEdges(edges, focus, { stroke: colors.litEdge }), [edges, focus, colors])
 
   // A new view (another layer, a group opened or left): fit it, once its nodes have been measured.
   const viewKeyRef = useRef(viewKey)
@@ -674,14 +684,17 @@ function Flow(props: MachineGraphProps) {
   const entry = model.find(n => n.id === menu?.id)
 
   return (
-    <div className='absolute inset-0 z-10 bg-bg' onDoubleClick={handlePaneDoubleClick}>
+    <div className='absolute inset-0 z-10 bg-bg cleo-graph' data-edge-focus={hovering ? '' : undefined}
+      onDoubleClick={handlePaneDoubleClick}>
       <ReactFlow
         nodes={nodes}
-        edges={edges}
+        edges={drawnEdges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onNodeMouseEnter={onNodeMouseEnter}
+        onNodeMouseLeave={onNodeMouseLeave}
         onNodeDragStop={handleDragStop}
         onConnect={handleConnect}
         onDelete={handleDelete}

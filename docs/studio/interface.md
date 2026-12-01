@@ -211,6 +211,11 @@ Tilemap mode adds **X** / **Y** / **Z** for flip and rotate; see [Tilemaps](tile
 Panels are dockview panels: drag a tab to move a panel, drop it on an edge to split, stack panels
 into one group.
 
+**Moves glide.** The drop preview slides from target to target as you drag; on the drop, the panel settles out of
+the preview into its place while its neighbours slide and resize to make room. A tab dragged over a tab strip opens
+a gap and glides into it, and a tab you switch to fades in. Shift+drag a tab to float it in its own window: it lifts
+out of the group it left. **Options ▸ Studio ▸ Interface ▸ Animations** turns all of this off.
+
 **The viewport is anchored.** Its group is locked and headerless, and it is never a drop target —
 you cannot accidentally bury it under something else.
 

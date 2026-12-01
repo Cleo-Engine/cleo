@@ -10,6 +10,7 @@ import { PANEL_TITLES, panelTitle } from './panelTitles';
 import { EditorMode, useCleoEngine } from '../EngineContext';
 import { LS_KEYS, lsKey } from '../../utils/lsScope';
 import { cleoDockTheme as cleoTheme, lockAnchorPanel } from '@cleo/app-kit/layout/DockShell';
+import { attachDockMotion } from '@cleo/app-kit/layout/dockMotion';
 import { setOptionsPage } from '@cleo/app-kit/ui/OptionsShell';
 import { useEditorPrefs } from '../options/editorPrefs';
 import { scriptDebugger } from '../scriptDebugger/debugSession';
@@ -636,6 +637,14 @@ export default function DockLayout() {
     // localStorage is synchronous, so this flush lands a drag that finished inside the debounce window.
     window.addEventListener('beforeunload', flush);
     return () => { cancel?.(); disposable.dispose(); window.removeEventListener('beforeunload', flush); };
+  }, [api]);
+
+  // Drops, undocks and tab switches glide (app-kit layout/dockMotion.ts). Our own rebuilds never do: a mode's layout
+  // restored, Reset Layout, a tab focused by an event.
+  useEffect(() => {
+    if (!api) return;
+    const motion = attachDockMotion(api, { isSuppressed: () => programmaticLayoutRef.current > 0 });
+    return () => motion.dispose();
   }, [api]);
 
   /**

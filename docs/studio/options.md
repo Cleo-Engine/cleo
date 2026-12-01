@@ -126,6 +126,20 @@ The game's hold on the mouse and keyboard in Play, in the viewport and in a Play
   holding Esc leaves fullscreen. Outside fullscreen the browser keeps Ctrl+W, Ctrl+T and Ctrl+N, so
   Studio asks before the tab closes while a game plays.
 
+### Interface
+
+How Studio's own chrome moves.
+
+**Motion**
+
+Whether panels, tabs and graph lines move into place or snap there.
+
+- **Animations** — on by default. A panel you drop or undock glides into place and its neighbours slide to make
+  room, tabs slide apart as you drag one over a tab strip and fade in when you switch to them, the scene and asset
+  tabs at the top slide when you reorder, open or close them, and graph lines fade in and out as you hover states.
+  Off, everything snaps. This is Studio's own switch: it does not follow the system's reduce-motion setting
+  (Windows reports "reduce" whenever its own animation effects are off).
+
 ## Project
 
 What belongs to this game and travels with it in a project bundle: its name, its saves, its published game,

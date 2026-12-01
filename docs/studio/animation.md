@@ -180,6 +180,14 @@ layer or slot added, changed or removed, a node moved, a reroute point added, dr
 
 Undo changes the working copy, not the saved animator: an undone edit still needs **Save** (Ctrl+S).
 
+### Reading the lines
+
+Lines are drawn faint and without their labels, so a busy graph reads as its states. **Hover a state or a group**
+and every line to or from it lights up with its label (the gate's summary, or a group's line's count); the other lines
+step further back. The **selected** state's lines stay lit while it is selected, and a line under the pointer or
+selected shows its own label. A line Simulate could take next stays strong. The AI brain graphs and the asset
+reference graph read the same way.
+
 ### Reroute points
 
 A busy graph's lines cross its nodes and each other. A **reroute point** routes a line, as a reroute node does in a

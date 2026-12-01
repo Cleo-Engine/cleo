@@ -5,6 +5,8 @@ import {
   type Node as RFNode, type Edge as RFEdge, type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import '../../components/graphEdges.css'
+import { focusEdges, useEdgeFocus } from '../../components/graphEdgeFocus'
 import { iconFor } from './assetKinds'
 import { KIND_LABEL } from '../../utils/vfs'
 import type { AssetKind } from '../../utils/vfs'
@@ -104,6 +106,11 @@ function Canvas({ view, rootKey, onSelect, onOpen }: AssetGraphCanvasProps) {
   // never authored, so replacing them wholesale loses nothing the user meant to keep.
   useEffect(() => { setNodes(nextNodes) }, [nextNodes, setNodes])
   useEffect(() => { setEdges(nextEdges) }, [nextEdges, setEdges])
+
+  // Connections are faint and unlabelled; the hovered and selected assets' light up with their fields.
+  const { focus, hovering, onNodeMouseEnter, onNodeMouseLeave } = useEdgeFocus(nodes)
+  const litPaint = useMemo(() => ({ stroke: token('--accent-fg'), label: token('--text') }), [])
+  const drawnEdges = useMemo(() => focusEdges(edges, focus, litPaint), [edges, focus, litPaint])
   // After the new nodes are laid out, not before — fitting the OLD extent leaves the new graph off-screen.
   useEffect(() => {
     const id = requestAnimationFrame(() => fitView({ padding: 0.18, duration: 200, maxZoom: 1.1 }))
@@ -113,9 +120,14 @@ function Canvas({ view, rootKey, onSelect, onOpen }: AssetGraphCanvasProps) {
   return (
     <ReactFlow
       nodes={nodes}
-      edges={edges}
+      edges={drawnEdges}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
+      onNodeMouseEnter={onNodeMouseEnter}
+      onNodeMouseLeave={onNodeMouseLeave}
+      data-edge-focus={hovering ? '' : undefined}
+      // Its lines are already a quiet --text-dim, so they dim less than a machine's.
+      style={{ '--cleo-edge-dim': 0.6 } as React.CSSProperties}
       nodeTypes={nodeTypes}
       onNodeClick={(_, node) => {
         const found = view.nodes.find(n => n.key === node.id)
@@ -130,7 +142,7 @@ function Canvas({ view, rootKey, onSelect, onOpen }: AssetGraphCanvasProps) {
       elementsSelectable
       deleteKeyCode={null}
       proOptions={{ hideAttribution: true }}
-      className='!bg-bg'
+      className='!bg-bg cleo-graph'
       minZoom={0.1}
       fitView
     >
