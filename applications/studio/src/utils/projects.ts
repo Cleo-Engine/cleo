@@ -58,6 +58,21 @@ const REGISTRY_KEY = 'cleo_projects';
 const ACTIVE_KEY = 'cleo_active_project';
 /** A project whose wipe was deferred to the next boot — see deleteProject. */
 const PENDING_DELETE_KEY = 'cleo_pending_project_delete';
+/**
+ * The project Studio opens when it starts (Options ▸ Project ▸ General ▸ Open at startup): one for this install
+ * (this browser's storage, or this desktop app's), unscoped like the registry. Without one Studio starts on the
+ * project selector.
+ */
+const STARTUP_KEY = 'cleo_startup_project';
+/** A project the NEXT launch opens, once, whatever the startup project: Restart to update reopens what it closed. */
+const REOPEN_ONCE_KEY = 'cleo_reopen_once';
+/**
+ * Set in this tab's (this window's) session storage once a project opens. A reload keeps session storage and a new
+ * launch does not, which is how a reload knows to reopen the project it was showing instead of starting afresh.
+ */
+const SESSION_KEY = 'cleo_session_project';
+/** The project this launch was asked for (a double-clicked project.cleo, `npm run play`): see preferActiveProject. */
+let launchRequest: string | null = null;
 
 let legacyImportAllowed = false;
 
@@ -100,9 +115,29 @@ export async function ensureFolderRecord(root: string, name: string, uid?: strin
   return record;
 }
 
-/** Open `id` at the next initProjects (a launch that asked for a project). */
+/** Open `id` at the next initProjects (a launch that asked for a project), over the startup project. */
 export function preferActiveProject(id: string): void {
+  launchRequest = id;
   try { localStorage.setItem(ACTIVE_KEY, id); } catch { /* ignore */ }
+}
+
+/** The project that opens when Studio starts, or null (Studio then starts on the project selector). */
+export async function startupProjectId(): Promise<string | null> {
+  try { return (await idbGet<string>(STARTUP_KEY)) ?? null; } catch { return null; }
+}
+
+/** Make `id` the project that opens when Studio starts, replacing any other; null: start on the project selector. */
+export async function setStartupProject(id: string | null): Promise<void> {
+  if (id) await idbSet(STARTUP_KEY, id);
+  else await idbDelete(STARTUP_KEY);
+}
+
+/** Open `id` at the next launch, once (Restart to update); null takes that back. */
+export function reopenAtNextLaunch(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(REOPEN_ONCE_KEY, id);
+    else localStorage.removeItem(REOPEN_ONCE_KEY);
+  } catch { /* ignore */ }
 }
 
 /** Point a folder record at where its folder is now (after "Locate…"). */
@@ -216,6 +251,7 @@ export async function wipeProject(id: string): Promise<void> {
   for (const key of projectLsKeys(id)) {
     try { localStorage.removeItem(key); } catch { /* ignore */ }
   }
+  if ((await startupProjectId()) === id) await setStartupProject(null);
   await saveProjects((await loadProjects()).filter(p => p.id !== id));
 }
 
@@ -238,6 +274,7 @@ export function clearPendingDelete(id: string): void {
  */
 export async function activateProject(id: string): Promise<void> {
   setActiveProjectId(id);
+  try { sessionStorage.setItem(SESSION_KEY, id); } catch { /* no session storage (a test): every boot is a launch */ }
   await writeActiveId(id);
   legacyImportAllowed = !(await loadProjects()).find(p => p.id === id)?.legacyMigrated;
 }
@@ -251,7 +288,14 @@ export async function nextProjectAfterDelete(id: string): Promise<ProjectRecord 
 /**
  * Resolve which project to open, migrating an existing install if this is the first multi-project boot.
  * Must complete before anything else touches storage — see the boot gate in app.tsx.
- * Returns the registry and the open project's id, or null when there is nothing to open.
+ * Returns the registry and the open project's id, or null when there is nothing to open: the project selector.
+ *
+ * Which project, first that applies:
+ *   1. the one this launch asked for (a double-clicked project.cleo, `npm run play`);
+ *   2. the one Restart to update closed, once;
+ *   3. a reload (this window already had a project open): the project it was showing;
+ *   4. a fresh start: the startup project (Options ▸ Project ▸ General ▸ Open at startup);
+ *   5. none: the project selector.
  */
 export async function initProjects(): Promise<{ projects: ProjectRecord[]; activeId: string | null }> {
   // A deferred delete must run before anything can read — or re-create — the keys involved.
@@ -274,16 +318,31 @@ export async function initProjects(): Promise<{ projects: ProjectRecord[]; activ
     projects = await loadProjects();
   }
 
+  // Taken whatever happens below, so neither outlives this boot.
+  const asked = launchRequest;
+  launchRequest = null;
+  let reopen: string | null = null;
+  try { reopen = localStorage.getItem(REOPEN_ONCE_KEY); localStorage.removeItem(REOPEN_ONCE_KEY); } catch { /* ignore */ }
+  let reloaded = false;
+  try { reloaded = !!sessionStorage.getItem(SESSION_KEY); } catch { /* ignore */ }
+
   // In the desktop app only folder projects open; the others are listed for export only.
   const candidates = projects.filter(openable);
   if (!candidates.length) return { projects, activeId: null };
+  const opens = (id: string | null | undefined): id is string => !!id && candidates.some(p => p.id === id);
 
-  let activeId: string | null = null;
-  try { activeId = localStorage.getItem(ACTIVE_KEY); } catch { /* ignore */ }
-  if (!activeId || !candidates.some(p => p.id === activeId)) activeId = await idbGet<string>(ACTIVE_KEY);
-  if (!activeId || !candidates.some(p => p.id === activeId)) {
-    activeId = [...candidates].sort((a, b) => b.updatedAt - a.updatedAt)[0].id;
+  let activeId: string | null = opens(asked) ? asked : opens(reopen) ? reopen : null;
+  if (!activeId && reloaded) {
+    // A reload: the project this window was showing, as before (the last one opened).
+    try { activeId = localStorage.getItem(ACTIVE_KEY); } catch { /* ignore */ }
+    if (!opens(activeId)) activeId = await idbGet<string>(ACTIVE_KEY);
+    if (!opens(activeId)) activeId = [...candidates].sort((a, b) => b.updatedAt - a.updatedAt)[0].id;
   }
+  if (!activeId) {
+    const startup = await startupProjectId();
+    if (opens(startup)) activeId = startup;
+  }
+  if (!activeId) return { projects, activeId: null };
 
   await activateProject(activeId);
   return { projects, activeId };

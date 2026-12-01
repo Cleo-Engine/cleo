@@ -1,6 +1,7 @@
 import React from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from './cn';
+import { ACTIVE_TINT } from './activeStyles';
 import { useDocTooltip } from './DocTooltip';
 import { useDocEntry } from '../docs/DocScope';
 
@@ -12,9 +13,11 @@ const segment = cva(
         sm: 'px-1 py-1 text-ui-sm',
         md: 'px-2 py-1 text-ui',
       },
+      // On: the accent tint (activeStyles.ts). Off: a quiet fill with no edge, so the chosen one is the only
+      // item in the group that stands out.
       active: {
-        true: 'bg-selected border-fg text-fg',
-        false: 'bg-control border-control text-muted hover:bg-control-hover hover:text-fg',
+        true: `${ACTIVE_TINT} border-transparent`,
+        false: 'bg-control/60 border-transparent text-muted hover:bg-control-hover hover:text-fg',
       },
       disabled: {
         true: 'opacity-50 pointer-events-none',
@@ -61,9 +64,9 @@ export interface SegmentedControlProps<T extends string | number> {
  * mixes kinds of control (a menu trigger, a toggle) uses it with {@link JOINED_DIVIDER_CLASS} on every
  * item after the first; `SegmentedControl joined` draws the same thing for a plain choice.
  */
-export const JOINED_GROUP_CLASS = 'inline-flex items-stretch rounded border border-control-hover overflow-hidden bg-surface-raised/80';
+export const JOINED_GROUP_CLASS = 'inline-flex items-stretch rounded-md border border-fg/10 overflow-hidden bg-surface-raised/80';
 /** The divider on every item of a joined group after the first. */
-export const JOINED_DIVIDER_CLASS = 'border-l border-control-hover';
+export const JOINED_DIVIDER_CLASS = 'border-l border-fg/10';
 
 const joinedSegment = cva(
   'flex items-center justify-center gap-1 transition-colors',
@@ -73,9 +76,10 @@ const joinedSegment = cva(
         sm: 'px-1 py-1 text-ui-sm',
         md: 'px-2 py-1 text-ui',
       },
+      // No ring here: the group's own frame already edges the strip, and a ring inside it would double the line.
       active: {
-        true: 'bg-selected text-fg',
-        false: 'text-muted hover:bg-surface-raised hover:text-fg',
+        true: 'bg-accent/20 text-accent-fg',
+        false: 'text-muted hover:bg-control/60 hover:text-fg',
       },
       disabled: {
         true: 'opacity-50 pointer-events-none',
@@ -128,7 +132,7 @@ export function SegmentedControl<T extends string | number>({
           onClick={() => onChange(opt.value)}
           className={cn(
             segment({ size, active: value === opt.value, disabled: opt.disabled }),
-            rounded && 'rounded',
+            rounded && 'rounded-md',
             grow && 'flex-1',
             itemClassName
           )}

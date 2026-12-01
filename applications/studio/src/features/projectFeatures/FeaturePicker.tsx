@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { FEATURES, FEATURE_GROUPS, FEATURE_PRESETS, enabledFeatures, featureById, presetMatching, type FeaturePreset } from 'cleo'
-import { Button, SectionTitle, Toggle, cn } from '@cleo/app-kit/ui'
+import { ACTIVE_TINT, Button, SectionTitle, Toggle, cn } from '@cleo/app-kit/ui'
 import { promptDialog } from '@cleo/app-kit/feedback/dialogStore'
 import type { FeatureUsage } from '../publish/featureUsage'
 import ExperimentalTag from './ExperimentalTag'
@@ -96,8 +96,8 @@ export default function FeaturePicker({ value, onChange, usage, sizes, physicsBa
           {FEATURE_PRESETS.map(p => (
             <button key={p.id} type='button' title={p.description}
               onClick={() => onChange(presetChoice(p))}
-              className={cn('text-left rounded border px-2 py-1.5 min-w-0',
-                active === p.id ? 'border-primary bg-selected text-fg' : 'border-control bg-surface hover:bg-surface-sunken text-fg')}>
+              className={cn('text-left rounded-md border px-2 py-1.5 min-w-0 transition-colors',
+                active === p.id ? cn(ACTIVE_TINT, 'border-transparent') : 'border-fg/10 bg-surface hover:bg-control/60 text-fg')}>
               <div className='text-ui font-semibold truncate'>{p.label}</div>
               {!compact && <div className='text-ui-xs text-muted line-clamp-2'>{p.description}</div>}
             </button>
@@ -106,8 +106,8 @@ export default function FeaturePicker({ value, onChange, usage, sizes, physicsBa
         {(saved.length > 0 || !compact) && (
           <div className='flex flex-wrap items-center gap-1.5'>
             {saved.map(p => (
-              <span key={p.id} className={cn('inline-flex items-center rounded border text-ui-sm',
-                active === p.id ? 'border-primary bg-selected' : 'border-control bg-surface')}>
+              <span key={p.id} className={cn('inline-flex items-center rounded-md border text-ui-sm',
+                active === p.id ? cn(ACTIVE_TINT, 'border-transparent') : 'border-fg/10 bg-surface')}>
                 <button type='button' className='px-2 py-0.5' onClick={() => onChange({ disabled: [...p.disabled], webgl2: p.webgl2 })}>{p.label}</button>
                 <button type='button' className='px-1.5 py-0.5 text-muted hover:text-fg border-l border-control' title={`Forget the preset "${p.label}"`} aria-label={`Forget ${p.label}`}
                   onClick={() => forget(p.id)}>

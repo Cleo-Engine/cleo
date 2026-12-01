@@ -1,7 +1,7 @@
 import { useProjectFeatures, featureOfMode } from './projectFeatures/featureUi';
 import { useCleoEngine, EditorMode } from "./EngineContext";
 import { useProject } from "./ProjectContext";
-import { Button, cn, useDocEntry, useDocTooltip } from "@cleo/app-kit/ui";
+import { ACTIVE_TINT, Button, cn, useDocEntry, useDocTooltip } from "@cleo/app-kit/ui";
 
 // Inline SVG glyphs (stroke currentColor) so no binary icon assets are needed.
 const SceneIcon = () => (
@@ -58,8 +58,10 @@ function Segment({ active, disabled, mode, onClick, children }: SegmentProps) {
       {...tip.hoverProps}
       aria-describedby={tip.describedBy}
       className={cn(
-        'gap-1 px-2 py-0 h-[25px] rounded-none border-0 border-r border-control-hover last:border-r-0 font-normal',
-        active ? 'bg-selected hover:bg-selected text-fg' : 'text-muted',
+        'gap-1 px-2 py-0 h-[25px] rounded-none border-0 border-r border-fg/10 last:border-r-0 font-normal',
+        // The mode that is on: the accent tint (app-kit ui/activeStyles.ts), no ring -- the group's frame edges it.
+        // On the menu bar's gradient the tint needs more strength to read.
+        active ? cn(ACTIVE_TINT, 'ring-0 bg-accent/40 hover:bg-accent/45') : 'text-muted',
         disabled ? 'opacity-50 pointer-events-none' : 'cursor-pointer',
       )}
       onClick={onClick}
@@ -91,7 +93,7 @@ export default function ModeSelector() {
 
   return (
     <div className='flex items-center h-full mx-[5px]'>
-      <div className='flex items-center rounded overflow-hidden border border-control-hover my-[2px]'>
+      <div className='flex items-center rounded-md overflow-hidden border border-fg/10 my-[2px]'>
         <Segment active={editorMode === 'scene'} disabled={isPlayMode} mode='Scene' onClick={() => select('scene')}>
           <SceneIcon /> Scene
         </Segment>

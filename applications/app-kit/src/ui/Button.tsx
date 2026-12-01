@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './cn';
+import { ACTIVE_TINT, ACTIVE_TINT_HOVER } from './activeStyles';
 
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 rounded border font-medium transition-colors focus-visible:outline-none disabled:opacity-60 disabled:cursor-not-allowed',
+  'inline-flex items-center justify-center gap-1.5 rounded-md border font-medium transition-colors focus-visible:outline-none disabled:opacity-60 disabled:cursor-not-allowed',
   {
     variants: {
       variant: {
-        default: 'bg-control border-border text-fg hover:bg-control-hover',
-        primary: 'bg-primary border-primary-active text-fg hover:bg-primary-hover',
-        danger: 'bg-danger border-danger text-fg hover:bg-danger-hover',
-        success: 'bg-success border-success text-fg hover:bg-success-hover',
+        // A faint edge rather than the old purple outline: the fill carries the button, the border only keeps
+        // it from melting into a panel of the same grey.
+        default: 'bg-control border-fg/10 text-fg hover:bg-control-hover hover:border-fg/15',
+        primary: 'bg-primary border-transparent text-fg shadow-sm hover:bg-primary-hover',
+        danger: 'bg-danger border-transparent text-fg shadow-sm hover:bg-danger-hover',
+        success: 'bg-success border-transparent text-fg shadow-sm hover:bg-success-hover',
         ghost: 'bg-transparent border-transparent text-muted hover:text-fg hover:bg-control',
         /** Caution actions on a warning banner ("Reload"). */
         warning: 'bg-warning border-warning text-bg hover:brightness-110',
@@ -22,7 +25,7 @@ export const buttonVariants = cva(
         remove: 'bg-transparent border-transparent text-dim hover:text-danger-fg hover:bg-danger/15',
         /** An inline text action that should read as a link, not a button ("Revert all"). */
         link: 'bg-transparent border-transparent px-0 text-highlight underline-offset-2 hover:underline',
-        subtle: 'bg-surface-raised border-border text-fg hover:bg-control',
+        subtle: 'bg-surface-raised border-fg/10 text-fg hover:bg-control',
       },
       size: {
         sm: 'px-2 py-0.5 text-ui',
@@ -33,8 +36,9 @@ export const buttonVariants = cva(
       active: { true: '', false: '' },
     },
     compoundVariants: [
-      { variant: 'default', active: true, class: 'bg-selected border-fg hover:bg-selected' },
-      { variant: 'subtle', active: true, class: 'bg-selected border-fg text-fg' },
+      // On: the accent tint (activeStyles.ts), not a solid blue outlined in white.
+      { variant: 'default', active: true, class: `${ACTIVE_TINT} ${ACTIVE_TINT_HOVER} border-transparent hover:border-transparent` },
+      { variant: 'subtle', active: true, class: `${ACTIVE_TINT} ${ACTIVE_TINT_HOVER} border-transparent hover:border-transparent` },
       { variant: 'ghost', active: true, class: 'bg-control text-fg' },
     ],
     defaultVariants: { variant: 'default', size: 'md' },

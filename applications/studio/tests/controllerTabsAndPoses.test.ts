@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { mat4, quat, vec3 } from 'gl-matrix'
-import { assetIdOfTab, isRestorableTab } from '../src/utils/tabState'
+import { assetIdOfTab, assetRefOfTab, isRestorableTab } from '../src/utils/tabState'
 import { poseBoneLocal } from '../src/features/rig/boneTrs'
 
 // A controller opened from the asset browser has no source node — Apply writes the ASSET — so its tab
@@ -18,6 +18,25 @@ describe('controller tabs', () => {
     const nodeOnController: any = { ...node, controllerId: 'ctrl-1' }
     expect(isRestorableTab(node)).toBe(false)
     expect(isRestorableTab(nodeOnController)).toBe(false)
+  })
+})
+
+// The document tabs' "Reveal in Asset Explorer" looks a tab's asset up by kind and id, as the explorer indexes it.
+describe('the asset a tab edits', () => {
+  it('names an asset tab by its kind and id', () => {
+    expect(assetRefOfTab({ id: 't', kind: 'material', title: 'Rock', materialId: 'm1' } as any)).toEqual({ kind: 'material', assetId: 'm1' })
+    expect(assetRefOfTab({ id: 't', kind: 'soundSample', title: 'Step', soundId: 's1' } as any)).toEqual({ kind: 'soundSample', assetId: 's1' })
+  })
+
+  it('names a controller tab as an animator asset', () => {
+    expect(assetRefOfTab({ id: 't', kind: 'stateMachine', title: 'Zombie', controllerId: 'ctrl-1' } as any))
+      .toEqual({ kind: 'animController', assetId: 'ctrl-1' })
+  })
+
+  it('has nothing to reveal for an unsaved asset, a node state machine or the scene tab', () => {
+    expect(assetRefOfTab({ id: 't', kind: 'material', title: 'New Material', materialId: null } as any)).toBeNull()
+    expect(assetRefOfTab({ id: 't', kind: 'stateMachine', title: 'Ch36', stateMachineSourceId: 'n', controllerId: 'c' } as any)).toBeNull()
+    expect(assetRefOfTab({ id: 'main', kind: 'scene', title: 'Main' } as any)).toBeNull()
   })
 })
 

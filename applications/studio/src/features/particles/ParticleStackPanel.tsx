@@ -141,7 +141,7 @@ function EmitterList({ system, selected, onSelect, edit }: {
         {system.emitters.map((e, i) => (
           <div key={e.id}
                className={cn('group flex items-center gap-1 rounded px-1 py-0.5 cursor-pointer',
-                             e.id === selected ? 'bg-selected' : 'hover:bg-control')}
+                             e.id === selected ? 'bg-accent/20 text-accent-fg' : 'hover:bg-control')}
                onClick={() => onSelect(e.id)}>
             <span onClick={ev => ev.stopPropagation()}>
               <Toggle checked={e.enabled}

@@ -187,11 +187,14 @@ ipcMain.on('shell:unload-response', (event, allow) => {
 // --- Application menu --------------------------------------------------------------------------
 //
 // Studio draws its own chrome, so Electron's default File/Edit/View/Window/Help bar is just noise.
-// It cannot simply be removed, though: the menu is also where the keyboard accelerators live. Reload
-// (Ctrl/Cmd+R) is how the unload guard below gets its 'reload' case, DevTools has no other way in, and
-// on macOS Cmd+C/V/X/Z only reach text inputs and Monaco through Edit-menu roles. So the shell installs
-// a minimal menu carrying exactly those, and every window hides the bar (`setMenuBarVisibility(false)`
-// keeps the accelerators live on Windows/Linux; macOS has no per-window bar to hide).
+// It cannot simply be removed, though: the menu is also where the keyboard accelerators live. In dev,
+// DevTools has no other way in, and on macOS Cmd+C/V/X/Z only reach text inputs and Monaco through
+// Edit-menu roles. So the shell installs a minimal menu carrying exactly those, and every window hides the
+// bar (`setMenuBarVisibility(false)` keeps the accelerators live on Windows/Linux; macOS has no per-window
+// bar to hide).
+//
+// There is deliberately no Reload (Ctrl/Cmd+R): a stray press threw the whole page away. Studio's own
+// View ▸ Reload Studio does it, asking about unsaved work first.
 //
 // The OS frame goes too, on Windows and Linux: Studio's menu bar is the window's title bar, with its
 // own minimize, maximize and close buttons (windowControls.js).
@@ -204,7 +207,6 @@ function installAppMenu() {
     {
       label: 'View',
       submenu: [
-        { role: 'reload' },
         ...(isDev ? [{ role: 'forceReload' }, { role: 'toggleDevTools' }] : []),
         { type: 'separator' },
         { role: 'resetZoom' },
@@ -326,7 +328,7 @@ function createWindow() {
 
   // Dev: Studio's Vite dev server. Prod: the built editor bundle over app://.
   // `desktop:dev` starts Vite and Electron side by side, so on a cold start the window can open before the
-  // server listens. Retry instead of leaving a blank window that needs a manual Ctrl+R.
+  // server listens. Retry instead of leaving a blank window that needs a manual reload.
   if (isDev) {
     const DEV_URL = HOSTED_APP.devUrl;
     win.webContents.on('did-fail-load', (_e, code, _desc, url, isMainFrame) => {

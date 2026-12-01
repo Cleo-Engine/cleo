@@ -3,7 +3,7 @@ import { useDocument } from '../DocumentContext';
 import { useAssetLibrary } from '../AssetLibraryContext';
 import { useEditorSessions } from '../EditorSessionsContext';
 import { usePlayback } from '../PlaybackContext';
-import { Button, DocHover, MenuItem, Popover, cn, useDocEntry } from '@cleo/app-kit/ui';
+import { Button, DocHover, MenuItem, Popover, TAB_ACTIVE, TAB_BASE, cn, useDocEntry } from '@cleo/app-kit/ui';
 import {
   PART_LABEL, PART_OF_KIND, groupTabStrip, isWorkspaceKind, type WorkspacePart,
 } from '../../utils/animationWorkspace';
@@ -80,10 +80,8 @@ export default function WorkspaceBar() {
         {menu && <span className='text-dim text-ui-xs'>▾</span>}
       </span>
     );
-    const cls = cn(
-      'h-[24px] px-3 rounded text-ui border',
-      isActive ? 'bg-selected border-fg text-fg' : 'bg-transparent border-transparent text-muted hover:text-fg hover:bg-control',
-    );
+    // The parts read as tabs: flat, the one in front marked by the accent's bar (app-kit ui/activeStyles.ts).
+    const cls = cn('h-[26px] px-3 rounded-t-md text-ui', isActive ? TAB_ACTIVE : TAB_BASE);
     if (!menu) {
       return (
         <button key={part} type='button' className={cls}

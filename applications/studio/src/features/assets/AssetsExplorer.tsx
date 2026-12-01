@@ -21,7 +21,7 @@ import ProbeBakePopover from './ProbeBakePopover'
 import { useProbeBakeConsole, useProbeBakeStatus } from '../../utils/probeBake'
 import AssetGraphModal from './AssetGraphModal'
 import { useAssetGraph } from './AssetGraphContext'
-import { buildFileManagerData, extOf, kindOfExt, findMissingFromExplorer, findOrphanEntries } from '../../utils/vfs'
+import { ancestorsOf, buildFileManagerData, dirOf, extOf, indexByAsset, kindOfExt, findMissingFromExplorer, findOrphanEntries, type AssetKind } from '../../utils/vfs'
 import { readDroppedEntries } from '../../utils/importGrouping'
 import { buildTemplateFromNode } from '../../utils/templates'
 import { buildControllerAsset } from '../../utils/animationControllers'
@@ -80,6 +80,25 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   useDragOutPatch(wrapperRef, vfsRef, pathIndexRef, apiRef)
   // An asset-source card dropped here is downloaded and imported into the folder it is dropped on.
   const ensureSourceAsset = useSourceIngest()
+
+  // "Reveal in Asset Explorer" (the document tabs' right-click menu, TabBar.tsx): bring this panel to the front,
+  // open the asset's folder in the tree and in the view, select its card and scroll it into sight.
+  useEffect(() => {
+    const onReveal = (ref: { kind: AssetKind; assetId: string } | undefined) => {
+      const api = apiRef.current
+      const entry = ref ? indexByAsset(vfsRef.current).get(`${ref.kind}:${ref.assetId}`) : undefined
+      if (!api || !entry) { Logger.warn('That asset is not in the asset explorer.', 'Studio'); return }
+      eventEmitter.emit('FOCUS_BOTTOM_TAB', 'Assets')
+      for (const folder of ancestorsOf(entry.path)) api.exec('open-tree-folder', { id: folder, mode: true })
+      api.exec('set-path', { id: dirOf(entry.path), selected: [entry.path] })
+      // lib-dom prefixes every id with ':' (see useDragOutPatch). Two frames: the panel and the folder render first.
+      const id = CSS.escape(':' + entry.path)
+      requestAnimationFrame(() => requestAnimationFrame(() =>
+        wrapperRef.current?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })))
+    }
+    eventEmitter.on('REVEAL_ASSET', onReveal)
+    return () => { eventEmitter.off('REVEAL_ASSET', onReveal) }
+  }, [eventEmitter, apiRef])
 
   const [importing, setImporting] = useState(false)
   const importingRef = useRef(false)

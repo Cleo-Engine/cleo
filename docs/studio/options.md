@@ -138,6 +138,11 @@ The project's name and main scene, and how its saves are kept.
 - **Name** — the project's name in the projects list and on the menu bar's logo button.
 - **Main scene** — the scene a published game starts in (the **Start scene** of the Published game page). Scenes
   load each other from scripts after that.
+- **Open at startup** — this project opens as soon as Studio starts, in the browser or the desktop app, instead of
+  the project selector. One project at a time: while another one opens at startup, a warning names it, and
+  turning this on (or **Replace**) makes this project the startup one in its place. It belongs to this browser or
+  this desktop app, not to the project, so a bundle or a copy of the folder does not carry it. A reload, and
+  Restart to install an update, still reopen the project you were in.
 
 **Saves**
 

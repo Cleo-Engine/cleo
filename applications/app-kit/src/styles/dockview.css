@@ -54,9 +54,48 @@
   --dv-drag-over-border: none;
 }
 
+/* Flat tabs with an indicator (ui/activeStyles.ts, the same look as the scene tab strip): the tab in front sits on
+   its panel's surface with a 2px accent bar along its bottom edge, full strength in the focused group and faint in
+   the others; the hidden tabs blend into the header strip. The bar is the shipped dracula/nord themes' ::after. */
+.dockview-theme-cleo {
+  --cleo-dv-indicator: rgb(var(--accent));
+  --cleo-dv-indicator-dim: rgb(var(--accent) / 0.35);
+}
+.dockview-theme-cleo .dv-tabs-container > .dv-tab {
+  transition: background-color 120ms, color 120ms;
+}
+/* No divider lines between flat tabs (the vendor draws one before every tab but the first). */
+.dockview-theme-cleo .dv-tabs-container.dv-horizontal .dv-tab:not(:first-child)::before,
+.dockview-theme-cleo .dv-tabs-container.dv-vertical .dv-tab:not(:first-child)::before {
+  background-color: transparent;
+}
+.dockview-theme-cleo .dv-groupview > .dv-tabs-and-actions-container .dv-tabs-container > .dv-tab.dv-inactive-tab:hover {
+  color: rgb(var(--text));
+  background-color: rgb(var(--control) / 0.5);
+}
+.dockview-theme-cleo .dv-groupview > .dv-tabs-and-actions-container .dv-tabs-container > .dv-tab.dv-active-tab {
+  position: relative;
+}
+.dockview-theme-cleo .dv-groupview > .dv-tabs-and-actions-container .dv-tabs-container > .dv-tab.dv-active-tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--cleo-dv-indicator-dim);
+  pointer-events: none;
+  z-index: 6;   /* above the vendor's tab dividers (z-index 5) */
+}
+.dockview-theme-cleo .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tabs-container > .dv-tab.dv-active-tab::after {
+  background-color: var(--cleo-dv-indicator);
+}
+
 /* Sequencer mode: light orange panel headers, so the mode is never mistaken for Scene mode, which it otherwise
    looks just like. DockLayout puts the Studio mode on the dock's wrapper as data-editor-mode. */
 [data-editor-mode="sequence"] .dockview-theme-cleo {
+  --cleo-dv-indicator: rgb(var(--sequence-tint-fg));
+  --cleo-dv-indicator-dim: rgb(var(--sequence-tint-fg) / 0.35);
   --dv-tabs-and-actions-container-background-color: rgb(var(--sequence-tint));
   --dv-activegroup-visiblepanel-tab-background-color: rgb(var(--sequence-tint-strong));
   --dv-activegroup-hiddenpanel-tab-background-color: rgb(var(--sequence-tint));
@@ -67,4 +106,8 @@
   --dv-inactivegroup-visiblepanel-tab-color: rgb(var(--sequence-tint-fg));
   --dv-inactivegroup-hiddenpanel-tab-color: rgb(var(--sequence-tint-fg) / 0.7);
   --dv-tab-divider-color: rgb(var(--sequence-tint-fg) / 0.2);
+}
+[data-editor-mode="sequence"] .dockview-theme-cleo .dv-groupview > .dv-tabs-and-actions-container .dv-tabs-container > .dv-tab.dv-inactive-tab:hover {
+  color: rgb(var(--sequence-tint-fg));
+  background-color: rgb(var(--sequence-tint-mid));
 }

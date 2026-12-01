@@ -225,8 +225,11 @@ const EngineContext = createContext<{
   /** Rebuild a tab from the saved assets, discarding its working copy. See the stale-dependency banner. */
   reloadTab: (tabId: string) => void;
   closeTab: (id: string) => void;
-  /** Close several tabs as one document (a Character Animation workspace): one unsaved prompt for all. */
-  closeTabs: (ids: string[], title: string) => Promise<void>;
+  /**
+   * Close several tabs at once (a Character Animation workspace, the tab menu's Close Others / All / Saved): one
+   * unsaved prompt for all, titled `title`. Resolves to whether they closed (false: cancelled, or a save failed).
+   */
+  closeTabs: (ids: string[], title: string) => Promise<boolean>;
   /** Save exactly these tabs. Resolves to whether they all came out clean. */
   saveTabs: (ids: string[], label: string) => Promise<boolean>;
   reorderTabs: (fromId: string, toId: string) => void;
@@ -689,7 +692,7 @@ const EngineContext = createContext<{
     setActiveTab: () => {},
     reloadTab: () => {},
     closeTab: () => {},
-    closeTabs: async () => {},
+    closeTabs: async () => false,
     saveTabs: async () => false,
     reorderTabs: () => {},
     saveActiveTab: async () => false,
@@ -4006,16 +4009,17 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     removeTabById(id);
   };
 
-  const closeTabs = async (ids: string[], title: string) => {
+  const closeTabs = async (ids: string[], title: string): Promise<boolean> => {
     const open = ids.filter(id => id !== SCENE_TAB_ID && tabsRef.current.some(t => t.id === id));
-    if (!open.length) return;
+    if (!open.length) return false;
     const dirty = open.filter(id => dirtyTabsRef.current[id]);
     if (dirty.length) {
       const decision = await confirmUnsavedScene(title, 'close');
-      if (decision === 'cancel') return;
-      if (decision === 'save' && !(await runSave(dirty, `Saving ${title}`))) return;
+      if (decision === 'cancel') return false;
+      if (decision === 'save' && !(await runSave(dirty, `Saving ${title}`))) return false;
     }
     removeTabsByIds(open);
+    return true;
   };
 
   const saveTabs = (ids: string[], label: string) => runSave(ids, label);

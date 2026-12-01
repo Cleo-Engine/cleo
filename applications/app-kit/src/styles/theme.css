@@ -46,8 +46,13 @@ body { font-size: var(--text-ui); }
   --primary:        50 106 204;  /* #326acc */
   --primary-hover:  42 89 169;   /* #2a59a9 */
   --primary-active: 36 75 142;   /* #244b8e */
-  --selected:       44 44 255;   /* #2c2cff  selected segmented button / active accent */
+  --selected:       44 44 255;   /* #2c2cff  selected ROW highlight (tree, list, file manager), used with an alpha */
   --highlight:      143 143 255; /* #8f8fff  bright indigo accent text/border */
+  /* The active state of a control: a pressed toggle, the chosen segment, the active tab (ui/activeStyles.ts). A
+     violet-indigo, the glass logo's hue, used as a tint (`bg-accent/20`), a faint ring and a tab's indicator bar,
+     with --accent-fg as the text on that tint. Never a solid fill with a white outline. */
+  --accent:         124 108 255; /* #7c6cff */
+  --accent-fg:      199 192 255; /* #c7c0ff */
 
   /* Text */
   --text:       229 231 235;     /* #e5e7eb */
@@ -157,17 +162,19 @@ body { font-size: var(--text-ui); }
   .input { @apply bg-control text-fg border border-border rounded px-2 py-1; }
   .select { @apply bg-control text-fg border border-border rounded px-2 py-1; }
 
-  .btn { @apply px-3 py-1 rounded border border-border bg-control hover:bg-control-hover text-fg; }
-  .btn-primary { @apply px-3 py-1 rounded text-fg border border-primary-active bg-primary hover:bg-primary-hover; }
-  .btn-danger { @apply px-3 py-1 rounded text-fg border border-danger bg-danger hover:bg-danger-hover; }
-  .btn-ghost { @apply px-2 py-1 rounded border border-border hover:bg-control; }
-  .icon-button { @apply inline-flex items-center justify-center rounded border border-border bg-control hover:bg-control-hover; width: 28px; height: 28px; }
+  /* The same looks as ui/Button.tsx's variants, for plain markup. */
+  .btn { @apply px-3 py-1 rounded-md border border-fg/10 bg-control hover:bg-control-hover text-fg; }
+  .btn-primary { @apply px-3 py-1 rounded-md text-fg border border-transparent bg-primary hover:bg-primary-hover shadow-sm; }
+  .btn-danger { @apply px-3 py-1 rounded-md text-fg border border-transparent bg-danger hover:bg-danger-hover shadow-sm; }
+  .btn-ghost { @apply px-2 py-1 rounded-md border border-transparent text-muted hover:text-fg hover:bg-control; }
+  .icon-button { @apply inline-flex items-center justify-center rounded-md border border-fg/10 bg-control hover:bg-control-hover; width: 28px; height: 28px; }
 
   .resizer-x { @apply w-1 cursor-col-resize bg-border-subtle hover:w-1.5 hover:bg-border transition-all; }
   .resizer-y { @apply h-1 cursor-row-resize bg-border-subtle hover:h-1.5 hover:bg-border transition-all; }
 
-  .tab { @apply px-2 py-1 rounded border border-transparent text-muted hover:text-fg hover:border-border; }
-  .tab-active { @apply bg-border-subtle text-fg border border-border; }
+  /* Flat tabs, as ui/activeStyles.ts's TAB_BASE / TAB_ACTIVE: no box, the accent bar under the one in front. */
+  .tab { @apply px-2 py-1 text-muted hover:text-fg hover:bg-control/50 transition-colors; }
+  .tab-active { @apply bg-surface-raised text-fg; box-shadow: inset 0 -2px 0 rgb(var(--accent)); }
 
   .toolbar { @apply h-10 flex items-center gap-2 px-2 bg-surface-sunken border-b border-border shadow; }
   .status-bar { @apply h-6 flex items-center gap-2 px-2 bg-surface-sunken border-t border-border text-ui text-muted; }

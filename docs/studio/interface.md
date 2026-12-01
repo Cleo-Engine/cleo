@@ -32,7 +32,7 @@ screen's pixel scan across it, and its tooltip names the open project.
 |---|---|
 | **File** | **Save** (Ctrl+S) the active tab, **Save All** (Ctrl+Shift+S) every tab with unsaved changes, **New Scene**. |
 | **Edit** | **Undo** and **Redo** (named after what they undo), **Delete** the selected node. |
-| **View** | **Frame Selected** (F) and **Reset Layout**. |
+| **View** | **Frame Selected** (F), **Reset Layout** and, in the desktop app, **Reload Studio** (it asks about unsaved changes first; the desktop app has no Ctrl+R). |
 | **Project** | **Import Project…** (a project `.zip`), **Export Project** (the whole project to a `.zip`), **Features…** (the engine features the games ship, see [Project features](project-features.md)), **Addons…** (editor addons: the MCP server and Claude Code, see [Addons](addons.md)), and **Publish ▸** Web (HTML), Desktop (Electron) or Desktop installer. See [Projects](projects.md) and [Publishing](publishing.md). |
 | **Help** | **Documentation** (F1), **What's This?** (Shift+F1), **Keyboard Shortcuts…** (the table below), **Check for Updates…** (desktop, see [Updates](#updates)) and **About Cleo Engine…** (the version and what changed in it). See [Help and the docs](#help-and-the-docs). |
 
@@ -167,6 +167,10 @@ plus one tab per opened asset.
 - `✕` closes.
 - A `●` marks unsaved changes.
 - Each tab carries its asset kind's icon.
+- Right-click a tab for **Close**, **Close Others**, **Close All**, **Close to the Right**, **Close Saved** and, for a
+  tab that edits an asset, **Reveal in Asset Explorer** (the scene tab reveals the open scene). The scene tab
+  never closes. Tabs with unsaved changes are asked about once, all together. Close Saved leaves them open, and
+  any new asset that was never saved too.
 
 Opening an asset both opens a tab and switches Studio into that asset's mode. Closing it
 returns you to whatever the scene tab was doing.

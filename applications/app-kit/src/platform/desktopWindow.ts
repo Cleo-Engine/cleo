@@ -13,8 +13,10 @@ export type WindowBridge = {
   /**
    * A press on the bar (anywhere but a control) began: until `dragEnd`, the main process moves the window
    * with the cursor. CSS `app-region: drag` cannot do it here; see app-kit/desktop/windowControls.js.
+   * `pressedAt` is when the press happened, in `Date.now()` time: one from before the OS's latest release of
+   * the button was reported late (the page was busy), and starts nothing.
    */
-  dragStart(): Promise<void>
+  dragStart(pressedAt?: number): Promise<void>
   /** The press ended (release, cancel or lost capture). Letting go at the top of the screen maximizes. */
   dragEnd(): Promise<void>
   minimize(): Promise<void>

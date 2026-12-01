@@ -55,6 +55,21 @@ Sections written before that are generated commit lists.
   texture is picked in a texture slot, and the exclude list shows each plant's picture.
 - **Opening another project stops the last one's GI and light-probe work:** its "Capturing GI" and "Baking light
   probes" progress no longer stays on screen.
+- **The desktop app no longer reloads on Ctrl+R**, where a stray press threw Studio's page away. **View ▸ Reload
+  Studio** reloads it instead, and asks about unsaved changes first.
+- **The desktop window drags by its menu bar again.** After the first click anywhere the window had stopped following
+  the bar: it heard the mouse button come up but never go down, so it took every press for one reported too late.
+- **Open at startup** (Options ▸ Project ▸ General): that project opens as soon as Studio starts, in the browser
+  or the desktop app. One project at a time; another project's Options warn which one holds it and offer Replace.
+  **Without a startup project Studio now starts on the project selector** instead of reopening the last project.
+  A reload, Restart to update and a launch that asks for a project (`npm run play`, a `project.cleo`) still open
+  theirs. The desktop selector has the window's title bar (drag, minimize, maximize, close).
+- **A right-click menu on the document tabs:** Close, Close Others, Close All, Close to the Right, Close Saved, and
+  Reveal in Asset Explorer, which brings the Assets panel up with the tab's asset selected in its folder. Unsaved tabs
+  are asked about once, all together.
+- **Flatter, quieter tabs and buttons:** the active tab, segment, toggle or mode is a soft violet tint with violet
+  text, in place of the bright blue outlined in white. Tabs (scene tabs and panel tabs alike) are flat, with a violet
+  bar under the one in front, and buttons have softer edges.
 
 ## v1.2.1.0 — 2026-11-30
 
