@@ -3,7 +3,7 @@
   "repo": "arielriveros/cleo",
   "buckets": 1,
   "packs": [
-    ["sandbox.0.3bed086050858b50.pack","example-data",null,null]
+    ["sandbox.0.3bed086050858b50.pack","example-data","1616e84de1d02a601fc5c20e03cc33f0c679a98ec503add10247b348c468625c",61963716]
   ],
   "files": {
     "Assets/Characters/Base/Audio/Source/Footstep 1.wav": ["8e6e7e3120ed67455b24e4ede4dccc61283c3d1d69020c1e04ce578788a5bbaa",14348,0],
