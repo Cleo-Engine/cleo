@@ -62,18 +62,29 @@ describe('reconcileVfs pinned folders', () => {
   const pins = new Map([['model:cr_a', '/Creator/Foliage/Pine'], ['image:tex1', '/Creator/Foliage/Pine']]);
   const pinnedFolder = (kind: string, id: string) => pins.get(`${kind}:${id}`);
 
-  it('files a synced asset in its folder rather than the landing folder, and puts it back when moved', () => {
+  it('files a synced asset in its folder rather than the landing folder, and puts it back when moved within /Creator', () => {
     const models = [{ id: 'cr_a', name: 'Pine' } as any, { id: 'mine', name: 'Rock' } as any];
     const images = [{ id: 'tex1', name: 'Pine Bark.png' } as any];
     const first = reconcileVfs({ version: 1, folders: [], entries: [] }, libs({ models, images }), { landingFolder: '/Props', pinnedFolder });
     const paths = first.next.entries.map(e => e.path).sort();
     expect(paths).toEqual(['/Creator/Foliage/Pine/Pine.model', '/Creator/Foliage/Pine/Source/Pine Bark.png', '/Props/Rock.model']);
-    const moved = { ...first.next, entries: first.next.entries.map(e => e.assetId === 'cr_a' ? { ...e, path: '/Props/Pine.model' } : e) };
+    const moved = { ...first.next, entries: first.next.entries.map(e => e.assetId === 'cr_a' ? { ...e, path: '/Creator/Elsewhere/Pine.model' } : e) };
     const back = reconcileVfs(moved, libs({ models, images }), { pinnedFolder });
     expect(back.changed).toBe(true);
     expect(back.next.entries.find(e => e.assetId === 'cr_a')!.path).toBe('/Creator/Foliage/Pine/Pine.model');
     // An unpinned asset the user moved stays where it was put.
     expect(back.next.entries.find(e => e.assetId === 'mine')!.path).toBe('/Props/Rock.model');
+  });
+
+  it('leaves a synced asset the user moved into the game\'s folders where they put it', () => {
+    const models = [{ id: 'cr_a', name: 'Pine' } as any];
+    const images = [{ id: 'tex1', name: 'Pine Bark.png' } as any];
+    const first = reconcileVfs({ version: 1, folders: [], entries: [] }, libs({ models, images }), { pinnedFolder });
+    const out = { ...first.next, entries: first.next.entries.map(e => e.assetId === 'cr_a' ? { ...e, path: '/Props/Pine.model' } : e) };
+    const after = reconcileVfs(out, libs({ models, images }), { pinnedFolder });
+    expect(after.next.entries).toEqual(out.entries);
+    // Its parts still in /Creator keep their pin.
+    expect(after.next.entries.find(e => e.assetId === 'tex1')!.path).toBe('/Creator/Foliage/Pine/Source/Pine Bark.png');
   });
 });
 

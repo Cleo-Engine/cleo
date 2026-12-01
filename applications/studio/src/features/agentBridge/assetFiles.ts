@@ -5,7 +5,8 @@ import { deleteAsset, deleteConsequence, findAsset, type AssetDeps } from '../as
 import { planDelete } from '../assets/deleteFlow'
 import { planAssetMoves, type AssetMove } from '../../utils/assetMoves'
 import { applyDelete, baseOf, isUnder, KIND_LABEL, type AssetKind, type VfsEntry, type VfsIndex } from '../../utils/vfs'
-import { isCreatorPath } from '../creator/creatorPins'
+import { isCreatorLinked } from '../creator/creatorPins'
+import { createRefusal, deleteRefusal } from '../../utils/assetRoots'
 import { collectPlayerSpawnTemplateIds, collectReferencedMaterialIds, collectReferencedModelIds, collectReferencedScriptIds, collectReferencedTemplateIds } from '../../utils/references'
 import { folderSink } from '../projectFolder/folderSink'
 import { ready, type GetHost } from './bridgeHost'
@@ -84,7 +85,8 @@ export async function assetFiles(p: any, getHost: GetHost): Promise<CommandResul
   if (action === 'move') {
     const moves: AssetMove[] = Array.isArray(p.moves) ? p.moves : []
     if (!moves.length) throw new Error('move needs `moves`: [{ from, to }]. `to` is a folder ("/Props/") or a new path.')
-    const plan = planAssetMoves(env.vfs(), moves)
+    // Poly Haven and Creator: out into the game's folders, never in (utils/assetRoots.ts).
+    const plan = planAssetMoves(env.vfs(), moves, { roots: ctx.externalRoots, isLinked: e => isCreatorLinked(e.kind, e.assetId) })
     if (plan.errors.length) throw new Error(`Nothing was moved: ${plan.errors.join('; ')}.`)
     if (!plan.pairs.length) return { text: 'Nothing to move: every asset is where it was asked to go.' }
     const result = commitAssetMoves(env, plan.pairs)
@@ -102,7 +104,8 @@ export async function assetFiles(p: any, getHost: GetHost): Promise<CommandResul
     const raw: string = typeof p.path === 'string' ? p.path.trim() : ''
     if (!raw) throw new Error('newFolder needs `path`, e.g. "/Characters/Enemies".')
     const path = (raw.startsWith('/') ? raw : `/${raw}`).replace(/\/+$/, '')
-    if (isCreatorPath(path)) throw new Error('/Creator is managed by Cleo Creator: make the folder elsewhere.')
+    const closed = createRefusal(path.slice(0, path.lastIndexOf('/')) || '/', ctx.externalRoots)
+    if (closed) throw new Error(closed)
     const v = env.vfs()
     if (v.folders.includes(path)) return { text: `${path}/ is there already.` }
     if (v.entries.some(e => e.path === path)) throw new Error(`"${path}" is an asset, not a folder.`)
@@ -121,7 +124,9 @@ export async function assetFiles(p: any, getHost: GetHost): Promise<CommandResul
       .map(x => known.has(x) || !x.endsWith('.ts') ? x : `${x.slice(0, -3)}.script`)
     const missing = paths.filter(x => !known.has(x))
     if (missing.length) throw new Error(`Nothing was deleted: nothing is at ${missing.map(m => `"${m}"`).join(', ')}.`)
-    if (paths.some(isCreatorPath)) throw new Error('Nothing was deleted: /Creator is managed by Cleo Creator.')
+    const linkedUnder = (x: string) => vfs.entries.some(e => isUnder(e.path, x) && isCreatorLinked(e.kind, e.assetId))
+    const closed = deleteRefusal(paths, ctx.externalRoots, linkedUnder)
+    if (closed) throw new Error(`Nothing was deleted: ${closed}`)
     const deps = env.deps()
     const plan = planDelete(vfs, paths, x => known.has(x), (entry, batch) => inUse(entry, batch, getHost, deps).length > 0)
     if (plan.inUse.length && p.inUse !== true) {

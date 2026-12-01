@@ -71,9 +71,11 @@ no second download. To download it again, use **Add to the project**.
 
 A viewport drop or **Add to the project** puts everything a download makes into one folder of the explorer, named
 `/<Source>/<Models|Materials|HDRIs>/<Name>`: its model, its materials and its textures, with their images in
-`Source/`. A drop on the explorer uses the folder dropped on instead. The files are ordinary assets after that: move,
-rename or edit them like any other. In a desktop project they are written into the project folder like everything
-else.
+`Source/`. The source's folder is a [root](assets.md#roots) of its own beside the project's, so what was downloaded
+stays apart from the game's own assets until you move it in. A drop on one of the game's folders lands there instead;
+a drop on the source's root lands in its usual place. The files are ordinary assets after that: move them into the
+game's folders, rename or edit them like any other (nothing can be moved back in). In a desktop project they are
+written into the project folder like everything else.
 
 - **A model** — what the model import wizard makes from the downloaded glTF: a model asset, its materials and its
   textures.

@@ -1,9 +1,11 @@
 // Where the explorer files the assets the Creator sync made, and what it calls their textures.
 //
-// The sync (creatorSync.ts) owns these; the asset index (VfsContext) reads them. A pinned asset always
-// sits in its folder under /Creator -- the reconciler moves it back if anything else moved it -- and
-// that folder is read-only in the explorer (useFileManagerBridge), because the next sync would undo any
-// edit made there. A module store rather than React state: the sync runs outside any component.
+// The sync (creatorSync.ts) owns these; the asset index (VfsContext) reads them. A pinned asset sits in
+// its folder under /Creator -- the reconciler moves it back if it is moved elsewhere in /Creator -- and
+// that folder is read-only in the explorer (utils/assetRoots.ts), because the next sync would undo any
+// edit made there. The one way out is a move into the game's folders: the asset stays linked (the sync
+// keeps updating it, so it still cannot be renamed or deleted) and stays where it was put. A module
+// store rather than React state: the sync runs outside any component.
 
 import { useSyncExternalStore } from 'react'
 import type { AssetKind } from '../../utils/vfs'
@@ -40,6 +42,11 @@ function subscribe(fn: () => void): () => void {
 
 export function useCreatorPins(): CreatorPins {
   return useSyncExternalStore(subscribe, getCreatorPins, getCreatorPins)
+}
+
+/** True for an asset the Creator sync keeps in step, wherever the explorer shows it. */
+export function isCreatorLinked(kind: AssetKind, assetId: string): boolean {
+  return pins.folders.has(pinKey(kind, assetId))
 }
 
 /** True for /Creator and anything inside it. */

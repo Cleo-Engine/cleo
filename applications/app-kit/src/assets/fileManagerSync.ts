@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react'
 import type { IApi } from '@svar-ui/react-filemanager'
 import { Logger } from 'cleo'
 import { ancestorsOf, baseOf, dirOf, topMostIds } from './paths'
+import { promoteRoots, serializeAll } from './fileManagerRoots'
 
 /** One node of the tree as the file manager takes it: folders first, shallowest first, never '/'. */
 export type FmEntity = { id: string; type: 'file' | 'folder'; date?: Date; size?: number }
@@ -35,11 +36,15 @@ export function safeExec(api: IApi, action: string, cfg: any): void {
  *
  * `fingerprint` names a file's thumbnail (any string that changes when it is re-rendered): SVAR memoizes a
  * card's preview against the entity object's identity, so a changed thumbnail swaps the entity out.
+ *
+ * `roots`: top-level folders the explorer shows beside '/' (fileManagerRoots.ts). A folder this pass creates is
+ * created under its parent path, so a new root starts under '/' and is promoted at the end of the pass.
  */
 export function useSyncTreeToStore(
   apiRef: React.MutableRefObject<IApi | null>,
   want: FmEntity[],
   fingerprint?: (id: string) => string | undefined,
+  roots: readonly string[] = NO_ROOTS,
 ): void {
   const thumbsRef = useRef(new Map<string, string>())
   const fingerprintRef = useRef(fingerprint)
@@ -49,7 +54,9 @@ export function useSyncTreeToStore(
     const api = apiRef.current
     if (!api) return
 
-    let have = new Set((api.serialize('/') ?? []).map(e => e.id))
+    // The whole tree, the roots beside '/' included: a promoted subtree missing from this would be recreated
+    // under '/' on every pass.
+    let have = new Set(serializeAll(api).map(e => e.id))
 
     const create = (id: string, file: Record<string, unknown>) => {
       // A node `getFile` resolves but `serialize` never listed is an orphan in SVAR's id pool; creating
@@ -88,7 +95,7 @@ export function useSyncTreeToStore(
     const stale = topMostIds(Array.from(have).filter(id => !wanted.has(id))).filter(id => !!api.getFile(id))
     if (stale.length) {
       safeExec(api, 'delete-files', { ids: stale, skipProvider: true })
-      have = new Set((api.serialize('/') ?? []).map(e => e.id)) // subtrees went with their folders
+      have = new Set(serializeAll(api).map(e => e.id)) // subtrees went with their folders
     }
 
     const thumbs = thumbsRef.current
@@ -108,5 +115,9 @@ export function useSyncTreeToStore(
       }
     }
     for (const id of Array.from(thumbs.keys())) if (!wanted.has(id)) thumbs.delete(id)
-  }, [apiRef, want])
+
+    promoteRoots(api, roots)
+  }, [apiRef, want, roots])
 }
+
+const NO_ROOTS: readonly string[] = []

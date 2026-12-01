@@ -17,6 +17,8 @@ import { reconcileSoundAssets } from '../../utils/soundSamples'
 import type { LiveSound } from '../../utils/soundSamples'
 import { placementFor } from '../../utils/vfsPlacements'
 import { withTextureHint } from '../assetSources/textureHints'
+import { useAssetSources } from '../assetSources/registry'
+import { externalRootsOf, landingFolderFor } from '../../utils/assetRoots'
 
 // Owns the asset explorer's virtual filesystem: the folder layout, persisted to IndexedDB under
 // `cleo_vfs`, and the reconciliation that keeps it in step with the five flat asset libraries.
@@ -53,6 +55,12 @@ type VfsContextValue = {
   browsedFolderRef: React.MutableRefObject<(() => string | null) | null>
   /** Everything the per-kind adapters need, behind a ref so event handlers can register once. */
   depsRef: React.MutableRefObject<AssetDeps>
+  /**
+   * The folders shown as roots beside the game's own (utils/assetRoots.ts): one per asset source the project has
+   * downloaded from (`/Poly Haven`), then `/Creator`. Same value behind a ref for handlers registered once.
+   */
+  externalRoots: readonly string[]
+  externalRootsRef: React.MutableRefObject<readonly string[]>
   /** True once the index and every IndexedDB library have loaded: the file manager may now mount. */
   ready: boolean
 }
@@ -308,6 +316,19 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const landingFolderRef = useRef<string>('/')
   const browsedFolderRef = useRef<(() => string | null) | null>(null)
 
+  // The names of the asset sources the project's assets came from: the running addons' and those the downloads
+  // recorded (provenance), so the roots stay apart while a source's addon is off.
+  const registeredSources = useAssetSources()
+  const sourceNames = useMemo(() => {
+    const names = new Set(registeredSources.map(s => s.name))
+    for (const list of [models, materials, textures] as const)
+      for (const asset of list as readonly { provenance?: { sourceName: string } }[])
+        if (asset.provenance?.sourceName) names.add(asset.provenance.sourceName)
+    return [...names].sort()
+  }, [registeredSources, models, materials, textures])
+  const sourceNamesRef = useRef(sourceNames)
+  sourceNamesRef.current = sourceNames
+
   // Initial read; on a first run this stays EMPTY_VFS and the reconcile below lands every existing asset
   // at the root. Everything off disk goes through repairVfs first: a stored index with a missing ancestor
   // folder or a twice-claimed path makes FileTree.add dereference an absent parent on every load.
@@ -339,9 +360,11 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!vfsLoaded) return
     setVfs(prev => {
-      // The live folder when the explorer can say; else the mirror — and never a folder that is gone.
+      // The live folder when the explorer can say; else the mirror — and never a folder that is gone, nor one in
+      // Poly Haven or Creator (what they hold comes from elsewhere: something made here belongs to the game).
       const wanted = browsedFolderRef.current?.() ?? landingFolderRef.current
-      const landingFolder = wanted === '/' || prev.folders.includes(wanted) ? wanted : '/'
+      const landingFolder = landingFolderFor(wanted === '/' || prev.folders.includes(wanted) ? wanted : '/',
+        externalRootsOf(prev.folders, sourceNamesRef.current))
       const { next, changed } = reconcileVfs(prev, libs, {
         landingFolder,
         prune: assetsLoaded && librariesPopulated,
@@ -408,8 +431,15 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     syncScriptPaths(new Map(vfs.entries.filter(e => e.kind === 'script').map(e => [e.assetId, e.path] as const)))
   }, [vfs.entries, syncScriptPaths])
 
+  // Kept as one array identity while the roots are the same: the explorer re-promotes its tree whenever it changes.
+  const rootsKey = externalRootsOf(vfs.folders, sourceNames).join('\n')
+  const externalRoots = useMemo<readonly string[]>(() => rootsKey ? rootsKey.split('\n') : [], [rootsKey])
+  const externalRootsRef = useRef(externalRoots)
+  externalRootsRef.current = externalRoots
+
   const value: VfsContextValue = {
-    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, depsRef, ready,
+    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, depsRef,
+    externalRoots, externalRootsRef, ready,
   }
   useLayoutEffect(() => { committed = value })
   useLayoutEffect(() => () => { if (committed?.setVfs === setVfs) committed = null }, [setVfs])

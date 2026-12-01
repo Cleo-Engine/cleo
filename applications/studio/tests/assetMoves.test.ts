@@ -35,10 +35,24 @@ describe('planning moves', () => {
     expect(pairs).toEqual([['/Shared/Math.script', '/Props/Math.script'], ['/Characters/Player', '/Props/Player']])
   })
 
-  it('refuses the whole batch: /Creator, a folder into itself, nothing there, a taken name', () => {
+  it('moves out of Poly Haven and Creator into the game, never into them', () => {
+    const v: VfsIndex = { ...vfs(), folders: [...vfs().folders, '/Poly Haven', '/Poly Haven/Models'],
+      entries: [...vfs().entries, { path: '/Poly Haven/Models/Stool.model', kind: 'model', assetId: 'mdl-stool' }] }
+    const rules = { roots: ['/Poly Haven', '/Creator'], isLinked: (e: { assetId: string }) => e.assetId === 'mdl-tree' }
+    expect(planAssetMoves(v, [{ from: '/Creator/Tree.model', to: '/Props/' }], rules)).toEqual({ pairs: [['/Creator/Tree.model', '/Props/Tree.model']], errors: [] })
+    expect(planAssetMoves(v, [{ from: '/Poly Haven/Models/Stool.model', to: '/Props/' }], rules).errors).toEqual([])
+    expect(planAssetMoves(v, [{ from: '/Props/Rock.mat', to: '/Creator/' }], rules).errors[0]).toMatch(/into Creator/)
+    expect(planAssetMoves(v, [{ from: '/Props/Rock.mat', to: '/Poly Haven/Models/' }], rules).errors[0]).toMatch(/into Poly Haven/)
+    expect(planAssetMoves(v, [{ from: '/Poly Haven/Models/Stool.model', to: '/Creator/' }], rules).errors[0]).toMatch(/into Creator/)
+    expect(planAssetMoves(v, [{ from: '/Poly Haven', to: '/Props/' }], rules).errors[0]).toMatch(/stays where it is/)
+    // A new name in place: Poly Haven's downloads may be renamed, what Cleo Creator keeps may not.
+    expect(planAssetMoves(v, [{ from: '/Poly Haven/Models/Stool.model', to: '/Poly Haven/Models/Seat' }], rules).errors).toEqual([])
+    expect(planAssetMoves(v, [{ from: '/Creator/Tree.model', to: '/Creator/Oak' }], rules).errors[0]).toMatch(/Cleo Creator/)
+    expect(planAssetMoves(v, [{ from: '/Creator/Tree.model', to: '/Props/Oak' }], rules).errors[0]).toMatch(/Cleo Creator/)
+  })
+
+  it('refuses the whole batch: a folder into itself, nothing there, a taken name', () => {
     const v = vfs()
-    expect(planAssetMoves(v, [{ from: '/Creator/Tree.model', to: '/Props/' }]).errors[0]).toMatch(/Cleo Creator/)
-    expect(planAssetMoves(v, [{ from: '/Props/Rock.mat', to: '/Creator/' }]).errors[0]).toMatch(/Cleo Creator/)
     expect(planAssetMoves(v, [{ from: '/Characters', to: '/Characters/Player/' }]).errors[0]).toMatch(/into itself/)
     expect(planAssetMoves(v, [{ from: '/Props/Nope.mat', to: '/Shared/' }]).errors[0]).toMatch(/nothing is at/)
     expect(planAssetMoves(v, [{ from: '/Shared/Util.script', to: '/Shared/Math' }]).errors[0]).toMatch(/already exists/)

@@ -152,6 +152,12 @@ export type LibSnapshot = {
 import { ancestorsOf, baseOf, dirOf, extOf, isUnder, joinPath, stemOf, topMostIds, withAncestors } from '@cleo/app-kit/assets/paths'
 export { ancestorsOf, baseOf, dirOf, extOf, isUnder, joinPath, stemOf, topMostIds, withAncestors }
 
+/** The top-level folder a path lives in: '/Creator/FX/Fire' -> '/Creator'; '/' -> '/'. */
+export function topFolderOf(path: string): string {
+  const i = path.indexOf('/', 1)
+  return i === -1 ? path : path.slice(0, i)
+}
+
 
 
 
@@ -443,7 +449,9 @@ type ReconcileOpts = {
   sizeOf?: (kind: AssetKind, assetId: string) => number | undefined
   /**
    * The folder an asset is KEPT in, when something owns its place (the Creator sync's /Creator folders).
-   * Unlike the landing folder this is an invariant: a pinned asset that sits anywhere else is moved back.
+   * Unlike the landing folder this is an invariant within the pin's top-level folder: a pinned asset that sits
+   * anywhere else in it is moved back. One the user moved out of that folder (Creator assets can be moved into the
+   * game's folders, utils/assetRoots.ts) stays where they put it.
    * Raw-byte kinds go into its `Source` subfolder, as they do under the landing folder.
    */
   pinnedFolder?: (kind: AssetKind, assetId: string) => string | undefined
@@ -506,8 +514,8 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
     }
 
     kept.add(existing)
-    // Pinned somewhere else: back to its folder, under its current name.
-    if (pin && dirOf(existing.path) !== pin) {
+    // Pinned somewhere else in the pin's own top-level folder: back to its folder, under its current name.
+    if (pin && dirOf(existing.path) !== pin && isUnder(existing.path, topFolderOf(pin))) {
       taken.delete(existing.path)
       const stem = isRawByteKind(kind) ? stemOf(name) : name
       const path = uniquePath(taken, pin, stem, ext)
