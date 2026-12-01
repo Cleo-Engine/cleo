@@ -3,14 +3,14 @@
   "repo": "arielriveros/cleo",
   "buckets": 8,
   "packs": [
-    ["valley.0.0367f298109066b6.pack","example-data",null,null],
-    ["valley.1.27a03d8b22ac8ab6.pack","example-data",null,null],
-    ["valley.2.572f101d01d908bd.pack","example-data",null,null],
-    ["valley.3.abaac0cd53e54eab.pack","example-data",null,null],
-    ["valley.4.4013cc2235111c75.pack","example-data",null,null],
-    ["valley.5.6516dfc8785ec9be.pack","example-data",null,null],
-    ["valley.6.bf82786372bcb1fb.pack","example-data",null,null],
-    ["valley.7.913e3a12d69f076b.pack","example-data",null,null]
+    ["valley.0.0367f298109066b6.pack","example-data","6b205ecb0688eebfa2f5de287c4529b4cc32952f76eaf207c712156104b9a05c",38688993],
+    ["valley.1.27a03d8b22ac8ab6.pack","example-data","a38348131b363ce604ef281ad7d55757e4bcc6d4ad8dabba981bc97513a30c89",17763455],
+    ["valley.2.572f101d01d908bd.pack","example-data","de48b676e41f559ccbe4b3b5024d687c64ca3103ce12ba6525066d0b466ad4ba",43210061],
+    ["valley.3.abaac0cd53e54eab.pack","example-data","84fbe9fb4ba2836a38a4f35148e193f46a30a1d33306be6eeebbe470548ef223",36381699],
+    ["valley.4.4013cc2235111c75.pack","example-data","a00a64858d62e78e8852d4ca8039f6b20e2224672beb8bb0fe03266c22329101",43422031],
+    ["valley.5.6516dfc8785ec9be.pack","example-data","866552180dabe6f9dfcfeaac4808d686df89f4c92a94db80868a20ba4baeae91",29452559],
+    ["valley.6.bf82786372bcb1fb.pack","example-data","b8152d200b914701bee3e7755840c35e7891d3c267ac113ccce45e99c45a7402",11484236],
+    ["valley.7.913e3a12d69f076b.pack","example-data","ae066b9594bc58fff841a601f695120dc9cfef4657471e8d67a9581172fb4ad0",22601828]
   ],
   "files": {
     "Assets/Cinematic/Textures/Source/Cleo Logo.png": ["df2b45c9eb9cf9228d4fd1acc2b1957740620b7c303afdcb0bff2e6c3732a737",143314,5],
