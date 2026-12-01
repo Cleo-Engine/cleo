@@ -1,6 +1,6 @@
 {
   "name": "cleo-desktop",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Electron desktop shell (part of the app-kit) hosting the Cleo Studio, with game publishing",
   "main": "main.js",
   "author": "Ariel Riveros",
