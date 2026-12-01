@@ -3,7 +3,7 @@
   "repo": "arielriveros/cleo",
   "buckets": 1,
   "packs": [
-    ["sandbox.0.92bbdc161e956756.pack","example-data","3b8ba87d1a9d70e8c015d829554eda4f9b4ba6524883da60c1a3cf423dc5ba24",61952641]
+    ["sandbox.0.3bed086050858b50.pack","example-data",null,null]
   ],
   "files": {
     "Assets/Characters/Base/Audio/Source/Footstep 1.wav": ["8e6e7e3120ed67455b24e4ede4dccc61283c3d1d69020c1e04ce578788a5bbaa",14348,0],
@@ -52,6 +52,7 @@
     "Assets/Weapons/Viewmodels/Textures/Source/Viewmodel Shirt BlackCamo2 Base Color.png": ["0bb6aafbfdd3227528931e6dd5ba9f455bf26ce498900b20ec37186c2ba03f57",944050,0],
     "Assets/Weapons/Viewmodels/Textures/Source/Viewmodel Shirt BlackCamo2 Normal.png": ["b789edb8891acd68244538a6feb597095713b2cd63b31f538e2a81b54600a128",2299167,0],
     "Baked/gi-mwwh7t6p-kglkzo47.bake": ["7d2d53499989f8c952d94dbb85720b94cc57d8512734f2ea56bcda0376559e88",10956,0],
+    "Baked/gi-mx3ya965-joqp4wzd.bake": ["d667c5f7fc75c8af9a6ab1f41f59045c97610d1f8c6dd81eed72848325c4637d",11000,0],
     "Blobs/00/00ff59a13880e561b3f32d3a2a4f475b673cfe6c43e5c598d46d08616ed1ecaf.bin": ["00ff59a13880e561b3f32d3a2a4f475b673cfe6c43e5c598d46d08616ed1ecaf",5112,0],
     "Blobs/01/016e05a6c7760a534223871fbea5a640bb50df8709cb2c9b94ebde33417d125e.bin": ["016e05a6c7760a534223871fbea5a640bb50df8709cb2c9b94ebde33417d125e",85572,0],
     "Blobs/02/02b9332aede92c647f1d4c65875032f577e779796a5f15580fd361b34958b378.bin": ["02b9332aede92c647f1d4c65875032f577e779796a5f15580fd361b34958b378",5600,0],

@@ -79,6 +79,12 @@ struct SkyUniforms {
      * a Lambertian 1/pi with the sky's multiple-scattering gain taken back out (the ground is lit directly).
      */
     u_groundScale: f32,
+    /**
+     * 1 = bake the sun disc in; 0 = leave it out. The node bakes both: the cube WITH it feeds the sky light, the
+     * reflections and the probes, and the display cube WITHOUT it is what the sky draw (skybox.wgsl) shows, with
+     * the disc added there per pixel — a disc a few texels across, at HDR radiance, filtered into blocky steps.
+     */
+    u_sunDisc: f32,
 };
 @group(0) @binding(0) var<uniform> u_sky: SkyUniforms;
 // Group 1 is the cube transform (cubeVertex.wgsl). Both textures are bound always — a 1x1 fallback when
@@ -339,10 +345,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var col = atmosphere(marchDir, ro, sunDir) * u_sky.u_sunColor;
 
     // Sun disk: only when looking toward the sun, the sun is above the horizon, and the view ray is
-    // not looking into the ground. Mie forward-scatter has already tinted it by sunset.
+    // not looking into the ground. Mie forward-scatter has already tinted it by sunset. The sky draw's
+    // per-pixel copy of this (skybox.wgsl `sunDisc`) must stay the same disc.
     let sunCos = dot(dir, sunDir);
     let diskCos = cos(radians(max(u_sky.u_sunDiskSize, 0.001)));
-    if (!viewHitsGround && sunDir.y > -0.02 && sunCos > diskCos) {
+    if (u_sky.u_sunDisc > 0.5 && !viewHitsGround && sunDir.y > -0.02 && sunCos > diskCos) {
         let disk = smoothstep(diskCos, mix(diskCos, 1.0, 0.35), sunCos);
         // Physical: the disc as bright as the light it sends, so a mirror's reflection of the sun and the
         // sun in the sky agree. Legacy: a fixed fraction of the sky's own brightness knob.

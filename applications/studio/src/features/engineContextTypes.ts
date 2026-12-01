@@ -251,7 +251,8 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
  * asset library comparable with the others and stable as the scene is retuned.
  *
  * `template` is false deliberately: it is a throwaway edit session under the preview rig, not the
- * project's scene.
+ * project's scene. Except a template with a sun of its own (an Environment): that one is lit by its own
+ * light and sky, not the rig, so it meters — see `tabMetersExposure`, which is what the wiring reads.
  */
 export const TAB_METERS_EXPOSURE: Record<TabKind, boolean> = {
   scene: true,           // the project's scene, in every one of its sub-modes
@@ -273,6 +274,18 @@ export const TAB_METERS_EXPOSURE: Record<TabKind, boolean> = {
   // lights, the hour, exposure — must be judged at the scene's own exposure.
   sequence: true,
 };
+
+/**
+ * Whether a tab meters exposure: its kind's `TAB_METERS_EXPOSURE` entry, or a template tab whose content brings
+ * its own sun (`ownLighting`, set when `yieldPreviewLight` took the viewing light out).
+ *
+ * Such a template is an environment — a sun, a sky, clouds — lit by itself, so the fixed preview exposure has
+ * nothing to stand for: a night or dusk environment at that daylight exposure rendered pure black. Metered, it
+ * shows the way the scene it is placed in would, under the open scene's exposure settings.
+ */
+export function tabMetersExposure(kind: TabKind, ownLighting?: boolean): boolean {
+  return TAB_METERS_EXPOSURE[kind] || (kind === 'template' && !!ownLighting);
+}
 
 /**
  * Whether a tab's contents run the POST-PROCESS CHAIN. Exhaustive, like the tables above — a new tab

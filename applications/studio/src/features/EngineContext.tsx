@@ -160,7 +160,7 @@ import { useClipEditor } from './hooks/useClipEditor';
 import { getShellBridge } from '@cleo/app-kit/platform/desktopShell';
 import { confirmDiscard, setSaveInFlight, setUnsavedWork, unloadGuardSuppressed } from './unloadGuard';
 import {
-  EDITOR_CLEAR_COLOR, LEGACY_CLEAR_COLOR, TAB_METERS_EXPOSURE, TAB_RUNS_POST_PROCESSING, SCENE_TAB_ID,
+  EDITOR_CLEAR_COLOR, LEGACY_CLEAR_COLOR, tabMetersExposure, TAB_RUNS_POST_PROCESSING, SCENE_TAB_ID,
   KIND_LABEL, TAB_EDITOR_MODE, MODE_SHOWS_SCENE_HELPERS,
 } from './engineContextTypes';
 import type {
@@ -1078,7 +1078,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
   // Per-tab runtime scene + root. Animation tabs also record where the SOURCE node lives (its scene may
   // be the main scene OR a template tab's scene) so authored state machines are written back correctly.
-  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string }>>(new Map());
+  // `ownLighting`: a template tab whose content brings its own sun (an Environment), lit by it instead of the
+  // preview rig — it meters exposure like a scene (tabMetersExposure).
+  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean }>>(new Map());
   const activeTabIdRef = useRef<string>(SCENE_TAB_ID);
   const activeTabKindRef = useRef<TabKind>('scene');
   /** The tab kind `applyActiveTab` last put the engine behind (unlike activeTabKindRef, which follows state). */
@@ -2873,6 +2875,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     let rootId: string;
     let name: string;
+    let ownLighting = false;
     if (templateId) {
       // The ref, not the render-scoped array: hydration runs from a boot effect whose closure predates the
       // library arriving, and resolving against [] there would read as "template deleted".
@@ -2887,8 +2890,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // asset. Patched in place, not re-instantiated: a rebuild regenerates node ids, and instantiateTemplate
       // has just re-keyed template.scripts onto the ids it created.
       const templateRoot = scene.getNodeById(rootId);
-      // A template with its own sun (an Environment) is lit by it, not by the viewing light.
-      withoutDirty(() => yieldPreviewLight(scene, templateRoot));
+      // A template with its own sun (an Environment) is lit by it, not by the viewing light — and metered
+      // like a scene, since the preview exposure assumes the rig (a dusk or night environment read as black).
+      ownLighting = withoutDirty(() => yieldPreviewLight(scene, templateRoot));
       if (templateRoot) {
         withoutDirty(() => {
           const refreshed = refreshModelClips(templateRoot, modelsRef.current, animationsRef.current);
@@ -2912,7 +2916,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // while the tab was open is not mistaken for this variant's own change. See saveVariant.
     const opened = templateId ? templatesRef.current.find(x => x.id === templateId) : undefined;
     const base = opened?.variant ? templatesRef.current.find(x => x.id === opened.variant!.baseTemplateId) : undefined;
-    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined });
+    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined, ownLighting });
     // the activate effect swaps the engine scene + dimension + selection
     commitTab({ id: tabId, kind: 'template', title: name, templateId: templateId ?? null }, adoptTabId);
   };
@@ -5928,10 +5932,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.renderer.setGridVisible(
       tab.kind !== 'material' && tab.kind !== 'terrainMaterial'
       && (isPlayModeRef.current && !isSimulatingRef.current ? debugVisibilityRef.current.grid.runtime : debugVisibilityRef.current.grid.editor));
-    // Auto-exposure meters the scene tab only; every other tab is a preview under a fixed studio rig.
+    // Auto-exposure meters the scene tab only; every other tab is a preview under a fixed studio rig —
+    // except a template lit by its own sun (an Environment), which meters like the scene it stands for.
     // The project's `autoExposureEnabled` setting is untouched — this is a separate suppression, so a
     // tab switch neither fights the saved value nor marks the scene dirty.
-    instance.renderer.setExposureMeteringAllowed(TAB_METERS_EXPOSURE[tab.kind]);
+    instance.renderer.setExposureMeteringAllowed(tabMetersExposure(tab.kind, runtime?.ownLighting));
     // ...and the project's post chain with it: a preview tab shows the asset, not the scene's look.
     instance.renderer.setPostProcessingAllowed(TAB_RUNS_POST_PROCESSING[tab.kind]);
     requestAnimationFrame(() => requestAnimationFrame(() => { dirtyArmedRef.current = true; }));
@@ -6859,7 +6864,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           instanceRef.current.renderer.setGridVisible(debugVisibilityRef.current.grid.editor);
           // ...and hand metering and post-processing back to whichever tab we are returning to,
           // which may be a preview.
-          instanceRef.current.renderer.setExposureMeteringAllowed(TAB_METERS_EXPOSURE[activeTabKindRef.current]);
+          instanceRef.current.renderer.setExposureMeteringAllowed(tabMetersExposure(activeTabKindRef.current,
+            tabRuntimeRef.current.get(activeTabIdRef.current)?.ownLighting));
           instanceRef.current.renderer.setPostProcessingAllowed(
             TAB_RUNS_POST_PROCESSING[activeTabKindRef.current]);
         }

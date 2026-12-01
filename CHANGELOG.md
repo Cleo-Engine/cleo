@@ -70,6 +70,16 @@ Sections written before that are generated commit lists.
 - **Flatter, quieter tabs and buttons:** the active tab, segment, toggle or mode is a soft violet tint with violet
   text, in place of the bright blue outlined in white. Tabs (scene tabs and panel tabs alike) are flat, with a violet
   bar under the one in front, and buttons have softer edges.
+- **An environment template opens under its own sky.** A template with a sun of its own (the Sandbox's Environment:
+  sun, sky, clouds, ocean) is metered like a scene in its tab, where it used to be shown at the fixed preview
+  exposure: a dusk or night environment came out pure black. Its water and glossy surfaces reflect its own sky, not
+  Studio's preview cubemap. The Sandbox's Environment template now has its sun up by day, as the scene sets it, and
+  its GI Volume has moved out of the template into the Sandbox scene, with a bake of its own.
+- **The sun on the horizon is a round disc.** The sky drew the sun disc from its baked cubemap, where it was a few
+  texels across: at 128 or 256 a face, a low sun came out as a stack of bright blocks along the horizon, and the
+  atmosphere's fog drew a pillar of white light standing on it. The disc is now drawn per pixel over a copy of the sky
+  baked without it, which the fog takes its colour from; the sky light, reflections and probes still see the sun.
+  Each sky bake renders the cube twice.
 
 ## v1.2.1.0 — 2026-11-30
 

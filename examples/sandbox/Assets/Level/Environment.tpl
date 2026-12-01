@@ -2,7 +2,7 @@
   "id": "ab0eb5bd9652cf4a291917daba021bd3",
   "name": "Environment",
   "nodeJson": {
-    "id": "b7cbc7c0bf4b5975170f28d03e213a6d",
+    "id": "852e28048a83800bb9ef65ec3ea662d2",
     "name": "Environment",
     "type": "node",
     "position": [0, 0, 0],
@@ -10,11 +10,11 @@
     "scale": [1, 1, 1],
     "children": [
       {
-        "id": "26e7037ca57d76272fa00e9b28eb29f7",
+        "id": "ffceee0e7e538f4bd60a77ad9501e30f",
         "name": "Sun",
         "type": "light",
         "position": [0, 0, 0],
-        "rotation": [-9, 35, 0],
+        "rotation": [146.89999389648438, 35, 0],
         "scale": [1, 1, 1],
         "children": [],
         "variables": {
@@ -36,7 +36,7 @@
         "bake": true
       },
       {
-        "id": "c4c43e04f6c459c72ea9dbd29aa27150",
+        "id": "a4ea66149e3746717ffc9e14e836795d",
         "name": "Sky Atmosphere",
         "type": "skyAtmosphere",
         "position": [0, 0, 0],
@@ -100,7 +100,7 @@
         }
       },
       {
-        "id": "3ebc6f08afd093db847ebf2c5193cd86",
+        "id": "b9293612e47afed5525156ac078c618c",
         "name": "Sky Light",
         "type": "skyLight",
         "position": [0, 0, 0],
@@ -120,7 +120,7 @@
         }
       },
       {
-        "id": "47b9881d348ee85105f1e961bc9ae382",
+        "id": "735e715be62fc3eeb98cf6c5ac6c8fee",
         "name": "Volumetric Clouds",
         "type": "volumetricClouds",
         "position": [0, 0, 0],
@@ -181,7 +181,7 @@
         }
       },
       {
-        "id": "99bd4a940f4e666fc8f8af5f9178ccde",
+        "id": "9f912d026172559a96d8941032b8f37e",
         "name": "Ocean",
         "type": "waterVolume",
         "position": [0, -2, 0],
@@ -259,37 +259,7 @@
           "splashTemplate": "",
           "wadeSplashTemplate": "",
           "enabled": true
-        },
-        "__sourceId": "075b4a60767ce032e077968ed8dcbb22"
-      },
-      {
-        "id": "a76003f5c1146e77ea9873c64f599542",
-        "name": "GI Volume",
-        "type": "giVolume",
-        "position": [0, 2, 0],
-        "rotation": [0, 0, 0],
-        "scale": [1, 1, 1],
-        "children": [],
-        "variables": {},
-        "spawnOnStart": true,
-        "giVolume": {
-          "size": [120, 8, 120],
-          "probeCounts": [20, 1, 20],
-          "probeInset": 0.5,
-          "rays": 64,
-          "maxRayDistance": 60,
-          "captureResolution": 32,
-          "includeGrass": false,
-          "blendDistance": 1,
-          "intensity": 1,
-          "normalBias": 0.1,
-          "viewBias": 0.4,
-          "multiBounce": true,
-          "additive": false,
-          "enabled": true,
-          "bakeId": "gi-mwwh7t6p-kglkzo47"
-        },
-        "__sourceId": "a2a4fb273e86833abe135fad385dcbba"
+        }
       }
     ],
     "variables": {},

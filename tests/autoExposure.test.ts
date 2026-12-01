@@ -290,9 +290,20 @@ describe('metering is suppressed outside the scene tab', () => {
         // Tab switch, play start (the running game is the scene whichever tab Play came from), and play
         // stop (hand it back to whatever tab is underneath). Missing the play pair leaves a game
         // metering-suppressed because Play happened to be pressed from a material tab.
-        expect(CONTEXT).toContain('setExposureMeteringAllowed(TAB_METERS_EXPOSURE[tab.kind])');
+        expect(CONTEXT).toContain('setExposureMeteringAllowed(tabMetersExposure(tab.kind, runtime?.ownLighting))');
         expect(CONTEXT).toContain('setExposureMeteringAllowed(true)');
-        expect(CONTEXT).toContain('setExposureMeteringAllowed(TAB_METERS_EXPOSURE[activeTabKindRef.current])');
+        expect(CONTEXT).toMatch(/setExposureMeteringAllowed\(tabMetersExposure\(activeTabKindRef\.current,\s*tabRuntimeRef\.current\.get\(activeTabIdRef\.current\)\?\.ownLighting\)\)/);
+        // Nothing reads the bare table any more: it would skip an environment template's own-sun exception.
+        expect(CONTEXT).not.toMatch(/setExposureMeteringAllowed\(TAB_METERS_EXPOSURE\[/);
+    });
+
+    it('meters a template tab lit by its own sun (an Environment), and no other preview', () => {
+        // The helper the wiring reads: the table, plus the template whose own sun took the viewing light out.
+        // A night or dusk environment shown at the fixed preview exposure rendered pure black.
+        expect(TYPES).toMatch(/export function tabMetersExposure\(kind: TabKind, ownLighting\?: boolean\): boolean \{\s*return TAB_METERS_EXPOSURE\[kind\] \|\| \(kind === 'template' && !!ownLighting\);/);
+        // ...set from what yieldPreviewLight found, when the template tab is built.
+        expect(CONTEXT).toContain('ownLighting = withoutDirty(() => yieldPreviewLight(scene, templateRoot));');
+        expect(CONTEXT).toMatch(/tabRuntimeRef\.current\.set\(tabId, \{[^}]*ownLighting \}\)/);
     });
 });
 
