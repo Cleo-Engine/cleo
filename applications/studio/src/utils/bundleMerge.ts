@@ -141,6 +141,13 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'snowMaterialId') { obj[key] = sub(r.mat, val); continue }
     // A Water node's link to the Water material its surface is drawn with.
     if (key === 'waterMaterialId') { obj[key] = sub(r.mat, val); continue }
+    // A material instance's parent, and the texture ids its overrides name (utils/materialInstances.ts).
+    if (key === 'instance' && val && typeof val === 'object' && typeof val.parentMaterialId === 'string') {
+      val.parentMaterialId = sub(r.mat, val.parentMaterialId)
+      for (const k of Object.keys(val.overrides ?? {}))
+        if (k.startsWith('textures.')) val.overrides[k] = sub(r.tex, val.overrides[k])
+      continue
+    }
     if (key === 'materialIds' && Array.isArray(val)) { obj[key] = val.map((x: any) => sub(r.mat, x)); continue }
     // 'meshId' is the legacy spelling of 'modelId'; both point at a model asset.
     if (key === 'modelId' || key === 'meshId') { obj[key] = sub(r.model, val); continue }

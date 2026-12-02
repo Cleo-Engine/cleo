@@ -88,6 +88,14 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // walked on for its textures.
     if (key === 'snowMaterialId') { push(out, 'material', val, key); continue }
     if (key === 'waterMaterialId') { push(out, 'material', val, key); continue }
+    // A material instance's parent, and the textures its overrides name (a dormant, locked one too: it comes back
+    // when the lock is lifted). utils/materialInstances.ts.
+    if (key === 'instance' && val && typeof val === 'object' && typeof val.parentMaterialId === 'string') {
+      push(out, 'material', val.parentMaterialId, 'instance.parentMaterialId')
+      for (const [k, v] of Object.entries(val.overrides ?? {}))
+        if (k.startsWith('textures.')) push(out, 'texture', v, `instance.overrides.${k}`)
+      continue
+    }
     if (key === 'materialIds' && Array.isArray(val)) {
       val.forEach((x, i) => push(out, 'material', x, `materialIds[${i}]`))
       continue
@@ -297,6 +305,7 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     // --- surfaces ------------------------------------------------------------------------------------
     case 'material':
       walkRefs(asset.material, out)
+      if (asset.instance) walkRefs({ instance: asset.instance }, out)
       // Legacy assets embedded their textures as base64 rather than referencing the store. Still read.
       for (const t of asset.textures ?? []) push(out, 'texture', t?.id, 'textures[].id')
       break

@@ -21,7 +21,7 @@ import {
 } from './bridgeHost'
 import { nodePath, resolveNodeRef, userChildren } from './nodeRefs'
 import { applyProp, declaredRow, nearestNames } from './inspect'
-import { findMaterial, uniqueMaterialName, upsertMaterial, type MadeMaterials, type MaterialAsset, type MaterialSpec } from './materials'
+import { findMaterial, linkMaterialForAgent, uniqueMaterialName, upsertMaterial, type MadeMaterials, type MaterialAsset, type MaterialSpec } from './materials'
 import { withCapture } from './shots'
 
 // scene_edit: a list of ops applied as ONE undo step, and by default all or nothing. Every op's fields are
@@ -336,10 +336,10 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   }
   if (material) {
     const asset = material()
-    if (!applyMaterialAsset(node, asset)) throw new Error(`"${node.name}" cannot take material "${asset.name}".`)
+    const linked = linkMaterialForAgent(ctx.h, ctx.getHost, node, asset, ctx.label, inSceneTab(ctx.h))
     emitter.emit('TEXTURES_CHANGED')
     emitter.emit('SCENE_CHANGED', { kind: 'material', node })
-    did.push(`material=${asset.name}`)
+    did.push(`material=${linked.name}`)
   }
   if (shapes) {
     // The node's own field, so the call's snapshot undoes it with the rest.

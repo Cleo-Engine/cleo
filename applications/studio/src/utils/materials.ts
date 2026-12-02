@@ -142,6 +142,14 @@ export function nodeSupportsMaterial(node: Node | null | undefined): boolean {
   return !!node && (node.nodeType === 'model' || node.nodeType === 'decal' || node.nodeType === 'cloth')
 }
 
+/**
+ * True if a node's material links go through material instances (materialInstances.ts): a model, or a cloth. A
+ * decal links the material itself, as do the other holders (screen passes, landscape and water slots, foliage).
+ */
+export function takesMaterialInstances(node: Node | null | undefined): boolean {
+  return !!node && (node.nodeType === 'model' || node.nodeType === 'cloth')
+}
+
 /** Replace the live Material on a node's mesh. No-op for non-material nodes. */
 function setNodeMaterial(node: Node, material: Material, submesh = 0): void {
   const n = node as any

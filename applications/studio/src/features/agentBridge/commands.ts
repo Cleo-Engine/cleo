@@ -7,7 +7,7 @@ import { BASE_CLASS, buildScriptAsset, getScriptIdOf, type ScriptAsset, applyScr
 import { buildScriptGraphCtx, deriveBaseType, moduleIdOfVfsPath } from '../../utils/scriptGraph'
 import { agentBridge } from './bridgeClient'
 import {
-  CancelledError, byName, editScene, notFound, readScene, ready, refIn, sleep, vec,
+  CancelledError, byName, editScene, inSceneTab, notFound, readScene, ready, refIn, sleep, vec,
   type BridgeHost, type CommandResult, type GetHost,
 } from './bridgeHost'
 import { NodeRefError, isHiddenNode, nodePath, userChildren, walkUserNodes } from './nodeRefs'
@@ -15,7 +15,7 @@ import { elide, inspectorRows, outline, round, settableProps, simpleValue } from
 import { subtreeBounds } from './capture'
 import { formatLogs, logCursor, readLogs } from './agentLogs'
 import { typecheckScript, warmTypecheck } from './scriptCheck'
-import { describeMaterial, formatMaterial, materialKind, upsertMaterial } from './materials'
+import { describeMaterial, formatMaterial, linkMaterialForAgent, materialKind, upsertMaterial } from './materials'
 import { takeCapture, withCapture } from './shots'
 import { normalizeShape, sceneEdit, scriptsMapStep } from './sceneEdit'
 import { playControl } from './play'
@@ -151,7 +151,7 @@ async function describeNode(h: BridgeHost, node: Node, fields: ReadonlySet<strin
   if (fields.has('material')) {
     const matId = getMaterialIdOf(node)
     const asset = matId ? h.engine.materials.find(m => m.id === matId) : undefined
-    data.material = asset ? describeMaterial(asset, h.engine.textures) : (matId ?? null)
+    data.material = asset ? describeMaterial(asset, h.engine.textures, h.engine.materials) : (matId ?? null)
   }
   if (fields.has('assets')) { const a = nodeAssets(h, node); if (a) data.assets = a }
   if (fields.has('variables')) {
@@ -344,7 +344,7 @@ const commands: Record<string, Command> = {
       for (const ref of p.assignTo ?? []) {
         const node = refIn(h, scene!, ref)
         await track(node)
-        if (!applyMaterialAsset(node, res.asset)) throw new Error(`"${node.name}" cannot take material "${res.asset.name}".`)
+        linkMaterialForAgent(h, getHost, node, res.asset, label, inSceneTab(h))
         h.engine.eventEmitter.emit('SCENE_CHANGED', { kind: 'material', node })
         assigned.push(nodePath(node, scene!.root))
       }
@@ -355,7 +355,7 @@ const commands: Record<string, Command> = {
       text: `${res.created ? 'Created' : 'Updated'} material "${res.asset.name}" (${kind}${res.retyped ? `, was another type: its colour was kept` : ''}); `
         + `${res.created ? '' : 'every node using it shows the change; '}one undo step.`
         + (assigned.length ? ` Assigned to ${assigned.join(', ')}.` : '')
-        + `\n${formatMaterial(describeMaterial(res.asset, h.engine.textures))}`,
+        + `\n${formatMaterial(describeMaterial(res.asset, h.engine.textures, h.engine.materials))}`,
     }, p.capture, getHost, undefined, signal)
   },
 

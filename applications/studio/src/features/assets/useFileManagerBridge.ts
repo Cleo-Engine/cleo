@@ -270,7 +270,7 @@ export function useFileManagerBridge() {
       if (refused(renameRefusal(cfg.id, externalRootsRef.current, !!entry && isCreatorLinked(entry.kind, entry.assetId)))) return false
       const name = (cfg.name ?? '').trim().replace(/\//g, '-')
       if (!name) return false
-      cfg.name = entry ? ensureExt(name, entry.kind) : name
+      cfg.name = entry ? ensureExt(name, entry.kind, entry.path) : name
       return true
     })
 

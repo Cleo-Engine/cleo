@@ -42,7 +42,9 @@ import { cryptoRandomId } from "../utils/ids";
 import { Template, buildTemplateFromNode, instantiateTemplate, TEMPLATE_ID_VAR, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
 import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVariant, rebaseVariant, revertInDiff, saveVariant, variantFromContent, type TemplateDiff } from "../utils/templateVariants";
 import { clearOverride, clearPropOverride, writeOverrides, pathOf, nodeAtPath, OVERRIDES_VAR } from "../utils/templateOverrides";
-import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
+import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
+import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
+import { buildInstanceAsset, flattenInstance, instanceName, instancesOf, isMaterialInstance, plainJson, rematerialize, resolveMaterialWrite, saveInstance, type MaterialInstanceOwner } from "../utils/materialInstances";
 import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMaterials";
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
@@ -286,6 +288,25 @@ const EngineContext = createContext<{
   /** A brand-new FOLIAGE material (Material.Foliage) in a material tab. */
   enterFoliageMaterialEditor: () => void;
   createMaterialForNode: (node: Node, submesh?: number) => void;
+  /**
+   * A new instance of the material `parentId` (utils/materialInstances.ts), added to the library beside its parent
+   * (or in /Material Instances when the parent is in Poly Haven or Creator). Null for a missing parent or one that is
+   * itself an instance.
+   */
+  createMaterialInstance: (parent: string | MaterialAsset, opts?: { owner?: MaterialInstanceOwner; overrides?: Record<string, unknown>; id?: string; folder?: string; name?: string }) => MaterialAsset | null;
+  /** Link a material to a node's slot: a model gets an instance of a plain material of its own; see linkMaterialToNode. */
+  linkMaterialToNode: (node: Node, asset: string | MaterialAsset, submesh?: number) => MaterialAsset | null;
+  /** Give a node's slot an instance of its own: a copy of the instance it wears, or a first one of its plain material. */
+  newMaterialInstanceForSlot: (node: Node, submesh?: number) => MaterialAsset | null;
+  /** The inline instance editor: store what the slot's live material changes of its parent; the records before and after. */
+  commitMaterialInstanceEdit: (node: Node, submesh: number, material: Material) => { before: MaterialAsset; after: MaterialAsset } | null;
+  /** Put a material record back (an inline instance edit undone) and push it everywhere. */
+  restoreMaterialAsset: (asset: MaterialAsset) => void;
+  /** A material tab's working lock list (a parent's), and setting it (marks the tab unsaved). */
+  getMaterialTabLocks: (tabId: string) => string[] | null;
+  setMaterialTabLocks: (tabId: string, keys: string[]) => void;
+  /** The parent an instance tab measures its overrides against. */
+  getMaterialTabParent: (tabId: string) => any;
   editingMaterialName: string | null;
   setActiveMaterialName: (name: string) => void;
   enterTerrainMaterialEditor: (terrainMaterialId?: string) => void;
@@ -734,6 +755,14 @@ const EngineContext = createContext<{
     enterMaterialEditor: () => {},
     enterFoliageMaterialEditor: () => {},
     createMaterialForNode: () => {},
+    createMaterialInstance: () => null,
+    linkMaterialToNode: () => null,
+    newMaterialInstanceForSlot: () => null,
+    commitMaterialInstanceEdit: () => null,
+    restoreMaterialAsset: () => {},
+    getMaterialTabLocks: () => null,
+    setMaterialTabLocks: () => {},
+    getMaterialTabParent: () => undefined,
     editingMaterialName: null,
     setActiveMaterialName: () => {},
     enterTerrainMaterialEditor: () => {},
@@ -1087,7 +1116,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // be the main scene OR a template tab's scene) so authored state machines are written back correctly.
   // `ownLighting`: a template tab whose content brings its own sun (an Environment), lit by it instead of the
   // preview rig — it meters exposure like a scene (tabMetersExposure).
-  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean }>>(new Map());
+  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; parentMaterialAtOpen?: any; lockedKeys?: string[]; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean }>>(new Map());
   const activeTabIdRef = useRef<string>(SCENE_TAB_ID);
   const activeTabKindRef = useRef<TabKind>('scene');
   /** The tab kind `applyActiveTab` last put the engine behind (unlike activeTabKindRef, which follows state). */
@@ -1316,7 +1345,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const addMaterial = (m: MaterialAsset) => setMaterials(prev => [...prev, m]);
   // A save rebuilds the record from the live material (buildMaterialAsset), which knows nothing of what it was
   // downloaded from: carry that over (carryMaterialAssetFields).
-  const updateMaterial = (id: string, m: MaterialAsset) => setMaterials(prev => prev.map(x => x.id === id ? carryMaterialAssetFields(m, x) : x));
+  // A writer that rebuilt the record knows nothing of instances either: an instance stays one, and what it wrote
+  // becomes overrides of its parent (resolveMaterialWrite).
+  const updateMaterial = (id: string, m: MaterialAsset) => setMaterials(prev => prev.map(x => x.id === id
+    ? resolveMaterialWrite(x, carryMaterialAssetFields(m, x), pid => prev.find(p => p.id === pid))
+    : x));
 
   // Reusable terrain-material assets: a Basic/Blinn/PBR surface plus terrain blend + foliage rules,
   // persisted to IndexedDB. Terrain paint layers reference one via the layer's materialId.
@@ -4056,13 +4089,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   // Re-apply a saved/edited material to every node that references it, in every live scene, at any depth
   // (scene.nodes is the flattened tree). The link is kept — only the material is swapped.
-  const syncMaterialInstances = (materialId: string, asset: MaterialAsset, exceptTabId?: string) => {
+  // `except`: the one slot whose live material IS the edit (the inspector's inline instance editor), left alone so
+  // the object being edited is not swapped out from under it.
+  const syncMaterialInstances = (materialId: string, asset: MaterialAsset, exceptTabId?: string, except?: { node: Node; slot: number }) => {
     let changed = false;
     for (const scene of liveScenes(exceptTabId)) {
       for (const n of Array.from(scene.nodes)) {
         // Every submesh that references it, not just the one `__materialId` mirrors: matching on the scalar
         // misses a material linked to a second submesh entirely.
-        for (const slot of materialSlotsReferencing(n, materialId)) { applyMaterialAsset(n, asset, slot); changed = true; }
+        for (const slot of materialSlotsReferencing(n, materialId)) {
+          if (except && except.node === n && except.slot === slot) continue;
+          applyMaterialAsset(n, asset, slot); changed = true;
+        }
         // Cameras referencing it in their ordered screen-space pass list: rebuild the list, substituting
         // the freshly saved asset for its id (other slots resolve from the current library).
         if (n.nodeType !== 'camera') continue;
@@ -4104,7 +4142,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (changed) { eventEmitter.current.emit('TEXTURES_CHANGED'); eventEmitter.current.emit('SCENE_CHANGED'); }
     const openTab = tabs.find(t => t.kind === 'material' && t.materialId === id);
     if (openTab) removeTabById(openTab.id);
-    setMaterials(prev => prev.filter(x => x.id !== id));
+    // Its instances become plain materials: the same look and the same links, no parent (flattenInstance). Replaced
+    // outright rather than through updateMaterial, which would keep an instance one. The explorer keeps each one's
+    // folder and renames its .mati to .mat (vfs.ts reconcileVfs).
+    const flatten = (list: MaterialAsset[]) => list.filter(x => x.id !== id)
+      .map(x => (isMaterialInstance(x) && x.instance.parentMaterialId === id ? flattenInstance(x) : x));
+    materialsRef.current = flatten(materialsRef.current);
+    setMaterials(flatten);
   };
 
   // Build a material editor tab: a throwaway preview scene whose sphere carries the material to edit
@@ -4128,6 +4172,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const material: Material = asset ? Material.parse(asset.material)
       : seed === 'foliage' ? Material.Foliage({ roughness: 0.75, translucency: 0.4 }, { side: 'double' }, FOLIAGE_STARTER)
       : Material.PBR({});
+    // An instance's save measures the edit against its parent as it was when the tab opened (saveInstance's 3-way);
+    // a parent's tab edits its locks as a working copy, written on save.
+    const parentAtOpen = isMaterialInstance(asset)
+      ? materialsRef.current.find(m => m.id === asset.instance.parentMaterialId)?.material : undefined;
     const sphere = new ModelNode('preview', new Model(previewSphereGeometry(), material));
     scene.addNode(sphere);
     // On the shape last chosen for material previews. The node is the same either way — the tab saves
@@ -4141,7 +4189,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     scene.start();
 
     const tabId = adoptTabId ?? cryptoRandomId();
-    tabRuntimeRef.current.set(tabId, { scene, rootId: sphere.id });
+    tabRuntimeRef.current.set(tabId, {
+      scene, rootId: sphere.id,
+      parentMaterialAtOpen: parentAtOpen ? plainJson(parentAtOpen) : undefined,
+      lockedKeys: [...(asset?.lockedKeys ?? [])],
+    });
     // the activate effect swaps the engine scene + selects the sphere
     commitTab({ id: tabId, kind: 'material', title: asset?.name ?? (seed === 'foliage' ? 'New Foliage Material' : 'New Material'),
                 materialId: asset?.id ?? null }, adoptTabId);
@@ -4179,10 +4231,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!material) return;
     const suffix = submesh > 0 ? ` Material ${submesh + 1}` : ' Material';
     const asset = buildMaterialAsset(material, `${node.name}${suffix}`, '');
+    materialsRef.current = [...materialsRef.current, asset];
     addMaterial(asset);
-    applyMaterialAsset(node, asset, submesh); // stamp __materialId(s) so the node now references the asset
-    eventEmitter.current.emit('TEXTURES_CHANGED');
-    eventEmitter.current.emit('SCENE_CHANGED');
+    // A model wears an instance of the new material, like every link (linkMaterialToNode); a decal the material.
+    linkMaterialToNode(node, asset.id, submesh);
     openMaterialTab(asset); // seed directly: `asset` isn't in the `materials` state this render yet
   };
 
@@ -4317,6 +4369,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // A model inside a template copy wears what its template gave it (a variant's own material on its body),
         // which the asset's own would replace.
         const ownMaterials = isWithinTemplateInstance(inst) ? getMaterialIdsOf(inst) : null;
+        // A copy outside templates keeps the slots linked for it alone (copyMaterials.ts).
+        const copyOwn = ownMaterials ? null : captureCopyMaterials(inst);
         if (!parent) continue;
         const pos = Array.from(inst.position) as [number, number, number];
         const rot = Array.from(inst.rotation) as [number, number, number];
@@ -4370,6 +4424,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // arrives through the child and applying it here as well would double it.
           if (!modelAssetHasLodBehavior(asset)) applyModelTransformDelta(newNode, baseTrs, asset.nodeJson);
           if (ownMaterials) keepOwnMaterials(newNode, ownMaterials, materialsRef.current);
+          if (copyOwn?.length) replayCopyMaterials(newNode, copyOwn, id => materialsRef.current.find(m => m.id === id));
           if (previews.length) {
             const skinnedId = firstSkinnedModelNode(newNode)?.id;
             for (const rt of previews) rt.skinnedId = skinnedId;
@@ -5539,6 +5594,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         const exists = materialsRef.current.some(m => m.id === asset.id);
         materialsRef.current = exists ? materialsRef.current.map(m => (m.id === asset.id ? asset : m)) : [...materialsRef.current, asset];
         if (exists) updateMaterial(asset.id, asset); else addMaterial(asset);
+        // A Creator material re-synced: its instances follow (they are it plus their overrides).
+        if (exists) cascadeMaterialInstances(asset);
       },
       commitModel: asset => {
         const exists = modelsRef.current.some(m => m.id === asset.id);
@@ -5679,12 +5736,24 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!sphere || !sphere.model) return;
     try {
       const thumbnail = await captureMaterialSphere(instance, runtime.scene);
-      if (tab.materialId) {
-        const asset = buildMaterialAsset(sphere.model.material, tab.title, thumbnail, tab.materialId);
+      const record = tab.materialId ? materialsRef.current.find(m => m.id === tab.materialId) : undefined;
+      const parent = isMaterialInstance(record) ? materialsRef.current.find(m => m.id === record.instance.parentMaterialId) : undefined;
+      if (isMaterialInstance(record) && parent) {
+        // What this tab changed against its parent as it was when the tab opened, over the parent as it is now.
+        const saved = saveInstance(record, sphere.model.material.serialize(), runtime.parentMaterialAtOpen ?? parent.material, parent);
+        const asset: MaterialAsset = { ...saved, name: tab.title, thumbnail };
+        updateMaterial(record.id, asset);
+        propagateMaterialAsset(asset, tab.id);
+        runtime.parentMaterialAtOpen = plainJson(parent.material);
+      } else if (tab.materialId) {
+        // The locks are written explicitly (an empty list clears them: carryMaterialAssetFields only fills gaps).
+        const asset: MaterialAsset = { ...buildMaterialAsset(sphere.model.material, tab.title, thumbnail, tab.materialId),
+          lockedKeys: [...(runtime.lockedKeys ?? [])] };
         updateMaterial(tab.materialId, asset);
         propagateMaterialAsset(asset, tab.id);
       } else {
-        const asset = buildMaterialAsset(sphere.model.material, tab.title, thumbnail);
+        const asset: MaterialAsset = { ...buildMaterialAsset(sphere.model.material, tab.title, thumbnail),
+          ...(runtime.lockedKeys?.length ? { lockedKeys: [...runtime.lockedKeys] } : {}) };
         addMaterial(asset); // asset carries a fresh id
         setTabs(prev => prev.map(x => x.id === tab.id ? { ...x, materialId: asset.id } : x));
       }
@@ -5695,7 +5764,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
   };
 
-  const propagateMaterialAsset = (asset: MaterialAsset, exceptTabId?: string) => {
+  const propagateMaterialAsset = (written: MaterialAsset, exceptTabId?: string, except?: { node: Node; slot: number }) => {
+    // The record exactly as updateMaterial stores it (an instance stays one: resolveMaterialWrite), so what is pushed
+    // below and what the library holds never differ.
+    const existing = materialsRef.current.find(m => m.id === written.id);
+    const asset = existing
+      ? resolveMaterialWrite(existing, carryMaterialAssetFields(written, existing), pid => materialsRef.current.find(p => p.id === pid))
+      : written;
     // Eager mirror: the ref only catches up on the next render, and every propagation below resolves
     // against it — foliage rules and LOD levels were rebuilt from the material as it was BEFORE this
     // save, so the edit never reached them.
@@ -5705,7 +5780,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // Propagation edits other scenes and must not mark them dirty: they store the link (__materialId)
     // and resyncScene re-resolves it on open. Dirtying here would keep Save All from ever going clean.
     withoutDirty(() => {
-      syncMaterialInstances(asset.id, asset, exceptTabId); // push edits to placed references
+      syncMaterialInstances(asset.id, asset, exceptTabId, except); // push edits to placed references
       // Foliage prototypes bake their material inline and hang off no node, so the walk above
       // cannot reach them; this re-derives every scattered rule whose model links this material.
       syncFoliageRulesForMaterial(asset.id, exceptTabId);
@@ -5718,7 +5793,132 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     });
     // …and the generated LOD levels derived from it — after their texture twins exist.
     void refreshLodLevelsForMaterial(asset.id, asset, exceptTabId);
+    // …and its instances, which are it plus their overrides.
+    if (!isMaterialInstance(asset)) cascadeMaterialInstances(asset, exceptTabId);
   };
+
+  /**
+   * A parent material changed: re-materialize each of its instances (rematerialize) and push the ones that changed,
+   * as a template save cascades through its variants. An instance's open tab follows when it has no unsaved edits;
+   * with some it keeps them, and its save lays them over the parent as it is then (saveInstance).
+   */
+  const cascadeMaterialInstances = (parent: MaterialAsset, exceptTabId?: string) => {
+    for (const inst of instancesOf(materialsRef.current, parent.id)) {
+      const again = rematerialize(inst, parent);
+      const tab = tabsRef.current.find(t => t.kind === 'material' && t.materialId === inst.id);
+      const runtime = tab ? tabRuntimeRef.current.get(tab.id) : undefined;
+      if (tab && runtime && !dirtyTabsRef.current[tab.id]) {
+        const sphere = runtime.scene.getNodeById(runtime.rootId) as ModelNode | null;
+        if (sphere?.model) withoutDirty(() => {
+          sphere.model.material = Material.parse(again.material);
+          eventEmitter.current.emit('SCENE_CHANGED', { kind: 'material', node: sphere } as any);
+        });
+        runtime.parentMaterialAtOpen = plainJson(parent.material);
+      }
+      if (again === inst) continue;
+      setMaterials(prev => prev.map(x => (x.id === again.id ? again : x)));
+      propagateMaterialAsset(again, exceptTabId);
+    }
+  };
+
+  /**
+   * A new instance of the material `parentId`, added to the library: named for `owner` ("Bricks · Crate"), starting
+   * from `overrides`. It lands beside its parent in the explorer (or in /Material Instances when the parent is in
+   * Poly Haven or Creator), unless `folder` names one. Null when the parent is missing or is itself an instance; the
+   * existing record when `id` is already taken (a migration run again).
+   */
+  const createMaterialInstance = (parentRef: string | MaterialAsset, opts: { owner?: MaterialInstanceOwner; overrides?: Record<string, unknown>; id?: string; folder?: string; name?: string } = {}): MaterialAsset | null => {
+    // A record as well as an id: a material made in this same call (the agent's material_write) is not in the
+    // library ref yet.
+    const parent = typeof parentRef === 'string' ? materialsRef.current.find(m => m.id === parentRef) : parentRef;
+    if (!parent || isMaterialInstance(parent)) return null;
+    const existing = opts.id ? materialsRef.current.find(m => m.id === opts.id) : undefined;
+    if (existing) return existing;
+    const name = opts.name ?? instanceName(parent.name, opts.owner?.name, materialsRef.current.map(m => m.name));
+    const asset = buildInstanceAsset(parent, { id: opts.id ?? cryptoRandomId(), name, overrides: opts.overrides, owner: opts.owner });
+    if (opts.folder) placeAssetsIn(opts.folder, 'material', [asset.id]);
+    materialsRef.current = [...materialsRef.current, asset];
+    addMaterial(asset);
+    return asset;
+  };
+
+  /** Put `target` on `node`'s slot; inside a placed model copy the link is the copy's own (copyMaterials.ts). */
+  const applyLink = (node: Node, target: MaterialAsset, submesh: number): boolean => {
+    const before = getMaterialIdsOf(node)[submesh];
+    if (!applyMaterialAsset(node, target, submesh)) return false;
+    const copy = copyRootFor(node);
+    if (copy) {
+      markOwnSlot(node, submesh);
+      if (before && before !== target.id) relinkLodLevels(copy, before, target);
+    }
+    eventEmitter.current.emit('TEXTURES_CHANGED');
+    eventEmitter.current.emit('SCENE_CHANGED');
+    return true;
+  };
+
+  /**
+   * Link the material asset `assetId` to `node`'s `submesh`: the one link path for models. A plain material gets an
+   * instance of its own for this node ("Bricks · Crate", beside the material) and the node links that; an instance
+   * links as it is, so two nodes linked to one instance change together. A decal links the material itself. Returns
+   * what was linked, or null when the node cannot take it (a decal and a non-PBR material).
+   */
+  const linkMaterialToNode = (node: Node, assetRef: string | MaterialAsset, submesh = 0): MaterialAsset | null => {
+    const asset = typeof assetRef === 'string' ? materialsRef.current.find(m => m.id === assetRef) : assetRef;
+    if (!asset || !canLinkMaterial(node, asset)) return null;
+    const target = !isMaterialInstance(asset) && takesMaterialInstances(node)
+      ? createMaterialInstance(asset, { owner: { kind: 'node', id: node.id, name: node.name } }) ?? asset
+      : asset;
+    return applyLink(node, target, submesh) ? target : null;
+  };
+
+  /**
+   * "New instance": give `node`'s slot an instance of its own, so editing it changes nothing else. A copy of the
+   * instance it wears (same parent, same overrides, so the look does not jump), or a first instance of the plain
+   * material it links.
+   */
+  const newMaterialInstanceForSlot = (node: Node, submesh = 0): MaterialAsset | null => {
+    const current = materialsRef.current.find(m => m.id === getMaterialIdsOf(node)[submesh]);
+    if (!current) return null;
+    const parentId = isMaterialInstance(current) ? current.instance.parentMaterialId : current.id;
+    const inst = createMaterialInstance(parentId, {
+      owner: { kind: 'node', id: node.id, name: node.name },
+      overrides: isMaterialInstance(current) ? current.instance.overrides : undefined,
+    });
+    return inst && applyLink(node, inst, submesh) ? inst : null;
+  };
+
+  /**
+   * The inspector's inline instance editor: store what `material` -- the slot's live material, edited in place --
+   * changes of its parent, and push the instance everywhere else it is used (this slot already shows it). Returns
+   * the record before and after, for the caller's undo entry; null when the slot does not link an instance.
+   */
+  const commitMaterialInstanceEdit = (node: Node, submesh: number, material: Material): { before: MaterialAsset; after: MaterialAsset } | null => {
+    const record = materialsRef.current.find(m => m.id === getMaterialIdsOf(node)[submesh]);
+    if (!isMaterialInstance(record)) return null;
+    const parent = materialsRef.current.find(m => m.id === record.instance.parentMaterialId);
+    if (!parent) return null;
+    const after = saveInstance(record, material.serialize(), parent.material, parent);
+    updateMaterial(after.id, after);
+    propagateMaterialAsset(after, undefined, { node, slot: submesh });
+    return { before: record, after };
+  };
+
+  /** Put a material record back as it was (an inline edit undone) and push it everywhere, this tab included. */
+  const restoreMaterialAsset = (asset: MaterialAsset) => {
+    updateMaterial(asset.id, asset);
+    propagateMaterialAsset(asset);
+  };
+
+  /** The lock list a material tab is editing (a parent's working copy, written on save), or null for no such tab. */
+  const getMaterialTabLocks = (tabId: string): string[] | null => tabRuntimeRef.current.get(tabId)?.lockedKeys ?? null;
+  const setMaterialTabLocks = (tabId: string, keys: string[]) => {
+    const runtime = tabRuntimeRef.current.get(tabId);
+    if (!runtime) return;
+    runtime.lockedKeys = [...keys];
+    markTabDirty(tabId, 'material-locks');
+  };
+  /** The parent JSON an instance tab measures its overrides against (as it was when the tab opened or last saved). */
+  const getMaterialTabParent = (tabId: string): any => tabRuntimeRef.current.get(tabId)?.parentMaterialAtOpen;
 
   // Rename the active material tab (bound to the name field in the material-mode inspector).
   const setActiveMaterialName = (name: string) => {
@@ -7578,6 +7778,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const sessionActions = useStableActions({
     enterTemplateEditor, createTemplateVariant, revertVariantChanges, createVariantFromInstance, rebaseTemplateVariant,
     enterMaterialEditor, enterFoliageMaterialEditor, createMaterialForNode, setActiveMaterialName,
+    createMaterialInstance, linkMaterialToNode, newMaterialInstanceForSlot, commitMaterialInstanceEdit, restoreMaterialAsset,
+    getMaterialTabLocks, setMaterialTabLocks, getMaterialTabParent,
     enterTerrainMaterialEditor, patchFoliageRule, refreshTerrainMaterialPreview, setActiveTerrainMaterialName,
     setPreviewShape, previewElevationLegend,
     enterStateMachineEditor, commitAnimationStateMachine, registerAnimationApply, registerTilesetApply,
@@ -7681,6 +7883,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       enterMaterialEditor,
       enterFoliageMaterialEditor,
       createMaterialForNode,
+      createMaterialInstance,
+      linkMaterialToNode,
+      newMaterialInstanceForSlot,
+      commitMaterialInstanceEdit,
+      restoreMaterialAsset,
+      getMaterialTabLocks,
+      setMaterialTabLocks,
+      getMaterialTabParent,
       editingMaterialName,
       setActiveMaterialName,
       enterTerrainMaterialEditor,

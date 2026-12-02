@@ -315,3 +315,17 @@ export function saveInstance(instance: MaterialInstanceAsset, edited: unknown, p
     instance: { ...instance.instance, overrides },
   }
 }
+
+/**
+ * The record a write of `next` over `prev` stores. A writer that rebuilt the record from a live material
+ * (buildMaterialAsset: the agent, a water edit) knows nothing of instances, so an instance stays one and what it
+ * wrote becomes overrides of its parent. A write that carries `instance` (a rename, a thumbnail, an instance save)
+ * is stored as is; so is any write to a plain material.
+ */
+export function resolveMaterialWrite(prev: MaterialAsset | undefined, next: MaterialAsset, parentOf: (id: string) => MaterialAsset | undefined): MaterialAsset {
+  if (!isMaterialInstance(prev) || isMaterialInstance(next)) return next
+  const parent = parentOf(prev.instance.parentMaterialId)
+  if (!parent) return { ...next, instance: prev.instance }
+  const saved = saveInstance(prev, next.material, parent.material, parent)
+  return { ...saved, name: next.name, thumbnail: next.thumbnail || prev.thumbnail }
+}
