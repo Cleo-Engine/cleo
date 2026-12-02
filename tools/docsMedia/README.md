@@ -8,15 +8,15 @@ This folder is the tool that retakes them.
 
 | File | What | Where it is used |
 |---|---|---|
-| `valley-hero.jpg` | The knight in the village, in Play | docs/README.md |
-| `valley-run.gif` | Running down the village road, in Play | docs/README.md gallery |
-| `dungeon-torches.jpg`, `dungeon-run.gif` | The Dungeon in Play | editor/rendering.md, gallery |
-| `editor-overview.jpg` | Studio with the Valley open | editor/interface.md, gallery |
-| `landscape-editor.jpg` | Landscape mode | editor/terrain.md, gallery |
+| `valley-hero.jpg` | The knight in the village, in Play | the website's social card (cleoengine.com reads it from here) |
+| `valley-run.gif` | Running down the village road, in Play | nothing now (it was on the docs' front page) |
+| `dungeon-torches.jpg`, `dungeon-run.gif` | The Dungeon in Play | editor/rendering.md (the torches; the run was on the docs' front page) |
+| `editor-overview.jpg` | Studio with the Valley open | editor/interface.md |
+| `landscape-editor.jpg` | Landscape mode | editor/terrain.md |
 | `foliage-material.jpg` | A Valley grass material's foliage sections | editor/models-and-materials.md |
-| `debug-views.jpg` | Final / Albedo / Normal / Cascades, 2×2 | editor/rendering.md, gallery |
+| `debug-views.jpg` | Final / Albedo / Normal / Cascades, 2×2 | editor/rendering.md |
 | `creator-foliage.jpg` | The Foliage Creator on the Oak preset | creator/foliage.md |
-| `foliage-walkthrough.gif` | The Creator's Walk-through on a grass patch | models-and-materials.md, creator/foliage.md, gallery |
+| `foliage-walkthrough.gif` | The Creator's Walk-through on a grass patch | models-and-materials.md, creator/foliage.md |
 | `creator-fx.jpg` | The FX Creator on the Campfire | creator/fx.md |
 | `fx-campfire.gif` | The Campfire live in the viewport | creator/fx.md |
 | `fx-region.jpg` | The simulation region selected, its face handles | creator/fx.md (Domain) |
@@ -26,6 +26,9 @@ This folder is the tool that retakes them.
 | `fx-presets.jpg` | Six gas presets at their real sizes, captioned | creator/fx.md (Presets) |
 | `fx-bake.jpg` | The Bake tab: the Campfire's flipbook and a spatter's floor decal | creator/fx.md (Bake) |
 | `fx-creator-vs-engine-fire.gif`, `fx-creator-vs-engine-decal.gif` | The Valley's bonfire and blood spatter live in the Creator beside their bakes in the Valley | creator/fx.md (In the engine) |
+
+`cleo-engine.png`, the banner at the top of docs/README.md, is not a capture: `python tools/buildReadmeBanner.py`
+makes it from the glass logo and the Outfit font.
 
 ## Running it
 

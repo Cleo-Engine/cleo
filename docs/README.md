@@ -1,36 +1,4 @@
-# Cleo Engine documentation
-
-Cleo is a WebGL2 / WebGPU game engine with an integrated editor. You build a game by assembling a
-**scene** out of **nodes** in Studio, attaching **scripts** written in TypeScript, and
-publishing the result as a self-contained web page or desktop application.
-
-![The knight in the Valley example's village: physical sky, terrain foliage, translucent leaves](media/valley-hero.jpg)
-
-**Engine version:** v1.2.3.0 — see the [changelog](../CHANGELOG.md)
-([release notes](https://github.com/arielriveros/cleo/releases/tag/v1.2.3.0))
-
-> These pages describe the **current source**. Everything they describe shipped in v1.2.3.0, whose games
-> are published at player contract **59**. A feature that lands after a release is marked *unreleased*
-> where it appears, until a release ships it.
-
----
-
-## What it looks like
-
-Every picture here is from the bundled **Valley** and **Dungeon** examples (Projects ▸ Examples),
-captured from Studio and from Play on WebGPU, back when the two were one project (the Valley now
-ships as scenery shown by a looping cinematic tour; the knight plays in the Dungeon). [tools/docsMedia](../tools/docsMedia/README.md) retakes them.
-
-| | |
-|---|---|
-| ![Running through the Valley: foliage, wind, motion blur and the third-person camera rig](media/valley-run.gif) | ![The Dungeon in Play: torch light, shadows, a roll](media/dungeon-run.gif) |
-| *The Valley in Play: a Character with a Controller, terrain foliage swaying in the Wind, motion blur.* | *The Dungeon: point lights from torches and fire, shadowed stone, the roll.* |
-| ![Studio with the Valley open](media/editor-overview.jpg) | ![Landscape mode: sculpt tools and the layer stack](media/landscape-editor.jpg) |
-| *The [editor](studio/interface.md): scene tree, viewport, inspector and asset explorer.* | *[Landscape mode](studio/terrain.md): sculpt, paint and foliage tools over a 2 km terrain.* |
-| ![Grass parting around a walker in the Foliage Creator](media/foliage-walkthrough.gif) | ![The renderer's debug channels](media/debug-views.jpg) |
-| *[Foliage materials](studio/models-and-materials.md#foliage-materials) give way to what walks through them.* | *The deferred renderer's [channels](studio/rendering.md#channels): final, albedo, normals, shadow cascades.* |
-
----
+![Cleo Engine](media/cleo-engine.png)
 
 ## Where to start
 

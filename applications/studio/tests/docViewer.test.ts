@@ -160,7 +160,9 @@ describe('the docs store', () => {
     const order = pageOrder();
     expect(order[0]).toBe('README');
     expect(new Set(order)).toEqual(new Set(pages));
-    expect(order.indexOf('studio/interface')).toBeLessThan(order.indexOf('reference/node-types'));
+    // The first page "Where to start" links, then the guides in the order it lists them.
+    expect(order[1]).toBe('concepts');
+    expect(order.indexOf('studio/README')).toBeLessThan(order.indexOf('studio/interface'));
     expect(getDocSource('studio/interface')).toBe(sourceOf('studio/interface'));
   });
 
