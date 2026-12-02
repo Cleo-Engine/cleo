@@ -114,6 +114,30 @@ describe('Sound node voices', () => {
         expect(sample.ops('steal')).toEqual([['steal', 1, 0.03]]);
     });
 
+    it("auditions in a scene whose sounds are off, unplaced and at full level wherever the listener is", () => {
+        const node = emitter({ mode: 'spatial', refDistance: 1, maxDistance: 10 });
+        (node as unknown as { _scene: unknown })._scene = { soundsEnabled: false };
+        node.setPosition([50, 0, 0]); node.updateTransforms();
+        node.play();
+        expect(sample.ops('play')).toHaveLength(0);
+        node.audition();
+        expect(sample.ops('play')).toHaveLength(1);
+        node.syncSpatial();
+        expect(sample.voices.get(1)!.position).toBeUndefined();
+        expect(node.level).toBeCloseTo(1, 9);
+        node.stop();
+        expect(node.activeVoices).toBe(0);
+    });
+
+    it('reads its level where the listener is: the loudest voice through its falloff', () => {
+        const node = emitter({ mode: 'spatial', refDistance: 1, maxDistance: 10, voices: 2 });
+        node.setPosition([2, 0, 0]); node.updateTransforms();
+        node.play();
+        expect(node.listenerDistance).toBeCloseTo(2, 9);
+        // Inverse falloff, rolloff 1: ref / (ref + (d - ref)) = 1/2.
+        expect(node.level).toBeCloseTo(0.5, 9);
+    });
+
     it('drops the new play when full and told to skip', () => {
         const node = emitter({ voices: 2, whenFull: 'skip' });
         for (let i = 0; i < 3; i++) node.play();

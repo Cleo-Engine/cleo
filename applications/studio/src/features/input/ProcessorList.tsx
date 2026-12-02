@@ -5,7 +5,7 @@ import { Button, NumberInput, Select, Toggle, hintClass, labelClass } from '@cle
 /**
  * The ordered processor chain on a binding or an action: add, remove, reorder, tune.
  *
- * This is the same UI problem `EffectRackEditor` solves for a sound's effect rack — an ordered list of
+ * This is the same UI problem `EffectStack` (sound/EffectStack.tsx) solves for a sound's effect rack — an ordered list of
  * a discriminated union, each variant with its own parameters — and it deliberately reads the same way,
  * because it behaves the same way: ORDER IS MEANING. A deadzone after a scale is not the same patch as
  * a deadzone before one, so the arrows are a real edit rather than cosmetic sorting.

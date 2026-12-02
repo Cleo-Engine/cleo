@@ -1,3 +1,4 @@
+import { GainSlider, dbToGain, gainToDb } from '@cleo/app-kit/audio'
 import * as Cleo from 'cleo'
 import {
   Node, assetRef, defaultOf, isAssetRef, isNodePathRef, nodeAtRelativePath, nodePathRef, relativeNodePath,
@@ -38,6 +39,11 @@ export interface PropertyFieldProps {
   options?: readonly string[]
   /** How a slider shows its number. */
   readout?: (value: number) => string
+  /** Where a slider's values sit, and the terms it shows and takes a typed number in (see PropertyDeclaration). */
+  scale?: 'linear' | 'log'
+  unit?: 'db' | 'hz' | 's' | 'st' | '%' | 'ratio'
+  /** A linear gain shown in dB on a fader's taper. */
+  display?: 'db'
   /** Which nodes a node field may name, beyond its type (an engine node's declaration narrows it). */
   nodeFilter?: (node: Node) => boolean
   title?: string
@@ -187,8 +193,13 @@ export default function PropertyField(props: PropertyFieldProps) {
         return type.integer ? Math.round(v) : v
       }
       const step = props.step ?? (type.integer ? 1 : undefined)
+      if (props.display === 'db')
+        return <GainSlider value={gainToDb(n)} maxDb={gainToDb(props.max ?? 1)} doc={false} title={props.title}
+          onChange={db => onChange(fit(dbToGain(db)))} />
       if (props.min !== undefined && props.max !== undefined && props.max > props.min)
-        return <Slider value={n} min={props.min} max={props.max} step={step ?? (props.max - props.min) / 100} readout={props.readout ?? true} doc={false}
+        return <Slider value={n} min={props.min} max={props.max} step={step ?? (props.max - props.min) / 100}
+          readout={props.unit ? undefined : props.readout ?? true} unit={props.unit} scale={props.scale}
+          readoutClassName={props.unit ? 'w-[62px]' : undefined} doc={false}
           title={props.title} onChange={x => onChange(fit(x))} />
       return <NumberInput value={n} min={props.min} max={props.max} step={step} onChange={x => onChange(fit(x))} />
     }

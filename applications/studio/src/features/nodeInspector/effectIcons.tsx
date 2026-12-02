@@ -1,5 +1,5 @@
 // Inline SVG glyphs for the effect stacks: a camera's post effects (CameraEditor) and a sound's effect
-// rack (EffectRackEditor). Same idiom as sectionIcons, but sized by the container (Glyph is 100%).
+// rack (sound/EffectStack.tsx). Same idiom as sectionIcons, but sized by the container (Glyph is 100%).
 import React from 'react';
 import { Glyph } from '../sceneInspector/iconBase';
 

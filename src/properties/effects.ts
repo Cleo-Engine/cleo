@@ -12,7 +12,7 @@ import { declareProperties, type PropertyDeclaration } from './declare';
 declareProperties(SoundNode, 'Sound', [
     { title: '', props: [
         { key: 'mode', type: Choice(['spatial', 'ambient'], ['Spatial', 'Ambient']), divider: true },
-        { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, divider: true },
+        { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db', divider: true },
         { key: 'loopMode', label: 'Loop', type: Choice(['inherit', 'on', 'off'], ['Sample', 'On', 'Off']), divider: true },
         // Which of the sample's slices it plays (SoundSlice): one `slice` field, '' the whole sample, '*' a random one.
         { key: 'sliceMode', label: 'Plays', type: Choice(['whole', 'one', 'random'], ['Whole sound', 'One slice', 'Random slice']),
@@ -34,9 +34,9 @@ declareProperties(SoundNode, 'Sound', [
         { key: 'whenFull', label: 'When full', when: n => n.voices > 1, divider: true,
           type: Choice(['oldest', 'quietest', 'farthest', 'skip'], ['Steal oldest', 'Steal quietest', 'Steal farthest', 'Skip new']) },
         { key: 'voicesStayPut', label: 'Stay put', type: Boolean, when: n => n.voices > 1 && n.mode === 'spatial', divider: true },
-        { key: 'pitchVariation', label: 'Pitch ±', type: Number, min: 0, max: 12, step: 0.1, readout: v => `${v.toFixed(1)} st`, divider: true },
-        { key: 'volumeVariation', label: 'Volume ±', type: Number, min: 0, max: 1, step: 0.01, divider: true },
-        { key: 'retrigger', label: 'Retrigger', type: Number, min: 0, max: 5, step: 0.01, readout: v => `${v.toFixed(2)} s` },
+        { key: 'pitchVariation', label: 'Pitch ±', type: Number, min: 0, max: 12, step: 0.1, unit: 'st', divider: true },
+        { key: 'volumeVariation', label: 'Volume ±', type: Number, min: 0, max: 1, step: 0.01, unit: '%', divider: true },
+        { key: 'retrigger', label: 'Retrigger', type: Number, min: 0, max: 5, step: 0.005, unit: 's' },
     ] },
 ], { docs: 'studio/audio', section: 'sound-nodes' });
 

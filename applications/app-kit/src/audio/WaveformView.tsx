@@ -11,6 +11,8 @@ export interface WaveformViewProps {
   /** Seconds at the left edge of the view, and the zoom. */
   viewStart: number;
   pxPerSec: number;
+  /** Fit this many seconds to the view's width, whatever `pxPerSec` says (a thumbnail of the whole file). */
+  fitDuration?: number;
   /** Seconds along the timeline the sound starts at (a stem placed at a bar). */
   offset?: number;
   /** Vertical zoom: 1 fits full scale. */
@@ -29,10 +31,11 @@ export interface WaveformViewProps {
  * further in. Redraws on a change of view or size only.
  */
 export function WaveformView({
-  pyramid, channels, viewStart, pxPerSec, offset = 0, gain = 1, height = 96, colorToken = '--accent', dimmed, className,
+  pyramid, channels, viewStart, pxPerSec: zoom, fitDuration, offset = 0, gain = 1, height = 96, colorToken = '--accent', dimmed, className,
 }: WaveformViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
+  const pxPerSec = fitDuration && fitDuration > 0 && width > 0 ? width / fitDuration : zoom;
 
   useEffect(() => {
     const canvas = canvasRef.current;

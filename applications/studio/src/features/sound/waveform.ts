@@ -9,6 +9,8 @@
 // featureless blob, and it hides exactly the thing a person is looking for when they open this Studio:
 // where the transients are, and where the silence is.
 
+import { buildPeakPyramid, type PeakPyramid } from '@cleo/app-kit/audio'
+
 /** The reduced waveform. `min[i]`/`max[i]` bound bucket i, each in -1..1. */
 export type Peaks = {
   min: Float32Array
@@ -24,6 +26,10 @@ export type Peaks = {
    */
   rms: Float32Array
   rmsWindow: number
+  /** Every zoom's peaks (app-kit peakPyramid), for the waveform drawn from a whole file down to its samples. */
+  pyramid: PeakPyramid
+  /** The decoded samples, per channel: what the waveform reads zoomed in past the pyramid. */
+  data: Float32Array[]
 }
 
 /** The window the RMS envelope is taken over, in seconds. */
@@ -127,5 +133,7 @@ export function reducePeaks(buffer: AudioBuffer, buckets: number = BUCKETS): Pea
     sampleRate: buffer.sampleRate,
     channels: buffer.numberOfChannels,
     rms, rmsWindow: step / buffer.sampleRate,
+    pyramid: buildPeakPyramid(channels, buffer.sampleRate),
+    data: channels,
   }
 }

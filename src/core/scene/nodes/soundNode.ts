@@ -109,6 +109,8 @@ interface Voice {
     rate: number;
     /** Where a stay-put voice sounds; null while it follows the node. */
     position: [number, number, number] | null;
+    /** An editor's audition (see SoundNode.audition): heard from up close, never placed. */
+    audition?: boolean;
 }
 
 export class SoundNode extends Node {
@@ -130,6 +132,8 @@ export class SoundNode extends Node {
 
     /** The voices this node has sounding, oldest first. Ended ones are dropped as they are found. */
     private _live: Voice[] = [];
+    /** Set for the length of an {@link audition}'s play. */
+    private _auditioning = false;
     /** When the last play started (audio clock seconds), for the retrigger guard. */
     private _lastPlay = -Infinity;
     /** Runtime only, never saved: a multiplier on `volume`, and the voices' rate (a sequence's fades and speed). */
@@ -183,7 +187,7 @@ export class SoundNode extends Node {
      * fly, so without that gate every emitter in the level would fire the moment a project opened.
      */
     public play(options: SoundPlayOptions = {}): void {
-        if (this._scene?.soundsEnabled === false) return;
+        if (this._scene?.soundsEnabled === false && !this._auditioning) return;
         const sound = this._sample();
         if (!sound) return;
         const now = audioNow();
@@ -213,6 +217,7 @@ export class SoundNode extends Node {
             gain: own * (vary && this._volumeVariation > 0 ? 1 - Math.random() * this._volumeVariation : 1),
             rate: vary && this._pitchVariation > 0 ? Math.pow(2, (Math.random() * 2 - 1) * this._pitchVariation / 12) : 1,
             position: this._mode === 'spatial' && this._stayPut ? [p[0], p[1], p[2]] : null,
+            ...(this._auditioning ? { audition: true } : {}),
         };
         this._live.push(voice);
 
@@ -225,7 +230,7 @@ export class SoundNode extends Node {
         // A slice ends where the recording goes on: faded out just before, so the cut does not click.
         if (cut && this._loopMode !== 'on') sound.fadeSliceEnd(id, cut.name, this._rate * voice.rate);
 
-        if (this._mode === 'spatial') {
+        if (this._mode === 'spatial' && !voice.audition) {
             sound.setVoiceSpatial(id, this._spatial);
             this._pushPosition(sound, voice);
         } else {
@@ -233,6 +238,16 @@ export class SoundNode extends Node {
             // owns the stereo field, and a second pan stage in front of it would fight the placement.
             sound.setVoicePan(id, sound.settings.pan);
         }
+    }
+
+    /**
+     * Play this emitter in an editor, whatever the scene's sound setting (Studio's authoring scene has its sounds off),
+     * as heard from up close: unplaced, at the node's own volume, with no falloff. Its voices are this node's like
+     * any other: {@link stop} stops them and {@link level} reads them.
+     */
+    public audition(options: SoundPlayOptions = {}): void {
+        this._auditioning = true;
+        try { this.play(options); } finally { this._auditioning = false; }
     }
 
     /** Stop every voice (each honouring the sample's fade-out). */
@@ -310,6 +325,23 @@ export class SoundNode extends Node {
         return !!sound && this._live.some(v => sound.isPlaying(v.id));
     }
 
+    /**
+     * How loud this emitter is where the listener is, now: the loudest of its voices (each its volume times the
+     * sample's loudness at its playhead, times its falloff over its distance), linear 0..1. What a meter shows.
+     */
+    public get level(): number {
+        const sound = this._sample();
+        if (!sound || this._live.length === 0) return 0;
+        let loudest = 0;
+        for (const v of this._live) loudest = Math.max(loudest, sound.voiceLevel(v.id) * this._attenuation(v));
+        return loudest;
+    }
+
+    /** The listener's distance from this emitter (where it last placed the listener), metres. */
+    public get listenerDistance(): number {
+        return vec3.distance(this.worldPosition, AudioManager.Instance.listenerPosition as vec3);
+    }
+
     /** How many voices this emitter has going (playing or paused). */
     public get activeVoices(): number {
         const sound = this._sample();
@@ -332,7 +364,7 @@ export class SoundNode extends Node {
         // A voice may have ended on its own (a one-shot finishing); drop it rather than keep writing
         // positions at a dead id.
         this._prune(sound);
-        for (const v of this._live) if (!v.position) this._pushPosition(sound, v);
+        for (const v of this._live) if (!v.position && !v.audition) this._pushPosition(sound, v);
     }
 
     // -----------------------------------------------------------------------------------------------
@@ -573,7 +605,7 @@ export class SoundNode extends Node {
 
     /** How much of a spatial voice reaches the listener (1 for an ambient one). */
     private _attenuation(v: Voice): number {
-        if (this._mode !== 'spatial') return 1;
+        if (this._mode !== 'spatial' || v.audition) return 1;
         const s = this._spatial;
         return attenuationAt(this._distance(v), s.distanceModel, s.refDistance, s.maxDistance, s.rolloffFactor);
     }

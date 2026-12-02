@@ -90,6 +90,7 @@ function Rows(props: { node: DeclaredOwner; props: PropertyDeclaration[]; kind: 
               <fieldset disabled={!!p.readonly || !!props.disabled} className='min-w-0 flex-1 border-0 m-0 p-0'>
                 <PropertyField type={p.type} node={props.node instanceof Node ? props.node : null} value={fieldValue(readProperty(props.node, decl))}
                   min={p.min} max={p.max} step={p.step} multiline={p.multiline} readout={p.readout}
+                  scale={p.scale} unit={p.unit} display={p.display}
                   nodeFilter={p.accepts ? (n => p.accepts!(props.node, n)) : undefined}
                   onChange={value => {
                     writeProperty(props.node, decl, value)
