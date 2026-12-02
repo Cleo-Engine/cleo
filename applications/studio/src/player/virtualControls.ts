@@ -6,7 +6,8 @@ import type { VirtualControl } from 'cleo';
 // with `layoutVirtualControls`, as the engine's hit test does.
 //
 // It DRAWS ONLY. Touches are read by the engine's own pointer listeners on the canvas, which is why every element
-// here takes no pointer events. Hidden on a device without a touch screen.
+// here takes no pointer events. Drawn only on a phone or tablet, and there only once the game reads an action one of
+// the controls drives (InputSystem.virtualControlsInUse): a tour that plays itself shows no stick.
 
 interface ControlView {
   readonly id: string;
@@ -19,11 +20,14 @@ interface ControlView {
 const IDLE = 'rgba(255,255,255,0.12)';
 const PRESSED = 'rgba(255,255,255,0.28)';
 
-/** Draw `controls` over `root` (#ui-root) on a touch screen; returns what removes them. */
+/** Draw `controls` over `root` (#ui-root) on a phone or tablet, while the game uses them; returns what removes them. */
 export function mountVirtualControls(root: HTMLElement, controls: readonly VirtualControl[]): () => void {
   if (controls.length === 0 || !hasTouchScreen()) return () => {};
   const host = document.createElement('div');
-  Object.assign(host.style, { position: 'absolute', inset: '0', pointerEvents: 'none', userSelect: 'none' });
+  // Hidden, not removed, until the game reads them: the box is still measured, so they are laid out the moment it does.
+  Object.assign(host.style, {
+    position: 'absolute', inset: '0', pointerEvents: 'none', userSelect: 'none', visibility: 'hidden',
+  });
   host.setAttribute('aria-hidden', 'true');
   root.appendChild(host);
 
@@ -70,7 +74,10 @@ export function mountVirtualControls(root: HTMLElement, controls: readonly Virtu
   // The state shown is the engine's own reading: what actually received the touch. Y is up in the engine and down
   // in CSS, hence the negation.
   let frame = 0;
+  let shown = false;
   const tick = () => {
+    const inUse = InputSystem.instance.virtualControlsInUse;
+    if (inUse !== shown) { shown = inUse; host.style.visibility = inUse ? '' : 'hidden'; }
     for (const view of views) {
       const reading = InputSystem.instance.virtualReading(view.id);
       const pressed = !!reading?.pressed;

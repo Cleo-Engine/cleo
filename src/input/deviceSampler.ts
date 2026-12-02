@@ -74,12 +74,20 @@ export function shouldLockKeyboard(state: { preventDefault: boolean; pointerLock
 type KeyboardLockApi = { lock?: (codes?: string[]) => Promise<void>; unlock?: () => void };
 
 /**
- * Whether this device has a touch screen: what decides whether the on-screen controls are drawn, and what a game
- * asks before it names a button to press. False outside a browser.
+ * Whether this device is played by touch: a phone or a tablet, whose main pointer is a finger and which nothing
+ * hovers over. What decides whether the on-screen controls can be drawn, and what a game asks before it names a
+ * button to press. False outside a browser.
+ *
+ * A touch screen is not enough. A laptop or desktop with one, or a desktop browser that merely reports touch points
+ * (Chromium on Windows does), has a mouse and keyboard to play with, and a stick drawn over its game is noise. Where
+ * the browser cannot say what its main pointer is (no `matchMedia`), a touch screen is taken at its word.
  */
 export function hasTouchScreen(): boolean {
     if (typeof window === 'undefined') return false;
-    return ('ontouchstart' in window) || ((typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0) > 0;
+    const touch = ('ontouchstart' in window) || ((typeof navigator !== 'undefined' && navigator.maxTouchPoints) || 0) > 0;
+    if (!touch) return false;
+    if (typeof window.matchMedia !== 'function') return true;
+    return window.matchMedia('(pointer: coarse)').matches && window.matchMedia('(hover: none)').matches;
 }
 
 export class DeviceSampler {

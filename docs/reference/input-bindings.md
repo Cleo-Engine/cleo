@@ -82,8 +82,8 @@ promote player 3.
 
 ### Virtual
 
-On-screen controls authored in the Input panel, addressed by id. They are drawn only when the
-device reports a touch screen.
+On-screen controls authored in the Input panel, addressed by id. They are drawn only on a phone or
+tablet, and only once the game reads an action one of them drives (`InputSystem.virtualControlsInUse`).
 
 ## State gates — `STATE_FLAGS`
 

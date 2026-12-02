@@ -25,7 +25,10 @@ start over, and the speed. Its track is the play-through: a one-shot -- a gas bu
 pour that never stops) runs on and shows a dimmed track.
 
 The solver runs as GPU compute when the engine's device has it (the WebGPU backend), and otherwise as
-the CPU solver in a background worker, so Studio stays responsive either way.
+the CPU solver in a background worker, so Studio stays responsive either way. **GPU solver** in the
+toolbar picks between them. On WebGL 2, the backend a fresh install starts on, turning it on switches
+the Creator to WebGPU and reloads, keeping the effect, as **View ▸ WebGPU** does. It is unavailable only
+where WebGPU is: a browser without it, or a device where it failed to start.
 
 Baking lives in the **Bake** tab, beside **Parameters** on the right: see [Bake](#bake). **Export
 flipbook** in the toolbar writes the baked files.

@@ -127,12 +127,19 @@ action name typo, since an unknown name reads idle rather than throwing.
 
 ## On-screen controls
 
-Virtual sticks and buttons drawn over the game on a touch device, and bindable like any other
+Virtual sticks and buttons drawn over the game on a phone or tablet, and bindable like any other
 source (device *On-screen control*). Drag them onto a 16:9 preview drawn with the same layout maths
 the runtime uses. Two ship by default: a `moveStick` and a `jump` button. Their coordinates are
 fractions of the screen, so the layout holds at any resolution.
 
-They appear only when the device reports a touch screen — there is no separate enable switch.
+There is no enable switch. They appear when both of these hold:
+
+- **The device is a phone or tablet:** its main pointer is a finger. A laptop or desktop with a touch screen
+  besides its mouse shows none, in Studio's Play or in a published game.
+- **The game reads an action one of them drives**, in a map that is on: a script polls it (`Input.vector('Move')`),
+  subscribes to it (`Input.onAction`), names it in `@onAction`, `@onHold` or `@onTap`, or has an `onAction` of its
+  own; or a Player Controller reads it. A game that reads none of them, such as the Valley's tour, shows no stick.
+  Each scene asks again, so a title screen that reads none of them puts them away.
 
 While the game runs, a finger on it is game input only: the browser does not pan or zoom the page under it
 (that would cancel a held stick), and a tap is not also a left click. A touch is placed in the game view's own

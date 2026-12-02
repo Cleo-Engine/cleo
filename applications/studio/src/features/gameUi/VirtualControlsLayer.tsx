@@ -14,8 +14,9 @@ import type { VirtualControl, VirtualLayout } from 'cleo'
  * swallowed the touch would take it away from the very system it is a picture of. The two agree about
  * where a control is because they call the same `layoutVirtualControls`.
  *
- * Hidden on a device with no touch screen. Drawing a thumbstick over a desktop game would be noise, and
- * the controls are still perfectly bindable from a keyboard through their normal bindings.
+ * Drawn only on a phone or tablet (`hasTouchScreen`), and there only once the game reads an action one of them
+ * drives (`InputSystem.virtualControlsInUse`). A thumbstick over a desktop game would be noise, and so would one
+ * over a game that reads no such action, such as a tour that plays itself.
  */
 
 export interface VirtualControlsLayerProps {
@@ -28,6 +29,7 @@ export default function VirtualControlsLayer({ controls, alwaysShow }: VirtualCo
   const host = useRef<HTMLDivElement>(null)
   const [layouts, setLayouts] = useState<VirtualLayout[]>([])
   const [pressed, setPressed] = useState<ReadonlyMap<string, Deflection>>(new Map())
+  const [inUse, setInUse] = useState(false)
   const visible = alwaysShow || hasTouchScreen()
 
   // Lay the controls out for the CURRENT box, and tell the engine the same box, so a hit test and this
@@ -61,6 +63,7 @@ export default function VirtualControlsLayer({ controls, alwaysShow }: VirtualCo
         if (reading?.pressed) next.set(control.id, { x: reading.vector[0], y: reading.vector[1] })
       }
       setPressed(next)
+      setInUse(InputSystem.instance.virtualControlsInUse)
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
@@ -71,7 +74,9 @@ export default function VirtualControlsLayer({ controls, alwaysShow }: VirtualCo
     <div
       ref={host}
       className='absolute inset-0 pointer-events-none select-none'
-      style={{ display: visible ? undefined : 'none' }}
+      // Hidden, not removed, until the game reads them: the box is still measured, so they are laid out the
+      // moment it does.
+      style={{ display: visible ? undefined : 'none', visibility: alwaysShow || inUse ? undefined : 'hidden' }}
       aria-hidden
     >
       {layouts.map(layout => (
