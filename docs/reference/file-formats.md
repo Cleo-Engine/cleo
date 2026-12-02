@@ -27,12 +27,12 @@ Two kinds keep the real extension of the file their bytes arrived as; every othe
 | `animation` | `.anim` | A shared clip, in its source rig's space. |
 | `rig` | `.rig` | A shared skeleton: its clips, retarget corrections, IK, sockets. |
 | `tileset` | `.tileset` | |
-| `aiBrain` | `.brain` | *(unreleased)* |
-| `particleSystem` | `.vfx` | Emitters, each a module stack plus a renderer, plus `bounds` and `lod` (`{ enabled, levels: [{ distance, spawnScale, stepScale }], cullDistance, scaleBursts }`); each emitter's `maxLod` is the coarsest level it spawns at (99 = all). A `collision` module's `bodies: true` collides with physics bodies (absent = off). Embedded by value into Particle System nodes. *(unreleased)* |
-| `sequence` | `.sequence` | `{ id, name, sequence }`: a cinematic timeline (`version`, `duration`, `fps`, `clock`, `loop`, `slots`, `tracks`, `markers`; a slot's `nodeId` is the node it was authored against, `path` its fallback). Embedded by value into Sequence nodes, which record `sequenceId`. *(unreleased)* |
+| `aiBrain` | `.brain` | A behaviour machine or a goal graph (both halves are stored; the unused one is empty), plus the fuzzy model both read. Copied into every Controller linked to it. |
+| `particleSystem` | `.vfx` | Emitters, each a module stack plus a renderer, plus `bounds` and `lod` (`{ enabled, levels: [{ distance, spawnScale, stepScale }], cullDistance, scaleBursts }`); each emitter's `maxLod` is the coarsest level it spawns at (99 = all). A `collision` module's `bodies: true` collides with physics bodies (absent = off). Embedded by value into Particle System nodes. |
+| `sequence` | `.sequence` | `{ id, name, sequence }`: a cinematic timeline (`version`, `duration`, `fps`, `clock`, `loop`, `slots`, `tracks`, `markers`; a slot's `nodeId` is the node it was authored against, `path` its fallback). Embedded by value into Sequence nodes, which record `sequenceId`. |
 | `animController` | `.animator` | A shared animator: parameters, states, layers, action slots. (`.controller` still opens.) |
-| `boneMask` | `.mask` | Per-bone weights, by bone name, on one rig. *(unreleased)* |
-| `pose` | `.pose` | Named static poses of one rig. *(unreleased)* |
+| `boneMask` | `.mask` | Per-bone weights, by bone name, on one rig. |
+| `pose` | `.pose` | Named static poses of one rig. |
 
 The extension is everything after the **last** dot. Renaming an asset keeps its kind — the
 extension is re-applied, not re-read.
@@ -59,7 +59,7 @@ old exports and the shipped example projects importable.
 Two bundle kinds exist: `'project'` (carries `mainSceneId`, `openSceneId`, `sceneMetas`, `prefs`,
 `projectName`) and `'assetpack'`.
 
-Each asset library is one JSON file under `libraries/`. Five are new *(unreleased)*:
+Each asset library is one JSON file under `libraries/`. Five came after v1.1.2.4:
 `animControllers.json`, `boneMasks.json`, `poseAssets.json`, `particleSystems.json` and `sequences.json`. All
 five are optional on read, so a bundle written before they existed imports as a project with none.
 
@@ -70,7 +70,7 @@ textures *are* re-derived on import.
 Importing offers three outcomes: **New project**, **Replace**, or **Merge**. Merge re-mints
 colliding ids and remaps the references that point at them.
 
-### Animation data in node JSON *(unreleased)*
+### Animation data in node JSON
 
 Characters hold **resolved copies** of what they link — a controller's machine, a mask's weights, a
 pose's bones — so a scene, a template or a published game plays without any of the libraries above.
@@ -123,11 +123,11 @@ manifest contract is newer than itself.
 | 4 | UI nodes in the scene tree |
 | 5 | Game-level shared animation clips |
 | 6 | Skinned joint indices and weights moved to blob chunks |
-| 7 | `NavMeshNode` *(unreleased — a v6 player has no such class, so `scene.navMeshes` comes back empty and path/patrol agents walk into geometry)* |
-| 8 | `DecalNode` *(unreleased — a v7 player has no such class, so every decal loads as a plain node and the game draws none of them)* |
+| 7 | `NavMeshNode` *(a v6 player has no such class, so `scene.navMeshes` comes back empty and path/patrol agents walk into geometry)* |
+| 8 | `DecalNode` *(a v7 player has no such class, so every decal loads as a plain node and the game draws none of them)* |
 | 9 | The landscape layer stack (`masksChunk`, base + paint layers, slot rules) |
 | 10 | Controller layers and action slots, pose states, clip events, skeleton sockets |
-| 11 | `ParticleSystemNode` and `ForceFieldNode` *(unreleased — a v10 player has no such classes, so every effect and force field loads as a plain node and the game draws and applies none of them)* |
+| 11 | `ParticleSystemNode` and `ForceFieldNode` *(a v10 player has no such classes, so every effect and force field loads as a plain node and the game draws and applies none of them)* |
 | 12 | `WaterVolumeNode` |
 | 13 | Anatomical ragdoll profiles (`skin.ragdollProfile`) |
 | 14 | Per-scene render settings (`scenes[].render`) |
@@ -135,17 +135,18 @@ manifest contract is newer than itself.
 | 16 | `ClothNode` |
 | 17 | Trigger options (`trigger.enabled/group/mask/detectTriggers/continuous`) and trigger-to-trigger overlaps |
 | 18 | `OcclusionVolumeNode` replaces `OccluderNode` |
-| 19 | `VolumetricFogNode`, moonlight in lux (`atmosphere.moonIlluminance`), physical sky units (`atmosphere.physicalUnits`), light flicker (`light.flicker`), light-following sprites and particle systems (`followLight`, `fogGlow`) *(unreleased — a v18 player has no fog class, so every fog bank is missing, and it reads a lux moon as the default share of the sun: a moon as bright as day)* |
-| 20 | `WeatherNode` as a box volume (`weather.size/blendDistance/priority/enabled`), puddles, a snow material (`weather.snowMaterial`, `snowMaterialId`, `snowTiling/Slope/Breakup`) and shelter (`weather.shelter`), drawn on the landscape *(unreleased — a v19 player reads a bounded volume as scene-wide weather on the foliage alone: a snowy hilltop box snows every plant in the game and leaves the ground bare)* |
-| 21 | The AgX Punchy tone mapper (`render.toneMapper: 'agxPunchy'`) and a physical sky whose march converges, calibrated to measured daylight *(unreleased — a v20 player falls back to plain AgX, so a clear sky turns steel-grey again, and marches a thick atmosphere in even steps, up to 17 times too dark)* |
-| 22 | Cylindrical sprites facing the camera's position, sun-shadowed probe captures, a normal map's lost mip detail in the roughness, the split-sum Fresnel fix *(unreleased — a v21 player lays such sprites flat to the screen and lights probes through their own hills and roofs)* |
-| 23 | Light-probe lighting per pixel, as spherical harmonics, from every lighting probe in view *(unreleased — a v22 player lights a room from its probe only while the camera stands inside it)* |
-| 24 | Probe reflections per pixel from one octahedral atlas, box projection (`lightProbe.boxProjection`), time-sliced bakes, `light.bake` *(unreleased — a v23 player reflects whatever probe box the camera stands in on every surface)* |
-| 25 | `GIVolumeNode` and the GI bakes `game.bin` carries (`giBakes`) *(unreleased — a v24 player loads every GI volume as a plain node, and the rooms it lights take the open sky's fill through their roofs)* |
-| 26 | A `WeatherNode`'s falling rain and snow (`weather.precipitation`, `precipitationRate/Size/Speed/Wind/Sprite`), stopping under shelter, and the raindrops on wet ground while it rains *(unreleased — a v25 player reads none of it: a rainy scene is wet, but nothing falls and its puddles lie still)* |
-| **27** | Area lights (`lightType: 'area'`; `light.shape/width/height/twoSided`), GI volume probe insets (`giVolume.probeInset`), GI bakes of format 2 (each ray's emissive and albedo averaged over its patch; format 1 still loads) *(unreleased — a v26 player throws on the unknown light type and stops loading the scene)* |
+| 19 | `VolumetricFogNode`, moonlight in lux (`atmosphere.moonIlluminance`), physical sky units (`atmosphere.physicalUnits`), light flicker (`light.flicker`), light-following sprites and particle systems (`followLight`, `fogGlow`) *(a v18 player has no fog class, so every fog bank is missing, and it reads a lux moon as the default share of the sun: a moon as bright as day)* |
+| 20 | `WeatherNode` as a box volume (`weather.size/blendDistance/priority/enabled`), puddles, a snow material (`weather.snowMaterial`, `snowMaterialId`, `snowTiling/Slope/Breakup`) and shelter (`weather.shelter`), drawn on the landscape *(a v19 player reads a bounded volume as scene-wide weather on the foliage alone: a snowy hilltop box snows every plant in the game and leaves the ground bare)* |
+| 21 | The AgX Punchy tone mapper (`render.toneMapper: 'agxPunchy'`) and a physical sky whose march converges, calibrated to measured daylight *(a v20 player falls back to plain AgX, so a clear sky turns steel-grey again, and marches a thick atmosphere in even steps, up to 17 times too dark)* |
+| 22 | Cylindrical sprites facing the camera's position, sun-shadowed probe captures, a normal map's lost mip detail in the roughness, the split-sum Fresnel fix *(a v21 player lays such sprites flat to the screen and lights probes through their own hills and roofs)* |
+| 23 | Light-probe lighting per pixel, as spherical harmonics, from every lighting probe in view *(a v22 player lights a room from its probe only while the camera stands inside it)* |
+| 24 | Probe reflections per pixel from one octahedral atlas, box projection (`lightProbe.boxProjection`), time-sliced bakes, `light.bake` *(a v23 player reflects whatever probe box the camera stands in on every surface)* |
+| 25 | `GIVolumeNode` and the GI bakes `game.bin` carries (`giBakes`) *(a v24 player loads every GI volume as a plain node, and the rooms it lights take the open sky's fill through their roofs)* |
+| 26 | A `WeatherNode`'s falling rain and snow (`weather.precipitation`, `precipitationRate/Size/Speed/Wind/Sprite`), stopping under shelter, and the raindrops on wet ground while it rains *(a v25 player reads none of it: a rainy scene is wet, but nothing falls and its puddles lie still)* |
+| **27** | Area lights (`lightType: 'area'`; `light.shape/width/height/twoSided`), GI volume probe insets (`giVolume.probeInset`), GI bakes of format 2 (each ray's emissive and albedo averaged over its patch; format 1 still loads) *(a v26 player throws on the unknown light type and stops loading the scene)* |
 | 28–57 | Listed, one sentence each, in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
-| **58** | "Possess" became "control": controllers write `controlledId`, the aim source `'controlled'`, Characters and Character Body 2Ds `driveWithoutController`, the Sequencer a `control` track; and `PlayerSpawnNode` (`playerSpawn.templateId`) *(unreleased — a v57 player finds no `possessedId`, so every controller drives nothing, and loads a Player Spawn as a plain node: no player)* |
+| 58 | "Possess" became "control": controllers write `controlledId`, the aim source `'controlled'`, Characters and Character Body 2Ds `driveWithoutController`, the Sequencer a `control` track; and `PlayerSpawnNode` (`playerSpawn.templateId`) *(a v57 player finds no `possessedId`, so every controller drives nothing, and loads a Player Spawn as a plain node: no player)* |
+| **59** | Loading screens and intro cards (the `LoadingScreen` and `Splash` script APIs, Cleo's splash with the game's name and version), the project's splash settings (manifest `splash`, `window.CLEO_GAME_INFO`, `cleo/logo.png`) and its startup script (manifest `startupScript`, a module run before anything loads) *(a v58 player has no `LoadingScreen` or `Splash`, so a script that restyles its loading screen stops with a TypeError on import, the startup script never runs, and the game starts behind the old spinner with no cards)* |
 
 ### What a build strips
 

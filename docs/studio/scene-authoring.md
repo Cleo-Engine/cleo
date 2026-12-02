@@ -92,11 +92,11 @@ player characters are built from, and where the player starts. Colliders and tri
 | Entry | What you get |
 |---|---|
 | **Empty** | A bare node: a transform, children, somewhere to hang a script. |
-| **Character** | The body a controller drives, standing in a [Collider](physics.md#character-setup) that holds its capsule (mass 1, no friction, no tipping). The Character is what gets selected. *(unreleased)* |
-| **Controller** | A driver that controls a character. *(unreleased)* |
-| **Player Spawn** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Player Spawn](node-inspector.md#player-spawn). *(unreleased)* |
-| **Nav Mesh** | A navmesh node with a default `20 × 10 × 20` bake box. *(unreleased)* |
-| **Sequence** | Plays a cinematic: a `.sequence` asset's camera paths, cuts, property animation and script calls, edited in [Sequencer mode](sequencer.md). *(unreleased)* |
+| **Character** | The body a controller drives, standing in a [Collider](physics.md#character-setup) that holds its capsule (mass 1, no friction, no tipping). The Character is what gets selected. |
+| **Controller** | A driver that controls a character. |
+| **Player Spawn** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Player Spawn](node-inspector.md#player-spawn). |
+| **Nav Mesh** | A navmesh node with a default `20 × 10 × 20` bake box. |
+| **Sequence** | Plays a cinematic: a `.sequence` asset's camera paths, cuts, property animation and script calls, edited in [Sequencer mode](sequencer.md). |
 
 > The Nav Mesh box defaults to a real size rather than the class default of "whole scene", so a node
 > you just added shows its volume and cyan preview immediately. Scenes saved before volumes existed
@@ -159,16 +159,16 @@ effects, and the force fields that push particles around.
 
 | Entry | Notes |
 |---|---|
-| **Decal** | A `2 × 1 × 2` box that projects straight down, with a default PBR material. *(unreleased)* |
-| **Particle System** | Starts with the default effect (soft rising puffs) so it is visibly doing something; **Create asset** on its slot turns that into a reusable `.vfx`. *(unreleased)* |
-| **Force Field** | A spherical vortex that pushes the particles of emitters with the Force Fields module. *(unreleased)* |
+| **Decal** | A `2 × 1 × 2` box that projects straight down, with a default PBR material. |
+| **Particle System** | Starts with the default effect (soft rising puffs) so it is visibly doing something; **Create asset** on its slot turns that into a reusable `.vfx`. |
+| **Force Field** | A spherical vortex that pushes the particles of emitters with the Force Fields module. |
 
 > **A freshly added primitive does not take a decal's colour.** Every primitive and complex geometry
 > starts with the Blinn-Phong default material, which is shaded forward. A decal's colour, normal
 > and roughness only reach deferred-shaded surfaces: PBR meshes, landscapes, foliage and deferred
 > custom materials. Give the mesh a PBR material and the decal appears on it. The full list of
 > limits is in
-> [Node types](../reference/node-types.md#decalnode--decal-unreleased).
+> [Node types](../reference/node-types.md#decalnode--decal).
 
 ### Simulation
 
@@ -183,8 +183,8 @@ and the volumes and cloth they act on.
 | **Water Volume** | *Experimental.* One body of [water](water.md): an oval lake, 24 × 16 m, to start with. Its **Water body** card makes it a river, an ocean or a pool, and a river's **Flows into** runs it into another Water node. What is inside floats, and what moves through it ripples the surface. |
 | **Wind** | Not placeable: one wind for the whole scene. Plants sway only where their material asks for it. |
 | **Weather** | A `40 × 20 × 40` box of rain or snow on the landscape and the plants inside it, and falling through it if you ask (**Falling**). Size it with the face handles; the presets set the weather. |
-| **Cloth** | A banner, 0.9 × 1.2 m, held along its top edge. Under a character, set **Ride On** to make it a cape. *(unreleased)* |
-| **Vehicle** | A 1200 kg box [chassis](vehicles.md) (a Collider, no mesh) holding an empty Vehicle. Add its wheels and choose its drive from the Vehicle's Properties; the meshes are yours. *(unreleased)* |
+| **Cloth** | A banner, 0.9 × 1.2 m, held along its top edge. Under a character, set **Ride On** to make it a cape. |
+| **Vehicle** | A 1200 kg box [chassis](vehicles.md) (a Collider, no mesh) holding an empty Vehicle. Add its wheels and choose its drive from the Vehicle's Properties; the meshes are yours. |
 
 ### UI — Layout
 

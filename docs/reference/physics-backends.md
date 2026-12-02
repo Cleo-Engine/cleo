@@ -139,7 +139,7 @@ bit for bit.
 
 ## Vehicles
 
-*(unreleased)* `PhysicsWorld.createVehicle(desc)` puts virtual wheels on a dynamic chassis
+`PhysicsWorld.createVehicle(desc)` puts virtual wheels on a dynamic chassis
 (`pal/vehicle/vehicleDesc.ts`). The description is in SI units and modelled on Jolt's
 `VehicleConstraintSettings`, and every backend builds it with its own native vehicle:
 
@@ -176,7 +176,7 @@ reach speeds within 25% of each other, and stop within 15% of each other's dista
 
 ## Joint drives
 
-*(unreleased)* Joint drives (muscles) and body pins (strings) are what a [reactive ragdoll](reactive-ragdolls.md)
+Joint drives (muscles) and body pins (strings) are what a [reactive ragdoll](reactive-ragdolls.md)
 moves by. They are part of the `PhysicsWorld` interface (`pal/types.ts` `JointDrive`, `BodyPin`):
 
 | Call | What it does |
@@ -232,7 +232,7 @@ as on the main thread.
 
 ### Jolt's ragdoll tools
 
-*(unreleased)* Where `capabilities.ragdollPlanning` (Jolt), a powered ragdoll is built with what Jolt's own
+Where `capabilities.ragdollPlanning` (Jolt), a powered ragdoll is built with what Jolt's own
 ragdolls are built with, through the layer, so its bodies and joints are still the engine's (and copy into the
 worker like any other):
 

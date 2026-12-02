@@ -1,7 +1,5 @@
 # AI brains
 
-*Unreleased — this asset and its editor landed after v1.1.2.4.*
-
 A **brain** is what an agent decides with, named and reusable. It is a `.brain` asset with its own
 editor tab and three graph canvases.
 

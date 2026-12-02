@@ -511,7 +511,7 @@ direction, impulse)` for a ray's hit.
 
 ## Vehicles
 
-*(unreleased)* A [Vehicle node](../studio/vehicles.md) drives its chassis Collider on its Wheels. A
+A [Vehicle node](../studio/vehicles.md) drives its chassis Collider on its Wheels. A
 [Controller](characters-and-controllers.md#control) can control it, as it does a Character: its intent's `move`
 steers and drives, the jump button held holds the hand brake. `parked = true` holds it still whatever drives it.
 Or a script attached to it (or to anything that can find it) sets the driver's input each frame:

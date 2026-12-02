@@ -125,7 +125,7 @@ own beyond these:
 |---|---|---|---|
 | **OS** | Windows 10 or 11, 64-bit (x64) | A 64-bit (x86_64) distribution Chromium still supports. Google lists 64-bit Ubuntu 18.04+, Debian 10+, openSUSE 15.5+ and Fedora 39+ for Chrome. | No app: macOS builds stopped at v1.2.0.0. Use Studio in Chrome or Edge. |
 | **Package** | Installer (`Cleo-Studio-Setup-<version>.exe`) | AppImage (`Cleo-Studio-<version>-x86_64.AppImage`) | — |
-| **Download** | 173 MB (v1.2.2.1) | 236 MB (v1.2.2.1) | — |
+| **Download** | 209 MB (v1.2.3.0) | 254 MB (v1.2.3.0) | — |
 | **Installed** | 717 MB (measured, Electron 45) | Not measured | — |
 | **Notes** | Not code-signed, so SmartScreen asks before it runs. The install folder's path must be at most 100 characters. Arm64 (Windows on Arm) is not built. | Needs FUSE 2 (`libfuse2`), as every AppImage does. Runs as an X11 app (through XWayland on a Wayland desktop) so its title bar can move the window. Arm64 is not built. | — |
 
@@ -368,5 +368,5 @@ All numbers marked *measured* came from one machine on 2026-12-01:
 | **Video memory** | The change in the GPU's used memory across the launch (`nvidia-smi`). Other programs share the GPU, so treat these as approximate. |
 | **Opening times** | The load's own log line, on the second start, with the GPU shader cache warm |
 
-Download sizes come from the v1.2.2.1 release and the examples gallery. Game sizes come from the published-player
+Download sizes come from the v1.2.3.0 release and the examples gallery. Game sizes come from the published-player
 smoke test (`tools/playerSmoke.mjs`).

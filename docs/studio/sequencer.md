@@ -1,4 +1,4 @@
-# Sequencer *(unreleased)*
+# Sequencer
 
 A **sequence** is a cinematic: a timeline of tracks that fly a camera along a path, cut between cameras,
 animate properties of other nodes, play clips and sounds, spawn templates, hand characters to controllers and

@@ -615,7 +615,7 @@ Raymarched clouds: on or off, their opacity, and the groups below, with cloud **
 Size, opacity, sort order, angle and depth fade, which attributes it affects, receivers (every
 surface or terrain only), and the pattern: the linked material, or the radial gradient's colours,
 curve and ring. A notice repeats the limit that surprises people most: surface decals do not show on
-Blinn-Phong or Cel materials. See [Node types](../reference/node-types.md#decalnode--decal-unreleased).
+Blinn-Phong or Cel materials. See [Node types](../reference/node-types.md#decalnode--decal).
 
 **Radial pattern** — a procedural gradient instead of the material, for ground indicators: the outer
 colour at the rim blends to the inner one at the centre along the chosen curve, with an optional ring

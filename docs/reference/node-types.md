@@ -75,7 +75,7 @@ touching: Set<Node>                            // 2D: what is inside
 `onTriggerEnter(other)` / `onTriggerExit(other)` fire on the Trigger and on what came in. `Area2DNode` is a
 deprecated alias of it: an Area 2D loads as a Trigger.
 
-### VehicleNode — `'vehicle'` *(unreleased)*
+### VehicleNode — `'vehicle'`
 
 A vehicle. It stands in its chassis Collider, and the WheelNodes under it are its wheels. It faces its +Z.
 Feature `vehicles`. See [Vehicles](../studio/vehicles.md).
@@ -103,7 +103,7 @@ get towedBy: Node | null
 applyPreset(id): boolean         // 'car' 'sportsCar' 'kart' 'truck' 'bus' 'offRoad' 'bike' 'trailer'
 ```
 
-### WheelNode — `'wheel'` *(unreleased)*
+### WheelNode — `'wheel'`
 
 One wheel of a Vehicle, placed at its centre with the suspension fully extended. Its mesh goes under it.
 
@@ -219,10 +219,10 @@ layer but See Through and No Camera) / `seeThroughLayers` (See through, default 
 
 ## Gameplay
 
-### CharacterNode — `'character'` *(unreleased)*
+### CharacterNode — `'character'`
 
 The body a controller drives: it turns a control intent into velocity and facing. It does not read input — a
-[Controller](#controllernode--controller-unreleased) controls it and writes the intent.
+[Controller](#controllernode--controller) controls it and writes the intent.
 
 **Animator outputs** (plain fields, deliberately not getters — the animator's variable binding uses
 `hasOwnProperty`, which a prototype getter fails):
@@ -252,7 +252,7 @@ get locomotionState: LocomotionState
 > second writer produces a character that stutters. Influence it through the inspector or the
 > intent — `this.drive().speedScale = 0.5`.
 
-### ControllerNode — `'controller'` *(unreleased)*
+### ControllerNode — `'controller'`
 
 The driver. It controls a Character and writes its intent in the scene's control pass, before any
 `onUpdate`. Full API and semantics: [AI (scripting)](../scripting/ai.md).
@@ -285,7 +285,7 @@ Read-only: `controlled`, `path`, `pathRemaining`, `aimRig`, `sightings`, `lastKn
 Before player contract 58 a controller saved `possessedId` and the aim source `'possessed'`, and a Character
 `driveWhenUnpossessed`: they still load, as `controlledId`, `'controlled'` and `driveWithoutController`.
 
-### PlayerSpawnNode — `'playerSpawn'` *(unreleased)*
+### PlayerSpawnNode — `'playerSpawn'`
 
 Where the player starts: an Empty that names a template, and makes a copy of it when the scene starts, the
 template's root at the spawn's position and turned its way about world up (never tilted; its scale is not
@@ -315,7 +315,7 @@ Serialized as `"playerSpawn": { "templateId": "<id>" | null }`.
 - A missing template, or one no player can drive, logs one warning and makes nothing. One that would start
   inside a collider logs a warning and spawns anyway.
 
-### NavMeshNode — `'navMesh'` *(unreleased)*
+### NavMeshNode — `'navMesh'`
 
 A baked navigation mesh. Its transform picks the **bake bounds**, not the data — contours are
 stored in world space, so moving the node cannot invalidate an existing path, only make the bake
@@ -686,7 +686,7 @@ Raymarched clouds. Option groups: **shape** (`coverage`, `density`, `cloudType`,
 **quality** (`steps`, `lightSteps`, `maxDistance`, `jitter`, `resolutionScale`, `temporalUpscale`),
 **render** (`enabled`, `opacity`).
 
-### DecalNode — `'decal'` *(unreleased)*
+### DecalNode — `'decal'`
 
 A decal volume, the way Unreal's DecalActor and HDRP's Decal Projector work: an oriented box that
 projects a material onto every surface inside it. A decal has no geometry of its own. It takes the
@@ -965,7 +965,7 @@ Properties: `mode` (`'ambient' | 'spatial'`), `sampleId`, `volume`, `loopMode`
 
 > `play()` is a silent no-op when `scene.soundsEnabled === false`.
 
-### ParticleSystemNode — `'particleSystem'` *(unreleased)*
+### ParticleSystemNode — `'particleSystem'`
 
 Plays an embedded particle system definition (see [Particles](../studio/particles.md)). The node owns
 the clock and spawn ring; the renderer owns the GPU state and drains the node's queued steps each
@@ -986,7 +986,7 @@ mirrors, or null), `playOnStart`, `simulationSpeed`, `spawnRateScale`, `tint` (l
 > While Studio is authoring, a system neither simulates nor draws when
 > `scene.particlePreview === false`.
 
-### ForceFieldNode — `'forceField'` *(unreleased)*
+### ForceFieldNode — `'forceField'`
 
 A volume that pushes particles of emitters with the Force Fields module. Up to 16 act at once.
 
@@ -1003,7 +1003,7 @@ fraction of the wind it blocks (a shelter). The first 8 such fields count; parti
 first, so foliage, particles and the CPU see the same ones. The Wind presets (`gustCorridor`,
 `whirlwind`, `windBlast`, `windEddies`, `windShelter`) set it.
 
-### ClothNode — `'cloth'` *(unreleased, experimental)*
+### ClothNode — `'cloth'` *(experimental)*
 
 A rectangular cloth panel simulated on the CPU (XPBD): a cape, a banner, a flag. A `ModelNode` underneath,
 so it draws, shadows and takes a material like one; its mesh is rebuilt from its options and never saved.

@@ -1,7 +1,5 @@
 # Vehicles
 
-*(unreleased)*
-
 A vehicle is one rigid body carried by its wheels. The body is a [Collider](physics.md#collider) with mass:
 the **chassis**. A **Vehicle** node stands in it, and **Wheel** nodes under the Vehicle are its wheels.
 

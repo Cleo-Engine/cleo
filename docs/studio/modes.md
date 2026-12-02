@@ -32,9 +32,9 @@ Landscape and Tilemap share one slot, chosen by the scene's authored dimension �
 | **Terrain Material** | Opening a `.tmat` | Base surface, blend settings and foliage rules. |
 | **Animation** | The Animation Editor button on a skinned model | Clips, state graph, blend spaces, IK, events. |
 | **Blend Space** | Opening a `.blendspace` (part of the [Character Animation workspace](animation.md)) | Authoring a 1D or 2D blend space. |
-| **AI Brain** | Opening a `.brain` | Behaviour, goal and fuzzy graphs. *(unreleased)* |
-| **Particle System** | Opening a `.vfx` | Emitters and their module stacks, previewed live. *(unreleased)* |
-| **Sequencer** | Opening a `.sequence` | A cinematic's timeline over the open scene: every change to a node is a key. *(unreleased)* |
+| **AI Brain** | Opening a `.brain` | Behaviour, goal and fuzzy graphs. |
+| **Particle System** | Opening a `.vfx` | Emitters and their module stacks, previewed live. |
+| **Sequencer** | Opening a `.sequence` | A cinematic's timeline over the open scene: every change to a node is a key. |
 | **Script** | Opening a `.script` | The code editor. |
 | **Tileset** | Opening a `.tileset` | Atlas slicing and per-tile metadata. |
 | **Texture** | Opening a `.tex` | Sampling settings, drawn as they apply. |
@@ -87,16 +87,16 @@ template: a placed instance is read-only in the scene except for its transform.
 **Animation mode** replaces the scene tree with the model's skeleton, and hides Properties — the
 three animation panels are the inspector there.
 
-**AI Brain mode** *(unreleased)* is new: the Behaviour, Goals and Fuzzy graphs used to be an overlay
+**AI Brain mode** is new: the Behaviour, Goals and Fuzzy graphs used to be an overlay
 opened from a Controller's inspector, and are now a proper tab-backed editor over a reusable asset.
 See [AI brains](ai-brains.md).
 
-**Particle System mode** *(unreleased)* plays the effect on an editor-owned node at the origin, over a
+**Particle System mode** plays the effect on an editor-owned node at the origin, over a
 20 m ground plane that writes depth — so emitters using depth collision have a floor to bounce off.
 Nothing in that staging scene is saved; the tab saves the asset, and saving pushes the new effect into
 every open scene whose Particle System nodes link it.
 
-**Sequencer mode** *(unreleased)* is the one asset mode with no scene of its own: it shows the scene the scene
+**Sequencer mode** is the one asset mode with no scene of its own: it shows the scene the scene
 tab has open, and the [Sequencer](sequencer.md) keys every change you make to a node there instead of
 changing the scene. Its panel headers are light orange so it is never mistaken for Scene mode. The scene
 tab always shows the scene as authored.

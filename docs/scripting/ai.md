@@ -1,7 +1,5 @@
 # AI
 
-*Unreleased — the controller, navmesh and brain system landed after v1.1.2.4.*
-
 An agent is a [Character](characters-and-controllers.md) controlled by a `ControllerNode` whose
 source is AI. The controller senses the world, decides on a goal, and turns that goal into steering.
 You author the decision-making in Studio ([AI brains](../studio/ai-brains.md)) and reach into it

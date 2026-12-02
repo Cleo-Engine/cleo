@@ -1,4 +1,4 @@
-# Particles *(unreleased)*
+# Particles
 
 Particle effects are split the way audio is: a **particle system** asset (`.vfx`) holds what an effect
 *is* — its emitters and their modules — and a **Particle System node** plays it somewhere in a scene.

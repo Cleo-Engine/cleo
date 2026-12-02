@@ -26,7 +26,7 @@ Terms used throughout the documentation and in Studio's own labels.
 | **Coyote time** | A short grace after walking off a ledge during which a jump still works. Falls out of `isGrounded`'s grace period. |
 | **Cutout** | Alpha-tested transparency: a pixel is drawn or discarded, never blended. Casts correct shadows. |
 | **DBuffer** | The decal buffer: three textures that overlapping decals composite into before the result is folded into the G-buffer, so a decal is lit like the surface under it. |
-| **Decal** | A box that projects a material onto whatever surface lies inside it, such as a scorch mark, a painted line or an area-of-effect ring. See [Node types](node-types.md#decalnode--decal-unreleased). |
+| **Decal** | A box that projects a material onto whatever surface lies inside it, such as a scorch mark, a painted line or an area-of-effect ring. See [Node types](node-types.md#decalnode--decal). |
 | **Deferred** | The rendering path that writes surface properties to a G-buffer and lights them in a second pass. |
 | **Dormant** | A node that has despawned: not drawn, not updated, still findable by name or id. |
 | **Editor-only node** | A helper node (grid, gizmo, wireframe) that is never serialized and is structurally absent from a build. |
@@ -53,7 +53,7 @@ Terms used throughout the documentation and in Studio's own labels.
 | **Pawn** | Older name for a controlled *character*. |
 | **Perception** | An agent's senses: a vision cone with a range, a reaction delay and a memory span. |
 | **Player contract** | The version number guarding whether a published player understands a packed game. |
-| **Player Spawn** | A node marking where the player starts: when the scene starts it makes a copy of a template whose Controller a player drives. See [Node types](node-types.md#playerspawnnode--playerspawn-unreleased). |
+| **Player Spawn** | A node marking where the player starts: when the scene starts it makes a copy of a template whose Controller a player drives. See [Node types](node-types.md#playerspawnnode--playerspawn). |
 | **POM** | Parallax occlusion mapping: faking depth by marching a height map in the fragment shader. Off by default. |
 | **Pose asset** | A `.pose` asset: named static poses of one skeleton, as per-bone changes from rest. A pose can ride on a clip or be held by a state. |
 | **Possession** | Older name for *control*. |

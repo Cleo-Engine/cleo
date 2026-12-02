@@ -1,7 +1,5 @@
 # Characters and controllers
 
-*Unreleased — these node types landed after v1.1.2.4.*
-
 Movement is split in two. A **Character** is the body: it turns an intent into velocity and facing and
 never learns where the intent came from. A **Controller** is the driver: it controls a character and
 writes that intent each frame, from player input or from a brain. (Older versions said a controller
@@ -55,7 +53,7 @@ Scenes, templates and sequences saved before the rename still load: `possessedId
 
 ## Spawning the player
 
-A **Player Spawn** node ([node types](../reference/node-types.md#playerspawnnode--playerspawn-unreleased)) is
+A **Player Spawn** node ([node types](../reference/node-types.md#playerspawnnode--playerspawn)) is
 where the player starts. It names a template whose Controller a player drives (Source Player, controlling a
 Character, a Character Body 2D or a Vehicle inside the template), and when the scene starts it makes a copy
 of that template there, facing its way:

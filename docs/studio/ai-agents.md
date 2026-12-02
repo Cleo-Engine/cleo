@@ -1,7 +1,5 @@
 # AI agents
 
-*Unreleased — these node types landed after v1.1.2.4.*
-
 An agent is a **Character** controlled by a **Controller**. The character moves; the controller
 decides. Set the controller's source to Player and it is the player's avatar; set it to AI and the
 same character walks itself, with the same animations.
