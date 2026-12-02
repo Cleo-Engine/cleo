@@ -44,7 +44,8 @@ import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVaria
 import { clearOverride, clearPropOverride, writeOverrides, pathOf, nodeAtPath, OVERRIDES_VAR } from "../utils/templateOverrides";
 import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
 import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
-import { buildInstanceAsset, flattenInstance, instanceName, instancesOf, isMaterialInstance, plainJson, rematerialize, resolveMaterialWrite, saveInstance, type MaterialInstanceOwner } from "../utils/materialInstances";
+import { migrateLibraries, migrateSceneMaterialLinks } from "../utils/materialMigration";
+import { buildInstanceAsset, flattenInstance, instanceName, instancesOf, isMaterialInstance, plainJson, rematerialize, resolveMaterialWrite, sameValue, saveInstance, type MaterialInstanceOwner } from "../utils/materialInstances";
 import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMaterials";
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
@@ -1159,6 +1160,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // tab always shows the scene identified by openSceneId — its blob lives at 'cleo_scene:<id>'.
   const projectMetaRef = useRef<ProjectMeta | null>(null);
   const [sceneList, setSceneList] = useState<SceneMeta[]>([]);
+  // For the handlers that name a scene outside a render (the material-instance migration names its instances by it).
+  const sceneListRef = useRef(sceneList);
+  sceneListRef.current = sceneList;
   const [mainSceneId, setMainSceneIdState] = useState<string>('');
   const [openSceneId, setOpenSceneIdState] = useState<string>('');
   const openSceneIdRef = useRef<string>('');
@@ -2443,8 +2447,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // read. The asset explorer's path index must not prune entries before this — the arrays start empty,
   // and a pruning pass against an empty library would drop every folder assignment the user has made.
   const [assetsLoaded, setAssetsLoaded] = useState(false);
+  // Every library has been read; `assetsLoaded` follows once the material-instance migration has run over them (below).
+  const [librariesRead, setLibrariesRead] = useState(false);
   useEffect(() => {
-    if (assetsLoaded) return;
+    if (assetsLoaded || librariesRead) return;
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
       audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, animControllersLoadedRef,
@@ -2455,12 +2461,57 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       step.progress(ready, flags.length);
       if (ready === flags.length) {
         step.done();
-        setAssetsLoaded(true);
+        setLibrariesRead(true);
         window.clearInterval(timer);
       }
     }, 50);
     return () => window.clearInterval(timer);
-  }, [assetsLoaded]);
+  }, [assetsLoaded, librariesRead]);
+
+  /**
+   * The library half of the material-instance migration (utils/materialMigration.ts): every model asset and template
+   * linking a plain material gets an instance of it of its own, and every instance is re-materialized from its parent
+   * (a parent changed outside Studio, by a git pull, is taken in). In the SAME commit as `assetsLoaded`, after the
+   * libraries are read and before anything that waits on it (the explorer, the reference graph, the startup resync)
+   * indexes the old records.
+   */
+  const migrateMaterialLibraries = () => {
+    const out = migrateLibraries({ materials: materialsRef.current, models: modelsRef.current, templates: templatesRef.current });
+    const differs = <T,>(a: readonly T[], b: readonly T[]) => a.length !== b.length || a.some((x, i) => x !== b[i]);
+    if (differs(out.materials, materialsRef.current)) { materialsRef.current = out.materials; setMaterials(out.materials); }
+    if (differs(out.models, modelsRef.current)) { modelsRef.current = out.models; setModels(out.models); }
+    if (differs(out.templates, templatesRef.current)) { templatesRef.current = out.templates; setTemplates(out.templates); }
+    if (out.made) Logger.info(`Made ${out.made} material instance${out.made === 1 ? '' : 's'} for ${out.relinked} model${out.relinked === 1 ? '' : 's'} `
+      + 'and templates: every model now wears an instance of its materials, so each can be changed without changing the material.', 'Studio');
+  };
+  useEffect(() => {
+    if (!librariesRead || assetsLoaded) return;
+    try { migrateMaterialLibraries(); }
+    catch (e) { Logger.error(`Material instances: the libraries were left as they were (${e})`, 'Studio'); }
+    setAssetsLoaded(true);
+  }, [librariesRead, assetsLoaded]);
+
+  /**
+   * The scene half of the migration, on a scene opened in the editor and BEFORE it is resynced (the resync rebuilds
+   * placed model copies, and their own links have to be marked first). Returns how many slots it relinked.
+   */
+  const migrateSceneMaterials = (scene: Scene, sceneId: string): number => {
+    const name = sceneListRef.current.find(m => m.id === sceneId)?.name ?? 'Scene';
+    const count = migrateSceneMaterialLinks(Array.from(scene.nodes), {
+      scene: { id: sceneId || 'scene', name },
+      materialOf: id => materialsRef.current.find(m => m.id === id),
+      createInstance: (parent, opts) => createMaterialInstance(parent, opts),
+      modelCopyOf: node => {
+        const root = copyRootFor(node);
+        const modelId = root ? (root.getVariable(MODEL_ID_VAR) ?? root.getVariable('__meshId')) : undefined;
+        return root && typeof modelId === 'string' ? { root, modelId } : null;
+      },
+      inTemplateCopy: node => isWithinTemplateInstance(node),
+    });
+    if (count) Logger.info(`"${name}": ${count} material link${count === 1 ? '' : 's'} now wear${count === 1 ? 's' : ''} a material instance. `
+      + 'Save the scene to keep them.', 'Studio');
+    return count;
+  };
 
   /**
    * Re-resolve the STARTUP scene's asset links, the moment `assetsLoaded` says the libraries are real.
@@ -2560,9 +2611,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
     initialResyncDoneRef.current = true;
     const resyncStep = bootLoadRef.current.step('resync').start();
+    // Its model links become material instances first (materialMigration.ts): the resync below rebuilds placed copies.
+    const migratedLinks = withoutDirty(() => migrateSceneMaterials(editorSceneRef.current, openSceneIdRef.current));
     // Propagation, not the user's work — resyncing must not make a freshly-opened scene look unsaved.
     withoutDirty(() => {
-      const changed = resyncScene(editorSceneRef.current, engineMaps(), libs, stashed.hashes, stashed.version);
+      const changed = resyncScene(editorSceneRef.current, engineMaps(), currentLibs(), stashed.hashes, stashed.version);
       resyncStep.done(changed ? 'updated' : 'up to date');
       if (changed) {
         showBindPoseForSkinnedModels(editorSceneRef.current);
@@ -2571,6 +2624,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         eventEmitter.current.emit('SELECT_NODE', null); // a reinstantiated subtree invalidates the selection
       }
     });
+    if (migratedLinks) markTabDirty(SCENE_TAB_ID, 'material-instances');
     // Promotes inline-tileset sprites to real library assets so they can be edited. Async (it waits on
     // atlas decodes) and deliberately not awaited: an upgrade, not a precondition for showing the scene.
     void migrateSprites();
@@ -3849,6 +3903,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // No saved hashes passed on purpose: `changedSince` then reads every asset as changed, which is
       // exactly what an explicit Reload means. The hash gate exists to keep an AUTOMATIC pass cheap.
       withoutDirty(() => {
+        migrateSceneMaterials(editorSceneRef.current, openSceneIdRef.current);
         const changed = resyncScene(editorSceneRef.current, engineMaps(), currentLibs(), undefined);
         if (changed) {
           // A rebuilt skinned model has no pose until its animator runs, and Studio's does not tick.
@@ -5324,7 +5379,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // The library is threaded through a local: setAnimations does not land between two bundles of one
     // import, so reading the ref again would drop the previous bundle's extractions.
     let animLib = animationsRef.current;
-    const commitModels = (assets: ModelAsset[]) => {
+    const commitModels = (imported: ModelAsset[]) => {
+      // Every model wears instances of its materials (materialMigration.ts), an imported one from the start: one
+      // instance per material the import made, owned by the model, beside the material.
+      const known = new Set(materialsRef.current.map(m => m.id));
+      const library = [...materialsRef.current, ...result.materials.filter(m => !known.has(m.id))];
+      const migrated = migrateLibraries({ materials: library, models: imported, templates: [] });
+      const fresh = migrated.materials.filter(m => !library.some(x => x.id === m.id));
+      if (fresh.length) {
+        materialsRef.current = [...materialsRef.current, ...fresh];
+        setMaterials(prev => [...prev, ...fresh]);
+      }
+      const assets = migrated.models;
       const r = extractEmbeddedClips(assets, animLib, skinnedModelJsonOf, assetWithoutEmbeddedClips);
       if (r.extracted || r.shared) {
         animLib = r.animations;
@@ -5898,6 +5964,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const parent = materialsRef.current.find(m => m.id === record.instance.parentMaterialId);
     if (!parent) return null;
     const after = saveInstance(record, material.serialize(), parent.material, parent);
+    // Nothing the instance changes has changed (a click that edited nothing): no write, no undo step.
+    if (sameValue(after.instance.overrides, record.instance.overrides)) return null;
     updateMaterial(after.id, after);
     propagateMaterialAsset(after, undefined, { node, slot: submesh });
     return { before: record, after };
@@ -6594,6 +6662,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // by the hashes captured at the scene's last save (data.assetHashes) — unchanged assets are skipped.
       // withoutDirty, as the boot resync and reloadTab do: re-instantiating a changed asset is not the user's
       // edit, and unbracketed it became a 'Delete X' + 'Add X' pair on the undo stack of the scene just opened.
+      // Its model links become material instances first (materialMigration.ts): the resync rebuilds placed copies.
+      const migratedLinks = withoutDirty(() => migrateSceneMaterials(scene, sceneId));
       const relinked = withoutDirty(() => resyncScene(scene, engineMaps(), currentLibs(), data.assetHashes, data.assetHashVersion));
       load.step('resync').done(relinked ? 'updated' : 'up to date');
       load.step('finish').start();
@@ -6603,6 +6673,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
       await updateProjectMeta(m => ({ ...m, openSceneId: sceneId }));
       clearTabDirty(SCENE_TAB_ID);
+      // The migration's relinks are worth keeping: say so with the unsaved dot.
+      if (migratedLinks) markTabDirty(SCENE_TAB_ID, 'material-instances');
       eventEmitter.current.emit('TEXTURES_CHANGED');
       eventEmitter.current.emit('SCENE_CHANGED');
       // What the scene IS, for the renderer (Scene.dimension): the project's record, which a scene saved

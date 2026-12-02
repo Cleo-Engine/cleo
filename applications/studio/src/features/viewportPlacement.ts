@@ -2,7 +2,7 @@ import { Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, type Node, type Scen
 import type { CubemapFaces } from 'cleo/graphics/texture'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import { instantiateModelAsset, adoptModelMaterial, type ModelAsset } from '../utils/models'
-import { applyMaterialAsset, canLinkMaterial, type MaterialAsset } from '../utils/materials'
+import { canLinkMaterial, type MaterialAsset } from '../utils/materials'
 import type { AnimationAsset } from '../utils/animationAssets'
 import { isWithinTemplateInstance } from '../utils/templates'
 import { removeExistingSky } from './sceneInspector/addCatalog'
@@ -73,17 +73,22 @@ export function materialDropTarget(node: Node | null | undefined, triangle: numb
   return { node, submesh: triangle !== undefined && model instanceof Model ? model.submeshOfTriangle(triangle) : 0 }
 }
 
-/** Link `asset` to the submesh a drop hit. False, and said in the log, when the node cannot take it. */
-export function applyDroppedMaterial(target: { node: ModelNode; submesh: number }, asset: MaterialAsset, eventEmitter: EventEmitter): boolean {
+/**
+ * Link `asset` to the submesh a drop hit, through `link` (EngineContext linkMaterialToNode: a model gets an instance of
+ * a plain material of its own). Returns what was linked, or null, said in the log, when the node cannot take it.
+ */
+export function applyDroppedMaterial(target: { node: ModelNode; submesh: number }, asset: MaterialAsset, eventEmitter: EventEmitter,
+  link: (node: ModelNode, asset: MaterialAsset, submesh: number) => MaterialAsset | null): MaterialAsset | null {
   if (!canLinkMaterial(target.node, asset)) {
     Logger.warn(`'${target.node.name}' can only take a PBR material; '${asset.name}' is not one.`, 'Studio')
-    return false
+    return null
   }
-  if (!applyMaterialAsset(target.node, asset, target.submesh)) return false
+  const linked = link(target.node, asset, target.submesh)
+  if (!linked) return null
   eventEmitter.emit('TEXTURES_CHANGED')
   eventEmitter.emit('SCENE_CHANGED')
   eventEmitter.emit('SELECT_NODE', target.node.id)
-  return true
+  return linked
 }
 
 /**

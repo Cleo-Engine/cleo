@@ -39,6 +39,7 @@ import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
 import { setPanelSelection } from "./sceneInspector/panelSelection";
 import { instantiateTemplate, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
 import { placeAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky } from "./viewportPlacement";
+import type { MaterialAsset } from "../utils/materials";
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
 import { useSourceIngest, type IngestResult } from "./assetSources/useSourceIngest";
 import { PLACE_SOURCE_ASSET, type SourceDragPayload } from "./assetSources/dragPayload";
@@ -59,7 +60,7 @@ export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, viewDimension, setViewDimension, isSceneReady,
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
-            mainScene, openSceneId, activeTabId } = useCleoEngine();
+            mainScene, openSceneId, activeTabId, linkMaterialToNode } = useCleoEngine();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
     const ensureSourceAsset = useSourceIngest();
     // What a drop reads after its download: the state as it is then, not as it was when the drop began.
@@ -470,7 +471,7 @@ export default function EngineViewport() {
         if (result.kind === 'material') {
             const target = materialDropTarget(drop.hit?.node, drop.hit?.triangle);
             if (!target) { toast.info(`"${result.material.name}" is in the material library. Drop it on a model to apply it.`); return; }
-            applyDroppedMaterial(target, result.material, eventEmitter);
+            applyDroppedMaterial(target, result.material, eventEmitter, linkMaterialToNode);
             return;
         }
         if (live.editorMode !== 'scene') {
@@ -507,7 +508,10 @@ export default function EngineViewport() {
                 const first = materialDropTarget(selected, undefined);
                 if (!first) { Logger.info(`"${result.material.name}" is in the material library. Select a model to apply it to.`, 'Studio'); return; }
                 const count = Math.max(1, first.node.model.submeshes.length);
-                for (let submesh = 0; submesh < count; submesh++) applyDroppedMaterial({ node: first.node, submesh }, result.material, eventEmitter);
+                // Every sub-mesh wears the ONE instance the first link makes, not one each.
+                let wearing: MaterialAsset = result.material;
+                for (let submesh = 0; submesh < count; submesh++)
+                    wearing = applyDroppedMaterial({ node: first.node, submesh }, wearing, eventEmitter, linkMaterialToNode) ?? wearing;
                 return;
             }
             placeSourceResult(result, { tabId, parent: dropParent, point: hit?.point ?? null, hit });
@@ -575,7 +579,7 @@ export default function EngineViewport() {
             const target = materialDropTarget(hit?.node, hit?.triangle);
             if (!asset) return;
             if (!target) { Logger.info('Drop a material on a model to apply it', 'Studio'); return; }
-            applyDroppedMaterial(target, asset, eventEmitter);
+            applyDroppedMaterial(target, asset, eventEmitter, linkMaterialToNode);
             return;
         }
 
