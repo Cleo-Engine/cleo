@@ -45,7 +45,7 @@ export {
   Glyph, DiceIcon, BoltIcon, LinkIcon, PlayIcon, PauseIcon, RestartIcon, StopIcon, LoopIcon, StepBackIcon,
   StepForwardIcon, ToStartIcon, ToEndIcon, PilotIcon, SnapIcon, FilmIcon, BookIcon, WhatsThisIcon,
   ChevronLeftIcon, ChevronRightIcon, SidebarIcon, HomeIcon, CloseIcon, CopyIcon, SearchIcon, ImageIcon, HashIcon,
-  UpdateIcon, RestartUpdateIcon, FlaskIcon, DownloadIcon, PlaceIcon, ExternalLinkIcon, CheckCircleIcon,
+  UpdateIcon, RestartUpdateIcon, FlaskIcon, DownloadIcon, PlaceIcon, ExternalLinkIcon, CheckCircleIcon, LockIcon, UnlockIcon,
 } from './icons';
 export type { SliderProps } from './Slider';
 
@@ -90,6 +90,7 @@ export { RangeInput } from './RangeInput';
 export type { RangeInputProps } from './RangeInput';
 
 export { PropertyTable, PropertyRow } from './PropertyTable';
+export { RowMarksContext, MarkedValue, useRowMarks, type RowMarks } from './rowMarks';
 export type { PropertyTableProps, PropertyRowProps } from './PropertyTable';
 
 export { Panel, Section, SectionTitle } from './Panel';

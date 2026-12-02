@@ -97,6 +97,16 @@ export const RestartUpdateIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3' /><path d='M20 3.5v4.5h-4.5' /><path d='M12 15.5v-7' /><path d='M9 11.5l3-3 3 3' /></Glyph>
 );
 
+/** A closed padlock: locked, here by a parent material its instances cannot change (Studio's material editor). */
+export const LockIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='5' y='11' width='14' height='9.5' rx='2' /><path d='M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11' /></Glyph>
+);
+
+/** An open padlock: free to change (a material property its instances may override). */
+export const UnlockIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='5' y='11' width='14' height='9.5' rx='2' /><path d='M8.5 11V7.5a3.5 3.5 0 0 1 6.6-1.6' /></Glyph>
+);
+
 /** Two chain links: linked to an item of a library rather than owned. */
 export const LinkIcon = (props: IconProps) => (
   <Glyph {...props}>

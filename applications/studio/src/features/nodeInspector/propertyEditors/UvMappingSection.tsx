@@ -21,7 +21,7 @@ export default function UvMappingSection({ material, onChange }: { material: Mat
   return (
     <Section title='UV Mapping'>
       <PropertyTable columns={['40%', '60%']}>
-        <PropertyRow label='Projection'>
+        <PropertyRow label='Projection' marks='uvProjection'>
           <Select value={cfg.uvProjection} onChange={(e) => write({ uvProjection: e.target.value as UvConfig['uvProjection'] })}>
             <option value='mesh'>Mesh UV</option>
             <option value='box'>Box (walls, floors, props)</option>
@@ -30,29 +30,29 @@ export default function UvMappingSection({ material, onChange }: { material: Mat
         </PropertyRow>
         {projected && (
           <>
-            <PropertyRow label='Space' hint='Object follows the object and its scale. World makes neighbouring pieces continue the same pattern.'>
+            <PropertyRow label='Space' marks='uvSpace' hint='Object follows the object and its scale. World makes neighbouring pieces continue the same pattern.'>
               <Select value={cfg.uvSpace} onChange={(e) => write({ uvSpace: e.target.value as UvConfig['uvSpace'] })}>
                 <option value='object'>Object</option>
                 <option value='world'>World</option>
               </Select>
             </PropertyRow>
-            <PropertyRow label='Size (m)' hint='Metres covered by one repeat of the texture.'>
+            <PropertyRow label='Size (m)' marks='uvWorldSize' hint='Metres covered by one repeat of the texture.'>
               <NumberInput min={0.01} step={0.25} value={cfg.uvWorldSize}
                 onChange={(v) => write({ uvWorldSize: Math.max(0.01, v) })} />
             </PropertyRow>
           </>
         )}
         {cfg.uvProjection === 'triplanar' && (
-          <PropertyRow label='Blend' hint='How sharply the three projections meet: low is soft, high is nearly a box.'>
+          <PropertyRow label='Blend' marks='uvBlend' hint='How sharply the three projections meet: low is soft, high is nearly a box.'>
             <Slider min={1} max={16} step={0.5} value={cfg.uvBlend} readout={(v) => v.toFixed(1)}
               onChange={(v) => write({ uvBlend: v })} />
           </PropertyRow>
         )}
-        <PropertyRow label='Tiling'>
+        <PropertyRow label='Tiling' marks='uvTiling'>
           <VectorInput value={cfg.uvTiling} labels={['U', 'V']} axisColors={false} step={0.1}
             onChange={(v: number[]) => write({ uvTiling: [v[0], v[1]] })} />
         </PropertyRow>
-        <PropertyRow label='Offset' divider={false}>
+        <PropertyRow label='Offset' marks='uvOffset' divider={false}>
           <VectorInput value={cfg.uvOffset} labels={['U', 'V']} axisColors={false} step={0.05}
             onChange={(v: number[]) => write({ uvOffset: [v[0], v[1]] })} />
         </PropertyRow>
