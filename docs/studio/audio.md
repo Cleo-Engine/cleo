@@ -11,52 +11,56 @@ every footstep in the game.
 Import an audio file (`.wav`, `.mp3`, `.ogg`, `.m4a`, `.flac`, `.aac`, `.opus`, `.webm`) by dropping
 it on the Assets panel, or create a sample with **+ Add ▸ Sound**.
 
-Opening a sample gives you a waveform with a transport and a loop region, and the sample's settings
-in Properties, from its source down to its [effect rack](#effects).
+Opening a sample shows it as a timeline, and its settings in Properties, from its file down to its
+[effect rack](#effects). Every change is an undo step (Ctrl+Z); a slider dragged is one step.
 
-### Source
+### The timeline
 
-The audio file the sample reads, with its length and size. A sample whose file has gone missing keeps
-its settings; one registered at runtime has no file in the project behind it.
+- **Overview** — the whole file, with a box over the part shown below: click or drag it to move there.
+- **Ruler** and **waveform** — zoom down to single samples (Ctrl + wheel, or the zoom icons; **F** fits the
+  file) and scroll with the wheel. Click to put the **cursor** (where play starts); drag to **select** a span
+  (Shift extends it), which then plays on its own, and becomes a slice (**S**) or the loop region (**L**).
+- **Fades** — the ramps at each end, with a handle each: drag to set the fade's length.
+- **Loop** lane — the loop region: drag across the lane to make one, drag it or its edges to move it. Outside
+  it the waveform is dimmed.
+- **Slices** lane — the [slices](#slices): drag across to make one, drag one or its edges, double-click to
+  rename, right-click to play it, make it the loop region or delete it.
+- **Transport** — to the start, nudge the cursor, play or pause (Space), to the end, stop, loop.
 
-### Level
+Snapping (the magnet) pulls edges, selections and the cursor to the other edges, the loop points and the
+cursor. **Enter** goes back to the start, **Home** and **End** move the cursor, **Delete** removes the chosen
+slice, **Esc** clears the selection.
 
-How loud the sample is, where it sits between the speakers, and how fast it plays.
+### Sample
 
-- **Volume** — the sample's own gain. A Sound node multiplies its own volume on top of this.
+The audio file the sample reads, with its length and size. **Replace file** plays another file with these
+settings: the sample, and every node playing it, keep everything else. A sample whose file has gone missing
+keeps its settings; one registered at runtime has no file in the project behind it.
+
+### Playback
+
+How loud the sample is, how high, and where it sits between the speakers.
+
+- **Volume** — the sample's own level, in dB (0 dB is the file as recorded). A Sound node's volume multiplies
+  on top of it.
+- **Pitch** — in semitones, -12 to +24. Speed follows it: there is no time-stretch.
 - **Pan** — stereo position. Ignored by a spatial Sound node, whose panner owns the stereo field.
-- **Rate** — playback speed, 0.5–4×. Pitch follows it: there is no time-stretch.
+- **Preload** — decode at load rather than on first play, for a sound that must not be late. It applies on the
+  next load: in Studio the sample is already decoded.
 
-### Looping
+Double-click a slider's track to put it back (0 st, centre, no fade).
 
-Whether the sample repeats, and between which points. **Loop** turns it on; the points are the region
-handles dragged on the waveform, or typed here. A region takes effect on the next play, because a
-buffer's loop points are read when it starts.
+### Loop
+
+Whether the sample repeats, and between which points. **Loop** turns it on; the points are the region on the
+Loop lane, or typed here (**From selection** takes the timeline's selection). A region takes effect on the next
+play, because a buffer's loop points are read when it starts.
 
 - **Start** — where the loop begins, in seconds.
 - **End** — where it ends, in seconds; 0 means the end of the file.
 
 Loop points matter for music: a track that loops at an arbitrary boundary clicks, and a track that
 loops at the right one does not.
-
-### Slices
-
-Named parts of the one file, each played on its own as if it were a sound of its own: one recording holding
-every variation of a footstep, a sheet of UI blips, a take of hits. A [Sound node](#sound-nodes) plays one
-slice, or a different one at random each time (**Plays**), so every variation shares the sample's decode,
-settings and effect rack. Slices are drawn as bands on the waveform: click one to hear it, drag its edges.
-
-| Setting | Meaning |
-|---|---|
-| **Name** | What a Sound node, a clip's sound action or a script plays it by. Unique in the sample. |
-| **Start** | Where it begins, in seconds into the file. |
-| **End** | Where it ends. Its voice fades out just before (over the sample's **Out** fade, or 15 ms) so a cut through a sound's tail does not click. |
-| **Level** | dB, -24 to 24: this slice louder or quieter than the sample, so the variations of one take play evenly. It can raise a slice past the sample's full volume. |
-| **Normalize** | Sets every slice's **Level** so its loudest moment is at -3 dB. |
-| **Add** | A new slice at the playhead, half a second long. |
-| **Detect** | Finds the sounds in the recording from its loudness and makes a slice of each, replacing the list: each starts just before its sound rises and ends where it has died away, or just before the next one. |
-| **Sensitivity** | How loud a sound must rise, between the recording's noise floor and its loudest moment, for Detect to find it: lower finds quieter ones. |
-| **Name prefix** | What detected and added slices are named, with a number: `Step 1`, `Step 2`. |
 
 ### Fades
 
@@ -65,12 +69,35 @@ in seconds; 0 is off. A stop waits for the fade-out to finish.
 
 ### Routing
 
-Where the output goes, and when the sample is decoded.
+- **Bus** — where the sample's output is mixed: one of the project's buses (see [Buses](#buses)); the bus icon
+  opens the [Mixer](#mixer). A bus the project no longer has shows in orange, and the sample plays on **SFX**
+  until it exists again.
 
-- **Bus** — where the sample's output is mixed: one of the project's buses (see [Buses](#buses)). A bus
-  the project no longer has shows in orange, and the sample plays on **SFX** until it exists again.
-- **Preload** — decode at load rather than on first play, for a sound that must not be late. It
-  applies on the next load: in Studio the sample is already decoded.
+### Slices
+
+Named parts of the one file, each played on its own as if it were a sound of its own: one recording holding
+every variation of a footstep, a sheet of UI blips, a take of hits. A [Sound node](#sound-nodes) plays one
+slice, or a different one at random each time (**Plays**), so every variation shares the sample's decode,
+settings and effect rack. Slices are the bands on the timeline's Slices lane.
+
+| Setting | Meaning |
+|---|---|
+| **Name** | What a Sound node, a clip's sound action or a script plays it by. Unique in the sample. |
+| **Start** | Where it begins, in seconds into the file. |
+| **End** | Where it ends. Its voice fades out just before (over the sample's **Out** fade, or 15 ms) so a cut through a sound's tail does not click. |
+| **Length** | How long it lasts. |
+| **Level** | dB, -24 to 24: this slice louder or quieter than the sample, so the variations of one take play evenly. It can raise a slice past the sample's full volume. |
+| **Add** | A new slice from the selection, or half a second at the cursor. |
+| **Detect** | Finds the sounds in the recording from its loudness and makes a slice of each, replacing the list: each starts just before its sound rises and ends where it has died away, or just before the next one. |
+| **Sensitivity** | How loud a sound must rise, between the recording's noise floor and its loudest moment, for Detect to find it: lower finds quieter ones. |
+| **Name prefix** | What detected and added slices are named, with a number: `Step 1`, `Step 2`. |
+| **Normalize** | Sets every slice's **Level** so its loudest moment is at -3 dB. |
+| **Clear** | Deletes every slice. |
+
+### Effects
+
+The sample's own effect rack (each kind is described in the Effects section below): drag a card to reorder, its
+switch bypasses it, **+** adds one. A filter, an EQ and a compressor draw the curve their settings make.
 
 ## Sound nodes
 
@@ -80,22 +107,24 @@ placeable — it has no position.
 
 | Setting | Meaning |
 |---|---|
-| **Sample** | Which sample asset to play: picked, imported, or dropped from the Assets panel; ✎ opens it in the sample editor. With none, the emitter is silent. |
+| **Sample** | Which sample asset to play: picked, imported, or dropped from the Assets panel. Its card shows its waveform, the bus it plays on, its length, slices and effects; the pencil (or a double-click on the waveform) opens it in the sample editor. With none, the emitter is silent. |
 | **Mode** | **Spatial** emitters are placed in the world and attenuated by distance from the listener; **Ambient** ones are heard at a constant level wherever the listener is. |
-| **Volume** | A multiplier **on top of** the sample's own volume. |
+| **Volume** | This emitter's level in dB, **on top of** the sample's own. |
 | **Loop** | **Sample** follows the sample's own loop setting; **On** or **Off** overrides it for this emitter only. |
 | **Plays** | For a sample with [slices](#slices): the **Whole sound**, **One slice**, or a **Random slice** each play, never the one before (every footstep from one take). |
 | **Slice** | The slice it plays, with **Plays** on **One slice**. |
 | **Play on start** | Start automatically when the scene begins playing. |
 
 Sounds are silent while you author: press **Play** in the toolbar to hear the scene, or audition one
-emitter with **▶ Play** in its inspector.
+emitter with the play button under its sample. The meter beside it shows how loud the emitter is where the
+listener is, and the count how many of its voices are going.
 
 ### Falloff
 
-How a spatial sound's volume drops with distance — ambient sounds have none. The curve under the
-settings is drawn from the same formulae the audio engine uses, so what is plotted is what is heard;
-**Presets** cover the common cases, from a small prop to a distant event heard across the map.
+How a spatial sound's volume drops with distance — ambient sounds have none. The curve is drawn from the
+same formulae the audio engine uses, so what is plotted is what is heard: drag its two handles to move the
+**Reference** and **Max** distances, and while the game plays a line marks where the listener is. **Presets**
+cover the common cases, from a small prop to a distant event heard across the map.
 
 | Setting | Meaning |
 |---|---|

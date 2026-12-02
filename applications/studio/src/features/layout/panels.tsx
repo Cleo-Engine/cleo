@@ -37,7 +37,7 @@ import TilesetTabView from '../tileset/TilesetTabView';
 import TextureTabView from '../texture/TextureTabView';
 import TextureSettingsPanel from '../texture/TextureSettingsPanel';
 import SoundTabView from '../sound/SoundTabView';
-import SoundSettingsPanel from '../sound/SoundSettingsPanel';
+import SoundProperties from '../sound/SoundProperties';
 import TilesetInspector from '../tileset/TilesetInspector';
 import TilePalette from '../tilemap/TilePalette';
 import TilemapLayersPanel from '../tilemap/TilemapLayersPanel';
@@ -172,7 +172,7 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   if (editorMode === 'material') return <SidePanel><MaterialPanel /></SidePanel>;
   if (editorMode === 'tileset') return <SidePanel><TilesetInspector /></SidePanel>;
   if (editorMode === 'texture') return <SidePanel><TextureSettingsPanel /></SidePanel>;
-  if (editorMode === 'soundSample') return <SidePanel><SoundSettingsPanel /></SidePanel>;
+  if (editorMode === 'soundSample') return <SidePanel><SoundProperties /></SidePanel>;
   if (editorMode === 'aiBrain') return <SidePanel><AiBrainInspector /></SidePanel>;
   if (editorMode === 'rig') return <SidePanel><RigInspector /></SidePanel>;
   // The particle tab's Properties is the effect itself — its emitters and module stacks — never the

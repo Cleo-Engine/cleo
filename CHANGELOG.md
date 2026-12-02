@@ -58,6 +58,20 @@ Sections written before that are generated commit lists.
 - **Movie sound:** a movie's mix goes through the master bus: its fader and mute were heard in Play but not in a
   render. A render now mixes through the same bus graph the game plays through, and a sample's reverb rings the same
   in both (its impulse is seeded).
+- **Sound tab:** a sample opens as a timeline: an overview of the whole file with the part in view, a ruler, a
+  waveform that zooms down to single samples (Ctrl + wheel, fit with F), the fades drawn with a handle each, a lane
+  for the loop region and one for the slices (drag across to make one, drag to move, double-click to rename,
+  right-click to play or delete), and a transport. Click puts the cursor (where play starts), a drag selects a span
+  that plays on its own and becomes a slice (S) or the loop region (L); Space plays and pauses. Every change is an
+  undo step. Properties are cards: the sample's file (with **Replace file**), playback with the volume in dB and the
+  pitch in semitones, the loop, the fades, the bus (with a way into the Mixer), the slices as a table with Detect, and
+  the effects as reorderable cards that draw their curves.
+- **Sound node inspector:** the sample shows as a card with its waveform, its bus, length, slices and effects; play
+  and stop sit beside a live meter of how loud the emitter is where the listener is, and a count of its voices; the
+  volume reads in dB; the falloff is a plot whose reference and maximum distances drag on it, with a line at the
+  listener's distance while the game plays; the overlap rows read in semitones, percent and seconds. Auditioning an
+  emitter sounds while authoring again (it is heard from up close, unplaced): before, the button did nothing outside
+  Play.
 - **Sample effects:** a sample's effect rack no longer mixes in the untouched sound beside its inserts. Every
   rack with an insert passed the dry signal through at full level as well, so a low-pass let the highs through and a
   reverb could never be made fully wet.
