@@ -146,3 +146,9 @@ as plain text there.
 Renaming a term that names a title leaves that title without a card. `applications/studio/tests/docTooltips.test.ts`
 catches it, and `npx vite-node tools/docAudit.ts --misses` (run in `studio/`) lists every title with
 no entry.
+
+## License
+
+Cleo is released under the [MIT License](../LICENSE). It covers Cleo's own code, docs and content. The
+libraries, adapted code, fonts, models, textures, sounds and other assets made by others keep their own
+licences and terms, as credited in [ATTRIBUTIONS.md](../ATTRIBUTIONS.md) or alongside them.

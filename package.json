@@ -65,7 +65,7 @@
     "examples:typecheck": "node tools/examples/typecheck.mjs"
   },
   "author": "Ariel Riveros",
-  "license": "ISC",
+  "license": "MIT",
   "devDependencies": {
     "@types/howler": "^2.2.13",
     "@types/uuid": "^9.0.7",

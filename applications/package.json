@@ -13,5 +13,5 @@
     "test": "npm run test --workspaces --if-present"
   },
   "author": "Ariel Riveros",
-  "license": "ISC"
+  "license": "MIT"
 }

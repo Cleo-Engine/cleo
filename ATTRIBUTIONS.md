@@ -2,7 +2,8 @@
 
 Cleo is built on other people's work: libraries, code adapted from other projects, fonts and icons, assets, and the
 published research its techniques come from. This file credits all of it, product by product, and carries the licence
-texts that adapted code asks to travel with it.
+texts that adapted code asks to travel with it. Cleo's own code is released under the MIT License ([LICENSE](LICENSE));
+everything this file lists keeps the terms it names.
 
 - **Packages** keep their own licence files in `node_modules`; this file names each one, its licence and its copyright
   holder. Versions are the ones installed when this file was written.

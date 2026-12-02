@@ -20,7 +20,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@cleo/app-kit": "*",
     "@svar-ui/react-filemanager": "^2.6.0",

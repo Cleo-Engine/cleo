@@ -4,7 +4,7 @@
   "description": "Cleo Companion: the tray app that runs the Cleo agent host (MCP server and Claude Code) for the web and desktop Studios",
   "main": "main.js",
   "author": "Ariel Riveros",
-  "license": "ISC",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "start": "electron .",

@@ -9,7 +9,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "author": "Ariel Riveros",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@svar-ui/react-core": "^2.6.0",
     "@svar-ui/react-filemanager": "^2.6.0",
