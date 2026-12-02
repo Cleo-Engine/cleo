@@ -1,7 +1,7 @@
 {
   "name": "cleo-applications",
   "private": true,
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "The applications built on the Cleo engine: the Editor, Cleo Creator, and the app-kit they share.",
   "workspaces": [
     "app-kit",
