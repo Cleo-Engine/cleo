@@ -53,6 +53,12 @@ type VfsContextValue = {
    * user is no longer in.
    */
   browsedFolderRef: React.MutableRefObject<(() => string | null) | null>
+  /**
+   * The folder the explorer reopens at. Studio's dock tears the Assets panel down and builds it again on a mode
+   * change (a mode with no saved layout, Options, Play), and a fresh file manager opens at `/`; this keeps the
+   * folder for the next mount. Per project: the provider lives inside the project boundary.
+   */
+  explorerPathRef: React.MutableRefObject<string>
   /** Everything the per-kind adapters need, behind a ref so event handlers can register once. */
   depsRef: React.MutableRefObject<AssetDeps>
   /**
@@ -315,6 +321,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
 
   const landingFolderRef = useRef<string>('/')
   const browsedFolderRef = useRef<(() => string | null) | null>(null)
+  const explorerPathRef = useRef<string>('/')
 
   // The names of the asset sources the project's assets came from: the running addons' and those the downloads
   // recorded (provenance), so the roots stay apart while a source's addon is off.
@@ -438,8 +445,8 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   externalRootsRef.current = externalRoots
 
   const value: VfsContextValue = {
-    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, depsRef,
-    externalRoots, externalRootsRef, ready,
+    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, explorerPathRef,
+    depsRef, externalRoots, externalRootsRef, ready,
   }
   useLayoutEffect(() => { committed = value })
   useLayoutEffect(() => () => { if (committed?.setVfs === setVfs) committed = null }, [setVfs])

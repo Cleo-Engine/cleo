@@ -70,7 +70,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
   } = useCleoEngine()
-  const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, depsRef, externalRoots, externalRootsRef } = useVfs()
+  const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
   const projectName = useProjectName()
@@ -443,6 +443,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     <AssetExplorer
       rootLabel={`${projectName || 'Project'} Files`}
       roots={externalRoots}
+      pathRef={explorerPathRef}
       data={buildFileManagerData(vfs, libs)}
       apiRef={apiRef}
       init={init}
