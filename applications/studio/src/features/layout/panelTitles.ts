@@ -6,7 +6,7 @@ import type { EditorMode } from '../engineContextTypes';
 // The Scene panel hosts the mode-specific tree, so its tab label follows the mode.
 export const PANEL_TITLES: Record<string, string> = {
   viewport: 'Viewport', scene: 'Scene', sceneAdd: 'Scene Elements', uiAdd: 'UI Elements', properties: 'Properties',
-  scripts: 'Behaviors', logger: 'Logger', assets: 'Assets', debugger: 'Debugger', saves: 'Saves',
+  scripts: 'Behaviors', logger: 'Logger', assets: 'Assets', debugger: 'Debugger', saves: 'Saves', mixer: 'Mixer',
   animClips: 'Clips', animVariables: 'Parameters', animStateMachine: 'Animator',
   animField: 'Blend Space Settings', animFieldPlot: 'Blend Space',
   clipInspector: 'Clip', clipTimeline: 'Timeline',
@@ -73,6 +73,7 @@ const PANEL_DOC_PAGE: Record<string, string> = {
   logger: 'studio/interface', assets: 'studio/assets',
   debugger: 'studio/debugging',
   saves: 'studio/saves',
+  mixer: 'studio/audio',
   animClips: 'studio/animation', animVariables: 'studio/animation', animStateMachine: 'studio/animation',
   animField: 'studio/animation', animFieldPlot: 'studio/animation',
   clipInspector: 'studio/animation', clipTimeline: 'studio/animation',

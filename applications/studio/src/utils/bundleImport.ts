@@ -1,9 +1,9 @@
-import { Logger, parseInputMap } from 'cleo'
+import { Logger, parseInputMap, parseAudioProjectSettings } from 'cleo'
 import { idbGet, idbSet, idbDelete, idbKeysByPrefix } from '@cleo/app-kit/utils/idb'
 import { readModelLibrary, replaceModelLibrary, appendModelLibrary } from './modelStore'
 import { VfsIndex, EMPTY_VFS, withAncestors, repairVfs } from './vfs'
 import { ProjectMeta } from './sceneStorage'
-import { inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, scenePrefix, vfsKey } from './storageKeys'
+import { audioSettingsKey, inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, scenePrefix, vfsKey } from './storageKeys'
 import { parseProjectSettings } from '../features/options/projectSettings'
 import { getAllTextures, putTextures, deleteTextures, StoredTexture } from './textureStore'
 import { getAllAudio, putAudio, deleteAudio, StoredAudio } from './audioStore'
@@ -129,6 +129,9 @@ async function writeBundleReplace(bundle: BundleData, pid: string): Promise<void
     // Engine/publish options: same rule (a replace must not inherit the previous project's options).
     if (bundle.libraries.projectSettings) await idbSet(projectSettingsKey(pid), parseProjectSettings(bundle.libraries.projectSettings))
     else await idbDelete(projectSettingsKey(pid))
+    // The mixer and audio options: same rule.
+    if (bundle.libraries.audioSettings) await idbSet(audioSettingsKey(pid), parseAudioProjectSettings(bundle.libraries.audioSettings))
+    else await idbDelete(audioSettingsKey(pid))
   } else {
     // Asset pack: keep local scenes/meta; swap the asset entries of the VFS, keep local scene entries.
     const localVfs = (await idbGet<VfsIndex>(vfsKey(pid))) ?? EMPTY_VFS

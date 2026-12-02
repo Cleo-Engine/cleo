@@ -32,6 +32,35 @@ Sections written before that are generated commit lists.
   materials.
 - **Assets explorer:** it reopens in the folder it was showing when a mode change, Options or Play rebuilds the
   panel, instead of jumping to the root.
+- **Mixer:** the project now has a mixer of its own, kept in `ProjectSettings/audio.json`, in place of four fixed
+  buses. A project adds buses of its own (an id that never changes, a name, a colour), nests them (each feeds
+  another, down to **Master**), gives each a fader in dB, inserts and sends to aux returns, and marks the ones whose
+  sounds pause with the game. A new project also has **Voice**, the **Environment** aux and voice ducking music,
+  all silent until something uses them. **Master** is now a bus with its own fader and inserts; the volume after it
+  is the game's output volume (**Options ▸ Engine ▸ Audio ▸ Output volume**, formerly Master volume). A sample's bus
+  is picked from the project's buses; one on a bus the project no longer has plays on SFX, with a warning. Scripts
+  reach it as `Audio.mixer` (faders in dB, moved over a time, sends, mutes) and `Audio.outputVolume`. Every move is
+  smoothed, so a fader dragged under a playing sound never clicks. A published game carries the mixer
+  (`config.audio.mixer`, player contract 60).
+- **EQ insert:** a three-band EQ (low shelf, peak, high shelf) for a sample's effect rack and a bus's inserts.
+- **Mixer panel:** a new **Mixer** tab beside Logger and Assets shows the project's buses as channel strips, Master
+  pinned on the right: inserts (drag to reorder, with a response curve for a filter, an EQ or a compressor), sends
+  with their tap, the output, mute and solo, a fader on the audio taper (drag, scroll, double-click for 0 dB, type
+  a level) and a live meter with peak hold and a clip light. Each edit is one undo step; solo is an audition and is
+  never saved. A lock keeps the Mixer under the viewport in Play, with the game's levels live.
+- **Ducking:** a bus turned down while another plays, by rules in the Mixer: a trigger, a target, an amount, a
+  threshold, attack, hold and release, with the envelope drawn. Voice ducks Music by default. Rules follow what the
+  trigger's sounds are playing, so they work the same in a movie render.
+- **Snapshots:** saved mixes a game crossfades between (`Audio.mixer.snapshot('Combat', 2)`), and overlays laid over
+  the mix at an intensity (`Audio.mixer.overlay('Underwater', depth)`). A snapshot holds only the faders, mutes,
+  sends and insert parameters it changes. Captured, auditioned and edited in the Mixer; leaving Play puts the
+  project's mix back. A movie render hears them, insert changes included.
+- **Movie sound:** a movie's mix goes through the master bus: its fader and mute were heard in Play but not in a
+  render. A render now mixes through the same bus graph the game plays through, and a sample's reverb rings the same
+  in both (its impulse is seeded).
+- **Sample effects:** a sample's effect rack no longer mixes in the untouched sound beside its inserts. Every
+  rack with an insert passed the dry signal through at full level as well, so a low-pass let the highs through and a
+  reverb could never be made fully wet.
 
 ## v1.2.3.1 — 2026-12-02
 

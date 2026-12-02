@@ -8,6 +8,9 @@ import { DEFAULT_SOUND_SETTINGS, parseSoundSettings } from "./soundSettings";
 import type { SoundSettings } from "./soundSettings";
 import { AudioRecorder, audioRecorder, setAudioRecorder } from "./movieAudio";
 import type { AudioLog } from "./movieAudio";
+import { audioNow } from "./sound";
+import { defaultAudioProjectSettings, parseAudioProjectSettings } from "./audioProjectSettings";
+import type { AudioProjectSettings } from "./audioProjectSettings";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -31,8 +34,17 @@ export class AudioManager {
     private readonly _listenerForward = vec3.fromValues(0, 0, -1);
     private readonly _listenerUp = vec3.fromValues(0, 1, 0);
     private _listenerSet = false;
+    /** The audio clock at the last {@link frame}, so several scenes driving it in one frame advance it once. */
+    private _lastFrame = -1;
+    /** Whether the game was paused at the last frame, and the voices that pause paused (sample id -> voice ids). */
+    private _gamePaused = false;
+    private readonly _pausedByGame = new Map<string, number[]>();
 
-    private constructor() { }
+    private constructor() {
+        // A bus added or removed can change where a sample's rack belongs: one on a missing bus plays on SFX until
+        // its bus exists, and one on a deleted bus moves to SFX.
+        this._mixer.onRoutesChanged(() => { for (const sound of this._sounds.values()) sound.rewire(); });
+    }
 
     public static get Instance(): AudioManager {
         if (!AudioManager._instance) AudioManager._instance = new AudioManager();
@@ -40,6 +52,18 @@ export class AudioManager {
     }
 
     public get mixer(): Mixer { return this._mixer; }
+
+    private _settings: AudioProjectSettings = defaultAudioProjectSettings();
+    /** The project's audio settings (audioProjectSettings.ts), as last {@link configure}d. */
+    public get settings(): AudioProjectSettings { return this._settings; }
+    /**
+     * Take the project's audio settings: its mixer and spatial budget. Studio calls it whenever they change; a published
+     * game once, before its first scene. Anything left out reads as the default.
+     */
+    public configure(raw: AudioProjectSettings | unknown): void {
+        this._settings = parseAudioProjectSettings(raw);
+        this._mixer.configure(this._settings.mixer);
+    }
     public get sounds(): Map<string, Sound> { return this._sounds; }
 
     /** Whether the browser gave howler a real Web Audio graph. False means no effects and no buses. */
@@ -200,6 +224,57 @@ export class AudioManager {
     }
 
     /**
+     * The audio pass's once-a-frame work, whether or not the scene has sound nodes (music, dialogue and the mixer's
+     * own motion run without any): voices on buses that pause with the game pause and resume with it. Called by every
+     * scene's audio pass; a second call in the same frame does nothing.
+     */
+    public frame(gamePaused: boolean): void {
+        const now = audioNow();
+        if (Math.abs(now - this._lastFrame) < 0.001) return;
+        const dt = this._lastFrame < 0 ? 0 : Math.min(0.25, Math.max(0, now - this._lastFrame));
+        this._lastFrame = now;
+        if (gamePaused !== this._gamePaused) {
+            this._gamePaused = gamePaused;
+            if (gamePaused) this._pauseWithGame(); else this._resumeWithGame();
+        }
+        this._mixer.frame(now, dt, this._mixer.config.ducking.some(r => r.enabled) ? this._voiceLevels() : undefined);
+    }
+
+    /** Each bus's loudest sample voice now (linear, by the bus its sample names): what ducking rules trigger on. */
+    private _voiceLevels(): Map<string, number> {
+        const out = new Map<string, number>();
+        for (const sound of this._sounds.values()) {
+            const voices = sound.playingVoices();
+            if (voices.length === 0) continue;
+            let loudest = 0;
+            for (const voice of voices) loudest = Math.max(loudest, sound.voiceLevel(voice));
+            const bus = sound.settings.bus;
+            if (loudest > (out.get(bus) ?? 0)) out.set(bus, loudest);
+        }
+        return out;
+    }
+
+    private _pauseWithGame(): void {
+        const buses = this._mixer.pausingBuses();
+        if (buses.size === 0) return;
+        for (const [id, sound] of this._sounds) {
+            if (!buses.has(this._mixer.routeOf(sound.settings.bus))) continue;
+            const voices = sound.playingVoices();
+            if (voices.length === 0) continue;
+            for (const voice of voices) sound.pause(voice);
+            this._pausedByGame.set(id, voices);
+        }
+    }
+
+    private _resumeWithGame(): void {
+        for (const [id, voices] of this._pausedByGame) {
+            const sound = this._sounds.get(id);
+            if (sound) for (const voice of voices) sound.resume(voice);
+        }
+        this._pausedByGame.clear();
+    }
+
+    /**
      * Start recording a movie's sound (movieAudio.ts): from here every voice is virtual, timed by `clock`
      * (movie seconds), and logged instead of played; the live output is muted meanwhile. Voices already
      * sounding are stopped first, since the movie cannot account for them.
@@ -207,8 +282,9 @@ export class AudioManager {
     public beginRecording(clock: () => number): AudioRecorder {
         this.endRecording(0);
         this.stopAll();
-        const recorder = new AudioRecorder(clock, this._mixer.serialize() as AudioLog['buses'], Howler.volume());
+        const recorder = new AudioRecorder(clock, this._mixer.liveConfig(), Howler.volume());
         setAudioRecorder(recorder);
+        this._mixer.beginRecording();
         // Seeded with where the listener already is: it only logs a move.
         if (this._listenerSet) recorder.listener(this._listenerPosition, this._listenerForward, this._listenerUp);
         Howler.mute(true);
@@ -230,6 +306,7 @@ export class AudioManager {
     /** Stop every voice of every sample. What leaving play mode calls. */
     public stopAll(): void {
         for (const sound of this._sounds.values()) sound.stop();
+        this._pausedByGame.clear();
     }
 
     /** Silence everything without stopping it — the tab lost focus, or Studio paused. */

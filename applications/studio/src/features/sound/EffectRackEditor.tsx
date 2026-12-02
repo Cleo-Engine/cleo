@@ -2,7 +2,7 @@ import { defaultEffect, EFFECT_KINDS } from 'cleo'
 import type { EffectKind, SoundEffect } from 'cleo'
 import React from 'react'
 import { Button, SectionTitle, Select, Slider, Toggle, hintClass } from '@cleo/app-kit/ui'
-import { CompressorIcon, DelayIcon, DistortionIcon, FilterIcon, ReverbIcon } from '../nodeInspector/effectIcons'
+import { CompressorIcon, DelayIcon, DistortionIcon, EqIcon, FilterIcon, ReverbIcon } from '../nodeInspector/effectIcons'
 
 // The DSP rack: an ordered list of inserts, each toggleable, movable and removable.
 //
@@ -17,6 +17,7 @@ import { CompressorIcon, DelayIcon, DistortionIcon, FilterIcon, ReverbIcon } fro
 
 const LABELS: Record<EffectKind, string> = {
   filter: 'Filter',
+  eq: 'EQ',
   distortion: 'Distortion',
   delay: 'Delay',
   reverb: 'Reverb',
@@ -25,6 +26,7 @@ const LABELS: Record<EffectKind, string> = {
 
 const ICONS: Record<EffectKind, (props: React.SVGProps<SVGSVGElement>) => React.ReactElement> = {
   filter: FilterIcon,
+  eq: EqIcon,
   distortion: DistortionIcon,
   delay: DelayIcon,
   reverb: ReverbIcon,
@@ -139,6 +141,29 @@ function EffectParams({ effect, onChange }: { effect: SoundEffect; onChange: (e:
           />
         </div>
       )
+
+    case 'eq': {
+      const hz = (v: number) => `${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)} Hz`
+      const db = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`
+      return (
+        <div className='flex flex-col gap-1'>
+          <Slider label='Low' min={-24} max={24} step={0.5} value={effect.low} readout={db}
+            onChange={low => onChange({ ...effect, low })} />
+          <Slider label='Low freq' min={20} max={1000} step={5} value={effect.lowFrequency} readout={hz}
+            onChange={lowFrequency => onChange({ ...effect, lowFrequency })} />
+          <Slider label='Mid' min={-24} max={24} step={0.5} value={effect.mid} readout={db}
+            onChange={mid => onChange({ ...effect, mid })} />
+          <Slider label='Mid freq' min={100} max={10000} step={10} value={effect.midFrequency} readout={hz}
+            onChange={midFrequency => onChange({ ...effect, midFrequency })} />
+          <Slider label='Mid Q' min={0.1} max={18} step={0.1} value={effect.midQ}
+            onChange={midQ => onChange({ ...effect, midQ })} />
+          <Slider label='High' min={-24} max={24} step={0.5} value={effect.high} readout={db}
+            onChange={high => onChange({ ...effect, high })} />
+          <Slider label='High freq' min={1000} max={20000} step={50} value={effect.highFrequency} readout={hz}
+            onChange={highFrequency => onChange({ ...effect, highFrequency })} />
+        </div>
+      )
+    }
 
     case 'distortion':
       return (

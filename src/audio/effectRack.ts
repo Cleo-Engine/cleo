@@ -1,6 +1,7 @@
 import { rackShapeOf } from "./soundSettings";
 import type { SoundEffect } from "./soundSettings";
 import { DEG2RAD } from "../core/math";
+import { buildImpulse } from "./impulse";
 
 /**
  * The DSP rack: an ordered chain of inserts between a fixed input and a fixed output node.
@@ -47,31 +48,6 @@ function distortionCurve(drive: number): Float32Array<ArrayBuffer> {
     return curve;
 }
 
-/**
- * A synthetic impulse response: white noise under an exponential decay envelope, with `preDelay` seconds
- * of silence in front of it.
- *
- * Generated rather than loaded so the engine ships no IR files and a project needs no reverb asset. It is
- * not a convolution of a real room, but for a game mixer "how long does it ring" is the control that
- * matters, and that is exactly what `decay` is.
- */
-function buildImpulse(ctx: BaseAudioContext, decay: number, preDelay: number): AudioBuffer {
-    const rate = ctx.sampleRate;
-    const head = Math.floor(Math.max(0, preDelay) * rate);
-    const tail = Math.max(1, Math.floor(Math.max(0.05, decay) * rate));
-    const buffer = ctx.createBuffer(2, head + tail, rate);
-    for (let channel = 0; channel < 2; channel++) {
-        const data = buffer.getChannelData(channel);
-        for (let i = 0; i < tail; i++) {
-            // Amplitude falls as (1 - t)^3: steeper than linear, which is what reads as a room rather
-            // than a gated noise burst.
-            const t = i / tail;
-            data[head + i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3);
-        }
-    }
-    return buffer;
-}
-
 export class EffectRack {
     private readonly _ctx: BaseAudioContext;
     private readonly _input: GainNode;
@@ -115,8 +91,10 @@ export class EffectRack {
             }
         }
 
-        // Relink: input -> i0 -> i1 -> ... -> output. `_teardown` already disconnected the input, so the
-        // straight-through connection cannot survive alongside the chain and double the signal.
+        // Relink: input -> i0 -> i1 -> ... -> output. `_teardown` leaves input wired straight to output (an empty rack
+        // passes signal), and that link has to go first: left beside the chain, every insert would be heard mixed with
+        // the untouched dry signal at full level.
+        try { this._input.disconnect(); } catch { /* not connected */ }
         let cursor: AudioNode = this._input;
         for (const insert of this._inserts) {
             cursor.connect(insert.in);
@@ -275,6 +253,35 @@ export class EffectRack {
                     },
                     dispose: () => {
                         for (const n of [input, preDelay, convolver, wet, dry, output]) {
+                            try { n.disconnect(); } catch { /* detached */ }
+                        }
+                    },
+                };
+            }
+
+            case 'eq': {
+                // in -> low shelf -> peak -> high shelf -> out
+                const low = ctx.createBiquadFilter();
+                const mid = ctx.createBiquadFilter();
+                const high = ctx.createBiquadFilter();
+                low.type = 'lowshelf';
+                mid.type = 'peaking';
+                high.type = 'highshelf';
+                low.connect(mid).connect(high);
+                return {
+                    kind: 'eq', in: low, out: high,
+                    tune: e => {
+                        if (e.kind !== 'eq') return;
+                        low.frequency.value = e.lowFrequency;
+                        low.gain.value = e.low;
+                        mid.frequency.value = e.midFrequency;
+                        mid.Q.value = e.midQ;
+                        mid.gain.value = e.mid;
+                        high.frequency.value = e.highFrequency;
+                        high.gain.value = e.high;
+                    },
+                    dispose: () => {
+                        for (const n of [low, mid, high]) {
                             try { n.disconnect(); } catch { /* detached */ }
                         }
                     },

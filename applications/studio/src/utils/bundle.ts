@@ -107,6 +107,8 @@ export interface BundleLibraries {
    * Same rule as `inputMap`: written only when they differ, so a default project exports as before.
    */
   projectSettings?: unknown | null
+  /** The project's mixer and audio options (ProjectSettings/audio.json), or null/absent for the defaults. Same rule. */
+  audioSettings?: unknown | null
 }
 
 /** One texture payload as it crosses the worker boundary and lives inside the zip (bytes, not base64). */

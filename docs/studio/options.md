@@ -55,7 +55,7 @@ The mix every sound plays through.
 
 | Option | Default | Does |
 |---|---|---|
-| **Master volume** | 100 % | The audio mixer's master bus. |
+| **Output volume** | 100 % | The game's volume after the mixer's master bus: a published game starts at it, and a game's own volume option changes it. |
 
 ## Studio
 

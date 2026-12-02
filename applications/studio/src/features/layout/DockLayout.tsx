@@ -68,10 +68,11 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // tree stored at 27 has nowhere for it.
 // 29: the rig mode gained a Reactions tab (how the skeleton reacts when hit, pushed or falling); a tree stored at
 // 28 has nowhere for it.
+// 30: the Mixer (the project's buses) joined the bottom strip; a tree stored at 29 has nowhere for it.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 29;
+const LAYOUT_VERSION = 30;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -84,7 +85,7 @@ type LayoutStore = { version: typeof LAYOUT_VERSION; layouts: Partial<Record<Edi
  * survives a restricted mode's discarded arrangement, the buildDefaultLayout fallback, and a reload.
  */
 const bottomTabKey = () => lsKey(LS_KEYS.dockBottomTab);
-const BOTTOM_PANELS = ['logger', 'assets', 'sequencer', 'debugger', 'saves'] as const;
+const BOTTOM_PANELS = ['logger', 'assets', 'sequencer', 'debugger', 'saves', 'mixer'] as const;
 /** A bottom tab: one of Studio's, or an addon's dock tab (`addon:<addon>:<panel>`) wherever it sits. */
 type BottomPanel = (typeof BOTTOM_PANELS)[number] | `addon:${string}`;
 
@@ -165,7 +166,7 @@ const SEQUENCER_PANELS = ['sequencer'] as const;
 
 
 const CHROME_PANELS = [
-  'scene', 'properties', 'scripts', 'logger', 'assets', 'debugger', 'saves',
+  'scene', 'properties', 'scripts', 'logger', 'assets', 'debugger', 'saves', 'mixer',
   ...STATE_MACHINE_PANELS, ...ANIMATION_FIELD_PANELS, ...CLIP_PANELS, ...PARTICLE_PANELS, ...TILEMAP_PANELS, ...LANDSCAPE_PANELS,
   ...RIG_PANELS, ...ADD_PANELS, ...SEQUENCER_PANELS,
 ] as const;
@@ -255,6 +256,12 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'saves', component: 'saves', title: PANEL_TITLES['saves'],
     position: { referencePanel: 'logger', direction: 'within' },
   });
+  // The project's mixer: its buses as channel strips. Not `renderer: 'always'`: nothing in it must survive being
+  // hidden, and its meters stop when it unmounts.
+  const mixerPanel = api.addPanel({
+    id: 'mixer', component: 'mixer', title: PANEL_TITLES['mixer'],
+    position: { referencePanel: 'logger', direction: 'within' },
+  });
   // The blend-space plot belongs with Logger/Assets, not on the right rail: it is a work surface. Also
   // renderer:'always', so its transport keeps driving the animator while another bottom tab is up.
   api.addPanel({
@@ -282,7 +289,7 @@ function buildDefaultLayout(api: DockviewApi) {
   // animationField mode overrides this in restoreBottomTab, which runs after every layout build.
   const remembered = loadBottomTab();
   (remembered === 'assets' ? assets : remembered === 'sequencer' ? sequencer : remembered === 'debugger' ? debuggerPanel
-    : remembered === 'saves' ? savesPanel : logger).api.setActive();
+    : remembered === 'saves' ? savesPanel : remembered === 'mixer' ? mixerPanel : logger).api.setActive();
   assertViewportLock(api);
 }
 
@@ -445,6 +452,7 @@ function relayout(api: DockviewApi) {
  */
 export function hiddenPanelIds(
   mode: EditorMode, playing: boolean, simulating: boolean = false, pinPerformance: boolean = false, showDebugger: boolean = true,
+  pinMixer: boolean = false,
 ): readonly string[] {
   // Options mode is the only branch that keeps the options panels, alone over the live viewport.
   if (mode === 'options') return CHROME_PANELS;
@@ -452,9 +460,10 @@ export function hiddenPanelIds(
   // Studio stays the user's — the tree and Inspector show the running simulation, and the Engine options
   // panel (Performance, Renderer) can be docked beside it.
   // The one exception: the Performance page's lock keeps the Engine options panel up beside the game.
+  // So does the Mixer's: it stays where it was docked (its bottom strip left to it), meters live over the game.
   if (playing && !simulating) {
     const hidden = [...CHROME_PANELS, ...OPTIONS_PANELS];
-    return pinPerformance ? hidden.filter(id => id !== 'optionsEngine') : hidden;
+    return hidden.filter(id => !(pinPerformance && id === 'optionsEngine') && !(pinMixer && id === 'mixer'));
   }
 
   const hidden = new Set<string>(simulating ? OPTIONS_PANELS.filter(id => id !== 'optionsEngine') : OPTIONS_PANELS);
@@ -552,7 +561,7 @@ export function hiddenPanelIds(
 
 export default function DockLayout() {
   const { eventEmitter, editorMode, isPlayMode, isSimulating, tabs, projectSettings, projectSettingsReady } = useCleoEngine();
-  const { pinPerformanceInPlay } = useEditorPrefs();
+  const { pinPerformanceInPlay, pinMixerInPlay } = useEditorPrefs();
   const windowPlaying = useWindowPlay().active;
   const showDebugger = windowPlaying || tabs.some(t => t.kind === 'script');
   // Read by applyRestriction through a ref, so the Debugger coming and going does not rebuild the whole tree:
@@ -653,18 +662,18 @@ export default function DockLayout() {
    */
   const applyRestriction = useCallback((dock: DockviewApi) => {
     for (const id of Object.keys(PANEL_TITLES)) dock.getPanel(id)?.api.setTitle(panelTitle(id, editorMode));
-    const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current);
+    const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current, pinMixerInPlay);
     for (const id of hidden) dock.getPanel(id)?.api.close();
     syncDebugger(dock, !hidden.includes('debugger'));
     syncAddonPanels(dock, wantedAddonPanelsRef.current, hidden);
-  }, [editorMode, isPlayMode, isSimulating, pinPerformanceInPlay]);
+  }, [editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, pinMixerInPlay]);
 
   // The Debugger comes and goes with window play and the script tabs, whatever the mode: add or close just that
   // panel, without the rebuild a mode change does.
   useEffect(() => {
     if (!api) return;
     withProgrammaticLayout(() => {
-      const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebugger);
+      const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebugger, pinMixerInPlay);
       if (hidden.includes('debugger')) api.getPanel('debugger')?.api.close();
       else syncDebugger(api, true);
     });
@@ -677,7 +686,7 @@ export default function DockLayout() {
   useEffect(() => {
     if (!api || addonPanelsKey === null) return;
     withProgrammaticLayout(() => {
-      const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current);
+      const hidden = hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current, pinMixerInPlay);
       syncAddonPanels(api, wantedAddonPanelsRef.current, hidden);
       assertRenderers(api);
       restoreBottomTab(api);
@@ -734,8 +743,18 @@ export default function DockLayout() {
           });
         }
       }
+      // Play with the Mixer locked: it keeps its place (a tree that has none docks it under the viewport) and is the
+      // tab shown there.
+      if (isPlayMode && !isSimulating && pinMixerInPlay) {
+        const mixer = api.getPanel('mixer') ?? api.addPanel({
+          id: 'mixer', component: 'mixer', title: PANEL_TITLES['mixer'],
+          position: { referencePanel: 'viewport', direction: 'below' },
+          initialHeight: Math.round((api.height || window.innerHeight) * 0.3),
+        });
+        mixer.api.setActive();
+      }
       // fromJSON restores the tab selected when the tree was saved; put the user's choice back.
-      restoreBottomTab(api);
+      if (!(isPlayMode && !isSimulating && pinMixerInPlay)) restoreBottomTab(api);
       // Landscape mode opens on its tools, not on Properties: the tools and the layer stack under them
       // ARE the mode. Skipped when they are already up, because setActive also takes global focus.
       if (editorMode === 'landscape') {
@@ -756,7 +775,7 @@ export default function DockLayout() {
     });
     keyRef.current = editorMode;
     playingRef.current = isPlayMode;
-  }, [api, editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, applyRestriction, restoreBottomTab, withProgrammaticLayout]);
+  }, [api, editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, pinMixerInPlay, applyRestriction, restoreBottomTab, withProgrammaticLayout]);
 
   // Remember which bottom tab the user is on. When a mode hides both there is no selection to read, so
   // the remembered value is left alone.
@@ -781,7 +800,8 @@ export default function DockLayout() {
       // A programmatic focus is still the tab the user ends up on, so it becomes the remembered one.
       // An addon's tab is asked for by its dock id (layout/addonPanels.ts addonPanelId).
       const id: BottomPanel = typeof tab === 'string' && isAddonPanelId(tab) ? tab as BottomPanel
-        : tab === 'Logger' ? 'logger' : tab === 'Sequencer' ? 'sequencer' : tab === 'Debugger' ? 'debugger' : tab === 'Saves' ? 'saves' : 'assets';
+        : tab === 'Logger' ? 'logger' : tab === 'Sequencer' ? 'sequencer' : tab === 'Debugger' ? 'debugger' : tab === 'Saves' ? 'saves'
+        : tab === 'Mixer' ? 'mixer' : 'assets';
       bottomTabRef.current = id;
       try { localStorage.setItem(bottomTabKey(), id); } catch { /* ignore */ }
       api.getPanel(id)?.api.setActive();

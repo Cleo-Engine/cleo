@@ -14,9 +14,22 @@
 
 import { clamp, finiteOr } from '../core/math';
 
-/** The fixed mixer buses. Project-level state; a sample only names the one it routes into. */
+/**
+ * The built-in mixer buses, which every project has and none can delete. A project adds buses of its own in its
+ * mixer (mixerConfig.ts); a sample only names the one it routes into.
+ */
 export const BUS_IDS = ['master', 'music', 'sfx', 'ui'] as const;
-export type BusId = typeof BUS_IDS[number];
+export type BuiltinBusId = typeof BUS_IDS[number];
+/**
+ * A bus id: a built-in, or a slug of the project's own (`BUS_ID_PATTERN`). An id never changes once made; renaming a bus
+ * changes only its display name, so every sample routed to it stays routed.
+ */
+export type BusId = BuiltinBusId | (string & {});
+/** What a bus id may be: lower case, starting with a letter, at most 32 characters. */
+export const BUS_ID_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
+export function isBusId(v: unknown): v is BusId {
+    return typeof v === 'string' && BUS_ID_PATTERN.test(v);
+}
 
 export type FilterKind = 'lowpass' | 'highpass' | 'bandpass';
 export type Oversample = 'none' | '2x' | '4x';
@@ -26,15 +39,26 @@ export type Oversample = 'none' | '2x' | '4x';
  * `frequency` and a delay's `time` can never be confused for each other by the settings panel.
  */
 export type SoundEffect =
-    | { kind: 'filter'; enabled: boolean; type: FilterKind; frequency: number; q: number }
-    | { kind: 'distortion'; enabled: boolean; drive: number; oversample: Oversample }
-    | { kind: 'delay'; enabled: boolean; time: number; feedback: number; mix: number }
-    | { kind: 'reverb'; enabled: boolean; decay: number; preDelay: number; mix: number }
-    | { kind: 'compressor'; enabled: boolean; threshold: number; knee: number; ratio: number; attack: number; release: number };
+    | { kind: 'filter'; id?: string; enabled: boolean; type: FilterKind; frequency: number; q: number }
+    | { kind: 'distortion'; id?: string; enabled: boolean; drive: number; oversample: Oversample }
+    | { kind: 'delay'; id?: string; enabled: boolean; time: number; feedback: number; mix: number }
+    | { kind: 'reverb'; id?: string; enabled: boolean; decay: number; preDelay: number; mix: number }
+    | { kind: 'compressor'; id?: string; enabled: boolean; threshold: number; knee: number; ratio: number; attack: number; release: number }
+    /** Three bands: a low shelf, a peak and a high shelf. Gains in dB, frequencies in Hz. */
+    | { kind: 'eq'; id?: string; enabled: boolean; low: number; lowFrequency: number; mid: number; midFrequency: number;
+        midQ: number; high: number; highFrequency: number };
 
 export type EffectKind = SoundEffect['kind'];
 
-export const EFFECT_KINDS: readonly EffectKind[] = ['filter', 'distortion', 'delay', 'reverb', 'compressor'];
+export const EFFECT_KINDS: readonly EffectKind[] = ['filter', 'eq', 'distortion', 'delay', 'reverb', 'compressor'];
+
+/** The most an EQ band may raise or lower, in dB. */
+export const EQ_GAIN_LIMIT = 24;
+/**
+ * What an insert's `id` may be. Optional on a sample's rack; a bus's inserts always carry one (mixerConfig.ts), which
+ * is what a snapshot names an insert's parameter by, so reordering the rack never points it at another insert.
+ */
+export const EFFECT_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
 
 /**
  * A named portion of a sample, played on its own as if it were a sound of its own: one recording holding every
@@ -114,6 +138,9 @@ export function defaultEffect(kind: EffectKind): SoundEffect {
         case 'reverb': return { kind: 'reverb', enabled: true, decay: 1.8, preDelay: 0.01, mix: 0.3 };
         case 'compressor':
             return { kind: 'compressor', enabled: true, threshold: -18, knee: 30, ratio: 4, attack: 0.003, release: 0.25 };
+        case 'eq':
+            return { kind: 'eq', enabled: true, low: 0, lowFrequency: 200, mid: 0, midFrequency: 1000, midQ: 0.7, high: 0,
+                     highFrequency: 5000 };
     }
 }
 
@@ -135,7 +162,12 @@ export function normalizeEffect(raw: unknown): SoundEffect | null {
     // `enabled` defaults TRUE: an insert someone bothered to author is on unless it says otherwise.
     const enabled = e.enabled !== false;
     const d = defaultEffect(kind as EffectKind);
+    const effect = readEffect(kind as EffectKind, e, enabled, d);
+    if (effect && typeof e.id === 'string' && EFFECT_ID_PATTERN.test(e.id)) effect.id = e.id;
+    return effect;
+}
 
+function readEffect(kind: EffectKind, e: Record<string, unknown>, enabled: boolean, d: SoundEffect): SoundEffect | null {
     switch (kind) {
         case 'filter': {
             const base = d as Extract<SoundEffect, { kind: 'filter' }>;
@@ -187,6 +219,18 @@ export function normalizeEffect(raw: unknown): SoundEffect | null {
                 ratio: clamp(finiteOr(e.ratio, base.ratio), 1, 20),
                 attack: clamp(finiteOr(e.attack, base.attack), 0, 1),
                 release: clamp(finiteOr(e.release, base.release), 0, 1),
+            };
+        }
+        case 'eq': {
+            const base = d as Extract<SoundEffect, { kind: 'eq' }>;
+            const gain = (v: unknown, fallback: number) => clamp(finiteOr(v, fallback), -EQ_GAIN_LIMIT, EQ_GAIN_LIMIT);
+            const hz = (v: unknown, fallback: number) => clamp(finiteOr(v, fallback), 20, 20000);
+            return {
+                kind: 'eq', enabled,
+                low: gain(e.low, base.low), lowFrequency: hz(e.lowFrequency, base.lowFrequency),
+                mid: gain(e.mid, base.mid), midFrequency: hz(e.midFrequency, base.midFrequency),
+                midQ: clamp(finiteOr(e.midQ, base.midQ), 0.1, 18),
+                high: gain(e.high, base.high), highFrequency: hz(e.highFrequency, base.highFrequency),
             };
         }
     }
@@ -251,7 +295,9 @@ export function clampSettings(s: SoundSettings): SoundSettings {
         loopEnd: loopEnd > loopStart ? loopEnd : 0,
         fadeIn: clamp(finiteOr(s.fadeIn, 0), 0, 60),
         fadeOut: clamp(finiteOr(s.fadeOut, 0), 0, 60),
-        bus: oneOf<BusId>(s.bus, BUS_IDS, 'sfx'),
+        // Any well-formed id is kept, even one this project's mixer has no bus for: the mixer routes that to `sfx`
+        // (with a warning) and the sample is back on its own bus the moment the bus exists again.
+        bus: isBusId(s.bus) ? s.bus : 'sfx',
         preload: s.preload !== false,
         effects: normalizeEffects(s.effects),
         ...withSlices(normalizeSlices(s.slices)),
@@ -273,7 +319,7 @@ export function parseSoundSettings(raw: unknown): SoundSettings {
         loopEnd: finiteOr(r.loopEnd, 0),
         fadeIn: finiteOr(r.fadeIn, 0),
         fadeOut: finiteOr(r.fadeOut, 0),
-        bus: oneOf<BusId>(r.bus, BUS_IDS, DEFAULT_SOUND_SETTINGS.bus),
+        bus: isBusId(r.bus) ? r.bus : DEFAULT_SOUND_SETTINGS.bus,
         preload: r.preload !== false,
         effects: normalizeEffects(r.effects),
         slices: normalizeSlices(r.slices),

@@ -68,6 +68,45 @@ Audio sources and sound samples are carried **explicitly** rather than re-derive
 points, fades, bus assignment and effect racks cannot be recovered from a `.wav`. Images and
 textures *are* re-derived on import.
 
+Three project-wide settings travel beside the libraries, each only when it differs from the defaults:
+`inputMap.json` (input bindings), `projectSettings.json` (Options) and `audioSettings.json` (the mixer and
+the spatial budget, see [Project audio settings](#project-audio-settings--projectsettingsaudiojson)).
+
+## Project audio settings — `ProjectSettings/audio.json`
+
+The project's mixer and audio options, written only once they differ from the defaults (a project without the
+file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** aux and voice ducking music).
+
+```json
+{
+  "mixer": {
+    "buses": [
+      { "id": "master", "name": "Master", "color": "", "kind": "bus", "output": "", "volume": 0, "muted": false,
+        "effects": [], "sends": [], "pausesWithGame": false },
+      { "id": "ambience", "name": "Ambience", "color": "#4fa3a0", "kind": "bus", "output": "sfx", "volume": -6,
+        "muted": false, "effects": [{ "id": "eq-1", "kind": "eq", "enabled": true, "low": -3, "lowFrequency": 200,
+        "mid": 0, "midFrequency": 1000, "midQ": 0.7, "high": 0, "highFrequency": 5000 }],
+        "sends": [{ "to": "environment", "level": -6, "pre": false }], "pausesWithGame": true }
+    ],
+    "ducking": [{ "id": "voice-music", "enabled": true, "trigger": "voice", "target": "music", "amount": -9,
+                  "threshold": -40, "attack": 0.08, "hold": 0.25, "release": 0.6 }],
+    "snapshots": [{ "id": "combat", "name": "Combat", "fade": 1, "values": { "bus.music.volume": 3 } }]
+  },
+  "spatial": { "maxHrtfVoices": 24, "occlusionRaysPerFrame": 8 }
+}
+```
+
+- A bus `id` is lower case, starts with a letter and is at most 32 characters; it never changes (renaming a bus
+  changes its `name`). `master`, `music`, `sfx` and `ui` always exist.
+- `volume` and send `level` are in dB, -80 (silence) to +12. `output` names the bus it feeds; every chain ends at
+  `master`, and an output that would loop or that names no bus reads as `master`.
+- `kind: "aux"` is a return fed only by sends; a send can only go to an aux, and one that would close a loop is
+  dropped. At most one aux has `role: "environment"` (the place's reverb).
+- Every bus insert carries an `id`, which a snapshot names it by (`bus.<id>.fx.<insertId>.<param>`).
+- A sample on a bus the mixer does not have plays on `sfx`, with a warning.
+
+A published game gets `mixer` and `spatial` as `config.audio.mixer` and `config.audio.spatial`.
+
 Importing offers three outcomes: **New project**, **Replace**, or **Merge**. Merge re-mints
 colliding ids and remaps the references that point at them.
 
@@ -147,7 +186,8 @@ manifest contract is newer than itself.
 | **27** | Area lights (`lightType: 'area'`; `light.shape/width/height/twoSided`), GI volume probe insets (`giVolume.probeInset`), GI bakes of format 2 (each ray's emissive and albedo averaged over its patch; format 1 still loads) *(a v26 player throws on the unknown light type and stops loading the scene)* |
 | 28–57 | Listed, one sentence each, in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
 | 58 | "Possess" became "control": controllers write `controlledId`, the aim source `'controlled'`, Characters and Character Body 2Ds `driveWithoutController`, the Sequencer a `control` track; and `PlayerSpawnNode` (`playerSpawn.templateId`) *(a v57 player finds no `possessedId`, so every controller drives nothing, and loads a Player Spawn as a plain node: no player)* |
-| **59** | Loading screens and intro cards (the `LoadingScreen` and `Splash` script APIs, Cleo's splash with the game's name and version), the project's splash settings (manifest `splash`, `window.CLEO_GAME_INFO`, `cleo/logo.png`) and its startup script (manifest `startupScript`, a module run before anything loads) *(a v58 player has no `LoadingScreen` or `Splash`, so a script that restyles its loading screen stops with a TypeError on import, the startup script never runs, and the game starts behind the old spinner with no cards)* |
+| 59 | Loading screens and intro cards (the `LoadingScreen` and `Splash` script APIs, Cleo's splash with the game's name and version), the project's splash settings (manifest `splash`, `window.CLEO_GAME_INFO`, `cleo/logo.png`) and its startup script (manifest `startupScript`, a module run before anything loads) *(a v58 player has no `LoadingScreen` or `Splash`, so a script that restyles its loading screen stops with a TypeError on import, the startup script never runs, and the game starts behind the old spinner with no cards)* |
+| **60** | The project's mixer (`config.audio.mixer`: buses of the project's own, nested and with sends, each with inserts and a fader; ducking rules; snapshots; master as a bus before the output volume) and the spatial budget (`config.audio.spatial`), and the 3-band `eq` insert *(a v59 player knows only the four fixed buses: every sound on a bus of the project's own plays unmixed on SFX, and an EQ is dropped from every rack)* |
 
 ### What a build strips
 

@@ -222,7 +222,9 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
   // `?physicsWorker=off|on|auto` (or localStorage.cleo_physics_worker) overrides the project's choice here.
   const workerOverride = physicsWorkerOverride();
   if (workerOverride) engine.physics.setWorkerMode(workerOverride);
-  // The project's master volume and window title (Options ▸ Engine / Project). Older builds carry neither.
+  // The project's mixer and spatial budget, before any scene parses (absent: the four built-in buses at unity), then
+  // its output volume and window title (Options ▸ Engine / Project). Older builds carry none of them.
+  AudioManager.Instance.configure(data?.config?.audio ?? {});
   const masterVolume = data?.config?.audio?.masterVolume;
   if (typeof masterVolume === 'number') AudioManager.Instance.mixer.masterVolume = masterVolume;
   const title = data?.config?.window?.title;

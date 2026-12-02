@@ -17,7 +17,11 @@ export type ParticleStage = 'spawn' | 'init' | 'update';
 export type ParamSpec =
     | { key: string; label: string; kind: 'float'; min?: number; max?: number; step?: number; unit?: string; hint?: string; when?: Predicate;
         /** A live reading of the value in other terms, shown beside the field ("≈ 8k nits"). */
-        readout?: (value: number) => string }
+        readout?: (value: number) => string;
+        /** Where values sit along the slider: `log` gives each octave the same travel (a frequency). */
+        scale?: 'linear' | 'log';
+        /** Show and type the value in these terms ("2.5 kHz", "-6.0 dB", "250 ms"), over the free-form `unit`. */
+        format?: 'db' | 'hz' | 's' | 'st' | '%' | 'ratio' }
     | { key: string; label: string; kind: 'int'; min?: number; max?: number; hint?: string; when?: Predicate }
     | { key: string; label: string; kind: 'bool'; hint?: string; when?: Predicate }
     | { key: string; label: string; kind: 'vec3'; unit?: string; hint?: string; when?: Predicate }

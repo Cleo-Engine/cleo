@@ -12,7 +12,7 @@ import type { SceneAssetData, SceneMeta } from '../sceneStorage'
 import { baseOf, isRawByteKind, repairVfs, stemOf, type AssetKind, type VfsEntry, type VfsIndex } from '../vfs'
 import { decodeAsset, readAssetJson, withoutMeasured } from './codec'
 import {
-  ASSETS_DIR, INPUT_REL, PROJECT_FILE, SETTINGS_REL, assetRelOfMeta, bakeIdOfRel, kindOfFileName, metaRelOf, nameOfRel,
+  ASSETS_DIR, AUDIO_REL, INPUT_REL, PROJECT_FILE, SETTINGS_REL, assetRelOfMeta, bakeIdOfRel, kindOfFileName, metaRelOf, nameOfRel,
   roleOfRel, vfsFolderOfRel, vfsPathOfRel,
 } from './layout'
 import { parseJsonText, toJsonText } from './jsonText'
@@ -63,6 +63,7 @@ export interface FolderDelta {
   /** undefined: unchanged; null: the file is gone (defaults); else the new value. */
   settings?: unknown | null
   inputMap?: unknown | null
+  audioSettings?: unknown | null
   bakes: { put: { id: string; bytes: Uint8Array }[]; removed: string[] }
   /** Files Studio cannot read. The cache keeps what it had for them and nothing may overwrite them. */
   blocked: FolderProblem[]
@@ -147,6 +148,7 @@ export async function readFolderDelta(input: DeltaInput): Promise<FolderDelta> {
   }
   const settings = optional(SETTINGS_REL)
   const inputMap = optional(INPUT_REL)
+  const audioSettings = optional(AUDIO_REL)
 
   // Bakes.
   const bakes: FolderDelta['bakes'] = { put: [], removed: [] }
@@ -277,7 +279,7 @@ export async function readFolderDelta(input: DeltaInput): Promise<FolderDelta> {
   // The rest of the cache state: whole-value files and bakes, as the listing has them.
   for (const f of listing) {
     const role = roleOfRel(f.rel)
-    if ((role === 'project' || role === 'settings' || role === 'input' || role === 'bake') && !blockedRels.has(f.rel)) next.set(f.rel, { sha: f.sha })
+    if ((role === 'project' || role === 'settings' || role === 'input' || role === 'audio' || role === 'bake') && !blockedRels.has(f.rel)) next.set(f.rel, { sha: f.sha })
   }
   if (blockedRels.has(PROJECT_FILE) && previous.has(PROJECT_FILE)) next.set(PROJECT_FILE, previous.get(PROJECT_FILE)!)
 
@@ -285,5 +287,5 @@ export async function readFolderDelta(input: DeltaInput): Promise<FolderDelta> {
   for (const dir of input.dirs) { const f = vfsFolderOfRel(dir); if (f && f !== '/') folders.add(f) }
   const vfs = repairVfs({ version: 1, folders: [...folders], entries: vfsEntries }).next
 
-  return { upserts, removed, vfs, project, settings, inputMap, bakes, blocked, fixes, next, identity, unchanged }
+  return { upserts, removed, vfs, project, settings, inputMap, audioSettings, bakes, blocked, fixes, next, identity, unchanged }
 }

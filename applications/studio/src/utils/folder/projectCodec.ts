@@ -20,7 +20,7 @@ import {
 } from '../vfs'
 import { BLOB_MIN_BYTES, decodeAsset, encodeAsset, readAssetJson, withoutMeasured, type AssetInput } from './codec'
 import {
-  ASSETS_DIR, DERIVED_DIR, INPUT_REL, PROJECT_FILE, SETTINGS_REL, bakeIdOfRel, bakeRel, collisionKey, derivedRel,
+  ASSETS_DIR, AUDIO_REL, DERIVED_DIR, INPUT_REL, PROJECT_FILE, SETTINGS_REL, bakeIdOfRel, bakeRel, collisionKey, derivedRel,
   dirOfRel, kindOfFileName, metaRelOf, nameOfRel, relOfVfsFolder, relOfVfsPath, roleOfRel, vfsFolderOfRel, vfsPathOfRel,
 } from './layout'
 import { parseJsonText, toJsonText } from './jsonText'
@@ -87,7 +87,7 @@ export const LIB_OF_KIND = {
 } as const satisfies Record<Exclude<AssetKind, 'scene'>, keyof FolderLibraries>
 
 /** Every library a folder carries: the bundle's, plus the image and texture records. */
-export type FolderLibraries = Required<Omit<BundleLibraries, 'inputMap' | 'projectSettings'>> & {
+export type FolderLibraries = Required<Omit<BundleLibraries, 'inputMap' | 'projectSettings' | 'audioSettings'>> & {
   images: ImageAsset[]
   textures: TextureAsset[]
 }
@@ -273,6 +273,8 @@ export async function bundleToFolder(
   if (settings) files.set(SETTINGS_REL, toJsonText(settings))
   const inputMap = input.libraries.inputMap
   if (inputMap) files.set(INPUT_REL, toJsonText(inputMap))
+  const audioSettings = input.libraries.audioSettings
+  if (audioSettings) files.set(AUDIO_REL, toJsonText(audioSettings))
 
   return { snapshot: { files, dirs: [...dirs].sort(), blobs }, notes }
 }
@@ -452,6 +454,7 @@ export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderO
 
   const settingsContent = snapshot.files.get(SETTINGS_REL)
   const inputContent = snapshot.files.get(INPUT_REL)
+  const audioContent = snapshot.files.get(AUDIO_REL)
   const readOptional = (rel: string, content: string | Uint8Array | undefined): unknown | null => {
     if (content === undefined) return null
     const parsed = parseJsonText(asText(content))
@@ -461,6 +464,7 @@ export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderO
   }
   const projectSettings = readOptional(SETTINGS_REL, settingsContent)
   const inputMap = readOptional(INPUT_REL, inputContent) as any
+  const audioSettings = readOptional(AUDIO_REL, audioContent)
 
   const mainSceneId = project.mainScene && sceneMetas.some(s => s.id === project.mainScene) ? project.mainScene : sceneMetas[0]?.id
   const prefs: ProjectPrefs = {}
@@ -472,7 +476,7 @@ export async function folderToBundle(snapshot: FolderSnapshot, opts: ReadFolderO
       mainSceneId, openSceneId: mainSceneId, sceneMetas, prefs, projectName: project.name,
     },
     scenes,
-    libraries: { ...lib, projectSettings, inputMap },
+    libraries: { ...lib, projectSettings, inputMap, audioSettings },
     vfs,
     textures,
     audio,

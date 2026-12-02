@@ -34,7 +34,7 @@ export interface EngineRuntimeSettings {
   physicsBackend: PhysicsBackendSetting;
   /** Longest frame delta the loop reports, seconds (CleoEngine.maxFrameDelta). */
   maxFrameDelta: number;
-  /** Master volume, 0..1 (the audio mixer's master bus). */
+  /** Output volume, 0..1: after the mixer's master bus (howler's own volume). Kept as `masterVolume` for old files. */
   masterVolume: number;
 }
 

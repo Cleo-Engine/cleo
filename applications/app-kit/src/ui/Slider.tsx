@@ -5,6 +5,8 @@ import { clamp } from '../utils/math';
 import { DocHover } from './DocTooltip';
 import { useDocEntry } from '../docs/DocScope';
 import { useDocTargetRef } from '../docs/docTargets';
+import { sliderScale, quantize, type SliderScaleKind } from './sliderScale';
+import { formatUnit, parseUnitValue, type AudioUnit } from '../audio/audioMath';
 
 /**
  * The track fill for a 0..1 position: up to the thumb's centre, which travels from 7px to 100% - 7px
@@ -52,6 +54,17 @@ export interface SliderProps {
    * field whose useful range is small but whose legal range is not (overdrive: 0-8 on the track, 32 typed).
    */
   hardMax?: number;
+  /**
+   * Where values sit along the track: `linear` (the default), `log` (a frequency: each octave gets the same travel;
+   * `min` must be above 0), `fader` (an audio fader's taper, in dB, `max` at the top), or a mapping of one's own.
+   */
+  scale?: SliderScaleKind;
+  /** The value's unit: the default readout shows it, and a typed value may carry it ("2k", "250 ms", "-6 dB"). */
+  unit?: AudioUnit;
+  /** Read a typed value (null: not a value); absent, {@link unit}'s reader, else a plain number. */
+  parse?: (text: string) => number | null;
+  /** Called on double-click of the track: e.g. back to the default. */
+  onReset?: () => void;
 }
 
 /**
@@ -74,18 +87,26 @@ export function Slider({
   title,
   doc,
   hardMax,
+  scale,
+  unit,
+  parse,
+  onReset,
 }: SliderProps) {
   const [editing, setEditing] = useState(false);
   const typedMax = Math.max(max, hardMax ?? max);
   const entry = useDocEntry(label, doc, 'field');
   // The whole row answers What's This? / F1, the track and readout included.
   const targetRef = useDocTargetRef<HTMLLabelElement>(entry);
-  const pct = max > min ? clamp(((value - min) / (max - min)) * 100, 0, 100) : 0;
-  const text = typeof readout === 'function' ? readout(value) : sliderReadout(value, step);
+  // A scale other than linear runs the input over positions 0..1000 and maps them to values.
+  const mapped = scale !== undefined && scale !== 'linear';
+  const map = sliderScale(scale, min, max);
+  const pct = mapped ? map.toPosition(value) * 100 : max > min ? clamp(((value - min) / (max - min)) * 100, 0, 100) : 0;
+  const text = typeof readout === 'function' ? readout(value) : unit ? formatUnit(value, unit) : sliderReadout(value, step);
+  const typed = parse ?? (unit ? (t: string) => parseUnitValue(t, unit) : undefined);
 
   const commit = (raw: string) => {
-    const v = parseFloat(raw);
-    if (Number.isFinite(v)) onChange(clamp(v, min, typedMax));
+    const v = typed ? typed(raw) : parseFloat(raw);
+    if (v !== null && Number.isFinite(v)) onChange(clamp(v, min, typedMax));
     setEditing(false);
   };
 
@@ -101,21 +122,26 @@ export function Slider({
         className='flex-1 min-w-0'
         style={{ ['--slider-fill' as any]: sliderFill(pct / 100) }}
         type='range'
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(parseFloat(e.target.value))}
+        min={mapped ? 0 : min}
+        max={mapped ? 1000 : max}
+        step={mapped ? 1 : step}
+        value={mapped ? Math.round(pct * 10) : value}
+        onChange={(e) => {
+          const raw = parseFloat(e.target.value);
+          onChange(mapped ? clamp(quantize(map.fromPosition(raw / 1000), step, 0), min, max) : raw);
+        }}
+        onDoubleClick={onReset ? (e) => { e.preventDefault(); onReset(); } : undefined}
       />
       {readout !== false && (
         editable && editing ? (
           <input
-            type='number'
+            type={typed ? 'text' : 'number'}
             autoFocus
-            defaultValue={value}
-            min={min}
-            max={typedMax}
-            step={step}
+            defaultValue={typed ? text : value}
+            min={typed ? undefined : min}
+            max={typed ? undefined : typedMax}
+            step={typed ? undefined : step}
+            onFocus={typed ? (e) => e.currentTarget.select() : undefined}
             onClick={(e) => e.preventDefault()}
             onBlur={(e) => commit(e.target.value)}
             onKeyDown={(e) => {

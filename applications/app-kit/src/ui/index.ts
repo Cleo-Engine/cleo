@@ -46,8 +46,18 @@ export {
   StepForwardIcon, ToStartIcon, ToEndIcon, PilotIcon, SnapIcon, FilmIcon, BookIcon, WhatsThisIcon,
   ChevronLeftIcon, ChevronRightIcon, SidebarIcon, HomeIcon, CloseIcon, CopyIcon, SearchIcon, ImageIcon, HashIcon,
   UpdateIcon, RestartUpdateIcon, FlaskIcon, DownloadIcon, PlaceIcon, ExternalLinkIcon, CheckCircleIcon, LockIcon, UnlockIcon,
+  SpeakerIcon, MuteIcon, SoloIcon, BusIcon, SendIcon, DuckIcon, SnapshotIcon, MarkerIcon, StingerIcon, WaveformIcon,
+  MeterIcon, MetronomeIcon, CaptionIcon,
 } from './icons';
 export type { SliderProps } from './Slider';
+export { sliderScale, quantize } from './sliderScale';
+export type { SliderScale, SliderScaleKind } from './sliderScale';
+
+export { StackList, StackCard, StackAddMenu, moveItem, dropIndex } from './StackList';
+export type { StackListProps, StackCardProps, StackAddMenuProps } from './StackList';
+
+export { FunctionPlot, axisPosition, axisValue } from './FunctionPlot';
+export type { FunctionPlotProps, PlotAxis, PlotSeries, PlotHandle } from './FunctionPlot';
 
 export { StringListInput } from './StringListInput';
 export type { StringListInputProps } from './StringListInput';

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Logger, isDefaultInputMap } from "cleo";
+import { Logger, isDefaultInputMap, isDefaultAudioProjectSettings } from "cleo";
 import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf } from "./options/projectSettings";
 import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
 import { splashFiles, type SplashFiles } from "./publish/splashFiles";
@@ -97,7 +97,7 @@ function Transport({ title, disabled, active, accent, activeClass, onClick, pair
 const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
 
 export default function MenuBar() {
-  const { instance, editorScene, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, inputMap, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
+  const { instance, editorScene, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
   const history = useHistory();
   // View ▸ Frame Selected, and the F key (installed here, once).
   const { canFrame, frameSelected } = useFrameSelected(true);
@@ -190,7 +190,8 @@ export default function MenuBar() {
   // The image and texture records travel too, so names, settings and pack specs survive (bundle.ts).
   const libraries = () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures,
     inputMap: isDefaultInputMap(inputMap) ? null : inputMap,
-    projectSettings: isDefaultProjectSettings(projectSettings) ? null : projectSettings });
+    projectSettings: isDefaultProjectSettings(projectSettings) ? null : projectSettings,
+    audioSettings: isDefaultAudioProjectSettings(audioSettings) ? null : audioSettings });
 
   // Export the entire project — every scene, all asset libraries, the folder layout (VFS) and texture
   // payloads — as project.cleoproj.zip: a full, portable replica of the workspace. Assembled off-thread.
@@ -308,6 +309,7 @@ export default function MenuBar() {
           settings: renderSettings(),
           // Written once at the top level of the build, never inside a scene: bindings are project-wide.
           input: inputMap,
+          audio: audioSettings,
           // Engine runtime + window options (Options ▸ Engine / Project ▸ General), into `config`.
           projectSettings,
           // What this session drew, so the published game can build those pipelines up front. The more of

@@ -37,3 +37,5 @@ export const DelayIcon = (p: P) => (<Glyph {...p}><path d='M4 19V6M9.5 19V9.5M15
 export const ReverbIcon = (p: P) => (<Glyph {...p}>{dot(5, 12, 1.6)}<path d='M9 8.5a5 5 0 0 1 0 7M12.5 5.5a9.5 9.5 0 0 1 0 13M16 2.5a13.5 13.5 0 0 1 0 19' /></Glyph>);
 /** Peaks pressed in toward a line: a compressor. */
 export const CompressorIcon = (p: P) => (<Glyph {...p}><path d='M4 12h16' /><path d='M12 3v5.5M9 5.5l3 3 3-3M12 21v-5.5M9 18.5l3-3 3 3' /></Glyph>);
+/** A response curve lifted in the middle over a flat line: an equalizer. */
+export const EqIcon = (p: P) => (<Glyph {...p}><path d='M3 18h18' strokeOpacity='0.45' /><path d='M3 14.5c3 0 4.2-.3 6-3.5s2.4-5 3.2-5 1.6 2.6 3.3 6.2S18.6 14 21 14' /></Glyph>);

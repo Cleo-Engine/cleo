@@ -67,6 +67,8 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     inputMap: (await src.json(`${BUNDLE_PATHS.librariesDir}inputMap.json`)) ?? null,
     // Absent when the project runs on the default engine/publish options.
     projectSettings: (await src.json(`${BUNDLE_PATHS.librariesDir}projectSettings.json`)) ?? null,
+    // Absent when the project's audio runs on the defaults (and in a bundle from before the mixer).
+    audioSettings: (await src.json(`${BUNDLE_PATHS.librariesDir}audioSettings.json`)) ?? null,
   } as BundleData['libraries'];
   // Absent in a bundle written before project folders (the importer then derives them from the payloads):
   // left out of the object rather than set to undefined, so the libraries look exactly as they always did.
@@ -192,6 +194,7 @@ export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> 
   // identical to what it was before input maps travelled.
   if (libraries.inputMap) entries.push(json(`${BUNDLE_PATHS.librariesDir}inputMap.json`, libraries.inputMap));
   if (libraries.projectSettings) entries.push(json(`${BUNDLE_PATHS.librariesDir}projectSettings.json`, libraries.projectSettings));
+  if (libraries.audioSettings) entries.push(json(`${BUNDLE_PATHS.librariesDir}audioSettings.json`, libraries.audioSettings));
   // Only when carried, so a bundle without the records stays exactly what it was.
   if (libraries.images) entries.push(json(`${BUNDLE_PATHS.librariesDir}images.json`, libraries.images));
   if (libraries.textures) entries.push(json(`${BUNDLE_PATHS.librariesDir}textures.json`, libraries.textures));

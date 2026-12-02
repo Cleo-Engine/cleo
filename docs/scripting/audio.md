@@ -86,29 +86,81 @@ AudioManager.Instance.setListener(position: vec3, forward: vec3, up: vec3): void
 
 ## The mixer
 
-Four buses: `master`, `music`, `sfx`, `ui`.
+The project's buses (Studio's **Mixer**): the built-in `master`, `music`, `sfx` and `ui`, plus whatever the project
+adds (`voice`, `ambience`...). A script changes their LIVE values: what it sets lasts until the project's mixer
+changes the same value, or the game leaves Play.
 
 ```ts
-const mixer = AudioManager.Instance.mixer
+import { Audio } from 'cleo'
 
-mixer.gain(bus: BusId): number
-mixer.setGain(bus: BusId, v: number): void
+const mixer = Audio.mixer              // = AudioManager.Instance.mixer
+
+mixer.busIds: BusId[]                  // master first
+mixer.has(bus: BusId): boolean
+mixer.volume(bus: BusId): number                              // fader, dB
+mixer.setVolume(bus: BusId, db: number, seconds = 0): void    // moved over `seconds`
+mixer.gain(bus: BusId): number                                // fader as a linear gain (1 = 0 dB)
+mixer.setGain(bus: BusId, v: number, seconds = 0): void
 mixer.muted(bus: BusId): boolean
 mixer.setMuted(bus: BusId, m: boolean): void
-mixer.get/set masterVolume: number
+mixer.sendLevel(bus: BusId, to: BusId): number                // dB
+mixer.setSendLevel(bus: BusId, to: BusId, db: number, seconds = 0): void
+mixer.resetToConfig(): void            // every live value back to the project's
+
+Audio.outputVolume: number             // 0..1, after master: the game's volume option
 ```
 
-An options screen is a handful of sliders writing `setGain`:
+An options screen is a handful of sliders:
 
 ```ts
 onValueChanged(value: number) {
-  AudioManager.Instance.mixer.setGain('music', value)
+  Audio.mixer.setGain('music', value)
 }
+```
+
+Every move is smoothed (a few milliseconds even at `seconds = 0`), so a fader never clicks. A bus marked
+**Pauses with game** pauses its voices while `Game.pause()` holds, and resumes them after.
+
+### Snapshots
+
+The project's snapshots (Studio's Mixer) by id or name. One base snapshot at a time is crossfaded; overlays lie over
+it at an intensity, stacked in the project's order.
+
+```ts
+mixer.snapshot(name: string | null, seconds?: number): void   // crossfade to it (null: back to the live mix);
+                                                               // seconds defaults to the snapshot's own fade
+mixer.activeSnapshot: string | null
+mixer.overlay(name: string, intensity = 1, seconds = 0): void  // 0..1, reached over seconds
+mixer.clearOverlay(name: string, seconds = 0): void
+mixer.overlays(): { id: string; intensity: number }[]
+mixer.effectiveVolume(bus: BusId): number                      // the fader as heard, snapshots applied
+```
+
+```ts
+onStart() { Audio.mixer.snapshot('Combat', 2) }
+onUpdate() { Audio.mixer.overlay('Underwater', this.depth / 10, 0.2) }
+```
+
+### Ducking
+
+The project's ducking rules run on their own. A source that is not a sample's voice can count as playing on a bus:
+
+```ts
+mixer.reportLevel(bus: BusId, level: number): void   // linear, once a frame while it sounds
+mixer.duckGain(bus: BusId): number                   // how far a bus is ducked now, linear
+```
+
+### Meters
+
+```ts
+const release = mixer.requestMetering()      // analysers on every bus until released
+mixer.readMeter(bus: BusId): { peakDb: number; rmsDb: number; clip: boolean } | null
+release()
 ```
 
 ## Effects
 
-Each sample can carry an **effect rack**: `filter`, `distortion`, `delay`, `reverb`, `compressor`.
+Each sample can carry an **effect rack**: `filter`, `eq`, `distortion`, `delay`, `reverb`, `compressor`.
 Authored per sample in Studio; adjustable at runtime through `EffectRack`.
 
 ## The manager

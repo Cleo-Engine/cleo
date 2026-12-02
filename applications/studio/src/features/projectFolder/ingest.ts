@@ -13,7 +13,7 @@
 import { Logger } from 'cleo'
 import { idbDelete, idbGet, idbSet } from '@cleo/app-kit/utils/idb'
 import {
-  folderPendingKey, inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, vfsKey, type LibName,
+  audioSettingsKey, folderPendingKey, inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, vfsKey, type LibName,
 } from '../../utils/storageKeys'
 import { readModelLibrary, writeModelLibrary } from '../../utils/modelStore'
 import { putTextures, deleteTextures } from '../../utils/textureStore'
@@ -206,6 +206,9 @@ export async function writeDeltaIntoCache(pid: string, delta: FolderDelta, opts:
   }
   if (delta.inputMap !== undefined) {
     if (delta.inputMap === null) await idbDelete(inputMapKey(pid)); else await idbSet(inputMapKey(pid), delta.inputMap)
+  }
+  if (delta.audioSettings !== undefined) {
+    if (delta.audioSettings === null) await idbDelete(audioSettingsKey(pid)); else await idbSet(audioSettingsKey(pid), delta.audioSettings)
   }
   // A cold ingest starts the journal afresh: nothing in this cache is waiting for the disk.
   if (opts.cold) await idbDelete(folderPendingKey(pid))
