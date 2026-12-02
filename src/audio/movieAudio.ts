@@ -1,5 +1,6 @@
-import type { BusId, SoundSettings, SpatialSettings } from './soundSettings';
-import { BUS_IDS } from './soundSettings';
+import type { SoundSettings, SpatialSettings } from './soundSettings';
+import { mixerParamValues, routeOf } from './mixerConfig';
+import type { MixerConfig } from './mixerConfig';
 
 /**
  * A movie's sound (src/sequencer/movie/): recorded as what was ASKED of the audio stack, then mixed offline.
@@ -9,8 +10,8 @@ import { BUS_IDS } from './soundSettings';
  * while a recording is active every `Sound` is VIRTUAL — `play` starts no Howl, and the voice's position is
  * computed from the movie's clock and its rate — and every voice operation is logged at the movie time it
  * was made. Afterwards `mixAudioLog` replays the log through an `OfflineAudioContext`, the voices through
- * the same effect racks, buses and spatial panners the live game uses, and hands the mix out window by
- * window for the encoder.
+ * the same effect racks, mixer graph (mixerGraph.ts, built from the mixer the recording began with) and spatial
+ * panners the live game uses, and hands the mix out window by window for the encoder.
  *
  * Virtual voices also answer `seek()` and `isPlaying()` from the movie clock, which matters beyond
  * silence: the sequencer's audio track re-seeks a voice that drifts more than 0.2 s from its timeline. On
@@ -41,7 +42,11 @@ export type AudioOp =
     | { op: 'position'; t: number; voice: number; position: Vec3 }
     | { op: 'spatial'; t: number; voice: number; spatial: SpatialSettings }
     | { op: 'listener'; t: number; position: Vec3; forward: Vec3; up: Vec3 }
-    | { op: 'bus'; t: number; bus: BusId; gain: number; muted: boolean }
+    /**
+     * A mixer parameter (`level:<bus>`, `duck:<bus>`, `send:<bus>:<aux>`, see mixerConfig.ts), linear, moving from `t`
+     * towards `v` with time constant `tau` (absent or 0: a step), as the live mixer's `setTargetAtTime` does.
+     */
+    | { op: 'param'; t: number; key: string; v: number; tau?: number }
     | { op: 'master'; t: number; volume: number };
 
 /** A sample the log played, with what the mix needs to play it again. */
@@ -58,9 +63,11 @@ export interface AudioLog {
     /** Movie seconds the log covers. */
     duration: number;
     sounds: Record<string, AudioLogSound>;
+    /** In time order. */
     ops: AudioOp[];
-    /** The mixer when recording began: each bus's gain and mute, and the master volume. */
-    buses: Record<BusId, { gain: number; muted: boolean }>;
+    /** The mixer when recording began, with the values the game had set by then in place of the authored ones. */
+    mixer: MixerConfig;
+    /** The output volume when recording began. */
     master: number;
 }
 
@@ -117,7 +124,7 @@ export class AudioRecorder {
     private readonly _sounds: Record<string, AudioLogSound> = {};
 
     constructor(private readonly _clock: () => number,
-                private readonly _buses: Record<BusId, { gain: number; muted: boolean }>,
+                private readonly _mixer: MixerConfig,
                 private readonly _master: number) {}
 
     /** Movie seconds now. */
@@ -220,6 +227,11 @@ export class AudioRecorder {
         return this._voicesOf(sound, id).some(v => { this._position(v); return v.playing && !v.paused; });
     }
 
+    /** The ids of `sound`'s voices that are sounding now (not paused, not ended). */
+    public playingVoicesOf(sound: RecordedSound): number[] {
+        return this._voicesOf(sound).filter(v => { this._position(v); return v.playing && !v.paused; }).map(v => v.id);
+    }
+
     public seek(sound: RecordedSound, id?: number): number {
         const v = this._voicesOf(sound, id)[0];
         return v ? this._position(v) : 0;
@@ -287,8 +299,9 @@ export class AudioRecorder {
                     forward: [forward[0], forward[1], forward[2]], up: [up[0], up[1], up[2]] });
     }
 
-    public bus(bus: BusId, gain: number, muted: boolean): void {
-        this._log({ op: 'bus', t: this.now, bus, gain, muted });
+    /** A mixer parameter moved (see the `param` op). */
+    public param(key: string, v: number, tau = 0): void {
+        this._log({ op: 'param', t: this.now, key, v, ...(tau > 0 ? { tau } : {}) });
     }
 
     public master(volume: number): void {
@@ -300,9 +313,12 @@ export class AudioRecorder {
      * frame): what was asked before it, in a pre-roll, lands at negative times and is mixed in part-way.
      */
     public finish(duration: number, origin = 0): AudioLog {
-        const ops = this._ops.map(op => ({ ...op, t: op.t - origin }) as AudioOp);
+        // Stable by time: what was asked at the same moment keeps its order, and an op logged ahead of its time
+        // (a scheduled start) lands where it belongs.
+        const ops = this._ops.map((op, i) => ({ op: { ...op, t: op.t - origin } as AudioOp, i }))
+            .sort((a, b) => a.op.t - b.op.t || a.i - b.i).map(e => e.op);
         return { duration: Math.max(0, duration), sounds: { ...this._sounds }, ops,
-                 buses: structuredClone(this._buses), master: this._master };
+                 mixer: structuredClone(this._mixer), master: this._master };
     }
 }
 
@@ -328,11 +344,15 @@ export interface VoicePiece {
     loop: boolean;
 }
 
-/** A value from `t` on; `ramp`: reached linearly from the previous key rather than stepped to. */
+/**
+ * A value from `t` on. `ramp`: reached linearly from the previous key rather than stepped to. `tau`: approached from
+ * the value it found, exponentially with that time constant (Web Audio's `setTargetAtTime`).
+ */
 export interface AudioKey {
     t: number;
     v: number;
     ramp?: boolean;
+    tau?: number;
 }
 
 export interface VoicePlan {
@@ -355,22 +375,34 @@ export interface AudioSchedule {
     voices: VoicePlan[];
     /** Listener position, forward and up, nine keyed axes (px py pz fx fy fz ux uy uz). */
     listener: AudioKey[][];
-    buses: Record<BusId, AudioKey[]>;
+    /** Each mixer parameter's keys (see the `param` op), the first its value when recording began. */
+    params: Record<string, AudioKey[]>;
     master: AudioKey[];
 }
 
-/** Value of keyed automation at `t` (steps and ramps as Web Audio plays them). Before the first key: its value. */
+/**
+ * Value of keyed automation at `t` (steps, ramps and exponential approaches as Web Audio plays them). Before the first
+ * key: its value.
+ */
 export function keyValueAt(keys: readonly AudioKey[], t: number, fallback: number): number {
     if (keys.length === 0) return fallback;
     if (t < keys[0].t) return keys[0].v;
-    let i = 0;
-    while (i + 1 < keys.length && keys[i + 1].t <= t) i++;
-    const next = keys[i + 1];
-    if (next?.ramp && next.t > keys[i].t) {
-        const a = (t - keys[i].t) / (next.t - keys[i].t);
-        return keys[i].v + (next.v - keys[i].v) * a;
+    /** The value arriving at key i's time, from the stretch before it. */
+    let arriving = keys[0].v;
+    for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const next = keys[i + 1];
+        // An approach starts from where the value had got to; a step or a ramp's end is the key's own value.
+        const base = key.tau ? arriving : key.v;
+        const at = (x: number): number => {
+            if (next?.ramp && next.t > key.t) return base + (next.v - base) * ((x - key.t) / (next.t - key.t));
+            if (key.tau && key.tau > 0) return key.v + (base - key.v) * Math.exp(-(x - key.t) / key.tau);
+            return base;
+        };
+        if (!next || t < next.t) return at(t);
+        arriving = next.ramp ? next.v : at(next.t);
     }
-    return keys[i].v;
+    return arriving;
 }
 
 /**
@@ -404,11 +436,10 @@ export function buildAudioSchedule(log: AudioLog): AudioSchedule {
     const plans = new Map<number, VoicePlan>();
     const states = new Map<number, VoiceState>();
     const listener: AudioKey[][] = Array.from({ length: 9 }, () => []);
-    const buses = {} as Record<BusId, AudioKey[]>;
-    for (const bus of BUS_IDS) {
-        const b = log.buses[bus] ?? { gain: 1, muted: false };
-        buses[bus] = [{ t: 0, v: b.muted ? 0 : b.gain }];
-    }
+    // Each parameter starts at its value in the mixer the recording began with, from before any op (a pre-roll's
+    // ops land at negative times).
+    const params: Record<string, AudioKey[]> = {};
+    for (const [key, v] of Object.entries(mixerParamValues(log.mixer))) params[key] = [{ t: -Infinity, v }];
     const master: AudioKey[] = [{ t: 0, v: log.master }];
 
     /** Where the voice is at `t`, on its open piece. */
@@ -436,7 +467,11 @@ export function buildAudioSchedule(log: AudioLog): AudioSchedule {
             for (let i = 0; i < 9; i++) pushKey(listener[i], { t: op.t, v: v[i], ramp: listener[i].length > 0 });
             continue;
         }
-        if (op.op === 'bus') { pushKey(buses[op.bus], { t: op.t, v: op.muted ? 0 : op.gain }); continue; }
+        if (op.op === 'param') {
+            const keys = params[op.key];
+            if (keys) pushKey(keys, { t: op.t, v: op.v, ...(op.tau ? { tau: op.tau } : {}) });
+            continue;
+        }
         if (op.op === 'master') { pushKey(master, { t: op.t, v: op.volume }); continue; }
         if (op.op === 'play') {
             const plan: VoicePlan = { voice: op.voice, sound: op.sound, region: op.region, pieces: [], ...(op.trim ? { trim: op.trim } : {}),
@@ -503,7 +538,7 @@ export function buildAudioSchedule(log: AudioLog): AudioSchedule {
     }
     // Open pieces play on to their natural end (or the movie's); empty ones (a stop at the start) go.
     const voices = [...plans.values()].map(plan => ({ ...plan, pieces: plan.pieces.filter(p => p.t1 > p.t0) }));
-    return { duration: log.duration, voices, listener, buses, master };
+    return { duration: log.duration, voices, listener, params, master };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -518,8 +553,13 @@ export interface MixOptions {
 }
 
 /** Schedule automation keys onto `param`, for the window starting at `base` (context time 0) and ending at `end`. */
-function automate(param: AudioParam, keys: readonly AudioKey[], base: number, end: number, fallback: number): void {
+export function automate(param: AudioParam, keys: readonly AudioKey[], base: number, end: number, fallback: number): void {
     param.setValueAtTime(keyValueAt(keys, base, fallback), 0);
+    // An approach under way when the window opens keeps approaching inside it (unless a ramp takes over).
+    let active: AudioKey | undefined;
+    for (const key of keys) if (key.t <= base) active = key; else break;
+    const after = active ? keys[keys.indexOf(active) + 1] : undefined;
+    if (active?.tau && !after?.ramp) param.setTargetAtTime(active.v, 0, active.tau);
     for (const key of keys) {
         if (key.t <= base) continue;
         if (key.t >= end) {
@@ -528,6 +568,7 @@ function automate(param: AudioParam, keys: readonly AudioKey[], base: number, en
             break;
         }
         if (key.ramp) param.linearRampToValueAtTime(key.v, key.t - base);
+        else if (key.tau) param.setTargetAtTime(key.v, key.t - base, key.tau);
         else param.setValueAtTime(key.v, key.t - base);
     }
 }
@@ -553,6 +594,7 @@ export class AudioMixdown {
     /** The mix of [from, to) movie seconds of `log` (which must reach `to`), as one buffer. */
     public async mix(log: AudioLog, from: number, to: number): Promise<AudioBuffer> {
         const { EffectRack } = await import('./effectRack');
+        const { MixerGraph } = await import('./mixerGraph');
         const sampleRate = this.sampleRate, channels = this.channels;
         const schedule = buildAudioSchedule(log);
         const pre = Math.min(this._preRoll, Math.max(0, from));
@@ -570,20 +612,17 @@ export class AudioMixdown {
             }
         }
 
+        // The output volume (howler's own, live), after the master bus.
         const masterGain = ctx.createGain();
         masterGain.connect(ctx.destination);
         automate(masterGain.gain, schedule.master, base, to, 1);
-        // The master bus's own gain and mute are howler's volume too: one more node in front of it.
-        const masterBus = ctx.createGain();
-        masterBus.connect(masterGain);
-        automate(masterBus.gain, schedule.buses.master, base, to, 1);
-        const busNodes = new Map<BusId, GainNode>();
-        for (const bus of BUS_IDS) {
-            if (bus === 'master') continue;
-            const node = ctx.createGain();
-            node.connect(masterGain);
-            automate(node.gain, schedule.buses[bus], base, to, 1);
-            busNodes.set(bus, node);
+        // The mixer the live game had: every bus, routed to its parent and through master, never straight out.
+        const graph = new MixerGraph(ctx, masterGain);
+        const initial = mixerParamValues(log.mixer);
+        graph.apply(log.mixer, initial);
+        for (const [key, keys] of Object.entries(schedule.params)) {
+            const param = graph.param(key);
+            if (param) automate(param, keys, base, to, initial[key] ?? 1);
         }
 
         const l = ctx.listener;
@@ -603,7 +642,8 @@ export class AudioMixdown {
             if (!rack) {
                 rack = new EffectRack(ctx);
                 rack.rebuild(sound.settings.effects);
-                rack.output.connect(busNodes.get(sound.settings.bus) ?? masterBus);
+                const input = graph.input(routeOf(log.mixer, sound.settings.bus));
+                if (input) rack.output.connect(input);
                 racks.set(plan.sound, rack);
             }
             const gain = ctx.createGain();

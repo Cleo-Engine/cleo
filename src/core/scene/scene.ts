@@ -1009,7 +1009,7 @@ export class Scene {
                 finally { authoring.derived--; }
             }
 
-            this._updateAudio();
+            this._updateAudio(this._hasStarted && paused && !CleoEngine.authoringMode);
 
             this._solveUI();
 
@@ -1081,7 +1081,10 @@ export class Scene {
      * pushed in the same pass so both ends of every spatial relationship are sampled at one instant —
      * split across two passes, a fast pan smears the stereo image.
      */
-    private _updateAudio(): void {
+    private _updateAudio(gamePaused: boolean): void {
+        // Always, sound nodes or not, and in Studio's authoring scene too (a sample previewed there still ducks music):
+        // the mixer, music and dialogue have work of their own every frame.
+        AudioManager.Instance.frame(gamePaused && this._soundsEnabled);
         if (!this._soundsEnabled) return;
         const sounds = this.sounds;
         if (sounds.size === 0) return;

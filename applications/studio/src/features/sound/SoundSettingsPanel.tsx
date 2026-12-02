@@ -1,6 +1,6 @@
-import { BUS_IDS } from 'cleo'
-import type { BusId } from 'cleo'
-import { DocScope, Field, NumberInput, Section, SegmentedControl, Slider, TextInput, Toggle, hintClass } from '@cleo/app-kit/ui'
+import { useMemo } from 'react'
+import { ComboSelect, DocScope, Field, NumberInput, Section, Slider, TextInput, Toggle, hintClass } from '@cleo/app-kit/ui'
+import { useCleoEngine } from '../EngineContext'
 import { formatDuration } from '../../utils/audioSources'
 import { useSound } from './SoundContext'
 import EffectRackEditor from './EffectRackEditor'
@@ -8,17 +8,12 @@ import SlicesEditor from './SlicesEditor'
 
 // The sound-sample inspector, hosted in the Properties panel. The twin of TextureSettingsPanel.
 
-const BUS_LABELS: Record<BusId, string> = {
-  master: 'Master',
-  music: 'Music',
-  sfx: 'SFX',
-  ui: 'UI',
-}
-
-const BUSES = BUS_IDS.map(id => ({ value: id, label: BUS_LABELS[id] }))
-
 export default function SoundSettingsPanel() {
   const { asset, source, patch, rename, peaks } = useSound()
+  const { audioSettings } = useCleoEngine()
+  // The project's buses a sample can play on (an aux is fed by sends only).
+  const buses = useMemo(() => audioSettings.mixer.buses.filter(b => b.kind === 'bus').map(b => ({ value: b.id, label: b.name })),
+    [audioSettings.mixer.buses])
 
   if (!asset) return null
   const s = asset.settings
@@ -107,7 +102,8 @@ export default function SoundSettingsPanel() {
 
         <Section title='Routing' className='mb-0 flex flex-col gap-1'>
           <Field label='Bus'>
-            <SegmentedControl value={s.bus} onChange={bus => patch({ bus })} options={BUSES} size='sm' grow />
+            <ComboSelect value={s.bus} onChange={bus => patch({ bus })} choices={buses} noun='bus'
+              allowEmpty={false} allowCustom={false} />
           </Field>
           <Toggle
             label='Preload'

@@ -113,7 +113,7 @@ function RuntimeOptions() {
       </Section>
 
       <Section title='Audio'>
-        <Slider label='Master volume' labelClassName={OPTION_LABEL} min={0} max={1} step={0.01}
+        <Slider label='Output volume' labelClassName={OPTION_LABEL} min={0} max={1} step={0.01}
           value={e.masterVolume} onChange={v => set({ masterVolume: v })}
           readout={v => `${Math.round(v * 100)}%`} />
       </Section>

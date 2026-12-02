@@ -287,11 +287,13 @@ types under their historical `Animation*` names.
 
 ## Audio
 
-`AudioManager`, `Sound`, `Mixer`, `EffectRack`, `BUS_IDS`, `EFFECT_KINDS`, `DISTANCE_MODELS`,
-`DEFAULT_SOUND_SETTINGS`, `DEFAULT_SPATIAL_SETTINGS`, `defaultEffect`, `normalizeEffect`,
-`normalizeEffects`, `clampSettings`, `parseSoundSettings`, `parseSpatialSettings`, `rackShapeOf`,
-`attenuationAt`. Types: `BusId`, `SoundEffect`, `EffectKind`, `SoundSettings`, `SpatialSettings`,
-`DistanceModel`, `FilterKind`, `Oversample`.
+`Audio`, `AudioManager`, `Sound`, `Mixer`, `MixerGraph`, `EffectRack`, `BUS_IDS`, `BUS_ID_PATTERN`, `isBusId`,
+`EFFECT_KINDS`, `DISTANCE_MODELS`, `DEFAULT_SOUND_SETTINGS`, `DEFAULT_SPATIAL_SETTINGS`, `defaultEffect`,
+`normalizeEffect`, `normalizeEffects`, `clampSettings`, `parseSoundSettings`, `parseSpatialSettings`, `rackShapeOf`,
+`attenuationAt`, `defaultMixerConfig`, `parseMixerConfig`, `defaultBus`, `isBuiltinBus`, `dbToGain`, `gainToDb`,
+`soloMuted`, `mixerRouteOf`, `defaultAudioProjectSettings`, `parseAudioProjectSettings`, `buildImpulse`. Types:
+`BusId`, `SoundEffect`, `EffectKind`, `SoundSettings`, `SpatialSettings`, `DistanceModel`, `FilterKind`, `Oversample`,
+`MixerConfig`, `BusConfig`, `BusSend`, `DuckRule`, `SnapshotConfig`, `AudioProjectSettings`, `MeterReading`.
 
 ## Terrain
 

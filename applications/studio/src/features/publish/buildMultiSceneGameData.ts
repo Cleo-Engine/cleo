@@ -1,6 +1,6 @@
 import { Scene, TextureManager, AudioManager, GiBakeRegistry, FEATURES, featureApiNames } from 'cleo'
-import type { RenderSettings, InputMap } from 'cleo'
-import { isDefaultInputMap } from 'cleo'
+import type { RenderSettings, InputMap, AudioProjectSettings } from 'cleo'
+import { isDefaultInputMap, isDefaultAudioProjectSettings } from 'cleo'
 import { projectSettingsConfig, excludedScenesOf, splashOf, splashScreenSpec, splashTextureIds } from '../options/projectSettings'
 import type { ProjectSettings } from '../options/projectSettings'
 import { buildGameData, bakeTemplates, attachScriptModules, injectSaveFields } from './buildGameData'
@@ -48,6 +48,8 @@ export interface MultiSceneSources {
   input?: InputMap
   /** Engine runtime + publish-window options; merged into `config` (see options/projectSettings). */
   projectSettings?: ProjectSettings
+  /** The project's audio settings (the mixer, the spatial budget): `config.audio.mixer/spatial`, when not the defaults. */
+  audio?: AudioProjectSettings
   /** The OPEN scene's live dimension. Its meta can be one save behind, and the live value is the truth. */
   liveDimension?: '2D' | '3D'
   /**
@@ -279,6 +281,10 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   // A game without the Input feature takes no input: it ships no input map, and the player binds none.
   if (src.input && !isDefaultInputMap(src.input) && rules.enabled.has('input')) config.input = src.input
   if (src.projectSettings) Object.assign(config, projectSettingsConfig(src.projectSettings))
+  // The mixer and the spatial budget. Absent, the player configures the defaults: the four built-in buses at unity.
+  if (src.audio && !isDefaultAudioProjectSettings(src.audio)) {
+    config.audio = { ...(config.audio ?? {}), mixer: src.audio.mixer, spatial: src.audio.spatial }
+  }
   // The features the game was built with, for the player (and the shaders publish picks: see publishClient).
   config.features = [...rules.enabled].sort()
   // The script names of the features it goes without (each a chunk the player does not load), with the feature's

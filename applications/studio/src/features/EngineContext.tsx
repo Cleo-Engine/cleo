@@ -23,7 +23,9 @@ import type { SaveDocument } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
 import { CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode } from "cleo";
-import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings } from "cleo";
+import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
+import { defaultAudioProjectSettings } from "cleo";
+import { useAudioSettings } from "./hooks/useAudioSettings";
 import EventEmitter from "@cleo/app-kit/utils/eventEmitter";
 import { createEmptyScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
 import { createMaterialPreviewScene } from './demoScene/createMaterialPreviewScene';
@@ -370,6 +372,12 @@ const EngineContext = createContext<{
    */
   inputMap: InputMap;
   setInputMap: React.Dispatch<React.SetStateAction<InputMap>>;
+  /**
+   * The project's audio settings (ProjectSettings/audio.json): the mixer and the spatial budget. Project-wide like
+   * the input map, persisted under its own key, and pushed into the running AudioManager on every edit.
+   */
+  audioSettings: AudioProjectSettings;
+  setAudioSettings: React.Dispatch<React.SetStateAction<AudioProjectSettings>>;
   /** Engine runtime + publish-window options (Options ▸ Engine / Project). Applied live; published in `config`. */
   projectSettings: ProjectSettings;
   /** The project's stored settings have been read (until then `projectSettings` is the defaults). */
@@ -795,6 +803,8 @@ const EngineContext = createContext<{
     templates: [],
     inputMap: DEFAULT_INPUT_MAP,
     setInputMap: () => {},
+    audioSettings: defaultAudioProjectSettings(),
+    setAudioSettings: () => {},
     projectSettings: DEFAULT_PROJECT_SETTINGS,
     projectSettingsReady: false,
     setProjectSettings: () => {},
@@ -1245,6 +1255,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     })();
   }, []);
   usePersistedLibrary(inputMapKey(), inputMap, inputMapLoadedRef);
+
+  // ----- The project's audio settings (the mixer) ----------------------------------------------
+  const { audioSettings, setAudioSettings } = useAudioSettings();
 
   // ----- Project settings (engine runtime, publish window) ---------------------------------------
   // Same lifecycle as the input map: project-wide, its own key, persisted on change.
@@ -7473,6 +7486,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       liveDimension: dimensionOfScene(openId),
       settings: instance.renderer.getRenderSettings(),
       input: inputMap,
+      audio: audioSettings,
       projectSettings: settings,
       pipelines: instance.renderer.pipelineRecipes(),
       game,
@@ -7996,6 +8010,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // downstream (persistence, the running InputSystem, publish) hangs off this one piece of state.
       inputMap,
       setInputMap,
+      audioSettings,
+      setAudioSettings,
       projectSettings,
       projectSettingsReady,
       setProjectSettings,

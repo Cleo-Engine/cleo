@@ -67,8 +67,8 @@ in seconds; 0 is off. A stop waits for the fade-out to finish.
 
 Where the output goes, and when the sample is decoded.
 
-- **Bus** — where the sample's output is mixed: **Master**, **Music**, **SFX** or **UI** (see
-  [Buses](#buses)).
+- **Bus** — where the sample's output is mixed: one of the project's buses (see [Buses](#buses)). A bus
+  the project no longer has shows in orange, and the sample plays on **SFX** until it exists again.
 - **Preload** — decode at load rather than on first play, for a sound that must not be late. It
   applies on the next load: in Studio the sample is already decoded.
 
@@ -133,16 +133,21 @@ selected.
 
 ## Buses
 
-Four: **Master**, **Music**, **SFX**, **UI**. Every sample is assigned to one, and a game's options
-screen is a handful of sliders writing to their gains:
+Every sample plays on one of the project's buses. Every project has **Master**, **Music**, **SFX** and **UI**;
+a new project also has **Voice** (what dialogue plays on), the **Environment** aux (the place's reverb, silent
+until there is one) and a rule that turns music down while a voice speaks. The project's buses, their inserts,
+sends and ducking live in `ProjectSettings/audio.json` (see [File formats](../reference/file-formats.md#project-audio-settings--projectsettingsaudiojson)).
+
+Buses nest: each feeds another (its output), and every chain ends at **Master**, which feeds the game's output
+volume (**Options ▸ Engine ▸ Audio ▸ Output volume**). A game's options screen is a handful of sliders:
 
 ```ts
-AudioManager.Instance.mixer.setGain('music', value)
+Audio.mixer.setGain('music', value)
 ```
 
 ## Effects
 
-Each sample can carry an effect rack — `filter`, `distortion`, `delay`, `reverb`, `compressor` — run
+Each sample can carry an effect rack — `filter`, `eq`, `distortion`, `delay`, `reverb`, `compressor` — run
 top to bottom, so order matters: a filter before a distortion is not the same patch as one after it.
 Because the rack is on the *sample*, every node playing it inherits the effect — the right place for
 "this radio always sounds like a radio".

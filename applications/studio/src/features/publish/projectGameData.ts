@@ -9,6 +9,7 @@
 // are left out (nothing headless draws or plays them). What it does NOT do that Publish does: re-resolve scenes
 // against the asset libraries, strip features, stamp dimensions. Fine for projects saved resolved.
 
+import { parseAudioProjectSettings } from 'cleo'
 import { attachScriptModules, bakeTemplates } from './buildGameData'
 import { sharedAnimationData } from './sharedAnimations'
 import { parseProjectSettings, projectSettingsConfig } from '../options/projectSettings'
@@ -64,6 +65,11 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
   // The project's own settings, as Publish writes them (physics, online play…), when it carries any.
   if (libs.projectSettings) Object.assign(config, projectSettingsConfig(parseProjectSettings(libs.projectSettings)))
   if (libs.inputMap) config.input = libs.inputMap
+  // The project's mixer and spatial budget (ProjectSettings/audio.json), as Publish writes them.
+  if (libs.audioSettings) {
+    const audio = parseAudioProjectSettings(libs.audioSettings)
+    config.audio = { ...(config.audio ?? {}), mixer: audio.mixer, spatial: audio.spatial }
+  }
   if (options.physicsBackend) config.physics = { ...(config.physics ?? {}), backend: options.physicsBackend }
   data.config = config
   options.edit?.(data)

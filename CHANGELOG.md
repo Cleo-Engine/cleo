@@ -32,6 +32,23 @@ Sections written before that are generated commit lists.
   materials.
 - **Assets explorer:** it reopens in the folder it was showing when a mode change, Options or Play rebuilds the
   panel, instead of jumping to the root.
+- **Mixer:** the project now has a mixer of its own, kept in `ProjectSettings/audio.json`, in place of four fixed
+  buses. A project adds buses of its own (an id that never changes, a name, a colour), nests them (each feeds
+  another, down to **Master**), gives each a fader in dB, inserts and sends to aux returns, and marks the ones whose
+  sounds pause with the game. A new project also has **Voice**, the **Environment** aux and voice ducking music,
+  all silent until something uses them. **Master** is now a bus with its own fader and inserts; the volume after it
+  is the game's output volume (**Options ▸ Engine ▸ Audio ▸ Output volume**, formerly Master volume). A sample's bus
+  is picked from the project's buses; one on a bus the project no longer has plays on SFX, with a warning. Scripts
+  reach it as `Audio.mixer` (faders in dB, moved over a time, sends, mutes) and `Audio.outputVolume`. Every move is
+  smoothed, so a fader dragged under a playing sound never clicks. A published game carries the mixer
+  (`config.audio.mixer`, player contract 60).
+- **EQ insert:** a three-band EQ (low shelf, peak, high shelf) for a sample's effect rack and a bus's inserts.
+- **Movie sound:** a movie's mix goes through the master bus: its fader and mute were heard in Play but not in a
+  render. A render now mixes through the same bus graph the game plays through, and a sample's reverb rings the same
+  in both (its impulse is seeded).
+- **Sample effects:** a sample's effect rack no longer mixes in the untouched sound beside its inserts. Every
+  rack with an insert passed the dry signal through at full level as well, so a low-pass let the highs through and a
+  reverb could never be made fully wet.
 
 ## v1.2.3.1 — 2026-12-02
 

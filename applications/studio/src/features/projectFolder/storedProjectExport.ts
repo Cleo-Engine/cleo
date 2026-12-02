@@ -6,7 +6,7 @@
 
 import { idbGet } from '@cleo/app-kit/utils/idb'
 import { BUNDLE_FORMAT_VERSION, type BundleData } from '../../utils/bundle'
-import { inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, vfsKey, type LibName } from '../../utils/storageKeys'
+import { audioSettingsKey, inputMapKey, libKey, metaKey, projectSettingsKey, sceneKey, vfsKey, type LibName } from '../../utils/storageKeys'
 import { readModelLibrary } from '../../utils/modelStore'
 import { getAllTextures } from '../../utils/textureStore'
 import { getAllAudio } from '../../utils/audioStore'
@@ -31,6 +31,7 @@ export async function readStoredBundle(record: ProjectRecord): Promise<BundleDat
   libraries.models = await readModelLibrary(pid)
   libraries.inputMap = (await idbGet(inputMapKey(pid))) ?? null
   libraries.projectSettings = (await idbGet(projectSettingsKey(pid))) ?? null
+  libraries.audioSettings = (await idbGet(audioSettingsKey(pid))) ?? null
 
   const scenes: Record<string, SceneAssetData> = {}
   for (const s of meta?.scenes ?? []) {

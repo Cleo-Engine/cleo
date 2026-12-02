@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
-import { Logger } from 'cleo'
+import { Logger, defaultAudioProjectSettings, isDefaultAudioProjectSettings } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import { useVfs } from '../assets/VfsContext'
@@ -133,8 +133,10 @@ function ProjectFolderLink({ children }: { children: ReactNode }) {
       name: name || folderSession()?.project.name || 'Project',
       settings: engine.projectSettings ?? null,
       inputMap: engine.inputMap ?? null,
+      audioSettings: isDefaultAudioProjectSettings(engine.audioSettings) ? null : engine.audioSettings,
+      audioDefaults: defaultAudioProjectSettings(),
     })
-  }, [vfs, lib, engine.sceneList, engine.mainSceneId, engine.projectSettings, engine.inputMap, name])
+  }, [vfs, lib, engine.sceneList, engine.mainSceneId, engine.projectSettings, engine.inputMap, engine.audioSettings, name])
 
   // Armed once the project has finished loading: before that, libraries still empty would read as deletions.
   const loaded = ready && lib.assetsLoaded && engine.texturesPreloaded && engine.audioPreloaded && engine.isSceneReady

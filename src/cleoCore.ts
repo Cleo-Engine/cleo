@@ -128,15 +128,31 @@ export type { SoundMode, SoundNodeOptions, LoopMode, WhenFull, SoundPlayOptions 
 export { AudioManager } from "./audio/audioManager";
 export { Sound } from "./audio/sound";
 export { EffectRack } from "./audio/effectRack";
-export { Mixer } from "./audio/buses";
+export { Mixer, tauOf } from "./audio/buses";
+export type { MeterReading } from "./audio/buses";
+export { Audio } from "./audio/audioApi";
 export {
-    BUS_IDS, EFFECT_KINDS, DISTANCE_MODELS, DEFAULT_SOUND_SETTINGS, DEFAULT_SPATIAL_SETTINGS,
-    defaultEffect, normalizeEffect, normalizeEffects, clampSettings, parseSoundSettings,
-    parseSpatialSettings, rackShapeOf, attenuationAt, normalizeSlices, sliceNamed,
+    BUS_IDS, BUS_ID_PATTERN, EFFECT_KINDS, EFFECT_ID_PATTERN, EQ_GAIN_LIMIT, DISTANCE_MODELS, DEFAULT_SOUND_SETTINGS,
+    DEFAULT_SPATIAL_SETTINGS, defaultEffect, normalizeEffect, normalizeEffects, clampSettings, parseSoundSettings,
+    parseSpatialSettings, rackShapeOf, attenuationAt, normalizeSlices, sliceNamed, isBusId,
 } from "./audio/soundSettings";
 export type {
-    BusId, SoundEffect, EffectKind, SoundSettings, SpatialSettings, DistanceModel, FilterKind, Oversample, SoundSlice,
+    BusId, BuiltinBusId, SoundEffect, EffectKind, SoundSettings, SpatialSettings, DistanceModel, FilterKind, Oversample,
+    SoundSlice,
 } from "./audio/soundSettings";
+// The project's mixer as data (mixerConfig.ts), its graph (mixerGraph.ts), and the project's audio settings file.
+export {
+    defaultMixerConfig, parseMixerConfig, defaultBus, defaultBusName, isBuiltinBus, withEffectIds, dbToGain, gainToDb,
+    busOf, chainOf, downstreamOf, soloMuted, mixerShapeOf, mixerParamValues, VOLUME_MIN_DB, VOLUME_MAX_DB,
+    ENVIRONMENT_BUS, routeOf as mixerRouteOf,
+} from "./audio/mixerConfig";
+export type { MixerConfig, BusConfig, BusSend, BusKind, BusRole, DuckRule, SnapshotConfig, SnapshotValue } from "./audio/mixerConfig";
+export { MixerGraph, moveParam, DEZIPPER_TAU } from "./audio/mixerGraph";
+export {
+    defaultAudioProjectSettings, parseAudioProjectSettings, isDefaultAudioProjectSettings, DEFAULT_SPATIAL_BUDGET,
+} from "./audio/audioProjectSettings";
+export type { AudioProjectSettings, SpatialBudget } from "./audio/audioProjectSettings";
+export { buildImpulse, seededRandom } from "./audio/impulse";
 export { SpriteNode } from "./core/scene/nodes/spriteNode";
 export { AnimatedSpriteNode } from "./core/scene/nodes/animatedSpriteNode";
 export type { SpriteFrameSource } from "./core/scene/nodes/animatedSpriteNode";

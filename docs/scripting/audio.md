@@ -86,29 +86,44 @@ AudioManager.Instance.setListener(position: vec3, forward: vec3, up: vec3): void
 
 ## The mixer
 
-Four buses: `master`, `music`, `sfx`, `ui`.
+The project's buses (Studio's **Mixer**): the built-in `master`, `music`, `sfx` and `ui`, plus whatever the project
+adds (`voice`, `ambience`...). A script changes their LIVE values: what it sets lasts until the project's mixer
+changes the same value, or the game leaves Play.
 
 ```ts
-const mixer = AudioManager.Instance.mixer
+import { Audio } from 'cleo'
 
-mixer.gain(bus: BusId): number
-mixer.setGain(bus: BusId, v: number): void
+const mixer = Audio.mixer              // = AudioManager.Instance.mixer
+
+mixer.busIds: BusId[]                  // master first
+mixer.has(bus: BusId): boolean
+mixer.volume(bus: BusId): number                              // fader, dB
+mixer.setVolume(bus: BusId, db: number, seconds = 0): void    // moved over `seconds`
+mixer.gain(bus: BusId): number                                // fader as a linear gain (1 = 0 dB)
+mixer.setGain(bus: BusId, v: number, seconds = 0): void
 mixer.muted(bus: BusId): boolean
 mixer.setMuted(bus: BusId, m: boolean): void
-mixer.get/set masterVolume: number
+mixer.sendLevel(bus: BusId, to: BusId): number                // dB
+mixer.setSendLevel(bus: BusId, to: BusId, db: number, seconds = 0): void
+mixer.resetToConfig(): void            // every live value back to the project's
+
+Audio.outputVolume: number             // 0..1, after master: the game's volume option
 ```
 
-An options screen is a handful of sliders writing `setGain`:
+An options screen is a handful of sliders:
 
 ```ts
 onValueChanged(value: number) {
-  AudioManager.Instance.mixer.setGain('music', value)
+  Audio.mixer.setGain('music', value)
 }
 ```
 
+Every move is smoothed (a few milliseconds even at `seconds = 0`), so a fader never clicks. A bus marked
+**Pauses with game** pauses its voices while `Game.pause()` holds, and resumes them after.
+
 ## Effects
 
-Each sample can carry an **effect rack**: `filter`, `distortion`, `delay`, `reverb`, `compressor`.
+Each sample can carry an **effect rack**: `filter`, `eq`, `distortion`, `delay`, `reverb`, `compressor`.
 Authored per sample in Studio; adjustable at runtime through `EffectRack`.
 
 ## The manager
