@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { quat, vec3 } from 'gl-matrix'
-import { asDerived } from 'cleo'
+import { vec3 } from 'gl-matrix'
+import { aimFromDirection, asDerived } from 'cleo'
 import type { CameraNode, Scene, SequenceNode } from 'cleo'
 import { registerSequencePreview } from './previewRegistry'
 
@@ -38,7 +38,13 @@ export interface SequencePreview {
   refresh: () => void
 }
 
-interface PilotSave { cam: CameraNode; pos: number[]; rot: number[]; fov: number; up: number[] }
+/**
+ * The Studio camera as Pilot found it. Its EULER, not its quaternion: the fly camera turns it by adding to pitch and
+ * yaw (`rotateX` / `rotateY`), so it must get back the very angles it had. A quaternion put back through
+ * `setQuaternion` is decomposed again, and a heading past +/-90 degrees comes out folded into pitch and roll of
+ * 180, which turns every later mouse-look upside down.
+ */
+interface PilotSave { cam: CameraNode; pos: number[]; euler: number[]; fov: number; up: number[] }
 
 /** Studio's camera gizmo (utils/editorHelpers.ts): hidden on the shot camera while piloting, or the view
  *  would look out from inside it. */
@@ -79,7 +85,7 @@ export function useSequencePreview(node: SequenceNode | null, scene: Scene | nul
     pilotSave.current = null
     if (!save) return
     save.cam.setPosition(vec3.fromValues(save.pos[0], save.pos[1], save.pos[2]))
-    save.cam.setQuaternion(quat.fromValues(save.rot[0], save.rot[1], save.rot[2], save.rot[3]))
+    save.cam.setRotation(vec3.fromValues(save.euler[0], save.euler[1], save.euler[2]))
     save.cam.camera.fov = save.fov
     save.cam.camera.up = vec3.fromValues(save.up[0], save.up[1], save.up[2])
   }, [showGizmo])
@@ -90,7 +96,7 @@ export function useSequencePreview(node: SequenceNode | null, scene: Scene | nul
     if (!cam || !shot || cam === shot) return
     if (!pilotSave.current) {
       pilotSave.current = {
-        cam, pos: Array.from(cam.position), rot: Array.from(cam.quaternion), fov: cam.camera.fov, up: Array.from(cam.camera.up),
+        cam, pos: Array.from(cam.position), euler: Array.from(cam.rotation), fov: cam.camera.fov, up: Array.from(cam.camera.up),
       }
     }
     const gizmo = shot.getChildByName(CAMERA_GIZMO)[0]
@@ -99,9 +105,12 @@ export function useSequencePreview(node: SequenceNode | null, scene: Scene | nul
       gizmo.visible = false
       hiddenGizmo.current = { node: gizmo }
     }
-    // The Studio camera sits at the scene root, so the shot's world pose is its local one.
+    // The Studio camera sits at the scene root, so the shot's world pose is its local one. Aimed as a pitch and a
+    // full-range yaw with no roll, the angles the fly camera turns: a camera looks along its forward with
+    // `camera.up` for up (Camera.viewMatrix), so the shot's roll travels in the up copied below, not the euler.
     cam.setPosition(vec3.clone(shot.worldPosition))
-    cam.setQuaternion(quat.clone(shot.worldQuaternion))
+    const aim = aimFromDirection(shot.worldForward)
+    cam.setRotation(vec3.fromValues(aim.pitch, aim.yaw, 0))
     cam.camera.fov = shot.camera.fov
     cam.camera.up = vec3.clone(shot.camera.up)
   }, [editorCamera, showGizmo])

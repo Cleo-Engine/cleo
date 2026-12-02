@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { FluidVolumeNode } from 'cleo';
+import { webgpuAvailableInBrowser, type FluidVolumeNode } from 'cleo';
 import { Toggle } from '@cleo/app-kit/ui';
+import { readBackendPreference, writeBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { toast } from '@cleo/app-kit/feedback/toastStore';
 import { useCreatorEngine } from '../../app/CreatorEngine';
 import { CreatorWorkspace, PanelBody, PanelHeader, SchemaSections, ViewportOverlay } from '../../app/workspace';
@@ -112,6 +113,23 @@ export function FxWorkspace() {
   const [speed, setSpeed] = useState(1);
   const bake = useGeneration();
   const gpu = hasCompute && useGpu;
+  // The GPU solver needs compute, which only the WebGPU backend has, and the backend is fixed when the engine is
+  // built. WebGL 2 is the default wherever nothing was picked (a fresh install, a new origin), so on WebGL 2 the
+  // switch turns the backend to WebGPU and reloads, as View ▸ WebGPU does. Unavailable only where WebGPU is.
+  const fellBack = (instance?.renderer as { backendFallbackReason?: string | null } | undefined)?.backendFallbackReason;
+  const gpuBlocked = hasCompute ? null
+    : !webgpuAvailableInBrowser() ? 'This browser does not expose WebGPU.'
+    : readBackendPreference() === 'webgpu' ? `WebGPU did not start${fellBack ? `: ${fellBack}` : ''}.`
+    : null;
+  const switchesBackend = !hasCompute && !gpuBlocked;
+  const chooseGpu = (on: boolean) => {
+    if (!(on && switchesBackend)) { setUseGpu(on); return; }
+    // The debounced saves first, so the effect and its stage come back as they are.
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(paramsRef.current)); } catch { /* quota */ }
+    saveScene(stageRef.current);
+    writeBackendPreference('webgpu');
+    location.reload();
+  };
 
   const live = useRef<LiveFx | LiveLiquid | null>(null);
   const stats = useRef<LiveStats | null>(null);
@@ -352,8 +370,12 @@ export function FxWorkspace() {
       <CreatorWorkspace
         id='fx' page='creator/fx'
         toolbar={<>
-          <label className='flex items-center gap-1 text-muted'>
-            <Toggle checked={gpu} onChange={setUseGpu} /> GPU solver {hasCompute ? '' : '(unavailable)'}
+          <label className='flex items-center gap-1 text-muted'
+                 title={gpuBlocked ?? (switchesBackend
+                   ? 'Runs the solver on the GPU. It needs the WebGPU backend: turning it on switches to WebGPU and reloads.'
+                   : 'Runs the solver on the GPU. Off: the CPU solver, in a background worker.')}>
+            <Toggle checked={gpu} onChange={chooseGpu} disabled={!!gpuBlocked} />
+            GPU solver {hasCompute ? '' : switchesBackend ? '(switches to WebGPU)' : '(unavailable)'}
           </label>
         </>}
         assetState={asset}

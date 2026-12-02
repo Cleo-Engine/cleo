@@ -126,8 +126,9 @@ export const Input = {
     },
 
     /**
-     * Whether this device has a touch screen, which is when the on-screen controls are drawn. For a prompt
-     * shown before the player has touched anything (a title screen's); after that, `device(action)` says
+     * Whether this device is played by touch: a phone or tablet, the only devices the on-screen controls are drawn
+     * on (once the game reads an action one of them drives). A laptop with a touch screen answers false. For a
+     * prompt shown before the player has touched anything (a title screen's); after that, `device(action)` says
      * what they are actually using (`'virtual'` for an on-screen control).
      */
     get hasTouchScreen(): boolean {

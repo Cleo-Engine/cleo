@@ -21,7 +21,7 @@ Input.heldSeconds(action: string): number
 Input.phase(action: string): 'idle' | 'started' | 'performed' | 'canceled'
 Input.state(action: string): Readonly<ActionState>
 Input.device(action: string): DeviceKind | null  // what last drove it
-Input.hasTouchScreen: boolean                    // the on-screen controls are drawn
+Input.hasTouchScreen: boolean                    // a phone or tablet: where the on-screen controls are drawn
 ```
 
 An unknown action name reads idle rather than throwing, so a typo is a silent no-op — check the
@@ -152,7 +152,9 @@ onUpdate() {
 `Input.device(action)` names the device that drove an action this frame: `'key'`, `'gamepad'`, `'virtual'` (an
 on-screen control) and so on, or null while it is idle. Remember the last one a player pressed to word a prompt
 for what they hold: *Shift*, *RB* or *the Dash button*. Before they have pressed anything (a title screen),
-`Input.hasTouchScreen` says whether the on-screen controls are drawn.
+`Input.hasTouchScreen` says whether this is a phone or tablet, the devices the on-screen controls are drawn on. A
+laptop with a touch screen answers false: it has a keyboard. The controls themselves go up once the game reads an
+action one of them drives, so a title screen naming the Jump button should read Jump, as Duskwell's does.
 
 ```ts
 const touch = (this.lastDevice ?? (Input.hasTouchScreen ? 'virtual' : 'key')) === 'virtual'

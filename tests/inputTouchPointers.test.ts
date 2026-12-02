@@ -111,4 +111,29 @@ describe('hasTouchScreen', () => {
         vi.stubGlobal('window', { ontouchstart: null });
         expect(hasTouchScreen()).toBe(true);
     });
+
+    /** A browser whose main pointer answers these media queries. */
+    const device = (matches: string[], maxTouchPoints = 5) => {
+        vi.stubGlobal('navigator', { maxTouchPoints });
+        vi.stubGlobal('window', { matchMedia: (query: string) => ({ matches: matches.includes(query) }) });
+    };
+
+    it('is true on a phone or tablet: a finger for a pointer, and nothing hovering', () => {
+        device(['(pointer: coarse)', '(hover: none)']);
+        expect(hasTouchScreen()).toBe(true);
+    });
+
+    it('is false on a laptop or desktop that has a touch screen besides its mouse', () => {
+        // Chromium on Windows reports touch points on such a machine; its main pointer is still the mouse.
+        device(['(pointer: fine)', '(hover: hover)']);
+        expect(hasTouchScreen()).toBe(false);
+        // A coarse pointer that hovers is not a finger either.
+        device(['(pointer: coarse)', '(hover: hover)']);
+        expect(hasTouchScreen()).toBe(false);
+    });
+
+    it('is false on a phone-like pointer with no touch screen behind it', () => {
+        device(['(pointer: coarse)', '(hover: none)'], 0);
+        expect(hasTouchScreen()).toBe(false);
+    });
 });

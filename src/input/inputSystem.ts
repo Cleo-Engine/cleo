@@ -63,6 +63,21 @@ export class InputSystem {
     /** Codes any enabled map binds, rebuilt whenever the maps change. Feeds the preventDefault policy. */
     private _boundCodes = new Set<string>();
 
+    /**
+     * Every action name the game has asked about since its scene began: read (`state` and everything built on it),
+     * subscribed to (`onAction`) or named by a script's input decorator (`noteAsked`). Bare, `Map/Action` or `*`.
+     */
+    private readonly _asked = new Set<string>();
+    /**
+     * The names, bare and `Map/Action`, of the actions in an enabled project map that an on-screen control drives.
+     * Rebuilt whenever the maps change.
+     */
+    private readonly _virtualDriven = new Set<string>();
+    /** Whether the game reads an action an on-screen control drives: see {@link virtualControlsInUse}. */
+    private _virtualInUse = false;
+    /** The box the overlay last laid the on-screen controls out in, kept to lay them out again when they go live. */
+    private _virtualBox: { width: number; height: number } | null = null;
+
     private _rebindFilter: RebindFilter | null = null;
     private _rebindResolve: ((source: BindingSource | null) => void) | null = null;
 
@@ -132,7 +147,7 @@ export class InputSystem {
             this._known.add(map.name);
         }
         this._enabled = next;
-        this._rebuildBoundCodes();
+        this._mapsChanged();
     }
 
     /** Map names whose live state is a runtime decision rather than the authored default. */
@@ -140,12 +155,18 @@ export class InputSystem {
 
     public enableMap(name: string): void {
         this._enabled.add(name);
-        this._rebuildBoundCodes();
+        this._mapsChanged();
     }
 
     public disableMap(name: string): void {
         this._enabled.delete(name);
+        this._mapsChanged();
+    }
+
+    /** What follows from the maps or their live state: the bound key codes and the actions the controls drive. */
+    private _mapsChanged(): void {
         this._rebuildBoundCodes();
+        this._rebuildVirtualDriven();
     }
 
     public isMapEnabled(name: string): boolean { return this._enabled.has(name); }
@@ -166,6 +187,22 @@ export class InputSystem {
                         if (modifier.device === 'key') this._boundCodes.add(modifier.code);
                 }
         }
+    }
+
+    /** Project maps only: Studio's host overlays bind no on-screen control. */
+    private _rebuildVirtualDriven(): void {
+        this._virtualDriven.clear();
+        const controls = new Set(this._map.virtualControls.map(control => control.id));
+        if (controls.size > 0)
+            for (const map of this._map.maps) {
+                if (!this._enabled.has(map.name)) continue;
+                for (const action of map.actions) {
+                    if (!action.bindings.some(b => b.source.device === 'virtual' && controls.has(b.source.control))) continue;
+                    this._virtualDriven.add(action.name);
+                    this._virtualDriven.add(`${map.name}/${action.name}`);
+                }
+            }
+        this._refreshVirtualInUse();
     }
 
     // ----- The frame ----------------------------------------------------------------------------
@@ -225,6 +262,7 @@ export class InputSystem {
      * name reads as a shared frozen idle state rather than throwing — a typo must not crash a game.
      */
     public state(action: string): Readonly<ActionState> {
+        if (!this._asked.has(action)) this.noteAsked(action);
         return this._states.get(action) ?? IDLE_STATE;
     }
 
@@ -258,7 +296,10 @@ export class InputSystem {
         return this._device.keys.has(code);
     }
 
-    /** Every action state this frame, keyed by both bare and qualified name. For Studio's monitor. */
+    /**
+     * Every action state this frame, keyed by both bare and qualified name. For Studio's monitor, which reads here
+     * rather than through `state` because looking at an action is not the game reading it.
+     */
     public get states(): ReadonlyMap<string, ActionState> { return this._states; }
 
     /**
@@ -272,7 +313,49 @@ export class InputSystem {
         let set = this._listeners.get(action);
         if (!set) { set = new Set(); this._listeners.set(action, set); }
         set.add(listener);
+        this.noteAsked(action);
         return () => { set!.delete(listener); };
+    }
+
+    /**
+     * Note that the game reads `action` (bare, `Map/Action`, or `*` for any). `state` and `onAction` note what they
+     * are asked on their own; the scene notes a script's `@onAction`, `@onHold` and `@onTap`, and `*` for a script
+     * with an `onAction` of its own, since those read the frame's changes rather than asking.
+     */
+    public noteAsked(action: string): void {
+        if (this._asked.has(action)) return;
+        this._asked.add(action);
+        if (!this._virtualInUse && this._drivesVirtual(action)) this._setVirtualInUse(true);
+    }
+
+    /**
+     * Whether the on-screen controls are live: the game has asked about an action one of them drives, in a map
+     * that is on, since its scene began. Until it has, they are neither drawn nor hit. A game that reads no such
+     * action (a tour that plays itself, a cinematic) would show a stick that moves nothing, and an invisible one
+     * would swallow the taps that land on it.
+     */
+    public get virtualControlsInUse(): boolean { return this._virtualInUse; }
+
+    private _drivesVirtual(action: string): boolean {
+        return action === '*' ? this._virtualDriven.size > 0 : this._virtualDriven.has(action);
+    }
+
+    private _refreshVirtualInUse(): void {
+        let live = false;
+        for (const action of this._asked) if (this._drivesVirtual(action)) { live = true; break; }
+        if (live !== this._virtualInUse) this._setVirtualInUse(live);
+    }
+
+    private _setVirtualInUse(live: boolean): void {
+        this._virtualInUse = live;
+        this._pushVirtualLayouts();
+    }
+
+    /** The sampler hit-tests only live controls, so a touch on one not drawn goes to the game's gestures. */
+    private _pushVirtualLayouts(): void {
+        if (!this._virtualBox) return;
+        const { width, height } = this._virtualBox;
+        this._device.setVirtualControls(this._virtualInUse ? this._map.virtualControls : [], width, height);
     }
 
     // ----- Rebinding ----------------------------------------------------------------------------
@@ -373,9 +456,13 @@ export class InputSystem {
     public setCursor(css: string): void { this._device.setCursor(css); }
     public get cursor(): string { return this._device.cursor; }
 
-    /** Lay the on-screen controls out for a viewport of this size. Called on resize and on map change. */
+    /**
+     * Lay the on-screen controls out for a viewport of this size. Called on resize and on map change. They are hit
+     * only while {@link virtualControlsInUse}; the box is kept, so they are laid out the moment they go live.
+     */
     public layoutVirtualControls(width: number, height: number): void {
-        this._device.setVirtualControls(this._map.virtualControls, width, height);
+        this._virtualBox = { width, height };
+        this._pushVirtualLayouts();
         this._device.setTouchConfig(this._map.touch);
     }
 
@@ -404,6 +491,9 @@ export class InputSystem {
      * The distinction from the old `clear()` matters: that also wiped the callbacks and the capture
      * policy. A `Game.loadScene` calls this between scenes, and un-binding the game there would leave
      * the next scene dead.
+     *
+     * What the game asks about starts over too: the next scene asks for itself, so a title screen after the game
+     * puts its controls away. A subscription outlives the switch, so what is still subscribed stays asked.
      */
     public resetState(): void {
         this._device.resetState();
@@ -411,6 +501,9 @@ export class InputSystem {
         this._resolveState = createResolveState();
         this._states = new Map();
         this._changed = [];
+        this._asked.clear();
+        for (const [action, listeners] of this._listeners) if (listeners.size > 0) this._asked.add(action);
+        this._refreshVirtualInUse();
     }
 
     /** Detach every listener. The engine calls this on shutdown. */

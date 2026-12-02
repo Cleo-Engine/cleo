@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { InputSystem } from 'cleo'
+import { IDLE_STATE, InputSystem } from 'cleo'
 import type { ActionState } from 'cleo'
 import { hintClass, labelClass } from '@cleo/app-kit/ui'
 
@@ -22,7 +22,9 @@ export default function InputMonitor({ mapName }: { mapName: string }) {
     const tick = () => {
       const system = InputSystem.instance
       const map = [...system.map.maps].find(m => m.name === mapName)
-      setRows((map?.actions ?? []).map(a => ({ name: a.name, state: system.state(`${mapName}/${a.name}`) })))
+      // `states`, not `state(...)`: watching an action is not the game reading it, which is what puts the on-screen
+      // controls up.
+      setRows((map?.actions ?? []).map(a => ({ name: a.name, state: system.states.get(`${mapName}/${a.name}`) ?? IDLE_STATE })))
       frame.current = requestAnimationFrame(tick)
     }
     frame.current = requestAnimationFrame(tick)

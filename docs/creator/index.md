@@ -128,7 +128,7 @@ CPU to float rounding.
 The heavy passes (virtual-pipe erosion, the fluid solver) run as WebGPU compute on the engine's own
 device when the renderer runs on WebGPU. On WebGL 2, which has no compute, the CPU reference
 implementation runs instead: same method, same results within rounding, slower. Pick the graphics API
-on the renderer settings, as in the Editor.
+in **View** (WebGL 2 until you pick otherwise); FX's **GPU solver** switch also turns WebGPU on.
 
 ## Using the outputs in the Editor
 

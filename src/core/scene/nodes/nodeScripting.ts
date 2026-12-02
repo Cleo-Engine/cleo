@@ -10,6 +10,8 @@ import { setEventErrorReporter } from "../../events/dispatcher";
 import { ValueSubject } from "../../events/subject";
 import { ANIMATOR_CHANNEL } from "../../../animation/animatorCommands";
 import { resolveAssetFields, resolveNodeFields } from "../../properties/fieldRefs";
+import { InputSystem } from "../../../input/inputSystem";
+import type { ScriptMember } from "../../scripting/decorators";
 
 // A listener that throws, anywhere in the event system, is reported as a script error with its event's name. The
 // engine channel's own listeners propagate instead (it does not isolate); a throw from its frame flush lands here.
@@ -26,6 +28,9 @@ setEventErrorReporter((error, event) =>
 
 
 type ScriptHandlers = Record<string, Function>;
+
+/** What a legacy script's missing handler is bound to: one shared no-op, so "the script has none" can be told. */
+const NO_HANDLER = () => {};
 
 const scriptProxies: WeakMap<Node, WeakMap<Node, any>> = new WeakMap();
 const proxyHandlers: WeakMap<object, ScriptHandlers> = new WeakMap();
@@ -215,7 +220,7 @@ export function attachScriptFactory(node: Node, factory: ScriptFactory): void {
     // leading node, so the proxied self is prepended here to keep the `(node, ...)` convention.
     const guard = (name: string) => {
         const fn = handlers[name];
-        if (typeof fn !== 'function') return () => {};
+        if (typeof fn !== 'function') return NO_HANDLER;
         return (...args: any[]) => {
             try {
                 const mapped = args.map(arg => (arg instanceof Node ? wrapNode(unwrapScriptNode(arg), node) : arg));
@@ -477,6 +482,18 @@ function runDecoratedWith(node: Node, method: string, label: string, args: reado
 /** What undoes a node's event listeners, `@every` timers and input routing: run on despawn. */
 const lifeSubs = new WeakMap<Node, (() => void)[]>();
 
+/**
+ * Tell the input system the actions a node's script reads without asking for them: its `@onAction`, `@onHold` and
+ * `@onTap` actions, and any action (`*`) for an `onAction` of its own, which is handed every change. Part of what
+ * decides whether the on-screen controls are drawn (`InputSystem.virtualControlsInUse`).
+ */
+function noteInputReads(node: Node, members: readonly ScriptMember[]): void {
+    const input = InputSystem.instance;
+    if (node.onAction !== Node.prototype.onAction && node.onAction !== NO_HANDLER) input.noteAsked('*');
+    for (const m of members)
+        if (m.kind === 'action' || m.kind === 'hold' || m.kind === 'tap') input.noteAsked(m.action);
+}
+
 /** `'game:Died'` shown as `'Died'`: the channel is named only when it is not the game's. */
 function eventLabel(channel: string, name: string): string {
     return channel === 'game' ? name : `${channel}:${name}`;
@@ -489,6 +506,7 @@ function eventLabel(channel: string, name: string): string {
  */
 export function bindScriptLife(node: Node): void {
     const members = membersOfNode(node);
+    noteInputReads(node, members);
     if (!members.length) return;
     releaseScriptLife(node);
     installObservables(node);
