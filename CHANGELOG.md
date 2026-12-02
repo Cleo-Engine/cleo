@@ -13,6 +13,19 @@ Sections written before that are generated commit lists.
 - **License:** Cleo is released under the MIT License, in `LICENSE` at the root of the repository. It covers Cleo's
   own code, docs and content; libraries, adapted code, fonts and assets made by others keep their own terms (see
   ATTRIBUTIONS.md). Cleo's packages now say MIT in their license fields instead of npm's default ISC.
+- **Material instances:** a new asset, `.mati`: a material that takes everything from a parent material except the
+  properties it changes. Every model now wears an instance of its materials: linking, dropping or creating a
+  material on a model, or importing one, makes an instance beside the material (in **Material Instances** for a
+  Poly Haven or Creator material), so each model can change its look without changing the material; models that
+  share an instance change together. An instance is edited in the material editor or right in the model's
+  inspector (**Edit here**), with a revert mark on each property it changes; the slot's **New instance** gives a
+  model one of its own, and a placed copy of a model keeps its own instance when the model asset changes. In a
+  material's editor a padlock per property locks it to the parent's value in every instance. A parent's save
+  reaches its instances, and deleting it turns them into plain materials. Opening a project converts its existing
+  links: each model asset, template and scene gets one instance per material it uses. A published game sees only
+  materials.
+- **Assets explorer:** it reopens in the folder it was showing when a mode change, Options or Play rebuilds the
+  panel, instead of jumping to the root.
 
 ## v1.2.3.1 — 2026-12-02
 

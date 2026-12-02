@@ -47,13 +47,14 @@ Downloads in **Poly Haven** can still be renamed and deleted where they are.
 In **Split** view, or when the panel is too narrow for the folder tree, a root picker in the toolbar switches
 between them. Search covers the root you are browsing.
 
-## The 19 kinds
+## The 20 kinds
 
 | Kind | Ext | Created by | Edited in | Used by |
 |---|---|---|---|---|
 | **Image** | real | Import / drop / model import | *no editor* — raw bytes, filed under `Source/`, hidden while a texture is made from it | backs Textures |
 | **Texture** | `.tex` | Derived automatically from whatever registers as a texture | [Texture mode](#textures) | material slots, tileset atlases, LUTs, lens dirt |
-| **Material** | `.mat` | **+ Add**, or model import | [Material mode](models-and-materials.md#the-material-editor) | model nodes |
+| **Material** | `.mat` | **+ Add**, or model import | [Material mode](models-and-materials.md#the-material-editor) | model nodes, through their instances |
+| **Material Instance** | `.mati` | Linking a material to a model, **Create Instance** on a material, or model import | [Material mode](models-and-materials.md#material-instances), or **Edit here** in the model's material slot | model nodes |
 | **Landscape Material** | `.tmat` | **+ Add** | Landscape Material mode | a landscape — each has exactly one, and its slots are the surfaces you paint |
 | **Template** | `.tpl` | **+ Add**, or dragging a scene node onto this panel | Template mode | placed instances, runtime spawning |
 | **Model** | `.model` | Model import, or adopting a node subtree | Model mode | placed in scenes |
