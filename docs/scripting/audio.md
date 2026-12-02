@@ -121,6 +121,43 @@ onValueChanged(value: number) {
 Every move is smoothed (a few milliseconds even at `seconds = 0`), so a fader never clicks. A bus marked
 **Pauses with game** pauses its voices while `Game.pause()` holds, and resumes them after.
 
+### Snapshots
+
+The project's snapshots (Studio's Mixer) by id or name. One base snapshot at a time is crossfaded; overlays lie over
+it at an intensity, stacked in the project's order.
+
+```ts
+mixer.snapshot(name: string | null, seconds?: number): void   // crossfade to it (null: back to the live mix);
+                                                               // seconds defaults to the snapshot's own fade
+mixer.activeSnapshot: string | null
+mixer.overlay(name: string, intensity = 1, seconds = 0): void  // 0..1, reached over seconds
+mixer.clearOverlay(name: string, seconds = 0): void
+mixer.overlays(): { id: string; intensity: number }[]
+mixer.effectiveVolume(bus: BusId): number                      // the fader as heard, snapshots applied
+```
+
+```ts
+onStart() { Audio.mixer.snapshot('Combat', 2) }
+onUpdate() { Audio.mixer.overlay('Underwater', this.depth / 10, 0.2) }
+```
+
+### Ducking
+
+The project's ducking rules run on their own. A source that is not a sample's voice can count as playing on a bus:
+
+```ts
+mixer.reportLevel(bus: BusId, level: number): void   // linear, once a frame while it sounds
+mixer.duckGain(bus: BusId): number                   // how far a bus is ducked now, linear
+```
+
+### Meters
+
+```ts
+const release = mixer.requestMetering()      // analysers on every bus until released
+mixer.readMeter(bus: BusId): { peakDb: number; rmsDb: number; clip: boolean } | null
+release()
+```
+
 ## Effects
 
 Each sample can carry an **effect rack**: `filter`, `eq`, `distortion`, `delay`, `reverb`, `compressor`.

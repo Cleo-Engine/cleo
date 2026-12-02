@@ -102,6 +102,11 @@ const Grip = () => (
     {[7, 12, 17].map(y => [9, 15].map(x => <circle key={`${x}${y}`} cx={x} cy={y} r='1.6' />))}
   </svg>
 );
+const Power = () => (
+  <svg viewBox='0 0 24 24' className='h-3 w-3' fill='none' stroke='currentColor' strokeWidth='2.2' strokeLinecap='round' aria-hidden>
+    <path d='M12 3v8' /><path d='M7 6.5a7 7 0 1 0 10 0' />
+  </svg>
+);
 const Cross = () => (
   <svg viewBox='0 0 24 24' className='h-3 w-3' fill='none' stroke='currentColor' strokeWidth='2.2' strokeLinecap='round' aria-hidden>
     <path d='M6 6l12 12M18 6L6 18' />
@@ -142,16 +147,20 @@ export function StackCard({
     <div className={cn('rounded border bg-surface-raised', selected ? 'border-highlight' : 'border-border', className)}>
       <div className={cn('flex items-center gap-1', dense ? 'px-1 py-0.5' : 'px-1.5 py-1')}>
         {startDrag && (
-          <span className='-ml-0.5 cursor-grab text-dim hover:text-fg' title='Drag to reorder' onPointerDown={startDrag}><Grip /></span>
+          <span className={cn('cursor-grab text-dim hover:text-fg', dense ? '-ml-1' : '-ml-0.5')} title='Drag to reorder' onPointerDown={startDrag}><Grip /></span>
         )}
         {onCollapsedChange && children && (
           <button type='button' className='text-dim hover:text-fg' title={collapsed ? 'Show its settings' : 'Hide its settings'}
             onClick={() => onCollapsedChange(!collapsed)}><Chevron open={!collapsed} /></button>
         )}
-        {icon && <span className={cn('h-3.5 w-3.5 shrink-0', enabled ? 'text-highlight' : 'text-dim')}>{icon}</span>}
+        {icon && !dense && <span className={cn('h-3.5 w-3.5 shrink-0', enabled ? 'text-highlight' : 'text-dim')}>{icon}</span>}
         <span className={cn('min-w-0 flex-1 truncate', dense ? 'text-ui-xs' : 'text-ui-sm', !enabled && 'text-dim')}>{title}</span>
         {actions}
-        {onEnabledChange && <Toggle checked={enabled} onChange={onEnabledChange} title={enabledTitle} />}
+        {onEnabledChange && (dense ? (
+          // A narrow card (a mixer strip) has no room for a switch: a power glyph, lit while on.
+          <button type='button' aria-pressed={enabled} title={enabledTitle} onClick={() => onEnabledChange(!enabled)}
+            className={cn('rounded p-0.5', enabled ? 'text-highlight' : 'text-dim hover:text-fg')}><Power /></button>
+        ) : <Toggle checked={enabled} onChange={onEnabledChange} title={enabledTitle} />)}
         {onRemove && (
           <button type='button' className='rounded p-0.5 text-dim hover:bg-control-hover hover:text-danger-fg' title={removeTitle} onClick={onRemove}><Cross /></button>
         )}

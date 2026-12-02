@@ -7197,6 +7197,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // longer references, and leaving Studio with audio still playing is never right.
         AudioManager.Instance.stopAll();
         AudioManager.Instance.resume();
+        // The mix back to the project's: what the game's scripts, snapshots and ducks did to it ends with Play.
+        AudioManager.Instance.mixer.resetToConfig();
         // Restore the Studio grid when returning to the Studio scene, honouring its Editor toggle.
         if (instanceRef.current.renderer) {
           instanceRef.current.renderer.setGridVisible(debugVisibilityRef.current.grid.editor);

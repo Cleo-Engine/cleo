@@ -33,6 +33,10 @@ export interface EditorPrefs {
   snapScale: number;
   /** Keep Options ▸ Engine ▸ Performance docked beside the viewport in Play (the lock on that page). */
   pinPerformanceInPlay: boolean;
+  /** Keep the Mixer docked under the viewport in Play (the lock in its toolbar). */
+  pinMixerInPlay: boolean;
+  /** The Mixer's meters (an analyser per bus while its tab is on screen). */
+  mixerMeters: boolean;
   /** Options ▸ Studio ▸ Scripts ▸ Debug scripts with. VS Code turns Cleo's own debugger off. */
   scriptDebugWith: ScriptDebugger;
   /** The local port VS Code attaches to (Attach to the Cleo game). */
@@ -58,6 +62,8 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   snapRotateDeg: 15,
   snapScale: 0.1,
   pinPerformanceInPlay: false,
+  pinMixerInPlay: false,
+  mixerMeters: true,
   scriptDebugWith: 'cleo',
   vscodeDebugPort: DEFAULT_VSCODE_DEBUG_PORT,
   releaseMouseKey: 'Escape',
@@ -85,6 +91,8 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
     snapRotateDeg: pos(o.snapRotateDeg, d.snapRotateDeg, 0.1, 180),
     snapScale: pos(o.snapScale, d.snapScale),
     pinPerformanceInPlay: o.pinPerformanceInPlay === true,
+    pinMixerInPlay: o.pinMixerInPlay === true,
+    mixerMeters: o.mixerMeters !== false,
     scriptDebugWith: o.scriptDebugWith === 'vscode' ? 'vscode' : 'cleo',
     vscodeDebugPort: typeof o.vscodeDebugPort === 'number' && Number.isInteger(o.vscodeDebugPort) && o.vscodeDebugPort >= 1024 && o.vscodeDebugPort <= 65535
       ? o.vscodeDebugPort : d.vscodeDebugPort,

@@ -4,7 +4,7 @@ export * from './audioMath';
 export * from './peakPyramid';
 export { LevelMeter, meterPosition } from './LevelMeter';
 export type { LevelMeterProps, MeterSample } from './LevelMeter';
-export { Fader } from './Fader';
+export { Fader, fitMarks } from './Fader';
 export type { FaderProps } from './Fader';
 export { GainSlider } from './GainSlider';
 export type { GainSliderProps } from './GainSlider';

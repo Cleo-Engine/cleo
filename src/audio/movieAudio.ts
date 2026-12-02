@@ -1,4 +1,4 @@
-import type { SoundSettings, SpatialSettings } from './soundSettings';
+import type { SoundEffect, SoundSettings, SpatialSettings } from './soundSettings';
 import { mixerParamValues, routeOf } from './mixerConfig';
 import type { MixerConfig } from './mixerConfig';
 
@@ -47,6 +47,8 @@ export type AudioOp =
      * towards `v` with time constant `tau` (absent or 0: a step), as the live mixer's `setTargetAtTime` does.
      */
     | { op: 'param'; t: number; key: string; v: number; tau?: number }
+    /** A bus's inserts retuned (a snapshot moving an insert's parameter): its whole rack from `t`. */
+    | { op: 'fx'; t: number; bus: string; effects: SoundEffect[] }
     | { op: 'master'; t: number; volume: number };
 
 /** A sample the log played, with what the mix needs to play it again. */
@@ -304,6 +306,11 @@ export class AudioRecorder {
         this._log({ op: 'param', t: this.now, key, v, ...(tau > 0 ? { tau } : {}) });
     }
 
+    /** A bus's inserts retuned (see the `fx` op). */
+    public fx(bus: string, effects: readonly SoundEffect[]): void {
+        this._log({ op: 'fx', t: this.now, bus, effects: structuredClone(effects as SoundEffect[]) });
+    }
+
     public master(volume: number): void {
         this._log({ op: 'master', t: this.now, volume });
     }
@@ -377,6 +384,8 @@ export interface AudioSchedule {
     listener: AudioKey[][];
     /** Each mixer parameter's keys (see the `param` op), the first its value when recording began. */
     params: Record<string, AudioKey[]>;
+    /** Each bus's insert changes, in time order (see the `fx` op). */
+    fx: { t: number; bus: string; effects: SoundEffect[] }[];
     master: AudioKey[];
 }
 
@@ -441,6 +450,7 @@ export function buildAudioSchedule(log: AudioLog): AudioSchedule {
     const params: Record<string, AudioKey[]> = {};
     for (const [key, v] of Object.entries(mixerParamValues(log.mixer))) params[key] = [{ t: -Infinity, v }];
     const master: AudioKey[] = [{ t: 0, v: log.master }];
+    const fx: AudioSchedule['fx'] = [];
 
     /** Where the voice is at `t`, on its open piece. */
     const positionAt = (plan: VoicePlan, s: VoiceState, t: number): number => {
@@ -467,6 +477,7 @@ export function buildAudioSchedule(log: AudioLog): AudioSchedule {
             for (let i = 0; i < 9; i++) pushKey(listener[i], { t: op.t, v: v[i], ramp: listener[i].length > 0 });
             continue;
         }
+        if (op.op === 'fx') { fx.push({ t: op.t, bus: op.bus, effects: op.effects }); continue; }
         if (op.op === 'param') {
             const keys = params[op.key];
             if (keys) pushKey(keys, { t: op.t, v: op.v, ...(op.tau ? { tau: op.tau } : {}) });
@@ -538,7 +549,7 @@ export function buildAudioSchedule(log: AudioLog): AudioSchedule {
     }
     // Open pieces play on to their natural end (or the movie's); empty ones (a stop at the start) go.
     const voices = [...plans.values()].map(plan => ({ ...plan, pieces: plan.pieces.filter(p => p.t1 > p.t0) }));
-    return { duration: log.duration, voices, listener, params, master };
+    return { duration: log.duration, voices, listener, params, master, fx };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -623,6 +634,25 @@ export class AudioMixdown {
         for (const [key, keys] of Object.entries(schedule.params)) {
             const param = graph.param(key);
             if (param) automate(param, keys, base, to, initial[key] ?? 1);
+        }
+        // Insert changes: what was in force when the window opens, then each later one at its time (the render pauses
+        // there, at the next render quantum, to retune the rack).
+        const quantum = 128 / sampleRate;
+        const changes = new Map<number, Map<string, SoundEffect[]>>();
+        for (const change of schedule.fx) {
+            if (change.t >= to) break;
+            if (change.t <= base) { graph.bus(change.bus)?.rack.apply(change.effects); continue; }
+            const at = Math.ceil((change.t - base) / quantum) * quantum;
+            const group = changes.get(at) ?? new Map<string, SoundEffect[]>();
+            group.set(change.bus, change.effects);
+            changes.set(at, group);
+        }
+        for (const [at, group] of changes) {
+            if (at >= frames / sampleRate) continue;
+            void ctx.suspend(at).then(() => {
+                for (const [bus, effects] of group) graph.bus(bus)?.rack.apply(effects);
+                return ctx.resume();
+            });
         }
 
         const l = ctx.listener;

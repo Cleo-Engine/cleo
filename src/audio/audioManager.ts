@@ -231,11 +231,27 @@ export class AudioManager {
     public frame(gamePaused: boolean): void {
         const now = audioNow();
         if (Math.abs(now - this._lastFrame) < 0.001) return;
+        const dt = this._lastFrame < 0 ? 0 : Math.min(0.25, Math.max(0, now - this._lastFrame));
         this._lastFrame = now;
         if (gamePaused !== this._gamePaused) {
             this._gamePaused = gamePaused;
             if (gamePaused) this._pauseWithGame(); else this._resumeWithGame();
         }
+        this._mixer.frame(now, dt, this._mixer.config.ducking.some(r => r.enabled) ? this._voiceLevels() : undefined);
+    }
+
+    /** Each bus's loudest sample voice now (linear, by the bus its sample names): what ducking rules trigger on. */
+    private _voiceLevels(): Map<string, number> {
+        const out = new Map<string, number>();
+        for (const sound of this._sounds.values()) {
+            const voices = sound.playingVoices();
+            if (voices.length === 0) continue;
+            let loudest = 0;
+            for (const voice of voices) loudest = Math.max(loudest, sound.voiceLevel(voice));
+            const bus = sound.settings.bus;
+            if (loudest > (out.get(bus) ?? 0)) out.set(bus, loudest);
+        }
+        return out;
     }
 
     private _pauseWithGame(): void {

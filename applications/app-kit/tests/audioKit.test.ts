@@ -5,6 +5,7 @@ import {
 } from '../src/audio/audioMath';
 import { buildPeakPyramid, peaksInRange } from '../src/audio/peakPyramid';
 import { meterPosition } from '../src/audio/LevelMeter';
+import { fitMarks } from '../src/audio/Fader';
 import { sliderScale, quantize } from '../src/ui/sliderScale';
 import { moveItem, dropIndex } from '../src/ui/StackList';
 import { axisPosition, axisValue } from '../src/ui/FunctionPlot';
@@ -118,6 +119,16 @@ describe('the meter', () => {
     expect(meterPosition(6)).toBe(1);
     expect(meterPosition(-20)).toBeGreaterThan(0.4);
     expect(meterPosition(-6) - meterPosition(-12)).toBeGreaterThan(meterPosition(-48) - meterPosition(-54));
+  });
+});
+
+describe('the fader marks', () => {
+  it('keep 0 dB and drop the ones a short fader has no room for', () => {
+    const marks = [12, 6, 0, -6, -12, -24, -48];
+    expect(fitMarks(marks, 12, 400)).toEqual(marks);
+    const short = fitMarks(marks, 12, 60);
+    expect(short).toContain(0);
+    expect(short.length).toBeLessThan(marks.length);
   });
 });
 

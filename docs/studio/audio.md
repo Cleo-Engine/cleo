@@ -145,6 +145,63 @@ volume (**Options ▸ Engine ▸ Audio ▸ Output volume**). A game's options sc
 Audio.mixer.setGain('music', value)
 ```
 
+## Mixer
+
+The **Mixer** tab (beside Logger and Assets) shows the project's buses as channel strips, Master pinned on the
+right. Every change is the project's (saved in `ProjectSettings/audio.json`) and is one undo step; a fader dragged
+is one step for the whole drag.
+
+Each strip, top to bottom:
+
+- **Name** — double-click to rename. The bus's id (what a sample and a script name it by) never changes.
+- **Inserts** — the bus's effect rack, run top to bottom: drag a card to reorder it, its switch bypasses it, its
+  settings open from the sliders icon, **+** adds one. The same effects as a sample's, including **EQ**.
+- **Sends** — a level into an aux (a return such as **Environment**), and whether it taps the bus before its fader
+  (**pre**) or after it (**post**). Right-click a send to remove it.
+- **Output** — the bus this one feeds. Every chain ends at Master.
+- **Mute** and **Solo** — mute is saved; solo is an audition (only this bus, what it feeds and what feeds it are
+  heard) and is never saved, published or rendered.
+- **Fader** — the bus's level in dB: drag the cap (Shift for fine), scroll for half-dB steps, double-click for
+  0 dB, or click the readout to type a level (`-6`, `-inf`). A ring marks the level a script or a snapshot has moved
+  it to in Play.
+- **Meter** — the bus's output, peak and average, with a peak mark that holds and a clip light that stays lit
+  until clicked.
+
+The strip's menu (right-click, or its dots) renames, recolours, adds a send to an aux, marks the bus to **pause
+with the game** (its sounds pause while `Game.pause()` holds; leave it off for a pause menu's music), or deletes a
+bus the project added (what fed it feeds Master; samples routed to it play on SFX until a bus of its id exists).
+
+The toolbar adds a **bus** or an **aux**, picks and edits **snapshots**, opens the **ducking** rules, turns the
+meters on or off, and locks the Mixer under the viewport in Play, where it shows the game's levels live.
+
+### Snapshots
+
+A snapshot is a saved mix a game moves between: *Combat*, *Underwater*, *Pause menu*. It holds only the values it
+changes (a fader, a mute, a send, an insert's parameter); everything else keeps the live mix.
+
+- Pick one in the toolbar to hear the mix crossfade to it. That is an audition: the project always starts on the
+  live mix.
+- **+** captures the mix as it is now into a new snapshot.
+- The sliders icon edits the picked one: its name, its **fade** (seconds a crossfade into it takes unless a script
+  says otherwise) and its values, each removable. **Update from mix** recaptures it; **Delete** removes it.
+
+A game crossfades to one with `Audio.mixer.snapshot('Combat')` and lays another over the mix at an intensity with
+`Audio.mixer.overlay('Underwater', depth)` (see [Scripting ▸ Audio](../scripting/audio.md#snapshots)). Levels blend
+in dB, frequencies in octaves, and a mute switches half way.
+
+### Ducking
+
+A ducking rule turns one bus down while another plays: by default **Voice ducks Music** by 9 dB. Each rule has:
+
+- **Trigger** and **target** — the bus that, while one of its sounds is louder than the **threshold**, turns the
+  other down.
+- **Amount** — how far down, in dB.
+- **Attack**, **Hold** and **Release** — how fast it goes down, how long it stays down after the trigger stops, and
+  how fast it comes back. The plot draws the envelope for one second of speech.
+
+A rule follows what the trigger bus's sounds are playing (each sound's level, and its loudness at that moment), not
+how loud they are where the listener stands. The strip of a ducked bus shows how far down it is right now.
+
 ## Effects
 
 Each sample can carry an effect rack — `filter`, `eq`, `distortion`, `delay`, `reverb`, `compressor` — run

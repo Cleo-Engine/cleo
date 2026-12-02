@@ -5,9 +5,11 @@ import {
     busOf, chainOf, dbToGain, defaultMixerConfig, duckKey, gainToDb, levelKey, mixerShapeOf, parseMixerConfig, routeOf,
     sendKey, soloMuted, VOLUME_MAX_DB, VOLUME_MIN_DB,
 } from "./mixerConfig";
-import type { BusConfig, MixerConfig } from "./mixerConfig";
+import type { BusConfig, MixerConfig, SnapshotConfig, SnapshotValue } from "./mixerConfig";
 import { MixerGraph, DEZIPPER_TAU } from "./mixerGraph";
-import type { BusId } from "./soundSettings";
+import type { BusId, SoundEffect } from "./soundSettings";
+import { Ducker } from "./ducking";
+import { SnapshotMixer } from "./snapshots";
 
 /**
  * The mixer: the project's buses (mixerConfig.ts) as a live Web Audio graph (mixerGraph.ts) on howler's context, and
@@ -23,6 +25,9 @@ import type { BusId } from "./soundSettings";
  * `master` is a bus like the others, with its own fader and inserts. The OUTPUT volume after it (howler's own volume,
  * {@link masterVolume}) is the player's level: the project's master volume, times what the player sets in a game's
  * options.
+ *
+ * Over the live values, once a frame ({@link frame}): SNAPSHOTS (a base one crossfaded, overlays stacked by intensity,
+ * snapshots.ts) and DUCKING (a trigger bus's voices turning a target bus down, ducking.ts).
  */
 
 type LiveBus = { volume: number; muted: boolean; sends: Map<string, number> };
@@ -47,9 +52,18 @@ export class Mixer {
     private readonly _warned = new Set<string>();
     private readonly _routeListeners = new Set<() => void>();
     private _metering = false;
+    private _meterRequests = 0;
     private _meterBuffer: Float32Array<ArrayBuffer> | null = null;
     /** The last value each key was recorded at, so a movie's log holds changes, not frames. */
     private readonly _recorded = new Map<string, number>();
+    private readonly _ducker = new Ducker();
+    private readonly _snapshots = new SnapshotMixer();
+    /** What the snapshots set now, by path (empty with none applied). */
+    private _snapValues = new Map<string, SnapshotValue>();
+    /** Levels reported this frame by sources that are not samples' voices (music stems, dialogue), linear. */
+    private readonly _reports = new Map<string, number>();
+    /** The last insert settings logged per bus into a recording movie (as JSON), so only changes are logged. */
+    private readonly _recordedFx = new Map<string, string>();
 
     constructor() {
         this._resetLive();
@@ -93,24 +107,31 @@ export class Mixer {
         if (reshaped) for (const fn of this._routeListeners) fn();
     }
 
-    /** Every live value back to the authored one, solo off: what leaving Play does. */
+    /** Every live value back to the authored one, solo, snapshots and ducks off: what leaving Play does. */
     public resetToConfig(): void {
         this._resetLive();
         this._solo.clear();
         this._soloMuted.clear();
         this._duck.clear();
+        this._ducker.reset();
+        this._snapshots.reset();
+        const hadFx = [...this._snapValues.keys()].some(p => p.includes('.fx.'));
+        this._snapValues = new Map();
         this._pushAll();
+        if (hadFx) for (const bus of this._config.buses) this._tuneFx(bus.id);
     }
 
-    /** The authored mixer with the live values in place of the authored ones (no solo): what a movie starts from. */
+    /**
+     * The authored mixer with the values it plays at now in place of the authored ones (a script's, a snapshot's; no
+     * solo): what a movie starts from.
+     */
     public liveConfig(): MixerConfig {
         const config = structuredClone(this._config);
         for (const bus of config.buses) {
-            const live = this._live.get(bus.id);
-            if (!live) continue;
-            bus.volume = live.volume;
-            bus.muted = live.muted;
-            for (const send of bus.sends) send.level = live.sends.get(send.to) ?? send.level;
+            bus.volume = this.effectiveVolume(bus.id);
+            bus.muted = this.effectiveMuted(bus.id);
+            for (const send of bus.sends) send.level = this.effectiveSend(bus.id, send.to);
+            bus.effects = this._effectiveEffects(bus.id);
         }
         return config;
     }
@@ -161,7 +182,21 @@ export class Mixer {
         const live = this._live.get(bus);
         if (!live || !live.sends.has(to) || !Number.isFinite(db)) return;
         live.sends.set(to, Math.min(VOLUME_MAX_DB, Math.max(VOLUME_MIN_DB, db)));
-        this._push(sendKey(bus, to), dbToGain(live.sends.get(to) as number), tauOf(seconds));
+        this._push(sendKey(bus, to), dbToGain(this.effectiveSend(bus, to)), tauOf(seconds));
+    }
+
+    /** The fader a bus plays at now: a snapshot's, else the live one. */
+    public effectiveVolume(bus: BusId): number {
+        const v = this._snapValues.get(`bus.${bus}.volume`);
+        return typeof v === 'number' ? v : this.volume(bus);
+    }
+    public effectiveMuted(bus: BusId): boolean {
+        const v = this._snapValues.get(`bus.${bus}.muted`);
+        return typeof v === 'boolean' ? v : this.muted(bus);
+    }
+    public effectiveSend(bus: BusId, to: BusId): number {
+        const v = this._snapValues.get(`bus.${bus}.send.${to}`);
+        return typeof v === 'number' ? v : this.sendLevel(bus, to);
     }
 
     /** Solo: an editor audition. Every bus that neither feeds nor is fed by a soloed one goes quiet. Never recorded. */
@@ -181,10 +216,171 @@ export class Mixer {
     /** Set by the ducking pass (ducking.ts). */
     public setDuckGain(bus: BusId, gain: number, tau = DEZIPPER_TAU): void {
         if (!this.has(bus)) return;
-        const value = Math.min(1, Math.max(0, gain));
-        if (Math.abs((this._duck.get(bus) ?? 1) - value) < 1e-4) return;
-        this._duck.set(bus, value);
+        // Open (1) exactly once it is within a hair of it, so a released duck is not left a rounding error down.
+        const value = gain >= 0.9999 ? 1 : Math.min(1, Math.max(0, gain));
+        const current = this._duck.get(bus) ?? 1;
+        if (value === current || (value !== 1 && Math.abs(current - value) < 1e-4)) return;
+        if (value === 1) this._duck.delete(bus); else this._duck.set(bus, value);
         this._push(duckKey(bus), value, tau);
+    }
+
+    // -----------------------------------------------------------------------------------------------
+    // Snapshots and ducking
+    // -----------------------------------------------------------------------------------------------
+
+    /**
+     * Crossfade to the snapshot named `name` (its id or its name; null: back to the live mix) over `seconds` (absent:
+     * the snapshot's own fade). Unknown names are ignored, with a warning.
+     */
+    public snapshot(name: string | null, seconds?: number): void {
+        if (name === null) {
+            const current = this._snapshotOf(this._snapshots.base ?? '');
+            this._snapshots.setBase(null, seconds ?? current?.fade ?? 1);
+            return;
+        }
+        const snap = this._snapshotOf(name);
+        if (!snap) { this._warnSnapshot(name); return; }
+        this._snapshots.setBase(snap.id, seconds ?? snap.fade);
+    }
+
+    /** The base snapshot applied (or fading in) now, by id, or null for the live mix. */
+    public get activeSnapshot(): string | null { return this._snapshots.base; }
+
+    /**
+     * Lay snapshot `name` over the mix at `intensity` (0..1), reached over `seconds`: an overlay a game moves
+     * continuously (how deep under water, how low the health). Overlays stack by their order in the project's list.
+     */
+    public overlay(name: string, intensity = 1, seconds = 0): void {
+        const snap = this._snapshotOf(name);
+        if (!snap) { this._warnSnapshot(name); return; }
+        this._snapshots.setOverlay(snap.id, intensity, seconds);
+    }
+
+    /** Take overlay `name` off, over `seconds`. */
+    public clearOverlay(name: string, seconds = 0): void {
+        const snap = this._snapshotOf(name);
+        if (snap) this._snapshots.setOverlay(snap.id, 0, seconds);
+    }
+
+    /** The overlays on now, and how strongly. */
+    public overlays(): { id: string; intensity: number }[] { return this._snapshots.overlays(); }
+
+    /** The live mix as snapshot values: every bus's fader, mute and sends. What Studio's Capture saves. */
+    public captureValues(): Record<string, SnapshotValue> {
+        const out: Record<string, SnapshotValue> = {};
+        for (const bus of this._config.buses) {
+            out[`bus.${bus.id}.volume`] = Math.round(this.effectiveVolume(bus.id) * 10) / 10;
+            out[`bus.${bus.id}.muted`] = this.effectiveMuted(bus.id);
+            for (const send of bus.sends) out[`bus.${bus.id}.send.${send.to}`] = Math.round(this.effectiveSend(bus.id, send.to) * 10) / 10;
+        }
+        return out;
+    }
+
+    /**
+     * A source that is not a sample's voice (a music stem, a dialogue line) says how loud it is on `bus` this frame,
+     * linear, for ducking.
+     */
+    public reportLevel(bus: BusId, level: number): void {
+        if (!(level > 0)) return;
+        this._reports.set(bus, Math.max(this._reports.get(bus) ?? 0, level));
+    }
+
+    /**
+     * Once a frame (AudioManager.frame): advance the snapshots' fades and the ducks. `voiceLevels`: each bus's loudest
+     * sample voice now (linear, by the bus the sample names), for the ducking rules' triggers.
+     */
+    public frame(now: number, dt: number, voiceLevels?: ReadonlyMap<string, number>): void {
+        const rules = this._config.ducking.filter(r => r.enabled);
+        if (rules.length || this._duck.size) {
+            const levels = new Map<string, number>();
+            const feed = (bus: string, level: number) => {
+                const db = level > 0 ? 20 * Math.log10(level) : VOLUME_MIN_DB;
+                for (const b of chainOf(this._config, routeOf(this._config, bus))) levels.set(b.id, Math.max(levels.get(b.id) ?? VOLUME_MIN_DB, db));
+            };
+            if (voiceLevels) for (const [bus, level] of voiceLevels) feed(bus, level);
+            for (const [bus, level] of this._reports) feed(bus, level);
+            const gains = this._ducker.update(rules, levels, now, dt);
+            for (const [bus, gain] of gains) this.setDuckGain(bus, gain, 0.02);
+            for (const bus of [...this._duck.keys()]) if (!gains.has(bus)) this.setDuckGain(bus, 1, 0.02);
+        }
+        this._reports.clear();
+
+        if (!this._snapshots.active && this._snapValues.size === 0) return;
+        this._snapshots.advance(dt);
+        const previous = this._snapValues;
+        const next = this._snapshots.active
+            ? this._snapshots.values(this._config.snapshots, this._liveValues(this._config.snapshots))
+            : new Map<string, SnapshotValue>();
+        this._snapValues = next;
+        const levelBuses = new Set<string>(), fxBuses = new Set<string>();
+        for (const path of new Set([...previous.keys(), ...next.keys()])) {
+            if (previous.get(path) === next.get(path)) continue;
+            const [, bus, field, to] = path.split('.');
+            if (field === 'volume' || field === 'muted') levelBuses.add(bus);
+            else if (field === 'send') this._push(sendKey(bus, to), dbToGain(this.effectiveSend(bus, to)), SNAPSHOT_TAU);
+            else if (field === 'fx') fxBuses.add(bus);
+        }
+        for (const bus of levelBuses) this._pushLevel(bus, SNAPSHOT_TAU);
+        for (const bus of fxBuses) this._tuneFx(bus);
+    }
+
+    /** The live values of every path `snapshots` name, for blending from. */
+    private _liveValues(snapshots: readonly SnapshotConfig[]): Map<string, SnapshotValue> {
+        const out = new Map<string, SnapshotValue>();
+        for (const snap of snapshots) {
+            for (const path of Object.keys(snap.values)) {
+                if (out.has(path)) continue;
+                const [, bus, field, a, b] = path.split('.');
+                if (field === 'volume') out.set(path, this.volume(bus));
+                else if (field === 'muted') out.set(path, this.muted(bus));
+                else if (field === 'send') out.set(path, this.sendLevel(bus, a));
+                else if (field === 'fx') {
+                    const effect = busOf(this._config, bus)?.effects.find(e => e.id === a) as Record<string, unknown> | undefined;
+                    const v = effect?.[b];
+                    if (typeof v === 'number') out.set(path, v);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A bus's inserts with the snapshots' parameters in place of the authored ones. */
+    private _effectiveEffects(bus: string): SoundEffect[] {
+        const effects = busOf(this._config, bus)?.effects ?? [];
+        const prefix = `bus.${bus}.fx.`;
+        if (![...this._snapValues.keys()].some(p => p.startsWith(prefix))) return effects;
+        return effects.map(effect => {
+            const out = { ...effect } as Record<string, unknown>;
+            for (const [path, value] of this._snapValues) {
+                if (!path.startsWith(`${prefix}${effect.id}.`) || typeof value !== 'number') continue;
+                const param = path.slice(prefix.length + (effect.id?.length ?? 0) + 1);
+                if (typeof out[param] === 'number') out[param] = value;
+            }
+            return out as SoundEffect;
+        });
+    }
+
+    /** Retune a bus's inserts to their effective settings, and log them into a recording movie. */
+    private _tuneFx(bus: string): void {
+        const effects = this._effectiveEffects(bus);
+        this._graph?.bus(bus)?.rack.apply(effects);
+        const recorder = audioRecorder();
+        if (!recorder) return;
+        const json = JSON.stringify(effects);
+        if (this._recordedFx.get(bus) === json) return;
+        this._recordedFx.set(bus, json);
+        recorder.fx(bus, effects);
+    }
+
+    private _snapshotOf(name: string): SnapshotConfig | undefined {
+        return this._config.snapshots.find(s => s.id === name) ?? this._config.snapshots.find(s => s.name === name);
+    }
+
+    private _warnSnapshot(name: string): void {
+        const key = `snapshot:${name}`;
+        if (this._warned.has(key)) return;
+        this._warned.add(key);
+        Logger.print('warn', [`No mixer snapshot "${name}"`], 'Audio');
     }
 
     /** Output volume, 0..1: howler's own, after master. What a game's volume option and Options ▸ Engine set. */
@@ -238,9 +434,26 @@ export class Mixer {
     // Meters
     // -----------------------------------------------------------------------------------------------
 
-    /** While on, every bus has an analyser on its output: the Mixer panel turns this on only while it is showing. */
+    /** While on, every bus has an analyser on its output. On while anything holds a {@link requestMetering}. */
     public get metering(): boolean { return this._metering; }
-    public set metering(on: boolean) {
+
+    /**
+     * Ask for the meters; call what it returns to let go. Counted, so a panel remounted (its old copy letting go after
+     * the new one asked) leaves them on.
+     */
+    public requestMetering(): () => void {
+        this._meterRequests++;
+        this._setMetering(true);
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            this._meterRequests = Math.max(0, this._meterRequests - 1);
+            if (this._meterRequests === 0) this._setMetering(false);
+        };
+    }
+
+    private _setMetering(on: boolean): void {
         this._metering = on;
         this._graph?.setMetering(on);
     }
@@ -275,11 +488,10 @@ export class Mixer {
         for (const bus of this._config.buses) this._live.set(bus.id, liveOf(bus));
     }
 
-    /** A bus's fader and mute as a linear gain; `withSolo`: and silenced by a solo elsewhere. */
+    /** A bus's fader and mute as a linear gain (snapshots applied); `withSolo`: and silenced by a solo elsewhere. */
     private _level(bus: string, withSolo: boolean): number {
-        const live = this._live.get(bus);
-        if (!live || live.muted || (withSolo && this._soloMuted.has(bus))) return 0;
-        return dbToGain(live.volume);
+        if (!this._live.has(bus) || this.effectiveMuted(bus) || (withSolo && this._soloMuted.has(bus))) return 0;
+        return dbToGain(this.effectiveVolume(bus));
     }
 
     private _graphValues(): Record<string, number> {
@@ -287,7 +499,7 @@ export class Mixer {
         for (const bus of this._config.buses) {
             out[levelKey(bus.id)] = this._level(bus.id, true);
             out[duckKey(bus.id)] = this._duck.get(bus.id) ?? 1;
-            for (const send of bus.sends) out[sendKey(bus.id, send.to)] = dbToGain(this._live.get(bus.id)?.sends.get(send.to) ?? send.level);
+            for (const send of bus.sends) out[sendKey(bus.id, send.to)] = dbToGain(this.effectiveSend(bus.id, send.to));
         }
         return out;
     }
@@ -332,7 +544,7 @@ export class Mixer {
         if (!audioRecorder()) return;
         for (const bus of this._config.buses) {
             this._record(levelKey(bus.id), this._level(bus.id, false), DEZIPPER_TAU);
-            for (const send of bus.sends) this._record(sendKey(bus.id, send.to), dbToGain(this._live.get(bus.id)?.sends.get(send.to) ?? send.level), DEZIPPER_TAU);
+            for (const send of bus.sends) this._record(sendKey(bus.id, send.to), dbToGain(this.effectiveSend(bus.id, send.to)), DEZIPPER_TAU);
         }
     }
 
@@ -342,6 +554,8 @@ export class Mixer {
      */
     public beginRecording(): void {
         this._recorded.clear();
+        this._recordedFx.clear();
+        for (const bus of this._config.buses) this._recordedFx.set(bus.id, JSON.stringify(this._effectiveEffects(bus.id)));
         const config = this.liveConfig();
         for (const bus of config.buses) {
             this._recorded.set(levelKey(bus.id), bus.muted ? 0 : dbToGain(bus.volume));
@@ -355,6 +569,9 @@ export class Mixer {
 function liveOf(bus: BusConfig): LiveBus {
     return { volume: bus.volume, muted: bus.muted, sends: new Map(bus.sends.map(s => [s.to, s.level])) };
 }
+
+/** The smoothing between two frames of a snapshot's fade: the fade itself moves the values frame by frame. */
+const SNAPSHOT_TAU = 0.03;
 
 /** Seconds a move should take, as the time constant of an exponential approach that gets there (to 1%) in that time. */
 export function tauOf(seconds: number): number {

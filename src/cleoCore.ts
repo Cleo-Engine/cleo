@@ -153,6 +153,12 @@ export {
 } from "./audio/audioProjectSettings";
 export type { AudioProjectSettings, SpatialBudget } from "./audio/audioProjectSettings";
 export { buildImpulse, seededRandom } from "./audio/impulse";
+export { Ducker, duckEnvelope } from "./audio/ducking";
+export { SnapshotMixer, blendValue, weightedValue } from "./audio/snapshots";
+export {
+    EFFECT_LABELS, EFFECT_PARAMS, biquadCoefficients, biquadGainDb, effectResponseDb, compressorOutputDb,
+} from "./audio/effectParams";
+export type { EffectParamSpec, BiquadType } from "./audio/effectParams";
 export { SpriteNode } from "./core/scene/nodes/spriteNode";
 export { AnimatedSpriteNode } from "./core/scene/nodes/animatedSpriteNode";
 export type { SpriteFrameSource } from "./core/scene/nodes/animatedSpriteNode";

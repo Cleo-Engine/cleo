@@ -11,8 +11,8 @@ const dock = readFileSync(join(__dirname, '../src/features/layout/DockLayout.tsx
 
 describe('the Performance page lock in Play', () => {
   it('keeps only the Engine options panel up in Play when locked', () => {
-    expect(dock).toContain("return pinPerformance ? hidden.filter(id => id !== 'optionsEngine') : hidden;")
-    expect(dock).toContain('hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current)')
+    expect(dock).toContain("return hidden.filter(id => !(pinPerformance && id === 'optionsEngine') && !(pinMixer && id === 'mixer'));")
+    expect(dock).toContain('hiddenPanelIds(editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, showDebuggerRef.current, pinMixerInPlay)')
   })
 
   it('docks it beside the viewport, open on Performance, and follows the lock live', () => {
@@ -20,7 +20,7 @@ describe('the Performance page lock in Play', () => {
     expect(dock).toContain("setOptionsPage('engine', 'performance')")
     expect(dock).toContain("position: { referencePanel: 'viewport', direction: 'right' },")
     // The layout controller re-runs when the lock flips, so unlocking in Play closes the panel at once.
-    expect(dock).toMatch(/\[api, editorMode, isPlayMode, isSimulating, pinPerformanceInPlay,/)
+    expect(dock).toMatch(/\[api, editorMode, isPlayMode, isSimulating, pinPerformanceInPlay, pinMixerInPlay,/)
   })
 
   it('is a Studio preference, off unless stored as true', () => {

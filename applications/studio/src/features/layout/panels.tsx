@@ -52,6 +52,7 @@ import ConsolePanel from '@cleo/app-kit/feedback/ConsolePanel';
 import { ScriptSourceLinksProvider } from '../logger/ScriptSourceLinks';
 import DebuggerPanel from '../scriptDebugger/DebuggerPanel';
 import SavesPanel from '../saves/SavesPanel';
+import MixerPanel from '../mixer/MixerPanel';
 import EngineOptionsPanel from '../options/EngineOptionsPanel';
 import EditorOptionsPanel from '../options/EditorOptionsPanel';
 import ProjectOptionsPanel, { INPUT_PAGE_ID } from '../options/ProjectOptionsPanel';
@@ -235,6 +236,15 @@ function DebuggerDockPanel(_: IDockviewPanelProps) {
   );
 }
 
+// The project's mixer (features/mixer/): its buses as channel strips, with live meters.
+function MixerDockPanel(_: IDockviewPanelProps) {
+  return (
+    <div className="flex flex-col h-full w-full overflow-hidden">
+      <MixerPanel />
+    </div>
+  );
+}
+
 // The project's Play saves (features/saves/): what SaveGame wrote while the game played here.
 function SavesDockPanel(_: IDockviewPanelProps) {
   return (
@@ -413,6 +423,7 @@ const panelComponents = {
   assets: AssetsPanel,
   debugger: DebuggerDockPanel,
   saves: SavesDockPanel,
+  mixer: MixerDockPanel,
   animClips: AnimClipsPanel,
   animVariables: AnimVariablesPanel,
   animStateMachine: AnimStateMachinePanel,
