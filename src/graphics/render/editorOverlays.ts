@@ -13,7 +13,7 @@ import { OVERLAY_BLEND, OVERLAY_COMPOSITE_BLEND, BufferUsage } from '../rhi/type
 import type { DepthStencilState } from '../rhi/types';
 import { ModelDraw } from './modelDraw';
 import type { MaterialDrawState } from './modelDraw';
-import { DEPTH_ALWAYS, DEPTH_TEST, PipelineMemo } from './pipelineCache';
+import { DEPTH_ALWAYS, DEPTH_TEST, DEPTH_WRITE, PipelineMemo } from './pipelineCache';
 import { GridProgram, OverlayCompositeProgram, OutlineProgram, FORWARD_PROGRAMS, BasicInstancedProgram, ReferenceBackdropProgram } from './programs';
 import type { SkeletonOverlay } from './settingsTypes';
 import type { Texture } from '../texture';
@@ -237,9 +237,12 @@ export class EditorOverlays {
      * Open one of the overlay layer's sub-passes, clearing the colour on the first of the frame.
      *
      * Lazy so a frame that draws no chrome never touches the buffer at all, which is every frame of a
-     * published build. Depth is emphatically NOT cleared: the attachment is the scene's, and nothing
-     * here may write to it either — game sprites are still depth-tested against it further down
-     * `_forward.renderForwardOverlay`, so an overlay draw that wrote depth would occlude them.
+     * published build. Depth is emphatically NOT cleared: the attachment is the scene's, and the chrome is
+     * occluded by what it holds. Only a solid helper writes it (`MaterialConfig.overlayDepthWrite`), which is
+     * safe because this layer is the last thing every pipeline draws with it: sprites, particles and
+     * transparents come before `renderEditorOverlay`, and every later reader (post, TAA, particle collision)
+     * takes the snapshot `ForwardPass.copySceneDepth` made earlier. `present` binds the live one only for a
+     * thumbnail's coverage, and a thumbnail draws no chrome.
      */
     private _beginOverlayPass(label: string): RenderPassEncoder {
         const clear = !this.overlayDrawn;
@@ -377,10 +380,15 @@ export class EditorOverlays {
                     this._passes.endFullscreenPass(decalPass);
                 }
                 // Occluded by real geometry, exactly as these drew when they went through the G-buffer.
-                // No depth writes: the attachment is the scene's own.
-                const depthTested = DEPTH_TEST;
+                // Solid helpers (`overlayDepthWrite`, the camera gizmo) first, writing depth so their own faces
+                // hide each other and the wireframes behind them; then the rest, which only test. The attachment
+                // is the scene's own, but nothing reads it after this layer (see `_beginOverlayPass`).
+                const depthTested = DEPTH_TEST, depthWritten = DEPTH_WRITE;
                 const pass = this._beginOverlayPass('overlay.helpers');
-                for (const node of helperNodes) this._drawOverlayNode(pass, node, depthTested);
+                for (const node of helperNodes)
+                    if (node.model.material.config.overlayDepthWrite) this._drawOverlayNode(pass, node, depthWritten);
+                for (const node of helperNodes)
+                    if (!node.model.material.config.overlayDepthWrite) this._drawOverlayNode(pass, node, depthTested);
                 // Icons are billboards and always transparent, batched like the scene's sprites
                 // (`_sprites.drawOverlaySprites` handles the constraint and the screen-size cap).
                 this._sprites.drawOverlaySprites(icons, pass);

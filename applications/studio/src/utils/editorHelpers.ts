@@ -538,9 +538,12 @@ function ensureCameraGizmo(camera: CameraNode) {
   // Lit (Blinn-Phong), so the body reads as a solid camera rather than a flat silhouette. The source
   // mesh ships no normals; they are derived from its faces.
   geometry.computeNormals();
+  // `overlayDepthWrite`: the overlay layer tests chrome against the scene but writes no depth of its own, so
+  // without it the parts drew in index order and the lens, drawn last, showed through the body from behind.
   const model = new Model(
     geometry,
-    Material.Default({ diffuse: [0.2, 0.2, 0.75], specular: [0.35, 0.35, 0.4], shininess: 24 }, { castShadow: false })
+    Material.Default({ diffuse: [0.2, 0.2, 0.75], specular: [0.35, 0.35, 0.4], shininess: 24 },
+      { castShadow: false, overlayDepthWrite: true })
   );
   const gizmo = chrome(new ModelNode(CAMERA_GIZMO, model));
   gizmo.onUpdate = () => {

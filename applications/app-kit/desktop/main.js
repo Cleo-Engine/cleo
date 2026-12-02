@@ -227,6 +227,13 @@ function installAppMenu() {
 const appOrigin = () => isDev ? new URL(HOSTED_APP.devUrl).origin : APP_ORIGIN;
 
 /**
+ * A URL's scheme and host, the way the app compares origins. Not `URL.origin`: Node's URL knows nothing of the
+ * schemes registered with Electron, so an app:// URL has an opaque origin, "null", which matched nothing and left
+ * the built app's Creator button doing nothing at all.
+ */
+const originOf = (u) => `${u.protocol}//${u.host}`;
+
+/**
  * window.open from a window: a page of the app's own origin (the Creator at /creator/, or Studio from
  * the Creator) opens as another app window that keeps the shell's preload and isolation; anything else
  * is a link and goes to the system browser.
@@ -235,7 +242,7 @@ function openCreatorWindows(win) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     let parsed;
     try { parsed = new URL(url); } catch { return { action: 'deny' }; }
-    if (parsed.origin === appOrigin()) {
+    if (originOf(parsed) === appOrigin()) {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: windowControls.withFrame({

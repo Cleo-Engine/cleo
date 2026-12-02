@@ -13,6 +13,12 @@ Sections written before that are generated commit lists.
 - **License:** Cleo is released under the MIT License, in `LICENSE` at the root of the repository. It covers Cleo's
   own code, docs and content; libraries, adapted code, fonts and assets made by others keep their own terms (see
   ATTRIBUTIONS.md). Cleo's packages now say MIT in their license fields instead of npm's default ISC.
+- **Creator button in the desktop app:** the built desktop Studio opens Cleo Creator in its own window again. Its
+  click did nothing: the shell checked the address against Studio's own with Node's `URL.origin`, which gives an
+  `app://` address no origin at all, so the window was refused. A dev run (`desktop:dev`) was never affected.
+- **Camera model in the viewport:** a camera's model in Studio hides its own far side. Seen from behind, the lens no
+  longer shows through the body: the model now writes depth in the overlay layer (`overlayDepthWrite`), where
+  before its parts were drawn in the order the mesh lists them.
 
 ## v1.2.3.1 — 2026-12-02
 

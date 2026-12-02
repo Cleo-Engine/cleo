@@ -29,6 +29,14 @@ interface MaterialConfig {
      * any fixed lift — measured, at about 180 units on a `far: 10000` scene.
      */
     depthNudge?: number;
+    /**
+     * Studio chrome only: a SOLID helper (the camera gizmo) that writes depth in the overlay layer, so its own faces
+     * hide each other. Without it a helper is drawn in index order and only tested against the scene, so a part
+     * drawn late (the camera's lens) shows through the body in front of it. Wireframes and translucent sheets leave
+     * it off. Consumed by the renderer like `depthNudge`, never reaching a shader, and ignored outside the overlay
+     * layer, where depth writes follow the queue a model is drawn in. See `EditorOverlays.renderEditorOverlay`.
+     */
+    overlayDepthWrite?: boolean;
 }
 
 interface BasicProperties extends HeightConfig {
@@ -696,6 +704,7 @@ export class Material {
             wireframe: config?.wireframe || false,
             depthNudge: config?.depthNudge || 0,
             ...(config?.receiveDecals === false ? { receiveDecals: false } : {}),
+            ...(config?.overlayDepthWrite ? { overlayDepthWrite: true } : {}),
         };
     }
 

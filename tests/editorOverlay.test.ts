@@ -120,10 +120,44 @@ describe('where the chrome passes draw', () => {
         expect(bodyOf('inGBuffer')).toContain('isEditorOnlyNode(node)');
     });
 
-    it('never writes the depth attachment it borrows from the scene', () => {
-        // `_overlayTarget` attaches `_targets.scene.depth`, which game sprites are still tested against
-        // further down the frame. A gizmo that wrote depth there would occlude them — it used to.
-        for (const name of ['_renderGizmos', 'renderEditorOverlay'])
-            expect(bodyOf(name)).not.toContain('depthWriteEnabled: true');
+    it('writes the depth it borrows from the scene only for solid helpers', () => {
+        // Gizmos draw over everything, so a depth write there has nothing to do but get in the way.
+        const gizmos = bodyOf('_renderGizmos');
+        expect(gizmos).toContain('DEPTH_ALWAYS');
+        expect(gizmos).not.toContain('DEPTH_WRITE');
+        expect(gizmos).not.toContain('depthWriteEnabled: true');
+        // A helper writes it when its material asks: the camera gizmo, whose lens otherwise showed through
+        // its body from behind (the parts drew in index order, tested only against the scene). Those draw
+        // first, so the wireframes behind them are hidden too; everything else only tests.
+        const overlay = bodyOf('renderEditorOverlay');
+        const solid = overlay.indexOf('if (node.model.material.config.overlayDepthWrite) this._drawOverlayNode(pass, node, depthWritten)');
+        const rest = overlay.indexOf('if (!node.model.material.config.overlayDepthWrite) this._drawOverlayNode(pass, node, depthTested)');
+        expect(solid).toBeGreaterThan(-1);
+        expect(rest).toBeGreaterThan(solid);
+        expect(overlay).toContain('depthWritten = DEPTH_WRITE');
+        expect(overlay).not.toContain('depthWriteEnabled: true');
+    });
+
+    it('is the last thing drawn with the scene depth, so a solid helper cannot occlude scene content', () => {
+        // `_overlayTarget` attaches `_targets.scene.depth`. Game sprites, particles and transparents are tested
+        // against it, so they must all have drawn by the time the overlay writes it. A gizmo that wrote depth
+        // before them used to occlude them.
+        const frame2d = readFileSync(join(__dirname, '..', 'src', 'graphics', 'render', 'frame2d.ts'), 'utf-8')
+            .replace(/\r\n/g, '\n');
+        const render2d = frame2d.slice(frame2d.indexOf('    public render('));
+        const bodies: [string, string][] = [
+            ['renderForwardOverlay', bodyOf('renderForwardOverlay')],
+            ['renderScene', bodyOf('renderScene')],
+            ['Frame2D.render', render2d.slice(0, render2d.indexOf('\n    }'))],
+        ];
+        for (const [name, body] of bodies) {
+            const overlay = body.indexOf('renderEditorOverlay(');
+            expect(overlay, `${name} draws the overlay`).toBeGreaterThan(-1);
+            expect(body, `${name} draws its sprites`).toContain('render2DPass(');
+            for (const scene of ['render2DPass(', 'renderParticles(', "_runForwardQueue('transparent'"]) {
+                const at = body.lastIndexOf(scene);
+                if (at !== -1) expect(at, `${name}: ${scene} after the overlay`).toBeLessThan(overlay);
+            }
+        }
     });
 });
