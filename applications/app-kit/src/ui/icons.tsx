@@ -204,3 +204,58 @@ export const ExternalLinkIcon = (props: IconProps) => (
 export const CheckCircleIcon = (props: IconProps) => (
   <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M8 12.5l2.7 2.7L16.5 9.5' /></Glyph>
 );
+
+// --- Audio --------------------------------------------------------------------------------------------
+
+/** A speaker: a sound, or a bus's output. */
+export const SpeakerIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M4 9.5h3.5L12 5.5v13l-4.5-4H4z' /><path d='M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11' /></Glyph>
+);
+/** A speaker struck through: mute. */
+export const MuteIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M4 9.5h3.5L12 5.5v13l-4.5-4H4z' /><path d='M16 9.5l5 5M21 9.5l-5 5' /></Glyph>
+);
+/** An S in a ring: solo. */
+export const SoloIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='12' r='8.5' /><path d='M14.6 9.2c-.5-.9-1.5-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1.1 1.7 2.6 2.1 2.7 1 2.7 2.2-1.2 2.1-2.7 2.1c-1.2 0-2.2-.5-2.7-1.4' /></Glyph>
+);
+/** Three lines merging into one: a bus. */
+export const BusIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 6h5l4 6M3 12h9M3 18h5l4-6' /><path d='M12 12h9' /><path d='M18 9l3 3-3 3' /></Glyph>
+);
+/** A line branching off to the side: a send. */
+export const SendIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 17h18' /><path d='M8 17c0-5 3-8 8-8h4' /><path d='M17 6l3 3-3 3' /></Glyph>
+);
+/** A level pushed down under a second signal: ducking. */
+export const DuckIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 7h5l3 6h5l3-6h2' /><path d='M3 19h4l2-4 2 4 2-4 2 4 2-4 2 4h2' strokeOpacity='0.6' /></Glyph>
+);
+/** A camera aperture over faders: a snapshot of the mix. */
+export const SnapshotIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='3' y='6' width='18' height='14' rx='2' /><path d='M8 6l1.5-2.5h5L16 6' /><path d='M8 16v-4M12 16v-6M16 16v-3' /></Glyph>
+);
+/** A flag on a pole: a marker. */
+export const MarkerIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M6 21V4' /><path d='M6 4h11l-2.5 3.5L17 11H6' /></Glyph>
+);
+/** A note with a spark: a stinger. */
+export const StingerIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M9 18V6l8-2v10' /><circle cx='7' cy='18' r='2.2' /><circle cx='15' cy='14' r='2.2' /><path d='M19.5 3.5l1 2M21.5 8h-2' /></Glyph>
+);
+/** A waveform. */
+export const WaveformIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M3 12h1.5M6 8v8M9 5v14M12 9v6M15 6v12M18 10v4M20.5 12H21' /></Glyph>
+);
+/** Bars of a level meter. */
+export const MeterIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M6 20V10M10 20V6M14 20V12M18 20V8' /><path d='M4 20h16' strokeOpacity='0.6' /></Glyph>
+);
+/** A metronome: the tempo. */
+export const MetronomeIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M8.5 3.5h7L19 20.5H5z' /><path d='M12 16l5-9' /><path d='M7 16.5h10' strokeOpacity='0.6' /></Glyph>
+);
+/** A speech bubble with lines: a caption. */
+export const CaptionIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='3' y='5' width='18' height='12' rx='2' /><path d='M7 9.5h10M7 13h6' /><path d='M9 17l-2 3.5L12 17' /></Glyph>
+);
