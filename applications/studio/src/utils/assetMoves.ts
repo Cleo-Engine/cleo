@@ -1,5 +1,5 @@
-import { baseOf, ensureExt, isUnder, joinPath, stemOf, type VfsEntry, type VfsIndex } from './vfs'
-import { isCreatorPath } from '../features/creator/creatorPins'
+import { baseOf, dirOf, ensureExt, isUnder, joinPath, stemOf, type VfsEntry, type VfsIndex } from './vfs'
+import { moveRefusal, renameRefusal } from './assetRoots'
 import { moduleIdOfVfsPath } from './scriptGraph'
 
 // Moving and renaming in the Assets explorer, planned as data: what the agent's `asset_files` asks for, checked
@@ -8,6 +8,14 @@ import { moduleIdOfVfsPath } from './scriptGraph'
 
 /** One move: `to` ending in "/" (or naming a folder that exists) moves into it; any other path is the new path. */
 export interface AssetMove { from: string; to: string }
+
+/** What the explorer's roots allow (utils/assetRoots.ts). */
+export interface MoveRules {
+  /** The external roots (Poly Haven, Creator): nothing moves into one. */
+  roots?: readonly string[]
+  /** An asset the Cleo Creator sync keeps in step, which cannot be renamed here. */
+  isLinked?: (entry: VfsEntry) => boolean
+}
 
 export interface PlannedMoves {
   /** [old path, new path], in order, ready for applyMoves. */
@@ -23,10 +31,13 @@ const clean = (p: string): string => {
 
 /**
  * The pairs `moves` make, or why not. A script may be named by its `.ts` file as well as its `.script` entry; a new
- * name keeps the asset's extension (it encodes the kind). Refused: anything in /Creator (Cleo Creator's), a folder
- * into itself, a path nothing is at, and a destination already taken (by the index or an earlier move).
+ * name keeps the asset's extension (it encodes the kind). Refused (utils/assetRoots.ts): a root, anything into an
+ * external root (Poly Haven, Creator; moving OUT of one into the game's folders is fine), renaming what Cleo Creator
+ * keeps in step; then a folder into itself, a path nothing is at, and a destination already taken (by the index or an
+ * earlier move). A new name in the same folder is a rename, which a source's downloads allow.
  */
-export function planAssetMoves(vfs: VfsIndex, moves: readonly AssetMove[]): PlannedMoves {
+export function planAssetMoves(vfs: VfsIndex, moves: readonly AssetMove[], rules: MoveRules = {}): PlannedMoves {
+  const roots = rules.roots ?? []
   const entries = new Map<string, VfsEntry>(vfs.entries.map(e => [e.path, e]))
   const folders = new Set(vfs.folders)
   const taken = new Set<string>([...entries.keys(), ...folders])
@@ -45,7 +56,10 @@ export function planAssetMoves(vfs: VfsIndex, moves: readonly AssetMove[]): Plan
     let to = into ? joinPath(clean(move.to), baseOf(from)) : clean(move.to)
     if (entry) to = joinPath(to.slice(0, to.lastIndexOf('/')) || '/', ensureExt(baseOf(to), entry.kind))
     if (to === from) continue
-    if (isCreatorPath(from) || isCreatorPath(to)) { errors.push(`"${from}" -> "${to}": /Creator is managed by Cleo Creator`); continue }
+    const renamed = entry ? stemOf(to) !== stemOf(from) : baseOf(to) !== baseOf(from)
+    const refused = (dirOf(to) === dirOf(from) ? null : moveRefusal(from, to, roots))
+      ?? (renamed ? renameRefusal(from, roots, !!entry && !!rules.isLinked?.(entry)) : null)
+    if (refused) { errors.push(`"${from}" -> "${to}": ${refused}`); continue }
     if (isFolder && isUnder(to, from)) { errors.push(`"${from}" cannot move into itself`); continue }
     if (taken.has(to)) { errors.push(`"${to}" already exists`); continue }
     if (entry && !stemOf(to).trim()) { errors.push(`"${move.to}" has no name`); continue }

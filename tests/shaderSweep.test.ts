@@ -147,12 +147,21 @@ describe('a sweep frame', () => {
         expect(body).toContain('if (options.warmup?.count) this.snapExposure();');
     });
 
-    it('runs the post effects a script can switch on, whatever their settings', () => {
+    it('runs the post effects the project can switch on, whatever their settings', () => {
         const body = methodBody('_buildPostGraph');
-        expect(body).toContain('const sweeping = this._visibility.sweeping;');
-        for (const gate of ['chromaticAberrationStrength <= 0 && !sweeping', 'this._post.dofMaxBlur <= 0) && !sweeping',
-                            'lensFlareIntensity <= 0 && !sweeping', 'vignetteStrength <= 0 && !sweeping', 'filmGrainIntensity <= 0 && !sweeping'])
+        expect(body).toContain('const forced = (effect: SwitchableEffect) => this._sweepForces(effect);');
+        for (const gate of ["chromaticAberrationStrength <= 0 && !forced('chromatic')", "this._post.dofMaxBlur <= 0) && !forced('depthOfField')",
+                            "lensFlareIntensity <= 0 && !forced('lensFlare')", "vignetteStrength <= 0 && !forced('vignette')",
+                            "filmGrainIntensity <= 0 && !forced('filmGrain')"])
             expect(body).toContain(gate);
+    });
+
+    it('forces only the switchable effects it was told of (or a published list ships) with those on, else every one', () => {
+        expect(methodBody('_sweepForces')).toMatch(/if \(!this\._visibility\.sweeping\) return false;[\s\S]*return !forced \|\| forced\.has\(effect\);/);
+        const effects = methodBody('_sweepEffects');
+        expect(effects).toContain('switchable ?? (this._programs.programList ? effectsShippedIn(this._programs.programList) : null)');
+        expect(effects).toContain('for (const effect of this._effectsOn()) out.add(effect);');
+        expect(methodBody('prepareShaders')).toContain('const forced = this._sweepEffects(options.switchable);');
     });
 
     it('draws every model\'s velocity, moved or not', () => {
@@ -165,19 +174,50 @@ describe('a sweep frame', () => {
 describe('a sweep frame, for what a script switches on later', () => {
     it('runs bloom, FXAA and motion blur whatever their settings', () => {
         const post = methodBody('_buildPostGraph');
-        expect(post).toContain('(this._post.bloomIntensity <= 0 && !sweeping)');
-        expect(post).toContain('(this._post.fxaaEnabled || this._view.preview || sweeping)');
+        expect(post).toContain("(this._post.bloomIntensity <= 0 && !forced('bloom'))");
+        expect(post).toContain("(this._post.fxaaEnabled || this._view.preview || forced('fxaa'))");
         const frame = methodBody('_renderFrame');
-        expect(frame).toMatch(/motionBlurWillRun = this\._view\.hasPrevViewProj[\s\S]*?this\._visibility\.sweeping/);
+        expect(frame).toMatch(/motionBlurWillRun = this\._view\.hasPrevViewProj[\s\S]*?this\._sweepForces\('motionBlur'\)/);
     });
 
     it('asks once for the pipelines of the effects that keep history, and resets the history after', () => {
         const prepare = methodBody('prepareShaders');
-        expect(prepare).toContain('if (!prefetched) { prefetched = true; this._prefetchEffects(scene, prefetch); }');
+        expect(prepare).toContain('if (!prefetched) { prefetched = true; this._prefetchEffects(scene, prefetch, forced); }');
         expect(prepare).toContain('prefetch.dispose()');
         expect(prepare).toContain('if (sweep.rendered > 0) this.invalidateTemporalHistory();');
         const effects = methodBody('_prefetchEffects');
         for (const sys of ['_temporal', '_ssr', '_ssil', '_radiance', '_fog', '_clouds', '_autoExposure'])
             expect(effects).toContain(`this.${sys}.prefetchPipelines(prefetch`);
+        // Each only when the sweep forces its effect; fog and clouds when the scene has them.
+        for (const gate of ["['TAA', wants('taa')", "['reflections', wants('ssr')", "['indirect light', wants('ssil')",
+                            "['scene radiance', wants('ssr', 'ssil')", "['auto exposure', wants('autoExposure')",
+                            "['shadow filter', wants('shadowFilter')", "['volumetric fog', true", "['clouds', true"])
+            expect(effects).toContain(gate);
+        expect(effects).toContain('if (!wanted) continue;');
+    });
+});
+
+// An effect switched on after the sweep (from the settings panel, or one a script turns on that the sweep did not
+// prepare) has its pipelines built off the main thread: the chain passes the stage by until they are in.
+describe('an effect switched on later', () => {
+    it('leaves each post stage out of the chain until its pipelines are built', () => {
+        const post = methodBody('_buildPostGraph');
+        for (const stage of ['bloom', 'chromatic', 'depthOfField', 'lensFlare', 'vignette', 'filmGrain', 'fxaa'])
+            expect(post).toContain(`ready('${stage}')`);
+        const frame = methodBody('_renderFrame');
+        expect(frame).toMatch(/motionBlurWillRun = [\s\S]*?&& this\._temporal\.motionBlurReady\(this\._post\.chainTarget\(\)\);/);
+    });
+
+    it('asks for every program each stage\'s passes bind, so the pass finds them all built', () => {
+        const bound = (method: string) => [...methodBody(method).matchAll(/_fullscreen\.bind\(\w+, '(\w+)'/g)].map(m => m[1]);
+        const ready = methodBody('stageReady');
+        const passes = ['bloomGenerate', 'bloomComposite', 'chromaticAberrationPass', 'dofPass', 'lensFlarePass',
+                        'vignettePass', 'filmGrainPass', 'fxaaPass'];
+        const programs = passes.flatMap(bound);
+        expect(programs).toHaveLength(13);
+        for (const program of programs) expect(ready).toContain(`['${program}', `);
+        const blur = methodBody('motionBlurReady');
+        for (const program of [...bound('motionBlurPass'), ...bound('_velocityPass')])
+            expect(blur).toContain(`fullscreenOrDefer('${program}', `);
     });
 });

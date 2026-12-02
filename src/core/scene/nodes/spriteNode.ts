@@ -24,6 +24,16 @@ export class SpriteNode extends Node {
      * set it. Not serialized.
      */
     public maxScreenSize: number = 0;
+    /**
+     * The smallest the quad may draw, in CSS pixels; 0 (the default) is no limit. Below it the quad grows, so a
+     * far one stays readable: Studio's viewport icons set it. Not serialized.
+     */
+    public minScreenSize: number = 0;
+    /**
+     * One of Studio's viewport icons, the handle its owner (the parent) is picked by: drawn by the overlay pass,
+     * spread out from icons on the same spot, and recorded for `Renderer.editorIconAt`. Not serialized.
+     */
+    public editorIcon: boolean = false;
 
     private readonly _followed = new FollowedLight();
 

@@ -7,7 +7,7 @@ import { useCleoEngine } from '../EngineContext'
 import { useVfs } from './VfsContext'
 import {
   applyCreateFolder, applyDelete, applyMoveOne, applyMoves, buildFileManagerData,
-  ancestorsOf, baseOf, dirOf, ensureExt, remapSubtree, stemOf, subtreeOf, topMostIds,
+  ancestorsOf, baseOf, dirOf, ensureExt, isUnder, remapSubtree, stemOf, subtreeOf, topMostIds,
   withAncestors, VfsEntry, VfsIndex,
 } from '../../utils/vfs'
 import {
@@ -18,17 +18,17 @@ import { inUseDialogOptions, planDelete } from './deleteFlow'
 import { assetGraph, assetKey } from 'cleo'
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
-import { isCreatorPath } from '../creator/creatorPins'
+import { isCreatorLinked } from '../creator/creatorPins'
+import { copyRefusal, createRefusal, deleteRefusal, moveRefusal, renameRefusal } from '../../utils/assetRoots'
 import { applyImportRewrites, importRewritesFor } from './assetOps'
 
 /**
- * /Creator is the Creator sync's: whatever is edited there is overwritten by the next sync. Refuse, and
- * say what to do instead. Returns true when the operation touches it (and was refused).
+ * What Poly Haven and Creator allow (utils/assetRoots.ts): their assets move into the game's folders, nothing goes
+ * into them, and Creator's stay Creator's. Says why, and returns true, when `reason` refuses the operation.
  */
-function refuseCreatorEdit(paths: (string | undefined)[], what: string): boolean {
-  if (!paths.some(p => p && isCreatorPath(p))) return false
-  toast.info(`${what} is not possible in /Creator: it is managed by Cleo Creator. Edit the asset there, or duplicate it into another folder to change it here.`,
-             { title: 'Managed by Cleo Creator' })
+function refused(reason: string | null): boolean {
+  if (!reason) return false
+  toast.info(reason, { title: reason.includes('Cleo Creator') ? 'Managed by Cleo Creator' : undefined })
   return true
 }
 import { modelLodLevelCount } from '../../utils/models'
@@ -52,7 +52,7 @@ export const FM_MODE_KEY = 'cleo_assets_view_mode'
 
 export function useFileManagerBridge() {
   const { mainScene, instance, projectSettings } = useCleoEngine()
-  const { vfs, setVfs, libs, pathIndexRef, landingFolderRef, browsedFolderRef, depsRef } = useVfs()
+  const { vfs, setVfs, libs, pathIndexRef, landingFolderRef, browsedFolderRef, depsRef, externalRoots, externalRootsRef } = useVfs()
 
   const apiRef = useRef<IApi | null>(null)
   const vfsRef = useRef<VfsIndex>(vfs)
@@ -226,6 +226,9 @@ export function useFileManagerBridge() {
 
   const init = useCallback((api: IApi) => {
     apiRef.current = api
+    /** An asset at or under `path` that the Creator sync keeps in step (it can sit outside /Creator once moved). */
+    const holdsCreatorLinked = (path: string) =>
+      vfsRef.current.entries.some(e => isUnder(e.path, path) && isCreatorLinked(e.kind, e.assetId))
     browsedFolderRef.current = () => {
       try {
         const state: any = (api as any).getState?.()
@@ -241,7 +244,7 @@ export function useFileManagerBridge() {
     api.intercept('create-file', (cfg: any) => {
       if (cfg.skipProvider) return true
       if (cfg.file?.file instanceof File) return false
-      if (refuseCreatorEdit([cfg.parent], 'Creating a folder')) return false
+      if (refused(createRefusal(cfg.parent ?? '/', externalRootsRef.current))) return false
       if (cfg.file?.type !== 'folder') return false
       return true
     })
@@ -261,10 +264,10 @@ export function useFileManagerBridge() {
     // Pin the extension before the store sees it: it encodes the asset's kind.
     api.intercept('rename-file', (cfg: any) => {
       if (cfg.skipProvider) return true
-      if (refuseCreatorEdit([cfg.id], 'Renaming')) return false
+      const entry = pathIndexRef.current.get(cfg.id)
+      if (refused(renameRefusal(cfg.id, externalRootsRef.current, !!entry && isCreatorLinked(entry.kind, entry.assetId)))) return false
       const name = (cfg.name ?? '').trim().replace(/\//g, '-')
       if (!name) return false
-      const entry = pathIndexRef.current.get(cfg.id)
       cfg.name = entry ? ensureExt(name, entry.kind) : name
       return true
     })
@@ -294,7 +297,7 @@ export function useFileManagerBridge() {
     api.intercept('delete-files', (cfg: any) => {
       if (cfg.skipProvider) return true
       if (deleteConfirmRef.current) return false
-      if (refuseCreatorEdit(cfg.ids ?? [], 'Deleting')) return false
+      if (refused(deleteRefusal(cfg.ids ?? [], externalRootsRef.current, holdsCreatorLinked))) return false
 
       // DataTree.remove purges a folder's subtree from the id pool then dereferences `_pool.get(nextId)`
       // blind: pass top-most, still-resolvable ids only or the batch throws and half-applies.
@@ -331,9 +334,12 @@ export function useFileManagerBridge() {
     })
 
     // --- move (cut/paste, and our own drag-to-folder) ------------------------------------------------
+    // Out of Poly Haven or Creator into the game's folders is fine (a Creator asset stays linked and stays where it
+    // is put, utils/vfs.ts reconcileVfs); into either, never.
     api.intercept('move-files', (cfg: any) => {
       if (cfg.skipProvider) return true
-      return !refuseCreatorEdit([...(cfg.ids ?? []), cfg.target], 'Moving')
+      const roots = externalRootsRef.current
+      return !refused((cfg.ids ?? []).map((id: string) => moveRefusal(id, cfg.target ?? '/', roots)).find(Boolean) ?? null)
     })
     api.on('move-files', (cfg: any) => {
       if (cfg.skipProvider || !cfg.newIds) return
@@ -359,6 +365,11 @@ export function useFileManagerBridge() {
     })
 
     // --- copy (duplicate) ---------------------------------------------------------------------------
+    // Copying out of Poly Haven or Creator makes the game an independent copy; nothing is copied into them.
+    api.intercept('copy-files', (cfg: any) => {
+      if (cfg.skipProvider) return true
+      return !refused(copyRefusal(cfg.target ?? '/', externalRootsRef.current))
+    })
     // The store has already cloned the tree nodes; we mint a real, independent asset behind each new file.
     api.on('copy-files', (cfg: any) => {
       if (cfg.skipProvider || !cfg.newIds) return
@@ -416,9 +427,9 @@ export function useFileManagerBridge() {
     api.on('set-mode', (cfg: any) => {
       try { if (cfg.mode) localStorage.setItem(FM_MODE_KEY, cfg.mode) } catch { /* ignore */ }
     })
-  }, [isReferenced, setVfs, pathIndexRef, depsRef, landingFolderRef, browsedFolderRef, refreshFolderThumbnails, commitDelete])
+  }, [isReferenced, setVfs, pathIndexRef, depsRef, landingFolderRef, browsedFolderRef, refreshFolderThumbnails, commitDelete, externalRootsRef])
 
-  useSyncVfsToStore(apiRef, vfs, libs, pathIndexRef, depsRef)
+  useSyncVfsToStore(apiRef, vfs, libs, pathIndexRef, depsRef, externalRoots)
 
   return { init, apiRef }
 }
@@ -441,10 +452,11 @@ function useSyncVfsToStore(
   libs: ReturnType<typeof useVfs>['libs'],
   pathIndexRef: ReturnType<typeof useVfs>['pathIndexRef'],
   depsRef: ReturnType<typeof useVfs>['depsRef'],
+  roots: readonly string[],
 ) {
   const want = useMemo(() => buildFileManagerData(vfs, libs), [vfs, libs])
   useSyncTreeToStore(apiRef, want, id => {
     const entry = pathIndexRef.current.get(id)
     return entry ? thumbFingerprint(entry, depsRef.current) : undefined
-  })
+  }, roots)
 }

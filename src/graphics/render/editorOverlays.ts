@@ -4,6 +4,7 @@ import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import { ModelNode } from '../../core/scene/nodes/modelNode';
 import { SpriteNode } from '../../core/scene/nodes/spriteNode';
 import { Scene } from '../../core/scene/scene';
+import type { Node } from '../../core/scene/nodes/node';
 import { Mesh } from '../mesh';
 import type { RenderPassEncoder } from '../rhi/device';
 import { device } from '../rhi/deviceHandle';
@@ -53,6 +54,33 @@ export interface EditorOverlaysHost {
  * post chain, so no post pass ever sees it: the infinite grid, helper wireframes, gizmos, the
  * skeleton overlay, and the selection silhouette mask the outline pass reads. Split out of Renderer.
  */
+/**
+ * What the selection outline draws for the selected node `root`: every visible model and sprite in its subtree,
+ * so a template instance (a plain node over two models, say) is outlined as one shape. A hidden branch is left out
+ * whole (an inactive LOD level, a node switched off, one past its draw distance), and so are shadow-only nodes,
+ * landscape chunks and editor chrome (a body's collider wireframe is a CHILD of the node it follows), except the
+ * viewport icons standing for nodes in it (SpriteNode.editorIcon), so a selected GI volume's icon is outlined.
+ */
+export function selectionDrawables(root: Node | null | undefined): { models: ModelNode[]; sprites: SpriteNode[] } {
+    const models: ModelNode[] = [];
+    const sprites: SpriteNode[] = [];
+    const walk = (node: Node) => {
+        if (!node.visible) return;
+        if (isEditorOnlyNode(node)) {
+            if (node instanceof SpriteNode && node.editorIcon) sprites.push(node);
+            return;
+        }
+        if (node instanceof ModelNode) {
+            if (!node.shadowOnly && !node.isTerrainChunk) models.push(node);
+        } else if (node instanceof SpriteNode) {
+            if (!node.shadowOnly) sprites.push(node);
+        }
+        for (const child of node.children) walk(child);
+    };
+    if (root) walk(root);
+    return { models, sprites };
+}
+
 export class EditorOverlays {
     private readonly _shaderManager = ShaderManager.Instance;
 
@@ -166,12 +194,6 @@ export class EditorOverlays {
         this._passes.drawFullscreenAndEnd(pass);
     }
 
-    private _collectAllChildren(node: any, allNodes: any[]): void {
-        allNodes.push(node);
-        for (const child of node.children) {
-            this._collectAllChildren(child, allNodes);
-        }
-    }
 
     /**
      * Put the Studio overlay layer onto the resolved image.
@@ -226,9 +248,10 @@ export class EditorOverlays {
     }
 
     /**
-     * Draw the selected nodes' silhouettes as solid white into the outline mask FBO, which
-     * `_post.outlinePass` turns into a screen-space border. No depth test or write, so an occluded
-     * selection is still outlined. Sets `_post.outlineActive`.
+     * Draw the selection's silhouettes as solid white into the outline mask FBO, which `_post.outlinePass` turns
+     * into a screen-space border. No depth test or write, so an occluded selection is still outlined. Draws
+     * exactly the models and sprites given: the callers pass {@link selectionDrawables} of the selected node, so
+     * a template instance whose root is a plain node is outlined as one shape. Sets `_post.outlineActive`.
      */
     public renderSelectionMask(models: ModelNode[], sprites: SpriteNode[]): void {
         this._post.outlineActive = models.length > 0 || sprites.length > 0;
@@ -259,26 +282,20 @@ export class EditorOverlays {
                 this._passes.recordDraw(pass, mesh, 0, 0);
             };
 
-            // Selected models and their children.
-            const modelNodes: any[] = [];
-            for (const node of models) this._collectAllChildren(node, modelNodes);
-            for (const node of modelNodes) {
-                // Editor chrome parented under the selection is not part of its silhouette. A rigid
-                // body's collider wireframe is a CHILD of the node it follows, so without this the
-                // outline traced the collider instead of the mesh.
-                if (isEditorOnlyNode(node)) continue;
+            for (const node of models) {
                 if (!node.initialized || !node.model) continue;
                 drawWith(node.model.mesh, node.model.material.type, node.worldTransform);
             }
 
-            // Selected sprites and their children (preserving billboard constraints), through the quad the
-            // batched sprite pass draws: a sprite's own mesh is only built for the per-sprite lit path.
-            const spriteNodes: any[] = [];
-            for (const node of sprites) this._collectAllChildren(node, spriteNodes);
-            for (const node of spriteNodes) {
-                if (isEditorOnlyNode(node)) continue;
+            // Sprites (preserving billboard constraints) through the quad the batched sprite pass draws: a sprite's
+            // own mesh is only built for the per-sprite lit path. A viewport icon as it was laid out (clamped,
+            // fanned out, or the "+n" badge of the stack it is collapsed into), so the outline sits on the icon you
+            // see, and round: through its badge's disc, not the square its texture fills.
+            for (const node of sprites) {
                 if (!node.sprite) continue;
-                drawWith(this._sprites.spriteQuad, 'sprite', this._sprites.spriteBillboardMatrix(node));
+                const laidOut = node.editorIcon ? this._sprites.drawnIconMatrix(node) : null;
+                if (laidOut) drawWith(this._sprites.iconBadgeDisc, 'sprite', laidOut);
+                else drawWith(this._sprites.spriteQuad, 'sprite', this._sprites.spriteBillboardMatrix(node));
             }
         }
         this._passes.endFullscreenPass(pass);
@@ -345,6 +362,9 @@ export class EditorOverlays {
 
             const icons: SpriteNode[] = [];
             for (const node of scene.sprites) if (node.visible && isEditorOnlyNode(node)) icons.push(node);
+            // Where each viewport icon draws this frame (its clamped size, fanned out from any on the same spot),
+            // and what a click picks from (`Renderer.editorIconAt`): every frame, so icons switched off pick nothing.
+            this._sprites.layoutEditorIcons(icons);
 
             const overlayDecals = this._decals.overlayDecals.length > 0;
             if ((helperNodes.length > 0 || icons.length > 0 || overlayDecals) && this._passes.beginPass('overlay')) {

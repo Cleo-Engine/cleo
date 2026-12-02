@@ -621,16 +621,16 @@ Its sections, in order:
   thread. A program nobody built at boot compiles in the background while its family's uber program
   draws in its place; *sync* builds are the ones that held a frame up. Recorded pipelines ship with a
   publish, and the player builds them during its loading screen.
-  - **On WebGPU** a pipeline is where its shader really compiles, and on Windows a big one (the
-    forward PBR, the water) takes seconds. A material, or the water, that the frame finds without its
-    pipeline has it built **off the main thread** and is drawn once it is ready: it shows up a moment
-    late rather than freezing the window. Captures, bakes, thumbnails and movie frames build what they
-    draw first, so nothing they keep goes missing.
-  - Studio remembers the pipelines each project built on this machine. It builds them as the project
-    opens and holds the loading screen until they are done.
-  - It also holds the loading screen for every pipeline the open scene can draw with: custom materials,
-    every camera's screen materials, and what is off screen. To find them it draws a few frames that cull
-    nothing. Even on a first session, nothing should arrive late.
+  - **On WebGPU** a pipeline is where its shader really compiles, and a big one (the forward PBR, the
+    water) takes a moment even with DXC, which desktop Studio uses on Windows. A material, the water, or
+    a post effect switched on that the frame finds without its pipeline has it built **off the main
+    thread** and is drawn once it is ready: it shows up a moment late rather than freezing the window.
+    Captures, bakes, thumbnails and movie frames build what they draw first, so nothing they keep goes
+    missing.
+  - Studio holds the loading screen for every pipeline the open scene can draw with: custom materials,
+    every camera's screen materials, what is off screen, what the scene can spawn, and the effects that
+    are on or that the project's scripts can switch on. To find them it draws a few frames that cull
+    nothing. Anything else (an effect turned on later, a node type added) builds when it is first drawn.
 - **Memory** — texture count and megabytes, estimated GPU memory, and the JS heap (Chromium only).
   *GPU est.* is computed from each texture's requested format and mip chain, so it estimates texture
   memory, not total VRAM.

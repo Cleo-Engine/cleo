@@ -126,6 +126,20 @@ The game's hold on the mouse and keyboard in Play, in the viewport and in a Play
   holding Esc leaves fullscreen. Outside fullscreen the browser keeps Ctrl+W, Ctrl+T and Ctrl+N, so
   Studio asks before the tab closes while a game plays.
 
+### Interface
+
+How Studio's own chrome moves.
+
+**Motion**
+
+Whether panels, tabs and graph lines move into place or snap there.
+
+- **Animations** — on by default. A panel you drop or undock glides into place and its neighbours slide to make
+  room, tabs slide apart as you drag one over a tab strip and fade in when you switch to them, the scene and asset
+  tabs at the top slide when you reorder, open or close them, and graph lines fade in and out as you hover states.
+  Off, everything snaps. This is Studio's own switch: it does not follow the system's reduce-motion setting
+  (Windows reports "reduce" whenever its own animation effects are off).
+
 ## Project
 
 What belongs to this game and travels with it in a project bundle: its name, its saves, its published game,
@@ -185,9 +199,10 @@ What the game runs on, whoever plays it: the same on the web and on the desktop.
   graphics card has no WebGPU that it needs it. Always on for a WebGL 2 game.
 - **Only used shaders** — compile just the shaders this game uses at startup, not all of them: a much
   shorter first launch, and a smaller game: of each shader's variants it ships only those. An effect a script
-  switches on in play counts as used when the script names its setting (`Game.updateRenderSettings({ dofEnabled:
-  true })`), though the game starts with it off. Anything missed still runs when first needed, drawn by the
-  shader's general version (a parallax material then draws flat).
+  switches on in play counts as used when the script names any of its settings (`Game.updateRenderSettings({
+  dofEnabled: true })`, or `bloomIntensity`), though the game starts with it off; the loading screen prepares
+  only those effects. Anything missed still runs when first needed, drawn by the shader's general version (a
+  parallax material then draws flat).
 - **Physics backend** — the physics engine the game simulates with: the project's, the same setting as Options ▸
   Engine ▸ Runtime. Studio reads it when the project opens; a publish always uses it. A backend that cannot
   load where the game runs falls back to cannon-es, said in the console.

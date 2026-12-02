@@ -6,6 +6,7 @@ import type { PassEncoder } from '../src/graphics/render/passEncoder';
 import { device, setDevice } from '../src/graphics/rhi/deviceHandle';
 import { ShaderManager } from '../src/graphics/systems/shaderManager';
 import { shaderOptimizerStats } from '../src/graphics/shaderOptimizer';
+import { shaderStats } from '../src/graphics/shaderStats';
 
 /**
  * A draw that can go without its pipeline for a while (a material's, the water's) never builds a missing one on
@@ -203,5 +204,38 @@ describe('a pipeline built ahead of its draw', () => {
         } finally {
             PipelineCache.WARM_BATCH = batch;
         }
+    });
+});
+
+// A post-chain stage switched on after the scene's shader sweep (PostEffects.stageReady) asks for its pipelines
+// before its pass opens, naming the target it will draw into: off the main thread on WebGPU, the stage left out
+// of the chain until they are in, and the pass then finds exactly what was built for it.
+describe('a post stage switched on later', () => {
+    const chain = { colorViews: [{ texture: { format: 'rgba16float' } }], depthView: null } as never;
+
+    it('waits for its pipeline off the main thread, then its pass finds it, nothing built on the spot', async () => {
+        const f = fakeDevice();
+        const { cache } = setup();
+        cache.deferMisses = true;
+        const before = shaderStats.pipelines.length;
+        expect(cache.fullscreenOrDefer('vignette', reflection, chain)).toBeNull();
+        expect(cache.fullscreenOrDefer('vignette', reflection, chain)).toBeNull();
+        expect([f.sync, f.async.length]).toEqual([0, 1]);
+        f.async[0].resolve({ label: 'vignette', async: true });
+        await settle();
+        expect(cache.fullscreenOrDefer('vignette', reflection, chain)).toEqual({ label: 'vignette', async: true });
+        // The pass, inside it: `_passes.target` has the chain's formats, and the key is the same.
+        expect(cache.fullscreen('vignette', reflection)).toEqual({ label: 'vignette', async: true });
+        expect(f.sync).toBe(0);
+        // Timed for the startup report (render/shaderReport.ts).
+        expect(shaderStats.pipelines.slice(before).map(r => [r.program, r.mode])).toEqual([['vignette', 'async']]);
+    });
+
+    it('is built on the spot where nothing defers (WebGL 2, a kept frame)', () => {
+        const f = fakeDevice(false);
+        const { cache } = setup();
+        cache.deferMisses = true;
+        expect(cache.fullscreenOrDefer('fxaa', reflection, chain)).toMatchObject({ sync: true });
+        expect([f.sync, f.async.length]).toEqual([1, 0]);
     });
 });

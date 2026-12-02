@@ -22,61 +22,10 @@ import { SPRAY_LOOKS, sprayLookSystem } from '../water/spray/sprayParticles';
 import { particleDrawProgramName } from './particles/particlePrograms';
 import { parsePrecipitationSprite } from '../core/scene/nodes/weatherNode';
 import { QUALITY_TIERS, type RenderSettings, type QualityPreset } from './render/settingsTypes';
+import { effectsNamedIn, type SwitchableEffect } from './render/switchableEffects';
+import { PROGRAM_CLASS } from './programClass';
 
-/**
- * How a program-table entry is decided: `core` always ships; `feature` ships when a scene or setting
- * uses it (see {@link programsFor}); `editor` never ships (debug views, gizmos, thumbnails).
- */
-export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor'>> = {
-    // Boot and every frame: the targets, IBL bakes, the deferred resolve, presentation.
-    screen: 'core', present: 'core', composer: 'core', brdf: 'core', irradiance: 'core', prefilter: 'core', prefilterOct: 'feature',
-    skybox: 'core', deferredLighting: 'core', shadowMap: 'core', basic: 'core', basicGeometry: 'core',
-    // The default attribute layout foliage and other instanced meshes are initialised from.
-    blinn_phongGeometry: 'core',
-    bloom: 'feature', bloomDownsample: 'feature', bloomUpsample: 'feature', exposureMeter: 'feature',
-    basicSkinned: 'feature', basicGeometrySkinned: 'feature',
-    blinn_phong: 'feature', blinn_phongSkinned: 'feature', blinn_phongGeometrySkinned: 'feature',
-    blinn_phongGeometryInstanced: 'feature',
-    pbr: 'feature', pbrSkinned: 'feature', pbrGeometry: 'feature', pbrGeometrySkinned: 'feature',
-    pbrGeometryInstanced: 'feature',
-    cel: 'feature', celSkinned: 'feature',
-    terrain: 'feature', terrainGeometry: 'feature', terrainForward: 'feature', foliageBillboardInstanced: 'feature', occlusionBox: 'core',
-    foliageImpostorInstanced: 'feature', shadowMapImpostorInstanced: 'feature',
-    tilemap: 'feature',
-    ssil: 'feature', ssilTemporal: 'feature', ssilBlur: 'feature', ssilHistory: 'feature',
-    ssr: 'feature', ssrResolve: 'feature', ssrTemporal: 'feature',
-    shadowMapSkinned: 'feature', shadowMapInstanced: 'feature', shadowMapInstancedCutout: 'feature',
-    shadowMapCutout: 'feature', shadowMapSkinnedCutout: 'feature', shadowMapBasicCutout: 'feature',
-    shadowMapBasicSkinnedCutout: 'feature',
-    volumetricClouds: 'feature', cloudNoiseBake: 'feature', cloudTemporalResolve: 'feature', cloudUpsample: 'feature',
-    skyAtmosphere: 'feature', skyProject: 'feature', skyFog: 'feature', godRays: 'feature',
-    chromaticAberration: 'feature', dofCoc: 'feature', dofGather: 'feature', dofComposite: 'feature',
-    lensFlare: 'feature', lensFlareComposite: 'feature', vignette: 'feature', filmGrain: 'feature',
-    localExposureLum: 'feature', localExposureDown: 'feature',
-    volumetricFogInject: 'feature', volumetricFogIntegrate: 'feature', volumetricFogApply: 'feature',
-    giReduce: 'feature', giVisibility: 'feature', giRadiance: 'feature', giIntegrate: 'feature', giResolve: 'feature',
-    giAmbientCube: 'feature',
-    giRescale: 'feature',
-    giStateStamp: 'feature',
-    giProbeOverlay: 'editor',
-    // A custom material's cubemap uniform, wrapped from its panorama (render/panoramaCubes.ts).
-    panoramaCube: 'feature',
-    taaResolve: 'feature', taaSharpen: 'feature', fxaa: 'feature',
-    motionBlurVelocity: 'feature', motionBlurTileMax: 'feature', motionBlurNeighborMax: 'feature', motionBlur: 'feature',
-    objectVelocity: 'feature', objectVelocitySkinned: 'feature', objectVelocityBasicSkinned: 'feature',
-    decalSurface: 'feature', decalResolve: 'feature', decalColor: 'feature',
-    fluidVolume: 'feature', fluidVolumeResolve: 'feature', fluidVolumeComposite: 'feature',
-    spriteLit: 'feature', sprite: 'feature', pixelUpscale: 'feature', water: 'feature', waterUnderwater: 'feature',
-    // The live waves on running water (render/waterWaves.ts): compiled with the surface they are drawn on.
-    waterWaveField: 'feature', waterWaveAdvect: 'feature', waterWaveStep: 'feature',
-    waterFlowGround: 'feature', waterFlowShift: 'feature', waterFlowAdvect: 'feature', waterFlowLimit: 'feature',
-    waterFlowDepth: 'feature', waterFlowAccelerate: 'feature', waterFlowWaves: 'feature', waterFlowSurface: 'feature',
-    particleSim: 'feature', particleBillboard: 'feature', particleMesh: 'feature', particleSort: 'feature',
-    basicInstanced: 'editor', probePreview: 'editor', overlayComposite: 'editor', debugView: 'editor',
-    shadowDebug: 'editor', overdraw: 'editor', overdrawInstanced: 'editor', grid: 'editor', referenceBackdrop: 'editor', outline: 'editor', outlinePost: 'editor',
-    // Movies are rendered in Studio (sequencer/movie/), never by a published game.
-    movieAccumulate: 'editor',
-};
+export { PROGRAM_CLASS };
 
 /** What a game uses, accumulated over every scene and template. Logical names, plus the filter. */
 export interface ProgramUsage {
@@ -308,36 +257,45 @@ export function usageFromRenderSettings(settings: Partial<RenderSettings> | null
 }
 
 /**
- * The render settings a script can switch on in play (`Game.updateRenderSettings`), each with the value that means
- * on: what {@link usageFromScriptSources} looks for.
+ * The setting, with the value that means on, that switches each script-switchable effect on (render/switchableEffects.ts
+ * finds which a script names, by any of its settings).
  */
-const SCRIPT_SWITCHABLE: Partial<Record<keyof RenderSettings, boolean | number>> = {
-    bloomEnabled: true, ssaoEnabled: true, ssrEnabled: true, autoExposureEnabled: true, dofEnabled: true,
-    localExposureEnabled: true, taaEnabled: true, motionBlurEnabled: true, fxaaEnabled: true, foliagePrepass: true,
-    lensFlareIntensity: 1, chromaticAberrationStrength: 1, vignetteStrength: 1, filmGrainIntensity: 1,
+const EFFECT_ON: Readonly<Record<Exclude<SwitchableEffect, 'shadowFilter'>, [keyof RenderSettings, boolean | number]>> = {
+    bloom: ['bloomEnabled', true], ssil: ['ssaoEnabled', true], ssr: ['ssrEnabled', true],
+    autoExposure: ['autoExposureEnabled', true], depthOfField: ['dofEnabled', true], taa: ['taaEnabled', true],
+    motionBlur: ['motionBlurEnabled', true], fxaa: ['fxaaEnabled', true], lensFlare: ['lensFlareIntensity', 1],
+    chromatic: ['chromaticAberrationStrength', 1], vignette: ['vignetteStrength', 1], filmGrain: ['filmGrainIntensity', 1],
 };
 
+/** Script-switchable settings with no effect of their own in the sweep, found by their own name. */
+const OTHER_SWITCHABLE: Partial<Record<keyof RenderSettings, boolean>> = { localExposureEnabled: true, foliagePrepass: true };
+
 /**
- * Accumulate what the game's scripts can switch on: every render setting their source names (a
- * `Game.updateRenderSettings({ dofEnabled: true })` aiming a gun). The published settings are only how the game
- * starts; a program a script turns on later would otherwise be missing from the list and link on the spot, a stall,
- * the first time the effect runs. A name is enough to count: the list errs toward including. A script naming
- * `shadowFilterMode` gets both filters' programs.
+ * Accumulate what the game's scripts can switch on: every effect any of whose render settings their source names (a
+ * `Game.updateRenderSettings({ dofEnabled: true })` aiming a gun, a `bloomIntensity` raised for a flash). The
+ * published settings are only how the game starts; a program a script turns on later would otherwise be missing
+ * from the list and link on the spot, a stall, the first time the effect runs. A name is enough to count: the list
+ * errs toward including. A script naming `shadowFilterMode` gets both filters' programs.
  */
 export function usageFromScriptSources(sources: readonly string[], use: ProgramUsage): void {
     const text = sources.filter(s => typeof s === 'string').join('\n');
     if (!text) return;
-    const named = (key: string) => new RegExp(`\\b${key}\\b`).test(text);
+    const effects = effectsNamedIn([text]);
     // Everything off but what a script names, so only that is added (an unstated setting counts as ON there).
     const settings: Partial<Record<keyof RenderSettings, unknown>> = {};
     let any = false;
-    for (const [key, on] of Object.entries(SCRIPT_SWITCHABLE) as [keyof RenderSettings, boolean | number][]) {
-        const hit = named(key);
+    for (const [effect, [key, on]] of Object.entries(EFFECT_ON) as [SwitchableEffect, [keyof RenderSettings, boolean | number]][]) {
+        const hit = effects.has(effect);
         settings[key] = hit ? on : (typeof on === 'number' ? 0 : false);
         any ||= hit;
     }
+    for (const [key, on] of Object.entries(OTHER_SWITCHABLE) as [keyof RenderSettings, boolean][]) {
+        const hit = new RegExp(`\\b${key}\\b`).test(text);
+        settings[key] = hit ? on : false;
+        any ||= hit;
+    }
     if (any) usageFromRenderSettings(settings as Partial<RenderSettings>, use);
-    if (named('shadowFilterMode')) { use.filters.add(0); use.filters.add(1); }
+    if (effects.has('shadowFilter')) { use.filters.add(0); use.filters.add(1); }
 }
 
 /** Logical names the velocity pass needs only when TAA or motion blur runs. */

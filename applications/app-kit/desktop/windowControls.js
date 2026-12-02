@@ -13,8 +13,23 @@
 // send it). So a press on the bar anywhere but a control asks this process to make the window follow the
 // cursor until the release (`window:drag-start` / `window:drag-end`).
 
-/** Whether app windows are frameless. The one place this is decided; the preload learns it from FRAMELESS_ARG. */
-const FRAMELESS = process.platform !== 'darwin';
+/**
+ * Linux as a native Wayland client, which Electron 38+ is by default: there a window cannot place itself
+ * (`setPosition` does nothing, `getBounds` says 0,0), so the bar's drag below could not move it. Forced to X11
+ * (`--ozone-platform=x11`: the AppImage's own argument, and `npm run dev`'s on Linux) it can.
+ */
+function nativeWayland(platform = process.platform, env = process.env, argv = process.argv) {
+  if (platform !== 'linux' || !env.WAYLAND_DISPLAY) return false;
+  const i = argv.findIndex(a => a === '--ozone-platform' || a.startsWith('--ozone-platform='));
+  const value = i < 0 ? '' : argv[i].includes('=') ? argv[i].split('=')[1] : (argv[i + 1] || '');
+  return value !== 'x11';
+}
+
+/**
+ * Whether app windows are frameless. The one place this is decided; the preload learns it from FRAMELESS_ARG.
+ * Not on a native Wayland session (see `nativeWayland`): the OS frame there is one the window can be moved by.
+ */
+const FRAMELESS = process.platform !== 'darwin' && !nativeWayland();
 
 /** Handed to a frameless window's preload, which only then offers the controls. */
 const FRAMELESS_ARG = '--cleo-frameless';
@@ -175,6 +190,6 @@ function registerIpc({ ipcMain, BrowserWindow, screen }) {
 }
 
 module.exports = {
-  FRAMELESS, FRAMELESS_ARG, frameOptions, withFrame, track, registerIpc,
+  FRAMELESS, FRAMELESS_ARG, frameOptions, withFrame, track, registerIpc, nativeWayland,
   _dragStep: dragStep, _drags: drags, _lastRelease: lastRelease,
 };

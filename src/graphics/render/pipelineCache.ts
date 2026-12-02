@@ -10,6 +10,7 @@ import { ShaderManager } from '../systems/shaderManager';
 import { EXTRA_LOGICAL_NAMES, type ShadowFilter } from '../programVariants';
 import { serializeRecipe, recordStall, shaderOptimizerStats } from '../shaderOptimizer';
 import { shaderActivity } from '../shaderActivity';
+import { shaderStats } from '../shaderStats';
 import type { PipelineRecipe, ParticleRecipe } from '../shaderOptimizer';
 import type { FrameView } from './frameView';
 import type { PassEncoder } from './passEncoder';
@@ -144,11 +145,11 @@ export class PipelineCache {
      * thumbnail). A probe capture inside a frame (`FrameView.capturing`) never defers either: its faces are
      * kept, and must hold everything.
      *
-     * Why: on WebGPU creating a pipeline is when its shader really compiles, synchronously, and Chromium's
-     * D3D12 backend compiles a large fragment stage with FXC on the GPU process's main thread, which also
-     * composites: the forward `pbr` program took 19 s there, the whole window frozen, the first time a
-     * transparent material came into view (the Sandbox car's glass, as the camera turned). Off the main
-     * thread the frames go on; the draw waits for its pipeline instead.
+     * Why: on WebGPU creating a pipeline is when its shader really compiles, synchronously, on the GPU process's
+     * main thread, which also composites. On Electron 31 (no dxcompiler.dll, so FXC) the forward `pbr` program took
+     * 19 s there, the whole window frozen, the first time a transparent material came into view (the Sandbox car's
+     * glass, as the camera turned). Electron 45 compiles with DXC, far faster, but a big stage still takes long
+     * enough to hitch. Off the main thread the frames go on; the draw waits for its pipeline instead.
      */
     public deferMisses = false;
 
@@ -216,6 +217,17 @@ export class PipelineCache {
         // It must not be left empty: a pipeline with no vertex layouts binds no attributes at all.
         return this.get(program, reflection,
                                  { blend, depthStencil, vertex: 'model', builtFor: program, target });
+    }
+
+    /**
+     * {@link fullscreen} for a pass that can be left out of a frame while its pipeline is built off the main
+     * thread (see {@link getOrDefer}): a post-chain stage the chain passes through until it is ready. Asked
+     * BEFORE the pass opens, so it names the `target` the pass will draw into; the key is the one
+     * `fullscreen` makes inside the pass, which then finds it built.
+     */
+    public fullscreenOrDefer(program: string, reflection: PipelineReflection, target: RenderTarget,
+                             blend?: BlendState): RenderPipeline | null {
+        return this.getOrDefer(program, reflection, { blend, vertex: 'model', builtFor: program, target });
     }
 
     /**
@@ -432,7 +444,10 @@ export class PipelineCache {
             pipeline = device.createRenderPipeline(this._describe(recipe, vertexModule, module));
             this._byKey.set(key, pipeline);
             shaderOptimizerStats.pipelinesBuilt++;
-            if (device.capabilities.conventions.pipelineCreationCompiles) recordStall(`pipeline ${program}`, performance.now() - buildStart);
+            if (device.capabilities.conventions.pipelineCreationCompiles) {
+                recordStall(`pipeline ${program}`, performance.now() - buildStart);
+                shaderStats.recordPipeline({ program, builtFor, mode: 'sync', ms: performance.now() - buildStart, at: buildStart });
+            }
             // Recorded for a publish to warm (shaderOptimizer/pipelineRecipes.ts) — never a custom material's,
             // whose program is assembled at runtime and has no name a later boot could look up.
             if (!reflection.vertexWgsl && !program.startsWith('custom') && !this._pipelineRecipes.has(key)) {
@@ -479,6 +494,7 @@ export class PipelineCache {
             this._byKey.set(key, pipeline);
             shaderOptimizerStats.pipelinesDeferred++;
             const ms = performance.now() - start;
+            shaderStats.recordPipeline({ program, builtFor, mode: 'async', ms, at: start });
             if (ms > 1000) Logger.info(`[shaders] pipeline '${program}' built off the main thread in ${(ms / 1000).toFixed(1)} s`, 'Renderer');
         }, (e) => {
             this._pending.delete(key);
@@ -589,8 +605,7 @@ export class PipelineCache {
     }
 
     /**
-     * Build the config's recorded pipelines ahead of use (or `recipes`: Studio's, from the project's last
-     * sessions), off the main thread (WebGPU's `createRenderPipelineAsync`), so the first frame that draws
+     * Build the config's recorded pipelines ahead of use (a published game's, or `recipes`), off the main thread (WebGPU's `createRenderPipelineAsync`), so the first frame that draws
      * each one finds it ready instead of stalling to compile it. Resolves when all are done; a recipe whose
      * program this build does not have is skipped. A draw that wants one still building waits for it
      * ({@link getOrDefer}). A no-op on WebGL2, where a pipeline is a state bundle over an already-linked program.
@@ -600,6 +615,7 @@ export class PipelineCache {
         const create = device.createRenderPipelineAsync?.bind(device);
         if (!create) return 0;
         let done = 0, warmed = 0;
+        const started = performance.now();
         this._warmsRunning++;
         // Its count, for Studio's progress popup (shaderActivity.ts).
         shaderActivity.setWarm(0, recipes.length);
@@ -622,7 +638,7 @@ export class PipelineCache {
                 Logger.warn(`[shaders] could not warm pipeline '${r.program}': ${e}`, 'Renderer');
             } finally {
                 // Counted apart from the call: `onProgress?.(++done)` skips its arguments when there is no
-                // `onProgress`, which is how Studio warms, and the count never moved.
+                // `onProgress`, and the count never moved.
                 done++;
                 onProgress?.(done, recipes.length);
                 shaderActivity.setWarm(done, recipes.length);
@@ -643,8 +659,12 @@ export class PipelineCache {
             shaderActivity.setWarm(null);
         }
         shaderOptimizerStats.pipelinesWarmed += warmed;
+        this.lastWarm = { recipes: recipes.length, warmed, ms: performance.now() - started };
         return warmed;
     }
+
+    /** The last {@link warm} that ran: how many recipes it had, how many it built, how long it took. */
+    public lastWarm: { recipes: number; warmed: number; ms: number } | null = null;
 
     /**
      * Start building one recipe's pipeline, under exactly the key `get` would look it up by.
@@ -665,8 +685,13 @@ export class PipelineCache {
         const module = this.shaderModuleFor(r.program, reflection, true);
         // Pending while it builds, so a draw that wants it meanwhile waits rather than building it again.
         this._pending.add(key);
+        const start = performance.now();
         return create(this._describe(r, module, module)).then(
-            (pipeline) => { this._pending.delete(key); return [key, pipeline] as [string, RenderPipeline]; },
+            (pipeline) => {
+                this._pending.delete(key);
+                shaderStats.recordPipeline({ program: r.program, builtFor: r.builtFor, mode: 'warm', ms: performance.now() - start, at: start });
+                return [key, pipeline] as [string, RenderPipeline];
+            },
             (e) => { this._pending.delete(key); throw e; });
     }
 

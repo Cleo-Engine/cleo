@@ -28,6 +28,25 @@ script, or a folder holding scripts, rewrites the imports of every script that n
 Renaming a template renames its root node too (a template is named after its root). The tree's root is named
 after the project, e.g. **Valley Files**.
 
+### Roots
+
+Assets that came from elsewhere sit beside the project's root rather than inside it, one root each:
+
+| Root | Holds |
+|---|---|
+| **Valley Files** (named after the project) | The game's own assets |
+| **Poly Haven** (one per [asset source](asset-sources.md)) | What was downloaded from that source and not yet moved |
+| **Creator** | What [Cleo Creator](#creator-assets) saves |
+
+It goes one way. Move or cut an asset (or a folder of them) out of **Poly Haven** or **Creator** into the
+game's folders whenever you like, or Duplicate it there. Nothing goes into those roots by hand: moving, pasting
+or making a folder there is refused with a note, and a new asset made while you browse one (**+ Add**, Import,
+a dropped file) lands at the top of the game's root instead. The roots themselves stay put under their names.
+Downloads in **Poly Haven** can still be renamed and deleted where they are.
+
+In **Split** view, or when the panel is too narrow for the folder tree, a root picker in the toolbar switches
+between them. Search covers the root you are browsing.
+
 ## The 19 kinds
 
 | Kind | Ext | Created by | Edited in | Used by |
@@ -187,11 +206,14 @@ landscape). They follow every change made in the Creator, live.
 Motion assets, Characters and Poses arrive the same way: as animations on their skeleton's rig in
 `/Creator/Motion` and `/Creator/Characters`, and as pose assets in `/Creator/Poses`.
 
-The folder is read-only. Renaming, moving or deleting inside it is refused with a note, because the
-next sync would undo it. Duplicate an asset into another folder to make a copy of your own. The one
-exception is a clip's [events](animation.md#events-on-the-clip): the Creator does not author them, so
-they are placed in Studio and kept across every sync. When an asset is deleted in the Creator, a
-project that uses it keeps it, in `/Creator/Removed`; otherwise it is removed.
+**Creator** is a [root](#roots) of its own, and read-only: renaming, moving or deleting inside it is
+refused with a note, because the next sync would undo it. You can move a Creator asset out into the
+game's folders: it stays where you put it and still follows the Creator's changes, so it still cannot
+be renamed or deleted in Studio. Duplicate an asset to make a copy of your own that the Creator no
+longer changes. The one exception is a clip's [events](animation.md#events-on-the-clip): the Creator
+does not author them, so they are placed in Studio and kept across every sync. When an asset is
+deleted in the Creator, a project that uses it keeps it (in `/Creator/Removed`, unless you moved it
+out); otherwise it is removed.
 
 ## Storage
 

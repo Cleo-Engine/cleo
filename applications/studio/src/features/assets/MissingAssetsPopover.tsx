@@ -4,6 +4,7 @@ import { useVfs } from './VfsContext'
 import { iconFor } from './assetKinds'
 import { sizeOfAsset } from './assetKinds'
 import { MissingAsset, OrphanEntry, KIND_LABEL, applyDelete, baseOf, restoreMissing } from '../../utils/vfs'
+import { landingFolderFor } from '../../utils/assetRoots'
 import { Button, Panel, cn, hintClass, valueClass, SectionTitle } from '@cleo/app-kit/ui'
 
 // The two-way audit between the asset libraries and the explorer.
@@ -21,13 +22,14 @@ const REASON_TEXT: Record<MissingAsset['reason'], string> = {
 export default function MissingAssetsPopover(
   { missing, orphans, onClose }: { missing: MissingAsset[]; orphans: OrphanEntry[]; onClose: () => void },
 ) {
-  const { setVfs, landingFolderRef, depsRef } = useVfs()
+  const { setVfs, landingFolderRef, depsRef, externalRootsRef } = useVfs()
   const [busy, setBusy] = useState(false)
 
   const restoreAll = () => {
     if (busy || missing.length === 0) return
     setBusy(true)
-    const folder = landingFolderRef.current || '/'
+    // Never into Poly Haven or Creator: what is restored belongs to the game.
+    const folder = landingFolderFor(landingFolderRef.current || '/', externalRootsRef.current)
 
     setVfs(prev => {
       let next = prev

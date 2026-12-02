@@ -1,9 +1,10 @@
 import { vec3, mat4 } from 'gl-matrix';
 import { dissolveOf, packSpriteRecord, OBJECT_RECORD_FLOATS } from '../objectData';
-import { quadClipRect, boxClipRect, CLIP_RECT_BOUNDED, CLIP_RECT_CULLED } from '../../core/math';
+import { quadClipRect, boxClipRect, CLIP_RECT_BOUNDED, CLIP_RECT_CULLED, screenSizeClampFactor, fanOutScreenIcons,
+         screenIconGroups, screenIconBlock, damp, type ScreenIcon } from '../../core/math';
 import { Geometry } from '../../core/geometry';
 import { Mesh } from '../mesh';
-import type { Sprite } from '../sprite';
+import { Sprite } from '../sprite';
 import { SpriteBatchPlanner, StableArgsort, type BatchBoundsFn } from '../spriteBatching';
 import type { DepthBand } from '../tilemap/tileMesh';
 import type { Camera } from '../../core/camera';
@@ -11,6 +12,7 @@ import { Frustum } from '../../core/frustum';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import type { ParticleSystemNode } from '../../core/scene/nodes/particleSystemNode';
 import { SpriteNode } from '../../core/scene/nodes/spriteNode';
+import type { Node } from '../../core/scene/nodes/node';
 import type { TilemapNode } from '../../core/scene/nodes/tilemapNode';
 import { Scene } from '../../core/scene/scene';
 // The tile types only: the meshes and their bounds come from the map itself (feature `world2d`).
@@ -27,7 +29,7 @@ import { TilemapProgram, SpriteProgram, SpriteLitProgram } from './programs';
 import type { FrameView } from './frameView';
 import type { FrameTargets } from './frameTargets';
 import type { PassEncoder } from './passEncoder';
-import { DEPTH_TEST, PipelineMemo } from './pipelineCache';
+import { DEPTH_ALWAYS, DEPTH_TEST, PipelineMemo } from './pipelineCache';
 import type { PipelineCache } from './pipelineCache';
 import type { BindGroupCache } from './bindGroups';
 import type { MaterialBinder } from './materialBinder';
@@ -60,26 +62,121 @@ export interface Sprite2DPassesHost {
 }
 
 /**
- * Scales the 3×3 of a sprite's model matrix down so the quad it places draws at most `maxCssPx` tall in
- * `camera`: by view depth in perspective, by the view height in orthographic (2D zoom). CSS pixels
- * against the canvas's CSS height (`cssHeight`), so the cap does not move with the render scale.
+ * World units per CSS pixel at the point `m` places a quad's centre, in `camera`: by view depth in perspective,
+ * by the view height in orthographic (2D zoom). 0 when it is behind the eye or the view has no height.
  */
-export function capSpriteScreenSize(m: mat4, maxCssPx: number, camera: Camera, cssHeight: number): void {
+export function spriteWorldPerPx(m: ArrayLike<number>, camera: Camera, cssHeight: number): number {
+    if (!cssHeight) return 0;
+    if (camera.type === 'orthographic') return Math.abs(camera.top - camera.bottom) / cssHeight;
+    const v = camera.viewMatrix;
+    const depth = -(v[2] * m[12] + v[6] * m[13] + v[10] * m[14] + v[14]);
+    if (depth <= camera.near) return 0;
+    return 2 * depth * Math.tan(camera.fov * Math.PI / 360) / cssHeight;
+}
+
+/**
+ * Scales the 3×3 of a sprite's model matrix so the quad it places draws between `minCssPx` and `maxCssPx` tall
+ * in `camera` (either 0 for no bound). CSS pixels against the canvas's CSS height (`cssHeight`), so the clamp
+ * does not move with the render scale.
+ */
+export function clampSpriteScreenSize(m: mat4, minCssPx: number, maxCssPx: number, camera: Camera, cssHeight: number): void {
     const worldHeight = Math.hypot(m[4], m[5], m[6]);
-    if (!cssHeight || worldHeight <= 0) return;
-    let worldPerPx: number;
-    if (camera.type === 'orthographic') {
-        worldPerPx = Math.abs(camera.top - camera.bottom) / cssHeight;
-    } else {
-        const v = camera.viewMatrix;
-        const depth = -(v[2] * m[12] + v[6] * m[13] + v[10] * m[14] + v[14]);
-        if (depth <= camera.near) return;
-        worldPerPx = 2 * depth * Math.tan(camera.fov * Math.PI / 360) / cssHeight;
-    }
-    const onScreen = worldHeight / worldPerPx;
-    if (onScreen <= maxCssPx) return;
-    const k = maxCssPx / onScreen;
+    const worldPerPx = spriteWorldPerPx(m, camera, cssHeight);
+    if (worldHeight <= 0 || worldPerPx <= 0) return;
+    const k = screenSizeClampFactor(worldHeight / worldPerPx, minCssPx, maxCssPx);
+    if (k === 1) return;
     for (let i = 0; i < 12; i++) if (i % 4 !== 3) m[i] *= k;
+}
+
+/** {@link clampSpriteScreenSize} with no minimum: at most `maxCssPx` tall. */
+export function capSpriteScreenSize(m: mat4, maxCssPx: number, camera: Camera, cssHeight: number): void {
+    clampSpriteScreenSize(m, 0, maxCssPx, camera, cssHeight);
+}
+
+/**
+ * A Studio viewport icon as last drawn (SpriteNode.editorIcon): the node it stands for (the icon's parent), its
+ * square on screen (CSS px, from the view's top-left) and its view depth. What `Renderer.editorIconAt` picks from.
+ * A collapsed stack ({@link ICON_STACK_MIN}) is one entry with no owner, `count` icons in it; a lone icon's is 1.
+ */
+export interface DrawnEditorIcon {
+    owner: Node | null; icon: SpriteNode; x: number; y: number; half: number; depth: number; count: number;
+}
+
+/** How far apart icons fanned out from one spot stand, in CSS pixels. */
+const ICON_FAN_GAP = 4;
+/**
+ * How many icons on one spot collapse into a single "+n" badge until the pointer is over it: two still sit side
+ * by side readably (a lamp and its probe), a crowd (the environment nodes at the origin, a village's lights seen
+ * from across the map) is one badge that fans out under the pointer.
+ */
+export const ICON_STACK_MIN = 3;
+/** How far past a fanned-out stack's block the pointer may stray, in CSS pixels, before it collapses again. */
+const ICON_STACK_HOVER_PAD = 12;
+/**
+ * A viewport icon's round badge across its unit quad: Studio draws it 60 of 64 units across (its rim included), and
+ * a selected icon's outline follows it.
+ */
+export const ICON_BADGE_DIAMETER = 60 / 64;
+/**
+ * How fast a fanned-out icon glides to its place (and back into its "+n" badge), as a `damp` rate in 1/s: most of
+ * the way in about a fifth of a second.
+ */
+const ICON_GLIDE_RATE = 14;
+/** Within this many CSS px of where it is going, a gliding icon is there. */
+const ICON_GLIDE_SNAP = 0.3;
+
+/** Where one viewport icon is drawn from where it stands (CSS px), as it glides; `home` once it sits in its badge. */
+interface IconGlide { dx: number; dy: number; home: boolean }
+
+/** One viewport icon as {@link planIconStacks} weighs it: on screen, its view depth and its owner's id. */
+export interface StackedScreenIcon extends ScreenIcon { depth: number; key: string }
+
+/**
+ * A crowd of icons collapsed into one "+n" badge: its icons (indices), where the badge stands (the crowd's
+ * centre), its size (the crowd's biggest icon) and its nearest icon, whose depth it is drawn at.
+ */
+export interface IconStack { members: number[]; x: number; y: number; size: number; lead: number }
+
+/**
+ * Which crowds of viewport icons collapse into a "+n" badge this frame and which fan out. A group
+ * (core/math `screenIconGroups`) that `collapsible` allows (by its size: {@link ICON_STACK_MIN} or more, with a
+ * badge to draw) is collapsed, unless it is the open one (it holds the icon whose owner id is `open`) or the
+ * pointer is on its badge, which opens it. The open group stays open while the pointer is over the block it fans
+ * out into, padded by {@link ICON_STACK_HOVER_PAD}; it closes once the pointer leaves it. Returns the stacks, the
+ * groups to fan out (every other group, lone icons included) and the group open now (its smallest owner id when it
+ * opened), or null.
+ */
+export function planIconStacks(icons: readonly StackedScreenIcon[], groups: readonly number[][],
+                               pointer: { x: number; y: number } | null, open: string | null,
+                               collapsible: (count: number) => boolean): { stacks: IconStack[]; fanned: number[][]; open: string | null } {
+    const stacks: IconStack[] = [];
+    const fanned: number[][] = [];
+    let keep: string | null = null;
+    for (const members of groups) {
+        const isOpen = open !== null && members.some(m => icons[m].key === open);
+        if (!isOpen && collapsible(members.length)) {
+            const block = screenIconBlock(icons, members, ICON_FAN_GAP);
+            let lead = members[0], size = 0;
+            for (const m of members) { size = Math.max(size, icons[m].size); if (icons[m].depth < icons[lead].depth) lead = m; }
+            if (pointer && Math.abs(pointer.x - block.cx) <= size / 2 && Math.abs(pointer.y - block.cy) <= size / 2) {
+                // Under the pointer: fanned out from this frame on, until the pointer leaves its block.
+                let anchor = icons[members[0]].key;
+                for (const m of members) if (icons[m].key < anchor) anchor = icons[m].key;
+                keep = anchor;
+                fanned.push(members);
+                continue;
+            }
+            stacks.push({ members, x: block.cx, y: block.cy, size, lead });
+            continue;
+        }
+        fanned.push(members);
+        if (isOpen && pointer) {
+            const b = screenIconBlock(icons, members, ICON_FAN_GAP);
+            const halfW = (b.cols * b.cell) / 2 + ICON_STACK_HOVER_PAD, halfH = (b.rows * b.cell) / 2 + ICON_STACK_HOVER_PAD;
+            if (Math.abs(pointer.x - b.cx) <= halfW && Math.abs(pointer.y - b.cy) <= halfH) keep = open;
+        }
+    }
+    return { stacks, fanned, open: keep };
 }
 
 /**
@@ -200,9 +297,195 @@ export class Sprite2DPasses {
         const target = this._passes.target;
         if (!target || nodes.length === 0) return;
         this._beginList(target);
-        for (const node of nodes) this._addSprite(node, BLEND_OVERLAY);
+        // Other chrome first, then the laid-out icons far to near: they draw over everything (see the depth state in
+        // `_drawSpriteBatch`), so the order is what puts a nearer icon over a farther one.
+        for (const node of nodes) if (!this._iconMatrices.has(node)) this._addSprite(node, BLEND_OVERLAY);
+        for (const { node, m } of this._iconOrder) this._addSprite(node, BLEND_OVERLAY, m);
         for (let s = 0; s < this._spriteCount; s++) this._pushItem(KIND_SPRITE, s);
         this._drawList(pass, null, OVERLAY_BLEND, BLEND_OVERLAY);
+    }
+
+    /** The icons laid out by the last {@link layoutEditorIcons} of each camera. */
+    private readonly _drawnIcons = new WeakMap<Camera, DrawnEditorIcon[]>();
+    /**
+     * Each laid-out icon's matrix this frame, which {@link drawOverlaySprites} draws instead of its own: a fanned-out
+     * icon's moved, and an icon in a collapsed stack the stack badge's (it is not drawn, and its outline circles the
+     * badge it is in).
+     */
+    private readonly _iconMatrices = new Map<SpriteNode, mat4>();
+    /** What the laid-out icons draw, farthest first (the order they are drawn in): icons and stack badges. */
+    private _iconOrder: { node: SpriteNode; m: mat4 }[] = [];
+    private readonly _iconViewProj = mat4.create();
+    /** Where the pointer is over a view (CSS px from its top-left), for the stacks it fans out; null when off them. */
+    private _iconPointer: { camera: Camera; x: number; y: number } | null = null;
+    /** Per camera, the owner id that marks the stack fanned out under the pointer (its smallest when it opened). */
+    private readonly _openStack = new WeakMap<Camera, string>();
+    /** The transient sprite each stack badge texture is drawn through: never in a scene. */
+    private readonly _stackBadges = new Map<string, SpriteNode>();
+    /** Per camera, each icon's glide (where it is drawn from where it stands) and when the camera last laid out. */
+    private readonly _glides = new WeakMap<Camera, { at: number; icons: WeakMap<SpriteNode, IconGlide> }>();
+
+    /**
+     * Whether crowds of icons glide as they fan out and fold back ({@link layoutEditorIcons}); off, they jump. Studio
+     * follows its own Animations switch.
+     */
+    public editorIconMotion = true;
+
+    /**
+     * The texture of the "+n" badge a stack of `count` icons collapses into ({@link ICON_STACK_MIN}), or null while
+     * it has none (not yet rasterised): then the stack is fanned out instead. Studio supplies it; with none set,
+     * stacks always fan out.
+     */
+    public editorIconStackTexture: ((count: number) => string | null) | null = null;
+
+    /**
+     * Where the pointer is over the view `camera` draws (CSS px from its top-left), or null when it is not over a
+     * view: a collapsed stack under it fans out, and stays so while the pointer is over the fanned-out block.
+     */
+    public setEditorIconPointer(camera: Camera | null, x = 0, y = 0): void {
+        this._iconPointer = camera ? { camera, x, y } : null;
+    }
+
+    /**
+     * Lay out this frame's viewport icons (SpriteNode.editorIcon) in the view being drawn, before they are drawn:
+     * each at its clamped size (min/max screen size); the ones that land on the same spot (core/math
+     * `screenIconGroups`) fanned out into a block (`fanOutScreenIcons`, ordered by their owner's id so a block keeps
+     * its order), or, {@link ICON_STACK_MIN} or more of them, collapsed into one "+n" badge unless the pointer is on
+     * it ({@link setEditorIconPointer}); and what was laid out kept for `editorIconAt`. Called every frame, icons or
+     * none, so a view whose icons went away picks nothing.
+     */
+    public layoutEditorIcons(nodes: readonly SpriteNode[]): void {
+        this._iconMatrices.clear();
+        this._iconOrder = [];
+        const cam = this._view.camera;
+        const cssH = this._host.viewCssHeight;
+        const drawn: DrawnEditorIcon[] = [];
+        this._drawnIcons.set(cam, drawn);
+        if (!cssH || nodes.length === 0) { this._openStack.delete(cam); return; }
+        const proj = cam.projectionMatrix, view = cam.viewMatrix;
+        // The view's CSS width from its projection's aspect (its x and y scales), so no target is needed.
+        const cssW = proj[0] !== 0 ? cssH * Math.abs(proj[5] / proj[0]) : cssH;
+        const viewProj = mat4.multiply(this._iconViewProj, proj, view);
+        const laid: { node: SpriteNode; m: mat4; x: number; y: number; size: number; depth: number; perPx: number; key: string }[] = [];
+        for (const node of nodes) {
+            if (!node.editorIcon) continue;
+            const m = this._billboardInto(node, mat4.create());
+            clampSpriteScreenSize(m, node.minScreenSize, node.maxScreenSize, cam, cssH);
+            const perPx = spriteWorldPerPx(m, cam, cssH);
+            if (perPx <= 0) continue;
+            const x = m[12], y = m[13], z = m[14];
+            const cw = viewProj[3] * x + viewProj[7] * y + viewProj[11] * z + viewProj[15];
+            if (!(cw > 1e-6)) continue;
+            const nx = (viewProj[0] * x + viewProj[4] * y + viewProj[8] * z + viewProj[12]) / cw;
+            const ny = (viewProj[1] * x + viewProj[5] * y + viewProj[9] * z + viewProj[13]) / cw;
+            const depth = -(view[2] * x + view[6] * y + view[10] * z + view[14]);
+            laid.push({
+                node, m, x: (nx * 0.5 + 0.5) * cssW, y: (0.5 - ny * 0.5) * cssH,
+                size: Math.hypot(m[4], m[5], m[6]) / perPx, depth, perPx, key: node.parent?.id ?? node.id,
+            });
+        }
+        laid.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+        // Move a laid-out matrix by (dx, dy) CSS px along the view's right and down, in world units at its depth.
+        const moveOnScreen = (m: mat4, perPx: number, dx: number, dy: number) => {
+            const wx = dx * perPx, wy = -dy * perPx;
+            m[12] += view[0] * wx + view[1] * wy;
+            m[13] += view[4] * wx + view[5] * wy;
+            m[14] += view[8] * wx + view[9] * wy;
+        };
+        const pointer = this._iconPointer && this._iconPointer.camera === cam ? this._iconPointer : null;
+        const plan = planIconStacks(laid, screenIconGroups(laid, ICON_FAN_GAP), pointer, this._openStack.get(cam) ?? null,
+                                    count => count >= ICON_STACK_MIN && this._stackBadge(count) !== null);
+        if (plan.open !== null) this._openStack.set(cam, plan.open); else this._openStack.delete(cam);
+        // Where each icon is drawn glides toward where the layout puts it: a crowd bursts out of its badge, folds
+        // back into it, and a group that forms or breaks as the camera moves spreads rather than jumps.
+        const now = performance.now(); // wall-clock: chrome motion, not the scene's clock
+        let glide = this._glides.get(cam);
+        if (!glide) this._glides.set(cam, glide = { at: now, icons: new WeakMap() });
+        const dt = this.editorIconMotion ? Math.min(0.1, Math.max(0, (now - glide.at) / 1000)) : Infinity;
+        glide.at = now;
+        const glideTo = (node: SpriteNode, tx: number, ty: number, home: boolean): IconGlide => {
+            let g = glide!.icons.get(node);
+            if (!g) { glide!.icons.set(node, g = { dx: tx, dy: ty, home }); return g; }
+            // In its badge already: it follows the badge, whatever the camera does.
+            if (home && g.home) { g.dx = tx; g.dy = ty; return g; }
+            g.dx = dt === Infinity ? tx : damp(g.dx, tx, ICON_GLIDE_RATE, dt);
+            g.dy = dt === Infinity ? ty : damp(g.dy, ty, ICON_GLIDE_RATE, dt);
+            const there = Math.abs(tx - g.dx) < ICON_GLIDE_SNAP && Math.abs(ty - g.dy) < ICON_GLIDE_SNAP;
+            if (there) { g.dx = tx; g.dy = ty; }
+            g.home = home && there;
+            return g;
+        };
+        const order: { node: SpriteNode; m: mat4; depth: number }[] = [];
+        const drawIcon = (e: typeof laid[number], dx: number, dy: number) => {
+            if (dx !== 0 || dy !== 0) moveOnScreen(e.m, e.perPx, dx, dy);
+            this._iconMatrices.set(e.node, e.m);
+            order.push({ node: e.node, m: e.m, depth: e.depth });
+            drawn.push({ owner: e.node.parent ?? e.node, icon: e.node, x: e.x + dx, y: e.y + dy, half: e.size / 2, depth: e.depth, count: 1 });
+        };
+        for (const stack of plan.stacks) {
+            // Its icons fold into the badge first; the badge stands in for them once all are home.
+            let folding = false;
+            const glides = stack.members.map(i => {
+                const g = glideTo(laid[i].node, stack.x - laid[i].x, stack.y - laid[i].y, true);
+                if (!g.home) folding = true;
+                return g;
+            });
+            if (folding) {
+                stack.members.forEach((i, k) => drawIcon(laid[i], glides[k].dx, glides[k].dy));
+                continue;
+            }
+            // One badge where the crowd stands, at its biggest icon's size and its nearest one's depth.
+            const badge = this._stackBadge(stack.members.length)!;
+            const lead = laid[stack.lead];
+            const m = mat4.clone(lead.m);
+            const k = stack.size / Math.max(lead.size, 1e-6);
+            for (let i = 0; i < 12; i++) if (i % 4 !== 3) m[i] *= k;
+            moveOnScreen(m, lead.perPx, stack.x - lead.x, stack.y - lead.y);
+            for (const i of stack.members) this._iconMatrices.set(laid[i].node, m);
+            order.push({ node: badge, m, depth: lead.depth });
+            drawn.push({ owner: null, icon: badge, x: stack.x, y: stack.y, half: stack.size / 2, depth: lead.depth, count: stack.members.length });
+        }
+        const fanned = plan.fanned;
+        const shift = fanOutScreenIcons(laid, ICON_FAN_GAP, undefined, fanned);
+        for (const members of fanned) for (const i of members) {
+            const g = glideTo(laid[i].node, shift[2 * i], shift[2 * i + 1], false);
+            drawIcon(laid[i], g.dx, g.dy);
+        }
+        this._iconOrder = order.sort((a, b) => b.depth - a.depth).map(({ node, m }) => ({ node, m }));
+    }
+
+    /** The sprite a stack of `count` icons draws its badge through, or null when it has no texture (yet). */
+    private _stackBadge(count: number): SpriteNode | null {
+        const texture = this.editorIconStackTexture?.(count) ?? null;
+        if (!texture) return null;
+        let badge = this._stackBadges.get(texture);
+        if (!badge) {
+            badge = new SpriteNode('__editor__iconStack', Sprite.fromTexture(texture));
+            badge.editorIcon = true;
+            this._stackBadges.set(texture, badge);
+        }
+        return badge;
+    }
+
+    /**
+     * The matrix a viewport icon was drawn with this frame (laid out), or null when it was not laid out: for an icon
+     * in a collapsed stack, the stack badge's.
+     */
+    public drawnIconMatrix(node: SpriteNode): mat4 | null {
+        return this._iconMatrices.get(node) ?? null;
+    }
+
+    /**
+     * The viewport icon under (`x`, `y`) (CSS px from the view's top-left) as `camera` last drew them, the nearest
+     * when several overlap; null when none is there. A collapsed stack is one, with no owner.
+     */
+    public editorIconAt(x: number, y: number, camera: Camera): DrawnEditorIcon | null {
+        let best: DrawnEditorIcon | null = null;
+        for (const e of this._drawnIcons.get(camera) ?? []) {
+            if (Math.abs(x - e.x) > e.half || Math.abs(y - e.y) > e.half) continue;
+            if (!best || e.depth < best.depth) best = e;
+        }
+        return best;
     }
 
     /** The unit quad every batched sprite draws, position + uv (`vertex: 'model'`, built for `sprite`). */
@@ -213,6 +496,19 @@ export class Sprite2DPasses {
         }
         return this._quad;
     }
+
+    /**
+     * The round badge of a viewport icon on its unit quad ({@link ICON_BADGE_DIAMETER}), position + uv like
+     * {@link spriteQuad}: what a selected icon's outline is drawn from, so it rings the badge, not the square.
+     */
+    public get iconBadgeDisc(): Mesh {
+        if (!this._badgeDisc) {
+            const disc = Geometry.Circle(ICON_BADGE_DIAMETER, 48);
+            this._badgeDisc = new Mesh().create(disc.getData(['position', 'uv']), disc.vertexCount, disc.indices);
+        }
+        return this._badgeDisc;
+    }
+    private _badgeDisc: Mesh | null = null;
 
     /**
      * Start a draw list for a pass on `target`: the raster projection the GPU will draw through (movie
@@ -238,13 +534,14 @@ export class Sprite2DPasses {
      * Prepare `node` as the next sprite of the list: its billboarded (and screen-capped) matrix, its screen
      * rectangle and its batch key. A sprite that cannot reach the screen is left out.
      */
-    private _addSprite(node: SpriteNode, blendClass: number): void {
+    private _addSprite(node: SpriteNode, blendClass: number, laidOut?: mat4): void {
         const s = this._spriteCount;
         this._growSprites(s + 1);
-        const m = this._billboardInto(node, this._spriteMatrix);
-        // SpriteNode.maxScreenSize: no taller than that many CSS pixels (Studio's viewport icons).
-        if (node.maxScreenSize > 0)
-            capSpriteScreenSize(m, node.maxScreenSize, this._view.camera, this._host.viewCssHeight);
+        // A viewport icon comes laid out already (layoutEditorIcons: clamped, fanned out).
+        const m = laidOut ? mat4.copy(this._spriteMatrix, laidOut) : this._billboardInto(node, this._spriteMatrix);
+        // SpriteNode.min/maxScreenSize: between that many CSS pixels (Studio's viewport icons).
+        if (!laidOut && (node.maxScreenSize > 0 || node.minScreenSize > 0))
+            clampSpriteScreenSize(m, node.minScreenSize, node.maxScreenSize, this._view.camera, this._host.viewCssHeight);
         const state = quadClipRect(m, this._rectViewProj, this._padX, this._padY, this._spriteRects, s * 4);
         if (state === CLIP_RECT_CULLED && this.batching) return;
         this._spriteMatrices.set(m, s * 16);
@@ -606,7 +903,10 @@ export class Sprite2DPasses {
         this._shaderManager.bind(program);
         const pipeline = this._pipelines.memoized(this._memo, material, program, lit ? SpriteLitProgram : SpriteProgram, {
             cullMode: ModelDraw.cullFor(material.config.side),
-            depthStencil: DEPTH_TEST,
+            // Studio's viewport icons draw over the scene, never hidden by it: a GI volume's icon sits inside the
+            // room it lights and an environment node's under the ground at the origin, and an icon is how they are
+            // seen and picked across the whole scene (Renderer.editorIconAt picks what is drawn, on top).
+            depthStencil: blendClass === BLEND_OVERLAY && lead.editorIcon ? DEPTH_ALWAYS : DEPTH_TEST,
             // DEFAULT_BLEND for a scene sprite (its alpha must not touch the bloom mask), OVERLAY_BLEND for a
             // Studio icon drawn into the overlay layer, where alpha IS coverage.
             blend: this._spriteAdditive[s] ? SPRITE_ADDITIVE_BLEND : blend,

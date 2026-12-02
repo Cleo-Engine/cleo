@@ -33,6 +33,12 @@ export const COLLISION_SHAPE_SELECT = 'COLLISION_SHAPE_SELECT';
 export const COLLISION_SHAPES_EDITED = 'COLLISION_SHAPES_EDITED';
 /** Move the Studio camera to look at a shape (payload: a {@link CollisionShapeRef}). `CollisionGizmo` does it. */
 export const COLLISION_SHAPE_FRAME = 'COLLISION_SHAPE_FRAME';
+/**
+ * Open a shape's menu at the pointer (payload: a {@link CollisionShapeMenuRequest}): a dot's right-click in
+ * `CollisionGizmo`. `CollisionShapeMenu` opens it.
+ */
+export const COLLISION_SHAPE_MENU = 'COLLISION_SHAPE_MENU';
+export interface CollisionShapeMenuRequest { ref: CollisionShapeRef; clientX: number; clientY: number }
 
 let current: CollisionShapeRef | null = null;
 // It names a node of the closed project's scene.

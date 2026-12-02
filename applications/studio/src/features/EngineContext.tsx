@@ -17,9 +17,8 @@ import { EditorSessionsContext, type EditorSessionsContextValue } from "./Editor
 import { useStableActions } from "@cleo/app-kit/utils/useStableActions";
 import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../utils/dirtyDebug";
 import { isEditorOwnedChange } from "../utils/editorOwned";
-import { savePipelineRecipes, warmProjectPipelines } from "../utils/pipelineWarmup";
-import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, type CountedShaders, type SpawnableSource } from "../utils/sceneShaders";
-import { resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts } from "cleo";
+import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
+import { resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
 import type { SaveDocument } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
@@ -117,7 +116,8 @@ import {
   collectReferencedAnimationIds, buildSceneRefs, collectReferencedParticleSystemIds, collectReferencedPoseAssetIds,
 } from "../utils/references";
 import { CreatorSync } from "./creator/creatorSync";
-import { impostorBillboardOf } from "../utils/foliageRules";
+import { impostorBillboardOf, withFoliageRulePatched } from "../utils/foliageRules";
+import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
@@ -289,6 +289,12 @@ const EngineContext = createContext<{
   editingMaterialName: string | null;
   setActiveMaterialName: (name: string) => void;
   enterTerrainMaterialEditor: (terrainMaterialId?: string) => void;
+  /**
+   * Change one plant's rule of a landscape material from outside its editor (the Landscape-mode right-click popup):
+   * the asset is saved, every live landscape drawing it takes the numbers in place (never a re-scatter), and an open
+   * editor tab of the material has its copy patched. False when the material has no rule with that key.
+   */
+  patchFoliageRule: (terrainMaterialId: string, ruleKey: string, patch: Partial<TerrainFoliageRule>) => boolean;
   editingTerrainMaterialName: string | null;
   editingTerrainMaterialNode: Node | null;
   refreshTerrainMaterialPreview: () => void;
@@ -731,6 +737,7 @@ const EngineContext = createContext<{
     editingMaterialName: null,
     setActiveMaterialName: () => {},
     enterTerrainMaterialEditor: () => {},
+    patchFoliageRule: () => false,
     editingTerrainMaterialName: null,
     editingTerrainMaterialNode: null,
     refreshTerrainMaterialPreview: () => {},
@@ -2611,7 +2618,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // the engine's own programs at startup: one "Compiling shaders" from the first shader to the last.
     void prepareSceneShaders(instanceRef.current?.renderer, editorSceneRef.current,
                              bootLoadRef.current.step('shaders'), shaderPrepAbortRef.current.signal,
-                             engineShadersRef.current, spawnablesOf(editorSceneRef.current));
+                             engineShadersRef.current, spawnablesOf(editorSceneRef.current), scriptEffects);
   }, [assetsLoaded, isSceneReady]);
 
   /**
@@ -2799,6 +2806,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const subtrees = spawnableSubtrees(templates, materialsRef.current, scriptAssetsRef.current);
     return only ? subtrees : [...subtrees, ...await particleCopiesOf(scene, true)];
   };
+  /**
+   * The effects the project's scripts can switch on in play (render/switchableEffects.ts), for a shader step: those
+   * are prepared with the scene whatever its settings, and any other effect builds when it is first switched on.
+   */
+  const scriptEffects: EffectSource = () => effectsNamedIn(scriptAssetsRef.current.map(a => a.source));
   // Mirrored during RENDER, never in a useEffect: effects run in DECLARATION order, these are declared far
   // below the boot resync effect, and resyncing against mirrors still holding [] unlinks every asset in the
   // scene. Plain "latest value" mirrors, so assigning during render is idempotent.
@@ -5888,6 +5900,48 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
   };
 
+  /**
+   * One plant's rule changed from outside the landscape material editor (the Landscape-mode right-click popup):
+   * the asset saved with it, every live landscape that draws it given the new numbers IN PLACE (a scale range
+   * re-rolls sizes where the plants stand; density moves only future brush strokes here, the popup thins or
+   * thickens the landscape it was opened on itself), and an open editor tab of that material patched too, or its
+   * next save would put the old numbers back. Never `rescatterOnDensityChange`: a region placed by hand is kept.
+   */
+  const patchFoliageRule = (terrainMaterialId: string, ruleKey: string, patch: Partial<TerrainFoliageRule>): boolean => {
+    const asset = terrainMaterialsRef.current.find(m => m.id === terrainMaterialId);
+    const material = asset ? withFoliageRulePatched(asset.material, ruleKey, patch) : null;
+    if (!asset || !material) return false;
+    const next: TerrainMaterialAsset = { ...asset, material };
+    terrainMaterialsRef.current = terrainMaterialsRef.current.map(x => (x.id === terrainMaterialId ? next : x));
+    updateTerrainMaterial(terrainMaterialId, next);
+    const patchLive = (tm: Parameters<typeof allTerrainFoliageRules>[0]) => {
+      let hit = false;
+      for (const r of allTerrainFoliageRules(tm)) if (r && foliageRuleKey(r) === ruleKey) { Object.assign(r, patch); hit = true; }
+      return hit;
+    };
+    const densityOnly = Object.keys(patch).every(k => k === 'density') && typeof patch.density === 'number';
+    withoutDirty(() => {
+      for (const scene of liveScenes()) {
+        for (const ln of Array.from(scene.landscapes) as LandscapeNode[]) {
+          const terrain = ln.terrain;
+          if (!terrain) continue;
+          let touched = false;
+          for (const entry of stackMaterials(terrain)) if (entry.materialId === terrainMaterialId && patchLive(entry.material)) touched = true;
+          if (!touched) continue;
+          // Density alone moves no plant (it is what the brush places at next): no prototype rebuild for it, which
+          // re-parses every level of a model on each step of a slider drag.
+          if (densityOnly) { for (const layer of terrain.foliage) if (layer.key === ruleKey) layer.params.density = patch.density!; }
+          else terrain.refreshFoliagePrototypes();
+        }
+      }
+    });
+    for (const [tabId, rt] of tabRuntimeRef.current.entries()) {
+      const tab = tabsRef.current.find(t => t.id === tabId);
+      if (tab?.kind === 'terrainMaterial' && tab.terrainMaterialId === terrainMaterialId && (rt as any).tm) patchLive((rt as any).tm);
+    }
+    return true;
+  };
+
   const setActiveTerrainMaterialName = (name: string) => {
     setTabs(prev => prev.map(t => (t.id === activeTabId && t.kind === 'terrainMaterial') ? { ...t, title: name } : t));
     markTabDirty(activeTabId, 'terrain-material-rename');
@@ -6326,6 +6380,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       dirtyArmedRef.current = false;
       const scene = editorSceneRef.current;
       load.step('parse').start();
+      // The scene's programs, linked side by side before the parse reads their attributes (one at a time otherwise).
+      await ensureScenePrograms(instanceRef.current?.renderer, sceneProgramSource(data, scriptAssetsRef.current), load.step('parse'));
       await yieldToPaint();
       scene.environmentMap = null; // parse only sets it when the JSON has one — don't leak the old scene's
       applyGameData(data, { ...engineMaps(), scene, renderer: instanceRef.current?.renderer, templates: templatesRef.current });
@@ -6365,7 +6421,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       load.step('finish').done();
       // Every shader the scene can draw with, before the overlay lifts, as a project's first scene does.
       await prepareSceneShaders(instanceRef.current?.renderer, scene, load.step('shaders'), shaderPrepAbortRef.current.signal,
-                                undefined, spawnablesOf(scene));
+                                undefined, spawnablesOf(scene), scriptEffects);
       Logger.info(`Opened scene "${entry.name}"`, 'Studio');
       return true;
     } finally {
@@ -6445,6 +6501,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         }
       }
       if (data) {
+        // The scene's programs, linked side by side while the engine's own finish (one shaders step, one count),
+        // before the parse reads their attributes: the engine booted with its core and editor ones only.
+        engineShadersRef.current = await ensureScenePrograms(instanceRef.current?.renderer, sceneProgramSource(data, scriptAssetsRef.current),
+                                                             boot.step('shaders'), engineShadersRef.current);
         // The parse is synchronous: let the splash show this step before it starts.
         sceneStep.start(meta.scenes.find(s => s.id === targetId)?.name ?? '');
         await yieldToPaint();
@@ -6475,9 +6535,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // registers without its WGSL and draws nothing until the material inspector loads naga.
     await ensureTranslatorFor(instanceRef.current?.renderer, editorSceneRef.current);
     sceneStep.done(meta.scenes.find(s => s.id === meta!.openSceneId)?.name ?? '');
-    // WebGPU: the pipelines this project needed last time, started now (utils/pipelineWarmup.ts) so they build
-    // while the libraries and tabs load. The scene's shader step (prepareSceneShaders) waits for the last of them.
-    void warmProjectPipelines(instanceRef.current?.renderer);
   };
 
   useEffect(() => {
@@ -6580,16 +6637,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
       // Tracked: a project switch requested while this load still runs waits for it before another opens.
       trackProjectWrite(initializeEngine()).catch(() => { /* reported above */ });
-      // The pipelines this session built, remembered for the project's next one (utils/pipelineWarmup.ts).
-      const rememberPipelines = () => savePipelineRecipes(instanceRef.current?.renderer);
-      window.addEventListener('pagehide', rememberPipelines);
       return () => {
         alive = false;
         // A shader build still being waited on belongs to this project's scene.
         shaderPrepAbortRef.current.abort();
-        window.removeEventListener('pagehide', rememberPipelines);
-        // Before the next project opens: the active project is still this one.
-        rememberPipelines();
         CleoEngine.eventEmitter.off('SCENE_CHANGED', bridge);
         releaseEngineProject();
         instanceRef.current = null;
@@ -6655,6 +6706,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // filled only for Play.
           withoutDirty(() => reconcileEditorHelpers(activeScene, vis, 'editor', selectedNodeRef.current, {
             playerTemplate: id => templatesRef.current.find(t => t.id === id) ?? null,
+            // A template tab shows its template's parts with their icons; a placed copy anywhere else does not.
+            editedTemplateRootId: editorMode === 'template' ? tabRuntimeRef.current.get(activeTabIdRef.current)?.rootId ?? null : null,
           }));
         }
       } finally { suppressReconcileRef.current = false; }
@@ -7246,7 +7299,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       const load = beginLoad('Starting the game', [{ id: 'shaders', label: 'Compiling shaders', weight: 1 }], 'overlay', { showAfterMs: 150 });
       try {
         await prepareSceneShaders(instance.renderer, editorSceneRef.current, load.step('shaders'), shaderPrepAbortRef.current.signal,
-                                  undefined, spawnablesOf(editorSceneRef.current, fresh));
+                                  undefined, spawnablesOf(editorSceneRef.current, fresh), scriptEffects);
       } finally { load.finish(); }
     }
     const savedSceneId = fromSave && fromSave.scene.id !== openSceneIdRef.current
@@ -7294,8 +7347,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A movie session that ended early (an error before its engine took over) leaves the loop detached.
     instance?.attachLoop();
     if (!instance) return;
-    // What the session built, for the project's next one to warm (utils/pipelineWarmup.ts).
-    savePipelineRecipes(instance.renderer);
     // Before the play scene is released: disposing it would take the Studio camera down with it.
     if (isSimulatingRef.current) recallEditorCamera(playSceneRef.current);
     isSimulatingRef.current = false;
@@ -7527,7 +7578,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const sessionActions = useStableActions({
     enterTemplateEditor, createTemplateVariant, revertVariantChanges, createVariantFromInstance, rebaseTemplateVariant,
     enterMaterialEditor, enterFoliageMaterialEditor, createMaterialForNode, setActiveMaterialName,
-    enterTerrainMaterialEditor, refreshTerrainMaterialPreview, setActiveTerrainMaterialName,
+    enterTerrainMaterialEditor, patchFoliageRule, refreshTerrainMaterialPreview, setActiveTerrainMaterialName,
     setPreviewShape, previewElevationLegend,
     enterStateMachineEditor, commitAnimationStateMachine, registerAnimationApply, registerTilesetApply,
     importAnimationFiles, importSkeletonNames, commitIkRig, currentIkRig, renameAnimationClip, removeAnimationClip, resolveAnimationImport, resolveRigPick,
@@ -7633,6 +7684,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       editingMaterialName,
       setActiveMaterialName,
       enterTerrainMaterialEditor,
+      patchFoliageRule,
       editingTerrainMaterialName,
       editingTerrainMaterialNode,
       refreshTerrainMaterialPreview,

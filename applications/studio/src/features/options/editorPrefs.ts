@@ -42,6 +42,11 @@ export interface EditorPrefs {
    * Play. The browser also lets it go on Esc, except in fullscreen Play, where the game holds every key.
    */
   releaseMouseKey: string;
+  /**
+   * Options ▸ Studio ▸ Interface ▸ Animations: docked panels, tabs and graph lines glide and fade instead of snapping
+   * (app-kit ui/motion.ts). Studio's own switch, on by default whatever the OS's reduce-motion setting says.
+   */
+  animateInterface: boolean;
 }
 
 export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
@@ -56,6 +61,7 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   scriptDebugWith: 'cleo',
   vscodeDebugPort: DEFAULT_VSCODE_DEBUG_PORT,
   releaseMouseKey: 'Escape',
+  animateInterface: true,
 };
 
 const KEY = 'cleo_studio_prefs_v1';
@@ -83,6 +89,7 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
     vscodeDebugPort: typeof o.vscodeDebugPort === 'number' && Number.isInteger(o.vscodeDebugPort) && o.vscodeDebugPort >= 1024 && o.vscodeDebugPort <= 65535
       ? o.vscodeDebugPort : d.vscodeDebugPort,
     releaseMouseKey: typeof o.releaseMouseKey === 'string' && KEY_CODE.test(o.releaseMouseKey) ? o.releaseMouseKey : d.releaseMouseKey,
+    animateInterface: o.animateInterface !== false,
   };
 }
 

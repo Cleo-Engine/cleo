@@ -187,8 +187,9 @@ The chip's menu shows how many commands have run and the last one. It also has t
 - **The Assets explorer follows.** The agent moves, renames and deletes assets as the explorer's own actions do:
   scripts importing a moved script are rewritten to its new path, a renamed template's root is renamed, and in a
   desktop project the files and their `.meta` files move on disk. A move or a new folder is one undo step; a delete
-  is not undoable, and the agent deletes an asset something still uses only when told to. Nothing in `/Creator`
-  (Cleo Creator's) is moved or deleted. A desktop project holds a large delete for you to confirm on its folder
-  chip, as it does for your own.
+  is not undoable, and the agent deletes an asset something still uses only when told to. It keeps the explorer's
+  [roots](assets.md#roots): assets move out of Poly Haven and Creator into the game's folders, never into them, and
+  Cleo Creator's assets are not renamed or deleted. A desktop project holds a large delete for you to confirm on its
+  folder chip, as it does for your own.
 
 See `applications/mcp/README.md` for the tool list, the security model and the known limits.

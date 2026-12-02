@@ -4,7 +4,7 @@
 // from the node's WATER INFO (water/waterInfo.ts: resting surface, flow, shore distance, foam, bed) and
 // lifted by the node's waves, the same sum physics/water/waves.ts evaluates on the CPU, so a
 // floating body rides exactly this surface. The waves are afl_ext's (Shadertoy MdXyzX, MIT licence, see
-// THIRD_PARTY_NOTICES.md): sharp-crested exp(sin) waves in scattered directions, each dragging the shorter
+// ATTRIBUTIONS.md): sharp-crested exp(sin) waves in scattered directions, each dragging the shorter
 // ones onto its crests, their lengths, heights and slopes those of the wind's sea (waves.ts). Vertices with y = -1 are the tile's SKIRT, hung
 // below the edge so neighbouring tiles of different density never show a crack. An endless ocean's tiles
 // are a CDLOD quadtree (water/oceanLod.ts): their odd vertices MORPH onto the next level's grid with

@@ -15,6 +15,7 @@ import type { ModelAsset } from '../src/utils/models'
 import { EMPTY_VFS, buildFileManagerData, findMissingFromExplorer, reconcileVfs } from '../src/utils/vfs'
 import { normalizeFolder, placeAssetsIn, placementFor } from '../src/utils/vfsPlacements'
 import { groupImportFiles } from '../src/utils/importGrouping'
+import { fileForTexture, fileNameOfTextureId, missingFor, missingSourceTextures } from '../src/features/assetSources/repair'
 
 // The asset-source machinery that is not the browser: where a download's assets keep where they came from, how a
 // second drop finds them, the drag payload, the download, and where in the explorer the assets land.
@@ -211,5 +212,54 @@ describe('a material from a texture set', () => {
     expect(reliefDepth(0.05)).toBe(0.005)
     expect(reliefDepth(10)).toBe(0.05)
     expect(reliefDepth(undefined)).toBeCloseTo(0.02)
+  })
+})
+
+describe('missing downloaded files (repair)', () => {
+  const file = (name: string) => new File(['x'], name, { type: 'image/jpeg' })
+  const imageTex = (id: string, provenance?: AssetProvenance) => ({ ...texture(id, provenance), source: { kind: 'image', imageId: id }, imageIds: [id] }) as unknown as TextureAsset
+
+  // The Valley's Poly Haven props: their maps were filed as "no stored image" while their Files were still being read.
+  it('groups the downloaded textures with no bytes by the download that brought them', () => {
+    const pot = prov({ assetId: 'brass_pot_02', name: 'Brass Pot 02' })
+    const vase = prov({ assetId: 'brass_vase_03', name: 'Brass Vase 03' })
+    const textures = [
+      texture('brass_pot_02_diff_1k.jpg', pot),
+      texture('brass_pot_02_nor_gl_1k.jpg', pot),
+      imageTex('brass_vase_03_diff_1k.jpg', vase), // image-sourced, but its bytes are gone too
+      imageTex('brass_vase_03_arm_1k.jpg', vase),  // this one is fine
+      texture('builtin'),                          // no provenance: nothing to download it from
+      { ...texture('pack', pot), source: { kind: 'pack', spec: {} } } as unknown as TextureAsset,
+    ]
+    const groups = missingSourceTextures(textures, id => id === 'brass_vase_03_arm_1k.jpg')
+    expect(groups.map(g => [g.assetId, g.variant, g.textures.map(t => t.id)])).toEqual([
+      ['brass_pot_02', '1k', ['brass_pot_02_diff_1k.jpg', 'brass_pot_02_nor_gl_1k.jpg']],
+      ['brass_vase_03', '1k', ['brass_vase_03_diff_1k.jpg']],
+    ])
+    expect(groups[0]).toMatchObject({ sourceId: 'poly-haven', sourceName: 'Poly Haven', kind: 'model', name: 'Brass Pot 02' })
+    // A 2k download of the same asset is another download.
+    expect(missingSourceTextures([texture('a', pot), texture('b', prov({ assetId: 'brass_pot_02', variant: '2k' }))], () => false)).toHaveLength(2)
+    expect(missingSourceTextures(textures, () => true)).toEqual([])
+  })
+
+  it('narrows the groups to what one asset names', () => {
+    const groups = missingSourceTextures([texture('a.jpg', prov()), texture('b.jpg', prov()), texture('c.jpg', prov({ assetId: 'other' }))], () => false)
+    const one = missingFor(groups, ['b.jpg', 'unrelated'])
+    expect(one.map(g => g.textures.map(t => t.id))).toEqual([['b.jpg']])
+    expect(missingFor(groups, ['nothing'])).toEqual([])
+  })
+
+  it('finds the file a texture was made from in a fresh download', () => {
+    expect(fileNameOfTextureId('pot_diff_1k.jpg (2)')).toBe('pot_diff_1k.jpg')
+    expect(fileNameOfTextureId('pot (2) diff.jpg')).toBe('pot (2) diff.jpg')
+    const files = [file('pot.gltf'), file('Pot_Diff_1k.jpg'), file('pot_nor_gl_1k.jpg')]
+    const modelDownload = { kind: 'model' as const, files, name: 'Pot' }
+    expect(fileForTexture(texture('pot_diff_1k.jpg', prov()), modelDownload)).toBe(files[1])
+    expect(fileForTexture(texture('pot_nor_gl_1k.jpg (2)', prov()), modelDownload)).toBe(files[2])
+    expect(fileForTexture(texture('pot_arm_1k.jpg', prov()), modelDownload)).toBeNull()
+    const normal = file('rock_nor.png')
+    const materialDownload = { kind: 'material' as const, maps: { normal }, name: 'Rock' }
+    expect(fileForTexture(texture('anything (3)', prov({ kind: 'material', part: 'normal' })), materialDownload)).toBe(normal)
+    expect(fileForTexture(texture('x', prov({ kind: 'material', part: 'orm' })), materialDownload)).toBeNull()
   })
 })

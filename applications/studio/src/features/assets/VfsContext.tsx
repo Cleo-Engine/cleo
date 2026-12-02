@@ -17,6 +17,8 @@ import { reconcileSoundAssets } from '../../utils/soundSamples'
 import type { LiveSound } from '../../utils/soundSamples'
 import { placementFor } from '../../utils/vfsPlacements'
 import { withTextureHint } from '../assetSources/textureHints'
+import { useAssetSources } from '../assetSources/registry'
+import { externalRootsOf, landingFolderFor } from '../../utils/assetRoots'
 
 // Owns the asset explorer's virtual filesystem: the folder layout, persisted to IndexedDB under
 // `cleo_vfs`, and the reconciliation that keeps it in step with the five flat asset libraries.
@@ -53,6 +55,12 @@ type VfsContextValue = {
   browsedFolderRef: React.MutableRefObject<(() => string | null) | null>
   /** Everything the per-kind adapters need, behind a ref so event handlers can register once. */
   depsRef: React.MutableRefObject<AssetDeps>
+  /**
+   * The folders shown as roots beside the game's own (utils/assetRoots.ts): one per asset source the project has
+   * downloaded from (`/Poly Haven`), then `/Creator`. Same value behind a ref for handlers registered once.
+   */
+  externalRoots: readonly string[]
+  externalRootsRef: React.MutableRefObject<readonly string[]>
   /** True once the index and every IndexedDB library have loaded: the file manager may now mount. */
   ready: boolean
 }
@@ -81,7 +89,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     assetsLoaded,
     materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
     particleSystems, sequences, animControllers, boneMasks, poseAssets,
-    images, textures, addImage, addTextureAsset,
+    images, textures, addImage, addTextureAsset, updateTextureAsset,
     audioSources, soundSamples, addAudioSource, addSoundSample,
   } = useAssetLibrary()
 
@@ -121,6 +129,9 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
    * arrays would produce a duplicate record set that then loses to the real read. `assetsLoaded` now
    * waits on the image and texture libraries too (see EngineContext's predicate).
    */
+  // Bumped when textures that were still reading their bytes have them: the id list did not change, so
+  // nothing else would run the reconciler again for them.
+  const [bytesArrived, setBytesArrived] = useState(0)
   useEffect(() => {
     // And the stored index read, so a minted record can take its name from the entry already there.
     if (!assetsLoaded || !texturesPreloaded || !isSceneReady || !vfsLoaded) return
@@ -134,6 +145,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
         width: texture?.width ?? 0,
         height: texture?.height ?? 0,
         source: source ? { mime: source.mime, byteLength: source.bytes.byteLength } : null,
+        pending: tm.isAwaitingBytes(id),
       }
     })
     // Names from the explorer's own entries where it has them: a bundle's index names every texture, and
@@ -146,13 +158,24 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
       else if (e.kind === 'image') named.set(`image:${e.assetId}`, baseOf(e.path))
     }
     const next = reconcileTextureAssets(live, images, textures, (kind, id) => named.get(`${kind}:${id}`))
-    if (!next.changed) return
-    // Added one at a time through the library actions rather than by replacing the arrays: those actions
-    // are what the persistence hook and the live-GPU retune are wired to.
-    for (const image of next.images) if (!images.some(i => i.id === image.id)) addImage(image)
-    // A texture an asset source downloaded carries where it came from (assetSources/textureHints.ts).
-    for (const texture of next.textures) if (!textures.some(t => t.id === texture.id)) addTextureAsset(withTextureHint(texture))
-  }, [assetsLoaded, texturesPreloaded, isSceneReady, vfsLoaded, textureIds, images, textures, addImage, addTextureAsset])
+    let cancelled = false
+    // Some are still reading their bytes: decide those once every load has landed.
+    if (next.pending) void tm.whenLoaded().then(() => { if (!cancelled) setBytesArrived(n => n + 1) })
+    if (next.changed) {
+      // Added one at a time through the library actions rather than by replacing the arrays: those actions
+      // are what the persistence hook and the live-GPU retune are wired to.
+      for (const image of next.images) if (!images.some(i => i.id === image.id)) addImage(image)
+      const current = new Map(textures.map(t => [t.id, t]))
+      for (const texture of next.textures) {
+        const was = current.get(texture.id)
+        // A texture an asset source downloaded carries where it came from (assetSources/textureHints.ts).
+        if (!was) addTextureAsset(withTextureHint(texture))
+        // A `runtime` record whose bytes are here now: it becomes image-sourced, so a save keeps them.
+        else if (was !== texture) updateTextureAsset(texture.id, texture)
+      }
+    }
+    return () => { cancelled = true }
+  }, [assetsLoaded, texturesPreloaded, isSceneReady, vfsLoaded, textureIds, images, textures, addImage, addTextureAsset, updateTextureAsset, bytesArrived])
 
   // Sounds live in the AudioManager singleton, not React state; mirror their ids here and refresh on the
   // events that add or remove them. The exact shape of the texture mirror above.
@@ -293,6 +316,19 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const landingFolderRef = useRef<string>('/')
   const browsedFolderRef = useRef<(() => string | null) | null>(null)
 
+  // The names of the asset sources the project's assets came from: the running addons' and those the downloads
+  // recorded (provenance), so the roots stay apart while a source's addon is off.
+  const registeredSources = useAssetSources()
+  const sourceNames = useMemo(() => {
+    const names = new Set(registeredSources.map(s => s.name))
+    for (const list of [models, materials, textures] as const)
+      for (const asset of list as readonly { provenance?: { sourceName: string } }[])
+        if (asset.provenance?.sourceName) names.add(asset.provenance.sourceName)
+    return [...names].sort()
+  }, [registeredSources, models, materials, textures])
+  const sourceNamesRef = useRef(sourceNames)
+  sourceNamesRef.current = sourceNames
+
   // Initial read; on a first run this stays EMPTY_VFS and the reconcile below lands every existing asset
   // at the root. Everything off disk goes through repairVfs first: a stored index with a missing ancestor
   // folder or a twice-claimed path makes FileTree.add dereference an absent parent on every load.
@@ -324,9 +360,11 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!vfsLoaded) return
     setVfs(prev => {
-      // The live folder when the explorer can say; else the mirror — and never a folder that is gone.
+      // The live folder when the explorer can say; else the mirror — and never a folder that is gone, nor one in
+      // Poly Haven or Creator (what they hold comes from elsewhere: something made here belongs to the game).
       const wanted = browsedFolderRef.current?.() ?? landingFolderRef.current
-      const landingFolder = wanted === '/' || prev.folders.includes(wanted) ? wanted : '/'
+      const landingFolder = landingFolderFor(wanted === '/' || prev.folders.includes(wanted) ? wanted : '/',
+        externalRootsOf(prev.folders, sourceNamesRef.current))
       const { next, changed } = reconcileVfs(prev, libs, {
         landingFolder,
         prune: assetsLoaded && librariesPopulated,
@@ -393,8 +431,15 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     syncScriptPaths(new Map(vfs.entries.filter(e => e.kind === 'script').map(e => [e.assetId, e.path] as const)))
   }, [vfs.entries, syncScriptPaths])
 
+  // Kept as one array identity while the roots are the same: the explorer re-promotes its tree whenever it changes.
+  const rootsKey = externalRootsOf(vfs.folders, sourceNames).join('\n')
+  const externalRoots = useMemo<readonly string[]>(() => rootsKey ? rootsKey.split('\n') : [], [rootsKey])
+  const externalRootsRef = useRef(externalRoots)
+  externalRootsRef.current = externalRoots
+
   const value: VfsContextValue = {
-    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, depsRef, ready,
+    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, depsRef,
+    externalRoots, externalRootsRef, ready,
   }
   useLayoutEffect(() => { committed = value })
   useLayoutEffect(() => () => { if (committed?.setVfs === setVfs) committed = null }, [setVfs])

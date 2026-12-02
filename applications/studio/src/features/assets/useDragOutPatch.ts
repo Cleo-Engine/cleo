@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { IApi } from '@svar-ui/react-filemanager'
 import { dragPayload } from './assetKinds'
 import { movablePaths, VfsEntry, VfsIndex } from '../../utils/vfs'
+import { moveRefusal } from '../../utils/assetRoots'
 
 // HTML5 dragging layered onto SVAR's file-manager DOM, which has none of its own: drag OUT carrying the
 // DataTransfer payloads every existing drop target already consumes, drag INTO a folder (ending in a
@@ -54,6 +55,8 @@ export function useDragOutPatch(
   vfsRef: React.MutableRefObject<VfsIndex>,
   pathIndexRef: React.MutableRefObject<Map<string, VfsEntry>>,
   apiRef: React.MutableRefObject<IApi | null>,
+  /** Poly Haven, Creator (utils/assetRoots.ts): nothing is dragged into them, so they never light up for it. */
+  rootsRef?: React.MutableRefObject<readonly string[]>,
 ) {
   useEffect(() => {
     const wrapper = wrapperRef.current
@@ -112,7 +115,8 @@ export function useDragOutPatch(
     /** Of `paths`, the ones that can actually land in `target`, in a shape SVAR's store won't choke on.
      *  The `getFile` pass is the store's own view: an id the FileTree doesn't hold would throw there. */
     const movableInto = (paths: string[], target: string): string[] =>
-      movablePaths(paths, target, isKnown).filter(src => !!apiRef.current?.getFile(src))
+      movablePaths(paths, target, isKnown)
+        .filter(src => !!apiRef.current?.getFile(src) && !moveRefusal(src, target, rootsRef?.current ?? []))
 
     // --- 3. drag out --------------------------------------------------------------------------------
     const onDragStart = (e: DragEvent) => {

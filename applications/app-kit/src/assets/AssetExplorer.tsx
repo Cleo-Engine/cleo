@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Filemanager, WillowDark } from '@svar-ui/react-filemanager'
+import { Filemanager, WillowDark, getMenuOptions } from '@svar-ui/react-filemanager'
 import { Locale } from '@svar-ui/react-core'
 import type { IApi, IFileMenuOption, IParsedEntity, TContextMenuType, TMode } from '@svar-ui/react-filemanager'
 // filemanager.css @imports the SVAR stylesheet itself, so the skin's rules deterministically follow it.
 import './filemanager.css'
-import { Button, TextInput } from '../ui'
+import { Button, Select, TextInput } from '../ui'
 import { baseOf } from './paths'
 import type { FmEntity } from './fileManagerSync'
+import { ROOT_FIXED_ACTIONS, fixNavigationSelection, guardRoots, promoteRoots, rootOfBrowsed } from './fileManagerRoots'
 
 // The asset explorer's view, shared by the Cleo Studio (its project's assets) and Cleo Creator (its
 // library): SVAR's file manager in the Cleo skin, with one 28 px toolbar row of our own -- the app's
@@ -41,17 +42,67 @@ export interface AssetExplorerProps {
   idPrefix?: string
   /** The root folder's name in the tree and the breadcrumbs ("Valley Files"). SVAR's own is "My files". */
   rootLabel?: string
+  /**
+   * Top-level folders shown as roots of their own beside the root folder, in this order, named after themselves
+   * (Studio: '/Poly Haven', '/Creator'). Their ids, and the app's paths, do not change (fileManagerRoots.ts).
+   */
+  roots?: readonly string[]
 }
+
+/** Below this width SVAR slides its folder tree away (its Layout's own breakpoint). */
+const SVAR_NARROW_PX = 768
+const NO_ROOTS: readonly string[] = []
 
 export function AssetExplorer(props: AssetExplorerProps) {
   const { data, apiRef, init, modeKey, previews, icons, menuOptions, menuActions, toolbarStart, toolbarEnd, idPrefix = 'asset', rootLabel } = props
+  const roots = props.roots ?? NO_ROOTS
   const ownWrapper = useRef<HTMLDivElement>(null)
   const wrapperRef = props.wrapperRef ?? ownWrapper
+  const rootsRef = useRef(roots)
+  rootsRef.current = roots
+  /** The root the active panel is in: '/' or one of `roots`. */
+  const [browsedRoot, setBrowsedRoot] = useState('/')
 
   // Stable for SVAR (it memoizes on its props); reads the latest `init` through a ref.
   const initRef = useRef(init)
   initRef.current = init
-  const onInit = useCallback((api: IApi) => { apiRef.current = api; initRef.current(api) }, [apiRef])
+  const onInit = useCallback((api: IApi) => {
+    apiRef.current = api
+    initRef.current(api)
+    // Registered after the app's: an intercept goes to the FRONT of its chain, so these run first.
+    guardRoots(api, id => rootsRef.current.includes(id))
+    fixNavigationSelection(api)
+    api.on('set-path', () => setBrowsedRoot(rootOfBrowsed(api)))
+    api.on('set-active-panel', () => setBrowsedRoot(rootOfBrowsed(api)))
+    promoteRoots(api, rootsRef.current)
+  }, [apiRef])
+  useEffect(() => {
+    const api = apiRef.current
+    if (api) { promoteRoots(api, roots); setBrowsedRoot(rootOfBrowsed(api)) }
+  }, [roots, apiRef])
+
+  // A root offers no rename, cut, copy or delete (and so no hotkey for them either: SVAR's hotkeys look for the
+  // option in this same menu).
+  const menuOptionsRef = useRef(menuOptions)
+  menuOptionsRef.current = menuOptions
+  const rootMenuOptions = useCallback((mode: TContextMenuType, item?: { id: string }): IFileMenuOption[] => {
+    const options = (menuOptionsRef.current ?? getMenuOptions)(mode, item as any) as IFileMenuOption[]
+    if (!item || !rootsRef.current.includes(item.id)) return options
+    const kept = options.filter(o => !ROOT_FIXED_ACTIONS.has(String((o as { id?: string }).id)))
+    // No separator at either end or twice in a row once the actions around it are gone.
+    const isRule = (o: IFileMenuOption) => (o as { comp?: string }).comp === 'separator'
+    return kept.filter((o, i) => !isRule(o) || (i > 0 && i < kept.length - 1 && !isRule(kept[i - 1])))
+  }, [])
+
+  // With no tree on screen (Split view, or a panel too narrow for it) the roots are reached from the toolbar.
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const el = wrapperRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < SVAR_NARROW_PX))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [wrapperRef])
 
   // Built once, on mount: see `data`.
   const initialData = useMemo(() => data, [])  // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,11 +173,30 @@ export function AssetExplorer(props: AssetExplorerProps) {
     { mode: 'panels', title: 'Split view', icon: <svg className='w-3 h-3' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2'><rect x='3' y='4' width='8' height='16' rx='1' /><rect x='13' y='4' width='8' height='16' rx='1' /></svg> },
   ]
 
+  const treeHidden = viewMode === 'panels' || narrow
+  const goToRoot = (root: string) => {
+    const api = apiRef.current
+    if (!api) return
+    const { activePanel } = api.getState() as { activePanel?: number }
+    api.exec('set-path', { id: root, panel: activePanel ?? 0 } as any)
+  }
+
   return (
     <div className='w-full h-full flex flex-col text-ui'>
       {/* The explorer's entire chrome is ONE 28px row; every saved pixel goes to the card area below. */}
       <div className='h-[28px] flex items-center gap-1.5 px-2 border-b border-border-subtle shrink-0 bg-surface-sunken'>
         {toolbarStart}
+        {roots.length > 0 && treeHidden && (
+          <Select
+            id={`${idPrefix}-root`}
+            className='shrink-0 w-[128px] h-[20px] py-0 text-ui-sm'
+            value={browsedRoot === '/' || roots.includes(browsedRoot) ? browsedRoot : '/'}
+            onChange={e => goToRoot(e.target.value)}
+            title='Which root to browse: the folder tree is hidden in this view'>
+            <option value='/'>{rootLabel ?? 'My files'}</option>
+            {roots.map(root => <option key={root} value={root}>{baseOf(root)}</option>)}
+          </Select>
+        )}
         <TextInput
           id={`${idPrefix}-search`}
           className='shrink min-w-[80px] w-[200px] h-[20px] py-0 text-ui-sm placeholder:text-dim'
@@ -172,7 +242,7 @@ export function AssetExplorer(props: AssetExplorerProps) {
               preview={false}
               previews={previews}
               icons={icons}
-              menuOptions={menuOptions}
+              menuOptions={rootMenuOptions}
               init={onInit}
             />
           </Locale>

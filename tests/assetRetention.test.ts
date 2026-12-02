@@ -51,7 +51,8 @@ class FakeImage {
   set src(url: string) {
     this._src = url;
     const blob = urlBlobs.get(url);
-    const size = blob ? sizes.get(blob) : undefined;
+    // A blob the engine built itself from bytes (a File read) decodes when its type says it is a good image.
+    const size = blob ? (sizes.get(blob) ?? (blob.type === 'image/x-ok' ? { w: 2, h: 2 } : undefined)) : undefined;
     setTimeout(() => {
       if (!size || size === 'bad' || !live.has(url)) { this.onerror?.(); return; }
       this.width = this.naturalWidth = size.w;
@@ -164,6 +165,51 @@ describe('textures read from game.bin', () => {
     give(image(2, 2));
     expect(await loaded).toBe(false);
     expect(live.size).toBe(before);
+  });
+});
+
+describe('textures read from a File (Studio imports)', () => {
+  /** A File whose bytes arrive when the test says so. */
+  const slowFile = (name: string) => {
+    let give!: (b: ArrayBuffer) => void;
+    let fail!: () => void;
+    const read = new Promise<ArrayBuffer>((res, rej) => { give = res; fail = () => rej(new Error('read failed')); });
+    const file = { name, type: 'image/x-ok', arrayBuffer: () => read } as unknown as File;
+    return { file, give: () => give(new Uint8Array([1, 2, 3]).buffer), fail };
+  };
+
+  // Studio files a texture with no bytes as having no stored image for good; a .gltf's external maps were filed
+  // that way while their Files were still being read, and their bytes never reached a save.
+  it('say they are awaiting their bytes until the read lands, then keep them', async () => {
+    const f = slowFile('pot_diff_1k.jpg');
+    const id = tm().addTextureFromFile(f.file, undefined, nextId())!;
+    expect(tm().getTexture(id)).toBeDefined();
+    expect(tm().getSource(id)).toBeNull();
+    expect(tm().isAwaitingBytes(id)).toBe(true);
+    const settled = tm().whenLoaded();
+    f.give();
+    await settled;
+    expect(tm().isAwaitingBytes(id)).toBe(false);
+    expect(tm().getSource(id)?.bytes).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it('stop awaiting when the read fails, and never for a texture that replaced it', async () => {
+    const failing = slowFile('gone.jpg');
+    const a = tm().addTextureFromFile(failing.file, undefined, nextId())!;
+    failing.fail();
+    await tm().whenLoaded();
+    expect(tm().isAwaitingBytes(a)).toBe(false);
+    expect(tm().getTexture(a)).toBeUndefined();
+
+    const slow = slowFile('slow.jpg');
+    const b = tm().addTextureFromFile(slow.file, undefined, nextId())!;
+    const replacement = tm().addTextureFromBytes(new Uint8Array([9]), 'image/x-ok', undefined, b);
+    expect(replacement).toBe(b);
+    expect(tm().isAwaitingBytes(b)).toBe(false);
+    slow.give();
+    await tm().whenLoaded();
+    // The late read did not overwrite (or drop) the texture that took its id.
+    expect(tm().getSource(b)?.bytes).toEqual(new Uint8Array([9]));
   });
 });
 

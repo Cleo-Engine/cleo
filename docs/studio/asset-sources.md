@@ -71,9 +71,11 @@ no second download. To download it again, use **Add to the project**.
 
 A viewport drop or **Add to the project** puts everything a download makes into one folder of the explorer, named
 `/<Source>/<Models|Materials|HDRIs>/<Name>`: its model, its materials and its textures, with their images in
-`Source/`. A drop on the explorer uses the folder dropped on instead. The files are ordinary assets after that: move,
-rename or edit them like any other. In a desktop project they are written into the project folder like everything
-else.
+`Source/`. The source's folder is a [root](assets.md#roots) of its own beside the project's, so what was downloaded
+stays apart from the game's own assets until you move it in. A drop on one of the game's folders lands there instead;
+a drop on the source's root lands in its usual place. The files are ordinary assets after that: move them into the
+game's folders, rename or edit them like any other (nothing can be moved back in). In a desktop project they are
+written into the project folder like everything else.
 
 - **A model** — what the model import wizard makes from the downloaded glTF: a model asset, its materials and its
   textures.
@@ -94,6 +96,19 @@ its project folder. Saving or editing the asset keeps it.
 
 The project uses provenance to know what it already holds: the browser ticks those cards, and a drop places the copy
 the project has instead of downloading it again.
+
+### Missing files
+
+A downloaded texture whose image the project no longer holds draws as nothing, and its inspector says the image is
+missing. Provenance is enough to get it back: **Download again from <Source>** in the texture's inspector, or
+**Download N missing files again** on the right-click menu of a model, material, texture or folder in the Assets
+panel, downloads the same asset at the same resolution and puts each missing image back under its texture, in the
+texture's `Source/` folder. Everything that used the texture draws it again, and the next save keeps the image.
+Dropping or adding an asset whose images are missing does the same before placing it. The source's addon has to be
+on (**Project ▸ Addons**).
+
+Earlier versions of Studio could lose the images of a downloaded model this way, and of any `.gltf` imported with its
+texture files beside it: the textures were filed as having no image while their files were still being read.
 
 ## Network
 

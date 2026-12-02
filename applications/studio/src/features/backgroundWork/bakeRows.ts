@@ -5,12 +5,15 @@ import type { WorkRow } from './delayedTask'
 // Pure, for the tests.
 
 /** One GI volume as `GiSystem.describe()` gives it. */
-export interface GiVolumeState { id: string; name: string; probes: number; captured: number }
+export interface GiVolumeState { id: string; name: string; probes: number; captured: number; loading?: boolean }
 
-/** The volumes still capturing: every probe of each has to be drawn once before it lights anything right. */
+/**
+ * The volumes still capturing: every probe of each has to be drawn once before it lights anything right. One whose
+ * saved capture is loading is not capturing: listed, it read as a re-capture on every open and every Play.
+ */
 export function giRows(volumes: readonly GiVolumeState[]): WorkRow[] {
   return volumes
-    .filter(v => v.probes > 0 && v.captured < v.probes)
+    .filter(v => v.probes > 0 && v.captured < v.probes && !v.loading)
     .map(v => ({
       key: `gi:${v.id}`,
       name: v.name || 'GI Volume',
@@ -28,9 +31,13 @@ const PROBE_WORK: Record<ProbeJobState['kind'], string> = {
   filter: 'Filtering the reflections',
 }
 
-/** The probe being baked now, or nothing. One job runs at a time: the others are queued behind it. */
+/**
+ * The probe being captured now, or nothing. One job runs at a time: the others are queued behind it. A relight or a
+ * re-filter is not listed: a few frames each, and a day that moves the sun (the Valley's tour) asks for one every few
+ * degrees, which kept the card up for the whole tour.
+ */
 export function probeRows(job: ProbeJobState | null): WorkRow[] {
-  if (!job) return []
+  if (!job || job.kind !== 'bake') return []
   return [{
     key: `probe:${job.probe.id}`,
     name: job.probe.name || 'Light Probe',

@@ -35,7 +35,11 @@ export interface ProbeBakerHost {
 /** A probe's GPU side kept between jobs: its captured scene (the G-buffer faces) and its source cube. */
 interface ProbeGpu {
     res: number;
-    /** One G-buffer per cube face, at the probe's resolution, in the frame G-buffer's formats. */
+    /**
+     * One G-buffer per cube face, at the probe's resolution, in the frame G-buffer's formats. Shared by Play's copy
+     * of a probe with the probe it copies (see `_adoptCaptures`): freed only once no probe holds them, and a probe
+     * that captures again draws into faces of its own.
+     */
     faces: Framebuffer[];
     /** True once all six faces hold the scene: a relight can run. */
     captured: boolean;
@@ -124,9 +128,12 @@ export class ProbeBaker {
     public releaseAll(): void {
         if (this._job) this._abort(this._job);
         this._job = null;
+        const freed = new Set<Framebuffer[]>();
         for (const [probe, gpu] of this._gpu) {
             if (probe.reflectionLayer >= 0) this.atlas.layers.release(probe.reflectionLayer);
             probe.reflectionLayer = -1;
+            if (freed.has(gpu.faces)) continue;
+            freed.add(gpu.faces);
             for (const face of gpu.faces) face.destroy();
         }
         this._gpu.clear();
@@ -145,6 +152,7 @@ export class ProbeBaker {
     public update(scene: Scene): void {
         if (this._view.capturing) return;
         this._sync(scene);
+        this._adoptCaptures(scene);
         // Probes that follow the sun relight once it has turned far enough: whatever turned it (a sequence, a
         // script), reflections and fill keep up with no code of their own.
         let sun: ArrayLike<number> | null = null;
@@ -208,9 +216,41 @@ export class ProbeBaker {
             if (probe.scene) continue;
             if (probe.reflectionLayer >= 0) this.atlas.layers.release(probe.reflectionLayer);
             probe.reflectionLayer = -1;
-            for (const face of gpu.faces) face.destroy();
+            if (!this._facesShared(gpu)) for (const face of gpu.faces) face.destroy();
             this._gpu.delete(probe);
         }
+    }
+
+    /**
+     * Play's copy of a probe takes the scene its original captured: Play starts on a copy of the scene Studio shows,
+     * so the copy's captured scene would be the same, and capturing it again cost every probe a bake on every Play.
+     * A copy (same id and resolution, standing where the original stands) shares the original's G-buffer faces and
+     * gets a source cube of its own, then only a relight and a filter run (`nextProbeJob` tier 0).
+     */
+    private _adoptCaptures(scene: Scene): void {
+        for (const probe of scene.lightProbes) {
+            if (probe.hasBakedMaps || this._gpu.has(probe)) continue;
+            for (const [other, gpu] of this._gpu) {
+                if (other === probe || !gpu.captured || other.id !== probe.id || gpu.res !== probe.resolution) continue;
+                const a = other.worldPosition, b = probe.worldPosition;
+                if (Math.abs(a[0] - b[0]) > 1e-4 || Math.abs(a[1] - b[1]) > 1e-4 || Math.abs(a[2] - b[2]) > 1e-4) continue;
+                this._gpu.set(probe, { res: gpu.res, faces: gpu.faces, captured: true, source: this._sourceCube(gpu.res) });
+                break;
+            }
+        }
+    }
+
+    /** Whether another probe's GPU side holds these same faces. */
+    private _facesShared(gpu: ProbeGpu): boolean {
+        for (const other of this._gpu.values()) if (other !== gpu && other.faces === gpu.faces) return true;
+        return false;
+    }
+
+    /** A source cube at `res`, with its full mip chain. */
+    private _sourceCube(res: number): Texture {
+        const source = new Texture({ target: 'cubemap', precision: 'high', mipMap: true });
+        source.createCubemapTarget(res, Math.floor(Math.log2(res)) + 1);
+        return source;
     }
 
     private _abort(job: ProbeJob): void {
@@ -219,12 +259,16 @@ export class ProbeBaker {
         job.layer = -1;
     }
 
-    /** The probe's G-buffer faces and source cube at its resolution, made on first use or a resolution change. */
+    /**
+     * The probe's G-buffer faces and source cube at its resolution, made on first use or a resolution change, and
+     * faces of its own when it shared another probe's (a capture must never draw into the original's).
+     */
     private _ensureGpu(probe: LightProbeNode): ProbeGpu {
         const res = probe.resolution;
         let gpu = this._gpu.get(probe);
-        if (gpu && gpu.res === res) return gpu;
-        if (gpu) for (const face of gpu.faces) face.destroy();
+        const shared = !!gpu && this._facesShared(gpu);
+        if (gpu && gpu.res === res && !shared) return gpu;
+        if (gpu && !shared) for (const face of gpu.faces) face.destroy();
         const faces: Framebuffer[] = [];
         for (let i = 0; i < 6; i++) {
             // The frame G-buffer's own layout (Renderer: `_targets.gBuffer`), so the frame's geometry
@@ -233,8 +277,8 @@ export class ProbeBaker {
             fb.create(res, res);
             faces.push(fb);
         }
-        const source = new Texture({ target: 'cubemap', precision: 'high', mipMap: true });
-        source.createCubemapTarget(res, Math.floor(Math.log2(res)) + 1);
+        // A probe leaving shared faces keeps its own source cube (it may be the one installed as its envMap).
+        const source = gpu && shared && gpu.res === res ? gpu.source : this._sourceCube(res);
         gpu = { res, faces, captured: false, source };
         this._gpu.set(probe, gpu);
         return gpu;

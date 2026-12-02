@@ -4,7 +4,6 @@ import { ColliderNode, Node, Raycaster, TriggerNode, isTextEntryEvent, markEdito
 import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
 import { useSelection } from '../SelectionContext';
-import { useDebugVisibility } from '../DebugVisibilityContext';
 import type { ShapeDescription } from '../engineContextTypes';
 import { isWithinTemplateInstance } from '../../utils/templates';
 import { closestPointOnAxisToRay } from '@cleo/app-kit/gizmo/gizmoMath';
@@ -17,8 +16,8 @@ import {
   offsetForWorldPoint, rotationForWorldQuat, shapeFrame, type CollisionHandle, type OwnerPose,
 } from './collisionGizmoMath';
 import {
-  COLLISION_SHAPE_FRAME, COLLISION_SHAPES_EDITED, setCollisionShapeSelection, useCollisionShapeSelection,
-  type CollisionChannel, type CollisionShapeRef,
+  COLLISION_SHAPE_FRAME, COLLISION_SHAPE_MENU, COLLISION_SHAPES_EDITED, setCollisionShapeSelection,
+  useCollisionShapeSelection, type CollisionChannel, type CollisionShapeMenuRequest, type CollisionShapeRef,
 } from './collisionSelection';
 import { shapeRowTitle } from '../nodeInspector/physicsEditors/shapeListOps';
 
@@ -35,6 +34,8 @@ import { shapeRowTitle } from '../nodeInspector/physicsEditors/shapeListOps';
  *   - the move/rotate gizmo (W / E) drives the shape's offset and rotation through a proxy node, the
  *     same trick SocketGizmo uses, while the node's own gizmo steps aside (EngineViewport);
  *   - Escape, or any node selection, goes back to editing the node.
+ *
+ * Double-clicking a shape in the view (or right-clicking its dot) selects it and opens its menu (CollisionShapeMenu).
  *
  * Every drag writes the node's own `shapes`, which the inspector reads, so the two stay in step; its end
  * is one scene change, which the history records as one undo step. Nothing here re-renders per frame: one rAF loop places the DOM handles imperatively, and the
@@ -88,7 +89,6 @@ export default function CollisionGizmo({ selectedNodeId, viewportRef }: Props) {
   const { instance, editorScene, eventEmitter, withoutDirty, editorMode } = useCleoEngine();
   const { isPlayMode } = usePlayback();
   const { gizmoMode } = useSelection();
-  const { visibility } = useDebugVisibility();
   const selection = useCollisionShapeSelection(eventEmitter);
   const [, rerender] = useState(0);
 
@@ -97,12 +97,12 @@ export default function CollisionGizmo({ selectedNodeId, viewportRef }: Props) {
   // A placed template instance is read-only in Scene mode, exactly as its inspector is.
   const readOnly = editorMode === 'scene' && !!node && isWithinTemplateInstance(node);
   const active = !!node && !isPlayMode && !readOnly;
-  const showChannel: Record<CollisionChannel, boolean> = { body: visibility.colliders.editor, trigger: visibility.triggers.editor };
 
   // Through a ref: the loop and the listeners are bound once, and resolve the node when they run.
   const sceneRef = useRef(editorScene); sceneRef.current = editorScene;
   const listOf = (channel: CollisionChannel, id: string) => shapesOf(sceneRef.current?.getNodeById(id), channel);
-  const entries = active ? (['body', 'trigger'] as const).flatMap(channel => !showChannel[channel] ? [] :
+  // Whatever the eye menu says: the selected node's own wireframe shows while it is selected (editorHelpers).
+  const entries = active ? (['body', 'trigger'] as const).flatMap(channel =>
     (listOf(channel, node!.id) ?? []).map((shape, index) => ({ channel, index, shape }))) : [];
   const selected = selection && node && selection.nodeId === node.id
     ? entries.find(e => e.channel === selection.channel && e.index === selection.index) ?? null : null;
@@ -137,12 +137,11 @@ export default function CollisionGizmo({ selectedNodeId, viewportRef }: Props) {
   useEffect(() => { if (isPlayMode) setCollisionShapeSelection(eventEmitter, null); }, [isPlayMode]);
 
   // A selection whose shape is gone (removed, undone away) is dropped rather than left pointing at a
-  // neighbour that slid into its index. So is one on a channel the eye menu hides: there would be nothing
-  // to edit it with, and the node's own gizmo would stay hidden for it.
+  // neighbour that slid into its index.
   useEffect(() => {
     if (!selection || !node || selection.nodeId !== node.id) return;
     const list = listOf(selection.channel, node.id);
-    if (!list || selection.index >= list.length || !showChannel[selection.channel]) setCollisionShapeSelection(eventEmitter, null);
+    if (!list || selection.index >= list.length) setCollisionShapeSelection(eventEmitter, null);
   });
 
   // Re-render only when the makeup of the lists changes: the handle set is keyed by it.
@@ -484,11 +483,16 @@ export default function CollisionGizmo({ selectedNodeId, viewportRef }: Props) {
         const key = `${e.channel}:${e.index}`;
         return <button key={key} ref={setRef(dotRefs.current, key)} type='button'
           aria-label={`Edit ${e.channel} ${shapeRowTitle(e.shape, e.index)}`}
-          title={`${e.channel === 'body' ? 'Body' : 'Trigger'} · ${shapeRowTitle(e.shape, e.index)} — click to edit`}
+          title={`${e.channel === 'body' ? 'Body' : 'Trigger'} · ${shapeRowTitle(e.shape, e.index)} — click to edit, right-click or double-click for more`}
           className='pointer-events-auto absolute left-0 top-0 h-2.5 w-2.5 rounded-full border border-black/50 transition-[width,height] hover:h-3.5 hover:w-3.5'
           style={{ background: CHANNEL_COLOR[e.channel], display: 'none' }}
           onPointerDown={stop}
-          onClick={(event) => { event.stopPropagation(); setCollisionShapeSelection(eventEmitter, { nodeId: node!.id, channel: e.channel, index: e.index }); }} />;
+          onClick={(event) => { event.stopPropagation(); setCollisionShapeSelection(eventEmitter, { nodeId: node!.id, channel: e.channel, index: e.index }); }}
+          onContextMenu={(event) => {
+            event.preventDefault(); event.stopPropagation();
+            const request: CollisionShapeMenuRequest = { ref: { nodeId: node!.id, channel: e.channel, index: e.index }, clientX: event.clientX, clientY: event.clientY };
+            eventEmitter.emit(COLLISION_SHAPE_MENU, request);
+          }} />;
       })}
       {selected && handles.map(h => (
         <button key={handleKey(h)} ref={setRef(handleRefs.current, handleKey(h))} type='button'

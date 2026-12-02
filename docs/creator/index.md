@@ -110,11 +110,12 @@ publishing (the asset stays in the library) and keeps the document to go on from
 there to edit it, and duplicate, move or delete it there. A Foliage asset also keeps the texture images
 you loaded in its Materials tab, so reopening it restores them.
 
-In the Editor, `/Creator` is read-only: renaming, moving or deleting there is refused, because the next
-change from the Creator would undo it. Placed models, foliage rules and particle nodes that use a synced
-asset update in place. To change one in the Editor, duplicate it into another folder. An asset deleted
-in the Creator disappears from every project that does not use it; a project that does keeps it, in
-`/Creator/Removed`.
+In the Editor, `/Creator` is a root of its own beside the project's, and read-only: renaming, moving or
+deleting there is refused, because the next change from the Creator would undo it. An asset can be moved
+out into the project's folders, where it stays and still follows your changes here. Placed models, foliage
+rules and particle nodes that use a synced asset update in place. To change one in the Editor, duplicate
+it into another folder. An asset deleted in the Creator disappears from every project that does not use
+it; a project that does keeps it, in `/Creator/Removed` (or wherever it was moved to).
 
 ## Determinism
 

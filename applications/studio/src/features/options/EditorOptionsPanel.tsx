@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Field, Hint, NumberInput, SegmentedControl, Section, Select, Slider, TextInput, cn } from '@cleo/app-kit/ui'
+import { Button, Field, Hint, NumberInput, SegmentedControl, Section, Select, Slider, TextInput, Toggle, cn } from '@cleo/app-kit/ui'
 import { KEY_CODES, sourceLabel } from 'cleo'
 import { useRebindCapture } from '../input/useRebindCapture'
 import { isDesktop } from '../publish/publishClient'
@@ -15,7 +15,7 @@ import { OptionsPageBody, OptionsShell, OPTION_LABEL, useOptionsPage } from '@cl
 // Options ▸ Studio: how Studio behaves for YOU, on this machine, in every project. Nothing here
 // travels with a project or reaches a published game.
 
-type Page = 'scripts' | 'viewport'
+type Page = 'scripts' | 'viewport' | 'interface'
 
 export default function EditorOptionsPanel() {
   const [page, setPage] = useOptionsPage<Page>('editor', 'scripts')
@@ -26,10 +26,12 @@ export default function EditorOptionsPanel() {
       pages={[
         { value: 'scripts', label: 'Scripts', doc: 'studio/options#scripts' },
         { value: 'viewport', label: 'Viewport', doc: 'studio/options#viewport' },
+        { value: 'interface', label: 'Interface', doc: 'studio/options#interface' },
       ]}
     >
       {page === 'scripts' && <ScriptOptions />}
       {page === 'viewport' && <ViewportOptions />}
+      {page === 'interface' && <InterfaceOptions />}
     </OptionsShell>
   )
 }
@@ -290,6 +292,25 @@ function ViewportOptions() {
       })}>
         Reset viewport options
       </Button>
+    </OptionsPageBody>
+  )
+}
+
+function InterfaceOptions() {
+  const prefs = useEditorPrefs()
+  return (
+    <OptionsPageBody>
+      <Section title='Motion'>
+        <Field label='Animations' labelClassName={OPTION_LABEL}>
+          <span className='flex flex-1'
+            title='Docked panels glide into place when you drop or undock them, tabs slide when you move them and fade in when you switch, and graph lines fade as you hover. Off: everything snaps.'>
+            <Toggle checked={prefs.animateInterface} onChange={v => editorPrefsStore.set({ animateInterface: v })} />
+          </span>
+        </Field>
+        <Hint className='mb-1 ml-[158px]'>
+          Studio's own switch: it does not follow the system's reduce-motion setting.
+        </Hint>
+      </Section>
     </OptionsPageBody>
   )
 }

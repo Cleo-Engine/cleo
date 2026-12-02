@@ -5,6 +5,7 @@ import TabBar from "./TabBar";
 import WorkspaceBar from "./characterAnimation/WorkspaceBar";
 import StaleDependencyBanner from './StaleDependencyBanner';
 import DockLayout from "./layout/DockLayout";
+import MotionPreference from "./options/MotionPreference";
 import ModelImportModal from "./models/ModelImportModal";
 import ProgressWindow from "@cleo/app-kit/feedback/ProgressWindow";
 import BackgroundWorkReporter from "./backgroundWork/BackgroundWorkReporter";
@@ -102,6 +103,7 @@ function Shell() {
               <SoundProvider>
                 <AiEditorProvider>
                   <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider>
+                  <MotionPreference />
                   <TabBar />
                   {/* A skeleton's animation editors read as one document: its part switcher and Save. */}
                   <WorkspaceBar />

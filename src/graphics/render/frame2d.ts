@@ -14,7 +14,7 @@ import type { LightingPasses } from './lighting';
 import type { ShadowPasses } from './shadows';
 import type { DecalSubsystem } from './featureSubsystems';
 import type { Sprite2DPasses } from './sprites2d';
-import type { EditorOverlays } from './editorOverlays';
+import { selectionDrawables, type EditorOverlays } from './editorOverlays';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { ViewProjection } from './viewProjection';
 import { PixelUpscaleProgram } from './programs';
@@ -127,7 +127,7 @@ export class Frame2DPasses {
         const selected = this._selectedSprites;
         selected.length = 0;
         const id = this._host.selectedNodeId;
-        if (id) for (const node of scene.sprites) if (node.visible && node.id === id) selected.push(node);
+        if (id) selected.push(...selectionDrawables(scene.getNodeById(id)).sprites);
         this._passes.scope('outlineMask');
         this._overlays.renderSelectionMask([], selected);
     }

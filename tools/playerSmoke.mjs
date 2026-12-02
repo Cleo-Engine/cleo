@@ -13,11 +13,17 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const root = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const out = path.resolve(process.argv[2] ?? path.join(tmpdir(), 'cleo-player-smoke', 'games'));
-const electron = path.join(root, 'applications/app-kit/desktop/node_modules/electron/dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
-if (!existsSync(electron)) { console.error(`No Electron at ${electron}: run npm install in applications/app-kit/desktop.`); process.exit(1); }
+// The desktop shell's Electron, through its package: since Electron 42 the runtime is downloaded the first time the
+// package is required (or run), not by `npm install`, so dist/ may not exist yet.
+const electron = (() => {
+  try { return createRequire(path.join(root, 'applications/app-kit/desktop/package.json'))('electron'); }
+  catch (e) { return null; }
+})();
+if (!electron || !existsSync(electron)) { console.error(`No Electron (${electron ?? 'not installed'}): run npm install in applications/app-kit/desktop.`); process.exit(1); }
 
 // 1. Write the games (TypeScript, through vite-node with Studio's aliases).
 const viteNode = path.join(root, 'node_modules/.bin', process.platform === 'win32' ? 'vite-node.cmd' : 'vite-node');

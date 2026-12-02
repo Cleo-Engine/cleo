@@ -3,7 +3,7 @@
 // The LTC GGX fit (Heitz, Dupuy, Hill and Neubelt 2016, "Real-Time Polygonal-Light Shading with Linearly
 // Transformed Cosines"; https://github.com/selfshadow/ltc_code, fit/results/ltc.js), as three.js
 // distributes it in examples/jsm/lights/RectAreaLightUniformsLib.js under the MIT licence
-// (Copyright 2010-2023 three.js authors; see THIRD_PARTY_NOTICES.md).
+// (Copyright 2010-2023 three.js authors; see ATTRIBUTIONS.md).
 //
 // Two 64 x 64 RGBA tables, row-major, IEEE half floats, base64. Texel (x, y): x = perceptual roughness
 // x 63, y = sqrt(1 - NoV) x 63.

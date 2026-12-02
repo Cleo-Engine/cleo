@@ -231,6 +231,39 @@ describe('reconcileTextureAssets', () => {
   it('ignores a blank id', () => {
     expect(reconcileTextureAssets([liveOf({ id: '' })], [], []).changed).toBe(false);
   });
+
+  // A .gltf's external maps are read from Files after the import has already announced the model: minted then,
+  // the record said "runtime" for good and the bytes never reached a save (the Valley's Poly Haven props).
+  it('mints nothing for a texture whose bytes are still being read, and says so', () => {
+    const r = reconcileTextureAssets([liveOf({ id: 'pot_diff_1k.jpg', source: null, pending: true })], [], []);
+    expect(r.changed).toBe(false);
+    expect(r.pending).toBe(true);
+    expect(r.textures).toEqual([]);
+    // Once read, the same pass mints it image-sourced.
+    const later = reconcileTextureAssets([liveOf({ id: 'pot_diff_1k.jpg' })], r.images, r.textures);
+    expect(later.pending).toBe(false);
+    expect(later.textures[0].source).toEqual({ kind: 'image', imageId: 'pot_diff_1k.jpg' });
+  });
+
+  it('upgrades a runtime record whose texture has bytes now, keeping what was authored', () => {
+    const provenance = { sourceId: 'poly-haven', sourceName: 'Poly Haven', kind: 'model' as const, assetId: 'pot', name: 'Pot', variant: '1k',
+      pageUrl: '', license: { id: 'CC0-1.0', name: 'CC0', url: '', attributionRequired: false, commercialUse: true }, authors: [], downloadedAt: 1 };
+    const runtime: TextureAsset = { ...buildTextureAsset('pot_diff_1k.jpg', 'Pot colour', { kind: 'runtime' }, { wrapU: 'mirror' }), provenance };
+    const other = buildTextureAsset('builtin', 'builtin', { kind: 'runtime' });
+    const r = reconcileTextureAssets([liveOf({ id: 'pot_diff_1k.jpg' }), liveOf({ id: 'builtin', source: null })], [], [runtime, other]);
+    expect(r.changed).toBe(true);
+    expect(r.images.map(i => i.id)).toEqual(['pot_diff_1k.jpg']);
+    const up = r.textures.find(t => t.id === 'pot_diff_1k.jpg')!;
+    expect(up.source).toEqual({ kind: 'image', imageId: 'pot_diff_1k.jpg' });
+    expect(up.imageIds).toEqual(['pot_diff_1k.jpg']);
+    expect(up.name).toBe('Pot colour');
+    expect(up.settings.wrapU).toBe('mirror');
+    expect(up.provenance).toEqual(provenance);
+    // The byte-less one is untouched, by identity.
+    expect(r.textures.find(t => t.id === 'builtin')).toBe(other);
+    // And the next pass is quiet.
+    expect(reconcileTextureAssets([liveOf({ id: 'pot_diff_1k.jpg' })], r.images, r.textures).changed).toBe(false);
+  });
 });
 
 describe('image size backfill', () => {

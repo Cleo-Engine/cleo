@@ -27,7 +27,26 @@ export interface ShaderBuildRecord {
     at: number;
 }
 
+/**
+ * One render pipeline built (render/pipelineCache.ts). On WebGPU creating a pipeline is when its shaders
+ * really compile, in the GPU process: a pipeline built OFF the main thread (`async`, `warm`) is timed from
+ * its request to the moment it was ready, queueing behind other builds included, which is what a draw
+ * waiting for it saw. One built AT ONCE (`sync`) records only the JS call, which returns before the GPU
+ * process compiles (it is the window that freezes after): its count and name are the measure, not its ms.
+ */
+export interface PipelineBuildRecord {
+    program: string;
+    builtFor: string | null;
+    mode: 'sync' | 'async' | 'warm';
+    ms: number;
+    /** performance.now() when it was asked for. */
+    at: number;
+}
+
 const records: ShaderBuildRecord[] = [];
+const pipelines: PipelineBuildRecord[] = [];
+/** The most pipeline records kept: a session that builds more keeps its first ones (the startup's). */
+const PIPELINE_RECORDS_CAP = 4096;
 
 export const shaderStats = {
     records,
@@ -51,6 +70,21 @@ export const shaderStats = {
 
     record(rec: ShaderBuildRecord): void {
         records.push(rec);
+    },
+
+    /** Render pipelines built, in order (see {@link PipelineBuildRecord}). */
+    pipelines,
+
+    /** The renderer's boot build of its program table: how many it built and how long it took. Null before. */
+    boot: null as { programs: number; ms: number } | null,
+
+    recordPipeline(rec: PipelineBuildRecord): void {
+        if (pipelines.length < PIPELINE_RECORDS_CAP) pipelines.push(rec);
+    },
+
+    /** Pipelines built since `sinceAt` (performance.now()), slowest first. */
+    slowestPipelines(count = Infinity, sinceAt = -Infinity): PipelineBuildRecord[] {
+        return pipelines.filter(r => r.at >= sinceAt).sort((a, b) => b.ms - a.ms).slice(0, count);
     },
 
     /** Records, slowest first. */

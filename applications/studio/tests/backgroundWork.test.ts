@@ -21,7 +21,7 @@ describe('the Compiling shaders rows', () => {
     expect(programLabel('volumetricClouds', null, materials)).toBe('Volumetric clouds')
   })
 
-  it('gives one row per program however many of its pipelines build, then the warm-up with its count', () => {
+  it('gives one row per program however many of its pipelines build', () => {
     const rows = shaderRows({
       active: [
         { id: 1, program: 'pbr', builtFor: null, kind: 'pipeline', started: 1000 },
@@ -33,7 +33,6 @@ describe('the Compiling shaders rows', () => {
     expect(rows).toEqual([
       { key: 'program:pbr', name: 'Lit materials', detail: 'Building 2 pipelines · 4 s' },
       { key: 'program:customScreen:5o42wrwxo5', name: 'Sketch', detail: 'Building · 2 s' },
-      { key: 'warm', name: 'Shaders from the last session', detail: '30 of 120', progress: 0.25 },
     ])
     expect(shaderRows({ active: [], warm: null }, materials, 0)).toEqual([])
   })
@@ -45,13 +44,17 @@ describe('the bake rows', () => {
       { id: 'a', name: 'Hall GI', probes: 200, captured: 50 },
       { id: 'b', name: 'Done GI', probes: 64, captured: 64 },
       { id: 'c', name: '', probes: 0, captured: 0 },
+      // Its saved capture still loading: not a capture, so no row (it read as one on every open and Play).
+      { id: 'd', name: 'Saved GI', probes: 300, captured: 0, loading: true },
     ])).toEqual([{ key: 'gi:a', name: 'Hall GI', detail: '50 of 200 probes', progress: 0.25 }])
   })
 
-  it('names the probe job in flight by what it does', () => {
+  it('lists the probe being captured, and not a routine relight or filter', () => {
     expect(probeRows(null)).toEqual([])
-    expect(probeRows({ probe: { id: 'p', name: 'Kitchen probe' }, kind: 'relight', fraction: 0.5 }))
-      .toEqual([{ key: 'probe:p', name: 'Kitchen probe', detail: 'Relighting', progress: 0.5 }])
+    expect(probeRows({ probe: { id: 'p', name: 'Kitchen probe' }, kind: 'bake', fraction: 0.5 }))
+      .toEqual([{ key: 'probe:p', name: 'Kitchen probe', detail: 'Capturing the scene', progress: 0.5 }])
+    expect(probeRows({ probe: { id: 'p', name: 'Kitchen probe' }, kind: 'relight', fraction: 0.5 })).toEqual([])
+    expect(probeRows({ probe: { id: 'p', name: 'Kitchen probe' }, kind: 'filter', fraction: 0.5 })).toEqual([])
   })
 })
 

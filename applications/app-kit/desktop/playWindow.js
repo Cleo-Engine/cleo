@@ -170,7 +170,7 @@ function registerIpc({ ipcMain, BrowserWindow, app, screen, shell, appOrigin, ic
       if (/^https?:\/\//i.test(url)) shell.openExternal(url);
       return { action: 'deny' };
     });
-    contents.on('will-navigate', (e, url) => { if (!url.startsWith(page)) e.preventDefault(); });
+    contents.on('will-navigate', (e) => { if (!e.url.startsWith(page)) e.preventDefault(); });
 
     // On the first COMMITTED navigation, not before loadURL: a session attached earlier talks to the
     // about:blank renderer the navigation throws away, and every command but Debugger.enable is lost. Scripts

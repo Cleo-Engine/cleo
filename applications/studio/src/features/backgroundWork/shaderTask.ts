@@ -3,8 +3,7 @@ import type { WorkRow } from './delayedTask'
 
 // The "Compiling shaders" card's rows, from the engine's shader activity feed (src/graphics/shaderActivity.ts):
 // one row per program being built, however many pipelines of it are (a material drawn opaque and in shadow
-// builds several), and one row for the warm-up of the pipelines the project used last session. Pure, for the
-// tests.
+// builds several). Pure, for the tests.
 
 /** The material library as far as naming goes: an asset's name and its material's type. */
 export interface NamedMaterial { name: string; material: { type?: unknown } | null | undefined }
@@ -40,7 +39,7 @@ export function programLabel(program: string, builtFor: string | null, materials
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-/** The card's rows now: the programs being built, then the warm-up. */
+/** The card's rows now: the programs being built. */
 export function shaderRows(activity: ShaderActivity, materials: readonly NamedMaterial[], now: number): WorkRow[] {
   const byProgram = new Map<string, { label: string; count: number; started: number; linking: boolean }>()
   for (const b of activity.active) {
@@ -53,14 +52,6 @@ export function shaderRows(activity: ShaderActivity, materials: readonly NamedMa
     const seconds = Math.max(0, Math.floor((now - e.started) / 1000))
     const what = e.linking ? 'Linking' : e.count > 1 ? `Building ${e.count} pipelines` : 'Building'
     rows.push({ key: `program:${program}`, name: e.label, detail: seconds >= 1 ? `${what} · ${seconds} s` : what })
-  }
-  if (activity.warm && activity.warm.total > 0) {
-    rows.push({
-      key: 'warm',
-      name: 'Shaders from the last session',
-      detail: `${activity.warm.done} of ${activity.warm.total}`,
-      progress: activity.warm.done / activity.warm.total,
-    })
   }
   return rows
 }

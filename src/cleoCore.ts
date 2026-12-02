@@ -451,7 +451,7 @@ export { FEATURES, FEATURE_GROUPS, FEATURE_PRESETS, featureById, enabledFeatures
 export { EXPERIMENTAL_NOTE, isExperimentalFeature, experimentalFeatureOfNodeType, experimentalNoteOf } from "./modules/catalog";
 export type { FeatureDef, FeatureGroup, FeaturePreset } from "./modules/catalog";
 export { physicalFor, particleSimProgram, usesParallax } from "./graphics/programVariants";
-export type { ShaderBuildRecord } from "./graphics/shaderStats";
+export type { ShaderBuildRecord, PipelineBuildRecord } from "./graphics/shaderStats";
 export { gpuProfiler, frameHistory, Ring, RENDER_PASSES, TOGGLEABLE_PASSES } from "./graphics/gpuProfiler";
 export type { PassTiming, RenderPass, FrameSample } from "./graphics/gpuProfiler";
 export { DEFAULT_POST_CHAIN, resolvePostChain, isDefaultChain, isBuiltinEffect, materialIndexOf }

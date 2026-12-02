@@ -15,6 +15,9 @@ import { convertHdriToCube } from '../../workers/importClient'
 import { assetSourceById } from './registry'
 import { findSourceAssets, type SourceLibraries } from './provenance'
 import { hintTexture } from './textureHints'
+import { facePng } from './skyFaces'
+import { missingFor, missingSourceTextures } from './repair'
+import { restoreSourceTextures, textureHasBytes } from './useSourceRepair'
 import { materialFromMaps, type MaterialMapIds } from './materialFromMaps'
 import type { SourceDragPayload } from './dragPayload'
 import type { AssetProvenance, MaterialMapSlot, SourceAssetKind } from './types'
@@ -44,19 +47,6 @@ const KIND_NOUN: Record<SourceAssetKind, string> = { model: 'model', material: '
 const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError'
 
 const FACE_KEYS: (keyof CubemapFaces)[] = ['posX', 'negX', 'posY', 'negY', 'posZ', 'negZ']
-
-/** An RGBA8 face as a PNG file. */
-async function facePng(pixels: Uint8ClampedArray, size: number, name: string): Promise<File> {
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('No 2D canvas to encode the sky faces with')
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0)
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('Could not encode a sky face')
-  return new File([blob], name, { type: 'image/png' })
-}
 
 /** The six decoded faces of an HDRI sky the project holds, or null when one is missing. */
 async function facesOf(ids: readonly string[]): Promise<CubemapFaces | null> {
@@ -184,6 +174,13 @@ export function useSourceIngest(): (payload: SourceDragPayload, options?: Ingest
   async function reused(payload: SourceDragPayload): Promise<IngestResult | null> {
     const found = findSourceAssets(libsRef.current, { sourceId: payload.sourceId, kind: payload.kind, assetId: payload.itemId, variant: payload.variant })
     if (!found) return null
+    // What the project holds of it may have lost its images (repair.ts): get them back before placing it again,
+    // or the drop places the broken copy as it is.
+    const ids = found.kind === 'model'
+      ? [...found.models.flatMap(m => m.textureIds ?? []), ...found.materials.flatMap(m => m.textureIds ?? [])]
+      : found.kind === 'material' ? (found.material.textureIds ?? []) : found.faceTextureIds
+    const missing = missingFor(missingSourceTextures(libsRef.current.textures, textureHasBytes), ids)
+    if (missing.length) await restoreSourceTextures(missing, e => callsRef.current.eventEmitter.emit(e))
     if (found.kind === 'model') return { kind: 'model', models: found.models, materials: found.materials, reused: true }
     if (found.kind === 'material') return { kind: 'material', material: found.material, reused: true }
     const faces = await facesOf(found.faceTextureIds)

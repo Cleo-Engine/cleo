@@ -13,6 +13,7 @@
   "build": {
     "appId": "com.cleo.studio",
     "productName": "Cleo Studio",
+    "afterPack": "./afterPack.js",
     "files": [
       "main.js",
       "preload.js",
@@ -33,6 +34,8 @@
       "debugPort.js",
       "desktopUpdater.js",
       "dataLocation.js",
+      "dialogFolders.js",
+      "dxcompiler.js",
       "icons/**",
       "!node_modules/app-builder-bin/!(${os})/**",
       "!node_modules/7zip-bin/!(${os})/**"
@@ -97,7 +100,10 @@
     },
     "linux": {
       "target": "AppImage",
-      "icon": "icons/icon.png"
+      "icon": "icons/icon.png",
+      "executableArgs": [
+        "--ozone-platform=x11"
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -115,7 +121,7 @@
   },
   "devDependencies": {
     "cross-env": "^7.0.3",
-    "electron": "^31.7.0"
+    "electron": "^45.5.0"
   },
   "dependencies": {
     "electron-builder": "^24.13.3",

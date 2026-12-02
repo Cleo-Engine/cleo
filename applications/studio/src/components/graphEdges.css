@@ -1,0 +1,44 @@
+/* The lines of a graph canvas (MachineGraph, the asset reference graph): drawn faint and unlabelled, so a dense
+   machine reads as its states. The lines touching the hovered or selected node carry .cleo-edge--lit
+   (graphEdgeFocus.ts) and light up with their labels; a selected line and the line under the pointer show theirs
+   too. Opacity sits on the edge's <g>, so its arrowheads and both strands of a two-way line dim together. A hidden
+   label takes no pointer events, so it never covers a node or another line. */
+.cleo-graph {
+  --cleo-edge-dim: 0.35;
+  --cleo-edge-faint: 0.15;
+}
+.cleo-graph .react-flow__edge {
+  opacity: var(--cleo-edge-dim);
+  transition: opacity 120ms ease-out;
+}
+/* Simulate's live exits (the lines that could fire from the active state). */
+.cleo-graph .react-flow__edge.animated {
+  opacity: 0.8;
+}
+/* While a node is under the pointer the other lines step further back. */
+.cleo-graph[data-edge-focus] .react-flow__edge:not(.cleo-edge--lit):not(.selected):not(:hover) {
+  opacity: var(--cleo-edge-faint);
+}
+.cleo-graph .react-flow__edge.cleo-edge--lit,
+.cleo-graph .react-flow__edge.selected,
+.cleo-graph .react-flow__edge:hover {
+  opacity: 1;
+}
+
+.cleo-graph .react-flow__edge .react-flow__edge-textwrapper {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.cleo-graph .react-flow__edge.cleo-edge--lit .react-flow__edge-textwrapper,
+.cleo-graph .react-flow__edge.selected .react-flow__edge-textwrapper,
+.cleo-graph .react-flow__edge:hover .react-flow__edge-textwrapper {
+  opacity: 1;
+  pointer-events: all;
+}
+
+/* The application's motion switch (app-kit ui/motion.ts). */
+[data-cleo-motion="off"] .cleo-graph .react-flow__edge,
+[data-cleo-motion="off"] .cleo-graph .react-flow__edge .react-flow__edge-textwrapper {
+  transition: none;
+}

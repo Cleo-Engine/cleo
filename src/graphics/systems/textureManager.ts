@@ -39,6 +39,8 @@ export class TextureManager {
     /** ensureImage decodes in flight, by id, so concurrent askers share one. */
     private _reloading = new Map<string, Promise<boolean>>();
     private _imageRevision = 0;
+    /** Textures registered from a File whose bytes are still being read, by id. See {@link isAwaitingBytes}. */
+    private _awaitingBytes = new Map<string, Texture>();
 
     private constructor() {
         this._textures = new Map<string, Texture>();
@@ -65,6 +67,16 @@ export class TextureManager {
      * does. A movie render waits for none before each frame ({@link whenLoaded}).
      */
     public get pendingLoads(): number { return this._pending; }
+
+    /**
+     * True while `id` was registered from a File ({@link addTextureFromFile}) and its bytes have not been read
+     * yet: {@link getSource} says null for now, but WILL have them. A reader deciding whether a texture has bytes
+     * to keep (Studio's texture records) must wait for these rather than file the texture as byte-less for good.
+     */
+    public isAwaitingBytes(id: string): boolean {
+        const reading = this._awaitingBytes.get(id);
+        return !!reading && this._textures.get(id) === reading;
+    }
 
     /** Resolves once no texture is still loading (at once when none is). */
     public whenLoaded(): Promise<void> {
@@ -321,14 +333,25 @@ export class TextureManager {
         // a late registration lets an import serialize before the texture has decoded.
         this._textures.set(identifier, texture);
 
+        // Until the read lands the texture has no bytes, and a reader must not take that as final: an import
+        // emits SCENE_CHANGED while it is still reading, and a texture record minted then (Studio) said
+        // "no stored image" for good, so the bytes never reached a save.
+        this._awaitingBytes.set(identifier, texture);
         this._beginLoad();
         file.arrayBuffer()
-            .then(buf => this._decodeInto(texture, identifier, new Uint8Array(buf), file.type || 'image/png'))
+            .then(buf => {
+                // Replaced or removed while it read: the bytes belong to nothing.
+                if (this._textures.get(identifier) !== texture) return;
+                this._decodeInto(texture, identifier, new Uint8Array(buf), file.type || 'image/png');
+            })
             .catch(() => {
                 Logger.print('warn', ['Failed to read texture file:', file.name], 'Texture');
-                this._textures.delete(identifier);
+                if (this._textures.get(identifier) === texture) this._textures.delete(identifier);
             })
-            .finally(() => this._endLoad());
+            .finally(() => {
+                if (this._awaitingBytes.get(identifier) === texture) this._awaitingBytes.delete(identifier);
+                this._endLoad();
+            });
 
         return identifier;
     }

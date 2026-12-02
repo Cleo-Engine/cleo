@@ -11,7 +11,8 @@ vi.mock('@cleo/app-kit/engine/wgslTranslator', () => ({
   ensureWgslTranslator: async () => { translator.calls++; return true },
 }))
 
-import { prepareSceneShaders, sceneHasCustomMaterials, ensureTranslatorFor, engineShaderProgress, type ShaderPreparer } from '../src/utils/sceneShaders'
+import { prepareSceneShaders, sceneHasCustomMaterials, ensureTranslatorFor, engineShaderProgress, scenePrograms, sceneProgramSource,
+         ensureScenePrograms, type ShaderPreparer } from '../src/utils/sceneShaders'
 
 function sceneWith(opts: { model?: Material[]; screen?: Material[] } = {}): Scene {
   return {
@@ -147,5 +148,64 @@ describe('compiling the open scene\'s shaders', () => {
     }), new Scene(), step, undefined, undefined, () => { throw new Error('library gone') })
     expect(asked).toBe(true)
     expect(log).toEqual(['start', 'done up to date'])
+  })
+})
+
+// Only what the project uses: the effects its scripts can switch on are prepared with the scene, and the scene's
+// programs are linked side by side before it parses (Studio's engine boots with its core and editor ones alone).
+describe('what the project uses', () => {
+  it('prepares the effects its scripts can switch on, and every one when they cannot be read', async () => {
+    const seen: unknown[] = []
+    const run: ShaderPreparer['prepareShaders'] = async (_sc, options) => {
+      seen.push(options.switchable ? [...options.switchable] : undefined)
+      return { built: 0, remaining: 0, timedOut: false, seconds: 0 }
+    }
+    await prepareSceneShaders(renderer('webgpu', run), new Scene(), recorder().step, undefined, undefined, undefined,
+                              () => new Set(['bloom', 'depthOfField'] as const))
+    await prepareSceneShaders(renderer('webgpu', run), new Scene(), recorder().step, undefined, undefined, undefined,
+                              () => { throw new Error('library gone') })
+    await prepareSceneShaders(renderer('webgpu', run), new Scene(), recorder().step)
+    expect(seen).toEqual([['bloom', 'depthOfField'], undefined, undefined])
+  })
+
+  it("reads a scene's programs off its saved JSON, its settings and what its scripts name", () => {
+    const blob = { scene: { type: 'scene', children: [{ type: 'decal', children: [] }, { type: 'tilemap', children: [] }] },
+                   config: { render: { bloomEnabled: false, dofEnabled: false } } }
+    const names = scenePrograms(sceneProgramSource(blob))
+    expect(names).toEqual(expect.arrayContaining(['decalSurface', 'decalResolve', 'decalColor', 'tilemap']))
+    expect(names).not.toContain('bloom')
+    expect(names).not.toContain('dofGather')
+    const scripted = scenePrograms(sceneProgramSource(blob, [{ source: 'Game.updateRenderSettings({ dofEnabled: true })' }, { source: 42 }]))
+    expect(scripted).toEqual(expect.arrayContaining(['dofCoc', 'dofGather', 'dofComposite']))
+    expect(scenePrograms(sceneProgramSource(null)).length).toBeGreaterThan(0)
+  })
+
+  it("links them in the startup's one shaders count, after the engine's, and never fails the load", async () => {
+    const { step, log } = recorder()
+    const asked: string[][] = []
+    const preparer: ShaderPreparer = {
+      backend: 'webgl2', prepareShaders: async () => ({ built: 0, remaining: 0, timedOut: false, seconds: 0 }),
+      ensurePrograms: async (names, onProgress) => { asked.push([...names]); onProgress?.(0, 3); onProgress?.(3, 3); return 3 },
+    }
+    const counted = await ensureScenePrograms(preparer, { roots: [{ type: 'decal', children: [] }] }, step, { done: 40, total: 40 })
+    expect(asked[0]).toEqual(expect.arrayContaining(['decalSurface']))
+    expect(counted).toEqual({ done: 43, total: 43 })
+    // Held short of done: the scene's sweep is still to come in the same step.
+    expect(log).toEqual(['progress 40/44', 'progress 43/44'])
+    const failing: ShaderPreparer = { ...preparer, ensurePrograms: async () => { throw new Error('context lost') } }
+    expect(await ensureScenePrograms(failing, { roots: [] }, step, { done: 1, total: 1 })).toEqual({ done: 1, total: 1 })
+    expect(await ensureScenePrograms({ backend: 'webgpu', prepareShaders: preparer.prepareShaders }, { roots: [] })).toEqual({ done: 0, total: 0 })
+  })
+
+  it('links what the scene can spawn before its sweep draws it', async () => {
+    const order: string[] = []
+    const preparer: ShaderPreparer = {
+      backend: 'webgl2',
+      prepareShaders: async () => { order.push('sweep'); return { built: 0, remaining: 0, timedOut: false, seconds: 0 } },
+      ensurePrograms: async (names) => { order.push(`ensure ${[...names].includes('decalSurface')}`); return 0 },
+    }
+    await prepareSceneShaders(preparer, new Scene(), recorder().step, undefined, undefined,
+                              () => [{ id: 'h', name: 'Hole', type: 'decal', children: [] }])
+    expect(order).toEqual(['ensure true', 'sweep'])
   })
 })

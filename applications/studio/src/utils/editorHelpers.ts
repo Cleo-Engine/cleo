@@ -54,6 +54,7 @@ import { ensureLiveTriggerOverlay, dropLiveTriggerOverlay, LIVE_TRIGGERS, type L
 import { ensureWindFieldOverlay, dropWindFieldOverlay, windOverlayWanted, WIND_FIELD_OVERLAY } from './windFieldOverlay';
 import { inHullSources, type HullSourceEntry } from './hullSources';
 import { dropPlayerSpawnMarkerNode, ensurePlayerSpawnMarker, playerSpawnMarkerOwner, type MarkerTemplateOf } from './playerSpawnMarker';
+import { iconTextureId, viewportIconKindOf, viewportIconTint, type ViewportIconKind } from './viewportIconKinds';
 
 /**
  * Editor-only visual helpers (light/probe icons, camera frustum gizmos, physics debug wireframes),
@@ -73,11 +74,17 @@ import { dropPlayerSpawnMarkerNode, ensurePlayerSpawnMarker, playerSpawnMarkerOw
 const chrome = <T extends Node>(node: T): T => { markEditorOnly(node); return node; };
 
 /**
- * The most a viewport icon (light, sound, probe, navmesh, exposure volume, decal, effect) draws, in CSS
- * pixels. Each is a 0.5 m billboard, which up close would fill the view with an upscaled raster; past this
- * it stops growing (SpriteNode.maxScreenSize). editorIcons rasterises at twice it.
+ * The most a viewport icon draws, in CSS pixels. Each is a 0.5 m billboard, which up close would fill the view
+ * with an upscaled raster; past this it stops growing (SpriteNode.maxScreenSize). viewportIcons rasterises at
+ * twice it.
  */
 const ICON_MAX_PX = 64;
+/**
+ * The least a viewport icon draws, in CSS pixels: however far away, it stays big enough to see and click
+ * (SpriteNode.minScreenSize), which is how the nodes that have nothing else to click (volumes, the sky, wind)
+ * are picked across the whole scene.
+ */
+const ICON_MIN_PX = 28;
 
 const LIGHT_ICON = '__editor__LightSprite';
 /** An area light's emitter outline (and its normal tick), under the light. */
@@ -447,19 +454,6 @@ function shapesSignature(shapes: ShapeDescription[], scale: Vec.vec3): string {
   }).join(';');
 }
 
-// Attach a billboard light icon under a light, tinted to its current diffuse color.
-function ensureLightIcon(light: LightNode) {
-  if (light.getChildByName(LIGHT_ICON).length) return;
-  const d = light.light.diffuse;
-  // Icons use the synthetic 1x1 tileset, never the tileset library — no asset may appear in the explorer.
-  const icon = chrome(new SpriteNode(LIGHT_ICON, Sprite.fromTexture('__editor__light_icon', {
-    tint: [d[0], d[1], d[2]],
-  })));
-  icon.setUniformScale(0.5);
-  icon.maxScreenSize = ICON_MAX_PX;
-  light.addChild(icon);
-}
-
 /**
  * The outline of an area light's emitter, under the light (so it turns with it), and a tick along the
  * side it emits from — both sides for a two-sided light. Rebuilt when the shape or size changes.
@@ -499,7 +493,7 @@ function ensureAreaOutline(light: LightNode) {
 }
 
 /**
- * Billboard + falloff sphere under a Sound node.
+ * The falloff sphere under a Sound node (its icon is ensureNodeIcon's).
  *
  * The sphere is drawn at `maxDistance`, which is where a `linear` emitter goes silent and where the other
  * two models are clamped — so it answers the one question a placed emitter raises that its numbers do
@@ -510,15 +504,6 @@ function ensureAreaOutline(light: LightNode) {
  * The sphere is rebuilt when the radius changes, because the geometry is a unit sphere scaled to it.
  */
 function ensureSoundHelpers(node: SoundNode, selected: boolean) {
-  if (!node.getChildByName(SOUND_ICON).length) {
-    // Tinted to match the sample slot's accent, and distinct from a light's warm icon.
-    const icon = chrome(new SpriteNode(SOUND_ICON, Sprite.fromTexture('__editor__sound_icon', {
-      tint: [0.5, 0.7, 0.85],
-    })));
-    icon.setUniformScale(0.5);
-    icon.maxScreenSize = ICON_MAX_PX;
-    node.addChild(icon);
-  }
 
   const existing = node.getChildByName(SOUND_RADIUS)[0];
   // Only while this emitter is selected: a level full of carry spheres hides the level they describe.
@@ -567,73 +552,93 @@ function ensureCameraGizmo(camera: CameraNode) {
   camera.addChild(gizmo);
 }
 
-// Attach a billboard icon under a light probe so it is visible in the viewport (tinted cyan).
-function ensureProbeHelper(probe: LightProbeNode) {
-  if (probe.getChildByName(PROBE_HELPER).length) return;
-  const icon = chrome(new SpriteNode(PROBE_HELPER, Sprite.fromTexture('__editor__probe_icon', {
-    tint: [0.4, 0.8, 1],
-  })));
-  icon.setUniformScale(0.5);
-  icon.maxScreenSize = ICON_MAX_PX;
-  probe.addChild(icon);
+/**
+ * The child that holds a node's viewport icon: the names icons always had (Studio code finds a light's by name to
+ * re-tint it), and one name for the types that had none.
+ */
+const ICON_CHILD: Record<string, string> = {
+  light: LIGHT_ICON, sound: SOUND_ICON, lightProbe: PROBE_HELPER, exposureVolume: EXPOSURE_HELPER,
+  occlusionVolume: OCCLUSION_VOLUME_ICON, volumetricFog: FOG_VOLUME_ICON, weather: WEATHER_VOLUME_ICON,
+  navMesh: NAVMESH_ICON, decal: DECAL_ICON, particleSystem: EFFECT_ICON, forceField: EFFECT_ICON,
+};
+const VIEWPORT_ICON = '__editor__ViewportIcon';
+const iconChildName = (node: Node): string => ICON_CHILD[node.nodeType] ?? VIEWPORT_ICON;
+
+/**
+ * Whether a Collider's or 3D Trigger's wireframe draws: its eye-menu row is on, or it is the node selected in Studio
+ * (or Simulate, the Editor channel). Selecting it is the request to see, and edit (CollisionGizmo), its shapes, as a
+ * selected GI volume shows its probes; a running game (the Runtime channel) has no selection.
+ */
+export function collisionWireShown(rowOn: boolean, nodeId: string, selectedId: string | null, channel: DebugChannel): boolean {
+  return rowOn || (channel === 'editor' && nodeId === selectedId);
 }
 
-// The same billboard under a navmesh, tinted green: the one place in the viewport that selects it.
-function ensureNavMeshIcon(navMesh: NavMeshNode) {
-  if (navMesh.getChildByName(NAVMESH_ICON).length) return;
-  const icon = chrome(new SpriteNode(NAVMESH_ICON, Sprite.fromTexture('__editor__probe_icon', {
-    tint: [0.45, 1, 0.5],
-  })));
-  icon.setUniformScale(0.5);
-  icon.maxScreenSize = ICON_MAX_PX;
-  navMesh.addChild(icon);
+/**
+ * Whether `node` sits inside a placed template instance: an ancestor carries the instance marker (`__templateId`).
+ * `editedRootId` is the root of the template being edited (template mode), which is the template itself there and
+ * not a placed copy of it; an instance placed INSIDE that template still counts. The instance's own root is not
+ * inside it.
+ */
+export function insidePlacedTemplate(node: Node, editedRootId: string | null = null): boolean {
+  for (let a: Node | null = node.parent; a; a = a.parent) {
+    if (a.id === editedRootId) return false;
+    if (a.getVariable('__templateId')) return true;
+  }
+  return false;
 }
 
-// The same billboard under an exposure volume, tinted warm so it is not read as a probe.
-function ensureExposureHelper(volume: ExposureVolumeNode) {
-  if (volume.getChildByName(EXPOSURE_HELPER).length) return;
-  const icon = chrome(new SpriteNode(EXPOSURE_HELPER, Sprite.fromTexture('__editor__probe_icon', {
-    tint: [1, 0.8, 0.3],
-  })));
-  icon.setUniformScale(0.5);
-  icon.maxScreenSize = ICON_MAX_PX;
-  volume.addChild(icon);
+/**
+ * Whether a node shows a viewport icon: every type with one (utils/viewportIconKinds), but a 2D scene's trigger
+ * (its box frame is its handle) and anything inside a placed template instance: the instance is one object, picked
+ * through what it draws (its root), and a village of lamp templates would otherwise wear a badge per light and per
+ * ember, a level of enemies one per hitbox. They show in that template's own tab (`editedRootId`, its root), where
+ * its parts are what is edited. The instance root's own icon stays: it is how a template that draws nothing
+ * (a lone light, a sound) is clicked.
+ */
+function wantsViewportIcon(node: Node, editedRootId: string | null): boolean {
+  if (!viewportIconKindOf(node)) return false;
+  if (node instanceof TriggerNode && node.is2D) return false;
+  return !insidePlacedTemplate(node, editedRootId);
 }
 
-// The same billboard under an occlusion volume, tinted its wireframe's purple. It is what a click selects
-// the volume BY: `OcclusionVolumeNode.pickBox` is a small box at exactly this spot, never the volume,
-// which encloses a room's contents and would swallow every click aimed at them.
-function ensureOcclusionVolumeIcon(volume: OcclusionVolumeNode) {
-  if (volume.getChildByName(OCCLUSION_VOLUME_ICON).length) return;
-  const icon = chrome(new SpriteNode(OCCLUSION_VOLUME_ICON, Sprite.fromTexture('__editor__probe_icon', {
-    tint: [0.75, 0.45, 1],
-  })));
+/**
+ * A node's viewport icon: its type's Scene-tree glyph on a badge of its category's colour (a light's own colour),
+ * a 0.5 m billboard drawn between ICON_MIN_PX and ICON_MAX_PX on screen, over the scene, and what a click in the
+ * viewport picks the node BY (SpriteNode.editorIcon, Renderer.editorIconAt): a volume, the sky or the wind has
+ * nothing else to click, and its box would swallow every click aimed at what it encloses. Rebuilt when the node's
+ * kind of icon changes (a light's type, a sound's mode).
+ */
+function ensureNodeIcon(node: Node): SpriteNode | null {
+  const kind = viewportIconKindOf(node);
+  if (!kind) return null;
+  const name = iconChildName(node);
+  const existing = node.getChildByName(name)[0] as SpriteNode | undefined;
+  if (existing && (existing as any).__iconKind === kind) return existing;
+  if (existing) node.removeChild(existing);
+  // Icons use the synthetic 1x1 tileset, never the tileset library: no asset may appear in the explorer.
+  const icon = chrome(new SpriteNode(name, Sprite.fromTexture(iconTextureId(kind), { tint: viewportIconTint(node, kind) })));
   icon.setUniformScale(0.5);
   icon.maxScreenSize = ICON_MAX_PX;
-  volume.addChild(icon);
+  icon.minScreenSize = ICON_MIN_PX;
+  icon.editorIcon = true;
+  ;(icon as any).__iconKind = kind satisfies ViewportIconKind;
+  if (node instanceof DecalNode) {
+    // On the box's TOP face rather than at the node: a decal's centre is normally ON the surface it projects onto.
+    // Followed per frame because a Size edit in the inspector does not trigger a reconcile.
+    icon.onUpdate = () => {
+      const top = node.size[1] * 0.5;
+      // A tolerance, not `!==`: the position is float32, so most heights never compare equal to the double.
+      if (Math.abs(icon.position[1] - top) > 1e-5) icon.setPosition([0, top, 0]);
+    };
+  }
+  node.addChild(icon);
+  return icon;
 }
 
-// The same billboard under a volumetric fog volume, tinted a pale mist blue. What a click selects it by
-// (`VolumetricFogNode.pickBox`), never the box, which encloses what the fog hangs over.
-function ensureFogVolumeIcon(volume: VolumetricFogNode) {
-  if (volume.getChildByName(FOG_VOLUME_ICON).length) return;
-  const icon = chrome(new SpriteNode(FOG_VOLUME_ICON, Sprite.fromTexture('__editor__probe_icon', {
-    tint: [0.75, 0.85, 0.95],
-  })));
-  icon.setUniformScale(0.5);
-  icon.maxScreenSize = ICON_MAX_PX;
-  volume.addChild(icon);
-}
-
-// The same billboard under a weather volume, a rain blue. What a click selects it by (`WeatherNode.pickBox`).
-function ensureWeatherIcon(volume: WeatherNode) {
-  if (volume.getChildByName(WEATHER_VOLUME_ICON).length) return;
-  const icon = chrome(new SpriteNode(WEATHER_VOLUME_ICON, Sprite.fromTexture('__editor__probe_icon', {
-    tint: [0.55, 0.75, 1],
-  })));
-  icon.setUniformScale(0.5);
-  icon.maxScreenSize = ICON_MAX_PX;
-  volume.addChild(icon);
+/** Remove a node's viewport icon, if it has one. */
+function dropNodeIcon(node: Node): void {
+  const existing = node.getChildByName(iconChildName(node))[0];
+  if (existing) node.removeChild(existing);
 }
 
 /**
@@ -643,44 +648,6 @@ function ensureWeatherIcon(volume: WeatherNode) {
 const isOrientedVolume = (node: unknown): node is ExposureVolumeNode | OcclusionVolumeNode | VolumetricFogNode | WeatherNode | LightProbeNode | GIVolumeNode =>
   node instanceof ExposureVolumeNode || node instanceof OcclusionVolumeNode || node instanceof VolumetricFogNode
   || (node instanceof WeatherNode && node.bounded) || (node instanceof LightProbeNode && node.bounded) || node instanceof GIVolumeNode;
-
-// Attach a billboard icon under a decal, so a decal that projects nothing visible yet (no material, or
-// nothing inside its box) still shows where it is. Tinted amber, like its selection box. It is also what
-// a click selects the decal BY: the raycaster skips `__editor__` children, and picks a decal through
-// `DecalNode.pickBox` — a small box at exactly this spot — never through its volume, which encloses the
-// ground and meshes the decal lands on and would swallow every click and drop aimed at them.
-//
-// It sits on the box's TOP face rather than at the node like a probe's: a decal's centre is normally ON
-// the surface it projects onto, and helpers are depth-tested, so an icon there is half buried. Followed
-// per frame because a Size edit in the inspector does not trigger a reconcile.
-function ensureDecalIcon(decal: DecalNode) {
-  if (decal.getChildByName(DECAL_ICON).length) return;
-  const icon = chrome(new SpriteNode(DECAL_ICON, Sprite.fromTexture('__editor__decal_icon', {
-    tint: [1, 0.68, 0.25],
-  })));
-  icon.setUniformScale(0.5);
-  icon.maxScreenSize = ICON_MAX_PX;
-  icon.onUpdate = () => {
-    const top = decal.size[1] * 0.5;
-    // A tolerance, not `!==`: the position is float32, so most heights never compare equal to the double.
-    if (Math.abs(icon.position[1] - top) > 1e-5) icon.setPosition([0, top, 0]);
-  };
-  decal.addChild(icon);
-}
-
-// A billboard under a particle system or force field: neither draws anything of its own while idle (or
-// ever, for a field), so this is how you see — and click — where one is. Picked through the node's
-// `pickBox`, a small box at exactly this spot, never through its bounds.
-function ensureEffectIcon(node: ParticleSystemNode | ForceFieldNode) {
-  if (node.getChildByName(EFFECT_ICON).length) return;
-  const particle = node instanceof ParticleSystemNode;
-  const icon = chrome(new SpriteNode(EFFECT_ICON, Sprite.fromTexture(
-    particle ? '__editor__particle_icon' : '__editor__forcefield_icon',
-    { tint: particle ? [1, 0.55, 0.3] : [0.45, 0.85, 1] })));
-  icon.setUniformScale(0.5);
-  icon.maxScreenSize = ICON_MAX_PX;
-  node.addChild(icon);
-}
 
 /** Line pairs for a unit square on the XY plane (half extent 0.5), with a tick at its top-left corner. */
 function unitRectLines(): { positions: [number, number, number][]; indices: number[] } {
@@ -1608,6 +1575,11 @@ export function reconcileEditorHelpers(
     liveTriggers?: boolean;
     /** A template by id, from Studio's library: what a Player Spawn's marker sizes and tests itself by. */
     playerTemplate?: MarkerTemplateOf;
+    /**
+     * The root of the template a template tab edits: its parts wear their viewport icons there, while inside a
+     * placed copy of it they do not (wantsViewportIcon).
+     */
+    editedTemplateRootId?: string | null;
   } = {},
 ) {
   // With no settings supplied (or a category missing): everything on in Studio, off at runtime.
@@ -1638,54 +1610,19 @@ export function reconcileEditorHelpers(
 
     // One switch for every icon (the "Studio icons" row).
     const icons = show('icons');
+    // Every node with a viewport icon (volumes, the sky, lights, sounds, effects...): its icon follows the switch,
+    // and is dropped from a node that stopped wanting one (moved into a template instance, placed as part of one).
+    if (viewportIconKindOf(node)) {
+      if (icons && wantsViewportIcon(node, options.editedTemplateRootId ?? null)) ensureNodeIcon(node); else dropNodeIcon(node);
+    }
     if (node instanceof LightNode) {
-      const existing = node.getChildByName(LIGHT_ICON)[0];
-      if (icons && !existing) ensureLightIcon(node);
-      else if (!icons && existing) node.removeChild(existing);
       if (icons) ensureAreaOutline(node);
       else { const outline = node.getChildByName(AREA_OUTLINE)[0]; if (outline) node.removeChild(outline); }
-    } else if (node instanceof LightProbeNode) {
-      const existing = node.getChildByName(PROBE_HELPER)[0];
-      if (icons && !existing) ensureProbeHelper(node);
-      else if (!icons && existing) node.removeChild(existing);
-    } else if (node instanceof NavMeshNode) {
-      // The icon is how the navmesh is selected in the viewport, whatever its wireframe toggle; with the
-      // icons off it is selected from the tree.
-      const existing = node.getChildByName(NAVMESH_ICON)[0];
-      if (icons && !existing) ensureNavMeshIcon(node);
-      else if (!icons && existing) node.removeChild(existing);
-    } else if (node instanceof ExposureVolumeNode) {
-      const existing = node.getChildByName(EXPOSURE_HELPER)[0];
-      if (icons && !existing) ensureExposureHelper(node);
-      else if (!icons && existing) node.removeChild(existing);
-    } else if (node instanceof VolumetricFogNode) {
-      const existing = node.getChildByName(FOG_VOLUME_ICON)[0];
-      if (icons && !existing) ensureFogVolumeIcon(node);
-      else if (!icons && existing) node.removeChild(existing);
-    } else if (node instanceof WeatherNode) {
-      const existing = node.getChildByName(WEATHER_VOLUME_ICON)[0];
-      if (icons && !existing) ensureWeatherIcon(node);
-      else if (!icons && existing) node.removeChild(existing);
-    } else if (node instanceof OcclusionVolumeNode) {
-      const existing = node.getChildByName(OCCLUSION_VOLUME_ICON)[0];
-      if (icons && !existing) ensureOcclusionVolumeIcon(node);
-      else if (!icons && existing) node.removeChild(existing);
-    } else if (node instanceof DecalNode) {
-      const existing = node.getChildByName(DECAL_ICON)[0];
-      if (icons && !existing) ensureDecalIcon(node);
-      else if (!icons && existing) node.removeChild(existing);
-    } else if (node instanceof ParticleSystemNode || node instanceof ForceFieldNode) {
-      const existing = node.getChildByName(EFFECT_ICON)[0];
-      if (icons && !existing) ensureEffectIcon(node);
-      else if (!icons && existing) node.removeChild(existing);
     } else if (node instanceof SoundNode) {
       // Reconciled every pass rather than only on absence: the falloff sphere follows `maxDistance`,
       // which the inspector changes while the helper already exists.
       if (icons) ensureSoundHelpers(node, node.id === selectedId);
-      else for (const name of [SOUND_ICON, SOUND_RADIUS]) {
-        const child = node.getChildByName(name)[0];
-        if (child) node.removeChild(child);
-      }
+      else { const child = node.getChildByName(SOUND_RADIUS)[0]; if (child) node.removeChild(child); }
     } else if (node instanceof CharacterBody2DNode || node instanceof Body2DNode || (node instanceof TriggerNode && node.is2D)) {
       // A 2D body's box is its collision shape and a 2D trigger's its trigger, so they follow the rows the 3D
       // wireframes do -- in a 2D scene, the only collision those two rows have to show.
@@ -1714,16 +1651,20 @@ export function reconcileEditorHelpers(
     }
   }
 
+  const wantsColliderWire = (id: string) => collisionWireShown(show('colliders'), id, selectedId, channel);
+  const wantsTriggerWire = (id: string) => collisionWireShown(show('triggers'), id, selectedId, channel);
+
   // 4. Collider wireframes (red), following each Collider's world transform.
+  for (const collider of colliders) {
+    if (!wantsColliderWire(collider.id)) continue;
+    // The group carries only the collider's transform; `applyShapeTransform` folds its scale in.
+    const shapes = () => collider.shapes as ShapeDescription[];
+    ensureShapeGroup(scene, collider, `${BODY_PREFIX}${collider.id}`, 'body', shapes(), shapes, [1, 0, 0], (debug) => {
+      debug.setPosition(collider.worldPosition);
+      debug.setQuaternion(collider.worldQuaternion);
+    });
+  }
   if (show('colliders')) {
-    for (const collider of colliders) {
-      // The group carries only the collider's transform; `applyShapeTransform` folds its scale in.
-      const shapes = () => collider.shapes as ShapeDescription[];
-      ensureShapeGroup(scene, collider, `${BODY_PREFIX}${collider.id}`, 'body', shapes(), shapes, [1, 0, 0], (debug) => {
-        debug.setPosition(collider.worldPosition);
-        debug.setQuaternion(collider.worldQuaternion);
-      });
-    }
     // Terrain heightfield collision shapes (also red) live in scene.landscapes, not in Collider nodes.
     for (const landscape of scene.landscapes) {
       if ((landscape as any).markForRemoval) continue;
@@ -1792,8 +1733,9 @@ export function reconcileEditorHelpers(
   const physics = (scene as any).physics as LiveTriggerSource | undefined;
   const live = !!options.liveTriggers && !!physics;
   if (show('triggers') && live) ensureLiveTriggerOverlay(scene, physics!, buildMergedShapeWire);
-  else if (show('triggers')) {
+  else if (!live) {
     for (const trigger of triggers3D) {
+      if (!wantsTriggerWire(trigger.id)) continue;
       const shapes = () => trigger.shapes as ShapeDescription[];
       ensureShapeGroup(scene, trigger, `${TRIGGER_PREFIX}${trigger.id}`, 'trigger', shapes(), shapes, [0, 1, 0], (debug) => {
         debug.setPosition(trigger.worldPosition);
@@ -1824,7 +1766,7 @@ export function reconcileEditorHelpers(
     } else if (node.name.startsWith(BODY_PREFIX)) {
       const id = node.name.slice(BODY_PREFIX.length);
       const owner = scene.getNodeById(id);
-      if (!show('colliders') || !(owner instanceof ColliderNode) || owner.markForRemoval) drop();
+      if (!wantsColliderWire(id) || !(owner instanceof ColliderNode) || owner.markForRemoval) drop();
     } else if (node.name.startsWith(HITCH_PREFIX)) {
       const owner = scene.getNodeById(node.name.slice(HITCH_PREFIX.length));
       if (!show('colliders') || !(owner instanceof VehicleNode) || !owner.hitchTarget || owner.markForRemoval) drop();
@@ -1834,7 +1776,7 @@ export function reconcileEditorHelpers(
     } else if (node.name.startsWith(TRIGGER_PREFIX)) {
       const id = node.name.slice(TRIGGER_PREFIX.length);
       const owner = scene.getNodeById(id);
-      if (!show('triggers') || live || !(owner instanceof TriggerNode) || owner.is2D || owner.markForRemoval) drop();
+      if (!wantsTriggerWire(id) || live || !(owner instanceof TriggerNode) || owner.is2D || owner.markForRemoval) drop();
     } else if (node.name === LIVE_TRIGGERS) {
       if (!show('triggers') || !live) { dropLiveTriggerOverlay(scene); cache.delete(node.name); }
     } else if (node.name === WIND_FIELD_OVERLAY) {

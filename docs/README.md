@@ -38,6 +38,9 @@ ships as scenery shown by a looping cinematic tour; the knight plays in the Dung
 
 ## Where to start
 
+What your machine needs to run Studio, the Creator or a published game, on each platform, is in
+[System requirements](../REQUIREMENTS.md).
+
 If you have never opened Studio, read [Core concepts](concepts.md) first. It is short, and
 every other page assumes its vocabulary — scene, node, asset, template, script, play mode, and the
 order things happen in a frame.

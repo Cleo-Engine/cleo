@@ -344,8 +344,10 @@ export function toolDefinitions(bridge, opts = {}) {
         title: 'Organise assets',
         description: 'Change the Assets explorer as its own actions do. move: moves [{from, to}], `to` a folder ("/Props/") '
             + 'or a new path (a new name renames; the extension stays; a template\'s root and scripts importing a moved script '
-            + 'follow). newFolder: path. delete: paths; one still used needs inUse:true. /Creator is Cleo Creator\'s. move and '
-            + 'newFolder are an undo step; delete is not undoable.',
+            + 'follow). newFolder: path. delete: paths; one still used needs inUse:true. /Poly Haven (downloads) and /Creator '
+            + '(Cleo Creator\'s) are roots of their own: their assets can be moved out into the game\'s folders, nothing goes '
+            + 'into them, and Creator assets are never renamed or deleted here. move and newFolder are an undo step; delete is '
+            + 'not undoable.',
         inputSchema: {
             action: z.enum(['move', 'newFolder', 'delete']),
             moves: z.array(z.strictObject({ from: z.string(), to: z.string() })).max(200).optional(),

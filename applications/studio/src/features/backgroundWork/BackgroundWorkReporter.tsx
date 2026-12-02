@@ -9,9 +9,10 @@ import { giRows, probeRows } from './bakeRows'
 // Puts the work the engine does on its own into Studio's progress popup (app-kit ProgressWindow), beside the
 // imports, saves and bakes Studio runs itself:
 // - "Compiling shaders": pipelines built off the main thread (a material, the water, a screen effect that shows
-//   up a while after it is first seen) and the warm-up of the pipelines the project used last session;
+//   up a while after it is first seen, an effect switched on) and programs linked in the background;
 // - "Capturing GI": GI volumes whose probes are still being drawn;
-// - "Baking light probes": the probe job in flight (a capture, a relight after a light changed, a filter).
+// - "Baking light probes": a probe capturing its scene (a relight or a filter is a few frames, and too routine
+//   to list: a moving sun asks for one every few degrees).
 // Polled rather than pushed: the engine runs these a slice per render frame, and a quarter of a second is plenty
 // for a progress bar. Renders nothing; mounted beside ProgressWindow (Editor.tsx), so it runs in Play too.
 //

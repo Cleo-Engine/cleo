@@ -21,7 +21,8 @@ import { REFERENCE_ILLUMINANCE } from '../lighting';
 import type { FrameView } from './frameView';
 import type { FrameTargets } from './frameTargets';
 import type { PassEncoder } from './passEncoder';
-import type { PipelineCache } from './pipelineCache';
+import type { PipelineCache, PipelineReflection } from './pipelineCache';
+import type { BlendState } from '../rhi/types';
 import type { BindGroupCache } from './bindGroups';
 import type { MaterialBinder } from './materialBinder';
 import type { TemporalPasses } from './temporal';
@@ -36,6 +37,9 @@ export interface PostEffectsHost {
     readonly renderHeight: number;
     readonly renderWidth: number;
 }
+
+/** A stage of the post chain whose pipelines are built off the main thread the first time it runs (see `stageReady`). */
+export type PostStage = 'bloom' | 'chromatic' | 'depthOfField' | 'lensFlare' | 'vignette' | 'filmGrain' | 'fxaa';
 
 /**
  * The post chain's effect passes and their settings: bloom, depth of field, lens flare and dirt,
@@ -325,7 +329,7 @@ export class PostEffects {
                          vertexWgsl: { wgsl: wgsl.vertex, entryPoint: wgsl.vertexEntry } } : {}),
         };
         if (mode === 'now') return this._pipelines.get(mat.type, reflection, { vertex: 'model', builtFor: mat.type });
-        const options = { vertex: 'model', builtFor: mat.type, target: this._chainTarget() } as const;
+        const options = { vertex: 'model', builtFor: mat.type, target: this.chainTarget() } as const;
         return mode === 'defer' ? this._pipelines.getOrDefer(mat.type, reflection, options)
                                 : this._pipelines.prefetch(mat.type, reflection, options);
     }
@@ -335,7 +339,7 @@ export class PostEffects {
      * no depth, through the same float fallback the pool's buffers take), for a pipeline built before its pass
      * opens. 1x1: only its formats are read.
      */
-    private _chainTarget(): RenderTarget {
+    public chainTarget(): RenderTarget {
         if (!this._chainShape) {
             this._chainShape = new Framebuffer({ usage: 'color', colorAttachments: 1, depth: false,
                                                  colorTextureOptions: { mipMap: false, format: 'rgba16float' } });
@@ -344,6 +348,49 @@ export class PostEffects {
         return this._chainShape.renderTarget;
     }
     private _chainShape: Framebuffer | null = null;
+
+    /**
+     * Whether `stage` can run this frame: every pipeline its passes bind is built. One missing is asked for off the
+     * main thread (PipelineCache.getOrDefer: WebGPU, a frame shown on screen), all of the stage's at once so they
+     * build side by side, and the renderer leaves the stage out of the chain until they are in: an effect switched
+     * on that the scene's shader sweep did not prepare shows a moment late instead of freezing the window while its
+     * shaders compile. Elsewhere (WebGL2, a kept frame) they are built here, on the spot, as the pass would.
+     *
+     * Each pipeline as its pass asks `fullscreen` for it, on a target of the shape it draws into: the chain's
+     * buffers (`chainTarget`; DoF's and the flare's half-resolution scratch buffers are made the same way) or
+     * the bloom pyramid's own mips.
+     */
+    public stageReady(stage: PostStage): boolean {
+        const want: [string, PipelineReflection, RenderTarget, BlendState?][] = [];
+        const chain = this.chainTarget();
+        switch (stage) {
+            case 'bloom': {
+                // Made at the first resize; before that the pass builds its own, as it always has.
+                if (this.bloomMips.length < 2 || !this.bloomMips[1].colors.length) return true;
+                want.push(['bloom', BloomProgram, this.bloomMips[0].renderTarget],
+                          ['bloomDownsample', BloomDownsampleProgram, this.bloomMips[1].renderTarget],
+                          ['bloomUpsample', BloomUpsampleProgram, this.bloomMips[0].renderTarget, ADDITIVE_BLEND],
+                          ['composer', ComposerProgram, chain]);
+                break;
+            }
+            case 'chromatic': want.push(['chromaticAberration', ChromaticAberrationProgram, chain]); break;
+            case 'depthOfField':
+                want.push(['dofCoc', DofCocProgram, chain], ['dofGather', DofGatherProgram, chain],
+                          ['dofComposite', DofCompositeProgram, chain]);
+                break;
+            case 'lensFlare':
+                want.push(['lensFlare', LensFlareProgram, chain],
+                          ['lensFlareComposite', LensFlareCompositeProgram, chain, ADDITIVE_BLEND]);
+                break;
+            case 'vignette': want.push(['vignette', VignetteProgram, chain]); break;
+            case 'filmGrain': want.push(['filmGrain', FilmGrainProgram, chain]); break;
+            case 'fxaa': want.push(['fxaa', FxaaProgram, chain]); break;
+        }
+        let ready = true;
+        for (const [program, reflection, target, blend] of want)
+            if (!this._pipelines.fullscreenOrDefer(program, reflection, target, blend)) ready = false;
+        return ready;
+    }
 
     public screenMaterialPass(scene: Scene, mat: CustomMaterial,
                                 source: Framebuffer, target: Framebuffer): void {

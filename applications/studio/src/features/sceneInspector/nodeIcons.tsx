@@ -104,7 +104,7 @@ export const SpotlightIcon = () => (
 export const AreaLightIcon = () => (
   <S><rect x="4" y="4" width="16" height="5.5" rx="1" /><path d="M7 12.5v4M12 12.5v7M17 12.5v4" opacity="0.8" /></S>
 );
-/** Light probe: concentric rings, matching the viewport billboard it rasterises to. */
+/** Light probe: concentric rings. Also its viewport icon (features/viewportIcons.ts). */
 export const LightProbeIcon = () => (
   <S><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="8" strokeDasharray="2.6 3" /></S>
 );
@@ -177,7 +177,7 @@ export const CloudsIcon = () => (
 );
 /**
  * Decal: a dashed projector box pressing a mark down onto the ground under it — the volume, the direction
- * it projects in, and the print it leaves. Matches the viewport billboard (`buildDecalIconDataURL`).
+ * it projects in, and the print it leaves. Also the decal's viewport icon (features/viewportIcons.ts).
  */
 export const DecalIcon = () => (
   <S><path d="M4 3.5h16v10H4Z" strokeDasharray="2.6 2.2" /><path d="M12 6v8.8M9.3 12.1 12 14.8l2.7-2.7" /><ellipse cx="12" cy="19" rx="8" ry="2.4" fill="currentColor" fillOpacity="0.35" /></S>
@@ -218,9 +218,13 @@ export const VehicleIcon = () => (
 export const WheelIcon = () => (
   <S><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.5" /><path d="M12 3.5v6M12 14.5v6M3.5 12h6M14.5 12h6" /></S>
 );
-/** Force field: wind lines bending around a centre. */
+/** Force field: a vortex spiralling out of the point it pulls toward (not Wind's streamlines, which it resembled). */
 export const ForceFieldIcon = () => (
-  <S><path d="M3 8h10.5a2.5 2.5 0 1 0-2.5-2.5" /><path d="M3 12h15a3 3 0 1 1-3 3" /><path d="M3 16h6" /></S>
+  <S><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" /><path d="M13.6 12a1.6 1.6 0 0 0-1.6-1.6 3.2 3.2 0 0 0-3.2 3.2 4.8 4.8 0 0 0 4.8 4.8 6.4 6.4 0 0 0 6.4-6.4 8 8 0 0 0-8-8" /><path d="M14.2 2.5 12 4.4l2 2.2" /></S>
+);
+/** Fluid volume: a flask with liquid in it, a body of simulated fluid. */
+export const FluidVolumeIcon = () => (
+  <S><path d="M9 3.5h6M10.3 3.5v5.6L4.9 18.2a1.6 1.6 0 0 0 1.4 2.3h11.4a1.6 1.6 0 0 0 1.4-2.3l-5.4-9.1V3.5" /><path d="M7.3 14.5c1.6-.9 3.1-.9 4.7 0s3.1.9 4.7 0" /></S>
 );
 /** Landscape: a hill and peak under a sun — matching the Landscape mode button. */
 export const LandscapeIcon = () => (

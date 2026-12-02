@@ -11,7 +11,7 @@ const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
 
-function registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory }) {
+function registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory, app, folders }) {
   /** Paths the user chose in a dialog this session: the only ones the renderer may write to. */
   const allowedFiles = new Set();
   const allowedFolders = new Set();
@@ -22,20 +22,24 @@ function registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory }) {
   ipcMain.handle('movie:pick-file', async (event, suggestedName, extension) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const ext = String(extension || 'mp4').replace(/[^a-z0-9]/gi, '') || 'mp4';
+    // In the folder the last movie went to, else Videos: since Electron 43 a bare file name would start in Downloads.
+    const startIn = (folders && folders().get('movie-file')) || (app ? app.getPath('videos') : '');
     const res = await dialog.showSaveDialog(win, {
       title: 'Save the movie',
-      defaultPath: path.basename(String(suggestedName || `movie.${ext}`)),
+      defaultPath: path.join(startIn, path.basename(String(suggestedName || `movie.${ext}`))),
       filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
     });
     if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    if (folders) folders().set('movie-file', path.dirname(res.filePath));
     allowedFiles.add(res.filePath);
     return { ok: true, path: res.filePath, name: path.basename(res.filePath) };
   });
 
   ipcMain.handle('movie:pick-folder', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
-    const dir = await pickDirectory(win, 'Choose a folder for the movie frames');
+    const dir = await pickDirectory(win, 'Choose a folder for the movie frames', folders && folders().get('movie-frames'));
     if (!dir) return { ok: false, canceled: true };
+    if (folders) folders().set('movie-frames', path.dirname(dir));
     allowedFolders.add(dir);
     return { ok: true, path: dir, name: path.basename(dir) };
   });

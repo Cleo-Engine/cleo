@@ -12,6 +12,9 @@ const electron = require('electron');
 const env = { ...process.env, CLEO_DEV: '1' };
 delete env.ELECTRON_RUN_AS_NODE;
 
-const child = spawn(electron, ['.'], { cwd: __dirname, env, stdio: 'inherit' });
+// Linux: as X11, not the native Wayland client Electron 38+ starts as, where the frameless window could not be
+// dragged by its bar (windowControls.js). The packaged AppImage passes the same (package.json linux.executableArgs).
+const args = process.platform === 'linux' ? ['.', '--ozone-platform=x11'] : ['.'];
+const child = spawn(electron, args, { cwd: __dirname, env, stdio: 'inherit' });
 child.on('exit', (code, signal) => process.exit(signal ? 1 : code ?? 0));
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));

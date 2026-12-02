@@ -17,6 +17,8 @@ const debugPort = require('./debugPort');
 const windowControls = require('./windowControls');
 const desktopUpdater = require('./desktopUpdater');
 const dataLocation = require('./dataLocation');
+const { createDialogFolders } = require('./dialogFolders');
+const { ensureDxcompiler } = require('./dxcompiler');
 
 const isDev = process.env.CLEO_DEV === '1';
 
@@ -275,7 +277,7 @@ function createWindow() {
 
   // Optional: forward renderer console + failed loads to the terminal (CLEO_LOG_CONSOLE=1).
   if (process.env.CLEO_LOG_CONSOLE === '1') {
-    win.webContents.on('console-message', (_e, level, message) => console.log(`[renderer:${level}] ${message}`));
+    win.webContents.on('console-message', ({ level, message }) => console.log(`[renderer:${level}] ${message}`));
     win.webContents.on('did-fail-load', (_e, code, desc, url) => console.log(`[did-fail-load] ${code} ${desc} ${url}`));
   }
 
@@ -346,8 +348,10 @@ function createWindow() {
 // A project can be opened from outside: `--cleo-open <folder>` (what `npm run play` in a project relaunches
 // Studio with), or a `project.cleo` passed on the command line (the file association; macOS sends it as
 // 'open-file'). A second launch of the same build hands its request to the running editor instead of
-// starting a second one on the same projects. The dev and packaged builds have separate userData, hence
-// separate locks: two of them can run at once, and the folder's own lock file keeps them off one project.
+// starting a second one on the same projects. The dev and packaged builds share one userData folder (both
+// are named cleo-desktop) unless the installer gave the packaged one a data folder (dataLocation.js), and so
+// one lock: while either runs, a launch of the other hands its request over to it. A `--user-data-dir` gives a
+// launch a profile and lock of its own; the folder's own lock file still keeps two editors off one project.
 
 const gotSingleInstance = app.requestSingleInstanceLock();
 if (!gotSingleInstance) app.quit();
@@ -455,10 +459,17 @@ function safeFolderName(name) {
   return s || 'Cleo Game';
 }
 
-// Ask where to save the game, then save it in a folder named after the game inside that location.
+// The folder each kind of dialog last ended in (dialogFolders.js): since Electron 43 a dialog with no default
+// opens in Downloads, every time. Made on first use: userData is only final once dataLocation has run.
+let dialogFoldersMemo = null;
+const dialogFolders = () => dialogFoldersMemo ??= createDialogFolders(path.join(app.getPath('userData'), 'dialog-folders.json'));
+
+// Ask where to save the game, then save it in a folder named after the game inside that location. It opens where the
+// last publish went.
 async function pickGameDirectory(win, kind, name) {
   const folder = safeFolderName(name);
-  const parent = await pickDirectory(win, `Choose where to save the ${kind} build ("${folder}" folder)`);
+  const parent = await pickDirectory(win, `Choose where to save the ${kind} build ("${folder}" folder)`, dialogFolders().get('publish'));
+  if (parent) dialogFolders().set('publish', parent);
   return parent ? { dir: path.join(parent, folder), name: folder } : null;
 }
 
@@ -672,6 +683,14 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
             // A placeholder feed that never resolves (.invalid): the shell has no updater yet, but with a publish
             // provider electron-builder writes latest.yml and app-update.yml, which an update needs to be offered.
             publish: [{ provider: 'generic', url: `https://updates.invalid/${appId}/` }],
+            // Windows: the game's WebGPU compiles its shaders with DXC, which needs dxcompiler.dll beside the exe
+            // (without it Chromium falls back to FXC, many times slower, and a cache that misses big shaders).
+            // The Electron electron-builder downloaded ships it; this one's own (the same version) stands in if not.
+            afterPack: async (ctx) => {
+              if (ctx.electronPlatformName !== 'win32') return;
+              const result = ensureDxcompiler(ctx.appOutDir, [path.dirname(process.execPath)]);
+              console.log(`[publish] dxcompiler.dll: ${result}`);
+            },
           },
         });
       } catch (e) {
@@ -738,7 +757,7 @@ projectFolder.registerIpc({
 //
 // Studio's Render Movie streams its file (or folder of frames) through here; see movieFiles.js.
 
-movieFiles.registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory });
+movieFiles.registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory, app, folders: dialogFolders });
 
 // --- Window controls IPC -----------------------------------------------------------------------
 //

@@ -11,6 +11,7 @@ import { indexByAsset, type AssetKind } from '../utils/vfs';
 import { assetIdOfTab, assetRefOfTab } from '../utils/tabState';
 import { groupTabStrip, type StripEntry } from '../utils/animationWorkspace';
 import { Button, TAB_ACTIVE, TAB_BASE, cn, useContextMenu, type MenuEntry } from '@cleo/app-kit/ui';
+import { useFlipList } from '@cleo/app-kit/ui/useFlipList';
 
 // The asset-type icon shown on a tab. `TAB_ASSET_KIND` names the asset each kind edits; the two that edit
 // none fall back to a glyph that describes what is on screen — an animation tab is a skinned mesh, and the
@@ -41,6 +42,9 @@ function namesLabel(names: string[]): string {
 //
 // Right-clicking a tab opens its menu: Close, Close Others, Close All, Close to the Right, Close Saved, and Reveal in
 // Asset Explorer when it edits an asset. The scene tab never closes; tabs with unsaved edits are asked about once.
+/** A strip entry's React key, also its glide key (useFlipList): a workspace by its rig, a tab by its id. */
+const keyOfEntry = (entry: StripEntry) => (entry.type === 'workspace' ? `ws:${entry.rigId}` : entry.tabId);
+
 export default function TabBar() {
   const { tabs, activeTabId, dirtyTabs, setActiveTab, closeTab, closeTabs, reorderTabs } = useDocument();
   const { rigs, animations, animationFields } = useAssetLibrary();
@@ -53,6 +57,9 @@ export default function TabBar() {
   const assetIndex = useMemo(() => indexByAsset(vfs), [vfs]);
 
   const entries = useMemo(() => groupTabStrip(tabs, { rigs, animations, animationFields }), [tabs, rigs, animations, animationFields]);
+  // Reordering, opening and closing glide: the tabs slide into their new places instead of snapping.
+  const stripRef = useRef<HTMLDivElement>(null);
+  useFlipList(stripRef, useMemo(() => entries.map(keyOfEntry), [entries]));
 
   // The part each workspace showed last, so returning to it does not always land on its first part.
   const lastMember = useRef(new Map<string, string>());
@@ -129,7 +136,7 @@ export default function TabBar() {
 
   const render = (entry: StripEntry) => {
     const isWs = entry.type === 'workspace';
-    const key = isWs ? `ws:${entry.rigId}` : entry.tabId;
+    const key = keyOfEntry(entry);
     const memberIds = isWs ? entry.memberIds : [entry.tabId];
     const lead = byId(memberIds[0]);
     const active = memberIds.includes(activeTabId);
@@ -140,6 +147,7 @@ export default function TabBar() {
     return (
       <div
         key={key}
+        data-flip-key={key}
         draggable={!isPlayMode}
         onDragStart={(e) => { setDragId(lead.id); e.dataTransfer.setData('text/cleo-doctab', lead.id); e.dataTransfer.effectAllowed = 'move'; }}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
@@ -172,7 +180,7 @@ export default function TabBar() {
   // than it overflows, and overflow-x-auto makes overflow-y auto as well, so a pixel too many grew a vertical
   // scrollbar at the strip's right end. overflow-y-hidden keeps any such pixel from ever doing that again.
   return (
-    <div className='shrink-0 h-[30px] w-full flex flex-row items-stretch bg-surface-sunken border-b border-fg/10 px-1 gap-0.5 overflow-x-auto overflow-y-hidden'>
+    <div ref={stripRef} className='relative shrink-0 h-[30px] w-full flex flex-row items-stretch bg-surface-sunken border-b border-fg/10 px-1 gap-0.5 overflow-x-auto overflow-y-hidden'>
       {entries.map(render)}
       {menu.element}
     </div>
