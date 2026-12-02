@@ -18,7 +18,7 @@ import { missingFor, type MissingSourceGroup } from '../assetSources/repair'
 import { externalRootOf } from '../../utils/assetRoots'
 import { serializeAll } from '@cleo/app-kit/assets/fileManagerRoots'
 import { runUpload } from './uploadRouter'
-import { badgeStyles, folderIconFor, iconFor, thumbnailOf } from './assetKinds'
+import { badgeStyles, folderIconFor, iconFor, iconForPath, thumbnailOf } from './assetKinds'
 import MissingAssetsPopover from './MissingAssetsPopover'
 import ProbeBakePopover from './ProbeBakePopover'
 import { useProbeBakeConsole, useProbeBakeStatus } from '../../utils/probeBake'
@@ -27,6 +27,7 @@ import { useAssetGraph } from './AssetGraphContext'
 import { ancestorsOf, buildFileManagerData, dirOf, extOf, indexByAsset, kindOfExt, findMissingFromExplorer, findOrphanEntries, type AssetKind } from '../../utils/vfs'
 import { readDroppedEntries } from '../../utils/importGrouping'
 import { buildTemplateFromNode } from '../../utils/templates'
+import { isMaterialInstance } from '../../utils/materialInstances'
 import { buildControllerAsset } from '../../utils/animationControllers'
 import { hoveredScriptStore } from '../sceneInspector/hoveredScriptStore'
 import { Button } from '@cleo/app-kit/ui'
@@ -69,8 +70,9 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, createTilesetFromImage, importAnimationFiles,
     enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
+    createMaterialInstance,
   } = useCleoEngine()
-  const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, depsRef, externalRoots, externalRootsRef } = useVfs()
+  const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
   const projectName = useProjectName()
@@ -332,7 +334,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       return only ? folderIconFor(only) : iconFor('folder')
     }
     const entry = pathIndexRef.current.get(file.id)
-    return iconFor(entry ? entry.kind : kindOfExt(extOf(file.id)))
+    return iconForPath(entry ? entry.kind : kindOfExt(extOf(file.id)), file.id)
   }, [pathIndexRef, folderKindsRef])
 
   /** The folder the active panel shows, read live from the store. */
@@ -374,6 +376,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
 
   // The template a "Create Variant" click applies to: the item the menu was opened on.
   const menuTemplateRef = useRef<string | null>(null)
+  // The material a "Create Instance" or "Open Parent Material" click applies to (materialInstances.ts).
+  const menuMaterialRef = useRef<{ id: string; parentId: string | null } | null>(null)
   const menuOptions = useCallback((mode: TContextMenuType, item?: { id: string }): IFileMenuOption[] => {
     // Paste lands in the folder right-clicked, else the one browsed: never into Poly Haven or Creator.
     const pasteTarget = mode === 'folder' && item ? item.id : browsedFolder()
@@ -388,24 +392,35 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     if (mode !== 'file' && mode !== 'folder' && mode !== 'multiselect') return options
     const entry = mode === 'file' && item ? pathIndexRef.current.get(item.id) : undefined
     menuTemplateRef.current = entry?.kind === 'template' ? entry.assetId : null
+    const material = entry?.kind === 'material' ? depsRef.current.materials.find(m => m.id === entry.assetId) : undefined
+    menuMaterialRef.current = material ? { id: material.id, parentId: isMaterialInstance(material) ? material.instance.parentMaterialId : null } : null
     // Something downloaded whose images are gone offers to download them again.
     menuRepairRef.current = item && mode !== 'multiselect' ? missingUnder(item.id, mode === 'folder') : []
     const extra: IFileMenuOption[] = []
     if (menuTemplateRef.current) extra.push({ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' })
+    // A material offers an instance of itself (beside it); an instance, the material it comes from.
+    if (menuMaterialRef.current && !menuMaterialRef.current.parentId) extra.push({ id: 'cleo-create-instance', icon: 'wxi-plus', text: 'Create Instance' })
+    if (menuMaterialRef.current?.parentId) extra.push({ id: 'cleo-open-parent', icon: 'wxi-folder', text: 'Open Parent Material' })
     if (menuRepairRef.current.length) {
       const n = menuRepairRef.current.reduce((sum, g) => sum + g.textures.length, 0)
       extra.push({ id: 'cleo-download-missing', icon: 'wxi-download', text: `Download ${n} missing file${n === 1 ? '' : 's'} again` })
     }
     return extra.length ? [...extra, ...options] : options
-  }, [pathIndexRef, missingUnder, browsedFolder, externalRootsRef])
+  }, [pathIndexRef, missingUnder, browsedFolder, externalRootsRef, depsRef])
 
   // SVAR's performAction is a closed switch over built-in action ids, so a custom option's click runs
   // through the shared view's document-level catch (AssetExplorer `menuActions`).
   const menuActions = useMemo(() => ({
     'cleo-new-folder': () => { newFolder() },
     'cleo-create-variant': () => { if (menuTemplateRef.current) depsRef.current.createTemplateVariant(menuTemplateRef.current) },
+    'cleo-create-instance': () => {
+      const target = menuMaterialRef.current
+      const made = target && !target.parentId ? createMaterialInstance(target.id) : null
+      if (made) enterMaterialEditor(made.id)
+    },
+    'cleo-open-parent': () => { const parentId = menuMaterialRef.current?.parentId; if (parentId) enterMaterialEditor(parentId) },
     'cleo-download-missing': () => { const groups = menuRepairRef.current; if (groups.length) void repairSource(groups) },
-  }), [newFolder, depsRef, repairSource])
+  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor])
 
   // The explorer's entire chrome is ONE 28px row; every saved pixel goes to the card area below, which at
   // a 30vh bottom bar has only ~130px for a full card row.
@@ -443,6 +458,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     <AssetExplorer
       rootLabel={`${projectName || 'Project'} Files`}
       roots={externalRoots}
+      pathRef={explorerPathRef}
       data={buildFileManagerData(vfs, libs)}
       apiRef={apiRef}
       init={init}

@@ -27,7 +27,7 @@ import { ClipsPanel as AnimClips, VariablesPanel as AnimVariables, StateMachineP
 import TerrainMaterialInspector from '../terrainMaterials/TerrainMaterialInspector';
 import ModelInspector from '../models/ModelInspector';
 import PropertyEditor from '../nodeInspector/propertyEditors/PropertyEditor';
-import MaterialEditor from '../nodeInspector/propertyEditors/MaterialEditor';
+import MaterialTabEditor from '../materials/MaterialTabEditor';
 import ScriptEditor from '../nodeInspector/scriptEditor/ScriptEditor';
 import ScriptTabView from '../nodeInspector/scriptEditor/ScriptTabView';
 import AnimationFieldPanel from '../animationField/AnimationFieldPanel';
@@ -153,11 +153,8 @@ function MaterialPanel() {
           onChange={(v) => setActiveMaterialName(v)} />
       </div>
       {provenance && <div className='p-2 border-b border-border'><ProvenanceSection provenance={provenance} className='mb-0' /></div>}
-      {/* Any edit inside the material controls marks the tab dirty (drives the unsaved dot / close guard). */}
-      {node && node.nodeType === 'model' &&
-        <div onChange={() => eventEmitter.emit('SCENE_CHANGED')}>
-          <MaterialEditor node={node as ModelNode} />
-        </div>}
+      {/* A parent material with its locks, or an instance measured against its parent (materials/MaterialTabEditor). */}
+      {node && node.nodeType === 'model' && <MaterialTabEditor sphere={node as ModelNode} />}
     </div>
   );
 }

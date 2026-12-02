@@ -1,0 +1,158 @@
+import { describe, it, expect, beforeAll } from 'vitest'
+import { Material, Node, Model, ModelNode, Geometry, setGLContext, setDevice, WebGL2Device } from 'cleo'
+import { linkedMaterialIds, migrateLibraries, migrateSceneMaterialLinks, rewriteMaterialLinks } from '../src/utils/materialMigration'
+import { buildInstanceAsset, deterministicInstanceId, isMaterialInstance } from '../src/utils/materialInstances'
+import { applyMaterialAsset, getMaterialIdsOf, type MaterialAsset } from '../src/utils/materials'
+import { ownSlots } from '../src/utils/copyMaterials'
+import type { ModelAsset } from '../src/utils/models'
+import type { Template } from '../src/utils/templates'
+
+/**
+ * Opening a project converts every model's links to plain materials into links to material instances
+ * (utils/materialMigration.ts). What has to hold: each owner gets one instance per material, a second run makes
+ * nothing new, a placed copy keeps wearing what its model gives it, and what a copy wore of its own stays its own.
+ */
+
+const mat = (id: string, name = id): MaterialAsset => ({ id, name, material: Material.PBR({}).serialize(), textureIds: [], thumbnail: '' })
+const v = (value: string) => ({ type: 'string', value })
+const node = (name: string, variables: Record<string, unknown> = {}, children: any[] = []) => ({ name, variables, children })
+
+const bricks = mat('bricks', 'Bricks')
+const wood = mat('wood', 'Wood')
+const crate: ModelAsset = {
+  id: 'crate', name: 'Crate', thumbnail: '', materialIds: ['bricks'],
+  nodeJson: node('Crate', {}, [node('Body', { __materialId: v('bricks'), __materialIds: v('["bricks"]') })]),
+  lods: [{ distance: 20, generated: true, nodeJson: node('Body LOD1', { __lodMaterialId: v('bricks'), __lodLevel: v('1') }) }],
+}
+
+describe('libraries', () => {
+  it('gives each model one instance per plain material, and relinks its levels and list', () => {
+    const out = migrateLibraries({ materials: [bricks, wood], models: [crate], templates: [] })
+    const id = deterministicInstanceId('model', 'crate', 'bricks')
+    const inst = out.materials.find(m => m.id === id)
+    expect(isMaterialInstance(inst)).toBe(true)
+    expect(inst!.name).toBe('Bricks · Crate')
+    expect(out.made).toBe(1)
+    const model = out.models[0]
+    expect([...linkedMaterialIds(model.nodeJson)]).toEqual([id])
+    expect([...linkedMaterialIds(model.lods![0].nodeJson)]).toEqual([id])
+    expect(model.materialIds).toEqual([id])
+    // The input is untouched.
+    expect([...linkedMaterialIds(crate.nodeJson)]).toEqual(['bricks'])
+  })
+
+  it('makes nothing more on a second run', () => {
+    const first = migrateLibraries({ materials: [bricks, wood], models: [crate], templates: [] })
+    const second = migrateLibraries(first)
+    expect(second.made).toBe(0)
+    expect(second.models[0]).toBe(first.models[0])
+    expect(second.materials.length).toBe(first.materials.length)
+  })
+
+  it('leaves Cleo Creator models alone', () => {
+    const creator = { ...crate, id: 'cr_tree' }
+    const out = migrateLibraries({ materials: [bricks], models: [creator], templates: [] })
+    expect(out.made).toBe(0)
+    expect(out.models[0]).toBe(creator)
+  })
+
+  it('points a template copy of a model at the model\'s instance, and the template\'s own links at its own', () => {
+    const tpl: Template = {
+      id: 'house', name: 'House', scripts: {},
+      nodeJson: node('House', {}, [
+        node('Crate', { __modelId: v('crate') }, [node('Body', { __materialId: v('bricks') })]),
+        node('Floor', { __materialId: v('wood') }),
+      ]),
+    }
+    const out = migrateLibraries({ materials: [bricks, wood], models: [crate], templates: [tpl] })
+    const json = out.templates[0].nodeJson
+    expect(json.children[0].children[0].variables.__materialId.value).toBe(deterministicInstanceId('model', 'crate', 'bricks'))
+    expect(json.children[1].variables.__materialId.value).toBe(deterministicInstanceId('template', 'house', 'wood'))
+  })
+
+  it('lets a variant inherit its base\'s instance, and gives its own changes its own', () => {
+    const base: Template = { id: 'base', name: 'Base', scripts: {}, nodeJson: node('Root', { __materialId: v('bricks') }, [node('Lid', { __materialId: v('wood') })]) }
+    const variant: Template = {
+      id: 'var', name: 'Var', scripts: {},
+      nodeJson: node('Root', { __materialId: v('bricks') }, [node('Lid', { __materialId: v('bricks') })]),
+      variant: { baseTemplateId: 'base', diff: { version: 2, nodes: { Lid: { merge: { variables: { __materialId: v('bricks') } } } }, added: [], removed: [], scripts: {} } as any },
+    }
+    const out = migrateLibraries({ materials: [bricks, wood], models: [], templates: [variant, base] })
+    const v2 = out.templates.find(t => t.id === 'var')!
+    // Both of the variant's links name bricks, which its diff links: the variant's own instance.
+    const own = deterministicInstanceId('template', 'var', 'bricks')
+    expect(v2.nodeJson.variables.__materialId.value).toBe(own)
+    expect((v2.variant!.diff as any).nodes.Lid.merge.variables.__materialId.value).toBe(own)
+    const b2 = out.templates.find(t => t.id === 'base')!
+    expect(b2.nodeJson.children[0].variables.__materialId.value).toBe(deterministicInstanceId('template', 'base', 'wood'))
+  })
+
+  it('takes in a parent changed outside Studio', () => {
+    const inst = buildInstanceAsset(bricks, { id: 'i', name: 'i', overrides: { roughness: 0.2 } })
+    const changed = { ...bricks, material: { ...bricks.material, metallic: 0.7 } }
+    const out = migrateLibraries({ materials: [changed, inst], models: [], templates: [] })
+    const again = out.materials.find(m => m.id === 'i')!
+    expect(again.material.metallic).toBe(0.7)
+    expect(again.material.roughness).toBe(0.2)
+  })
+
+  it('rewrites list links and keeps their holes', () => {
+    const json = node('A', { __materialIds: v('["bricks",null,"wood"]') })
+    expect(rewriteMaterialLinks(json, id => (id === 'wood' ? 'w2' : null))).toBe(true)
+    expect(json.variables.__materialIds.value).toBe('["bricks",null,"w2"]')
+  })
+})
+
+describe('scenes', () => {
+  beforeAll(() => {
+    let n = 0
+    const constants: Record<string, number> = {
+      UNSIGNED_SHORT: 0x1403, UNSIGNED_INT: 0x1405, ARRAY_BUFFER: 0x8892,
+      ELEMENT_ARRAY_BUFFER: 0x8893, STATIC_DRAW: 0x88e4, FLOAT: 0x1406, TRIANGLES: 0x0004,
+    }
+    const objects = new Set(['createVertexArray', 'createBuffer', 'createTexture'])
+    const gl = new Proxy({}, {
+      get: (_t, key: string) => (key in constants ? constants[key] : objects.has(key) ? () => ({ id: ++n }) : () => undefined),
+    })
+    setGLContext(gl as any)
+    setDevice(new WebGL2Device(gl as unknown as WebGL2RenderingContext))
+  })
+
+  const model = (name: string, linked: MaterialAsset) => {
+    const m = new ModelNode(name, new Model(Geometry.Cube(1, 1, 1), Material.PBR({})))
+    applyMaterialAsset(m, linked, 0)
+    return m
+  }
+
+  it('gives loose models the scene\'s instance, copies their model\'s, and marks a copy\'s own', () => {
+    const lib = migrateLibraries({ materials: [bricks, wood], models: [crate], templates: [] })
+    const materials = [...lib.materials]
+    const loose = model('Wall', bricks)
+    const copyRoot = new Node('Crate')
+    copyRoot.setVariable('__modelId', 'crate', 'string')
+    const body = model('Body', bricks)
+    const lid = model('Lid', wood)
+    copyRoot.addChild(body)
+    copyRoot.addChild(lid)
+
+    const count = migrateSceneMaterialLinks([loose, body, lid], {
+      scene: { id: 's1', name: 'Yard' },
+      materialOf: id => materials.find(m => m.id === id),
+      createInstance: (parent, opts) => {
+        const have = materials.find(m => m.id === opts.id)
+        if (have) return have
+        const made = buildInstanceAsset(parent, { id: opts.id, name: `${parent.name} · Yard`, owner: opts.owner })
+        materials.push(made)
+        return made
+      },
+      modelCopyOf: n => (n === body || n === lid ? { root: copyRoot, modelId: 'crate' } : null),
+      inTemplateCopy: () => false,
+    })
+    expect(count).toBe(3)
+    expect(getMaterialIdsOf(loose)[0]).toBe(deterministicInstanceId('scene', 's1', 'bricks'))
+    expect(getMaterialIdsOf(body)[0]).toBe(deterministicInstanceId('model', 'crate', 'bricks'))
+    expect(ownSlots(body)).toEqual([])
+    expect(getMaterialIdsOf(lid)[0]).toBe(deterministicInstanceId('scene', 's1', 'wood'))
+    expect(ownSlots(lid)).toEqual([0])
+  })
+})

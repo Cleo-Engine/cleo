@@ -18,6 +18,7 @@ Two kinds keep the real extension of the file their bytes arrived as; every othe
 | `texture` | `.tex` | An image **plus sampling settings**. |
 | `soundSample` | `.sound` | An audio source plus loop points, fades, bus and effects. |
 | `material` | `.mat` | |
+| `material` (instance) | `.mati` | A material record whose `instance` is `{ parentMaterialId, overrides, owner? }`: `overrides` maps dotted keys of the serialized material (`roughness`, `textures.normalMap`, `config.side`) to the instance's values, `null` for a slot it cleared. Its `material` is the parent with the overrides laid over it, so every reader treats it as a material. A parent's `lockedKeys` lists the keys its instances cannot change. |
 | `terrainMaterial` | `.tmat` | |
 | `template` | `.tpl` | A prefab. |
 | `model` | `.model` | |

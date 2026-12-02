@@ -6,7 +6,7 @@ import { idbGet, idbSet } from '@cleo/app-kit/utils/idb'
 import { scheduleProjectWrite } from '../../utils/projectLifecycle'
 import {
   EMPTY_VFS, LibSnapshot, VfsEntry, VfsIndex, vfsKey,
-  AssetKind, indexByPath, reconcileVfs, repairVfs, baseOf, stemOf,
+  AssetKind, indexByPath, reconcileVfs, repairVfs, baseOf, stemOf, materialInstanceHome,
 } from '../../utils/vfs'
 import { pinKey, useCreatorPins } from '../creator/creatorPins'
 import { AssetDeps, sizeOfAsset } from './assetKinds'
@@ -16,6 +16,7 @@ import type { LiveTexture } from '../../utils/textureAssets'
 import { reconcileSoundAssets } from '../../utils/soundSamples'
 import type { LiveSound } from '../../utils/soundSamples'
 import { placementFor } from '../../utils/vfsPlacements'
+import { isMaterialInstance } from '../../utils/materialInstances'
 import { withTextureHint } from '../assetSources/textureHints'
 import { useAssetSources } from '../assetSources/registry'
 import { externalRootsOf, landingFolderFor } from '../../utils/assetRoots'
@@ -53,6 +54,12 @@ type VfsContextValue = {
    * user is no longer in.
    */
   browsedFolderRef: React.MutableRefObject<(() => string | null) | null>
+  /**
+   * The folder the explorer reopens at. Studio's dock tears the Assets panel down and builds it again on a mode
+   * change (a mode with no saved layout, Options, Play), and a fresh file manager opens at `/`; this keeps the
+   * folder for the next mount. Per project: the provider lives inside the project boundary.
+   */
+  explorerPathRef: React.MutableRefObject<string>
   /** Everything the per-kind adapters need, behind a ref so event handlers can register once. */
   depsRef: React.MutableRefObject<AssetDeps>
   /**
@@ -315,6 +322,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
 
   const landingFolderRef = useRef<string>('/')
   const browsedFolderRef = useRef<(() => string | null) | null>(null)
+  const explorerPathRef = useRef<string>('/')
 
   // The names of the asset sources the project's assets came from: the running addons' and those the downloads
   // recorded (provenance), so the roots stay apart while a source's addon is off.
@@ -363,8 +371,18 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
       // The live folder when the explorer can say; else the mirror — and never a folder that is gone, nor one in
       // Poly Haven or Creator (what they hold comes from elsewhere: something made here belongs to the game).
       const wanted = browsedFolderRef.current?.() ?? landingFolderRef.current
-      const landingFolder = landingFolderFor(wanted === '/' || prev.folders.includes(wanted) ? wanted : '/',
-        externalRootsOf(prev.folders, sourceNamesRef.current))
+      const roots = externalRootsOf(prev.folders, sourceNamesRef.current)
+      const landingFolder = landingFolderFor(wanted === '/' || prev.folders.includes(wanted) ? wanted : '/', roots)
+      // A new material instance lands beside its parent (or in /Material Instances when the parent is in Poly Haven
+      // or Creator). Resolved here, in the pass that indexes it, so a parent made in the same batch is found too.
+      const materialById = new Map(libs.materials.map(m => [m.id, m]))
+      const instanceHome = (kind: AssetKind, id: string, folderOf: (kind: AssetKind, id: string) => string | undefined) => {
+        if (kind !== 'material') return undefined
+        const record = materialById.get(id)
+        if (!isMaterialInstance(record)) return undefined
+        const parentId = record.instance.parentMaterialId
+        return materialInstanceHome(folderOf('material', parentId) ?? placementFor('material', parentId), roots)
+      }
       const { next, changed } = reconcileVfs(prev, libs, {
         landingFolder,
         prune: assetsLoaded && librariesPopulated,
@@ -375,7 +393,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
         // The Creator sync's assets live in /Creator/<Kind>/<Name> (creator/creatorPins.ts).
         pinnedFolder: (kind: AssetKind, assetId: string) => creatorPins.folders.get(pinKey(kind, assetId)),
         // A new asset whose maker asked for a folder (an asset-source download, utils/vfsPlacements.ts).
-        placeFolder: placementFor,
+        placeFolder: (kind, id, folderOf) => placementFor(kind, id) ?? instanceHome(kind, id, folderOf),
       })
       return changed ? next : prev
     })
@@ -438,8 +456,8 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   externalRootsRef.current = externalRoots
 
   const value: VfsContextValue = {
-    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, depsRef,
-    externalRoots, externalRootsRef, ready,
+    vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, explorerPathRef,
+    depsRef, externalRoots, externalRootsRef, ready,
   }
   useLayoutEffect(() => { committed = value })
   useLayoutEffect(() => () => { if (committed?.setVfs === setVfs) committed = null }, [setVfs])

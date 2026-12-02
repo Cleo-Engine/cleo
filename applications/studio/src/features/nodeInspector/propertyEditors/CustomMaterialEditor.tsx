@@ -7,7 +7,7 @@ import { seedCustomMaterial } from '../../../utils/customMaterials'
 import { ensureWgslTranslator } from '@cleo/app-kit/engine/wgslTranslator'
 import GlslCodeEditor from '../scriptEditor/GlslCodeEditor'
 import CustomUniformsEditor from './CustomUniformsEditor'
-import { Select, Field, Hint, Button } from '@cleo/app-kit/ui'
+import { Select, Field, Hint, Button, useRowMarks } from '@cleo/app-kit/ui'
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
 
 const BASES: { value: string, label: string }[] = [
@@ -31,10 +31,12 @@ const keyToBase = (k: string): CustomBaseType => (k === 'scratch' ? null : k as 
  * Compiling is explicit (Compile button / Ctrl+Enter): GL compile and link are synchronous main-thread
  * calls, so compiling while typing stalls all of Studio.
  */
-export default function CustomMaterialEditor(props: { node: ModelNode }) {
+export default function CustomMaterialEditor(props: { node: ModelNode; submesh?: number }) {
   const eventEmitter = useEventBus()
+  // Inside a material instance's editor the shader is locked to the parent's (materialInstances.ts structural keys).
+  const instanceOwnsShader = useRowMarks()?.disabled(['fragmentSource']) ?? false
   const { saveActiveTab } = useDocument()
-  const mat = props.node.model.material as CustomMaterial
+  const mat = ((props.submesh ? props.node.model.materials[props.submesh] : undefined) ?? props.node.model.material) as CustomMaterial
   const [source, setSource] = useState(mat.fragmentSource)
   const [error, setError] = useState<string | null>(null)
   // WebGPU verdict from the last compile, kept separate from `error`: a material that fails to translate
@@ -184,6 +186,14 @@ export default function CustomMaterialEditor(props: { node: ModelNode }) {
     if (structural) compileNow(source)
     else eventEmitter.emit('SCENE_CHANGED')
   }
+
+  // A material instance takes its shader from its parent (materialInstances.ts): only the uniform VALUES are its own.
+  if (instanceOwnsShader) return (
+    <div className='w-full p-2'>
+      <Hint className='mb-2'>The shader is the parent material&#39;s: change its source there. The uniform values below are this instance&#39;s own.</Hint>
+      <CustomUniformsEditor material={mat} onChange={onUniformsChange} />
+    </div>
+  )
 
   return (
     <div className='w-full p-2'>

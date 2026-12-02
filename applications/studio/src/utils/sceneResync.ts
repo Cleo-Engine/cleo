@@ -5,6 +5,7 @@ import { MODEL_ID_VAR, instantiateModelAsset, assetIkRig, assetSockets, assetRag
 import { detachForeignChildren, reattachForeignChildren, type ShapeNode } from './foreignChildren'
 import { TEMPLATE_ID_VAR, instantiateTemplate, isWithinTemplateInstance } from './templates'
 import { applyOverrides } from './templateOverrides'
+import { captureCopyMaterials, replayCopyMaterials } from './copyMaterials'
 import { applyTerrainMaterialToLayer } from './terrainMaterials'
 
 import { toRuntimeTileset } from './tilesets'
@@ -275,6 +276,9 @@ export function resyncScene(
     // A model INSIDE a copy (a character's body, its weapons) is still rebuilt from a changed asset, but it wears
     // what its template gave it: a variant's own material on its body, which the asset's would replace.
     const ownMaterials = isWithinTemplateInstance(node) ? getMaterialIdsOf(node) : null
+    // A copy outside templates keeps the slots linked for it alone (copyMaterials.ts: a "New instance" made for
+    // just this copy); the rebuild takes every other link from the asset.
+    const copyOwn = ownMaterials ? null : captureCopyMaterials(node)
     // A generated LOD level derives its material from the library when it is BUILT, so an edit to one of
     // those materials made while this scene was closed needs the copy rebuilt, just like a model edit.
     const levelMaterialChanged = [...lodLevelMaterialLinks(asset).keys()].some(id => {
@@ -291,6 +295,7 @@ export function resyncScene(
         },
         modelInstanceShape(asset, libs.models)) ?? node
       if (ownMaterials) keepOwnMaterials(live, ownMaterials, materialById)
+      if (copyOwn?.length) replayCopyMaterials(live, copyOwn, id => materialById.get(id))
       changed = true
     }
     // The ASSET owns the IK rig, so re-apply it whatever the hash says — a template bakes its own copy of

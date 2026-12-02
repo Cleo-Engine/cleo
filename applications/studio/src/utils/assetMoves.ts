@@ -54,7 +54,7 @@ export function planAssetMoves(vfs: VfsIndex, moves: readonly AssetMove[], rules
 
     const into = move.to.trim().endsWith('/') || folders.has(clean(move.to)) || clean(move.to) === '/'
     let to = into ? joinPath(clean(move.to), baseOf(from)) : clean(move.to)
-    if (entry) to = joinPath(to.slice(0, to.lastIndexOf('/')) || '/', ensureExt(baseOf(to), entry.kind))
+    if (entry) to = joinPath(to.slice(0, to.lastIndexOf('/')) || '/', ensureExt(baseOf(to), entry.kind, entry.path))
     if (to === from) continue
     const renamed = entry ? stemOf(to) !== stemOf(from) : baseOf(to) !== baseOf(from)
     const refused = (dirOf(to) === dirOf(from) ? null : moveRefusal(from, to, roots))

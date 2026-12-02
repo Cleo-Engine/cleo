@@ -22,6 +22,7 @@ import {
 import { cryptoRandomId } from '../../utils/ids'
 import { deleteTextures, putTextures } from '../../utils/textureStore'
 import { AssetKind, AUDIO_EXTS, KIND_EXT, KIND_LABEL } from '../../utils/vfs'
+import { MATERIAL_INSTANCE_EXT } from '../../utils/materialInstances'
 import type { ImageAsset } from '../../utils/images'
 import { toTextureConfig } from '../../utils/textureAssets'
 import type { TextureAsset } from '../../utils/textureAssets'
@@ -738,7 +739,7 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
 /** What deleting this asset does to the things still referencing it — shown in the confirm dialog. */
 export function deleteConsequence(kind: AssetKind): string {
   switch (kind) {
-    case 'material': return 'nodes using it fall back to a basic material'
+    case 'material': return 'nodes using it fall back to a basic material; instances of it keep their look as plain materials'
     case 'terrainMaterial': return 'terrain layers painted with it are cleared'
     case 'template': return 'placed instances are unlinked and become normal nodes; variants based on it keep their content as standalone templates'
     case 'model': return 'placed copies stay in the scene'
@@ -875,6 +876,23 @@ export function iconFor(kind: AssetKind | 'folder'): string {
   return ICONS[kind]
 }
 
+// A material instance (utils/materialInstances.ts): a material sphere in front of the faded one it comes from.
+const MATERIAL_INSTANCE_GLYPH: Glyph = {
+  stroke: '#8fb6f0',
+  body: `<circle cx="9" cy="9" r="6.5" stroke-opacity=".45"/><circle cx="14.5" cy="14.5" r="7" fill="#326acc" fill-opacity=".25"/><path d="M10.8 12.6a4 4 0 0 1 3.1-2.4"/>`,
+}
+const MATERIAL_INSTANCE_ICON = svg(MATERIAL_INSTANCE_GLYPH)
+
+/** Icon URL for an asset at `path`: its kind's, except a material instance (`.mati`), which has its own. */
+export function iconForPath(kind: AssetKind, path: string): string {
+  return kind === 'material' && path.toLowerCase().endsWith(MATERIAL_INSTANCE_EXT) ? MATERIAL_INSTANCE_ICON : ICONS[kind]
+}
+
+/** The icon of a material instance, for the Studio's own controls (the material slot, the add menus). */
+export function materialInstanceIcon(): string {
+  return MATERIAL_INSTANCE_ICON
+}
+
 /**
  * The folder icon with `kind`'s glyph badged into its bottom-right corner — for a folder whose direct
  * children are all one kind (see `folderKinds` in VfsContext).
@@ -934,6 +952,8 @@ export function badgeStyles(): string {
 
   const kinds = (Object.keys(KIND_EXT) as (keyof typeof KIND_EXT)[])
     .map(kind => rule(KIND_EXT[kind], ICONS[kind]))
+  // A material instance is a material under its own extension (`$=".mat"` does not match it).
+  kinds.push(rule(MATERIAL_INSTANCE_EXT, MATERIAL_INSTANCE_ICON))
   // The byte kinds keep their real extensions, so each needs one rule per format the importer accepts.
   const images = IMAGE_EXTS.map(ext => rule(ext, ICONS.image))
   const audio = AUDIO_EXTS.map(ext => rule(ext, ICONS.audioSource))

@@ -2,11 +2,14 @@ import React, { useState } from 'react'
 import { Node } from 'cleo'
 import { useCleoEngine } from '../../EngineContext'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { getMaterialIdsOf, applyMaterialAsset, unlinkMaterialAt, canLinkMaterial, isProjectableMaterial, seedDecalMaterial } from '../../../utils/materials'
-import { Select, Button, Hint, cn, valueClass } from '@cleo/app-kit/ui'
+import { getMaterialIdsOf, unlinkMaterialAt, canLinkMaterial, isProjectableMaterial, seedDecalMaterial, takesMaterialInstances } from '../../../utils/materials'
+import { isMaterialInstance } from '../../../utils/materialInstances'
+import { clearOwnSlot, copyRootFor } from '../../../utils/copyMaterials'
+import { Select, Button, Hint, cn, valueClass, LinkIcon, CopyIcon } from '@cleo/app-kit/ui'
 import { MaterialIcon } from '../sectionIcons'
 import { useAssetDrop } from '../../../utils/useAssetDrop'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
+import InlineInstanceEditor from '../../materials/InlineInstanceEditor'
 
 // The material reference control for model and decal nodes: the linked material (thumbnail + edit/unlink),
 // or a create/link affordance when none is set. A model merged at import carries one material per SUBMESH —
@@ -44,9 +47,12 @@ function Slot(props: {
   linkedId: string | undefined
   onChanged: () => void
 }) {
-  const { materials, enterMaterialEditor, createMaterialForNode, eventEmitter } = useCleoEngine()
+  const { materials, enterMaterialEditor, createMaterialForNode, linkMaterialToNode, newMaterialInstanceForSlot, eventEmitter } = useCleoEngine()
 
   const asset = props.linkedId ? materials.find(m => m.id === props.linkedId) : undefined
+  // A material instance (utils/materialInstances.ts) and the material it comes from.
+  const parent = isMaterialInstance(asset) ? materials.find(m => m.id === asset.instance.parentMaterialId) : undefined
+  const instances = takesMaterialInstances(props.node)
 
   const changed = () => {
     eventEmitter.emit('TEXTURES_CHANGED')
@@ -62,11 +68,18 @@ function Slot(props: {
       toast.warning(`“${a.name}” is not a PBR material. A decal can only project PBR materials.`, { title: 'Material not linked' })
       return
     }
-    applyMaterialAsset(props.node, a, props.submesh)
+    // A model gets an instance of a plain material of its own (beside the material); an instance links as it is.
+    linkMaterialToNode(props.node, a, props.submesh)
     changed()
   }
-  // Clears THIS submesh only, never the whole node.
-  const unlink = () => { unlinkMaterialAt(props.node, props.submesh); changed() }
+  // Clears THIS submesh only, never the whole node. Inside a placed model copy the copy then follows its model again.
+  const unlink = () => {
+    unlinkMaterialAt(props.node, props.submesh)
+    if (copyRootFor(props.node)) clearOwnSlot(props.node, props.submesh)
+    changed()
+  }
+  // "New instance" / "Make instance": an instance for this slot alone, so editing it changes no other model.
+  const ownInstance = () => { if (newMaterialInstanceForSlot(props.node, props.submesh)) changed() }
   const create = () => {
     // A decal parsed from a payload whose material was not PBR holds none, and there is nothing to build an
     // asset from; give it the placeholder first. A no-op for everything else.
@@ -90,8 +103,25 @@ function Slot(props: {
               ? <img src={asset.thumbnail} className='w-full h-full object-cover' alt={asset.name} draggable={false} />
               : <span className='inline-flex w-5 h-5 text-dim [&>svg]:w-full [&>svg]:h-full'><MaterialIcon /></span>}
           </div>
-          <span className={cn(valueClass, 'truncate flex-1')} title={asset.name}>{asset.name}</span>
-          <Button variant='ghost' size='icon' className='text-highlight' title='Edit this material' onClick={() => enterMaterialEditor(asset.id)}>✎</Button>
+          <div className='flex flex-col min-w-0 flex-1'>
+            <span className={cn(valueClass, 'truncate')} title={asset.name}>{asset.name}</span>
+            {parent && <span className='text-ui-xs text-muted truncate' title={`A material instance: “${parent.name}” with this model's own changes`}>Instance of “{parent.name}”</span>}
+          </div>
+          <Button variant='ghost' size='icon' className='text-highlight'
+            title={parent ? 'Edit this instance in the material editor' : 'Edit this material'} onClick={() => enterMaterialEditor(asset.id)}>✎</Button>
+          {instances && (
+            <Button variant='ghost' size='icon' onClick={ownInstance}
+              title={parent ? 'New instance: a copy of this instance for this model alone, so editing it changes no other model'
+                : 'Make instance: an instance of this material for this model alone, to change it here without changing the material'}>
+              <span className='inline-flex w-3.5 h-3.5'><CopyIcon /></span>
+            </Button>
+          )}
+          {parent && (
+            <Button variant='ghost' size='icon' onClick={() => enterMaterialEditor(parent.id)}
+              title={`Open “${parent.name}”, the material this instance comes from`}>
+              <span className='inline-flex w-3.5 h-3.5'><LinkIcon /></span>
+            </Button>
+          )}
           <Button variant='remove' size='icon'
             title={isDecal ? 'Unlink (revert to the placeholder decal material)' : 'Unlink (revert to a basic material)'} onClick={unlink}>✕</Button>
         </div>
@@ -113,8 +143,14 @@ function Slot(props: {
               })}
             </Select>
           )}
-          <Hint>…or drag a material from the <b>Materials</b> tab here.{isDecal && ' A decal projects PBR materials only.'}</Hint>
+          <Hint>…or drag a material from the <b>Assets</b> panel here.{isDecal && ' A decal projects PBR materials only.'}{instances && ' A model gets an instance of it of its own.'}</Hint>
         </div>
+      )}
+      {/* The instance's properties, edited on this model; stored in the instance a moment later. */}
+      {isMaterialInstance(asset) && parent && (
+        <Collapsable title='Edit here' doc='studio/models-and-materials::Edit here' persistKey='materialSlotInline' defaultOpen={false}>
+          <InlineInstanceEditor node={props.node} submesh={props.submesh} instance={asset} parent={parent} />
+        </Collapsable>
       )}
     </div>
   )

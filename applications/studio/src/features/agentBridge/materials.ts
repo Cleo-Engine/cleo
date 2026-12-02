@@ -1,5 +1,7 @@
-import { Material } from 'cleo'
+import { Material, type Node } from 'cleo'
 import { buildMaterialAsset, type MaterialAsset } from '../../utils/materials'
+import { isMaterialInstance } from '../../utils/materialInstances'
+import { isWithinTemplateInstance } from '../../utils/templates'
 import { renderMaterialAssetThumbnail } from '../../utils/modelThumbnails'
 import type { TextureAsset } from '../../utils/textureAssets'
 import { byName, notFound, type BridgeHost, type GetHost } from './bridgeHost'
@@ -124,14 +126,39 @@ export function materialTextures(json: any, textures: readonly TextureAsset[]): 
 }
 
 /** A material as node_get and material_write show it: model, properties, textures by name. */
-export function describeMaterial(asset: MaterialAsset, textures: readonly TextureAsset[]): Record<string, unknown> {
+export function describeMaterial(asset: MaterialAsset, textures: readonly TextureAsset[], materials?: readonly MaterialAsset[]): Record<string, unknown> {
   const tex = materialTextures(asset.material, textures)
+  // An instance names the material it comes from and what it changes of it (utils/materialInstances.ts).
+  const parent = isMaterialInstance(asset) ? materials?.find(m => m.id === asset.instance.parentMaterialId) : undefined
   return {
     name: asset.name,
     type: materialKind(asset.material),
+    ...(isMaterialInstance(asset) ? { instanceOf: parent?.name ?? asset.instance.parentMaterialId, overrides: Object.keys(asset.instance.overrides) } : {}),
     ...materialProps(asset.material),
     ...(Object.keys(tex).length ? { textures: tex } : {}),
   }
+}
+
+/**
+ * Link `asset` to `node` as Studio's inspector does: a model wears an instance of a plain material, made for it
+ * (EngineContext linkMaterialToNode). The instance made is undone with the call (pushFirst: after the node's own
+ * change, so nothing links it any more). Inside a placed template copy the scene tab refuses, as for every edit
+ * there.
+ */
+export function linkMaterialForAgent(h: BridgeHost, getHost: GetHost, node: Node, asset: MaterialAsset, label: string, inScene: boolean): MaterialAsset {
+  if (inScene && isWithinTemplateInstance(node))
+    throw new Error(`Cannot change the material of "${node.name}": it is inside a placed template instance. Edit the template itself.`)
+  const linked = h.engine.linkMaterialToNode(node, asset)
+  if (!linked) throw new Error(`"${node.name}" cannot take material "${asset.name}".`)
+  if (linked.id !== asset.id) {
+    const made = linked
+    h.history.pushFirst({
+      label,
+      undo: () => getHost().engine.removeMaterial(made.id),
+      redo: () => getHost().engine.addMaterial(made),
+    })
+  }
+  return linked
 }
 
 /** Set `path` ("bands", "config.side") in a serialized material, keeping the value's kind. */

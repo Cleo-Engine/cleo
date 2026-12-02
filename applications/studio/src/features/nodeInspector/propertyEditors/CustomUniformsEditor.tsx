@@ -4,7 +4,7 @@ import type { CustomUniform, CustomUniformType } from 'cleo'
 import { useEventBus } from '../../EventBusContext'
 import { vec3ToHex } from '../../../utils/UtilFunctions'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { NumberInput, TextInput, Toggle, VectorInput, ColorInput, TypeSelect, Button, Hint, cn, labelClass } from '@cleo/app-kit/ui'
+import { NumberInput, TextInput, Toggle, VectorInput, ColorInput, TypeSelect, Button, Hint, cn, labelClass, MarkedValue, useRowMarks } from '@cleo/app-kit/ui'
 import TextureSlotPicker from '../../texture/TextureSlotPicker'
 import { UniformsIcon } from '../sectionIcons'
 
@@ -48,6 +48,8 @@ function PanoramaCaption({ id }: { id: string | null }) {
 export default function CustomUniformsEditor(props: { material: CustomMaterial, onChange: (structural: boolean) => void }) {
   const eventEmitter = useEventBus()
   const mat = props.material
+  // A material instance cannot add, retype or remove uniforms: the declarations are its parent's shader.
+  const structureLocked = useRowMarks()?.disabled(['uniforms']) ?? false
   const [list, setList] = useState<CustomUniform[]>([])
   const [newName, setNewName] = useState('')
   const [newType, setNewType] = useState<CustomUniformType>('float')
@@ -152,18 +154,19 @@ export default function CustomUniformsEditor(props: { material: CustomMaterial, 
         {list.map(u => (
           <div key={u.name} className={cn('flex gap-1.5 mb-2', isSampler(u.type) ? 'items-start' : 'items-center')}>
             <span className={cn(labelClass, 'w-[26%] truncate')} title={u.name}>{u.name}</span>
-            <TypeSelect value={u.type} options={TYPES} onChange={t => changeType(u.name, t)} />
-            <div className='flex-1 min-w-0'>{renderValue(u)}</div>
-            <Button variant='remove' size='icon' title='Remove' onClick={() => removeUniform(u.name)}>✕</Button>
+            {!structureLocked && <TypeSelect value={u.type} options={TYPES} onChange={t => changeType(u.name, t)} />}
+            {/* A value is what a material instance may change, or its parent lock (materialInstances.ts). */}
+            <div className='flex-1 min-w-0'><MarkedValue marks={isSampler(u.type) ? `textures.${u.name}` : `properties.${u.name}`}>{renderValue(u)}</MarkedValue></div>
+            {!structureLocked && <Button variant='remove' size='icon' title='Remove' onClick={() => removeUniform(u.name)}>✕</Button>}
           </div>
         ))}
-        <div className='flex items-center gap-1.5 mt-3 border-t border-border pt-2'>
+        {!structureLocked && <div className='flex items-center gap-1.5 mt-3 border-t border-border pt-2'>
           <TextInput className='flex-1' placeholder='new uniform name' value={newName}
             onChange={setNewName}
             onKeyDown={e => { if (e.key === 'Enter') addUniform() }} />
           <TypeSelect value={newType} options={TYPES} onChange={setNewType} />
           <Button variant='primary' onClick={addUniform}>Add</Button>
-        </div>
+        </div>}
       </div>
     </Collapsable>
   )

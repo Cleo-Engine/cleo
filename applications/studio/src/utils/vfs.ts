@@ -17,6 +17,7 @@ import type { AudioSourceAsset } from './audioSources'
 import type { SoundSampleAsset } from './soundSamples'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
+import { MATERIAL_INSTANCE_EXT, isMaterialInstance } from './materialInstances'
 
 // Studio's virtual filesystem: a side table giving each flat asset library a folder path.
 //
@@ -177,6 +178,8 @@ export function kindOfExt(ext: string): AssetKind {
     case '.tex': return 'texture'
     case '.sound': return 'soundSample'
     case '.mat': return 'material'
+    // A material instance (utils/materialInstances.ts) is a material record under its own extension.
+    case MATERIAL_INSTANCE_EXT: return 'material'
     case '.tmat': return 'terrainMaterial'
     case '.tpl': return 'template'
     case '.model': return 'model'
@@ -204,15 +207,37 @@ export function kindOfExt(ext: string): AssetKind {
  * Force a user-typed name to keep its kind's extension, so renaming can never reclassify an asset.
  * The byte kinds keep whatever the user typed — their extension is the real one the bytes arrived under.
  */
-export function ensureExt(name: string, kind: AssetKind): string {
+export function ensureExt(name: string, kind: AssetKind, currentPath?: string): string {
   if (isRawByteKind(kind)) return name
-  const want = KIND_EXT[kind]
+  const want = currentPath ? extForEntry(kind, currentPath) : KIND_EXT[kind]
   const stem = stemOf(name) || name
   return `${stem}${want}`
 }
 
 
 
+
+/**
+ * The extension an entry of `kind` keeps across a rename: its kind's, except a material instance, which is a
+ * `material` under `.mati` (materialInstances.ts). Every other kind's older spellings (`.mesh`) are renamed away.
+ */
+export function extForEntry(kind: Exclude<AssetKind, RawByteKind>, path: string): string {
+  if (kind === 'material' && extOf(path).toLowerCase() === MATERIAL_INSTANCE_EXT) return MATERIAL_INSTANCE_EXT
+  return KIND_EXT[kind]
+}
+
+/**
+ * Where a new material instance lands: beside its parent, or in `/Material Instances` when the parent sits in an
+ * external root (Poly Haven, Creator), which holds only what came from there. Undefined while the parent has no
+ * folder yet, which means the landing folder, where the parent lands too.
+ */
+export function materialInstanceHome(parentFolder: string | undefined, externalRoots: readonly string[]): string | undefined {
+  if (parentFolder === undefined) return undefined
+  return externalRoots.some(root => isUnder(parentFolder, root)) ? MATERIAL_INSTANCES_FOLDER : parentFolder
+}
+
+/** Where the instances of a material in an external root are kept. */
+export const MATERIAL_INSTANCES_FOLDER = '/Material Instances'
 
 /** A path in `dir` for `stem`+`ext` that isn't already in `taken`, suffixing ' (2)', ' (3)', … */
 export function uniquePath(taken: Set<string>, dir: string, stem: string, ext: string): string {
@@ -460,7 +485,7 @@ type ReconcileOpts = {
    * it was dropped on, or `/Poly Haven/Models/…`). Only for an asset with no entry yet: once indexed it stays
    * wherever the user moves it, unlike a pin. Raw-byte kinds go into its `Source` subfolder.
    */
-  placeFolder?: (kind: AssetKind, assetId: string) => string | undefined
+  placeFolder?: (kind: AssetKind, assetId: string, folderOf: (kind: AssetKind, assetId: string) => string | undefined) => string | undefined
 }
 
 /**
@@ -494,13 +519,23 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
     return pin && isRawByteKind(kind) ? joinPath(pin, SOURCE_FOLDER) : pin
   }
 
+  // Where each asset is, as of this pass: an asset indexed earlier in it (a material made in the same batch as its
+  // instance) is found here before it reaches `prev`.
+  const pathNow = new Map<string, string>()
+  const folderOf = (kind: AssetKind, assetId: string): string | undefined => {
+    const key = assetKey(kind, assetId)
+    const path = pathNow.get(key) ?? byAsset.get(key)?.path
+    return path === undefined ? undefined : dirOf(path)
+  }
+
   const placeOf = (kind: AssetKind, assetId: string): string | undefined => {
-    const place = opts.placeFolder?.(kind, assetId)
+    const place = opts.placeFolder?.(kind, assetId, folderOf)
     return place && isRawByteKind(kind) ? joinPath(place, SOURCE_FOLDER) : place
   }
 
-  const visit = (kind: AssetKind, assetId: string, name: string) => {
-    const ext = isRawByteKind(kind) ? extOf(name) : KIND_EXT[kind]
+  /** `extOverride`: a material instance's `.mati` (its kind stays `material`). */
+  const visit = (kind: AssetKind, assetId: string, name: string, extOverride?: string) => {
+    const ext = isRawByteKind(kind) ? extOf(name) : (extOverride ?? KIND_EXT[kind])
     const existing = byAsset.get(assetKey(kind, assetId))
     const pin = pinOf(kind, assetId)
 
@@ -508,6 +543,7 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
       const stem = isRawByteKind(kind) ? stemOf(name) : name
       const path = uniquePath(taken, pin ?? placeOf(kind, assetId) ?? landingFor(kind), stem, ext)
       taken.add(path)
+      pathNow.set(assetKey(kind, assetId), path)
       entries.push({ path, kind, assetId, created: Date.now(), size: opts.sizeOf?.(kind, assetId) })
       changed = true
       return
@@ -524,6 +560,17 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
       changed = true
       return
     }
+    // A material that became an instance, or an instance flattened when its parent was deleted: the same file
+    // under the other extension, in the same folder (the folder sink sees a rename, never a delete and an add).
+    if (kind === 'material' && extOf(existing.path).toLowerCase() !== ext) {
+      taken.delete(existing.path)
+      const path = uniquePath(taken, dirOf(existing.path), name, ext)
+      taken.add(path)
+      pathNow.set(assetKey(kind, assetId), path)
+      entries.push({ ...existing, path })
+      changed = true
+      return
+    }
     // A byte asset's name IS the filename it arrived under; for every other kind the record's `name` wins.
     if (!isRawByteKind(kind) && !stemRepresents(stemOf(existing.path), name)) {
       taken.delete(existing.path)
@@ -536,7 +583,7 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
     entries.push(existing)
   }
 
-  for (const m of libs.materials) visit('material', m.id, m.name)
+  for (const m of libs.materials) visit('material', m.id, m.name, isMaterialInstance(m) ? MATERIAL_INSTANCE_EXT : undefined)
   for (const m of libs.terrainMaterials) visit('terrainMaterial', m.id, m.name)
   for (const t of libs.templates) visit('template', t.id, t.name)
   for (const m of libs.models) visit('model', m.id, m.name)

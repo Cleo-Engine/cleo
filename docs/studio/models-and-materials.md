@@ -424,6 +424,59 @@ post chain. Screen materials run for the **active camera only**.
 Set uniforms from script through the material's properties — see
 [Rendering (scripting)](../scripting/rendering.md#custom-materials).
 
+## Material instances
+
+A material instance is a material that takes everything from another material, its **parent**, except the
+properties it changes. It is how one model gets its own look without changing the material every other model
+uses: a red crate and a blue crate are two instances of one crate material. Every model that uses an instance
+changes with it, and every instance changes with its parent wherever it has not changed that property itself.
+
+An instance is an asset of its own, `.mati`, with a material sphere in front of a faded one as its icon. It
+sits beside its parent in the explorer. A parent in **Poly Haven** or **Creator** keeps its folder as it came,
+so its instances go in **Material Instances** at the top of the game's files instead.
+
+**Every model wears an instance.** Linking a material to a model — picking it in the model's material slot,
+dropping it on the slot or on the model in the viewport, **+ Create Material** in the slot, or importing a
+model — makes an instance of it for that model, named after both ("Bricks · Crate"), and links the instance.
+Linking an instance links it as it is, so several models can share one. A decal, a camera's screen pass, a
+landscape surface, water and snow still take the material itself.
+
+**Opening a project** converts the links it already has: each model asset and template gets one instance
+per material it uses, and each scene, as it opens, gives its loose models one instance per material. A
+model placed from a model asset wears that model's instances. A scene that changed this way opens unsaved:
+save it to keep the links. Models synced from Cleo Creator keep the Creator's materials.
+
+### In the material slot
+
+**Instance of** — under the slot's material name: which material the instance comes from.
+
+**New instance** — the copy button: an instance for this model alone, a copy of the one it wears, so
+editing it changes no other model. On a slot still wearing a plain material it reads **Make instance**.
+On a model placed from a model asset, the new instance is that copy's own and survives every rebuild of
+the copy when the model asset changes.
+
+**Open parent** — the link button: opens the material the instance comes from.
+
+**Edit here** — edits the instance on this model, in the model's own inspector. A change shows on the model
+at once and reaches every other model wearing the instance a moment later; each such change is one undo
+step. While the instance has unsaved changes in its own tab, it can be edited only there. The pen opens the
+same instance in the material editor, on its preview sphere.
+
+### Locks
+
+**Lock** — the padlock beside each property in a material's editor. Every property is the instance's to
+change until you lock it: a locked property is the parent's in every instance, and an instance that had
+changed it uses the parent's value again (its own is kept, for when the lock is lifted). The locks are saved
+with the material.
+
+In an instance's editor a locked property is greyed out with a closed padlock, and so is what no instance can
+change: the shading model, **Transparent**, and a custom material's shader and uniform list (its uniform
+values are the instance's to change). A property the instance changes has a **revert** mark beside it that
+puts the parent's value back. **Open parent**, at the top, opens the parent.
+
+Deleting a parent turns its instances into plain materials: each keeps its look, its links and its folder,
+and its `.mati` becomes a `.mat`. A published game sees only materials.
+
 ## See also
 
 [Assets](assets.md) · [Animation](animation.md) · [Rendering](rendering.md) · [Terrain](terrain.md)

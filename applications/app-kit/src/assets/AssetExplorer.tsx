@@ -5,7 +5,7 @@ import type { IApi, IFileMenuOption, IParsedEntity, TContextMenuType, TMode } fr
 // filemanager.css @imports the SVAR stylesheet itself, so the skin's rules deterministically follow it.
 import './filemanager.css'
 import { Button, Select, TextInput } from '../ui'
-import { baseOf } from './paths'
+import { ancestorsOf, baseOf } from './paths'
 import type { FmEntity } from './fileManagerSync'
 import { ROOT_FIXED_ACTIONS, fixNavigationSelection, guardRoots, promoteRoots, rootOfBrowsed } from './fileManagerRoots'
 
@@ -47,6 +47,12 @@ export interface AssetExplorerProps {
    * (Studio: '/Poly Haven', '/Creator'). Their ids, and the app's paths, do not change (fileManagerRoots.ts).
    */
   roots?: readonly string[]
+  /**
+   * The folder to reopen at, kept across remounts: read when SVAR hands over its store, written whenever the
+   * browsed folder changes and once more on unmount. A host whose panel is torn down and rebuilt (Studio's dock,
+   * on a mode change) passes one it owns; without it every mount opens at the root.
+   */
+  pathRef?: React.MutableRefObject<string>
 }
 
 /** Below this width SVAR slides its folder tree away (its Layout's own breakpoint). */
@@ -66,6 +72,8 @@ export function AssetExplorer(props: AssetExplorerProps) {
   // Stable for SVAR (it memoizes on its props); reads the latest `init` through a ref.
   const initRef = useRef(init)
   initRef.current = init
+  const pathRefRef = useRef(props.pathRef)
+  pathRefRef.current = props.pathRef
   const onInit = useCallback((api: IApi) => {
     apiRef.current = api
     initRef.current(api)
@@ -75,6 +83,28 @@ export function AssetExplorer(props: AssetExplorerProps) {
     api.on('set-path', () => setBrowsedRoot(rootOfBrowsed(api)))
     api.on('set-active-panel', () => setBrowsedRoot(rootOfBrowsed(api)))
     promoteRoots(api, rootsRef.current)
+    // Back where the last mount was. A fresh store always opens at '/', so a folder that still exists is opened in
+    // the tree (and its ancestors) and browsed; one deleted meanwhile leaves the root.
+    const kept = pathRefRef.current
+    if (kept) {
+      const path = kept.current
+      if (path && path !== '/' && (api.getFile(path) as { type?: string } | undefined)?.type === 'folder') {
+        for (const folder of [...ancestorsOf(path), path]) api.exec('open-tree-folder', { id: folder, mode: true } as any)
+        api.exec('set-path', { id: path } as any)
+        setBrowsedRoot(rootOfBrowsed(api))
+      }
+      api.on('set-path', (cfg: { id?: string }) => { if (cfg?.id) kept.current = cfg.id })
+    }
+  }, [apiRef])
+  // On the way out, the folder actually on screen: a rename, move or delete changes it without a `set-path`.
+  useEffect(() => () => {
+    const api = apiRef.current, kept = pathRefRef.current
+    if (!api || !kept) return
+    try {
+      const state = api.getState() as { panels?: { path?: string }[]; activePanel?: number }
+      const path = state.panels?.[state.activePanel ?? 0]?.path
+      if (typeof path === 'string' && path) kept.current = path
+    } catch { /* a store already torn down keeps the last recorded folder */ }
   }, [apiRef])
   useEffect(() => {
     const api = apiRef.current

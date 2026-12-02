@@ -52,7 +52,7 @@ export const FM_MODE_KEY = 'cleo_assets_view_mode'
 
 export function useFileManagerBridge() {
   const { mainScene, instance, projectSettings } = useCleoEngine()
-  const { vfs, setVfs, libs, pathIndexRef, landingFolderRef, browsedFolderRef, depsRef, externalRoots, externalRootsRef } = useVfs()
+  const { vfs, setVfs, libs, pathIndexRef, landingFolderRef, browsedFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
 
   const apiRef = useRef<IApi | null>(null)
   const vfsRef = useRef<VfsIndex>(vfs)
@@ -218,11 +218,13 @@ export function useFileManagerBridge() {
   }, [setVfs, depsRef])
 
   // While mounted, new assets land in the folder of the panel the user is looking at, read live (see
-  // VfsContext.browsedFolderRef). Unmounted, the explorer will reopen at the root, so that is where they go.
+  // VfsContext.browsedFolderRef). Unmounted, they land where the explorer will reopen (explorerPathRef).
   useEffect(() => () => {
+    const browsed = browsedFolderRef.current?.() ?? null
     browsedFolderRef.current = null
-    landingFolderRef.current = '/'
-  }, [browsedFolderRef, landingFolderRef])
+    if (browsed) explorerPathRef.current = browsed
+    landingFolderRef.current = explorerPathRef.current
+  }, [browsedFolderRef, landingFolderRef, explorerPathRef])
 
   const init = useCallback((api: IApi) => {
     apiRef.current = api
@@ -268,7 +270,7 @@ export function useFileManagerBridge() {
       if (refused(renameRefusal(cfg.id, externalRootsRef.current, !!entry && isCreatorLinked(entry.kind, entry.assetId)))) return false
       const name = (cfg.name ?? '').trim().replace(/\//g, '-')
       if (!name) return false
-      cfg.name = entry ? ensureExt(name, entry.kind) : name
+      cfg.name = entry ? ensureExt(name, entry.kind, entry.path) : name
       return true
     })
 

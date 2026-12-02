@@ -8,18 +8,27 @@ import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import TextureInspector from './TextureInspector';
 import CustomMaterialEditor from './CustomMaterialEditor';
 import UvMappingSection from './UvMappingSection';
-import { PropertyTable, PropertyRow, Field, Select, NumberInput, Slider, Toggle, ColorInput, Section, DocScope } from '@cleo/app-kit/ui';
+import { PropertyTable, PropertyRow, Field, Select, NumberInput, Slider, Toggle, ColorInput, Section, DocScope, MarkedValue } from '@cleo/app-kit/ui';
 import { CutoutSection, FoliageSections, PbrPropertiesSection, type MaterialFieldValues, type MaterialPatch } from '@cleo/app-kit/materials/MaterialFields';
 import { MaterialIcon } from '../sectionIcons';
 import { PBR_TEXTURE_SLOTS, TextureSlotFrame } from '@cleo/app-kit/materials/TextureSlots';
 
-export default function MaterialEditor(props: {node: ModelNode}) {
+/**
+ * `submesh`: which of a merged model's materials to edit (the inspector's inline instance editor); the first by
+ * default. `onEdit`: called for every edit instead of announcing it as an edit of the node (the inline editor stores
+ * an instance asset rather than changing the node, see MaterialSlot).
+ */
+export default function MaterialEditor(props: {node: ModelNode; submesh?: number; onEdit?: () => void}) {
   if (!props.node.model) {
     return <div>No model available for this node.</div>;
   }
-  
+
   const model = props.node.model;
-  const material = model.material;
+  const slot = props.submesh ?? 0;
+  // Read fresh each time: a switch to or from a custom shader swaps the slot's material object.
+  const mat = (): Material => (slot > 0 ? model.materials[slot] : undefined) ?? model.material;
+  const setMat = (m: Material) => { if (slot > 0 && slot < model.materials.length) model.materials[slot] = m; else model.material = m; };
+  const material = mat();
 
   // A terrain paint layer, which mounts this Studio whole. HOISTED above `detectShaderType`, which
   // reads it: at its old position further down it is still in the temporal dead zone when the
@@ -228,45 +237,48 @@ export default function MaterialEditor(props: {node: ModelNode}) {
   useEffect(() => { eventEmitter.emit('TEXTURES_CHANGED') }, [])
 
   useEffect(() => {
-    const sync = () => setHasRamp(!!model.material.textures.get('rampMap'));
+    const sync = () => setHasRamp(!!mat().textures.get('rampMap'));
     eventEmitter.on('TEXTURES_CHANGED', sync);
     return () => { eventEmitter.off('TEXTURES_CHANGED', sync); };
   }, [eventEmitter, model]);
 
   // Switching to or from 'custom' swaps the material INSTANCE, carrying the config across; built-in to
-  // built-in stays on the same instance. Read model.material fresh each render so the swap is picked up.
+  // built-in stays on the same instance. Read the slot's material fresh each render so the swap is picked up.
   const handleShaderTypeChange = (next: ShaderType) => {
-    const cur = detectShaderType(model.material);
+    const cur = detectShaderType(mat());
     if (next === cur) return;
-    const cfg = { ...model.material.config };
+    const cfg = { ...mat().config };
     if (next === 'custom') {
-      model.material = newCustomMaterial('pbr', 'forward', cfg);
+      setMat(newCustomMaterial('pbr', 'forward', cfg));
     } else if (cur === 'custom') {
-      model.material = next === 'basic' ? Material.Basic({}, cfg)
+      setMat(next === 'basic' ? Material.Basic({}, cfg)
         : next === 'pbr' ? Material.PBR({}, cfg)
         : next === 'foliage' ? Material.Foliage({}, cfg, FOLIAGE_STARTER)
         : next === 'cel' ? Material.Cel({}, cfg)
-        : Material.Default({}, cfg);
+        : Material.Default({}, cfg));
     }
     setShaderType(next);
     eventEmitter.emit('SCENE_CHANGED');
   };
 
-  const markMaterialDirty = () => eventEmitter.emit('SCENE_CHANGED', { kind: 'material', node: props.node });
+  const markMaterialDirty = () => {
+    if (props.onEdit) props.onEdit();
+    else eventEmitter.emit('SCENE_CHANGED', { kind: 'material', node: props.node });
+  };
   const setColor = (key: string, setter: (hex: string) => void) => (c: [number, number, number]) => {
-    model.material.properties.set(key, c);
+    mat().properties.set(key, c);
     setter(vec3ToHex(c));
     markMaterialDirty();
   };
   const setNum = (key: string, setter: (v: number) => void) => (v: number) => {
-    model.material.properties.set(key, v);
+    mat().properties.set(key, v);
     setter(v);
     markMaterialDirty();
   };
   const updateOption = (patch: Partial<typeof options>) => { setOptions((prev) => ({ ...prev, ...patch })); markMaterialDirty(); };
 
   // The shared sections' values, read live; and their patches, written back as the material's own keys.
-  const live = model.material.properties;
+  const live = mat().properties;
   const pbrValues: MaterialFieldValues = {
     baseColor: live.get('baseColor') ?? [1, 1, 1],
     metallic: live.get('metallic') ?? 0,
@@ -278,7 +290,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
     opacity: live.get('opacity') ?? 1,
     emissive: live.get('emissiveFactor') ?? [0, 0, 0],
     emissiveIntensity: live.get('emissiveIntensity') ?? 1,
-    emissiveWeight: emissiveExposureWeightOf(model.material),
+    emissiveWeight: emissiveExposureWeightOf(mat()),
     alphaCutoff,
   };
   const windValues: MaterialFieldValues = {
@@ -288,7 +300,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
     windFlutter: live.get('windFlutter') ?? 0.5,
     interactBend: live.get('interactBend') ?? 0,
     interactRecovery: live.get('interactRecovery') ?? 1,
-    ...foliageSurfaceOf(model.material) as Partial<MaterialFieldValues>,
+    ...foliageSurfaceOf(mat()) as Partial<MaterialFieldValues>,
   };
   // A PBR material from before Foliage materials existed, still carrying the wind or bend it had then:
   // those do nothing on PBR now, so offer the switch that brings them back.
@@ -297,7 +309,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
   const applyShared = (patch: MaterialPatch) => {
     for (const [key, value] of Object.entries(patch)) {
       if (value === undefined) continue;
-      if (key === 'emissiveWeight') setEmissiveExposureWeight(model.material, value as number);
+      if (key === 'emissiveWeight') setEmissiveExposureWeight(mat(), value as number);
       else if (key === 'emissive') live.set('emissiveFactor', value);
       else if (key === 'alphaCutoff') { live.set('alphaCutoff', value); setAlphaCutoff(value as number); }
       // One engine property, [r, g, b, blend], behind the two rows.
@@ -327,8 +339,8 @@ export default function MaterialEditor(props: {node: ModelNode}) {
     // Terrain layers keep their height settings on the TerrainMaterial itself rather than in the
     // properties map: Terrain._writeLayerUniforms fans each one out to `u_<key>{i}`, one per painted
     // layer, so there is no single uniform to write.
-    if (isTerrain) (model.material as any)[key === 'dispScale' ? 'displacementScale' : key] = value;
-    else model.material.properties.set(key, value);
+    if (isTerrain) (mat() as any)[key === 'dispScale' ? 'displacementScale' : key] = value;
+    else mat().properties.set(key, value);
     markMaterialDirty();
   };
 
@@ -346,7 +358,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
 
   // Texture mapping for the lit types (Blinn-Phong, Cel, PBR). Not on terrain, which has its own tiling.
   const uvSection = !isTerrain ? (
-    <UvMappingSection key={props.node.id} material={model.material} onChange={markMaterialDirty} />
+    <UvMappingSection key={`${props.node.id}:${slot}`} material={mat()} onChange={markMaterialDirty} />
   ) : null;
 
   const heightSection = showHeight ? (
@@ -355,7 +367,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
         {/* A PBR material marches its height map whenever it has one — there is no switch. Depth is
             in world units by default; the Depth unit row below explains the older uv meaning.
             `doc={false}`: the hint is this mesh's own numbers, which the docs' Depth row cannot give. */}
-        <PropertyRow label='Depth' doc={false} hint={depthInWorld
+        <PropertyRow label='Depth' marks='displacementScale' doc={false} hint={depthInWorld
           ? `Relief depth in world units. One UV unit is ${worldPerUv.toFixed(2)} on this mesh, so this is ${(dispScale / Math.max(worldPerUv, 1e-6)).toFixed(4)} of a texture repeat.`
           : `A fraction of one texture repeat. One UV unit is ${worldPerUv.toFixed(2)} world units on this mesh, so this is ${(dispScale * worldPerUv).toFixed(3)} units of relief.`}>
           {/* The world range is the uv range converted, so nothing the old control could reach becomes
@@ -376,7 +388,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
           </PropertyRow>
         )}
         {!isTerrain && (
-          <PropertyRow label='Depth unit' hint='World units keep one material reading the same on a cube, on tiled ground and on a photogrammetry atlas. UV units are the older meaning, a fraction of one texture repeat, and are what a project saved before this existed keeps.'>
+          <PropertyRow label='Depth unit' marks={['depthSpace', 'displacementScale']} hint='World units keep one material reading the same on a cube, on tiled ground and on a photogrammetry atlas. UV units are the older meaning, a fraction of one texture repeat, and are what a project saved before this existed keeps.'>
             <Toggle label='World units' checked={depthInWorld}
                     onChange={(c) => {
                       // Convert the NUMBER as the unit changes, so the surface does not jump: the
@@ -391,7 +403,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
             actually is - is white in the CREVICES. They are the same bytes, so nothing can tell them
             apart; getting it wrong turns brick into mortar rather than looking slightly off. If the
             relief reads inside out, this is the switch. */}
-        <PropertyRow label='Depth map' divider={!isTerrain}>
+        <PropertyRow label='Depth map' marks='invertHeight' divider={!isTerrain}>
           <Toggle label='Invert' checked={invertHeight}
                   onChange={(c) => { setHeightProp('invertHeight', c); setInvertHeight(c); }} />
         </PropertyRow>
@@ -405,9 +417,9 @@ export default function MaterialEditor(props: {node: ModelNode}) {
             real border only on a surface mapped 0..1 per face - a cube face, a quad. Terrain is tiled,
             so it never gets this row at all. */}
         {!isTerrain &&
-        <PropertyRow label='Silhouette' divider={false}>
+        <PropertyRow label='Silhouette' marks='clipSilhouette' divider={false}>
           <Toggle label='Clip at UV border' title='Curved silhouettes are automatic. This also clips flat faces at the edge of their 0..1 uv tile — for cubes and quads, not tiled surfaces.' checked={clipSilhouette} onChange={(c) => {
-            model.material.properties.set('clipSilhouette', c);
+            mat().properties.set('clipSilhouette', c);
             setClipSilhouette(c);
             markMaterialDirty();
           }} />
@@ -423,9 +435,17 @@ export default function MaterialEditor(props: {node: ModelNode}) {
     </Section>
   ) : null;
 
+  // The SERIALIZED name of a texture slot (what a material instance overrides and a parent locks): Cel and
+  // Blinn-Phong save theirs under short names, and every type saves its mask as `mask`.
+  const texKey = (tex: string) => {
+    const short: Record<string, string> = { baseTexture: 'base', rampMap: 'ramp', normalMap: 'normal', emissiveMap: 'emissive',
+      specularMap: 'specular', reflectivityMap: 'reflectivity', maskMap: 'mask' };
+    const lit = shaderType === 'cel' || shaderType === 'blinn_phong';
+    return `textures.${tex === 'maskMap' || lit ? short[tex] ?? tex : tex}`;
+  };
   const texSlot = (label: string, tex: string) => (
-    <TextureSlotFrame key={tex} label={label}>
-      <TextureInspector tex={tex} material={model.material} />
+    <TextureSlotFrame key={tex} label={label} marks={texKey(tex)}>
+      <TextureInspector tex={tex} material={mat()} />
     </TextureSlotFrame>
   );
 
@@ -435,6 +455,8 @@ export default function MaterialEditor(props: {node: ModelNode}) {
     <Collapsable title='Material' doc='studio/models-and-materials#the-material-editor' icon={<MaterialIcon />} persistKey='material'>
       <div className='w-full p-2'>
         <Field label='Shader'>
+          {/* The shading model is the parent's: a material instance cannot change it (materialInstances.ts). */}
+          <MarkedValue marks='type'>
           <Select value={shaderType} onChange={(e) => handleShaderTypeChange(e.target.value as ShaderType)}>
             <option value='basic'>Basic</option>
             <option value='blinn_phong'>Blinn-Phong</option>
@@ -447,20 +469,21 @@ export default function MaterialEditor(props: {node: ModelNode}) {
             {!isTerrain && <option value='cel'>Cel (toon)</option>}
             <option value='custom'>Custom (shader)</option>
           </Select>
+          </MarkedValue>
         </Field>
 
-        {shaderType === 'custom' && <CustomMaterialEditor node={props.node} />}
+        {shaderType === 'custom' && <CustomMaterialEditor node={props.node} submesh={slot} />}
 
         {shaderType === 'blinn_phong' && (
           <>
             <Section title='Colors'>
               <PropertyTable columns={['40%', '60%']}>
-                <PropertyRow label='Diffuse'><ColorInput color={diffuse} onChange={setColor('diffuse', setDiffuse)} /></PropertyRow>
-                <PropertyRow label='Specular'><ColorInput color={specular} onChange={setColor('specular', setSpecular)} /></PropertyRow>
-                <PropertyRow label='Ambient'><ColorInput color={ambient} onChange={setColor('ambient', setAmbient)} /></PropertyRow>
-                <PropertyRow label='Emission'><ColorInput color={emission} onChange={setColor('emissive', setEmission)} /></PropertyRow>
-                <PropertyRow label='Shininess'><NumberInput value={Number(shininess)} onChange={setNum('shininess', setShininess)} /></PropertyRow>
-                <PropertyRow label='Opacity' divider={false}><Slider min={0} max={1} step={0.01} value={defaultOpacity} onChange={setNum('opacity', setDefaultOpacity)} /></PropertyRow>
+                <PropertyRow label='Diffuse' marks='diffuse'><ColorInput color={diffuse} onChange={setColor('diffuse', setDiffuse)} /></PropertyRow>
+                <PropertyRow label='Specular' marks='specular'><ColorInput color={specular} onChange={setColor('specular', setSpecular)} /></PropertyRow>
+                <PropertyRow label='Ambient' marks='ambient'><ColorInput color={ambient} onChange={setColor('ambient', setAmbient)} /></PropertyRow>
+                <PropertyRow label='Emission' marks='emissive'><ColorInput color={emission} onChange={setColor('emissive', setEmission)} /></PropertyRow>
+                <PropertyRow label='Shininess' marks='shininess'><NumberInput value={Number(shininess)} onChange={setNum('shininess', setShininess)} /></PropertyRow>
+                <PropertyRow label='Opacity' marks='opacity' divider={false}><Slider min={0} max={1} step={0.01} value={defaultOpacity} onChange={setNum('opacity', setDefaultOpacity)} /></PropertyRow>
               </PropertyTable>
             </Section>
             <Section title='Textures'>
@@ -483,7 +506,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
               <PropertyTable columns={['40%', '60%']}>
                 {/* The Mask slot lives with the other textures above; this is just its threshold. It
                     replaces a hardcoded 0.5, and defaults to 0.5 for any material that predates it. */}
-                <PropertyRow label='Alpha cutoff' divider={false}>
+                <PropertyRow label='Alpha cutoff' marks='alphaCutoff' divider={false}>
                   <Slider min={0} max={1} step={0.01} value={alphaCutoff} onChange={setNum('alphaCutoff', setAlphaCutoff)} />
                 </PropertyRow>
               </PropertyTable>
@@ -495,19 +518,19 @@ export default function MaterialEditor(props: {node: ModelNode}) {
           <>
             <Section title='Colors'>
               <PropertyTable columns={['40%', '60%']}>
-                <PropertyRow label='Diffuse'><ColorInput color={diffuse} onChange={setColor('diffuse', setDiffuse)} /></PropertyRow>
+                <PropertyRow label='Diffuse' marks='diffuse'><ColorInput color={diffuse} onChange={setColor('diffuse', setDiffuse)} /></PropertyRow>
                 {/* The tint of the DARKEST band, not a separate light. Defaults to the diffuse colour so
                     shadow reads as a dark version of the surface rather than as grey. */}
-                <PropertyRow label='Ambient'><ColorInput color={ambient} onChange={setColor('ambient', setAmbient)} /></PropertyRow>
-                <PropertyRow label='Specular'><ColorInput color={specular} onChange={setColor('specular', setSpecular)} /></PropertyRow>
-                <PropertyRow label='Emission'><ColorInput color={emission} onChange={setColor('emissive', setEmission)} /></PropertyRow>
-                <PropertyRow label='Rim'><ColorInput color={rimColor} onChange={setColor('rimColor', setRimColor)} /></PropertyRow>
-                <PropertyRow label='Opacity' divider={false}><Slider min={0} max={1} step={0.01} value={defaultOpacity} onChange={setNum('opacity', setDefaultOpacity)} /></PropertyRow>
+                <PropertyRow label='Ambient' marks='ambient'><ColorInput color={ambient} onChange={setColor('ambient', setAmbient)} /></PropertyRow>
+                <PropertyRow label='Specular' marks='specular'><ColorInput color={specular} onChange={setColor('specular', setSpecular)} /></PropertyRow>
+                <PropertyRow label='Emission' marks='emissive'><ColorInput color={emission} onChange={setColor('emissive', setEmission)} /></PropertyRow>
+                <PropertyRow label='Rim' marks='rimColor'><ColorInput color={rimColor} onChange={setColor('rimColor', setRimColor)} /></PropertyRow>
+                <PropertyRow label='Opacity' marks='opacity' divider={false}><Slider min={0} max={1} step={0.01} value={defaultOpacity} onChange={setNum('opacity', setDefaultOpacity)} /></PropertyRow>
               </PropertyTable>
             </Section>
             <Section title='Toon'>
               <PropertyTable columns={['40%', '60%']}>
-                <PropertyRow label='Bands' hint={hasRamp
+                <PropertyRow label='Bands' marks='bands' hint={hasRamp
                   ? 'Ignored while a Ramp texture is assigned — the ramp supplies the light response directly.'
                   : 'How many flat steps the light response is quantized into. 3 is shadow, mid and lit.'}>
                   {hasRamp
@@ -515,19 +538,19 @@ export default function MaterialEditor(props: {node: ModelNode}) {
                     : <Slider min={1} max={8} step={1} value={bands} readout={(v) => String(Math.round(v))}
                               onChange={(v) => setNum('bands', setBands)(Math.round(v))} />}
                 </PropertyRow>
-                <PropertyRow label='Edge softness' hint='Width of every hard edge in this material — the band boundaries, the highlight and the rim — as a fraction of one band, so it means the same thing at any band count. 0 is aliased; a little antialiases the terminator.'>
+                <PropertyRow label='Edge softness' marks='bandSoftness' hint='Width of every hard edge in this material — the band boundaries, the highlight and the rim — as a fraction of one band, so it means the same thing at any band count. 0 is aliased; a little antialiases the terminator.'>
                   <Slider min={0} max={1} step={0.01} value={bandSoftness} onChange={setNum('bandSoftness', setBandSoftness)} />
                 </PropertyRow>
-                <PropertyRow label='Shininess' hint='Width of the specular lobe that the threshold below then cuts into a flat shape.'>
+                <PropertyRow label='Shininess' marks='shininess' hint='Width of the specular lobe that the threshold below then cuts into a flat shape.'>
                   <NumberInput value={Number(shininess)} onChange={setNum('shininess', setShininess)} />
                 </PropertyRow>
-                <PropertyRow label='Highlight cut' hint='Where the specular lobe is cut. Higher is a smaller, tighter highlight; at 1 it disappears.'>
+                <PropertyRow label='Highlight cut' marks='specularThreshold' hint='Where the specular lobe is cut. Higher is a smaller, tighter highlight; at 1 it disappears.'>
                   <Slider min={0} max={1} step={0.01} value={specularThreshold} onChange={setNum('specularThreshold', setSpecularThreshold)} />
                 </PropertyRow>
-                <PropertyRow label='Rim power' hint='Fresnel exponent. Higher is a tighter band at the silhouette.'>
+                <PropertyRow label='Rim power' marks='rimPower' hint='Fresnel exponent. Higher is a tighter band at the silhouette.'>
                   <Slider min={0.5} max={16} step={0.1} value={rimPower} onChange={setNum('rimPower', setRimPower)} />
                 </PropertyRow>
-                <PropertyRow label='Rim strength' divider={false} hint='Added outside every light, so it survives on a fragment nothing illuminates. 0 removes the rim.'>
+                <PropertyRow label='Rim strength' marks='rimStrength' divider={false} hint='Added outside every light, so it survives on a fragment nothing illuminates. 0 removes the rim.'>
                   <Slider min={0} max={2} step={0.01} value={rimStrength} onChange={setNum('rimStrength', setRimStrength)} />
                 </PropertyRow>
               </PropertyTable>
@@ -551,7 +574,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
             {heightSection}
             <Section title='Cutout'>
               <PropertyTable columns={['40%', '60%']}>
-                <PropertyRow label='Alpha cutoff' divider={false}>
+                <PropertyRow label='Alpha cutoff' marks='alphaCutoff' divider={false}>
                   <Slider min={0} max={1} step={0.01} value={alphaCutoff} onChange={setNum('alphaCutoff', setAlphaCutoff)} />
                 </PropertyRow>
               </PropertyTable>
@@ -563,8 +586,8 @@ export default function MaterialEditor(props: {node: ModelNode}) {
           <>
             <Section title='Properties'>
               <PropertyTable columns={['40%', '60%']}>
-                <PropertyRow label='Color'><ColorInput color={basicColor} onChange={setColor('color', setBasicColor)} /></PropertyRow>
-                <PropertyRow label='Opacity' divider={false}><Slider min={0} max={1} step={0.01} value={basicOpacity} onChange={setNum('opacity', setBasicOpacity)} /></PropertyRow>
+                <PropertyRow label='Color' marks='color'><ColorInput color={basicColor} onChange={setColor('color', setBasicColor)} /></PropertyRow>
+                <PropertyRow label='Opacity' marks='opacity' divider={false}><Slider min={0} max={1} step={0.01} value={basicOpacity} onChange={setNum('opacity', setBasicOpacity)} /></PropertyRow>
               </PropertyTable>
             </Section>
             <Section title='Textures'>
@@ -577,7 +600,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
               </div>
             </Section>
             {heightSection}
-            <CutoutSection value={{ alphaCutoff }} onChange={applyShared} mask={<TextureInspector tex='maskMap' material={model.material} />} />
+            <CutoutSection value={{ alphaCutoff }} onChange={applyShared} mask={<TextureInspector tex='maskMap' material={mat()} />} />
           </>
         )}
 
@@ -603,7 +626,7 @@ export default function MaterialEditor(props: {node: ModelNode}) {
             </Section>
             {uvSection}
             {heightSection}
-            <CutoutSection value={pbrValues} onChange={applyShared} mask={<TextureInspector tex='maskMap' material={model.material} />} />
+            <CutoutSection value={pbrValues} onChange={applyShared} mask={<TextureInspector tex='maskMap' material={mat()} />} />
           </>
         )}
 
@@ -611,17 +634,19 @@ export default function MaterialEditor(props: {node: ModelNode}) {
 
         <Section title='Options'>
           <div className='flex flex-col gap-1.5'>
-            <Toggle label='Wireframe' checked={options.wireframe} onChange={(c) => updateOption({ wireframe: c })} />
-            <Toggle label='Transparent' checked={options.transparent} onChange={(c) => updateOption({ transparent: c })} />
-            <Toggle label='Cast Shadow' checked={options.castShadow} onChange={(c) => updateOption({ castShadow: c })} />
-            <Toggle label='Probeable' checked={options.probeable} onChange={(c) => updateOption({ probeable: c })} />
-            <Toggle label='Receive decals' checked={options.receiveDecals} onChange={(c) => updateOption({ receiveDecals: c })} />
+            <MarkedValue marks='config.wireframe'><Toggle label='Wireframe' checked={options.wireframe} onChange={(c) => updateOption({ wireframe: c })} /></MarkedValue>
+            <MarkedValue marks='config.transparent'><Toggle label='Transparent' checked={options.transparent} onChange={(c) => updateOption({ transparent: c })} /></MarkedValue>
+            <MarkedValue marks='config.castShadow'><Toggle label='Cast Shadow' checked={options.castShadow} onChange={(c) => updateOption({ castShadow: c })} /></MarkedValue>
+            <MarkedValue marks='config.probeable'><Toggle label='Probeable' checked={options.probeable} onChange={(c) => updateOption({ probeable: c })} /></MarkedValue>
+            <MarkedValue marks='config.receiveDecals'><Toggle label='Receive decals' checked={options.receiveDecals} onChange={(c) => updateOption({ receiveDecals: c })} /></MarkedValue>
             <Field label='Side'>
+              <MarkedValue marks='config.side'>
               <Select value={options.side} onChange={(e) => updateOption({ side: e.target.value as 'front' | 'back' | 'double' })}>
                 <option value='front'>Front</option>
                 <option value='back'>Back</option>
                 <option value='double'>Both</option>
               </Select>
+              </MarkedValue>
             </Field>
           </div>
         </Section>

@@ -2,6 +2,7 @@ import { Node, Material, TextureManager, Logger } from 'cleo'
 import { cryptoRandomId } from './ids'
 import { lodLevelMaterial } from './lodTextures'
 import type { AssetProvenance } from '../features/assetSources/types'
+import type { MaterialInstanceLink } from './materialInstances'
 
 // Node variable linking a node's mesh material to a shared material asset.
 export const MATERIAL_ID_VAR = '__materialId'
@@ -34,13 +35,21 @@ export type MaterialAsset = {
   thumbnail: string      // base64 PNG data URL (empty until first save)
   /** Where it was downloaded from, when an asset source brought it (features/assetSources); see ModelAsset. */
   provenance?: AssetProvenance
+  /**
+   * Set on a material INSTANCE (materialInstances.ts): the parent it takes everything else from and what it
+   * overrides. `material` is then the materialized result. Never carried over by `carryMaterialAssetFields`, or a
+   * flattened instance would get its parent back.
+   */
+  instance?: MaterialInstanceLink
+  /** On a parent: the keys (materialInstances.ts) its instances cannot change. */
+  lockedKeys?: string[]
 }
 
 /**
  * Fields of a material asset that {@link buildMaterialAsset} cannot derive from a live Material, so a save that
  * rebuilds the record must carry them over from the one it replaces (EngineContext's updateMaterial does).
  */
-export const MATERIAL_ASSET_PRESERVED_KEYS = ['provenance'] as const
+export const MATERIAL_ASSET_PRESERVED_KEYS = ['provenance', 'lockedKeys'] as const
 
 /** `next` with each preserved field `prev` has and `next` does not (see carryModelAssetFields). */
 export function carryMaterialAssetFields(next: MaterialAsset, prev: MaterialAsset | undefined | null): MaterialAsset {
@@ -131,6 +140,14 @@ export function getNodeMaterial(node: Node): Material | null {
 export function nodeSupportsMaterial(node: Node | null | undefined): boolean {
   // A cloth is drawn as a model, so it wears a material like one.
   return !!node && (node.nodeType === 'model' || node.nodeType === 'decal' || node.nodeType === 'cloth')
+}
+
+/**
+ * True if a node's material links go through material instances (materialInstances.ts): a model, or a cloth. A
+ * decal links the material itself, as do the other holders (screen passes, landscape and water slots, foliage).
+ */
+export function takesMaterialInstances(node: Node | null | undefined): boolean {
+  return !!node && (node.nodeType === 'model' || node.nodeType === 'cloth')
 }
 
 /** Replace the live Material on a node's mesh. No-op for non-material nodes. */

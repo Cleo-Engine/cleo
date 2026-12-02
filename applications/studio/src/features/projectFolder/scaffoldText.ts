@@ -158,7 +158,7 @@ node_modules/
 export const anyCase = (ext: string) => '*.' + [...ext].map(c => (/[a-z]/i.test(c) ? `[${c.toLowerCase()}${c.toUpperCase()}]` : c)).join('')
 export const LFS_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tga', 'tiff', 'ktx2', 'hdr', 'exr', 'avif',
   'wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'opus', 'webm']
-export const TEXT_EXTS = ['cleo', 'json', 'meta', 'ts', 'mat', 'tmat', 'tpl', 'model', 'scene', 'blendspace', 'anim', 'rig',
+export const TEXT_EXTS = ['cleo', 'json', 'meta', 'ts', 'mat', 'mati', 'tmat', 'tpl', 'model', 'scene', 'blendspace', 'anim', 'rig',
   'tileset', 'brain', 'animator', 'mask', 'pose', 'vfx', 'sequence', 'tex', 'sound']
 
 export const GITATTRIBUTES = [
