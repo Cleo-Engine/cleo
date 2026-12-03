@@ -158,6 +158,9 @@ Sections written before that are generated commit lists.
 - **Sample effects:** a sample's effect rack no longer mixes in the untouched sound beside its inserts. Every
   rack with an insert passed the dry signal through at full level as well, so a low-pass let the highs through and a
   reverb could never be made fully wet.
+- **The Sandbox's footsteps are surfaces:** every character steps with a Footsteps node, on **Ground**, the project's
+  default surface, whose footsteps are one recording cut into a slice a step (22 of them, levelled to play evenly),
+  a different one each step. The six step sounds and the script that played them are gone.
 
 ## v1.2.3.1 — 2026-12-02
 

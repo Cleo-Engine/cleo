@@ -4,8 +4,8 @@ import { join } from 'path';
 import { EXAMPLE, dataReady, readThisExample } from '@tools/exampleKit/testKit';
 import { mat3, mat4, quat, vec3 } from 'gl-matrix';
 // The whole engine: it registers itself as the scripts' 'cleo' module, so the example's script runs headless.
-import { Scene, CleoEngine, PhysicsSystem, Animator, Logger, NODE_BUILTINS, MathUtils, Game } from 'cleo';
-import type { CharacterNode, CameraRigNode, ControllerNode, Node } from 'cleo';
+import { Scene, CleoEngine, PhysicsSystem, Animator, Logger, NODE_BUILTINS, MathUtils, Game, AudioManager, surfaceLibrary } from 'cleo';
+import type { CharacterNode, CameraRigNode, ControllerNode, FootstepsNode, Node } from 'cleo';
 import { loadSkin } from '@studio/utils/animationAssets';
 import { detectFootLockWindows } from '@engine/animation/footLockWindows';
 import { fakeInput } from '@engine-tests/helpers/fakeInput';
@@ -124,7 +124,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const player = collider.children[0];
         expect(player.type).toBe('character');
         const types = player.children.map((c: any) => c.type);
-        expect(types).toEqual(['cameraRig', 'model', 'node', 'node', 'uiRoot', 'controller', 'node']);
+        expect(types).toEqual(['cameraRig', 'model', 'node', 'node', 'uiRoot', 'controller', 'footsteps']);
         expect(player.children[2].name).toBe('Weapons');
         expect(player.children[3].name).toBe('Sounds');
         expect(player.children[6].name).toBe('Footsteps');
@@ -1539,7 +1539,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         // The weapons: Weapons, then each grip holder, its model instance (a node with the mesh under it) and its Muzzle;
         // under the camera the Viewmodels, each a model and its Muzzle; the Sounds, three shots; the HUD, the crosshair
         // (a dot and four ticks), the ammunition (its three texts), the reload and the weapon wheel; the Controller;
-        // the Footsteps, six step sounds.
+        // the Footsteps node.
         const weapon = ['node', 'node', 'model', 'node'];
         const viewmodel = ['model', 'node'];
         // The wheel: its ring, its hub (the weapon's name and ammunition), its pointer, and a slot for each choice, every
@@ -1547,14 +1547,14 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const wheel = ['uiPanel', 'uiPanel', 'uiPanel', 'uiText', 'uiText', 'uiPanel', 'uiPanel', 'uiText', 'uiText',
             'uiPanel', 'uiText', 'uiText', 'uiImage', 'uiPanel', 'uiText', 'uiText', 'uiImage', 'uiPanel', 'uiText', 'uiText', 'uiImage'];
         const hud = ['uiRoot', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiPanel', 'uiText', 'uiText', 'uiText', 'uiText', ...wheel];
-        const footsteps = ['node', 'sound', 'sound', 'sound', 'sound', 'sound', 'sound'];
+        const footsteps = ['footsteps'];
         expect(inside.map((n: any) => n.type)).toEqual(['collider', 'character', 'cameraRig', 'camera', 'node', ...viewmodel, ...viewmodel, ...viewmodel,
             'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound', ...hud, 'controller', ...footsteps]);
         // The copy the spawn makes holds just what the template holds, and references inside it point inside it.
         expect(allNodes(instance).map((n: any) => n.type)).toEqual(inside.map((n: any) => n.type));
         // The shot cues overlap on their own voices: a held AK-47 rings on over its 4.5 s shot.
         for (const nodes of [inside, allNodes(instance)]) {
-            const cues = nodes.filter((n: any) => n.type === 'sound' && !/^Footstep /.test(n.name));
+            const cues = nodes.filter((n: any) => n.type === 'sound');
             expect(cues.map((n: any) => n.name)).toEqual(['ShotPistol', 'ShotRifle', 'ShotShotgun']);
             for (const cue of cues) {
                 const { voices, whenFull, pitchVariation, volumeVariation } = cue.sound;
@@ -1566,8 +1566,8 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(ids.has(controlledIdOf(controller)) && ids.has(controller.aimSourceId)).toBe(true);
         const publics = (name: string) => library('scripts').find(s => s.name === name).variables
             .filter((v: any) => v.attribute && !v.hidden && v.access === 'public').map((v: any) => v.name).sort();
-        // The footsteps' own four among them: how loud a step is, from what speed it is a loud one, and the quiet and crouched steps.
-        expect(publics('SandboxPlayer')).toEqual(['backDiagonalScale', 'backScale', 'crouchStep', 'enterTrigger', 'exitTrigger', 'eyeCrouch', 'eyeStand', 'footstepVolume', 'loudStepSpeed', 'quietStep',
+        // None of them the footsteps': how loud a step is is the Footsteps node's.
+        expect(publics('SandboxPlayer')).toEqual(['backDiagonalScale', 'backScale', 'enterTrigger', 'exitTrigger', 'eyeCrouch', 'eyeStand',
             'runFootSpeed', 'runFootWeight', 'runTurnSpeed', 'sprintTakeoff', 'stairDownRunSpeed', 'stairDownWalkSpeed', 'stairUpRunSpeed', 'stairUpWalkSpeed', 'stairsLayer', 'turnDelay',
             'walkBackDiagonalScale', 'walkFootSpeed', 'walkScale']);
         expect(publics('SandboxCamera')).toEqual(['aimArm', 'aimShoulderOffset', 'crouchDrop', 'pivotHeight', 'shoulderArm', 'shoulderOffset', 'thirdPersonArm']);
@@ -1594,8 +1594,8 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         // civilian carries no weapons; an enemy all of them; each NPC has its AI Controller; everyone has footsteps.
         const types = (t: any) => allNodes(t.nodeJson).map((n: any) => n.type);
         const weapon = ['node', 'node', 'model', 'node'];
-        const footsteps = ['node', 'sound', 'sound', 'sound', 'sound', 'sound', 'sound'];
-        const armed = ['collider', 'character', 'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound'];
+        const footsteps = ['footsteps'];
+        const armed =['collider', 'character', 'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound'];
         expect(types(base)).toEqual([...armed, ...footsteps]);
         expect(types(templates.get('Civilian'))).toEqual(['collider', 'character', 'model', 'controller', ...footsteps]);
         expect(types(templates.get('Enemy'))).toEqual([...armed, 'controller', ...footsteps]);
@@ -1695,7 +1695,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             for (const p of [...brains.values()].find((b: any) => b.name === brainName).machine.parameters)
                 if (p.source.kind === 'builtin') expect(text, `${brainName}: ${p.source.name}`).toMatch(new RegExp(`public (get )?${p.source.name}\\b`));
         }
-        // An enemy carries the rifle, and its shots sound where it is (its footsteps are nearer things: 1.5 m to 30 m).
+        // An enemy carries the rifle, and its shots sound where it is.
         expect(characterOf(templates.get('Enemy')).scriptVars.preferredWeapon).toBe(2);
         for (const cue of allNodes(templates.get('Enemy').nodeJson).filter((n: any) => n.type === 'sound' && /^Shot/.test(n.name)))
             expect([cue.sound.mode, cue.sound.refDistance, cue.sound.maxDistance], cue.name).toEqual(['spatial', 4, 90]);
@@ -1913,7 +1913,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
 
     // ----- footsteps --------------------------------------------------------------------------------
 
-    it('marks where each foot strikes on the clips it walks on, and plays a footstep at each, a different one each time', () => {
+    it('marks where each foot strikes on the clips it walks on, and its Footsteps node steps on the Ground there, a slice of one take each time', () => {
         // Every gait's clip has its feet's strikes (two a cycle on a loop); an idle has none.
         const clips = new Map(library('animations').map(a => [a.clips[0].name, a.clips[0]]));
         const steps = (name: string) => (clips.get(name)?.events ?? []).filter((e: any) => e.name === 'footstep');
@@ -1923,28 +1923,54 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         for (const name of ['Idle', 'CrouchIdle', 'Fall', 'JumpAir']) expect(steps(name), name).toEqual([]);
         // A landing strikes as it starts.
         expect(steps('LandSoft')[0].time).toBe(0);
-        // Played: standing still, none; jogging, one each strike (a jog's cycle is 0.7 s), never the same twice running.
-        const p = play(OPEN);
-        p.run(0.5);
-        const cues = (p.player.getChildByName('Footsteps')[0] as Node).children as (Node & Record<string, any>)[];
-        expect(cues.map(c => [c.name, c.nodeType])).toEqual([1, 2, 3, 4, 5, 6].map(k => [`Footstep ${k}`, 'sound']));
-        const played: { name: string, gain: number }[] = [];
-        for (const c of cues) {
-            const own = c.play.bind(c);
-            c.play = (...args: any[]) => { played.push({ name: c.name, gain: c.gain }); return own(...args); };
+        // The steps are one take (steps.sound), cut into a slice a step: in order, apart, none much over half a second.
+        const take = library('soundSamples').find((s: any) => s.name === 'steps');
+        const slices = take.settings.slices as { name: string, start: number, end: number }[];
+        expect(slices.length).toBeGreaterThanOrEqual(12);
+        slices.forEach((s, i) => {
+            expect(s.name).toBe(`Step ${i + 1}`);
+            expect(s.end - s.start, s.name).toBeGreaterThan(0.1);
+            expect(s.end - s.start, s.name).toBeLessThanOrEqual(0.6);
+            if (i) expect(s.start, s.name).toBeGreaterThanOrEqual(slices[i - 1].end);
+        });
+        // The Ground surface steps with a different slice of it each time, and it is the project's default: every
+        // collider that names no surface of its own (the whole course) is Ground underfoot.
+        const ground = library('surfaces').find((s: any) => s.name === 'Ground');
+        expect(ground.footsteps).toMatchObject({ sampleId: take.id, slice: '*' });
+        expect(read('libraries', 'audioSettings.json').defaultSurface).toBe(ground.id);
+        // No sounds of the character's own: its Footsteps is the engine's node, on the clips' markers, as loud as the pace.
+        surfaceLibrary.configure(library('surfaces'), ground.id);
+        const am = AudioManager.Instance as any;
+        const own = Object.getOwnPropertyDescriptor(am, 'playAt');
+        const played: { sampleId: string, slice: string, volume: number, at: number[] }[] = [];
+        // Only what would play: there is no audio here.
+        am.playAt = (sampleId: string, at: ArrayLike<number>, opts: any) => { played.push({ sampleId, slice: opts?.slice, volume: opts?.volume, at: Array.from(at) }); return null; };
+        try {
+            const p = play(OPEN);
+            p.run(0.5);
+            const feet = p.player.getChildByName('Footsteps')[0] as FootstepsNode;
+            expect([feet.nodeType, feet.event, feet.children.length]).toEqual(['footsteps', 'footstep', 0]);
+            // Played: standing still, none; jogging, one each strike (a jog's cycle is 0.7 s), at the feet, on the ground.
+            played.length = 0;
+            p.run(1);
+            expect(played, 'standing still').toEqual([]);
+            input.setMove(0, 1);
+            p.run(2.8);
+            input.setMove(0, 0);
+            expect(played.length).toBeGreaterThanOrEqual(6);
+            expect(played.length).toBeLessThanOrEqual(10);
+            for (const s of played) {
+                expect([s.sampleId, s.slice]).toEqual([take.id, '*']);
+                expect(Math.abs(s.at[1] - OPEN[1]), 'on the ground').toBeLessThan(0.2);
+            }
+            // A jog's steps are quieter than a sprint's (0.35 standing, all of it at 6 m/s).
+            const jog = played[played.length - 1].volume;
+            expect(jog).toBeGreaterThan(0.5);
+            expect(jog).toBeLessThan(0.95);
+        } finally {
+            if (own) Object.defineProperty(am, 'playAt', own); else delete am.playAt;
+            surfaceLibrary.configure([], null);
         }
-        p.run(1);
-        expect(played, 'standing still').toEqual([]);
-        input.setMove(0, 1);
-        p.run(2.8);
-        input.setMove(0, 0);
-        expect(played.length).toBeGreaterThanOrEqual(6);
-        expect(played.length).toBeLessThanOrEqual(10);
-        for (let k = 1; k < played.length; k++) expect(played[k].name, `step ${k}`).not.toBe(played[k - 1].name);
-        // A jog's steps are quieter than a sprint's (all of `footstepVolume`).
-        const jog = played[played.length - 1].gain;
-        expect(jog).toBeGreaterThan(0.5);
-        expect(jog).toBeLessThan(0.95);
     });
 
     // ----- the weapons ------------------------------------------------------------------------------

@@ -3,15 +3,9 @@
   "repo": "arielriveros/cleo",
   "buckets": 1,
   "packs": [
-    ["sandbox.0.3bed086050858b50.pack","example-data","1616e84de1d02a601fc5c20e03cc33f0c679a98ec503add10247b348c468625c",61963716]
+    ["sandbox.0.3e9c2e89587282f5.pack","example-data",null,null]
   ],
   "files": {
-    "Assets/Characters/Base/Audio/Source/Footstep 1.wav": ["8e6e7e3120ed67455b24e4ede4dccc61283c3d1d69020c1e04ce578788a5bbaa",14348,0],
-    "Assets/Characters/Base/Audio/Source/Footstep 2.wav": ["15bd4dd952a095d953f227841ad45bd2ef74817ce23b8c2c7ecefc642aa393d1",13964,0],
-    "Assets/Characters/Base/Audio/Source/Footstep 3.wav": ["676d6e80871d6e82717e4e79d05741517af6be3508311046fbcf50f70861c349",14252,0],
-    "Assets/Characters/Base/Audio/Source/Footstep 4.wav": ["3cb995e03d8472a50d00c252adcb9e6183b6fbd0676d334e2018dda13654ad58",11852,0],
-    "Assets/Characters/Base/Audio/Source/Footstep 5.wav": ["d942ac2c4644cd5afeff38facb6fced49ed76f3d5f1c01994d00ecc90708377a",14156,0],
-    "Assets/Characters/Base/Audio/Source/Footstep 6.wav": ["5370a2379b653ab1484922fe4fb4e97790726bf38ef4b32b037659c9b57c9bf4",13964,0],
     "Assets/Characters/Base/Audio/Source/freesound_community-step_soundwav-14903.mp3": ["645d2de6c3fd7d7bbca692e646c9cf4dd492f6f9911e6cea9d797f94b8595a65",310080,0],
     "Assets/Characters/Mannequin/Textures/Source/Mannequin Base Color.png": ["8b37622ef94909a6dc7ae7f26f3ce443697fb91613122a99fe4aedf08ede8492",3079875,0],
     "Assets/Characters/Mannequin/Textures/Source/Mannequin Normal.png": ["581ea325de44753eee1586874bbc61b4b26e4be60e4a6f68b7dbae2f353c4168",4428939,0],

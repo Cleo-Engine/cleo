@@ -1,0 +1,13 @@
+{
+  "id": "e6671762f10f15288ca779caa65a21b9",
+  "name": "Ground",
+  "impactMinSpeed": 1,
+  "impactFullSpeed": 8,
+  "footsteps": {
+    "sampleId": "freesound_community-step_soundwav-14903.mp3",
+    "slice": "*",
+    "volume": 0,
+    "pitchVariation": 1.5,
+    "volumeVariation": 0.2
+  }
+}

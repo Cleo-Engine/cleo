@@ -559,67 +559,6 @@
         }
       },
       {
-        "name": "footstepVolume",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 1,
-        "hidden": false,
-        "attribute": {
-          "group": "Footsteps",
-          "min": 0,
-          "max": 1,
-          "step": 0.05,
-          "tooltip": "Footsteps: how loud a step is at `loudStepSpeed` (m/s, a sprint) and above, the share of that a step standing still makes (a turn in place; it grows with the speed in between), and the share a crouched step keeps. A landing is as loud as a sprint's step. The character's own, so public."
-        }
-      },
-      {
-        "name": "loudStepSpeed",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 6,
-        "hidden": false,
-        "attribute": {
-          "group": "Footsteps",
-          "min": 0.5,
-          "max": 12,
-          "step": 0.25
-        }
-      },
-      {
-        "name": "quietStep",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 0.35,
-        "hidden": false,
-        "attribute": {
-          "group": "Footsteps",
-          "min": 0,
-          "max": 1,
-          "step": 0.05
-        }
-      },
-      {
-        "name": "crouchStep",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 0.55,
-        "hidden": false,
-        "attribute": {
-          "group": "Footsteps",
-          "min": 0,
-          "max": 1,
-          "step": 0.05
-        }
-      },
-      {
         "name": "aimSeconds",
         "type": {
           "kind": "number"
@@ -1362,28 +1301,6 @@
         },
         "access": "protected",
         "default": [0, 0, 0],
-        "hidden": true
-      },
-      {
-        "name": "_footstepCues",
-        "type": {
-          "kind": "list",
-          "of": {
-            "kind": "node",
-            "className": "SoundNode"
-          }
-        },
-        "access": "private",
-        "default": [],
-        "hidden": true
-      },
-      {
-        "name": "_lastFootstep",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": -1,
         "hidden": true
       },
       {

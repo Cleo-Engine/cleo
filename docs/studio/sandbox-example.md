@@ -433,13 +433,14 @@ the foot comes down and stays down; a brief dip mid-swing and a shuffle under 0.
 as it starts), so a marker moved or added by hand is kept like any other event. Idles, the air, falls and the car's
 clips have none.
 
-`SandboxCharacter` hears them with `@onClipEvent('footstep')` and plays one of its **Footsteps**: six spatial Sound
-nodes under the Character, at its feet, each a step cut from the recording in `/Characters/Base/Audio` (voices stay
-where they started, up to a semitone and a half either way of pitch, up to a fifth quieter), never the same one twice in a
-row. How loud follows the gait: `quietStep` of `footstepVolume` standing still (a turn in place), all of it at
-`loudStepSpeed` (6 m/s, a sprint), `crouchStep` of that crouched, and all of it landing. Not in a car, and not while
-the body's reactions have it down. Every character has them, the player and the NPCs: an NPC's steps come from where
-it walks and fade with the distance.
+A [Footsteps node](surfaces.md#footsteps-node) under the Character, at its feet, hears them and plays the step of the
+ground under the foot. The course names no surface of its own, so that is the project's default surface, **Ground**
+(`/Level`). Its footsteps are one recording, `steps.sound` in `/Characters/Base/Audio`, cut in the Sound tab into a
+slice a step (**Step 1** to **Step 22**: found with Detect, levelled with Normalize so they play evenly). Each step
+plays a different slice, never the one before, up to a semitone and a half either way of pitch and up to a fifth
+quieter. How loud follows the pace: 0.35 of it standing still (a turn in place), all of it at 6 m/s (a sprint), the
+node's **At rest** and **Full at**. The car's clips have no markers, so a ride is quiet. Every character has the node,
+the player and the NPCs: an NPC's steps come from where it walks and fade with the distance.
 
 ### The script
 

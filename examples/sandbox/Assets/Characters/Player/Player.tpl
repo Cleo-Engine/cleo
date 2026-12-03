@@ -65,12 +65,12 @@
                           },
                           "__materialId": {
                             "type": "string",
-                            "value": "61106a7462ecb60c9ba9bc44568bcb2b",
+                            "value": "3572b75911b0610690c37f0e2eb998f9",
                             "access": "public"
                           },
                           "__materialIds": {
                             "type": "string",
-                            "value": "[\"61106a7462ecb60c9ba9bc44568bcb2b\",\"147db5dc47f35f1c78f81b90e9c92879\",\"a796f5555db47eca126476fac1b1a66a\"]",
+                            "value": "[\"3572b75911b0610690c37f0e2eb998f9\",\"021482e9a6c8f84c6d485039ea17632b\",\"f282af1370df818311e60aeaae39607f\"]",
                             "access": "public"
                           },
                           "__modelBaseTRS": {
@@ -3730,12 +3730,12 @@
                           },
                           "__materialId": {
                             "type": "string",
-                            "value": "7396c2e28dea207c13821ad1193ccb67",
+                            "value": "be3b89019340c6202e46ab5fcfbadb7e",
                             "access": "public"
                           },
                           "__materialIds": {
                             "type": "string",
-                            "value": "[\"7396c2e28dea207c13821ad1193ccb67\",\"d1f8a4f9ed6815585ca421bfa9bfd317\",\"bb879f4ebf2bb8e3f6ae388ce4300f13\",\"c732267c9afac6c7010db11cd26d4bf6\"]",
+                            "value": "[\"be3b89019340c6202e46ab5fcfbadb7e\",\"c3bb94f758ddb2581d50a0e58c4b3ccb\",\"021482e9a6c8f84c6d485039ea17632b\",\"f282af1370df818311e60aeaae39607f\"]",
                             "access": "public"
                           },
                           "__modelBaseTRS": {
@@ -7349,12 +7349,12 @@
                           },
                           "__materialId": {
                             "type": "string",
-                            "value": "0d8d278b06e90a998dffab95ec672eb6",
+                            "value": "021482e9a6c8f84c6d485039ea17632b",
                             "access": "public"
                           },
                           "__materialIds": {
                             "type": "string",
-                            "value": "[\"0d8d278b06e90a998dffab95ec672eb6\",\"8f09c3af27a07bc867732ea84d666346\",\"64255b8e23aaa525c5bd7c884b7c8f07\",\"884b7318ad308c423ebf3ff34e45dffe\"]",
+                            "value": "[\"021482e9a6c8f84c6d485039ea17632b\",\"f282af1370df818311e60aeaae39607f\",\"934601df1d5dfdd36e8b81bd8d451a8c\",\"00bcffae1dbdd9eff91fa0c8eb5b08f1\"]",
                             "access": "public"
                           },
                           "__modelBaseTRS": {
@@ -11266,8 +11266,8 @@
               },
               "material": {
                 "type": "pbr",
-                "baseColor": [1, 1, 1],
-                "metallic": 1,
+                "baseColor": [0.9764705882352941, 0.9607843137254902, 0.9607843137254902],
+                "metallic": 0.15,
                 "roughness": 1,
                 "opacity": 1,
                 "emissiveFactor": [0, 0, 0],
@@ -27478,170 +27478,20 @@
           {
             "id": "21cf7f35ad21d870de89bf6b2efdc2fe",
             "name": "Footsteps",
-            "type": "node",
+            "type": "footsteps",
             "position": [0, 0.05000000074505806, 0],
             "rotation": [0, 0, 0],
             "scale": [1, 1, 1],
-            "children": [
-              {
-                "id": "039bbd7fcc4d70200822e9a567ce70be",
-                "name": "Footstep 1",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 1.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "049bbf12cf4d74d90522e4ec66ce6f2b",
-                "name": "Footstep 2",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 2.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "059bc0a5ce4d73460622e67f65ce6d98",
-                "name": "Footstep 3",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 3.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "fe9bb5a0d14d77ff0322e1c66cce789d",
-                "name": "Footstep 4",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 4.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "ff9bb733d04d766c0422e3596bce770a",
-                "name": "Footstep 5",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 5.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              },
-              {
-                "id": "009bb8c6d34d7b250122dea06ace7577",
-                "name": "Footstep 6",
-                "type": "sound",
-                "position": [0, 0, 0],
-                "rotation": [0, 0, 0],
-                "scale": [1, 1, 1],
-                "children": [],
-                "variables": {},
-                "spawnOnStart": true,
-                "sound": {
-                  "mode": "spatial",
-                  "sampleId": "Footstep 6.wav",
-                  "volume": 0.6,
-                  "loopMode": "inherit",
-                  "playOnStart": false,
-                  "distanceModel": "inverse",
-                  "refDistance": 1.5,
-                  "maxDistance": 30,
-                  "rolloffFactor": 1.2,
-                  "voices": 3,
-                  "voicesStayPut": true,
-                  "pitchVariation": 1.5,
-                  "volumeVariation": 0.2
-                }
-              }
-            ],
+            "children": [],
             "variables": {},
-            "spawnOnStart": true
+            "spawnOnStart": true,
+            "footsteps": {
+              "event": "footstep",
+              "volume": 1,
+              "quietVolume": 0.35,
+              "fullSpeed": 6,
+              "rayLength": 1
+            }
           }
         ],
         "variables": {
@@ -27709,10 +27559,6 @@
           "enterTrigger": "EnterCar",
           "exitTrigger": "ExitCar",
           "equipSeconds": 0.3,
-          "footstepVolume": 1,
-          "loudStepSpeed": 6,
-          "quietStep": 0.35,
-          "crouchStep": 0.55,
           "aimSeconds": 0.15,
           "aimTurnThreshold": 45,
           "fireAimHold": 0.6,
