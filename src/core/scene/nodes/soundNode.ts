@@ -1,6 +1,7 @@
 import { occlusionCutoff, occlusionGain } from "../../../audio/occlusion";
 import { mat4, vec3 } from "gl-matrix";
 import { boxBlendFractions, boxInverseMatrix, boxWeight, boxWorldBounds } from "./boxVolume";
+import { captionDirection, captionStore } from "../../../audio/captions";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
 import { AudioManager } from "../../../audio/audioManager";
@@ -295,6 +296,7 @@ export class SoundNode extends Node {
         // A slice ends where the recording goes on: faded out just before, so the cut does not click.
         if (cut && this._loopMode !== 'on') sound.fadeSliceEnd(id, cut.name, this._rate * voice.rate);
 
+        this._postCaption(sound, voice);
         if (this._mode === 'spatial' && !voice.audition) {
             voice.hrtf = true;
             sound.setVoiceSpatial(id, this._spatial);
@@ -826,6 +828,22 @@ export class SoundNode extends Node {
     private _voiceVolume(sound: Sound, v: Voice): number {
         const area = v.audition || !this.bounded ? 1 : this._areaWeight;
         return sound.settings.volume * this._volume * this._gain * v.gain * area;
+    }
+
+    /** A sound caption for a voice that starts where the listener hears it (the sample's, when it has one). */
+    private _postCaption(sound: Sound, v: Voice): void {
+        const caption = sound.settings.caption;
+        if (!caption || v.audition) return;
+        const s = captionStore.settings;
+        if (!s.enabled || !s.sfx) return;
+        if (this._mode === 'spatial') {
+            const at = v.position ?? this.worldPosition;
+            const listener = AudioManager.Instance.listenerPosition;
+            if (vec3.distance(at as vec3, listener as vec3) > caption.range) return;
+            captionStore.show(caption.text, { kind: 'sfx', direction: captionDirection(listener, AudioManager.Instance.listenerForward, at) });
+        } else if (this.areaWeight > 0) {
+            captionStore.show(caption.text, { kind: 'sfx' });
+        }
     }
 
     /** What the listener should hear of it from where it is now (1 unless it is ambient within an area). */

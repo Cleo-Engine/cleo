@@ -26,6 +26,14 @@ export interface SaveStoreOptions {
     gameVersion?: number;
 }
 
+/** The slot the player's own preferences live in (playerPrefs.ts): never listed, counted or loaded as a save. */
+export const PLAYER_PREFS_SLOT = 'player-prefs';
+
+/** Every listing entry but the player's preferences. */
+async function listSaves(store: SaveStore): Promise<SaveSlotInfo[]> {
+    return (await store.list()).filter(info => info.slot !== PLAYER_PREFS_SLOT);
+}
+
 /** Install (or clear, with null) where saves go. Called by the player and Studio's play mode. */
 export function setSaveStore(next: SaveStore | null, options: SaveStoreOptions = {}): void {
     store = next;
@@ -164,13 +172,13 @@ export const SaveGame = {
 
     /** Every saved slot's listing entry, newest first. */
     async list(): Promise<SaveSlotInfo[]> {
-        return requireStore().list();
+        return listSaves(requireStore());
     },
 
     /** Whether `slot` holds a save. */
     async exists(slot: string = 'auto'): Promise<boolean> {
         requireSlot(slot, 'exists');
-        return (await requireStore().list()).some(info => info.slot === slot);
+        return (await listSaves(requireStore())).some(info => info.slot === slot);
     },
 
     /** Remove the save in `slot`. */
@@ -181,7 +189,7 @@ export const SaveGame = {
 
     /** The newest save's listing entry, or null: what a title screen's Continue loads. */
     async mostRecent(): Promise<SaveSlotInfo | null> {
-        return (await requireStore().list())[0] ?? null;
+        return (await listSaves(requireStore()))[0] ?? null;
     },
 
     /**

@@ -328,7 +328,7 @@ export function toolDefinitions(bridge, opts = {}) {
     relay('asset_list', 'asset.list', {
         title: 'List assets',
         description: 'The project\'s asset libraries by name: templates (prefabs), models, materials, landscape materials, scripts, '
-            + 'animations, animation fields, animation controllers, rigs, AI brains, particle systems, sequences, sound surfaces, music, sounds, '
+            + 'animations, animation fields, animation controllers, rigs, AI brains, particle systems, sequences, sound surfaces, music, dialogue, sounds, '
             + 'textures, tilesets. Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
         inputSchema: {
             kind: assetKind.optional(),

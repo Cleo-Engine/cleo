@@ -81,6 +81,17 @@ export type { ReverbZoneOptions } from "./core/scene/nodes/reverbZoneNode";
 export { FootstepsNode } from "./core/scene/nodes/footstepsNode";
 export type { FootstepsOptions } from "./core/scene/nodes/footstepsNode";
 export { MusicNode } from "./core/scene/nodes/musicNode";
+export { DialogueNode } from "./core/scene/nodes/dialogueNode";
+export type { DialogueNodeOptions } from "./core/scene/nodes/dialogueNode";
+// Dialogue and captions.
+export { parseDialogue, defaultDialogue, dialogueSampleIds, dialoguePartId, dialogueLine, nextSpeakerColor } from "./audio/dialogue/dialogueData";
+export type { DialogueData, DialogueLine, DialogueSpeaker, DialogueSegment } from "./audio/dialogue/dialogueData";
+export { captionAt, lineDuration, splitBySentence } from "./audio/dialogue/dialogueTimeline";
+export { captionStore, CaptionStore, parseCaptionSettings, captionText, captionDirection, DEFAULT_CAPTION_SETTINGS, CAPTION_SIZES } from "./audio/captions";
+export type { CaptionSettings, CaptionEntry, CaptionShowOptions, CaptionSize, CaptionDirection } from "./audio/captions";
+export { Captions, configureCaptions } from "./audio/captionsApi";
+export { mountCaptions } from "./core/screens/captionsOverlay";
+export { loadPlayerPrefs, playerPref, setPlayerPref, hasPlayerPref, onPlayerPrefs, resetPlayerPrefs, PLAYER_PREFS_SLOT } from "./core/save/playerPrefs";
 export type { MusicNodeOptions } from "./core/scene/nodes/musicNode";
 // Music: the song data, its clock and the player (a MusicNode plays one; Studio previews one).
 export { parseMusic, defaultMusic, musicSampleIds, musicPartId, MUSIC_QUANTIZE } from "./audio/music/musicData";
@@ -89,7 +100,7 @@ export { beatSeconds as musicBeatSeconds, barSeconds as musicBarSeconds, section
 export { MusicPlayer, MUSIC_LEAD } from "./audio/music/musicPlayer";
 export type { MusicPlayerHost } from "./audio/music/musicPlayer";
 export { AUDIO_CHANNEL, fireAudioEvent } from "./audio/audioEvents";
-export type { MusicEventInfo, MusicEventName } from "./audio/audioEvents";
+export type { MusicEventInfo, MusicEventName, DialogueEventInfo, DialogueEventName } from "./audio/audioEvents";
 export type { ExposureOverrides } from "./core/scene/nodes/exposureVolumeNode";
 export type { SkinnedClothData } from "./physics/cloth/skinnedClothData";
 export { parseSkinnedCloth } from "./physics/cloth/skinnedClothData";

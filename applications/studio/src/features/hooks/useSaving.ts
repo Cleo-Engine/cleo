@@ -59,6 +59,9 @@ export function useSaving(deps: {
   // ...and the music session, whose working copy lives in MusicEditorProvider.
   const musicApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerMusicApply = (reg: { tabId: string; apply: () => void } | null) => { musicApplyRef.current = reg; };
+  // ...and the dialogue session, whose working copy lives in DialogueEditorProvider.
+  const dialogueApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerDialogueApply = (reg: { tabId: string; apply: () => void } | null) => { dialogueApplyRef.current = reg; };
   // ...and the particle session, whose working copy lives in ParticleEditorProvider.
   const particleSystemApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerParticleSystemApply = (reg: { tabId: string; apply: () => void } | null) => { particleSystemApplyRef.current = reg; };
@@ -116,6 +119,12 @@ export function useSaving(deps: {
         session.apply();
         break;
       }
+      case 'dialogue': {
+        const session = dialogueApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
       case 'particleSystem': {
         const session = particleSystemApplyRef.current;
         if (!session || session.tabId !== tabId) return false;
@@ -166,6 +175,7 @@ export function useSaving(deps: {
       case 'aiBrain': return aiBrainApplyRef;
       case 'surface': return surfaceApplyRef;
       case 'music': return musicApplyRef;
+      case 'dialogue': return dialogueApplyRef;
       case 'particleSystem': return particleSystemApplyRef;
       default: return null;
     }
@@ -276,6 +286,8 @@ export function useSaving(deps: {
       soundSample: 0, aiBrain: 0, surface: 0,
       // Leaf like a sequence: a song names samples, and re-embeds into the scene before it is written.
       music: 0,
+      // Leaf too: a dialogue names samples, and re-embeds into the scene before it is written.
+      dialogue: 0,
       // A leaf asset: an effect only names textures and models, never the other way round, and the scene
       // that embeds it saves last anyway — so the re-embed lands before the scene is hashed and written.
       particleSystem: 0,
@@ -295,7 +307,7 @@ export function useSaving(deps: {
 
   return {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   };
 }

@@ -5,6 +5,7 @@ import { Choice, Integer } from '../core/properties/types';
 import { MIN_SOUND_AREA_SIZE, RANDOM_SLICE, SoundNode } from '../core/scene/nodes/soundNode';
 import { FootstepsNode } from '../core/scene/nodes/footstepsNode';
 import { MusicNode } from '../core/scene/nodes/musicNode';
+import { DialogueNode } from '../core/scene/nodes/dialogueNode';
 import { ParticleSystemNode } from '../core/scene/nodes/particleSystemNode';
 import { ForceFieldNode } from '../core/scene/nodes/forceFieldNode';
 import { ClothNode, type ClothOptions } from '../core/scene/nodes/clothNode';
@@ -97,6 +98,16 @@ declareProperties(MusicNode, 'Music', [
         { key: 'pausesWithGame', label: 'Pauses with game', type: Boolean },
     ] },
 ], { docs: 'studio/music', section: 'the-music-node' });
+
+// Documented in Dialogue and captions › The Dialogue node. The card's slot picks the dialogue.
+declareProperties(DialogueNode, 'Dialogue', [
+    { title: '', props: [
+        { key: 'playOnStart', label: 'Play on start', type: Boolean, divider: true },
+        { key: 'spatial', type: Boolean, divider: true },
+        { key: 'captions', type: Boolean, divider: true },
+        { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db' },
+    ] },
+], { docs: 'studio/dialogue', section: 'the-dialogue-node' });
 
 // Documented with the particle editor ("In a scene"), next to the asset this node plays.
 declareProperties(ParticleSystemNode, 'Particle System', [

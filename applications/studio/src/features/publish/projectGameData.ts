@@ -68,7 +68,7 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
   // The project's mixer and spatial budget (ProjectSettings/audio.json), as Publish writes them.
   if (libs.audioSettings) {
     const audio = parseAudioProjectSettings(libs.audioSettings)
-    config.audio = { ...(config.audio ?? {}), mixer: audio.mixer, spatial: audio.spatial, environment: audio.environment }
+    config.audio = { ...(config.audio ?? {}), mixer: audio.mixer, spatial: audio.spatial, environment: audio.environment, captions: audio.captions }
   }
   // The sound surfaces and the default, as Publish writes them.
   if (Array.isArray(libs.surfaces) && libs.surfaces.length) {

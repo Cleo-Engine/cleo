@@ -19,7 +19,7 @@ export const PANEL_TITLES: Record<string, string> = {
 };
 
 /** Every title `panelTitle` can return beyond PANEL_TITLES, for the coverage test. */
-export const MODE_PANEL_TITLES = ['Skeleton', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music'] as const;
+export const MODE_PANEL_TITLES = ['Skeleton', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music', 'Dialogue'] as const;
 
 export function panelTitle(id: string, mode: EditorMode): string {
   if (id === 'scene' && (mode === 'stateMachine' || mode === 'rig' || mode === 'animation')) return 'Skeleton';
@@ -33,6 +33,7 @@ export function panelTitle(id: string, mode: EditorMode): string {
     if (mode === 'soundSample') return 'Sound';
     if (mode === 'surface') return 'Surface';
     if (mode === 'music') return 'Music';
+    if (mode === 'dialogue') return 'Dialogue';
     if (mode === 'rig') return 'Skeleton';
   }
   return PANEL_TITLES[id];
@@ -69,6 +70,7 @@ export const MODE_DOC_PAGE: Record<EditorMode, string> = {
   sequence: 'studio/sequencer',
   surface: 'studio/surfaces',
   music: 'studio/music',
+  dialogue: 'studio/dialogue',
 };
 
 const PANEL_DOC_PAGE: Record<string, string> = {

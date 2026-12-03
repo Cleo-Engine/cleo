@@ -66,6 +66,7 @@ import { createNullWaterSpray, type SceneWaterSpray } from "./sceneWaterSpray";
 import type { SequenceNode } from "./nodes/sequenceNode";
 import type { ReverbZoneNode } from "./nodes/reverbZoneNode";
 import type { MusicNode } from "./nodes/musicNode";
+import type { DialogueNode } from "./nodes/dialogueNode";
 import type { Camera2DNode } from "./nodes/camera2DNode";
 import type { Room2DNode } from "./nodes/room2DNode";
 import type { CharacterBody2DNode } from "./nodes/characterBody2DNode";
@@ -304,6 +305,7 @@ export class Scene {
     /** Reverb zones, kept by `nodeType` (the kind mask is full): see reverbZonesAt. */
     private _reverbZones: Set<ReverbZoneNode> = new Set();
     private _musics: Set<MusicNode> = new Set();
+    private _dialogues: Set<DialogueNode> = new Set();
     // The 2D cameras (a CameraNode kind, told apart by node type) and the rooms they confine to, likewise.
     private _cameras2D: Set<Camera2DNode> = new Set();
     private _rooms2D: Set<Room2DNode> = new Set();
@@ -1103,6 +1105,7 @@ export class Scene {
         if (!this._soundsEnabled) return;
         // Music keeps its own clock: its sections, beats and events, sound nodes or not.
         for (const music of this.musics) music.frame(gamePaused);
+        for (const dialogue of this.dialogues) dialogue.frame(gamePaused);
         const sounds = this.sounds;
         if (sounds.size === 0) return;
 
@@ -1345,6 +1348,7 @@ export class Scene {
         this._sequences = new Set();
         this._reverbZones = new Set();
         this._musics = new Set();
+        this._dialogues = new Set();
         this._cameras2D = new Set();
         this._rooms2D = new Set();
         this._bodies2D = new Set();
@@ -1374,6 +1378,7 @@ export class Scene {
             if (kinds === 0 && node.nodeType === 'sequence') { this._sequences.add(node as SequenceNode); continue; }
             if (kinds === 0 && node.nodeType === 'reverbZone') { this._reverbZones.add(node as ReverbZoneNode); continue; }
             if (kinds === 0 && node.nodeType === 'music') { this._musics.add(node as MusicNode); continue; }
+            if (kinds === 0 && node.nodeType === 'dialogue') { this._dialogues.add(node as DialogueNode); continue; }
             if (kinds === 0 && node.nodeType === 'room2D') { this._rooms2D.add(node as Room2DNode); continue; }
             if (kinds === 0 && node.nodeType === 'characterBody2D') { this._bodies2D.add(node as CharacterBody2DNode); continue; }
             if (kinds === 0 && node.nodeType === 'body2D') { this._colliders2D.add(node as Body2DNode); continue; }
@@ -1669,6 +1674,13 @@ export class Scene {
         }
         if (out.length > 1) out.sort((a, b) => (a.zone.priority - b.zone.priority) || (b.zone.worldVolume - a.zone.worldVolume));
         return out;
+    }
+
+    /** Every DialogueNode in the scene. */
+    public get dialogues(): Set<DialogueNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._dialogues;
     }
 
     /** Every MusicNode in the scene. */

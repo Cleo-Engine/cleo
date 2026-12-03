@@ -73,6 +73,18 @@ in seconds; 0 is off. A stop waits for the fade-out to finish.
   opens the [Mixer](#mixer). A bus the project no longer has shows in orange, and the sample plays on **SFX**
   until it exists again.
 
+### Caption
+
+A sound caption, written on screen ("[door creaks]") when one of this sample's voices starts within its range of the
+listener, with an arrow for the side it came from, and counted ("x3") when it repeats while it shows: for players who
+cannot hear it. Shown only while the player has captions and sound captions on (see
+[Dialogue and captions](dialogue.md#captions)).
+
+| Setting | Meaning |
+|---|---|
+| **Text** | What the caption says, without brackets. Empty: no caption. |
+| **Range** | Metres from the listener it is captioned within (an ambient sound's wherever it is heard). |
+
 ### Slices
 
 Named parts of the one file, each played on its own as if it were a sound of its own: one recording holding
@@ -191,7 +203,7 @@ new one, and a sequence's audio track always plays its sound that way, without t
 sample), and `sound.play({ volume: 0.6 })` sets that play's own volume, on top of the node's, without changing
 the voices still sounding: one Sound node can play every footstep, each as loud as its gait.
 
-Adaptive music, whose sections move with the play and whose beats and markers fire events, is [Music](music.md).
+What characters say, captioned, is [Dialogue](dialogue.md). Adaptive music, whose sections move with the play and whose beats and markers fire events, is [Music](music.md).
 Footsteps that follow the ground and the knock of things hitting each other are [surfaces](surfaces.md): a
 Footsteps node under a character, and the colliders, landscape surfaces and water that say what they are made of.
 

@@ -68,7 +68,7 @@ export default function AssetsExplorer({ active = true }: { active?: boolean }) 
 function AssetsExplorerHost({ active }: { active: boolean }) {
   const {
     enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, createTilesetFromImage, importAnimationFiles,
-    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterMusicEditor, addAnimController,
+    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterMusicEditor, enterDialogueEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
     createMaterialInstance,
   } = useCleoEngine()
@@ -448,6 +448,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     { label: 'Surface', icon: <img src={iconFor('surface')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterSurfaceEditor() }, title: 'Create a sound surface: the footsteps and impacts of a material (wood, stone, grass, water)' },
     // A song of stems on one clock: sections, moves on the beat or the bar, stingers and markers. Opened at once.
     { label: 'Music', icon: <img src={iconFor('music')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterMusicEditor() }, title: 'Create adaptive music: stems, sections that move on the beat or the bar, stingers and markers' },
+    // A conversation or a set of barks: lines with their speakers, captions and voices. Opened at once.
+    { label: 'Dialogue', icon: <img src={iconFor('dialogue')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterDialogueEditor() }, title: 'Create dialogue: lines with speakers, captions timed over their voices, and events' },
     // The three animation-authoring kinds are created empty and rig-less, straight into the library; the
     // reconcile files them under the landing folder like any asset created outside the explorer.
     { label: 'Animator', icon: <img src={iconFor('animController')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => addAnimController(buildControllerAsset('New Animator')), title: 'Create a shareable animator: the graph that decides which clip a character plays' },

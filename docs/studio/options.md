@@ -293,6 +293,18 @@ The reverb of the place the listener is in when no reverb zone says otherwise.
   **None** (the default).
 - **Decay**, **Pre-delay**, **Damping**, **Level** — the place's own reverb, for **Custom** (see Reverb zones).
 
+**Captions**
+
+How captions start for a new player; each player's own choice (on or off, sound captions, size, background) is kept in
+their save storage. See [Dialogue and captions](dialogue.md#captions).
+
+- **Captions** — shown at all. Off by default.
+- **Sound captions** — sounds too ("[door creaks]"), not only what is said.
+- **Size** — small, medium or large.
+- **Background** — how opaque the band behind the text is.
+- **Speaker names** — each line starts with who says it.
+- **Max lines** — the most on screen at once, dialogue first.
+
 **Surfaces**
 
 - **Default surface** — the [surface](surfaces.md) wherever nothing else says what the ground or a thing is made

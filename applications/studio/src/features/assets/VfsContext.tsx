@@ -95,7 +95,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const {
     assetsLoaded,
     materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets,
     images, textures, addImage, addTextureAsset, updateTextureAsset,
     audioSources, soundSamples, addAudioSource, addSoundSample,
   } = useAssetLibrary()
@@ -226,16 +226,16 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const libs: LibSnapshot = useMemo(
     // LOD twins are left out of what the explorer indexes — including the records minted for them before
     // they were hidden, which the reconcile then prunes from the tree (the records themselves stay).
-    () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets, scenes: sceneList,
+    () => ({ materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, scenes: sceneList,
       images: images.filter(i => !isLodTextureId(i.id)), textures: textures.filter(t => !isLodTextureId(t.id)),
       audioSources, soundSamples, textureIds }),
-    [materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets, sceneList, images, textures, audioSources, soundSamples, textureIds],
+    [materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, sceneList, images, textures, audioSources, soundSamples, textureIds],
   )
 
   const depsRef = useRef<AssetDeps>(null as any)
   depsRef.current = {
     materials, terrainMaterials, templates, models, scripts: scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples,
     scenes: sceneList,
     addImage: engine.addImage,
@@ -292,6 +292,9 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     addMusicAsset: engine.addMusicAsset,
     updateMusicAsset: engine.updateMusicAsset,
     removeMusicAsset: engine.removeMusicAsset,
+    addDialogueAsset: engine.addDialogueAsset,
+    updateDialogueAsset: engine.updateDialogueAsset,
+    removeDialogueAsset: engine.removeDialogueAsset,
     addAnimController: engine.addAnimController,
     updateAnimController: engine.updateAnimController,
     removeAnimController: engine.removeAnimController,
@@ -324,6 +327,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
     enterSequenceEditor: id => engine.enterSequenceEditor(id),
     enterSurfaceEditor: id => { engine.enterSurfaceEditor(id) },
     enterMusicEditor: id => { engine.enterMusicEditor(id) },
+    enterDialogueEditor: id => { engine.enterDialogueEditor(id) },
     enterTextureEditor: engine.enterTextureEditor,
     emit: (event, payload) => eventEmitter.emit(event as any, payload),
   }
@@ -371,7 +375,7 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   // merely look empty deletes the whole folder layout, so require at least one asset to be present.
   const librariesPopulated = !!(materials.length || terrainMaterials.length || templates.length
     || models.length || scriptAssets.length || animationFields.length || animations.length || tilesets.length
-    || aiBrains.length || particleSystems.length || sequences.length || surfaces.length || musicAssets.length || animControllers.length || boneMasks.length || poseAssets.length)
+    || aiBrains.length || particleSystems.length || sequences.length || surfaces.length || musicAssets.length || dialogueAssets.length || animControllers.length || boneMasks.length || poseAssets.length)
 
   useEffect(() => {
     if (!vfsLoaded) return

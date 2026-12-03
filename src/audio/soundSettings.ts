@@ -109,6 +109,11 @@ export type SoundSettings = {
     effects: SoundEffect[];
     /** The sample's slices, in the order they were made (see SoundSlice). Absent when it has none. */
     slices?: SoundSlice[];
+    /**
+     * A sound caption ("[door creaks]"), posted when a Sound node's voice of it starts within `range` metres of the
+     * listener (an ambient one wherever it plays). Absent when it has none.
+     */
+    caption?: SoundCaption;
 };
 
 // ---------------------------------------------------------------------------------------------------
@@ -301,10 +306,29 @@ export function clampSettings(s: SoundSettings): SoundSettings {
         preload: s.preload !== false,
         effects: normalizeEffects(s.effects),
         ...withSlices(normalizeSlices(s.slices)),
+        ...withCaption(parseSoundCaption(s.caption)),
     };
 }
 
 const withSlices = (slices: SoundSlice[]): { slices?: SoundSlice[] } => (slices.length ? { slices } : {});
+
+/** What a sample's sound caption says, and how near it must be heard. */
+export interface SoundCaption {
+    text: string;
+    /** Metres from the listener it is captioned within. */
+    range: number;
+}
+
+/** A sound caption from anything; undefined without text. */
+export function parseSoundCaption(raw: unknown): SoundCaption | undefined {
+    if (!raw || typeof raw !== 'object') return undefined;
+    const r = raw as Partial<SoundCaption>;
+    const text = typeof r.text === 'string' ? r.text.trim() : '';
+    if (!text) return undefined;
+    return { text, range: Math.min(500, Math.max(0, finiteOr(r.range, 20))) };
+}
+
+const withCaption = (caption: SoundCaption | undefined): { caption?: SoundCaption } => (caption ? { caption } : {});
 
 /** Build a full `SoundSettings` from anything — a partial, a stale record, `undefined`, or junk. */
 export function parseSoundSettings(raw: unknown): SoundSettings {
@@ -323,6 +347,7 @@ export function parseSoundSettings(raw: unknown): SoundSettings {
         preload: r.preload !== false,
         effects: normalizeEffects(r.effects),
         slices: normalizeSlices(r.slices),
+        caption: parseSoundCaption(r.caption),
     });
 }
 

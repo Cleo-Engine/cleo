@@ -18,6 +18,7 @@ import type { Scene } from "../core/scene/scene";
 import { OneShots, type OneShotOptions } from "./oneShots";
 import { surfaceLibrary } from "./surfaces";
 import type { MusicPlayerHost } from "./music/musicPlayer";
+import { configureCaptions } from "./captionsApi";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -85,6 +86,8 @@ export class AudioManager {
         const surfaces = raw && typeof raw === 'object' ? (raw as { surfaces?: unknown }).surfaces : undefined;
         if (Array.isArray(surfaces)) surfaceLibrary.configure(surfaces, this._settings.defaultSurface);
         else surfaceLibrary.setDefault(this._settings.defaultSurface);
+        // The project's caption defaults; the player's own choice still wins (captionsApi.ts).
+        configureCaptions(this._settings.captions);
     }
 
     private readonly _oneShots = new OneShots(id => this._sounds.get(id));
@@ -298,6 +301,8 @@ export class AudioManager {
      */
     /** Where the listener was last placed (the origin before the first frame). A Sound node steals its farthest voice by it. */
     public get listenerPosition(): Readonly<vec3> { return this._listenerPosition; }
+    /** Where the listener faces (world). */
+    public get listenerForward(): Readonly<vec3> { return this._listenerForward; }
 
     public setListener(position: vec3, forward: vec3, up: vec3): void {
         const moved = !this._listenerSet

@@ -19,6 +19,7 @@ import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { MusicAsset } from './musicAssets'
+import type { DialogueAsset } from './dialogueAssets'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
@@ -46,6 +47,7 @@ export interface LocalState {
   sequenceIds: Set<string>
   surfaceIds: Set<string>
   musicIds: Set<string>
+  dialogueIds: Set<string>
   animControllerIds: Set<string>
   boneMaskIds: Set<string>
   poseAssetIds: Set<string>
@@ -76,6 +78,7 @@ export interface MergeResult {
   sequences: SequenceAsset[]
   surfaces: SurfaceAsset[]
   musicAssets: MusicAsset[]
+  dialogueAssets: DialogueAsset[]
   animControllers: AnimControllerAsset[]
   boneMasks: BoneMaskAsset[]
   poseAssets: PoseAsset[]
@@ -108,6 +111,7 @@ export type Remaps = {
   seq: Map<string, string>
   surface: Map<string, string>
   music: Map<string, string>
+  dialogue: Map<string, string>
   ctrl: Map<string, string>
   mask: Map<string, string>
   pose: Map<string, string>
@@ -174,6 +178,8 @@ export function remapDeep(obj: any, r: Remaps): void {
     // A Music node's link to the `.music` asset it copied. The song beside it is the embedded copy, walked on so
     // its stems' and stingers' samples follow their re-mints.
     if (key === 'musicId') { obj[key] = sub(r.music, val); continue }
+    // A Dialogue node's link to the `.dialogue` asset it copied; its lines' voices are walked on beside it.
+    if (key === 'dialogueId') { obj[key] = sub(r.dialogue, val); continue }
     // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
@@ -303,7 +309,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     manifest: bundle.manifest, scenes: bundle.scenes, libraries: bundle.libraries, vfs: bundle.vfs,
   }) as Omit<BundleData, 'textures'>
   // Textures are deliberately left out of that clone; keep the originals and remap their ids apart.
-  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), seq: new Map(), surface: new Map(), music: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
+  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), seq: new Map(), surface: new Map(), music: new Map(), dialogue: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
 
   // 1) Textures first, so their remaps are known before rewriting references.
   const textures: BundleTexture[] = []
@@ -339,6 +345,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   for (const q of data.libraries.sequences ?? []) if (local.sequenceIds.has(q.id)) r.seq.set(q.id, cryptoRandomId())
   for (const s of data.libraries.surfaces ?? []) if (local.surfaceIds.has(s.id)) r.surface.set(s.id, cryptoRandomId())
   for (const m of data.libraries.musicAssets ?? []) if (local.musicIds?.has(m.id)) r.music.set(m.id, cryptoRandomId())
+  for (const d of data.libraries.dialogueAssets ?? []) if (local.dialogueIds?.has(d.id)) r.dialogue.set(d.id, cryptoRandomId())
   for (const c of data.libraries.animControllers ?? []) if (local.animControllerIds.has(c.id)) r.ctrl.set(c.id, cryptoRandomId())
   for (const m of data.libraries.boneMasks ?? []) if (local.boneMaskIds.has(m.id)) r.mask.set(m.id, cryptoRandomId())
   for (const p of data.libraries.poseAssets ?? []) if (local.poseAssetIds.has(p.id)) r.pose.set(p.id, cryptoRandomId())
@@ -370,6 +377,9 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   // A song's stems and stingers follow their samples' re-mints through the `sampleId` branch.
   const musicAssets = (data.libraries.musicAssets ?? []).map(m => ({ ...m, id: sub(r.music, m.id) }))
   for (const m of musicAssets) remapDeep(m, r)
+  // A dialogue's line voices follow their samples' re-mints through the `sampleId` branch.
+  const dialogueAssets = (data.libraries.dialogueAssets ?? []).map(d => ({ ...d, id: sub(r.dialogue, d.id) }))
+  for (const d of dialogueAssets) remapDeep(d, r)
   const animControllers = (data.libraries.animControllers ?? []).map(c => ({ ...c, id: sub(r.ctrl, c.id) }))
   const boneMasks = (data.libraries.boneMasks ?? []).map(m => ({ ...m, id: sub(r.mask, m.id) }))
   const poseAssets = (data.libraries.poseAssets ?? []).map(p => ({ ...p, id: sub(r.pose, p.id) }))
@@ -451,6 +461,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
       : e.kind === 'sequence' ? r.seq
       : e.kind === 'surface' ? r.surface
       : e.kind === 'music' ? r.music
+      : e.kind === 'dialogue' ? r.dialogue
       : e.kind === 'animController' ? r.ctrl
       : e.kind === 'boneMask' ? r.mask
       : e.kind === 'pose' ? r.pose
@@ -468,5 +479,5 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     vfsEntries.push({ ...e, path, assetId })
   }
 
-  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
+  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
 }

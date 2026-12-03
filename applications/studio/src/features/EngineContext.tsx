@@ -68,6 +68,7 @@ import { ParticleSystemAsset, buildParticleSystemAsset, reembedParticleSystems, 
 import { SequenceAsset, buildSequenceAsset, detachSequence, reembedSequences } from "../utils/sequenceAssets";
 import type { SurfaceAsset } from "../utils/surfaces";
 import { detachMusic, type MusicAsset } from "../utils/musicAssets";
+import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
 import { isWindowPlayActive } from "./playWindow/windowPlay";
@@ -161,6 +162,7 @@ import { useParticleSystemEditor } from './hooks/useParticleSystemEditor';
 import { useSequenceEditor } from './hooks/useSequenceEditor';
 import { useSurfaceEditor } from './hooks/useSurfaceEditor';
 import { useMusicEditor } from './hooks/useMusicEditor';
+import { useDialogueEditor } from './hooks/useDialogueEditor';
 import { useTextureEditor } from './hooks/useTextureEditor';
 import { useSoundEditor } from './hooks/useSoundEditor';
 import { useAnimationFieldEditor } from './hooks/useAnimationFieldEditor';
@@ -584,6 +586,22 @@ const EngineContext = createContext<{
   linkMusicAssetToNode: (node: import('cleo').MusicNode, id: string | null) => void;
   /** MusicEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a music tab. */
   registerMusicApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Dialogue (`.dialogue`: lines with speakers, captions and voices, embedded into Dialogue nodes like a song)
+  dialogueAssets: DialogueAsset[];
+  addDialogueAsset: (d: DialogueAsset) => void;
+  /** Drops the library entry, unlinks every Dialogue node in every live scene (they keep their copy) and closes its tabs. */
+  removeDialogueAsset: (id: string) => void;
+  updateDialogueAsset: (id: string, d: DialogueAsset) => void;
+  /** The dialogue the active tab edits, or null when the active tab is not a dialogue tab. */
+  editingDialogueId: string | null;
+  /** Open (or focus) a dialogue's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
+  enterDialogueEditor: (id?: string, adoptTabId?: string, name?: string) => DialogueAsset | undefined;
+  /** Persist an edited dialogue and push it into every Dialogue node in every live scene that links it. */
+  saveDialogueAsset: (asset: DialogueAsset) => void;
+  /** Copy a library dialogue onto a node and record the link, or pass null to unlink keeping the copy. */
+  linkDialogueAssetToNode: (node: import('cleo').DialogueNode, id: string | null) => void;
+  /** DialogueEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a dialogue tab. */
+  registerDialogueApply: (reg: { tabId: string; apply: () => void } | null) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -951,6 +969,15 @@ const EngineContext = createContext<{
     saveMusicAsset: () => {},
     linkMusicAssetToNode: () => {},
     registerMusicApply: () => {},
+    dialogueAssets: [],
+    addDialogueAsset: () => {},
+    removeDialogueAsset: () => {},
+    updateDialogueAsset: () => {},
+    editingDialogueId: null,
+    enterDialogueEditor: () => undefined,
+    saveDialogueAsset: () => {},
+    linkDialogueAssetToNode: () => {},
+    registerDialogueApply: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -2036,6 +2063,34 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const open of tabsRef.current.filter(t => t.kind === 'music' && t.musicId === id)) removeTabById(open.id);
   };
 
+  // DIALOGUE. The music arrangement again: a Dialogue node keeps a copy of what it plays, refreshed on SAVE.
+  const [dialogueAssets, setDialogueAssets] = useState<DialogueAsset[]>([]);
+  const dialogueAssetsLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<DialogueAsset[]>(libKey('dialogueAssets'));
+        if (list && list.length) setDialogueAssets(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load dialogue:', e); }
+      finally { dialogueAssetsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('dialogueAssets'), dialogueAssets, dialogueAssetsLoadedRef);
+
+  const dialogueAssetsRef = useRef<DialogueAsset[]>([]);
+  dialogueAssetsRef.current = dialogueAssets;
+
+  const addDialogueAsset = (d: DialogueAsset) => setDialogueAssets(prev => [...prev, d]);
+  const updateDialogueAsset = (id: string, d: DialogueAsset) => setDialogueAssets(prev => prev.map(x => x.id === id ? d : x));
+  const removeDialogueAsset = (id: string) => {
+    setDialogueAssets(prev => prev.filter(x => x.id !== id));
+    dialogueAssetsRef.current = dialogueAssetsRef.current.filter(x => x.id !== id);
+    let changed = false;
+    for (const scene of liveScenes()) if (detachDialogue(scene, id)) changed = true;
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'dialogue' && t.dialogueId === id)) removeTabById(open.id);
+  };
+
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
   // so deleting a library entry leaves every character playing what it already copied.
@@ -2584,7 +2639,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (assetsLoaded || librariesRead) return;
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
-      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, animControllersLoadedRef,
+      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, animControllersLoadedRef,
       boneMasksLoadedRef, poseAssetsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
@@ -2795,6 +2850,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         case 'sequence': return sequencesRef.current.some(q => q.id === id);
         case 'surface': return surfacesRef.current.some(s => s.id === id);
         case 'music': return musicAssetsRef.current.some(m => m.id === id);
+        case 'dialogue': return dialogueAssetsRef.current.some(d => d.id === id);
         case 'texture': return texturesRef.current.some(t => t.id === id);
         case 'soundSample': return soundSamplesRef.current.some(x => x.id === id);
         case 'rig': return rigsRef.current.some(r => r.id === id);
@@ -3005,6 +3061,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const editingSequenceId = activeTab.kind === 'sequence' ? (activeTab.sequenceId ?? null) : null;
   const editingSurfaceId = activeTab.kind === 'surface' ? (activeTab.surfaceId ?? null) : null;
   const editingMusicId = activeTab.kind === 'music' ? (activeTab.musicId ?? null) : null;
+  const editingDialogueId = activeTab.kind === 'dialogue' ? (activeTab.dialogueId ?? null) : null;
 
   // Non-reactive mirrors of the tab list, the mesh sessions and the asset libraries. The save + propagation
   // paths read these rather than the render-scoped state: Save All walks tabs sequentially with an await
@@ -3080,6 +3137,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     sequences: sequencesRef.current,
     surfaces: surfacesRef.current,
     musicAssets: musicAssetsRef.current,
+    dialogueAssets: dialogueAssetsRef.current,
     rigs: rigsRef.current,
     animControllers: animControllersRef.current, boneMasks: boneMasksRef.current, poseAssets: poseAssetsRef.current,
     animationFields: animationFieldsRef.current,
@@ -3999,6 +4057,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       case 'surface': return !!tab.surfaceId && surfacesRef.current.some(s => s.id === tab.surfaceId);
       // A music tab is the song's arrangement over the record: only the asset must exist.
       case 'music': return !!tab.musicId && musicAssetsRef.current.some(m => m.id === tab.musicId);
+      // A dialogue tab is the lines over the record: only the asset must exist.
+      case 'dialogue': return !!tab.dialogueId && dialogueAssetsRef.current.some(d => d.id === tab.dialogueId);
       default: return true;
     }
     // A script tab is a pure code editor and never gets a runtime entry, so it can only be judged by whether
@@ -5473,6 +5533,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     musicAssetsRef, tabsRef, setTabs, addMusicAsset, updateMusicAsset, setActiveTab, commitTab, clearTabDirty,
     liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
   });
+  // ---- Dialogue --------------------------------------------------------------------------------------
+  const { enterDialogueEditor, saveDialogueAsset, linkDialogueAssetToNode } = useDialogueEditor({
+    dialogueAssetsRef, tabsRef, setTabs, addDialogueAsset, updateDialogueAsset, setActiveTab, commitTab, clearTabDirty,
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
+  });
   // The game's surface library follows Studio's (and the project's default), so a Play hears what is authored.
   useEffect(() => { surfaceLibrary.configure(surfaces, audioSettings.defaultSurface); }, [surfaces, audioSettings.defaultSurface]);
 
@@ -6586,7 +6651,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Saving: one action per tab, plus Save All ------------------------------------------------
   const {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   } = useSaving({
     tabsRef, dirtyTabsRef, activeTabIdRef, setSavingState,
@@ -7959,6 +8024,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addSequence, removeSequence, updateSequence,
     addSurface, removeSurface, updateSurface,
     addMusicAsset, removeMusicAsset, updateMusicAsset,
+    addDialogueAsset, removeDialogueAsset, updateDialogueAsset,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -7969,10 +8035,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-       particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets,
+       particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -8029,6 +8095,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     enterSequenceEditor, saveSequence, linkSequenceToNode, extractSequenceFromNode, registerSequenceApply,
     enterSurfaceEditor, saveSurface, registerSurfaceApply,
     enterMusicEditor, saveMusicAsset, linkMusicAssetToNode, registerMusicApply,
+    enterDialogueEditor, saveDialogueAsset, linkDialogueAssetToNode, registerDialogueApply,
     enterRigEditor, setRigPreviewModel, rigPreviewModelId, saveRig, modelsOnRig, registerRigApply,
     openAnimController, createAnimatorForRig,
     enterClipEditor, setClipPreviewModel, clipPreviewModelId, modelsForClip,
@@ -8045,6 +8112,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingSequenceId,
     editingSurfaceId,
     editingMusicId,
+    editingDialogueId,
     editingRigId,
     editingAnimationId,
     modelSession: activeTab.kind === 'model' ? (modelSessions[activeTab.id] ?? null) : null,
@@ -8058,7 +8126,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingTemplateName, editingTemplateVariant, templateRootId, editingMaterialName,
     editingTerrainMaterialName, editingTerrainMaterialNode,
     stateMachineTargetId, stateMachineSourceId, stateMachineSourceScene, pendingAnimationImport, pendingRigPick,
-    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingMusicId, editingRigId,
+    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingMusicId, editingDialogueId, editingRigId,
     editingAnimationId,
     activeTab, modelSessions, pendingModelImport, sessionActions,
   ]);
@@ -8271,6 +8339,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       saveMusicAsset,
       linkMusicAssetToNode,
       registerMusicApply,
+      dialogueAssets,
+      addDialogueAsset,
+      removeDialogueAsset,
+      updateDialogueAsset,
+      editingDialogueId,
+      enterDialogueEditor,
+      saveDialogueAsset,
+      linkDialogueAssetToNode,
+      registerDialogueApply,
       animControllers,
       addAnimController,
       removeAnimController,

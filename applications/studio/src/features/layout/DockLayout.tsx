@@ -537,6 +537,7 @@ export function hiddenPanelIds(
     case 'aiBrain':
     case 'surface':
     case 'music':
+    case 'dialogue':
       hide(...ADD_PANELS, 'scene', 'scripts');
       break;
     // A particle tab previews ONE editor-owned node: there is no tree worth browsing, and Properties hosts
