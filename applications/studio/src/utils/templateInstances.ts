@@ -31,10 +31,12 @@ export const LINK_VARS = ['__templateId', '__editableChildren'] as const
 /** Where an expanded copy keeps the patches its template has no node for (see `expandCopy`). */
 export const STALE_PATCH_VAR = '__stalePatch'
 /**
- * Never compared, and never kept on a stub: per-copy bookkeeping re-derived from assets, and the override record of
- * copies saved before links (templateOverrides.ts), whose values the copy itself now holds and its diff keeps.
+ * Never compared, and never kept on a stub: the patches waiting on a copy (kept in its diff instead), and the override
+ * record of copies saved before links (templateOverrides.ts), whose values the copy itself now holds and its diff
+ * keeps. A model's `__modelBaseTRS` is NOT among them: a model rebuilt inside a copy records the asset transform it was
+ * built from, which the next rebuild applies a model edit against, so the copy keeps its own.
  */
-const IGNORED_VARS = ['__modelBaseTRS', STALE_PATCH_VAR, '__overrides']
+const IGNORED_VARS = [STALE_PATCH_VAR, '__overrides']
 /** Fields of a copy's ROOT that place it: kept on the stub, never diffed. */
 export const PLACEMENT_KEYS = ['position', 'rotation', 'scale', 'quaternion', 'spawnOnStart', 'saved'] as const
 /** Identity and structure: never part of a node's compared view. */

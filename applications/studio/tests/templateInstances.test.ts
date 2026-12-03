@@ -110,14 +110,20 @@ describe('a copy against its base', () => {
     expect(sameValue(1, 1.001)).toBe(false)
   })
 
-  it('does not count a shared script\'s cached source, an empty scriptVars, or model bookkeeping', () => {
+  it('does not count a shared script\'s cached source or an empty scriptVars', () => {
     const copy = placed()
     delete copy.script
     pole(copy).scriptVars = {}
-    pole(copy).variables = { __modelBaseTRS: { type: 'string', value: '[1,2,3]' } }
     const base = copyBaseJson(tpl(), 'copy-1')
     expect(base.script).toBe('class source')
     expect(isEmptyPatch(captureCopy(copy, base))).toBe(true)
+  })
+
+  it('keeps the asset transform a model inside it was rebuilt from (the next model edit applies against it)', () => {
+    const copy = placed()
+    const trs = { type: 'string', value: '[1,2,3]' }
+    pole(copy).variables = { __modelBaseTRS: trs }
+    expect(captureCopy(copy, copyBaseJson(tpl(), 'copy-1')).nodes).toEqual({ Pole: { merge: { variables: { __modelBaseTRS: trs } } } })
   })
 })
 
