@@ -49,7 +49,7 @@ export interface PropertyDeclaration<N = any> {
     /** How to read and write it, when it is not a plain property at `key`. */
     get?: (node: N) => unknown;
     set?: (node: N, value: unknown) => void;
-    /** A thin rule under the row, ending a group of rows. */
+    /** The row ends a group of rows: the inspector leaves a little space under it. */
     divider?: boolean;
     /** For a node property: which nodes it may name (not the node itself, nor what is under it, for a rig). */
     accepts?: (node: N, candidate: any) => boolean;

@@ -226,6 +226,8 @@ Sections written before that are generated commit lists.
   node locked in a copy) no longer changes when its label is dragged. A vector's fourth value (W, or A of a colour) is
   yellow, and a value too long for its box is shown shorter (fewer decimals, then `1.2e6`) instead of disappearing,
   with the whole number on hover.
+- **No row lines in the inspectors:** the blue rules that ended a group of rows inside a section (Transform, particle
+  modules, water, weather, materials, tilesets...) are gone; a little space keeps the groups apart.
 
 ## v1.2.3.1 — 2026-12-02
 

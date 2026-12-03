@@ -160,7 +160,7 @@ export default function CustomUniformsEditor(props: { material: CustomMaterial, 
             {!structureLocked && <Button variant='remove' size='icon' title='Remove' onClick={() => removeUniform(u.name)}>✕</Button>}
           </div>
         ))}
-        {!structureLocked && <div className='flex items-center gap-1.5 mt-3 border-t border-border pt-2'>
+        {!structureLocked && <div className='flex items-center gap-1.5 mt-3'>
           <TextInput className='flex-1' placeholder='new uniform name' value={newName}
             onChange={setNewName}
             onKeyDown={e => { if (e.key === 'Enter') addUniform() }} />

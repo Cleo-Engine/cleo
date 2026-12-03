@@ -33,6 +33,7 @@ export function PropertyTable({ columns = ['40%', '60%'], head, children, classN
 export interface PropertyRowProps {
   label?: React.ReactNode;
   children?: React.ReactNode;
+  /** The row ends a group of rows: a little space follows it (no rule, so sections stay free of lines). */
   divider?: boolean;
   className?: string;
   labelClassName?: string;
@@ -68,7 +69,7 @@ export function PropertyRow({
   // The whole row answers What's This? / F1, the value cell included.
   const targetRef = useDocTargetRef<HTMLTableRowElement>(entry);
   return (
-    <tr ref={targetRef} className={cn(divider && 'border-b border-border', className)}>
+    <tr ref={targetRef} className={cn(divider && '[&>td]:pb-2', className)}>
       <td className={cn(labelClass, 'py-1 pr-2', labelClassName)}>
         <DocHover entry={entry} fallback={hint} affordance='field'>{label}</DocHover>
       </td>
