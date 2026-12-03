@@ -68,6 +68,7 @@ between them. Search covers the root you are browsing.
 | **Blend Space** | `.blendspace` | The workspace's **Blend Spaces ▾ → + New Blend Space** | The Character Animation workspace | a state in an animator |
 | **AI Brain** | `.brain` | **+ Add ▸ AI Brain (Machine \| Goals)** | [AI Brain mode](ai-brains.md) | linked from a Controller |
 | **Particle System** | `.vfx` | **+ Add ▸ Particle System**, or **Create asset from this effect** on a Particle System node | [Particle System mode](modes.md) | linked from a Particle System node, which embeds a copy |
+| **Music** | `.music` | **+ Add ▸ Music**, or the pencil on a Music node | Its tab: the song's arrangement, heard as you shape it | linked from a Music node, which embeds a copy |
 | **Surface** | `.surface` | **+ Add ▸ Surface** | Its tab: the footstep and impact sounds, heard on pads | named by id from colliders, landscape surfaces, water and Footsteps nodes |
 | **Sequence** | `.sequence` | **+ Add ▸ Sequence**, or **Edit in Sequencer** on a Sequence node | [Sequencer mode](sequencer.md#sequencer-mode), over the open scene | linked from a Sequence node, which embeds a copy |
 | **Tileset** | `.tileset` | **+ Add** (pick an atlas) | Tileset mode | tilemap layers, sprites |

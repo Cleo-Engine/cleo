@@ -114,6 +114,9 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // A Sequence node's link to the `.sequence` asset it copied. The `sequence` beside it is the embedded
     // copy; its slots name scene NODES (`nodeId`), never assets.
     if (key === 'sequenceId') { push(out, 'sequence', val, key); continue }
+    // A Music node's link to the `.music` asset it copied. The song beside it is the embedded copy, walked on for
+    // the samples its stems and stingers play.
+    if (key === 'musicId') { push(out, 'music', val, key); continue }
     // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
@@ -252,6 +255,11 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     case 'sequence':
       break
     // A surface plays its footstep and impact samples.
+    // A song plays its stems' and stingers' samples.
+    case 'music':
+      for (const s of asset.music?.stems ?? []) push(out, 'soundSample', s.sampleId, 'stems[].sampleId')
+      for (const s of asset.music?.stingers ?? []) push(out, 'soundSample', s.sampleId, 'stingers[].sampleId')
+      break
     case 'surface':
       if (asset.footsteps?.sampleId) push(out, 'soundSample', asset.footsteps.sampleId, 'footsteps.sampleId')
       if (asset.impacts?.sampleId) push(out, 'soundSample', asset.impacts.sampleId, 'impacts.sampleId')
@@ -402,6 +410,7 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.particleSystemIds, 'particleSystem', SCENE_LINK_FIELD.particleSystem)
   each(refs.sequenceIds, 'sequence', SCENE_LINK_FIELD.sequence)
   each(refs.surfaceIds, 'surface', SCENE_LINK_FIELD.surface)
+  each(refs.musicIds, 'music', SCENE_LINK_FIELD.music)
   each(refs.textureIds, 'texture', SCENE_LINK_FIELD.texture)
   each(refs.scriptIds, 'script', SCENE_LINK_FIELD.script)
   each(refs.animationFieldIds, 'animationField', SCENE_LINK_FIELD.animationField)
@@ -438,6 +447,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   particleSystem: 'particleSystemId',
   sequence: 'sequenceId',
   surface: 'collider.surface',
+  music: 'musicId',
   animationField: 'state.fieldId',
   animController: 'stateMachine.controllerId',
   boneMask: 'layer.maskId',

@@ -93,8 +93,8 @@ describe('the game in game.bin', () => {
     expect(manifest.game).toEqual(game);
     expect(manifest.contract).toBe(PLAYER_CONTRACT);
     // 59 was the loading screens and the startup script (whose screens show the name and version); 60 the project's
-    // mixer; 61 reverb zones and occlusion; 62 sound surfaces, footsteps and impacts. The game's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(62);
+    // mixer; 61 reverb zones and occlusion; 62 sound surfaces, footsteps and impacts; 63 music. The game's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(63);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

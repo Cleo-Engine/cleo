@@ -191,6 +191,7 @@ new one, and a sequence's audio track always plays its sound that way, without t
 sample), and `sound.play({ volume: 0.6 })` sets that play's own volume, on top of the node's, without changing
 the voices still sounding: one Sound node can play every footstep, each as loud as its gait.
 
+Adaptive music, whose sections move with the play and whose beats and markers fire events, is [Music](music.md).
 Footsteps that follow the ground and the knock of things hitting each other are [surfaces](surfaces.md): a
 Footsteps node under a character, and the colliders, landscape surfaces and water that say what they are made of.
 

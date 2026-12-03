@@ -322,6 +322,13 @@ export function collectReferencedAiBrainIds(scene: Scene | null | undefined): Se
   return set
 }
 
+/** MUSIC asset ids a scene's Music nodes link (each embeds a copy of the song; this is about the links). */
+export function collectReferencedMusicIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.musics ?? []) if (node.musicId) set.add(node.musicId)
+  return set
+}
+
 /**
  * SOUND SURFACE asset ids a scene names: what its colliders, water and Footsteps nodes are made of, and its
  * landscapes' surfaces. Named by id, never copied: the game resolves them through the surface library.
@@ -489,6 +496,9 @@ export function collectPublishedSoundIds(node: any, set: Set<string>): void {
   const walk = (n: any) => {
     const id = n?.sound?.sampleId
     if (typeof id === 'string' && id) set.add(id)
+    // A Music node's embedded song: its stems and stingers.
+    const song = n?.music?.music
+    for (const part of [...(song?.stems ?? []), ...(song?.stingers ?? [])]) if (typeof part?.sampleId === 'string' && part.sampleId) set.add(part.sampleId)
     for (const child of (n?.children ?? [])) walk(child)
   }
   walk(node)
@@ -592,7 +602,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 5: the assets script fields hold (`skin: Material`, `icon: Texture`, `hit: Sound`, `tiles: Tileset`).
 // 6: the templates Player Spawns make (`playerSpawnTemplateIds`).
 // 7: sound surface links (`surfaceIds`).
-export const SCENE_REFS_VERSION = 7
+// 8: music links (`musicIds`).
+export const SCENE_REFS_VERSION = 8
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -628,6 +639,7 @@ export function buildSceneRefs(
     particleSystemIds: [...collectReferencedParticleSystemIds(scene)],
     sequenceIds: [...collectReferencedSequenceIds(scene)],
     surfaceIds: [...collectReferencedSurfaceIds(scene)],
+    musicIds: [...collectReferencedMusicIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -661,6 +673,7 @@ export type SceneRefsShape = {
   particleSystemIds: string[]
   sequenceIds: string[]
   surfaceIds: string[]
+  musicIds: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]

@@ -1,4 +1,6 @@
 import { Scene, Node, CameraNode, isInlineTilesetId } from 'cleo'
+import { parseMusic } from 'cleo'
+import { linkMusicToNode } from './musicAssets'
 import { getMaterialIdsOf, applyMaterialAsset, unlinkMaterialAt, MaterialAsset } from './materials'
 import { getScreenMaterialIds, setScreenMaterialIds, applyScreenMaterials } from './screenMaterials'
 import { MODEL_ID_VAR, instantiateModelAsset, assetIkRig, assetSockets, assetRagdollProfile, assetReactionSets, applyModelTransformDelta, readModelBaseTrs, modelAssetHasLodBehavior, modelInstanceShape, lodLevelMaterialLinks } from './models'
@@ -437,6 +439,20 @@ export function resyncScene(
       if (node.sequenceId && !known.has(node.sequenceId)) { node.sequenceId = null; changed = true }
     }
     if (reembedSequences(scene, libs.sequences)) changed = true
+  }
+
+  // --- Music: the same pull-side refresh of each linked Music node's song (only where it differs) ---
+  if (libs.musicAssets) {
+    const byId = new Map(libs.musicAssets.map(m => [m.id, m]))
+    for (const node of scene.musics ?? []) {
+      if (!node.musicId) continue
+      const asset = byId.get(node.musicId)
+      if (!asset) { node.musicId = null; changed = true; continue }
+      if (JSON.stringify(node.music) !== JSON.stringify(parseMusic(asset.music)) || node.musicName !== asset.name) {
+        linkMusicToNode(node, asset)
+        changed = true
+      }
+    }
   }
 
   // --- Sprites: the same refresh, one embedded tileset each ---

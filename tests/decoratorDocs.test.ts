@@ -30,8 +30,8 @@ function text(parts: ts.SymbolDisplayPart[]): string {
 }
 
 describe('the script decorators', () => {
-    it('are the 21 that cleo/decorators exports', () => {
-        expect(NAMES).toEqual(['animAction', 'animParam', 'animTrigger', 'attribute', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'observable', 'onAction', 'onClipEvent', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onTap', 'options', 'save', 'synced']);
+    it('are the 22 that cleo/decorators exports', () => {
+        expect(NAMES).toEqual(['animAction', 'animParam', 'animTrigger', 'attribute', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'observable', 'onAction', 'onClipEvent', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onMusicEvent', 'onTap', 'options', 'save', 'synced']);
         for (const name of NAMES) expect(exports.has(name), name).toBe(true);
     });
 

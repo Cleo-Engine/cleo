@@ -1,0 +1,47 @@
+/**
+ * The `audio` event channel: what the sound does that game logic follows. Music fires its sections, bars, beats,
+ * markers and stingers here; dialogue its lines. Each is fired AT the node that plays it (so `@eventListener` on it or
+ * an ancestor hears it), then broadcast to the channel's own listeners (`@onEvent('audio:Bar')`, `@onMusicEvent`).
+ *
+ * A leaf: it imports only the event hub, so the music player and the nodes can both use it.
+ */
+
+import { getChannel, hasScriptListeners } from '../core/events/hub';
+
+export const AUDIO_CHANNEL = 'audio';
+
+/** The music events: also each marker's own name, fired as itself. */
+export type MusicEventName = 'MusicStart' | 'MusicEnd' | 'Section' | 'Transition' | 'Bar' | 'Beat' | 'Marker' | 'Stinger' | 'Loop';
+
+/** What a music event carries. */
+export interface MusicEventInfo {
+    source: 'music';
+    /** The event's name ('Bar', 'Section', a marker's name…). */
+    event: string;
+    /** The music asset's name. */
+    music: string;
+    /** The node playing it (a MusicNode), or null for a player with none (Studio's preview). */
+    node: object | null;
+    /** The section playing (its name), '' between songs. */
+    section: string;
+    /** 1-based bar and beat within the section where it happened. */
+    bar: number;
+    beat: number;
+    /** Audio-clock seconds it happened at. */
+    time: number;
+    /** A transition's sections, a stinger's or marker's name. */
+    from?: string;
+    to?: string;
+    name?: string;
+}
+
+/**
+ * Fire an audio event at `target` (bubbling, then broadcast). Builds nothing when no script listens: the info is
+ * made by `info()` only for a listener.
+ */
+export function fireAudioEvent(name: string, target: object | null, info: () => MusicEventInfo): void {
+    if (!hasScriptListeners()) return;
+    const channel = getChannel(AUDIO_CHANNEL);
+    if (!channel.hasListeners(name)) return;
+    channel.fire(name, [info()], target);
+}

@@ -33,6 +33,7 @@ import type { Node } from '../scene/nodes/node';
 import type { ActionState } from '../../input/actionMap';
 import type { ActionName, TriggerName } from './fieldTypes';
 import { ANIMATOR_CHANNEL } from '../../animation/animatorCommands';
+import { AUDIO_CHANNEL } from '../../audio/audioEvents';
 
 /**
  * Where a class keeps its decorator metadata: the standard `Symbol.metadata`, or, while the JS engine has
@@ -295,6 +296,46 @@ export function onClipEvent(name: string, clip: string = ''): MethodDecorator<[i
       kind: 'targetEvent', method: memberName('@onClipEvent', context, 'method'), name: event, channel,
       capture: false, once: false, priority: 0, ...(clip ? { where: { clip } } : {}),
     });
+  };
+}
+
+/** What `@onMusicEvent` takes besides the event's name. */
+export interface MusicEventOptions {
+    /** Only while this section (its name) plays. */
+    section?: string;
+    /** Only this song (its asset's name). */
+    music?: string;
+    /**
+     * Only music played by this node or one beneath it (the level's own music, a radio in a room); otherwise any
+     * music anywhere.
+     */
+    local?: boolean;
+}
+
+/**
+ * Calls the method when music reaches a point: a section starting, a bar, a beat, a marker by its name, a stinger, a
+ * transition, the song starting or ending. Heard as the audio clock passes it, on the `audio` event channel, while the
+ * node is awake.
+ *
+ * The method gets `{ event, music, section, bar, beat, time, name, from, to, node }`.
+ *
+ * - `@onMusicEvent('Section') section(info) { … }` — each section as it starts (`info.section`)
+ * - `@onMusicEvent('Bar', { section: 'Combat' }) pulse(info) { … }` — each bar of the Combat section
+ * - `@onMusicEvent('Drop') drop() { … }` — the marker named Drop
+ * - `@onMusicEvent('Beat', { local: true }) bob() { … }` — beats of the music this node (or one beneath it) plays
+ *
+ * @param name `Section`, `Transition`, `Bar`, `Beat`, `Marker` (any marker), `Stinger`, `Loop`, `MusicStart`,
+ *   `MusicEnd`, or a marker's own name.
+ * @param options `section`, `music`, and `local`.
+ */
+export function onMusicEvent(name: string, options: MusicEventOptions = {}): MethodDecorator<[info: any]> {
+  const where: EventWhereLiteral = {
+    source: 'music', ...(options.section ? { section: options.section } : {}), ...(options.music ? { music: options.music } : {}),
+  };
+  return function <This>(_method: (this: This, info: any) => unknown, context: ClassMethodDecoratorContext<This>): void {
+    const method = memberName('@onMusicEvent', context, 'method');
+    if (options.local) record('@onMusicEvent', context, { kind: 'targetEvent', method, name, channel: AUDIO_CHANNEL, capture: false, once: false, priority: 0, where });
+    else record('@onMusicEvent', context, { kind: 'event', method, name, channel: AUDIO_CHANNEL, once: false, priority: 0, where });
   };
 }
 

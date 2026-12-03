@@ -30,6 +30,7 @@ Two kinds keep the real extension of the file their bytes arrived as; every othe
 | `tileset` | `.tileset` | |
 | `aiBrain` | `.brain` | A behaviour machine or a goal graph (both halves are stored; the unused one is empty), plus the fuzzy model both read. Copied into every Controller linked to it. |
 | `particleSystem` | `.vfx` | Emitters, each a module stack plus a renderer, plus `bounds` and `lod` (`{ enabled, levels: [{ distance, spawnScale, stepScale }], cullDistance, scaleBursts }`); each emitter's `maxLod` is the coarsest level it spawns at (99 = all). A `collision` module's `bodies: true` collides with physics bodies (absent = off). Embedded by value into Particle System nodes. |
+| `music` | `.music` | `{ id, name, music }`: adaptive music — `tempo`, `beatsPerBar`, `offset` (s), `start`, `stems` (`{ id, name, sampleId, volume, intensity? }`), `sections` (`{ id, name, startBar, bars, loop, next }`), `markers` (`{ name, bar, beat }`), `transitions` (`{ from, to, at, fade }`, `'*'` any), `stingers` (`{ name, sampleId, slice, at, volume }`). Embedded by value into Music nodes, which record `musicId`. |
 | `surface` | `.surface` | `{ id, name, footsteps?, impacts?, impactMinSpeed, impactFullSpeed, color? }`: a sound surface; `footsteps` and `impacts` are `{ sampleId, slice, volume (dB), pitchVariation (st), volumeVariation }`. Named by id from a collider (`collider.surface`), a landscape material (`groundSoundSurface`, a slot's `soundSurface`), water (`waterVolume.soundSurface`) and Footsteps (`footsteps.fallbackSurface`); never embedded. |
 | `sequence` | `.sequence` | `{ id, name, sequence }`: a cinematic timeline (`version`, `duration`, `fps`, `clock`, `loop`, `slots`, `tracks`, `markers`; a slot's `nodeId` is the node it was authored against, `path` its fallback). Embedded by value into Sequence nodes, which record `sequenceId`. |
 | `animController` | `.animator` | A shared animator: parameters, states, layers, action slots. (`.controller` still opens.) |
@@ -62,7 +63,7 @@ Two bundle kinds exist: `'project'` (carries `mainSceneId`, `openSceneId`, `scen
 `projectName`) and `'assetpack'`.
 
 Each asset library is one JSON file under `libraries/`. Five came after v1.1.2.4:
-`animControllers.json`, `boneMasks.json`, `poseAssets.json`, `particleSystems.json`, `sequences.json` and `surfaces.json`. All
+`animControllers.json`, `boneMasks.json`, `poseAssets.json`, `particleSystems.json`, `sequences.json`, `surfaces.json` and `musicAssets.json`. All
 five are optional on read, so a bundle written before they existed imports as a project with none.
 
 Audio sources and sound samples are carried **explicitly** rather than re-derived, because loop
@@ -200,7 +201,8 @@ manifest contract is newer than itself.
 | 59 | Loading screens and intro cards (the `LoadingScreen` and `Splash` script APIs, Cleo's splash with the game's name and version), the project's splash settings (manifest `splash`, `window.CLEO_GAME_INFO`, `cleo/logo.png`) and its startup script (manifest `startupScript`, a module run before anything loads) *(a v58 player has no `LoadingScreen` or `Splash`, so a script that restyles its loading screen stops with a TypeError on import, the startup script never runs, and the game starts behind the old spinner with no cards)* |
 | 60 | The project's mixer (`config.audio.mixer`: buses of the project's own, nested and with sends, each with inserts and a fader; ducking rules; snapshots; master as a bus before the output volume) and the spatial budget (`config.audio.spatial`), and the 3-band `eq` insert *(a v59 player knows only the four fixed buses: every sound on a bus of the project's own plays unmixed on SFX, and an EQ is dropped from every rack)* |
 | 61 | `ReverbZoneNode` (`reverbZone`), the project's environment (`config.audio.environment`) on the environment aux, a Sound node's occlusion (`occlusion`, `occlusionLayers`, `occludedCutoff`, `occludedVolume`) with the HRTF budget, and an ambient Sound node's area (`area`) *(a v60 player loads every reverb zone as a plain node, so caves and halls sound like the open air, never muffles a sound behind a wall, and plays every ambient sound over the whole scene)* |
-| **62** | Sound surfaces (`config.audio.surfaces`, `config.audio.defaultSurface`), `FootstepsNode` (`footsteps`), a collider's `surface` and `impactSounds`, water's and a landscape material's sound surfaces, and impact sounds *(a v61 player has no surfaces: it loads every Footsteps node as a plain node, so characters walk in silence, and nothing knocks when it falls)* |
+| 62 | Sound surfaces (`config.audio.surfaces`, `config.audio.defaultSurface`), `FootstepsNode` (`footsteps`), a collider's `surface` and `impactSounds`, water's and a landscape material's sound surfaces, and impact sounds *(a v61 player has no surfaces: it loads every Footsteps node as a plain node, so characters walk in silence, and nothing knocks when it falls)* |
+| **63** | `MusicNode` (`music`: adaptive music, an embedded song) and the `audio` event channel *(a v62 player loads every Music node as a plain node: the game plays no music, and no `@onMusicEvent` ever fires)* |
 
 ### What a build strips
 

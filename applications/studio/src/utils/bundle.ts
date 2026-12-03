@@ -14,6 +14,7 @@ import type { AiBrainAsset } from './aiBrains'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
+import type { MusicAsset } from './musicAssets'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
@@ -73,6 +74,8 @@ export interface BundleLibraries {
   sequences?: SequenceAsset[]
   /** Optional, so a bundle written before sound surfaces existed still reads. */
   surfaces?: SurfaceAsset[]
+  /** Optional, so a bundle written before music assets existed still reads. */
+  musicAssets?: MusicAsset[]
   /** Optional, so a bundle written before controllers, bone masks and pose assets existed still reads. */
   animControllers?: AnimControllerAsset[]
   boneMasks?: BoneMaskAsset[]

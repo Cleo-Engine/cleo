@@ -35,6 +35,7 @@ export const DECORATORS: readonly DecoratorEntry[] = [
   { name: 'eventListener', target: 'method', snippet: "eventListener('${1:Name}')" },
   { name: 'eventDispatch', target: 'method', snippet: "eventDispatch('${1:Name}')" },
   { name: 'onClipEvent', target: 'method', snippet: "onClipEvent('${1:footstep}')" },
+  { name: 'onMusicEvent', target: 'method', snippet: "onMusicEvent('${1:Section}')" },
   { name: 'animTrigger', target: 'method', snippet: "animTrigger('$1')", suggestInside: true },
   { name: 'animAction', target: 'method', snippet: "animAction('${1:clip}')" },
   { name: 'every', target: 'method', snippet: 'every(${1:0.5})' },
