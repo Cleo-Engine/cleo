@@ -8,7 +8,7 @@
 
 import fs from 'fs'
 import path from 'path'
-import { bundleModules } from './editorModules.mjs'
+import { bundleModules, copyModules } from './editorModules.mjs'
 import { isExampleFolder, readExampleFolder } from './folder.mjs'
 
 export { bundleModules }
@@ -37,11 +37,20 @@ export function folderSource(dir) {
  * The fully inflated bundle at `dir` (a project folder or a bundle), plus `read(...parts)` answering the bundle's
  * paths (`manifest.json`, `vfs.json`, `libraries/<name>.json`, `scenes/<id>.json`, `textures/index.json`) from it.
  * Treat everything it returns as read-only.
+ *
+ * `expandCopies`: rebuild the placed copies its scenes store as links into whole copies, as Studio reads them (with
+ * the materials their templates embed: what a tool or test reads of a copy is its nodes, not its look). Off, the
+ * scenes are as stored, for a tool that writes the example back.
  */
-export async function readExample(dir) {
+export async function readExample(dir, { expandCopies = false } = {}) {
   const { bundle } = isExampleFolder(dir)
     ? await readExampleFolder(dir)
     : await bundleModules().readBundle(folderSource(dir))
+  if (expandCopies) {
+    const { expandSceneJson } = copyModules()
+    const templates = new Map((bundle.libraries?.templates ?? []).map(t => [t.id, t]))
+    for (const file of Object.values(bundle.scenes ?? {})) if (file?.scene) expandSceneJson(file.scene, id => templates.get(id))
+  }
   const read = (...parts) => {
     const p = parts.join('/')
     if (p === 'manifest.json') return bundle.manifest

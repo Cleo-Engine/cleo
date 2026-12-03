@@ -197,6 +197,38 @@ describe('codec', () => {
     expect((decoded as any).reason).toBe('lfs-pointer');
   });
 
+  it('a scene keeping copies as links is stamped format 2, and its diffs come back typed arrays and all', async () => {
+    const big = new Float32Array(2000).map((_, i) => i * 0.25);
+    const stub = {
+      id: 'c1', name: 'Barrel', type: 'node', position: [1, 2, 3],
+      variables: { __templateId: { type: 'string', value: 't1' } },
+      instance: { template: 't1', patch: { version: 2, nodes: {
+        'Mesh': { merge: { model: { geometry: { positions: big }, weights: new Float32Array([0.5, 0.25]) } } },
+      }, added: [], removed: [], scripts: {} } },
+    };
+    const data: any = { scene: { id: 'root', name: 'root', type: 'node', children: [stub] }, savedAt: 5 };
+    const encoded = await encodeAsset({ kind: 'scene', guid: 's1', scene: { meta: { id: 's1', name: 'Main', updatedAt: 0 } as any, data } });
+    const text = encoded.content as string;
+    expect(JSON.parse(text).cleoScene).toBe(2);
+    expect(text).toContain('"weights": [0.5, 0.25]');               // not {"0": 0.5, "1": 0.25}
+    const meta = parseMeta(encoded.meta);
+    if (!meta.ok) throw new Error('meta');
+    const decoded = await decodeAsset(meta.meta, text, h => encoded.blobs.get(h));
+    if (!decoded.ok || !('scene' in decoded) || !decoded.scene) throw new Error('decode');
+    const back = decoded.scene.data.scene.children[0].instance.patch.nodes.Mesh.merge.model;
+    expect(Array.from(back.geometry.positions)).toEqual(Array.from(big));
+    expect(Array.from(back.weights)).toEqual([0.5, 0.25]);
+    // A scene with no links stays format 1, byte for byte what it was.
+    const plain = await encodeAsset({ kind: 'scene', guid: 's2', scene: { meta: { id: 's2', name: 'B', updatedAt: 0 } as any, data: { scene: { id: 'r', name: 'r', type: 'node', children: [] } } as any } });
+    expect(JSON.parse(plain.content as string).cleoScene).toBe(1);
+  });
+
+  it('refuses a scene saved by a newer Cleo instead of half-reading it', async () => {
+    const decoded = await decodeAsset({ cleo: 1, guid: 's', kind: 'scene' }, JSON.stringify({ cleoScene: 3, scene: { id: 'r', children: [] } }), () => undefined);
+    expect(decoded.ok).toBe(false);
+    expect((decoded as any).message).toMatch(/newer Cleo/);
+  });
+
   it('reports a missing blob instead of inflating garbage', async () => {
     const big = Array.from({ length: BLOB_MIN_BYTES }, (_, i) => i + 0.25);
     const encoded = await encodeAsset({ kind: 'animation', guid: 'a', record: { id: 'a', clips: [{ samplers: [{ input: big, output: big }] }] } });

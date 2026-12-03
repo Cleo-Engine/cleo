@@ -36,7 +36,8 @@ export interface ReadBundleResult {
 export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
   const manifest = (await src.json(BUNDLE_PATHS.manifest)) as BundleManifest | null;
   const format = manifest?.formatVersion;
-  if (!manifest || (format !== 1 && format !== 2)) throw new Error('Unrecognized or unsupported bundle');
+  // 3: format 2 whose scenes may keep placed copies as their links (templateInstances.ts).
+  if (!manifest || (format !== 1 && format !== 2 && format !== 3)) throw new Error('Unrecognized or unsupported bundle');
 
   const libraries = {
     materials: (await src.json(`${BUNDLE_PATHS.librariesDir}materials.json`)) ?? [],

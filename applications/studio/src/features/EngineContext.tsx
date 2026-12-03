@@ -108,6 +108,7 @@ import { buildGameData } from "./publish/buildGameData";
 import { spawnableSubtrees, unplacedTemplates } from "./publish/spawnables";
 import { applyGameData, extractNodeState, ProjectPrefs } from "../utils/projectStorage";
 import { migrateScenePhysics, migrateTemplatePhysics } from "../utils/physicsMigration";
+import { expandStoredScene, storedSceneHasLinks, type StoredSceneLibs } from "../utils/storedScenes";
 import { migrateLegacyUI } from "../utils/uiMigration";
 import {
   ProjectMeta, SceneMeta, SceneRefs, SceneAssetData, loadProjectMeta, saveProjectMeta, loadSceneData, saveSceneData,
@@ -2711,7 +2712,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * setupInitialScene parses the scene blob before the libraries finish their async IndexedDB reads, and
    * resyncing against empty ones would unlink every material; the blob's hashes are stashed at parse time.
    */
-  const initialAssetHashesRef = useRef<{ hashes: Record<string, string> | undefined; version?: number } | null>(null);
+  const initialAssetHashesRef = useRef<{ hashes: Record<string, string> | undefined; version?: number; current?: ReadonlySet<string> } | null>(null);
   const initialResyncDoneRef = useRef(false);
 
   /**
@@ -2808,7 +2809,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const migratedLinks = withoutDirty(() => migrateSceneMaterials(editorSceneRef.current, openSceneIdRef.current));
     // Propagation, not the user's work — resyncing must not make a freshly-opened scene look unsaved.
     withoutDirty(() => {
-      const changed = resyncScene(editorSceneRef.current, engineMaps(), currentLibs(), stashed.hashes, stashed.version);
+      const changed = resyncScene(editorSceneRef.current, engineMaps(), currentLibs(), stashed.hashes, stashed.version, stashed.current);
       resyncStep.done(changed ? 'updated' : 'up to date');
       if (changed) {
         showBindPoseForSkinnedModels(editorSceneRef.current);
@@ -6793,6 +6794,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       : await loadSceneData(sceneId);
     if (!data) data = { ...(await buildEmptySceneData()), savedAt: Date.now() };
     const clone = deepClone(data) as SceneAssetData;
+    // Its copies whole first: a copy's ids are derived from its root, so new roots re-derive them, and every
+    // reference into a copy follows (a link keeps no ids of its nodes to remap).
+    expandStoredScene(clone, { templates: templatesRef.current, materials: materialsRef.current });
     regenerateIds(clone.scene, new Map());
     const id = cryptoRandomId();
     const name = uniqueSceneName(entry.name, meta.scenes);
@@ -6844,6 +6848,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // was never written (e.g. a fresh "Main" before its first save) opens empty.
       load.step('read').start();
       const data = (await loadSceneData(sceneId)) ?? { ...(await buildEmptySceneData()), savedAt: Date.now() };
+      // The copies it keeps as links, rebuilt from the current templates before anything reads it.
+      const rebuiltCopies = expandStoredScene(data, { templates: templatesRef.current, materials: materialsRef.current });
       load.step('read').done();
       load.step('teardown').start();
 
@@ -6890,7 +6896,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // edit, and unbracketed it became a 'Delete X' + 'Add X' pair on the undo stack of the scene just opened.
       // Its model links become material instances first (materialMigration.ts): the resync rebuilds placed copies.
       const migratedLinks = withoutDirty(() => migrateSceneMaterials(scene, sceneId));
-      const relinked = withoutDirty(() => resyncScene(scene, engineMaps(), currentLibs(), data.assetHashes, data.assetHashVersion));
+      const relinked = withoutDirty(() => resyncScene(scene, engineMaps(), currentLibs(), data.assetHashes, data.assetHashVersion, rebuiltCopies));
       load.step('resync').done(relinked ? 'updated' : 'up to date');
       load.step('finish').start();
       showBindPoseForSkinnedModels(scene);
@@ -6926,6 +6932,19 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       openingSceneRef.current = false;
       load.finish();
     }
+  };
+
+  /**
+   * The template and material libraries a stored scene's copies are rebuilt from, at boot: the live ones once they
+   * have loaded, else read from storage as their own loaders read them (they are still on their way).
+   */
+  const readStoredCopyLibs = async (): Promise<StoredSceneLibs> => {
+    if (templatesLoadedRef.current && materialsLoadedRef.current)
+      return { templates: templatesRef.current, materials: materialsRef.current };
+    const raw = (await idbGet<Template[]>(libKey('templates'))) ?? [];
+    const templates = (raw.length ? migrateTemplatePhysics(raw) : null) ?? raw;
+    const materials = (await idbGet<MaterialAsset[]>(libKey('materials'))) ?? [];
+    return { templates, materials };
   };
 
   // Startup: restore the saved project if present, otherwise open a blank scene.
@@ -6998,6 +7017,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           if (candidate) { targetId = s.id; data = candidate; break; }
         }
       }
+      // The copies it keeps as links, rebuilt before anything reads it, from the libraries as stored (they are
+      // still loading): the programs below must include what the copies draw.
+      let rebuiltCopies: ReadonlySet<string> | undefined;
+      if (data && storedSceneHasLinks(data)) rebuiltCopies = expandStoredScene(data, await readStoredCopyLibs());
       if (data) {
         // The scene's programs, linked side by side while the engine's own finish (one shaders step, one count),
         // before the parse reads their attributes: the engine booted with its core and editor ones only.
@@ -7012,7 +7035,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // cannot happen here. See the initial-resync effect.
         // The hash VERSION too: without it the hashes read as an older format, nothing compares, and the
         // boot resync silently skips every library edit made since the scene was saved.
-        initialAssetHashesRef.current = { hashes: data.assetHashes, version: data.assetHashVersion };
+        initialAssetHashesRef.current = { hashes: data.assetHashes, version: data.assetHashVersion, current: rebuiltCopies };
       } else {
         // No scene has a saved blob yet (fresh meta, or blobs lost) — open the target empty.
         withoutDirty(() => createEmptyScene(editorSceneRef.current));
@@ -7596,6 +7619,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!data) return { scene: new Scene(), render: null };
     await stage(0.3, 'Resolving assets');
     const clone = deepClone({ scene: data.scene, ui: data.ui });
+    const rebuiltCopies = expandStoredScene(clone, { templates: templatesRef.current, materials: materialsRef.current });
     // A scene never opened in this session still carries its UI as the legacy blob — same reason the
     // publish path migrates here: without it, loading that scene at runtime gives it no HUD, silently.
     migrateLegacyUI(clone.scene, clone.ui);
@@ -7604,7 +7628,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     extractNodeState(clone.scene, maps);
     const tmp = new Scene();
     tmp.parse({ scene: clone.scene, textures: [] }, true);
-    resyncScene(tmp, maps, currentLibs(), data.assetHashes, data.assetHashVersion);
+    resyncScene(tmp, maps, currentLibs(), data.assetHashes, data.assetHashVersion, rebuiltCopies);
     await stage(0.5, 'Preparing scripts and models');
     const gd = await buildGameData({ scene: tmp, scripts: maps.scripts, scriptAssets: scriptAssetsRef.current, scriptPaths: scriptPathsRef.current, templates: templatesRef.current, materials: materialsRef.current, tilesets: tilesetsRef.current, models: modelsRef.current, animations: animationsRef.current, useCache: true });
     // `tmp` existed only to be resynced and serialized; `gd` is plain JSON, so its GPU meshes and bus

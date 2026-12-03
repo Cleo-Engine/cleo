@@ -170,7 +170,7 @@ describe('a scene stored with stubs', () => {
     expect(watcher.followId).toBe(derivedNodeId('copy-2', 'Pole/Bulb'))
 
     expect(hasCopyStubs(scene)).toBe(true)
-    expect(expandSceneJson(scene, id => id === 'tpl-lamp' ? tpl() : undefined)).toEqual({ expanded: 2, missing: [] })
+    expect(expandSceneJson(scene, id => id === 'tpl-lamp' ? tpl() : undefined)).toEqual({ expanded: 2, ids: ['copy-1', 'copy-2'], missing: [] })
     expect(bulb(scene.children[1]).id).toBe(watcher.followId)
     expect(bulb(scene.children[1]).intensity).toBe(5)
     expect(hasCopyStubs(scene)).toBe(false)
@@ -189,7 +189,7 @@ describe('a scene stored with stubs', () => {
   it('a stub whose template is gone stays a stub: nothing it stores is lost', () => {
     const scene = sceneOf(stubOf(placed(), captureCopy(placed(), copyBaseJson(tpl(), 'copy-1'))))
     const before = cloneJson(scene)
-    expect(expandSceneJson(scene, () => undefined)).toEqual({ expanded: 0, missing: [{ id: 'copy-1', name: 'Porch Lamp', template: 'tpl-lamp' }] })
+    expect(expandSceneJson(scene, () => undefined)).toEqual({ expanded: 0, ids: [], missing: [{ id: 'copy-1', name: 'Porch Lamp', template: 'tpl-lamp' }] })
     expect(scene).toEqual(before)
   })
 })

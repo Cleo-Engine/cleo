@@ -24,9 +24,12 @@ export const dataReady = (dir: string = EXAMPLE): boolean => !!dir && dataPresen
 
 const cache = new Map<string, Promise<{ bundle: any; read: (...parts: string[]) => any }>>()
 
-/** The example read as Studio would open it (readExample: `{ bundle, read }`), once per test file. */
+/**
+ * The example read as Studio would open it (readExample: `{ bundle, read }`), its placed copies whole, once per test
+ * file.
+ */
 export function readThisExample(dir: string = EXAMPLE) {
-  if (!cache.has(dir)) cache.set(dir, readExample(dir))
+  if (!cache.has(dir)) cache.set(dir, readExample(dir, { expandCopies: true }))
   return cache.get(dir)!
 }
 

@@ -24,6 +24,7 @@ import { deepClone } from '@cleo/app-kit/utils/deepClone'
 import { sharedAnimationData } from './sharedAnimations'
 import { buildFieldAssetTable, collectAssetTableTextureIds } from '../../utils/fieldAssets'
 import { collectTextureIds } from '../../utils/nodeSubtree'
+import { expandStoredScene } from '../../utils/storedScenes'
 
 // game.json v2: a multi-scene published game. The entry (main) scene runs first; scripts call
 // Game.loadScene(name|id) to switch at runtime. Textures are serialized ONCE at the top level (they are
@@ -108,6 +109,8 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     const data = await loadSceneData(meta.id)
     if (!data) continue
     const clone = deepClone({ scene: data.scene, ui: data.ui })
+    // The copies it keeps as links, rebuilt from the current templates.
+    const rebuiltCopies = expandStoredScene(clone, { templates: src.libs.templates, materials: src.libs.materials })
     // A scene never opened in this build still carries its UI as the legacy blob; without this it
     // publishes and runs with no HUD.
     migrateLegacyUI(clone.scene, clone.ui)
@@ -117,7 +120,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
     extractNodeState(clone.scene, maps)
     const tmp = new Scene()
     tmp.parse({ scene: clone.scene, textures: [] }, true) // useCache: textures already live in TextureManager
-    resyncScene(tmp, maps, src.libs, data.assetHashes, data.assetHashVersion)
+    resyncScene(tmp, maps, src.libs, data.assetHashes, data.assetHashVersion, rebuiltCopies)
     const gd = await buildGameData({
       scene: tmp,
       scripts: maps.scripts,

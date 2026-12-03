@@ -1,5 +1,6 @@
 import { drivenNodeJsonKeys, rewriteNodeTreeRefs } from 'cleo'
 import { assignCopyIds } from './copyIds'
+import { holdsCopyLinks } from './copyLinkMark'
 import { cloneJson, emptyDiff, jsonPathMap, pathSegment, upgradeControlDiff, upgradeControlTree, type NodePatch, type TemplateDiff } from './templateVariants'
 
 // A placed template copy as a scene STORES it: a stub with the copy's own id, name and placement, plus one diff
@@ -451,6 +452,8 @@ export async function compactSceneJson(root: any, baseFor: (copy: any) => Promis
 export interface ExpandResult {
   /** Stubs rebuilt into copies. */
   expanded: number
+  /** The rebuilt copies' root ids: built from the current templates, they need no rebuild from them. */
+  ids: string[]
   /** Stubs whose template is gone, left as they are. */
   missing: { id: string; name: string; template: string }[]
 }
@@ -462,7 +465,7 @@ export interface ExpandResult {
 export function expandSceneJson(
   root: any, templateOf: (id: string) => CopySource | undefined, resolveMaterials?: (json: any) => void,
 ): ExpandResult {
-  const result: ExpandResult = { expanded: 0, missing: [] }
+  const result: ExpandResult = { expanded: 0, ids: [], missing: [] }
   const walk = (node: any) => {
     const kids: any[] = Array.isArray(node?.children) ? node.children : []
     for (let i = 0; i < kids.length; i++) {
@@ -472,6 +475,7 @@ export function expandSceneJson(
         if (!template) { result.missing.push({ id: child.id, name: child.name, template: child.instance.template }); continue }
         kids[i] = expandCopy(child, template, resolveMaterials)
         result.expanded++
+        result.ids.push(child.id)
       }
       walk(kids[i])
     }
@@ -481,8 +485,4 @@ export function expandSceneJson(
 }
 
 /** Whether a serialized scene tree holds any stub. */
-export function hasCopyStubs(root: any): boolean {
-  if (isCopyStub(root)) return true
-  for (const child of Array.isArray(root?.children) ? root.children : []) if (hasCopyStubs(child)) return true
-  return false
-}
+export const hasCopyStubs: (root: any) => boolean = holdsCopyLinks

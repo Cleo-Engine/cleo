@@ -19,6 +19,7 @@ import type { SceneAssetData, SceneMeta } from '../sceneStorage'
 import { collectPayloadRefs, inflatePayloads, packPayloads, type GeometryRecord, type PayloadSink, type PayloadSource } from '../payloads'
 import { isLfsPointerBytes, parseJsonText, toJsonText } from './jsonText'
 import { metaText, recordWithFile, recordWithFileSlot, META_VERSION, type AssetMeta } from './meta'
+import { holdsCopyLinks } from '../copyLinkMark'
 
 /** A blob reference as it sits in a folder file: the sha256 of the bytes, and their length. */
 export interface BlobRef { h: string; l: number }
@@ -31,6 +32,13 @@ export const BLOB_MIN_BYTES = 4096
 
 /** The format of a `.scene` file. */
 export const SCENE_FILE_VERSION = 1
+/**
+ * The format of a `.scene` file that keeps placed copies as their links (templateInstances.ts): a Cleo that reads
+ * only whole copies would show such copies empty, so it must refuse the file instead.
+ */
+export const SCENE_FILE_VERSION_LINKS = 2
+/** The newest `.scene` format this Cleo reads. A newer file is refused, never half-read. */
+export const SCENE_FILE_NEWEST = SCENE_FILE_VERSION_LINKS
 
 export async function sha256Hex(bytes: ArrayBufferView): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource)
@@ -174,7 +182,7 @@ export async function encodeAsset(input: AssetInput, minBytes = BLOB_MIN_BYTES):
 
 /** The JSON a `.scene` file holds: what the scene meta adds, then the stored scene minus its save time. */
 function sceneFileValue(meta: SceneMeta, data: SceneAssetData): any {
-  const out: any = { cleoScene: SCENE_FILE_VERSION }
+  const out: any = { cleoScene: holdsCopyLinks((data as any)?.scene) ? SCENE_FILE_VERSION_LINKS : SCENE_FILE_VERSION }
   if (meta.dimension) out.dimension = meta.dimension
   if (meta.refs) out.refs = structuredClone(meta.refs)
   for (const key of Object.keys(data)) {
@@ -245,6 +253,8 @@ export async function decodeAsset(
   await inflatePayloads([value], blobSource(getBlob))
 
   if (meta.kind === 'scene') {
+    if (typeof value.cleoScene === 'number' && value.cleoScene > SCENE_FILE_NEWEST)
+      return { ok: false, reason: 'invalid', message: `saved by a newer Cleo (scene format ${value.cleoScene}): update Cleo to open it` }
     const sceneMeta: Omit<SceneMeta, 'id' | 'name'> = { updatedAt: opts.mtime ?? 0 }
     if (value.dimension === '2D' || value.dimension === '3D') sceneMeta.dimension = value.dimension
     if (value.refs && typeof value.refs === 'object') sceneMeta.refs = value.refs

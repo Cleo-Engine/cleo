@@ -14,6 +14,7 @@ import { attachScriptModules, bakeTemplates } from './buildGameData'
 import { sharedAnimationData } from './sharedAnimations'
 import { parseProjectSettings, projectSettingsConfig } from '../options/projectSettings'
 import { settleScriptCopies } from '../../utils/folder/scriptCopies'
+import { expandStoredScene } from '../../utils/storedScenes'
 
 export interface ProjectGameOptions {
   /** Physics backend to record in the game's config. Default: the project's, else the engine's. */
@@ -31,6 +32,8 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
     const file = bundle.scenes?.[meta.id]
     if (!file?.scene) continue
     const scene = structuredClone(file.scene)
+    // The copies it keeps as links, rebuilt from the project's templates, as Studio reads it.
+    expandStoredScene({ scene }, { templates: libs.templates ?? [], materials: libs.materials ?? [] })
     sceneTable[meta.id] = { scene }
     scenes[meta.id] = { name: meta.name, scene }
   }

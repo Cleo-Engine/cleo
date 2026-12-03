@@ -212,6 +212,12 @@ export function resyncScene(
   libs: AssetLibs,
   savedHashes: Record<string, string> | undefined,
   savedHashVersion?: number,
+  /**
+   * The copies the scene stored as links and that were just rebuilt from the current templates
+   * (storedScenes.ts): never rebuilt here, which would rebuild them from the template ALONE and drop what each
+   * changes.
+   */
+  current?: ReadonlySet<string>,
 ): boolean {
   let changed = false
 
@@ -251,7 +257,10 @@ export function resyncScene(
   // --- Template instances ---
   for (const node of Array.from(scene.nodes)) {
     const tplId = node.getVariable(TEMPLATE_ID_VAR)
-    if (!tplId) continue
+    if (!tplId || current?.has(node.id)) continue
+    // A copy stored as its link whose template could not be read stands in for it, empty: it keeps its link to
+    // be saved back, and is neither unlinked nor rebuilt (its link holds what it changes; the template, nothing).
+    if (node.storedInstance) continue
     const asset = templateById.get(tplId)
     if (!asset) { node.removeVariable(TEMPLATE_ID_VAR); changed = true; continue }
     if (changedSince('template', tplId, hashOf(asset))) {

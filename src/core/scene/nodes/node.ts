@@ -208,6 +208,9 @@ export class Node {
   // See SocketAttachment. Read by the scene's late socket pass.
   protected _socketAttachment: SocketAttachment | null = null;
 
+  // See storedInstance: a placed template copy saved as its link, parsed without its template.
+  protected _storedInstance: unknown = null;
+
   // Renderer-driven visibility for LOD level switching and distance culling (see LodGroupNode). Must stay
   // separate from _visible: that setter emits SCENE_CHANGED and, on ModelNode, writes castShadow.
   protected _lodVisible: boolean = true;
@@ -1140,6 +1143,7 @@ export class Node {
       ...(this._shadowOnly ? { shadowOnly: true } : {}),
       ...(this._drawDistance > 0 ? { drawDistance: this._drawDistance } : {}),
       ...(this._socketAttachment ? { socketAttachment: { ...this._socketAttachment } } : {}),
+      ...(this._storedInstance ? { instance: this._storedInstance } : {}),
       ...(await this._serializePayload()),
     };
   }
@@ -1263,6 +1267,14 @@ export class Node {
         target: typeof json.socketAttachment.target === 'string' ? json.socketAttachment.target : 'parent',
         socket: json.socketAttachment.socket,
       };
+    }
+
+    // A placed copy Studio stores as its link (`instance`: its template and what it changes) is rebuilt from the
+    // template before anything parses it. Reaching here, its template could not be read: the node stands in for the
+    // copy, empty, and keeps the link to write back as it was, so nothing the copy stored is lost.
+    if (json.instance && typeof json.instance === 'object') {
+      node._storedInstance = json.instance;
+      Logger.warn(`"${json.name}" is a placed copy whose template could not be read: it shows nothing until the template is back.`);
     }
 
     // Restore custom variables before scripts so onStart can read them.
@@ -1645,6 +1657,13 @@ export class Node {
 
   /** The socket this node is pinned to, or null. See {@link SocketAttachment}. */
   public get socketAttachment(): SocketAttachment | null { return this._socketAttachment; }
+
+  /**
+   * A placed template copy that a scene stored as its link (its template and what it changes) and that was parsed
+   * without its template: the link, kept to be saved back unchanged. Null on every other node. Studio rebuilds a
+   * copy from its link before parsing it, so this is only ever set on a copy whose template is missing.
+   */
+  public get storedInstance(): unknown { return this._storedInstance; }
   /**
    * Camera distance (metres, to the node's origin) past which this node and everything under it stop
    * rendering, and animated models under it stop posing. 0 = always drawn. Scripts, physics and AI keep
