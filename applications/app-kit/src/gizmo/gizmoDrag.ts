@@ -378,6 +378,48 @@ function accept(session: DragSession, patch: TransformPatch, overlay: GizmoOverl
     return { patch, overlay, degenerate: false };
 }
 
+/**
+ * The drag set by a typed number instead of the pointer (numeric entry): metres along a move axis, degrees about a
+ * rotation axis, a factor for a scale handle (along its axis, its plane, or all three from the centre). Null where a
+ * number means nothing: a move along a plane or the screen. Snapping does not apply: the number is exact.
+ */
+export function solveTyped(session: DragSession, value: number): DragResult | null {
+    if (!Number.isFinite(value)) return null;
+    if (session.mode === 'position') {
+        if (!isAxisId(session.handle)) return null;
+        const axis = session.axes[axisIndexOf(session.handle)];
+        const world = vec3.scaleAndAdd(vec3.create(), session.origin, axis, value);
+        const color = handleColor(session.handle);
+        return accept(session, { kind: 'position', local: localPositionForWorld(session.parentWorldInverse, world) }, {
+            lines: [{ points: [v3(session.origin), v3(world)], color }],
+            labels: [{ at: vec3.lerp(vec3.create(), session.origin, world, 0.5), text: `${session.handle.toUpperCase()} ${formatUnits(value)} ⌨`, color }],
+        });
+    }
+    if (session.mode === 'rotation') {
+        if (!isAxisId(session.handle)) return null;
+        const n = session.axes[axisIndexOf(session.handle)];
+        const angle = (value * Math.PI) / 180;
+        session.accumulatedAngle = angle;
+        const worldQuat = quat.multiply(quat.create(), quat.setAxisAngle(quat.create(), n, angle), session.startWorldQuat);
+        quat.normalize(worldQuat, worldQuat);
+        const overlay = buildRotateOverlay(session, angle, value);
+        for (const label of overlay.labels) label.text += ' ⌨';
+        return accept(session, { kind: 'rotation', localQuat: localQuaternionForWorld(session.parentWorldQuat, worldQuat) }, overlay);
+    }
+    const touched = isAxisId(session.handle) ? [axisIndexOf(session.handle)]
+        : isPlaneId(session.handle) ? [...PLANE_AXES[session.handle]] : [0, 1, 2];
+    const local = v3(session.startLocalScale);
+    for (const i of touched) local[i] = Math.max(MIN_SCALE, session.startLocalScale[i] * value);
+    const overlay = buildScaleOverlay(session, value, touched);
+    for (const label of overlay.labels) label.text += ' ⌨';
+    return accept(session, { kind: 'scale', local }, overlay);
+}
+
+/** Whether a number typed during this drag means anything (see {@link solveTyped}). */
+export function acceptsTyped(session: DragSession): boolean {
+    return session.mode === 'scale' || isAxisId(session.handle);
+}
+
 // --- translate -------------------------------------------------------------------------------------
 
 function solveTranslate(

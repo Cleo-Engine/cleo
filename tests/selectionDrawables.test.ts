@@ -10,7 +10,8 @@ import { Geometry } from '../src/core/geometry';
 import { Material } from '../src/graphics/material';
 import { Sprite } from '../src/graphics/sprite';
 import { markEditorOnly } from '../src/core/scene/editorNodes';
-import { selectionDrawables } from '../src/graphics/render/editorOverlays';
+import { selectionDrawables, selectionDrawableSets } from '../src/graphics/render/editorOverlays';
+import { Scene } from '../src/core/scene/scene';
 
 // What the selection outline draws for the selected node: its whole subtree, so picking a template instance whose
 // root is a plain node over two models outlines both as one shape (before, a root that was not itself a model was
@@ -77,6 +78,19 @@ describe('selectionDrawables', () => {
         const { models, sprites } = selectionDrawables(root);
         expect(models).toEqual([shown]);
         expect(sprites).toEqual([icon]);
+    });
+
+    it('splits several selected nodes into the primary and the others, each drawn once', () => {
+        const scene = new Scene();
+        const crate = model('Crate'), barrel = model('Barrel'), lid = model('Lid');
+        barrel.addChild(lid);
+        scene.root.addChild(crate);
+        scene.root.addChild(barrel);
+        // The lid sits under the barrel and is selected too: it is drawn once, on the primary's side.
+        const { primary, others } = selectionDrawableSets(scene, [crate.id, lid.id, barrel.id, 'gone'], barrel.id);
+        expect(primary.models).toEqual([barrel, lid]);
+        expect(others.models).toEqual([crate]);
+        expect(selectionDrawableSets(scene, [], null)).toEqual({ primary: { models: [], sprites: [] }, others: { models: [], sprites: [] } });
     });
 
     it('draws nothing for no selection or a hidden one', () => {

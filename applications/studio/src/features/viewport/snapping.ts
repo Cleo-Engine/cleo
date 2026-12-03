@@ -1,0 +1,92 @@
+import { vec3 } from 'gl-matrix'
+import { ModelNode, Raycaster, isEditorOnlyNode, type Node, type Scene } from 'cleo'
+
+// What a dragged node snaps to: the first surface along a ray (surface snap: the Move gizmo's centre, and End's drop),
+// or the mesh vertex nearest a point on screen (vertex snap: V held while moving). The nodes being moved, the Studio's
+// own and anything hidden are never a target.
+
+function isUnder(node: Node, set: ReadonlySet<Node>): boolean {
+  for (let n: Node | null = node; n; n = n.parent) if (set.has(n)) return true
+  return false
+}
+
+/** The scene's meshes a snap can land on: drawn, the scene's own, not among `excluded` (or under one of them). */
+function targetMeshes(scene: Scene, excluded: ReadonlySet<Node>): ModelNode[] {
+  const out: ModelNode[] = []
+  for (const node of scene.nodes) {
+    if (!(node instanceof ModelNode) || !node.visible || node.shadowOnly || isEditorOnlyNode(node) || node.isEditorOwned) continue
+    if (isUnder(node, excluded)) continue
+    out.push(node)
+  }
+  return out
+}
+
+/** The first point a ray from `origin` along `direction` (unit) meets on a mesh or a landscape, or null. */
+export function surfaceAlong(scene: Scene, origin: ArrayLike<number>, direction: ArrayLike<number>,
+                             excluded: ReadonlySet<Node>): vec3 | null {
+  const ray = { origin: vec3.fromValues(origin[0], origin[1], origin[2]), direction: vec3.fromValues(direction[0], direction[1], direction[2]) }
+  let best: vec3 | null = null
+  let bestDistance = Infinity
+  const hit = Raycaster.raycast(ray, targetMeshes(scene, excluded))[0]
+  if (hit) { best = vec3.clone(hit.point); bestDistance = hit.distance }
+  for (const landscape of scene.landscapes as Iterable<any>) {
+    if (!landscape.visible || isUnder(landscape, excluded)) continue
+    const point = landscape.terrain?.raycast(ray.origin, ray.direction)
+    if (!point) continue
+    const d = vec3.distance(ray.origin, point)
+    if (d < bestDistance) { bestDistance = d; best = vec3.clone(point) }
+  }
+  return best
+}
+
+/** Screen pixels from a world point, through `viewProj`, in a view `width` x `height`; null behind the camera. */
+function toScreen(viewProj: ArrayLike<number>, p: ArrayLike<number>, width: number, height: number): [number, number] | null {
+  const m = viewProj
+  const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]
+  if (w <= 1e-6) return null
+  const x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w
+  const y = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w
+  return [(x + 1) / 2 * width, (1 - y) / 2 * height]
+}
+
+/** Vertices read per mesh at most: a very dense one is sampled with a stride rather than skipped. */
+const MAX_VERTICES_PER_MESH = 60000
+
+/**
+ * The mesh vertex (world space) nearest `point` on screen, within `radiusPx`, or null. Meshes whose screen box is
+ * not near the point are skipped whole.
+ */
+export function nearestVertexOnScreen(scene: Scene, viewProj: ArrayLike<number>, width: number, height: number,
+                                      point: ArrayLike<number>, excluded: ReadonlySet<Node>, radiusPx = 24): vec3 | null {
+  const at = toScreen(viewProj, point, width, height)
+  if (!at) return null
+  let best: vec3 | null = null
+  let bestD2 = radiusPx * radiusPx
+  const v = vec3.create()
+  for (const mesh of targetMeshes(scene, excluded)) {
+    // The screen box of its bounds: skip it unless the point is near.
+    const box = mesh.getBoundingBox()
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, behind = false
+    for (let i = 0; i < 8; i++) {
+      const c = [i & 1 ? box.max[0] : box.min[0], i & 2 ? box.max[1] : box.min[1], i & 4 ? box.max[2] : box.min[2]]
+      const s = toScreen(viewProj, c, width, height)
+      if (!s) { behind = true; break }
+      minX = Math.min(minX, s[0]); maxX = Math.max(maxX, s[0]); minY = Math.min(minY, s[1]); maxY = Math.max(maxY, s[1])
+    }
+    if (!behind && (at[0] < minX - radiusPx || at[0] > maxX + radiusPx || at[1] < minY - radiusPx || at[1] > maxY + radiusPx)) continue
+    const positions = mesh.model?.geometry?.positions as ArrayLike<number> | undefined
+    if (!positions || positions.length < 3) continue
+    const count = positions.length / 3
+    const stride = Math.max(1, Math.ceil(count / MAX_VERTICES_PER_MESH))
+    const m = mesh.worldTransform
+    for (let i = 0; i < count; i += stride) {
+      vec3.transformMat4(v, [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]], m)
+      const s = toScreen(viewProj, v, width, height)
+      if (!s) continue
+      const dx = s[0] - at[0], dy = s[1] - at[1]
+      const d2 = dx * dx + dy * dy
+      if (d2 < bestD2) { bestD2 = d2; best = vec3.clone(v) }
+    }
+  }
+  return best
+}

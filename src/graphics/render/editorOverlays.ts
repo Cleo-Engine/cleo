@@ -43,8 +43,10 @@ import {
 /** What EditorOverlays reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface EditorOverlaysHost {
     readonly thumbnailMode: boolean;
-    /** The node Studio has selected (Renderer.setSelectedNode), for the GI probe overlay. */
+    /** The node Studio has selected (Renderer.setSelectedNodes' primary), for the GI probe overlay. */
     readonly selectedNodeId: string | null;
+    /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
+    readonly selectedNodeIds: ReadonlySet<string>;
     /** The GI Volumes, which draw their own probes (they hold the atlases the spheres are lit from). */
     readonly gi: GiSubsystem;
 }
@@ -80,6 +82,33 @@ export function selectionDrawables(root: Node | null | undefined): { models: Mod
     if (root) walk(root);
     return { models, sprites };
 }
+
+/** What the selection outline draws, split by how it is outlined: see {@link selectionDrawableSets}. */
+export interface SelectionDrawables { models: ModelNode[]; sprites: SpriteNode[] }
+
+/**
+ * {@link selectionDrawables} for several selected nodes: the primary's (the node the inspector and gizmo act on,
+ * outlined brightest) and everyone else's. A node under another selected node is drawn once, and on the
+ * primary's side when the primary holds it. Ids that are not in `scene` are skipped.
+ */
+export function selectionDrawableSets(scene: Scene, ids: Iterable<string>, primaryId: string | null | undefined)
+    : { primary: SelectionDrawables; others: SelectionDrawables } {
+    const primaryRoot = primaryId ? scene.getNodeById(primaryId) : null;
+    const primary = selectionDrawables(primaryRoot);
+    const others: SelectionDrawables = { models: [], sprites: [] };
+    const seen = new Set<Node>([...primary.models, ...primary.sprites]);
+    for (const id of ids) {
+        if (id === primaryId) continue;
+        const { models, sprites } = selectionDrawables(scene.getNodeById(id));
+        for (const m of models) if (!seen.has(m)) { seen.add(m); others.models.push(m); }
+        for (const s of sprites) if (!seen.has(s)) { seen.add(s); others.sprites.push(s); }
+    }
+    return { primary, others };
+}
+
+/** The mask value of the primary selection and of the rest: outlinePost.wgsl tells them apart by it. */
+const MASK_PRIMARY = [1.0, 1.0, 1.0];
+const MASK_OTHER = [0.6, 0.6, 0.6];
 
 export class EditorOverlays {
     private readonly _shaderManager = ShaderManager.Instance;
@@ -251,13 +280,16 @@ export class EditorOverlays {
     }
 
     /**
-     * Draw the selection's silhouettes as solid white into the outline mask FBO, which `_post.outlinePass` turns
-     * into a screen-space border. No depth test or write, so an occluded selection is still outlined. Draws
-     * exactly the models and sprites given: the callers pass {@link selectionDrawables} of the selected node, so
-     * a template instance whose root is a plain node is outlined as one shape. Sets `_post.outlineActive`.
+     * Draw the selection's silhouettes into the outline mask FBO, which `_post.outlinePass` turns into a
+     * screen-space border: the primary node's in white, every other selected node's in grey, which the outline
+     * draws in a darker shade (outlinePost.wgsl). No depth test or write, so an occluded selection is still
+     * outlined. Draws exactly the models and sprites given: the callers pass {@link selectionDrawableSets} of
+     * the selection, so a template instance whose root is a plain node is outlined as one shape. The others go
+     * first, so the primary's white wins where two silhouettes overlap. Sets `_post.outlineActive`.
      */
-    public renderSelectionMask(models: ModelNode[], sprites: SpriteNode[]): void {
-        this._post.outlineActive = models.length > 0 || sprites.length > 0;
+    public renderSelectionMask(primary: SelectionDrawables, others: SelectionDrawables = { models: [], sprites: [] }): void {
+        this._post.outlineActive = primary.models.length > 0 || primary.sprites.length > 0
+            || others.models.length > 0 || others.sprites.length > 0;
 
         // Opened and cleared even with nothing selected, or a silhouette from the previous selection
         // survives. `clearValue`, not the standing clear colour: the mask wants transparent black.
@@ -271,7 +303,6 @@ export class EditorOverlays {
             this._shaderManager.bind('outline');
             this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
             this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
-            this._shaderManager.setUniform('u_outlineColor', [1.0, 1.0, 1.0]); // white silhouette
 
             // One pipeline per SOURCE material, never one for the pass: the buffer was interleaved for
             // whichever program the mesh was built for (Basic 20 bytes per vertex, PBR 56). `builtFor`
@@ -285,21 +316,26 @@ export class EditorOverlays {
                 this._passes.recordDraw(pass, mesh, 0, 0);
             };
 
-            for (const node of models) {
-                if (!node.initialized || !node.model) continue;
-                drawWith(node.model.mesh, node.model.material.type, node.worldTransform);
-            }
+            const drawSet = (set: SelectionDrawables, mask: number[]) => {
+                this._shaderManager.setUniform('u_outlineColor', mask);
+                for (const node of set.models) {
+                    if (!node.initialized || !node.model) continue;
+                    drawWith(node.model.mesh, node.model.material.type, node.worldTransform);
+                }
 
-            // Sprites (preserving billboard constraints) through the quad the batched sprite pass draws: a sprite's
-            // own mesh is only built for the per-sprite lit path. A viewport icon as it was laid out (clamped,
-            // fanned out, or the "+n" badge of the stack it is collapsed into), so the outline sits on the icon you
-            // see, and round: through its badge's disc, not the square its texture fills.
-            for (const node of sprites) {
-                if (!node.sprite) continue;
-                const laidOut = node.editorIcon ? this._sprites.drawnIconMatrix(node) : null;
-                if (laidOut) drawWith(this._sprites.iconBadgeDisc, 'sprite', laidOut);
-                else drawWith(this._sprites.spriteQuad, 'sprite', this._sprites.spriteBillboardMatrix(node));
-            }
+                // Sprites (preserving billboard constraints) through the quad the batched sprite pass draws: a
+                // sprite's own mesh is only built for the per-sprite lit path. A viewport icon as it was laid out
+                // (clamped, fanned out, or the "+n" badge of the stack it is collapsed into), so the outline sits on
+                // the icon you see, and round: through its badge's disc, not the square its texture fills.
+                for (const node of set.sprites) {
+                    if (!node.sprite) continue;
+                    const laidOut = node.editorIcon ? this._sprites.drawnIconMatrix(node) : null;
+                    if (laidOut) drawWith(this._sprites.iconBadgeDisc, 'sprite', laidOut);
+                    else drawWith(this._sprites.spriteQuad, 'sprite', this._sprites.spriteBillboardMatrix(node));
+                }
+            };
+            drawSet(others, MASK_OTHER);
+            drawSet(primary, MASK_PRIMARY);
         }
         this._passes.endFullscreenPass(pass);
     }

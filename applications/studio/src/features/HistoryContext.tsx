@@ -55,6 +55,13 @@ type HistoryContextValue = {
    * covered only when `fn` pushed undo entries for them.
    */
   transaction: <T>(label: string, fn: (track: (node: Node) => Promise<void>) => Promise<T>, opts?: { atomic?: boolean }) => Promise<T>
+  /**
+   * The nodes as they are now become what their next edit is diffed against: call after changing them with recording
+   * off and pushing a step of your own (a multi-node gizmo drag, a drop to the ground). Otherwise the next inspector
+   * edit of one of them diffs against its state before, and undoing that edit would undo this change as well.
+   * Ancestors holding a baseline are refreshed too, since their snapshot holds these nodes.
+   */
+  rebaseline: (nodes: readonly Node[]) => void
 }
 
 const HistoryContext = createContext<HistoryContextValue | null>(null)
@@ -345,6 +352,16 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
     }
   }, [closeInteraction, managerFor, restore, snapshot])
 
+  const rebaseline = useCallback((nodes: readonly Node[]) => {
+    const due = new Set<Node>()
+    for (const node of nodes) for (let n: Node | null = node; n; n = n.parent) if (baselineRef.current.has(n.id)) due.add(n)
+    for (const node of due) {
+      if (!canSnapshot(node, sceneRef.current)) continue
+      const previous = baselineRef.current.get(node.id)
+      void snapshot(node, previous).then(json => { if (json) baselineRef.current.set(node.id, json) })
+    }
+  }, [snapshot])
+
   const value = useMemo<HistoryContextValue>(() => ({
     canUndo: active.canUndo,
     canRedo: active.canRedo,
@@ -358,7 +375,8 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
     endBatch: () => active.endBatch(),
     silently: (fn) => active.silently(fn),
     transaction,
-  }), [active, closeInteraction, transaction, version])
+    rebaseline,
+  }), [active, closeInteraction, transaction, rebaseline, version])
 
   return <HistoryContext.Provider value={value}>{children}</HistoryContext.Provider>
 }

@@ -38,6 +38,8 @@ export const COLLISION_SHAPE_FRAME = 'COLLISION_SHAPE_FRAME';
  * `CollisionGizmo`. `CollisionShapeMenu` opens it.
  */
 export const COLLISION_SHAPE_MENU = 'COLLISION_SHAPE_MENU';
+/** Delete a shape (payload: a {@link CollisionShapeRef}): the Delete key in the viewport. `CollisionShapeMenu` does it. */
+export const COLLISION_SHAPE_DELETE = 'COLLISION_SHAPE_DELETE';
 export interface CollisionShapeMenuRequest { ref: CollisionShapeRef; clientX: number; clientY: number }
 
 let current: CollisionShapeRef | null = null;

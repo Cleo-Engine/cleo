@@ -42,6 +42,8 @@ const OCCLUSION_IDLE_PROBE = 8;
 /** What Visibility reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface VisibilityHost {
     readonly selectedNodeId: string | null;
+    /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
+    readonly selectedNodeIds: ReadonlySet<string>;
     readonly thumbnailMode: boolean;
 }
 
@@ -64,6 +66,9 @@ export class Visibility {
                 private readonly _bindGroups: BindGroupCache,
                 private readonly _projection: ViewProjection,
                 private readonly _sys: RenderSubsystems) {}
+
+    /** The selected nodes as objects, for the occlusion volumes' exemption: refilled each frame, never reallocated. */
+    private readonly _selectedObjects = new Set<object>();
 
     // Per-object camera frustum culling for the main color passes. Rebuilt each frame from _view.viewProj.
     public frustum: Frustum = new Frustum();
@@ -205,7 +210,7 @@ export class Visibility {
      */
     public editingVerdict(node: ModelNode): CullVerdict {
         if (!this.frustumCulling || node.viewmodel) return 0;
-        if (this._host.selectedNodeId && node.id === this._host.selectedNodeId) return 0;
+        if (this._host.selectedNodeIds.has(node.id)) return 0;
         const s = node.getBoundingSphere();
         if (!this.editingFrustum.intersectsSphere(s.center[0], s.center[1], s.center[2], s.radius)) return CULL_OUTSIDE;
         if (this.editingVolumeHidden(node) || this._occludedMemo.get(node) === true) return CULL_OCCLUDED;
@@ -251,8 +256,8 @@ export class Visibility {
         const cpu = this._occlusionActive && this._view.camera === this._occlusionCamera;
         const gpu = this._gpuOcclusionActive && this._view.camera === this._gpuOcclusionCamera;
         if (!cpu && !gpu) return false;
-        // The selected node is redrawn by the outline mask whatever happens; keep it honest everywhere.
-        if (this._host.selectedNodeId && node.id === this._host.selectedNodeId) return false;
+        // A selected node is redrawn by the outline mask whatever happens; keep it honest everywhere.
+        if (this._host.selectedNodeIds.has(node.id)) return false;
         const memo = this._occludedMemo.get(node);
         if (memo !== undefined) return memo;
         const r = s.radius, c = s.center;
@@ -547,7 +552,12 @@ export class Visibility {
         sources[3].nodes = scene.lights;
         sources[4].nodes = scene.decals;
         sources[5].nodes = scene.fluidVolumes;
-        const selected = this._host.selectedNodeId ? scene.getNodeById(this._host.selectedNodeId) : null;
+        const selected = this._selectedObjects;
+        selected.clear();
+        for (const id of this._host.selectedNodeIds) {
+            const node = scene.getNodeById(id);
+            if (node) selected.add(node);
+        }
         this.volumes.update({
             volumes: scene.occlusionVolumes as Iterable<VolumeLike>,
             sources,
@@ -556,7 +566,7 @@ export class Visibility {
             planes: this.frustum.planes,
             cpuOccluded: this._occlusionActive && camera === this._occlusionCamera ? this._volumeCpuOccluded : null,
             queries: this._gpuOcclusionActive && camera === this._gpuOcclusionCamera ? this._volumeQueries : null,
-            exempt: selected ?? null,
+            exempt: selected,
         });
         this._volumesActive = true;
         this._volumeCamera = camera;

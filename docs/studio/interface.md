@@ -188,13 +188,33 @@ returns you to whatever the scene tab was doing.
 | **Ctrl + Shift + Z** or **Ctrl + Y** | Redo |
 | **W** / **E** / **R** | Move / Rotate / Scale gizmo |
 | **X** | Switch the gizmo between local and world axes (the viewport's globe and box buttons) |
-| **F** | Frame the selected node in the view being edited |
+| **Ctrl** / **Alt** while dragging a gizmo | Fine drag (a fraction of the pointer's speed) / snap to the steps in Options |
+| **Shift** while dragging the Move gizmo | Duplicate the selection and move the copies |
+| **Shift** while moving the camera | Fly, pan and zoom faster (Options ▸ Studio ▸ Viewport ▸ Shift speed-up) |
+| **Ctrl/Cmd + click**, **Shift + click** | In the viewport: add a node to the selection or take it out, add it |
+| **Ctrl/Cmd + drag** | In the viewport: box select, adding what the box takes to the selection |
+| **Ctrl/Cmd + A** | Select everything at the top level of the Scene panel |
+| **Esc** | In the viewport: deselect everything |
+| **F** | Frame the selection in the view being edited |
+| **Del** | Delete the selected nodes (in the Scene panel or the viewport) |
+| **H** / **Alt + H** | In the viewport: hide the selection (show it again when all of it is hidden) / show what H hid |
+| **End** | In the viewport: drop the selection onto what is below it |
+| **Ctrl + 1…9** / **1…9** | In the viewport: keep the camera's view under a digit / go back to it |
+| **Shift + H** | In the viewport: isolate the selection (only it is drawn) / end isolation |
+| **Alt + ←** / **Alt + →** | Previous selection / next selection |
+| **Ctrl + Shift + C** / **V** | Copy the selected node's transform / paste it onto the selection |
+| **V** while moving | Snap the moved node's pivot onto the nearest mesh corner |
+| A number while dragging | Move, turn or scale by exactly that much (metres, degrees, a factor) |
+| **Ctrl + Shift + P** | Command palette: find any command, action or node to add by name |
 | **Ctrl/Cmd + D** | Duplicate the selected nodes (in the Scene panel or the viewport) |
 | **Ctrl/Cmd + C** / **X** / **V** | Copy, cut, paste nodes (see [Context menu](scene-authoring.md#context-menu)) |
 | **Ctrl/Cmd + G** | Group the selected nodes under a new node |
 | **F1** | Open the docs for what the pointer is over (see [Documentation](#documentation)) |
 | **Shift + F1** | What's This?: click any part of Studio to open its docs |
 | **F8** / **F10** / **F11** / **Shift + F11** | Continue or pause, step over, step into, step out, while a game is being debugged (see [Debugging scripts](debugging.md)) |
+
+Every shortcut in this table but Save, Undo/Redo, F1, the debugger's keys and the bookmark digits can be changed in
+**Options ▸ Studio ▸ Keyboard**; the table shows the defaults.
 
 Save is captured before anything else sees it, so it works while you are typing in the code editor.
 Undo is *not*, so text fields and the code editor keep their own undo history — which is what you

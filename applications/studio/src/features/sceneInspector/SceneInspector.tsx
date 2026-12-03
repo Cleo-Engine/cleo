@@ -8,6 +8,8 @@ import type { SceneChange } from 'cleo';
 import { NEW_NODE_MIME, addItemTo, findAddItem } from './addCatalog';
 import { TEMPLATE_ID_VAR, isWithinTemplateInstance } from '../../utils/templates';
 import { setNameOverride } from '../../utils/templateOverrides';
+import { LOCK_VAR, isLockedSelf } from '../../utils/nodeLock';
+import { matchesKey } from '../keymap/studioKeymap';
 import { getScriptIdOf } from '../../utils/scripts';
 import { validateNodeName } from '../../utils/nodeNames';
 import { useElementSize } from '@cleo/app-kit/utils/useElementSize';
@@ -18,7 +20,7 @@ import { filterSceneTree, nameMatches, type NodeDescription } from './sceneGraph
 import { Chevron, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField } from './sceneNodeParts';
 import SceneGraphView, { type GraphMove } from './SceneGraphView';
 import { useSceneNodeActions } from './useSceneNodeActions';
-import { setPanelSelection } from './panelSelection';
+import { selectSet, setPanelSelection, subscribePanelSelection } from './panelSelection';
 
 /** The panel's two views of one hierarchy. The choice is kept across sessions. */
 type SceneView = 'tree' | 'graph';
@@ -183,6 +185,7 @@ export default function SceneInspector() {
       type: node.nodeType,
       visible: node.visible,
       spawnOnStart: node.spawnOnStart,
+      locked: isLockedSelf(node),
       templateId,
       scriptId: getScriptIdOf(node),
       children: templateId ? [] : shownChildren(node).map(build),
@@ -206,7 +209,9 @@ export default function SceneInspector() {
     // it synchronously. While playing the tree only needs to keep up loosely, so it waits longer.
     let pending = 0;
     const onSceneChanged = (e?: SceneChange) => {
-      if (e && e.kind !== 'structure' && e.kind !== 'visibility' && e.kind !== 'name') return;
+      // A lock (utils/nodeLock.ts) changes its row's padlock.
+      const lock = e?.kind === 'variable' && e.prop === LOCK_VAR;
+      if (e && e.kind !== 'structure' && e.kind !== 'visibility' && e.kind !== 'name' && !lock) return;
       if (pending) return;
       pending = window.setTimeout(() => { pending = 0; rebuild(); }, CleoEngine.authoringMode ? 0 : 250);
     };
@@ -296,6 +301,34 @@ export default function SceneInspector() {
     setFilteredCollapsed(reveal);
   }, [view, selectedNode, editorScene]);
 
+  // The selection set changed outside this panel: a Ctrl-click or box select in the viewport, Ctrl+A, the copies of a
+  // duplicate. Show all of it, in whichever view is up, opening the subtrees its nodes sit in. The tree reports the
+  // change back through onSelect; `applyingSetRef` makes that echo a no-op, since Studio already holds the set.
+  const applyingSetRef = useRef(false);
+  useEffect(() => subscribePanelSelection((ids, source) => {
+    if (source === 'panel') return;
+    if (viewRef.current === 'graph') {
+      setGraphSelected(prev => (prev.size === ids.length && ids.every(id => prev.has(id)) ? prev : new Set(ids)));
+      const ancestors = new Set<string>();
+      for (const id of ids) for (let p = editorScene?.getNodeById(id)?.parent; p; p = p.parent) ancestors.add(p.id);
+      const reveal = (prev: ReadonlySet<string>) =>
+        ([...prev].some(id => ancestors.has(id)) ? new Set([...prev].filter(id => !ancestors.has(id))) : prev);
+      setCollapsed(reveal);
+      setFilteredCollapsed(reveal);
+      return;
+    }
+    const tree = treeRef.current;
+    if (!tree) return;
+    const last = ids[ids.length - 1] ?? null;
+    applyingSetRef.current = true;
+    try {
+      for (const id of ids) tree.openParents(id);
+      tree.setSelection({ ids: [...ids], anchor: last, mostRecent: last });
+    } finally {
+      applyingSetRef.current = false;
+    }
+  }), [editorScene]);
+
   const selectNode = (id: string | null) => {
     // No selection during Play (the panels are hidden anyway); Simulate selects to inspect the live node.
     if (isPlayMode && !isSimulating) return;
@@ -324,8 +357,19 @@ export default function SceneInspector() {
 
   const handleSelect = (selection: { id: string }[]) => {
     if (treeMountingRef.current && !selection.length) return;
-    setPanelSelection(selection.map(s => s.id));
-    selectNode(selection.length ? selection[selection.length - 1].id : null);
+    if (applyingSetRef.current) return; // the set Studio pushed in (above), reported back
+    const tree = treeRef.current;
+    // Every selected id, rows inside collapsed subtrees included: `selection` lists only the rows on screen.
+    const ids = tree ? Array.from(tree.selectedIds) : selection.map(s => s.id);
+    setPanelSelection(ids);
+    // Studio's selected node: the row just clicked, else the one already selected if it still is, else the last.
+    const recent = tree?.mostRecentNode?.id;
+    const current = selectedRef.current;
+    const primary = !ids.length ? null
+      : recent && ids.includes(recent) ? recent
+      : current && ids.includes(current) ? current
+      : ids[ids.length - 1];
+    selectNode(primary);
   };
 
   const handleGraphSelect = (ids: string[], primary: string | null) => {
@@ -474,16 +518,10 @@ export default function SceneInspector() {
     if (filtering) setFilteredCollapsed(apply);
   };
 
-  /** Make `ids` the panel's selection, `primary` Studio's. */
+  /** Make `ids` the selection, `primary` Studio's selected node. */
   const selectMany = (ids: string[], primary: string | null) => {
-    if (viewRef.current === 'graph') { handleGraphSelect(ids, primary); return; }
-    const tree = treeRef.current;
-    setPanelSelection(ids);
-    if (tree) {
-      tree.deselectAll();
-      ids.forEach((id, i) => { if (i === 0) tree.select(id, { focus: false }); else tree.selectMulti(id); });
-    }
-    selectNode(primary);
+    if (isPlayMode && !isSimulating) return;
+    selectSet(eventEmitter, ids, primary);
   };
 
   const actions = useSceneNodeActions({ startRename, setCollapsedBelow, selectMany });
@@ -596,11 +634,12 @@ export default function SceneInspector() {
     if (!graphEditingId && !treeRef.current?.isEditing && actions.handleShortcut(event, panelSelected())) return;
     if (view === 'graph') {
       if (graphEditingId || (event.target as HTMLElement).closest('input')) return;
-      if (event.key !== 'Delete' && event.key !== 'F2') return;
+      const del = matchesKey(event, 'delete');
+      if (!del && event.key !== 'F2') return;
       event.preventDefault();
       event.stopPropagation();
       if (structureLocked) return;
-      if (event.key === 'Delete') {
+      if (del) {
         const ids = [...graphSelected];
         if (ids.length) handleDelete({ ids });
         return;
@@ -611,11 +650,12 @@ export default function SceneInspector() {
     const tree = treeRef.current;
     if (!tree || tree.isEditing) return;
     if ((event.target as HTMLElement).closest('input')) return;
-    if (event.key !== 'Delete' && event.key !== 'F2') return;
+    const del = matchesKey(event, 'delete');
+    if (!del && event.key !== 'F2') return;
     event.preventDefault();
     if (structureLocked) { event.stopPropagation(); return; }
     event.stopPropagation();
-    if (event.key === 'Delete') {
+    if (del) {
       const ids = Array.from(tree.selectedIds);
       if (ids.length) void tree.delete(ids);
       return;

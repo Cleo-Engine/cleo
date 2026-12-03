@@ -88,10 +88,21 @@ describe('rayRingBand', () => {
         expect(rayRingBand([0.9, 5, 0], [0, -1, 0], centre, normal, 1, 0.06)).toBeNull();
     });
 
-    it('rejects the half of the rim facing away from the viewer', () => {
-        const toCamera = vec3.fromValues(1, 0, 0);
-        expect(rayRingBand([1, 5, 0], [0, -1, 0], centre, normal, 1, 0.06, toCamera)).toBeCloseTo(5, 5);
-        expect(rayRingBand([-1, 5, 0], [0, -1, 0], centre, normal, 1, 0.06, toCamera)).toBeNull();
+    it('grabs the whole band of a wheel, its far half included', () => {
+        // A wheel is a see-through band: where two overlap the nearer wins (pickHandle), so neither half is refused.
+        expect(rayRingBand([1, 5, 0], [0, -1, 0], centre, normal, 1, 0.12)).toBeCloseTo(5, 5);
+        expect(rayRingBand([-1, 5, 0], [0, -1, 0], centre, normal, 1, 0.12)).toBeCloseTo(5, 5);
+        // Anywhere across the band's width, not only on its middle circle.
+        expect(rayRingBand([0.9, 5, 0], [0, -1, 0], centre, normal, 1, 0.12)).toBeCloseTo(5, 5);
+        expect(rayRingBand([1.11, 5, 0], [0, -1, 0], centre, normal, 1, 0.12)).toBeCloseTo(5, 5);
+    });
+
+    it('stays grabbable seen edge-on, by how close the ray passes to the circle', () => {
+        // Looking along the wheel's plane: the band is a line on screen, and the ray never crosses the plane.
+        expect(rayRingBand([1, 0.05, 5], [0, 0, -1], centre, normal, 1, 0.12)).toBeCloseTo(5, 1);
+        expect(rayRingBand([0, 0.05, 5], [0, 0, -1], centre, normal, 1, 0.12)).toBeCloseTo(4, 1);
+        // Too far above the plane: a miss.
+        expect(rayRingBand([1, 0.5, 5], [0, 0, -1], centre, normal, 1, 0.12)).toBeNull();
     });
 });
 

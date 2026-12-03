@@ -71,6 +71,16 @@ export const EDITOR_CAMERA_MAP: InputActionMap = {
         { id: 'pan2d:ry', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'right' }] },
       ],
     },
+    // Shift held: the camera moves faster (ViewCameraPrefs.boost). A button of its own rather than a modifier on
+    // each binding, so it boosts fly, pan and the wheel alike without doubling every chord.
+    {
+      name: 'Boost',
+      kind: 'button',
+      bindings: [
+        { id: 'boost:shiftLeft', source: { device: 'key', code: 'ShiftLeft' } },
+        { id: 'boost:shiftRight', source: { device: 'key', code: 'ShiftRight' } },
+      ],
+    },
     // The wheel needs no modifier — but it does need the pointer to be over the viewport, which used to
     // be an `isMouseOverCanvas()` call at every read site. The listener is on the canvas, so an event
     // the canvas never received never reaches the snapshot; the modifier covers the pointer-lock case.

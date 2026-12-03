@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ColliderNode, TriggerNode, Node, PHYSICS_SURFACE_PRESETS, hullFromPositions, Logger } from 'cleo'
+import { ColliderNode, TriggerNode, Node, PHYSICS_SURFACE_PRESETS, Logger } from 'cleo'
 import type { HullQuality } from 'cleo'
 import { useCleoEngine } from '../../EngineContext';
 import type { ShapeDescription } from '../../engineContextTypes';
@@ -10,8 +10,9 @@ import {
   clampShape, convertShape, duplicateShape, fitShapeToPoints, indexAfterMove, moveShape, newRowKey, reconcileRowKeys,
   removeShapeAt, shapeRowTitle, tidyShape, type PrimitiveShapeType,
 } from './shapeListOps';
-import { collectHullPositions, hasFitMesh, hullSourceTree, meshBounds, meshPositions, shapeFitSource } from '../../../utils/editorHelpers';
+import { hasFitMesh, hullSourceTree, meshBounds, meshPositions, shapeFitSource } from '../../../utils/editorHelpers';
 import { hullSourcesFor, includedMeshes, type HullSourceEntry } from '../../../utils/hullSources';
+import { DEFAULT_HULL_QUALITY, buildConvexShape } from '../../../utils/hullShapes';
 import { HullMeshPicker, hullMeshCount } from './HullMeshPicker';
 import {
   COLLISION_SHAPE_FRAME, COLLISION_SHAPES_EDITED, remapCollisionShapeSelection, selectedCollisionShape,
@@ -151,19 +152,9 @@ function useShapeList(owner: ColliderNode | TriggerNode, channel: CollisionChann
     select(shapes.length);
   };
 
-  // Hull vertices are baked into the descriptor (and so into the scene) rather than rebuilt on load.
-  // They come back centred on their own centroid, which becomes the shape's starting offset. The meshes
-  // it is built from are kept with it (`sources`), so a new Definition rebuilds it from the same ones.
-  const buildHull = (quality: HullQuality, sources?: string[]): ShapeDescription | null => {
-    if (sources && sources.length === 0) return null;
-    const positions = collectHullPositions(source, owner, sources);
-    const hull = positions ? hullFromPositions(positions, quality) : null;
-    if (!hull) return null;
-    return {
-      type: 'convex', quality, vertices: hull.vertices, faces: hull.faces, offset: hull.center, rotation: [0, 0, 0], v: 5,
-      ...(sources ? { sources: [...sources] } : {}),
-    };
-  };
+  // See buildConvexShape: baked vertices round the hull's centroid, and the meshes it covers kept with it.
+  const buildHull = (quality: HullQuality, sources?: string[]): ShapeDescription | null =>
+    buildConvexShape(source, owner, quality, sources);
 
   return {
     shapes,
@@ -213,7 +204,7 @@ function useShapeList(owner: ColliderNode | TriggerNode, channel: CollisionChann
  * move or removal, so a field being typed into is never handed to the shape that slid into its place.
  */
 const ShapeTools = (api: ShapeListApi) => {
-  const [quality, setQuality] = useState<HullQuality>('medium');
+  const [quality, setQuality] = useState<HullQuality>(DEFAULT_HULL_QUALITY);
   const [degenerate, setDegenerate] = useState(false);
   // The meshes a new hull takes: all of them until some are unticked (so meshes added later are in too).
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);

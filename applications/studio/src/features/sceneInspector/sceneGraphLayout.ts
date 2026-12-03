@@ -10,6 +10,8 @@ export interface NodeDescription {
   type: string;
   visible: boolean;
   spawnOnStart: boolean;
+  /** Locked against viewport picking (utils/nodeLock.ts): its row shows the padlock. */
+  locked?: boolean;
   templateId?: string;
   scriptId?: string;
   children: NodeDescription[];

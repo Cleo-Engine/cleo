@@ -10,6 +10,46 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Multi-selection in the viewport:** every selected node is outlined, the last one clicked in the brighter
+  orange and the others in a darker one. Ctrl+click (Cmd on a Mac) adds a node to the selection or takes it out
+  and Shift+click adds it, in the viewport as in the Scene tree and graph, which now stay in step with it;
+  Ctrl+drag draws a box that adds what it takes, Ctrl+A selects everything at the top level and Esc deselects. A
+  right-click inside the selection acts on all of it. F frames the whole selection.
+- **Moving several nodes at once:** with several nodes selected the gizmo moves, turns and scales them all about
+  the last one clicked, as one undo step, and Shift+drag on the Move gizmo duplicates the selection and moves the
+  copies.
+- **Gizmo keys:** every gizmo and handle now drags finely while Ctrl is held (a tenth of the pointer's speed, set
+  in Options ▸ Studio ▸ Viewport ▸ Fine drag) and snaps while Alt is held. Snapping was on Ctrl; the box, collision
+  shape and water handles' "grow both sides" moves from Alt to Shift.
+- **Rotation wheels:** the rotate gizmo's thin rings are wide see-through wheels now, grabbable anywhere across
+  their band, their far side included, and still when seen edge-on.
+- **Convex hull from models:** right-click selected models for **Add convex hull** (into the Collider they are
+  under, covering just them) or **Group under collider and add convex hull** (a new static Collider holding them
+  and a hull of them). Hulls start at Very High definition, in the inspector too.
+- **Viewport keys:** Delete deletes the selection from the viewport (or the picked collision shape), H hides the
+  selection and Alt+H shows what H hid, End drops the selection onto what is below it, and Ctrl+1..9 keeps the
+  camera's view for 1..9 to glide back to, per scene. Shift speeds the Studio camera up (Options ▸ Studio ▸
+  Viewport ▸ Shift speed-up, 4× by default).
+- **Sun direction:** a selected directional light shows an arrow the way its light travels, and whenever one turns,
+  by any means, a small sphere in the top-left of the view shows where it shines from, the path it moved along,
+  and its elevation and heading.
+- **Hide and Show** from the node menu are one undo step however many nodes they hide.
+- **Keyboard shortcuts you choose:** Options ▸ Studio ▸ Keyboard rebinds Studio's editing shortcuts (gizmo keys,
+  selecting, hiding and isolating, Delete, the Ctrl edits, the palette), flags two on the same keys, and the menus
+  show the keys as they are now.
+- **Command palette** (Ctrl+Shift+P, View ▸ Command Palette…): finds any menu row, any action on the selection, any
+  node to add, the gizmo switches and the modes by typing part of their names.
+- **More gizmo tools:** a pivot switch beside the gizmo modes turns and scales several nodes about their middle;
+  surface snap drops what the Move gizmo's centre drags onto the surface under the pointer; V held while moving
+  snaps the pivot onto the nearest mesh corner; a number typed during a drag moves, turns or scales by exactly that.
+- **More on the node menu:** Copy and Paste transform (Ctrl+Shift+C / V, in the world, across parents), Align and
+  Distribute, Select same template and Select same model, Isolate (Shift+H: only the selection is drawn), and Lock in
+  viewport (clicks go through the node; its row shows a padlock). Alt+← and Alt+→ step through earlier selections.
+- **Aim the sun:** while a directional light is selected the sun widget stays up, and its sun can be dragged across
+  the sphere to aim the light.
+- **Fixes:** a click in the viewport left the keyboard with the dock's wrapper, so Ctrl+D, C, V and G only worked
+  there by luck; the node menu's Paste at the top level and Select all read an empty root after a scene opened.
+
 - **License:** Cleo is released under the MIT License, in `LICENSE` at the root of the repository. It covers Cleo's
   own code, docs and content; libraries, adapted code, fonts and assets made by others keep their own terms (see
   ATTRIBUTIONS.md). Cleo's packages now say MIT in their license fields instead of npm's default ISC.

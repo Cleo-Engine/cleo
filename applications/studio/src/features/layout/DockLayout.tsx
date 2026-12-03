@@ -810,7 +810,10 @@ export default function DockLayout() {
       api.getPanel(id)?.api.setActive();
     };
     eventEmitter.on('FOCUS_BOTTOM_TAB', onFocus);
-    return () => { eventEmitter.off('FOCUS_BOTTOM_TAB', onFocus); };
+    // Any panel by its dock id, brought to the front of its group (the command palette's Options pages).
+    const onFocusPanel = (id: string) => { api.getPanel(id)?.api.setActive(); };
+    eventEmitter.on('FOCUS_DOCK_PANEL', onFocusPanel);
+    return () => { eventEmitter.off('FOCUS_BOTTOM_TAB', onFocus); eventEmitter.off('FOCUS_DOCK_PANEL', onFocusPanel); };
   }, [api, eventEmitter]);
 
   // The game stopped (a breakpoint, an exception, Pause): bring up the Debugger tab with its stack and

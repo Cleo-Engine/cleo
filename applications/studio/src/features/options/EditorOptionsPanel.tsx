@@ -11,11 +11,12 @@ import { useVsCodeDebug } from '../scriptDebugger/vscodeAttach'
 import { launchConfiguration } from '../projectFolder/scaffold'
 import { showProjectFolder } from '../projectFolder/folderActions'
 import { OptionsPageBody, OptionsShell, OPTION_LABEL, useOptionsPage } from '@cleo/app-kit/ui/OptionsShell'
+import KeyboardOptions from './KeyboardOptions'
 
 // Options ▸ Studio: how Studio behaves for YOU, on this machine, in every project. Nothing here
 // travels with a project or reaches a published game.
 
-type Page = 'scripts' | 'viewport' | 'interface'
+type Page = 'scripts' | 'viewport' | 'keyboard' | 'interface'
 
 export default function EditorOptionsPanel() {
   const [page, setPage] = useOptionsPage<Page>('editor', 'scripts')
@@ -26,11 +27,13 @@ export default function EditorOptionsPanel() {
       pages={[
         { value: 'scripts', label: 'Scripts', doc: 'studio/options#scripts' },
         { value: 'viewport', label: 'Viewport', doc: 'studio/options#viewport' },
+        { value: 'keyboard', label: 'Keyboard', doc: 'studio/options#keyboard' },
         { value: 'interface', label: 'Interface', doc: 'studio/options#interface' },
       ]}
     >
       {page === 'scripts' && <ScriptOptions />}
       {page === 'viewport' && <ViewportOptions />}
+      {page === 'keyboard' && <KeyboardOptions />}
       {page === 'interface' && <InterfaceOptions />}
     </OptionsShell>
   )
@@ -264,6 +267,10 @@ function ViewportOptions() {
           title='Multiplies how fast the camera turns with the mouse.'
           value={prefs.cameraLookSensitivity} onChange={v => editorPrefsStore.set({ cameraLookSensitivity: v })}
           readout={multiplier} />
+        <Slider label='Shift speed-up' labelClassName={OPTION_LABEL} min={1} max={20} step={0.5}
+          title='How much faster the camera flies, pans and zooms while Shift is held.'
+          value={prefs.cameraBoost} onChange={v => editorPrefsStore.set({ cameraBoost: v })}
+          readout={multiplier} />
       </Section>
 
       <Section title='Gizmo snapping'>
@@ -281,13 +288,21 @@ function ViewportOptions() {
         </Field>
       </Section>
 
+      <Section title='Fine drag'>
+        <Slider label='Speed' labelClassName={OPTION_LABEL} min={0.02} max={0.5} step={0.01}
+          title='How much of the pointer’s motion a gizmo drag uses while Ctrl is held.'
+          value={prefs.gizmoFineFactor} onChange={v => editorPrefsStore.set({ gizmoFineFactor: v })}
+          readout={multiplier} />
+      </Section>
+
       <Section title='Play'>
         <ReleaseMouseKeyField />
       </Section>
 
       <Button size='sm' variant='ghost' onClick={() => editorPrefsStore.set({
-        cameraFlySpeed: d.cameraFlySpeed, cameraLookSensitivity: d.cameraLookSensitivity,
+        cameraFlySpeed: d.cameraFlySpeed, cameraLookSensitivity: d.cameraLookSensitivity, cameraBoost: d.cameraBoost,
         snapTranslate: d.snapTranslate, snapRotateDeg: d.snapRotateDeg, snapScale: d.snapScale,
+        gizmoFineFactor: d.gizmoFineFactor,
         releaseMouseKey: d.releaseMouseKey,
       })}>
         Reset viewport options

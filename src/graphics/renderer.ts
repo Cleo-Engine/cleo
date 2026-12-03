@@ -349,6 +349,8 @@ export class Renderer {
      */
     private _postProcessingAllowed: boolean = true;
     private _selectedNodeId: string | null = null;
+    /** Every node Studio has selected, the primary (`_selectedNodeId`) among them: all are outlined and kept from culling. */
+    private _selectedNodeIds: ReadonlySet<string> = new Set();
 
     // Per-pass kill switches for the profiler's A/B bisection, for when GPU timer queries are
     // unavailable. Editor tooling only; a published build never flips these.
@@ -502,6 +504,7 @@ export class Renderer {
         this._weather = new WeatherPasses(this._view, this._projection, this._shadows, this._foliage);
         this._visibility = new Visibility({
             get selectedNodeId() { return renderer._selectedNodeId; },
+            get selectedNodeIds() { return renderer._selectedNodeIds; },
             get thumbnailMode() { return renderer._thumbnailMode; },
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._projection, this._subsystems);
         this._radiance = new SceneRadianceCopy({
@@ -540,6 +543,7 @@ export class Renderer {
             get renderHeight() { return renderer._renderHeight; },
             get renderWidth() { return renderer._renderWidth; },
             get selectedNodeId() { return renderer._selectedNodeId; },
+            get selectedNodeIds() { return renderer._selectedNodeIds; },
             get thumbnailMode() { return renderer._thumbnailMode; },
             meterScene: () => renderer._meterScene(),
             renderVolumetricFog: (scene: Scene) => {
@@ -550,11 +554,13 @@ export class Renderer {
         this._overlays = new EditorOverlays({
             get thumbnailMode() { return renderer._thumbnailMode; },
             get selectedNodeId() { return renderer._selectedNodeId; },
+            get selectedNodeIds() { return renderer._selectedNodeIds; },
             get gi() { return renderer._gi; },
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._materials, this._projection, this._post, this._decals, this._sprites, this._fullscreen, this._modelDraw, this._subsystems);
         this._frame2D = new Frame2DPasses({
             get thumbnailMode() { return renderer._thumbnailMode; },
             get selectedNodeId() { return renderer._selectedNodeId; },
+            get selectedNodeIds() { return renderer._selectedNodeIds; },
             get clearColor() { return renderer.clearColor; },
         }, this._view, this._targets, this._passes, this._fullscreen, this._projection, this._lighting, this._shadows, this._decals, this._sprites, this._overlays);
         this._debugViews = new DebugViews({
@@ -2334,9 +2340,26 @@ export class Renderer {
      */
     public get device(): Device { return device; }
 
+    /** One selected node, or none: {@link setSelectedNodes} with that node alone. */
     public setSelectedNode(nodeId: string | null): void {
-        this._selectedNodeId = nodeId;
+        this.setSelectedNodes(nodeId ? [nodeId] : [], nodeId);
     }
+
+    /**
+     * The nodes Studio has selected. Each is outlined (with everything under it) and exempt from culling, like a
+     * single selection; `primary`, the one the inspector and gizmo act on, is outlined brighter than the rest.
+     * `primary` defaults to the last id, and is added to the set when missing from it.
+     */
+    public setSelectedNodes(nodeIds: readonly string[], primary?: string | null): void {
+        const main = primary === undefined ? (nodeIds.length ? nodeIds[nodeIds.length - 1] : null) : primary;
+        const ids = new Set(nodeIds);
+        if (main) ids.add(main);
+        this._selectedNodeId = main;
+        this._selectedNodeIds = ids;
+    }
+
+    /** The selected nodes (see {@link setSelectedNodes}). */
+    public get selectedNodeIds(): ReadonlySet<string> { return this._selectedNodeIds; }
 
     /**
      * Studio's viewport icon (SpriteNode.editorIcon) under a point of the view `camera` last drew, in CSS pixels

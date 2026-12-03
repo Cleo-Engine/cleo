@@ -13,6 +13,9 @@ import { Glyph } from './iconBase';
 import { UI_ICONS } from './uiIcons';
 import { hoveredScriptStore, useHoveredScript } from './hoveredScriptStore';
 import type { NodeDescription } from './sceneGraphLayout';
+import { LockIcon } from './menuIcons';
+import { useHistory } from '../HistoryContext';
+import { LOCK_VAR, setLocked } from '../../utils/nodeLock';
 
 // What a scene-tree row and a Graph view card have in common: the type glyph, the row's own buttons and
 // the inline rename field. One implementation, so the two views cannot drift apart.
@@ -99,12 +102,21 @@ export const Chevron = ({ open }: { open: boolean }) => (
  */
 export function NodeControls({ data }: { data: NodeDescription }) {
   // The inspected scene: the running simulation while Simulating, the edited scene otherwise.
-  const { inspectedScene: editorScene, isPlayMode, enterTemplateEditor, enterScriptEditor } = useCleoEngine();
+  const { inspectedScene: editorScene, isPlayMode, enterTemplateEditor, enterScriptEditor, eventEmitter } = useCleoEngine();
   const hoveredScript = useHoveredScript();
   // A template-instance row shows no script glyph: its script is authored in the template, reached through
   // the edit-template button. Elsewhere the glyph is highlighted while its script is the one hovered anywhere.
   const showScript = !!data.scriptId && !data.templateId;
   const scriptHot = !!data.scriptId && data.scriptId === hoveredScript;
+
+  const history = useHistory();
+  // The padlock: shown while the node is locked against viewport picking; a click unlocks it (one undo step).
+  const unlock = (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (isPlayMode) return;
+    const target = editorScene?.getNodeById(data.id);
+    if (target) setLocked([target], false, history, editorScene, node => eventEmitter.emit('SCENE_CHANGED', { kind: 'variable', node, prop: LOCK_VAR }));
+  };
 
   const toggleVisibility = (event: React.MouseEvent) => {
     event.stopPropagation();
@@ -132,6 +144,15 @@ export function NodeControls({ data }: { data: NodeDescription }) {
           onClick={(e) => { e.stopPropagation(); enterTemplateEditor(data.templateId); }}
           className='inline-flex items-center justify-center w-4 h-4 text-muted hover:text-highlight transition-colors'>
           <PenIcon />
+        </button>
+      }
+      { data.locked &&
+        <button
+          type='button'
+          title='Locked: the viewport picks what is behind it. Click to unlock'
+          onClick={unlock}
+          className='inline-flex items-center justify-center w-4 h-4 text-muted hover:text-highlight transition-colors'>
+          <LockIcon />
         </button>
       }
       {/* A button rather than the <img onClick> this used to be: it is a control, so it should be

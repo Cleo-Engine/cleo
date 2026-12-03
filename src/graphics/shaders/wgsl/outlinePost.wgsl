@@ -59,14 +59,20 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let center = textureSampleLevel(u_maskTexture_texture, u_maskTexture_sampler, in.uv, 0.0).r;
     if (center > 0.5) { return vec4<f32>(scene, 1.0); }   // inside the object: leave untouched
 
+    // The mask holds 1.0 where the PRIMARY selection is and 0.6 where another selected node is
+    // (EditorOverlays.renderSelectionMask): the nearest silhouette decides which shade the border takes, the
+    // primary winning a tie, so two touching selections each keep their own colour along their own edge.
     var best = 1e9;
+    var bestValue = 0.0;
     for (var y = -R; y <= R; y++) {
         for (var x = -R; x <= R; x++) {
             let d2 = f32(x * x + y * y);
             if (d2 > f32(R * R) || d2 == 0.0) { continue; }
             let uv = in.uv + vec2<f32>(f32(x), f32(y)) * u_outline.u_texelSize;
-            if (textureSampleLevel(u_maskTexture_texture, u_maskTexture_sampler, uv, 0.0).r > 0.5) {
-                best = min(best, d2);
+            let m = textureSampleLevel(u_maskTexture_texture, u_maskTexture_sampler, uv, 0.0).r;
+            if (m > 0.5 && (d2 < best || (d2 == best && m > bestValue))) {
+                best = d2;
+                bestValue = m;
             }
         }
     }
@@ -80,5 +86,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let halo = (1.0 - smoothstep(w, w + glow, dist)) * 0.4;
     let a = max(core, halo);
 
-    return vec4<f32>(mix(scene, u_outline.u_outlineColor, a), 1.0);
+    // The other selected nodes' border: the same hue, darker, so the node the inspector shows stands out.
+    let color = select(u_outline.u_outlineColor * 0.6, u_outline.u_outlineColor, bestValue > 0.8);
+    return vec4<f32>(mix(scene, color, a), 1.0);
 }

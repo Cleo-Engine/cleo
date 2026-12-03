@@ -6,6 +6,7 @@ import {
 } from 'cleo';
 import type { GizmoBus } from './TransformGizmo';
 import { snapSteps } from './gizmoDrag';
+import { FineCursor, beginAltGuard, endAltGuard, isFine, isSnap } from './gizmoKeys';
 import { closestPointOnAxisToRay, intersectRayPlane, snapValue } from './gizmoMath';
 import { fitOverlayToView, viewRectOf } from '../engine/viewRect';
 
@@ -56,6 +57,8 @@ interface Drag {
   grab: number;
   /** The body the drag edits, as it was. */
   body: WaterBody;
+  /** The drag's own cursor: Ctrl moves it at a fraction of the pointer's speed (gizmoKeys). */
+  cursor: FineCursor;
 }
 
 const COLOR = '#3399ff';
@@ -179,11 +182,11 @@ export default function WaterShapeGizmoView({ instance, bus, node, selectedPoint
   }, [instance]);
 
   /** Applies the drag at the current ray to a copy of the body. */
-  const applyDrag = (drag: Drag, ray: { origin: vec3; direction: vec3 }, keys: { shift: boolean; ctrl: boolean }): WaterBody | null => {
+  const applyDrag = (drag: Drag, ray: { origin: vec3; direction: vec3 }, keys: { shift: boolean; snap: boolean }): WaterBody | null => {
     const n = nodeRef.current;
     if (!n) return null;
     const f = frameOf(n);
-    const snap = (v: number) => keys.ctrl ? snapValue(v, snapSteps.translate) : v;
+    const snap = (v: number) => keys.snap ? snapValue(v, snapSteps.translate) : v;
     let world: vec3 | null = null, along = 0;
     const lake = drag.body.type === 'lake';
     if (drag.mode === 'axis' || (keys.shift && !lake)) {
@@ -236,6 +239,7 @@ export default function WaterShapeGizmoView({ instance, bus, node, selectedPoint
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
+    endAltGuard();
     try { drag.element.releasePointerCapture(drag.pointerId); } catch { /* released */ }
     if (!commit || drag.cancelled) write(drag.before);
     else if (drag.handle.kind === 'point') {
@@ -278,16 +282,20 @@ export default function WaterShapeGizmoView({ instance, bus, node, selectedPoint
     dragRef.current = {
       handle: h, before, pointerId: event.pointerId, element: event.currentTarget, cancelled: false,
       start: vec3.clone(entry.at), mode, axis, grab, body,
+      cursor: new FineCursor(event.clientX, event.clientY),
     };
+    beginAltGuard();
     bus.emit('GIZMO_DRAG_START', { axis: 'water', nodeId: n.id });
   };
 
   const moveDrag = (event: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag || !nodeRef.current || drag.cancelled || event.pointerId !== drag.pointerId) return;
-    const ray = rayAt(event.clientX, event.clientY);
+    const at = drag.cursor.moveTo(event.clientX, event.clientY, isFine(event));
+    const ray = rayAt(at.x, at.y);
     if (!ray) return;
-    const next = applyDrag(drag, ray, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey });
+    // The shared gizmo keys (gizmoKeys): Shift drags a river point up and down, Alt snaps, Ctrl is the fine drag.
+    const next = applyDrag(drag, ray, { shift: event.shiftKey, snap: isSnap(event) });
     if (next) write(next);
   };
 

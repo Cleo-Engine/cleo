@@ -46,8 +46,9 @@ describe('handle naming', () => {
         }
     });
 
-    it('gives rotation three rings and the other modes axes, planes and a centre', () => {
-        expect(handleSpecs('rotation').map(s => s.shape)).toEqual(['ring', 'ring', 'ring']);
+    it('gives rotation three wheels and the other modes axes, planes and a centre', () => {
+        // A wheel's rims are a child node named after it (`<name>_rim`), so they keep both substrings too.
+        expect(handleSpecs('rotation').map(s => s.shape)).toEqual(['wheel', 'wheel', 'wheel']);
         for (const mode of ['position', 'scale'] as const) {
             const shapes = handleSpecs(mode).map(s => s.shape);
             expect(shapes.filter(s => s === 'quad')).toHaveLength(3);
