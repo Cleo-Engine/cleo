@@ -14,6 +14,14 @@ export interface ViewCameraPrefs {
   flySpeed: number;
   /** Multiplier on mouse-look rotation. 1 is the default. */
   lookSensitivity: number;
+  /** Multiplier on every translation (fly, pan, nudge, wheel) while Shift is held. 1 (no boost) when not given. */
+  boost?: number;
+}
+
+/** The speed factor this frame: `prefs.boost` while the Boost action (Shift) is held, else 1. Look is never boosted. */
+export function boostFactor(prefs: ViewCameraPrefs): number {
+  const boost = prefs.boost ?? 1;
+  return boost > 0 && InputSystem.instance.pressed('EditorCamera/Boost') ? boost : 1;
 }
 
 export const DEFAULT_VIEW_CAMERA_PREFS: ViewCameraPrefs = { flySpeed: 1, lookSensitivity: 1 };
@@ -21,7 +29,8 @@ export const DEFAULT_VIEW_CAMERA_PREFS: ViewCameraPrefs = { flySpeed: 1, lookSen
 /** One frame of 3D navigation: left-drag look, WASD/QE fly while a button is held, right-drag pan, wheel dolly. */
 export function stepViewCamera3D(node: CameraNode, delta: number, prefs: ViewCameraPrefs): void {
   const input = InputSystem.instance;
-  const movement = delta * 2 * prefs.flySpeed;
+  const boost = boostFactor(prefs);
+  const movement = delta * 2 * prefs.flySpeed * boost;
   const lookRate = delta * 2 * prefs.lookSensitivity;
   // Every chord below is a BINDING (see viewCameraMap): the button each one needs held is a modifier
   // on the binding rather than an `if` here, and the whole map goes off during a gizmo drag and Play.
@@ -39,7 +48,7 @@ export function stepViewCamera3D(node: CameraNode, delta: number, prefs: ViewCam
     node.addUp(pan[1] * movement);
   }
   const wheel = input.value('EditorCamera/Zoom');
-  if (Math.abs(wheel) > 0) node.addForward(-wheel * 0.01); // wheel up -> move forward
+  if (Math.abs(wheel) > 0) node.addForward(-wheel * 0.01 * boost); // wheel up -> move forward
 }
 
 /** Smallest half-extent the 2D zoom allows, so a fast scroll can never collapse the frustum. */
@@ -53,7 +62,8 @@ function clampExtent(v: number): number {
 /** One frame of 2D navigation on an orthographic camera: drag to pan with either button, WASD nudge, wheel zoom. */
 export function stepViewCamera2D(node: CameraNode, delta: number, prefs: ViewCameraPrefs): void {
   const input = InputSystem.instance;
-  const movement = delta * prefs.flySpeed;
+  const boost = boostFactor(prefs);
+  const movement = delta * prefs.flySpeed * boost;
   const pan = input.vector('EditorCamera/Pan2D');
   const nudge = input.vector('EditorCamera/Fly');
   if (pan[0] !== 0 || pan[1] !== 0) {
@@ -62,7 +72,7 @@ export function stepViewCamera2D(node: CameraNode, delta: number, prefs: ViewCam
   }
   node.addX(nudge[0] * movement * 10);
   node.addY(nudge[1] * movement * 10);
-  zoomOrthoExtents(node, input.value('EditorCamera/Zoom'));
+  zoomOrthoExtents(node, input.value('EditorCamera/Zoom') * boost);
 }
 
 /**
@@ -97,9 +107,11 @@ export function stepViewCameraOrtho(node: CameraNode, delta: number, prefs: View
     node.addRight(-pan[0] * unitsPerPixel);
     node.addUp(pan[1] * unitsPerPixel);
   }
+  // The pan above grabs the scene pixel for pixel, so only the nudge and the wheel are boosted.
+  const boost = boostFactor(prefs);
   const nudge = input.vector('EditorCamera/Fly');
-  const step = span * 0.5 * delta * prefs.flySpeed;
+  const step = span * 0.5 * delta * prefs.flySpeed * boost;
   if (nudge[0] !== 0) node.addRight(nudge[0] * step);
   if (nudge[1] !== 0) node.addUp(nudge[1] * step);
-  zoomOrthoExtents(node, input.value('EditorCamera/Zoom'));
+  zoomOrthoExtents(node, input.value('EditorCamera/Zoom') * boost);
 }

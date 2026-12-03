@@ -34,7 +34,7 @@ import type { LightingPasses } from './lighting';
 import type { SkyPasses } from './sky';
 import { ShaderManager } from '../systems/shaderManager';
 import type { RenderSubsystems } from './subsystems';
-import { selectionDrawables } from './editorOverlays';
+import { selectionDrawableSets } from './editorOverlays';
 
 /** The skinned twin of each forward program that has one. */
 const FORWARD_SKINNED: Readonly<Record<string, string>> = {
@@ -53,6 +53,8 @@ export interface ForwardPassHost {
     readonly renderHeight: number;
     readonly renderWidth: number;
     readonly selectedNodeId: string | null;
+    /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
+    readonly selectedNodeIds: ReadonlySet<string>;
     readonly thumbnailMode: boolean;
     /**
      * Meter the resolved opaque scene for auto exposure, if metering is live this frame. Called at the
@@ -137,9 +139,9 @@ export class ForwardPass {
                 ((node as any).isGizmo ? gizmoNodes : helperNodes).push(node);
                 continue;
             }
-            // The selected node bypasses the frustum test below, as `_forwardPass` also does: the
+            // A selected node bypasses the frustum test below, as `_forwardPass` also does: the
             // outline mask re-draws it, and its silhouette must not vanish off-screen.
-            const selected = !!this._host.selectedNodeId && node.id === this._host.selectedNodeId;
+            const selected = this._host.selectedNodeIds.has(node.id);
             if (selected) selectedNodes.push(node);
 
             const mat = node.model.material;
@@ -271,10 +273,10 @@ export class ForwardPass {
         // post chain, which is the whole point: nothing between those two moments can see it.
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
-        // Selection silhouette mask (consumed by the post-process outline pass): the selected node's whole subtree.
-        const selection = selectionDrawables(this._host.selectedNodeId ? scene.getNodeById(this._host.selectedNodeId) : null);
+        // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree.
+        const selection = selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
         this._passes.scope('outlineMask');
-        this._sys.overlays.renderSelectionMask(selection.models, selection.sprites);
+        this._sys.overlays.renderSelectionMask(selection.primary, selection.others);
     }
 
     /** Whether any transparent node in `queue` carries a material that reads the scene colour. */
@@ -352,7 +354,7 @@ export class ForwardPass {
                 ((node as any).isGizmo ? gizmoNodes : helperNodes).push(node);
             }
             // Check if this node is selected
-            else if (this._host.selectedNodeId && node.id === this._host.selectedNodeId) {
+            else if (this._host.selectedNodeIds.has(node.id)) {
                 selectedNodes.push(node);
             } else if (!this._visibility.culled(node)) {
                 // Add to transparent draw queue if transparent so that it is drawn last
@@ -415,9 +417,9 @@ export class ForwardPass {
         // `EditorOverlays._renderGrid` was only ever reached from the deferred path.
         this._sys.overlays.renderEditorOverlay(scene, helperNodes, gizmoNodes);
 
-        // Selection silhouette mask (consumed by the post-process outline pass): the selected node's whole subtree.
-        const selection = selectionDrawables(this._host.selectedNodeId ? scene.getNodeById(this._host.selectedNodeId) : null);
-        this._sys.overlays.renderSelectionMask(selection.models, selection.sprites);
+        // Selection silhouette mask (consumed by the post-process outline pass): each selected node's whole subtree.
+        const selection = selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
+        this._sys.overlays.renderSelectionMask(selection.primary, selection.others);
     }
 
     /**

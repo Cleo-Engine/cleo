@@ -107,13 +107,20 @@ How fast the Studio camera responds, as multipliers on its normal speeds.
 
 - **Fly speed** — how fast it flies, pans and lifts (WASD/QE, right-drag).
 - **Look sensitivity** — how fast it turns with the mouse.
+- **Shift speed-up** — how much faster it flies, pans and zooms while Shift is held: 4× by default.
 
 **Gizmo snapping**
 
-The move, rotate and scale steps a gizmo drag snaps to while Ctrl is held.
+The move, rotate and scale steps a gizmo drag snaps to while Alt is held.
 
 - **Move step** / **Rotate step** / **Scale step** — in metres, degrees and scale units: 1 m, 15°
   and 0.1 by default.
+
+**Fine drag**
+
+How finely a gizmo moves while Ctrl is held, for small adjustments.
+
+- **Speed** — the share of the pointer's motion a Ctrl-held drag uses: 0.1× by default (ten times finer).
 
 **Play**
 
@@ -125,6 +132,20 @@ The game's hold on the mouse and keyboard in Play, in the viewport and in a Play
   holds every key, browser shortcuts such as Ctrl+W included, so this key alone lets the mouse go, and
   holding Esc leaves fullscreen. Outside fullscreen the browser keeps Ctrl+W, Ctrl+T and Ctrl+N, so
   Studio asks before the tab closes while a game plays.
+
+### Keyboard
+
+Studio's editing shortcuts, each of which can be changed: the gizmo keys (W, E, R, X, and V for vertex snap),
+selecting (Ctrl+A, Esc, Alt+← / Alt+→), the view (F, H, Alt+H, Shift+H), editing (Delete, Ctrl+D / C / X / V / G,
+Ctrl+Shift+C / V for transforms, End) and the command palette (Ctrl+Shift+P).
+
+- Click an action's keys, then press the new ones; Esc cancels. Ctrl stands for Cmd on a Mac, and a letter is the
+  same key on any keyboard layout.
+- **Clear** leaves an action without keys; **Default** puts its own back; **Reset all shortcuts** puts every one back.
+- Two actions on the same keys are marked: only one of them gets the key.
+
+Save, Undo and Redo, F1, the debugger's keys and the camera bookmarks' digits stay as they are. Help ▸ Keyboard
+Shortcuts lists the defaults.
 
 ### Interface
 

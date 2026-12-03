@@ -53,3 +53,12 @@ export const SaveTemplateIcon = () => (<Glyph><path d='M4 10h16v10a1 1 0 0 1-1 1
 
 /** Eject from template: a dashed template box with an arrow leaving it. */
 export const EjectIcon = () => (<Glyph><rect x='3' y='3' width='12' height='12' rx='1.5' strokeDasharray='3 2.5' /><path d='M11 11l9 9' /><path d='M14 20h6v-6' /></Glyph>);
+
+/** Lock in viewport: a padlock. */
+export const LockIcon = () => (<Glyph><rect x='5' y='11' width='14' height='9' rx='2' /><path d='M8 11V8a4 4 0 0 1 8 0v3' /></Glyph>);
+
+/** Align / Distribute: boxes on a shared line. */
+export const AlignIcon = () => (<Glyph><path d='M4 20h16' /><rect x='5' y='9' width='5' height='11' rx='1' /><rect x='14' y='13' width='5' height='7' rx='1' /></Glyph>);
+
+/** Isolate: a node in a frame, the rest left out. */
+export const IsolateIcon = () => (<Glyph><path d='M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4' /><path d='M12 7.5 16 9.75v4.5L12 16.5l-4-2.25v-4.5Z' /></Glyph>);

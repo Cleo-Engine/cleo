@@ -53,9 +53,20 @@ export const AXIS_PICK_RADIUS = 0.05;
 export const PLANE_HALF = 0.18;
 export const PLANE_OFFSET = 0.55;
 export const CENTRE_RADIUS = 0.14;
-/** Rotation rings sit at the axis handles' full length; the band is the pickable thickness. */
-export const RING_RADIUS = 1;
-export const RING_TOLERANCE = 0.06;
+/**
+ * Rotation wheels: a flat band (annulus) from `RING_INNER` to `RING_OUTER`, the outer edge at about the axis handles'
+ * full length. `RING_RADIUS` is the band's middle, where the drag's arc is drawn, and `RING_TOLERANCE` its half-width:
+ * the whole band is the handle, which is what makes a wheel easy to grab where the old thin ring was not.
+ */
+export const RING_RADIUS = 0.92;
+export const RING_TOLERANCE = 0.12;
+export const RING_INNER = RING_RADIUS - RING_TOLERANCE;
+export const RING_OUTER = RING_RADIUS + RING_TOLERANCE;
+/**
+ * Below this |cos| between the ray and a wheel's normal the wheel is seen nearly edge-on, a sliver on screen: it is
+ * picked by how close the ray passes to its circle instead, so it never becomes impossible to grab.
+ */
+export const RING_EDGE_ON = 0.12;
 
 /**
  * A plane quad seen closer to edge-on than this is a sliver on screen, and dragging in it is badly
@@ -89,13 +100,9 @@ export interface RingShape {
     centre: ReadonlyVec3;
     /** Unit normal of the ring's plane. */
     normal: ReadonlyVec3;
+    /** The band's middle radius, and its half-width: the band runs from radius - tolerance to radius + tolerance. */
     radius: number;
     tolerance: number;
-    /**
-     * When set, a hit on the half of the ring facing away from the viewer is rejected, so the near rim
-     * cannot be reached through the far one. Unit, pointing from the gizmo toward the camera.
-     */
-    toCamera?: ReadonlyVec3;
 }
 
 export interface SphereShape {
@@ -202,10 +209,13 @@ export function rayQuad(
 }
 
 /**
- * Ray parameter where a ray crosses the band of a ring, or null.
+ * Ray parameter where a ray crosses a rotation wheel's band, or null.
  *
- * Tests the ring's own plane and then the radial distance, so the ring's empty middle misses — the
- * bounding-box picker it replaces treated the whole disc, hole included, as the handle.
+ * Tests the wheel's own plane and then the radial distance, so the wheel's empty middle misses — the
+ * bounding-box picker it replaces treated the whole disc, hole included, as the handle. The whole band is
+ * grabbable, far half included: the wheels are drawn see-through, and where two overlap the nearer wins
+ * (`pickHandle`). Seen nearly edge-on (`RING_EDGE_ON`), the band is a sliver whose plane hit is badly
+ * conditioned, so the ray's closest approach to the band's middle circle decides instead.
  */
 export function rayRingBand(
     rayOrigin: ReadonlyVec3,
@@ -214,10 +224,9 @@ export function rayRingBand(
     normal: ReadonlyVec3,
     radius: number,
     tolerance: number,
-    toCamera?: ReadonlyVec3,
 ): number | null {
     const denom = vec3.dot(normal, rayDir);
-    if (Math.abs(denom) < 1e-6) return null;
+    if (Math.abs(denom) < RING_EDGE_ON) return rayNearCircle(rayOrigin, rayDir, centre, normal, radius, tolerance);
 
     const toCentre = vec3.subtract(vec3.create(), centre, rayOrigin);
     const t = vec3.dot(normal, toCentre) / denom;
@@ -226,12 +235,42 @@ export function rayRingBand(
     const hit = vec3.scaleAndAdd(vec3.create(), rayOrigin, rayDir, t);
     const rel = vec3.subtract(vec3.create(), hit, centre);
     if (Math.abs(vec3.length(rel) - radius) > tolerance) return null;
-
-    // The far half of the ring is drawn but not grabbable: reaching it would mean clicking "through" the
-    // near half, which never matches what the user was aiming at.
-    if (toCamera && vec3.dot(rel, toCamera) < 0) return null;
-
     return t;
+}
+
+/** Samples round a wheel's circle for the edge-on test: fine enough that the gaps are far under the band's width. */
+const EDGE_ON_SAMPLES = 64;
+
+/**
+ * Ray parameter of the point where the ray passes closest to the circle (`centre`, `normal`, `radius`), if that
+ * distance is within `tolerance`; else null. The circle is sampled, which is exact enough for picking.
+ */
+export function rayNearCircle(
+    rayOrigin: ReadonlyVec3,
+    rayDir: ReadonlyVec3,
+    centre: ReadonlyVec3,
+    normal: ReadonlyVec3,
+    radius: number,
+    tolerance: number,
+): number | null {
+    const seed: ReadonlyVec3 = Math.abs(normal[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const u = vec3.normalize(vec3.create(), vec3.cross(vec3.create(), normal, seed));
+    const w = vec3.cross(vec3.create(), normal, u);
+    const point = vec3.create(), toPoint = vec3.create(), closest = vec3.create();
+    let bestT: number | null = null;
+    let bestD = tolerance;
+    for (let i = 0; i < EDGE_ON_SAMPLES; i++) {
+        const a = (i / EDGE_ON_SAMPLES) * 2 * Math.PI;
+        vec3.scaleAndAdd(point, centre, u, Math.cos(a) * radius);
+        vec3.scaleAndAdd(point, point, w, Math.sin(a) * radius);
+        vec3.subtract(toPoint, point, rayOrigin);
+        const t = vec3.dot(toPoint, rayDir);
+        if (t <= 0) continue;
+        vec3.scaleAndAdd(closest, rayOrigin, rayDir, t);
+        const d = vec3.distance(closest, point);
+        if (d <= bestD && (bestT === null || d < bestD || t < bestT)) { bestD = d; bestT = t; }
+    }
+    return bestT;
 }
 
 /** Ray parameter of the nearer sphere intersection, or null. */
@@ -267,7 +306,7 @@ export function rayShape(rayOrigin: ReadonlyVec3, rayDir: ReadonlyVec3, shape: P
         case 'quad':
             return rayQuad(rayOrigin, rayDir, shape.centre, shape.u, shape.w, shape.halfU, shape.halfW);
         case 'ring':
-            return rayRingBand(rayOrigin, rayDir, shape.centre, shape.normal, shape.radius, shape.tolerance, shape.toCamera);
+            return rayRingBand(rayOrigin, rayDir, shape.centre, shape.normal, shape.radius, shape.tolerance);
         case 'sphere':
             return raySphere(rayOrigin, rayDir, shape.centre, shape.radius);
     }
@@ -370,7 +409,6 @@ export function buildPickShapes(mode: GizmoMode, frame: GizmoFrame): PickShape[]
                 kind: 'ring', id: AXIS_IDS[i], priority: 1,
                 centre: frame.origin, normal: frame.axes[i],
                 radius: RING_RADIUS * s, tolerance: RING_TOLERANCE * s,
-                toCamera: frame.toCamera,
             });
         }
         return shapes;

@@ -170,14 +170,16 @@ export function groupRefusal(nodes: readonly Node[], ctx: OpContext): string | n
 
 /**
  * A new empty node where the first of `nodes` stands (its parent, its slot, its position), and every one of them
- * moved under it keeping its world transform. One undo step. Returns the new node.
+ * moved under it keeping its world transform. One undo step. Returns the new node. `make` builds it (a plain Node by
+ * default): a Collider for "Group under collider".
  */
-export function groupUnderNewNode(nodes: readonly Node[], history: OpHistory, name = 'Group'): Node | null {
+export function groupUnderNewNode(nodes: readonly Node[], history: OpHistory, name = 'Group',
+                                  make: (name: string) => Node = n => new Node(n)): Node | null {
   const top = topLevelOf(nodes)
   const first = top[0]
   const parent = first?.parent
   if (!first || !parent) return null
-  const group = new Node(uniqueChildName(parent, name))
+  const group = make(uniqueChildName(parent, name))
   group.setPosition(vec3.clone(first.position))
   history.beginBatch(`Group under ${group.name}`)
   try {

@@ -4,6 +4,8 @@ import { EngineHostProvider, type EngineHost } from "@cleo/app-kit/engine/Engine
 import { stepViewCamera2D, stepViewCamera3D, type ViewCameraPrefs } from "@cleo/app-kit/engine/viewCamera";
 import { ensureWgslTranslator } from "@cleo/app-kit/engine/wgslTranslator";
 import { SelectionContext, type SelectionContextValue } from "./SelectionContext";
+import { actionTargets, panelSelection, setPanelSelection, subscribePanelSelection } from "./sceneInspector/panelSelection";
+import { clearSelectionHistory, recordSelection } from "./sceneInspector/selectionHistory";
 import { PlaybackContext, type PlaybackContextValue } from "./PlaybackContext";
 import {
   DebugVisibilityContext, type DebugVisibilityContextValue,
@@ -132,6 +134,7 @@ import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageK
 import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName } from "./options/projectSettings";
 import { getEditorPrefs, editorPrefsStore } from "./options/editorPrefs";
 import { setGizmoSnapSteps } from "@cleo/app-kit/gizmo/gizmoDrag";
+import { setGizmoFineFactor } from "@cleo/app-kit/gizmo/gizmoKeys";
 import { openScriptExternally } from "./options/scriptOpener";
 import { requestScriptReveal, setScriptLineOpener } from "./nodeInspector/scriptEditor/scriptReveal";
 import { clearRuntimeErrors } from "./nodeInspector/scriptEditor/runtimeErrors";
@@ -1086,7 +1089,7 @@ function createEditorScene(): Scene {
 /** Studio's camera preferences, as the shared view camera reads them. Read per frame, so a change applies at once. */
 export function viewCameraPrefs(): ViewCameraPrefs {
   const prefs = getEditorPrefs();
-  return { flySpeed: prefs.cameraFlySpeed, lookSensitivity: prefs.cameraLookSensitivity };
+  return { flySpeed: prefs.cameraFlySpeed, lookSensitivity: prefs.cameraLookSensitivity, boost: prefs.cameraBoost };
 }
 
 export function EngineProvider(props: { children: React.ReactNode }) {
@@ -1355,9 +1358,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   usePersistedLibrary(projectSettingsKey(), projectSettings, projectSettingsLoadedRef);
   const projectSettingsRef = useRef(projectSettings);
   projectSettingsRef.current = projectSettings;
-  // Gizmo snap steps follow Options ▸ Studio ▸ Viewport.
+  // Gizmo snap steps and the fine drag's speed follow Options ▸ Studio ▸ Viewport.
   useEffect(() => {
-    const sync = () => { const p = getEditorPrefs(); setGizmoSnapSteps({ translate: p.snapTranslate, rotateDeg: p.snapRotateDeg, scale: p.snapScale }); };
+    const sync = () => {
+      const p = getEditorPrefs();
+      setGizmoSnapSteps({ translate: p.snapTranslate, rotateDeg: p.snapRotateDeg, scale: p.snapScale });
+      setGizmoFineFactor(p.gizmoFineFactor);
+    };
     sync();
     return editorPrefsStore.subscribe(sync);
   }, []);
@@ -6856,6 +6863,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
       // Tear down per-scene editor state.
       scriptsRef.current.clear();
+      clearSelectionHistory();
       setSelectedNode(null);
       eventEmitter.current.emit('SELECT_NODE', null);
       load.step('teardown').done();
@@ -7198,6 +7206,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             playerTemplate: id => templatesRef.current.find(t => t.id === id) ?? null,
             // A template tab shows its template's parts with their icons; a placed copy anywhere else does not.
             editedTemplateRootId: editorMode === 'template' ? tabRuntimeRef.current.get(activeTabIdRef.current)?.rootId ?? null : null,
+            selectedIds: new Set(actionTargets(selectedNodeRef.current)),
           }));
         }
       } finally { suppressReconcileRef.current = false; }
@@ -7237,6 +7246,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // geometry without emitting anything the filter above lets through.
     emitter.on('SELECT_NODE', scheduleOnly);
     emitter.on('GIZMO_DRAG_END', scheduleFresh);
+    // A Ctrl-click adding to the selection emits no SELECT_NODE when the primary stays; the sun arrow follows the set.
+    const unsubscribeSelection = subscribePanelSelection(scheduleOnly);
     schedule(); // initial reconcile for the current scene / mode
     return () => {
       // Drop any reconcile this closure queued: entering Play parses a whole scene and those structural
@@ -7249,6 +7260,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       emitter.off('DEBUG_VISIBILITY_CHANGED', schedule);
       emitter.off('SELECT_NODE', scheduleOnly);
       emitter.off('GIZMO_DRAG_END', scheduleFresh);
+      unsubscribeSelection();
     };
   }, [activeScene, isPlayMode, isSimulating, editorMode]);
 
@@ -7358,6 +7370,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         }
         InputSystem.instance.enableMap('UI');
         setSelectedNode(null);
+        selectedNodeRef.current = null;
+        setPanelSelection([], 'studio');
         if (instanceRef.current && instanceRef.current.renderer) {
           instanceRef.current.renderer.setSelectedNode(null);
           // The grid follows its Runtime toggle in game mode (off by default); Simulate is Studio's view.
@@ -7390,6 +7404,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // Muted rather than stopped: resuming must pick the music back up where it was, not restart it.
         AudioManager.Instance.suspend();
         setSelectedNode(null);
+        selectedNodeRef.current = null;
+        setPanelSelection([], 'studio');
         if (instanceRef.current && instanceRef.current.renderer) {
           instanceRef.current.renderer.setSelectedNode(null);
         }
@@ -7428,6 +7444,33 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       }
     });
 
+    /**
+     * Outline the selection: every node of the set, the primary (Studio's selected node) brightest. Stencil-style
+     * through the renderer's mask, not outline nodes. In a material tab the preview sphere is the (logical) selection
+     * so the inspector targets it, but it must not show the outline; a model tab is pinned to its one node.
+     */
+    // Previous / next selection: each settled selection, once the set and its primary have both arrived.
+    let historyPending = false;
+    const recordSelectionSoon = () => {
+      if (historyPending) return;
+      historyPending = true;
+      queueMicrotask(() => {
+        historyPending = false;
+        recordSelection({ ids: actionTargets(selectedNodeRef.current), primary: selectedNodeRef.current });
+      });
+    };
+
+    const pushSelectionOutline = () => {
+      recordSelectionSoon();
+      const renderer = instanceRef.current?.renderer;
+      if (!renderer) return;
+      const kind = activeTabKindRef.current;
+      const primary = selectedNodeRef.current;
+      if (kind === 'material' || kind === 'terrainMaterial') renderer.setSelectedNode(null);
+      else if (kind === 'model') renderer.setSelectedNode(primary);
+      else renderer.setSelectedNodes(actionTargets(primary), primary);
+    };
+
     eventEmitter.current.on('SELECT_NODE', (node: string | null) => {
       // A model tab edits ONE thing and has no tree to browse, so the selection is pinned to the active LOD
       // level's root: the Transform panel always edits the model's transform, never a sub-mesh's.
@@ -7442,14 +7485,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // React 18 does flush before the frame, but "usually first" is not a thing to depend on when
       // the failure mode is a selection overlay that intermittently does not appear.
       selectedNodeRef.current = node;
-
-      // Use stencil-based outlining instead of creating outline nodes. In a material tab the preview
-      // sphere is the (logical) selection so the inspector targets it, but it must not show the outline.
-      if (instanceRef.current && instanceRef.current.renderer) {
-        const outlineTarget = (activeTabKindRef.current === 'material' || activeTabKindRef.current === 'terrainMaterial') ? null : node;
-        instanceRef.current.renderer.setSelectedNode(outlineTarget);
-      }
+      // The selection set (sceneInspector/panelSelection) follows: a node outside it is selected alone, and none
+      // empties it. Whoever selects several sets the list first, so their primary is already in it.
+      if (!node) setPanelSelection([], 'studio');
+      else if (!panelSelection().includes(node)) setPanelSelection([node], 'studio');
+      pushSelectionOutline();
     });
+
+    // Every change of the selection set re-outlines it (a Ctrl-click that keeps the same primary emits no SELECT_NODE).
+    const unsubscribeSelection = subscribePanelSelection(() => pushSelectionOutline());
 
     eventEmitter.current.on('GIZMO_DRAG_START', () => {
       setIsGizmoDragging(true);
@@ -7472,6 +7516,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
     return () => {
       eventEmitter.current.removeAllListeners();
+      unsubscribeSelection();
     }
   }, [eventEmitter]);
 

@@ -40,7 +40,7 @@ function setup() {
     };
     const landscape = { visible: true, terrain };
     const scene = { landscapes: new Set([landscape]), occlusionVolumes: new Set<object>() };
-    const host = { selectedNodeId: null, thumbnailMode: false };
+    const host = { selectedNodeId: null, selectedNodeIds: new Set<string>(), thumbnailMode: false };
     const vis = new Visibility(host as never, view as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     vis.frustum.setFromViewProjection(view.viewProj);
     const begin = vi.spyOn(vis.occlusion, 'begin');

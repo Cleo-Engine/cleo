@@ -173,8 +173,16 @@ overlaps something. A disabled trigger disappears on the frame it is switched of
 
 A Collider and a 3D Trigger take a list of shapes; each has its own offset and rotation, in the node's
 own space. **Add** puts a box, sphere, capsule, cylinder or plane on the list, fitted to the meshes
-under the node, and **Add Convex Hull** fits one to them at the chosen **Hull Definition**. A Trigger
-with no mesh under it fits the node it is under.
+under the node, and **Add Convex Hull** fits one to them at the chosen **Hull Definition**, Very High to start
+with. A Trigger with no mesh under it fits the node it is under.
+
+**From the models themselves:** select one or more models in the Scene panel or the viewport and right-click
+them. Under a Collider, **Add convex hull** puts one hull covering just those models into that Collider (their
+names become the hull's **Meshes**). Under none, **Group under collider and add convex hull** puts a new static
+Collider where the first of them stands, moves them under it where they stood, and gives it a hull of them. Both
+are at Very High definition and one undo step each, and select the Collider. The rows show only when every
+selected node is a model; models under two different Colliders, or a Collider inside a placed template, are
+refused, and the row's tooltip says why.
 
 **Meshes** — which of the meshes under the node a convex hull is built from, as a tree of their nodes with a
 checkbox each; shown when there is more than one. Ticking a node ticks everything under it, and a node with only
@@ -220,12 +228,14 @@ orange, the node's other shapes fade, and the viewport edits the shape instead o
   box, the radius of a sphere in every direction, and the radius and length of a capsule or cylinder.
   Dragging one moves that face alone. The opposite face stays put and the offset follows. A readout
   shows the size in metres as you drag. A handle on a face turned away from you is drawn faded.
-  - Hold **Alt** to grow both sides at once about the centre.
-  - Hold **Ctrl** to snap the size to the translate step set in Options ▸ Studio ▸ Viewport.
+  - Hold **Shift** to grow both sides at once about the centre.
+  - Hold **Alt** to snap the size to the translate step set in Options ▸ Studio ▸ Viewport.
+  - Hold **Ctrl** for a fine drag: the handle moves at a fraction of the pointer's speed.
 - **Move (W)** and **Rotate (E)** drive the shape's **Offset** and **Rotation** with the usual gizmo,
   whose local axes are now the shape's own. The node's own gizmo is hidden meanwhile.
 - **Escape** during a drag puts the shape back as it was. With no drag, Escape, clicking elsewhere, or
   selecting any node goes back to editing the node.
+- **Delete** in the viewport deletes the selected shape (not the node).
 
 **Double-click a shape** in the viewport, or **right-click its dot**, to select it and open its menu:
 

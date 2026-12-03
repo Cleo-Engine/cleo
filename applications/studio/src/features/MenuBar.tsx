@@ -28,7 +28,15 @@ import ModeSelector from "./ModeSelector";
 import { UndoGlyph, RedoGlyph } from "./UndoButtons";
 import { useHistory } from "./HistoryContext";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
-import { actionTargets } from "./sceneInspector/panelSelection";
+import { actionTargets, selectSet } from "./sceneInspector/panelSelection";
+import { canStepSelection, stepSelection } from "./sceneInspector/selectionHistory";
+import { chordLabel, matchesKey, useKeyBindings } from "./keymap/studioKeymap";
+import CommandPalette, { commandsFromMenu, type PaletteCommand } from "./commandPalette/CommandPalette";
+import { ADD_CATEGORIES, ADD_ITEMS, addItemTo } from "./sceneInspector/addCatalog";
+import { useSelection } from "./SelectionContext";
+import { editorPrefsStore, useEditorPrefs } from "./options/editorPrefs";
+import { setOptionsPage } from "@cleo/app-kit/ui/OptionsShell";
+import { isTextEntryEvent } from "cleo";
 import { ACTIVE_TINT, AboutDialog, AppMenuBar, BookIcon, Button, LogoButton, MenuItem, ShortcutsDialog, UpdateButton, UpdateIcon, UpdateStatusLine, WhatsThisIcon, cn, type MenuSpec } from "@cleo/app-kit/ui";
 import { checkForUpdates, getUpdaterBridge, productVersion, setUpdatePanelOpen, useUpdaterState } from "@cleo/app-kit/platform/desktopUpdater";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
@@ -97,7 +105,7 @@ function Transport({ title, disabled, active, accent, activeClass, onClick, pair
 const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
 
 export default function MenuBar() {
-  const { instance, editorScene, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
+  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
   const history = useHistory();
   // View ▸ Frame Selected, and the F key (installed here, once).
   const { canFrame, frameSelected } = useFrameSelected(true);
@@ -108,12 +116,33 @@ export default function MenuBar() {
   nodeActionsRef.current = nodeActions;
   const selectedRef = useRef(selectedNode);
   selectedRef.current = selectedNode;
+  // The menus' shortcut labels follow Options ▸ Studio ▸ Keyboard.
+  useKeyBindings();
+  const { setGizmoMode, setGizmoSpace } = useSelection();
+  const prefs = useEditorPrefs();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  /** Previous (-1) or next (+1) selection, skipping ones whose nodes are gone. */
+  const stepSelectionRef = useRef((_direction: -1 | 1) => {});
+  stepSelectionRef.current = (direction) => {
+    if (isPlayMode) return;
+    stepSelection(direction, id => !!editorScene?.getNodeById(id), entry => selectSet(eventEmitter, entry.ids, entry.primary));
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      // The command palette answers anywhere but in a field (the code editor keeps its own).
+      if (!isTextEntryEvent(e) && matchesKey(e, 'commandPalette')) { e.preventDefault(); setPaletteOpen(true); return; }
       const active = document.activeElement as HTMLElement | null;
-      const free = !active || active === document.body || !!active.closest('[data-node-shortcuts]');
+      // A click in the viewport leaves the keyboard with its dock panel's focusable wrapper (dockview's render
+      // overlay), which holds the viewport's [data-node-shortcuts] root: that counts as the viewport.
+      const free = !active || active === document.body || !!active.closest('[data-node-shortcuts]')
+        || (active.classList.contains('dv-render-overlay') && !!active.querySelector('[data-node-shortcuts]'));
       if (!free) return;
+      if (!isTextEntryEvent(e) && (matchesKey(e, 'selectionBack') || matchesKey(e, 'selectionForward'))) {
+        e.preventDefault();
+        stepSelectionRef.current(matchesKey(e, 'selectionBack') ? -1 : 1);
+        return;
+      }
       nodeActionsRef.current.handleShortcut(e, actionTargets(selectedRef.current));
     };
     window.addEventListener('keydown', onKey);
@@ -465,13 +494,21 @@ export default function MenuBar() {
         { kind: 'separator' },
         ...nodeActions.editMenuEntries(),
         { kind: 'separator' },
-        { kind: 'item', label: 'Delete', icon: <DeleteIcon />, shortcut: 'Del', title: 'Delete the selected node',
+        { kind: 'item', label: 'Delete', icon: <DeleteIcon />, shortcut: chordLabel('delete'), title: 'Delete the selected node',
           disabled: !selectedNode || isPlayMode, onSelect: () => eventEmitter.emit('DELETE_SELECTED') },
+        { kind: 'separator' },
+        { kind: 'item', label: 'Previous Selection', shortcut: chordLabel('selectionBack'), title: 'Select again what was selected before',
+          disabled: isPlayMode || !canStepSelection(-1), onSelect: () => stepSelectionRef.current(-1) },
+        { kind: 'item', label: 'Next Selection', shortcut: chordLabel('selectionForward'), title: 'Forward again, after Previous Selection',
+          disabled: isPlayMode || !canStepSelection(1), onSelect: () => stepSelectionRef.current(1) },
       ],
     },
     {
       id: 'view', label: 'View', items: [
-        { kind: 'item', label: 'Frame Selected', icon: <FrameIcon />, shortcut: 'F',
+        { kind: 'item', label: 'Command Palette…', shortcut: chordLabel('commandPalette'),
+          title: 'Find any command, action or node to add by typing part of its name', onSelect: () => setPaletteOpen(true) },
+        { kind: 'separator' },
+        { kind: 'item', label: 'Frame Selected', icon: <FrameIcon />, shortcut: chordLabel('frame'),
           title: 'Bring the selected node to the middle of the view being edited, keeping the camera\'s direction',
           disabled: !canFrame, onSelect: frameSelected },
         { kind: 'separator' },
@@ -540,6 +577,56 @@ export default function MenuBar() {
     },
   ];
 
+  /** What the command palette offers, built as it opens: the menus, the selection's actions, the Add catalog, switches. */
+  const paletteCommands = (): PaletteCommand[] => {
+    const out: PaletteCommand[] = [];
+    for (const m of menus) out.push(...commandsFromMenu(m.label, m.items));
+    // The selected node first: it is the one the menu's rows act on alone (and what Align lines the others up with).
+    const targets = actionTargets(selectedNode);
+    const ordered = selectedNode ? [selectedNode, ...targets.filter(id => id !== selectedNode)] : targets;
+    if (ordered.length && !isPlayMode) out.push(...commandsFromMenu('Selection', nodeActions.nodeEntries(ordered)));
+    const editing = !isPlayMode && (editorMode === 'scene' || editorMode === 'template');
+    const root = nodeActions.treeRoot;
+    if (editing && root && editorScene) {
+      const selected = selectedNode ? editorScene.getNodeById(selectedNode) : null;
+      const parent = selected ?? root;
+      for (const item of ADD_ITEMS) {
+        const category = ADD_CATEGORIES.find(c => c.value === item.category)?.label ?? 'Add';
+        out.push({
+          id: `add/${item.id}`, label: item.label, path: `Add ▸ ${category}`,
+          title: `A new ${item.label} under "${parent === root ? 'the root' : parent.name}"`,
+          run: () => { void addItemTo(item, parent, { editorScene, eventEmitter }).catch(err => console.error(err)); },
+        });
+      }
+    }
+    const gizmo = 'Gizmo';
+    out.push(
+      { id: 'g/move', label: 'Move', path: gizmo, shortcut: chordLabel('gizmoMove'), run: () => setGizmoMode('position') },
+      { id: 'g/rotate', label: 'Rotate', path: gizmo, shortcut: chordLabel('gizmoRotate'), run: () => setGizmoMode('rotation') },
+      { id: 'g/scale', label: 'Scale', path: gizmo, shortcut: chordLabel('gizmoScale'), run: () => setGizmoMode('scale') },
+      { id: 'g/world', label: 'World axes', path: gizmo, run: () => setGizmoSpace('world') },
+      { id: 'g/local', label: "The node's own axes", path: gizmo, run: () => setGizmoSpace('local') },
+      { id: 'g/pivot', label: prefs.gizmoPivot === 'center' ? 'Pivot on the last node clicked' : 'Pivot at the middle of the selection',
+        path: gizmo, run: () => editorPrefsStore.set({ gizmoPivot: prefs.gizmoPivot === 'center' ? 'active' : 'center' }) },
+      { id: 'g/surface', label: prefs.surfaceSnap ? 'Surface snap off' : 'Surface snap on', path: gizmo,
+        title: "The Move gizmo's centre drops what it drags onto the surface under the pointer",
+        run: () => editorPrefsStore.set({ surfaceSnap: !prefs.surfaceSnap }) },
+    );
+    if (activeTab.kind === 'scene' && !isPlayMode) {
+      for (const [mode, label] of [['scene', 'Scene'], ['landscape', 'Landscape'], ['ui', 'UI'], ['options', 'Options']] as const) {
+        out.push({ id: `mode/${mode}`, label, path: 'Mode', run: () => setEditorMode(mode) });
+      }
+      out.push({ id: 'opt/keyboard', label: 'Keyboard shortcuts', path: 'Options ▸ Studio',
+        title: 'Change the keys of Studio\'s shortcuts', run: () => {
+          setOptionsPage('editor', 'keyboard');
+          setEditorMode('options');
+          // Once Options' panels are up: its Studio tab, on the Keyboard page.
+          window.setTimeout(() => eventEmitter.emit('FOCUS_DOCK_PANEL', 'optionsEditor'), 300);
+        } });
+    }
+    return out;
+  };
+
   return (
     <Topbar>
       <div className='flex items-center gap-1 h-full px-1.5 min-w-0'>
@@ -549,6 +636,7 @@ export default function MenuBar() {
                     onClick={() => setShowProjects(true)} />
         {showProjects && <ProjectsModal onClose={() => setShowProjects(false)} />}
         <AppMenuBar menus={menus} />
+        {paletteOpen && <CommandPalette commands={paletteCommands()} onClose={() => setPaletteOpen(false)} />}
         {/* Read by Project ▸ Import Project…: a file picker needs an input to open. */}
         <input ref={importInput} className="hidden" type='file' accept='.zip' id='load-project-file' name='file' onChange={(e) => { onImport(e.target.files); e.currentTarget.value = ''; }} />
         {status && (

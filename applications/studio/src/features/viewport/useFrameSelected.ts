@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef } from 'react';
 import { CameraNode, isTextEntryEvent } from 'cleo';
 import { useCleoEngine } from '../EngineContext';
 import { frameKeepingView } from './frameNode';
+import { actionTargets } from '../sceneInspector/panelSelection';
+import { matchesKey } from '../keymap/studioKeymap';
 
 /**
- * View ▸ Frame Selected, and its F key: bring the selected node into the middle of the editing camera's
+ * View ▸ Frame Selected, and its F key: bring the selection (every selected node) into the middle of the editing camera's
  * view without turning the camera (`frameKeepingView`). The editing camera is the scene's active camera --
  * in a split viewport, the camera of the pane being edited. Only a Studio camera moves: not in Play,
  * where the game's camera is in charge. In Simulate the node is looked up in the running scene.
@@ -20,11 +22,11 @@ export function useFrameSelected(listen = false): { canFrame: boolean; frameSele
     const scene = instance?.scene;
     const camera = scene?.activeCamera;
     if (!scene || !(camera instanceof CameraNode) || !camera.isEditorOwned) return;
-    const node = inspectedScene?.getNodeById(selectedNode);
-    if (!node) return;
+    const nodes = actionTargets(selectedNode).map(id => inspectedScene?.getNodeById(id)).filter((n): n is NonNullable<typeof n> => !!n);
+    if (!nodes.length) return;
     // World matrices and bounds catch up with an edit only in the next frame's update.
     scene.root.updateTransforms(null);
-    frameKeepingView(camera, node);
+    frameKeepingView(camera, nodes);
   }, [instance, inspectedScene, selectedNode, isPlayMode, isSimulating]);
 
   // The F key: not while typing (a field, a dropdown, the code editor), with a modifier, or while a mouse
@@ -37,7 +39,7 @@ export function useFrameSelected(listen = false): { canFrame: boolean; frameSele
     const trackButtons = (e: MouseEvent) => { buttons = e.buttons; };
     const onBlur = () => { buttons = 0; };
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.repeat || !matchesKey(e, 'frame')) return;
       if (isTextEntryEvent(e) || buttons) return;
       run.current();
       e.preventDefault();

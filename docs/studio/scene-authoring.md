@@ -25,9 +25,10 @@ first; inside it, the menu acts on the whole selection. Right-click empty space 
 top level, paste, or open and close every row. A row that cannot be used says why in its tooltip.
 
 The menu opens short: **Rename**, **Duplicate**, **Copy**, **Paste** and **Delete**; **Swap with parent** and
-**Group under new node**; **Frame in viewport** and **Hide** or **Show**. The last row, **More options**, shows the
-rest in its place (the number beside it says how many), and the menu stays open. In a template's tab,
-**Eject from template** follows Delete.
+**Group under new node** (and, on models, **Add convex hull** or **Group under collider and add convex hull**);
+**Frame in viewport** and **Hide** or **Show**. The last row, **More options**, shows the rest in its place (the
+number beside it says how many), and the menu stays open. In a template's tab, **Eject from template** follows
+Delete.
 
 Every move keeps where each node stands in the world, and each action is one undo step.
 
@@ -35,6 +36,8 @@ Every move keeps where each node stands in the world, and each action is one und
 |---|---|
 | **Swap with parent** | The node takes its parent's place, and the parent goes under it as its last child. The parent keeps its other children and the node keeps its own. Not when the parent is the root, or a placed template (or inside one). |
 | **Group under new node** | A new empty node where the first selected node stood, with the selected nodes moved under it. Its name is ready to type. **Ctrl+G**. |
+| **Add convex hull** | On models under a Collider: one convex hull covering just those models, in that Collider, at Very High definition. See [Shapes](physics.md#shapes). |
+| **Group under collider and add convex hull** | On models under no Collider: a new static Collider where the first of them stood, with them moved under it and a convex hull of them in it. Its name is ready to type. |
 | **Move to top level** | The nodes go under the root, after its last child. |
 | **Add child** | A node from the [Add catalog](#the-add-catalog), under this one. |
 | **Rename** | Rename the node in place. **F2**. |
@@ -44,8 +47,14 @@ Every move keeps where each node stands in the world, and each action is one und
 | **Delete** | Delete the nodes. **Del**. |
 | **Eject from template** | In a template's tab: take the node out of the template and put it in the open scene. See [Ejecting a node](#ejecting-a-node). |
 | **Select children**, **Select all below** | Select the node's children, or everything under it. |
+| **Select same template**, **Select same model** | Select every placed copy of the node's template, or every placement of its model, in the open scene. |
+| **Copy transform**, **Paste transform** | Keep where the node stands in the world, how it is turned and its scale; put the selected nodes there, turned and scaled the same, even under other parents. One undo step. **Ctrl+Shift+C**, **Ctrl+Shift+V**. |
+| **Align** | Line the selected nodes up with the one clicked: their centres on X, Y or Z, or their bottoms or tops. One undo step. |
+| **Distribute** | Space three or more nodes evenly along X, Y or Z, between the two furthest apart (which stay). One undo step. |
+| **Isolate**, **End isolation** | Draw only the selection (with the scene's lights and sky) until you end it. **Shift+H**. |
+| **Lock in viewport**, **Unlock in viewport** | A locked node is never picked in the viewport: clicks, boxes and right-clicks go through it to what is behind. The Scene panel still selects it, and its row shows a padlock (click it to unlock). Kept with the scene. |
 | **Frame in viewport** | Bring the node to the middle of the view. **F**. |
-| **Hide**, **Show** | Turn the nodes off or on in Studio, as the eye does. |
+| **Hide**, **Show** | Turn the nodes off or on in Studio, as the eye does. One undo step, however many. **H** in the viewport. |
 | **Expand all below**, **Collapse all below** | Open or close the node's row and every row under it. |
 | **Edit template**, **Make variant**, **Revert overrides**, **Unpack template** | On a placed template: open the template, save this copy as a [variant](#template-variants) of it, drop its overrides, or turn it into plain nodes with no link to the template. |
 | **Save as template** | A template from the node, with its children, assets and scripts, as dropping it on the Assets panel makes. |
@@ -205,12 +214,42 @@ creating one if there is none — so you cannot accidentally strand a button in 
 ## Selecting and moving
 
 **Camera:** left-drag orbits, right-drag pans, wheel zooms. The pointer is only captured past a
-small threshold, so a click still selects.
+small threshold, so a click still selects. Hold **Shift** to fly, pan and zoom faster (Options ▸ Studio ▸
+Viewport ▸ Shift speed-up).
 
 **Selection:** click to select, click empty space (the sky included) to deselect. Template instances
 select as one object, and the outline goes round all of it: every model and sprite in the instance, so
 a template made of two models is outlined as one shape. Terrain and tilemaps use analytic pickers — a
 tilemap only registers a hit where a tile is actually painted.
+
+**Several nodes:** **Ctrl+click** (⌘ on a Mac) adds a node to the selection or takes it out, and **Shift+click**
+adds it, in the viewport as in the Scene tree and graph; with either held, a click on empty space leaves the
+selection alone. **Ctrl+drag** draws a box: everything inside it (by the middle of what it draws, or by its icon)
+joins the selection. **Ctrl+A** selects everything at the top level, and **Esc** in the viewport deselects all.
+The three stay in step: a node added in the viewport is selected in the Scene panel too. Every selected node is
+outlined; the last one clicked, the one Properties shows and the gizmo hangs on, in the brighter orange, the
+others in a darker one. The menus, Delete and the Ctrl shortcuts act on the whole selection.
+
+**Keys in the viewport** (while the pointer is over it or you last clicked in it, and nothing else has the
+keyboard):
+
+| Key | Does |
+|---|---|
+| **Delete** | Deletes the selected nodes, as one undo step. With a collision shape picked, deletes that shape instead. |
+| **H**, **Alt+H** | Hides the selection, or shows it again when all of it is hidden; Alt+H shows again everything H hid since the scene opened. |
+| **Shift+H** | Isolates the selection: only it is drawn, with the scene's lights and sky, until Shift+H again (or the chip at the top of the view, or another scene, or Play). Like H, it is Studio's view only: nothing of it is saved. |
+| **End** | Drops each selected node straight down onto what is below it: the bottom of its bounds comes to rest on the first mesh or landscape under it (or rises out of one it is sunk into). One undo step. |
+| **Ctrl+1** … **Ctrl+9** | Keeps the camera's view under that digit, for this scene or template. |
+| **1** … **9** | Takes the camera back to that view, with a short glide (at once with Animations off). |
+| **Alt+←**, **Alt+→** | The previous selection and the next one, like a browser's back and forward (also in the Scene panel, and Edit ▸ Previous Selection). |
+
+All of these but the digits, and the gizmo letters, Ctrl shortcuts and the command palette, can be changed in
+**Options ▸ Studio ▸ Keyboard**.
+
+**Command palette:** **Ctrl+Shift+P** (or View ▸ Command Palette…) opens a box that finds, as you type, any menu
+row, any action on the selection (the right-click menu's, More options included), any node the Add catalog makes
+(added under the selection, or at the top level), the gizmo modes and switches, the modes and the Keyboard
+options. Enter runs the highlighted one, the arrow keys move, Esc closes.
 
 **Icons:** a node that has nothing of its own to click is picked by its icon, and only by it. That
 covers the volumes (light probes, GI, exposure, occlusion and fog volumes, water, fluids, navmeshes,
@@ -241,12 +280,43 @@ renderer, input, material, terrain material, animation and blend space.
 and a **2D/3D view switch**. Selecting one of a node's collision shapes turns Move and Rotate onto that
 shape and adds its size handles — see [Editing shapes in the viewport](physics.md#editing-shapes-in-the-viewport).
 
+Rotate shows three **wheels**, one per axis: see-through bands that can be grabbed anywhere across their width,
+the far side included, and still edge-on, where a wheel is a line. While dragging any gizmo or handle, hold
+**Ctrl** for a **fine** drag (it moves at a tenth of the pointer's speed, set in Options ▸ Studio ▸ Viewport ▸
+Fine drag) and **Alt** to **snap** to the steps set there; both can be pressed and let go mid-drag.
+
+**Typing a value:** while dragging an axis of the Move or Rotate gizmo, or any Scale handle, type a number (keep
+the button down): the drag goes exactly that far, in metres, degrees or a scale factor (`-1.5`, `90`, `2`), and the
+readout shows it with a keyboard mark. Backspace edits it, and back to nothing hands the drag to the pointer again;
+letting go of the button, or Enter, keeps it.
+
+**Vertex snap:** hold **V** while moving: the node's pivot jumps onto the mesh corner nearest it on screen (within
+a short distance), so pieces meet exactly. **Surface snap** (the button after the pivot switch beside the gizmo
+modes): dragging the Move gizmo's centre drops what it drags onto the surface under the pointer, its bottom resting
+on it.
+
+With several nodes selected, the gizmo moves them all: by default it hangs on the last one clicked, and the others
+keep where they stand relative to it. A rotation turns them about that node, a scale scales their distances from it
+and their own size. The **pivot switch** beside the gizmo modes puts the gizmo at the middle of the selection
+instead, so they all turn and scale about their centre. The whole drag is one undo step. **Shift+drag** on the Move
+gizmo duplicates the selection first and moves the copies, leaving the originals where they were; the copies end up
+selected.
+
+**Directional lights:** a selected directional light shows an arrow and rays the way its light travels, drawn over
+everything and kept the same size on screen. Whenever a directional light's direction changes, however it is
+changed (the Rotate gizmo, its Rotation in Properties, an exposed rotation on a placed template's copy, a parent
+turned, undo), a small sphere in the top-left of the view shows where it shines from: the horizon and world axes
+as the camera sees them, the sun with an arrow the way its light travels, the path it has just moved along, and
+its **elevation** above the horizon and **heading** (0° toward +Z, 90° toward +X). It fades a moment after the
+last change. While a directional light is selected the sphere stays, and its sun can be **dragged** across the
+sphere to aim the light (one undo step per drag); a light inside a placed template copy is aimed in its template.
+
 ### Volume handles
 
 A selected light probe (with a bounded box), exposure volume, fog volume or weather volume shows its box as a wireframe, with the
 same square handles as a collision shape on all six faces. Dragging one moves that face alone: the
-opposite face stays put and the node moves by half the change. Hold **Alt** to grow both sides about
-the centre, and **Ctrl** to snap the size to the translate step. **Escape** during a drag puts the box
+opposite face stays put and the node moves by half the change. Hold **Shift** to grow both sides about
+the centre, **Alt** to snap the size to the translate step, and **Ctrl** for a fine drag. **Escape** during a drag puts the box
 back. The node's own Move, Rotate and Scale gizmo stays up alongside, and each drag is one undo step.
 
 > The 2D/3D switch in the viewport is **view-only**. The scene's authored dimension is a different

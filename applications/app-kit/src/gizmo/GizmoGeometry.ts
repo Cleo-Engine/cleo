@@ -143,6 +143,40 @@ export class GizmoGeometry {
     }
 
     /**
+     * A rotation wheel's face: a flat band (annulus) between `inner` and `outer` in the XZ plane, +Y up, drawn
+     * double-sided. Wide on purpose: the old thin ring was hard to click, and a band reads as "grab anywhere
+     * on this" from any angle but edge-on, where `WheelRims` still draws the outline.
+     */
+    public static Annulus(inner = 0.8, outer = 1.04, segments = 96): Geometry {
+        const positions = new Float32Array((segments + 1) * 2 * 3);
+        const normals = new Float32Array((segments + 1) * 2 * 3);
+        const uvs = new Float32Array((segments + 1) * 2 * 2);
+        const indices = new Uint32Array(segments * 6);
+        for (let i = 0; i <= segments; i++) {
+            const a = (i / segments) * 2 * Math.PI;
+            const c = Math.cos(a), s = Math.sin(a);
+            const k = i * 2;
+            positions.set([inner * c, 0, inner * s, outer * c, 0, outer * s], k * 3);
+            normals.set([0, 1, 0, 0, 1, 0], k * 3);
+            uvs.set([i / segments, 0, i / segments, 1], k * 2);
+        }
+        for (let i = 0; i < segments; i++) {
+            const k = i * 2;
+            indices.set([k, k + 1, k + 2, k + 1, k + 3, k + 2], i * 6);
+        }
+        return new Geometry(positions, normals, uvs, [], [], indices, false);
+    }
+
+    /**
+     * A rotation wheel's two edges, as thin tubes round `inner` and `outer` (constant thickness, unlike `Ring`), in
+     * one mesh. They keep the wheel visible edge-on, where its flat face vanishes, and give the band a crisp outline.
+     */
+    public static WheelRims(inner = 0.8, outer = 1.04, tube = 0.008): Geometry {
+        const parts = [GizmoGeometry.Ring(inner, 1, tube * 0.75, 1, 1), GizmoGeometry.Ring(outer, 1, tube, 1, 1)];
+        return GizmoGeometry.join(parts.map(geometry => ({ geometry, offsetY: 0 })));
+    }
+
+    /**
      * Square in the XZ plane (normal +Y) with one corner at the origin, extending along +X and +Z: the
      * two-axis plane handle. Cornered rather than centred so the caller places it by pushing the corner
      * out along both axes, which is also how {@link import('./gizmoPick').planeQuadGeometry}

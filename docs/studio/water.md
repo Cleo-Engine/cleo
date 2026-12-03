@@ -32,7 +32,8 @@ surface), its scale scales it, and its rotation is ignored (water stays level). 
 liquid and the look and starts the new type's own shape from its default. With the node selected, the
 viewport shows the body's handles: a point per river or lake point (drag it; Shift drags a river point up
 and down), a **+** between neighbours to insert a point, a handle on each river bank for its width, and a
-handle on each face of a pool to resize it about its centre. Delete removes the selected point.
+handle on each face of a pool to resize it about its centre. Hold Alt while dragging to snap to the translate
+step, and Ctrl for a fine drag. Delete removes the selected point.
 
 | Field | What it does |
 |---|---|

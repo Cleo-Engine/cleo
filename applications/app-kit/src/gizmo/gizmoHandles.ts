@@ -10,7 +10,8 @@ import {
     HANDLE_LENGTH,
     PLANE_MIN_FACING,
     CENTRE_RADIUS,
-    RING_RADIUS,
+    RING_INNER,
+    RING_OUTER,
     planeQuadGeometry,
     axisIndexOf,
     isAxisId,
@@ -68,7 +69,16 @@ const IDLE_DIM = 0.35;
  */
 const HOVER_THICKNESS = 2.6;
 
-export type HandleShape = 'arrow' | 'arm' | 'ring' | 'quad' | 'sphere';
+/**
+ * How opaque a rotation wheel's face is: at rest, under the cursor or being dragged, and while ANOTHER wheel is
+ * dragged. See-through, so the three wheels and the node under them stay readable where they cross.
+ */
+const WHEEL_REST_OPACITY = 0.28;
+const WHEEL_ACTIVE_OPACITY = 0.6;
+const WHEEL_DIM_OPACITY = 0.08;
+
+/** `wheel` is a rotation handle: a flat see-through band with solid rims (`GizmoGeometry.Annulus`, `WheelRims`). */
+export type HandleShape = 'arrow' | 'arm' | 'ring' | 'wheel' | 'quad' | 'sphere';
 
 export interface HandleSpec {
     id: HandleId;
@@ -85,7 +95,7 @@ export interface HandleSpec {
 /**
  * The handles a mode shows.
  *
- * Rotation gets three rings and nothing else. Move and scale share the axis + plane + centre set, where
+ * Rotation gets three wheels and nothing else. Move and scale share the axis + plane + centre set, where
  * the centre means "drag in the screen plane" and "scale uniformly" respectively.
  */
 export function handleSpecs(mode: GizmoMode): HandleSpec[] {
@@ -93,7 +103,7 @@ export function handleSpecs(mode: GizmoMode): HandleSpec[] {
 
     if (mode === 'rotation') {
         for (let i = 0; i < 3; i++)
-            specs.push({ id: AXIS_IDS[i], name: `${HANDLE_NAME_PREFIX}ring_${AXIS_IDS[i]}`, shape: 'ring', axis: i, color: AXIS_COLORS[i] });
+            specs.push({ id: AXIS_IDS[i], name: `${HANDLE_NAME_PREFIX}ring_${AXIS_IDS[i]}`, shape: 'wheel', axis: i, color: AXIS_COLORS[i] });
         return specs;
     }
 
@@ -125,6 +135,8 @@ export interface GizmoHandle {
      * points the model at one of them. `hover` is null where the shape must not change size.
      */
     shapes: { rest: Geometry; hover: Geometry | null };
+    /** A wheel's solid rims: a child of `node`, so it follows its placement and visibility. */
+    rim?: { node: ModelNode; material: Material };
 }
 
 /**
@@ -139,7 +151,9 @@ function geometryFor(shape: HandleShape, thickness = 1): Geometry | null {
     switch (shape) {
         case 'arrow': return GizmoGeometry.Arrow(HANDLE_LENGTH, thickness);
         case 'arm': return GizmoGeometry.ScaleArm(HANDLE_LENGTH, thickness);
-        case 'ring': return GizmoGeometry.Ring(RING_RADIUS, thickness);
+        case 'ring': return GizmoGeometry.Ring((RING_INNER + RING_OUTER) / 2, thickness);
+        // A wheel is grabbable across its whole band already, and shows the hover by its opacity instead.
+        case 'wheel': return thickness === 1 ? GizmoGeometry.Annulus(RING_INNER, RING_OUTER) : null;
         case 'quad': return thickness === 1 ? GizmoGeometry.PlaneQuad(1) : null;
         case 'sphere': return thickness === 1 ? GizmoGeometry.Centre(CENTRE_RADIUS) : null;
     }
@@ -154,15 +168,26 @@ function geometryFor(shape: HandleShape, thickness = 1): Geometry | null {
  */
 export function buildHandles(mode: GizmoMode): GizmoHandle[] {
     return handleSpecs(mode).map(spec => {
+        const wheel = spec.shape === 'wheel';
         const material = Material.Basic(
-            { color: [...spec.color] },
-            { wireframe: false, transparent: false, castShadow: false, side: 'double' },
+            wheel ? { color: [...spec.color], opacity: WHEEL_REST_OPACITY } : { color: [...spec.color] },
+            { wireframe: false, transparent: wheel, castShadow: false, side: 'double' },
         );
         const rest = geometryFor(spec.shape)!;
         const model = new Model(rest, material);
         const node = new ModelNode(spec.name, model);
         (node as any).isGizmo = true;
-        return { spec, node, model, material, shapes: { rest, hover: geometryFor(spec.shape, HOVER_THICKNESS) } };
+        const handle: GizmoHandle = { spec, node, model, material, shapes: { rest, hover: geometryFor(spec.shape, HOVER_THICKNESS) } };
+        if (wheel) {
+            // Same naming contract as the handle itself (`__editor__` + `gizmo`): it is placed with it every frame.
+            const rimMaterial = Material.Basic({ color: [...spec.color] },
+                { wireframe: false, transparent: false, castShadow: false, side: 'double' });
+            const rim = new ModelNode(`${spec.name}_rim`, new Model(GizmoGeometry.WheelRims(RING_INNER, RING_OUTER), rimMaterial));
+            (rim as any).isGizmo = true;
+            node.addChild(rim);
+            handle.rim = { node: rim, material: rimMaterial };
+        }
+        return handle;
     });
 }
 
@@ -219,7 +244,7 @@ export function placementFor(spec: HandleSpec, frame: GizmoFrame): HandlePlaceme
     // as the camera orbits. Near enough to edge-on that the projection has no direction, the ring is a
     // line on screen and any roll will do.
     let x: vec3;
-    if (spec.shape === 'ring') {
+    if (spec.shape === 'ring' || spec.shape === 'wheel') {
         const inPlane = vec3.scaleAndAdd(vec3.create(), frame.toCamera, axis, -vec3.dot(frame.toCamera, axis));
         x = vec3.length(inPlane) > 1e-3 ? vec3.normalize(inPlane, inPlane) : anyPerpendicular(axis);
     } else {
@@ -276,7 +301,13 @@ export function tintHandles(handles: GizmoHandle[], hovered: HandleId | null, dr
     for (const handle of handles) {
         const isActive = handle.spec.id === active;
         const gain = isActive ? HOVER_GAIN : dragging ? IDLE_DIM : 1;
-        handle.material.properties.set('color', handle.spec.color.map(c => Math.min(1, c * gain)));
+        const color = handle.spec.color.map(c => Math.min(1, c * gain));
+        handle.material.properties.set('color', color);
+        if (handle.rim) {
+            handle.rim.material.properties.set('color', color);
+            handle.material.properties.set('opacity',
+                isActive ? WHEEL_ACTIVE_OPACITY : dragging ? WHEEL_DIM_OPACITY : WHEEL_REST_OPACITY);
+        }
     }
 }
 

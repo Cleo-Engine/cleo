@@ -31,6 +31,30 @@ export function subtreeBounds(node: Node): SubtreeBounds | null {
 /** The radius framed round a node framed at its position (one picked by its icon): a few metres round its icon. */
 const POINT_FRAME_RADIUS = 2
 
+/**
+ * The box F frames for a selection: the union of each node's. A node picked by its icon (a volume, the sky, a light:
+ * utils/viewportPick.ts) counts as a few metres round where it stands, as the icon does, not by its extent: a sky
+ * atmosphere's box is the whole scene, a GI volume's a whole house. So does a node with nothing of its own to measure.
+ * Null for no nodes.
+ */
+export function selectionBounds(nodes: readonly Node[]): SubtreeBounds | null {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
+  for (const node of nodes) {
+    const b = pickedByIcon(node) ? null : subtreeBounds(node)
+    const wp = node.worldPosition
+    const lo = b?.min ?? [wp[0] - POINT_FRAME_RADIUS, wp[1] - POINT_FRAME_RADIUS, wp[2] - POINT_FRAME_RADIUS]
+    const hi = b?.max ?? [wp[0] + POINT_FRAME_RADIUS, wp[1] + POINT_FRAME_RADIUS, wp[2] + POINT_FRAME_RADIUS]
+    for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], lo[i]); max[i] = Math.max(max[i], hi[i]) }
+  }
+  if (!Number.isFinite(min[0])) return null
+  const center = [0, 1, 2].map(i => (min[i] + max[i]) / 2)
+  const size = [0, 1, 2].map(i => max[i] - min[i])
+  // A lone point keeps its old framing radius (2 m), not the half-diagonal of its 4 m box.
+  const single = nodes.length === 1 && (pickedByIcon(nodes[0]) || !subtreeBounds(nodes[0]))
+  const radius = single ? POINT_FRAME_RADIUS : Math.max(0.25, Math.hypot(size[0], size[1], size[2]) / 2)
+  return { min, max, center, size, radius }
+}
+
 /** How much room a framing leaves around what it frames: the bounds take 1/1.15 of the view. */
 const FRAME_MARGIN = 1.15
 
@@ -113,17 +137,15 @@ export function frameOrtho(camera: CameraNode, center: ArrayLike<number>, half: 
  * margin as `frameNode`), as F does in other editors; an orthographic one slides across its view and zooms
  * (`frameOrtho`). The caller brings world transforms up to date first.
  */
-export function frameKeepingView(camera: CameraNode, node: Node): void {
-  // A node picked by its icon (a volume, the sky, a light: utils/viewportPick.ts) is framed at where it stands, as
-  // the icon is, not by its extent: a sky atmosphere's box is the whole scene, a GI volume's a whole house.
-  const b = pickedByIcon(node) ? null : subtreeBounds(node)
-  const wp = node.worldPosition
-  const center = b?.center ?? [wp[0], wp[1], wp[2]]
+export function frameKeepingView(camera: CameraNode, target: Node | readonly Node[]): void {
+  const b = selectionBounds(Array.isArray(target) ? target : [target as Node])
+  if (!b) return
+  const center = b.center
   if (camera.camera.type === 'orthographic') {
-    frameOrtho(camera, center, b ? b.size.map(s => s / 2) : [POINT_FRAME_RADIUS, POINT_FRAME_RADIUS, POINT_FRAME_RADIUS])
+    frameOrtho(camera, center, b.size.map(s => s / 2))
     return
   }
-  const radius = b?.radius ?? POINT_FRAME_RADIUS
+  const radius = b.radius
   const cam = camera.camera
   // The narrower of the two half-angles: a tall, thin pane fits the node across its width.
   const halfV = (cam.fov ?? 60) * Math.PI / 360

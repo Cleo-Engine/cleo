@@ -90,7 +90,7 @@ describe('the flat 2D frame', () => {
         const scene = methodBody('render', passes());
         expect(scene).toContain('render2DPass(scene)');
         expect(scene).toContain('renderEditorOverlay(scene, helpers, gizmos)');
-        expect(scene).toContain('renderSelectionMask([], selected)');
+        expect(scene).toContain('renderSelectionMask({ models: [], sprites: selection.primary.sprites }');
         // The background is cleared with its depth: nothing copied a G-buffer's into it.
         expect(scene).toMatch(/beginFullscreenPass\(this\._targets\.scene\.renderTarget, '2d\.clear', true, bg, true\)/);
     });

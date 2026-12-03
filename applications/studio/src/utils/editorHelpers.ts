@@ -10,6 +10,7 @@ import {
   SpriteNode,
   LightNode,
   AreaLight,
+  DirectionalLight,
   CameraNode,
   LightProbeNode,
   ExposureVolumeNode,
@@ -56,6 +57,7 @@ import { ensureWindFieldOverlay, dropWindFieldOverlay, windOverlayWanted, WIND_F
 import { inHullSources, type HullSourceEntry } from './hullSources';
 import { dropPlayerSpawnMarkerNode, ensurePlayerSpawnMarker, playerSpawnMarkerOwner, type MarkerTemplateOf } from './playerSpawnMarker';
 import { iconTextureId, viewportIconKindOf, viewportIconTint, type ViewportIconKind } from './viewportIconKinds';
+import { gizmoWorldScale } from '@cleo/app-kit/gizmo/gizmoMath';
 
 /**
  * Editor-only visual helpers (light/probe icons, camera frustum gizmos, physics debug wireframes),
@@ -90,6 +92,8 @@ const ICON_MIN_PX = 28;
 const LIGHT_ICON = '__editor__LightSprite';
 /** An area light's emitter outline (and its normal tick), under the light. */
 const AREA_OUTLINE = '__editor__AreaLightOutline';
+/** A selected directional light's direction: rays and an arrow along the way its light travels, under the light. */
+export const SUN_ARROW = '__editor__SunArrow';
 const CAMERA_GIZMO = '__debug__CameraModel';
 const PROBE_HELPER = '__editor__ProbeHelper';
 const EXPOSURE_HELPER = '__editor__ExposureVolumeHelper';
@@ -491,6 +495,68 @@ function ensureAreaOutline(light: LightNode) {
   const outline = wireModel(AREA_OUTLINE, { positions, indices }, [1, 0.85, 0.4]);
   ;(outline as any).__areaSignature = signature;
   light.addChild(outline);
+}
+
+/** How much of the view's height the sun arrow takes, whatever the distance: about the transform gizmo's size. */
+const SUN_ARROW_SCREEN = 0.18;
+
+/**
+ * The sun arrow's lines, along local +Z (a light's forward: the way its light travels), in units of the gizmo's size:
+ * a small ring facing that way, eight parallel rays from it, and a longer centre ray ending in an arrowhead that
+ * reaches past the move gizmo's arrows, so the two never hide each other.
+ */
+function sunArrowLines(): { positions: [number, number, number][]; indices: number[] } {
+  const positions: [number, number, number][] = [];
+  const indices: number[] = [];
+  const line = (a: [number, number, number], b: [number, number, number]) => {
+    positions.push(a, b);
+    indices.push(positions.length - 2, positions.length - 1);
+  };
+  const r = 0.3, segments = 24;
+  for (let i = 0; i < segments; i++) {
+    const a0 = (i / segments) * Math.PI * 2, a1 = ((i + 1) / segments) * Math.PI * 2;
+    line([Math.cos(a0) * r, Math.sin(a0) * r, 0], [Math.cos(a1) * r, Math.sin(a1) * r, 0]);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    line([x, y, 0], [x, y, 1.4]);
+  }
+  const tip: [number, number, number] = [0, 0, 2.2];
+  line([0, 0, 0], tip);
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) line([x * 0.12, y * 0.12, 1.92], tip);
+  return { positions, indices };
+}
+
+/** Keep the sun arrow at the same size on screen: the gizmo's, from the active camera, whatever the light's own scale. */
+function scaleSunArrow(arrow: Node, light: LightNode): void {
+  const cameraNode = light.scene?.activeCamera;
+  const cam = cameraNode?.camera;
+  if (!cam) return;
+  const view = { type: cam.type, top: cam.top, bottom: cam.bottom, fovDeg: (cam as any).fov ?? 60 } as any;
+  const k = gizmoWorldScale(view, cam.viewMatrix, light.worldPosition, SUN_ARROW_SCREEN);
+  const s = k / (Math.abs(light.worldScale[0]) || 1);
+  if (Math.abs(arrow.scale[0] - s) > s * 1e-3) arrow.setScale([s, s, s]);
+}
+
+/**
+ * The direction arrow of a SELECTED directional light (`shown`): a child of the light, so it turns with it, drawn over
+ * the scene like the gizmo (a sun often sits inside the ground), and sized to the screen every frame. Removed when the
+ * light is not selected, or is no longer directional.
+ */
+function ensureSunArrow(light: LightNode, shown: boolean) {
+  const existing = light.getChildByName(SUN_ARROW)[0];
+  if (!shown || !(light.light instanceof DirectionalLight)) {
+    if (existing) light.removeChild(existing);
+    return;
+  }
+  if (existing) return;
+  const arrow = wireModel(SUN_ARROW, sunArrowLines(), [1, 0.85, 0.4]);
+  // The gizmo's pass: drawn whatever is in front of it. Never picked: the viewport skips gizmos and helpers.
+  (arrow as any).isGizmo = true;
+  arrow.onUpdate = () => scaleSunArrow(arrow, light);
+  light.addChild(arrow);
+  scaleSunArrow(arrow, light);
 }
 
 /**
@@ -1002,7 +1068,8 @@ function ensureShapeGroup(
   };
 }
 
-const HULL_VERSION = 5;
+/** The convex hull builder's version, stamped on every hull (`v`): an older one is rebuilt on load. */
+export const HULL_VERSION = 5;
 /**
  * Rebuild any convex shape not stamped with HULL_VERSION from its node's current geometry. When the
  * geometry is gone the shape is still stamped, so the rebuild is not retried on every reconcile.
@@ -1589,6 +1656,8 @@ export function reconcileEditorHelpers(
      * placed copy of it they do not (wantsViewportIcon).
      */
     editedTemplateRootId?: string | null;
+    /** Every selected node, `selectedId` among them: a selected directional light shows its direction arrow. */
+    selectedIds?: ReadonlySet<string>;
   } = {},
 ) {
   // With no settings supplied (or a category missing): everything on in Studio, off at runtime.
@@ -1627,6 +1696,8 @@ export function reconcileEditorHelpers(
     if (node instanceof LightNode) {
       if (icons) ensureAreaOutline(node);
       else { const outline = node.getChildByName(AREA_OUTLINE)[0]; if (outline) node.removeChild(outline); }
+      // Studio's view only: never in the runtime channel, where nothing is selected.
+      ensureSunArrow(node, channel === 'editor' && (node.id === selectedId || !!options.selectedIds?.has(node.id)));
     } else if (node instanceof SoundNode) {
       // Reconciled every pass rather than only on absence: the falloff sphere follows `maxDistance`,
       // which the inspector changes while the helper already exists.

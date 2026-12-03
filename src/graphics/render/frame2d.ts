@@ -3,7 +3,6 @@ import { Camera } from '../../core/camera';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import type { Camera2DNode } from '../../core/scene/nodes/camera2DNode';
 import type { ModelNode } from '../../core/scene/nodes/modelNode';
-import type { SpriteNode } from '../../core/scene/nodes/spriteNode';
 import type { Scene } from '../../core/scene/scene';
 import { Framebuffer } from '../framebuffer';
 import { ShaderManager } from '../systems/shaderManager';
@@ -14,7 +13,7 @@ import type { LightingPasses } from './lighting';
 import type { ShadowPasses } from './shadows';
 import type { DecalSubsystem } from './featureSubsystems';
 import type { Sprite2DPasses } from './sprites2d';
-import { selectionDrawables, type EditorOverlays } from './editorOverlays';
+import { selectionDrawableSets, type EditorOverlays } from './editorOverlays';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { ViewProjection } from './viewProjection';
 import { PixelUpscaleProgram } from './programs';
@@ -23,6 +22,8 @@ import { PixelUpscaleProgram } from './programs';
 export interface Frame2DHost {
     readonly thumbnailMode: boolean;
     readonly selectedNodeId: string | null;
+    /** Every selected node, the primary among them (Renderer.setSelectedNodes). */
+    readonly selectedNodeIds: ReadonlySet<string>;
     readonly clearColor: number[];
 }
 
@@ -59,7 +60,6 @@ export class Frame2DPasses {
     /** The chrome found among the scene's models this frame, reused so a frame allocates nothing. */
     private readonly _gizmos: ModelNode[] = [];
     private readonly _helpers: ModelNode[] = [];
-    private readonly _selectedSprites: SpriteNode[] = [];
 
     /** The pixel-perfect frame's art-resolution target, its snapped camera and the upscale's matrix. */
     private _lowRes: Framebuffer | null = null;
@@ -122,14 +122,12 @@ export class Frame2DPasses {
         // Editor chrome, into the overlay layer the post chain never sees.
         this._overlays.renderEditorOverlay(scene, helpers, gizmos);
 
-        // The selection silhouette: a selected sprite (a 2D scene's models are not drawn, so neither is
+        // The selection silhouette: the selected sprites (a 2D scene's models are not drawn, so neither is
         // their outline).
-        const selected = this._selectedSprites;
-        selected.length = 0;
-        const id = this._host.selectedNodeId;
-        if (id) selected.push(...selectionDrawables(scene.getNodeById(id)).sprites);
+        const selection = selectionDrawableSets(scene, this._host.selectedNodeIds, this._host.selectedNodeId);
         this._passes.scope('outlineMask');
-        this._overlays.renderSelectionMask([], selected);
+        this._overlays.renderSelectionMask({ models: [], sprites: selection.primary.sprites },
+                                           { models: [], sprites: selection.others.sprites });
     }
 
     /**

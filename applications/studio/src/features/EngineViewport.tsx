@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useEngineViewport } from '@cleo/app-kit/engine/useEngineViewport';
 import { useCleoEngine } from "./EngineContext";
-import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, allTerrainFoliageRules, foliageRuleKey } from "cleo";
+import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey } from "cleo";
 import FoliageRulePopover, { type PlantTarget } from "./terrainMaterials/FoliageRulePopover";
 import { stackMaterials } from "../utils/terrainAccess";
 import { pickedByIcon } from "../utils/viewportPick";
@@ -36,7 +36,7 @@ import DebugAnimationOverlay from "./DebugAnimationOverlay";
 import { useStateMachine } from "./animation/StateMachineContext";
 import { SegmentedControl, Select, useContextMenu } from "@cleo/app-kit/ui";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
-import { setPanelSelection } from "./sceneInspector/panelSelection";
+import { actionTargets, clickedSelection, selectSet } from "./sceneInspector/panelSelection";
 import { instantiateTemplate, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
 import { placeAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky } from "./viewportPlacement";
 import type { MaterialAsset } from "../utils/materials";
@@ -51,6 +51,28 @@ import { useSelection } from "./SelectionContext";
 import { usePlayback } from "./PlaybackContext";
 import { viewRectOf } from "@cleo/app-kit/engine/viewRect";
 import { useViewportPanes } from "./viewportPanes/useViewportPanes";
+import { useGroupTransform } from "./viewport/useGroupTransform";
+import { useViewportKeys } from "./viewport/useViewportKeys";
+import { endIsolation, isIsolated, subscribeIsolation } from "./viewport/isolation";
+import { useHistory } from "./HistoryContext";
+import SunDirectionWidget from "./viewport/SunDirectionWidget";
+import { chordLabel, isHoldKey } from "./keymap/studioKeymap";
+import { useEditorPrefs } from "./options/editorPrefs";
+import { usePivotProxy, isPivotProxy } from "./viewport/usePivotProxy";
+import { PivotSnapControls } from "./viewport/PivotSnapControls";
+import { nearestVertexOnScreen, surfaceAlong } from "./viewport/snapping";
+import { selectionBounds } from "./viewport/frameNode";
+import { refreshWorld, setWorldPose } from "../utils/multiTransform";
+
+/** Isolation's chip: a node in a frame, the rest of the scene left out. */
+const IsolateIcon = () => (
+    <svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round'>
+        <path d='M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4' /><path d='M12 7.5 16 9.75v4.5L12 16.5l-4-2.25v-4.5Z' />
+    </svg>
+);
+import { boxSelectIds, type BoxCandidate } from "../utils/boxSelect";
+import { isLocked } from "../utils/nodeLock";
+import { subtreeBounds } from "./viewport/frameNode";
 import { PaneFrames, PaneLayoutSelect } from "./viewportPanes/ViewportPanes";
 import { panesAllowed } from "./viewportPanes/paneState";
 
@@ -60,7 +82,7 @@ export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, viewDimension, setViewDimension, isSceneReady,
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
-            mainScene, openSceneId, activeTabId, linkMaterialToNode } = useCleoEngine();
+            mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty } = useCleoEngine();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
     const ensureSourceAsset = useSourceIngest();
     // What a drop reads after its download: the state as it is then, not as it was when the drop began.
@@ -99,14 +121,20 @@ export default function EngineViewport() {
     const [isDragging, setIsDragging] = useState(false);
     const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
     const wasDraggingRef = useRef(false);
+    // Box select (Ctrl+left-drag): where the press was, whether it has become a drag, and the box drawn for it.
+    const marqueeRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
+    const [marquee, setMarquee] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
     // The right-click menu on a node in the view: the Scene panel's (useSceneNodeActions).
     const nodeActions = useSceneNodeActions();
     const viewportMenu = useContextMenu('Node');
     // Landscape mode's right-click on a plant (FoliageRulePopover).
     const [plantTarget, setPlantTarget] = useState<PlantTarget | null>(null);
     const closePlant = useCallback(() => setPlantTarget(null), []);
-    const openNodeMenuRef = useRef<(event: MouseEvent, id: string) => void>(() => {});
-    openNodeMenuRef.current = (event, id) => viewportMenu.open(event, nodeActions.nodeEntries([id]));
+    const openNodeMenuRef = useRef<(event: MouseEvent, ids: string[]) => void>(() => {});
+    openNodeMenuRef.current = (event, ids) => viewportMenu.open(event, nodeActions.nodeEntries(ids));
+    // Read by the pointer handlers below, which are not rebuilt when the selection changes.
+    const selectedIdRef = useRef(selectedNode);
+    selectedIdRef.current = selectedNode;
     const isGizmoDraggingRef = useRef(false);
     const justFinishedGizmoDragRef = useRef(false);
     // The floating control is a VIEW toggle: it swaps the camera rig and nothing else. The scene's
@@ -164,7 +192,7 @@ export default function EngineViewport() {
             let bestDistance = Infinity;
 
             for (const landscape of Array.from(inspectedScene.landscapes) as any[]) {
-                if (!landscape.visible) continue;
+                if (!landscape.visible || isLocked(landscape)) continue;
                 const point = landscape.terrain?.raycast(ray.origin, ray.direction);
                 if (!point) continue;
                 const distance = Vec.vec3.distance(ray.origin as Vec.vec3, point);
@@ -172,7 +200,7 @@ export default function EngineViewport() {
             }
 
             for (const node of Array.from(inspectedScene.tilemaps) as any[]) {
-                if (!node.visible) continue;
+                if (!node.visible || isLocked(node)) continue;
                 const dz = ray.direction[2];
                 if (Math.abs(dz) < 1e-6) continue;
                 const t = (node.worldPosition[2] - ray.origin[2]) / dz;
@@ -206,11 +234,12 @@ export default function EngineViewport() {
             // how a volume, the sky, a light or a sound is picked (utils/viewportPick.ts). A crowd's "+n" badge picks
             // nothing and keeps the selection: it fans out under the pointer, and its icons are clicked then.
             const icon = instance.renderer.editorIconAt(x, y, camera);
-            if (icon) return icon.owner ? asPicked(icon.owner) : undefined;
+            // A locked node (utils/nodeLock.ts) is never picked here: the click goes through to what is behind it.
+            if (icon && !(icon.owner && isLocked(icon.owner))) return icon.owner ? asPicked(icon.owner) : undefined;
             const ray = Raycaster.screenToRay(x, y, rect.width, rect.height, camera);
             // Exclude gizmo nodes so a stray ray can never select the transform gizmo itself (the gizmo has its
             // own grab raycast in PositionGizmo), and the nodes picked only through their icons.
-            const allNodes = Array.from(inspectedScene.nodes).filter(n => !(n as any).isGizmo && !pickedByIcon(n));
+            const allNodes = Array.from(inspectedScene.nodes).filter(n => !(n as any).isGizmo && !pickedByIcon(n) && !isLocked(n));
             const hits = Raycaster.raycast(ray, allNodes);
             if (hits.length > 0) return asPicked(hits[0].node);
             // Nothing ordinary was hit. Terrain and tilemaps are deliberately skipped by Raycaster.raycast (a
@@ -258,18 +287,57 @@ export default function EngineViewport() {
             try {
                 const picked = pickAt(event);
                 if (!picked) return;
-                eventEmitter.emit('SELECT_NODE', picked.id);
-                setPanelSelection([picked.id]);
-                openNodeMenuRef.current(event, picked.id);
+                // Inside the selection the menu acts on all of it (the clicked node first); outside, the node is
+                // selected alone first, as a click would.
+                const current = actionTargets(selectedIdRef.current);
+                if (current.includes(picked.id)) {
+                    openNodeMenuRef.current(event, [picked.id, ...current.filter(id => id !== picked.id)]);
+                } else {
+                    eventEmitter.emit('SELECT_NODE', picked.id);
+                    openNodeMenuRef.current(event, [picked.id]);
+                }
             } catch (error) {
                 console.error('Error during the viewport menu:', error);
             }
+        };
+
+        /**
+         * What box select can take, each with the point that stands for it: the same things a click can pick. Every
+         * drawn model and sprite (in scene mode, a placed template instance as one, by its root), and the nodes picked
+         * by their icon, by where they stand -- while their icon shows. Never the root, terrain, tilemaps or UI.
+         */
+        const boxCandidates = (): BoxCandidate[] => {
+            const out: BoxCandidate[] = [];
+            const units = new Set<Node>();
+            const root = inspectedScene.root;
+            for (const node of Array.from(inspectedScene.nodes) as Node[]) {
+                if (!node.visible || isEditorOnlyNode(node) || node.isEditorOwned || (node as any).isGizmo || isLocked(node)) continue;
+                if (node.nodeType === 'landscape' || node.nodeType === 'tilemap' || isUINodeType(node.nodeType) || node.name.startsWith('__terrain_chunk__')) continue;
+                const icon = pickedByIcon(node);
+                if (icon) {
+                    const iconShown = node.children.some(c => c instanceof SpriteNode && c.editorIcon && c.visible);
+                    if (!iconShown) continue;
+                } else if (!((node instanceof ModelNode && !node.shadowOnly) || node instanceof SpriteNode)) continue;
+                const unit = editorMode === 'scene' ? (templateInstanceRootOf(node) ?? node) : node;
+                if (unit === root || units.has(unit)) continue;
+                units.add(unit);
+                const point = pickedByIcon(unit) ? unit.worldPosition : (subtreeBounds(unit)?.center ?? unit.worldPosition);
+                out.push({ id: unit.id, point });
+            }
+            return out;
         };
 
         // Any button starts a potential drag: left orbits the camera, right pans, and both should end up
         // captured (see handleMouseMove).
         const handleMouseDown = (event: MouseEvent) => {
             if (inOverlay(event.target)) return;
+            // Ctrl/Cmd + left: box select (a click without a drag toggles the node, in handleClick). The Studio camera
+            // stands down at once, so the press never turns the view.
+            if (event.button === 0 && (event.ctrlKey || event.metaKey) && !event.defaultPrevented
+                && (editorMode === 'scene' || editorMode === 'template') && (!isPlayMode || isSimulating)) {
+                marqueeRef.current = { x: event.clientX, y: event.clientY, active: false };
+                InputSystem.instance.disableMap('EditorCamera');
+            }
             const rect = viewportRef.current!.getBoundingClientRect();
             const x = event.clientX - rect.left;
             const y = event.clientY - rect.top;
@@ -279,6 +347,20 @@ export default function EngineViewport() {
         };
 
         const handleMouseMove = (event: MouseEvent) => {
+            const box = marqueeRef.current;
+            if (box) {
+                // A Ctrl press on a gizmo handle is the gizmo's fine drag, never a box.
+                if (isGizmoDraggingRef.current) return;
+                const host = viewportRef.current!.getBoundingClientRect();
+                if (!box.active && Math.hypot(event.clientX - box.x, event.clientY - box.y) <= 5) return;
+                box.active = true;
+                wasDraggingRef.current = true;
+                setMarquee({
+                    left: Math.min(box.x, event.clientX) - host.left, top: Math.min(box.y, event.clientY) - host.top,
+                    width: Math.abs(event.clientX - box.x), height: Math.abs(event.clientY - box.y),
+                });
+                return;
+            }
             // The ref as well as the state: `isGizmoDragging` only arrives on the next render, but the
             // gizmo's grab and this move can land in the same frame, and a camera orbit that starts under
             // a gizmo drag steals the pointer lock from it.
@@ -301,7 +383,35 @@ export default function EngineViewport() {
             }
         };
 
-        const handleMouseUp = () => {
+        const handleMouseUp = (event: MouseEvent) => {
+            const box = marqueeRef.current;
+            if (box) {
+                marqueeRef.current = null;
+                setMarquee(null);
+                if (!isGizmoDraggingRef.current) InputSystem.instance.enableMap('EditorCamera');
+                if (box.active && !isGizmoDraggingRef.current) {
+                    try {
+                        const camera = instance.scene?.activeCamera?.camera;
+                        const rect = viewRectOf(instance, viewportRef.current);
+                        if (camera && rect) {
+                            const viewProj = Vec.mat4.multiply(Vec.mat4.create(), camera.projectionMatrix, camera.viewMatrix);
+                            inspectedScene.root.updateTransforms(null);
+                            const hits = boxSelectIds(viewProj, rect.width, rect.height, {
+                                x0: box.x - rect.left, y0: box.y - rect.top, x1: event.clientX - rect.left, y1: event.clientY - rect.top,
+                            }, boxCandidates());
+                            if (hits.length) {
+                                const current = actionTargets(selectedIdRef.current);
+                                const added = hits.filter(id => !current.includes(id));
+                                selectSet(eventEmitter, [...current, ...added], added[added.length - 1] ?? selectedIdRef.current);
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Error during box select:', error);
+                    }
+                }
+                setDragStartPos(null);
+                return;
+            }
             if (wasDraggingRef.current) releaseViewport();
             setDragStartPos(null);
             // Don't reset isDragging immediately - let click handler check it first
@@ -329,6 +439,15 @@ export default function EngineViewport() {
             try {
                 const picked = pickAt(event);
                 if (picked === undefined) return;
+                // Ctrl/Cmd-click toggles a node in or out of the selection and Shift-click adds it, as in the Scene
+                // panel; with either held, empty space leaves the selection alone.
+                const toggle = event.ctrlKey || event.metaKey;
+                if ((toggle || event.shiftKey) && (editorMode === 'scene' || editorMode === 'template')) {
+                    if (!picked) return;
+                    const next = clickedSelection(actionTargets(selectedIdRef.current), picked.id, toggle ? 'toggle' : 'add');
+                    selectSet(eventEmitter, next.ids, next.primary);
+                    return;
+                }
                 // A click on genuinely empty space still deselects, which is how a selection is cleared.
                 eventEmitter.emit('SELECT_NODE', picked?.id ?? null);
             } catch (error) {
@@ -380,12 +499,78 @@ export default function EngineViewport() {
         };
     }, [eventEmitter]);
 
-    const handleTransformChange = (nodeId: string, patch: TransformPatch) => {
-        if (!editorScene) return;
+    const prefs = useEditorPrefs();
+    const prefsRef = useRef(prefs);
+    prefsRef.current = prefs;
 
-        const node = editorScene.getNodeById(nodeId);
-        if (!node) return;
-        if (patch.kind === 'position') node.setPosition(patch.local);
+    // Snapping a moved node (surface snap, vertex snap): what the drag moves, and how far its pivot stands above
+    // its bottom, measured as it begins. V (Options ▸ Studio ▸ Keyboard) held is vertex snap.
+    const snapDragRef = useRef<{ axis: string; excluded: Set<Node>; bottomOffset: number } | null>(null);
+    const vertexHeldRef = useRef(false);
+    useEffect(() => {
+        const down = (e: KeyboardEvent) => { if (isHoldKey(e.code, 'vertexSnap')) vertexHeldRef.current = true; };
+        const up = (e: KeyboardEvent) => { if (isHoldKey(e.code, 'vertexSnap')) vertexHeldRef.current = false; };
+        const blur = () => { vertexHeldRef.current = false; };
+        window.addEventListener('keydown', down, true);
+        window.addEventListener('keyup', up, true);
+        window.addEventListener('blur', blur);
+        const start = (payload?: { axis?: string; nodeId?: string; mode?: string }) => {
+            snapDragRef.current = null;
+            const scene = editorScene;
+            const node = payload?.nodeId && scene ? scene.getNodeById(payload.nodeId) : null;
+            if (!node || payload?.mode !== 'position') return;
+            const pivot = isPivotProxy(node);
+            const selection = actionTargets(pivot ? selectedIdRef.current : node.id)
+                .map(id => scene!.getNodeById(id)).filter((n): n is Node => !!n);
+            const moving = pivot ? selection : [node, ...selection];
+            scene!.root.updateTransforms(null);
+            const b = selectionBounds(pivot ? selection : [node]);
+            snapDragRef.current = {
+                axis: payload.axis ?? '', excluded: new Set([node, ...moving]),
+                bottomOffset: b ? node.worldPosition[1] - b.min[1] : 0,
+            };
+        };
+        const end = () => { snapDragRef.current = null; };
+        eventEmitter.on('GIZMO_DRAG_START', start);
+        eventEmitter.on('GIZMO_DRAG_END', end);
+        return () => {
+            window.removeEventListener('keydown', down, true);
+            window.removeEventListener('keyup', up, true);
+            window.removeEventListener('blur', blur);
+            eventEmitter.off('GIZMO_DRAG_START', start);
+            eventEmitter.off('GIZMO_DRAG_END', end);
+        };
+    }, [eventEmitter, editorScene]);
+
+    /** After a move: V held puts the pivot on the nearest vertex on screen; surface snap puts the bottom on what is under the pointer. */
+    const snapMoved = (node: Node) => {
+        const drag = snapDragRef.current;
+        const scene = editorScene;
+        const cameraNode = instance?.scene?.activeCamera;
+        const camera = cameraNode?.camera;
+        const rect = viewRectOf(instance, viewportRef.current);
+        if (!drag || !scene || !cameraNode || !camera || !rect) return;
+        refreshWorld(node);
+        const at = node.worldPosition;
+        if (vertexHeldRef.current) {
+            const viewProj = Vec.mat4.multiply(Vec.mat4.create(), camera.projectionMatrix, camera.viewMatrix);
+            const vertex = nearestVertexOnScreen(scene, viewProj, rect.width, rect.height, at, drag.excluded);
+            if (vertex) setWorldPose(node, { position: vertex, quaternion: Vec.quat.clone(node.worldQuaternion) });
+            return;
+        }
+        if (!prefsRef.current.surfaceSnap || drag.axis !== 'screen') return;
+        // Along the line of sight through where the node now is: the surface under the pointer.
+        const eye = cameraNode.worldPosition;
+        const ortho = camera.type === 'orthographic';
+        const f = cameraNode.worldForward;
+        const dir = ortho ? Vec.vec3.fromValues(f[0], f[1], f[2]) : Vec.vec3.normalize(Vec.vec3.create(), Vec.vec3.subtract(Vec.vec3.create(), at, eye));
+        const origin = ortho ? Vec.vec3.scaleAndAdd(Vec.vec3.create(), at, dir, -1000) : eye;
+        const hit = surfaceAlong(scene, origin, dir, drag.excluded);
+        if (hit) setWorldPose(node, { position: Vec.vec3.fromValues(hit[0], hit[1] + drag.bottomOffset, hit[2]), quaternion: Vec.quat.clone(node.worldQuaternion) });
+    };
+
+    const writeTransformPatch = (node: Node, patch: TransformPatch) => {
+        if (patch.kind === 'position') { node.setPosition(patch.local); snapMoved(node); }
         else if (patch.kind === 'scale') node.setScale(patch.local);
         else {
             // Quaternions, not euler, so a drag can pass through the yaw +/-90 singularity. `setQuaternion`
@@ -393,6 +578,47 @@ export default function EngineViewport() {
             node.setQuaternion(patch.localQuat);
             node.body?.setQuaternion(patch.localQuat);
         }
+    };
+
+    // Delete, Esc, H, End and the camera bookmarks, while the viewport has the keys (viewport/useViewportKeys).
+    const viewportScope = editorMode === 'template' ? `tab:${activeTabId}` : openSceneId ? `scene:${openSceneId}` : null;
+    const history = useHistory();
+    // Studio-view visibility (isolation): never marks the tab unsaved, never an undo step.
+    const quietly = useCallback((fn: () => void) => { withoutDirty(() => history.silently(fn)); }, [withoutDirty, history]);
+    useViewportKeys({
+        instance, scene: editorScene, emitter: eventEmitter, viewportRef, selectedNode, quietly,
+        enabled: (editorMode === 'scene' || editorMode === 'template') && !isPlayMode,
+        scopeKey: viewportScope,
+        actions: nodeActions,
+    });
+    // Isolation (Shift+H) lasts for one document and never into Play.
+    const [isolated, setIsolated] = useState(false);
+    useEffect(() => subscribeIsolation(() => setIsolated(isIsolated())), []);
+    const quietlyRef = useRef(quietly);
+    quietlyRef.current = quietly;
+    useEffect(() => () => endIsolation(fn => quietlyRef.current(fn)), [viewportScope, isPlayMode, editorScene]);
+
+    // The pivot at the middle of the selection (the pivot switch beside the gizmo modes): the gizmo hangs on it.
+    const pivotProxyId = usePivotProxy({
+        scene: editorScene, selectedNode, emitter: eventEmitter, quietly,
+        wanted: prefs.gizmoPivot === 'center' && (editorMode === 'scene' || editorMode === 'template') && !isPlayMode,
+    });
+
+    // Several nodes selected: the gizmo drags them all (and Shift+move drags copies of them), as one undo step.
+    const groupTransform = useGroupTransform({
+        selectedNode,
+        scene: editorScene, emitter: eventEmitter,
+        enabled: (editorMode === 'scene' || editorMode === 'template') && !isPlayMode,
+        duplicateFor: nodeActions.duplicateFor, movable: nodeActions.movable,
+    });
+
+    const handleTransformChange = (nodeId: string, patch: TransformPatch) => {
+        if (!editorScene) return;
+        if (groupTransform.applyPatch(nodeId, patch, writeTransformPatch)) return;
+
+        const node = editorScene.getNodeById(nodeId);
+        if (!node) return;
+        writeTransformPatch(node, patch);
     };
 
     // The world-space point under the cursor, used to place anything dropped into the viewport:
@@ -654,6 +880,16 @@ export default function EngineViewport() {
             <DebugOverlay />
             {/* A frame and a header over each pane while the viewport is split. Renders nothing otherwise. */}
             {overRender && <PaneFrames panes={panes} />}
+            {isolated && overRender && !isPlayMode && (
+                <button data-cleo-overlay type='button' onMouseDown={e => e.stopPropagation()}
+                    onClick={() => endIsolation(quietly)}
+                    title={`Isolated: only the selection is drawn. Click, or press ${chordLabel('isolate')}, to show everything again`}
+                    className='absolute top-2 left-1/2 -translate-x-1/2 z-20 inline-flex h-7 items-center gap-1 rounded-md border border-primary bg-surface-raised/90 px-2 text-primary shadow'>
+                    <IsolateIcon />
+                </button>
+            )}
+            {marquee && <div className='pointer-events-none absolute z-30 border border-primary bg-primary/10'
+                             style={{ left: marquee.left, top: marquee.top, width: marquee.width, height: marquee.height }} />}
             {/* Drives the renderer's skeleton overlay from every skinned model in the scene when the
                 Skeletons debug toggle is on (self-gates off in animation mode, where AnimationSkeletonTool
                 owns the overlay). Renders nothing itself. */}
@@ -679,6 +915,7 @@ export default function EngineViewport() {
                 )}
                 {showGizmoTools && <>
                     <GizmoModeControls mode={gizmoMode} space={gizmoSpace} onMode={setGizmoMode} onSpace={setGizmoSpace} />
+                    {(editorMode === 'scene' || editorMode === 'template') && <PivotSnapControls />}
                 </>}
                 {/* Splitting is a scene-mode, 3D-view thing; elsewhere the saved layout waits. */}
                 {editorMode === 'scene' && !isPlayMode && viewDimension === '3D' && <PaneLayoutSelect panes={panes} />}
@@ -696,7 +933,7 @@ export default function EngineViewport() {
                 )}
             </div>}
             {showGizmo && <TransformGizmo
-                selectedNodeId={editingShape ? null : selectedNode}
+                selectedNodeId={editingShape ? null : (pivotProxyId ?? selectedNode)}
                 onTransformChange={handleTransformChange}
                 viewportRef={viewportRef}
             />}
@@ -704,6 +941,10 @@ export default function EngineViewport() {
                 selectedNodeId={selectedNode}
                 viewportRef={viewportRef}
             />}
+            {/* A directional light turning, from anywhere: where it shines from, in the top-left of the view. */}
+            <SunDirectionWidget instance={instance} scene={editorScene} viewportRef={viewportRef} emitter={eventEmitter}
+                selectedNode={selectedNode} canAim={light => !(editorMode === 'scene' && isWithinTemplateInstance(light))}
+                enabled={overRender && !isPlayMode && (editorMode === 'scene' || editorMode === 'template')} />
             {/* A shape's menu (double-click, or a dot's right-click): mounted while the tab is, since a double-click's
                 first click can select something that has no gizmo. */}
             {(editorMode === 'scene' || editorMode === 'template') && !isPlayMode && <CollisionShapeMenu
