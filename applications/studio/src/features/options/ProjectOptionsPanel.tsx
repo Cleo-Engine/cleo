@@ -16,12 +16,13 @@ import {
 import { useAssetLibrary } from '../AssetLibraryContext'
 import GameIdentityRows from './GameIdentityRows'
 import SplashOptions from './SplashOptions'
+import AudioOptions from './AudioOptions'
 
 // Options ▸ Project: what belongs to THIS game and travels with it — its name, its saves, its published game (the
 // scene it starts in and the scenes it carries, what it runs on, how it presents itself), online play, the input map
 // and the collision layers' names. Carried in project bundles.
 
-type Page = 'general' | 'publish' | 'netsync' | 'input' | 'layers'
+type Page = 'general' | 'publish' | 'netsync' | 'input' | 'layers' | 'audio'
 
 /** The id the viewport watches to preview on-screen touch controls while the input map is open. */
 export const INPUT_PAGE_ID = 'project.input'
@@ -38,6 +39,7 @@ export default function ProjectOptionsPanel() {
         { value: 'netsync', label: 'NetSync', doc: 'studio/options#netsync' },
         { value: 'input', label: 'Input', doc: 'studio/options#input' },
         { value: 'layers', label: 'Layers', doc: 'studio/options#layers' },
+        { value: 'audio', label: 'Audio', doc: 'studio/options#audio' },
       ]}
     >
       {page === 'general' && <GeneralOptions />}
@@ -45,6 +47,7 @@ export default function ProjectOptionsPanel() {
       {page === 'netsync' && <NetSyncOptions />}
       {page === 'input' && <InputPage />}
       {page === 'layers' && <CollisionLayersPage />}
+      {page === 'audio' && <AudioOptions />}
     </OptionsShell>
   )
 }

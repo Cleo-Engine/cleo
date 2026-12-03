@@ -8,6 +8,7 @@ import {
   LightNode,
   LightProbeNode,
   ExposureVolumeNode,
+  ReverbZoneNode,
   GIVolumeNode,
   DEFAULT_NEW_GI_PROBE_INSET,
   VolumetricFogNode,
@@ -78,7 +79,7 @@ import {
 } from './primitiveIcons'
 import {
   EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
-  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, GiVolumeIcon, VolumetricFogIcon,
+  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
   SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
@@ -456,10 +457,16 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new SoundNode('sound', { mode: 'spatial' }),
   },
   {
-    // Heard at a constant level wherever the listener is, so its world position means nothing and a
-    // viewport drop must not try to place it.
-    id: 'ambientSound', label: 'Ambient Sound', icon: AmbientSoundIcon, category: 'audio', placeable: false,
-    create: async () => new SoundNode('ambient sound', { mode: 'ambient' }),
+    // Heard unplaced, at a constant level, within its area: a box placed where it drops and sized with the box
+    // gizmo's face handles, like a reverb zone. Its Area card can make it the whole scene's (music, UI).
+    id: 'ambientSound', label: 'Ambient Sound', icon: AmbientSoundIcon, category: 'audio',
+    create: async () => new SoundNode('ambient sound', { mode: 'ambient', area: { size: [10, 4, 10], blendDistance: 2 } }),
+  },
+  {
+    // A place's reverb: while the listener is inside the box, the environment rings as the zone says. Placeable and
+    // sized with the box gizmo's face handles, like an exposure volume; starts as a room.
+    id: 'reverbZone', label: 'Reverb Zone', icon: ReverbZoneIcon, category: 'audio',
+    create: async () => new ReverbZoneNode('reverb zone', { size: [10, 4, 10], preset: 'room' }),
   },
   {
     // Scene-wide, so unplaceable — unlike a light probe, which has a volume.

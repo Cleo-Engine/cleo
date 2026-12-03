@@ -141,6 +141,18 @@ onStart() { Audio.mixer.snapshot('Combat', 2) }
 onUpdate() { Audio.mixer.overlay('Underwater', this.depth / 10, 0.2) }
 ```
 
+### The place
+
+The reverb the listener hears is the project's environment with the reverb zones that reach the listener blended over
+it (see [Reverb zones](../studio/audio.md#reverb-zones)); a zone's own snapshot is laid over the mix as strongly.
+
+```ts
+AudioManager.Instance.place: EnvironmentParams   // { decay, preDelay, damping, wet } now
+zone.preset = 'cave'                              // a ReverbZoneNode: a preset, or set decay / preDelay / damping / wet
+zone.wet = -6
+sound.occlusion = true                            // a spatial SoundNode, muffled through walls
+```
+
 ### Ducking
 
 The project's ducking rules run on their own. A source that is not a sample's voice can count as playing on a bus:

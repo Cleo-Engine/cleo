@@ -21,6 +21,10 @@ export const UniformsIcon = () => (<S><path d='M4 7h10M18 7h2M4 12h4M12 12h8M4 1
 export const SkyIcon = () => (<S><circle cx='7' cy='8' r='3' /><path d='M4 18h13a3 3 0 0 0 0-6 4.5 4.5 0 0 0-8.7-1.3' /></S>);
 export const CloudsIcon = () => (<S><path d='M6 16a4 4 0 0 1 .6-7.9A5 5 0 0 1 16 8a3.5 3.5 0 0 1-.5 8Z' /></S>);
 export const VolumetricFogIcon = () => (<S><path d='M3.5 3.5h17v17h-17Z' strokeDasharray='2.6 2.2' /><path d='M6 10.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0M6 14.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0' /></S>);
+export const OcclusionIcon = () => (<S><path d='M11 3v18' strokeWidth='2.6' /><circle cx='5' cy='12' r='1.6' fill='currentColor' stroke='none' /><path d='M14.5 9.5a3.5 3.5 0 0 1 0 5M17.5 7.5a6.5 6.5 0 0 1 0 9' strokeOpacity='0.45' /></S>);
+export const ReverbZoneIcon = () => (<S><path d='M3.5 3.5h17v17h-17Z' strokeDasharray='2.6 2.2' /><circle cx='8.5' cy='12' r='1.6' fill='currentColor' stroke='none' /><path d='M11.5 9.5a3.5 3.5 0 0 1 0 5M14.5 7.5a6.5 6.5 0 0 1 0 9' /></S>);
+/** An ambient sound's area: a dashed box with a sound wave inside it. */
+export const SoundAreaIcon = () => (<S><path d='M3.5 3.5h17v17h-17Z' strokeDasharray='2.6 2.2' /><path d='M7 12h1.5l1.5-3.5 2 7 2-7 1.5 3.5H17' /></S>);
 export const ExposureVolumeIcon = () => (<S><path d='M3.5 3.5h17v17h-17Z' strokeDasharray='2.6 2.2' /><circle cx='12' cy='12' r='4.5' /><path d='M12 7.5a4.5 4.5 0 0 1 0 9Z' fill='currentColor' stroke='none' /></S>);
 /** GI volume: a dashed box holding a grid of probes. */
 export const GiVolumeIcon = () => (<S><path d='M3.5 3.5h17v17h-17Z' strokeDasharray='2.6 2.2' /><circle cx='8' cy='8' r='1.4' fill='currentColor' stroke='none' /><circle cx='16' cy='8' r='1.4' fill='currentColor' stroke='none' /><circle cx='8' cy='16' r='1.4' fill='currentColor' stroke='none' /><circle cx='16' cy='16' r='1.4' fill='currentColor' stroke='none' /><circle cx='12' cy='12' r='2.2' /></S>);

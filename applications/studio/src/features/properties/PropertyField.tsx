@@ -171,6 +171,9 @@ function ValueList(props: { of: PropertyType; value: unknown; onChange: (v: unkn
 }
 
 /** The editor for one value of `type`. */
+/** An integer row's readout: 3, never 3.00. */
+const wholeReadout = (v: number) => String(Math.round(v))
+
 export default function PropertyField(props: PropertyFieldProps) {
   const ctx = usePickContext()
   const { type, value, onChange, node } = props
@@ -198,7 +201,7 @@ export default function PropertyField(props: PropertyFieldProps) {
           onChange={db => onChange(fit(dbToGain(db)))} />
       if (props.min !== undefined && props.max !== undefined && props.max > props.min)
         return <Slider value={n} min={props.min} max={props.max} step={step ?? (props.max - props.min) / 100}
-          readout={props.unit ? undefined : props.readout ?? true} unit={props.unit} scale={props.scale}
+          readout={props.unit ? undefined : props.readout ?? (type.integer ? wholeReadout : true)} unit={props.unit} scale={props.scale}
           readoutClassName={props.unit ? 'w-[62px]' : undefined} doc={false}
           title={props.title} onChange={x => onChange(fit(x))} />
       return <NumberInput value={n} min={props.min} max={props.max} step={step} onChange={x => onChange(fit(x))} />

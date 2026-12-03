@@ -1,4 +1,6 @@
-import { vec3 } from "gl-matrix";
+import { occlusionCutoff, occlusionGain } from "../../../audio/occlusion";
+import { mat4, vec3 } from "gl-matrix";
+import { boxBlendFractions, boxInverseMatrix, boxWeight, boxWorldBounds } from "./boxVolume";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
 import { AudioManager } from "../../../audio/audioManager";
@@ -16,7 +18,9 @@ import { clamp, clamp01, finiteOr } from "../../math";
  * what they are, and splitting them into two classes would duplicate the whole play/stop surface to
  * express that.
  *
- *  - `ambient`  — heard at a constant level wherever the listener is. Music, room tone, UI.
+ *  - `ambient`  — heard at a constant level, unplaced. Over the whole scene (music, UI), or within its AREA: a box
+ *                 under the node's transform, eased in over `areaBlendDistance` at its faces as the listener walks
+ *                 in (a forest's birdsong, a room's tone, a waterfall's roar heard across a clearing).
  *  - `spatial`  — placed in the world and attenuated by distance from the listener. Everything diegetic.
  *
  * WHAT THIS NODE DOES NOT OWN: the sample. Volume, rate, loop points, the effect rack and the bus all
@@ -48,6 +52,25 @@ const STEAL_RAMP = 0.03;
 
 /** A Sound node's `slice` that plays a different slice of its sample each time, never the one before. */
 export const RANDOM_SLICE = '*';
+
+/** No side of an ambient sound's area goes below this, so the box never inverts. */
+export const MIN_SOUND_AREA_SIZE = 0.01;
+
+/** An ambient sound's area until it is given one. */
+const DEFAULT_AREA_SIZE: [number, number, number] = [10, 4, 10];
+const DEFAULT_AREA_BLEND = 2;
+
+/** Seconds an area's weight takes to follow the listener (1/e): a hard face does not click. */
+const AREA_TAU = 0.06;
+
+/** Where an ambient sound is heard: a box (full extents, under the node's transform), or the whole scene. */
+export interface SoundAreaOptions {
+    size?: [number, number, number];
+    /** Metres inside the faces over which it fades in. */
+    blendDistance?: number;
+    /** Heard everywhere, the box ignored. */
+    wholeScene?: boolean;
+}
 
 export interface SoundPlayOptions {
     /** Seconds into the sample to start at (into the slice, for a slice). */
@@ -99,6 +122,19 @@ export interface SoundNodeOptions {
      * name, or `'*'` a different one each play, never the one before.
      */
     slice?: string;
+    /** Spatial: muffled and quieter while something solid stands between it and the listener (occlusion.ts). */
+    occlusion?: boolean;
+    /** The collision layers that block it (a mask); every layer by default. */
+    occlusionLayers?: number;
+    /** Hz the sound is muffled down to when fully occluded. */
+    occludedCutoff?: number;
+    /** dB it drops by when fully occluded. */
+    occludedVolume?: number;
+    /**
+     * Ambient: where it is heard. Absent, the whole scene (as every ambient sound was before areas); Studio's Ambient
+     * Sound starts with a box.
+     */
+    area?: SoundAreaOptions;
 }
 
 /** One sounding play: howler's voice id and what this play was given. */
@@ -111,6 +147,8 @@ interface Voice {
     position: [number, number, number] | null;
     /** An editor's audition (see SoundNode.audition): heard from up close, never placed. */
     audition?: boolean;
+    /** Panned with HRTF (else equal power): the spatial budget's choice for it. */
+    hrtf?: boolean;
 }
 
 export class SoundNode extends Node {
@@ -134,6 +172,21 @@ export class SoundNode extends Node {
     private _live: Voice[] = [];
     /** Set for the length of an {@link audition}'s play. */
     private _auditioning = false;
+    private _occlusion = false;
+    private _occlusionLayers = 0xffffffff;
+    private _occludedCutoff = 900;
+    private _occludedVolume = -10;
+    /** How occluded it is now, 0 (clear) or 1 (blocked), as the last test found; and when it was tested. */
+    private _occluded = 0;
+    private _occlusionTestedAt = -Infinity;
+    /** Ambient: its area (a box under the node's transform), or heard everywhere. */
+    private _wholeScene = true;
+    private _areaSize: [number, number, number] = [...DEFAULT_AREA_SIZE];
+    private _areaBlend = DEFAULT_AREA_BLEND;
+    /** How much of it the listener hears now, eased toward where the listener is; and when it last moved. */
+    private _areaWeight = 1;
+    private _areaAt = -Infinity;
+    private _areaInv: mat4 = mat4.create();
     /** When the last play started (audio clock seconds), for the retrigger guard. */
     private _lastPlay = -Infinity;
     /** Runtime only, never saved: a multiplier on `volume`, and the voices' rate (a sequence's fades and speed). */
@@ -160,6 +213,16 @@ export class SoundNode extends Node {
         this._volumeVariation = clamp01(finiteOr(options.volumeVariation, 0));
         this._retrigger = readRetrigger(options.retrigger);
         this._slice = typeof options.slice === 'string' ? options.slice : '';
+        this._occlusion = options.occlusion === true;
+        this._occlusionLayers = Number.isFinite(options.occlusionLayers) ? (options.occlusionLayers as number) >>> 0 : 0xffffffff;
+        this._occludedCutoff = Math.min(20000, Math.max(100, finiteOr(options.occludedCutoff, 900)));
+        this._occludedVolume = Math.min(0, Math.max(-60, finiteOr(options.occludedVolume, -10)));
+        const area = options.area;
+        if (area && typeof area === 'object') {
+            this._wholeScene = area.wholeScene === true;
+            if (Array.isArray(area.size)) this.areaSize = area.size;
+            this._areaBlend = Math.max(0, finiteOr(area.blendDistance, DEFAULT_AREA_BLEND));
+        }
     }
 
     // -----------------------------------------------------------------------------------------------
@@ -195,6 +258,8 @@ export class SoundNode extends Node {
 
         this._prune(sound);
         if (options.restart || this._maxVoices === 1) this.stop();
+        // Nothing was sounding, so nothing eases: the first voice starts at what the listener hears from where it is.
+        if (this._live.length === 0) this._areaWeight = this._areaTarget();
         else {
             if (this._whenFull === 'skip' && this._live.length >= this._maxVoices) return;
             // More than one when `voices` was lowered while they sounded.
@@ -231,8 +296,10 @@ export class SoundNode extends Node {
         if (cut && this._loopMode !== 'on') sound.fadeSliceEnd(id, cut.name, this._rate * voice.rate);
 
         if (this._mode === 'spatial' && !voice.audition) {
+            voice.hrtf = true;
             sound.setVoiceSpatial(id, this._spatial);
             this._pushPosition(sound, voice);
+            if (this._occlusion && this._occluded > 0) this._pushOcclusion(sound, voice, 0);
         } else {
             // Ambient voices take the sample's authored stereo pan. A spatial voice must NOT: its panner
             // owns the stereo field, and a second pan stage in front of it would fight the placement.
@@ -274,8 +341,9 @@ export class SoundNode extends Node {
         const target = clamp01(finiteOr(volume, 1));
         if (sound) {
             for (const v of this._live) {
-                const from = sound.settings.volume * this._volume * this._gain * v.gain;
-                sound.fade(from, sound.settings.volume * target * this._gain * v.gain, seconds, v.id);
+                const area = v.audition || !this.bounded ? 1 : this._areaWeight;
+                const from = sound.settings.volume * this._volume * this._gain * v.gain * area;
+                sound.fade(from, sound.settings.volume * target * this._gain * v.gain * area, seconds, v.id);
             }
         }
         this._volume = target;
@@ -367,6 +435,67 @@ export class SoundNode extends Node {
         for (const v of this._live) if (!v.position && !v.audition) this._pushPosition(sound, v);
     }
 
+    /**
+     * Ambient, within an area: ease its voices toward how far inside the box the listener is. Called by the scene's
+     * audio pass with the listener placed, like {@link syncSpatial}.
+     */
+    public syncArea(): void {
+        if (this._live.length === 0) return;
+        const target = this._areaTarget();
+        const now = audioNow();
+        const dt = Math.max(0, now - this._areaAt);
+        this._areaAt = now;
+        if (target === this._areaWeight) return;
+        // Eased (a face with no blend distance is a step), and snapped once it is close.
+        const next = this._areaWeight + (target - this._areaWeight) * (1 - Math.exp(-Math.min(dt, 0.25) / AREA_TAU));
+        this._areaWeight = Math.abs(next - target) < 1e-3 ? target : next;
+        this._pushVolumes();
+    }
+
+    // -----------------------------------------------------------------------------------------------
+    // Area (ambient)
+    // -----------------------------------------------------------------------------------------------
+
+    /** Ambient: heard everywhere, the area ignored. A spatial sound keeps the setting but has no area. */
+    public get wholeScene(): boolean { return this._wholeScene; }
+    public set wholeScene(value: boolean) {
+        if (!!value === this._wholeScene) return;
+        this._wholeScene = !!value;
+        this._areaWeight = this._areaTarget();
+        this._pushVolumes();
+        this._notifyChange('component', 'soundArea');
+    }
+
+    /** Ambient: the area's full extents, under the node's transform. */
+    public get areaSize(): [number, number, number] { return this._areaSize; }
+    public set areaSize(v: [number, number, number]) {
+        const s = (x: number) => Math.max(MIN_SOUND_AREA_SIZE, Number.isFinite(+x) ? +x : 0);
+        this._areaSize = [s(v[0]), s(v[1]), s(v[2])];
+        this._notifyChange('component', 'soundArea');
+    }
+
+    /** Ambient: metres inside the area's faces over which it fades in. */
+    public get areaBlendDistance(): number { return this._areaBlend; }
+    public set areaBlendDistance(v: number) {
+        this._areaBlend = Math.max(0, finiteOr(v, 0));
+        this._notifyChange('component', 'soundArea');
+    }
+
+    /** Ambient within an area (not the whole scene): what the area settings mean for it. */
+    public get bounded(): boolean { return this._mode === 'ambient' && !this._wholeScene; }
+
+    /** world -> area unit cube (inside = |xyz| <= 0.5). */
+    public get invAreaMatrix(): mat4 { return boxInverseMatrix(this._areaInv, this.worldTransform, this._areaSize); }
+
+    /** How much of it is heard at a world point: 1 inside its area (or everywhere), easing to 0 at the faces. */
+    public areaWeightAt(p: vec3): number {
+        if (!this.bounded) return 1;
+        return boxWeight(p, this.invAreaMatrix, boxBlendFractions(this._areaSize, this.worldScale, this._areaBlend));
+    }
+
+    /** How much of it the listener hears now, 0..1 (1 for a spatial one or the whole scene). */
+    public get areaWeight(): number { return this.bounded ? this._areaWeight : 1; }
+
     // -----------------------------------------------------------------------------------------------
     // Properties
     // -----------------------------------------------------------------------------------------------
@@ -377,6 +506,7 @@ export class SoundNode extends Node {
         this._mode = value;
         // A live voice cannot swap between a stereo panner and a spatial one — howler builds one or the
         // other when the voice starts — so restart it. Silent nodes just take the new mode.
+        this._areaWeight = this._areaTarget();
         if (this.isPlaying) this.play({ restart: true });
         this._notifyChange('component', 'soundMode');
     }
@@ -502,6 +632,74 @@ export class SoundNode extends Node {
     // Serialization
     // -----------------------------------------------------------------------------------------------
 
+    // -----------------------------------------------------------------------------------------------
+    // Occlusion and the spatial budget (run by the scene's audio pass)
+    // -----------------------------------------------------------------------------------------------
+
+    /** Spatial: muffled and quieter while something solid stands between it and the listener. */
+    public get occlusion(): boolean { return this._occlusion; }
+    public set occlusion(v: boolean) {
+        this._occlusion = !!v;
+        if (!this._occlusion && this._occluded > 0) this.setOccluded(false);
+    }
+    /** The collision layers that block it, as a mask. */
+    public get occlusionLayers(): number { return this._occlusionLayers; }
+    public set occlusionLayers(v: number) { this._occlusionLayers = Number.isFinite(v) ? v >>> 0 : 0xffffffff; }
+    /** Hz it is muffled down to when blocked. */
+    public get occludedCutoff(): number { return this._occludedCutoff; }
+    public set occludedCutoff(v: number) { this._occludedCutoff = Math.min(20000, Math.max(100, finiteOr(v, 900))); this._reapplyOcclusion(); }
+    /** dB it drops by when blocked. */
+    public get occludedVolume(): number { return this._occludedVolume; }
+    public set occludedVolume(v: number) { this._occludedVolume = Math.min(0, Math.max(-60, finiteOr(v, -10))); this._reapplyOcclusion(); }
+
+    /** 0 clear, 1 blocked, as the last test found. */
+    public get occluded(): number { return this._occluded; }
+    /** Audio-clock seconds it was last tested. */
+    public get occlusionTestedAt(): number { return this._occlusionTestedAt; }
+
+    /** Whether the audio pass should test it: it occludes, is spatial and has a voice going. */
+    public get wantsOcclusionTest(): boolean {
+        return this._occlusion && this._mode === 'spatial' && this._live.some(v => !v.audition);
+    }
+
+    /** Record a test's result (blocked or not) and ease its voices to it. */
+    public setOccluded(blocked: boolean, at = this._occlusionTestedAt): void {
+        this._occlusionTestedAt = at;
+        const next = blocked ? 1 : 0;
+        if (next === this._occluded) return;
+        this._occluded = next;
+        const sound = this._sample();
+        if (sound) for (const v of this._live) if (!v.audition) this._pushOcclusion(sound, v);
+    }
+
+    /**
+     * Its spatial voices, with each one's distance from the listener: what the spatial budget sorts to give HRTF to
+     * the nearest (see {@link setVoiceHrtf}).
+     */
+    public spatialVoices(out: { node: SoundNode; voice: number; distance: number }[]): void {
+        if (this._mode !== 'spatial') return;
+        for (const v of this._live) if (!v.audition) out.push({ node: this, voice: v.id, distance: this._distance(v) });
+    }
+
+    /** Pan a voice with HRTF or equal power, when that changes. */
+    public setVoiceHrtf(voiceId: number, hrtf: boolean): void {
+        const v = this._live.find(x => x.id === voiceId);
+        if (!v || (v.hrtf ?? true) === hrtf) return;
+        v.hrtf = hrtf;
+        this._sample()?.setVoicePanningModel(voiceId, hrtf ? 'HRTF' : 'equalpower');
+    }
+
+    private _pushOcclusion(sound: Sound, v: Voice, tau = 0.08): void {
+        sound.setVoiceOcclusion(v.id, occlusionCutoff(this._occluded, this._occludedCutoff),
+            occlusionGain(this._occluded, this._occludedVolume), tau);
+    }
+
+    private _reapplyOcclusion(): void {
+        if (this._occluded <= 0) return;
+        const sound = this._sample();
+        if (sound) for (const v of this._live) if (!v.audition) this._pushOcclusion(sound, v);
+    }
+
     protected _serializePayload(): any {
         return {
             sound: {
@@ -522,6 +720,16 @@ export class SoundNode extends Node {
                 ...(this._volumeVariation > 0 ? { volumeVariation: this._volumeVariation } : {}),
                 ...(this._retrigger > 0 ? { retrigger: this._retrigger } : {}),
                 ...(this._slice ? { slice: this._slice } : {}),
+                // Occlusion: written only when on or changed, like the overlap fields.
+                ...(this._occlusion ? { occlusion: true } : {}),
+                ...(this._occlusionLayers !== 0xffffffff ? { occlusionLayers: this._occlusionLayers } : {}),
+                ...(this._occludedCutoff !== 900 ? { occludedCutoff: this._occludedCutoff } : {}),
+                ...(this._occludedVolume !== -10 ? { occludedVolume: this._occludedVolume } : {}),
+                // The area: written once it is used or shaped, so a scene saved before areas reads back unchanged
+                // (no `area` is the whole scene).
+                ...(!this._wholeScene || !this._areaIsDefault()
+                    ? { area: { size: [...this._areaSize], blendDistance: this._areaBlend, ...(this._wholeScene ? { wholeScene: true } : {}) } }
+                    : {}),
             },
         };
     }
@@ -532,8 +740,12 @@ export class SoundNode extends Node {
         Node.finishParse(node, parent, json);
     }
 
-    /** Selection bounds: a small box around the emitter's origin. It has no geometry of its own. */
+    /**
+     * Selection bounds: an ambient sound's area, or a small box around the emitter's origin. It has no geometry of its
+     * own.
+     */
     public getBoundingBox(): { min: vec3, max: vec3 } {
+        if (this.bounded) return boxWorldBounds(this.worldTransform, this._areaSize);
         const position = this.worldPosition;
         const scale = this.worldScale;
         const radius = Math.max(scale[0], scale[1], scale[2]) * 0.5;
@@ -603,15 +815,27 @@ export class SoundNode extends Node {
         return vec3.distance(v.position ?? this.worldPosition, AudioManager.Instance.listenerPosition as vec3);
     }
 
-    /** How much of a spatial voice reaches the listener (1 for an ambient one). */
+    /** How much of a voice reaches the listener: a spatial one through its falloff, an ambient one through its area. */
     private _attenuation(v: Voice): number {
-        if (this._mode !== 'spatial' || v.audition) return 1;
+        if (v.audition) return 1;
+        if (this._mode !== 'spatial') return this.areaWeight;
         const s = this._spatial;
         return attenuationAt(this._distance(v), s.distanceModel, s.refDistance, s.maxDistance, s.rolloffFactor);
     }
 
     private _voiceVolume(sound: Sound, v: Voice): number {
-        return sound.settings.volume * this._volume * this._gain * v.gain;
+        const area = v.audition || !this.bounded ? 1 : this._areaWeight;
+        return sound.settings.volume * this._volume * this._gain * v.gain * area;
+    }
+
+    /** What the listener should hear of it from where it is now (1 unless it is ambient within an area). */
+    private _areaTarget(): number {
+        return this.bounded ? this.areaWeightAt(AudioManager.Instance.listenerPosition as vec3) : 1;
+    }
+
+    private _areaIsDefault(): boolean {
+        const s = this._areaSize;
+        return this._areaBlend === DEFAULT_AREA_BLEND && s[0] === DEFAULT_AREA_SIZE[0] && s[1] === DEFAULT_AREA_SIZE[1] && s[2] === DEFAULT_AREA_SIZE[2];
     }
 
     private _pushVolumes(): void {

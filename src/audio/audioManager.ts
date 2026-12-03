@@ -11,6 +11,10 @@ import type { AudioLog } from "./movieAudio";
 import { audioNow } from "./sound";
 import { defaultAudioProjectSettings, parseAudioProjectSettings } from "./audioProjectSettings";
 import type { AudioProjectSettings } from "./audioProjectSettings";
+import { Environment } from "./environment";
+import { blendEnvironments, decayStep, environmentOf, ENVIRONMENT_SILENT } from "./reverbPresets";
+import type { EnvironmentParams } from "./reverbPresets";
+import type { Scene } from "../core/scene/scene";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -39,6 +43,16 @@ export class AudioManager {
     /** Whether the game was paused at the last frame, and the voices that pause paused (sample id -> voice ids). */
     private _gamePaused = false;
     private readonly _pausedByGame = new Map<string, number[]>();
+    /** The place's reverb on the live context (environment.ts), made when first needed. */
+    private _environment: Environment | null = null;
+    /** Audio-clock time the environment fell silent (it leaves the graph a moment later), or -1. */
+    private _envSilentSince = -1;
+    /** The reverb the listener is in now (zones over the project default). */
+    private _place: EnvironmentParams = environmentOf({ preset: 'none' });
+    /** The snapshots zones lay over the mix now, by name, and at what weight. */
+    private _zoneOverlays = new Map<string, number>();
+    /** The environment last logged into a recording movie. */
+    private _recordedEnv: EnvironmentParams | null = null;
 
     private constructor() {
         // A bus added or removed can change where a sample's rack belongs: one on a missing bus plays on SFX until
@@ -228,7 +242,7 @@ export class AudioManager {
      * own motion run without any): voices on buses that pause with the game pause and resume with it. Called by every
      * scene's audio pass; a second call in the same frame does nothing.
      */
-    public frame(gamePaused: boolean): void {
+    public frame(gamePaused: boolean, scene?: Scene | null): void {
         const now = audioNow();
         if (Math.abs(now - this._lastFrame) < 0.001) return;
         const dt = this._lastFrame < 0 ? 0 : Math.min(0.25, Math.max(0, now - this._lastFrame));
@@ -237,7 +251,58 @@ export class AudioManager {
             this._gamePaused = gamePaused;
             if (gamePaused) this._pauseWithGame(); else this._resumeWithGame();
         }
+        this._updatePlace(scene ?? null, now);
         this._mixer.frame(now, dt, this._mixer.config.ducking.some(r => r.enabled) ? this._voiceLevels() : undefined);
+    }
+
+    /** The reverb the listener hears now: the reverb zones that reach it over the project's default environment. */
+    public get place(): EnvironmentParams { return this._place; }
+
+    /**
+     * Blend the reverb zones at the listener over the project's environment, play it on the environment aux (taking the
+     * stage out of the graph once it has been silent a second, so a game with no reverb runs no convolver), lay the
+     * zones' snapshots over the mix at their weights, and log what changed into a recording movie.
+     */
+    private _updatePlace(scene: Scene | null, now: number): void {
+        const zones = scene ? scene.reverbZonesAt(this._listenerPosition) : [];
+        const place = blendEnvironments(environmentOf(this._settings.environment), zones.map(z => ({ params: z.zone.environment, weight: z.weight })));
+        this._place = place;
+
+        const overlays = new Map<string, number>();
+        for (const { zone, weight } of zones) if (zone.snapshot) overlays.set(zone.snapshot, Math.max(overlays.get(zone.snapshot) ?? 0, weight));
+        for (const [name, weight] of overlays) {
+            if (Math.abs((this._zoneOverlays.get(name) ?? 0) - weight) > 0.005) this._mixer.overlay(name, weight, 0.1);
+        }
+        for (const name of this._zoneOverlays.keys()) if (!overlays.has(name)) this._mixer.clearOverlay(name, 0.3);
+        this._zoneOverlays = overlays;
+
+        const audible = place.wet > ENVIRONMENT_SILENT;
+        this._recordEnvironment(audible ? place : null);
+        const graph = this._mixer.graph;
+        const bus = this._mixer.config.buses.find(b => b.role === 'environment');
+        if (!graph || !bus) return;
+        if (audible) {
+            this._envSilentSince = -1;
+            if (!this._environment) this._environment = new Environment(graph.context);
+            if (graph.bus(bus.id)?.environment?.input !== this._environment.input) graph.setEnvironmentStage(bus.id, this._environment.stage);
+            this._environment.setParams(place);
+        } else if (this._environment && graph.bus(bus.id)?.environment) {
+            this._environment.setParams({ ...place, wet: -80 });
+            if (this._envSilentSince < 0) this._envSilentSince = now;
+            else if (now - this._envSilentSince > 1) graph.setEnvironmentStage(bus.id, null);
+        }
+    }
+
+    /** Log the place into a recording movie when it changed enough to hear. */
+    private _recordEnvironment(place: EnvironmentParams | null): void {
+        const recorder = audioRecorder();
+        if (!recorder) return;
+        const last = this._recordedEnv;
+        if (!place && !last) return;
+        if (place && last && decayStep(place.decay) === decayStep(last.decay) && Math.abs(place.wet - last.wet) < 0.25
+            && Math.abs(place.preDelay - last.preDelay) < 0.002 && Math.abs(Math.log(place.damping / last.damping)) < 0.03) return;
+        this._recordedEnv = place ? { ...place } : null;
+        recorder.env(place);
     }
 
     /** Each bus's loudest sample voice now (linear, by the bus its sample names): what ducking rules trigger on. */
@@ -282,7 +347,9 @@ export class AudioManager {
     public beginRecording(clock: () => number): AudioRecorder {
         this.endRecording(0);
         this.stopAll();
-        const recorder = new AudioRecorder(clock, this._mixer.liveConfig(), Howler.volume());
+        const audible = this._place.wet > ENVIRONMENT_SILENT;
+        this._recordedEnv = audible ? { ...this._place } : null;
+        const recorder = new AudioRecorder(clock, this._mixer.liveConfig(), Howler.volume(), this._recordedEnv);
         setAudioRecorder(recorder);
         this._mixer.beginRecording();
         // Seeded with where the listener already is: it only logs a move.

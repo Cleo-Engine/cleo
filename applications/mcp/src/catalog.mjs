@@ -8,7 +8,7 @@ export const ADD_TYPES = {
     gameplay: ['empty', 'character', 'controller', 'playerSpawn', 'sequence', 'navMesh'],
     cameras: ['perspectiveCamera', 'orthographicCamera', 'camera2D', 'cameraRig'],
     lights: ['directionalLight', 'pointLight', 'spotlight', 'areaLight', 'skyLight'],
-    audio: ['spatialSound', 'ambientSound'],
+    audio: ['spatialSound', 'ambientSound', 'reverbZone'],
     sprites: ['sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'room2D', 'parallaxLayer'],
     primitives: ['cube', 'sphere', 'capsule', 'cylinder', 'cone', 'torus', 'pyramid', 'quad', 'plane', 'circle', 'triangle'],
     complex: ['ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'arch', 'tube', 'hollowBox'],

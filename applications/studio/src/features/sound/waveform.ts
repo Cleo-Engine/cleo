@@ -73,15 +73,22 @@ export async function extractPeaks(bytes: Uint8Array, buckets: number = BUCKETS)
   const ctx = context()
   if (!ctx) return null
 
+  // `slice()` because decodeAudioData DETACHES the buffer it is given, and these bytes are the live
+  // Sound's retained source — the ones persistence and publish read. Handing them over directly would
+  // empty them and silently ship a zero-length file. A fresh copy per attempt for the same reason.
+  const decode = (c: AudioContext) => c.decodeAudioData(bytes.slice().buffer as ArrayBuffer)
   let buffer: AudioBuffer
   try {
-    // `slice()` because decodeAudioData DETACHES the buffer it is given, and these bytes are the live
-    // Sound's retained source — the ones persistence and publish read. Handing them over directly would
-    // empty them and silently ship a zero-length file.
-    const copy = bytes.slice().buffer as ArrayBuffer
-    buffer = await ctx.decodeAudioData(copy)
+    buffer = await decode(ctx)
   } catch {
-    return null
+    // Once more, a moment later and on a new context if this one closed: a decode can fail while a project is
+    // reopening (its audio being torn down and rebuilt) and then succeed, and a waveform missing for the whole
+    // session over that is worse than the wait. A format the browser cannot decode fails both times.
+    await new Promise(resolve => setTimeout(resolve, 150))
+    if (decodeCtx?.state === 'closed') decodeCtx = null
+    const again = context()
+    if (!again) return null
+    try { buffer = await decode(again) } catch { return null }
   }
 
   return reducePeaks(buffer, buckets)

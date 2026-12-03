@@ -58,6 +58,24 @@ Sections written before that are generated commit lists.
 - **Movie sound:** a movie's mix goes through the master bus: its fader and mute were heard in Play but not in a
   render. A render now mixes through the same bus graph the game plays through, and a sample's reverb rings the same
   in both (its impulse is seeded).
+- **Reverb zones:** a new **Reverb Zone** (Audio ▸ Reverb Zone) gives a box a sound of its own: while the listener
+  is inside, the place's reverb rings as the zone says (a preset, Room, Hall, Corridor, Cave, Cathedral, Forest or
+  Underwater, or its own decay, pre-delay, damping and level), eased in at its faces, and its mixer snapshot lies
+  over the mix as strongly. Zones overlap by priority over the project's own environment (Options ▸ Project ▸
+  Audio). The reverb plays on the Environment aux, which SFX sends to; a new decay crossfades its impulse over 0.4 s,
+  so walking from a room into a hall never clicks, and with no reverb anywhere the aux runs no convolver. A movie
+  render rings as the game did.
+- **Ambient sound areas:** an Ambient Sound is now heard within an area, a box you place where you drop it and size
+  with its face handles, instead of over the whole scene: inside at its full level, fading in over its blend distance
+  at the faces, silent outside (its voices keep going, so a bed carries on where it was). A forest's birdsong over the
+  forest, a room's tone in the room. **Whole scene** on its new Area card keeps the old behaviour for music and menus,
+  and every ambient sound saved before is the whole scene's.
+- **Occlusion:** a spatial Sound node can be muffled through walls: with **Occlusion** on, a ray from the listener
+  tests it a few times a second through what stands still (on the layers it names), and while it is blocked its
+  voices are low-passed and quieter, eased in and out. The rays a frame casts are a budget shared by every emitter,
+  the nearest and longest-untested first. Also new: only the nearest spatial voices are placed with HRTF (24 by
+  default), the rest pan with equal power, which costs far less in a busy scene. Both budgets are in Options ▸
+  Project ▸ Audio. Player contract 61.
 - **Sound tab:** a sample opens as a timeline: an overview of the whole file with the part in view, a ruler, a
   waveform that zooms down to single samples (Ctrl + wheel, fit with F), the fades drawn with a handle each, a lane
   for the loop region and one for the slices (drag across to make one, drag to move, double-click to rename,

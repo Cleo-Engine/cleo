@@ -76,6 +76,8 @@ export { probeBakeStaleness, lightBakeChanges, describeLightChanges } from "./co
 export type { StaleProbe, StaleLight, LightBakeChange } from "./core/scene/probeBakeState";
 export { GiBakeRegistry, newGiBakeId } from "./graphics/render/gi/giBakeRegistry";
 export { ExposureVolumeNode, EXPOSURE_OVERRIDE_KEYS, MIN_EXPOSURE_VOLUME_SIZE } from "./core/scene/nodes/exposureVolumeNode";
+export { ReverbZoneNode, MIN_REVERB_ZONE_SIZE, REVERB_ZONE_PRESETS } from "./core/scene/nodes/reverbZoneNode";
+export type { ReverbZoneOptions } from "./core/scene/nodes/reverbZoneNode";
 export type { ExposureOverrides } from "./core/scene/nodes/exposureVolumeNode";
 export type { SkinnedClothData } from "./physics/cloth/skinnedClothData";
 export { parseSkinnedCloth } from "./physics/cloth/skinnedClothData";
@@ -120,8 +122,8 @@ export { OcclusionBuffer } from "./graphics/occlusion/occlusionBuffer";
 export { TerrainOccluder } from "./graphics/occlusion/terrainOccluder";
 export type { SkyLightOptions } from "./core/scene/nodes/skyLightNode";
 export { CameraNode } from "./core/scene/nodes/cameraNode";
-export { SoundNode } from "./core/scene/nodes/soundNode";
-export type { SoundMode, SoundNodeOptions, LoopMode, WhenFull, SoundPlayOptions } from "./core/scene/nodes/soundNode";
+export { SoundNode, MIN_SOUND_AREA_SIZE, RANDOM_SLICE } from "./core/scene/nodes/soundNode";
+export type { SoundMode, SoundNodeOptions, SoundAreaOptions, LoopMode, WhenFull, SoundPlayOptions } from "./core/scene/nodes/soundNode";
 // The audio stack. `AudioManager` is the registry a SoundNode resolves its sample through, and the same
 // shape as TextureManager on purpose — Studio's asset reconciler, byte store and packer are written
 // against that surface.
@@ -154,6 +156,12 @@ export {
 export type { AudioProjectSettings, SpatialBudget } from "./audio/audioProjectSettings";
 export { buildImpulse, seededRandom } from "./audio/impulse";
 export { Ducker, duckEnvelope } from "./audio/ducking";
+export {
+    REVERB_PRESETS, ENVIRONMENT_NONE, ENVIRONMENT_SILENT, reverbPreset, parseEnvironmentParams, parseEnvironmentSetting,
+    environmentOf, blendEnvironments, decayStep, stepDecay,
+} from "./audio/reverbPresets";
+export type { EnvironmentParams, EnvironmentSetting, ReverbPreset } from "./audio/reverbPresets";
+export { Environment } from "./audio/environment";
 export { SnapshotMixer, blendValue, weightedValue } from "./audio/snapshots";
 export {
     EFFECT_LABELS, EFFECT_PARAMS, biquadCoefficients, biquadGainDb, effectResponseDb, compressorOutputDb,
