@@ -29,12 +29,12 @@
       },
       "__materialId": {
         "type": "string",
-        "value": "3c9ebb84b31ae857e661c45292798cc4",
+        "value": "61106a7462ecb60c9ba9bc44568bcb2b",
         "access": "public"
       },
       "__materialIds": {
         "type": "string",
-        "value": "[\"3c9ebb84b31ae857e661c45292798cc4\",\"b6f53e48187b425c8feb2e305d0c4e5e\",\"3a9e798f88941a388a8ac34d0946325b\"]",
+        "value": "[\"61106a7462ecb60c9ba9bc44568bcb2b\",\"147db5dc47f35f1c78f81b90e9c92879\",\"a796f5555db47eca126476fac1b1a66a\"]",
         "access": "public"
       },
       "fpsViewmodel": {
@@ -2580,9 +2580,9 @@
     "939dbd96cf76e31508f1f694ab848686"
   ],
   "materialIds": [
-    "3c9ebb84b31ae857e661c45292798cc4",
-    "b6f53e48187b425c8feb2e305d0c4e5e",
-    "3a9e798f88941a388a8ac34d0946325b"
+    "61106a7462ecb60c9ba9bc44568bcb2b",
+    "147db5dc47f35f1c78f81b90e9c92879",
+    "a796f5555db47eca126476fac1b1a66a"
   ],
   "thumbnail": "",
   "rigId": "234baf10c8983bd40735663f4d77c919"

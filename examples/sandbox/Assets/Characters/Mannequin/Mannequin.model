@@ -7,7 +7,7 @@
     "d12c954b12364b76bdf0f481936ed026"
   ],
   "materialIds": [
-    "7d5d0f4c630015f4730b0581f4bf9e31"
+    "d161d648a83eb1aba8bc5ae6bce389d5"
   ],
   "thumbnail": "",
   "rigId": "1ca1de6215e2febc1b4ec0cb651189eb",
@@ -22,12 +22,12 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "7d5d0f4c630015f4730b0581f4bf9e31",
+        "value": "d161d648a83eb1aba8bc5ae6bce389d5",
         "access": "public"
       },
       "__materialIds": {
         "type": "string",
-        "value": "[\"7d5d0f4c630015f4730b0581f4bf9e31\"]",
+        "value": "[\"d161d648a83eb1aba8bc5ae6bce389d5\"]",
         "access": "public"
       }
     },

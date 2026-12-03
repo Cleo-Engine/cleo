@@ -1,9 +1,9 @@
 {
-  "id": "0fbd703df098431d4727fce5a138b0ef",
-  "name": "Prop Accent Grid",
+  "id": "716a38c9680db6c3680ddd184882bf8d",
+  "name": "Prop Grid · Small Crate",
   "material": {
     "type": "pbr",
-    "baseColor": [0.35, 0.5, 0.85],
+    "baseColor": [0.9, 0.62, 0.3],
     "metallic": 0,
     "roughness": 0.9,
     "opacity": 1,
@@ -25,5 +25,14 @@
   "textureIds": [
     "d4a96a210b1af85c70925ceced937cb7"
   ],
-  "thumbnail": ""
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "655cc06ce9d8bd4658101a4824f36691",
+    "overrides": {},
+    "owner": {
+      "kind": "template",
+      "id": "e640c029d951d900318944a09a069928",
+      "name": "Small Crate"
+    }
+  }
 }

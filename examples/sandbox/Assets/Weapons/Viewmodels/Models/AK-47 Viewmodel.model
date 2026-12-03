@@ -29,12 +29,12 @@
       },
       "__materialId": {
         "type": "string",
-        "value": "f195dfa3599454f37bc2ff758680cba0",
+        "value": "7396c2e28dea207c13821ad1193ccb67",
         "access": "public"
       },
       "__materialIds": {
         "type": "string",
-        "value": "[\"f195dfa3599454f37bc2ff758680cba0\",\"f66b43db39788756b85c02801e3ee7f4\",\"b6f53e48187b425c8feb2e305d0c4e5e\",\"3a9e798f88941a388a8ac34d0946325b\"]",
+        "value": "[\"7396c2e28dea207c13821ad1193ccb67\",\"d1f8a4f9ed6815585ca421bfa9bfd317\",\"bb879f4ebf2bb8e3f6ae388ce4300f13\",\"c732267c9afac6c7010db11cd26d4bf6\"]",
         "access": "public"
       },
       "fpsViewmodel": {
@@ -2571,10 +2571,10 @@
     "939dbd96cf76e31508f1f694ab848686"
   ],
   "materialIds": [
-    "f195dfa3599454f37bc2ff758680cba0",
-    "f66b43db39788756b85c02801e3ee7f4",
-    "b6f53e48187b425c8feb2e305d0c4e5e",
-    "3a9e798f88941a388a8ac34d0946325b"
+    "7396c2e28dea207c13821ad1193ccb67",
+    "d1f8a4f9ed6815585ca421bfa9bfd317",
+    "bb879f4ebf2bb8e3f6ae388ce4300f13",
+    "c732267c9afac6c7010db11cd26d4bf6"
   ],
   "thumbnail": "",
   "rigId": "11e73d0068e744e37eb1c4a839af15e5"

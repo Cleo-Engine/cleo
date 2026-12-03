@@ -1,9 +1,9 @@
 {
-  "id": "8aa2f149c706ee8d1dd0cc8a3d19251d",
-  "name": "Accent Grid",
+  "id": "a730b5b168d74af61aa6b907402f80ff",
+  "name": "Floor Grid · Course",
   "material": {
     "type": "pbr",
-    "baseColor": [0.42, 0.55, 0.75],
+    "baseColor": [0.55, 0.56, 0.58],
     "metallic": 0,
     "roughness": 0.9,
     "opacity": 1,
@@ -25,5 +25,14 @@
   "textureIds": [
     "d4a96a210b1af85c70925ceced937cb7"
   ],
-  "thumbnail": ""
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "bd04219ff7f65ac980d1e5e2d9ed3bf0",
+    "overrides": {},
+    "owner": {
+      "kind": "template",
+      "id": "2983e4a9e16d64eec0b55da45504c9f3",
+      "name": "Course"
+    }
+  }
 }

@@ -1,9 +1,9 @@
 {
-  "id": "31ebef24c54d10fdc2da9cad742b971d",
-  "name": "Mannequin Civilian",
+  "id": "27d9d43dcd8f3e28162e2c48d111553c",
+  "name": "Mannequin Enemy · Enemy",
   "material": {
     "type": "pbr",
-    "baseColor": [0.15, 0.35, 1],
+    "baseColor": [1, 0.1, 0.07],
     "metallic": 1,
     "roughness": 1,
     "opacity": 1,
@@ -27,5 +27,16 @@
     "0350d27653c5d8043b78d316fb090f28",
     "d12c954b12364b76bdf0f481936ed026"
   ],
-  "thumbnail": ""
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "7d5d0f4c630015f4730b0581f4bf9e31",
+    "overrides": {
+      "baseColor": [1, 0.1, 0.07]
+    },
+    "owner": {
+      "kind": "template",
+      "id": "340d43637a4c64a53a74231454c77748",
+      "name": "Enemy"
+    }
+  }
 }

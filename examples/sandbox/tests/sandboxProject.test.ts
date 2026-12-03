@@ -1621,20 +1621,26 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             expect(set?.behaviours?.getUp?.params?.delay, name).toBe(0.6);
         }
         for (const clip of ['Getting Up', 'Stand Up']) expect(library('animations').some((a: any) => a.name === clip), clip).toBe(true);
-        // Blue and red: each its own copy of the Mannequin's material, its textures kept, both links to it agreeing.
+        // Blue and red: one material, the Mannequin's, with a colour of their own. Each link is an instance of it (the
+        // player's too), the NPCs' overriding the base colour and nothing else, so its textures are theirs.
         const materials = new Map(library('materials').map((m: any) => [m.id, m]));
         const own = (name: string) => materials.get(mannequin(templates.get(name)).variables.__materialId.value) as any;
         const [civ, enemy, plain] = [own('Civilian'), own('Enemy'), own('Player')];
-        expect([civ.name, enemy.name, plain.name]).toEqual(['Mannequin Civilian', 'Mannequin Enemy', 'Mannequin']);
+        const parent = materials.get(plain.instance?.parentMaterialId) as any;
+        expect([parent?.name, parent?.instance]).toEqual(['Mannequin', undefined]);
+        for (const m of [civ, enemy]) {
+            expect(m.instance?.parentMaterialId, m.name).toBe(parent.id);
+            expect(Object.keys(m.instance.overrides), m.name).toEqual(['baseColor']);
+            expect(m.material.textures, m.name).toEqual(parent.material.textures);
+        }
         expect(civ.material.baseColor[2]).toBeGreaterThan(civ.material.baseColor[0] * 3);
         expect(enemy.material.baseColor[0]).toBeGreaterThan(enemy.material.baseColor[2] * 5);
-        for (const m of [civ, enemy]) expect(m.material.textures, m.name).toEqual(plain.material.textures);
         for (const name of ['Civilian', 'Enemy']) {
             const v = mannequin(templates.get(name)).variables;
             expect(JSON.parse(v.__materialIds.value), name).toEqual([v.__materialId.value]);
         }
-        // No decal lands on a body: the three Mannequin materials have Receive decals off, and so does every copy.
-        for (const m of [civ, enemy, plain]) expect(m.material.config.receiveDecals, m.name).toBe(false);
+        // No decal lands on a body: the Mannequin material has Receive decals off, and so does every copy.
+        for (const m of [civ, enemy, plain, parent]) expect(m.material.config.receiveDecals, m.name).toBe(false);
         for (const name of ['Player', 'Sandbox Character', 'Civilian', 'Enemy'])
             expect(mannequin(templates.get(name)).model.material.config.receiveDecals, name).toBe(false);
         // The brains: an AI Controller each, controlling its Character, seeing as far and as wide as its script, and
@@ -2020,13 +2026,17 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         walk(sceneFile());
         expect(copies.length).toBeGreaterThanOrEqual(4);
         for (const list of copies) for (const s of list) expect(s.offset, s.name).toEqual(rig().sockets.find((x: any) => x.name === s.name).offset);
-        // Firing Line's weapons, the same models in either view: the third person's are cut from the viewmodels'.
+        // Firing Line's weapons, the same models in either view: the third person's are cut from the viewmodels', their
+        // materials instances of the viewmodels' materials' own parents.
         const description = JSON.parse(readFileSync(join(PROJECT, 'example.json'), 'utf8')).description;
         expect(description).toMatch(/Firing Line/);
         expect(description).not.toMatch(/TastyTony/);
+        const materials = new Map(library('materials').map((m: any) => [m.id, m]));
+        const parentOf = (id: string) => materials.get(id)?.instance?.parentMaterialId ?? id;
         for (const [model, viewmodel] of [['Pistol', 'Pistol Viewmodel'], ['Rifle', 'AK-47 Viewmodel'], ['Shotgun', 'SAPS-12 Viewmodel']]) {
             const third = library('models').find((m: any) => m.name === model), first = library('models').find((m: any) => m.name === viewmodel);
-            for (const id of third.materialIds) expect(first.materialIds, `${model}: ${id}`).toContain(id);
+            const shared = first.materialIds.map(parentOf);
+            for (const id of third.materialIds) expect(shared, `${model}: ${id}`).toContain(parentOf(id));
         }
     });
 

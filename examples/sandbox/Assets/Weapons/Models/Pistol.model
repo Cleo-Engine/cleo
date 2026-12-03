@@ -8,7 +8,7 @@
     "5073b8b9c1e71bc77274e26734456daf"
   ],
   "materialIds": [
-    "3c9ebb84b31ae857e661c45292798cc4"
+    "de6219d2f250e2c91815c0e6ad9df783"
   ],
   "nodeJson": {
     "id": "8a32e82eb1e0cb9c0a87b3bea9cb2194",
@@ -22,12 +22,12 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "3c9ebb84b31ae857e661c45292798cc4",
+        "value": "de6219d2f250e2c91815c0e6ad9df783",
         "access": "public"
       },
       "__materialIds": {
         "type": "string",
-        "value": "[\"3c9ebb84b31ae857e661c45292798cc4\"]",
+        "value": "[\"de6219d2f250e2c91815c0e6ad9df783\"]",
         "access": "public"
       }
     },

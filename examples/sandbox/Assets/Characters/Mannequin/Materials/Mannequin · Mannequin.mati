@@ -1,0 +1,65 @@
+{
+  "id": "d161d648a83eb1aba8bc5ae6bce389d5",
+  "name": "Mannequin · Mannequin",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.9764705882352941, 0.9607843137254902, 0.9607843137254902],
+    "metallic": 0.15,
+    "roughness": 1,
+    "opacity": 1,
+    "emissiveFactor": [0, 0, 0],
+    "textures": {
+      "baseColorTexture": "a1577223f44963abb2964e208d70ff60",
+      "normalMap": "d12c954b12364b76bdf0f481936ed026",
+      "metallicMap": "0350d27653c5d8043b78d316fb090f28",
+      "roughnessMap": "0350d27653c5d8043b78d316fb090f28"
+    },
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true,
+      "receiveDecals": false
+    },
+    "reflectance": 1,
+    "translucency": 0.61,
+    "translucencyTint": [1, 1, 1, 0.28],
+    "alphaCutoff": 0,
+    "emissiveIntensity": 1,
+    "displacementScale": 0.05,
+    "depthSpace": "world",
+    "invertHeight": false,
+    "clipSilhouette": false
+  },
+  "textureIds": [
+    "a1577223f44963abb2964e208d70ff60",
+    "d12c954b12364b76bdf0f481936ed026",
+    "0350d27653c5d8043b78d316fb090f28"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "7d5d0f4c630015f4730b0581f4bf9e31",
+    "overrides": {
+      "baseColor": [0.9764705882352941, 0.9607843137254902, 0.9607843137254902],
+      "metallic": 0.15,
+      "textures.metallicRoughnessTexture": null,
+      "reflectance": 1,
+      "translucency": 0.61,
+      "translucencyTint": [1, 1, 1, 0.28],
+      "alphaCutoff": 0,
+      "emissiveIntensity": 1,
+      "displacementScale": 0.05,
+      "depthSpace": "world",
+      "invertHeight": false,
+      "clipSilhouette": false,
+      "textures.metallicMap": "0350d27653c5d8043b78d316fb090f28",
+      "textures.roughnessMap": "0350d27653c5d8043b78d316fb090f28"
+    },
+    "owner": {
+      "kind": "model",
+      "id": "f4e65469c7facde87d17dcc31375ac01",
+      "name": "Mannequin"
+    }
+  }
+}

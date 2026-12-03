@@ -11,8 +11,8 @@
     "284890b17935dacd530505c30bbda932"
   ],
   "materialIds": [
-    "f195dfa3599454f37bc2ff758680cba0",
-    "f66b43db39788756b85c02801e3ee7f4"
+    "2b1e274a8eeebbe3c15cc706f5315eaf",
+    "5dc547808bb2bb0089f8a9e13760056f"
   ],
   "nodeJson": {
     "id": "6e3ce8d2412b84f1394e2a41feaeab98",
@@ -26,12 +26,12 @@
     "variables": {
       "__materialId": {
         "type": "string",
-        "value": "f195dfa3599454f37bc2ff758680cba0",
+        "value": "2b1e274a8eeebbe3c15cc706f5315eaf",
         "access": "public"
       },
       "__materialIds": {
         "type": "string",
-        "value": "[\"f195dfa3599454f37bc2ff758680cba0\",\"f66b43db39788756b85c02801e3ee7f4\"]",
+        "value": "[\"2b1e274a8eeebbe3c15cc706f5315eaf\",\"5dc547808bb2bb0089f8a9e13760056f\"]",
         "access": "public"
       }
     },

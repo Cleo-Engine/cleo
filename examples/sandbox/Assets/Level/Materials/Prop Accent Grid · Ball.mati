@@ -1,0 +1,40 @@
+{
+  "id": "d5bef07522005cedf8eee63bc7c769b8",
+  "name": "Prop Accent Grid · Ball",
+  "material": {
+    "type": "pbr",
+    "baseColor": [0.35, 0.5, 0.85],
+    "metallic": 0,
+    "roughness": 0.9,
+    "opacity": 1,
+    "emissiveFactor": [0, 0, 0],
+    "textures": {
+      "baseColorTexture": "d4a96a210b1af85c70925ceced937cb7"
+    },
+    "config": {
+      "side": "front",
+      "wireframe": false,
+      "transparent": false,
+      "castShadow": true,
+      "probeable": true
+    },
+    "uvProjection": "box",
+    "uvSpace": "object",
+    "uvWorldSize": 0.25
+  },
+  "textureIds": [
+    "d4a96a210b1af85c70925ceced937cb7"
+  ],
+  "thumbnail": "",
+  "instance": {
+    "parentMaterialId": "655cc06ce9d8bd4658101a4824f36691",
+    "overrides": {
+      "baseColor": [0.35, 0.5, 0.85]
+    },
+    "owner": {
+      "kind": "template",
+      "id": "b92fcc325b75b33cbf9bd68188900eda",
+      "name": "Ball"
+    }
+  }
+}
