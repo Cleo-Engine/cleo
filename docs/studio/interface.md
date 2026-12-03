@@ -236,8 +236,15 @@ the preview into its place while its neighbours slide and resize to make room. A
 a gap and glides into it, and a tab you switch to fades in. Shift+drag a tab to float it in its own window: it lifts
 out of the group it left. **Options ▸ Studio ▸ Interface ▸ Animations** turns all of this off.
 
-**The viewport is anchored.** Its group is locked and headerless, and it is never a drop target —
-you cannot accidentally bury it under something else.
+**Docking guides.** While a panel is on the move (a tab or a group's header dragged, or a floating window moved by its
+title) drop targets appear. Four sit at the middle of the workspace's edges and dock the panel along that whole side;
+a compass of five on the panel group under the pointer puts it beside that group (left, right, above, below) or in it
+as a tab (the middle one). Hovering one draws the area the panel will take, and letting go on it docks it there.
+Letting go anywhere else works as before: the usual drop zones still answer around the guides, and a floating window
+stays where you put it. A floating window docks back this way with a plain drag of its title; no Shift needed.
+
+**The viewport is anchored.** Its group is locked and headerless: nothing can be dropped into it, only beside it
+(its compass has no middle), so you cannot accidentally bury it under something else.
 
 **Layouts are saved per mode.** The arrangement you build in Animation mode is remembered separately
 from the one in Scene mode. Play mode is never persisted, so hiding everything to play does not

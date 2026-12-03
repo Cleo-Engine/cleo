@@ -10,6 +10,11 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Docking guides:** while a panel is on the move, in Studio and in Cleo Creator, drop targets appear: four at the
+  middle of the workspace's edges, which dock it along that whole side, and a compass on the group under the
+  pointer, which puts it beside that group or in it as a tab. Hovering one previews the area it takes; letting go
+  on it docks there. A floating window now docks back with a plain drag of its title. A panel docked on a
+  workspace edge takes the strip the preview showed, and the other columns keep their proportions.
 - **Multi-selection in the viewport:** every selected node is outlined, the last one clicked in the brighter
   orange and the others in a darker one. Ctrl+click (Cmd on a Mac) adds a node to the selection or takes it out
   and Shift+click adds it, in the viewport as in the Scene tree and graph, which now stay in step with it;

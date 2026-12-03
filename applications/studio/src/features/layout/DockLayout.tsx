@@ -11,6 +11,7 @@ import { EditorMode, useCleoEngine } from '../EngineContext';
 import { LS_KEYS, lsKey } from '../../utils/lsScope';
 import { cleoDockTheme as cleoTheme, lockAnchorPanel } from '@cleo/app-kit/layout/DockShell';
 import { attachDockMotion } from '@cleo/app-kit/layout/dockMotion';
+import { DockGuides } from '@cleo/app-kit/layout/DockGuides';
 import { setOptionsPage } from '@cleo/app-kit/ui/OptionsShell';
 import { useEditorPrefs } from '../options/editorPrefs';
 import { scriptDebugger } from '../scriptDebugger/debugSession';
@@ -874,6 +875,8 @@ export default function DockLayout() {
         theme={cleoTheme}
         onReady={onReady}
       />
+      {/* Drop targets while a panel is on the move, a floating window's move included (app-kit DockGuides). */}
+      <DockGuides api={api} />
     </div>
   );
 }

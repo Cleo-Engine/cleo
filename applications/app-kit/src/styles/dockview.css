@@ -141,3 +141,52 @@
   color: rgb(var(--sequence-tint-fg));
   background-color: rgb(var(--sequence-tint-mid));
 }
+
+/* Docking guides (layout/DockGuides.tsx): drop targets shown while a panel is on the move, in a fixed layer on the body
+   above the floating windows. A guide is a raised tile with a picture of where a drop on it lands; the one under the
+   pointer takes the accent tint, the application's mark for "this one", and the area it would take is drawn in the
+   colours of dockview's own drop preview, so both previews read as one. */
+.cleo-dock-guides {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+}
+.cleo-dock-guide {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  /* Solid and outlined, so a guide reads over any panel, the viewport or a floating window. */
+  background-color: rgb(var(--control));
+  border: 1px solid rgb(var(--highlight) / 0.45);
+  color: rgb(var(--text));
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45), 0 6px 18px rgb(0 0 0 / 0.55);
+  animation: cleo-dock-guide-in 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+.cleo-dock-guide--hover {
+  background-image: linear-gradient(rgb(var(--accent) / 0.55), rgb(var(--accent) / 0.55));
+  border-color: rgb(var(--accent-fg) / 0.8);
+  color: rgb(var(--accent-fg));
+}
+.cleo-dock-guides__preview {
+  position: fixed;
+  background-color: rgb(var(--selected) / 0.25);
+  border: 1px solid rgb(var(--highlight));
+  transition: left 120ms cubic-bezier(0.2, 0, 0, 1), top 120ms cubic-bezier(0.2, 0, 0, 1),
+    width 120ms cubic-bezier(0.2, 0, 0, 1), height 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+/* A guide hovered: dockview's own preview, left on the zone the pointer came from, gives way to the guide's. */
+[data-cleo-dock-guide="hover"] .dockview-theme-cleo .dv-drop-target-container,
+[data-cleo-dock-guide="hover"] .dockview-theme-cleo .dv-drop-target-dropzone {
+  visibility: hidden !important;
+}
+@keyframes cleo-dock-guide-in {
+  from { opacity: 0; transform: scale(0.85); }
+}
+[data-cleo-motion="off"] .cleo-dock-guide,
+[data-cleo-motion="off"] .cleo-dock-guides__preview {
+  animation: none;
+  transition: none;
+}

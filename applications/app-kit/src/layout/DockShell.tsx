@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type FunctionComponent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FunctionComponent } from 'react';
 import {
   DockviewApi,
   DockviewReact,
@@ -10,6 +10,7 @@ import {
 } from 'dockview-react';
 import '../styles/dockview.css';
 import { attachDockMotion } from './dockMotion';
+import { DockGuides } from './DockGuides';
 
 /**
  * The dockview skin every Cleo application uses (see styles/dockview.css). Tabs slide apart while one is dragged over
@@ -75,11 +76,14 @@ export interface DockShellProps {
 export function DockShell({ components, tabComponent, storageKey, version, buildDefault, anchorPanel = 'viewport', onReady }: DockShellProps) {
   const apiRef = useRef<DockviewApi | null>(null);
   const motionRef = useRef<{ dispose(): void } | null>(null);
+  // The docking guides need a render once the api exists; the ref above serves everything else.
+  const [guidesApi, setGuidesApi] = useState<DockviewApi | null>(null);
   useEffect(() => () => { motionRef.current?.dispose(); motionRef.current = null; }, []);
 
   const handleReady = useCallback((event: DockviewReadyEvent) => {
     const api = event.api;
     apiRef.current = api;
+    setGuidesApi(api);
     motionRef.current?.dispose();
     motionRef.current = attachDockMotion(api);
     const stored = loadDockLayout(storageKey, version);
@@ -106,11 +110,14 @@ export function DockShell({ components, tabComponent, storageKey, version, build
   });
 
   return (
-    <DockviewReact
-      components={components}
-      defaultTabComponent={tabComponent}
-      theme={cleoDockTheme}
-      onReady={handleReady}
-    />
+    <>
+      <DockviewReact
+        components={components}
+        defaultTabComponent={tabComponent}
+        theme={cleoDockTheme}
+        onReady={handleReady}
+      />
+      <DockGuides api={guidesApi} />
+    </>
   );
 }

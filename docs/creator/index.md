@@ -80,6 +80,9 @@ Every tool is laid out the same way, so what you learn in one carries to the oth
   when the asset last changed.
 - **Status bar** — the running job's progress and Cancel, or a summary of the last result.
 
+Panels dock as in the Editor: drag a tab to move it, and the [docking guides](../studio/interface.md#the-dockable-workspace)
+show where it can land, a floating window's included.
+
 ### Stage
 
 The **Stage** menu top-right of every viewport is the preview's stage, never part of the asset: **Show**
