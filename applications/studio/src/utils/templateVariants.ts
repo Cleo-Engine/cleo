@@ -1,3 +1,4 @@
+import { rewriteNodeJsonRefs } from 'cleo'
 import { isBinaryPayload } from './binaryPayload'
 
 // TEMPLATE VARIANTS: a template based on another template. The variant records only what it changes —
@@ -9,8 +10,8 @@ import { isBinaryPayload } from './binaryPayload'
 // publish — reads only that, so none of it knows variants exist. The diff is consulted only to rebuild
 // the materialized copy when the base changes, and to tell inherited values from overridden ones.
 //
-// Pure JSON in, JSON out, and no imports beyond a sibling with none, so the example generators can load
-// this file directly and produce byte-for-byte what Studio would.
+// Pure JSON in, JSON out. The node references it turns into paths are the engine's list (nodeRefs.ts), the same one
+// every copy and rebuild rewrites.
 //
 // Paths: the same scheme as templateOverrides — a child's name, with `#k` for the k-th later sibling of
 // the same name; '' is the root. A renamed child therefore reads as removed + added (it stops inheriting).
@@ -54,12 +55,6 @@ export interface VariantSource {
 }
 
 export type Materialized = Pick<VariantSource, 'nodeJson' | 'scripts' | 'textureIds'>
-
-// Node-reference keys, as in the engine's nodeJson.ts. A reference to a node INSIDE the template is
-// compared and stored as a path, since ids differ between a base and its variant. `possessedId` is the old
-// spelling of `controlledId`: diffs saved before the rename carry it (`"possessedId": "@path:Character"`).
-const NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'uiTargetId', 'focusTargetId',
-                       'controlledId', 'possessedId', 'aimSourceId', 'navMeshId']
 
 // Control fields saved before "possess" became "control" (the engine's controlLegacy.ts, kept here as a copy
 // because this file imports nothing). A base re-saved under the new names and a diff written under the old
@@ -182,33 +177,34 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return true
 }
 
-/** A node's diffable view: identity/structure keys dropped, in-template references as path tokens. */
+/**
+ * A node's diffable view: identity/structure keys dropped, in-template references as path tokens. Rewrites the
+ * node's own nested payloads in place, so it is only ever given the private clones `diffTemplate` works on.
+ */
 function view(node: any, idToPath: Map<string, string>): Record<string, unknown> {
+  refOut(node, idToPath)
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(node ?? {})) {
     if (SKIP_KEYS.has(key)) continue
-    out[key] = refOut(key, node[key], idToPath)
+    out[key] = node[key]
   }
   return out
 }
 
-function refOut(key: string, value: unknown, idToPath: Map<string, string>): unknown {
-  if (NODE_REF_KEYS.includes(key) && typeof value === 'string' && idToPath.has(value))
-    return REF_PREFIX + idToPath.get(value)
-  // A UI root keeps its world anchor inside its `ui` payload.
-  if (key === 'ui' && isPlain(value) && typeof value.uiTargetId === 'string' && idToPath.has(value.uiTargetId))
-    return { ...value, uiTargetId: REF_PREFIX + idToPath.get(value.uiTargetId) }
-  if (key === 'collisionIgnoreIds' && Array.isArray(value))
-    return value.map(id => typeof id === 'string' && idToPath.has(id) ? REF_PREFIX + idToPath.get(id) : id)
-  return value
+/** A node's references to nodes inside the same tree, as `@path:` tokens (in place). Others are left as ids. */
+function refOut(json: any, idToPath: Map<string, string>): void {
+  rewriteNodeJsonRefs(json, id => idToPath.has(id) ? REF_PREFIX + idToPath.get(id) : id)
 }
 
+/** `@path:` tokens back to the ids now at those paths (in place); a path that is gone becomes ''. */
 function refIn(json: any, pathToId: Map<string, string>): void {
-  const back = (v: unknown) =>
-    typeof v === 'string' && v.startsWith(REF_PREFIX) ? (pathToId.get(v.slice(REF_PREFIX.length)) ?? '') : v
-  for (const key of NODE_REF_KEYS) if (key in (json ?? {})) json[key] = back(json[key])
-  if (Array.isArray(json?.collisionIgnoreIds)) json.collisionIgnoreIds = json.collisionIgnoreIds.map(back)
-  if (isPlain(json?.ui) && typeof json.ui.uiTargetId === 'string') json.ui.uiTargetId = back(json.ui.uiTargetId)
+  rewriteNodeJsonRefs(json, v => v.startsWith(REF_PREFIX) ? (pathToId.get(v.slice(REF_PREFIX.length)) ?? '') : v)
+}
+
+/** {@link refOut} over a whole subtree. */
+function refOutTree(json: any, idToPath: Map<string, string>): void {
+  refOut(json, idToPath)
+  for (const c of json?.children ?? []) refOutTree(c, idToPath)
 }
 
 function setAt(target: Record<string, unknown>, keys: string[], value: unknown): void {
@@ -315,11 +311,7 @@ export function diffTemplate(base: VariantSource, candidate: VariantSource): Tem
     if (path !== '' && addedPaths.has(parentPath(path))) continue
     const siblings: any[] = c.parent?.children ?? []
     const node = cloneJson(c.node)
-    const normalize = (src: any, dst: any) => {
-      for (const key of [...NODE_REF_KEYS, 'collisionIgnoreIds', 'ui']) if (key in src) dst[key] = refOut(key, src[key], cIdToPath)
-      ;(src.children ?? []).forEach((child: any, i: number) => normalize(child, dst.children[i]))
-    }
-    normalize(c.node, node)
+    refOutTree(node, cIdToPath)
     stripIds(node)
     diff.added.push({ parent: parentPath(path), index: siblings.indexOf(c.node), node })
   }
@@ -358,9 +350,7 @@ export function materializeVariant(base: VariantSource, variantId: string, saved
   const baseScriptId = new Map([...bMap.values()].filter(e => e.node?.id).map(e => [e.node.id as string, scriptIdOf(e.node)]))
 
   // Normalize in-template references to paths before anything moves.
-  for (const e of bMap.values()) {
-    for (const key of [...NODE_REF_KEYS, 'collisionIgnoreIds', 'ui']) if (key in e.node) e.node[key] = refOut(key, e.node[key], baseIdToPath)
-  }
+  for (const e of bMap.values()) refOut(e.node, baseIdToPath)
 
   // Resolve every target against the UNTOUCHED base first: removing one `Light` renumbers its `#k` siblings.
   const removals = diff.removed.map(p => bMap.get(p)).filter((e): e is Entry => !!e && e.path !== '')

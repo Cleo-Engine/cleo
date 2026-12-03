@@ -17,6 +17,8 @@ export type { SpawnWarmup } from "./core/scene/spawnWarmup";
 export type { NodeTemplate } from "./core/scene/templates";
 export { parseNodeJson } from "./core/scene/nodes/parseNodeJson";
 export { cloneNodeJson, collectNodeIds, remapNodeRefs, regenerateNodeIds } from "./core/scene/nodeJson";
+export { NODE_REF_KEYS, rewriteNodeJsonRefs, rewriteNodeTreeRefs, nodeJsonRefs, rewriteLiveNodeRefs } from "./core/scene/nodeRefs";
+export type { NodeRefRewrite } from "./core/scene/nodeRefs";
 export { Node } from "./core/scene/nodes/node";
 export type { MotionBlurMode, SocketAttachment } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";

@@ -163,6 +163,11 @@ Sections written before that are generated commit lists.
 - **The Sandbox's footsteps are surfaces:** every character steps with a Footsteps node, on **Ground**, the project's
   default surface, whose footsteps are one recording cut into a slice a step (22 of them, levelled to play evenly),
   a different one each step. The six step sounds and the script that played them are gone.
+- **Copies point at their own nodes:** a spawned or placed copy of a template, a duplicate, a template variant and a
+  rebuilt copy now re-point every reference between their nodes, through one list the engine keeps. A vehicle's
+  hitch, a river's surface, a node attached to a socket and an animator variable bound to a node by id used to keep
+  pointing at the nodes they were copied from, and a camera's focus target, a sequence's bindings and those four
+  were not followed when a template rebuild gave a copy new ids.
 
 ## v1.2.3.1 — 2026-12-02
 

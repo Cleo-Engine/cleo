@@ -1,4 +1,4 @@
-import { Scene, Node, CameraNode, isInlineTilesetId } from 'cleo'
+import { Scene, Node, CameraNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
 import { parseMusic } from 'cleo'
 import { linkMusicToNode } from './musicAssets'
 import { linkDialogueToNode } from './dialogueAssets'
@@ -55,11 +55,10 @@ function idsByPath(node: Node, path = '', out = new Map<string, string>()): Map<
   return out
 }
 
-/** Live node fields that hold ANOTHER node's id (the engine's NODE_REF_KEYS, as properties). */
-const LIVE_NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'controlledId', 'aimSourceId', 'navMeshId', 'uiTargetId'] as const
-
 /**
- * Point every node-reference field in `scene` that names an id in `map` at its replacement.
+ * Point every node reference in `scene` that names an id in `map` at its replacement (every field the engine's
+ * nodeRefs.ts lists: rig pins, controllers, UI anchors, focus, hitches, river surfaces, sockets, sequence bindings,
+ * animator variable bindings).
  *
  * A rebuild from an asset mints fresh ids for the whole subtree. References from INSIDE a rebuilt template
  * are remapped by the instantiation itself, but a reference from outside the rebuilt subtree — the Player's
@@ -68,16 +67,7 @@ const LIVE_NODE_REF_KEYS = ['followId', 'lookAtId', 'cameraNodeId', 'controlledI
  */
 export function retargetNodeRefs(scene: Scene, map: ReadonlyMap<string, string>): void {
   if (map.size === 0) return
-  for (const node of scene.nodes) {
-    const n = node as unknown as Record<string, unknown>
-    for (const key of LIVE_NODE_REF_KEYS) {
-      const value = n[key]
-      if (typeof value === 'string' && map.has(value)) n[key] = map.get(value)
-    }
-    const ignore = n.collisionIgnoreIds
-    if (Array.isArray(ignore) && ignore.some(id => map.has(id)))
-      n.collisionIgnoreIds = ignore.map(id => map.get(id) ?? id)
-  }
+  for (const node of scene.nodes) rewriteLiveNodeRefs(node, id => map.get(id) ?? id)
 }
 
 /**

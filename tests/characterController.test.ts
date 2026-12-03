@@ -1,6 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { Scene } from '../src/core/scene/scene';
 import { Node } from '../src/core/scene/nodes/node';
 import { CharacterNode } from '../src/core/scene/nodes/characterNode';
@@ -8,6 +6,7 @@ import { ControllerNode } from '../src/core/scene/nodes/controllerNode';
 import { CameraRigNode } from '../src/core/scene/nodes/cameraRigNode';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { regenerateNodeIds } from '../src/core/scene/nodeJson';
+import { NODE_REF_KEYS } from '../src/core/scene/nodeRefs';
 import { SCRIPT_HANDLERS } from '../src/core/scripting/scriptRuntime';
 import { attachScriptFactory } from '../src/core/scene/nodes/nodeScripting';
 import { compileScript } from '../src/core/scripting/scriptRuntime';
@@ -174,10 +173,8 @@ describe('control survives duplication', () => {
     it('lists controlledId and aimSourceId in NODE_REF_KEYS', () => {
         // Without this, duplicating a controller+character pair leaves the COPY driving the ORIGINAL
         // character — which looks correct until a second one is spawned and every NPC moves as one body.
-        const source = readFileSync(join(__dirname, '..', 'src', 'core', 'scene', 'nodeJson.ts'), 'utf-8');
-        const keys = source.match(/const NODE_REF_KEYS = \[([^\]]*)\]/)?.[1] ?? '';
-        expect(keys).toContain("'controlledId'");
-        expect(keys).toContain("'aimSourceId'");
+        expect(NODE_REF_KEYS).toContain('controlledId');
+        expect(NODE_REF_KEYS).toContain('aimSourceId');
     });
 
     it('repoints a duplicated pair at its own character', async () => {
