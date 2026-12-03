@@ -5,8 +5,8 @@ import { ADD_ITEMS, addItemTo, findAddItem } from '../sceneInspector/addCatalog'
 import { featureOfAddItem, projectFeatures } from '../projectFeatures/featureUi'
 import { featureById } from 'cleo'
 import { buildTemplateFromNode, instantiateTemplate, isWithinTemplateInstance, TEMPLATE_ID_VAR, type Template } from '../../utils/templates'
-import { OVERRIDES_VAR, overrideTarget, setFieldOverride, setNameOverride, setPropOverride, writeOverrides } from '../../utils/templateOverrides'
-import { exposedKeys, isExposed, overrideValue } from '../../utils/exposedProperties'
+import { OVERRIDES_VAR, overrideTarget, writeOverrides } from '../../utils/templateOverrides'
+import { isExposed } from '../../utils/exposedProperties'
 import { cloneJson, variantFromContent } from '../../utils/templateVariants'
 import { cryptoRandomId } from '../../utils/ids'
 import { instantiateModelAsset } from '../../utils/models'
@@ -287,19 +287,15 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   const assets = op.assets ? opAssets(ctx, node, op.assets) : undefined
 
   if (!fresh) await ctx.track(node)
-  // Inside a placed copy (or its root), an exposed property's value is the copy's override, on its root.
+  // Inside a placed copy (or its root), an exposed property's value is the copy's own: its link keeps it through every
+  // rebuild from the template. The root is tracked too, as the change is the copy's.
   const copy = !fresh && inSceneTab(h) ? overrideTarget(node) : null
   if (copy && props && copy.root !== node) await ctx.track(copy.root)
   const did: string[] = []
   const emitter = h.engine.eventEmitter
-  // A placed template's root keeps its name and script fields as OVERRIDES: without the record, the next
-  // template save or resync rebuilds the copy and puts the template's values back. A copy placed by this
-  // very op too: `create {template, name}` names that one copy, not the template.
-  const instanceRoot = inSceneTab(h) && typeof node.getVariable(TEMPLATE_ID_VAR) === 'string'
 
   if (op.name !== undefined && op.name !== null) {
     node.name = op.name
-    if (instanceRoot) setNameOverride(node, op.name)
     did.push('name')
   }
   if (op.position) { node.setPosition(op.position); did.push('position') }
@@ -309,13 +305,7 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   if (props) {
     for (const [k, v] of Object.entries(props)) applyProp(node, k, v)
     emitter.emit('SCENE_CHANGED', { kind: 'component', node })
-    const exposed = copy ? exposedKeys(node) : []
-    for (const k of Object.keys(props)) {
-      const found = exposed.includes(k) ? declaredRow(node, k) : null
-      if (found) setPropOverride(node, k, overrideValue(node, found.prop))
-    }
-    const lost = copy ? Object.keys(props).filter(k => !exposed.includes(k)) : []
-    did.push(`props(${Object.keys(op.props).join(', ')})${lost.length ? ` (a template change resets ${lost.join(', ')} on a placed copy: its template does not expose ${lost.length === 1 ? 'it' : 'them'}; edit the template for lasting ones)` : ''}`)
+    did.push(`props(${Object.keys(op.props).join(', ')})`)
   }
   if (op.scriptFields) {
     // Script fields are native properties that Node.serialize leaves out (Studio injects them as
@@ -330,7 +320,6 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
       emitter.emit('SCENE_CHANGED', { kind: 'variable', node: n })
     }
     write(next)
-    if (instanceRoot) for (const [k, v] of Object.entries(next)) setFieldOverride(node, k, v)
     h.history.push({ label: ctx.label, undo: () => write(before), redo: () => write(next) })
     did.push(`scriptFields(${Object.keys(next).join(', ')})`)
   }
@@ -538,8 +527,8 @@ async function opMakeTemplate(ctx: EditCtx, op: any): Promise<string> {
   const id = instantiateTemplate(template, parent, { scripts: h.engine.scripts }, h.engine.materials)
   const inst = scene.getNodeById(id)
   if (!inst) throw new Error(`Placing "${name}" produced no node.`)
-  // The copy keeps the node's own name: a name override, as the inspector records one.
-  if (node.name !== name) { inst.name = node.name; setNameOverride(inst, node.name) }
+  // The copy keeps the node's own name: its link keeps it, as it keeps one set in the inspector.
+  if (node.name !== name) inst.name = node.name
   inst.setPosition(Array.from(node.position) as any)
   inst.setRotation(Array.from(node.rotation) as any)
   inst.setScale(Array.from(node.scale) as any)

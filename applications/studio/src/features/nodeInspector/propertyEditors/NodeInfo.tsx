@@ -13,7 +13,7 @@ import { findAddItem } from '../../sceneInspector/addCatalog'
 import { prepareNodeTypeChange, rebuildNodeInPlace } from '../../../utils/nodeTypeConversion'
 import { isAttachable } from '../../../utils/scripts'
 import { TEMPLATE_ID_VAR } from '../../../utils/templates'
-import { isOverridden, setNameOverride } from '../../../utils/templateOverrides'
+import { isNameChanged } from '../../../utils/copyReference'
 import OverrideMark from '../OverrideMark'
 import { useInspectorLock } from '../inspectorLock';
 
@@ -24,7 +24,7 @@ const MOTION_BLUR_OPTIONS: { value: MotionBlurMode; label: string; title: string
 ]
 
 export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTypeChange?: boolean}) {
-  const { eventEmitter: eventEmitter, editorScene, scriptAssetOf, attachScriptToNode, detachScriptFromNode, editorMode, revertTemplateOverride } = useCleoEngine();
+  const { eventEmitter: eventEmitter, editorScene, scriptAssetOf, attachScriptToNode, detachScriptFromNode, editorMode, revertTemplateOverride, assetLibs } = useCleoEngine();
   // A placed template instance's ROOT keeps its own name (a per-instance override); everything inside it
   // keeps the template's names, which is what its children are found by.
   const instanceRoot = editorMode === 'scene' && !!props.node.getVariable(TEMPLATE_ID_VAR);
@@ -175,7 +175,6 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
       return;
     }
     props.node.name = nodeName
-    if (instanceRoot) setNameOverride(props.node, nodeName);
     eventEmitter.emit('SCENE_CHANGED');
     eventEmitter.emit('SELECT_NODE', props.node.id);
   }
@@ -199,7 +198,7 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
             {props.node.name !== 'root'
               ? <div className='flex items-center gap-1'>
                   <TextInput disabled={nameLocked} className={nameLocked ? 'opacity-60 flex-1' : 'flex-1'} value={nodeName} onChange={setNodeName} onBlur={handleNodeNameChange} />
-                  {instanceRoot && isOverridden(props.node, 'name') &&
+                  {instanceRoot && isNameChanged(props.node, assetLibs()) &&
                     <OverrideMark onRevert={() => revertTemplateOverride(props.node, 'name')} />}
                 </div>
               : <span className='text-muted'>{props.node.name}</span>}

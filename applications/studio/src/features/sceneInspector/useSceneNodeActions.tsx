@@ -8,7 +8,8 @@ import { useHistory } from '../HistoryContext'
 import { useFrameSelected } from '../viewport/useFrameSelected'
 import { ADD_CATEGORIES, ADD_ITEMS, UI_CATEGORIES, addItemTo, type AddItem } from './addCatalog'
 import { TEMPLATE_ID_VAR, buildTemplateFromNode, isWithinTemplateInstance } from '../../utils/templates'
-import { OVERRIDES_VAR, overrideCount } from '../../utils/templateOverrides'
+import { OVERRIDES_VAR } from '../../utils/templateOverrides'
+import { changeCount } from '../../utils/copyReference'
 import { getScriptIdOf } from '../../utils/scripts'
 import {
   swapWithParent, swapRefusal, groupUnderNewNode, groupRefusal, moveToTopLevel, topLevelRefusal, topLevelOf,
@@ -72,7 +73,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     inspectedScene: scene, editorMode, templateRootId, isPlayMode, eventEmitter, scripts, scriptAssets, templates,
     addTemplate, enterTemplateEditor, enterScriptEditor, createScriptForNode, detachScriptFromNode,
     createVariantFromInstance, revertTemplateOverride, selectedNode, commitTemplate, reloadTab, tabs, dirtyTabs,
-    activeTab, saveActiveTab, mainScene, withoutDirty, markTabDirty,
+    activeTab, saveActiveTab, mainScene, withoutDirty, markTabDirty, assetLibs,
   } = engine
   // Read when an undo replays an edit, long after the render that made it.
   const tabsNow = useRef({ tabs, dirtyTabs })
@@ -574,7 +575,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
       item('Edit template', <TemplateIcon />, () => enterTemplateEditor(templateId as string), template ? null : 'Its template is gone'),
       item('Make variant', <VariantIcon />, () => void createVariantFromInstance(node), off(!template ? 'Its template is gone' : null),
         { title: 'A variant of its template with this copy\'s changes, and this copy placed from it' }),
-      item('Revert overrides', <RevertIcon />, () => revertTemplateOverride(node, undefined, true), off(overrideCount(node) ? null : 'Nothing overridden')),
+      item('Revert to template', <RevertIcon />, () => revertTemplateOverride(node, undefined, true), off(changeCount(node, assetLibs()) ? null : 'Nothing changed from the template')),
       item('Unpack template', <UnpackIcon />, () => void unpack(node), off(null), { title: 'Plain nodes from now on: no link to the template, its contents editable' }),
     ] : [
       item('Save as template', <SaveTemplateIcon />, () => void saveAsTemplate(node),

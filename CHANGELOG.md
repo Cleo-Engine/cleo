@@ -181,6 +181,12 @@ Sections written before that are generated commit lists.
   project, bundle format 3), which an older Cleo refuses instead of showing the copies empty. Deleting a template
   unpacks its copies in every scene, as it did in the open one; a copy whose template is missing (a file not pulled
   yet) stands in empty and keeps its link until the template is back.
+- **A copy's own values are simply its values:** a placed copy no longer keeps a record of what it overrides. Saving a
+  template rebuilds each open copy from what it changes against the template as it was, so everything a copy set
+  survives and everything else follows the template. The inspector marks a value as the copy's own when it differs
+  from the template's, and its revert button writes the template's value back (one undo step, no rebuild). A value a
+  copy set stays set when the template stops exposing that property. **Revert overrides** in the scene tree's menu
+  is now **Revert to template**, and the template notice counts the nodes the copy changed.
 
 ## v1.2.3.1 — 2026-12-02
 

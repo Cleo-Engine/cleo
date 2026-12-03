@@ -8,7 +8,7 @@ import { getScreenMaterialIds, setScreenMaterialIds, applyScreenMaterials } from
 import { MODEL_ID_VAR, instantiateModelAsset, assetIkRig, assetSockets, assetRagdollProfile, assetReactionSets, applyModelTransformDelta, readModelBaseTrs, modelAssetHasLodBehavior, modelInstanceShape, lodLevelMaterialLinks } from './models'
 import { detachForeignChildren, reattachForeignChildren, type ShapeNode } from './foreignChildren'
 import { TEMPLATE_ID_VAR, instantiateTemplate, isWithinTemplateInstance, templateInstanceRootOf } from './templates'
-import { applyOverrides, pathOf } from './templateOverrides'
+import { applyOverrides, pathOf, OVERRIDES_VAR } from './templateOverrides'
 import { captureCopyMaterials, replayCopyMaterials } from './copyMaterials'
 import { applyTerrainMaterialToLayer } from './terrainMaterials'
 
@@ -97,6 +97,12 @@ export function reinstantiate(
    * read-only, and everything in them comes from the template.
    */
   assetShape?: ShapeNode,
+  /**
+   * The copy is rebuilt from its LINK (copyCapture.ts): `make` lays what it changed over the template, so the old
+   * override record (templateOverrides.ts, which only copies saved before links carry) is neither kept nor replayed:
+   * it could only put back values the copy has since changed.
+   */
+  fromLink = false,
 ): Node | null {
   const parent = inst.parent
   if (!parent) return null
@@ -142,7 +148,7 @@ export function reinstantiate(
     newNode.saved = saved
     // Only what the rebuild did NOT already set: the freshly stamped `__modelId`/`__templateId` must win.
     for (const [name, v] of variables) {
-      if (newNode.variables.has(name)) continue
+      if (newNode.variables.has(name) || (fromLink && name === OVERRIDES_VAR)) continue
       newNode.setVariable(name, v.value, v.type, v.access)
     }
     restoreAnimationState(newNode, animation)
@@ -156,7 +162,7 @@ export function reinstantiate(
     retargetNodeRefs(scene, moved)
     // The placement's own name and script values, recorded as overrides (templateOverrides.ts). The
     // variable restore above has just put the record back; this puts the values back.
-    applyOverrides(newNode)
+    if (!fromLink) applyOverrides(newNode)
     onRebuilt?.(newNode, inst)
   }
   return newNode ?? null

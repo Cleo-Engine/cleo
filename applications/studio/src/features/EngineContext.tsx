@@ -45,7 +45,7 @@ import { parseByType, regenerateIds, stripDebug } from "../utils/nodeSubtree";
 import { cryptoRandomId } from "../utils/ids";
 import { Template, buildTemplateFromNode, instantiateTemplate, TEMPLATE_ID_VAR, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
 import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVariant, rebaseVariant, revertInDiff, saveVariant, variantFromContent, type TemplateDiff } from "../utils/templateVariants";
-import { clearOverride, clearPropOverride, writeOverrides, pathOf, nodeAtPath, OVERRIDES_VAR } from "../utils/templateOverrides";
+import { writeOverrides, OVERRIDES_VAR } from "../utils/templateOverrides";
 import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
 import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
 import { migrateLibraries, migrateSceneMaterialLinks } from "../utils/materialMigration";
@@ -111,6 +111,8 @@ import { migrateScenePhysics, migrateTemplatePhysics } from "../utils/physicsMig
 import { expandStoredScene, storedSceneHasLinks, unpackStoredCopies, type StoredSceneLibs } from "../utils/storedScenes";
 import { compactSceneJson } from "../utils/templateInstances";
 import { CopyBases } from "../utils/templateBase";
+import { rebuildCopies } from "../utils/copyCapture";
+import { disposeCopyReferences, revertField, revertName, revertProp } from "../utils/copyReference";
 import { migrateLegacyUI } from "../utils/uiMigration";
 import {
   ProjectMeta, SceneMeta, SceneRefs, SceneAssetData, loadProjectMeta, saveProjectMeta, loadSceneData, saveSceneData,
@@ -442,6 +444,8 @@ const EngineContext = createContext<{
    */
   /** Forget a placed copy's override (a script field, its name, `prop` an exposed property, or `all`) and rebuild it. */
   revertTemplateOverride: (node: Node, field?: string, all?: boolean, prop?: string) => void;
+  /** Every asset library as it is now (what a resync, or a placed copy's reference, is built from). */
+  assetLibs: () => AssetLibs;
   /**
    * Put an edited template into the library: its variants follow, and every placed copy of them all is rebuilt
    * (a template tab open on one is left alone). `editingTabId` is a tab whose scene already shows it. Returns the
@@ -891,6 +895,7 @@ const EngineContext = createContext<{
     scriptPaths: new Map(),
     createScriptModule: () => {},
     revertTemplateOverride: () => {},
+    assetLibs: () => ({ materials: [], models: [], templates: [], terrainMaterials: [], scripts: [], tilesets: [], aiBrains: [] }),
     commitTemplate: () => [],
     adoptExternalScriptSource: () => ({ replacedUnsaved: false }),
     renameScriptAsset: () => {},
@@ -3271,53 +3276,59 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   // Rebuild every placed instance of a template after it was edited, preserving each instance's own
   // transform. Runs across every live scene except the editing tab's own — see liveScenes.
-  const syncTemplateInstances = (templateId: string, template: Template, exceptTabId?: string) => {
-    const maps = engineMaps();
-    let count = 0;
-    let reselectId: string | null = null;
-    for (const scene of liveScenes(exceptTabId)) {
-      const instances = Array.from(scene.nodes).filter(n => n.getVariable(TEMPLATE_ID_VAR) === templateId);
-      for (const inst of instances) {
-        const wasSelected = inst.id === selectedNode;
-        // The shared rebuild: transform, spawn flag, variables, animation state and the placement's
-        // overrides (its own name and script values) all survive, exactly as on a resync.
-        const rebuilt = reinstantiate(scene, inst, maps,
-          (parent, rootId) => instantiateTemplate(template, parent, maps, materialsRef.current, { rootId })); // re-tags __templateId
-        if (!rebuilt) continue;
-        if (wasSelected) reselectId = rebuilt.id;
-        count++;
-      }
-      // The rebuilt bodies have no pose until an animator runs, and Studio's do not tick.
-      if (count) showBindPoseForSkinnedModels(scene);
-    }
-    if (count) {
+  //
+  // With `previous` (the template as it was), each copy keeps what it changed: it is first taken down to its link
+  // against `previous` (copyCapture.ts), which is what it was built from, and rebuilt from `template` with those
+  // changes laid over it. Without it, each copy is rebuilt from `template` alone (a copy relinked to a variant made
+  // from it, whose changes the variant now holds).
+  const syncTemplateInstances = async (templateId: string, template: Template, exceptTabId?: string, previous?: Template) => {
+    const targets: { scene: Scene; inst: Node }[] = [];
+    for (const scene of liveScenes(exceptTabId))
+      for (const inst of Array.from(scene.nodes)) if (inst.getVariable(TEMPLATE_ID_VAR) === templateId) targets.push({ scene, inst });
+    if (!targets.length) return;
+    const selected = targets.find(t => t.inst.id === selectedNode)?.inst.id ?? null;
+    const rebuilt = await rebuildCopies(targets, template, previous, {
+      libs: currentLibs(), scripts: engineMaps().scripts, scriptAssets: scriptAssetsRef.current,
+      bracket: rebuild => withoutDirty(rebuild),
+      onUnread: (inst, e) => Logger.warn(`"${inst.name}" is rebuilt from "${template.name}" alone: what it changed could not be read (${e})`, 'Studio'),
+    });
+    // The rebuilt bodies have no pose until an animator runs, and Studio's do not tick.
+    for (const scene of new Set(rebuilt.map(n => n.scene).filter((s): s is Scene => !!s))) showBindPoseForSkinnedModels(scene);
+    if (rebuilt.length) {
       eventEmitter.current.emit('TEXTURES_CHANGED');
       eventEmitter.current.emit('SCENE_CHANGED');
-      if (reselectId) eventEmitter.current.emit('SELECT_NODE', reselectId);
+      // A rebuilt copy keeps its id: the selection is still on it, its inspector to be redrawn.
+      if (selected) eventEmitter.current.emit('SELECT_NODE', selected);
     }
   };
 
+  /**
+   * Put a placed copy's value back on its template's: its root's name, a script `field` or a declared property
+   * (`prop`) of `node`, compared with the template placed fresh (copyReference.ts); or, with `all`, everything the copy
+   * changed, by rebuilding it from the template alone.
+   */
   const revertTemplateOverride = (node: Node, field?: string, all?: boolean, prop?: string) => {
     const root = templateInstanceRootOf(node);
     const scene = root?.scene;
     const templateId = root?.getVariable(TEMPLATE_ID_VAR);
     const template = templateId ? templatesRef.current.find(t => t.id === templateId) : undefined;
     if (!root || !scene || !template) return;
-    if (all) writeOverrides(root, {});
-    else if (prop) clearPropOverride(node, prop);
-    else clearOverride(node, field);
+    if (!all) {
+      const libs = currentLibs();
+      if (prop) revertProp(node, prop, libs);
+      else if (field === 'name' && node === root) revertName(root, libs);
+      else if (field) revertField(node, field, libs);
+      eventEmitter.current.emit('SCENE_CHANGED', { kind: prop ? 'component' : 'variable', node });
+      return;
+    }
+    writeOverrides(root, {});
     const wasSelected = selectedNode;
-    // A rebuild is the one way back to the template's value: the instance does not keep it anywhere.
     const maps = engineMaps();
     const rebuilt = reinstantiate(scene, root, maps, (parent, rootId) => instantiateTemplate(template, parent, maps, materialsRef.current, { rootId }));
     if (!rebuilt) return;
     eventEmitter.current.emit('SCENE_CHANGED');
-    // Ids are regenerated by the rebuild; keep the same node selected by its path.
-    if (wasSelected && (wasSelected === root.id || collectSubtreeIds(root).includes(wasSelected))) {
-      const path = pathOf(root, node);
-      const again = path !== null ? nodeAtPath(rebuilt, path) : null;
-      eventEmitter.current.emit('SELECT_NODE', (again ?? rebuilt).id);
-    }
+    // A rebuild gives the copy's nodes their ids back; one the copy added is gone with its changes.
+    if (wasSelected && !scene.getNodeById(wasSelected)) eventEmitter.current.emit('SELECT_NODE', rebuilt.id);
   };
 
   // Public mode switch — only the Main tab's sub-mode (scene/landscape/tilemap/ui/renderer/input).
@@ -4186,16 +4197,20 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * reload. Returns the variants that followed.
    */
   const commitTemplate = (updated: Template, editingTabId?: string): Template[] => {
+    // What each template was, so its copies keep what they change from it (syncTemplateInstances).
+    const previous = new Map(templatesRef.current.map(t => [t.id, t] as const));
     const next = templatesRef.current.map(x => x.id === updated.id ? updated : x);
     const cascaded = cascadeFrom(next, updated.id, msg => Logger.warn(msg, 'Studio'));
     const byId = new Map<string, Template>([[updated.id, updated], ...cascaded.map(c => [c.id, c] as const)]);
     setTemplates(prev => prev.map(x => byId.get(x.id) ?? x));
     templatesRef.current = next.map(x => byId.get(x.id) ?? x);
     const tabEditing = (id: string) => tabsRef.current.find(t => t.kind === 'template' && t.templateId === id)?.id;
-    withoutDirty(() => {
-      syncTemplateInstances(updated.id, updated, editingTabId ?? tabEditing(updated.id));
-      for (const c of cascaded) syncTemplateInstances(c.id, c, tabEditing(c.id));
-    });
+    // A template whose content did not change (a save with nothing edited) leaves its copies alone.
+    const changed = (t: Template) => { const was = previous.get(t.id); return !was || hashAsset(was) !== hashAsset(t); };
+    void (async () => {
+      if (changed(updated)) await syncTemplateInstances(updated.id, updated, editingTabId ?? tabEditing(updated.id), previous.get(updated.id));
+      for (const c of cascaded) if (changed(c)) await syncTemplateInstances(c.id, c, tabEditing(c.id), previous.get(c.id));
+    })().catch(e => Logger.error(`Failed to update the copies of "${updated.name}": ${e}`, 'Studio'));
     return cascaded;
   };
 
@@ -4263,7 +4278,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // Relink the copy: its changes now live in the variant, so it keeps none of its own.
     writeOverrides(root, {});
     root.setVariable(TEMPLATE_ID_VAR, variant.id, 'string');
-    withoutDirty(() => syncTemplateInstances(variant.id, variant));
+    await syncTemplateInstances(variant.id, variant);
     eventEmitter.current.emit('SCENE_CHANGED');
     Logger.info(`Created "${name}", a variant of "${base.name}", from the placed copy`, 'Studio');
   };
@@ -7971,6 +7986,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const stopPlayRef = useRef(stopPlay);
   stopPlayRef.current = stopPlay;
   useEffect(() => onProjectUnload(() => { if (startedRef.current) stopPlayRef.current(); }), []);
+  // The reference copies the inspector compares placed copies with go with the project.
+  useEffect(() => onProjectUnload(() => disposeCopyReferences()), []);
   const resetPlay = async () => {
     const instance = instanceRef.current;
     if (!instance) return;
@@ -8190,7 +8207,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     setActiveModelName, saveModelPart, addModelLodFromAsset, generateModelLods, removeModelLod,
     setModelLodDistance, setModelCullDistance, setActiveModelLevel, importModelFiles, resolveModelImport,
     enterScriptEditor, setScriptTabSource, getScriptTabSource, saveScriptSource, syncScriptPaths, createScriptModule,
-    revertTemplateOverride, commitTemplate,
+    revertTemplateOverride, commitTemplate, assetLibs: currentLibs,
     adoptExternalScriptSource, renameScriptAsset,
     scriptAssetOf, createScriptForNode, attachScriptToNode, detachScriptFromNode,
     enterAnimationFieldEditor, createAnimationFieldForModel, saveAnimationField,
@@ -8362,6 +8379,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       scriptPaths,
       createScriptModule,
       revertTemplateOverride,
+      assetLibs: currentLibs,
       commitTemplate,
       adoptExternalScriptSource,
       renameScriptAsset,

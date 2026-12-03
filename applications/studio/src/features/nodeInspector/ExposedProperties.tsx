@@ -6,14 +6,15 @@ import { useCleoEngine } from '../EngineContext'
 import { DeclaredSection, useNodeTick } from '../properties/DeclaredSections'
 import OverrideMark from './OverrideMark'
 import { TEMPLATE_ID_VAR } from '../../utils/templates'
-import { declaredRow, exposedSectionsOf, overrideValue, type ExposedSection } from '../../utils/exposedProperties'
-import { isPropOverridden, pathOf, setPropOverride } from '../../utils/templateOverrides'
+import { exposedSectionsOf, type ExposedSection } from '../../utils/exposedProperties'
+import { pathOf } from '../../utils/templateOverrides'
+import { isPropChanged } from '../../utils/copyReference'
 import { TemplateIcon } from '../sceneInspector/nodeIcons'
 
 // On a placed template copy's root, in the scene: every built-in property its template exposes (the eye beside a
-// row in the template's tab), one section per node of the copy, set per copy. A value set here is the copy's
-// override (templateOverrides.ts `props`), kept through every rebuild from the template; `revert` puts the
-// template's back. Outside the copy's read-only fieldset: these rows are the copy's own to edit.
+// row in the template's tab), one section per node of the copy, set per copy. A value set here is the copy's own: it
+// differs from the template's (copyReference.ts), the copy's link keeps it through every rebuild from the template,
+// and `revert` puts the template's back. Outside the copy's read-only fieldset: these rows are the copy's own to edit.
 
 /** The node's type in words, for its section's title. */
 function typeLabel(node: Node): string {
@@ -22,7 +23,7 @@ function typeLabel(node: Node): string {
 }
 
 export default function ExposedProperties({ root }: { root: Node }) {
-  const { revertTemplateOverride } = useCleoEngine()
+  const { revertTemplateOverride, assetLibs } = useCleoEngine()
   const bump = useNodeTick(root)
   const sections = exposedSectionsOf(root, pathOf)
   if (!sections.length) return null
@@ -48,12 +49,8 @@ export default function ExposedProperties({ root }: { root: Node }) {
               {list.map(s => (
                 <DocScope key={`${s.decl.title}/${s.section.title}`} page={s.decl.docs} section={s.decl.docsSection ?? slugify(s.decl.title)}>
                   <DeclaredSection node={node} of={s.of} title={s.section.title} keys={s.keys}
-                    onWrite={key => {
-                      const row = declaredRow(node, key)
-                      if (row) setPropOverride(node, key, overrideValue(node, row))
-                      bump()
-                    }}
-                    mark={key => isPropOverridden(node, key)
+                    onWrite={() => bump()}
+                    mark={key => isPropChanged(node, key, assetLibs())
                       ? <OverrideMark onRevert={() => revertTemplateOverride(node, undefined, false, key)} />
                       : null} />
                 </DocScope>

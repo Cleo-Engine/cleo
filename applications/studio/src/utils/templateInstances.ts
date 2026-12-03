@@ -27,11 +27,14 @@ const TEMPLATE_ID_VAR = '__templateId'
 const SCRIPT_ID_VAR = '__scriptId'
 
 /** Root variables that belong to the placement, not to the template's content: kept on the stub, never diffed. */
-export const LINK_VARS = ['__templateId', '__overrides', '__editableChildren'] as const
+export const LINK_VARS = ['__templateId', '__editableChildren'] as const
 /** Where an expanded copy keeps the patches its template has no node for (see `expandCopy`). */
 export const STALE_PATCH_VAR = '__stalePatch'
-/** Per-copy bookkeeping re-derived from assets, never authored: not compared. */
-const IGNORED_VARS = ['__modelBaseTRS', STALE_PATCH_VAR]
+/**
+ * Never compared, and never kept on a stub: per-copy bookkeeping re-derived from assets, and the override record of
+ * copies saved before links (templateOverrides.ts), whose values the copy itself now holds and its diff keeps.
+ */
+const IGNORED_VARS = ['__modelBaseTRS', STALE_PATCH_VAR, '__overrides']
 /** Fields of a copy's ROOT that place it: kept on the stub, never diffed. */
 export const PLACEMENT_KEYS = ['position', 'rotation', 'scale', 'quaternion', 'spawnOnStart', 'saved'] as const
 /** Identity and structure: never part of a node's compared view. */

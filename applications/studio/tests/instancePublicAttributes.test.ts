@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { Node, Scene } from 'cleo'
-import { resyncScene } from '../src/utils/sceneResync'
 import { instantiateTemplate, TEMPLATE_ID_VAR, type Template } from '../src/utils/templates'
-import { isOverridden, readOverrides } from '../src/utils/templateOverrides'
+import { readOverrides } from '../src/utils/templateOverrides'
+import { isFieldChanged, disposeCopyReferences } from '../src/utils/copyReference'
+import { rebuildCopies } from '../src/utils/copyCapture'
 import { buildScriptAsset, SCRIPT_ID_VAR, seedScriptFields, type ScriptAsset } from '../src/utils/scripts'
 import { innerAttributeSections, setInstanceAttribute, settableOnInstance } from '../src/utils/instanceAttributes'
 
@@ -10,7 +11,7 @@ import { innerAttributeSections, setInstanceAttribute, settableOnInstance } from
 // which holds the camera rig with its own. Each script decides, by its fields' accessors, which attributes are
 // the CHARACTER's (public: every placement sets its own) and which the BEHAVIOR's (private/protected: set once
 // in the template). The instance root's Behaviors panel lists every inner behavior's public attributes, and a
-// value set there is that placement's override at the inner node's path.
+// value set there is that placement's own: it differs from the template's, and the copy's link keeps it.
 
 const PLAYER = `import { Node } from 'cleo'
 import { attribute } from 'cleo/decorators'
@@ -96,7 +97,7 @@ describe('public attributes on a template instance', () => {
     } finally { scene.dispose() }
   })
 
-  it('refuses a private or protected attribute, and records a public one at the inner path', () => {
+  it("refuses a private or protected attribute, and takes a public one as the placement's own", () => {
     const scene = new Scene()
     try {
       const root = place(scene, playerTemplate(), new Map())
@@ -111,12 +112,14 @@ describe('public attributes on a template instance', () => {
 
       expect(setInstanceAttribute(rig, field(camera, 'shoulderArm'), 2.5)).toBe(true)
       expect(rig.shoulderArm).toBe(2.5)
-      expect(isOverridden(rig, 'shoulderArm')).toBe(true)
-      expect(readOverrides(root)).toEqual({ 'Player/Camera Rig': { fields: { shoulderArm: 2.5 } } })
-    } finally { scene.dispose() }
+      expect(isFieldChanged(rig, 'shoulderArm', libs([playerTemplate()]))).toBe(true)
+      expect(isFieldChanged(rig, 'switchSeconds', libs([playerTemplate()]))).toBe(false)
+      // No record: the value itself is what the copy keeps.
+      expect(readOverrides(root)).toEqual({})
+    } finally { scene.dispose(); disposeCopyReferences() }
   })
 
-  it('keeps an inner override through a rebuild from the edited template, the other placement following it', () => {
+  it('keeps an inner value of its own through a rebuild from the edited template, the other placement following it', async () => {
     const scene = new Scene()
     try {
       const scripts = new Map<string, string>()
@@ -128,9 +131,9 @@ describe('public attributes on a template instance', () => {
       // The template's rig changes its arm and its switch: one placement keeps its own arm.
       const edited = playerTemplate(1.7)
       edited.nodeJson.children[0].children[0].scriptVars.switchSeconds = 0.5
-      expect(resyncScene(scene, { scripts }, libs([edited]), undefined)).toBe(true)
-
-      const instances = Array.from(scene.nodes).filter(n => n.getVariable(TEMPLATE_ID_VAR) === 'tpl-player')
+      const before = Array.from(scene.nodes).filter(n => n.getVariable(TEMPLATE_ID_VAR) === 'tpl-player')
+      const instances = await rebuildCopies(before.map(inst => ({ scene, inst })), edited, playerTemplate(),
+        { libs: libs([edited]), scripts, scriptAssets: assets })
       expect(instances).toHaveLength(2)
       const arms = instances.map(r => rigOf(r).shoulderArm).sort()
       expect(arms).toEqual([1.7, 2.5])

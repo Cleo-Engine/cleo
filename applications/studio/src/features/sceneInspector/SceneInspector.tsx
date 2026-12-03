@@ -7,7 +7,6 @@ import { CleoEngine, Logger, Node, isEditorOwnedName, isUINodeType } from 'cleo'
 import type { SceneChange } from 'cleo';
 import { NEW_NODE_MIME, addItemTo, findAddItem } from './addCatalog';
 import { TEMPLATE_ID_VAR, isWithinTemplateInstance } from '../../utils/templates';
-import { setNameOverride } from '../../utils/templateOverrides';
 import { LOCK_VAR, isLockedSelf } from '../../utils/nodeLock';
 import { matchesKey } from '../keymap/studioKeymap';
 import { getScriptIdOf } from '../../utils/scripts';
@@ -458,7 +457,6 @@ export default function SceneInspector() {
       Logger.warn('Cannot rename a node inside a template instance; rename it in the template', 'Studio');
       return;
     }
-    if (editorMode === 'scene' && node.getVariable(TEMPLATE_ID_VAR)) setNameOverride(node, name);
     // No event of our own: the engine's name setter emits SCENE_CHANGED { kind: 'name' }, which rebuilds
     // this tree, refreshes the Properties panel and marks the tab unsaved.
     node.name = name;

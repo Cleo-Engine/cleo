@@ -129,14 +129,15 @@ describe('the stub', () => {
     const stub = stubOf(copy, captureCopy(copy, copyBaseJson(tpl(), 'copy-1')))
     expect(isCopyStub(stub)).toBe(true)
     expect(stub).toMatchObject({ id: 'copy-1', name: 'Porch Lamp', type: 'node', position: [5, 0, 2] })
-    expect(Object.keys(stub.variables ?? {}).sort()).toEqual(['__overrides', '__templateId'])
+    // The old override record is not kept: the copy's own values are in its diff.
+    expect(Object.keys(stub.variables ?? {}).sort()).toEqual(['__templateId'])
     expect(stub.instance.template).toBe('tpl-lamp')
     expect(stub.instance.patch.nodes).toEqual({ '': { merge: { scriptVars: { glow: 3 } } }, 'Pole/Bulb': { merge: { intensity: 4 } } })
     const back = expandCopy(stub, tpl())
     expect(sameCopy(back, copy)).toBe(true)
     expect(back.name).toBe('Porch Lamp')
     expect(back.position).toEqual([5, 0, 2])
-    expect(back.variables.__overrides.value).toBe('{"":{"name":"Porch Lamp"}}')
+    expect(back.variables.__overrides).toBeUndefined()
   })
 
   it('a patch for a node the template dropped waits on the copy, and comes back in the next diff', () => {
