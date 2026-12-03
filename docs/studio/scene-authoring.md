@@ -280,8 +280,11 @@ renderer, input, material, terrain material, animation and blend space.
 and a **2D/3D view switch**. Selecting one of a node's collision shapes turns Move and Rotate onto that
 shape and adds its size handles — see [Editing shapes in the viewport](physics.md#editing-shapes-in-the-viewport).
 
-Rotate shows three **wheels**, one per axis: see-through bands that can be grabbed anywhere across their width,
-the far side included, and still edge-on, where a wheel is a line. While dragging any gizmo or handle, hold
+Rotate shows three **wheels**, one per axis. Each wheel's quarter facing you, between the points where the wheels
+cross, is a see-through band, and its other three quarters are a thin ring. Like the Move and Scale plane handles,
+the band jumps to another quarter as you orbit past an axis. A wheel turned toward you is a whole band. Hovering a
+wheel or dragging it shows the whole band and fades the other two. A wheel can be grabbed anywhere across its band's
+width, on the ring too, and still edge-on, where it is a line. While dragging any gizmo or handle, hold
 **Ctrl** for a **fine** drag (it moves at a tenth of the pointer's speed, set in Options ▸ Studio ▸ Viewport ▸
 Fine drag) and **Alt** to **snap** to the steps set there; both can be pressed and let go mid-drag.
 

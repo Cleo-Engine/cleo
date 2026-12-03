@@ -232,7 +232,7 @@ export default function TransformGizmoView({
                 : frame;
 
             withoutDirty(() => placeHandles(handles, placement, false));
-            tintHandles(handles, hoverRef.current, drag?.handle ?? null);
+            tintHandles(handles, hoverRef.current, drag?.handle ?? null, placement);
             thickenHandles(handles, hoverRef.current, drag?.handle ?? null);
 
             const rect = viewRectOf(instance, viewportRef.current);

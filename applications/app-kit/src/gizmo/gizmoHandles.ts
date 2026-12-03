@@ -2,6 +2,7 @@ import { vec3, quat, mat3 } from 'gl-matrix';
 import type { ReadonlyVec3 } from 'gl-matrix';
 import { Model, ModelNode, Material, Geometry } from 'cleo';
 import { GizmoGeometry } from './GizmoGeometry';
+import { planeQuadrantSigns } from './gizmoMath';
 import type { GizmoMode } from './types';
 import {
     AXIS_IDS,
@@ -12,6 +13,7 @@ import {
     CENTRE_RADIUS,
     RING_INNER,
     RING_OUTER,
+    RING_RADIUS,
     planeQuadGeometry,
     axisIndexOf,
     isAxisId,
@@ -70,14 +72,41 @@ const IDLE_DIM = 0.35;
 const HOVER_THICKNESS = 2.6;
 
 /**
- * How opaque a rotation wheel's face is: at rest, under the cursor or being dragged, and while ANOTHER wheel is
- * dragged. See-through, so the three wheels and the node under them stay readable where they cross.
+ * How opaque a rotation wheel's face (`band`) and its edges (`line`: the rims, and the ring the rest of it is drawn
+ * as) are: at rest, under the cursor or being dragged, and while ANOTHER wheel is hovered or dragged. The face is
+ * see-through, so the three wheels and the node under them stay readable where they cross; the wheels that are not
+ * the active one fade rather than darken, so they keep their own colours while the active one stands out.
  */
-const WHEEL_REST_OPACITY = 0.28;
-const WHEEL_ACTIVE_OPACITY = 0.6;
-const WHEEL_DIM_OPACITY = 0.08;
+const WHEEL_BAND = { rest: 0.28, active: 0.6, otherHovered: 0.12, otherDragged: 0.06 };
+const WHEEL_LINE = { rest: 1, active: 1, otherHovered: 0.45, otherDragged: 0.25 };
 
-/** `wheel` is a rotation handle: a flat see-through band with solid rims (`GizmoGeometry.Annulus`, `WheelRims`). */
+/**
+ * |cos| between a wheel's axis and the direction to the viewer at which the rest of it starts, and finishes, filling
+ * in as a band. A wheel turned toward the viewer is all "front"; and looking nearly straight down its axis, the
+ * quarter that faces the viewer (`placementFor`) jumps as the view crosses one of the other two axes.
+ */
+const WHEEL_FACE_ON_START = 0.85;
+const WHEEL_FACE_ON_END = 0.97;
+
+/** The tube of the ring the rest of a wheel is drawn as, at the band's middle (`RING_RADIUS`). */
+const WHEEL_RING_TUBE = 0.008;
+
+/**
+ * A rotation wheel's sectors, in radians round its local +Y from local +X toward +Z: the quarter facing the viewer,
+ * and the other three. `placementFor` turns local +X and +Z onto the two in-plane axes on the viewer's side — the
+ * quadrant a plane handle takes (`planeQuadrantSigns`) — so a sector always runs between two of the points where the
+ * wheels cross, and the three wheels' front quarters meet there.
+ */
+const WHEEL_FRONT: [number, number] = [0, Math.PI / 2];
+const WHEEL_BACK: [number, number] = [Math.PI / 2, 2 * Math.PI];
+/** Segments per quarter of a wheel, so its bands and rims stay as smooth as a whole 96-segment one. */
+const WHEEL_QUARTER_SEGMENTS = 24;
+
+/**
+ * `wheel` is a rotation handle: a flat see-through band with solid rims on the quarter facing the viewer, and thin
+ * rings on the other three; the whole band while it is hovered or dragged (`GizmoGeometry.Annulus`, `WheelRims`,
+ * `wheelLook`).
+ */
 export type HandleShape = 'arrow' | 'arm' | 'ring' | 'wheel' | 'quad' | 'sphere';
 
 export interface HandleSpec {
@@ -135,8 +164,28 @@ export interface GizmoHandle {
      * points the model at one of them. `hover` is null where the shape must not change size.
      */
     shapes: { rest: Geometry; hover: Geometry | null };
-    /** A wheel's solid rims: a child of `node`, so it follows its placement and visibility. */
-    rim?: { node: ModelNode; material: Material };
+    /** A rotation wheel's other parts; `node` itself draws its face on the quarter facing the viewer. */
+    wheel?: WheelParts;
+}
+
+/** One drawn part of a rotation wheel: a child of the handle node, so it follows its placement and visibility. */
+export interface WheelPart {
+    node: ModelNode;
+    material: Material;
+}
+
+/**
+ * The parts of a rotation wheel beside its front face (the handle node's own model). Each is shown or hidden by its
+ * material's opacity alone (`tintHandles`): `Node.visible` recurses into children and emits SCENE_CHANGED.
+ */
+export interface WheelParts {
+    /** The front quarter's rims. */
+    rim: WheelPart;
+    /** The other three quarters' face and rims, drawn while the wheel is active or turned toward the viewer. */
+    back: WheelPart;
+    backRim: WheelPart;
+    /** The thin ring those three quarters are otherwise drawn as. */
+    backRing: WheelPart;
 }
 
 /**
@@ -152,8 +201,9 @@ function geometryFor(shape: HandleShape, thickness = 1): Geometry | null {
         case 'arrow': return GizmoGeometry.Arrow(HANDLE_LENGTH, thickness);
         case 'arm': return GizmoGeometry.ScaleArm(HANDLE_LENGTH, thickness);
         case 'ring': return GizmoGeometry.Ring((RING_INNER + RING_OUTER) / 2, thickness);
-        // A wheel is grabbable across its whole band already, and shows the hover by its opacity instead.
-        case 'wheel': return thickness === 1 ? GizmoGeometry.Annulus(RING_INNER, RING_OUTER) : null;
+        // A wheel is grabbable across its whole band already, and shows the hover by its opacity instead. The
+        // handle node draws the front quarter; the rest are its children (`buildWheelParts`).
+        case 'wheel': return thickness === 1 ? GizmoGeometry.Annulus(RING_INNER, RING_OUTER, WHEEL_QUARTER_SEGMENTS, ...WHEEL_FRONT) : null;
         case 'quad': return thickness === 1 ? GizmoGeometry.PlaneQuad(1) : null;
         case 'sphere': return thickness === 1 ? GizmoGeometry.Centre(CENTRE_RADIUS) : null;
     }
@@ -170,7 +220,7 @@ export function buildHandles(mode: GizmoMode): GizmoHandle[] {
     return handleSpecs(mode).map(spec => {
         const wheel = spec.shape === 'wheel';
         const material = Material.Basic(
-            wheel ? { color: [...spec.color], opacity: WHEEL_REST_OPACITY } : { color: [...spec.color] },
+            wheel ? { color: [...spec.color], opacity: WHEEL_BAND.rest } : { color: [...spec.color] },
             { wireframe: false, transparent: wheel, castShadow: false, side: 'double' },
         );
         const rest = geometryFor(spec.shape)!;
@@ -178,17 +228,30 @@ export function buildHandles(mode: GizmoMode): GizmoHandle[] {
         const node = new ModelNode(spec.name, model);
         (node as any).isGizmo = true;
         const handle: GizmoHandle = { spec, node, model, material, shapes: { rest, hover: geometryFor(spec.shape, HOVER_THICKNESS) } };
-        if (wheel) {
-            // Same naming contract as the handle itself (`__editor__` + `gizmo`): it is placed with it every frame.
-            const rimMaterial = Material.Basic({ color: [...spec.color] },
-                { wireframe: false, transparent: false, castShadow: false, side: 'double' });
-            const rim = new ModelNode(`${spec.name}_rim`, new Model(GizmoGeometry.WheelRims(RING_INNER, RING_OUTER), rimMaterial));
-            (rim as any).isGizmo = true;
-            node.addChild(rim);
-            handle.rim = { node: rim, material: rimMaterial };
-        }
+        if (wheel) handle.wheel = buildWheelParts(node, spec);
         return handle;
     });
+}
+
+/** A rotation wheel's parts beside its front face, as children of the handle node, at their resting look. */
+function buildWheelParts(node: ModelNode, spec: HandleSpec): WheelParts {
+    const part = (suffix: string, geometry: Geometry, opacity: number): WheelPart => {
+        const material = Material.Basic({ color: [...spec.color] },
+            { wireframe: false, transparent: true, castShadow: false, side: 'double' });
+        // Set after construction: `Material.Basic` reads an opacity of 0 as "unset" and makes it 1.
+        material.properties.set('opacity', opacity);
+        // Same naming contract as the handle itself (`__editor__` + `gizmo`): it is placed with it every frame.
+        const child = new ModelNode(`${spec.name}_${suffix}`, new Model(geometry, material));
+        (child as any).isGizmo = true;
+        node.addChild(child);
+        return { node: child, material };
+    };
+    // The other three quarters first, so the front's rims are drawn over them where they meet.
+    const back = part('back', GizmoGeometry.Annulus(RING_INNER, RING_OUTER, 3 * WHEEL_QUARTER_SEGMENTS, ...WHEEL_BACK), 0);
+    const backRim = part('backRim', GizmoGeometry.WheelRims(RING_INNER, RING_OUTER, undefined, ...WHEEL_BACK), 0);
+    const backRing = part('backRing', GizmoGeometry.Ring(RING_RADIUS, 1, WHEEL_RING_TUBE, 1, 1, ...WHEEL_BACK), WHEEL_LINE.rest);
+    const rim = part('rim', GizmoGeometry.WheelRims(RING_INNER, RING_OUTER, undefined, ...WHEEL_FRONT), WHEEL_LINE.rest);
+    return { rim, back, backRim, backRing };
 }
 
 /** Rotation taking local X/Y/Z onto the given world axes. */
@@ -238,19 +301,40 @@ export function placementFor(spec: HandleSpec, frame: GizmoFrame): HandlePlaceme
     }
 
     const axis = frame.axes[spec.axis ?? 0];
-    // An arrow or arm is round, so its roll about its own axis is arbitrary. A ring is NOT: its tube
-    // swells toward local +X (see `GizmoGeometry.Ring`), so rolling +X onto the in-plane direction of
-    // the viewer is what keeps the thick arc on the near rim — the half `gizmoPick` will actually grab —
-    // as the camera orbits. Near enough to edge-on that the projection has no direction, the ring is a
-    // line on screen and any roll will do.
+    if (spec.shape === 'wheel') return wheelPlacement(spec.axis ?? 0, frame);
+    // An arrow or arm is round, so its roll about its own axis is arbitrary. A ring is NOT: its tube swells
+    // toward local +X (see `GizmoGeometry.Ring`), so rolling +X onto the in-plane direction of the viewer keeps
+    // that heavy arc the one facing the camera as it orbits. Looking straight down the axis the projection has
+    // no direction and any roll will do.
     let x: vec3;
-    if (spec.shape === 'ring' || spec.shape === 'wheel') {
+    if (spec.shape === 'ring') {
         const inPlane = vec3.scaleAndAdd(vec3.create(), frame.toCamera, axis, -vec3.dot(frame.toCamera, axis));
         x = vec3.length(inPlane) > 1e-3 ? vec3.normalize(inPlane, inPlane) : anyPerpendicular(axis);
     } else {
         x = anyPerpendicular(axis);
     }
     const z = vec3.cross(vec3.create(), x, axis);
+    return {
+        position: vec3.clone(frame.origin as vec3),
+        quaternion: basisQuat(x, axis, z),
+        scale: frame.scale,
+        visible: true,
+    };
+}
+
+/**
+ * A rotation wheel's placement: local +Y on its axis, and local +X and +Z on the two other axes, each signed toward
+ * the viewer, so `WHEEL_FRONT` (the quarter from local +X to +Z) is the quarter facing the camera. The same quadrant
+ * a plane handle sits in (`planeQuadrantSigns`): it jumps by a whole quarter as the view crosses an axis, never
+ * slides, so every sector of every wheel runs between two of the points where the wheels cross.
+ */
+function wheelPlacement(axisIndex: number, frame: GizmoFrame): HandlePlacement {
+    const axis = frame.axes[axisIndex];
+    const u = frame.axes[(axisIndex + 1) % 3], w = frame.axes[(axisIndex + 2) % 3];
+    const [su, sw] = planeQuadrantSigns(u, w, frame.toCamera);
+    let x = vec3.scale(vec3.create(), u, su), z = vec3.scale(vec3.create(), w, sw);
+    // (x, axis, z) must be right-handed for `basisQuat`; the quarter between x and z is the same either way round.
+    if (vec3.dot(vec3.cross(vec3.create(), x, axis), z) < 0) [x, z] = [z, x];
     return {
         position: vec3.clone(frame.origin as vec3),
         quaternion: basisQuat(x, axis, z),
@@ -289,26 +373,67 @@ export function placeHandles(handles: GizmoHandle[], frame: GizmoFrame, hidden =
     }
 }
 
+/** How a rotation wheel is drawn this frame: the opacities of its face and edges, and how whole it is. */
+export interface WheelLook {
+    /** The face's opacity. */
+    band: number;
+    /** The rims' and the back ring's opacity. */
+    line: number;
+    /** 0: the three quarters not facing the viewer are a thin ring. 1: bands like the front, the whole annulus. */
+    back: number;
+}
+
+/**
+ * The look of wheel `id`, given what is hovered and dragged and `facing`, the cos between the wheel's axis and the
+ * direction to the viewer. The wheel being dragged, or else the one under the cursor, is drawn whole and stronger;
+ * the others fade, more so during a drag. A wheel that is not active shows its face only on the quarter facing the
+ * viewer, the rest as a ring, unless it is turned toward the viewer (`WHEEL_FACE_ON_START`), where it fills in.
+ */
+export function wheelLook(id: HandleId, hovered: HandleId | null, dragging: HandleId | null, facing: number): WheelLook {
+    const active = dragging ?? hovered;
+    if (id === active) return { band: WHEEL_BAND.active, line: WHEEL_LINE.active, back: 1 };
+    const state = dragging ? 'otherDragged' : active ? 'otherHovered' : 'rest';
+    const t = Math.min(1, Math.max(0, (Math.abs(facing) - WHEEL_FACE_ON_START) / (WHEEL_FACE_ON_END - WHEEL_FACE_ON_START)));
+    return { band: WHEEL_BAND[state], line: WHEEL_LINE[state], back: t * t * (3 - 2 * t) };
+}
+
 /**
  * Tint the handles for the current interaction: the active one bright, and — while a drag is running —
- * every other one dimmed, so the axis being changed is unmistakable.
+ * every other one dimmed, so the axis being changed is unmistakable. Rotation wheels go through `wheelLook`,
+ * which needs `frame` (the one the handles were placed with) for which way each wheel faces; without it every
+ * wheel is taken as side-on.
  *
  * Writes straight into `Material.properties`, which is a plain Map and emits nothing, so this stays off
  * the scene-change path entirely.
  */
-export function tintHandles(handles: GizmoHandle[], hovered: HandleId | null, dragging: HandleId | null): void {
+export function tintHandles(handles: GizmoHandle[], hovered: HandleId | null, dragging: HandleId | null, frame?: GizmoFrame): void {
     const active = dragging ?? hovered;
     for (const handle of handles) {
+        if (handle.wheel) {
+            tintWheel(handle, handle.wheel, hovered, dragging, frame);
+            continue;
+        }
         const isActive = handle.spec.id === active;
         const gain = isActive ? HOVER_GAIN : dragging ? IDLE_DIM : 1;
-        const color = handle.spec.color.map(c => Math.min(1, c * gain));
-        handle.material.properties.set('color', color);
-        if (handle.rim) {
-            handle.rim.material.properties.set('color', color);
-            handle.material.properties.set('opacity',
-                isActive ? WHEEL_ACTIVE_OPACITY : dragging ? WHEEL_DIM_OPACITY : WHEEL_REST_OPACITY);
-        }
+        handle.material.properties.set('color', handle.spec.color.map(c => Math.min(1, c * gain)));
     }
+}
+
+function tintWheel(handle: GizmoHandle, parts: WheelParts, hovered: HandleId | null, dragging: HandleId | null,
+                   frame: GizmoFrame | undefined): void {
+    const axis = frame && handle.spec.axis !== null ? frame.axes[handle.spec.axis] : null;
+    const look = wheelLook(handle.spec.id, hovered, dragging, axis && frame ? vec3.dot(axis, frame.toCamera) : 0);
+    const gain = handle.spec.id === (dragging ?? hovered) ? HOVER_GAIN : 1;
+    const color = handle.spec.color.map(c => Math.min(1, c * gain));
+    const paint = (material: Material, opacity: number) => {
+        material.properties.set('color', color);
+        material.properties.set('opacity', opacity);
+    };
+    paint(handle.material, look.band);
+    paint(parts.rim.material, look.line);
+    paint(parts.back.material, look.band * look.back);
+    paint(parts.backRim.material, look.line * look.back);
+    paint(parts.backRing.material, look.line * (1 - look.back));
 }
 
 /**

@@ -213,7 +213,9 @@ export function rayQuad(
  *
  * Tests the wheel's own plane and then the radial distance, so the wheel's empty middle misses — the
  * bounding-box picker it replaces treated the whole disc, hole included, as the handle. The whole band is
- * grabbable, far half included: the wheels are drawn see-through, and where two overlap the nearer wins
+ * grabbable, far side included: the three quarters not facing the viewer are drawn as a thin ring at the band's
+ * middle, so the band round it is its grab margin, and hovering it draws the whole wheel (`wheelLook`). Where two
+ * overlap the nearer wins
  * (`pickHandle`). Seen nearly edge-on (`RING_EDGE_ON`), the band is a sliver whose plane hit is badly
  * conditioned, so the ray's closest approach to the band's middle circle decides instead.
  */

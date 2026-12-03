@@ -93,9 +93,12 @@ export class GizmoGeometry {
      * @param farGain  Tube multiplier at the arc behind the gizmo; the two are blended by cos of the
      *                 ring angle, so the thickness sweeps smoothly across the silhouette rather than
      *                 stepping at the halfway point.
+     * @param start    Where the ring starts, in radians from local +X toward +Z. With `end`, draws just an arc
+     *                 (the part of a rotation wheel not facing the viewer, `WheelRims`); the default is the whole circle.
      */
-    public static Ring(radius = 1, thickness = 1, tube = 0.014, nearGain = 1.9, farGain = 0.7): Geometry {
-        const radialSegments = 64;
+    public static Ring(radius = 1, thickness = 1, tube = 0.014, nearGain = 1.9, farGain = 0.7,
+                       start = 0, end = 2 * Math.PI): Geometry {
+        const radialSegments = Math.max(4, Math.round(64 * Math.abs(end - start) / (2 * Math.PI)));
         const tubularSegments = 8;
 
         const vertexCount = (radialSegments + 1) * (tubularSegments + 1);
@@ -106,7 +109,7 @@ export class GizmoGeometry {
 
         let vertex = 0;
         for (let i = 0; i <= radialSegments; i++) {
-            const u = (i / radialSegments) * 2 * Math.PI;
+            const u = start + (i / radialSegments) * (end - start);
             const cosU = Math.cos(u), sinU = Math.sin(u);
             // u = 0 sits on local +X, so this is 1 at the near arc and 0 at the far one.
             const nearness = 0.5 + 0.5 * cosU;
@@ -146,14 +149,17 @@ export class GizmoGeometry {
      * A rotation wheel's face: a flat band (annulus) between `inner` and `outer` in the XZ plane, +Y up, drawn
      * double-sided. Wide on purpose: the old thin ring was hard to click, and a band reads as "grab anywhere
      * on this" from any angle but edge-on, where `WheelRims` still draws the outline.
+     *
+     * `start` / `end` (radians from local +X toward +Z) draw just a sector of it: a wheel is its quarter facing the
+     * viewer (local +X to +Z, see `placementFor`) and the other three.
      */
-    public static Annulus(inner = 0.8, outer = 1.04, segments = 96): Geometry {
+    public static Annulus(inner = 0.8, outer = 1.04, segments = 96, start = 0, end = 2 * Math.PI): Geometry {
         const positions = new Float32Array((segments + 1) * 2 * 3);
         const normals = new Float32Array((segments + 1) * 2 * 3);
         const uvs = new Float32Array((segments + 1) * 2 * 2);
         const indices = new Uint32Array(segments * 6);
         for (let i = 0; i <= segments; i++) {
-            const a = (i / segments) * 2 * Math.PI;
+            const a = start + (i / segments) * (end - start);
             const c = Math.cos(a), s = Math.sin(a);
             const k = i * 2;
             positions.set([inner * c, 0, inner * s, outer * c, 0, outer * s], k * 3);
@@ -170,9 +176,10 @@ export class GizmoGeometry {
     /**
      * A rotation wheel's two edges, as thin tubes round `inner` and `outer` (constant thickness, unlike `Ring`), in
      * one mesh. They keep the wheel visible edge-on, where its flat face vanishes, and give the band a crisp outline.
+     * `start` / `end` as for {@link Annulus}: the rims of one half.
      */
-    public static WheelRims(inner = 0.8, outer = 1.04, tube = 0.008): Geometry {
-        const parts = [GizmoGeometry.Ring(inner, 1, tube * 0.75, 1, 1), GizmoGeometry.Ring(outer, 1, tube, 1, 1)];
+    public static WheelRims(inner = 0.8, outer = 1.04, tube = 0.008, start = 0, end = 2 * Math.PI): Geometry {
+        const parts = [GizmoGeometry.Ring(inner, 1, tube * 0.75, 1, 1, start, end), GizmoGeometry.Ring(outer, 1, tube, 1, 1, start, end)];
         return GizmoGeometry.join(parts.map(geometry => ({ geometry, offsetY: 0 })));
     }
 

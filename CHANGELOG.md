@@ -22,7 +22,9 @@ Sections written before that are generated commit lists.
   in Options ▸ Studio ▸ Viewport ▸ Fine drag) and snaps while Alt is held. Snapping was on Ctrl; the box, collision
   shape and water handles' "grow both sides" moves from Alt to Shift.
 - **Rotation wheels:** the rotate gizmo's thin rings are wide see-through wheels now, grabbable anywhere across
-  their band, their far side included, and still when seen edge-on.
+  their band, their far side included, and still when seen edge-on. Each wheel is a band only on its quarter facing
+  the camera, between the points where the wheels cross (the quadrant the plane handles take), and a thin ring on
+  the rest; the wheel under the cursor or being dragged is drawn whole and the other two fade.
 - **Convex hull from models:** right-click selected models for **Add convex hull** (into the Collider they are
   under, covering just them) or **Group under collider and add convex hull** (a new static Collider holding them
   and a hull of them). Hulls start at Very High definition, in the inspector too.
