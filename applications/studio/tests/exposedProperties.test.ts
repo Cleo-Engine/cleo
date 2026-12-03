@@ -100,7 +100,9 @@ describe('a copy\'s values for exposed properties', () => {
       const [a, b] = Array.from(scene.nodes).filter(n => n.getVariable(TEMPLATE_ID_VAR))
       const rebuiltMine = readOverrides(a)['Hum'] ? a : b
       const rebuiltPlain = rebuiltMine === a ? b : a
-      expect(rebuiltMine.id).not.toBe(mine.id)
+      // Really rebuilt (a new node), and on the same id: a rebuild gives a copy its ids back.
+      expect(rebuiltMine).not.toBe(mine)
+      expect(rebuiltMine.id).toBe(mine.id)
       expect(humOf(rebuiltMine).volume).toBeCloseTo(0.9)
       expect(Array.from(humOf(rebuiltMine).position)).toEqual([0, 3, 0])
       expect(humOf(rebuiltPlain).volume).toBeCloseTo(0.2)

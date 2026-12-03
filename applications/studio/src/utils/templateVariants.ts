@@ -108,7 +108,8 @@ export function emptyDiff(): TemplateDiff {
 
 interface Entry { node: any; parent: any | null; path: string }
 
-function segment(siblings: any[], child: any): string {
+/** A child's path segment among its siblings: its name, or `name#k` for the k-th later sibling of that name. */
+export function pathSegment(siblings: any[], child: any): string {
   let k = 0
   for (const s of siblings) {
     if (s === child) break
@@ -124,7 +125,7 @@ export function jsonPathMap(root: any): Map<string, Entry> {
     out.set(path, { node, parent, path })
     const kids: any[] = Array.isArray(node?.children) ? node.children : []
     for (const c of kids) {
-      const seg = segment(kids, c)
+      const seg = pathSegment(kids, c)
       walk(c, node, path === '' ? seg : `${path}/${seg}`)
     }
   }

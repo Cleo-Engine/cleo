@@ -123,7 +123,8 @@ describe('rebuilding an instance from its template', () => {
       const [a, b] = instancesOf(scene)
       const rebuiltMine = a.name === 'Boss Reward' ? a : b
       const rebuiltPlain = rebuiltMine === a ? b : a
-      expect(rebuiltMine.id).not.toBe(mine.id)                 // really rebuilt
+      expect(rebuiltMine).not.toBe(mine)                        // really rebuilt...
+      expect(rebuiltMine.id).toBe(mine.id)                      // ...on the id it had
       expect(rebuiltMine.name).toBe('Boss Reward')
       expect((rebuiltMine as any).title).toBe('Mine')
       expect((rebuiltMine.children[0] as any).rate).toBe(7)

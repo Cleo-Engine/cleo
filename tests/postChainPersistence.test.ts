@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { CameraNode, Camera, Node } from '../src/cleo';
+import { NODE_REF_KEYS } from '../src/core/scene/nodeRefs';
 import { resolvePostChain } from '../src/graphics/renderGraph/chain';
 import type { PostChainEntry } from '../src/graphics/renderGraph/chain';
 
@@ -157,9 +156,7 @@ describe('camera post chain persistence', () => {
     it('is listed in NODE_REF_KEYS, so a duplicated subtree repoints at its own copy', () => {
         // Without this, duplicating a camera together with its subject leaves the COPY focused on the
         // ORIGINAL subject — which looks correct until the original is moved or deleted.
-        const source = readFileSync(join(__dirname, '..', 'src', 'core', 'scene', 'nodeJson.ts'), 'utf-8');
-        const keys = source.match(/const NODE_REF_KEYS = \[([^\]]*)\]/)?.[1] ?? '';
-        expect(keys).toContain("'focusTargetId'");
+        expect(NODE_REF_KEYS).toContain('focusTargetId');
     });
 
     it('does not alias the caller’s array', async () => {

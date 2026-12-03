@@ -1,6 +1,6 @@
 import { Node, TextureManager } from 'cleo'
 import { cryptoRandomId } from './ids'
-import { parseByType, stripDebug, collectIds, collectTextureIds, regenerateIds } from './nodeSubtree'
+import { parseByType, stripDebug, collectIds, collectTextureIds, copyIds } from './nodeSubtree'
 import { resolveMaterialRefs, MaterialAsset } from './materials'
 import { deepClone } from '@cleo/app-kit/utils/deepClone'
 import { getScriptIdOf, collectScriptVars, scriptKindOfAsset, type ScriptAsset } from './scripts'
@@ -104,12 +104,13 @@ function attachScriptVars(live: Node, json: any, assets: Map<string, ScriptAsset
  */
 export function instantiateTemplate(
   template: Template, parent: Node, maps: EngineMaps, materials?: MaterialAsset[],
-  opts: { instanceOf?: string | null; name?: string } = {},
+  opts: { instanceOf?: string | null; name?: string; rootId?: string } = {},
 ): string {
   const clone = deepClone(template.nodeJson)
   if (materials) resolveMaterialRefs(clone, materials)
+  // The copy's own id (a rebuild passes the one it had), and below it the ids every rebuild gives back.
   const idMap = new Map<string, string>()
-  regenerateIds(clone, idMap)
+  copyIds(clone, opts.rootId ?? cryptoRandomId(), idMap)
   if (opts.name) clone.name = opts.name
 
   // Tag the instance root: read-only in Scene mode, and re-synced when the template is edited.

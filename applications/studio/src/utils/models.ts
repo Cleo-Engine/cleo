@@ -1,7 +1,7 @@
 import { Node, ModelNode, AnimatedModel, Logger, TextureManager, mergeBlocker, mergeModels, isEditorOwnedName, extractSubmesh, withoutSubmesh, decomposeTRS } from 'cleo'
 import { mat4, quat, vec3 } from 'gl-matrix'
 import { cryptoRandomId } from './ids'
-import { parseByType, stripDebug, collectTextureIds, regenerateIds } from './nodeSubtree'
+import { parseByType, stripDebug, collectTextureIds, copyIds } from './nodeSubtree'
 import { resolveMaterialRefs, applyMaterialAsset, applyMaterialAssets, serializedVar, getMaterialIdsOf, MATERIAL_ID_VAR, MATERIAL_IDS_VAR, LOD_MATERIAL_ID_VAR, LOD_MATERIAL_IDS_VAR, LOD_LEVEL_VAR, MaterialAsset } from './materials'
 import { skinnedModelJsonOf as skinnedJson, flattenModelAsset, nodeJsonTrs, modelTransformDelta, carryModelAssetFields } from './modelClips'
 import type { AnimationAsset } from './animationAssets'
@@ -870,7 +870,14 @@ export async function groupSubModels(
  *  Assets with LOD levels or a cull distance instantiate as a LodGroupNode wrapping one child subtree
  *  per level (level 0 = the base nodeJson); plain assets keep the original single-subtree shape.
  *  `materials` re-resolves the subtree's __materialId links against the library — see resolveMaterialRefs. */
-export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials?: MaterialAsset[], models?: ModelAsset[], animations?: AnimationAsset[]): string {
+/**
+ * Where a placed model's ids come from (copyIds.ts): `rootId` for its root (a rebuild passes the copy's own id), and
+ * for the nodes below it the copy that owns them — the model itself, or the template copy a model rebuilt inside one
+ * belongs to (`owner`, with the model's path in it as `basePath`).
+ */
+export interface ModelCopyIds { rootId: string; owner?: string; basePath?: string }
+
+export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials?: MaterialAsset[], models?: ModelAsset[], animations?: AnimationAsset[], ids?: ModelCopyIds): string {
   // LOD levels are references, so the library is needed to resolve them. `resolvedLods` drops a dangling
   // level together with its distance so the two arrays stay aligned.
   const lods = resolvedLods(asset, models)
@@ -890,7 +897,7 @@ export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials
 
   if (materials) resolveMaterialRefs(clone, materials)
   const idMap = new Map<string, string>()
-  regenerateIds(clone, idMap)
+  copyIds(clone, ids?.rootId ?? cryptoRandomId(), idMap, ids?.owner, ids?.basePath)
 
   // Tag the instance root; this persists via the node's serialized `variables`.
   clone.variables = { ...(clone.variables || {}), [MODEL_ID_VAR]: { type: 'string', value: asset.id } }

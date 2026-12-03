@@ -119,14 +119,15 @@ describe('scene resync keeps nodes added inside a placed model', () => {
       const m = maps()
       instantiateTemplate(template, scene.root, m)
       const group = Array.from(scene.nodes).find(n => n.name === 'Viewmodels')!
-      const before = group.children[0].id
+      const before = group.children[0]
       const libs = { materials: [], models: [model], templates: [template], terrainMaterials: [], scripts: [], tilesets: [], aiBrains: [] } as any
       const saved = { [assetHashKey('template', template.id)]: hashAsset(template) }
       expect(resyncScene(scene, m, libs, saved, ASSET_HASH_VERSION)).toBe(true)
 
       expect(group.children.map(c => c.name)).toEqual(['Pistol Viewmodel', 'AK-47 Viewmodel', 'SAPS-12 Viewmodel'])
-      // It was rebuilt: a fresh node, still the asset's copy.
-      expect(group.children[0].id).not.toBe(before)
+      // It was rebuilt: a fresh node, on the id it had (a rebuild gives a copy its ids back), still the asset's copy.
+      expect(group.children[0]).not.toBe(before)
+      expect(group.children[0].id).toBe(before.id)
       expect(group.children[0].getVariable(MODEL_ID_VAR)).toBe(model.id)
     } finally { scene.dispose() }
   })

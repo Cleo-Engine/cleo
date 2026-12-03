@@ -7,8 +7,8 @@ import { getMaterialIdsOf, applyMaterialAsset, unlinkMaterialAt, MaterialAsset }
 import { getScreenMaterialIds, setScreenMaterialIds, applyScreenMaterials } from './screenMaterials'
 import { MODEL_ID_VAR, instantiateModelAsset, assetIkRig, assetSockets, assetRagdollProfile, assetReactionSets, applyModelTransformDelta, readModelBaseTrs, modelAssetHasLodBehavior, modelInstanceShape, lodLevelMaterialLinks } from './models'
 import { detachForeignChildren, reattachForeignChildren, type ShapeNode } from './foreignChildren'
-import { TEMPLATE_ID_VAR, instantiateTemplate, isWithinTemplateInstance } from './templates'
-import { applyOverrides } from './templateOverrides'
+import { TEMPLATE_ID_VAR, instantiateTemplate, isWithinTemplateInstance, templateInstanceRootOf } from './templates'
+import { applyOverrides, pathOf } from './templateOverrides'
 import { captureCopyMaterials, replayCopyMaterials } from './copyMaterials'
 import { applyTerrainMaterialToLayer } from './terrainMaterials'
 
@@ -77,12 +77,16 @@ export function retargetNodeRefs(scene: Scene, map: ReadonlyMap<string, string>)
  * THE one rebuild: the template-save propagation in EngineContext goes through it as well, so what a
  * placement keeps (transform, spawn flag, variables, animation state, template overrides) cannot differ
  * between "the template was edited while the scene was open" and "the scene was opened later".
+ *
+ * `make` builds the new copy under `parent` with `rootId` as its root's id: the copy keeps its id, and the nodes
+ * below it get back the ids their places give them (copyIds.ts), so undo steps, the selection and references from
+ * elsewhere still find them.
  */
 export function reinstantiate(
   scene: Scene,
   inst: Node,
   maps: ResyncMaps,
-  make: (parent: Node) => string,
+  make: (parent: Node, rootId: string) => string,
   /** Runs once the rebuilt node has its transform, spawn flag and variables back. `prev` is the detached
    *  original, still readable — where a per-instance baseline like MODEL_BASE_TRS_VAR lives. */
   onRebuilt?: (rebuilt: Node, prev: Node) => void,
@@ -128,7 +132,7 @@ export function reinstantiate(
   // …and free the GPU buffers behind it. removeChild only detaches, so a resync that rebuilt every
   // placed copy used to orphan a full mesh set per instance — per LEVEL, for a LOD-bearing asset.
   disposeModelSubtree(inst)
-  const newId = make(parent)
+  const newId = make(parent, inst.id)
   const newNode = scene.getNodeById(newId)
   if (newNode) {
     if (assetShape) newNode.name = name
@@ -251,7 +255,7 @@ export function resyncScene(
     const asset = templateById.get(tplId)
     if (!asset) { node.removeVariable(TEMPLATE_ID_VAR); changed = true; continue }
     if (changedSince('template', tplId, hashOf(asset))) {
-      reinstantiate(scene, node, maps, parent => instantiateTemplate(asset, parent, maps, libs.materials))
+      reinstantiate(scene, node, maps, (parent, rootId) => instantiateTemplate(asset, parent, maps, libs.materials, { rootId }))
       changed = true
     }
   }
@@ -280,8 +284,12 @@ export function resyncScene(
       return !!material && changedSince('material', id, hashOf(material))
     })
     if (!node.getVariable(TEMPLATE_ID_VAR) && (changedSince('model', modelId, hashOf(asset)) || levelMaterialChanged)) {
+      // A model inside a template copy is named below that copy, at its place in it; one outside owns its ids.
+      const owner = templateInstanceRootOf(node.parent)
+      const basePath = owner ? pathOf(owner, node) ?? undefined : undefined
       live = reinstantiate(scene, node, maps,
-        parent => instantiateModelAsset(asset, parent, libs.materials, libs.models, libs.animations),
+        (parent, rootId) => instantiateModelAsset(asset, parent, libs.materials, libs.models, libs.animations,
+          { rootId, owner: owner && basePath ? owner.id : undefined, basePath }),
         // The rebuild restores this copy's own transform, so a change the MODEL made to its root transform
         // has to go back on top. A LOD-wrapped asset carries that on the wrapper's child and needs no delta.
         (rebuilt, prev) => {

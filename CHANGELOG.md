@@ -168,6 +168,11 @@ Sections written before that are generated commit lists.
   hitch, a river's surface, a node attached to a socket and an animator variable bound to a node by id used to keep
   pointing at the nodes they were copied from, and a camera's focus target, a sequence's bindings and those four
   were not followed when a template rebuild gave a copy new ids.
+- **A rebuilt copy keeps its ids:** saving a template, reverting a copy's overrides or opening a scene after its
+  templates or models changed rebuilds the copies, and each copy now comes back on the id it had, with every node
+  inside it on the id its place in the copy gives it. Undo steps taken on a copy before its template was saved still
+  work, the selection stays on the same node, and whatever points into a copy from elsewhere still finds it. Before,
+  every rebuild gave the whole copy new random ids.
 
 ## v1.2.3.1 — 2026-12-02
 
