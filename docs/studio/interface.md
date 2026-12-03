@@ -399,8 +399,9 @@ crash stays in that window, and Studio keeps working.
   clips and templates they use. Scripts are not packed into a separate file; the window compiles them
   from source, as Play in Studio does.
 - **Studio stays editable.** Nothing locks, the Console stays up, and the game's log lines arrive in
-  it under `Game/…` scopes. Edits do not reach the running game. Press **Restart** to rebuild from what
-  Studio holds now. The old game keeps running until the new one is ready, then the window reloads.
+  it under `Game/…` scopes. A saved script reaches the running game at once (see
+  [Hot reload](../scripting/lifecycle.md#hot-reload)); other edits do not. Press **Restart** to rebuild from
+  what Studio holds now. The old game keeps running until the new one is ready, then the window reloads.
 - **Stop**, or closing the window, ends the game. Closing or reloading Studio closes its game window.
 - In-Studio Play, Simulate and Render Movie wait until the window's game has ended.
 - In the desktop app the window is created by the app itself and has no access to Studio's files.

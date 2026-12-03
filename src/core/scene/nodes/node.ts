@@ -432,6 +432,13 @@ export class Node {
    */
   public onRestore(data: unknown): void {}
 
+  /**
+   * Called on a running node whose script was saved in Studio while the game runs (hot reload), once the new
+   * version is on it: its fields kept their values, new ones have their defaults, and it neither spawned nor
+   * started again. The place to redo what `onStart` set up from fields the new version reads differently.
+   */
+  public onReload(): void {}
+
   constructor(name: string, type: NodeType = 'node', id: string = uuidv4()) {
     this._name = name;
     this._id = id;

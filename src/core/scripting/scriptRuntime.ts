@@ -237,6 +237,16 @@ export function addScriptModuleSources(sources: Record<string, string> | null | 
     }
 }
 
+/**
+ * New sources for modules a running game already evaluated (a script saved during Play): they are taken, and every
+ * module's evaluation is forgotten, so the next import evaluates each again — the ones that import a changed module
+ * see its new exports. A module's own state (its top-level variables) starts over with it.
+ */
+export function reloadScriptModules(sources: Record<string, string>): void {
+    for (const [id, source] of Object.entries(sources)) if (typeof source === 'string') userSources.set(id, source);
+    moduleCache.clear();
+}
+
 /** Register the lookup a NO-EVAL build uses to find a module's precompiled factory. */
 export function setScriptModuleProvider(provider: ((id: string) => ScriptModuleFactory | undefined) | null): void {
     moduleProvider = provider;

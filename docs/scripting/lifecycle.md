@@ -22,6 +22,7 @@ onAnimationFinished(clip: string): void           // a once-clip ended (sprite a
 onDespawn(): void
 onSave(): unknown                                 // what a save keeps of this node (see Saving and loading)
 onRestore(data: unknown): void                    // a save or the scene's memory restored this node
+onReload(): void                                  // its script was saved while the game runs (hot reload)
 ```
 
 `onRoomEnter` / `onRoomExit` come from a [Camera 2D](../studio/tilemap-2d.md#2d-cameras-and-rooms): when the
@@ -278,6 +279,34 @@ Some things keep real time on purpose, so the game stays responsive through a hi
 
 `Game.effectiveTimeScale` is the scale the last frame ran at (the time scale times any slow motion),
 and `Game.unscaledDelta` its real delta. A late update gets both deltas: `(delta, unscaledDelta)`.
+
+## Hot reload
+
+Saving a script while the game runs puts the new version on every node running it, at once and without a
+restart. This works in Play, in a window started with **Play in window**, and when the script is saved from
+VS Code. Each node keeps what it has:
+
+- **Fields** keep their values. Fields the new version adds get their defaults, and nothing is reset.
+- **The node** neither spawns nor starts again. `onStart` and `onSpawn` do not run, and what `onStart`
+  subscribed with `this.listen` stays subscribed.
+- **Methods and hooks** are the new version's from the next call. A method the new version dropped is gone.
+- **Decorators** (`@onEvent`, `@every`, `@onAction`, `@onHold`...) are bound again from the new version, and an
+  `@every` timer starts its count over.
+- **Copies spawned later** from a template run the new version, and so do the scenes the game loads after.
+
+`onReload()` runs on each node once its new version is on it. Use it to redo what `onStart` set up from
+fields the new version reads differently:
+
+```ts
+onReload() {
+  this.speed = Math.max(this.speed, 2)   // a value the new version needs, on nodes already running
+}
+```
+
+A changed **module** (a helper, or a base class other scripts extend) is evaluated again, and so are the
+modules and scripts that import it. Its top-level variables start over. A script that does not compile is
+reported in the Console, and its nodes keep running the version they had. A script in the old form
+(`this.onUpdate = ...`, not a class) takes a change only on Restart.
 
 ## See also
 

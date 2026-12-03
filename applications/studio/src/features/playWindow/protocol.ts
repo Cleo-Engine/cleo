@@ -25,7 +25,20 @@ export type EditorCommand =
   /** Bring the window forward, where the platform lets a page do that. */
   | { type: 'focus' }
   /** Answer with `pong` and the current state. */
-  | { type: 'ping' };
+  | { type: 'ping' }
+  /** Scripts saved in Studio while the game runs: put them on the running game (hot reload, scriptReload.ts). */
+  | { type: 'scripts'; scripts: ChangedScript[] };
+
+/** A script saved while a game runs, as the game takes it (playWindow/scriptReload.ts). */
+export interface ChangedScript {
+  /** Its asset id: the nodes that run it link to it (their `__scriptId`). */
+  assetId: string;
+  /** Its module id (`/Enemies/Hollow`), when it has a project path: what an import of it names. */
+  path?: string;
+  source: string;
+  /** A class script, which nodes run; a module is only imported. */
+  kind: 'class' | 'module';
+}
 
 /** A game-side log row, flattened so it survives structured clone (see encodeLogData). */
 export interface RemoteLogEntry {

@@ -73,7 +73,8 @@ import { detachMusic, type MusicAsset } from "../utils/musicAssets";
 import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
-import { isWindowPlayActive } from "./playWindow/windowPlay";
+import { isWindowPlayActive, windowPlay } from "./playWindow/windowPlay";
+import { applyScriptChanges, type ChangedScript } from "./playWindow/scriptReload";
 import { sequenceKeyingActive } from "./sequencer/previewRegistry";
 import type { AnimControllerAsset } from "../utils/animationControllers";
 import { instantiateController, reembedMachine, reembedPoses, pickControllerForRig, machineIsEmpty, buildControllerAsset } from "../utils/animationControllers";
@@ -2515,6 +2516,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       .map(dep => rebuild(dep, dep.source));
     const changed = new Map([next, ...dependents].map(a => [a.id, a]));
     setScriptAssets(prev => prev.map(x => changed.get(x.id) ?? x));
+    // Hot reload: a game running, in Studio or in a window, takes the new version at once (playWindow/scriptReload.ts).
+    if (existing.source !== source && ((startedRef.current && playSceneRef.current) || isWindowPlayActive())) {
+      const pathOf = buildScriptGraphCtx(scriptPathsRef.current, library).pathOf;
+      const reloads: ChangedScript[] = [next, ...dependents].map(a => ({
+        assetId: a.id, path: pathOf(a.id), source: a.source, kind: scriptKindOfAsset(a),
+      }));
+      if (startedRef.current && playSceneRef.current) applyScriptChanges(playSceneRef.current, reloads);
+      if (isWindowPlayActive()) windowPlay().reloadScripts(reloads);
+    }
     // Propagation only — the nodes store __scriptId and the source is fanned out at serialize time, so
     // this must not mark the scene dirty (see the note in saveMaterialTab).
     withoutDirty(() => {

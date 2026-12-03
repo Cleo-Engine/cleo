@@ -46,6 +46,8 @@ export interface PlayerBootOptions {
   loadFeatures?: (ids: readonly string[]) => Promise<void>;
   /** Called after each scene has started: the entry scene and every Game.loadScene. */
   onSceneStarted?: (name: string) => void;
+  /** A last edit to every scene's JSON before it is parsed (Play in window: the scripts saved since it started). */
+  prepareScene?: (sceneJson: any) => void;
   /**
    * Where the game's saves go. Defaults to the desktop shell's files (`window.cleoSaves`) when the page has
    * them, else IndexedDB under the game's namespace (`config.saves`). Play in window passes Studio's Play
@@ -410,7 +412,7 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     // Read when the scene loads, so an unvisited scene's meshes are never touched. Into a fresh copy of its
     // JSON, every visit: the manifest's stays refs only, and what this one is inflated with goes with it once
     // the engine has parsed it (and with the engine's objects, once the scene is disposed).
-    const built = await buildGameScene(content, id, stage, prepare);
+    const built = await buildGameScene(content, id, stage, json => { options.prepareScene?.(json); prepare?.(json); });
     if (!built) return;
     const { scene } = built;
     // The scene's own look (exposure, shadows, post), as Studio shows it. A game published before

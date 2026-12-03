@@ -10,7 +10,8 @@ import { AudioManager, CleoEngine, Logger, scriptLocationOf } from 'cleo';
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference';
 import { bootPlayer, hideLoadingWhenSmooth, setLoadingText, showError, type PlayerHandle } from './boot';
 import { createPhysicsWorker } from '../workers/physicsWorkerHost';
-import { PLAY_CHANNEL, SESSION_PARAM, encodeLogEntry, gameLockName, isMessageFor, ownerLockName, type GameEvent, type GameState, type RemoteLogOp } from '../features/playWindow/protocol';
+import { PLAY_CHANNEL, SESSION_PARAM, encodeLogEntry, gameLockName, isMessageFor, ownerLockName, type ChangedScript, type GameEvent, type GameState, type RemoteLogOp } from '../features/playWindow/protocol';
+import { applyScriptChanges, patchSceneScripts } from '../features/playWindow/scriptReload';
 import { getPlaySession } from '../features/playWindow/sessionStore';
 import { playSaveStore, type PlaySavesConfig } from '../features/saves/playSaves';
 import { blobSource, bufferSource } from './gameSource';
@@ -25,6 +26,13 @@ let handle: PlayerHandle | null = null;
 let booting = false;
 /** Set when the page reloads itself for a restart, so its goodbye says it is coming back. */
 let reloading = false;
+/**
+ * Scripts saved in Studio since this page started, by asset id. The running scene takes them at once; a scene loaded
+ * after comes from the pack, which has the versions the game started with, so it is given them as it is built.
+ */
+const savedScripts = new Map<string, ChangedScript>();
+/** Scripts arrived before the game was up: its templates and modules take them once it is. */
+let scriptsBeforeBoot = false;
 
 function send(event: GameEvent): void {
   channel?.postMessage({ to: 'editor', session, ...event });
@@ -127,6 +135,7 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
       },
       physicsWorkerFactory: createPhysicsWorker,
       onSceneStarted: name => setState({ phase: handle?.engine.isPaused ? 'paused' : 'running', scene: name }),
+      prepareScene: json => patchSceneScripts(json, savedScripts),
       onError: fail,
       // Play › Multiplayer opens each player's window with the local host to join (netsyncJoin.ts), and reads
       // how its link and prediction are doing every second.
@@ -149,6 +158,8 @@ async function boot(stored: Blob | ArrayBuffer): Promise<void> {
       })(),
     });
     setState({ phase: handle.engine.isPaused ? 'paused' : 'running', scene: handle.currentSceneName() });
+    // Saved while it was building: the first scene was given them, the templates and modules it read are older.
+    if (scriptsBeforeBoot) { scriptsBeforeBoot = false; applyScriptChanges(handle.engine.scene, [...savedScripts.values()]); }
     // Studio's release-mouse key (Options ▸ Studio ▸ Viewport ▸ Play), from its own storage: this window is
     // Studio's origin on the web. The desktop window may not see it, and keeps Esc.
     handle.engine.input.releaseKey = editorReleaseKey();
@@ -235,6 +246,11 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
       break;
     case 'ping':
       send({ type: 'pong', state });
+      break;
+    case 'scripts':
+      for (const s of message.scripts) savedScripts.set(s.assetId, s);
+      if (handle?.engine.scene) applyScriptChanges(handle.engine.scene, message.scripts);
+      else scriptsBeforeBoot = true;
       break;
   }
 };

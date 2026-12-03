@@ -17,7 +17,7 @@
 
 import type { LogEntry } from 'cleo';
 import {
-  type GameState, type PlayMessage, type EditorCommand, type RemoteLogEntry,
+  type GameState, type PlayMessage, type EditorCommand, type RemoteLogEntry, type ChangedScript,
   isMessageFor,
 } from './protocol';
 
@@ -204,6 +204,11 @@ export class WindowPlayController {
 
   pause(): void { this.command({ type: 'pause' }); }
   resume(): void { this.command({ type: 'resume' }); }
+
+  /** Scripts saved in Studio: the running game puts them on its nodes at once (hot reload). */
+  reloadScripts(scripts: ChangedScript[]): void {
+    if (this.session && scripts.length) this.command({ type: 'scripts', scripts });
+  }
 
   /** Ask the game for its state again: after the debugger let it go, whatever it said meanwhile was lost. */
   ping(): void { this.send({ type: 'ping' }); }

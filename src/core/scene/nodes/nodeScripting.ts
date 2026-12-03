@@ -275,6 +275,33 @@ export function attachScriptFactory(node: Node, factory: ScriptFactory): void {
 }
 
 /**
+ * Put a new version of a node's class script on the node while the game runs (a script saved during Play): the
+ * methods and accessors the old version copied on are taken off, the new class's are copied on, fields it adds get
+ * their defaults (every field the node already has keeps its value), and what its decorators run (`@onEvent`,
+ * `@every`, `@onHold`...) is bound again. The node does not start or spawn again; an `onReload()` method, if the new
+ * version has one, runs once afterwards. Returns false, changing nothing, for a script that is not a class (the
+ * legacy `this.onX =` form), which only a restart takes.
+ */
+export function reloadScriptFactory(node: Node, factory: ScriptFactory): boolean {
+    const result = factory.call(wrapNode(node, node), createScriptImporter({ ...bindDataAccessors(node), unwrapScriptNode: (value: any) => value }));
+    if (typeof result !== 'function' || !(result as any).prototype) return false;
+    const n = node as any;
+    for (const name of copiedMembers.get(node) ?? []) delete n[name];
+    attachClassScript(node, result as any);
+    // Decorated life, as a spawn binds it. Not through bindScriptLife: that also drops what the node's onStart
+    // subscribed with `this.listen`, which a reload does not run again.
+    if (n._spawned && n._spawnNotified) {
+        const subs = lifeSubs.get(node);
+        if (subs) { lifeSubs.delete(node); for (const off of subs) off(); }
+        bindMembers(node, membersOfNode(node));
+    }
+    if (typeof n.onReload === 'function') {
+        try { n.onReload(); } catch (e) { logScriptError(`Error in onReload for node ${node.name}`, e, 'Script'); }
+    }
+    return true;
+}
+
+/**
  * Bind a compiled script class onto a node, natively. The class's own prototype methods become own
  * properties on the node with `this` = the node itself; handler slots are additionally wrapped so a
  * throw or a rejected async body is caught and logged.
@@ -282,9 +309,14 @@ export function attachScriptFactory(node: Node, factory: ScriptFactory): void {
  * Declared fields get their class DEFAULTS here. Per-node values restored from `json.scriptVars` in
  * _commonParse always win, because only still-undefined fields are filled in.
  */
+/** What a class script copied onto each node (methods and accessors): what a hot reload takes off again. */
+const copiedMembers = new WeakMap<Node, string[]>();
+
 function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void {
     const proto = Ctor.prototype;
     const n = node as any;
+    const copied: string[] = [];
+    copiedMembers.set(node, copied);
 
     // A plain (non-promise) result is passed through: `onMove2D` returns whether it owns the substep.
     const guard = (name: string, fn: Function) => (...args: any[]) => {
@@ -329,11 +361,12 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
         // It also makes a script getter an OWN property, which is what `Animator._refreshVariableParams`
         // requires before it will read a bound node property — so a computed value can now back an
         // animation parameter, where before it silently reported its default forever.
-        if (desc.get || desc.set) { Object.defineProperty(n, name, desc); continue; }
+        if (desc.get || desc.set) { Object.defineProperty(n, name, { ...desc, configurable: true }); copied.push(name); continue; }
 
         if (typeof desc.value !== 'function') continue;
         if ((SCRIPT_HANDLERS as readonly string[]).includes(name)) n[name] = guard(name, desc.value);
         else n[name] = desc.value; // helper method, runs on the node
+        copied.push(name);
     }
 
     // What the class's decorators declared (`@child`, `@onAction`, ...): the node is not an instance of the
@@ -509,6 +542,12 @@ export function bindScriptLife(node: Node): void {
     noteInputReads(node, members);
     if (!members.length) return;
     releaseScriptLife(node);
+    bindMembers(node, members);
+}
+
+/** What bindScriptLife starts, for `members`, with nothing released first. */
+function bindMembers(node: Node, members: readonly ScriptMember[]): void {
+    if (!members.length) return;
     installObservables(node);
     sendAnimParams(node, members);
     const subs: (() => void)[] = [];

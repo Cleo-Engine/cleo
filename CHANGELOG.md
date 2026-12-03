@@ -207,6 +207,11 @@ Sections written before that are generated commit lists.
   state, timers and input handlers survive `Game.loadScene`, and they neither start nor spawn again;
   `Game.autoload('Quest Log')` finds one. The same in Play, in a published game and on a NetSync host, on ids derived
   from their templates so every peer agrees.
+- **Hot reload:** a script saved while the game runs (in Play, in a window from Play in window, or from VS Code) is
+  put on every node running it at once, with no restart. Fields keep their values and new ones get their defaults,
+  the node neither spawns nor starts again, decorators are bound again from the new version, and a new `onReload()`
+  hook runs. Copies spawned later and scenes loaded later run it too. A changed module is evaluated again with the
+  scripts that import it; a script that does not compile leaves its nodes on the version they had.
 
 ## v1.2.3.1 — 2026-12-02
 
