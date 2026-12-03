@@ -71,13 +71,13 @@ function upgradeControlFields(n: any): void {
   if (n.characterBody2D && typeof n.characterBody2D === 'object') upgradeControlFields(n.characterBody2D)
 }
 /** A node subtree's JSON on the current control names, in place. */
-function upgradeControlTree(n: any): any {
+export function upgradeControlTree(n: any): any {
   upgradeControlFields(n)
   for (const c of n?.children ?? []) upgradeControlTree(c)
   return n
 }
 /** A diff on the current control names: its patches' keys and unset paths, and its added subtrees. */
-function upgradeControlDiff(diff: TemplateDiff): TemplateDiff {
+export function upgradeControlDiff(diff: TemplateDiff): TemplateDiff {
   const oldFields = (n: any): boolean => !!n && typeof n === 'object' &&
     ('possessedId' in n || 'driveWhenUnpossessed' in n || n.aimSource === 'possessed' || oldFields(n.characterBody2D))
   const oldTree = (n: any): boolean => oldFields(n) || (n?.children ?? []).some(oldTree)
