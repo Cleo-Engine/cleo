@@ -26,7 +26,9 @@ for its box is shown shorter (fewer decimals, then `1.2e6`); point at it for the
 > **public script attribute values** and the properties its template **exposes** are editable; they become that
 > instance's overrides, each with a **revert** marker. The exposed properties of every node of the instance are
 > shown together on its root (see [Exposed properties](scene-authoring.md#templates)). Everything else is
-> disabled: open the template to change it. A notice in the panel says so and offers **Revert all**.
+> disabled: open the template to change it. A slim yellow banner tops the panel: point at its template icon for what
+> the copy may change and how many of its nodes differ from the template; it offers **Editable children**,
+> **Revert all** and **Make variant**.
 >
 > In a template's tab each row that can be written has an **eye** at its end, deciding whether placed copies may
 > set it.

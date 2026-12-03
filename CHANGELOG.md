@@ -228,6 +228,8 @@ Sections written before that are generated commit lists.
   with the whole number on hover.
 - **No row lines in the inspectors:** the blue rules that ended a group of rows inside a section (Transform, particle
   modules, water, weather, materials, tilesets...) are gone; a little space keeps the groups apart.
+- **Template-instance banner:** a slim row of a template icon and the copy's actions (Editable children, Revert all,
+  Make variant). The long sentence about what a copy may change is the icon's tooltip now.
 
 ## v1.2.3.1 — 2026-12-02
 

@@ -415,7 +415,7 @@ template: saving a template rebuilds each copy of it from what the copy changes,
 instance's own value shows a **revert** marker that writes the template's value back (one undo step); **Revert all** in
 the template-instance banner, or **Revert to template** in the tree's menu, drops everything the copy changed. A value
 the instance did not change follows the template: change its default in the template and every instance that kept the
-default changes too. The banner counts the nodes the copy changed.
+default changes too. The banner's template icon says, when pointed at, how many nodes the copy changed.
 
 **Public attributes** — which script attributes a placement may set is the script's call, made by each
 field's own accessor. A `public` attribute (or one with no modifier) belongs to the **character**: every
