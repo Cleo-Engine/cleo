@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { Logger, Scene } from 'cleo'
-import { expandStoredScene, storedSceneHasLinks } from '../src/utils/storedScenes'
+import { expandStoredScene, storedSceneHasLinks, unpackStoredCopies } from '../src/utils/storedScenes'
+import { bundleEntries } from '../src/utils/bundleRead'
 import { captureCopy, copyBaseJson, stubOf } from '../src/utils/templateInstances'
 import { resyncScene } from '../src/utils/sceneResync'
 import { applyGameData } from '../src/utils/projectStorage'
@@ -111,5 +112,34 @@ describe('projectGameData', () => {
     expect(brightnessOf(copy.children[0])).toBe(7)
     // The stored bundle itself is untouched.
     expect(bundle.scenes.s1.scene.children[0].instance).toBeDefined()
+  })
+})
+
+describe('deleting a template', () => {
+  it('unpacks its copies in a stored scene: whole, unlinked, and copies of other templates left as links', () => {
+    const data = storedScene()
+    const other = stubOf(copyBaseJson({ ...lamp(), id: 'tpl-other' }, 'copy-2'), { version: 2, nodes: {}, added: [], removed: [], scripts: {} })
+    data.scene.children.push(other)
+    expect(unpackStoredCopies(data, lamp(), [])).toBe(1)
+    const unpacked = data.scene.children[0]
+    expect(unpacked.instance).toBeUndefined()
+    expect(unpacked.variables[TEMPLATE_ID_VAR]).toBeUndefined()
+    expect(brightnessOf(unpacked.children[0])).toBe(7)
+    expect(data.scene.children[1].instance.template).toBe('tpl-other')
+  })
+})
+
+describe('a bundle of scenes keeping copies as links', () => {
+  it('is format 3, which a Cleo that reads only whole copies refuses', async () => {
+    const bundle: any = {
+      manifest: { formatVersion: 2, kind: 'project', createdAt: 0, sceneMetas: [{ id: 's1', name: 'Main' }] },
+      scenes: { s1: storedScene() }, vfs: { entries: [] },
+      libraries: { materials: [], terrainMaterials: [], templates: [lamp()], models: [] },
+      textures: [],
+    }
+    const manifest = (entries: any[]) => JSON.parse(entries.find(e => e.path === 'manifest.json').data)
+    expect(manifest(await bundleEntries(structuredClone(bundle))).formatVersion).toBe(3)
+    expandStoredScene(bundle.scenes.s1, { templates: [lamp()], materials: [] })
+    expect(manifest(await bundleEntries(bundle)).formatVersion).toBe(2)
   })
 })

@@ -173,6 +173,14 @@ Sections written before that are generated commit lists.
   inside it on the id its place in the copy gives it. Undo steps taken on a copy before its template was saved still
   work, the selection stays on the same node, and whatever points into a copy from elsewhere still finds it. Before,
   every rebuild gave the whole copy new random ids.
+- **Scenes store placed copies as links:** a saved scene keeps each placed copy of a template as its id, name and
+  placement plus what it changes from its template, not as the copy's whole subtree, and rebuilds it from the
+  template when the scene is read. A template edit no longer rewrites every scene that places it, and scene files
+  shrink: the Sandbox's scene to about a twenty-fifth in Studio's storage, the Dungeon's to half. A copy whose link
+  would not give it back exactly is still saved whole. A scene holding links is `.scene` format 2 (and an exported
+  project, bundle format 3), which an older Cleo refuses instead of showing the copies empty. Deleting a template
+  unpacks its copies in every scene, as it did in the open one; a copy whose template is missing (a file not pulled
+  yet) stands in empty and keeps its link until the template is back.
 
 ## v1.2.3.1 — 2026-12-02
 

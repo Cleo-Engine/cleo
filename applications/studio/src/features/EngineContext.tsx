@@ -108,7 +108,9 @@ import { buildGameData } from "./publish/buildGameData";
 import { spawnableSubtrees, unplacedTemplates } from "./publish/spawnables";
 import { applyGameData, extractNodeState, ProjectPrefs } from "../utils/projectStorage";
 import { migrateScenePhysics, migrateTemplatePhysics } from "../utils/physicsMigration";
-import { expandStoredScene, storedSceneHasLinks, type StoredSceneLibs } from "../utils/storedScenes";
+import { expandStoredScene, storedSceneHasLinks, unpackStoredCopies, type StoredSceneLibs } from "../utils/storedScenes";
+import { compactSceneJson } from "../utils/templateInstances";
+import { CopyBases } from "../utils/templateBase";
 import { migrateLegacyUI } from "../utils/uiMigration";
 import {
   ProjectMeta, SceneMeta, SceneRefs, SceneAssetData, loadProjectMeta, saveProjectMeta, loadSceneData, saveSceneData,
@@ -1415,7 +1417,29 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   }, [inputMap]);
 
   const addTemplate = (t: Template) => setTemplates(prev => [...prev, t]);
+
+  /**
+   * A deleted template's copies in the scenes that are not open, unpacked as the open scene's are: a scene keeps a
+   * copy as its link to the template (templateInstances.ts), which the template's deletion would leave empty, so
+   * each is rebuilt whole from the template while it still has it, then unlinked, and the scene stored again.
+   */
+  const unpackDeletedTemplateCopies = async (template: Template) => {
+    const meta = projectMetaRef.current;
+    if (!meta) return;
+    const materials = materialsRef.current;
+    for (const entry of meta.scenes) {
+      if (entry.id === openSceneIdRef.current) continue;
+      const data = await loadSceneData(entry.id).catch(() => null);
+      const count = unpackStoredCopies(data, template, materials);
+      if (!count || !data) continue;
+      await saveSceneData(entry.id, data);
+      Logger.info(`Unpacked ${count} cop${count === 1 ? 'y' : 'ies'} of "${template.name}" in "${entry.name}"`, 'Studio');
+    }
+  };
+
   const removeTemplate = (id: string) => {
+    const deleted = templatesRef.current.find(t => t.id === id);
+    if (deleted) void unpackDeletedTemplateCopies(deleted).catch(e => Logger.error(`Failed to unpack the copies of "${deleted.name}": ${e}`, 'Studio'));
     // Unlink any placed instances so they become normal, fully-editable nodes. Removing the marker
     // re-renders the provider, so the node inspector's read-only gate re-evaluates to editable.
     const scene = editorSceneRef.current;
@@ -2713,6 +2737,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * resyncing against empty ones would unlink every material; the blob's hashes are stashed at parse time.
    */
   const initialAssetHashesRef = useRef<{ hashes: Record<string, string> | undefined; version?: number; current?: ReadonlySet<string> } | null>(null);
+  // What a save compares placed copies with (templateBase.ts): kept between saves, rebuilt as the libraries change.
+  const copyBasesRef = useRef<CopyBases | null>(null);
   const initialResyncDoneRef = useRef(false);
 
   /**
@@ -6604,6 +6630,17 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // Texture payloads live in the texture store; scene blobs never embed them.
         useCache: true,
       });
+      // Each placed copy stored as its link: its template and what it changes (templateInstances.ts). A copy whose
+      // link would not give it back exactly stays whole, as copies were stored before.
+      try {
+        const bases = copyBasesRef.current ??= new CopyBases({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
+        bases.update({ libs: currentLibs(), scriptAssets: scriptAssetsRef.current });
+        const stored = await compactSceneJson(gameData.scene, bases.baseFor);
+        const whole = stored.inline.filter(c => c.reason !== 'not-smaller');
+        if (whole.length) Logger.warn(`Saved ${whole.length} placed cop${whole.length === 1 ? 'y' : 'ies'} whole, not as a link to its template: ${whole.slice(0, 5).map(c => `"${c.name}"`).join(', ')}${whole.length > 5 ? '…' : ''}`, 'Studio');
+      } catch (e: any) {
+        Logger.warn(`Saved the placed copies whole: ${e?.message || e}`, 'Studio');
+      }
       const now = Date.now();
       const scene = editorSceneRef.current;
       // TWO material sets, and they must not be merged.

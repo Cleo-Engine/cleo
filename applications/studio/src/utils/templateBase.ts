@@ -66,13 +66,28 @@ function reroot(base: any, rootId: string): any {
 }
 
 /**
- * The bases of one save: each template's built once (they are kept for the life of this object only, so a library
- * edit between two saves is never compared against), then handed to each copy on its own ids.
+ * The bases copies are compared with, each template's built once and handed to each copy on its own ids. A base
+ * stays as long as its template is the same object and the other libraries are too: every edit replaces the record
+ * it edits, so a template edited since is built again, and any other library change (a material, a script, a model,
+ * which a base embeds or is resynced against) starts over.
  */
 export class CopyBases {
-  private readonly built = new Map<string, Promise<any | null>>()
+  private readonly built = new Map<string, { template: Template; pending: Promise<any | null> }>()
+  private ctx: CopyBaseContext
+  private key: readonly unknown[]
 
-  constructor(private readonly ctx: CopyBaseContext) {}
+  constructor(ctx: CopyBaseContext) {
+    this.ctx = ctx
+    this.key = librariesKey(ctx)
+  }
+
+  /** Read from `ctx` from now on; the bases built so far are dropped if any library but the templates changed. */
+  update(ctx: CopyBaseContext): void {
+    const key = librariesKey(ctx)
+    if (key.length !== this.key.length || key.some((v, i) => v !== this.key[i])) this.built.clear()
+    this.ctx = ctx
+    this.key = key
+  }
 
   /** The template a serialized copy (or stub) places, if the library has it. */
   templateOf(copy: any): Template | undefined {
@@ -84,13 +99,19 @@ export class CopyBases {
   baseFor = async (copy: any): Promise<any | null> => {
     const template = this.templateOf(copy)
     if (!template) return null
-    let pending = this.built.get(template.id)
-    if (!pending) {
+    let entry = this.built.get(template.id)
+    if (!entry || entry.template !== template) {
       const raw = copyBaseJson(template, BASE_ROOT, json => resolveMaterialRefs(json, this.ctx.libs.materials))
-      pending = normalizeCopy(raw, this.ctx).catch(() => null)
-      this.built.set(template.id, pending)
+      entry = { template, pending: normalizeCopy(raw, this.ctx).catch(() => null) }
+      this.built.set(template.id, entry)
     }
-    const base = await pending
+    const base = await entry.pending
     return base ? reroot(base, copy.id) : null
   }
+}
+
+/** Every library a base depends on but the templates (each base checks its own), as the objects they are now. */
+function librariesKey(ctx: CopyBaseContext): unknown[] {
+  const libs = ctx.libs as unknown as Record<string, unknown>
+  return [...Object.keys(libs).filter(k => k !== 'templates').sort().map(k => libs[k]), ctx.scriptAssets]
 }

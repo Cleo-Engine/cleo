@@ -1,5 +1,6 @@
 import { assetPartPath, BundleAssetIndex, BundleData, BundleManifest, BundleTexture, BundleTextureIndexRow, BUNDLE_PATHS } from './bundle';
 import { inflateBundleAssets, packBundleAssets } from './bundleAssets';
+import { holdsCopyLinks } from './copyLinkMark';
 
 // The one place that knows the on-disk bundle layout — which filenames exist, which are optional, how
 // scenes are enumerated, which legacy spellings still resolve. A bundle arrives either as a .zip or as a
@@ -163,13 +164,16 @@ export interface BundleEntry {
 }
 
 /**
- * Lay a gathered bundle out as archive entries (format 2).
+ * Lay a gathered bundle out as archive entries (format 2; 3 when a scene keeps placed copies as their links, which a
+ * Cleo that reads only whole copies must refuse rather than show empty).
  * MUTATES `bundle` — packBundleAssets replaces every payload with a marker. Safe in the worker, which
  * holds its own structured-clone copy. Must stay beside readBundle: they are one filename contract.
  */
 export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> {
   const { blob, index } = await packBundleAssets(bundle);
-  const { manifest, scenes, libraries, vfs } = bundle;
+  const { scenes, libraries, vfs } = bundle;
+  const links = Object.values(scenes ?? {}).some(data => holdsCopyLinks((data as any)?.scene));
+  const manifest = links ? { ...bundle.manifest, formatVersion: 3 } : bundle.manifest;
 
   const json = (path: string, data: any): BundleEntry => ({ path, data: JSON.stringify(data), text: true });
 
