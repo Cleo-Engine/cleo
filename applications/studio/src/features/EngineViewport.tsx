@@ -351,7 +351,7 @@ export default function EngineViewport() {
         const handleMouseMove = (event: MouseEvent) => {
             const box = marqueeRef.current;
             if (box) {
-                // A Ctrl press on a gizmo handle is the gizmo's fine drag, never a box.
+                // A Ctrl press on a gizmo handle is the gizmo's (a duplicate on Move, else a fine drag), never a box.
                 if (isGizmoDraggingRef.current) return;
                 const host = viewportRef.current!.getBoundingClientRect();
                 if (!box.active && Math.hypot(event.clientX - box.x, event.clientY - box.y) <= 5) return;
@@ -606,7 +606,7 @@ export default function EngineViewport() {
         wanted: prefs.gizmoPivot === 'center' && (editorMode === 'scene' || editorMode === 'template') && !isPlayMode,
     });
 
-    // Several nodes selected: the gizmo drags them all (and Shift+move drags copies of them), as one undo step.
+    // Several nodes selected: the gizmo drags them all (and Ctrl+move drags copies of them), as one undo step.
     const groupTransform = useGroupTransform({
         selectedNode,
         scene: editorScene, emitter: eventEmitter,
@@ -938,6 +938,7 @@ export default function EngineViewport() {
                 selectedNodeId={editingShape ? null : (pivotProxyId ?? selectedNode)}
                 onTransformChange={handleTransformChange}
                 viewportRef={viewportRef}
+                duplicates
             />}
             {collisionShapes && <CollisionGizmo
                 selectedNodeId={selectedNode}

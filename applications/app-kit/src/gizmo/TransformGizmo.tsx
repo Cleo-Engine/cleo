@@ -18,7 +18,7 @@ import {
     type GizmoOverlayModel,
 } from './gizmoDrag';
 import GizmoDragOverlay, { type GizmoOverlayHandle } from './GizmoDragOverlay';
-import { FineCursor, beginAltGuard, endAltGuard, isFine, isSnap } from './gizmoKeys';
+import { FineCursor, FineGate, beginAltGuard, endAltGuard, isDuplicate, isSnap } from './gizmoKeys';
 import { viewRectOf } from '../engine/viewRect';
 
 /** What the gizmo announces drags on: `GIZMO_DRAG_START` / `GIZMO_DRAG_END`. */
@@ -63,6 +63,12 @@ export interface TransformGizmoViewProps {
     wrap?: <T>(fn: () => T) => T;
     onTransformChange: (nodeId: string, patch: TransformPatch) => void;
     viewportRef: React.RefObject<HTMLDivElement>;
+    /**
+     * The host duplicates the selection when a Move drag begins with Ctrl held (`GIZMO_DRAG_START`'s `duplicate`,
+     * Studio's main gizmo). That Ctrl is then not a fine drag until it is let go (`FineGate`). Off, Ctrl as a drag
+     * begins is simply fine.
+     */
+    duplicates?: boolean;
 }
 
 const plainCall = <T,>(fn: () => T): T => fn();
@@ -72,13 +78,14 @@ const GIZMO_SCREEN_SIZE = 0.18;
 
 export default function TransformGizmoView({
     instance, scene: editorScene, bus: eventEmitter, selectedNodeId, mode: gizmoMode, space: gizmoSpace,
-    disabled = false, wrap, onTransformChange, viewportRef,
+    disabled = false, wrap, onTransformChange, viewportRef, duplicates = false,
 }: TransformGizmoViewProps) {
     const isPlayMode = disabled;
     const withoutDirty = wrap ?? plainCall;
 
     // Render-time ref mirrors, so the stable listener effect below never needs these in its deps.
     const selectedIdRef = useRef(selectedNodeId); selectedIdRef.current = selectedNodeId;
+    const duplicatesRef = useRef(duplicates); duplicatesRef.current = duplicates;
     const modeRef = useRef(gizmoMode); modeRef.current = gizmoMode;
     const spaceRef = useRef(gizmoSpace); spaceRef.current = gizmoSpace;
     const playRef = useRef(isPlayMode); playRef.current = isPlayMode;
@@ -94,6 +101,8 @@ export default function TransformGizmoView({
      * same wherever the lock is refused.
      */
     const cursorRef = useRef<FineCursor | null>(null);
+    /** Whether the drag is fine: Ctrl, except the Ctrl a duplicating drag began with, until it is let go. */
+    const fineGateRef = useRef<FineGate>(new FineGate(false));
     /**
      * Whether THIS drag ever actually held the pointer lock.
      *
@@ -320,11 +329,14 @@ export default function TransformGizmoView({
             // Grabbing a handle is unambiguous drag intent, so capture straight away — the drag can then
             // run past the edge of the viewport without stalling.
             cursorRef.current = new FineCursor(cursor.x, cursor.y);
+            // Ctrl as a Move begins, where the host duplicates, is the duplicate: not fine until it is let go.
+            const duplicate = duplicatesRef.current && modeRef.current === 'position' && isDuplicate(event);
+            fineGateRef.current = new FineGate(duplicate);
             lockedRef.current = false;
             beginAltGuard();
             captureViewport(instance);
-            // `shift` and `mode` let the host act on the gesture: Studio duplicates the selection on a Shift+move.
-            eventEmitter.emit('GIZMO_DRAG_START', { axis: hit.id, nodeId: node.id, mode: modeRef.current, shift: event.shiftKey });
+            // `duplicate` and `mode` let the host act on the gesture: Studio duplicates the selection on a Ctrl+move.
+            eventEmitter.emit('GIZMO_DRAG_START', { axis: hit.id, nodeId: node.id, mode: modeRef.current, duplicate });
         };
 
         /** Solve the drag at the current cursor: on a move, and when Alt (snap) is pressed or let go without one. */
@@ -350,8 +362,8 @@ export default function TransformGizmoView({
             const fine = cursorRef.current ?? new FineCursor(0, 0);
             cursorRef.current = fine;
             const previous = { x: fine.x, y: fine.y };
-            // Raw movement, scaled while Ctrl is held: the fine drag.
-            const cursor = fine.move(event.movementX, event.movementY, isFine(event));
+            // Raw movement, scaled while Ctrl is held: the fine drag (not by the Ctrl a duplicating drag began with).
+            const cursor = fine.move(event.movementX, event.movementY, fineGateRef.current.fine(event));
             const delta = { x: cursor.x - previous.x, y: cursor.y - previous.y };
 
             // Read the modifiers off the event, not from state, so they can be pressed and released mid-drag.

@@ -16,8 +16,8 @@ Sections written before that are generated commit lists.
   Ctrl+drag draws a box that adds what it takes, Ctrl+A selects everything at the top level and Esc deselects. A
   right-click inside the selection acts on all of it. F frames the whole selection.
 - **Moving several nodes at once:** with several nodes selected the gizmo moves, turns and scales them all about
-  the last one clicked, as one undo step, and Shift+drag on the Move gizmo duplicates the selection and moves the
-  copies.
+  the last one clicked, as one undo step, and Ctrl+drag on the Move gizmo (Ctrl held as the drag starts)
+  duplicates the selection and moves the copies; that Ctrl is not a fine drag until it is let go.
 - **Gizmo keys:** every gizmo and handle now drags finely while Ctrl is held (a tenth of the pointer's speed, set
   in Options ▸ Studio ▸ Viewport ▸ Fine drag) and snaps while Alt is held. Snapping was on Ctrl; the box, collision
   shape and water handles' "grow both sides" moves from Alt to Shift.

@@ -10,8 +10,9 @@ import {
 } from '../../utils/multiTransform'
 
 // The transform gizmo over a multi-node selection: it drags the primary (the node it hangs on), and every other selected
-// node follows (utils/multiTransform), as ONE undo step. With Shift held as a move begins, the selection is duplicated
-// first and the copies are what moves: the originals stay where they were.
+// node follows (utils/multiTransform), as ONE undo step. With Ctrl held as a move begins, the selection is duplicated
+// first and the copies are what moves: the originals stay where they were. That Ctrl is not a fine drag until it is let
+// go (app-kit gizmoKeys' FineGate).
 //
 // The writes are made with recording off and the step is pushed at the end, because the undo recorder diffs one node at
 // a time against the snapshot taken when IT was selected: the followers were never selected on their own.
@@ -33,7 +34,7 @@ interface Session {
   drag: GroupDrag | null
   /** Every node the drag moves, with its local transform when it began (the primary first). */
   moved: { node: Node; before: LocalTrs }[]
-  /** Shift+move: original → copy, once the copies exist; patches and followers go to the copies from then on. */
+  /** Ctrl+move: original → copy, once the copies exist; patches and followers go to the copies from then on. */
   copies: Map<Node, Node> | null
   pending: Promise<void> | null
   batch: boolean
@@ -51,7 +52,7 @@ export function useGroupTransform({ scene, emitter, enabled, duplicateFor, movab
   live.current = { scene, enabled, duplicateFor, movable, history, selectedNode }
 
   useEffect(() => {
-    const onStart = (payload?: { nodeId?: string; mode?: GroupDrag['mode']; shift?: boolean }) => {
+    const onStart = (payload?: { nodeId?: string; mode?: GroupDrag['mode']; duplicate?: boolean }) => {
       sessionRef.current = null
       const { scene, enabled, duplicateFor, movable, history, selectedNode } = live.current
       // Only the transform gizmo says which mode it drags in; the box, collision and water handles do not.
@@ -63,7 +64,7 @@ export function useGroupTransform({ scene, emitter, enabled, duplicateFor, movab
       if (!primary || (primary.isEditorOwned && !pivot)) return
       const selection = actionTargets(pivot ? selectedNode : primary.id).map(id => scene.getNodeById(id)).filter((n): n is Node => !!n)
       const followers = followersOf(primary, selection, movable)
-      const duplicate = !!payload.shift && payload.mode === 'position' && (pivot ? followers.length > 0 : movable(primary))
+      const duplicate = !!payload.duplicate && payload.mode === 'position' && (pivot ? followers.length > 0 : movable(primary))
       if (!followers.length && !duplicate) return // one node: the gizmo's own path, recorded as ever
 
       const subjects = pivot ? followers : [primary, ...followers]

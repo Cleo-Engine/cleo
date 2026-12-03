@@ -189,7 +189,7 @@ returns you to whatever the scene tab was doing.
 | **W** / **E** / **R** | Move / Rotate / Scale gizmo |
 | **X** | Switch the gizmo between local and world axes (the viewport's globe and box buttons) |
 | **Ctrl** / **Alt** while dragging a gizmo | Fine drag (a fraction of the pointer's speed) / snap to the steps in Options |
-| **Shift** while dragging the Move gizmo | Duplicate the selection and move the copies |
+| **Ctrl/Cmd** as you start dragging the Move gizmo | Duplicate the selection and move the copies. That Ctrl does not slow the drag; let go of it and press it again for a fine drag |
 | **Shift** while moving the camera | Fly, pan and zoom faster (Options ▸ Studio ▸ Viewport ▸ Shift speed-up) |
 | **Ctrl/Cmd + click**, **Shift + click** | In the viewport: add a node to the selection or take it out, add it |
 | **Ctrl/Cmd + drag** | In the viewport: box select, adding what the box takes to the selection |

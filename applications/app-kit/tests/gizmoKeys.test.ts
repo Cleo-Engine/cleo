@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FineCursor, fineDrag, isFine, isSnap, setGizmoFineFactor } from '../src/gizmo/gizmoKeys';
+import { FineCursor, FineGate, fineDrag, isDuplicate, isFine, isSnap, setGizmoFineFactor } from '../src/gizmo/gizmoKeys';
 
 // The keys every gizmo shares while dragging: Ctrl (or Cmd) the fine drag, Alt the snap.
 
@@ -13,6 +13,29 @@ describe('gizmo keys', () => {
         expect(isFine(keys({ altKey: true }))).toBe(false);
         expect(isSnap(keys({ altKey: true }))).toBe(true);
         expect(isSnap(keys({ ctrlKey: true }))).toBe(false);
+    });
+
+    it('reads Ctrl or Cmd as a Move begins as the duplicate, never Shift', () => {
+        expect(isDuplicate(keys({ ctrlKey: true }))).toBe(true);
+        expect(isDuplicate(keys({ metaKey: true }))).toBe(true);
+        expect(isDuplicate({ ...keys({}), shiftKey: true } as any)).toBe(false);
+    });
+
+    it('does not slow a duplicating drag by the Ctrl it began with, until that Ctrl is let go', () => {
+        const gate = new FineGate(true);
+        expect(gate.fine(keys({ ctrlKey: true }))).toBe(false);
+        expect(gate.fine(keys({ ctrlKey: true }))).toBe(false);
+        expect(gate.fine(keys({}))).toBe(false);
+        // Pressed again mid-drag: fine, as on any drag.
+        expect(gate.fine(keys({ ctrlKey: true }))).toBe(true);
+        expect(gate.fine(keys({}))).toBe(false);
+    });
+
+    it('slows any other drag while Ctrl is held, from its first move', () => {
+        const gate = new FineGate(false);
+        expect(gate.fine(keys({ ctrlKey: true }))).toBe(true);
+        expect(gate.fine(keys({ metaKey: true }))).toBe(true);
+        expect(gate.fine(keys({}))).toBe(false);
     });
 
     it('moves the fine cursor at a fraction of the pointer, and never jumps when Ctrl comes or goes', () => {

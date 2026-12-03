@@ -16,9 +16,11 @@ interface TransformGizmoProps {
     viewportRef: React.RefObject<HTMLDivElement>;
     /** A fixed handle set instead of the toolbar's: the pose gizmo only turns bones. */
     mode?: GizmoMode;
+    /** Ctrl as a Move drag begins duplicates the selection (useGroupTransform): the scene gizmo, not a proxy's. */
+    duplicates?: boolean;
 }
 
-export default function TransformGizmo({ selectedNodeId, onTransformChange, viewportRef, mode }: TransformGizmoProps) {
+export default function TransformGizmo({ selectedNodeId, onTransformChange, viewportRef, mode, duplicates }: TransformGizmoProps) {
     const { instance, editorScene, eventEmitter, withoutDirty } = useCleoEngine();
     const { gizmoMode, gizmoSpace } = useSelection();
     const [isPlayMode, setIsPlayMode] = useState(false);
@@ -32,5 +34,5 @@ export default function TransformGizmo({ selectedNodeId, onTransformChange, view
     return <TransformGizmoView instance={instance} scene={editorScene} bus={eventEmitter}
                                selectedNodeId={selectedNodeId} mode={mode ?? gizmoMode} space={gizmoSpace}
                                disabled={isPlayMode} wrap={withoutDirty}
-                               onTransformChange={onTransformChange} viewportRef={viewportRef} />;
+                               onTransformChange={onTransformChange} viewportRef={viewportRef} duplicates={duplicates} />;
 }

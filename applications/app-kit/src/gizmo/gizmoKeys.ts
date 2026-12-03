@@ -2,6 +2,7 @@
  * The modifier keys every gizmo and handle shares while dragging, in one place so they cannot drift apart:
  *
  * - **Ctrl** (Cmd on a Mac): fine. The pointer moves the handle at `fineFactor` of its speed, for small adjustments.
+ *   Held as a Move drag BEGINS, where the host duplicates (Studio), it is the duplicate instead: see `FineGate`.
  * - **Alt**: snap, to the steps in `snapSteps` (gizmoDrag.ts).
  * - **Shift**: each handle's own variant: grow both sides of a box or a collision shape about its centre, drag a
  *   river point up and down.
@@ -14,6 +15,30 @@ type Keys = { ctrlKey: boolean; metaKey: boolean; altKey: boolean };
 /** Ctrl (or Cmd) held: the fine drag. */
 export function isFine(e: Keys): boolean {
     return e.ctrlKey || e.metaKey;
+}
+
+/** Ctrl (or Cmd) held as a Move drag begins: duplicate the selection and move the copies (where the host does). */
+export function isDuplicate(e: Keys): boolean {
+    return e.ctrlKey || e.metaKey;
+}
+
+/**
+ * Whether a drag is fine, given that the Ctrl which started a duplicating drag is the duplicate and not a fine drag.
+ * That Ctrl slows nothing until it has been let go; pressed again during the drag, it is fine as ever.
+ */
+export class FineGate {
+    private _heldOver: boolean;
+
+    /** `duplicating`: the drag began with Ctrl held as its duplicate. */
+    constructor(duplicating: boolean) {
+        this._heldOver = duplicating;
+    }
+
+    fine(e: Keys): boolean {
+        const held = isFine(e);
+        if (!held) this._heldOver = false;
+        return held && !this._heldOver;
+    }
 }
 
 /** Alt held: snap to the steps. */
