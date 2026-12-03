@@ -11,6 +11,7 @@ import { clamp, finiteOr } from '../core/math';
 import { defaultMixerConfig, parseMixerConfig } from './mixerConfig';
 import type { MixerConfig } from './mixerConfig';
 import { parseEnvironmentSetting, type EnvironmentSetting } from './reverbPresets';
+import { DEFAULT_CAPTION_SETTINGS, parseCaptionSettings, type CaptionSettings } from './captions';
 
 /** How the 3D voices are spent. */
 export interface SpatialBudget {
@@ -33,12 +34,14 @@ export interface AudioProjectSettings {
      * footstep or a hit sounds like by default. Null for none.
      */
     defaultSurface: string | null;
+    /** How captions start for a new player (each player's own choice is kept in their save storage). */
+    captions: CaptionSettings;
 }
 
 export const DEFAULT_SPATIAL_BUDGET: SpatialBudget = { maxHrtfVoices: 24, occlusionRaysPerFrame: 8 };
 
 export function defaultAudioProjectSettings(): AudioProjectSettings {
-    return { mixer: defaultMixerConfig(), spatial: { ...DEFAULT_SPATIAL_BUDGET }, environment: { preset: 'none' }, defaultSurface: null };
+    return { mixer: defaultMixerConfig(), spatial: { ...DEFAULT_SPATIAL_BUDGET }, environment: { preset: 'none' }, defaultSurface: null, captions: { ...DEFAULT_CAPTION_SETTINGS } };
 }
 
 export function parseSpatialBudget(raw: unknown): SpatialBudget {
@@ -55,6 +58,7 @@ export function parseAudioProjectSettings(raw: unknown): AudioProjectSettings {
     return {
         mixer: parseMixerConfig(r.mixer), spatial: parseSpatialBudget(r.spatial), environment: parseEnvironmentSetting(r.environment),
         defaultSurface: typeof r.defaultSurface === 'string' && r.defaultSurface ? r.defaultSurface : null,
+        captions: parseCaptionSettings(r.captions),
     };
 }
 

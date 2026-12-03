@@ -1,4 +1,4 @@
-import { CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources } from 'cleo';
+import { CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions } from 'cleo';
 import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard } from 'cleo';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
@@ -239,6 +239,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     ? createBridgeSaveStore(bridge)
     : createIndexedDbSaveStore({ dbName: 'cleo-saves', namespace: String(saves.namespace || title || 'game') }));
   setSaveStore(saveStore, { gameVersion: typeof saves.version === 'number' ? saves.version : 0 });
+  // The player's own preferences (captions, today), kept in the same storage: read before anything shows.
+  await loadPlayerPrefs();
 
   // Everything below this line constructs or resizes GPU resources, so the device must exist first.
   // With a progress callback the engine takes the yielding boot path: shaders compile in parallel (when
@@ -283,6 +285,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     if (!features || features.includes('gameUi')) (await import('./uiHost')).mountUILayer(uiRoot, () => engine.scene);
     // The touch controls (plain DOM), on a device with a touch screen.
     mountVirtualControls(uiRoot, takesInput ? InputSystem.instance.map.virtualControls : []);
+    // The captions (plain DOM): what is said and heard, when the player has them on.
+    mountCaptions(uiRoot);
     // The layout pass anchors to #ui-root, not the canvas, which may be render-scaled.
     const pushViewport = () => {
       const rect = uiRoot.getBoundingClientRect();

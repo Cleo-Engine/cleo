@@ -12,7 +12,7 @@ type NodeType =
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
-  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'sequence'
+  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
@@ -996,6 +996,20 @@ wet: number                          // dB
 snapshot: string                     // a mixer snapshot by name or id, '' for none
 get environment: EnvironmentParams   // what it plays
 weightAt(p: vec3): number            // 0..1, 0 when disabled
+```
+
+### DialogueNode — `'dialogue'`
+
+Dialogue (audio/dialogue): plays its lines (`dialogue`, an embedded copy; `dialogueId` the `.dialogue` asset) one at a
+time — each voice a one-shot at its speaker's node (by name) or this node, its caption following the voice's segments —
+or, in random mode, one bark a play. Fires DialogueStart, Line, each line's event, LineEnd, DialogueEnd on `audio`.
+
+```ts
+dialogue: DialogueData ; dialogueId: string | null ; dialogueName: string
+playOnStart: boolean ; spatial: boolean ; captions: boolean ; volume: number
+play(from?: string | number) ; playLine(which) ; skip() ; stop(announce?) ; audition(from?)
+get isPlaying ; get finished ; get currentLine: DialogueLine | null
+frame(gamePaused)               // run by the scene's audio pass
 ```
 
 ### MusicNode — `'music'`

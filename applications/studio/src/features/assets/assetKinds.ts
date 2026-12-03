@@ -16,6 +16,7 @@ import type { ParticleSystemAsset } from '../../utils/particleSystems'
 import type { SequenceAsset } from '../../utils/sequenceAssets'
 import type { SurfaceAsset } from '../../utils/surfaces'
 import type { MusicAsset } from '../../utils/musicAssets'
+import type { DialogueAsset } from '../../utils/dialogueAssets'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
 import type { SceneMeta } from '../../utils/sceneStorage'
 import {
@@ -62,6 +63,7 @@ export type AssetDeps = {
   sequences: SequenceAsset[]
   surfaces: SurfaceAsset[]
   musicAssets: MusicAsset[]
+  dialogueAssets: DialogueAsset[]
   scenes: SceneMeta[]
 
   addMaterial: (m: MaterialAsset) => void
@@ -127,6 +129,9 @@ export type AssetDeps = {
   addMusicAsset: (m: MusicAsset) => void
   updateMusicAsset: (id: string, m: MusicAsset) => void
   removeMusicAsset: (id: string) => void
+  addDialogueAsset: (d: DialogueAsset) => void
+  updateDialogueAsset: (id: string, d: DialogueAsset) => void
+  removeDialogueAsset: (id: string) => void
   createScene: (name?: string) => Promise<string>
   renameScene: (sceneId: string, name: string) => void
   deleteScene: (sceneId: string) => Promise<string | null>
@@ -152,11 +157,12 @@ export type AssetDeps = {
   enterSequenceEditor: (id?: string) => void
   enterSurfaceEditor: (id?: string) => void
   enterMusicEditor: (id?: string) => void
+  enterDialogueEditor: (id?: string) => void
 
   emit: (event: string, payload?: any) => void
 }
 
-type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset
+type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset
 
 /** The asset record behind an entry, or undefined. Every kind has one now, textures included. */
 export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsset | undefined {
@@ -183,6 +189,7 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'sequence': return deps.sequences.find(q => q.id === id)
     case 'surface': return deps.surfaces.find(s => s.id === id)
     case 'music': return deps.musicAssets.find(m => m.id === id)
+    case 'dialogue': return deps.dialogueAssets.find(d => d.id === id)
   }
 }
 
@@ -357,6 +364,11 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateMusicAsset(id, { ...a, name: stem })
       break
     }
+    case 'dialogue': {
+      const a = deps.dialogueAssets.find(d => d.id === id)
+      if (a) deps.updateDialogueAsset(id, { ...a, name: stem })
+      break
+    }
     case 'sequence': {
       const a = deps.sequences.find(q => q.id === id)
       if (a) deps.updateSequence(id, { ...a, name: stem, sequence: { ...a.sequence, name: stem } })
@@ -390,6 +402,7 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'sequence': deps.removeSequence(id); break
     case 'surface': deps.removeSurface(id); break
     case 'music': deps.removeMusicAsset(id); break
+    case 'dialogue': deps.removeDialogueAsset(id); break
     case 'scene': {
       void deps.deleteScene(id)
       break
@@ -567,6 +580,12 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       deps.addMusicAsset({ ...deepClone(a), id: newId, name: stem })
       return newId
     }
+    case 'dialogue': {
+      const a = deps.dialogueAssets.find(d => d.id === id)
+      if (!a) return null
+      deps.addDialogueAsset({ ...deepClone(a), id: newId, name: stem })
+      return newId
+    }
     case 'sequence': {
       const a = deps.sequences.find(q => q.id === id)
       if (!a) return null
@@ -727,6 +746,8 @@ export async function regenerateThumbnail(
     case 'surface':
     // A song is stems on a clock: its card shows the kind glyph.
     case 'music':
+    // A dialogue is lines of text and voices: its card shows the kind glyph.
+    case 'dialogue':
       return false
   }
 }
@@ -752,6 +773,7 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     case 'sequence': deps.enterSequenceEditor(id); return true
     case 'surface': deps.enterSurfaceEditor(id); return true
     case 'music': deps.enterMusicEditor(id); return true
+    case 'dialogue': deps.enterDialogueEditor(id); return true
     // Raw bytes have nothing to author, so an image opens the preview pane instead. What makes an image
     // usable — wrap, filters, mipmaps — belongs to a texture, and that is what has an editor.
     case 'image': return false
@@ -806,6 +828,7 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'surface': return 'colliders, landscape surfaces and water that name it fall back to the default surface'
     // Embedded like a sequence: a Music node keeps the song it copied and goes on playing it.
     case 'music': return 'music nodes keep the song they copied, but stop tracking this asset'
+    case 'dialogue': return 'dialogue nodes keep the lines they copied, but stop tracking this asset'
     case 'scene': return 'the project switches to another scene'
     case 'texture': return 'materials and tilesets using it show no texture'
     case 'image': return 'textures sourcing it lose their pixels'
@@ -834,6 +857,7 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'sequence': return [['text/cleo-sequence', assetId]]
     case 'surface': return [['text/cleo-surface', assetId]]
     case 'music': return [['text/cleo-music', assetId]]
+    case 'dialogue': return [['text/cleo-dialogue', assetId]]
     case 'scene': return [['text/cleo-scene', assetId], ['text/plain', assetId]]
     // Deliberately NOT the texture payload: dropping raw bytes into a material slot must not appear to
     // work, because a slot needs a texture's sampling, not just an image.
@@ -906,6 +930,8 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   sequence: { stroke: '#f5a95c', body: `<rect x="3" y="5" width="18" height="14" rx="2" fill="#b4621f" fill-opacity=".2"/><path d="M3 9h18M3 15h18M7.5 5v4M12 5v4M16.5 5v4M7.5 15v4M12 15v4M16.5 15v4"/>` },
   // A surface: the ground, a footprint on it and the sound it makes.
   // A song: two notes on a stave, its sections laid along it.
+  // A dialogue: two speech bubbles, one answering the other.
+  dialogue: { stroke: '#8fd0b0', body: `<path d="M3.5 5.5h10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5v-2.5H3.5A1.5 1.5 0 0 1 2 12V7a1.5 1.5 0 0 1 1.5-1.5z" fill="#3f7a5f" fill-opacity=".3"/><path d="M17 9.5h3a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1v2.5l-3-2.5h-4.5a1.5 1.5 0 0 1-1.5-1.5v-1" stroke-opacity=".8"/><path d="M5.5 9.5h6" stroke-opacity=".7"/>` },
   music: { stroke: '#e08bc7', body: `<rect x="3" y="15.5" width="18" height="4" rx="1" fill="#8a3f73" fill-opacity=".3"/><path d="M10 13.5V5l8-1.5V12"/><circle cx="8.2" cy="13.6" r="1.9" fill="#e08bc7" fill-opacity=".45"/><circle cx="16.2" cy="12.1" r="1.9" fill="#e08bc7" fill-opacity=".45"/><path d="M9 15.5v4M15 15.5v4" stroke-opacity=".6"/>` },
   surface: { stroke: '#c8a46a', body: `<rect x="3" y="16" width="18" height="4.5" rx="1" fill="#7a5f33" fill-opacity=".35"/><path d="M8.5 5.5c1.7 0 2.6 1.7 2.6 3.7s-.9 3.3-2.6 3.3-2.6-1.4-2.6-3.3.9-3.7 2.6-3.7z" fill="#c8a46a" fill-opacity=".3"/><path d="M14.5 7.6a3.2 3.2 0 0 1 0 3.8M17.2 6a5.8 5.8 0 0 1 0 7" stroke-opacity=".8"/>` },
   tileset: { stroke: '#7ec8a9', body: `<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="#2f7a63" fill-opacity=".2"/><path d="M9 3.5v17M14.5 3.5v17M3.5 9h17M3.5 14.5h17" stroke-opacity=".55"/><rect x="9" y="9" width="5.5" height="5.5" fill="#7ec8a9" fill-opacity=".45" stroke="none"/>` },

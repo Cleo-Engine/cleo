@@ -72,6 +72,25 @@ public playAt(sampleId: string, position: vec3): void {
 Remember that the timer lives on the node it is scheduled on — here the one-shot itself, which is
 fine because it survives long enough to fire.
 
+## Dialogue and captions
+
+A [Dialogue](../studio/dialogue.md) node plays lines with voices and captions; `Captions` is the player's caption choice.
+
+```ts
+import { DialogueNode, Captions } from 'cleo'
+import { onDialogueEvent } from 'cleo/decorators'
+
+const talk = this.findNode('Intro Talk') as DialogueNode
+talk.play() ; talk.playLine('greet') ; talk.skip() ; talk.stop()
+talk.isPlaying ; talk.currentLine ; talk.finished
+
+Captions.enabled = true ; Captions.sfx = false ; Captions.size = 'large'   // kept between sessions
+Captions.show('The radio crackles', { seconds: 3 })
+
+@onDialogueEvent('Line') said(info) { this.portrait.show(info.speaker) }
+@onDialogueEvent('DialogueEnd', { dialogue: 'Intro' }) done() { this.openGate() }
+```
+
 ## Music
 
 A [Music](../studio/music.md) node plays a song: sections on the audio clock, moved between on the beat or the bar.

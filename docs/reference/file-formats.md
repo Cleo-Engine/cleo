@@ -30,6 +30,7 @@ Two kinds keep the real extension of the file their bytes arrived as; every othe
 | `tileset` | `.tileset` | |
 | `aiBrain` | `.brain` | A behaviour machine or a goal graph (both halves are stored; the unused one is empty), plus the fuzzy model both read. Copied into every Controller linked to it. |
 | `particleSystem` | `.vfx` | Emitters, each a module stack plus a renderer, plus `bounds` and `lod` (`{ enabled, levels: [{ distance, spawnScale, stepScale }], cullDistance, scaleBursts }`); each emitter's `maxLod` is the coarsest level it spawns at (99 = all). A `collision` module's `bodies: true` collides with physics bodies (absent = off). Embedded by value into Particle System nodes. |
+| `dialogue` | `.dialogue` | `{ id, name, dialogue }`: `mode` (`sequence` or `random`), `gap` (s), `speakers` (`{ id, name, color, node }`), `lines` (`{ id, speaker, text, sampleId, slice, segments: [{ start, end, text }], event, hold }`). Embedded by value into Dialogue nodes, which record `dialogueId`. |
 | `music` | `.music` | `{ id, name, music }`: adaptive music — `tempo`, `beatsPerBar`, `offset` (s), `start`, `stems` (`{ id, name, sampleId, volume, intensity? }`), `sections` (`{ id, name, startBar, bars, loop, next }`), `markers` (`{ name, bar, beat }`), `transitions` (`{ from, to, at, fade }`, `'*'` any), `stingers` (`{ name, sampleId, slice, at, volume }`). Embedded by value into Music nodes, which record `musicId`. |
 | `surface` | `.surface` | `{ id, name, footsteps?, impacts?, impactMinSpeed, impactFullSpeed, color? }`: a sound surface; `footsteps` and `impacts` are `{ sampleId, slice, volume (dB), pitchVariation (st), volumeVariation }`. Named by id from a collider (`collider.surface`), a landscape material (`groundSoundSurface`, a slot's `soundSurface`), water (`waterVolume.soundSurface`) and Footsteps (`footsteps.fallbackSurface`); never embedded. |
 | `sequence` | `.sequence` | `{ id, name, sequence }`: a cinematic timeline (`version`, `duration`, `fps`, `clock`, `loop`, `slots`, `tracks`, `markers`; a slot's `nodeId` is the node it was authored against, `path` its fallback). Embedded by value into Sequence nodes, which record `sequenceId`. |
@@ -63,7 +64,7 @@ Two bundle kinds exist: `'project'` (carries `mainSceneId`, `openSceneId`, `scen
 `projectName`) and `'assetpack'`.
 
 Each asset library is one JSON file under `libraries/`. Five came after v1.1.2.4:
-`animControllers.json`, `boneMasks.json`, `poseAssets.json`, `particleSystems.json`, `sequences.json`, `surfaces.json` and `musicAssets.json`. All
+`animControllers.json`, `boneMasks.json`, `poseAssets.json`, `particleSystems.json`, `sequences.json`, `surfaces.json`, `musicAssets.json` and `dialogueAssets.json`. All
 five are optional on read, so a bundle written before they existed imports as a project with none.
 
 Audio sources and sound samples are carried **explicitly** rather than re-derived, because loop
@@ -96,7 +97,8 @@ file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** a
   },
   "spatial": { "maxHrtfVoices": 24, "occlusionRaysPerFrame": 8 },
   "environment": { "preset": "custom", "params": { "decay": 1.4, "preDelay": 0.02, "damping": 6000, "wet": -14 } },
-  "defaultSurface": "b1f0…"
+  "defaultSurface": "b1f0…",
+  "captions": { "enabled": true, "sfx": true, "size": "medium", "background": 0.6, "speakerNames": true, "maxLines": 3 }
 }
 ```
 
@@ -114,6 +116,8 @@ file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** a
   damping in Hz, wet in dB).
 
 - `defaultSurface` is the [surface](../studio/surfaces.md) (an id) wherever nothing names one.
+- `captions` is how captions start for a new player (each player's own choice is kept in their save storage, slot
+  `player-prefs`, which no save menu lists).
 
 A published game gets `mixer`, `spatial` and `environment` as `config.audio.mixer`, `config.audio.spatial` and
 `config.audio.environment`; and, whenever the project has surfaces, every surface as `config.audio.surfaces` with
@@ -202,7 +206,8 @@ manifest contract is newer than itself.
 | 60 | The project's mixer (`config.audio.mixer`: buses of the project's own, nested and with sends, each with inserts and a fader; ducking rules; snapshots; master as a bus before the output volume) and the spatial budget (`config.audio.spatial`), and the 3-band `eq` insert *(a v59 player knows only the four fixed buses: every sound on a bus of the project's own plays unmixed on SFX, and an EQ is dropped from every rack)* |
 | 61 | `ReverbZoneNode` (`reverbZone`), the project's environment (`config.audio.environment`) on the environment aux, a Sound node's occlusion (`occlusion`, `occlusionLayers`, `occludedCutoff`, `occludedVolume`) with the HRTF budget, and an ambient Sound node's area (`area`) *(a v60 player loads every reverb zone as a plain node, so caves and halls sound like the open air, never muffles a sound behind a wall, and plays every ambient sound over the whole scene)* |
 | 62 | Sound surfaces (`config.audio.surfaces`, `config.audio.defaultSurface`), `FootstepsNode` (`footsteps`), a collider's `surface` and `impactSounds`, water's and a landscape material's sound surfaces, and impact sounds *(a v61 player has no surfaces: it loads every Footsteps node as a plain node, so characters walk in silence, and nothing knocks when it falls)* |
-| **63** | `MusicNode` (`music`: adaptive music, an embedded song) and the `audio` event channel *(a v62 player loads every Music node as a plain node: the game plays no music, and no `@onMusicEvent` ever fires)* |
+| 63 | `MusicNode` (`music`: adaptive music, an embedded song) and the `audio` event channel *(a v62 player loads every Music node as a plain node: the game plays no music, and no `@onMusicEvent` ever fires)* |
+| **64** | `DialogueNode` (`dialogue`), captions (`config.audio.captions`, a sample's `caption`, the player's choice in save slot `player-prefs`) *(a v63 player loads every Dialogue node as a plain node: nothing is said, and no caption ever shows)* |
 
 ### What a build strips
 

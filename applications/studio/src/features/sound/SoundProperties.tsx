@@ -113,6 +113,20 @@ export default function SoundProperties() {
           </div>
         </Collapsable>
 
+        {/* A sound caption: written on screen when one of its voices starts near the listener (and captions are on). */}
+        <Collapsable title='Caption' persistKey='sound.caption'>
+          <div className={card}>
+            <Field label='Text'>
+              <TextInput value={s.caption?.text ?? ''}
+                onChange={text => patch({ caption: text.trim() ? { text, range: s.caption?.range ?? 20 } : undefined }, { label: 'Caption', coalesce: true })} />
+            </Field>
+            {s.caption && (
+              <Slider label='Range' min={1} max={200} step={1} value={s.caption.range} readoutClassName='w-[62px]' readout={v => `${Math.round(v)} m`}
+                onChange={range => patch({ caption: { ...s.caption!, range } }, { label: 'Caption range', ...drag })} />
+            )}
+          </div>
+        </Collapsable>
+
         <Collapsable title='Slices' persistKey='sound.slices'>
           <div className={card}><SlicesTable cursor={cursor} duration={duration} /></div>
         </Collapsable>

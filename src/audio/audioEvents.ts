@@ -35,11 +35,30 @@ export interface MusicEventInfo {
     name?: string;
 }
 
+/** The dialogue events: also each line's own event name. */
+export type DialogueEventName = 'DialogueStart' | 'DialogueEnd' | 'Line' | 'LineEnd';
+
+/** What a dialogue event carries. */
+export interface DialogueEventInfo {
+    source: 'dialogue';
+    event: string;
+    /** The dialogue asset's name. */
+    dialogue: string;
+    /** The Dialogue node playing it. */
+    node: object | null;
+    /** The line's id, and its place in the dialogue ('' and -1 for the start and end). */
+    line: string;
+    index: number;
+    /** Who says it (the speaker's name), and what (the whole caption). */
+    speaker: string;
+    text: string;
+}
+
 /**
  * Fire an audio event at `target` (bubbling, then broadcast). Builds nothing when no script listens: the info is
  * made by `info()` only for a listener.
  */
-export function fireAudioEvent(name: string, target: object | null, info: () => MusicEventInfo): void {
+export function fireAudioEvent(name: string, target: object | null, info: () => MusicEventInfo | DialogueEventInfo): void {
     if (!hasScriptListeners()) return;
     const channel = getChannel(AUDIO_CHANNEL);
     if (!channel.hasListeners(name)) return;

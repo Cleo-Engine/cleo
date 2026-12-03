@@ -39,7 +39,7 @@ import {
   collectReferencedAudioIds, collectReferencedScriptIds,
   collectReferencedAnimationFieldIds,
   collectReferencedTilesetIds,
-  collectReferencedAiBrainIds, collectReferencedParticleSystemIds, collectReferencedSequenceIds, collectReferencedSurfaceIds, collectReferencedMusicIds,
+  collectReferencedAiBrainIds, collectReferencedParticleSystemIds, collectReferencedSequenceIds, collectReferencedSurfaceIds, collectReferencedMusicIds, collectReferencedDialogueIds,
   collectReferencedAnimControllerIds, collectReferencedBoneMaskIds, collectReferencedPoseAssetIds,
 } from '../../utils/references'
 
@@ -152,6 +152,7 @@ export function useFileManagerBridge() {
       case 'sequence': return collectReferencedSequenceIds(scene).has(entry.assetId)
       case 'surface': return collectReferencedSurfaceIds(scene).has(entry.assetId)
       case 'music': return collectReferencedMusicIds(scene).has(entry.assetId)
+      case 'dialogue': return collectReferencedDialogueIds(scene).has(entry.assetId)
       case 'animController': return collectReferencedAnimControllerIds(scene).has(entry.assetId)
       case 'boneMask': return collectReferencedBoneMaskIds(scene).has(entry.assetId)
       case 'pose': return collectReferencedPoseAssetIds(scene).has(entry.assetId)

@@ -65,6 +65,14 @@ Sections written before that are generated commit lists.
   Audio). The reverb plays on the Environment aux, which SFX sends to; a new decay crossfades its impulse over 0.4 s,
   so walking from a room into a hall never clicks, and with no reverb anywhere the aux runs no convolver. A movie
   render rings as the game did.
+- **Dialogue and captions:** a new **Dialogue** asset (Assets ▸ + Add ▸ Dialogue) holds a conversation or a set of
+  barks: lines with speakers, captions and the recorded voices that say them. Its tab lists the lines (type them in
+  place, drag to reorder, hear one) and lays the selected line's caption over its voice in timed parts (✂ cuts it at
+  its sentences). A new **Dialogue** node (Audio ▸ Dialogue) plays one, each voice at its speaker, and fires its lines
+  as events (`@onDialogueEvent`). **Captions** show what is said and, from a sample's new **Caption**, what is heard
+  ("[door creaks]", with the side it came from and a count when it repeats). The project sets how they start (Options ▸
+  Project ▸ Audio ▸ Captions); the player's own choice is kept in the game's save storage, and a settings menu changes
+  it through `Captions`. Player contract 64.
 - **Adaptive music:** a new **Music** asset (Assets ▸ + Add ▸ Music) is a song of stems on one clock, cut into
   sections that loop or lead on, with rules for moving between them on the beat, the bar or a section's end (with a
   fade), stingers laid over on the beat, and markers. Its tab lays the song out along its bars: drag sections to shape

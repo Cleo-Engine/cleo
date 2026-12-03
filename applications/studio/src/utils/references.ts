@@ -322,6 +322,13 @@ export function collectReferencedAiBrainIds(scene: Scene | null | undefined): Se
   return set
 }
 
+/** DIALOGUE asset ids a scene's Dialogue nodes link (each embeds a copy; this is about the links). */
+export function collectReferencedDialogueIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.dialogues ?? []) if (node.dialogueId) set.add(node.dialogueId)
+  return set
+}
+
 /** MUSIC asset ids a scene's Music nodes link (each embeds a copy of the song; this is about the links). */
 export function collectReferencedMusicIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -499,6 +506,8 @@ export function collectPublishedSoundIds(node: any, set: Set<string>): void {
     // A Music node's embedded song: its stems and stingers.
     const song = n?.music?.music
     for (const part of [...(song?.stems ?? []), ...(song?.stingers ?? [])]) if (typeof part?.sampleId === 'string' && part.sampleId) set.add(part.sampleId)
+    // A Dialogue node's embedded lines: their voices.
+    for (const line of n?.dialogue?.dialogue?.lines ?? []) if (typeof line?.sampleId === 'string' && line.sampleId) set.add(line.sampleId)
     for (const child of (n?.children ?? [])) walk(child)
   }
   walk(node)
@@ -603,7 +612,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 6: the templates Player Spawns make (`playerSpawnTemplateIds`).
 // 7: sound surface links (`surfaceIds`).
 // 8: music links (`musicIds`).
-export const SCENE_REFS_VERSION = 8
+// 9: dialogue links (`dialogueIds`).
+export const SCENE_REFS_VERSION = 9
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -640,6 +650,7 @@ export function buildSceneRefs(
     sequenceIds: [...collectReferencedSequenceIds(scene)],
     surfaceIds: [...collectReferencedSurfaceIds(scene)],
     musicIds: [...collectReferencedMusicIds(scene)],
+    dialogueIds: [...collectReferencedDialogueIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -674,6 +685,7 @@ export type SceneRefsShape = {
   sequenceIds: string[]
   surfaceIds: string[]
   musicIds: string[]
+  dialogueIds: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]

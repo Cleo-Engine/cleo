@@ -198,6 +198,10 @@ export const VolumetricFogIcon = () => (
 export const GiVolumeIcon = () => (
   <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="8" cy="16" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="16" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="2.2" /></S>
 );
+/** Dialogue: two speech bubbles. */
+export const DialogueIcon = () => (
+  <S><path d="M4 5.5h11a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3H4A1.5 1.5 0 0 1 2.5 12V7A1.5 1.5 0 0 1 4 5.5z" /><path d="M18.5 9.5h1.5A1.5 1.5 0 0 1 21.5 11v5a1.5 1.5 0 0 1-1.5 1.5h-.5v3l-3.5-3h-4a1.5 1.5 0 0 1-1.5-1.5" /></S>
+);
 /** Music: two notes on a beam. */
 export const MusicIcon = () => (
   <S><path d="M9 17.5V6l10-2v11" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15" r="2.5" /></S>

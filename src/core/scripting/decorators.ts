@@ -339,6 +339,43 @@ export function onMusicEvent(name: string, options: MusicEventOptions = {}): Met
   };
 }
 
+/** What `@onDialogueEvent` takes besides the event's name. */
+export interface DialogueEventOptions {
+    /** Only this dialogue (its asset's name). */
+    dialogue?: string;
+    /** Only lines this speaker (their name) says. */
+    speaker?: string;
+    /** Only this line (its id). */
+    line?: string;
+    /** Only dialogue played by this node or one beneath it. */
+    local?: boolean;
+}
+
+/**
+ * Calls the method when dialogue reaches a point: it starting, a line starting or ending, a line's own event, the
+ * dialogue ending. On the `audio` event channel, while the node is awake.
+ *
+ * The method gets `{ event, dialogue, line, index, speaker, text, node }`.
+ *
+ * - `@onDialogueEvent('Line') line(info) { … }` — each line as it starts (`info.speaker`, `info.text`)
+ * - `@onDialogueEvent('Reveal') reveal() { … }` — the line whose event is Reveal
+ * - `@onDialogueEvent('DialogueEnd', { dialogue: 'Intro' }) done() { … }` — the Intro conversation finished
+ *
+ * @param name `DialogueStart`, `Line`, `LineEnd`, `DialogueEnd`, or a line's own event.
+ * @param options `dialogue`, `speaker`, `line`, and `local`.
+ */
+export function onDialogueEvent(name: string, options: DialogueEventOptions = {}): MethodDecorator<[info: any]> {
+  const where: EventWhereLiteral = {
+    source: 'dialogue', ...(options.dialogue ? { dialogue: options.dialogue } : {}),
+    ...(options.speaker ? { speaker: options.speaker } : {}), ...(options.line ? { line: options.line } : {}),
+  };
+  return function <This>(_method: (this: This, info: any) => unknown, context: ClassMethodDecoratorContext<This>): void {
+    const method = memberName('@onDialogueEvent', context, 'method');
+    if (options.local) record('@onDialogueEvent', context, { kind: 'targetEvent', method, name, channel: AUDIO_CHANNEL, capture: false, once: false, priority: 0, where });
+    else record('@onDialogueEvent', context, { kind: 'event', method, name, channel: AUDIO_CHANNEL, once: false, priority: 0, where });
+  };
+}
+
 /** What `@eventDispatch` takes in its long form. */
 export interface EventDispatchOptions {
     /** The event's name; `'channel:Name'` for a channel other than the game's. */

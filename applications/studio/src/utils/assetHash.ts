@@ -11,6 +11,7 @@ import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { MusicAsset } from './musicAssets'
+import type { DialogueAsset } from './dialogueAssets'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
@@ -188,6 +189,8 @@ export interface AssetLibs {
   surfaces?: SurfaceAsset[]
   /** Music: embedded into Music nodes (re-embedded on save and when a scene is resynced). Carried and not hashed. */
   musicAssets?: MusicAsset[]
+  /** Dialogue: embedded into Dialogue nodes (re-embedded on save and on resync). Carried and not hashed. */
+  dialogueAssets?: DialogueAsset[]
 }
 
 /** The hash-map key for an asset of a given kind. Kept in one place so save and resync agree. */

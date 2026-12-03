@@ -1,6 +1,8 @@
 import { Scene, Node, CameraNode, isInlineTilesetId } from 'cleo'
 import { parseMusic } from 'cleo'
 import { linkMusicToNode } from './musicAssets'
+import { linkDialogueToNode } from './dialogueAssets'
+import { parseDialogue } from 'cleo'
 import { getMaterialIdsOf, applyMaterialAsset, unlinkMaterialAt, MaterialAsset } from './materials'
 import { getScreenMaterialIds, setScreenMaterialIds, applyScreenMaterials } from './screenMaterials'
 import { MODEL_ID_VAR, instantiateModelAsset, assetIkRig, assetSockets, assetRagdollProfile, assetReactionSets, applyModelTransformDelta, readModelBaseTrs, modelAssetHasLodBehavior, modelInstanceShape, lodLevelMaterialLinks } from './models'
@@ -450,6 +452,20 @@ export function resyncScene(
       if (!asset) { node.musicId = null; changed = true; continue }
       if (JSON.stringify(node.music) !== JSON.stringify(parseMusic(asset.music)) || node.musicName !== asset.name) {
         linkMusicToNode(node, asset)
+        changed = true
+      }
+    }
+  }
+
+  // --- Dialogue: the same refresh of each linked Dialogue node's lines (only where they differ) ---
+  if (libs.dialogueAssets) {
+    const byId = new Map(libs.dialogueAssets.map(d => [d.id, d]))
+    for (const node of scene.dialogues ?? []) {
+      if (!node.dialogueId) continue
+      const asset = byId.get(node.dialogueId)
+      if (!asset) { node.dialogueId = null; changed = true; continue }
+      if (JSON.stringify(node.dialogue) !== JSON.stringify(parseDialogue(asset.dialogue)) || node.dialogueName !== asset.name) {
+        linkDialogueToNode(node, asset)
         changed = true
       }
     }

@@ -1,6 +1,6 @@
-import { REVERB_PRESETS, environmentOf, parseEnvironmentParams } from 'cleo'
-import type { EnvironmentParams } from 'cleo'
-import { Field, NumberInput, Section, Select, Slider } from '@cleo/app-kit/ui'
+import { REVERB_PRESETS, environmentOf, parseEnvironmentParams, CAPTION_SIZES } from 'cleo'
+import type { EnvironmentParams, CaptionSettings, CaptionSize } from 'cleo'
+import { Field, NumberInput, Section, Select, Slider, Toggle } from '@cleo/app-kit/ui'
 import { OptionsPageBody, OPTION_LABEL } from '@cleo/app-kit/ui/OptionsShell'
 import { useCleoEngine } from '../EngineContext'
 import SurfacePicker from '../surfaces/SurfacePicker'
@@ -18,6 +18,8 @@ export default function AudioOptions() {
   const setParam = (patch: Partial<EnvironmentParams>) => setAudioSettings(prev => ({
     ...prev, environment: { preset: 'custom', params: parseEnvironmentParams({ ...environmentOf(prev.environment), ...patch }) },
   }))
+  const setCaptions = (patch: Partial<CaptionSettings>) =>
+    setAudioSettings(prev => ({ ...prev, captions: { ...prev.captions, ...patch } }))
   const setSpatial = (patch: Partial<typeof audioSettings.spatial>) =>
     setAudioSettings(prev => ({ ...prev, spatial: { ...prev.spatial, ...patch } }))
 
@@ -49,6 +51,28 @@ export default function AudioOptions() {
             <SurfacePicker value={audioSettings.defaultSurface}
               onChange={id => setAudioSettings(prev => ({ ...prev, defaultSurface: id || null }))} />
           </div>
+        </Field>
+      </Section>
+      <Section title='Captions'>
+        <Field label='Captions' labelClassName={OPTION_LABEL}>
+          <Toggle checked={audioSettings.captions.enabled} onChange={enabled => setCaptions({ enabled })} />
+        </Field>
+        <Field label='Sound captions' labelClassName={OPTION_LABEL}>
+          <Toggle checked={audioSettings.captions.sfx} onChange={sfx => setCaptions({ sfx })} />
+        </Field>
+        <Field label='Size' labelClassName={OPTION_LABEL}>
+          <Select className='flex-1' value={audioSettings.captions.size} onChange={e => setCaptions({ size: e.target.value as CaptionSize })}>
+            {CAPTION_SIZES.map(size => <option key={size} value={size}>{size[0].toUpperCase() + size.slice(1)}</option>)}
+          </Select>
+        </Field>
+        <Slider label='Background' labelClassName={OPTION_LABEL} min={0} max={1} step={0.05} unit='%'
+          readoutClassName='w-[62px]' value={audioSettings.captions.background} onChange={background => setCaptions({ background })} />
+        <Field label='Speaker names' labelClassName={OPTION_LABEL}>
+          <Toggle checked={audioSettings.captions.speakerNames} onChange={speakerNames => setCaptions({ speakerNames })} />
+        </Field>
+        <Field label='Max lines' labelClassName={OPTION_LABEL}>
+          <NumberInput value={audioSettings.captions.maxLines} min={1} max={8} step={1}
+            onChange={v => setCaptions({ maxLines: Math.max(1, Math.min(8, Math.round(v))) })} />
         </Field>
       </Section>
       <Section title='Spatial voices'>

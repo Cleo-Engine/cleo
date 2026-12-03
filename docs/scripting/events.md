@@ -201,6 +201,18 @@ it plays. The method gets `{ event, music, section, bar, beat, time, name, from,
 @onMusicEvent('Drop') drop() { this.confetti() }       // the marker named Drop
 ```
 
+### `@onDialogueEvent(name, options?)`
+
+Hears dialogue, on the `audio` channel: `DialogueStart`, `Line` (each line as it starts), `LineEnd`, `DialogueEnd`, or a
+line's own event. `options`: `dialogue`, `speaker` and `line` narrow it; `local: true` hears only dialogue this node or
+one beneath it plays. The method gets `{ event, dialogue, line, index, speaker, text, node }`. See
+[Dialogue](../studio/dialogue.md).
+
+```ts
+@onDialogueEvent('Line', { speaker: 'Mara' }) maraSays(info) { this.portrait.show('Mara') }
+@onDialogueEvent('Reveal') reveal() { this.door.open() }
+```
+
 ## Without decorators
 
 | Code | Does |

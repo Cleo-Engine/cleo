@@ -40,6 +40,7 @@ After that the two halves are independent, and you can read either first:
 | [UI](studio/ui.md) | Screen and world canvases, anchors, widgets, touch controls |
 | [Input](studio/input.md) | Action maps, bindings, processors, rebinding |
 | [Audio](studio/audio.md) | Sound samples, emitters, buses, effects |
+| [Dialogue and captions](studio/dialogue.md) | Lines, voices and captions |
 | [Music](studio/music.md) | Adaptive music that moves with the play |
 | [Surfaces](studio/surfaces.md) | Footsteps and impacts by what things are made of |
 | [Rendering](studio/rendering.md) | Every render setting, debug channels, the performance HUD |

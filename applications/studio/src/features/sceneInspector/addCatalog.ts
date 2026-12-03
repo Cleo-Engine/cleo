@@ -11,6 +11,7 @@ import {
   ReverbZoneNode,
   FootstepsNode,
   MusicNode,
+  DialogueNode,
   GIVolumeNode,
   DEFAULT_NEW_GI_PROBE_INSET,
   VolumetricFogNode,
@@ -81,7 +82,7 @@ import {
 } from './primitiveIcons'
 import {
   EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
-  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, MusicIcon, GiVolumeIcon, VolumetricFogIcon,
+  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
   SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
@@ -481,6 +482,12 @@ export const ADD_ITEMS: AddItem[] = [
     // the beat or the bar. Not placed: it is heard everywhere, through its stems' buses.
     id: 'music', label: 'Music', icon: MusicIcon, category: 'audio', placeable: false,
     create: async () => new MusicNode('music'),
+  },
+  {
+    // Dialogue: plays a conversation (a .dialogue asset, picked in its card) a line at a time, each voice at its
+    // speaker's node, captioned. Placed where it drops: a spatial line without a speaker node comes from here.
+    id: 'dialogue', label: 'Dialogue', icon: DialogueIcon, category: 'audio',
+    create: async () => new DialogueNode('dialogue'),
   },
   {
     // Scene-wide, so unplaceable — unlike a light probe, which has a volume.

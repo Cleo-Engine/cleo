@@ -20,6 +20,7 @@ import { SoundProvider } from "./sound/SoundContext";
 import { AiEditorProvider } from './ai/AiEditorContext';
 import { SurfaceEditorProvider } from './surfaces/SurfaceEditorContext';
 import { MusicEditorProvider } from './music/MusicEditorContext';
+import { DialogueEditorProvider } from './dialogue/DialogueEditorContext';
 import { RigProvider } from './rig/RigContext';
 import { ClipProvider } from './clip/ClipContext';
 import { ParticleEditorProvider } from './particles/ParticleEditorContext';
@@ -104,7 +105,7 @@ function Shell() {
             <TextureProvider>
               <SoundProvider>
                 <AiEditorProvider>
-                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider>
+                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider>
                   <MotionPreference />
                   <TabBar />
                   {/* A skeleton's animation editors read as one document: its part switcher and Save. */}
@@ -114,7 +115,7 @@ function Shell() {
                   <StaleDependencyBanner />
                   <DockLayout />
                   <RenderMovieHost />
-                  </MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
+                  </DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
                 </AiEditorProvider>
               </SoundProvider>
             </TextureProvider>
