@@ -301,6 +301,21 @@ export function reloadScriptFactory(node: Node, factory: ScriptFactory): boolean
     return true;
 }
 
+/** What a class script copied onto each node (methods and accessors): what a hot reload takes off again. */
+const copiedMembers = new WeakMap<Node, string[]>();
+
+/** The class script a node runs, as a tool shows it (Studio's tree of a game running in a window). */
+export interface ScriptInfo {
+    /** Its class's name. */
+    className: string;
+    /** Its declared fields, its base script classes' included. */
+    fields: readonly string[];
+}
+const scriptInfo = new WeakMap<Node, ScriptInfo>();
+
+/** The class script `node` runs, or undefined (no script, or one in the legacy `this.onX =` form). */
+export function scriptInfoOf(node: Node): ScriptInfo | undefined { return scriptInfo.get(node); }
+
 /**
  * Bind a compiled script class onto a node, natively. The class's own prototype methods become own
  * properties on the node with `this` = the node itself; handler slots are additionally wrapped so a
@@ -309,9 +324,6 @@ export function reloadScriptFactory(node: Node, factory: ScriptFactory): boolean
  * Declared fields get their class DEFAULTS here. Per-node values restored from `json.scriptVars` in
  * _commonParse always win, because only still-undefined fields are filled in.
  */
-/** What a class script copied onto each node (methods and accessors): what a hot reload takes off again. */
-const copiedMembers = new WeakMap<Node, string[]>();
-
 function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void {
     const proto = Ctor.prototype;
     const n = node as any;
@@ -337,7 +349,8 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
     // where EnemyBase is another script), most-derived first. The walk stops at the first ENGINE class:
     // its methods are already on the node, and copying them as own properties would freeze them there.
     const levels = scriptPrototypeChain(node, proto);
-    applyFieldDefaults(node, levels);
+    const fields = applyFieldDefaults(node, levels);
+    scriptInfo.set(node, { className: Ctor.name || 'Script', fields });
     // `skin: Material` was stored as the material's id: it is the Material from here on.
     resolveAssetFields(node);
 
@@ -442,7 +455,7 @@ export function fillScriptRefs(node: Node, final: boolean): void {
  * against a bare object to harvest the defaults. Only fields the node does not already have are filled
  * in, so per-node `scriptVars` win. An initializer that reads `this` is skipped rather than thrown.
  */
-function applyFieldDefaults(node: Node, levels: any[]): void {
+function applyFieldDefaults(node: Node, levels: any[]): string[] {
     const n = node as any;
     const defaults: Record<string, any> = {};
     // Base-first, so a derived class's default for a field overrides its base's.
@@ -454,8 +467,10 @@ function applyFieldDefaults(node: Node, levels: any[]): void {
             try { fn.call(defaults); } catch { /* initializer depends on `this`: leave that field to scriptVars */ }
         }
     }
-    for (const key of Object.keys(defaults))
+    const fields = Object.keys(defaults);
+    for (const key of fields)
         if (n[key] === undefined) n[key] = defaults[key];
+    return fields;
 }
 
 /** Prototypes of every class the engine exports — where a script's prototype chain ends. */

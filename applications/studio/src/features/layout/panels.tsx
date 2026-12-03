@@ -76,6 +76,9 @@ import type { AddonPanelParams } from './addonPanels';
 import ProvenanceSection from '../assetSources/ProvenanceSection';
 import { useAddonPanel } from '../addons/AddonHost';
 import { addonById } from '../addons/registry';
+import LiveNodeInspector from '../nodeInspector/LiveNodeInspector';
+import { useLiveGame } from '../playWindow/liveGame';
+import { useWindowPlay } from '../playWindow/windowPlay';
 
 // The wrapper must stay `relative` so UIOverlay/StateGraph/LoadingScreen (absolute inset-0) and the
 // data-cleo-overlay HUD anchor to the viewport, not the dock. Its group is locked and headerless. It is also what
@@ -177,6 +180,9 @@ function MaterialPanel() {
 function PropertiesPanel(_: IDockviewPanelProps) {
   const { editorMode, editingTerrainMaterialNode } = useCleoEngine();
   const { node, readOnly, simulating } = useSelectedNode();
+  // A node picked in the Scene panel's Game tree (Play in window): that node, in the running game.
+  const live = useLiveGame();
+  const windowPlaying = useWindowPlay().active;
 
   // Terrain-material mode edits the dedicated unrendered edit node; the visible preview node carries
   // the composite terrain material.
@@ -204,6 +210,8 @@ function PropertiesPanel(_: IDockviewPanelProps) {
       {node && <PropertyEditor node={node} readOnly={readOnly || node.isEditorOwned} />}
     </SidePanel>
   );
+
+  if (live.viewing && live.selectedId && windowPlaying) return <SidePanel><LiveNodeInspector /></SidePanel>;
 
   return (
     <SidePanel>

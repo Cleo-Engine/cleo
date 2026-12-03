@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Node } from '../src/core/scene/nodes/node';
 import { Scene } from '../src/core/scene/scene';
-import { attachScriptFactory } from '../src/core/scene/nodes/nodeScripting';
+import { attachScriptFactory, scriptInfoOf } from '../src/core/scene/nodes/nodeScripting';
 import { compileScript, addScriptModuleSources, resetScriptModules } from '../src/core/scripting/scriptRuntime';
 import { hotReloadScripts } from '../src/core/scripting/hotReload';
 import { Logger } from '../src/core/logger';
@@ -53,6 +53,7 @@ describe('hot reload', () => {
             scene.update(1 / 60, 0, false);
             node.speed = 5;
             expect([node.count, node.greet()]).toEqual([1, 'v1']);
+            expect(scriptInfoOf(node)).toEqual({ className: 'Spinner', fields: ['speed', 'count', 'starts'] });
 
             const result = hotReloadScripts(scene, [{ source: V2, nodes: n => n === node }]);
             expect(result).toEqual({ nodes: 1, failed: [], skipped: 0 });
@@ -60,6 +61,7 @@ describe('hot reload', () => {
             expect(node.bonus).toBe(100);
             expect(node.greet).toBeUndefined();
             expect(node.reloaded).toBe(true);
+            expect(scriptInfoOf(node)?.fields).toEqual(['speed', 'count', 'starts', 'bonus', 'ticks', 'reloaded']);
             scene.update(1 / 60, 0, false);
             expect(node.count).toBe(51);
             expect(node.starts).toBe(1);

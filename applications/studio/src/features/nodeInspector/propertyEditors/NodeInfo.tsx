@@ -19,7 +19,7 @@ import { useInspectorLock } from '../inspectorLock';
 import { restructureRefusal } from '../../../utils/copyEditing'
 
 // Node.processMode, as the select names them.
-const PROCESS_MODE_OPTIONS: { value: ProcessMode; label: string }[] = [
+export const PROCESS_MODE_OPTIONS: { value: ProcessMode; label: string }[] = [
   { value: 'inherit', label: 'As its parent' },
   { value: 'pausable', label: 'Stops' },
   { value: 'whenPaused', label: 'Only runs while paused' },

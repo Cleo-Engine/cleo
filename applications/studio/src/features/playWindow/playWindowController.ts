@@ -17,9 +17,13 @@
 
 import type { LogEntry } from 'cleo';
 import {
-  type GameState, type PlayMessage, type EditorCommand, type RemoteLogEntry, type ChangedScript,
+  type GameState, type PlayMessage, type EditorCommand, type GameEvent, type RemoteLogEntry, type ChangedScript,
+  type LiveEdit,
   isMessageFor,
 } from './protocol';
+
+/** What the game says to Studio's Game tree (liveGame.ts). */
+export type LiveEvent = Extract<GameEvent, { type: 'live-tree' | 'live-node' }>;
 
 export type WindowPlayStatus = 'idle' | 'building' | 'starting' | 'running' | 'paused' | 'failed';
 
@@ -131,6 +135,9 @@ export class WindowPlayController {
   private readonly listeners = new Set<() => void>();
   private build: BuildGame | null = null;
   private readonly offWindowEvents: (() => void) | null;
+  /** What Studio's Game tree watches: kept across sessions and restarts, and told to every new game page. */
+  private live: { watch: boolean; inspect: string | null } = { watch: false, inspect: null };
+  private readonly liveListeners = new Set<(event: LiveEvent) => void>();
 
   constructor(private readonly env: WindowPlayEnv) {
     this.offWindowEvents = env.onWindowEvent((sessionId, event, detail) => {
@@ -208,6 +215,23 @@ export class WindowPlayController {
   /** Scripts saved in Studio: the running game puts them on its nodes at once (hot reload). */
   reloadScripts(scripts: ChangedScript[]): void {
     if (this.session && scripts.length) this.command({ type: 'scripts', scripts });
+  }
+
+  /** Studio's Game tree: have the game send its tree while `watch`, and node `inspect`'s detail. */
+  watchLive(watch: boolean, inspect: string | null): void {
+    this.live = { watch, inspect: watch ? inspect : null };
+    if (this.session) this.command({ type: 'live-watch', ...this.live });
+  }
+
+  /** Change a node of the running game (the Game tree's inspector). */
+  editLive(id: string, edit: LiveEdit): void {
+    if (this.session) this.command({ type: 'live-edit', id, edit });
+  }
+
+  /** Hear what the game says to the Game tree. */
+  onLive(listener: (event: LiveEvent) => void): () => void {
+    this.liveListeners.add(listener);
+    return () => { this.liveListeners.delete(listener); };
   }
 
   /** Ask the game for its state again: after the debugger let it go, whatever it said meanwhile was lost. */
@@ -296,6 +320,8 @@ export class WindowPlayController {
         // A page that came up after `data-ready` went out (or a reload) still finds the bytes itself; this
         // is the belt to that brace.
         if (session.packed) this.send({ type: 'data-ready' });
+        // A new page (the first, or the one after Restart) knows nothing of what the Game tree watches.
+        if (this.live.watch) this.send({ type: 'live-watch', ...this.live });
         this.applyState(message.state);
         break;
       case 'state':
@@ -311,6 +337,10 @@ export class WindowPlayController {
         break;
       case 'failed':
         this.fail(`The game failed to start: ${message.message}`);
+        break;
+      case 'live-tree':
+      case 'live-node':
+        for (const listener of this.liveListeners) listener(message);
         break;
       case 'bye':
         // Only a hint: the lock (or the desktop shell) decides. A goodbye that is not a reload shortens the

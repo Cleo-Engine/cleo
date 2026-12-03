@@ -12,6 +12,7 @@ import { bootPlayer, hideLoadingWhenSmooth, setLoadingText, showError, type Play
 import { createPhysicsWorker } from '../workers/physicsWorkerHost';
 import { PLAY_CHANNEL, SESSION_PARAM, encodeLogEntry, gameLockName, isMessageFor, ownerLockName, type ChangedScript, type GameEvent, type GameState, type RemoteLogOp } from '../features/playWindow/protocol';
 import { applyScriptChanges, patchSceneScripts } from '../features/playWindow/scriptReload';
+import { applyLiveEdit, describeNode, snapshotTree } from '../features/playWindow/liveTree';
 import { getPlaySession } from '../features/playWindow/sessionStore';
 import { playSaveStore, type PlaySavesConfig } from '../features/saves/playSaves';
 import { blobSource, bufferSource } from './gameSource';
@@ -73,6 +74,52 @@ window.addEventListener('error', (e: ErrorEvent) => {
 window.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
   queue({ op: 'add', entry: encodeLogEntry({ id: `uncaught-${uncaught++}`, method: 'error', data: ['Unhandled promise rejection:', e.reason], scope: 'Uncaught', timestamp: Date.now(), source: scriptLocationOf(e.reason) ?? undefined }) });
 });
+
+// ---- Studio's Game tree ------------------------------------------------------------------------------
+//
+// While Studio's Scene panel shows this game's tree (protocol.ts `live-watch`), the tree goes out when it changes,
+// and so does the node its inspector has open. On a timer, not a frame callback, like the logs: a hidden window
+// stops drawing frames, and a game stopped at a breakpoint sends nothing anyway.
+
+let liveWatch = false;
+let liveInspect: string | null = null;
+let liveTimer: ReturnType<typeof setInterval> | null = null;
+let liveTicks = 0;
+// What was sent last, so only a change goes out.
+let lastTree = '';
+let lastNode = '';
+
+function liveTick(withTree = false): void {
+  const scene = handle?.engine.scene;
+  if (!scene) return;
+  // The tree twice a second, the inspected node four times.
+  if (liveWatch && (liveTicks++ % 2 === 0 || withTree)) {
+    const tree = snapshotTree(scene, handle!.currentSceneName());
+    const text = JSON.stringify(tree);
+    if (text !== lastTree) { lastTree = text; send({ type: 'live-tree', tree }); }
+  }
+  if (liveInspect) {
+    const node = scene.getNodeById(liveInspect);
+    const detail = node ? describeNode(node) : null;
+    const text = JSON.stringify(detail);
+    if (text !== lastNode) { lastNode = text; send({ type: 'live-node', id: liveInspect, node: detail }); }
+  }
+}
+
+/** Send at once, whatever was sent before: a new watch, or an edit to show (`withTree`: one the tree shows too). */
+function liveNow(withTree = true): void {
+  if (withTree) lastTree = '';
+  lastNode = '';
+  liveTick(withTree);
+}
+
+function setLiveWatch(watch: boolean, inspect: string | null): void {
+  liveWatch = watch;
+  liveInspect = watch ? inspect : null;
+  if (watch && !liveTimer) liveTimer = setInterval(() => liveTick(), 250);
+  if (!watch && liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+  liveNow();
+}
 
 // ---- The script debugger's hooks -------------------------------------------------------------------
 //
@@ -252,6 +299,14 @@ if (channel) channel.onmessage = (event: MessageEvent) => {
       if (handle?.engine.scene) applyScriptChanges(handle.engine.scene, message.scripts);
       else scriptsBeforeBoot = true;
       break;
+    case 'live-watch':
+      setLiveWatch(message.watch, message.inspect);
+      break;
+    case 'live-edit': {
+      const node = handle?.engine.scene?.getNodeById(message.id);
+      if (node && applyLiveEdit(node, message.edit)) liveNow(message.edit.key === 'name' || message.edit.key === 'visible');
+      break;
+    }
   }
 };
 

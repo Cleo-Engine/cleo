@@ -407,7 +407,8 @@ crash stays in that window, and Studio keeps working.
 - In the desktop app the window is created by the app itself and has no access to Studio's files.
   In a browser it is a pop-up: allow pop-ups for Studio's site, and click inside the window once
   before its sound can start.
-- The window has none of Studio's live panels: no scene tree or Inspector on the running game, and no
+- The Scene panel's **Game tree** button lists the running game's nodes, live, and the Properties panel
+  shows and changes the one you pick in it. See [Game tree](debugging.md#game-tree). The window has no
   Performance panel.
 - In the desktop app its scripts can be debugged from Studio: breakpoints, stepping and variables.
   See [Debugging scripts](debugging.md).

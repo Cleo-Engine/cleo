@@ -67,7 +67,7 @@ Cut leave selected text alone.
 
 ### Graph view
 
-The button beside **Filter nodes** switches the panel between the tree and a **graph view**: the same
+The graph button beside **Filter nodes** switches the panel between the tree and a **graph view**: the same
 hierarchy drawn top-down as cards, a parent above its children. A run of children that have no children
 of their own stacks into one column, so a root with forty leaves stays narrow enough for the side panel.
 The panel remembers which view you last used.

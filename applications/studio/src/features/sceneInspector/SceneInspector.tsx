@@ -16,7 +16,10 @@ import { useScopedDndManager } from '../../utils/treeDnd';
 import { useTreeFocusGuard } from '../../utils/treeFocusGuard';
 import { Button, TextInput, useContextMenu } from '@cleo/app-kit/ui';
 import { filterSceneTree, nameMatches, type NodeDescription } from './sceneGraphLayout';
-import { Chevron, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField } from './sceneNodeParts';
+import { Chevron, GameTreeIcon, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField } from './sceneNodeParts';
+import LiveGameTree from './LiveGameTree';
+import { useWindowPlay } from '../playWindow/windowPlay';
+import { liveGame, useLiveGame } from '../playWindow/liveGame';
 import SceneGraphView, { type GraphMove } from './SceneGraphView';
 import { useSceneNodeActions } from './useSceneNodeActions';
 import { selectSet, setPanelSelection, subscribePanelSelection } from './panelSelection';
@@ -146,6 +149,9 @@ export default function SceneInspector() {
           attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance } = useCleoEngine()
   const [ nodes, setNodes ] = useState<NodeDescription | null>(null);
   const [ filter, setFilter ] = useState('');
+  // Play in window: the panel can show the running game's tree instead (playWindow/liveGame.ts).
+  const windowPlaying = useWindowPlay().active;
+  const liveView = useLiveGame().viewing && windowPlaying;
   const filtering = filter.trim() !== '';
   const [ view, setViewState ] = useState<SceneView>(readView);
   const viewRef = useRef(view);
@@ -677,9 +683,11 @@ export default function SceneInspector() {
 
   return (
     <div className='flex flex-col text-fg bg-surface-raised w-full h-full min-h-[40px] overflow-hidden'
-         data-node-shortcuts
-         onDragOverCapture={handleDragOver} onDropCapture={handleDrop} onKeyDownCapture={handleKeyDown}
-         onContextMenu={handleContextMenu}>
+         /* The Game tree is the running game's: the scene's keys, menu and drops act on the scene, so they are off. */
+         data-node-shortcuts={liveView ? undefined : true}
+         onDragOverCapture={liveView ? undefined : handleDragOver} onDropCapture={liveView ? undefined : handleDrop}
+         onKeyDownCapture={liveView ? undefined : handleKeyDown}
+         onContextMenu={liveView ? undefined : handleContextMenu}>
       {contextMenu.element}
       {structureLocked && (
         <div className='shrink-0 bg-sequence/20 px-2 py-1 text-ui-sm text-sequence'
@@ -692,18 +700,29 @@ export default function SceneInspector() {
           value={filter} placeholder='Filter nodes'
           onChange={setFilter}
           className='flex-1 min-w-0 bg-fg/[0.06] border-transparent focus-visible:border-transparent placeholder:text-dim rounded-md px-2 py-[3px] focus:bg-fg/[0.1] transition-colors' />
-        <Button
+        {windowPlaying && (
+          <Button
+            variant='ghost' size='icon'
+            active={liveView} aria-pressed={liveView}
+            onClick={() => liveGame.setViewing(!liveView)}
+            title={liveView ? 'Back to the scene' : "Game tree: the nodes of the game running in its window, live"}
+            className='shrink-0 w-[24px] h-[24px] p-[4px] rounded-md'>
+            <GameTreeIcon />
+          </Button>
+        )}
+        {!liveView && <Button
           variant='ghost' size='icon'
           active={view === 'graph'} aria-pressed={view === 'graph'}
           onClick={() => setView(view === 'graph' ? 'tree' : 'graph')}
           title={view === 'graph' ? 'Back to the tree view' : 'Graph view: the hierarchy as a top-down node graph'}
           className='shrink-0 w-[24px] h-[24px] p-[4px] rounded-md'>
           <GraphViewIcon />
-        </Button>
+        </Button>}
       </div>
       {/* The graph is deliberately NOT inside viewportRef: the tree's react-dnd backend is scoped to that
           element, and it would cancel the graph's native drops (see treeDnd). */}
-      { view === 'graph'
+      { liveView ? <LiveGameTree filter={filter} />
+        : view === 'graph'
         ? <div className='flex-1 min-h-0'>
             <SceneGraphView
               root={graphRoot}

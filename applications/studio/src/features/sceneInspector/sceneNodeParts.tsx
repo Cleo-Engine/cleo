@@ -86,6 +86,17 @@ export const GraphViewIcon = () => (
   </Glyph>
 );
 
+/** The Game tree toggle: a window with a hierarchy in it, i.e. the tree of the game running in a window. */
+export const GameTreeIcon = () => (
+  <Glyph>
+    <rect x="2.5" y="3.5" width="19" height="17" rx="2" />
+    <path d="M2.5 7.5h19" />
+    <path d="M7 11v6M7 13.5h4.5M7 17h4.5" />
+    <circle cx="14" cy="13.5" r="1.3" />
+    <circle cx="14" cy="17" r="1.3" />
+  </Glyph>
+);
+
 /** Disclosure arrow: one rotating chevron rather than two glyphs. */
 export const Chevron = ({ open }: { open: boolean }) => (
   <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="3.2"

@@ -22,6 +22,8 @@ export type { NodeRefRewrite } from "./core/scene/nodeRefs";
 export { drivenNodeJsonKeys } from "./core/scene/drivenFields";
 export { bringAutoloads, clearAutoloads, hasAutoloads, autoloadNode, autoloadNodes } from "./core/scene/autoloads";
 export { hotReloadScripts } from "./core/scripting/hotReload";
+export { scriptInfoOf } from "./core/scene/nodes/nodeScripting";
+export type { ScriptInfo } from "./core/scene/nodes/nodeScripting";
 export type { ScriptReload, HotReloadResult } from "./core/scripting/hotReload";
 export { Node } from "./core/scene/nodes/node";
 export type { MotionBlurMode, SocketAttachment, ProcessMode } from "./core/scene/nodes/node";

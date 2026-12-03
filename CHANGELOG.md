@@ -212,6 +212,10 @@ Sections written before that are generated commit lists.
   the node neither spawns nor starts again, decorators are bound again from the new version, and a new `onReload()`
   hook runs. Copies spawned later and scenes loaded later run it too. A changed module is evaluated again with the
   scripts that import it; a script that does not compile leaves its nodes on the version they had.
+- **Game tree:** while a game plays in a window, the Scene panel's **Game tree** button lists the running game's
+  nodes, live (spawns, despawns, renames, scene switches), with the script each one runs. Pick one and the Properties
+  panel shows it as the game has it now: its name, visibility, process mode, groups, transform and script fields,
+  all changeable in the running game without touching the scene being edited.
 
 ## v1.2.3.1 — 2026-12-02
 

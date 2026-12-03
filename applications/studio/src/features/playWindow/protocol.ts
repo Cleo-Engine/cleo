@@ -27,7 +27,78 @@ export type EditorCommand =
   /** Answer with `pong` and the current state. */
   | { type: 'ping' }
   /** Scripts saved in Studio while the game runs: put them on the running game (hot reload, scriptReload.ts). */
-  | { type: 'scripts'; scripts: ChangedScript[] };
+  | { type: 'scripts'; scripts: ChangedScript[] }
+  /**
+   * Studio's Game tree (liveTree.ts): while `watch`, send the running scene's tree when it changes (`live-tree`), and
+   * node `inspect`'s detail when that changes (`live-node`). Sent again with `watch: false` to stop.
+   */
+  | { type: 'live-watch'; watch: boolean; inspect: string | null }
+  /** Change a node of the running game from the Game tree's inspector. */
+  | { type: 'live-edit'; id: string; edit: LiveEdit };
+
+// ---- The running game's tree (Studio's Game tree) ---------------------------------------------------
+
+/** One node of the running game's tree. A tree lists them depth first, each after its parent. */
+export interface LiveTreeNode {
+  id: string;
+  name: string;
+  /** Its node type (`'model'`, `'light'`...). */
+  type: string;
+  depth: number;
+  /** How many children it has. */
+  children: number;
+  /** Its own visibility is off. */
+  hidden?: true;
+  /** In the scene, not spawned (a dormant node waiting for a script). */
+  dormant?: true;
+  /** The class name of the script it runs. */
+  script?: string;
+}
+
+export interface LiveTree {
+  /** The running scene's name. */
+  scene: string;
+  nodes: LiveTreeNode[];
+  /** How many nodes the scene has: more than `nodes` holds when a huge scene's list was cut short. */
+  total: number;
+}
+
+/** A value of the running game as it crosses the channel: one Studio can edit, or a preview of one it cannot. */
+export type LiveValue =
+  | { kind: 'number'; value: number }
+  | { kind: 'boolean'; value: boolean }
+  | { kind: 'string'; value: string }
+  | { kind: 'vector'; value: number[] }
+  | { kind: 'node'; id: string; name: string }
+  | { kind: 'other'; text: string };
+
+/** What the Game tree's inspector shows of one node. */
+export interface LiveNodeDetail {
+  id: string;
+  name: string;
+  type: string;
+  spawned: boolean;
+  /** Local transform: position, rotation (Euler degrees), scale. */
+  position: number[];
+  rotation: number[];
+  scale: number[];
+  /** Its own visibility. */
+  visible: boolean;
+  processMode: 'inherit' | 'pausable' | 'whenPaused' | 'always' | 'disabled';
+  groups: string[];
+  /** The class name of the script it runs. */
+  script?: string;
+  /** Its script's fields, as they are now. */
+  fields: { name: string; value: LiveValue }[];
+}
+
+/** One change to a running node. */
+export type LiveEdit =
+  | { key: 'name'; value: string }
+  | { key: 'position' | 'rotation' | 'scale'; value: number[] }
+  | { key: 'visible'; value: boolean }
+  | { key: 'processMode'; value: LiveNodeDetail['processMode'] }
+  | { key: 'field'; field: string; value: number | boolean | string | number[] };
 
 /** A script saved while a game runs, as the game takes it (playWindow/scriptReload.ts). */
 export interface ChangedScript {
@@ -78,7 +149,11 @@ export type GameEvent =
   /** The page is going away. `reloading` when the game reloads itself for a restart. */
   | { type: 'bye'; reloading: boolean }
   /** Play › Multiplayer: this player's link and prediction, every second once joined (multiplayerPlay.ts). */
-  | { type: 'netsync'; report: NetSyncReport };
+  | { type: 'netsync'; report: NetSyncReport }
+  /** The running scene's tree, while Studio watches it and whenever it changes (see `live-watch`). */
+  | { type: 'live-tree'; tree: LiveTree }
+  /** The inspected node as it is now; null once it is gone. */
+  | { type: 'live-node'; id: string; node: LiveNodeDetail | null };
 
 /** What a game window joined to a NetSync host reports (see multiplayerPlay.PeerReport). */
 export interface NetSyncReport {
