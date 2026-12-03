@@ -4,7 +4,7 @@ import { CleoEngine } from "../engine";
 import type { FoliageInteractor } from "../../graphics/foliageInteraction";
 import { Texture } from "../../graphics/texture";
 import { TextureManager } from "../../graphics/systems/textureManager";
-import { Node } from "./nodes/node";
+import { Node, type ProcessMode } from "./nodes/node";
 import { ModelNode, disposeModelSubtree } from "./nodes/modelNode";
 import { LodGroupNode } from "./nodes/lodGroupNode";
 import { CameraRigNode } from "./nodes/cameraRigNode";
@@ -354,6 +354,10 @@ export class Scene {
     private _ambientLight: vec3 = vec3.fromValues(DEFAULT_SCENE_AMBIENT_LUX, DEFAULT_SCENE_AMBIENT_LUX,
                                                   DEFAULT_SCENE_AMBIENT_LUX);
     private _dirty: boolean = true;
+    // Spawned nodes by group (Node.groups), built when first asked for and dropped on any change.
+    private _groupIndex: Map<string, Node[]> | null = null;
+    // Whether any node has a processMode of its own: without one, the frame runs on `paused` alone.
+    private _hasProcessModes = false;
     private _hasStarted: boolean = false;
     // When false, ModelNode animators are NOT driven by scene.update (skinned meshes hold their bind
     // pose). Studio sets it false on editing scenes; default true is normal playback.
@@ -792,11 +796,31 @@ export class Scene {
             this._root.updateTransforms();
             sceneStats.transformMs = performance.now() - transformStart;
 
-            if (this._hasStarted && !paused) {
+            // What runs this frame (Node.processMode). With no node holding a mode of its own, that is everything
+            // while the game plays and nothing while it is paused, as it always was; otherwise each node's mode
+            // decides, read once per node per frame.
+            const started = this._hasStarted;
+            // The node lists brought up to date first (the loop below would anyway): they say whether any mode is set.
+            if (this._dirty) this._breadthFirstTraversal();
+            const modes = started && this._hasProcessModes ? new Map<Node, boolean>() : null;
+            const runs = (node: Node): boolean => {
+                if (!modes) return started && !paused;
+                let run = modes.get(node);
+                if (run === undefined) {
+                    const mode = node.effectiveProcessMode;
+                    run = mode === 'always' || (mode === 'pausable' ? !paused : mode === 'whenPaused' ? paused : false);
+                    modes.set(node, run);
+                }
+                return run;
+            };
+            // Whether anything may run at all this frame: everything while playing, the nodes with a mode while paused.
+            const live = started && (!paused || !!modes);
+
+            if (live) {
                 const timerStart = performance.now();
-                this._updateTimers(delta);
+                this._updateTimers(delta, modes ? runs : null);
                 // Copied: a finished dissolve despawns its node, which unregisters it mid-iteration.
-                if (this._fadingNodes.size > 0)
+                if (!paused && this._fadingNodes.size > 0)
                     for (const node of Array.from(this._fadingNodes)) node.advanceFade(delta);
                 sceneStats.timerMs = performance.now() - timerStart;
             }
@@ -809,9 +833,10 @@ export class Scene {
             // you are laying out a level. Perception costs a raycast per candidate in the cone, and
             // paying that on every frame of every open tab -- for senses nothing is reading while
             // nothing moves -- is the one part of this that would be felt.
-            if (this._hasStarted && !paused && !CleoEngine.authoringMode) {
+            if (live && !CleoEngine.authoringMode) {
                 const perceptionStart = performance.now();
                 for (const controller of this.controllers) {
+                    if (!runs(controller)) continue;
                     try { controller.perceive(delta); }
                     catch (error) { logScriptError(`Error in perceive for controller ${controller.name}`, error, 'Script'); }
                 }
@@ -825,11 +850,12 @@ export class Scene {
             //
             // It also means the aim rig is steered before the character reads it, so a strafe matches
             // THIS frame's camera rather than the previous frame's.
-            if (this._hasStarted && !paused) {
+            if (live) {
                 const controlStart = performance.now();
                 this._pathsLeft = this.aiDetail.pathsPerFrame ?? Infinity;
                 this._pathsTaken = 0;
                 for (const controller of this.controllers) {
+                    if (!runs(controller)) continue;
                     // Guarded per controller, like dispatchActions: one bad brain must not take the frame.
                     try { controller.think(delta); }
                     catch (error) { logScriptError(`Error in think for controller ${controller.name}`, error, 'Script'); }
@@ -866,14 +892,14 @@ export class Scene {
             // Actions that changed phase this frame, delivered to every node that overrides onAction
             // immediately BEFORE that node's onUpdate, so a handler and the same frame's poll agree.
             // Empty on almost every frame, so the cost is one length check per node loop.
-            const actions = this._hasStarted && !paused ? InputSystem.instance.changedThisFrame : EMPTY_ACTIONS;
+            const actions = live ? InputSystem.instance.changedThisFrame : EMPTY_ACTIONS;
             // Everything the loop writes is the scene ticking, not an author's edit (see authoring.derived):
             // a script turning a windmill's sails in Studio marked the scene unsaved every frame.
             authoring.derived++;
             try {
             // `@onHold` / `@onTap`: before the nodes update, so they see the frame's presses; only while playing.
-            if (this._hasStarted && !paused && this.inputRouted.size > 0)
-                for (const node of [...this.inputRouted]) runTimedInput(node, actions, delta);
+            if (live && this.inputRouted.size > 0)
+                for (const node of [...this.inputRouted]) if (runs(node)) runTimedInput(node, actions, delta);
             for (const node of this.nodes) {
                 if (!assignedLightIndices && node instanceof LightNode) {
                     this._asignLightIndices();
@@ -885,7 +911,7 @@ export class Scene {
                     continue;
                 }
 
-                if (this._hasStarted && !paused) {
+                if (live && runs(node)) {
                     if (actions.length > 0) dispatchActions(node, actions);
                     node.update(delta, time);
                 }
@@ -1239,6 +1265,59 @@ export class Scene {
      */
     public get stats(): SceneStats { return sceneStats; }
 
+    /** @internal A node's groups changed (Node.addToGroup and kin): the index is built again when next asked for. */
+    public _invalidateGroups(): void { this._groupIndex = null; }
+
+    /** @internal A node took a processMode of its own (Node.processMode). */
+    public _noteProcessMode(mode: ProcessMode): void { if (mode !== 'inherit') this._hasProcessModes = true; }
+
+    private _groupsNow(): Map<string, Node[]> {
+        if (this._groupIndex && !this._dirty) return this._groupIndex;
+        const index = new Map<string, Node[]>();
+        // `nodes` first: it rebuilds the spawned set (and drops the index) when the tree changed.
+        for (const node of this.nodes)
+            for (const group of node.groups) {
+                const list = index.get(group);
+                if (list) list.push(node);
+                else index.set(group, [node]);
+            }
+        this._groupIndex = index;
+        return index;
+    }
+
+    /**
+     * The spawned nodes in group `name` (see Node.groups), in tree order: a fresh array, safe to change. A dormant node
+     * is left out, as it is from every other list of the scene's.
+     *
+     *   for (const enemy of this.scene.nodesInGroup('enemies')) enemy.despawn()
+     */
+    public nodesInGroup(name: string): Node[] {
+        return [...(this._groupsNow().get(String(name ?? '').trim()) ?? [])];
+    }
+
+    /** The first spawned node in group `name`, in tree order, or undefined. */
+    public firstInGroup(name: string): Node | undefined {
+        return this._groupsNow().get(String(name ?? '').trim())?.[0];
+    }
+
+    /**
+     * Call `method` on every spawned node in group `name` that has it, with `args`. A node without the method is
+     * skipped; one that throws is reported and the rest still run. Returns how many were called.
+     *
+     *   this.scene.callGroup('guards', 'alert', this.worldPosition)
+     */
+    public callGroup(name: string, method: string, ...args: unknown[]): number {
+        let called = 0;
+        for (const node of this.nodesInGroup(name)) {
+            const fn = (node as unknown as Record<string, unknown>)[method];
+            if (typeof fn !== 'function') continue;
+            called++;
+            try { fn.apply(node, args); }
+            catch (e) { logScriptError(`Error in ${method} on node ${node.name} (group '${name}')`, e, 'Script'); }
+        }
+        return called;
+    }
+
     /** Backs `this.after(seconds, cb)`. Returns a function that cancels this one timer. */
     public scheduleAfter(node: Node, seconds: number, cb: () => void): () => void {
         const timer: ScheduledTimer = { node, remaining: Math.max(0, seconds), interval: null, cb, cancelled: false };
@@ -1261,12 +1340,14 @@ export class Scene {
             if (timer.node === node) timer.cancelled = true;
     }
 
-    private _updateTimers(delta: number): void {
+    private _updateTimers(delta: number, runs: ((node: Node) => boolean) | null = null): void {
         if (this._timers.length === 0) return;
 
         const surviving: ScheduledTimer[] = [];
         for (const timer of this._timers) {
             if (timer.cancelled) continue;
+            // A timer waits, without counting down, while its node does not run (see Node.processMode).
+            if (runs && !runs(timer.node)) { surviving.push(timer); continue; }
 
             timer.remaining -= delta;
             if (timer.remaining > 0) { surviving.push(timer); continue; }
@@ -1313,6 +1394,10 @@ export class Scene {
         this._nodes = active;
         this._dormant = dormant;
         this._dirty = false;
+        this._groupIndex = null;
+        let modes = false;
+        for (const node of visited) if (node.processMode !== 'inherit') { modes = true; break; }
+        this._hasProcessModes = modes;
 
         this._filterByType(visited);
     }

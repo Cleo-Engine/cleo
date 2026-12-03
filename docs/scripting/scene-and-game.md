@@ -83,6 +83,9 @@ setActiveCamera(node: CameraNode | null): void
 findNode(name: string): Node | undefined
 getNodesByName(name: string): Node[]
 getNodeById(id: string): Node | undefined
+nodesInGroup(name: string): Node[]          // spawned nodes in a group, tree order (see Node API ▸ Groups)
+firstInGroup(name: string): Node | undefined
+callGroup(name: string, method: string, ...args): number
 
 addNode(n: Node) ; addNodes(...n: Node[])
 removeNode(n: Node) ; removeNodesByName(name: string) ; removeNodeById(id: string)

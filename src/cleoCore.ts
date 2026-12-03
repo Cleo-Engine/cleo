@@ -21,7 +21,8 @@ export { NODE_REF_KEYS, rewriteNodeJsonRefs, rewriteNodeTreeRefs, nodeJsonRefs, 
 export type { NodeRefRewrite } from "./core/scene/nodeRefs";
 export { drivenNodeJsonKeys } from "./core/scene/drivenFields";
 export { Node } from "./core/scene/nodes/node";
-export type { MotionBlurMode, SocketAttachment } from "./core/scene/nodes/node";
+export type { MotionBlurMode, SocketAttachment, ProcessMode } from "./core/scene/nodes/node";
+export { PROCESS_MODES } from "./core/scene/nodes/node";
 export { isEditorOnlyNode, markEditorOnly, isEditorOwnedNode, markEditorOwned, isEditorOwnedName, EDITOR_NODE_MARKERS } from "./core/scene/editorNodes";
 export type { NodeType } from "./core/scene/nodes/nodeType";
 export { ModelNode, disposeModelSubtree } from "./core/scene/nodes/modelNode";

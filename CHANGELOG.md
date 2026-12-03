@@ -194,6 +194,14 @@ Sections written before that are generated commit lists.
   copy added are its own. All of it is kept with the copy through every template edit. **Lock children** closes it
   again, keeping what was changed. A node inside a locked copy no longer takes a transform edit it would lose on the
   next rebuild.
+- **Groups:** a node can be in any number of groups, names it shares with other nodes (the **Groups** row in Node
+  Information, or `addToGroup` / `removeFromGroup` / `setGroups` from a script), saved with it.
+  `scene.nodesInGroup(name)` lists a group's spawned nodes in tree order, `scene.firstInGroup(name)` the first, and
+  `scene.callGroup(name, method, ...args)` calls a method on every one that has it.
+- **Process mode:** each node says whether it runs while the game is paused (`node.processMode`, the **While paused**
+  row): as its parent (the default), stops (the game's default), only while paused (a pause menu), keeps running, or
+  never. It covers the node's `onUpdate`, actions, timers and a controller's brain; a timer waits while its node does
+  not run. A pause menu no longer needs a late update to hear the key that closes it.
 
 ## v1.2.3.1 — 2026-12-02
 

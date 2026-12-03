@@ -1,5 +1,5 @@
 import { Logger, Node, isEditorOwnedName } from 'cleo'
-import type { MotionBlurMode } from 'cleo'
+import type { MotionBlurMode, ProcessMode } from 'cleo'
 import { useState, useEffect } from 'react';
 import { useCleoEngine } from '../../EngineContext';
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
@@ -17,6 +17,18 @@ import { isNameChanged } from '../../../utils/copyReference'
 import OverrideMark from '../OverrideMark'
 import { useInspectorLock } from '../inspectorLock';
 import { restructureRefusal } from '../../../utils/copyEditing'
+
+// Node.processMode, as the select names them.
+const PROCESS_MODE_OPTIONS: { value: ProcessMode; label: string }[] = [
+  { value: 'inherit', label: 'As its parent' },
+  { value: 'pausable', label: 'Stops' },
+  { value: 'whenPaused', label: 'Only runs while paused' },
+  { value: 'always', label: 'Keeps running' },
+  { value: 'disabled', label: 'Never runs' },
+];
+
+/** A node's groups as the Groups row shows them: comma separated. */
+const groupsText = (node: Node) => node.groups.join(', ');
 
 const MOTION_BLUR_OPTIONS: { value: MotionBlurMode; label: string; title: string }[] = [
   { value: 'full', label: 'Full', title: 'The true screen-space motion. A node travelling with the camera does not move on screen, so it already stays sharp.' },
@@ -41,6 +53,8 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
   const [viewmodel, setViewmodel] = useState(props.node.viewmodel);
   const [shadowOnly, setShadowOnly] = useState(props.node.shadowOnly);
   const [drawDistance, setDrawDistance] = useState(props.node.drawDistance);
+  const [groups, setGroupsText] = useState(groupsText(props.node));
+  const [processMode, setProcessMode] = useState<ProcessMode>(props.node.processMode);
   const [converting, setConverting] = useState(false);
 
   useEffect(() => {
@@ -50,6 +64,8 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
     setViewmodel(props.node.viewmodel);
     setShadowOnly(props.node.shadowOnly);
     setDrawDistance(props.node.drawDistance);
+    setGroupsText(groupsText(props.node));
+    setProcessMode(props.node.processMode);
   }, [props.node]);
 
   // The scene tree's inline rename mutates the same node object, so the effect above never re-runs for it.
@@ -88,6 +104,18 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
   const handleShadowOnlyChange = (value: boolean) => {
     setShadowOnly(value);
     props.node.shadowOnly = value;
+    eventEmitter.emit('SCENE_CHANGED');
+  }
+
+  const handleGroupsChange = () => {
+    props.node.setGroups(groups.split(','));
+    setGroupsText(groupsText(props.node));
+    eventEmitter.emit('SCENE_CHANGED');
+  }
+
+  const handleProcessModeChange = (value: ProcessMode) => {
+    setProcessMode(value);
+    props.node.processMode = value;
     eventEmitter.emit('SCENE_CHANGED');
   }
 
@@ -224,9 +252,25 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
           </PropertyRow>
           <PropertyRow label='Children' divider={props.node.name !== 'root'}><span className='text-muted'>{childCount}</span></PropertyRow>
           {props.node.name !== 'root' &&
-            <PropertyRow label='Spawn on start' divider={hasGeometry}
+            <PropertyRow label='Spawn on start' divider={false}
               hint={`Off, the node stays dormant when the game starts — no rendering, updates, animation or physics — until a script calls spawn() on it. It is still findable: this.findNode('${props.node.name}').spawn(). Only onConstruct runs while dormant, so a node can spawn itself from there.`}>
               <Toggle checked={spawnOnStart} disabled={props.readOnly} onChange={handleSpawnOnStartChange} />
+            </PropertyRow>
+          }
+          {props.node.name !== 'root' &&
+            <PropertyRow label='Groups' divider={false}
+              hint={`Names this node shares with others, separated by commas: a script finds every node in a group, or calls a method on all of them at once (this.scene.nodesInGroup('enemies'), this.scene.callGroup('enemies', 'alert')).`}>
+              <TextInput className='w-full' value={groups} disabled={props.readOnly} placeholder='None'
+                onChange={setGroupsText} onBlur={handleGroupsChange} />
+            </PropertyRow>
+          }
+          {props.node.name !== 'root' &&
+            <PropertyRow label='While paused' divider={hasGeometry}
+              hint='Whether this node runs (its script, actions, timers and AI) while the game is paused. Stops: the default for the game. Only runs while paused: a pause menu. Keeps running: a menu that also opens it, a clock, music. Never runs: switched off. As its parent: whatever the node above it does. Physics and despawn fades always stop while paused.'>
+              <Select className='w-full' value={processMode} disabled={props.readOnly}
+                onChange={(e) => handleProcessModeChange(e.target.value as ProcessMode)}>
+                {PROCESS_MODE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </Select>
             </PropertyRow>
           }
           {props.node.name !== 'root' && hasGeometry &&

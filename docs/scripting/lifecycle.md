@@ -220,17 +220,31 @@ Some things deliberately keep working while paused so a pause menu can function:
 solves, and a UI button still responds. A progress bar's smoothing freezes, because it advances in
 `update`.
 
-A paused game runs no `onUpdate`, so a pause menu cannot listen for the key that closes it there.
-Listen in a late update instead, which runs every frame, paused or not:
+### Process mode: what runs while paused
+
+Each node has a **process mode** (`node.processMode`, the **While paused** row in Studio's Node Information) that
+decides whether it runs (its `onUpdate`, its actions and `@onHold`/`@onTap`, its `after`/`every` timers and
+`@every`, a controller's brain) while the game plays and while it is paused:
+
+| Mode | Studio says | Runs |
+|---|---|---|
+| `'inherit'` | As its parent | as the node above it does (the default; a scene's root runs as `'pausable'`) |
+| `'pausable'` | Stops | while the game plays, not while paused |
+| `'whenPaused'` | Only runs while paused | only while paused: a pause menu |
+| `'always'` | Keeps running | either way: a menu that also opens the pause, a clock, a music director |
+| `'disabled'` | Never runs | never |
+
+A timer on a node that does not run waits, without counting down. Physics, despawn fades and deferred events stop
+while paused whatever a node's mode. `node.effectiveProcessMode` is the mode it runs by.
 
 ```ts
-onStart() {
-  this._stop = this.scene.addLateUpdate(() => {
-    if (Input.started('Pause')) Game.togglePause()
-  })
+export default class PauseMenuNode extends UIPanelNode {
+  onStart() { this.processMode = 'always' }        // or set it in Studio
+  @onAction('Pause') toggle() { Game.togglePause(); this.visible = Game.isPaused }
 }
-onDespawn() { this._stop?.() }
 ```
+
+A late update (`this.scene.addLateUpdate`) also runs every frame, paused or not.
 
 ## Time scale and hit-stop
 

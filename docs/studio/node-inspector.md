@@ -5,8 +5,10 @@ The **Properties** panel. What it shows depends on the selected node's type.
 Every selection is composed the same way:
 
 1. **Node Information** — name, ID, node type, child count, **Spawn on start** (when off, the node
-   stays dormant until a script calls `spawn()` on it), **Motion blur** on nodes with geometry, and
-   Delete. Whether a camera rig sees through a node is decided by the collision layer of the Collider it
+   stays dormant until a script calls `spawn()` on it), **Groups** (names it shares with other nodes, comma
+   separated: see [Groups](../scripting/node-api.md#groups)), **While paused** (its
+   [process mode](../scripting/lifecycle.md#process-mode-what-runs-while-paused)), **Motion blur** on nodes with
+   geometry, and Delete. Whether a camera rig sees through a node is decided by the collision layer of the Collider it
    is in (see [Camera Rig](#cameras)).
 2. **Transform** — position, rotation (degrees), scale. Hidden for screen-space UI, which has no
    meaningful transform.

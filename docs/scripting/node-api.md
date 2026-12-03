@@ -123,6 +123,29 @@ private _find(name: string): Node | null {
 }
 ```
 
+## Groups
+
+A node can be in any number of **groups**: names it shares with other nodes (the **Groups** row in Studio's Node
+Information, comma separated, or from a script). They are saved with the node.
+
+```ts
+addToGroup(name: string): void
+removeFromGroup(name: string): void
+isInGroup(name: string): boolean
+setGroups(names: string[]): void
+get groups: readonly string[]
+```
+
+The scene finds a group's **spawned** nodes, in tree order, or calls a method on each of them:
+
+```ts
+for (const enemy of this.scene.nodesInGroup('enemies')) enemy.despawn()
+const boss = this.scene.firstInGroup('boss')
+this.scene.callGroup('guards', 'alert', this.worldPosition)   // returns how many were called
+```
+
+A node without the method is skipped; one that throws is reported and the rest still run.
+
 ## Visibility
 
 ```ts

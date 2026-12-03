@@ -104,6 +104,22 @@ function postNodeDirty(node: Node, aspect: DirtyAspect): void {
 export type MotionBlurMode = 'full' | 'objectOnly' | 'none';
 
 /**
+ * Whether a node runs (its `onUpdate`, its actions, its timers, a controller's brain) while the game plays and while it
+ * is paused. `'inherit'` (the default) takes the parent's mode; a scene's root runs as `'pausable'`.
+ * - `'pausable'`: while the game plays; it stops while paused (the default for everything).
+ * - `'whenPaused'`: only while the game is paused (a pause menu).
+ * - `'always'`: whether paused or not (a pause menu that also opens it, a clock, a music director).
+ * - `'disabled'`: never.
+ * Physics, despawn fades and the deferred events stay with the game: they stop while it is paused.
+ */
+export type ProcessMode = 'inherit' | 'pausable' | 'whenPaused' | 'always' | 'disabled';
+
+/** Every {@link ProcessMode}, in the order Studio offers them. */
+export const PROCESS_MODES: readonly ProcessMode[] = ['inherit', 'pausable', 'whenPaused', 'always', 'disabled'];
+
+const NO_GROUPS: readonly string[] = Object.freeze([]);
+
+/**
  * Pins a node to a skeleton socket — a sword in a hand, a torch, a hat. The scene rewrites the node's
  * transform every frame, after animation, so the authored position/rotation/scale are overridden while
  * this is set.
@@ -220,6 +236,10 @@ export class Node {
   // `_drawCullDepth` counts how many of this node and its ancestors are currently culled, so nested draw
   // distances and children attached later all agree. Like _lodVisible, never touches _visible.
   protected _drawDistance = 0;
+
+  // See processMode and groups.
+  protected _processMode: ProcessMode = 'inherit';
+  protected _groups: string[] | null = null;
   protected _drawCulled = false;
   protected _drawCullDepth = 0;
 
@@ -1142,6 +1162,8 @@ export class Node {
       ...(this._viewmodel ? { viewmodel: true } : {}),
       ...(this._shadowOnly ? { shadowOnly: true } : {}),
       ...(this._drawDistance > 0 ? { drawDistance: this._drawDistance } : {}),
+      ...(this._processMode !== 'inherit' ? { processMode: this._processMode } : {}),
+      ...(this._groups?.length ? { groups: [...this._groups] } : {}),
       ...(this._socketAttachment ? { socketAttachment: { ...this._socketAttachment } } : {}),
       ...(this._storedInstance ? { instance: this._storedInstance } : {}),
       ...(await this._serializePayload()),
@@ -1261,6 +1283,11 @@ export class Node {
     if (json.viewmodel === true) node._viewmodel = true;
     if (json.shadowOnly === true) node._shadowOnly = true;
     if (typeof json.drawDistance === 'number' && json.drawDistance > 0) node._drawDistance = json.drawDistance;
+    if (PROCESS_MODES.includes(json.processMode)) node._processMode = json.processMode;
+    if (Array.isArray(json.groups)) {
+      const groups: string[] = (json.groups as unknown[]).filter((g): g is string => typeof g === 'string' && g.trim().length > 0).map(g => g.trim());
+      if (groups.length) node._groups = [...new Set(groups)];
+    }
 
     if (json.socketAttachment && typeof json.socketAttachment.socket === 'string') {
       node._socketAttachment = {
@@ -1669,6 +1696,69 @@ export class Node {
    * rendering, and animated models under it stop posing. 0 = always drawn. Scripts, physics and AI keep
    * running; see {@link drawCulled}.
    */
+  /**
+   * Whether this node runs while the game plays and while it is paused: see {@link ProcessMode}. Its children inherit
+   * it unless they have their own.
+   *
+   *   onStart() { this.processMode = 'always' }   // a pause menu: hears the key that closes it while paused
+   */
+  public get processMode(): ProcessMode { return this._processMode; }
+  public set processMode(value: ProcessMode) {
+    if (!PROCESS_MODES.includes(value)) throw new Error(`processMode: "${value}" is not one of ${PROCESS_MODES.join(', ')}`);
+    const prev = this._processMode;
+    if (prev === value) return;
+    this._processMode = value;
+    this._scene?._noteProcessMode(value);
+    this._notifyChange('component', 'processMode', prev, value);
+  }
+
+  /** The mode this node runs by: its own, or the nearest ancestor's that is not `'inherit'`; `'pausable'` at the root. */
+  public get effectiveProcessMode(): Exclude<ProcessMode, 'inherit'> {
+    for (let n: Node | null = this; n; n = n.parent) if (n._processMode !== 'inherit') return n._processMode;
+    return 'pausable';
+  }
+
+  /**
+   * The groups this node is in: names it shares with other nodes, so a script finds or calls all of them at once
+   * (`scene.nodesInGroup('enemies')`, `scene.callGroup('enemies', 'alert')`). Set in Studio or from a script; saved
+   * with the node.
+   */
+  public get groups(): readonly string[] { return this._groups ?? NO_GROUPS; }
+
+  /** Put this node in group `name` (no change if it is in it already). */
+  public addToGroup(name: string): void {
+    const group = String(name ?? '').trim();
+    if (!group || this._groups?.includes(group)) return;
+    const prev = this.groups;
+    this._groups = [...(this._groups ?? []), group];
+    this._scene?._invalidateGroups();
+    this._notifyChange('component', 'groups', prev, this._groups);
+  }
+
+  /** Take this node out of group `name`. */
+  public removeFromGroup(name: string): void {
+    const group = String(name ?? '').trim();
+    if (!this._groups?.includes(group)) return;
+    const prev = this.groups;
+    const next = this._groups.filter(g => g !== group);
+    this._groups = next.length ? next : null;
+    this._scene?._invalidateGroups();
+    this._notifyChange('component', 'groups', prev, this.groups);
+  }
+
+  /** Whether this node is in group `name`. */
+  public isInGroup(name: string): boolean { return !!this._groups?.includes(String(name ?? '').trim()); }
+
+  /** Replace this node's groups (Studio's Groups row). Names are trimmed; empty ones and repeats are dropped. */
+  public setGroups(names: readonly string[]): void {
+    const next = [...new Set(names.map(n => String(n ?? '').trim()).filter(Boolean))];
+    const prev = this.groups;
+    if (next.length === prev.length && next.every((g, i) => g === prev[i])) return;
+    this._groups = next.length ? next : null;
+    this._scene?._invalidateGroups();
+    this._notifyChange('component', 'groups', prev, this.groups);
+  }
+
   public get drawDistance(): number { return this._drawDistance; }
   public set drawDistance(value: number) {
     const prev = this._drawDistance;
