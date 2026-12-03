@@ -1318,6 +1318,25 @@ export class Scene {
         return called;
     }
 
+    /**
+     * @internal Move `node` and its subtree, alive, from this scene into `to` (an autoload carried across a scene
+     * switch, autoloads.ts): it neither despawns here nor starts again there, and its pending timers and its input
+     * routing go with it. Call before this scene is disposed.
+     */
+    public _carryNodeTo(node: Node, to: Scene): void {
+        const subtree = new Set<Node>();
+        const walk = (n: Node) => { subtree.add(n); for (const c of n.children) walk(c); };
+        walk(node);
+        const timers = this._timers.filter(t => subtree.has(t.node));
+        if (timers.length) this._timers = this._timers.filter(t => !subtree.has(t.node));
+        const routed = [...subtree].filter(n => this.inputRouted.delete(n));
+        // A re-parent, not a removal: no despawn, no cancelled timers, no released script life.
+        node.parent?.removeChild(node, true);
+        to.root.addChild(node);
+        to._timers.push(...timers);
+        for (const n of routed) to.inputRouted.add(n);
+    }
+
     /** Backs `this.after(seconds, cb)`. Returns a function that cancels this one timer. */
     public scheduleAfter(node: Node, seconds: number, cb: () => void): () => void {
         const timer: ScheduledTimer = { node, remaining: Math.max(0, seconds), interval: null, cb, cancelled: false };

@@ -202,6 +202,11 @@ Sections written before that are generated commit lists.
   row): as its parent (the default), stops (the game's default), only while paused (a pause menu), keeps running, or
   never. It covers the node's `onUpdate`, actions, timers and a controller's brain; a timer waits while its node does
   not run. A pause menu no longer needs a late update to hear the key that closes it.
+- **Autoloads:** Options ▸ Project ▸ Published game ▸ **Autoloads** lists templates the game makes once, when it
+  starts, and carries alive into every scene it loads after: a music director, an inventory, a quest log. Their
+  state, timers and input handlers survive `Game.loadScene`, and they neither start nor spawn again;
+  `Game.autoload('Quest Log')` finds one. The same in Play, in a published game and on a NetSync host, on ids derived
+  from their templates so every peer agrees.
 
 ## v1.2.3.1 — 2026-12-02
 

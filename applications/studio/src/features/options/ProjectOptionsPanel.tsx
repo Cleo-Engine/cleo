@@ -6,6 +6,7 @@ import { Button, Field, Hint, NumberInput, Section, Select, TextInput, Toggle, c
 import { readBackendPreference } from '@cleo/app-kit/renderer/backendPreference'
 import { loadProjects, openable, renameProject, setStartupProject, startupProjectId } from '../../utils/projects'
 import { AlertIcon } from '../topbarIcons'
+import { CloseIcon, Glyph } from '@cleo/app-kit/ui/icons'
 import { activeProjectId } from '../../utils/projectScope'
 import { OptionsPageBody, OptionsShell, OPTION_LABEL, useMarkOptionPageShown, useOptionsPage } from '@cleo/app-kit/ui/OptionsShell'
 import {
@@ -163,6 +164,9 @@ function useProjectName(): string {
  */
 function PublishedGameOptions() {
   const { sceneList, mainSceneId, setMainScene, projectSettings, setProjectSettings, instance } = useCleoEngine()
+  const { templates } = useAssetLibrary()
+  const autoloads = projectSettings.autoloads ?? []
+  const setAutoloads = (next: string[]) => setProjectSettings(prev => ({ ...prev, autoloads: next }))
   const name = useProjectName()
   const w = projectSettings.publish
   const setWindow = (patch: Partial<PublishWindowSettings>) =>
@@ -218,6 +222,33 @@ function PublishedGameOptions() {
           })}
         </div>
         {leftOut > 0 && <Hint>A script that loads a scene left out (Game.loadScene) does not find it in the published game.</Hint>}
+        <Field label='Autoloads' labelClassName={OPTION_LABEL}>
+          <Select className='flex-1' value='' onChange={e => { if (e.target.value) setAutoloads([...autoloads, e.target.value]) }}
+            disabled={!templates.some(t => !autoloads.includes(t.id))}>
+            <option value=''>{autoloads.length ? `${autoloads.length} — add a template…` : 'None — add a template…'}</option>
+            {templates.filter(t => !autoloads.includes(t.id)).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        </Field>
+        {autoloads.length > 0 && <div className='flex flex-col gap-0.5 pl-2'>
+          {autoloads.map((id, i) => {
+            const template = templates.find(t => t.id === id)
+            return (
+              <div key={id} className='flex items-center gap-2 text-ui-sm'
+                title={template ? `Made once when the game starts, and carried into every scene: Game.autoload('${template.name}')` : 'Its template is gone: the game skips it'}>
+                <span className='text-ui-xs text-dim w-4 text-right'>{i + 1}</span>
+                <span className={cn('truncate flex-1', !template && 'text-warning')}>{template?.name ?? 'Missing template'}</span>
+                <Button variant='ghost' size='icon' title='Earlier: made before the ones after it' disabled={i === 0}
+                  onClick={() => { const next = [...autoloads]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; setAutoloads(next) }}>
+                  <span className='block w-4 h-4'><Glyph><path d='M5 15l7-7 7 7' /></Glyph></span>
+                </Button>
+                <Button variant='ghost' size='icon' title='No longer an autoload'
+                  onClick={() => setAutoloads(autoloads.filter(x => x !== id))}>
+                  <span className='block w-4 h-4'><CloseIcon /></span>
+                </Button>
+              </div>
+            )
+          })}
+        </div>}
       </Section>
 
       <Section title='Rendering and physics'>

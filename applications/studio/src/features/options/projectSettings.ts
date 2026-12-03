@@ -211,6 +211,12 @@ export interface ProjectSettings {
    * saved before it existed opens with nothing to write back: read it through {@link splashOf}.
    */
   splash?: ProjectSplashSettings;
+  /**
+   * The game's autoloads: templates (by id, in order) it makes once when it starts and carries into every scene after,
+   * alive (the engine's autoloads.ts; Options ▸ Project ▸ Published game ▸ Autoloads). Absent until one is set, and
+   * kept absent by the parse when the file does not say it.
+   */
+  autoloads?: string[];
 }
 
 /** One intro card: an image (a texture asset's id), a line of text, and how long it stays. */
@@ -493,6 +499,9 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
     },
     // Only when the file has it (see ProjectSettings.splash).
     ...(o.splash !== undefined ? { splash: parseSplashSettings(o.splash) } : {}),
+    ...(Array.isArray(o.autoloads)
+      ? { autoloads: [...new Set((o.autoloads as unknown[]).filter((id): id is string => typeof id === 'string' && !!id))].slice(0, 64) }
+      : {}),
   };
 }
 
@@ -528,6 +537,8 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     // it through config.graphics, see buildMultiSceneGameData; the scenes left out are simply not in it).
     window: (({ onlyUsedShaders: _shaders, webgl2Fallback: _webgl2, graphicsBackend: _graphics, excludedScenes: _scenes, ...w }) => w)(s.publish),
     // Online play: the host reads these (its flags and environment win), the page reads allocator and mode.
+    // The templates the game makes once and carries into every scene (the engine's autoloads.ts).
+    ...(s.autoloads?.length ? { autoloads: [...s.autoloads] } : {}),
     ...(s.netsync.enabled ? { netsync: {
       tickRate: s.netsync.tickRate, maxPeers: s.netsync.maxPeers, spawn: [...s.netsync.spawn], trust: s.netsync.trust,
       ...(s.netsync.playerTemplate ? { playerTemplate: s.netsync.playerTemplate } : {}),

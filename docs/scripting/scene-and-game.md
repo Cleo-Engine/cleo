@@ -264,6 +264,34 @@ scene.dispose()
 > **`dispose()` frees GPU meshes, physics bodies, terrain and sounds.** Call it only on a scene you
 > are throwing away. Never on one you intend to keep.
 
+## Autoloads
+
+A game's **autoloads** are templates it makes once, when it starts, and carries alive into every scene it loads
+after: a music director, the player's inventory, a quest log, a pause menu. The project lists them in Options ▸
+Project ▸ Published game ▸ **Autoloads**; they work the same in Play, in a published game and on a NetSync host.
+
+```ts
+Game.autoload<T>(name: string): T | undefined   // by its template's name (or id)
+Game.autoloads: Node[]                          // all of them, in the project's order
+```
+
+```ts
+export default class DoorNode extends Node {
+  onTriggerEnter() {
+    Game.autoload<QuestLogNode>('Quest Log')?.complete('Find the door')
+    Game.loadScene('Crypt')   // the quest log comes along, with everything it knows
+  }
+}
+```
+
+The first scene makes them (in the order listed), and they start with it. On every `Game.loadScene` the same
+nodes move into the new scene before the old one is taken apart: their fields, their pending `after`/`every`
+timers and their input handlers come with them, and they neither start nor spawn again. Their ids are derived from
+their template's, so they are the same in every run and on every NetSync peer.
+
+Keep them to logic and UI. Physics belongs to each scene: a collider inside an autoload does not carry over. To keep
+something running while the game is paused (a pause menu), give it a [process mode](lifecycle.md#process-mode-what-runs-while-paused).
+
 ## Cameras
 
 ```ts

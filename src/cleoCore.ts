@@ -20,6 +20,7 @@ export { cloneNodeJson, collectNodeIds, remapNodeRefs, regenerateNodeIds } from 
 export { NODE_REF_KEYS, rewriteNodeJsonRefs, rewriteNodeTreeRefs, nodeJsonRefs, rewriteLiveNodeRefs } from "./core/scene/nodeRefs";
 export type { NodeRefRewrite } from "./core/scene/nodeRefs";
 export { drivenNodeJsonKeys } from "./core/scene/drivenFields";
+export { bringAutoloads, clearAutoloads, hasAutoloads, autoloadNode, autoloadNodes } from "./core/scene/autoloads";
 export { Node } from "./core/scene/nodes/node";
 export type { MotionBlurMode, SocketAttachment, ProcessMode } from "./core/scene/nodes/node";
 export { PROCESS_MODES } from "./core/scene/nodes/node";

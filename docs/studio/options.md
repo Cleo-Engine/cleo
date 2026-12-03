@@ -205,6 +205,11 @@ Where the game starts, and which of the project's scenes it carries.
 - **Scenes** — the scenes the published game carries, one switch each. A new scene ships until it is switched
   off; the start scene always ships. A scene left out takes the textures, sounds and lighting bakes only it
   used with it, so the game is smaller, and a script's `Game.loadScene` does not find it.
+- **Autoloads** — templates the game makes once, when it starts (in Play too), and carries alive into every scene
+  it loads after: a music director, an inventory, a quest log, a pause menu. They are made in the order listed (the up
+  arrow moves one earlier), keep their state, timers and input across `Game.loadScene`, and a script reaches one with
+  `Game.autoload('Its template')` (see [Autoloads](../scripting/scene-and-game.md#autoloads)). Keep them to logic and
+  UI: physics belongs to each scene, so a collider in one does not carry over.
 
 **Rendering and physics**
 

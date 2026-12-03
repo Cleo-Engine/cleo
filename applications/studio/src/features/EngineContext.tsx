@@ -24,7 +24,7 @@ import { resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, 
 import type { SaveDocument } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
-import { CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode } from "cleo";
+import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
 import { defaultAudioProjectSettings, surfaceLibrary } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
@@ -7734,6 +7734,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     onProgress?.(0.9, 'Starting');
     // A simulation keeps watching through the Studio camera across a runtime scene switch.
     if (isSimulatingRef.current) carryEditorCamera(instance.scene, scene);
+    // The game's autoloads, carried alive out of the scene being left (before it is released).
+    bringAutoloads(scene, instance.scene, projectSettingsRef.current.autoloads ?? []);
     // Held keys, gestures and edges only — NOT the map. Un-binding the game between scenes would
     // leave the next one dead.
     instance.input.resetState();
@@ -7957,6 +7959,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     applySequenceWorkingCopies(newScene);
     isSimulatingRef.current = simulate;
     if (simulate) carryEditorCamera(editorSceneRef.current, newScene);
+    // The game's autoloads (Options ▸ Project ▸ Published game), made fresh in its first scene.
+    clearAutoloads();
+    bringAutoloads(newScene, null, projectSettingsRef.current.autoloads ?? []);
     instance.setScene(newScene);
     playSceneRef.current = newScene;
     setSimulatedScene(simulate ? newScene : null);
@@ -7999,6 +8004,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     instance.physics.clear();
     releasePlayScene();
     resetScriptModules();
+    clearAutoloads();
     // The session's globals and scene memory end with it; its saves stay, in the project's Play saves.
     setSaveStore(null);
     resetSaveSession();
@@ -8027,6 +8033,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     resetSaveSession();
     const newScene = await buildPlayScene();
     if (isSimulatingRef.current) carryEditorCamera(instance.scene, newScene);
+    // A restart is a new game: its autoloads made fresh.
+    clearAutoloads();
+    bringAutoloads(newScene, null, projectSettingsRef.current.autoloads ?? []);
     instance.renderer.applyRenderSettings(playRenderRef.current);
     instance.setScene(newScene);
     releasePlayScene();
