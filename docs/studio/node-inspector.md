@@ -17,6 +17,11 @@ Every selection is composed the same way:
 
 Selecting the scene **root** shows [Scene settings](scene-authoring.md#scene-settings) instead.
 
+A number can be dragged by its label (X, Y, Z...) sideways, typed after a click in its box, or stepped with the ‹ and ›
+arrows that show at the box's ends while the pointer is over it; hold an arrow to keep stepping. A read-only number
+does none of these. A vector's fourth value is yellow: W of a vector or quaternion, A of a colour. A value too long
+for its box is shown shorter (fewer decimals, then `1.2e6`); point at it for the whole number.
+
 > On a node inside a placed template instance, only the Transform, the instance root's **name**,
 > **public script attribute values** and the properties its template **exposes** are editable; they become that
 > instance's overrides, each with a **revert** marker. The exposed properties of every node of the instance are

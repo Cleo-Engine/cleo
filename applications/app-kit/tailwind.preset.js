@@ -72,6 +72,7 @@ module.exports = {
           x: rgbVar('--axis-x'),
           y: rgbVar('--axis-y'),
           z: rgbVar('--axis-z'),
+          w: rgbVar('--axis-w'),
         },
       },
       fontFamily: {

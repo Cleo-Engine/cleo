@@ -221,6 +221,11 @@ Sections written before that are generated commit lists.
   nodes, live (spawns, despawns, renames, scene switches), with the script each one runs. Pick one and the Properties
   panel shows it as the game has it now: its name, visibility, process mode, groups, transform and script fields,
   all changeable in the running game without touching the scene being edited.
+- **Number fields:** every number box steps with ‹ › arrows at its ends, shown while the pointer is over it and
+  repeating while held, in place of the browser's up/down spinner. A read-only vector (World Position, Quaternion, a
+  node locked in a copy) no longer changes when its label is dragged. A vector's fourth value (W, or A of a colour) is
+  yellow, and a value too long for its box is shown shorter (fewer decimals, then `1.2e6`) instead of disappearing,
+  with the whole number on hover.
 
 ## v1.2.3.1 — 2026-12-02
 

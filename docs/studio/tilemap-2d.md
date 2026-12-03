@@ -17,7 +17,7 @@ Properties panel, card by card. Every edit is undoable (**Ctrl+Z**), and draggin
 survive switching to another tab and back.
 
 Numbers scrub: drag a field's label (**W**, **px**, **rows**…) sideways to change it, click the box to
-type, double-click the label to reset it. Sliders take a typed value past their end: click the readout.
+type, step it with the ‹ › arrows at its ends, double-click the label to reset it. Sliders take a typed value past their end: click the readout.
 
 ### Atlas
 

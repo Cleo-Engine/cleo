@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from './cn';
+import { StepArrows } from './StepArrows';
+import { fitNumber, stepValue } from './fitNumber';
 
-const AXIS_VARS = ['--axis-x', '--axis-y', '--axis-z', '--highlight'];
-const axisColor = (i: number) => `rgb(var(${AXIS_VARS[i] ?? '--muted'}))`;
-const axisTint = (i: number) => `rgb(var(${AXIS_VARS[i] ?? '--muted'}) / 0.16)`;
+// The 4th component (W of a vector or quaternion, A of a colour) is yellow.
+const AXIS_VARS = ['--axis-x', '--axis-y', '--axis-z', '--axis-w'];
+const axisColor = (i: number) => `rgb(var(${AXIS_VARS[i] ?? '--text-muted'}))`;
+const axisTint = (i: number) => `rgb(var(${AXIS_VARS[i] ?? '--text-muted'}) / 0.16)`;
 
 export interface VectorInputProps {
   value: number[];
@@ -25,9 +28,23 @@ export interface VectorInputProps {
   className?: string;
 }
 
+/** The width of one character of `font`, measured once per font. */
+const charWidths = new Map<string, number>();
+function charWidth(font: string): number {
+  let w = charWidths.get(font);
+  if (w === undefined) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) { ctx.font = font; w = ctx.measureText('0000000000').width / 10; }
+    if (!w || !Number.isFinite(w)) w = 7;
+    charWidths.set(font, w);
+  }
+  return w;
+}
+
 /**
- * Generalized numeric vector field (vec2/vec3/vec4/scalar). Each component has a colored, draggable
- * axis label (pointer-lock, clamped to min/max) and a click-to-type input.
+ * Generalized numeric vector field (vec2/vec3/vec4/scalar). Each component has a colored, draggable axis label
+ * (pointer-lock, clamped to min/max), a click-to-type input and step arrows. A read-only field (the `disabled` prop, or
+ * a disabled fieldset round it) neither drags nor steps.
  */
 export function VectorInput({
   value,
@@ -48,6 +65,9 @@ export function VectorInput({
   // Latest props for the document-level drag listener (added once).
   const latest = useRef({ value, onChange, step, min, max, uniform });
   latest.current = { value, onChange, step, min, max, uniform };
+  // How many characters each component's box shows, so a long value is shortened rather than cut off.
+  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  const [fits, setFits] = useState<number[]>([]);
 
   const clamp = (v: number) => {
     const { min: lo, max: hi } = latest.current;
@@ -67,6 +87,9 @@ export function VectorInput({
     const out = [...cur]; out[i] = next; cb(out);
   };
 
+  // Read only: the prop, or a disabled fieldset round the field (how an inspector locks a section).
+  const readOnly = (el: Element) => disabled || !!el.closest('fieldset:disabled');
+
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       const i = dragging.current;
@@ -80,43 +103,74 @@ export function VectorInput({
     return () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
   }, []);
 
-  const fmt = (v: number) => (Number.isFinite(v) ? String(Number(v.toFixed(precision))) : '0');
+  useEffect(() => {
+    const measure = () => {
+      const next = inputs.current.map((input) => {
+        if (!input) return Infinity;
+        const style = getComputedStyle(input);
+        const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return Math.max(1, Math.floor(room / charWidth(style.font)));
+      });
+      setFits((prev) => (prev.length === next.length && prev.every((n, i) => n === next[i]) ? prev : next));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    for (const input of inputs.current) if (input) observer.observe(input);
+    return () => observer.disconnect();
+  }, [value.length]);
 
   return (
     <div className={cn('flex items-stretch gap-1 w-full', disabled && 'opacity-60 pointer-events-none', className)}>
       {value.map((v, i) => {
         const label = labels[i];
-        const color = axisColors ? axisColor(i) : 'rgb(var(--muted))';
+        const color = axisColors ? axisColor(i) : 'rgb(var(--text-muted))';
         return (
           <div key={i} className='flex items-center flex-1 min-w-0 rounded border border-border bg-control overflow-hidden focus-within:border-primary transition-colors'>
             {label !== undefined && (
               <span
-                className='px-1.5 self-stretch flex items-center text-ui-xs font-bold select-none cursor-ew-resize'
+                className={cn('px-1.5 self-stretch flex items-center text-ui-xs font-bold select-none',
+                  disabled ? 'cursor-default' : 'cursor-ew-resize [fieldset:disabled_&]:cursor-default')}
                 style={{ color, background: axisColors ? axisTint(i) : 'transparent' }}
-                title={`Drag to adjust${reset ? ' · double-click to reset' : ''}`}
-                onMouseDown={(e) => { e.preventDefault(); dragging.current = i; (e.currentTarget as any).requestPointerLock?.(); }}
-                onDoubleClick={() => { if (reset) applyAt(i, clamp(reset[i] ?? 0)); }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.title = readOnly(e.currentTarget) ? '' : `Drag to adjust${reset ? ' · double-click to reset' : ''}`;
+                }}
+                onMouseDown={(e) => {
+                  if (readOnly(e.currentTarget)) return;
+                  e.preventDefault(); dragging.current = i; (e.currentTarget as any).requestPointerLock?.();
+                }}
+                onDoubleClick={(e) => { if (reset && !readOnly(e.currentTarget)) applyAt(i, clamp(reset[i] ?? 0)); }}
               >
                 {label}
               </span>
             )}
-            <input
-              type='number'
-              step={step}
-              min={min}
-              max={max}
-              disabled={disabled}
-              value={editing?.i === i ? editing.draft : fmt(v)}
-              onFocus={() => setEditing({ i, draft: String(v) })}
-              onBlur={() => setEditing(null)}
-              onChange={(e) => {
-                const s = e.target.value;
-                setEditing({ i, draft: s });
-                const n = parseFloat(s);
-                if (Number.isFinite(n)) applyAt(i, clamp(n));
-              }}
-              className='w-full min-w-0 bg-transparent px-1.5 py-1 text-ui tabular-nums outline-none'
-            />
+            <div className='group relative flex flex-1 min-w-0 self-stretch'>
+              <input
+                ref={(el) => { inputs.current[i] = el; }}
+                type='number'
+                step={step}
+                min={min}
+                max={max}
+                disabled={disabled}
+                value={editing?.i === i ? editing.draft : fitNumber(v, precision, fits[i])}
+                title={Number.isFinite(v) ? String(v) : undefined}
+                onFocus={() => setEditing({ i, draft: String(v) })}
+                onBlur={() => setEditing(null)}
+                onChange={(e) => {
+                  const s = e.target.value;
+                  setEditing({ i, draft: s });
+                  const n = parseFloat(s);
+                  if (Number.isFinite(n)) applyAt(i, clamp(n));
+                }}
+                className='w-full min-w-0 bg-transparent px-1 py-1 text-ui text-center tabular-nums outline-none'
+              />
+              <StepArrows disabled={disabled} onStep={(dir) => {
+                const { value: cur, step: s, min: lo, max: hi } = latest.current;
+                const next = stepValue(cur[i], dir, s, lo, hi);
+                if (editing?.i === i) setEditing({ i, draft: String(next) });
+                applyAt(i, next);
+              }} />
+            </div>
           </div>
         );
       })}

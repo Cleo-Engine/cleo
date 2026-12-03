@@ -1140,7 +1140,7 @@ function PreviewSection() {
         {sm.parameters.map((p, i) => (
           <div key={i} className='flex items-center gap-2 text-ui'>
             <span className='flex-1 truncate' title={p.name}>{p.name}</span>
-            {p.type === 'float' && <input className={cn(input, 'w-[64px]')} type='number' step='0.1' defaultValue={Number(p.default)} onChange={e => target.animator.setFloat(p.name, parseFloat(e.target.value) || 0)} />}
+            {p.type === 'float' && <FloatDriver initial={Number(p.default)} onSet={(v) => target.animator.setFloat(p.name, v)} />}
             {p.type === 'bool' && <BoolDriver name={p.name} initial={!!p.default} onSet={(v) => target.animator.setBool(p.name, v)} />}
             {p.type === 'trigger' && <Button size='sm' variant='subtle' onClick={() => target.animator.setTrigger(p.name)}>fire</Button>}
             {p.type === 'variable' && <LinkedDriver name={p.name} animator={target.animator}
@@ -1176,9 +1176,9 @@ function LinkedDriver({ name, animator, isBool, source }: {
     <span className='flex items-center gap-1 min-w-0' title={`Linked to ${source}. Set a value to try it here; ↺ follows the link again.`}>
       {isBool
         ? <Toggle checked={!!pinned} onChange={c => pin(c)} />
-        : <input className={cn(input, 'w-[64px]')} type='number' step='0.1' placeholder='0'
-            value={typeof pinned === 'number' ? pinned : ''}
-            onChange={e => pin(e.target.value === '' ? null : parseFloat(e.target.value) || 0)} />}
+        : <OptionalNumberInput className={cn(tight, 'w-[64px]')} step='0.1' placeholder='0'
+            value={typeof pinned === 'number' ? pinned : undefined}
+            onChange={v => pin(v === undefined ? null : v)} />}
       {pinned !== undefined
         ? <Button size='sm' variant='ghost' title='Follow the link again' onClick={() => pin(null)}>↺</Button>
         : <span className='text-ui-xs text-dim truncate'>{source}</span>}
@@ -1190,6 +1190,11 @@ function LinkedDriver({ name, animator, isBool, source }: {
  * A bool parameter driver. The live value lives on the animator, not in `sm`, and nothing re-renders on it,
  * so this holds its own state for the controlled Toggle.
  */
+function FloatDriver({ initial, onSet }: { initial: number; onSet: (v: number) => void }) {
+  const [v, setV] = useState(Number.isFinite(initial) ? initial : 0)
+  return <NumberInput className={cn(tight, 'w-[64px]')} step='0.1' value={v} onChange={n => { setV(n); onSet(n) }} />
+}
+
 function BoolDriver({ name, initial, onSet }: { name: string; initial: boolean; onSet: (v: boolean) => void }) {
   const [v, setV] = useState(initial)
   return <Toggle checked={v} onChange={c => { setV(c); onSet(c) }} />

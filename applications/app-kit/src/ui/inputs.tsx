@@ -1,5 +1,7 @@
 import React from 'react';
 import { cn } from './cn';
+import { StepArrows } from './StepArrows';
+import { splitLayoutClasses, stepValue } from './fitNumber';
 
 // Shared control chrome. It carries its own type (type-value) so a control is the same size wherever
 // it is hosted, including in a bare table cell.
@@ -11,19 +13,52 @@ export interface NumberInputProps
   onChange: (value: number) => void;
 }
 
-/** Styled numeric input. Emits a finite number (falls back to 0 on empty/invalid). */
-export function NumberInput({ value, onChange, className, ...rest }: NumberInputProps) {
+const num = (v: unknown): number | undefined => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/**
+ * The box a number field and its step arrows share. `className`'s layout classes (width, flex, margins) size the box;
+ * the rest style the input, so a caller's classes mean what they did before the arrows.
+ */
+function NumberBox({ className, disabled, onStep, children }: {
+  className?: string;
+  disabled?: boolean;
+  onStep: (dir: 1 | -1) => void;
+  children: (inputClass: string) => React.ReactNode;
+}) {
+  const [layout, rest] = splitLayoutClasses(className);
   return (
-    <input
-      type='number'
-      value={Number.isFinite(value) ? value : ''}
-      onChange={(e) => {
-        const v = parseFloat(e.target.value);
-        onChange(Number.isFinite(v) ? v : 0);
-      }}
-      className={cn(controlClass, 'w-full tabular-nums', className)}
-      {...rest}
-    />
+    <span className={cn('group relative inline-flex align-middle', layout || 'w-full')}>
+      {children(cn(controlClass, 'w-full min-w-0 text-center tabular-nums', rest))}
+      <StepArrows onStep={onStep} disabled={disabled} />
+    </span>
+  );
+}
+
+/** Styled numeric input. Emits a finite number (falls back to 0 on empty/invalid). */
+export function NumberInput({ value, onChange, className, disabled, step, min, max, ...rest }: NumberInputProps) {
+  return (
+    <NumberBox className={className} disabled={disabled}
+      onStep={(dir) => onChange(stepValue(value, dir, num(step), num(min), num(max)))}>
+      {(inputClass) => (
+        <input
+          type='number'
+          value={Number.isFinite(value) ? value : ''}
+          disabled={disabled}
+          step={step}
+          min={min}
+          max={max}
+          onChange={(e) => {
+            const v = parseFloat(e.target.value);
+            onChange(Number.isFinite(v) ? v : 0);
+          }}
+          className={inputClass}
+          {...rest}
+        />
+      )}
+    </NumberBox>
   );
 }
 
@@ -41,7 +76,7 @@ export interface OptionalNumberInputProps
  * into 0. Half-typed text ("-", "1.") stays in the box without being emitted, so negatives and decimals
  * can be typed; the box re-syncs to `value` whenever it is not being edited.
  */
-export function OptionalNumberInput({ value, onChange, className, onFocus, onBlur, onKeyDown, step, min, max, ...rest }: OptionalNumberInputProps) {
+export function OptionalNumberInput({ value, onChange, className, onFocus, onBlur, onKeyDown, step, min, max, disabled, ...rest }: OptionalNumberInputProps) {
   const shown = value === undefined || !Number.isFinite(value) ? '' : String(value);
   const [draft, setDraft] = React.useState<string | null>(null);
   // A text box (so a blank or a half-typed "-" can be held), but it keeps the number field's ArrowUp /
@@ -57,26 +92,31 @@ export function OptionalNumberInput({ value, onChange, className, onFocus, onBlu
     onChange(next);
   };
   return (
-    <input
-      type='text'
-      inputMode='decimal'
-      value={draft ?? shown}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(e.key === 'ArrowUp' ? 1 : -1); }
-        onKeyDown?.(e);
-      }}
-      onFocus={(e) => { setDraft(shown); onFocus?.(e); }}
-      onBlur={(e) => { setDraft(null); onBlur?.(e); }}
-      onChange={(e) => {
-        const text = e.target.value;
-        setDraft(text);
-        if (text.trim() === '') { onChange(undefined); return; }
-        const v = Number(text);
-        if (Number.isFinite(v)) onChange(v);
-      }}
-      className={cn(controlClass, 'w-full tabular-nums', className)}
-      {...rest}
-    />
+    <NumberBox className={className} disabled={disabled} onStep={nudge}>
+      {(inputClass) => (
+        <input
+          type='text'
+          inputMode='decimal'
+          value={draft ?? shown}
+          disabled={disabled}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(e.key === 'ArrowUp' ? 1 : -1); }
+            onKeyDown?.(e);
+          }}
+          onFocus={(e) => { setDraft(shown); onFocus?.(e); }}
+          onBlur={(e) => { setDraft(null); onBlur?.(e); }}
+          onChange={(e) => {
+            const text = e.target.value;
+            setDraft(text);
+            if (text.trim() === '') { onChange(undefined); return; }
+            const v = Number(text);
+            if (Number.isFinite(v)) onChange(v);
+          }}
+          className={inputClass}
+          {...rest}
+        />
+      )}
+    </NumberBox>
   );
 }
 

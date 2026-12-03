@@ -91,6 +91,7 @@ body { font-size: var(--text-ui); }
   --axis-x: 255 125 125;   /* #ff7d7d */
   --axis-y: 125 255 125;   /* #7dff7d */
   --axis-z: 125 125 255;   /* #7d7dff */
+  --axis-w: 255 224 125;   /* #ffe07d  the 4th component: W of a vector or quaternion, A of a colour */
 
   /* Shape / type */
   --radius: 0.375rem;
@@ -199,6 +200,12 @@ input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 9999px; background: rgb(var(--text)); border: 2px solid rgb(var(--surface)); margin-top: -4px; box-shadow: 0 0 0 1px rgb(var(--border)); }
 input[type="range"]::-moz-range-track { background: linear-gradient(90deg, rgb(var(--border)), rgb(var(--primary))) 0 0 / var(--slider-fill, 100%) 100% no-repeat, rgb(var(--control)); height: 6px; border-radius: 9999px; }
 input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none; border-radius: 9999px; background: rgb(var(--text)); box-shadow: 0 0 0 1px rgb(var(--border)); }
+
+/* Number fields step with their own left/right arrows (ui/StepArrows.tsx), never the browser's vertical spinner.
+   ArrowUp / ArrowDown still step a focused field. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
 /* Focus styles */
 :focus-visible { outline: 2px solid rgb(var(--primary)); outline-offset: 2px; }
