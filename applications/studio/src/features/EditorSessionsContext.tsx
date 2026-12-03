@@ -41,6 +41,7 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   // AI brain (a behaviour machine or a goal graph, plus the fuzzy model it reads)
   | 'enterAiBrainEditor' | 'saveAiBrain' | 'editingAiBrainId'
   | 'extractBrainFromController' | 'linkBrainToController' | 'registerAiBrainApply'
+  | 'enterSurfaceEditor' | 'saveSurface' | 'editingSurfaceId' | 'registerSurfaceApply'
   // Particle system (a `.vfx` effect: emitters and their module stacks, previewed on a ground plane)
   | 'enterParticleSystemEditor' | 'saveParticleSystem' | 'editingParticleSystemId'
   | 'linkParticleSystemToNode' | 'extractParticleSystemFromNode' | 'registerParticleSystemApply'

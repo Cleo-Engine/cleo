@@ -32,6 +32,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Tilemaps and 2D](tilemap-2d.md) | 2D scenes, tilesets, tile painting, sprites |
 | [UI](ui.md) | Screen and world canvases, anchors, widgets, touch controls |
 | [Audio](audio.md) | Sound samples, emitters, buses, effects |
+| [Surfaces](surfaces.md) | What things are made of: footsteps that follow the ground, impacts as hard as the hit |
 | [Particles](particles.md) | `.vfx` effects, the module stack, collision, force fields, sub-emitters, custom code |
 
 ### Behaviour

@@ -53,6 +53,9 @@ export function useSaving(deps: {
   const registerSoundApply = (reg: { tabId: string; apply: () => void } | null) => { soundApplyRef.current = reg; };
   const aiBrainApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerAiBrainApply = (reg: { tabId: string; apply: () => void } | null) => { aiBrainApplyRef.current = reg; };
+  // ...and the surface session, whose working copy lives in SurfaceEditorProvider.
+  const surfaceApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerSurfaceApply = (reg: { tabId: string; apply: () => void } | null) => { surfaceApplyRef.current = reg; };
   // ...and the particle session, whose working copy lives in ParticleEditorProvider.
   const particleSystemApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerParticleSystemApply = (reg: { tabId: string; apply: () => void } | null) => { particleSystemApplyRef.current = reg; };
@@ -94,6 +97,12 @@ export function useSaving(deps: {
       }
       case 'aiBrain': {
         const session = aiBrainApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
+      case 'surface': {
+        const session = surfaceApplyRef.current;
         if (!session || session.tabId !== tabId) return false;
         session.apply();
         break;
@@ -146,6 +155,7 @@ export function useSaving(deps: {
       case 'texture': return textureApplyRef;
       case 'soundSample': return soundApplyRef;
       case 'aiBrain': return aiBrainApplyRef;
+      case 'surface': return surfaceApplyRef;
       case 'particleSystem': return particleSystemApplyRef;
       default: return null;
     }
@@ -253,7 +263,7 @@ export function useSaving(deps: {
       // only because the table is exhaustive.
       animation: 0,
       material: 0, terrainMaterial: 0, script: 0, stateMachine: 0, animationField: 0, tileset: 0, texture: 0,
-      soundSample: 0, aiBrain: 0,
+      soundSample: 0, aiBrain: 0, surface: 0,
       // A leaf asset: an effect only names textures and models, never the other way round, and the scene
       // that embeds it saves last anyway — so the re-embed lands before the scene is hashed and written.
       particleSystem: 0,
@@ -273,7 +283,7 @@ export function useSaving(deps: {
 
   return {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   };
 }

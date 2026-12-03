@@ -78,6 +78,8 @@ export { GiBakeRegistry, newGiBakeId } from "./graphics/render/gi/giBakeRegistry
 export { ExposureVolumeNode, EXPOSURE_OVERRIDE_KEYS, MIN_EXPOSURE_VOLUME_SIZE } from "./core/scene/nodes/exposureVolumeNode";
 export { ReverbZoneNode, MIN_REVERB_ZONE_SIZE, REVERB_ZONE_PRESETS } from "./core/scene/nodes/reverbZoneNode";
 export type { ReverbZoneOptions } from "./core/scene/nodes/reverbZoneNode";
+export { FootstepsNode } from "./core/scene/nodes/footstepsNode";
+export type { FootstepsOptions } from "./core/scene/nodes/footstepsNode";
 export type { ExposureOverrides } from "./core/scene/nodes/exposureVolumeNode";
 export type { SkinnedClothData } from "./physics/cloth/skinnedClothData";
 export { parseSkinnedCloth } from "./physics/cloth/skinnedClothData";
@@ -133,6 +135,17 @@ export { EffectRack } from "./audio/effectRack";
 export { Mixer, tauOf } from "./audio/buses";
 export type { MeterReading } from "./audio/buses";
 export { Audio } from "./audio/audioApi";
+// Surfaces: what things are made of, for footsteps and impacts. Importing impacts installs its body hook.
+export {
+    surfaceLibrary, SurfaceLibrary, parseSurface, parseSoundChoice, soundChoice, surfaceSampleIds, impactLevel, stepLevel,
+    resolveSurfaceId, DEFAULT_IMPACT_MIN_SPEED, DEFAULT_IMPACT_FULL_SPEED, SURFACE_WATER_DEPTH,
+} from "./audio/surfaces";
+export type { SurfaceData, SoundChoice } from "./audio/surfaces";
+export { Surfaces, playFootstep, playImpact } from "./audio/footsteps";
+export type { FootstepOptions } from "./audio/footsteps";
+export { ImpactGate, soundImpact, IMPACT_COOLDOWN, IMPACTS_PER_FRAME } from "./audio/impacts";
+export { OneShots, ONE_SHOTS_PER_SAMPLE, ONE_SHOT_SPATIAL } from "./audio/oneShots";
+export type { OneShotOptions } from "./audio/oneShots";
 export {
     BUS_IDS, BUS_ID_PATTERN, EFFECT_KINDS, EFFECT_ID_PATTERN, EQ_GAIN_LIMIT, DISTANCE_MODELS, DEFAULT_SOUND_SETTINGS,
     DEFAULT_SPATIAL_SETTINGS, defaultEffect, normalizeEffect, normalizeEffects, clampSettings, parseSoundSettings,
@@ -529,6 +542,7 @@ export {
     SOUNDS_GROUP, ownedSoundsGroup,
     Color, ColorAlpha, Vec2, Vec3, Vec4, CollisionLayer, CollisionMask,
     ClipName, SoundName, SocketName, TemplateName, NodeName, TriggerName, SpriteClipName, ActionName, SceneName, LayerName, ParamName, SliceName,
+    SurfaceName,
 } from "./core/scripting/fieldTypes";
 export type { ProjectTriggers, ProjectActions } from "./core/scripting/fieldTypes";
 export {

@@ -51,6 +51,7 @@ const ID_FIELD: Partial<Record<TabKind, keyof EditorTab>> = {
   soundSample: 'soundId',
   particleSystem: 'particleSystemId',
   sequence: 'sequenceId',
+  surface: 'surfaceId',
 };
 
 /**

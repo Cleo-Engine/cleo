@@ -21,6 +21,9 @@ export const UniformsIcon = () => (<S><path d='M4 7h10M18 7h2M4 12h4M12 12h8M4 1
 export const SkyIcon = () => (<S><circle cx='7' cy='8' r='3' /><path d='M4 18h13a3 3 0 0 0 0-6 4.5 4.5 0 0 0-8.7-1.3' /></S>);
 export const CloudsIcon = () => (<S><path d='M6 16a4 4 0 0 1 .6-7.9A5 5 0 0 1 16 8a3.5 3.5 0 0 1-.5 8Z' /></S>);
 export const VolumetricFogIcon = () => (<S><path d='M3.5 3.5h17v17h-17Z' strokeDasharray='2.6 2.2' /><path d='M6 10.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0M6 14.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0' /></S>);
+export const FootstepsIcon = () => (<S><path d='M8 3.5c1.8 0 2.7 1.9 2.7 4.1s-1 3.6-2.7 3.6-2.7-1.5-2.7-3.6S6.2 3.5 8 3.5z' /><path d='M15.5 10.5c1.6 0 2.4 1.7 2.4 3.6s-.8 3.2-2.4 3.2-2.4-1.3-2.4-3.2.8-3.6 2.4-3.6z' /><path d='M3.5 20.5h17' strokeOpacity='0.55' /></S>);
+/** A surface: the ground, a footprint and the sound it makes. */
+export const SurfaceIcon = () => (<S><path d='M3 17.5h18' /><path d='M8.5 6c1.6 0 2.5 1.6 2.5 3.5s-.9 3.1-2.5 3.1-2.5-1.3-2.5-3.1.9-3.5 2.5-3.5z' /><path d='M14.5 8a3 3 0 0 1 0 3.6M17 6.5a5.4 5.4 0 0 1 0 6.6' strokeOpacity='0.6' /></S>);
 export const OcclusionIcon = () => (<S><path d='M11 3v18' strokeWidth='2.6' /><circle cx='5' cy='12' r='1.6' fill='currentColor' stroke='none' /><path d='M14.5 9.5a3.5 3.5 0 0 1 0 5M17.5 7.5a6.5 6.5 0 0 1 0 9' strokeOpacity='0.45' /></S>);
 export const ReverbZoneIcon = () => (<S><path d='M3.5 3.5h17v17h-17Z' strokeDasharray='2.6 2.2' /><circle cx='8.5' cy='12' r='1.6' fill='currentColor' stroke='none' /><path d='M11.5 9.5a3.5 3.5 0 0 1 0 5M14.5 7.5a6.5 6.5 0 0 1 0 9' /></S>);
 /** An ambient sound's area: a dashed box with a sound wave inside it. */

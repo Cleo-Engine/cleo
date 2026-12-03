@@ -70,6 +70,11 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
     const audio = parseAudioProjectSettings(libs.audioSettings)
     config.audio = { ...(config.audio ?? {}), mixer: audio.mixer, spatial: audio.spatial, environment: audio.environment }
   }
+  // The sound surfaces and the default, as Publish writes them.
+  if (Array.isArray(libs.surfaces) && libs.surfaces.length) {
+    const defaultSurface = libs.audioSettings ? parseAudioProjectSettings(libs.audioSettings).defaultSurface : null
+    config.audio = { ...(config.audio ?? {}), surfaces: libs.surfaces, defaultSurface }
+  }
   if (options.physicsBackend) config.physics = { ...(config.physics ?? {}), backend: options.physicsBackend }
   data.config = config
   options.edit?.(data)

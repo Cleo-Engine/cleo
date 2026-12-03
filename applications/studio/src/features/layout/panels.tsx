@@ -38,6 +38,8 @@ import TextureTabView from '../texture/TextureTabView';
 import TextureSettingsPanel from '../texture/TextureSettingsPanel';
 import SoundTabView from '../sound/SoundTabView';
 import SoundProperties from '../sound/SoundProperties';
+import SurfaceTabView from '../surfaces/SurfaceTabView';
+import SurfaceProperties from '../surfaces/SurfaceProperties';
 import TilesetInspector from '../tileset/TilesetInspector';
 import TilePalette from '../tilemap/TilePalette';
 import TilemapLayersPanel from '../tilemap/TilemapLayersPanel';
@@ -102,6 +104,7 @@ function ViewportPanel(_: IDockviewPanelProps) {
       {editorMode === 'texture' && <TextureTabView />}
       {/* Sound mode: the waveform, transport and loop region fill the main area. No 3D preview. */}
       {editorMode === 'soundSample' && <SoundTabView />}
+      {editorMode === 'surface' && <SurfaceTabView />}
       {/* Loading splash covers only the viewport; the rest of Studio stays visible */}
       {/* Loads that cover only the viewport (opening a scene). The startup splash is full-window, in app.tsx. */}
       <LoadingScreen variant='overlay' />
@@ -174,6 +177,7 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   if (editorMode === 'texture') return <SidePanel><TextureSettingsPanel /></SidePanel>;
   if (editorMode === 'soundSample') return <SidePanel><SoundProperties /></SidePanel>;
   if (editorMode === 'aiBrain') return <SidePanel><AiBrainInspector /></SidePanel>;
+  if (editorMode === 'surface') return <SidePanel><SurfaceProperties /></SidePanel>;
   if (editorMode === 'rig') return <SidePanel><RigInspector /></SidePanel>;
   // The particle tab's Properties is the effect itself — its emitters and module stacks — never the
   // editor-owned preview node, which carries nothing the author should edit.

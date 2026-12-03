@@ -11,7 +11,7 @@ import type { Template } from '../../../utils/templates'
 // (the inspector flags it rather than dropping it).
 
 /** One offered value, optionally under a group header (e.g. the rig a clip belongs to). */
-export type PickChoice = { value: string; group?: string }
+export type PickChoice = { value: string; group?: string; label?: string }
 
 export type PickContext = {
   /** The scene the node lives in: owner walks stop BELOW its root, which would mean "the whole level". */
@@ -27,6 +27,8 @@ export type PickContext = {
   scenes?: readonly string[]
   /** The project's collision layer names, index 0 being layer 1 (a `LayerName`); unnamed ones are skipped. */
   layers?: readonly string[]
+  /** The project's sound surfaces (a `SurfaceName` holds the id, shown by name). */
+  surfaces?: readonly { id: string; name: string }[]
 }
 
 const isHelper = (n: Node) => isEditorOwnedName(n.name)
@@ -212,6 +214,7 @@ export function pickChoices(kind: NameKind, node: Node, ctx: PickContext): PickC
     case 'scene': return unique((ctx.scenes ?? []).map(value => ({ value })))
     case 'layer': return unique((ctx.layers ?? []).filter(Boolean).map(value => ({ value })))
     case 'slice': return unique(sliceChoices(node))
+    case 'surface': return (ctx.surfaces ?? []).map(s => ({ value: s.id, label: s.name }))
   }
 }
 
@@ -219,8 +222,8 @@ export function pickChoices(kind: NameKind, node: Node, ctx: PickContext): PickC
 export const PICK_LABEL: Record<NameKind, string> = {
   clip: 'clip', sound: 'sound cue', socket: 'socket', template: 'template', node: 'node', trigger: 'animator trigger',
   spriteClip: 'sprite clip', param: 'animator parameter', action: 'input action', scene: 'scene', layer: 'collision layer',
-  slice: 'sound slice',
+  slice: 'sound slice', surface: 'surface',
 }
 
 /** Names only those the project declares can be: picked from the list, never typed. */
-export const PICK_ONLY: ReadonlySet<NameKind> = new Set<NameKind>(['trigger', 'action', 'scene', 'layer'])
+export const PICK_ONLY: ReadonlySet<NameKind> = new Set<NameKind>(['trigger', 'action', 'scene', 'layer', 'surface'])

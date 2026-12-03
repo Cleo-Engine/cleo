@@ -40,6 +40,7 @@ After that the two halves are independent, and you can read either first:
 | [UI](studio/ui.md) | Screen and world canvases, anchors, widgets, touch controls |
 | [Input](studio/input.md) | Action maps, bindings, processors, rebinding |
 | [Audio](studio/audio.md) | Sound samples, emitters, buses, effects |
+| [Surfaces](studio/surfaces.md) | Footsteps and impacts by what things are made of |
 | [Rendering](studio/rendering.md) | Every render setting, debug channels, the performance HUD |
 | [Scripting workflow](studio/scripting-workflow.md) | Script assets, the code editor, editing in VS Code |
 | [Debugging scripts](studio/debugging.md) | Script errors that link to their line; breakpoints, stepping and variables for a game playing in a window |

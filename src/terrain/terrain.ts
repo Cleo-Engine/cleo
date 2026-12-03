@@ -982,6 +982,31 @@ export class Terrain {
     }
 
     /**
+     * The sound surface (a `.surface` asset's id, audio/surfaces.ts) of what dominates at a terrain-local point: a
+     * paint layer's material's Ground, or the base material's Ground or slot. Null where it names none.
+     */
+    public soundSurfaceAt(localX: number, localZ: number): string | null {
+        const w = this.layerWeightsAt(localX, localZ);
+        const { index } = this._dominantLayer(w);
+        if (index > 0) return this._stack.paintLayers[index - 1]?.material?.groundSoundSurface ?? null;
+        const base = this._stack.base.material;
+        if (!base) return null;
+        let best = 0;
+        for (let i = 1; i < w.slots.length; i++) if (w.slots[i] > w.slots[best]) best = i;
+        return best === 0 ? base.groundSoundSurface : base.slots[best - 1]?.soundSurface ?? null;
+    }
+
+    /** Every sound surface id its materials name (the base's Ground and slots, each paint layer's Ground). */
+    public soundSurfaceIds(): string[] {
+        const out = new Set<string>();
+        const base = this._stack.base.material;
+        if (base?.groundSoundSurface) out.add(base.groundSoundSurface);
+        for (const slot of base?.slots ?? []) if (slot.soundSurface) out.add(slot.soundSurface);
+        for (const L of this._stack.paintLayers) if (L.material?.groundSoundSurface) out.add(L.material.groundSoundSurface);
+        return [...out];
+    }
+
+    /**
      * SHIM: the old four splat channels — the base's weight, then the first three paint layers' — at a
      * terrain-local point.
      */

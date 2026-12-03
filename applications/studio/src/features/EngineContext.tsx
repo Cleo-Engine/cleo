@@ -24,7 +24,7 @@ import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
 import { CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
-import { defaultAudioProjectSettings } from "cleo";
+import { defaultAudioProjectSettings, surfaceLibrary } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
 import EventEmitter from "@cleo/app-kit/utils/eventEmitter";
 import { createEmptyScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
@@ -66,6 +66,7 @@ import { TilesetAsset, reembedTilesets, detachTileset, normalizeTilesetAsset } f
 import { AiBrainAsset, AiBrainKind, buildAiBrainAsset, reembedBrains, detachBrain } from "../utils/aiBrains";
 import { ParticleSystemAsset, buildParticleSystemAsset, reembedParticleSystems, detachParticleSystem } from "../utils/particleSystems";
 import { SequenceAsset, buildSequenceAsset, detachSequence, reembedSequences } from "../utils/sequenceAssets";
+import type { SurfaceAsset } from "../utils/surfaces";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
 import { isWindowPlayActive } from "./playWindow/windowPlay";
@@ -157,6 +158,7 @@ import { useTilesetEditor } from './hooks/useTilesetEditor';
 import { useAiBrainEditor } from './hooks/useAiBrainEditor';
 import { useParticleSystemEditor } from './hooks/useParticleSystemEditor';
 import { useSequenceEditor } from './hooks/useSequenceEditor';
+import { useSurfaceEditor } from './hooks/useSurfaceEditor';
 import { useTextureEditor } from './hooks/useTextureEditor';
 import { useSoundEditor } from './hooks/useSoundEditor';
 import { useAnimationFieldEditor } from './hooks/useAnimationFieldEditor';
@@ -550,6 +552,20 @@ const EngineContext = createContext<{
   extractSequenceFromNode: (node: SequenceNode, name?: string) => SequenceAsset;
   /** SequenceEditorProvider hands its saver back here, so Ctrl+S and Save All can reach any Sequencer tab. */
   registerSequenceApply: (reg: { save: (tabId: string) => boolean } | null) => void;
+  // Sound surfaces (`.surface`: what a footstep on a material and a hit against it sound like; named by id)
+  surfaces: SurfaceAsset[];
+  addSurface: (s: SurfaceAsset) => void;
+  /** Drops the library entry, clears what names it in every live scene (the default plays there) and closes its tabs. */
+  removeSurface: (id: string) => void;
+  updateSurface: (id: string, s: SurfaceAsset) => void;
+  /** The surface the active tab edits, or null when the active tab is not a surface tab. */
+  editingSurfaceId: string | null;
+  /** Open (or focus) a surface's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
+  enterSurfaceEditor: (id?: string, adoptTabId?: string, name?: string) => SurfaceAsset | undefined;
+  /** Persist an edited surface. */
+  saveSurface: (asset: SurfaceAsset) => void;
+  /** SurfaceEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a surface tab. */
+  registerSurfaceApply: (reg: { tabId: string; apply: () => void } | null) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -900,6 +916,14 @@ const EngineContext = createContext<{
     linkSequenceToNode: () => {},
     extractSequenceFromNode: () => buildSequenceAsset(),
     registerSequenceApply: () => {},
+    surfaces: [],
+    addSurface: () => {},
+    removeSurface: () => {},
+    updateSurface: () => {},
+    editingSurfaceId: null,
+    enterSurfaceEditor: () => undefined,
+    saveSurface: () => {},
+    registerSurfaceApply: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -1918,6 +1942,43 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const open of tabsRef.current.filter(t => t.kind === 'sequence' && t.sequenceId === id)) removeTabById(open.id);
   };
 
+  // SURFACES. Named by id, never copied: a collider, a landscape material's surfaces and water say which one they
+  // are made of, and the game resolves it through `surfaceLibrary` (kept in step below), so an edit is heard at once.
+  const [surfaces, setSurfaces] = useState<SurfaceAsset[]>([]);
+  const surfacesLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<SurfaceAsset[]>(libKey('surfaces'));
+        if (list && list.length) setSurfaces(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load surfaces:', e); }
+      finally { surfacesLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('surfaces'), surfaces, surfacesLoadedRef);
+
+  const surfacesRef = useRef<SurfaceAsset[]>([]);
+  surfacesRef.current = surfaces;
+
+  const addSurface = (s: SurfaceAsset) => setSurfaces(prev => [...prev, s]);
+  const updateSurface = (id: string, s: SurfaceAsset) => setSurfaces(prev => prev.map(x => x.id === id ? s : x));
+  const removeSurface = (id: string) => {
+    setSurfaces(prev => prev.filter(x => x.id !== id));
+    surfacesRef.current = surfacesRef.current.filter(x => x.id !== id);
+    // What named it falls back to the default surface: the links are cleared rather than left dangling.
+    let changed = false;
+    for (const scene of liveScenes()) {
+      for (const node of scene.nodes) {
+        const n = node as unknown as { surface?: string | null; soundSurface?: string | null; fallbackSurface?: string | null };
+        if (n.surface === id) { n.surface = null; changed = true; }
+        if (n.soundSurface === id) { n.soundSurface = null; changed = true; }
+        if (n.fallbackSurface === id) { n.fallbackSurface = null; changed = true; }
+      }
+    }
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'surface' && t.surfaceId === id)) removeTabById(open.id);
+  };
+
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
   // so deleting a library entry leaves every character playing what it already copied.
@@ -2466,7 +2527,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (assetsLoaded || librariesRead) return;
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
-      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, animControllersLoadedRef,
+      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, animControllersLoadedRef,
       boneMasksLoadedRef, poseAssetsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
@@ -2675,6 +2736,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         case 'aiBrain': return libs.aiBrains.some(b => b.id === id);
         case 'particleSystem': return particleSystemsRef.current.some(p => p.id === id);
         case 'sequence': return sequencesRef.current.some(q => q.id === id);
+        case 'surface': return surfacesRef.current.some(s => s.id === id);
         case 'texture': return texturesRef.current.some(t => t.id === id);
         case 'soundSample': return soundSamplesRef.current.some(x => x.id === id);
         case 'rig': return rigsRef.current.some(r => r.id === id);
@@ -2883,6 +2945,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const editingAiBrainId = activeTab.kind === 'aiBrain' ? (activeTab.aiBrainId ?? null) : null;
   const editingParticleSystemId = activeTab.kind === 'particleSystem' ? (activeTab.particleSystemId ?? null) : null;
   const editingSequenceId = activeTab.kind === 'sequence' ? (activeTab.sequenceId ?? null) : null;
+  const editingSurfaceId = activeTab.kind === 'surface' ? (activeTab.surfaceId ?? null) : null;
 
   // Non-reactive mirrors of the tab list, the mesh sessions and the asset libraries. The save + propagation
   // paths read these rather than the render-scoped state: Save All walks tabs sequentially with an await
@@ -2956,6 +3019,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     tilesets: tilesetsRef.current, aiBrains: aiBrainsRef.current, animations: animationsRef.current,
     particleSystems: particleSystemsRef.current,
     sequences: sequencesRef.current,
+    surfaces: surfacesRef.current,
     rigs: rigsRef.current,
     animControllers: animControllersRef.current, boneMasks: boneMasksRef.current, poseAssets: poseAssetsRef.current,
     animationFields: animationFieldsRef.current,
@@ -3871,6 +3935,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       case 'soundSample': return !!tab.soundId && soundSamplesRef.current.some(x => x.id === tab.soundId);
       // A Sequencer tab shows the OPEN scene: it has no session to build, only an asset that must exist.
       case 'sequence': return !!tab.sequenceId && sequencesRef.current.some(q => q.id === tab.sequenceId);
+      // A surface tab is two sound choices over the record: only the asset must exist.
+      case 'surface': return !!tab.surfaceId && surfacesRef.current.some(s => s.id === tab.surfaceId);
       default: return true;
     }
     // A script tab is a pure code editor and never gets a runtime entry, so it can only be judged by whether
@@ -5336,6 +5402,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     tabsRef, setTabs, setActiveTab, commitTab, markTabDirty, clearTabDirty, addSequence, updateSequence,
   });
 
+  // ---- Surfaces --------------------------------------------------------------------------------------
+  const { enterSurfaceEditor, saveSurface } = useSurfaceEditor({
+    surfacesRef, tabsRef, setTabs, addSurface, updateSurface, setActiveTab, commitTab, clearTabDirty,
+  });
+  // The game's surface library follows Studio's (and the project's default), so a Play hears what is authored.
+  useEffect(() => { surfaceLibrary.configure(surfaces, audioSettings.defaultSurface); }, [surfaces, audioSettings.defaultSurface]);
+
   // ---- Texture editor --------------------------------------------------------------------------------
   const { enterSoundEditor, saveSoundSample, previewSoundSettings } = useSoundEditor({
     soundSamplesRef, tabsRef, setTabs, updateSoundSample, setActiveTab, commitTab, clearTabDirty,
@@ -6446,7 +6519,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Saving: one action per tab, plus Save All ------------------------------------------------
   const {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   } = useSaving({
     tabsRef, dirtyTabsRef, activeTabIdRef, setSavingState,
@@ -7817,6 +7890,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addAiBrain, removeAiBrain, updateAiBrain,
     addParticleSystem, removeParticleSystem, updateParticleSystem,
     addSequence, removeSequence, updateSequence,
+    addSurface, removeSurface, updateSurface,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -7827,10 +7901,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-       particleSystems, sequences, animControllers, boneMasks, poseAssets,
+       particleSystems, sequences, surfaces, animControllers, boneMasks, poseAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -7885,6 +7959,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     enterParticleSystemEditor, saveParticleSystem, linkParticleSystemToNode, extractParticleSystemFromNode,
     registerParticleSystemApply,
     enterSequenceEditor, saveSequence, linkSequenceToNode, extractSequenceFromNode, registerSequenceApply,
+    enterSurfaceEditor, saveSurface, registerSurfaceApply,
     enterRigEditor, setRigPreviewModel, rigPreviewModelId, saveRig, modelsOnRig, registerRigApply,
     openAnimController, createAnimatorForRig,
     enterClipEditor, setClipPreviewModel, clipPreviewModelId, modelsForClip,
@@ -7899,6 +7974,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingAiBrainId,
     editingParticleSystemId,
     editingSequenceId,
+    editingSurfaceId,
     editingRigId,
     editingAnimationId,
     modelSession: activeTab.kind === 'model' ? (modelSessions[activeTab.id] ?? null) : null,
@@ -7912,7 +7988,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingTemplateName, editingTemplateVariant, templateRootId, editingMaterialName,
     editingTerrainMaterialName, editingTerrainMaterialNode,
     stateMachineTargetId, stateMachineSourceId, stateMachineSourceScene, pendingAnimationImport, pendingRigPick,
-    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingRigId,
+    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingRigId,
     editingAnimationId,
     activeTab, modelSessions, pendingModelImport, sessionActions,
   ]);
@@ -8108,6 +8184,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       linkSequenceToNode,
       extractSequenceFromNode,
       registerSequenceApply,
+      surfaces,
+      addSurface,
+      removeSurface,
+      updateSurface,
+      editingSurfaceId,
+      enterSurfaceEditor,
+      saveSurface,
+      registerSurfaceApply,
       animControllers,
       addAnimController,
       removeAnimController,

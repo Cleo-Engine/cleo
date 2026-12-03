@@ -45,6 +45,8 @@ export interface SceneRefs {
   particleSystemIds?: string[];
   /** SequenceNode links (`sequenceId`). Added at SCENE_REFS_VERSION 4. */
   sequenceIds?: string[];
+  /** Sound surface links (colliders, water, Footsteps, landscape surfaces). Added at SCENE_REFS_VERSION 7. */
+  surfaceIds?: string[];
   /**
    * The templates Player Spawns make (`playerSpawn.templateId`). Added at SCENE_REFS_VERSION 6. Apart from
    * `templateIds`, which lists PLACED templates: a template only a spawn names is still unplaced, so the shader

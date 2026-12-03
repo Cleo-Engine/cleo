@@ -42,6 +42,7 @@ The engine's own nodes use the same types for their properties: a light's colour
 | `ColorAlpha` | A colour picker beside R, G, B, A | `[r, g, b, a]` |
 | `ClipName`, `SoundName`, `SocketName`, `TemplateName`, `NodeName`, `TriggerName`, `SpriteClipName`, `ParamName`, `SliceName` | The names of that kind this node can reach | The name |
 | `ActionName`, `SceneName`, `LayerName` | The project's input actions, scenes, collision layers | The name |
+| `SurfaceName` | The project's sound surfaces, by name | The surface's id (`Surfaces.get(id)`) |
 | `Material` | The material picker: thumbnails, "+ New material", and a drop from the Assets panel | The Material |
 | `Texture` | A texture tile: pick, upload or drop | The Texture |
 | `Sound` | The project's sound samples | The Sound (`play()`, `stop()`) |

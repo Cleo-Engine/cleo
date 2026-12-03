@@ -1453,6 +1453,11 @@ export interface TerrainMaterialSlot {
      * grass. Applies to whole-landscape rules and to every other surface's rules alike.
      */
     foliageExclude?: string[];
+    /**
+     * What a footstep on it or a hit against it sounds like where it dominates: a sound surface's id (a `.surface`
+     * asset, audio/surfaces.ts). Optional; absent = the project's default.
+     */
+    soundSurface?: string | null;
 }
 
 /** Where a foliage rule of a landscape material grows: everywhere, on the Ground, or on one slot (by id). */
@@ -1563,6 +1568,8 @@ export class TerrainMaterial extends Material {
     public allowFoliage: boolean = true;
     /** Surfaces 1..n, each blended over the ones before it by its own rule. See {@link TerrainMaterialSlot}. */
     public slots: TerrainMaterialSlot[] = [];
+    /** The Ground's (slot 0's) sound surface: see {@link TerrainMaterialSlot.soundSurface}. Null for the default. */
+    public groundSoundSurface: string | null = null;
     /**
      * Editor-side link to the Material library asset slot 0's surface was copied from (see
      * {@link setTerrainSurfaceFrom}), the slot-0 twin of `TerrainMaterialSlot.surfaceMaterialId`.
@@ -1624,6 +1631,8 @@ export class TerrainMaterial extends Material {
             surfaceMaterialId: this.surfaceMaterialId,
             normalStrength: this.normalStrength,
             antiTiling: this.antiTiling,
+            // Sound surfaces: written only when set, so a material without them serializes as before.
+            ...(this.groundSoundSurface ? { groundSoundSurface: this.groundSoundSurface } : {}),
             slots: this.slots.map(s => ({
                 id: s.id,
                 name: s.name,
@@ -1637,6 +1646,7 @@ export class TerrainMaterial extends Material {
                 antiTiling: s.antiTiling ?? 0,
                 ...(s.foliageInclude?.length ? { foliageInclude: s.foliageInclude.map(r => stripDerivedFoliageGeometry(r)) } : {}),
                 ...(s.foliageExclude?.length ? { foliageExclude: [...s.foliageExclude] } : {}),
+                ...(s.soundSurface ? { soundSurface: s.soundSurface } : {}),
             })),
         };
     }
@@ -1697,6 +1707,7 @@ export class TerrainMaterial extends Material {
         }
         tm.allowFoliage = m.allowFoliage !== false;
         tm.surfaceMaterialId = typeof m.surfaceMaterialId === 'string' ? m.surfaceMaterialId : null;
+        tm.groundSoundSurface = typeof m.groundSoundSurface === 'string' && m.groundSoundSurface ? m.groundSoundSurface : null;
         tm.normalStrength = finiteOr(m.normalStrength, 1);
         tm.antiTiling = finiteOr(m.antiTiling, 0);
         tm.slots =Array.isArray(m.slots) ? m.slots.map((s: any) => TerrainMaterial.parseSlot(s)) : [];
@@ -1711,6 +1722,7 @@ export class TerrainMaterial extends Material {
             name: typeof s.name === 'string' ? s.name : 'Slot',
             material: Material.parse({ ...(s.material ?? {}), terrainMaterial: undefined }),
             surfaceMaterialId: typeof s.surfaceMaterialId === 'string' ? s.surfaceMaterialId : null,
+            ...(typeof s.soundSurface === 'string' && s.soundSurface ? { soundSurface: s.soundSurface } : {}),
             tiling: typeof s.tiling === 'number' && isFinite(s.tiling) ? s.tiling : 20,
             rule: parseBlendRule(s.rule),
             allowFoliage: s.allowFoliage !== false,
@@ -1767,6 +1779,7 @@ export function shallowCloneTerrainMaterial(tm: TerrainMaterial): TerrainMateria
     c.rule = cloneBlendRule(tm.rule);
     c.allowFoliage = tm.allowFoliage;
     c.surfaceMaterialId = tm.surfaceMaterialId;
+    c.groundSoundSurface = tm.groundSoundSurface;
     c.normalStrength = tm.normalStrength;
     c.antiTiling = tm.antiTiling;
     c.slots = tm.slots.map(s => ({

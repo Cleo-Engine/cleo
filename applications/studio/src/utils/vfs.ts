@@ -17,6 +17,7 @@ import type { AudioSourceAsset } from './audioSources'
 import type { SoundSampleAsset } from './soundSamples'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
+import type { SurfaceAsset } from './surfaces'
 import { MATERIAL_INSTANCE_EXT, isMaterialInstance } from './materialInstances'
 
 // Studio's virtual filesystem: a side table giving each flat asset library a folder path.
@@ -26,7 +27,7 @@ import { MATERIAL_INSTANCE_EXT, isMaterialInstance } from './materialInstances'
 // FileTree.normalizeFile, the extension is everything after the LAST dot.
 
 export type AssetKind = 'image' | 'texture' | 'audioSource' | 'soundSample' | 'material' | 'terrainMaterial' | 'template' | 'model' | 'scene' | 'script' | 'animationField' | 'animation' | 'rig' | 'tileset' | 'aiBrain'
-  | 'animController' | 'boneMask' | 'pose' | 'particleSystem' | 'sequence'
+  | 'animController' | 'boneMask' | 'pose' | 'particleSystem' | 'sequence' | 'surface'
 
 /**
  * The BYTE kinds — image and audioSource — keep their real file extensions; every other kind carries a
@@ -56,6 +57,7 @@ export const KIND_EXT: Record<Exclude<AssetKind, RawByteKind>, string> = {
   pose: '.pose',
   particleSystem: '.vfx',
   sequence: '.sequence',
+  surface: '.surface',
 }
 
 /**
@@ -93,6 +95,7 @@ export const KIND_LABEL: Record<AssetKind, string> = {
   pose: 'pose asset',
   particleSystem: 'particle system',
   sequence: 'sequence',
+  surface: 'surface',
 }
 
 export type VfsEntry = {
@@ -138,6 +141,7 @@ export type LibSnapshot = {
   soundSamples: SoundSampleAsset[]
   particleSystems: ParticleSystemAsset[]
   sequences: SequenceAsset[]
+  surfaces: SurfaceAsset[]
   /**
    * Every live TextureManager id. No longer drives entries — `textures` does — but bundle export and the
    * missing-asset audit still ask what is actually registered, which is not the same question.
@@ -199,6 +203,7 @@ export function kindOfExt(ext: string): AssetKind {
     case '.pose': return 'pose'
     case '.vfx': return 'particleSystem'
     case '.sequence': return 'sequence'
+    case '.surface': return 'surface'
     default: return 'image'
   }
 }
@@ -598,6 +603,7 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
   for (const p of libs.poseAssets) visit('pose', p.id, p.name)
   for (const p of libs.particleSystems) visit('particleSystem', p.id, p.name)
   for (const q of libs.sequences) visit('sequence', q.id, q.name)
+  for (const s of libs.surfaces ?? []) visit('surface', s.id, s.name)
   for (const s of libs.scenes) visit('scene', s.id, s.name)
   // Both halves of the image/texture split are ordinary libraries now — the entries no longer come from
   // whatever happens to be registered in the TextureManager.
@@ -695,6 +701,7 @@ export function findMissingFromExplorer(vfs: VfsIndex, libs: LibSnapshot, treeId
   for (const p of libs.poseAssets) check('pose', p.id, p.name)
   for (const p of libs.particleSystems) check('particleSystem', p.id, p.name)
   for (const q of libs.sequences) check('sequence', q.id, q.name)
+  for (const s of libs.surfaces ?? []) check('surface', s.id, s.name)
   for (const s of libs.scenes) check('scene', s.id, s.name)
   for (const i of libs.images) check('image', i.id, i.name)
   for (const t of libs.textures) check('texture', t.id, t.name)
@@ -749,6 +756,7 @@ function aliveIds(libs: LibSnapshot): Record<AssetKind, Set<string>> {
     pose: new Set(libs.poseAssets.map(p => p.id)),
     particleSystem: new Set(libs.particleSystems.map(p => p.id)),
     sequence: new Set(libs.sequences.map(q => q.id)),
+    surface: new Set((libs.surfaces ?? []).map(s => s.id)),
     scene: new Set(libs.scenes.map(s => s.id)),
     image: new Set(libs.images.map(i => i.id)),
     // The RECORD, not the live registration: a texture whose image failed to decode is still an asset the

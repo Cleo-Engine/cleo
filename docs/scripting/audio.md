@@ -72,6 +72,26 @@ public playAt(sampleId: string, position: vec3): void {
 Remember that the timer lives on the node it is scheduled on — here the one-shot itself, which is
 fine because it survives long enough to fire.
 
+## Surfaces
+
+What things are made of, for sound (see [Surfaces](../studio/surfaces.md)): footsteps and impacts by surface.
+
+```ts
+import { Surfaces, AudioManager } from 'cleo'
+
+Surfaces.footstep(this, { speed: 3 })           // a step under this node, on whatever it stands on
+Surfaces.impact('metal-id', hit.point, 6)        // a surface's impact at a point, as hard as a 6 m/s hit
+const ground = Surfaces.at(this.worldPosition, { scene: this.scene })   // { id, name, footsteps, impacts, … }
+Surfaces.byName('Wood') ; Surfaces.get(id) ; Surfaces.list ; Surfaces.default
+collider.surface = Surfaces.byName('Metal')!.id  // what a ColliderNode is made of
+footsteps.step()                                 // a FootstepsNode, stepping by hand
+
+// Any sample once at a point (or unplaced with null), on its own bus: a few of one sample at most at once.
+AudioManager.Instance.playAt(sampleId, position, { slice: '*', volume: 0.8, pitchVariation: 1 })
+```
+
+A field typed `SurfaceName` is picked from the project's surfaces in the inspector, and holds the id.
+
 ## The listener
 
 Placed automatically each frame from the active camera, in the audio pass **after** the camera-rig

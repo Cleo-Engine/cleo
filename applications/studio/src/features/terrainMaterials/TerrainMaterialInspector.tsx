@@ -6,6 +6,7 @@ import { DocScope, Hint, NumberInput, TextInput, Toggle, cn, labelClass } from '
 import MaterialPicker, { liveMaterial } from './MaterialPicker'
 import { blankSlotSurface } from '../../utils/landscapeSlots'
 import TerrainSlots, { SurfaceLook } from './TerrainSlots'
+import SurfacePicker from '../surfaces/SurfacePicker'
 import TerrainFoliageRules from './TerrainFoliageRules'
 
 /** Terrain side length quoted when no landscape is open (matches the default a landscape is created at). */
@@ -101,6 +102,12 @@ export default function TerrainMaterialInspector(props: { node: Node | null }) {
             <div className='flex items-center justify-between'>
               <span className={label} title='Let the whole-landscape foliage grow where the ground shows. The ground’s own foliage (below) grows there regardless.'>Allow landscape foliage</span>
               <Toggle checked={mat.allowFoliage} onChange={c => { mat.allowFoliage = c; changed() }} />
+            </div>
+            <div className='flex items-center justify-between gap-2'>
+              <span className={label} title='What a footstep on the ground and a hit against it sound like (none: the project default)'>Sound surface</span>
+              <div className='w-40 min-w-0'>
+                <SurfacePicker value={mat.groundSoundSurface} onChange={id => { mat.groundSoundSurface = id || null; changed() }} />
+              </div>
             </div>
             <SurfaceLook
               normalStrength={mat.normalStrength} antiTiling={mat.antiTiling}

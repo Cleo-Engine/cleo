@@ -3,7 +3,7 @@
 // (the river's points, the carve), its surface and its flow bake stay the card's own. Documented in
 // docs/studio/water.md.
 
-import { CollisionMask, TemplateName } from '../core/scripting/fieldTypes';
+import { CollisionMask, SurfaceName, TemplateName } from '../core/scripting/fieldTypes';
 import { ModelNode } from '../core/scene/nodes/modelNode';
 import { WaterVolumeNode } from '../core/scene/nodes/waterVolumeNode';
 import { declareProperties, nodeIdAccess } from './declare';
@@ -36,6 +36,8 @@ declareProperties(WaterVolumeNode, 'Water Volume', [
         { key: 'spray', label: 'Spray', type: Number, min: 0, max: 2, step: 0.05, divider: true },
         { key: 'splashTemplate', label: 'Splash', type: TemplateName, divider: true },
         { key: 'wadeSplashTemplate', label: 'Wading splash', type: TemplateName, divider: true },
+        // What wading through it sounds like (audio/surfaces.ts): a footstep more than 3 cm deep.
+        { key: 'soundSurface', label: 'Sound surface', type: SurfaceName, divider: true },
         { key: 'surfaceNodeId', label: 'Surface model', type: ModelNode, ...nodeIdAccess<WaterVolumeNode>('surfaceNodeId') },
     ] },
 ], { docs: 'studio/water' });

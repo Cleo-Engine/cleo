@@ -250,6 +250,7 @@ disturb your layout.
 | **Particle System** | Properties while a particle effect is open: its emitters and their module stacks. |
 | **Texture** | Properties while a texture tab is open: how the image is sampled and imported. |
 | **Sound** | Properties while a sound sample is open: loudness, loop points, fades, bus and effects. |
+| **Surface** | Properties while a surface is open: its name and colour, and the footstep and impact sounds it makes. |
 | **Skeleton** | The bone tree in place of the Scene tree while you edit an animator, a clip or a rig; in a rig tab, Properties too, where the rig's clips, retargeting, sockets and poses live. |
 | **Behaviors** | Script slot, and the node's values for the script's attributes. |
 | **Logger** | The console. |

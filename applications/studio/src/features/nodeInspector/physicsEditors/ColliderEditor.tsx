@@ -297,7 +297,7 @@ const ShapeTools = (api: ShapeListApi) => {
 
 /** A Collider: the rigid body, its layers, and its shapes. */
 export function ColliderEditor({ node }: { node: ColliderNode }) {
-  const { eventEmitter } = useCleoEngine();
+  const { eventEmitter, surfaces } = useCleoEngine();
   const changed = usePhysicsNode(node);
   const list = useShapeList(node, 'body', changed);
   const set = <K extends keyof ColliderNode>(key: K, value: ColliderNode[K]) => { node[key] = value; changed(); };
@@ -308,7 +308,13 @@ export function ColliderEditor({ node }: { node: ColliderNode }) {
       <Collapsable title='Collider' icon={<PhysicsIcon />} badge={node.shapes.length || undefined} persistKey='node.collider' defaultOpen
         right={<PresetMenu label='Surface' presets={PHYSICS_SURFACE_PRESETS}
           title='What the body is made of — friction and bounce only'
-          onApply={(p) => { Object.assign(node, p.options); changed(); }} />}>
+          onApply={(p) => {
+            Object.assign(node, p.options);
+            // A sound surface of the same name ("Wood", "Metal") comes with it, when the project has one.
+            const sound = surfaces.find(s => s.name.toLowerCase() === p.label.toLowerCase() || s.name.toLowerCase() === p.id.toLowerCase());
+            if (sound) node.surface = sound.id;
+            changed();
+          }} />}>
         <div className='w-full p-2'>
           {character
             ? <Hint className='mb-2'>The Character under it walks this body: give it a capsule, and freeze its rotation.</Hint>
