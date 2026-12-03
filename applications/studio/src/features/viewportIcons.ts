@@ -4,7 +4,7 @@ import { VIEWPORT_ICON_KINDS, iconTextureId, type ViewportIconKind } from '../ut
 import {
   AmbientSoundIcon, AreaLightIcon, CloudsIcon, DecalIcon, DirectionalLightIcon, ExposureVolumeIcon, FluidVolumeIcon,
   ForceFieldIcon, GiVolumeIcon, LightProbeIcon, NavMeshIcon, OcclusionVolumeIcon, ParticlesIcon, PointLightIcon,
-  ReverbZoneIcon, SkyAtmosphereIcon, SkyboxIcon, SkyLightIcon, SoundIcon, SpotlightIcon, TriggerIcon, VolumetricFogIcon,
+  ReverbZoneIcon, FootstepsIcon, SkyAtmosphereIcon, SkyboxIcon, SkyLightIcon, SoundIcon, SpotlightIcon, TriggerIcon, VolumetricFogIcon,
   WaterVolumeIcon, WeatherIcon, WindIcon,
 } from './sceneInspector/nodeIcons'
 
@@ -26,7 +26,7 @@ export const VIEWPORT_ICON_GLYPHS: Record<ViewportIconKind, ComponentType> = {
   volumetricFog: VolumetricFogIcon, skyAtmosphere: SkyAtmosphereIcon, skybox: SkyboxIcon, skyLight: SkyLightIcon,
   volumetricClouds: CloudsIcon, wind: WindIcon, weather: WeatherIcon,
   navMesh: NavMeshIcon, trigger: TriggerIcon,
-  sound: SoundIcon, ambientSound: AmbientSoundIcon, reverbZone: ReverbZoneIcon,
+  sound: SoundIcon, ambientSound: AmbientSoundIcon, reverbZone: ReverbZoneIcon, footsteps: FootstepsIcon,
   particleSystem: ParticlesIcon, forceField: ForceFieldIcon, decal: DecalIcon,
 }
 

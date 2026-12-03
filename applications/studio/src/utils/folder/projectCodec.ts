@@ -82,7 +82,7 @@ export const LIB_OF_KIND = {
   material: 'materials', terrainMaterial: 'terrainMaterials', template: 'templates', model: 'models',
   script: 'scripts', animationField: 'animationFields', animation: 'animations', rig: 'rigs', tileset: 'tilesets',
   aiBrain: 'aiBrains', animController: 'animControllers', boneMask: 'boneMasks', pose: 'poseAssets',
-  particleSystem: 'particleSystems', sequence: 'sequences', audioSource: 'audioSources', soundSample: 'soundSamples',
+  particleSystem: 'particleSystems', sequence: 'sequences', surface: 'surfaces', audioSource: 'audioSources', soundSample: 'soundSamples',
   image: 'images', texture: 'textures',
 } as const satisfies Record<Exclude<AssetKind, 'scene'>, keyof FolderLibraries>
 
@@ -149,7 +149,7 @@ function libSnapshotOf(lib: FolderLibraries, scenes: SceneMeta[]): LibSnapshot {
     materials: lib.materials, terrainMaterials: lib.terrainMaterials, templates: lib.templates, models: lib.models,
     scripts: lib.scripts, animationFields: lib.animationFields, animations: lib.animations, rigs: lib.rigs,
     tilesets: lib.tilesets, aiBrains: lib.aiBrains, animControllers: lib.animControllers, boneMasks: lib.boneMasks,
-    poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, sequences: lib.sequences,
+    poseAssets: lib.poseAssets, particleSystems: lib.particleSystems, sequences: lib.sequences, surfaces: lib.surfaces,
     scenes: scenes.map(s => ({ id: s.id, name: s.name, updatedAt: s.updatedAt })),
     // LOD twins never have an explorer entry: they go to Derived/.
     images: lib.images.filter(i => !isLodTextureId(i.id)),

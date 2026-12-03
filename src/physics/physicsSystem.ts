@@ -30,6 +30,7 @@ import type { PhysicsCapabilities } from "./pal/capabilities";
 import type { PhysicsWorld } from "./pal/world";
 import { PhysicsEventKind, type BodyHandle, type ColliderGeometry, type ColliderPart } from "./pal/types";
 import { PhysicsBody } from "./physicsBody";
+import { bodyHooks } from "./bodyHooks";
 import type { BodyPin, JointDesc, JointDrive, JointHandle, PhysicsBackendKind } from "./pal/types";
 import type { RagdollPlan, RagdollPlanInput } from "./pal/ragdollPlan";
 import { WorkerPort, type PhysicsPort } from "./worker/ports";
@@ -914,6 +915,12 @@ export class PhysicsSystem {
     this._bodies.set(body._addTo(this._world), body);
     this._inWorld.add(body);
     if (body instanceof Trigger) { this._triggers.add(body); this._localVersion++; }
+    // Whoever listens for bodies (impact sounds): told once per entry, never allowed to break the physics.
+    const entered = bodyHooks.entered;
+    if (entered) {
+      try { entered(body); }
+      catch (e) { logScriptError(`Error in a body hook on ${body.name}`, e, 'Script'); }
+    }
   }
 
   /**

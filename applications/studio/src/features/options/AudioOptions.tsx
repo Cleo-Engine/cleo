@@ -3,6 +3,7 @@ import type { EnvironmentParams } from 'cleo'
 import { Field, NumberInput, Section, Select, Slider } from '@cleo/app-kit/ui'
 import { OptionsPageBody, OPTION_LABEL } from '@cleo/app-kit/ui/OptionsShell'
 import { useCleoEngine } from '../EngineContext'
+import SurfacePicker from '../surfaces/SurfacePicker'
 
 // Options ▸ Project ▸ Audio: the place's reverb where no reverb zone reaches the listener, and how the 3D voices are
 // spent. Kept in ProjectSettings/audio.json with the mixer; the rows' cards are docs/studio/options.md › Audio.
@@ -41,6 +42,14 @@ export default function AudioOptions() {
               readoutClassName='w-[62px]' value={params.wet} onChange={wet => setParam({ wet })} />
           </>
         )}
+      </Section>
+      <Section title='Surfaces'>
+        <Field label='Default surface' labelClassName={OPTION_LABEL}>
+          <div className='flex-1 min-w-0'>
+            <SurfacePicker value={audioSettings.defaultSurface}
+              onChange={id => setAudioSettings(prev => ({ ...prev, defaultSurface: id || null }))} />
+          </div>
+        </Field>
       </Section>
       <Section title='Spatial voices'>
         <Field label='HRTF voices' labelClassName={OPTION_LABEL}>

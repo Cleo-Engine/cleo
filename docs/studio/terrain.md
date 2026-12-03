@@ -172,6 +172,8 @@ shapes the transitions between surfaces (**Height blend**). Each Ground and slot
 - **Normal strength** — how strongly the normal map tilts the light (1 = as authored).
 - **Break up tiling** — varies each tile so a texture's repeat stops showing from a distance. Costs a
   second texture fetch for that surface.
+- **Sound surface** — what a footstep on it and a hit against it sound like where it dominates: a
+  [surface](surfaces.md) (grass on the ground, stone on the rock slot). None: the project's default.
 
 The **base colour multiplies the texture**: a white texture (snow) under a grey tint can never be
 whiter than the tint, and the material editor warns when a texture sits under a non-white colour.

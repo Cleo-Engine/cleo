@@ -9,6 +9,7 @@ import {
   LightProbeNode,
   ExposureVolumeNode,
   ReverbZoneNode,
+  FootstepsNode,
   GIVolumeNode,
   DEFAULT_NEW_GI_PROBE_INSET,
   VolumetricFogNode,
@@ -79,7 +80,7 @@ import {
 } from './primitiveIcons'
 import {
   EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
-  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, GiVolumeIcon, VolumetricFogIcon,
+  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
   SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
@@ -467,6 +468,12 @@ export const ADD_ITEMS: AddItem[] = [
     // sized with the box gizmo's face handles, like an exposure volume; starts as a room.
     id: 'reverbZone', label: 'Reverb Zone', icon: ReverbZoneIcon, category: 'audio',
     create: async () => new ReverbZoneNode('reverb zone', { size: [10, 4, 10], preset: 'room' }),
+  },
+  {
+    // Steps that sound like the ground: put under a character (at its feet), it plays the surface stood on at each
+    // `footstep` clip marker. Placed where it drops, like any node; it belongs inside a character.
+    id: 'footsteps', label: 'Footsteps', icon: FootstepsIcon, category: 'audio',
+    create: async () => new FootstepsNode('footsteps'),
   },
   {
     // Scene-wide, so unplaceable — unlike a light probe, which has a volume.

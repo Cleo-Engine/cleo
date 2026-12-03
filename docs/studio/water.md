@@ -363,6 +363,7 @@ Which bodies count is the water's to say, by their collision layer ([Layers](phy
 | **Spray** | How much spray the running water throws, 0 to 2. 0 throws none. Default 1. Static colliders and bodies throw it only on the layers the water **Reacts to**. |
 | **Splash** | Template spawned at the surface where something enters the water or wades through it. |
 | **Wading splash** | Template for the footsteps of a character wading. Same as Splash when not set. |
+| **Sound surface** | What a step in it (more than 3 cm deep) and a hit in it sound like: a [surface](surfaces.md). None: whatever the bed is made of. |
 | **Surface model** | Legacy: a model drawing the water whose custom material declares `vec4` uniforms `ripple0` … `ripple11`, filled with rings from whatever moves through. While one is set the node draws no surface of its own, so an older scene keeps its look; clear it to switch to the Water material. |
 
 ## Scripting

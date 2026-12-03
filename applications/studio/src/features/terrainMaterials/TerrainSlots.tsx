@@ -10,6 +10,7 @@ import type { MaterialAsset } from '../../utils/materials'
 import { newLandscapeSlot, slotDisplayName } from '../../utils/landscapeSlots'
 import { cryptoRandomId } from '../../utils/ids'
 import TerrainFoliageRules from './TerrainFoliageRules'
+import SurfacePicker from '../surfaces/SurfacePicker'
 
 // The extra surfaces of a landscape material: rock on the steep parts, snow up high, a road where it is
 // painted. The landscape-material editor's slot section; landscape mode only paints them.
@@ -143,6 +144,12 @@ function SlotRow(props: {
       <div className='flex items-center justify-between gap-2'>
         <span className={labelClass} title='Let the WHOLE-LANDSCAPE foliage grow where this slot dominates — off for rock and roads. The slot’s own foliage (below) grows here regardless.'>Allow landscape foliage</span>
         <Toggle checked={slot.allowFoliage} onChange={c => set('Slot foliage', s => { s.allowFoliage = c })} />
+      </div>
+      <div className='flex items-center justify-between gap-2'>
+        <span className={labelClass} title='What a footstep on this surface and a hit against it sound like (none: the project default)'>Sound surface</span>
+        <div className='w-40 min-w-0'>
+          <SurfacePicker value={slot.soundSurface} onChange={id => set('Slot sound surface', s => { s.soundSurface = id || null })} />
+        </div>
       </div>
 
       <div>

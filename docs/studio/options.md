@@ -293,6 +293,11 @@ The reverb of the place the listener is in when no reverb zone says otherwise.
   **None** (the default).
 - **Decay**, **Pre-delay**, **Damping**, **Level** — the place's own reverb, for **Custom** (see Reverb zones).
 
+**Surfaces**
+
+- **Default surface** — the [surface](surfaces.md) wherever nothing else says what the ground or a thing is made
+  of: what a footstep or a hit sounds like by default. None by default.
+
 **Spatial voices**
 
 How much of the frame the 3D sounds may spend.

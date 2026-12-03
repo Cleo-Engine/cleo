@@ -160,7 +160,7 @@ describe('where a download lands', () => {
     const libs: any = {
       materials: [{ id: 'mat-1', name: 'Planks' }], terrainMaterials: [], templates: [], models: [], scripts: [], animationFields: [],
       animations: [], rigs: [], tilesets: [], aiBrains: [], animControllers: [], boneMasks: [], poseAssets: [], particleSystems: [],
-      sequences: [], scenes: [], audioSources: [], soundSamples: [],
+      sequences: [], surfaces: [], scenes: [], audioSources: [], soundSamples: [],
       images: [{ id: 'planks_diff.jpg', name: 'planks_diff.jpg' }], textures: [{ id: 'planks_diff.jpg', name: 'planks_diff' }],
       textureIds: ['planks_diff.jpg'],
     }
@@ -180,7 +180,7 @@ describe('the explorer audit after a download', () => {
   it('does not count an image a texture is made from, which the tree leaves out on purpose', () => {
     const libs: any = {
       materials: [], terrainMaterials: [], templates: [], models: [], scripts: [], animationFields: [], animations: [], rigs: [],
-      tilesets: [], aiBrains: [], animControllers: [], boneMasks: [], poseAssets: [], particleSystems: [], sequences: [], scenes: [],
+      tilesets: [], aiBrains: [], animControllers: [], boneMasks: [], poseAssets: [], particleSystems: [], sequences: [], surfaces: [], scenes: [],
       audioSources: [], soundSamples: [],
       images: [{ id: 'a.jpg', name: 'a.jpg' }, { id: 'loose.png', name: 'loose.png' }],
       textures: [{ id: 'a.jpg', name: 'a' }], textureIds: ['a.jpg'],

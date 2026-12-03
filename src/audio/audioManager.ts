@@ -15,6 +15,8 @@ import { Environment } from "./environment";
 import { blendEnvironments, decayStep, environmentOf, ENVIRONMENT_SILENT } from "./reverbPresets";
 import type { EnvironmentParams } from "./reverbPresets";
 import type { Scene } from "../core/scene/scene";
+import { OneShots, type OneShotOptions } from "./oneShots";
+import { surfaceLibrary } from "./surfaces";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -77,7 +79,26 @@ export class AudioManager {
     public configure(raw: AudioProjectSettings | unknown): void {
         this._settings = parseAudioProjectSettings(raw);
         this._mixer.configure(this._settings.mixer);
+        // A published game's surfaces come with its audio settings (`config.audio.surfaces`); Studio keeps its own
+        // library and configures surfaceLibrary from it, so without a list only the default changes.
+        const surfaces = raw && typeof raw === 'object' ? (raw as { surfaces?: unknown }).surfaces : undefined;
+        if (Array.isArray(surfaces)) surfaceLibrary.configure(surfaces, this._settings.defaultSurface);
+        else surfaceLibrary.setDefault(this._settings.defaultSurface);
     }
+
+    private readonly _oneShots = new OneShots(id => this._sounds.get(id));
+
+    /**
+     * Play a sample once where something happened (world space), or unplaced with `null`: a footstep, an impact. On
+     * the sample's own bus with its effects, at most a few of one sample at once (a new one takes the oldest's place).
+     * Returns the voice's id, or null when the sample is missing. See oneShots.ts.
+     */
+    public playAt(sampleId: string, position: ArrayLike<number> | null, options?: OneShotOptions): number | null {
+        return this._oneShots.play(sampleId, position, options);
+    }
+
+    /** Stop every one-shot {@link playAt} started. */
+    public stopOneShots(): void { this._oneShots.stopAll(); }
     public get sounds(): Map<string, Sound> { return this._sounds; }
 
     /** Whether the browser gave howler a real Web Audio graph. False means no effects and no buses. */

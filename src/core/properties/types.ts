@@ -13,10 +13,11 @@
 /** What a NAME field names: the inspector lists the names of that kind the node can reach. */
 export type NameKind =
     | 'clip' | 'sound' | 'socket' | 'template' | 'node' | 'trigger' | 'spriteClip'
-    | 'action' | 'scene' | 'layer' | 'param' | 'slice';
+    | 'action' | 'scene' | 'layer' | 'param' | 'slice' | 'surface';
 
 export const NAME_KINDS: readonly NameKind[] = [
     'clip', 'sound', 'socket', 'template', 'node', 'trigger', 'spriteClip', 'action', 'scene', 'layer', 'param', 'slice',
+    'surface',
 ];
 
 /**
@@ -137,6 +138,7 @@ const NAMED: Record<string, PropertyType> = {
     spriteclipname: { kind: 'name', name: 'spriteClip' }, actionname: { kind: 'name', name: 'action' },
     scenename: { kind: 'name', name: 'scene' }, layername: { kind: 'name', name: 'layer' },
     paramname: { kind: 'name', name: 'param' }, slicename: { kind: 'name', name: 'slice' },
+    surfacename: { kind: 'name', name: 'surface' },
     collisionlayer: { kind: 'layers' }, collisionmask: { kind: 'layers', mask: true },
     material: { kind: 'asset', asset: 'material' }, texture: { kind: 'asset', asset: 'texture' },
     sound: { kind: 'asset', asset: 'sound' }, tileset: { kind: 'asset', asset: 'tileset' },
@@ -222,7 +224,7 @@ export function typeFromAnnotation(annotation: string, def?: unknown, ctx?: Anno
 const NAME_LABEL: Record<NameKind, string> = {
     clip: 'ClipName', sound: 'SoundName', socket: 'SocketName', template: 'TemplateName', node: 'NodeName',
     trigger: 'TriggerName', spriteClip: 'SpriteClipName', action: 'ActionName', scene: 'SceneName',
-    layer: 'LayerName', param: 'ParamName', slice: 'SliceName',
+    layer: 'LayerName', param: 'ParamName', slice: 'SliceName', surface: 'SurfaceName',
 };
 const ASSET_LABEL: Record<AssetFieldKind, string> = { material: 'Material', texture: 'Texture', sound: 'Sound', tileset: 'Tileset' };
 

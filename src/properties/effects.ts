@@ -1,8 +1,9 @@
 // The sound's, the particle system's, the force field's and the cloth's declared properties (see declare.ts).
 
-import { CollisionMask, ColorAlpha, SliceName, Vec3 } from '../core/scripting/fieldTypes';
+import { CollisionMask, ColorAlpha, SliceName, SurfaceName, Vec3 } from '../core/scripting/fieldTypes';
 import { Choice, Integer } from '../core/properties/types';
 import { MIN_SOUND_AREA_SIZE, RANDOM_SLICE, SoundNode } from '../core/scene/nodes/soundNode';
+import { FootstepsNode } from '../core/scene/nodes/footstepsNode';
 import { ParticleSystemNode } from '../core/scene/nodes/particleSystemNode';
 import { ForceFieldNode } from '../core/scene/nodes/forceFieldNode';
 import { ClothNode, type ClothOptions } from '../core/scene/nodes/clothNode';
@@ -72,6 +73,19 @@ declareProperties(ReverbZoneNode, 'Reverb Zone', [
         { key: 'priority', type: Number, step: 1 },
     ] },
 ], { docs: 'studio/audio', section: 'reverb-zones' });
+
+// Documented in Surfaces › Footsteps. The card draws the pace's level beside these rows.
+declareProperties(FootstepsNode, 'Footsteps', [
+    { title: '', props: [
+        { key: 'enabled', type: Boolean, divider: true },
+        { key: 'event', label: 'Marker', type: String, divider: true },
+        { key: 'fallbackSurface', label: 'Fallback', type: SurfaceName, divider: true },
+        { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db', divider: true },
+        { key: 'quietVolume', label: 'At rest', type: Number, min: 0, max: 1, step: 0.01, unit: '%', divider: true },
+        { key: 'fullSpeed', label: 'Full at', type: Number, min: 0.1, max: 15, step: 0.1, divider: true },
+        { key: 'rayLength', label: 'Reach', type: Number, min: 0.05, max: 5, step: 0.05 },
+    ] },
+], { docs: 'studio/surfaces', section: 'footsteps-node' });
 
 // Documented with the particle editor ("In a scene"), next to the asset this node plays.
 declareProperties(ParticleSystemNode, 'Particle System', [

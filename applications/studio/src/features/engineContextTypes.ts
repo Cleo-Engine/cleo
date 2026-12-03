@@ -113,7 +113,7 @@ export type { ShapeDescription } from '@cleo/app-kit/gizmo/shapeDescription';
 export const EDITOR_CLEAR_COLOR: [number, number, number, number] = [0.68, 0.80, 0.90, 1.0];
 export const LEGACY_CLEAR_COLOR = [0.65, 0.65, 0.71];
 
-export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence';
+export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface';
 
 /**
  * Whether a mode paints the 3D viewport, or replaces it with a full-panel editor of its own; the
@@ -143,6 +143,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   soundSample: false,    // SoundTabView fills the panel
   particleSystem: true,  // the effect plays in a staging scene over a ground plane
   sequence: true,        // the open scene itself, previewed at the playhead
+  surface: false,        // two sound choices on a page: no viewport
 };
 
 /**
@@ -173,6 +174,7 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   soundSample: false,
   particleSystem: false, // a staging scene: its lights and ground are Studio's
   sequence: true,        // the open scene, authored: its lights and cameras are what gets keyed
+  surface: false,
 };
 
 /**
@@ -204,6 +206,7 @@ export const MODE_SKELETON_OWNER: Record<EditorMode, boolean> = {
   soundSample: false,
   particleSystem: false,
   sequence: false,
+  surface: false,
 };
 // The gizmo types live with the gizmo math in the app-kit; re-exported so editor code keeps one import.
 export type { GizmoMode, GizmoSpace } from '@cleo/app-kit/gizmo/types';
@@ -212,7 +215,7 @@ export type SavingState = 'idle' | 'saving' | 'saved' | 'error';
 // Browser-style editor tabs. `editorMode` is derived from the active tab (see EngineProvider). The scene
 // tab hosts the open scene asset; the library tabs each own a live edit session (a throwaway Scene in
 // tabRuntimeRef), except 'script' and 'tileset', which own no 3D scene and get no tabRuntimeRef entry.
-export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence';
+export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface';
 
 /**
  * The Studio mode a library tab puts Studio into. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
@@ -238,6 +241,7 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
   soundSample: 'soundSample',
   particleSystem: 'particleSystem',
   sequence: 'sequence',
+  surface: 'surface',
 };
 
 /**
@@ -273,6 +277,7 @@ export const TAB_METERS_EXPOSURE: Record<TabKind, boolean> = {
   // A Sequencer tab shows the open scene itself (it has no session scene of its own), and what it keys —
   // lights, the hour, exposure — must be judged at the scene's own exposure.
   sequence: true,
+  surface: false,        // no viewport at all
 };
 
 /**
@@ -324,6 +329,7 @@ export const TAB_RUNS_POST_PROCESSING: Record<TabKind, boolean> = {
   particleSystem: true,
   // The open scene, wearing its own look: a cinematic is judged as it will play.
   sequence: true,
+  surface: false,
 };
 
 /**
@@ -357,6 +363,7 @@ export const TAB_ASSET_KIND: Record<TabKind, AssetKind | null> = {
   rig: 'rig',
   particleSystem: 'particleSystem',
   sequence: 'sequence',
+  surface: 'surface',
 };
 
 /**
@@ -384,6 +391,7 @@ export const KIND_LABEL: Record<TabKind, string> = {
   soundSample: 'Sound',
   particleSystem: 'Particle System',
   sequence: 'Sequence',
+  surface: 'Surface',
 };
 
 // Reactive per-mesh-tab edit state (the tab's Scene itself lives in tabRuntimeRef). levelIds[i] is the
@@ -427,6 +435,8 @@ export interface EditorTab {
    */
   sequenceId?: string | null;
   sequenceContextNodeId?: string | null;
+  /** Surface tabs: the edited `.surface` asset id. */
+  surfaceId?: string | null;
   /**
    * Animator tabs: the skeleton whose Character Animation workspace this tab belongs to. Stamped when the
    * tab opens, since a character's machine reaches its skeleton only through a live node. Clip tabs carry it

@@ -18,6 +18,7 @@ import { AnimatedSpriteNode } from "./animatedSpriteNode";
 import { SoundNode } from "./soundNode";
 import { ExposureVolumeNode } from "./exposureVolumeNode";
 import { ReverbZoneNode } from "./reverbZoneNode";
+import { FootstepsNode } from "./footstepsNode";
 import { ColliderNode } from "./colliderNode";
 import { TriggerNode } from "./triggerNode";
 import { PlayerSpawnNode } from "./playerSpawnNode";
@@ -57,6 +58,7 @@ export function parseNodeJson(parent: Node, json: any): void {
     case 'controller': ControllerNode.parse(parent, json); break;
     case 'exposureVolume': ExposureVolumeNode.parse(parent, json); break;
     case 'reverbZone': ReverbZoneNode.parse(parent, json); break;
+    case 'footsteps': FootstepsNode.parse(parent, json); break;
     case 'collider': ColliderNode.parse(parent, json); break;
     case 'trigger': TriggerNode.parse(parent, json); break;
     case 'playerSpawn': PlayerSpawnNode.parse(parent, json); break;

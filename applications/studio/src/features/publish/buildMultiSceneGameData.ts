@@ -1,6 +1,6 @@
 import { Scene, TextureManager, AudioManager, GiBakeRegistry, FEATURES, featureApiNames } from 'cleo'
 import type { RenderSettings, InputMap, AudioProjectSettings } from 'cleo'
-import { isDefaultInputMap, isDefaultAudioProjectSettings } from 'cleo'
+import { isDefaultInputMap, isDefaultAudioProjectSettings, parseSurface, surfaceSampleIds } from 'cleo'
 import { projectSettingsConfig, excludedScenesOf, splashOf, splashScreenSpec, splashTextureIds } from '../options/projectSettings'
 import type { ProjectSettings } from '../options/projectSettings'
 import { buildGameData, bakeTemplates, attachScriptModules, injectSaveFields } from './buildGameData'
@@ -238,6 +238,10 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   const wantedSounds = new Set<string>()
   for (const entry of Object.values(scenes)) collectPublishedSoundIds(entry.scene, wantedSounds)
   for (const t of templates) collectPublishedSoundIds((t as any).node, wantedSounds)
+  // Every sound surface ships (they are small, and a script may name one), with the samples its footsteps and
+  // impacts play.
+  const surfaces = (src.libs.surfaces ?? []).map(s => parseSurface(s)).filter(s => !!s)
+  for (const s of surfaces) for (const id of surfaceSampleIds(s!)) wantedSounds.add(id)
 
   let soundBytes: any[] = []
   try {
@@ -284,6 +288,10 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   // The mixer and the spatial budget. Absent, the player configures the defaults: the four built-in buses at unity.
   if (src.audio && !isDefaultAudioProjectSettings(src.audio)) {
     config.audio = { ...(config.audio ?? {}), mixer: src.audio.mixer, spatial: src.audio.spatial, environment: src.audio.environment }
+  }
+  // The sound surfaces and the default, whenever there are any: the player configures its surface library from them.
+  if (surfaces.length) {
+    config.audio = { ...(config.audio ?? {}), surfaces, defaultSurface: src.audio?.defaultSurface ?? null }
   }
   // The features the game was built with, for the player (and the shaders publish picks: see publishClient).
   config.features = [...rules.enabled].sort()

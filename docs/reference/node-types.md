@@ -12,7 +12,7 @@ type NodeType =
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
-  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'sequence'
+  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
@@ -48,6 +48,8 @@ groundProbeDistance: number ; motionSmoothing: number
 simulationMode: 'project' | 'always' | 'custom' ; simulationRange: number ; canSleep: boolean
 layer: number ; mask: number     // layer: one bit; mask -1 = every layer
 shapes: ColliderShape[]          // in the node's own units, scaled by its world scale
+surface: string | null           // a sound surface's id (audio/surfaces.ts): what a step on it and a hit sound like
+impactSounds: boolean            // moving, it plays its surface's impact when it strikes something (default true)
 get body: RigidBody | null       // built when the scene runs, never while authoring
 physicsEnabled: boolean          // runtime only: false takes the body out of the world for now
 ```
@@ -996,6 +998,20 @@ get environment: EnvironmentParams   // what it plays
 weightAt(p: vec3): number            // 0..1, 0 when disabled
 ```
 
+### FootstepsNode — `'footsteps'`
+
+Steps that sound like the ground: listens at its parent for the character's clip marker (`event`, `footstep` by
+default; counted, so the animator fires it) and plays the footstep of the surface under it (a ray down, through
+`resolveSurfaceId`: water, the collider stood on, the landscape, the default) as loud as the pace.
+
+```ts
+event: string ; fallbackSurface: string | null ; enabled: boolean
+volume: number ; quietVolume: number    // 0..1: every step's level, and a step's at a standstill
+fullSpeed: number ; rayLength: number   // m/s for full level; metres below it the ground is looked for
+step(options?: FootstepOptions): SurfaceData | null
+get lastSurface: SurfaceData | null ; get measuredSpeed: number
+```
+
 `scene.reverbZonesAt(p)` lists the zones reaching a point with their weights, in the order they apply;
 `AudioManager.Instance.place` is the reverb the listener hears now.
 
@@ -1070,6 +1086,9 @@ against its collider volume and a tipped body rights itself. Drag pulls each sam
 velocity there (the current with `currents`, plus the waves' orbits), for the water displaced, so what
 floats rides the waves that are drawn (they share a clock in Play, `physics/water/waterClock.ts`). Where
 two Water nodes overlap, each sample is in one of them. Character bodies are skipped unless `affectCharacters`.
+
+`soundSurface` (a sound surface's id, or null) is what a step more than 3 cm deep in it and a hit in it sound like
+(audio/surfaces.ts).
 
 The surface carries a swell (`waveAmplitude`, `waveFrequency`) and up to forty sharp-crested waves (afl_ext's
 exp(sin) waves, MIT) shaped by `windSpeed` over `fetch` metres of open water (0: the body's own), the longest

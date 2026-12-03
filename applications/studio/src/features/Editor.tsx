@@ -18,6 +18,7 @@ import { TilesetProvider } from "./tileset/TilesetContext";
 import { TextureProvider } from "./texture/TextureContext";
 import { SoundProvider } from "./sound/SoundContext";
 import { AiEditorProvider } from './ai/AiEditorContext';
+import { SurfaceEditorProvider } from './surfaces/SurfaceEditorContext';
 import { RigProvider } from './rig/RigContext';
 import { ClipProvider } from './clip/ClipContext';
 import { ParticleEditorProvider } from './particles/ParticleEditorContext';
@@ -102,7 +103,7 @@ function Shell() {
             <TextureProvider>
               <SoundProvider>
                 <AiEditorProvider>
-                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider>
+                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider><SurfaceEditorProvider>
                   <MotionPreference />
                   <TabBar />
                   {/* A skeleton's animation editors read as one document: its part switcher and Save. */}
@@ -112,7 +113,7 @@ function Shell() {
                   <StaleDependencyBanner />
                   <DockLayout />
                   <RenderMovieHost />
-                  </SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
+                  </SurfaceEditorProvider></SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
                 </AiEditorProvider>
               </SoundProvider>
             </TextureProvider>

@@ -29,6 +29,8 @@ one Collider holding its wall boxes.
 | **Simulation** | How far from the camera the body keeps simulating before it freezes in place: **Project range** (the range in Options ▸ Engine ▸ Runtime), **Always** (never frozen) or **Custom range** (its own, in metres). See [Simulation range](#simulation-range). |
 | **Range** | With **Custom range**: metres from the camera past which this body freezes. `0` is unlimited. |
 | **Sleep when resting** | Sleeps once the body stops moving, until it is hit, pushed or a script sets its velocity. Off by default. A body sleeps together with every moving body it touches, so a stack of crates goes to sleep as one once the whole stack has settled. |
+| **Surface** | What it is made of, for sound: the [surface](surfaces.md) a footstep on it and a hit against it play. None: the project's default. Applying a **Surface** preset (Wood, Metal…) picks the sound surface of the same name when there is one. |
+| **Impact sounds** | Moving: it plays its surface's impact sound when it strikes something, as loud as it struck (see [Impacts](surfaces.md#impacts)). On by default. |
 | **Layer** | The collision layer it is on, one of the project's 16. Default: **Default**. A camera rig decides by it whether the body blocks its boom or is seen through, and foot IK which layers its feet land on. See [Layers](#layers). |
 | **Collides with** | The layers it collides with. Default: all. |
 | **Linear constraints** | Per-axis toggles. |

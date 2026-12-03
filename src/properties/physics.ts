@@ -2,7 +2,7 @@
 // Wheels. Documented on the physics page (docs/studio/physics.md) and the vehicles page (docs/studio/vehicles.md).
 // A body's shapes, a vehicle's wheel list and its live readout stay the cards' own.
 
-import { CollisionLayer, CollisionMask, Vec2, Vec3 } from '../core/scripting/fieldTypes';
+import { CollisionLayer, CollisionMask, SurfaceName, Vec2, Vec3 } from '../core/scripting/fieldTypes';
 import { Choice, ListOf } from '../core/properties/types';
 import { Node } from '../core/scene/nodes/node';
 import { ColliderNode } from '../core/scene/nodes/colliderNode';
@@ -29,7 +29,10 @@ declareProperties(ColliderNode, 'Collider', [
         { key: 'simulationMode', label: 'Simulation', type: Choice(['project', 'always', 'custom'], ['Project range', 'Always', 'Custom range']) },
         { key: 'simulationRange', label: 'Range (m)', type: Number, min: 0, step: 5, when: n => n.simulationMode === 'custom',
           set: (n, v) => { n.simulationRange = Math.max(0, Number(v)); } },
-        { key: 'canSleep', label: 'Sleep when resting', type: Boolean },
+        { key: 'canSleep', label: 'Sleep when resting', type: Boolean, divider: true },
+        // What it is made of, for sound: footsteps on it, and the knock when it strikes something (audio/surfaces.ts).
+        { key: 'surface', label: 'Surface', type: SurfaceName, divider: true },
+        { key: 'impactSounds', label: 'Impact sounds', type: Boolean, when: n => n.mass > 0 },
     ] },
 ], { kind: 'physics', docs: 'studio/physics' });
 

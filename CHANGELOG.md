@@ -65,6 +65,15 @@ Sections written before that are generated commit lists.
   Audio). The reverb plays on the Environment aux, which SFX sends to; a new decay crossfades its impulse over 0.4 s,
   so walking from a room into a hall never clicks, and with no reverb anywhere the aux runs no convolver. A movie
   render rings as the game did.
+- **Surfaces, footsteps and impacts:** a new **Surface** asset (Assets ▸ + Add ▸ Surface) says what something is
+  made of, for sound: the footstep a step on it makes and the knock something hitting it makes, each a sample (or a
+  random slice of one, never the same twice) with its level and a little random pitch and volume. Its tab plays them
+  on pads at a speed you pick. Colliders (**Surface**, and the friction presets pick the surface of the same name),
+  the Ground and slots of a landscape material and Water name one; the project names a default (Options ▸ Project ▸
+  Audio). A new **Footsteps** node (Audio ▸ Footsteps), under a character, plays the surface it stands on at each
+  `footstep` clip marker, as loud as the character moves; and a moving collider plays the impact of what it strikes,
+  as loud as it struck, a body at most once every 80 ms and six a frame. Scripts get `Surfaces` (`footstep`, `impact`,
+  `at`) and `AudioManager.playAt` for any one-shot at a point. Player contract 62.
 - **Ambient sound areas:** an Ambient Sound is now heard within an area, a box you place where you drop it and size
   with its face handles, instead of over the whole scene: inside at its full level, fading in over its blend distance
   at the faces, silent outside (its voices keep going, so a bed carries on where it was). A forest's birdsong over the

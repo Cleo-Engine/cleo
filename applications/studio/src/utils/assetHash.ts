@@ -9,6 +9,7 @@ import type { TilesetAsset } from './tilesets'
 import type { AiBrainAsset } from './aiBrains'
 import type { ParticleSystemAsset } from './particleSystems'
 import type { SequenceAsset } from './sequenceAssets'
+import type { SurfaceAsset } from './surfaces'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
@@ -182,6 +183,8 @@ export interface AssetLibs {
   particleSystems?: ParticleSystemAsset[]
   /** Sequences, embedded by value into SequenceNodes. Carried and not hashed, exactly like particle systems. */
   sequences?: SequenceAsset[]
+  /** Sound surfaces: named by id and shipped as `config.audio.surfaces`. Carried and not hashed: nothing embeds one. */
+  surfaces?: SurfaceAsset[]
 }
 
 /** The hash-map key for an asset of a given kind. Kept in one place so save and resync agree. */

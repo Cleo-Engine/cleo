@@ -56,6 +56,7 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     // Absent in a bundle written before particle systems existed.
     particleSystems: (await src.json(`${BUNDLE_PATHS.librariesDir}particleSystems.json`)) ?? [],
     sequences: (await src.json(`${BUNDLE_PATHS.librariesDir}sequences.json`)) ?? [],
+    surfaces: (await src.json(`${BUNDLE_PATHS.librariesDir}surfaces.json`)) ?? [],
     // Absent in a bundle written before controllers, bone masks and pose assets existed.
     animControllers: (await src.json(`${BUNDLE_PATHS.librariesDir}animControllers.json`)) ?? [],
     boneMasks: (await src.json(`${BUNDLE_PATHS.librariesDir}boneMasks.json`)) ?? [],
@@ -184,6 +185,7 @@ export async function bundleEntries(bundle: BundleData): Promise<BundleEntry[]> 
     json(`${BUNDLE_PATHS.librariesDir}aiBrains.json`, libraries.aiBrains ?? []),
     json(`${BUNDLE_PATHS.librariesDir}particleSystems.json`, libraries.particleSystems ?? []),
     json(`${BUNDLE_PATHS.librariesDir}sequences.json`, libraries.sequences ?? []),
+    json(`${BUNDLE_PATHS.librariesDir}surfaces.json`, libraries.surfaces ?? []),
     json(`${BUNDLE_PATHS.librariesDir}animControllers.json`, libraries.animControllers ?? []),
     json(`${BUNDLE_PATHS.librariesDir}boneMasks.json`, libraries.boneMasks ?? []),
     json(`${BUNDLE_PATHS.librariesDir}poseAssets.json`, libraries.poseAssets ?? []),

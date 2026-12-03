@@ -198,6 +198,10 @@ export const VolumetricFogIcon = () => (
 export const GiVolumeIcon = () => (
   <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="8" cy="16" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="16" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="2.2" /></S>
 );
+/** Footsteps: two footprints on the ground. */
+export const FootstepsIcon = () => (
+  <S><path d="M8 3.5c1.8 0 2.7 1.9 2.7 4.1s-1 3.6-2.7 3.6-2.7-1.5-2.7-3.6S6.2 3.5 8 3.5z" /><path d="M15.5 10.5c1.6 0 2.4 1.7 2.4 3.6s-.8 3.2-2.4 3.2-2.4-1.3-2.4-3.2.8-3.6 2.4-3.6z" /><path d="M3.5 20.5h17" strokeOpacity="0.55" /></S>
+);
 /** Reverb zone: a dashed box with a sound ringing off its wall. */
 export const ReverbZoneIcon = () => (
   <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><circle cx="8.5" cy="12" r="1.6" fill="currentColor" stroke="none" /><path d="M11.5 9.5a3.5 3.5 0 0 1 0 5M14.5 7.5a6.5 6.5 0 0 1 0 9" /></S>

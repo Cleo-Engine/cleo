@@ -14,6 +14,7 @@ import MaterialPicker from '../terrainMaterials/MaterialPicker'
 import TextureSlotPicker from '../texture/TextureSlotPicker'
 import NodeRefInput from '../nodeInspector/NodeRefInput'
 import { pickChoices, PICK_LABEL, PICK_ONLY, type PickContext } from '../nodeInspector/scriptEditor/pickSources'
+import SurfacePicker from '../surfaces/SurfacePicker'
 import { LayerDropdown, LayerMaskDropdown } from '../nodeInspector/physicsEditors/layerPickers'
 import { useAssetDrop } from '../../utils/useAssetDrop'
 import type { ScriptAsset } from '../../utils/scripts'
@@ -51,12 +52,12 @@ export interface PropertyFieldProps {
 
 /** What the name lists read, from Studio's state. */
 export function usePickContext(): PickContext {
-  const { editorScene, rigs, animations, templates, animControllers, inputMap, sceneList, projectSettings } = useCleoEngine()
+  const { editorScene, rigs, animations, templates, animControllers, inputMap, sceneList, projectSettings, surfaces } = useCleoEngine()
   const actions: string[] = []
   for (const map of inputMap?.maps ?? []) for (const a of map.actions) if (!actions.includes(a.name)) actions.push(a.name)
   return {
     sceneRoot: editorScene?.root, rigs, animations, templates, animControllers,
-    actions, scenes: (sceneList ?? []).map(s => s.name), layers: projectSettings?.collisionLayers ?? [],
+    actions, scenes: (sceneList ?? []).map(s => s.name), layers: projectSettings?.collisionLayers ?? [], surfaces,
   }
 }
 
@@ -170,10 +171,10 @@ function ValueList(props: { of: PropertyType; value: unknown; onChange: (v: unkn
   )
 }
 
-/** The editor for one value of `type`. */
 /** An integer row's readout: 3, never 3.00. */
 const wholeReadout = (v: number) => String(Math.round(v))
 
+/** The editor for one value of `type`. */
 export default function PropertyField(props: PropertyFieldProps) {
   const ctx = usePickContext()
   const { type, value, onChange, node } = props
@@ -237,6 +238,8 @@ export default function PropertyField(props: PropertyFieldProps) {
       )
     }
     case 'name':
+      // A surface is picked by name and stored by id, and takes a `.surface` dropped from the Assets panel.
+      if (type.name === 'surface') return <SurfacePicker value={typeof value === 'string' ? value : ''} onChange={onChange} />
       return <NamePicker kind={type.name} value={typeof value === 'string' ? value : ''} onChange={onChange} node={node} ctx={ctx} />
     case 'asset':
       return <AssetField kind={type.asset} value={value} onChange={onChange} node={node} />

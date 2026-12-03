@@ -114,6 +114,11 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     // A Sequence node's link to the `.sequence` asset it copied. The `sequence` beside it is the embedded
     // copy; its slots name scene NODES (`nodeId`), never assets.
     if (key === 'sequenceId') { push(out, 'sequence', val, key); continue }
+    // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
+    // string: a water column's `surface` is its height.
+    if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
+      push(out, 'surface', val, key); continue
+    }
     // A node machine's link to the animation controller it was instantiated from. The machine around it
     // is the embedded copy, walked on for the references it holds itself.
     if (key === 'controllerId') { push(out, 'animController', val, key); continue }
@@ -245,6 +250,11 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     // an emitter actually uses (a disabled emitter still counts — it is one toggle from drawing).
     // A timeline names scene nodes through its slots and templates by name in its spawn tracks: no asset ids.
     case 'sequence':
+      break
+    // A surface plays its footstep and impact samples.
+    case 'surface':
+      if (asset.footsteps?.sampleId) push(out, 'soundSample', asset.footsteps.sampleId, 'footsteps.sampleId')
+      if (asset.impacts?.sampleId) push(out, 'soundSample', asset.impacts.sampleId, 'impacts.sampleId')
       break
     case 'particleSystem': {
       const refs = particleSystemReferences(asset.system ?? { emitters: [] })
@@ -391,6 +401,7 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.aiBrainIds, 'aiBrain', SCENE_LINK_FIELD.aiBrain)
   each(refs.particleSystemIds, 'particleSystem', SCENE_LINK_FIELD.particleSystem)
   each(refs.sequenceIds, 'sequence', SCENE_LINK_FIELD.sequence)
+  each(refs.surfaceIds, 'surface', SCENE_LINK_FIELD.surface)
   each(refs.textureIds, 'texture', SCENE_LINK_FIELD.texture)
   each(refs.scriptIds, 'script', SCENE_LINK_FIELD.script)
   each(refs.animationFieldIds, 'animationField', SCENE_LINK_FIELD.animationField)
@@ -426,6 +437,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   aiBrain: 'brainId',
   particleSystem: 'particleSystemId',
   sequence: 'sequenceId',
+  surface: 'collider.surface',
   animationField: 'state.fieldId',
   animController: 'stateMachine.controllerId',
   boneMask: 'layer.maskId',
