@@ -37,7 +37,8 @@ import { useStateMachine } from "./animation/StateMachineContext";
 import { SegmentedControl, Select, useContextMenu } from "@cleo/app-kit/ui";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
 import { actionTargets, clickedSelection, selectSet } from "./sceneInspector/panelSelection";
-import { instantiateTemplate, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
+import { instantiateTemplate } from "../utils/templates";
+import { isLockedInCopy, pickTarget } from "../utils/copyEditing";
 import { placeAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky } from "./viewportPlacement";
 import type { MaterialAsset } from "../utils/materials";
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
@@ -116,7 +117,7 @@ export default function EngineViewport() {
     const collisionSelection = useCollisionShapeSelection(eventEmitter);
     const selectedNodeObject = selectedNode && editorScene ? editorScene.getNodeById(selectedNode) : null;
     const editingShape = collisionShapes && !isPlayMode && !!collisionSelection && collisionSelection.nodeId === selectedNode
-        && !(editorMode === 'scene' && isWithinTemplateInstance(selectedNodeObject));
+        && !(editorMode === 'scene' && isLockedInCopy(selectedNodeObject));
     const viewportRef = useRef<HTMLDivElement>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
@@ -228,8 +229,9 @@ export default function EngineViewport() {
             const rect = viewRectOf(instance, viewportRef.current)!;
             const camera = instance.scene.activeCamera.camera;
             const x = event.clientX - rect.left, y = event.clientY - rect.top;
-            // In scene mode a placed template instance behaves as one object: a hit on any of its children is its root.
-            const asPicked = (node: Node) => (editorMode === 'scene' ? (templateInstanceRootOf(node) ?? node) : node);
+            // In scene mode a placed template instance behaves as one object: a hit on any of its children is its root,
+            // unless the copy's Editable Children is on (copyEditing.ts).
+            const asPicked = (node: Node) => (editorMode === 'scene' ? pickTarget(node) : node);
             // A viewport icon first: icons draw over the scene, so the one under the pointer is what was clicked. It is
             // how a volume, the sky, a light or a sound is picked (utils/viewportPick.ts). A crowd's "+n" badge picks
             // nothing and keeps the selection: it fans out under the pointer, and its icons are clicked then.
@@ -318,7 +320,7 @@ export default function EngineViewport() {
                     const iconShown = node.children.some(c => c instanceof SpriteNode && c.editorIcon && c.visible);
                     if (!iconShown) continue;
                 } else if (!((node instanceof ModelNode && !node.shadowOnly) || node instanceof SpriteNode)) continue;
-                const unit = editorMode === 'scene' ? (templateInstanceRootOf(node) ?? node) : node;
+                const unit = editorMode === 'scene' ? pickTarget(node) : node;
                 if (unit === root || units.has(unit)) continue;
                 units.add(unit);
                 const point = pickedByIcon(unit) ? unit.worldPosition : (subtreeBounds(unit)?.center ?? unit.worldPosition);
@@ -943,7 +945,7 @@ export default function EngineViewport() {
             />}
             {/* A directional light turning, from anywhere: where it shines from, in the top-left of the view. */}
             <SunDirectionWidget instance={instance} scene={editorScene} viewportRef={viewportRef} emitter={eventEmitter}
-                selectedNode={selectedNode} canAim={light => !(editorMode === 'scene' && isWithinTemplateInstance(light))}
+                selectedNode={selectedNode} canAim={light => !(editorMode === 'scene' && isLockedInCopy(light))}
                 enabled={overRender && !isPlayMode && (editorMode === 'scene' || editorMode === 'template')} />
             {/* A shape's menu (double-click, or a dot's right-click): mounted while the tab is, since a double-click's
                 first click can select something that has no gizmo. */}

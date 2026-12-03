@@ -3,8 +3,8 @@ import ExperimentalTag from '../projectFeatures/ExperimentalTag';
 import { useEffect, useMemo, useState } from 'react';
 import { SegmentedControl } from '@cleo/app-kit/ui';
 import { useCleoEngine } from '../EngineContext';
-import { isWithinTemplateInstance } from '../../utils/templates';
 import { ADD_CATEGORIES, ADD_ITEMS, UI_CATEGORIES, AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemTo } from './addCatalog';
+import { addChildRefusal } from '../../utils/copyEditing';
 
 /** Which half of the catalog a palette shows. Two panels, one component. */
 export type AddScope = 'scene' | 'ui';
@@ -69,10 +69,10 @@ export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
     try { localStorage.setItem(categoryKey(scope), next); } catch { /* ignore */ }
   };
 
-  // A placed template instance (and its children) is read-only in Scene mode; adding nodes would parent
-  // them into the locked subtree, so the whole group is disabled.
+  // A placed template instance (and its children) is read-only in Scene mode unless its Editable Children is on;
+  // adding nodes would parent them into the locked subtree, so the whole group is disabled.
   const selectedNodeObj = editorScene && selectedNode ? editorScene.getNodeById(selectedNode) : null;
-  const locked = editorMode === 'scene' && isWithinTemplateInstance(selectedNodeObj);
+  const locked = editorMode === 'scene' && !!addChildRefusal(selectedNodeObj);
 
   const ctx: AddContext = { editorScene, eventEmitter };
 

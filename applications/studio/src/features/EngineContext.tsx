@@ -112,6 +112,7 @@ import { expandStoredScene, storedSceneHasLinks, unpackStoredCopies, type Stored
 import { compactSceneJson } from "../utils/templateInstances";
 import { CopyBases } from "../utils/templateBase";
 import { rebuildCopies } from "../utils/copyCapture";
+import { copyIdsDerived, setEditableChildren, EDITABLE_CHILDREN_VAR } from "../utils/copyEditing";
 import { disposeCopyReferences, revertField, revertName, revertProp } from "../utils/copyReference";
 import { migrateLegacyUI } from "../utils/uiMigration";
 import {
@@ -446,6 +447,8 @@ const EngineContext = createContext<{
   revertTemplateOverride: (node: Node, field?: string, all?: boolean, prop?: string) => void;
   /** Every asset library as it is now (what a resync, or a placed copy's reference, is built from). */
   assetLibs: () => AssetLibs;
+  /** Switch a placed copy's Editable Children on or off (copyEditing.ts). */
+  setCopyEditableChildren: (root: Node, on: boolean) => Promise<void>;
   /**
    * Put an edited template into the library: its variants follow, and every placed copy of them all is rebuilt
    * (a template tab open on one is left alone). `editingTabId` is a tab whose scene already shows it. Returns the
@@ -896,6 +899,7 @@ const EngineContext = createContext<{
     createScriptModule: () => {},
     revertTemplateOverride: () => {},
     assetLibs: () => ({ materials: [], models: [], templates: [], terrainMaterials: [], scripts: [], tilesets: [], aiBrains: [] }),
+    setCopyEditableChildren: async () => {},
     commitTemplate: () => [],
     adoptExternalScriptSource: () => ({ replacedUnsaved: false }),
     renameScriptAsset: () => {},
@@ -3300,6 +3304,27 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // A rebuilt copy keeps its id: the selection is still on it, its inspector to be redrawn.
       if (selected) eventEmitter.current.emit('SELECT_NODE', selected);
     }
+  };
+
+  /**
+   * Switch a placed copy's Editable Children (copyEditing.ts). Turned on for a copy built before ids were derived, the
+   * copy is first rebuilt from its link (what it changes, laid over its template), so its template's nodes take the
+   * ids that tell them from the nodes it will add.
+   */
+  const setCopyEditableChildren = async (root: Node, on: boolean) => {
+    const templateId = root.getVariable(TEMPLATE_ID_VAR);
+    const template = typeof templateId === 'string' ? templatesRef.current.find(t => t.id === templateId) : undefined;
+    let target = root;
+    if (on && template && root.scene && !copyIdsDerived(root)) {
+      const [rebuilt] = await rebuildCopies([{ scene: root.scene, inst: root }], template, template, {
+        libs: currentLibs(), scripts: engineMaps().scripts, scriptAssets: scriptAssetsRef.current,
+        bracket: rebuild => withoutDirty(rebuild),
+      });
+      if (rebuilt) target = rebuilt;
+    }
+    setEditableChildren(target, on);
+    eventEmitter.current.emit('SCENE_CHANGED', { kind: 'variable', node: target, prop: EDITABLE_CHILDREN_VAR });
+    eventEmitter.current.emit('SELECT_NODE', target.id);
   };
 
   /**
@@ -8207,7 +8232,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     setActiveModelName, saveModelPart, addModelLodFromAsset, generateModelLods, removeModelLod,
     setModelLodDistance, setModelCullDistance, setActiveModelLevel, importModelFiles, resolveModelImport,
     enterScriptEditor, setScriptTabSource, getScriptTabSource, saveScriptSource, syncScriptPaths, createScriptModule,
-    revertTemplateOverride, commitTemplate, assetLibs: currentLibs,
+    revertTemplateOverride, commitTemplate, assetLibs: currentLibs, setCopyEditableChildren,
     adoptExternalScriptSource, renameScriptAsset,
     scriptAssetOf, createScriptForNode, attachScriptToNode, detachScriptFromNode,
     enterAnimationFieldEditor, createAnimationFieldForModel, saveAnimationField,
@@ -8380,6 +8405,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       createScriptModule,
       revertTemplateOverride,
       assetLibs: currentLibs,
+      setCopyEditableChildren,
       commitTemplate,
       adoptExternalScriptSource,
       renameScriptAsset,

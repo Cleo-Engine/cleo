@@ -6,7 +6,7 @@ import { useCleoEngine } from '../EngineContext'
 import { CleoEngine, Logger, Node, isEditorOwnedName, isUINodeType } from 'cleo';
 import type { SceneChange } from 'cleo';
 import { NEW_NODE_MIME, addItemTo, findAddItem } from './addCatalog';
-import { TEMPLATE_ID_VAR, isWithinTemplateInstance } from '../../utils/templates';
+import { TEMPLATE_ID_VAR } from '../../utils/templates';
 import { LOCK_VAR, isLockedSelf } from '../../utils/nodeLock';
 import { matchesKey } from '../keymap/studioKeymap';
 import { getScriptIdOf } from '../../utils/scripts';
@@ -20,6 +20,7 @@ import { Chevron, GraphViewIcon, NodeControls, NodeTypeGlyph, RenameField } from
 import SceneGraphView, { type GraphMove } from './SceneGraphView';
 import { useSceneNodeActions } from './useSceneNodeActions';
 import { selectSet, setPanelSelection, subscribePanelSelection } from './panelSelection';
+import { addChildRefusal, hasEditableChildren, isLockedInCopy, isTemplateNode, restructureRefusal, EDITABLE_CHILDREN_VAR } from '../../utils/copyEditing';
 
 /** The panel's two views of one hierarchy. The choice is kept across sessions. */
 type SceneView = 'tree' | 'graph';
@@ -118,9 +119,10 @@ function SceneNodeRow({ node, dragHandle }: NodeRendererProps<NodeDescription>) 
       <div className={`flex items-center min-w-0 flex-1 ${data.spawnOnStart === false || offFeature ? 'opacity-50' : ''}`}
            title={[offFeature ? `Not shipped: the ${offFeature.label} feature is off for this project (Project ▸ Features)`
              : data.spawnOnStart === false ? 'Dormant until a script spawns it' : '',
+             data.fromTemplate ? 'From its template: it keeps its name and place in the copy' : '',
              experimental ? experimentalTitle(experimental) : ''].filter(Boolean).join(String.fromCharCode(10)) || undefined}>
         <NodeTypeGlyph type={data.type} templateId={data.templateId} />
-        { node.isEditing ? <RenameInput node={node} /> : <span className={`truncate ${offFeature ? 'line-through' : ''}`}>{data.name}</span> }
+        { node.isEditing ? <RenameInput node={node} /> : <span className={`truncate ${offFeature ? 'line-through' : ''} ${data.fromTemplate ? 'italic text-muted' : ''}`}>{data.name}</span> }
       </div>
       <NodeControls data={data} />
     </div>
@@ -175,9 +177,11 @@ export default function SceneInspector() {
     [editorScene, editorMode, templateRootId]);
 
   const generateNodeList = useCallback(function build(node: Node): NodeDescription {
-    // Template instance roots collapse to a single leaf row in scene mode. The mode guard is essential:
-    // in template mode the tree is rooted at the template's own instance root, which carries the marker.
+    // Template instance roots collapse to a single leaf row in scene mode, unless their Editable Children is on. The
+    // mode guard is essential: in template mode the tree is rooted at the template's own instance root, which carries
+    // the marker.
     const templateId = editorMode === 'scene' ? node.getVariable(TEMPLATE_ID_VAR) : undefined;
+    const editableChildren = !!templateId && hasEditableChildren(node);
     return {
       id: node.id,
       name: node.name,
@@ -186,8 +190,10 @@ export default function SceneInspector() {
       spawnOnStart: node.spawnOnStart,
       locked: isLockedSelf(node),
       templateId,
+      editableChildren,
+      fromTemplate: editorMode === 'scene' && isTemplateNode(node),
       scriptId: getScriptIdOf(node),
-      children: templateId ? [] : shownChildren(node).map(build),
+      children: templateId && !editableChildren ? [] : shownChildren(node).map(build),
     }
   }, [editorMode]);
 
@@ -208,8 +214,8 @@ export default function SceneInspector() {
     // it synchronously. While playing the tree only needs to keep up loosely, so it waits longer.
     let pending = 0;
     const onSceneChanged = (e?: SceneChange) => {
-      // A lock (utils/nodeLock.ts) changes its row's padlock.
-      const lock = e?.kind === 'variable' && e.prop === LOCK_VAR;
+      // A lock (utils/nodeLock.ts) changes its row's padlock; a copy's Editable Children shows or hides its children.
+      const lock = e?.kind === 'variable' && (e.prop === LOCK_VAR || e.prop === EDITABLE_CHILDREN_VAR);
       if (e && e.kind !== 'structure' && e.kind !== 'visibility' && e.kind !== 'name' && !lock) return;
       if (pending) return;
       pending = window.setTimeout(() => { pending = 0; rebuild(); }, CleoEngine.authoringMode ? 0 : 250);
@@ -391,10 +397,12 @@ export default function SceneInspector() {
     if (isPlayMode || structureLocked) return;
     const parent = parentId ? editorScene?.getNodeById(parentId) : undefined;
     if (!parent) return; // a drop past the root row would make a sibling of the scene root
-    // Dropped ONTO a placed copy: offered to its template (every copy gets it), after the user agrees.
-    const ontoCopy = editorMode === 'scene' && !!parent.getVariable(TEMPLATE_ID_VAR);
-    if (editorMode === 'scene' && isWithinTemplateInstance(parent) && !ontoCopy) {
-      Logger.warn('Cannot move a node into a template instance', 'Studio');
+    // Dropped ONTO a placed copy whose children are locked: offered to its template (every copy gets it), after the
+    // user agrees. Onto (or into) a copy whose children are editable, it becomes that copy's own.
+    const intoCopy = editorMode === 'scene' ? addChildRefusal(parent) : null;
+    const ontoCopy = !!intoCopy && !!parent.getVariable(TEMPLATE_ID_VAR);
+    if (intoCopy && !ontoCopy) {
+      Logger.warn(`Cannot move a node there: ${intoCopy}`, 'Studio');
       return;
     }
 
@@ -409,6 +417,8 @@ export default function SceneInspector() {
         Logger.warn('Cannot move a node to its child', 'Studio');
         continue;
       }
+      const fixed = editorMode === 'scene' ? restructureRefusal(node) : null;
+      if (fixed) { Logger.warn(`Cannot move "${node.name}": ${fixed}`, 'Studio'); continue; }
       moving.push(node);
     }
     if (!moving.length) return;
@@ -453,8 +463,9 @@ export default function SceneInspector() {
     if (problem) { Logger.warn(problem, 'Studio'); return; }
     // Inside a placed template instance only the ROOT's name is the placement's own (an override that a
     // rebuild from the template restores). A child keeps the template's name, which is how it is found.
-    if (editorMode === 'scene' && isWithinTemplateInstance(node.parent)) {
-      Logger.warn('Cannot rename a node inside a template instance; rename it in the template', 'Studio');
+    const fixed = editorMode === 'scene' ? restructureRefusal(node) : null;
+    if (fixed) {
+      Logger.warn(`Cannot rename "${node.name}": ${fixed}`, 'Studio');
       return;
     }
     // No event of our own: the engine's name setter emits SCENE_CHANGED { kind: 'name' }, which rebuilds
@@ -469,9 +480,10 @@ export default function SceneInspector() {
       if (id === rootId) continue;
       const node = editorScene?.getNodeById(id);
       if (!node) continue;
-      // The instance root itself is deletable; only its interior is off limits.
-      if (editorMode === 'scene' && isWithinTemplateInstance(node.parent)) {
-        Logger.warn('Cannot delete a node inside a template instance', 'Studio');
+      // The instance root itself is deletable; inside it, only what the copy added (Editable Children).
+      const fixed = editorMode === 'scene' ? restructureRefusal(node) : null;
+      if (fixed) {
+        Logger.warn(`Cannot delete "${node.name}": ${fixed}`, 'Studio');
         continue;
       }
       nodes.push(node);
@@ -588,8 +600,8 @@ export default function SceneInspector() {
       const scriptId = event.dataTransfer.getData(SCRIPT_MIME);
       const node = targetElement ? editorScene?.getNodeById(targetElement.id) : null;
       if (!node) { Logger.warn('Drop the script onto a node to attach it', 'Studio'); return; }
-      if (editorMode === 'scene' && isWithinTemplateInstance(node)) {
-        Logger.warn('Cannot attach a script to a template instance', 'Studio');
+      if (editorMode === 'scene' && isLockedInCopy(node)) {
+        Logger.warn('Cannot attach a script to a template instance (turn on its Editable Children)', 'Studio');
         return;
       }
       attachScriptToNode(node, scriptId);
@@ -600,8 +612,9 @@ export default function SceneInspector() {
     const item = findAddItem(event.dataTransfer.getData(NEW_NODE_MIME));
     const parent = targetElement ? editorScene?.getNodeById(targetElement.id) : treeRoot();
     if (!item || !parent) return;
-    if (editorMode === 'scene' && isWithinTemplateInstance(parent)) {
-      Logger.warn('Cannot add a node inside a template instance', 'Studio');
+    const closed = editorMode === 'scene' ? addChildRefusal(parent) : null;
+    if (closed) {
+      Logger.warn(`Cannot add a node there: ${closed}`, 'Studio');
       return;
     }
     addItemTo(item, parent, { editorScene, eventEmitter }).catch(err => console.error(err));
@@ -731,8 +744,9 @@ export default function SceneInspector() {
                 onDelete={handleDelete}
                 disableEdit={(d) => isPlayMode || structureLocked || d.id === rootId}
                 disableDrop={({ parentNode, dragNodes }) => isPlayMode || structureLocked || !editorScene?.getNodeById(parentNode.id)
-                  // ONTO a placed copy (it shows no children, so any drop in it is onto it): its template takes them.
-                  || (!!parentNode.data.templateId && !!actionsRef.current?.addToTemplateWhy(dragNodes.map(d => d.id), parentNode.id))}
+                  // ONTO a placed copy (it shows no children, so any drop in it is onto it): its template takes them. A copy
+                  // whose children are editable takes them itself.
+                  || (!!parentNode.data.templateId && !parentNode.data.editableChildren && !!actionsRef.current?.addToTemplateWhy(dragNodes.map(d => d.id), parentNode.id))}
                 renderCursor={DropCursor}
                 className='outline-none'>
                 {SceneNodeRow}

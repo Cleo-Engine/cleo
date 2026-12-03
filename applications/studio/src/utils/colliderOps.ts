@@ -3,7 +3,7 @@ import type { ShapeDescription } from '../features/engineContextTypes'
 import { hasFitMesh } from './editorHelpers'
 import { DEFAULT_HULL_QUALITY, buildConvexShape } from './hullShapes'
 import { groupRefusal, groupUnderNewNode, namePathFrom, topLevelOf, type OpContext, type OpHistory } from './sceneNodeOps'
-import { isWithinTemplateInstance } from './templates'
+import { isLockedInCopy } from './copyEditing'
 
 // A convex hull from chosen models, from the node menu: "Add convex hull" when they are under a Collider (the hull goes
 // into it, covering just them), "Group under collider and add convex hull" when they are under none (a new static
@@ -41,8 +41,8 @@ export function hullPlan(nodes: readonly Node[], ctx: OpContext): HullPlan | nul
   }
   const [collider] = colliders
   if (collider) {
-    if (ctx.sceneMode && isWithinTemplateInstance(collider)) {
-      return { kind: 'refused', why: 'Inside a placed template: add it in the template', underCollider: true }
+    if (ctx.sceneMode && isLockedInCopy(collider)) {
+      return { kind: 'refused', why: 'Inside a placed template: add it in the template, or turn on Editable Children', underCollider: true }
     }
     return { kind: 'add', collider, models }
   }

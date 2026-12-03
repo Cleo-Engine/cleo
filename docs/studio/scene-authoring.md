@@ -56,7 +56,7 @@ Every move keeps where each node stands in the world, and each action is one und
 | **Frame in viewport** | Bring the node to the middle of the view. **F**. |
 | **Hide**, **Show** | Turn the nodes off or on in Studio, as the eye does. One undo step, however many. **H** in the viewport. |
 | **Expand all below**, **Collapse all below** | Open or close the node's row and every row under it. |
-| **Edit template**, **Make variant**, **Revert overrides**, **Unpack template** | On a placed template: open the template, save this copy as a [variant](#template-variants) of it, drop its overrides, or turn it into plain nodes with no link to the template. |
+| **Edit template**, **Make variant**, **Editable children**, **Revert to template**, **Unpack template** | On a placed template: open the template, save this copy as a [variant](#template-variants) of it, open its inside for editing ([Editable children](#editable-children); **Lock children** closes it), drop everything it changed, or turn it into plain nodes with no link to the template. |
 | **Save as template** | A template from the node, with its children, assets and scripts, as dropping it on the Assets panel makes. |
 | **Create script**, **Edit script**, **Detach script** | The node's behavior script. |
 | **Copy node path** | The node's name path from the root (`Player/Camera Rig/Camera`) to the clipboard, as `getChildByName` reads it. |
@@ -218,7 +218,7 @@ small threshold, so a click still selects. Hold **Shift** to fly, pan and zoom f
 Viewport ▸ Shift speed-up).
 
 **Selection:** click to select, click empty space (the sky included) to deselect. Template instances
-select as one object, and the outline goes round all of it: every model and sprite in the instance, so
+select as one object (unless their [Editable children](#editable-children) is on), and the outline goes round all of it: every model and sprite in the instance, so
 a template made of two models is outlined as one shape. Terrain and tilemaps use analytic pickers — a
 tilemap only registers a hit where a tile is actually painted.
 
@@ -301,9 +301,9 @@ on it.
 With several nodes selected, the gizmo moves them all: by default it hangs on the last one clicked, and the others
 keep where they stand relative to it. A rotation turns them about that node, a scale scales their distances from it
 and their own size. The **pivot switch** beside the gizmo modes puts the gizmo at the middle of the selection
-instead, so they all turn and scale about their centre. The whole drag is one undo step. **Shift+drag** on the Move
-gizmo duplicates the selection first and moves the copies, leaving the originals where they were; the copies end up
-selected.
+instead, so they all turn and scale about their centre. The whole drag is one undo step. **Ctrl+drag** on the Move
+gizmo (Ctrl held as the drag starts) duplicates the selection first and moves the copies, leaving the originals where
+they were; the copies end up selected. That Ctrl does not slow the drag: let go of it and press it again for a fine drag.
 
 **Directional lights:** a selected directional light shows an arrow and rays the way its light travels, drawn over
 everything and kept the same size on screen. Whenever a directional light's direction changes, however it is
@@ -391,14 +391,15 @@ A template is a saved node subtree — a prefab.
 **Placing one:** drag it from Assets into the viewport or the tree.
 
 **In the tree** a placed instance is one row, drawn with the template icon rather than its root's type; hover
-the icon for the template's name and what its root is. The row's ✎ opens the template.
+the icon for the template's name and what its root is. The row's ✎ opens the template. With
+[Editable children](#editable-children) on, it opens like any node, its template's nodes in italics.
 
 **Editing one:** open the template asset, which opens [Template mode](modes.md) — a throwaway scene
 rooted at the template's root.
 
-> The **structure** of a placed instance is read-only in the scene: its children, meshes, materials,
-> colliders and attached scripts all come from the template, so open the template to change them.
-> This is what keeps every instance consistent when the template changes.
+> The **inside** of a placed instance is read-only in the scene by default: its children, meshes, materials,
+> colliders and attached scripts all come from the template, so open the template to change them, or turn on
+> [Editable children](#editable-children) for that one copy.
 
 **Overrides — what each instance keeps of its own.** Besides its transform, an instance may differ
 from its template in:
@@ -409,11 +410,12 @@ from its template in:
 - the **value of an exposed property**: a built-in property its template exposes, on its root or on any node
   inside it (see **Exposed properties** below).
 
-These are recorded on the instance as **overrides** and replayed whenever the instance is rebuilt from
-its template, so editing the template never wipes them. An overridden value shows a **revert** marker
-that puts the template's value back; **Revert all** in the template-instance banner drops them all. A
-field you have not overridden follows the template: change its default in the template and every
-instance that kept the default changes too.
+A value that differs from the template's is the instance's **own** (an override), and it survives every edit of the
+template: saving a template rebuilds each copy of it from what the copy changes, laid over the new template. An
+instance's own value shows a **revert** marker that writes the template's value back (one undo step); **Revert all** in
+the template-instance banner, or **Revert to template** in the tree's menu, drops everything the copy changed. A value
+the instance did not change follows the template: change its default in the template and every instance that kept the
+default changes too. The banner counts the nodes the copy changed.
 
 **Public attributes** — which script attributes a placement may set is the script's call, made by each
 field's own accessor. A `public` attribute (or one with no modifier) belongs to the **character**: every
@@ -441,14 +443,30 @@ inside it, which its own template decides.
 Selecting a placed instance's **root** then shows, in Properties after the root's own cards, a section for every
 node of it with exposed properties, headed with the node's path and type (`Lamp/Bulb · Light`), holding just
 those rows. So one template can be placed many times and each copy tuned from its root, without opening the
-template. Each value set there is an override, with its revert marker. A property the template stops exposing
-goes back to the template's value on every copy; the copy's value is kept, and comes back if the template exposes
-it again. A variant inherits what its base exposes, and can expose more.
+template. Each value set there is the copy's own, with its revert marker. A copy keeps a value it set when the
+template stops exposing that property (its row leaves the panel; turn on Editable children to see and revert it). A
+variant inherits what its base exposes, and can expose more.
 
-Placed instances are rebuilt when the template changes, with fresh node ids and internal references
-remapped so each copy points at its own parts. This is why anything that references a node inside a
-template — a controller's control, a camera rig's follow target — should live **inside** the
-template too. A reference from outside keeps pointing at the id the original had.
+Placed instances are rebuilt when the template changes, and each comes back with the ids it had: its root keeps its
+own, and every node inside it takes the id its place in the copy gives it. So undo steps, the selection and references
+into a copy from elsewhere (a camera rig following a character inside a copy) survive the rebuild; references inside
+the template point at the copy's own parts.
+
+### Editable children
+
+**Editable children** (in the tree's right-click menu on a placed copy, and in the template-instance banner) opens one
+copy's inside for editing in the scene, as in Godot:
+
+- every node inside it shows in the tree and can be selected in the viewport;
+- their properties, transforms, materials, colliders and scripts can be edited;
+- nodes can be added under them (from the Add catalog, by dragging, by pasting), and those added nodes are the copy's
+  own: renamed, moved and deleted freely.
+
+The template's own nodes keep their **names and places**: they cannot be renamed, moved or deleted in the copy (their
+names are how the copy is matched to its template); they show in italics. **Private and protected script attributes**
+stay the template's either way. Everything the copy changes is kept with it through every edit of the template, and
+the revert markers show what differs from the template. **Lock children** locks the inside again and keeps what was
+changed.
 
 ### Adding a node to a template
 
@@ -507,8 +525,8 @@ variant keeps its name; added and removed nodes stay). Both save first.
 **Based on** in the same banner moves the variant onto another template: what it looks like now is kept,
 and from then on it follows the new base. A template based on the variant itself cannot be chosen.
 
-**From a placed copy.** A copy whose overrides you want to keep as an asset: select it, and press **Make
-variant** in the template-instance banner. Its overrides become the new variant's own changes, and the
+**From a placed copy.** A copy whose changes you want to keep as an asset: select it, and press **Make
+variant** in the template-instance banner. What it changed becomes the new variant's own changes, and the
 copy is relinked to it.
 
 ## Undo and redo

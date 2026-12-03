@@ -1,3 +1,4 @@
+import { addChildRefusal, hasEditableChildren, isLockedInCopy, restructureRefusal } from '../../utils/copyEditing'
 import { useCallback, useMemo, useRef } from 'react'
 import { Logger, Node, UINode, isTextEntryEvent, type ColliderNode } from 'cleo'
 import type { MenuEntry } from '@cleo/app-kit/ui'
@@ -7,7 +8,7 @@ import { SCENE_TAB_ID } from '../engineContextTypes'
 import { useHistory } from '../HistoryContext'
 import { useFrameSelected } from '../viewport/useFrameSelected'
 import { ADD_CATEGORIES, ADD_ITEMS, UI_CATEGORIES, addItemTo, type AddItem } from './addCatalog'
-import { TEMPLATE_ID_VAR, buildTemplateFromNode, isWithinTemplateInstance } from '../../utils/templates'
+import { TEMPLATE_ID_VAR, buildTemplateFromNode } from '../../utils/templates'
 import { OVERRIDES_VAR } from '../../utils/templateOverrides'
 import { changeCount } from '../../utils/copyReference'
 import { getScriptIdOf } from '../../utils/scripts'
@@ -73,7 +74,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     inspectedScene: scene, editorMode, templateRootId, isPlayMode, eventEmitter, scripts, scriptAssets, templates,
     addTemplate, enterTemplateEditor, enterScriptEditor, createScriptForNode, detachScriptFromNode,
     createVariantFromInstance, revertTemplateOverride, selectedNode, commitTemplate, reloadTab, tabs, dirtyTabs,
-    activeTab, saveActiveTab, mainScene, withoutDirty, markTabDirty, assetLibs,
+    activeTab, saveActiveTab, mainScene, withoutDirty, markTabDirty, assetLibs, setCopyEditableChildren,
   } = engine
   // Read when an undo replays an edit, long after the render that made it.
   const tabsNow = useRef({ tabs, dirtyTabs })
@@ -254,7 +255,8 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     if (!editable || !ctx || !hasCopiedNodes()) return
     const parent = 'parent' in where ? where.parent : where.beside.parent
     if (!parent) return
-    if (ctx.sceneMode && isWithinTemplateInstance(parent)) { Logger.warn('Cannot paste into a placed template', 'Studio'); return }
+    const closed = ctx.sceneMode ? addChildRefusal(parent) : null
+    if (closed) { Logger.warn(`Cannot paste there: ${closed}`, 'Studio'); return }
     const index = 'beside' in where ? parent.children.indexOf(where.beside) + 1 : undefined
     const made = pasteNodes(parent, maps, history, index)
     for (const n of made) {
@@ -454,7 +456,14 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     const template = isInstance ? templates.find(t => t.id === templateId) : undefined
     const scriptId = getScriptIdOf(node)
     const visible = nodes.every(n => n.visible)
-    const interior = ctx.sceneMode && !!node.parent && isWithinTemplateInstance(node.parent)
+    // In the scene, what a placed copy holds: its template's nodes keep their names and places, and only a copy with
+    // Editable Children on takes new nodes (copyEditing.ts).
+    const fixed = ctx.sceneMode ? restructureRefusal(node) : null
+    const closed = ctx.sceneMode ? addChildRefusal(node) : null
+    const besideClosed = ctx.sceneMode && node.parent ? addChildRefusal(node.parent) : null
+    // Inside a copy whose children are locked (its root is the placement's own), and whether its script slot is locked.
+    const insideLocked = ctx.sceneMode && !!node.parent && isLockedInCopy(node.parent)
+    const slotLocked = ctx.sceneMode && isLockedInCopy(node)
     const anyChildren = nodes.some(n => n.children.length > 0)
 
     const inTemplateTab = editorMode === 'template'
@@ -465,14 +474,14 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     // The everyday rows: edit, place, look.
     const edit: MenuEntry[] = [
       item('Rename', <PenIcon />, () => host.startRename?.(node.id),
-        off(!one ? 'One node at a time' : isRoot ? 'The root keeps its name' : interior ? 'Inside a placed template: rename it in the template' : !host.startRename ? 'Rename it in the Scene panel' : null),
+        off(!one ? 'One node at a time' : isRoot ? 'The root keeps its name' : fixed ?? (!host.startRename ? 'Rename it in the Scene panel' : null)),
         { shortcut: 'F2' }),
-      item('Duplicate', <DuplicateIcon />, () => void duplicate(nodes), off(isRoot ? 'The root cannot be duplicated' : interior ? 'Inside a placed template' : null), { shortcut: chordLabel('duplicate') }),
+      item('Duplicate', <DuplicateIcon />, () => void duplicate(nodes), off(isRoot ? 'The root cannot be duplicated' : besideClosed), { shortcut: chordLabel('duplicate') }),
       item('Copy', <CopyNodeIcon />, () => void copy(nodes), isRoot ? 'The root cannot be copied' : null, { shortcut: chordLabel('copy') }),
       item('Paste', <PasteIcon />, () => paste(isRoot ? { parent: node } : { beside: node }),
-        off(!hasCopiedNodes() ? 'Nothing copied' : !one ? 'One node at a time' : interior ? 'Inside a placed template' : null),
+        off(!hasCopiedNodes() ? 'Nothing copied' : !one ? 'One node at a time' : isRoot ? null : besideClosed),
         { shortcut: chordLabel('paste'), title: hasCopiedNodes() ? `Paste ${copiedNames().join(', ')} after "${node.name}"` : undefined }),
-      item('Delete', <DeleteIcon />, () => remove(nodes), off(isRoot ? 'The root stays' : interior ? 'Inside a placed template' : null), { shortcut: chordLabel('delete'), danger: true }),
+      item('Delete', <DeleteIcon />, () => remove(nodes), off(isRoot ? 'The root stays' : fixed), { shortcut: chordLabel('delete'), danger: true }),
       ...(inTemplateTab ? [item('Eject from template', <EjectIcon />, () => void eject(node), off(ejectWhy),
         { title: 'Out of the template and every copy of it, into the scene at its origin' })] : []),
     ]
@@ -507,13 +516,13 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
       item('Move to top level', <TopLevelIcon />, () => toTopLevel(nodes), off(topLevelRefusal(nodes, ctx))),
       {
         kind: 'submenu', label: 'Add child', icon: <AddChildIcon />,
-        disabled: !editable || !one || interior || isInstance,
-        title: !editable ? lockedWhy : !one ? 'One node at a time' : (interior || isInstance) ? 'Inside a placed template: add it in the template' : undefined,
+        disabled: !editable || !one || !!closed,
+        title: !editable ? lockedWhy : !one ? 'One node at a time' : closed ?? undefined,
         items: addSubmenu(it => addChild(node, it), node instanceof UINode),
       },
-      item('Cut', <CutIcon />, () => void cut(nodes), off(isRoot ? 'The root stays' : interior ? 'Inside a placed template' : null), { shortcut: chordLabel('cut') }),
+      item('Cut', <CutIcon />, () => void cut(nodes), off(isRoot ? 'The root stays' : fixed), { shortcut: chordLabel('cut') }),
       item('Paste as child', <PasteIcon />, () => paste({ parent: node }),
-        off(!hasCopiedNodes() ? 'Nothing copied' : !one ? 'One node at a time' : (interior || isInstance) ? 'Inside a placed template' : null)),
+        off(!hasCopiedNodes() ? 'Nothing copied' : !one ? 'One node at a time' : closed)),
     ]
 
     const isolated = isIsolated(scene)
@@ -522,18 +531,18 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
       item(isolated ? 'End isolation' : 'Isolate', <IsolateIcon />, () => toggleIsolate(nodes), isRoot && !isolated ? 'The root holds everything' : null,
         { shortcut: chordLabel('isolate'), title: isolated ? 'Draw everything again' : 'Draw only these, with the scene\'s lights and sky' }),
       item(locked ? 'Unlock in viewport' : 'Lock in viewport', <LockIcon />, () => lockNodes(nodes, !locked),
-        off(isRoot ? 'The root is never picked in the viewport' : interior ? 'Inside a placed template' : null),
+        off(isRoot ? 'The root is never picked in the viewport' : insideLocked ? 'Inside a placed template' : null),
         { title: locked ? 'Clicks in the viewport reach it again' : 'Clicks and boxes in the viewport go through it; the Scene panel still selects it' }),
     ]
 
     const many = nodes.length >= 2
-    const anyMovable = !isRoot && !interior
+    const anyMovable = !isRoot && !insideLocked
     const alignWhy = !many ? 'Select two nodes or more' : !anyMovable ? 'Inside a placed template' : null
     const transformRows: MenuEntry[] = [
       item('Copy transform', <CopyNodeIcon />, () => copyTransformOf(node), isRoot ? 'The root has no transform to copy' : null,
         { shortcut: chordLabel('copyTransform'), title: `Where "${node.name}" stands in the world, how it is turned, and its scale` }),
       item('Paste transform', <PasteIcon />, () => pasteTransformOnto(nodes),
-        off(!copiedTransformFrom() ? 'No transform copied' : isRoot ? 'The root stays' : interior ? 'Inside a placed template' : null),
+        off(!copiedTransformFrom() ? 'No transform copied' : isRoot ? 'The root stays' : insideLocked ? 'Inside a placed template' : null),
         { shortcut: chordLabel('pasteTransform'), title: copiedTransformFrom() ? `Put ${one ? 'it' : 'them'} where "${copiedTransformFrom()}" stood, turned and scaled as it was` : undefined }),
       {
         kind: 'submenu', label: 'Align', icon: <AlignIcon />, disabled: !!off(alignWhy), title: off(alignWhy) ?? `Line them up with "${node.name}"`,
@@ -575,19 +584,24 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
       item('Edit template', <TemplateIcon />, () => enterTemplateEditor(templateId as string), template ? null : 'Its template is gone'),
       item('Make variant', <VariantIcon />, () => void createVariantFromInstance(node), off(!template ? 'Its template is gone' : null),
         { title: 'A variant of its template with this copy\'s changes, and this copy placed from it' }),
+      item(hasEditableChildren(node) ? 'Lock children' : 'Editable children', <LockIcon />,
+        () => void setCopyEditableChildren(node, !hasEditableChildren(node)), off(!template ? 'Its template is gone' : null),
+        { title: hasEditableChildren(node)
+          ? 'Lock its insides again: what it changed inside is kept'
+          : 'Edit the nodes inside this copy and add nodes to them, kept with the copy through every template edit' }),
       item('Revert to template', <RevertIcon />, () => revertTemplateOverride(node, undefined, true), off(changeCount(node, assetLibs()) ? null : 'Nothing changed from the template')),
       item('Unpack template', <UnpackIcon />, () => void unpack(node), off(null), { title: 'Plain nodes from now on: no link to the template, its contents editable' }),
     ] : [
       item('Save as template', <SaveTemplateIcon />, () => void saveAsTemplate(node),
-        isRoot ? 'The root cannot be a template' : !one ? 'One node at a time' : interior ? 'Inside a placed template' : null,
+        isRoot ? 'The root cannot be a template' : !one ? 'One node at a time' : fixed,
         { title: `A template from "${node.name}", with its children, assets and scripts` }),
     ]
 
     const scriptRows: MenuEntry[] = scriptId ? [
       item('Edit script', <ScriptIcon />, () => enterScriptEditor(scriptId), null),
-      item('Detach script', <ScriptIcon />, () => detachScriptFromNode(node), off(interior || isInstance ? 'Inside a placed template' : null)),
+      item('Detach script', <ScriptIcon />, () => detachScriptFromNode(node), off(slotLocked ? 'Inside a placed template' : null)),
     ] : [
-      item('Create script', <ScriptIcon />, () => { createScriptForNode(node) }, off(!one ? 'One node at a time' : interior || isInstance ? 'Inside a placed template' : isRoot ? 'The root takes no script' : null)),
+      item('Create script', <ScriptIcon />, () => { createScriptForNode(node) }, off(!one ? 'One node at a time' : slotLocked ? 'Inside a placed template' : isRoot ? 'The root takes no script' : null)),
     ]
 
     return [

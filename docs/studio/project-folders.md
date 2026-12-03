@@ -81,6 +81,14 @@ files**: run `git lfs pull`.
 
 After a `git pull` or a checkout with the project open, use **Reload from disk**.
 
+**A scene file holds each placed template copy as a link**: the copy's id, name and placement, and what it changes
+from its template (an `instance` block). Editing a template therefore changes the template's file alone, not every
+scene that places it, and a merge of two branches that both moved copies around a level touches only those copies'
+lines. Studio rebuilds each copy from its template when it reads the scene. A copy whose template file is missing (not
+pulled yet) shows as an empty stand-in and keeps its link, so pulling the template brings it back. A scene that holds
+links is `.scene` format 2 (`"cleoScene": 2`); a Cleo too old to read it refuses it rather than showing the copies
+empty.
+
 ## Scripts and npm
 
 The folder is also a TypeScript project for the scripts under `Assets/`. Its `package.json` has:

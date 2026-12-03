@@ -4,9 +4,9 @@ import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import { instantiateModelAsset, adoptModelMaterial, type ModelAsset } from '../utils/models'
 import { canLinkMaterial, type MaterialAsset } from '../utils/materials'
 import type { AnimationAsset } from '../utils/animationAssets'
-import { isWithinTemplateInstance } from '../utils/templates'
 import { removeExistingSky } from './sceneInspector/addCatalog'
 import type { EditorMode } from './engineContextTypes'
+import { isLockedInCopy } from '../utils/copyEditing'
 
 // Putting assets into the scene where something was dropped: a model asset at a point, a material on the surface
 // under the cursor, an HDRI as the scene's sky. Shared by the viewport's own drops (EngineViewport) and an asset
@@ -66,7 +66,7 @@ export function placeModelAsset(ctx: PlaceModelContext, asset: ModelAsset, paren
  * editor-owned helper.
  */
 export function materialDropTarget(node: Node | null | undefined, triangle: number | undefined): { node: ModelNode; submesh: number } | null {
-  if (!(node instanceof ModelNode) || node.isEditorOwned || isWithinTemplateInstance(node)) return null
+  if (!(node instanceof ModelNode) || node.isEditorOwned || isLockedInCopy(node)) return null
   const model = node.model
   if (!model) return null
   // A skinned model is picked by its bounds, with no triangle: its first slot.

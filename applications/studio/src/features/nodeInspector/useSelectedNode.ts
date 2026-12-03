@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Node } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
-import { isWithinTemplateInstance } from '../../utils/templates'
+import { isLockedInCopy } from '../../utils/copyEditing'
 import { useSequenceRevision } from '../sequencer/SequenceEditorContext'
 
 /** How often the Inspector re-reads live values while a Simulate session runs. */
@@ -20,8 +20,9 @@ export function useSelectedNode(): { node: Node | null, readOnly: boolean, simul
     setNode(inspectedScene && selectedNode ? inspectedScene.getNodeById(selectedNode) ?? null : null)
   }, [inspectedScene, selectedNode])
 
-  // A placed template instance and its children are read-only in Scene mode, except their Transform.
-  const readOnly = isSimulating || (editorMode === 'scene' && !!node && isWithinTemplateInstance(node))
+  // A placed template instance and its children are read-only in Scene mode (but for what is the placement's own),
+  // unless the copy's Editable Children is on (copyEditing.ts).
+  const readOnly = isSimulating || (editorMode === 'scene' && !!node && isLockedInCopy(node))
 
   return { node, readOnly, simulating: isSimulating }
 }

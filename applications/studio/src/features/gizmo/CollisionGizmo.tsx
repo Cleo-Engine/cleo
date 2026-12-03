@@ -5,7 +5,6 @@ import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
 import { useSelection } from '../SelectionContext';
 import type { ShapeDescription } from '../engineContextTypes';
-import { isWithinTemplateInstance } from '../../utils/templates';
 import { closestPointOnAxisToRay } from '@cleo/app-kit/gizmo/gizmoMath';
 import { fitOverlayToView, viewRectOf } from '@cleo/app-kit/engine/viewRect';
 import { snapSteps, type TransformPatch, type GizmoOverlayModel } from '@cleo/app-kit/gizmo/gizmoDrag';
@@ -21,6 +20,7 @@ import {
   useCollisionShapeSelection, type CollisionChannel, type CollisionShapeMenuRequest, type CollisionShapeRef,
 } from './collisionSelection';
 import { shapeRowTitle } from '../nodeInspector/physicsEditors/shapeListOps';
+import { isLockedInCopy } from '../../utils/copyEditing';
 
 /**
  * Collision shapes, edited where they are: the in-viewport half of a Collider's or a Trigger's inspector.
@@ -98,7 +98,7 @@ export default function CollisionGizmo({ selectedNodeId, viewportRef }: Props) {
   const node = selectedNodeId && editorScene && selectedNodeId !== editorScene.root?.id
     ? editorScene.getNodeById(selectedNodeId) ?? null : null;
   // A placed template instance is read-only in Scene mode, exactly as its inspector is.
-  const readOnly = editorMode === 'scene' && !!node && isWithinTemplateInstance(node);
+  const readOnly = editorMode === 'scene' && !!node && isLockedInCopy(node);
   const active = !!node && !isPlayMode && !readOnly;
 
   // Through a ref: the loop and the listeners are bound once, and resolve the node when they run.

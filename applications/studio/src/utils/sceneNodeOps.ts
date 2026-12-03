@@ -1,6 +1,6 @@
 import { mat4, quat, vec3 } from 'gl-matrix'
 import { Node, UINode, UIRootNode, decomposeTRS } from 'cleo'
-import { isWithinTemplateInstance } from './templates'
+import { addChildRefusal, restructureRefusal } from './copyEditing'
 
 // The Scene panel's structural edits (its right-click menu, the menu bar, their shortcuts): swap a node with its
 // parent, group nodes under a new one, move them to the top level. Free of React so they run headless.
@@ -104,7 +104,7 @@ export function uiPlacementRefusal(node: Node, parent: Node): string | null {
 export function moveRefusal(node: Node, ctx: OpContext): string | null {
   if (node === ctx.treeRoot || !node.parent) return 'The root stays where it is'
   if (node.isEditorOwned) return 'Studio owns this node'
-  if (ctx.sceneMode && isWithinTemplateInstance(node.parent)) return 'Inside a placed template: change it in the template'
+  if (ctx.sceneMode) return restructureRefusal(node)
   return null
 }
 
@@ -116,7 +116,10 @@ export function swapRefusal(node: Node, ctx: OpContext): string | null {
   const grand = parent.parent
   if (parent === ctx.treeRoot || !grand) return 'Its parent is the root'
   if (parent.isEditorOwned) return 'Studio owns its parent'
-  if (ctx.sceneMode && isWithinTemplateInstance(parent)) return 'Its parent is a placed template: change it in the template'
+  if (ctx.sceneMode) {
+    const why = restructureRefusal(parent) ?? addChildRefusal(grand)
+    if (why) return `Its parent: ${why}`
+  }
   return uiPlacementRefusal(node, grand) ?? uiPlacementRefusal(parent, node)
 }
 

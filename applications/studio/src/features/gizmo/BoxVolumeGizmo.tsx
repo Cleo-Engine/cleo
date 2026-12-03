@@ -2,7 +2,7 @@ import { ExposureVolumeNode, GIVolumeNode, LightProbeNode, MIN_EXPOSURE_VOLUME_S
 import BoxVolumeGizmoView, { type VolumeTarget } from '@cleo/app-kit/gizmo/BoxVolumeGizmo';
 import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
-import { isWithinTemplateInstance } from '../../utils/templates';
+import { isLockedInCopy } from '../../utils/copyEditing';
 
 /**
  * Studio's face handles for box VOLUME nodes — light probes, exposure and occlusion volumes: app-kit's
@@ -59,7 +59,7 @@ export default function BoxVolumeGizmo({ selectedNodeId, viewportRef }: Props) {
   const { isPlayMode } = usePlayback();
 
   const node = selectedNodeId && editorScene ? editorScene.getNodeById(selectedNodeId) ?? null : null;
-  const readOnly = editorMode === 'scene' && !!node && isWithinTemplateInstance(node);
+  const readOnly = editorMode === 'scene' && !!node && isLockedInCopy(node);
   const target = boxVolumeTarget(node);
 
   return <BoxVolumeGizmoView instance={instance} bus={eventEmitter} node={node} target={target}

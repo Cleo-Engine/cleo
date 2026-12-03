@@ -23,6 +23,7 @@ import { nodePath, resolveNodeRef, userChildren } from './nodeRefs'
 import { applyProp, declaredRow, nearestNames } from './inspect'
 import { findMaterial, linkMaterialForAgent, uniqueMaterialName, upsertMaterial, type MadeMaterials, type MaterialAsset, type MaterialSpec } from './materials'
 import { withCapture } from './shots'
+import { addChildRefusal, copyAround, isLockedInCopy, isTemplateNode } from '../../utils/copyEditing'
 
 // scene_edit: a list of ops applied as ONE undo step, and by default all or nothing. Every op's fields are
 // checked before the first one runs; an op that fails later rolls the whole call back (HistoryContext's
@@ -373,10 +374,17 @@ function defaultParent(ctx: EditCtx): Node {
   return ctx.scene.root
 }
 
-function assertEditable(ctx: EditCtx, node: Node, what: string) {
-  if (inSceneTab(ctx.h) && isWithinTemplateInstance(node.parent))
-    throw new Error(`Cannot ${what} "${node.name}": it is inside a placed template instance. Edit the template itself `
-      + '(workspace {"action":"openAsset","kind":"template","name":"<its template>"}), or the instance root.')
+/**
+ * Refuse an op on a node inside a placed copy that the copy does not allow: any change while its children are locked;
+ * with Editable Children on, restructuring (`structural`: moving, deleting, unpacking) a node its template made.
+ */
+function assertEditable(ctx: EditCtx, node: Node, what: string, structural = false) {
+  if (!inSceneTab(ctx.h) || !copyAround(node)) return
+  const why = isLockedInCopy(node) ? 'it is inside a placed template instance whose children are locked' : structural && isTemplateNode(node)
+    ? 'it is one of its template\'s nodes, which keep their names and places' : null
+  if (why)
+    throw new Error(`Cannot ${what} "${node.name}": ${why}. Edit the template itself `
+      + '(workspace {"action":"openAsset","kind":"template","name":"<its template>"}), the instance root, or turn on the copy\'s Editable Children.')
 }
 
 /** A template by name: one made earlier in this call first, then the library. */
@@ -394,8 +402,8 @@ function realias(ctx: EditCtx, from: Node, to: Node) {
 async function opCreate(ctx: EditCtx, op: any): Promise<string> {
   const { h, scene } = ctx
   const parent = op.parent ? refOf(ctx, op.parent) : defaultParent(ctx)
-  if (inSceneTab(h) && isWithinTemplateInstance(parent))
-    throw new Error(`Cannot add under "${parent.name}": it is inside a placed template instance.`)
+  if (inSceneTab(h) && addChildRefusal(parent))
+    throw new Error(`Cannot add under "${parent.name}": it is inside a placed template instance whose children are locked.`)
   const sources = [op.type, op.template, op.model].filter(Boolean)
   if (sources.length !== 1) throw new Error('A create op needs exactly one of type, template or model.')
 
@@ -452,7 +460,7 @@ async function opUpdate(ctx: EditCtx, op: any): Promise<string> {
   const node = refOf(ctx, op.node)
   if (node === scene.root) throw new Error('The scene root cannot be edited.')
   // Inside a placed copy, a node takes the properties its template exposes and nothing else: those are the copy's.
-  const onlyExposed = inSceneTab(ctx.h) && isWithinTemplateInstance(node.parent) && !!op.props
+  const onlyExposed = inSceneTab(ctx.h) && isLockedInCopy(node.parent) && !!op.props
     && Object.keys(op).every(k => k === 'op' || k === 'node' || k === 'props')
     && Object.keys(op.props).every(k => isExposed(node, k))
   if (!onlyExposed) assertEditable(ctx, node, 'edit')
@@ -471,8 +479,8 @@ async function opMove(ctx: EditCtx, op: any): Promise<string> {
   const parent = refOf(ctx, op.parent)
   if (node === ctx.scene.root) throw new Error('The scene root cannot be moved.')
   if (node === parent || isAncestor(node, parent)) throw new Error(`Cannot move "${node.name}" under itself.`)
-  assertEditable(ctx, node, 'move')
-  if (inSceneTab(ctx.h) && isWithinTemplateInstance(parent)) throw new Error(`Cannot move into "${parent.name}": it is inside a template instance.`)
+  assertEditable(ctx, node, 'move', true)
+  if (inSceneTab(ctx.h) && addChildRefusal(parent)) throw new Error(`Cannot move into "${parent.name}": it is inside a template instance whose children are locked.`)
   // The index counts the parent's VISIBLE children; translate it to the real array (helpers sit there too).
   const shown = userChildren(parent).filter(c => c !== node)
   const anchor = op.index !== undefined ? shown[op.index] : undefined
@@ -547,7 +555,7 @@ async function opUnpack(ctx: EditCtx, op: any): Promise<string> {
     if (isWithinTemplateInstance(node)) throw new Error(`"${node.name}" is inside a placed copy: unpack its root.`)
     throw new Error(`"${node.name}" is not a placed template.`)
   }
-  assertEditable(ctx, node, 'unpack')
+  assertEditable(ctx, node, 'unpack', true)
   await ctx.track(node)
   node.removeVariable(TEMPLATE_ID_VAR)
   node.removeVariable(OVERRIDES_VAR)
@@ -658,7 +666,7 @@ const OPS: Record<string, (ctx: EditCtx, op: any) => Promise<string>> = {
   delete: async (ctx, op) => {
     const node = refOf(ctx, op.node)
     if (node === ctx.scene.root) throw new Error('The scene root cannot be deleted.')
-    assertEditable(ctx, node, 'delete')
+    assertEditable(ctx, node, 'delete', true)
     const path = nodePath(node, ctx.scene.root)
     // removeNode, not Node.remove(): the scene unwinds its own bookkeeping (SceneInspector does the same).
     ctx.scene.removeNode(node)

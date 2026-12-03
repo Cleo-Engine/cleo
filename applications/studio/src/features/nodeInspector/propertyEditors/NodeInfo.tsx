@@ -16,6 +16,7 @@ import { TEMPLATE_ID_VAR } from '../../../utils/templates'
 import { isNameChanged } from '../../../utils/copyReference'
 import OverrideMark from '../OverrideMark'
 import { useInspectorLock } from '../inspectorLock';
+import { restructureRefusal } from '../../../utils/copyEditing'
 
 const MOTION_BLUR_OPTIONS: { value: MotionBlurMode; label: string; title: string }[] = [
   { value: 'full', label: 'Full', title: 'The true screen-space motion. A node travelling with the camera does not move on screen, so it already stays sharp.' },
@@ -30,7 +31,9 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
   const instanceRoot = editorMode === 'scene' && !!props.node.getVariable(TEMPLATE_ID_VAR);
   // Sequencer mode keys nodes and never restructures them: no rename, type change or delete there.
   const lock = useInspectorLock();
-  const nameLocked = (!!props.readOnly && !instanceRoot) || lock.locked;
+  // A node the template made, inside a copy whose children are editable, keeps its name too: it is how the copy
+  // finds it in its template (copyEditing.ts).
+  const nameLocked = (!!props.readOnly && !instanceRoot) || lock.locked || (editorMode === 'scene' && !!restructureRefusal(props.node));
   const { push, silently } = useHistory();
   const [nodeName, setNodeName] = useState(props.node.name);
   const [spawnOnStart, setSpawnOnStart] = useState(props.node.spawnOnStart);

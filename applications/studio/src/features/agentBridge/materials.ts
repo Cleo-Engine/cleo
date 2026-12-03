@@ -1,11 +1,11 @@
 import { Material, type Node } from 'cleo'
 import { buildMaterialAsset, type MaterialAsset } from '../../utils/materials'
 import { isMaterialInstance } from '../../utils/materialInstances'
-import { isWithinTemplateInstance } from '../../utils/templates'
 import { renderMaterialAssetThumbnail } from '../../utils/modelThumbnails'
 import type { TextureAsset } from '../../utils/textureAssets'
 import { byName, notFound, type BridgeHost, type GetHost } from './bridgeHost'
 import { nearestNames, round, simpleValue } from './inspect'
+import { isLockedInCopy } from '../../utils/copyEditing'
 
 // Materials as the agent writes them: a spec (a shading model, colours, texture slots by texture NAME, any
 // other property) applied to the asset's SERIALIZED form and read back through Material.parse, so exactly
@@ -146,8 +146,8 @@ export function describeMaterial(asset: MaterialAsset, textures: readonly Textur
  * there.
  */
 export function linkMaterialForAgent(h: BridgeHost, getHost: GetHost, node: Node, asset: MaterialAsset, label: string, inScene: boolean): MaterialAsset {
-  if (inScene && isWithinTemplateInstance(node))
-    throw new Error(`Cannot change the material of "${node.name}": it is inside a placed template instance. Edit the template itself.`)
+  if (inScene && isLockedInCopy(node))
+    throw new Error(`Cannot change the material of "${node.name}": it is inside a placed template instance. Edit the template itself, or turn on the copy's Editable Children.`)
   const linked = h.engine.linkMaterialToNode(node, asset)
   if (!linked) throw new Error(`"${node.name}" cannot take material "${asset.name}".`)
   if (linked.id !== asset.id) {

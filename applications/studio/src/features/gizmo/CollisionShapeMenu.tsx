@@ -1,3 +1,4 @@
+import { isLockedInCopy } from '../../utils/copyEditing';
 import { useEffect, useRef } from 'react';
 import { vec3 } from 'gl-matrix';
 import { ColliderNode, MathUtils, Node, Raycaster, TriggerNode } from 'cleo';
@@ -6,7 +7,6 @@ import { viewRectOf } from '@cleo/app-kit/engine/viewRect';
 import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
 import type { ShapeDescription } from '../engineContextTypes';
-import { isWithinTemplateInstance } from '../../utils/templates';
 import { shapeFrame, type OwnerPose } from './collisionGizmoMath';
 import {
   COLLISION_SHAPE_DELETE, COLLISION_SHAPE_FRAME, COLLISION_SHAPE_MENU, remapCollisionShapeSelection, setCollisionShapeSelection,
@@ -56,7 +56,7 @@ export default function CollisionShapeMenu({ selectedNodeId, viewportRef }: Prop
     const { editorScene: scene, editorMode: mode, isPlayMode: playing } = live.current;
     const node = id && scene && id !== scene.root?.id ? scene.getNodeById(id) : null;
     if (!node || playing || (!shapesOf(node, 'body') && !shapesOf(node, 'trigger'))) return false;
-    return !(mode === 'scene' && isWithinTemplateInstance(node));
+    return !(mode === 'scene' && isLockedInCopy(node));
   };
 
   /** A whole new shape list for `nodeId`'s `channel`, as the inspector's row actions write one: one undo step. */

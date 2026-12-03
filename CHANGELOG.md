@@ -187,6 +187,13 @@ Sections written before that are generated commit lists.
   from the template's, and its revert button writes the template's value back (one undo step, no rebuild). A value a
   copy set stays set when the template stops exposing that property. **Revert overrides** in the scene tree's menu
   is now **Revert to template**, and the template notice counts the nodes the copy changed.
+- **Editable children:** right-click a placed copy (or use its banner) for **Editable children**, and the copy's inside
+  opens in the scene, as in Godot: every node in it shows in the tree and is picked in the viewport, its properties,
+  transforms, materials, colliders and scripts can be edited, and nodes can be added under them. The template's own
+  nodes keep their names and places (shown in italics) and private script attributes stay the template's; nodes the
+  copy added are its own. All of it is kept with the copy through every template edit. **Lock children** closes it
+  again, keeping what was changed. A node inside a locked copy no longer takes a transform edit it would lose on the
+  next rebuild.
 
 ## v1.2.3.1 — 2026-12-02
 
