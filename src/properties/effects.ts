@@ -1,11 +1,13 @@
 // The sound's, the particle system's, the force field's and the cloth's declared properties (see declare.ts).
 
-import { ColorAlpha, SliceName, Vec3 } from '../core/scripting/fieldTypes';
+import { CollisionMask, ColorAlpha, SliceName, Vec3 } from '../core/scripting/fieldTypes';
 import { Choice, Integer } from '../core/properties/types';
-import { RANDOM_SLICE, SoundNode } from '../core/scene/nodes/soundNode';
+import { MIN_SOUND_AREA_SIZE, RANDOM_SLICE, SoundNode } from '../core/scene/nodes/soundNode';
 import { ParticleSystemNode } from '../core/scene/nodes/particleSystemNode';
 import { ForceFieldNode } from '../core/scene/nodes/forceFieldNode';
 import { ClothNode, type ClothOptions } from '../core/scene/nodes/clothNode';
+import { MIN_REVERB_ZONE_SIZE, REVERB_ZONE_PRESETS, ReverbZoneNode } from '../core/scene/nodes/reverbZoneNode';
+import { REVERB_PRESETS } from '../audio/reverbPresets';
 import { declareProperties, type PropertyDeclaration } from './declare';
 
 // Documented in Audio › Sound nodes, whose rows are these fields' tooltips. The Falloff card shows its section.
@@ -28,6 +30,12 @@ declareProperties(SoundNode, 'Sound', [
         { key: 'maxDistance', label: 'Max', type: Number, min: 0.02, step: 1, divider: true },
         { key: 'rolloffFactor', label: 'Rolloff', type: Number, min: 0, max: 10, step: 0.1 },
     ] },
+    // The Area card: where an ambient sound is heard (ambient only; a spatial one has Falloff instead).
+    { title: 'Area', when: n => n.mode === 'ambient', props: [
+        { key: 'wholeScene', label: 'Whole scene', type: Boolean, divider: true },
+        { key: 'areaSize', label: 'Size', type: Vec3, min: MIN_SOUND_AREA_SIZE, step: 0.5, when: n => !n.wholeScene, divider: true },
+        { key: 'areaBlendDistance', label: 'Blend distance', type: Number, min: 0, step: 0.1, when: n => !n.wholeScene },
+    ] },
     // The Overlap card: how this emitter's plays share time (its own card, like Falloff).
     { title: 'Overlap', props: [
         { key: 'voices', type: Integer, min: 1, max: 32, step: 1, divider: true },
@@ -38,7 +46,32 @@ declareProperties(SoundNode, 'Sound', [
         { key: 'volumeVariation', label: 'Volume ±', type: Number, min: 0, max: 1, step: 0.01, unit: '%', divider: true },
         { key: 'retrigger', label: 'Retrigger', type: Number, min: 0, max: 5, step: 0.005, unit: 's' },
     ] },
+    // The Occlusion card: muffled through walls (spatial only, like Falloff).
+    { title: 'Occlusion', when: n => n.mode === 'spatial', props: [
+        { key: 'occlusion', type: Boolean, divider: true },
+        { key: 'occlusionLayers', label: 'Blocked by', type: CollisionMask, when: n => n.occlusion, divider: true },
+        { key: 'occludedCutoff', label: 'Muffled to', type: Number, min: 100, max: 20000, step: 10, scale: 'log', unit: 'hz', when: n => n.occlusion, divider: true },
+        { key: 'occludedVolume', label: 'Quieter by', type: Number, min: -60, max: 0, step: 0.5, unit: 'db', when: n => n.occlusion },
+    ] },
 ], { docs: 'studio/audio', section: 'sound-nodes' });
+
+// Documented in Audio › Reverb zones. Picking a preset copies its params; moving a param makes the zone Custom.
+declareProperties(ReverbZoneNode, 'Reverb Zone', [
+    { title: '', props: [
+        { key: 'enabled', type: Boolean, divider: true },
+        { key: 'preset', label: 'Place', type: Choice([...REVERB_ZONE_PRESETS], [...REVERB_PRESETS.map(p => p.label), 'Custom']), divider: true },
+        { key: 'decay', type: Number, min: 0.1, max: 12, step: 0.05, scale: 'log', unit: 's', divider: true },
+        { key: 'preDelay', label: 'Pre-delay', type: Number, min: 0, max: 0.3, step: 0.001, unit: 's', divider: true },
+        { key: 'damping', type: Number, min: 200, max: 20000, step: 10, scale: 'log', unit: 'hz', divider: true },
+        { key: 'wet', label: 'Level', type: Number, min: -60, max: 6, step: 0.5, unit: 'db', divider: true },
+        { key: 'snapshot', label: 'Snapshot', type: String, divider: true },
+    ] },
+    { title: 'Box', props: [
+        { key: 'size', type: Vec3, min: MIN_REVERB_ZONE_SIZE, step: 0.5, divider: true },
+        { key: 'blendDistance', label: 'Blend distance', type: Number, min: 0, step: 0.1, divider: true },
+        { key: 'priority', type: Number, step: 1 },
+    ] },
+], { docs: 'studio/audio', section: 'reverb-zones' });
 
 // Documented with the particle editor ("In a scene"), next to the asset this node plays.
 declareProperties(ParticleSystemNode, 'Particle System', [

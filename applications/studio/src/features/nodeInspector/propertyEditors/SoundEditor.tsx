@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SoundNode, SOUND_FALLOFF_PRESETS, applyPreset, attenuationAt } from 'cleo'
 import type { SoundFalloffPreset } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
@@ -6,7 +6,7 @@ import {
   DocScope, FunctionPlot, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, PlayIcon, PresetMenu, StopIcon, cn,
 } from '@cleo/app-kit/ui'
 import { LevelMeter, gainToDb } from '@cleo/app-kit/audio'
-import { SoundIcon, FalloffIcon, VoicesIcon } from '../sectionIcons'
+import { SoundIcon, FalloffIcon, VoicesIcon, OcclusionIcon, SoundAreaIcon } from '../sectionIcons'
 import { useEventBus } from '../../EventBusContext'
 import { useCleoEngine } from '../../EngineContext'
 import { DeclaredSection, useNodeTick } from '../../properties/DeclaredSections'
@@ -71,6 +71,27 @@ export default function SoundEditor(props: { node: SoundNode }) {
         </Collapsable>
       )}
 
+      {/* Where an ambient sound is heard: the whole scene, or a box it fades in at the faces of. */}
+      {node.mode === 'ambient' && (
+        <Collapsable title='Area' icon={<SoundAreaIcon />} persistKey='soundArea'
+          right={node.bounded && isPlayMode ? <AreaWeight node={node} /> : undefined}>
+          <div className='w-full p-2 flex flex-col gap-2'>
+            <DeclaredSection node={node} title='Area' bare />
+          </div>
+        </Collapsable>
+      )}
+
+      {/* Muffled through walls: a ray from the listener each few frames, through what stands still. */}
+      {node.mode === 'spatial' && (
+        <Collapsable title='Occlusion' icon={<OcclusionIcon />} persistKey='soundOcclusion'
+          right={node.occlusion && isPlayMode ? <span className={cn('text-ui-xs', node.occluded > 0 ? 'text-warning' : 'text-dim')}
+            title={node.occluded > 0 ? 'Blocked from the listener now' : 'Clear to the listener now'}>{node.occluded > 0 ? 'blocked' : 'clear'}</span> : undefined}>
+          <div className='w-full p-2 flex flex-col gap-2'>
+            <DeclaredSection node={node} title='Occlusion' bare />
+          </div>
+        </Collapsable>
+      )}
+
       {/* How this emitter's plays share time: Play again while it sounds to hear them layer. */}
       <Collapsable title='Overlap' icon={<VoicesIcon />} persistKey='soundOverlap'>
         <div className='w-full p-2 flex flex-col gap-2'>
@@ -79,6 +100,16 @@ export default function SoundEditor(props: { node: SoundNode }) {
       </Collapsable>
     </DocScope>
   )
+}
+
+/** How much of an ambient sound's area the listener hears now: polled, since the listener moves without telling anyone. */
+function AreaWeight({ node }: { node: SoundNode }) {
+  const [weight, setWeight] = useState(node.areaWeight)
+  useEffect(() => {
+    const id = window.setInterval(() => setWeight(node.areaWeight), 250)
+    return () => window.clearInterval(id)
+  }, [node])
+  return <span className={cn('text-ui-xs tabular-nums', weight > 0 ? 'text-highlight' : 'text-dim')} title='How much of it the listener hears now'>{Math.round(weight * 100)}%</span>
 }
 
 /**

@@ -92,7 +92,8 @@ file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** a
                   "threshold": -40, "attack": 0.08, "hold": 0.25, "release": 0.6 }],
     "snapshots": [{ "id": "combat", "name": "Combat", "fade": 1, "values": { "bus.music.volume": 3 } }]
   },
-  "spatial": { "maxHrtfVoices": 24, "occlusionRaysPerFrame": 8 }
+  "spatial": { "maxHrtfVoices": 24, "occlusionRaysPerFrame": 8 },
+  "environment": { "preset": "custom", "params": { "decay": 1.4, "preDelay": 0.02, "damping": 6000, "wet": -14 } }
 }
 ```
 
@@ -105,7 +106,12 @@ file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** a
 - Every bus insert carries an `id`, which a snapshot names it by (`bus.<id>.fx.<insertId>.<param>`).
 - A sample on a bus the mixer does not have plays on `sfx`, with a warning.
 
-A published game gets `mixer` and `spatial` as `config.audio.mixer` and `config.audio.spatial`.
+- `environment` is the place's reverb where no reverb zone reaches the listener: a `preset` (`none`, `room`, `hall`,
+  `corridor`, `cave`, `cathedral`, `forest`, `underwater`) or `custom` with `params` (decay and pre-delay in seconds,
+  damping in Hz, wet in dB).
+
+A published game gets `mixer`, `spatial` and `environment` as `config.audio.mixer`, `config.audio.spatial` and
+`config.audio.environment`.
 
 Importing offers three outcomes: **New project**, **Replace**, or **Merge**. Merge re-mints
 colliding ids and remaps the references that point at them.
@@ -187,7 +193,8 @@ manifest contract is newer than itself.
 | 28–57 | Listed, one sentence each, in `applications/studio/src/features/publish/playerContract.json`'s `_comment` |
 | 58 | "Possess" became "control": controllers write `controlledId`, the aim source `'controlled'`, Characters and Character Body 2Ds `driveWithoutController`, the Sequencer a `control` track; and `PlayerSpawnNode` (`playerSpawn.templateId`) *(a v57 player finds no `possessedId`, so every controller drives nothing, and loads a Player Spawn as a plain node: no player)* |
 | 59 | Loading screens and intro cards (the `LoadingScreen` and `Splash` script APIs, Cleo's splash with the game's name and version), the project's splash settings (manifest `splash`, `window.CLEO_GAME_INFO`, `cleo/logo.png`) and its startup script (manifest `startupScript`, a module run before anything loads) *(a v58 player has no `LoadingScreen` or `Splash`, so a script that restyles its loading screen stops with a TypeError on import, the startup script never runs, and the game starts behind the old spinner with no cards)* |
-| **60** | The project's mixer (`config.audio.mixer`: buses of the project's own, nested and with sends, each with inserts and a fader; ducking rules; snapshots; master as a bus before the output volume) and the spatial budget (`config.audio.spatial`), and the 3-band `eq` insert *(a v59 player knows only the four fixed buses: every sound on a bus of the project's own plays unmixed on SFX, and an EQ is dropped from every rack)* |
+| 60 | The project's mixer (`config.audio.mixer`: buses of the project's own, nested and with sends, each with inserts and a fader; ducking rules; snapshots; master as a bus before the output volume) and the spatial budget (`config.audio.spatial`), and the 3-band `eq` insert *(a v59 player knows only the four fixed buses: every sound on a bus of the project's own plays unmixed on SFX, and an EQ is dropped from every rack)* |
+| **61** | `ReverbZoneNode` (`reverbZone`), the project's environment (`config.audio.environment`) on the environment aux, a Sound node's occlusion (`occlusion`, `occlusionLayers`, `occludedCutoff`, `occludedVolume`) with the HRTF budget, and an ambient Sound node's area (`area`) *(a v60 player loads every reverb zone as a plain node, so caves and halls sound like the open air, never muffles a sound behind a wall, and plays every ambient sound over the whole scene)* |
 
 ### What a build strips
 

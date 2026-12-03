@@ -1,3 +1,5 @@
+import { pickOcclusionTests, type OcclusionCandidate } from "../../audio/occlusion";
+import { audioNow } from "../../audio/sound";
 import { CleoEngine } from "../engine";
 import type { FoliageInteractor } from "../../graphics/foliageInteraction";
 import { Texture } from "../../graphics/texture";
@@ -62,6 +64,7 @@ import { followSocket, resolveSocketOwner } from "./socketFollow";
 import { createNullPrecipitation, type ScenePrecipitation } from "./scenePrecipitation";
 import { createNullWaterSpray, type SceneWaterSpray } from "./sceneWaterSpray";
 import type { SequenceNode } from "./nodes/sequenceNode";
+import type { ReverbZoneNode } from "./nodes/reverbZoneNode";
 import type { Camera2DNode } from "./nodes/camera2DNode";
 import type { Room2DNode } from "./nodes/room2DNode";
 import type { CharacterBody2DNode } from "./nodes/characterBody2DNode";
@@ -297,6 +300,8 @@ export class Scene {
     private _particleSystems: Set<ParticleSystemNode> = new Set();
     // Sequence players, found by node type (not by the `kindsOf` mask, whose 31 bits are all taken).
     private _sequences: Set<SequenceNode> = new Set();
+    /** Reverb zones, kept by `nodeType` (the kind mask is full): see reverbZonesAt. */
+    private _reverbZones: Set<ReverbZoneNode> = new Set();
     // The 2D cameras (a CameraNode kind, told apart by node type) and the rooms they confine to, likewise.
     private _cameras2D: Set<Camera2DNode> = new Set();
     private _rooms2D: Set<Room2DNode> = new Set();
@@ -1082,22 +1087,80 @@ export class Scene {
      * split across two passes, a fast pan smears the stereo image.
      */
     private _updateAudio(gamePaused: boolean): void {
+        // The listener first: the reverb zones, the environment and occlusion are all worked out from where it is.
+        // The camera looks down its own +Z (see CameraNode.update, which aims `eye` that way), and its up axis is the
+        // Y column of its world orientation.
+        const camera = this.activeCamera;
+        if (this._soundsEnabled && camera) {
+            const up = vec3.transformQuat(this._listenerUp, UP_AXIS, camera.worldQuaternion);
+            AudioManager.Instance.setListener(camera.worldPosition, camera.worldForward, up);
+        }
         // Always, sound nodes or not, and in Studio's authoring scene too (a sample previewed there still ducks music):
-        // the mixer, music and dialogue have work of their own every frame.
-        AudioManager.Instance.frame(gamePaused && this._soundsEnabled);
+        // the mixer, the environment, music and dialogue have work of their own every frame.
+        AudioManager.Instance.frame(gamePaused && this._soundsEnabled, this);
         if (!this._soundsEnabled) return;
         const sounds = this.sounds;
         if (sounds.size === 0) return;
 
-        const camera = this.activeCamera;
-        if (camera) {
-            // The camera looks down its own +Z (see CameraNode.update, which aims `eye` that way), and
-            // its up axis is the Y column of its world orientation.
-            const up = vec3.transformQuat(this._listenerUp, UP_AXIS, camera.worldQuaternion);
-            AudioManager.Instance.setListener(camera.worldPosition, camera.worldForward, up);
+        for (const sound of sounds) {
+            sound.syncSpatial();
+            if (sound.bounded) sound.syncArea();
         }
+        this._spatialBudget(sounds);
+        this._occlusionPass(sounds);
+    }
 
-        for (const sound of sounds) sound.syncSpatial();
+    private readonly _spatialScratch: { node: SoundNode; voice: number; distance: number }[] = [];
+
+    /**
+     * HRTF panning for the nearest spatial voices only (`spatial.maxHrtfVoices`); the rest pan with equal power, which
+     * costs far less and is hard to tell apart for a sound in the distance.
+     */
+    private _spatialBudget(sounds: Set<SoundNode>): void {
+        const budget = AudioManager.Instance.settings.spatial.maxHrtfVoices;
+        const all = this._spatialScratch;
+        all.length = 0;
+        for (const sound of sounds) sound.spatialVoices(all);
+        if (all.length > budget) all.sort((a, b) => a.distance - b.distance);
+        for (let i = 0; i < all.length; i++) all[i].node.setVoiceHrtf(all[i].voice, i < budget);
+        all.length = 0;
+    }
+
+    /**
+     * Test the occluding emitters this frame's ray budget allows (`spatial.occlusionRaysPerFrame`, occlusion.ts): a ray
+     * from the listener to each, through what stands still (moving bodies, the emitter's own prop and characters do
+     * not block), on the layers it names.
+     */
+    private _occlusionPass(sounds: Set<SoundNode>): void {
+        const physics = this.physics;
+        if (!physics) return;
+        let any = false;
+        for (const sound of sounds) if (sound.wantsOcclusionTest) { any = true; break; }
+        if (!any) return;
+        const candidates: OcclusionCandidate[] = [];
+        const byId = new Map<string, SoundNode>();
+        for (const sound of sounds) {
+            if (!sound.wantsOcclusionTest) continue;
+            const distance = sound.listenerDistance;
+            candidates.push({ id: sound.id, distance, audible: distance <= sound.maxDistance, lastTest: sound.occlusionTestedAt });
+            byId.set(sound.id, sound);
+        }
+        const now = audioNow();
+        const listener = AudioManager.Instance.listenerPosition as vec3;
+        for (const id of pickOcclusionTests(candidates, now, AudioManager.Instance.settings.spatial.occlusionRaysPerFrame)) {
+            const emitter = byId.get(id)!;
+            const hit = physics.raycast(listener, emitter.worldPosition, {
+                layerMask: emitter.occlusionLayers,
+                groundOnly: true,
+                reject: owner => {
+                    if (!owner) return false;
+                    for (let n: Node | null = emitter; n; n = n.parent) if (n === owner) return true;
+                    for (let n: Node | null = owner; n; n = n.parent) if (n.nodeType === 'character' || n.nodeType === 'vehicle') return true;
+                    return false;
+                },
+            });
+            emitter.setOccluded(!!hit, now);
+        }
     }
 
     /**
@@ -1276,6 +1339,7 @@ export class Scene {
         this._skinnedCloths = new Set();
         this._particleSystems = new Set();
         this._sequences = new Set();
+        this._reverbZones = new Set();
         this._cameras2D = new Set();
         this._rooms2D = new Set();
         this._bodies2D = new Set();
@@ -1303,6 +1367,7 @@ export class Scene {
             // x every node, on every structural change: each spawned effect and each removal).
             const kinds = kindsOf(node.constructor as Function);
             if (kinds === 0 && node.nodeType === 'sequence') { this._sequences.add(node as SequenceNode); continue; }
+            if (kinds === 0 && node.nodeType === 'reverbZone') { this._reverbZones.add(node as ReverbZoneNode); continue; }
             if (kinds === 0 && node.nodeType === 'room2D') { this._rooms2D.add(node as Room2DNode); continue; }
             if (kinds === 0 && node.nodeType === 'characterBody2D') { this._bodies2D.add(node as CharacterBody2DNode); continue; }
             if (kinds === 0 && node.nodeType === 'body2D') { this._colliders2D.add(node as Body2DNode); continue; }
@@ -1578,6 +1643,27 @@ export class Scene {
 
     /** The camera claimed with {@link setActiveCamera}, or null when the default scan picks one. */
     public get pinnedCamera(): CameraNode | null { return this._pinnedCamera; }
+
+    /** Every reverb zone in the scene. */
+    public get reverbZones(): Set<ReverbZoneNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._reverbZones;
+    }
+
+    /**
+     * The reverb zones that reach a world point (the listener), with their weights, in the order they apply: lowest
+     * priority first, and at equal priority the larger box first, so the more specific one wins.
+     */
+    public reverbZonesAt(position: vec3): { zone: ReverbZoneNode, weight: number }[] {
+        const out: { zone: ReverbZoneNode, weight: number }[] = [];
+        for (const zone of this.reverbZones) {
+            const weight = zone.weightAt(position);
+            if (weight > 0) out.push({ zone, weight });
+        }
+        if (out.length > 1) out.sort((a, b) => (a.zone.priority - b.zone.priority) || (b.zone.worldVolume - a.zone.worldVolume));
+        return out;
+    }
 
     /** Every {@link SequenceNode} in the scene. */
     public get sequences(): Set<SequenceNode> {

@@ -102,13 +102,13 @@ switch bypasses it, **+** adds one. A filter, an EQ and a compressor draw the cu
 ## Sound nodes
 
 A Sound node plays a sample from somewhere in the scene: what this emitter does, never what the
-sample sounds like. Add **Audio ▸ Spatial Sound** or **Ambient Sound**. An ambient sound is not
-placeable — it has no position.
+sample sounds like. Add **Audio ▸ Spatial Sound** or **Ambient Sound**; both are placed where you drop
+them in the viewport.
 
 | Setting | Meaning |
 |---|---|
 | **Sample** | Which sample asset to play: picked, imported, or dropped from the Assets panel. Its card shows its waveform, the bus it plays on, its length, slices and effects; the pencil (or a double-click on the waveform) opens it in the sample editor. With none, the emitter is silent. |
-| **Mode** | **Spatial** emitters are placed in the world and attenuated by distance from the listener; **Ambient** ones are heard at a constant level wherever the listener is. |
+| **Mode** | **Spatial** emitters are placed in the world and attenuated by distance from the listener; **Ambient** ones are heard unplaced, at a constant level, within their [area](#area). |
 | **Volume** | This emitter's level in dB, **on top of** the sample's own. |
 | **Loop** | **Sample** follows the sample's own loop setting; **On** or **Off** overrides it for this emitter only. |
 | **Plays** | For a sample with [slices](#slices): the **Whole sound**, **One slice**, or a **Random slice** each play, never the one before (every footstep from one take). |
@@ -133,6 +133,25 @@ cover the common cases, from a small prop to a distant event heard across the ma
 | **Max** | Linear falls silent here; the other models only clamp at it. |
 | **Rolloff** | How steeply it falls off. 0 is no attenuation at all. |
 
+### Area
+
+Where an ambient sound is heard: a box, under the node's transform, that the listener walks into. A forest's
+birdsong over the forest, a room's tone in the room, a waterfall's roar across its clearing. Inside, it plays at its
+full level; over the blend distance inside the faces it fades in, so walking through one never jumps; outside it is
+silent, though its voices keep going, so a bed is where it would be when you come back. A sound with no blend distance
+still eases in over a few hundredths of a second, so the step does not click. Drag the box's faces in the viewport
+to fit it; it shows while the sound is selected. **Whole scene** turns the box off, for what is heard everywhere:
+music, a menu's sounds. A new Ambient Sound starts with a 10 × 4 × 10 m box; one saved before areas existed is the whole
+scene's.
+
+| Setting | Meaning |
+|---|---|
+| **Whole scene** | Heard everywhere, the box ignored. |
+| **Size** | The box's full extents, under the node's transform. Drag its faces in the viewport. |
+| **Blend distance** | Metres inside the faces over which it fades in. |
+
+While the game plays, the card's header shows how much of it the listener hears now.
+
 ### Overlap
 
 What happens when an emitter is played again while it still sounds: a gun's shots, footsteps, impacts.
@@ -149,6 +168,23 @@ again while it sounds to hear them layer; the hint beside it counts the voices g
 | **Volume ±** | Each play is quieter by a random share up to this (never louder). |
 | **Retrigger** | Seconds: a play this soon after the last one is ignored, against stacked footsteps or a double trigger. |
 
+### Occlusion
+
+A spatial sound heard through a wall: while something solid stands between it and the listener it is muffled and
+quieter, eased in and out so a pillar passing by does not click. A ray from the listener tests each occluding emitter
+a few times a second, through what stands still: moving bodies, characters, vehicles and the prop the emitter rides
+on do not block it. The rays a frame may cast are shared by every emitter (**Options ▸ Project ▸ Audio ▸ Occlusion
+rays**); the nearest, longest-untested ones go first, and one out of earshot is not tested.
+
+| Setting | Meaning |
+|---|---|
+| **Occlusion** | Test this emitter, and muffle it while it is blocked. Off by default. |
+| **Blocked by** | The collision layers that block it. |
+| **Muffled to** | Hz: how far the highs are cut when it is blocked (900 Hz by default). |
+| **Quieter by** | dB it drops when it is blocked (-10 dB by default). |
+
+While the game plays, the card's header says whether it is blocked now.
+
 A script plays it the same way (`sound.play()`); `sound.play({ restart: true })` stops every voice for the
 new one, and a sequence's audio track always plays its sound that way, without the random pitch and volume.
 `sound.play({ slice: 'Step 3' })` plays one slice instead of the node's own (`'*'` a random one, `''` the whole
@@ -157,8 +193,41 @@ the voices still sounding: one Sound node can play every footstep, each as loud 
 
 Sound emitters show an icon in the viewport when **Studio icons** is on in the debug eye menu (a
 speaker for a spatial emitter, a waveform for an ambient one), and are picked by it. A
-spatial emitter's falloff sphere (drawn at **Max**) appears only while that emitter is
-selected.
+spatial emitter's falloff sphere (drawn at **Max**) and an ambient one's area appear only while that
+emitter is selected.
+
+## Reverb zones
+
+A **Reverb Zone** (**Audio ▸ Reverb Zone**) gives a region a sound of its own: while the LISTENER is inside its box,
+the place's reverb rings as the zone says, eased in over its blend distance at the faces. A cave, a hall, a corridor,
+the inside of a tent. The reverb plays on the [Environment](#mixer) aux, which every bus that sends to it feeds (SFX
+does by default); a sample's own reverb insert is separate and belongs to the sound, not the place.
+
+Where zones overlap they apply in priority order (lowest first, each blended over the result so far), and the
+larger box first at equal priority, so the more specific one wins. Under them all is the project's own environment
+(**Options ▸ Project ▸ Audio ▸ Environment**), none by default. The card draws the tail the zone rings with and, in
+Play, how far inside the listener is.
+
+| Setting | Meaning |
+|---|---|
+| **Enabled** | Off leaves it in the scene without it changing anything. |
+| **Place** | A preset (**Room**, **Hall**, **Corridor**, **Cave**, **Cathedral**, **Forest**, **Underwater**, **None**) or **Custom**. Moving any of the four rows below makes it Custom, starting from the preset. |
+| **Decay** | Seconds the tail rings. |
+| **Pre-delay** | Seconds before the tail starts: a bigger room comes back later. |
+| **Damping** | Hz above which the tail's highs die away: low for soft furnishing, damp stone or water. |
+| **Level** | dB of reverb heard. |
+| **Snapshot** | A mixer [snapshot](#snapshots) laid over the mix while the listener is inside, as strongly as the zone applies: music down in the cave, the outdoor ambience off indoors. Its name or id. |
+
+### Box
+
+| Setting | Meaning |
+|---|---|
+| **Size** | The box's full extents, under the node's transform. Drag its faces in the viewport. |
+| **Blend distance** | Metres inside the faces over which the zone fades in. |
+| **Priority** | Order among overlapping zones: a higher one applies later and wins. |
+
+Changing a decay a long way swaps the impulse over 0.4 s rather than at once, so walking from a room into a hall
+never clicks. A movie render rings as the game did.
 
 ## Buses
 

@@ -12,7 +12,7 @@ type NodeType =
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
-  | 'fluidVolume' | 'cloth' | 'giVolume' | 'sequence'
+  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
@@ -950,20 +950,54 @@ speed: number ; paused: boolean
 ### SoundNode — `'sound'`
 
 ```ts
-play(options?: { offset?: number; restart?: boolean; vary?: boolean }): void
+play(options?: { offset?: number; restart?: boolean; vary?: boolean; slice?: string; volume?: number }): void
+audition(options?): void        // play whatever the scene's sound setting, heard from up close (an editor's preview)
 stop(): void ; pause(): void ; resume(): void          // every voice
 fadeTo(volume: number, seconds: number): void
 get isPlaying: boolean ; get activeVoices: number
-syncSpatial(): void
+get level: number               // 0..1, how loud it is where the listener is (its loudest voice through its falloff or area)
+get listenerDistance: number    // metres
+get occluded: number            // 0 clear, 1 blocked, as the last occlusion test found
+areaWeightAt(p: vec3): number   // ambient: 0..1, how much of it is heard at a point (1 for the whole scene, or spatial)
+get areaWeight: number          // ambient: 0..1, how much of it the listener hears now (eased toward areaWeightAt)
+get bounded: boolean            // ambient within an area (not the whole scene)
+syncSpatial(): void ; syncArea(): void                 // run by the scene's audio pass
 ```
 
 Properties: `mode` (`'ambient' | 'spatial'`), `sampleId`, `volume`, `loopMode`
 (`'inherit' | 'on' | 'off'`), `playOnStart`, `spatial`, plus the shortcuts `distanceModel`,
 `refDistance`, `maxDistance`, `rolloffFactor`. Overlap: `voices` (1..32; 1 restarts), `whenFull`
 (`'oldest' | 'quietest' | 'farthest' | 'skip'`), `voicesStayPut`, `pitchVariation` (semitones),
-`volumeVariation`, `retrigger` (seconds).
+`volumeVariation`, `retrigger` (seconds). Occlusion (spatial only): `occlusion`, `occlusionLayers` (a collision
+layer mask), `occludedCutoff` (Hz), `occludedVolume` (dB); the scene's audio pass tests it with a ray from the
+listener within the frame's ray budget and eases its voices to the result. Area (ambient only): `wholeScene`,
+`areaSize` (full extents under the node transform, min 0.01), `areaBlendDistance`; saved as
+`area: { size, blendDistance, wholeScene? }`, and a Sound node saved without `area` is the whole scene's.
 
-> `play()` is a silent no-op when `scene.soundsEnabled === false`.
+> `play()` is a silent no-op when `scene.soundsEnabled === false`; `audition()` is not.
+
+### ReverbZoneNode — `'reverbZone'`
+
+A box with a sound of its own: while the LISTENER is inside, the place's reverb (the environment aux) becomes the
+zone's, blended in by `weightAt(listener)` over `blendDistance` at the faces, and its mixer snapshot is laid over the
+mix at that weight. Overlapping zones apply lowest `priority` first, each blended over the result so far (the larger
+box first at equal priority), over the project's environment (`AudioProjectSettings.environment`).
+
+```ts
+size: [number, number, number]       // full extents, before the node transform; min 0.01
+blendDistance: number ; priority: number ; enabled: boolean
+preset: string                       // REVERB_PRESETS id ('room', 'hall', 'corridor', 'cave', 'cathedral', 'forest',
+                                     // 'underwater', 'none') or 'custom'; picking a preset copies its params
+decay: number ; preDelay: number     // seconds; setting any param makes the zone 'custom'
+damping: number                      // Hz
+wet: number                          // dB
+snapshot: string                     // a mixer snapshot by name or id, '' for none
+get environment: EnvironmentParams   // what it plays
+weightAt(p: vec3): number            // 0..1, 0 when disabled
+```
+
+`scene.reverbZonesAt(p)` lists the zones reaching a point with their weights, in the order they apply;
+`AudioManager.Instance.place` is the reverb the listener hears now.
 
 ### ParticleSystemNode — `'particleSystem'`
 

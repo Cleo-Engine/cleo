@@ -1,4 +1,4 @@
-import { ExposureVolumeNode, GIVolumeNode, LightProbeNode, MIN_EXPOSURE_VOLUME_SIZE, MIN_FOG_VOLUME_SIZE, MIN_WEATHER_VOLUME_SIZE, OcclusionVolumeNode, VolumetricFogNode, WeatherNode, type Node } from 'cleo';
+import { ExposureVolumeNode, GIVolumeNode, LightProbeNode, MIN_EXPOSURE_VOLUME_SIZE, MIN_FOG_VOLUME_SIZE, MIN_REVERB_ZONE_SIZE, MIN_SOUND_AREA_SIZE, MIN_WEATHER_VOLUME_SIZE, OcclusionVolumeNode, ReverbZoneNode, SoundNode, VolumetricFogNode, WeatherNode, type Node } from 'cleo';
 import BoxVolumeGizmoView, { type VolumeTarget } from '@cleo/app-kit/gizmo/BoxVolumeGizmo';
 import { useCleoEngine } from '../EngineContext';
 import { usePlayback } from '../PlaybackContext';
@@ -17,6 +17,14 @@ export const BOX_VOLUME_EDITED = 'BOX_VOLUME_EDITED';
 export function boxVolumeTarget(node: Node | null | undefined): VolumeTarget | null {
   if (node instanceof ExposureVolumeNode) {
     return { size: () => [...node.size] as [number, number, number], setSize: s => { node.size = s; }, minSize: MIN_EXPOSURE_VOLUME_SIZE };
+  }
+  // A reverb zone: fitted to a cave's mouth, a hall's walls.
+  if (node instanceof ReverbZoneNode) {
+    return { size: () => [...node.size] as [number, number, number], setSize: s => { node.size = s; }, minSize: MIN_REVERB_ZONE_SIZE };
+  }
+  // An ambient sound's area: a forest's birdsong over the forest, a room's tone in the room. The whole scene's has none.
+  if (node instanceof SoundNode && node.bounded) {
+    return { size: () => [...node.areaSize] as [number, number, number], setSize: s => { node.areaSize = s; }, minSize: MIN_SOUND_AREA_SIZE };
   }
   // A GI volume: grown past a room's walls, or over a street.
   if (node instanceof GIVolumeNode) {

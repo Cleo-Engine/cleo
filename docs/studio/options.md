@@ -280,6 +280,28 @@ The host reads these from the published game; its own flags and environment vari
 The action map editor; see [Input](input.md). While this page is open the viewport previews the
 on-screen touch controls.
 
+### Audio
+
+The place's reverb where no reverb zone reaches the listener, and how the 3D voices are spent. Kept with the mixer in
+`ProjectSettings/audio.json`.
+
+**Environment**
+
+The reverb of the place the listener is in when no reverb zone says otherwise.
+
+- **Place** — the reverb everywhere no [reverb zone](audio.md#reverb-zones) reaches: a preset, **Custom**, or
+  **None** (the default).
+- **Decay**, **Pre-delay**, **Damping**, **Level** — the place's own reverb, for **Custom** (see Reverb zones).
+
+**Spatial voices**
+
+How much of the frame the 3D sounds may spend.
+
+- **HRTF voices** — how many of the nearest spatial voices are placed with HRTF (above, behind, below); the rest pan
+  left and right only, which costs far less and is hard to tell apart in the distance. 24 by default.
+- **Occlusion rays** — how many rays a frame may cast to test which sounds are behind walls, shared by every
+  occluding emitter. 8 by default; 0 turns occlusion off.
+
 ### Layers
 
 The names of the project's [collision layers](physics.md#layers).

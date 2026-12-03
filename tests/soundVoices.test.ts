@@ -36,6 +36,8 @@ class FakeSample {
     setVoicePan(): void {}
     setVoicePosition(id: number, x: number, y: number, z: number): void { const v = this.voices.get(id); if (v) v.position = [x, y, z]; }
     setVoiceSpatial(): void {}
+    setVoiceOcclusion(id: number, cutoff: number, gain: number): void { this.log.push(['occ', id, Math.round(cutoff), Number(gain.toFixed(3))]); }
+    setVoicePanningModel(id: number, model: string): void { this.log.push(['pan', id, model]); }
     fade(from: number, to: number, seconds: number, id: number): void { this.log.push(['fade', id, from, to, seconds]); }
     private _end(id: number): void { const v = this.voices.get(id); if (v) { v.alive = false; v.playing = false; } }
     ops(kind: string): unknown[][] { return this.log.filter(e => e[0] === kind); }
@@ -138,6 +140,31 @@ describe('Sound node voices', () => {
         expect(node.level).toBeCloseTo(0.5, 9);
     });
 
+    it('muffles its spatial voices while blocked, new ones too, and clears them when not', () => {
+        const node = emitter({ mode: 'spatial', voices: 2, occlusion: true, occludedCutoff: 900, occludedVolume: -10 });
+        node.play();
+        expect(node.wantsOcclusionTest).toBe(true);
+        node.setOccluded(true, 1);
+        expect(sample.ops('occ')).toEqual([['occ', 1, 900, 0.316]]);
+        node.play();
+        expect(sample.ops('occ')[1]).toEqual(['occ', 2, 900, 0.316]);
+        node.setOccluded(false, 2);
+        expect(sample.ops('occ').slice(2)).toEqual([['occ', 1, 20000, 1], ['occ', 2, 20000, 1]]);
+        expect(node.occlusionTestedAt).toBe(2);
+    });
+
+    it('hands HRTF to the voices the spatial budget picks, once per change', () => {
+        const node = emitter({ mode: 'spatial', voices: 2 });
+        node.play(); node.play();
+        const all: { node: SoundNode; voice: number; distance: number }[] = [];
+        node.spatialVoices(all);
+        expect(all.map(e => e.voice)).toEqual([1, 2]);
+        node.setVoiceHrtf(2, false);
+        node.setVoiceHrtf(2, false);
+        node.setVoiceHrtf(1, true);
+        expect(sample.ops('pan')).toEqual([['pan', 2, 'equalpower']]);
+    });
+
     it('drops the new play when full and told to skip', () => {
         const node = emitter({ voices: 2, whenFull: 'skip' });
         for (let i = 0; i < 3; i++) node.play();
@@ -209,6 +236,102 @@ describe('Sound node voices', () => {
         node.play();
         expect(sample.ops('steal').map(e => e[1])).toEqual([1, 2, 3]);
         expect(node.activeVoices).toBe(2);
+    });
+});
+
+describe('an ambient sound\'s area', () => {
+    const bed = (area?: { size?: [number, number, number]; blendDistance?: number; wholeScene?: boolean }) =>
+        new SoundNode('Birdsong', { sampleId: 's', mode: 'ambient', ...(area ? { area } : {}) });
+
+    it('is the whole scene with no area, as every ambient sound was before, and saves none', async () => {
+        const node = bed();
+        expect(node.wholeScene).toBe(true);
+        expect(node.bounded).toBe(false);
+        vec3.set(listener, 500, 0, 0);
+        node.play();
+        expect(sample.voices.get(1)!.volume).toBe(1);
+        expect((await node.serialize()).sound.area).toBeUndefined();
+    });
+
+    it('is silent outside its box, full inside, and partial within the blend distance of a face', () => {
+        const node = bed({ size: [10, 4, 10], blendDistance: 2 });
+        expect(node.bounded).toBe(true);
+        expect(node.areaWeightAt(vec3.fromValues(0, 0, 0))).toBe(1);
+        expect(node.areaWeightAt(vec3.fromValues(20, 0, 0))).toBe(0);
+        const edge = node.areaWeightAt(vec3.fromValues(4.5, 0, 0));
+        expect(edge).toBeGreaterThan(0);
+        expect(edge).toBeLessThan(1);
+    });
+
+    it('starts at what the listener hears from where it is, then eases toward it as the listener walks in', () => {
+        const node = bed({ size: [10, 4, 10], blendDistance: 0 });
+        vec3.set(listener, 30, 0, 0);
+        node.play();
+        expect(sample.voices.get(1)!.volume).toBe(0);
+        expect(node.level).toBe(0);
+        node.syncArea();
+        // In: a face with no blend is a step, eased so it does not click.
+        vec3.set(listener, 0, 0, 0);
+        now += 1 / 60;
+        node.syncArea();
+        const first = sample.voices.get(1)!.volume;
+        expect(first).toBeGreaterThan(0);
+        expect(first).toBeLessThan(1);
+        for (let i = 0; i < 60; i++) { now += 1 / 60; node.syncArea(); }
+        expect(sample.voices.get(1)!.volume).toBe(1);
+        expect(node.areaWeight).toBe(1);
+    });
+
+    it('keeps the volume, the gain and a fade on top of the area', () => {
+        const node = bed({ size: [10, 4, 10], blendDistance: 2 });
+        vec3.set(listener, 4.5, 0, 0);
+        node.volume = 0.5;
+        node.play();
+        const w = node.areaWeightAt(listener);
+        expect(sample.voices.get(1)!.volume).toBeCloseTo(0.5 * w, 6);
+        node.gain = 0.5;
+        expect(sample.voices.get(1)!.volume).toBeCloseTo(0.25 * w, 6);
+        node.fadeTo(1, 2);
+        expect(sample.ops('fade')[0]).toEqual(['fade', 1, 0.25 * w, 0.5 * w, 2]);
+    });
+
+    it('is heard in full when auditioned, wherever the listener is', () => {
+        const node = bed({ size: [10, 4, 10] });
+        vec3.set(listener, 30, 0, 0);
+        node.audition();
+        expect(sample.voices.get(1)!.volume).toBe(1);
+    });
+
+    it('turns the area off for the whole scene, and for a spatial sound', () => {
+        const node = bed({ size: [10, 4, 10] });
+        vec3.set(listener, 30, 0, 0);
+        node.play();
+        expect(sample.voices.get(1)!.volume).toBe(0);
+        node.wholeScene = true;
+        expect(sample.voices.get(1)!.volume).toBe(1);
+        node.wholeScene = false;
+        node.mode = 'spatial';
+        expect(node.bounded).toBe(false);
+        expect(node.areaWeight).toBe(1);
+    });
+
+    it('saves its box, and keeps a shaped box while it is the whole scene', async () => {
+        const node = bed({ size: [6, 3, 8], blendDistance: 1 });
+        const json = (await node.serialize()).sound;
+        expect(json.area).toEqual({ size: [6, 3, 8], blendDistance: 1 });
+        const back = new SoundNode('Birdsong', json);
+        expect(back.bounded).toBe(true);
+        expect(back.areaSize).toEqual([6, 3, 8]);
+        expect(back.areaBlendDistance).toBe(1);
+        back.wholeScene = true;
+        expect((await back.serialize()).sound.area).toEqual({ size: [6, 3, 8], blendDistance: 1, wholeScene: true });
+    });
+
+    it('is selected by its box', () => {
+        const node = bed({ size: [10, 4, 6] });
+        const { min, max } = node.getBoundingBox();
+        expect([...min]).toEqual([-5, -2, -3]);
+        expect([...max]).toEqual([5, 2, 3]);
     });
 });
 

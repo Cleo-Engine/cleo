@@ -198,6 +198,10 @@ export const VolumetricFogIcon = () => (
 export const GiVolumeIcon = () => (
   <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="8" cy="16" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="16" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="2.2" /></S>
 );
+/** Reverb zone: a dashed box with a sound ringing off its wall. */
+export const ReverbZoneIcon = () => (
+  <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><circle cx="8.5" cy="12" r="1.6" fill="currentColor" stroke="none" /><path d="M11.5 9.5a3.5 3.5 0 0 1 0 5M14.5 7.5a6.5 6.5 0 0 1 0 9" /></S>
+);
 /** Exposure volume: a dashed box around a half-lit disc, the exposure it sets inside. */
 export const ExposureVolumeIcon = () => (
   <S><path d="M3.5 3.5h17v17h-17Z" strokeDasharray="2.6 2.2" /><circle cx="12" cy="12" r="4.5" /><path d="M12 7.5a4.5 4.5 0 0 1 0 9Z" fill="currentColor" stroke="none" /></S>

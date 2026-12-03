@@ -13,6 +13,7 @@ import {
   CameraNode,
   LightProbeNode,
   ExposureVolumeNode,
+  ReverbZoneNode,
   GIVolumeNode,
   VolumetricFogNode,
   WeatherNode,
@@ -498,8 +499,8 @@ function ensureAreaOutline(light: LightNode) {
  * The sphere is drawn at `maxDistance`, which is where a `linear` emitter goes silent and where the other
  * two models are clamped — so it answers the one question a placed emitter raises that its numbers do
  * not: how far does this actually carry, relative to the level around it. Drawn only while the emitter is
- * SELECTED; the icon stays always. Ambient emitters get only the icon: their world position means
- * nothing, so a radius drawn around it would be a lie.
+ * SELECTED; the icon stays always. Ambient emitters have no falloff: one within an area shows its box
+ * instead, while selected (ensureEffectShape), and one heard over the whole scene only its icon.
  *
  * The sphere is rebuilt when the radius changes, because the geometry is a unit sphere scaled to it.
  */
@@ -646,11 +647,13 @@ function dropNodeIcon(node: Node): void {
 
 /**
  * A box volume whose extent the selection shows as an oriented wireframe: an exposure volume, an
- * occlusion volume, a fog volume, a bounded weather volume, a bounded probe.
+ * occlusion volume, a fog volume, a bounded weather volume, a bounded probe, a reverb zone, an ambient
+ * sound's area.
  */
-const isOrientedVolume = (node: unknown): node is ExposureVolumeNode | OcclusionVolumeNode | VolumetricFogNode | WeatherNode | LightProbeNode | GIVolumeNode =>
-  node instanceof ExposureVolumeNode || node instanceof OcclusionVolumeNode || node instanceof VolumetricFogNode
-  || (node instanceof WeatherNode && node.bounded) || (node instanceof LightProbeNode && node.bounded) || node instanceof GIVolumeNode;
+const isOrientedVolume = (node: unknown): node is ExposureVolumeNode | OcclusionVolumeNode | VolumetricFogNode | WeatherNode | LightProbeNode | GIVolumeNode | ReverbZoneNode | SoundNode =>
+  node instanceof ExposureVolumeNode || node instanceof ReverbZoneNode || node instanceof OcclusionVolumeNode || node instanceof VolumetricFogNode
+  || (node instanceof WeatherNode && node.bounded) || (node instanceof LightProbeNode && node.bounded) || node instanceof GIVolumeNode
+  || (node instanceof SoundNode && node.bounded);
 
 /** Line pairs for a unit square on the XY plane (half extent 0.5), with a tick at its top-left corner. */
 function unitRectLines(): { positions: [number, number, number][]; indices: number[] } {
@@ -837,7 +840,7 @@ export function waterShapeLines(node: WaterVolumeNode): { positions: [number, nu
  * one thing an author must size by eye), or a force field's sphere or box. Top-level and re-placed every
  * frame, like the decal box, so the transform gizmo and inspector edits are followed.
  */
-function ensureEffectShape(scene: Scene, node: ParticleSystemNode | ForceFieldNode | WaterVolumeNode | OcclusionVolumeNode | ExposureVolumeNode | VolumetricFogNode | WeatherNode | LightProbeNode | GIVolumeNode) {
+function ensureEffectShape(scene: Scene, node: ParticleSystemNode | ForceFieldNode | WaterVolumeNode | OcclusionVolumeNode | ExposureVolumeNode | VolumetricFogNode | WeatherNode | LightProbeNode | GIVolumeNode | ReverbZoneNode | SoundNode) {
   if (node instanceof WaterVolumeNode) {
     // The outline of the body, in world space; its name carries what it was built from, so an edit
     // drops it (the sweep below) and the next frame builds the new one.
@@ -852,6 +855,7 @@ function ensureEffectShape(scene: Scene, node: ParticleSystemNode | ForceFieldNo
     existing = wireModel(name, sphere ? unitSphereLines() : unitBoxLines(),
       node instanceof ParticleSystemNode ? [1, 0.55, 0.3] : node instanceof WaterVolumeNode ? [0.3, 0.6, 1]
         : node instanceof OcclusionVolumeNode ? [0.75, 0.45, 1] : node instanceof ExposureVolumeNode ? [1, 0.8, 0.3]
+        : node instanceof ReverbZoneNode ? [0.55, 1, 0.75] : node instanceof SoundNode ? [0.35, 0.65, 0.9]
         : node instanceof VolumetricFogNode ? [0.75, 0.85, 0.95] : node instanceof WeatherNode ? [0.55, 0.75, 1]
         : node instanceof LightProbeNode ? [0.4, 0.8, 1] : node instanceof GIVolumeNode ? [1, 0.6, 0.85] : [0.45, 0.85, 1]);
     scene.addNode(existing);
@@ -869,10 +873,12 @@ function ensureEffectShape(scene: Scene, node: ParticleSystemNode | ForceFieldNo
     // culling uses. So do the exposure volume and light probe boxes: all are oriented boxes under the node
     // transform.
     if (node instanceof OcclusionVolumeNode || node instanceof ExposureVolumeNode || node instanceof VolumetricFogNode
-        || node instanceof WeatherNode || node instanceof LightProbeNode || node instanceof GIVolumeNode) {
+        || node instanceof WeatherNode || node instanceof LightProbeNode || node instanceof GIVolumeNode || node instanceof ReverbZoneNode
+        || node instanceof SoundNode) {
+      const size = node instanceof SoundNode ? node.areaSize : node.size;
       helper.setPosition(node.worldPosition).setQuaternion(node.worldQuaternion)
-            .setScale([node.size[0] * Math.hypot(m[0], m[1], m[2]), node.size[1] * Math.hypot(m[4], m[5], m[6]),
-                       node.size[2] * Math.hypot(m[8], m[9], m[10])]);
+            .setScale([size[0] * Math.hypot(m[0], m[1], m[2]), size[1] * Math.hypot(m[4], m[5], m[6]),
+                       size[2] * Math.hypot(m[8], m[9], m[10])]);
       return;
     }
     const scale = Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10]));

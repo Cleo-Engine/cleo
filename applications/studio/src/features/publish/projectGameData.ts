@@ -68,7 +68,7 @@ export function projectGameData(bundle: any, options: ProjectGameOptions = {}): 
   // The project's mixer and spatial budget (ProjectSettings/audio.json), as Publish writes them.
   if (libs.audioSettings) {
     const audio = parseAudioProjectSettings(libs.audioSettings)
-    config.audio = { ...(config.audio ?? {}), mixer: audio.mixer, spatial: audio.spatial }
+    config.audio = { ...(config.audio ?? {}), mixer: audio.mixer, spatial: audio.spatial, environment: audio.environment }
   }
   if (options.physicsBackend) config.physics = { ...(config.physics ?? {}), backend: options.physicsBackend }
   data.config = config

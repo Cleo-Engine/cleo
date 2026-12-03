@@ -415,7 +415,11 @@ export class Sound {
         if (!this._deleted) this._howl.pos(x, y, z, voiceId);
     }
 
-    public setVoiceSpatial(voiceId: number, spatial: SpatialSettings): void {
+    /**
+     * `panningModel`: HRTF (the head-related one, which places a sound above, behind and below) or equal power (left
+     * and right only, and far cheaper): the spatial budget gives HRTF to the nearest voices (AudioProjectSettings).
+     */
+    public setVoiceSpatial(voiceId: number, spatial: SpatialSettings, panningModel: 'HRTF' | 'equalpower' = 'HRTF'): void {
         if (this._deleted) return;
         const recorder = audioRecorder();
         if (recorder) { recorder.setSpatial(voiceId, spatial); return; }
@@ -432,8 +436,27 @@ export class Sound {
             coneInnerAngle: 360,
             coneOuterAngle: 360,
             coneOuterGain: 0,
-            panningModel: 'HRTF',
+            panningModel,
         }, voiceId);
+    }
+
+    /** Switch a spatial voice between HRTF and equal-power panning (see setVoiceSpatial). A movie always mixes HRTF. */
+    public setVoicePanningModel(voiceId: number, panningModel: 'HRTF' | 'equalpower'): void {
+        if (this._deleted || audioRecorder()) return;
+        this._howl.pannerAttr({ panningModel }, voiceId);
+    }
+
+    /**
+     * Muffle a voice heard through a wall: a low-pass at `cutoff` Hz and a `gain` (linear) after it, approached with
+     * time constant `tau` (occlusion.ts). Without Web Audio it does nothing.
+     */
+    public setVoiceOcclusion(voiceId: number, cutoff: number, gain: number, tau = 0.08): void {
+        if (this._deleted) return;
+        const recorder = audioRecorder();
+        if (recorder) { recorder.setOcclusion(voiceId, cutoff, gain, tau); return; }
+        const node = voiceOutputNode(this._howl, voiceId);
+        const chain = node ? this._chains.get(node) : undefined;
+        chain?.setOcclusion(cutoff, gain, tau);
     }
 
     // -----------------------------------------------------------------------------------------------
@@ -589,6 +612,7 @@ export class Sound {
                 this._chains.set(node, chain);
             }
             chain.setTrim(this._voiceTrim.get(voiceId) ?? 1);
+            chain.resetOcclusion();
             this._rack.attach(node, chain.input);
         } else this._rack?.attach(node);
         if (!this._envelope) {

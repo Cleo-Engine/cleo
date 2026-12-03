@@ -1,0 +1,57 @@
+import { REVERB_PRESETS, environmentOf, parseEnvironmentParams } from 'cleo'
+import type { EnvironmentParams } from 'cleo'
+import { Field, NumberInput, Section, Select, Slider } from '@cleo/app-kit/ui'
+import { OptionsPageBody, OPTION_LABEL } from '@cleo/app-kit/ui/OptionsShell'
+import { useCleoEngine } from '../EngineContext'
+
+// Options ▸ Project ▸ Audio: the place's reverb where no reverb zone reaches the listener, and how the 3D voices are
+// spent. Kept in ProjectSettings/audio.json with the mixer; the rows' cards are docs/studio/options.md › Audio.
+
+export default function AudioOptions() {
+  const { audioSettings, setAudioSettings } = useCleoEngine()
+  const env = audioSettings.environment
+  const params = environmentOf(env)
+  const setPreset = (preset: string) => setAudioSettings(prev => ({
+    ...prev, environment: preset === 'custom' ? { preset, params: { ...environmentOf(prev.environment) } } : { preset },
+  }))
+  const setParam = (patch: Partial<EnvironmentParams>) => setAudioSettings(prev => ({
+    ...prev, environment: { preset: 'custom', params: parseEnvironmentParams({ ...environmentOf(prev.environment), ...patch }) },
+  }))
+  const setSpatial = (patch: Partial<typeof audioSettings.spatial>) =>
+    setAudioSettings(prev => ({ ...prev, spatial: { ...prev.spatial, ...patch } }))
+
+  return (
+    <OptionsPageBody>
+      <Section title='Environment'>
+        <Field label='Place' labelClassName={OPTION_LABEL}>
+          <Select className='flex-1' value={env.preset} onChange={e => setPreset(e.target.value)}>
+            {REVERB_PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+            <option value='custom'>Custom</option>
+          </Select>
+        </Field>
+        {env.preset !== 'none' && (
+          <>
+            <Slider label='Decay' labelClassName={OPTION_LABEL} min={0.1} max={12} step={0.05} scale='log' unit='s'
+              readoutClassName='w-[62px]' value={params.decay} onChange={decay => setParam({ decay })} />
+            <Slider label='Pre-delay' labelClassName={OPTION_LABEL} min={0} max={0.3} step={0.001} unit='s'
+              readoutClassName='w-[62px]' value={params.preDelay} onChange={preDelay => setParam({ preDelay })} />
+            <Slider label='Damping' labelClassName={OPTION_LABEL} min={200} max={20000} step={10} scale='log' unit='hz'
+              readoutClassName='w-[62px]' value={params.damping} onChange={damping => setParam({ damping })} />
+            <Slider label='Level' labelClassName={OPTION_LABEL} min={-60} max={6} step={0.5} unit='db'
+              readoutClassName='w-[62px]' value={params.wet} onChange={wet => setParam({ wet })} />
+          </>
+        )}
+      </Section>
+      <Section title='Spatial voices'>
+        <Field label='HRTF voices' labelClassName={OPTION_LABEL}>
+          <NumberInput value={audioSettings.spatial.maxHrtfVoices} min={0} max={128} step={1}
+            onChange={v => setSpatial({ maxHrtfVoices: Math.max(0, Math.min(128, Math.round(v))) })} />
+        </Field>
+        <Field label='Occlusion rays' labelClassName={OPTION_LABEL}>
+          <NumberInput value={audioSettings.spatial.occlusionRaysPerFrame} min={0} max={64} step={1}
+            onChange={v => setSpatial({ occlusionRaysPerFrame: Math.max(0, Math.min(64, Math.round(v))) })} />
+        </Field>
+      </Section>
+    </OptionsPageBody>
+  )
+}

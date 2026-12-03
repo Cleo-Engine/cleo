@@ -10,6 +10,7 @@
 import { clamp, finiteOr } from '../core/math';
 import { defaultMixerConfig, parseMixerConfig } from './mixerConfig';
 import type { MixerConfig } from './mixerConfig';
+import { parseEnvironmentSetting, type EnvironmentSetting } from './reverbPresets';
 
 /** How the 3D voices are spent. */
 export interface SpatialBudget {
@@ -25,12 +26,14 @@ export interface SpatialBudget {
 export interface AudioProjectSettings {
     mixer: MixerConfig;
     spatial: SpatialBudget;
+    /** The place's reverb where no reverb zone reaches the listener: a preset, or custom params. `none` by default. */
+    environment: EnvironmentSetting;
 }
 
 export const DEFAULT_SPATIAL_BUDGET: SpatialBudget = { maxHrtfVoices: 24, occlusionRaysPerFrame: 8 };
 
 export function defaultAudioProjectSettings(): AudioProjectSettings {
-    return { mixer: defaultMixerConfig(), spatial: { ...DEFAULT_SPATIAL_BUDGET } };
+    return { mixer: defaultMixerConfig(), spatial: { ...DEFAULT_SPATIAL_BUDGET }, environment: { preset: 'none' } };
 }
 
 export function parseSpatialBudget(raw: unknown): SpatialBudget {
@@ -44,7 +47,7 @@ export function parseSpatialBudget(raw: unknown): SpatialBudget {
 /** Read the settings from anything: a missing file, a partial one, one from an older or newer build. */
 export function parseAudioProjectSettings(raw: unknown): AudioProjectSettings {
     const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-    return { mixer: parseMixerConfig(r.mixer), spatial: parseSpatialBudget(r.spatial) };
+    return { mixer: parseMixerConfig(r.mixer), spatial: parseSpatialBudget(r.spatial), environment: parseEnvironmentSetting(r.environment) };
 }
 
 /** Whether `settings` are the defaults: a project on them writes no file, and a published game ships none. */
