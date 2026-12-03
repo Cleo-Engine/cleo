@@ -105,6 +105,17 @@ export class FakeAudioContext {
         n.getFloatTimeDomainData = (out: Float32Array) => out.fill((n.level as number | undefined) ?? 0);
         return n;
     }
+    /** A buffer source: what `start` and `stop` were called with is kept (`starts`, `stops`). */
+    createBufferSource(): FakeNode {
+        const n = new FakeNode('source', this, { playbackRate: 1, detune: 0 });
+        n.buffer = null; n.loop = false; n.loopStart = 0; n.loopEnd = 0;
+        const starts: { when: number; offset: number; duration?: number }[] = [];
+        const stops: number[] = [];
+        n.starts = starts; n.stops = stops;
+        n.start = (when = 0, offset = 0, duration?: number) => { starts.push({ when, offset, ...(duration !== undefined ? { duration } : {}) }); };
+        n.stop = (when = 0) => { stops.push(when); };
+        return n;
+    }
     createBuffer(channels: number, length: number, sampleRate: number): FakeBuffer {
         return new FakeBuffer(channels, length, sampleRate);
     }

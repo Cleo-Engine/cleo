@@ -17,6 +17,7 @@ import type { EnvironmentParams } from "./reverbPresets";
 import type { Scene } from "../core/scene/scene";
 import { OneShots, type OneShotOptions } from "./oneShots";
 import { surfaceLibrary } from "./surfaces";
+import type { MusicPlayerHost } from "./music/musicPlayer";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -99,6 +100,60 @@ export class AudioManager {
 
     /** Stop every one-shot {@link playAt} started. */
     public stopOneShots(): void { this._oneShots.stopAll(); }
+
+    /** Decoded buffers by sample id (a music stem's), or the decode under way. */
+    private readonly _decoded = new Map<string, AudioBuffer | 'decoding' | 'failed'>();
+
+    /**
+     * A sample's decoded audio, for what plays it on its own sources (music): null until it has decoded, the decode
+     * started by the first ask. From the sample's kept bytes (Studio), else from howler's own decode (a published game
+     * keeps no bytes): a voice started and stopped in the same task, so nothing is heard.
+     */
+    public decodedBuffer(sampleId: string): AudioBuffer | null {
+        const got = this._decoded.get(sampleId);
+        if (got instanceof AudioBuffer) return got;
+        if (got) return null;
+        const sound = this._sounds.get(sampleId);
+        const ctx = Howler.ctx as AudioContext | undefined;
+        if (!sound || !ctx) return null;
+        this._decoded.set(sampleId, 'decoding');
+        const done = (buffer: AudioBuffer | null) => {
+            if (this._sounds.get(sampleId) !== sound) { this._decoded.delete(sampleId); return; }
+            this._decoded.set(sampleId, buffer ?? 'failed');
+        };
+        const source = sound.source;
+        if (source) {
+            ctx.decodeAudioData(source.bytes.slice().buffer as ArrayBuffer).then(done, () => done(null));
+        } else {
+            // A sample shipped without preload has not decoded yet: ask howler to now.
+            const howl = sound.howl as any;
+            if (typeof howl.state === 'function' && howl.state() === 'unloaded') howl.load();
+            sound.onLoad(() => {
+                const howl = sound.howl as any;
+                try {
+                    const voice = howl.play();
+                    howl.volume(0, voice);
+                    const buffer = howl._soundById?.(voice)?._node?.bufferSource?.buffer ?? null;
+                    howl.stop(voice);
+                    done(buffer instanceof AudioBuffer ? buffer : null);
+                } catch { done(null); }
+            });
+        }
+        return null;
+    }
+
+    /** What a MusicPlayer plays through: the live context, the samples' decoded audio and their racks. */
+    public musicHost(): MusicPlayerHost {
+        return {
+            ctx: () => (this.hasWebAudio ? Howler.ctx : null),
+            buffer: id => this.decodedBuffer(id),
+            input: id => this._sounds.get(id)?.inputNode ?? null,
+            slice: (id, name) => {
+                const cut = this._sounds.get(id)?.slices.find(s => s.name === name);
+                return cut ? { start: cut.start, end: cut.end } : null;
+            },
+        };
+    }
     public get sounds(): Map<string, Sound> { return this._sounds; }
 
     /** Whether the browser gave howler a real Web Audio graph. False means no effects and no buses. */
@@ -125,6 +180,7 @@ export class AudioManager {
         try {
             const sound = new Sound(identifier, bytes, mime, settings ?? { ...DEFAULT_SOUND_SETTINGS }, this._mixer);
             this._sounds.set(identifier, sound);
+            this._decoded.delete(identifier);
             return identifier;
         } catch (err) {
             Logger.print('warn', ['Failed to create sound', identifier, err], 'Audio');
@@ -144,6 +200,7 @@ export class AudioManager {
         try {
             const sound = new Sound(identifier, blob, mime, settings ?? { ...DEFAULT_SOUND_SETTINGS }, this._mixer, { retainSource: false });
             this._sounds.set(identifier, sound);
+            this._decoded.delete(identifier);
             return identifier;
         } catch (err) {
             Logger.print('warn', ['Failed to create sound', identifier, err], 'Audio');
@@ -221,6 +278,7 @@ export class AudioManager {
         // owner, so removing it really does free it.
         sound.delete();
         this._sounds.delete(id);
+        this._decoded.delete(id);
     }
 
     /** Retune a registered sample. No-op for an unknown id, which is routine during a load. */

@@ -187,6 +187,20 @@ it (the character's model). See [Animation](animation.md#events).
 @onClipEvent('hit', 'Heavy Attack') heavyHit(info) { … }
 ```
 
+### `@onMusicEvent(name, options?)`
+
+Hears music reach a point, as the audio clock passes it, on the `audio` channel: `Section` (each section as it starts),
+`Transition`, `Bar`, `Beat`, `Marker` (any marker), a marker by its own name, `Stinger`, `Loop`, `MusicStart`,
+`MusicEnd`. `options`: `section` and `music` (names) narrow it; `local: true` hears only music this node or one beneath
+it plays. The method gets `{ event, music, section, bar, beat, time, name, from, to, node }`. See
+[Music](../studio/music.md).
+
+```ts
+@onMusicEvent('Section') section(info) { this.lights.mood = info.section }
+@onMusicEvent('Beat', { section: 'Combat' }) pulse() { this.flash() }
+@onMusicEvent('Drop') drop() { this.confetti() }       // the marker named Drop
+```
+
 ## Without decorators
 
 | Code | Does |

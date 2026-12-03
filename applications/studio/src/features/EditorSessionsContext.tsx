@@ -42,6 +42,7 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   | 'enterAiBrainEditor' | 'saveAiBrain' | 'editingAiBrainId'
   | 'extractBrainFromController' | 'linkBrainToController' | 'registerAiBrainApply'
   | 'enterSurfaceEditor' | 'saveSurface' | 'editingSurfaceId' | 'registerSurfaceApply'
+  | 'enterMusicEditor' | 'saveMusicAsset' | 'editingMusicId' | 'registerMusicApply' | 'linkMusicAssetToNode'
   // Particle system (a `.vfx` effect: emitters and their module stacks, previewed on a ground plane)
   | 'enterParticleSystemEditor' | 'saveParticleSystem' | 'editingParticleSystemId'
   | 'linkParticleSystemToNode' | 'extractParticleSystemFromNode' | 'registerParticleSystemApply'

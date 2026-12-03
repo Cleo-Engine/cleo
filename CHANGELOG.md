@@ -65,6 +65,14 @@ Sections written before that are generated commit lists.
   Audio). The reverb plays on the Environment aux, which SFX sends to; a new decay crossfades its impulse over 0.4 s,
   so walking from a room into a hall never clicks, and with no reverb anywhere the aux runs no convolver. A movie
   render rings as the game did.
+- **Adaptive music:** a new **Music** asset (Assets ▸ + Add ▸ Music) is a song of stems on one clock, cut into
+  sections that loop or lead on, with rules for moving between them on the beat, the bar or a section's end (with a
+  fade), stingers laid over on the beat, and markers. Its tab lays the song out along its bars: drag sections to shape
+  them, hear it from any section, move between them as a game would, try the stingers and the intensity. A new
+  **Music** node (Audio ▸ Music) plays one; scripts move it (`goTo`, `stinger`, `intensity`, `setLayer`), and follow it
+  with `@onMusicEvent`: its sections, bars, beats, markers and stingers fire on the new `audio` event channel as the
+  audio clock passes them. Stems play through their samples' buses, so the mixer and its ducking apply. Player
+  contract 63.
 - **Surfaces, footsteps and impacts:** a new **Surface** asset (Assets ▸ + Add ▸ Surface) says what something is
   made of, for sound: the footstep a step on it makes and the knock something hitting it makes, each a sample (or a
   random slice of one, never the same twice) with its level and a little random pitch and volume. Its tab plays them

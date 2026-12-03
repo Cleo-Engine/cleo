@@ -18,7 +18,7 @@ import { MODEL_ID_VAR } from '../src/utils/models'
 
 const libs = (over: Partial<LibSnapshot> = {}): LibSnapshot => ({
   materials: [], terrainMaterials: [], templates: [], models: [],
-  scripts: [], animationFields: [], animations: [], rigs: [], tilesets: [], aiBrains: [], particleSystems: [], sequences: [], surfaces: [], animControllers: [], boneMasks: [], poseAssets: [], scenes: [],
+  scripts: [], animationFields: [], animations: [], rigs: [], tilesets: [], aiBrains: [], particleSystems: [], sequences: [], surfaces: [], musicAssets: [], animControllers: [], boneMasks: [], poseAssets: [], scenes: [],
   images: [], textures: [], audioSources: [], soundSamples: [], textureIds: [],
   ...over,
 })

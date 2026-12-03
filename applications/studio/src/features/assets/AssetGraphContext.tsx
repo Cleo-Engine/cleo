@@ -62,7 +62,7 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
     assetsLoaded,
     materials, terrainMaterials, templates, models, scriptAssets, animationFields, animations,
     tilesets, aiBrains, images, textures, audioSources, soundSamples, rigs,
-    animControllers, boneMasks, poseAssets, particleSystems, sequences, surfaces,
+    animControllers, boneMasks, poseAssets, particleSystems, sequences, surfaces, musicAssets,
   } = useAssetLibrary()
 
   const [version, setVersion] = useState(0)
@@ -125,6 +125,7 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
     for (const p of particleSystems) visit('particleSystem', p)
     for (const q of sequences) visit('sequence', q)
     for (const s of surfaces) visit('surface', s)
+    for (const m of musicAssets) visit('music', m)
     for (const c of animControllers) visit('animController', c)
     for (const m of boneMasks) visit('boneMask', m)
     for (const p of poseAssets) visit('pose', p)
@@ -156,7 +157,7 @@ export function AssetGraphProvider({ children }: { children: React.ReactNode }) 
     if (changed) setVersion(v => v + 1)
   }, [
     assetsLoaded, materials, terrainMaterials, templates, models, scriptAssets, animationFields,
-    animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, animControllers, boneMasks, poseAssets, images, textures,
+    animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets, images, textures,
     audioSources, soundSamples, sceneList, openSceneId,
   ])
 

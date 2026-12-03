@@ -11,6 +11,7 @@ import { Animator } from '../src/animation/animator';
 import type { AnimatedModel, Animation, Skin } from '../src/animation/animatedModel';
 import type { AnimationStateMachine } from '../src/animation/animator';
 import '../src/cleo';
+import { fireAudioEvent } from '../src/audio/audioEvents';
 
 // The event decorators: @eventDispatch, @eventListener, @onEvent's options, @observable and @onClipEvent, through
 // Cleo's own script compile (how Studio and the player run scripts) and, where it differs, a standard compiler.
@@ -20,7 +21,7 @@ const scenes: Scene[] = [];
 function newScene(): Scene { const s = new Scene(); scenes.push(s); return s; }
 afterEach(() => { for (const s of scenes.splice(0)) s.dispose(); resetScriptChannels(); });
 
-const IMPORTS = `import { Node, Events } from 'cleo'\nimport { eventDispatch, eventListener, onEvent, observable, onClipEvent } from 'cleo/decorators'\n`;
+const IMPORTS = `import { Node, Events } from 'cleo'\nimport { eventDispatch, eventListener, onEvent, observable, onClipEvent, onMusicEvent } from 'cleo/decorators'\n`;
 
 /** `parent > node` in a started scene, with `source` attached to `node` (and `parentSource`, if given, to the parent). */
 function setup(source: string, parentSource?: string) {
@@ -228,6 +229,31 @@ describe('@observable', () => {
         node.addEventListener('levelChanged', (v: number) => got.push(v));
         node.level = 2;
         expect(got).toEqual([2]);
+    });
+});
+
+describe('@onMusicEvent', () => {
+    it('hears the music events it names, narrowed by section, and only its own music with local', () => {
+        const { node, parent } = setup(`
+            export default class Mood extends Node {
+              log = []
+              @onMusicEvent('Bar', { section: 'Combat' }) bar(info) { this.log.push('bar ' + info.bar) }
+              @onMusicEvent('Drop') drop(info) { this.log.push('drop in ' + info.section) }
+            }`, `
+            export default class Radio extends Node {
+              log = []
+              @onMusicEvent('Section', { local: true }) section(info) { this.log.push('local ' + info.section) }
+            }`);
+        const info = (event: string, section: string, bar = 1) => ({ source: 'music', event, music: 'Theme', node: null, section, bar, beat: 1, time: 0 });
+        // Somewhere else in the scene: the radio's local listener does not hear it.
+        fireAudioEvent('Section', null, () => info('Section', 'Calm'));
+        fireAudioEvent('Bar', null, () => info('Bar', 'Calm', 2));
+        fireAudioEvent('Bar', null, () => info('Bar', 'Combat', 3));
+        fireAudioEvent('Drop', null, () => info('Drop', 'Calm'));
+        // Under the radio: it does.
+        fireAudioEvent('Section', node, () => info('Section', 'Combat'));
+        expect(node.log).toEqual(['bar 3', 'drop in Calm']);
+        expect(parent.log).toEqual(['local Combat']);
     });
 });
 

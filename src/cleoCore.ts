@@ -80,6 +80,16 @@ export { ReverbZoneNode, MIN_REVERB_ZONE_SIZE, REVERB_ZONE_PRESETS } from "./cor
 export type { ReverbZoneOptions } from "./core/scene/nodes/reverbZoneNode";
 export { FootstepsNode } from "./core/scene/nodes/footstepsNode";
 export type { FootstepsOptions } from "./core/scene/nodes/footstepsNode";
+export { MusicNode } from "./core/scene/nodes/musicNode";
+export type { MusicNodeOptions } from "./core/scene/nodes/musicNode";
+// Music: the song data, its clock and the player (a MusicNode plays one; Studio previews one).
+export { parseMusic, defaultMusic, musicSampleIds, musicPartId, MUSIC_QUANTIZE } from "./audio/music/musicData";
+export type { MusicData, MusicStem, MusicSection, MusicMarker, MusicTransition, MusicStinger, MusicQuantize } from "./audio/music/musicData";
+export { beatSeconds as musicBeatSeconds, barSeconds as musicBarSeconds, sectionStart, sectionLength, sectionNamed, firstSection, barBeatAt, transitionFor, untilBoundary, crossings as musicCrossings } from "./audio/music/musicTime";
+export { MusicPlayer, MUSIC_LEAD } from "./audio/music/musicPlayer";
+export type { MusicPlayerHost } from "./audio/music/musicPlayer";
+export { AUDIO_CHANNEL, fireAudioEvent } from "./audio/audioEvents";
+export type { MusicEventInfo, MusicEventName } from "./audio/audioEvents";
 export type { ExposureOverrides } from "./core/scene/nodes/exposureVolumeNode";
 export type { SkinnedClothData } from "./physics/cloth/skinnedClothData";
 export { parseSkinnedCloth } from "./physics/cloth/skinnedClothData";

@@ -12,7 +12,7 @@ type NodeType =
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
-  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'sequence'
+  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
@@ -996,6 +996,20 @@ wet: number                          // dB
 snapshot: string                     // a mixer snapshot by name or id, '' for none
 get environment: EnvironmentParams   // what it plays
 weightAt(p: vec3): number            // 0..1, 0 when disabled
+```
+
+### MusicNode — `'music'`
+
+Adaptive music (audio/music): plays its song (`music`, an embedded copy; `musicId` the `.music` asset it came from) on
+the audio clock, each stem a buffer source into its sample's rack, and fires its events on the `audio` channel at itself.
+
+```ts
+music: MusicData ; musicId: string | null ; musicName: string
+playOnStart: boolean ; volume: number ; intensity: number ; pausesWithGame: boolean
+play(section?) ; audition(section?) ; stop(fade?) ; pause() ; resume()
+goTo(section, { at?: 'now' | 'beat' | 'bar' | 'end', fade? }) ; stinger(name): boolean ; setLayer(stem, dB, seconds?)
+get isPlaying ; get section: string ; get bar: number ; get beat: number ; get sectionTime: number
+frame(gamePaused)               // run by the scene's audio pass
 ```
 
 ### FootstepsNode — `'footsteps'`

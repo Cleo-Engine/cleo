@@ -10,6 +10,7 @@ import {
   ExposureVolumeNode,
   ReverbZoneNode,
   FootstepsNode,
+  MusicNode,
   GIVolumeNode,
   DEFAULT_NEW_GI_PROBE_INSET,
   VolumetricFogNode,
@@ -80,7 +81,7 @@ import {
 } from './primitiveIcons'
 import {
   EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
-  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, GiVolumeIcon, VolumetricFogIcon,
+  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, MusicIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
   SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
@@ -474,6 +475,12 @@ export const ADD_ITEMS: AddItem[] = [
     // `footstep` clip marker. Placed where it drops, like any node; it belongs inside a character.
     id: 'footsteps', label: 'Footsteps', icon: FootstepsIcon, category: 'audio',
     create: async () => new FootstepsNode('footsteps'),
+  },
+  {
+    // Adaptive music: plays a song (a .music asset, picked in its card) on the audio clock, moving between sections on
+    // the beat or the bar. Not placed: it is heard everywhere, through its stems' buses.
+    id: 'music', label: 'Music', icon: MusicIcon, category: 'audio', placeable: false,
+    create: async () => new MusicNode('music'),
   },
   {
     // Scene-wide, so unplaceable — unlike a light probe, which has a volume.

@@ -8,7 +8,7 @@ export const ADD_TYPES = {
     gameplay: ['empty', 'character', 'controller', 'playerSpawn', 'sequence', 'navMesh'],
     cameras: ['perspectiveCamera', 'orthographicCamera', 'camera2D', 'cameraRig'],
     lights: ['directionalLight', 'pointLight', 'spotlight', 'areaLight', 'skyLight'],
-    audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps'],
+    audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps', 'music'],
     sprites: ['sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'room2D', 'parallaxLayer'],
     primitives: ['cube', 'sphere', 'capsule', 'cylinder', 'cone', 'torus', 'pyramid', 'quad', 'plane', 'circle', 'triangle'],
     complex: ['ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'arch', 'tube', 'hollowBox'],
@@ -40,5 +40,5 @@ export function addTypesText() {
 /** The asset libraries asset_list reads, by the names it takes as `kind`. */
 export const ASSET_KINDS = [
     'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'animController',
-    'rig', 'aiBrain', 'particleSystem', 'sequence', 'surface', 'sound', 'texture', 'tileset',
+    'rig', 'aiBrain', 'particleSystem', 'sequence', 'surface', 'music', 'sound', 'texture', 'tileset',
 ];

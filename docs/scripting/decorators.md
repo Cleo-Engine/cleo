@@ -87,6 +87,7 @@ while the game is paused. They need no timer of your own: no `heldSeconds` copy 
 @eventListener('Shot') shot(result) { … }      // a 'Shot' dispatched at this node or beneath it
 @eventDispatch('Shot') fire() { return hit }   // each call sends 'Shot' with what it returned
 @onClipEvent('footstep') step(info) { … }      // a marker on a clip this character's animator plays
+@onMusicEvent('Bar') pulse(info) { … }         // each bar of the music playing (sections, beats, markers too)
 @observable hp = 100                           // setting it sends 'hpChanged' (value, previous)
 @animTrigger('Jump') jump() { … }              // each call fires the animator's Jump trigger
 @animAction('Wave') wave() { … }               // each call plays the Wave one-shot

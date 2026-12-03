@@ -67,6 +67,7 @@ import { AiBrainAsset, AiBrainKind, buildAiBrainAsset, reembedBrains, detachBrai
 import { ParticleSystemAsset, buildParticleSystemAsset, reembedParticleSystems, detachParticleSystem } from "../utils/particleSystems";
 import { SequenceAsset, buildSequenceAsset, detachSequence, reembedSequences } from "../utils/sequenceAssets";
 import type { SurfaceAsset } from "../utils/surfaces";
+import { detachMusic, type MusicAsset } from "../utils/musicAssets";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
 import { isWindowPlayActive } from "./playWindow/windowPlay";
@@ -159,6 +160,7 @@ import { useAiBrainEditor } from './hooks/useAiBrainEditor';
 import { useParticleSystemEditor } from './hooks/useParticleSystemEditor';
 import { useSequenceEditor } from './hooks/useSequenceEditor';
 import { useSurfaceEditor } from './hooks/useSurfaceEditor';
+import { useMusicEditor } from './hooks/useMusicEditor';
 import { useTextureEditor } from './hooks/useTextureEditor';
 import { useSoundEditor } from './hooks/useSoundEditor';
 import { useAnimationFieldEditor } from './hooks/useAnimationFieldEditor';
@@ -566,6 +568,22 @@ const EngineContext = createContext<{
   saveSurface: (asset: SurfaceAsset) => void;
   /** SurfaceEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a surface tab. */
   registerSurfaceApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Music (`.music`: adaptive music, embedded into Music nodes like a sequence into Sequence nodes)
+  musicAssets: MusicAsset[];
+  addMusicAsset: (m: MusicAsset) => void;
+  /** Drops the library entry, unlinks every Music node in every live scene (they keep their copy) and closes its tabs. */
+  removeMusicAsset: (id: string) => void;
+  updateMusicAsset: (id: string, m: MusicAsset) => void;
+  /** The song the active tab edits, or null when the active tab is not a music tab. */
+  editingMusicId: string | null;
+  /** Open (or focus) a song's tab, minting a new one (named `name`) when called with no id. Returns the asset. */
+  enterMusicEditor: (id?: string, adoptTabId?: string, name?: string) => MusicAsset | undefined;
+  /** Persist an edited song and push it into every Music node in every live scene that links it. */
+  saveMusicAsset: (asset: MusicAsset) => void;
+  /** Copy a library song onto a node and record the link, or pass null to unlink keeping the copy. */
+  linkMusicAssetToNode: (node: import('cleo').MusicNode, id: string | null) => void;
+  /** MusicEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a music tab. */
+  registerMusicApply: (reg: { tabId: string; apply: () => void } | null) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -924,6 +942,15 @@ const EngineContext = createContext<{
     enterSurfaceEditor: () => undefined,
     saveSurface: () => {},
     registerSurfaceApply: () => {},
+    musicAssets: [],
+    addMusicAsset: () => {},
+    removeMusicAsset: () => {},
+    updateMusicAsset: () => {},
+    editingMusicId: null,
+    enterMusicEditor: () => undefined,
+    saveMusicAsset: () => {},
+    linkMusicAssetToNode: () => {},
+    registerMusicApply: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -1979,6 +2006,36 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const open of tabsRef.current.filter(t => t.kind === 'surface' && t.surfaceId === id)) removeTabById(open.id);
   };
 
+  // MUSIC. The sequence arrangement: a Music node keeps a full copy of the song it plays, so this library is the
+  // authoring source and the copies are refreshed from it on SAVE (saveMusicAsset / reembedMusic).
+  const [musicAssets, setMusicAssets] = useState<MusicAsset[]>([]);
+  const musicAssetsLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<MusicAsset[]>(libKey('musicAssets'));
+        if (list && list.length) setMusicAssets(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load music:', e); }
+      finally { musicAssetsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('musicAssets'), musicAssets, musicAssetsLoadedRef);
+
+  const musicAssetsRef = useRef<MusicAsset[]>([]);
+  musicAssetsRef.current = musicAssets;
+
+  const addMusicAsset = (m: MusicAsset) => setMusicAssets(prev => [...prev, m]);
+  const updateMusicAsset = (id: string, m: MusicAsset) => setMusicAssets(prev => prev.map(x => x.id === id ? m : x));
+  const removeMusicAsset = (id: string) => {
+    setMusicAssets(prev => prev.filter(x => x.id !== id));
+    musicAssetsRef.current = musicAssetsRef.current.filter(x => x.id !== id);
+    // The LINK only: every node keeps the song it copied and goes on playing it.
+    let changed = false;
+    for (const scene of liveScenes()) if (detachMusic(scene, id)) changed = true;
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'music' && t.musicId === id)) removeTabById(open.id);
+  };
+
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
   // so deleting a library entry leaves every character playing what it already copied.
@@ -2527,7 +2584,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (assetsLoaded || librariesRead) return;
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
-      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, animControllersLoadedRef,
+      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, animControllersLoadedRef,
       boneMasksLoadedRef, poseAssetsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
@@ -2737,6 +2794,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         case 'particleSystem': return particleSystemsRef.current.some(p => p.id === id);
         case 'sequence': return sequencesRef.current.some(q => q.id === id);
         case 'surface': return surfacesRef.current.some(s => s.id === id);
+        case 'music': return musicAssetsRef.current.some(m => m.id === id);
         case 'texture': return texturesRef.current.some(t => t.id === id);
         case 'soundSample': return soundSamplesRef.current.some(x => x.id === id);
         case 'rig': return rigsRef.current.some(r => r.id === id);
@@ -2946,6 +3004,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const editingParticleSystemId = activeTab.kind === 'particleSystem' ? (activeTab.particleSystemId ?? null) : null;
   const editingSequenceId = activeTab.kind === 'sequence' ? (activeTab.sequenceId ?? null) : null;
   const editingSurfaceId = activeTab.kind === 'surface' ? (activeTab.surfaceId ?? null) : null;
+  const editingMusicId = activeTab.kind === 'music' ? (activeTab.musicId ?? null) : null;
 
   // Non-reactive mirrors of the tab list, the mesh sessions and the asset libraries. The save + propagation
   // paths read these rather than the render-scoped state: Save All walks tabs sequentially with an await
@@ -3020,6 +3079,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     particleSystems: particleSystemsRef.current,
     sequences: sequencesRef.current,
     surfaces: surfacesRef.current,
+    musicAssets: musicAssetsRef.current,
     rigs: rigsRef.current,
     animControllers: animControllersRef.current, boneMasks: boneMasksRef.current, poseAssets: poseAssetsRef.current,
     animationFields: animationFieldsRef.current,
@@ -3937,6 +3997,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       case 'sequence': return !!tab.sequenceId && sequencesRef.current.some(q => q.id === tab.sequenceId);
       // A surface tab is two sound choices over the record: only the asset must exist.
       case 'surface': return !!tab.surfaceId && surfacesRef.current.some(s => s.id === tab.surfaceId);
+      // A music tab is the song's arrangement over the record: only the asset must exist.
+      case 'music': return !!tab.musicId && musicAssetsRef.current.some(m => m.id === tab.musicId);
       default: return true;
     }
     // A script tab is a pure code editor and never gets a runtime entry, so it can only be judged by whether
@@ -5406,6 +5468,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const { enterSurfaceEditor, saveSurface } = useSurfaceEditor({
     surfacesRef, tabsRef, setTabs, addSurface, updateSurface, setActiveTab, commitTab, clearTabDirty,
   });
+  // ---- Music -----------------------------------------------------------------------------------------
+  const { enterMusicEditor, saveMusicAsset, linkMusicAssetToNode } = useMusicEditor({
+    musicAssetsRef, tabsRef, setTabs, addMusicAsset, updateMusicAsset, setActiveTab, commitTab, clearTabDirty,
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
+  });
   // The game's surface library follows Studio's (and the project's default), so a Play hears what is authored.
   useEffect(() => { surfaceLibrary.configure(surfaces, audioSettings.defaultSurface); }, [surfaces, audioSettings.defaultSurface]);
 
@@ -6519,7 +6586,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Saving: one action per tab, plus Save All ------------------------------------------------
   const {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   } = useSaving({
     tabsRef, dirtyTabsRef, activeTabIdRef, setSavingState,
@@ -7891,6 +7958,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addParticleSystem, removeParticleSystem, updateParticleSystem,
     addSequence, removeSequence, updateSequence,
     addSurface, removeSurface, updateSurface,
+    addMusicAsset, removeMusicAsset, updateMusicAsset,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -7901,10 +7969,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-       particleSystems, sequences, surfaces, animControllers, boneMasks, poseAssets,
+       particleSystems, sequences, surfaces, musicAssets, animControllers, boneMasks, poseAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -7960,6 +8028,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     registerParticleSystemApply,
     enterSequenceEditor, saveSequence, linkSequenceToNode, extractSequenceFromNode, registerSequenceApply,
     enterSurfaceEditor, saveSurface, registerSurfaceApply,
+    enterMusicEditor, saveMusicAsset, linkMusicAssetToNode, registerMusicApply,
     enterRigEditor, setRigPreviewModel, rigPreviewModelId, saveRig, modelsOnRig, registerRigApply,
     openAnimController, createAnimatorForRig,
     enterClipEditor, setClipPreviewModel, clipPreviewModelId, modelsForClip,
@@ -7975,6 +8044,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingParticleSystemId,
     editingSequenceId,
     editingSurfaceId,
+    editingMusicId,
     editingRigId,
     editingAnimationId,
     modelSession: activeTab.kind === 'model' ? (modelSessions[activeTab.id] ?? null) : null,
@@ -7988,7 +8058,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingTemplateName, editingTemplateVariant, templateRootId, editingMaterialName,
     editingTerrainMaterialName, editingTerrainMaterialNode,
     stateMachineTargetId, stateMachineSourceId, stateMachineSourceScene, pendingAnimationImport, pendingRigPick,
-    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingRigId,
+    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingMusicId, editingRigId,
     editingAnimationId,
     activeTab, modelSessions, pendingModelImport, sessionActions,
   ]);
@@ -8192,6 +8262,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       enterSurfaceEditor,
       saveSurface,
       registerSurfaceApply,
+      musicAssets,
+      addMusicAsset,
+      removeMusicAsset,
+      updateMusicAsset,
+      editingMusicId,
+      enterMusicEditor,
+      saveMusicAsset,
+      linkMusicAssetToNode,
+      registerMusicApply,
       animControllers,
       addAnimController,
       removeAnimController,

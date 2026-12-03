@@ -72,6 +72,23 @@ public playAt(sampleId: string, position: vec3): void {
 Remember that the timer lives on the node it is scheduled on — here the one-shot itself, which is
 fine because it survives long enough to fire.
 
+## Music
+
+A [Music](../studio/music.md) node plays a song: sections on the audio clock, moved between on the beat or the bar.
+
+```ts
+import { MusicNode } from 'cleo'
+import { onMusicEvent } from 'cleo/decorators'
+
+const music = this.findNode('Score') as MusicNode
+music.play() ; music.stop(1)                 // from the start section; a 1 s fade out
+music.goTo('Combat')                         // when the song's rule says (`{ at: 'bar', fade: 2 }` overrides it)
+music.stinger('Victory') ; music.intensity = 0.8 ; music.setLayer('Drums', -12, 2)
+music.section ; music.bar ; music.beat ; music.isPlaying
+
+@onMusicEvent('Beat', { section: 'Combat' }) pulse(info) { this.light.intensity = 2 }
+```
+
 ## Surfaces
 
 What things are made of, for sound (see [Surfaces](../studio/surfaces.md)): footsteps and impacts by surface.

@@ -18,7 +18,7 @@ import { exportBundleJob } from '../../workers/workerClient'
 
 const ARRAY_LIBS: LibName[] = [
   'materials', 'terrainMaterials', 'templates', 'scripts', 'animationFields', 'animations', 'rigs', 'tilesets',
-  'aiBrains', 'particleSystems', 'sequences', 'surfaces', 'animControllers', 'boneMasks', 'poseAssets', 'audioSources',
+  'aiBrains', 'particleSystems', 'sequences', 'surfaces', 'musicAssets', 'animControllers', 'boneMasks', 'poseAssets', 'audioSources',
   'soundSamples', 'images', 'textures',
 ]
 
