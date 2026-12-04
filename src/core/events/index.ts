@@ -16,7 +16,7 @@ export type { EventTargetLike } from './eventTarget';
 export { setEventTransportResolver, routeEvent } from './broker';
 export type { EventTransport, EventTransportResolver, TransportResult, RemoteEventTarget, EventDestination, EventRoute } from './broker';
 export {
-    Events, CANCEL_EVENT, DEFAULT_CHANNEL, ANIMATION_CHANNEL, ENGINE_CHANNEL,
+    Events, CANCEL_EVENT, DEFAULT_CHANNEL, ANIMATION_CHANNEL, ENGINE_CHANNEL, UI_CHANNEL,
     getChannel, allChannels, splitEventName, resolveEvent, flushChannels, flushAllChannels, resetScriptChannels, hasScriptListeners,
     removeChannelListenersOwnedBy, listenOwned, sendEvent, fireEvent, discardQueuedFor, receiveRemoteEvent,
     addTargetListener, removeTargetListener, hasTargetListener, releaseTarget, dispatchAt, dispatchDownAt,

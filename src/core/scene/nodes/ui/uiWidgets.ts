@@ -3,6 +3,7 @@ import { Node } from "../node";
 import { UINode, numTuple, rgba } from "./uiNode";
 import type { UIColor, UIFillDirection } from "./uiNode";
 import { logScriptError } from "../../../scripting/scriptErrors";
+import { sendUIEvent } from "./uiEvents";
 
 /**
  * Interactive UI elements: Button, ProgressBar, Slider, Toggle, TextInput.
@@ -50,18 +51,24 @@ export class UIButtonNode extends UINode {
     public set disabledTint(v: UIColor) { const p = this._disabledTint; this._disabledTint = numTuple(v, rgba(0.5, 0.5, 0.5, 0.4)); this._touch(); this._notifyChange('component', 'disabledTint', p, this._disabledTint); }
 
     /**
-     * Called when this button is activated. A real script handler (it is in `SCRIPT_HANDLERS`), so a
-     * class script overriding it gets the same throw-guard and async-rejection handling.
+     * Called when this button is activated: override it in the button's OWN script. A real script handler (it is in
+     * `SCRIPT_HANDLERS`), so a class script overriding it gets the same throw-guard and async-rejection handling.
+     *
+     * @deprecated as a slot another script assigns or calls: a controller hears every button under it with
+     * `@eventListener('ui:Pressed', { where: { name: 'Resume' } })`, and fires one with `press()`, which honours
+     * `disabled`. Overriding it in the button's own script is fine.
      */
     public onPress(): void {}
 
     /**
-     * Fire this button, honouring `disabled`. The DOM layer's click handler goes through here rather
-     * than calling {@link onPress} directly, so the disabled rule also covers a script pressing it.
+     * Fire this button, honouring `disabled`: its `onPress`, then `ui:Pressed` at it, bubbling up to whoever
+     * listens. The DOM layer's click handler goes through here rather than calling {@link onPress} directly, so the
+     * disabled rule also covers a script pressing it.
      */
     public press(): void {
         if (this._disabled) return;
         callHandler(this, 'onPress', () => this.onPress());
+        sendUIEvent(this, 'Pressed');
     }
 
     protected _serializeUIPayload(): any {
@@ -220,17 +227,25 @@ export class UISliderNode extends UINode {
         return clamp(this._min + Math.round((c - this._min) / this._step) * this._step, lo, hi);
     }
 
-    /** Called when the user moves the slider. Not fired when a script assigns `value`. */
+    /**
+     * Called when the user moves the slider: override it in the slider's own script. Not fired when a script assigns
+     * `value`.
+     *
+     * @deprecated as a slot another script assigns: a controller hears every slider under it with
+     * `@eventListener('ui:ValueChanged')`. Overriding it in the slider's own script is fine.
+     */
     public onValueChanged(_value: number): void {}
 
     /**
-     * Apply a drag from the DOM layer, in 0..1 along the slider's track. Separate from the `value`
-     * setter so the handler fires only for USER input and a script assignment cannot loop.
+     * Apply a drag from the DOM layer, in 0..1 along the slider's track, as the player's change: `onValueChanged`,
+     * then `ui:ValueChanged` at the slider. Separate from the `value` setter so a script assignment cannot loop.
      */
     public setValueFromFraction(fraction: number): void {
         const before = this._value;
         this.value = this._min + clamp(fraction, 0, 1) * (this._max - this._min);
-        if (this._value !== before) callHandler(this, 'onValueChanged', () => this.onValueChanged(this._value));
+        if (this._value === before) return;
+        callHandler(this, 'onValueChanged', () => this.onValueChanged(this._value));
+        sendUIEvent(this, 'ValueChanged', this._value);
     }
 
     protected _serializeUIPayload(): any {
@@ -283,13 +298,20 @@ export class UIToggleNode extends UINode {
     public get offTint(): UIColor { return this._offTint; }
     public set offTint(v: UIColor) { const p = this._offTint; this._offTint = numTuple(v, rgba(0.3, 0.3, 0.3, 1)); this._touch(); this._notifyChange('component', 'offTint', p, this._offTint); }
 
-    /** Called when the user flips the switch. Not fired when a script assigns `checked`. */
+    /**
+     * Called when the user flips the switch: override it in the toggle's own script. Not fired when a script assigns
+     * `checked`.
+     *
+     * @deprecated as a slot another script assigns: a controller hears every toggle under it with
+     * `@eventListener('ui:ValueChanged')`. Overriding it in the toggle's own script is fine.
+     */
     public onValueChanged(_checked: boolean): void {}
 
-    /** Flip the switch as a USER action, firing `onValueChanged`. The DOM layer calls this. */
+    /** Flip the switch as a USER action: `onValueChanged`, then `ui:ValueChanged` at the toggle. The DOM layer calls this. */
     public toggle(): void {
         this.checked = !this._checked;
         callHandler(this, 'onValueChanged', () => this.onValueChanged(this._checked));
+        sendUIEvent(this, 'ValueChanged', this._checked);
     }
 
     protected _serializeUIPayload(): any {
@@ -346,21 +368,36 @@ export class UITextInputNode extends UINode {
     public get fontSize(): number { return this._fontSize; }
     public set fontSize(v: number) { const p = this._fontSize; this._fontSize = Math.max(1, v); this._touch(); this._notifyChange('component', 'fontSize', p, this._fontSize); }
 
-    /** Called while the user types. Not fired when a script assigns `value`. */
+    /**
+     * Called while the user types: override it in the field's own script. Not fired when a script assigns `value`.
+     *
+     * @deprecated as a slot another script assigns: a controller hears every field under it with
+     * `@eventListener('ui:ValueChanged')`. Overriding it in the field's own script is fine.
+     */
     public onValueChanged(_value: string): void {}
-    /** Called when the user commits the field (Enter). */
+    /**
+     * Called when the user commits the field (Enter): override it in the field's own script.
+     *
+     * @deprecated as a slot another script assigns: a controller hears every field under it with
+     * `@eventListener('ui:Submitted')`. Overriding it in the field's own script is fine.
+     */
     public onSubmit(_value: string): void {}
 
-    /** Apply typing from the DOM layer, firing `onValueChanged` only for genuine user edits. */
+    /** Apply typing from the DOM layer as the player's edit: `onValueChanged`, then `ui:ValueChanged` at the field. */
     public setValueFromInput(next: string): void {
         if (this._readOnly) return;
         const before = this._value;
         this.value = next;
-        if (this._value !== before) callHandler(this, 'onValueChanged', () => this.onValueChanged(this._value));
+        if (this._value === before) return;
+        callHandler(this, 'onValueChanged', () => this.onValueChanged(this._value));
+        sendUIEvent(this, 'ValueChanged', this._value);
     }
 
-    /** Commit the field (Enter), firing `onSubmit`. */
-    public submit(): void { callHandler(this, 'onSubmit', () => this.onSubmit(this._value)); }
+    /** Commit the field (Enter): `onSubmit`, then `ui:Submitted` at the field. */
+    public submit(): void {
+        callHandler(this, 'onSubmit', () => this.onSubmit(this._value));
+        sendUIEvent(this, 'Submitted', this._value);
+    }
 
     protected _serializeUIPayload(): any {
         return {

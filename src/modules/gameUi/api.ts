@@ -8,6 +8,8 @@ export { UIPanelNode, UIStackNode, UISpacerNode } from "../../core/scene/nodes/u
 export { UITextNode, UIImageNode } from "../../core/scene/nodes/ui/uiContent";
 export { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from "../../core/scene/nodes/ui/uiWidgets";
 export type { UIImageFit, UIFillDirection, UITextAlign, UITextVAlign, UISizing, UIColor } from "../../core/scene/nodes/ui/uiNode";
+export { UIEvents } from "../../core/scene/nodes/ui/uiEvents";
+export type { UIEventName } from "../../core/scene/nodes/ui/uiEvents";
 export {
     setRect as uiSetRect, solveRect as uiSolveRect, rootScale as uiRootScale,
     projectToScreen as uiProjectToScreen, worldUIScale, intersectRect as uiIntersectRect,

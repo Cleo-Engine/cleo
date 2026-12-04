@@ -117,7 +117,46 @@ Two things make this cheap enough to do every frame:
 
 Skipping missing widgets rather than asserting lets you build a HUD up a piece at a time.
 
-## Widget handlers
+## Widget events
+
+A widget sends an event on the `ui` channel when the player uses it. The event is dispatched **at the
+widget**, with the widget as its first argument, and bubbles up through its ancestors. One controller
+script on a menu's root therefore hears every widget under it:
+
+```ts
+import { Game, UIRootNode, UISliderNode } from 'cleo'
+import { eventListener } from 'cleo/decorators'
+
+export default class PauseMenuNode extends UIRootNode {
+  @eventListener('ui:Pressed', { where: { name: 'Resume' } })
+  resume() { this.visible = false; Game.resume() }
+
+  @eventListener('ui:Pressed', { where: { name: 'Quit' } })
+  quit() { Game.loadScene('Title') }
+
+  @eventListener('ui:ValueChanged', { where: { name: 'Volume' } })
+  volume(_slider: UISliderNode, value: number) { /* … */ }
+}
+```
+
+| Event | Sent by | Arguments |
+|---|---|---|
+| `ui:Pressed` | A button, when clicked or `press()`ed (not while `disabled`) | the button |
+| `ui:ValueChanged` | A slider, toggle or text field, when the player changes it | the widget, its new value (`number`, `boolean` or `string`) |
+| `ui:Submitted` | A text field, on Enter or `submit()` | the field, its value |
+
+- **`where` matches the first argument**, the widget, so `{ name: 'Resume' }` picks one button. Without
+  it, the listener hears every widget under the node; `Events.current.target` is the widget too.
+- **They work while the game is paused.** A click is delivered at once, whatever the pause.
+- **A listener that throws is reported** in the console, and the other listeners still run.
+- **`UIEvents.Pressed`** and the other `UIEvents` names spell the same strings, for code that would
+  rather not type them.
+
+See [Events](events.md) for listening at a node, capture, `stopPropagation` and the rest.
+
+### Handlers in the widget's own script
+
+A widget's own script can override its handler instead. It runs first, then the event is sent:
 
 ```ts
 onPress(): void                          // UIButtonNode
@@ -137,9 +176,14 @@ export default class PlayButtonNode extends UIButtonNode {
 }
 ```
 
-> **Assigning `value` does not fire `onValueChanged`** — only user input does. That is what stops a
-> script mirroring a value into a widget from re-entering itself. To apply a value as if the user
-> had, use `setValueFromFraction`, `toggle()`, `setValueFromInput()` or `press()`.
+Assigning another widget's handler from a controller (`resume.onPress = () => …`) still works, but
+the script editor marks it as deprecated: it replaces any script the button has of its own, and a hot
+reload of that script removes it. Listen for the event instead, and fire a button with `press()`,
+which honours `disabled`.
+
+> **Assigning `value` sends nothing** — only user input does. That is what stops a script mirroring a
+> value into a widget from re-entering itself. To apply a value as if the user had, use
+> `setValueFromFraction`, `toggle()`, `setValueFromInput()` or `press()`.
 
 ## Showing and hiding
 

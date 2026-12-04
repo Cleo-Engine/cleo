@@ -1177,11 +1177,11 @@ Resolved, read-only, and **live objects rewritten in place**: `rect`, `localRect
 | `UISpacerNode` | `uiSpacer` | `flex` |
 | `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em) |
 | `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'` (`'tile'` is drawn as `'fill'` for now), `uvRect` (stored, not drawn yet) |
-| `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (stored, not drawn yet); handler **`onPress()`**; `press()` |
+| `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (stored, not drawn yet); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
 | `UIProgressBarNode` | `uiProgressBar` | `min`, `max`, `value`, `fillTint`, `direction: 'ltr' \| 'rtl' \| 'btt' \| 'ttb'`, `smoothing`, `get fraction` |
-| `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)` |
-| `UIToggleNode` | `uiToggle` | `checked`, `label`, `onTint`, `offTint`; handler **`onValueChanged(checked)`**; `toggle()` |
-| `UITextInputNode` | `uiTextInput` | `value`, `placeholder`, `maxLength`, `password`, `readOnly`, `fontSize`; handlers **`onValueChanged(value)`**, **`onSubmit(value)`**; `setValueFromInput(next)`, `submit()` |
+| `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`; sends `ui:ValueChanged` |
+| `UIToggleNode` | `uiToggle` | `checked`, `label`, `onTint`, `offTint`; handler **`onValueChanged(checked)`**; `toggle()`; sends `ui:ValueChanged` |
+| `UITextInputNode` | `uiTextInput` | `value`, `placeholder`, `maxLength`, `password`, `readOnly`, `fontSize`; handlers **`onValueChanged(value)`**, **`onSubmit(value)`**; `setValueFromInput(next)`, `submit()`; sends `ui:ValueChanged`, `ui:Submitted` |
 
 > Assigning `value` on a slider or toggle **does not** fire `onValueChanged` — only user input
 > does. That is what stops a script that mirrors a value into a widget from re-entering itself.

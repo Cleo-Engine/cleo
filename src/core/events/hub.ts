@@ -11,6 +11,7 @@
 //   game       what scripts send each other (GameEvents, @onEvent, @eventDispatch). The default.
 //   animation  what animators fire: clip markers, state enter/exit, finished actions (at the animator's node).
 //   engine     the engine's own traffic: SCENE_CHANGED, LOG, NODE_DIRTY, … (engineEventBus is a view of it).
+//   ui         what game UI widgets send: Pressed, ValueChanged, Submitted, … (at the widget, bubbling up).
 // Any other name makes a channel on first use.
 //
 // A leaf: imports only within src/core/events (eventBus.ts relies on that; the Logger emits through it).
@@ -28,6 +29,8 @@ export const DEFAULT_CHANNEL = 'game';
 export const ANIMATION_CHANNEL = 'animation';
 /** The engine's own channel. */
 export const ENGINE_CHANNEL = 'engine';
+/** The channel game UI widgets send on. */
+export const UI_CHANNEL = 'ui';
 
 /**
  * Returned by an `@eventDispatch` method, it sends nothing this time:
@@ -40,6 +43,8 @@ const BUILT_IN: Record<string, ChannelOptions> = {
     [ANIMATION_CHANNEL]: { pausable: true, isolateErrors: true },
     // The engine's and editor's own listeners: never held by a pause, and a throw propagates as it always has.
     [ENGINE_CHANNEL]: { pausable: false, isolateErrors: false },
+    // A menu works while the game is paused, so what it posts is delivered then too; a listener's throw is reported.
+    [UI_CHANNEL]: { pausable: false, isolateErrors: true },
 };
 
 const CHANNEL_NAME = /^[A-Za-z_][\w.-]*$/;

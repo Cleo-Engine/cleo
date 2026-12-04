@@ -1,0 +1,35 @@
+import { getChannel, UI_CHANNEL } from "../../../events/hub";
+import type { CleoEvent } from "../../../events/event";
+import type { UINode } from "./uiNode";
+
+/**
+ * The events game UI sends, on the `ui` channel. Each is dispatched AT the widget (or screen) it is about, with that
+ * node as the first argument, and bubbles up through its ancestors: one controller script on a menu's root hears
+ * every widget under it.
+ *
+ *   @eventListener('ui:Pressed', { where: { name: 'Resume' } }) resume() { this.close() }
+ *   @eventListener('ui:ValueChanged') changed(widget: UINode, value: unknown) { … }
+ *
+ * Sent whether or not the game is paused, as a menu needs.
+ */
+export const UIEvents = {
+    /** A button was pressed: by a click, or by a script calling `press()`. (button) */
+    Pressed: 'ui:Pressed',
+    /** A slider, toggle or text field was changed by the player, or as if by them. (widget, value) */
+    ValueChanged: 'ui:ValueChanged',
+    /** A text field was committed with Enter, or by `submit()`. (field, value) */
+    Submitted: 'ui:Submitted',
+} as const;
+
+/** One of the {@link UIEvents} names. */
+export type UIEventName = typeof UIEvents[keyof typeof UIEvents];
+
+/**
+ * Dispatch `name` (plain, without its `ui:`) at `node`, with the node first and then `args`. Returns the event, or
+ * null when nobody listens to it anywhere: a press nobody hears costs a lookup.
+ */
+export function sendUIEvent(node: UINode, name: string, ...args: unknown[]): CleoEvent | null {
+    const channel = getChannel(UI_CHANNEL);
+    if (!channel.hasListeners(name)) return null;
+    return channel.dispatchAt(node, name, [node, ...args]);
+}

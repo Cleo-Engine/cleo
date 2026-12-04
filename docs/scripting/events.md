@@ -36,7 +36,8 @@ An event belongs to a **channel**, and only that channel's listeners hear it. Wr
 | `animation` | What animators fire: clip markers, `StateEnter`, `StateExit`, `ActionFinished`, `ClipFinished`, `TriggerStarted`, `TriggerEnded`. |
 | `animator` | Commands to animators, sent down from a node: `SetTrigger`, `SetParam`, `PlayAction` and the rest (see [Commanding the animator](#commanding-the-animator)). |
 | `engine` | The engine's own traffic: `SCENE_CHANGED`, `LOG`, `NODE_DIRTY` and the rest. `engineEventBus` is this channel. |
-| any other name | Made the first time it is used: `'ui:ScoreChanged'`, `'combat:Hit'`. |
+| `ui` | What game UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted` (see [UI → Widget events](ui.md#widget-events)). Delivered while the game is paused too. |
+| any other name | Made the first time it is used: `'combat:Hit'`, `'quest:Started'`. |
 
 ```ts
 Events.emit('combat:Hit', target, 10)       // the combat channel
@@ -44,7 +45,7 @@ Events.emit('combat:Hit', target, 10)       // the combat channel
 @onEvent('Hit') other() {}                   // does not: that is the game channel's Hit
 ```
 
-Only the first colon separates, so `'ui:menu:open'` is `menu:open` on `ui`.
+Only the first colon separates, so `'hud:menu:open'` is `menu:open` on `hud`.
 
 ## Who hears an event
 

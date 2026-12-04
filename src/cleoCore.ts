@@ -595,7 +595,7 @@ export { GameEvents } from "./core/scripting/scriptEvents";
 // The event system (src/core/events, docs/scripting/events.md): channels on a hub, sync / async / deferred, events at nodes.
 export {
     Events, EventChannel, CleoEvent, Emitter, Subject, ValueSubject, ChannelEmitter,
-    DEFAULT_CHANNEL, ANIMATION_CHANNEL, ENGINE_CHANNEL, getChannel, allChannels, splitEventName, flushAllChannels,
+    DEFAULT_CHANNEL, ANIMATION_CHANNEL, ENGINE_CHANNEL, UI_CHANNEL, getChannel, allChannels, splitEventName, flushAllChannels,
     resetScriptChannels, hasScriptListeners, sendEvent, receiveRemoteEvent, setEventTransportResolver, setEventErrorReporter,
     addTargetListener, removeTargetListener, hasTargetListener, dispatchAt,
 } from "./core/events";

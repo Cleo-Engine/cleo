@@ -140,7 +140,8 @@ A texture drawn in its rectangle.
 
 ### Button
 
-A pressable label. Pressing it calls `onPress()` on its script.
+A pressable label. Pressing it calls `onPress()` on its own script, then sends `ui:Pressed`, which a
+script on any element above it can listen for.
 
 | Field | Meaning |
 |---|---|
@@ -182,7 +183,8 @@ A bar filled from its minimum to its maximum.
 
 ### Slider
 
-A handle dragged along a track. Moving it calls `onValueChanged(value)` on its script.
+A handle dragged along a track. Moving it calls `onValueChanged(value)` on its own script, then sends
+`ui:ValueChanged`.
 
 | Field | Meaning |
 |---|---|
@@ -245,8 +247,13 @@ Z-order sorts siblings; the tree provides the rest of the ordering.
 
 ## Widgets and scripts
 
-Widget handlers are script hooks: `onPress()` on a button, `onValueChanged(value)` on a slider,
-toggle and text input, `onSubmit(value)` on a text input.
+A widget used by the player sends an event that bubbles up the tree: `ui:Pressed` from a button,
+`ui:ValueChanged` from a slider, toggle or text input, `ui:Submitted` from a text input. A script on
+the menu's root hears every widget under it, with `@eventListener('ui:Pressed', { where: { name:
+'Resume' } })`; see [UI (scripting) → Widget events](../scripting/ui.md#widget-events).
+
+A widget's own script can override its handler instead: `onPress()` on a button, `onValueChanged(value)`
+on a slider, toggle and text input, `onSubmit(value)` on a text input. It runs before the event.
 
 ```ts
 import { UIButtonNode, Game } from 'cleo'
@@ -257,8 +264,8 @@ export default class PlayButtonNode extends UIButtonNode {
 }
 ```
 
-> A script assigning `value` **does not** fire `onValueChanged` — only user input does. That is what
-> stops a script mirroring a value into a widget from re-entering itself.
+> A script assigning `value` **does not** fire `onValueChanged` or send an event — only user input
+> does. That is what stops a script mirroring a value into a widget from re-entering itself.
 
 The example games give each menu or HUD root one script that finds its widgets and wires them; see
 [UI (scripting)](../scripting/ui.md).
