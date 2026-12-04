@@ -1,35 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Node, UINode, UIRootNode } from 'cleo';
+import { beginAltGuard, endAltGuard, isSnap } from '@cleo/app-kit/gizmo/gizmoKeys';
 import { useCleoEngine } from '../EngineContext';
 import { copyLockApplies, isLockedInCopy } from '../../utils/copyEditing';
+import { GRIPS, solveUIDrag, type Grip, type UIDrag } from './uiDragSolve';
 
 /**
- * Direct manipulation for the selected UI element: drag to move, eight grips to resize.
- *
- * Everything is a delta on `offsetMin` / `offsetMax`. The solve is
- *
- *     minX = parent.x + anchorMin.x * parent.width + offsetMin.x
- *
- * and anchors, parent rect and root scale are fixed for the duration of a drag, so a change in an edge's
- * position IS the change in its offset on pinned and stretched axes alike.
+ * Direct manipulation for the selected UI element: drag to move, eight grips to resize. The arithmetic is in
+ * uiDragSolve.ts. Alt snaps edges to the parent's edges and centre, as Alt snaps the 3D gizmo; a plain drag is free.
+ * A drag is bracketed by GIZMO_DRAG_START and GIZMO_DRAG_END, so it undoes in one step however long it pauses.
  */
-
-/** Which edges a grip moves. `null` on an axis means "leave it alone". */
-type Grip = { key: string; x: 'min' | 'max' | null; y: 'min' | 'max' | null; cursor: string };
-
-const GRIPS: Grip[] = [
-    { key: 'nw', x: 'min', y: 'min', cursor: 'nwse-resize' },
-    { key: 'n', x: null, y: 'min', cursor: 'ns-resize' },
-    { key: 'ne', x: 'max', y: 'min', cursor: 'nesw-resize' },
-    { key: 'w', x: 'min', y: null, cursor: 'ew-resize' },
-    { key: 'e', x: 'max', y: null, cursor: 'ew-resize' },
-    { key: 'sw', x: 'min', y: 'max', cursor: 'nesw-resize' },
-    { key: 's', x: null, y: 'max', cursor: 'ns-resize' },
-    { key: 'se', x: 'max', y: 'max', cursor: 'nwse-resize' },
-];
-
-/** Screen pixels within which a dragged edge snaps to a guide. */
-const SNAP_PX = 6;
 
 const GRIP_SIZE = 8;
 
@@ -39,34 +19,11 @@ function rootOf(node: UINode): UIRootNode | null {
     return null;
 }
 
-/** Snap `value` to the nearest guide within `tolerance`, else return it unchanged. */
-function snap(value: number, guides: number[], tolerance: number): number {
-    let best = value;
-    let bestDist = tolerance;
-    for (const g of guides) {
-        const d = Math.abs(value - g);
-        if (d < bestDist) { bestDist = d; best = g; }
-    }
-    return best;
-}
-
 export default function UIEditorTools() {
     const { editorScene, eventEmitter, selectedNode, editorMode } = useCleoEngine();
     const [, setTick] = useState(0);
-    const dragRef = useRef<{
-        grip: Grip | null;
-        startX: number;
-        startY: number;
-        offsetMin: [number, number];
-        offsetMax: [number, number];
-        scale: number;
-        guidesX: number[];
-        guidesY: number[];
-        rectX: number;
-        rectY: number;
-        rectW: number;
-        rectH: number;
-    } | null>(null);
+    // The drag, plus where the pointer last was, so pressing or letting go of Alt mid-drag re-solves in place.
+    const dragRef = useRef<(UIDrag & { lastX: number; lastY: number }) | null>(null);
 
     const node = selectedNode ? editorScene?.getNodeById(selectedNode) : null;
     // Roots are excluded: a screen root is the viewport, a world root keeps the ordinary 3D gizmo. So is the inside
@@ -105,6 +62,8 @@ export default function UIEditorTools() {
             grip,
             startX: e.clientX,
             startY: e.clientY,
+            lastX: e.clientX,
+            lastY: e.clientY,
             offsetMin: [...target.offsetMin] as [number, number],
             offsetMax: [...target.offsetMax] as [number, number],
             scale,
@@ -118,56 +77,58 @@ export default function UIEditorTools() {
         };
 
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        // Alt is the snap key, so keep it from handing the keyboard to the browser's menu on Windows.
+        beginAltGuard();
+        // The drag's start: HistoryContext keeps the edit open until the end, whatever pauses it.
+        eventEmitter.emit('GIZMO_DRAG_START', { axis: grip?.key ?? 'move', nodeId: target.id });
+    }, [target, eventEmitter]);
+
+    /** Apply the drag for the pointer at (x, y), snapping while Alt is held. */
+    const apply = useCallback((x: number, y: number, snap: boolean) => {
+        const drag = dragRef.current;
+        if (!drag || !target) return;
+        drag.lastX = x;
+        drag.lastY = y;
+        const { offsetMin, offsetMax } = solveUIDrag(drag, x, y, snap);
+        target.offsetMin = offsetMin;
+        target.offsetMax = offsetMax;
     }, [target]);
 
     const onPointerMove = useCallback((e: React.PointerEvent) => {
-        const drag = dragRef.current;
-        if (!drag || !target) return;
+        if (!dragRef.current || !target) return;
         e.stopPropagation();
+        apply(e.clientX, e.clientY, isSnap(e));
+    }, [target, apply]);
 
-        // Screen pixels to reference units. Everything below is in reference units.
-        let dx = (e.clientX - drag.startX) / drag.scale;
-        let dy = (e.clientY - drag.startY) / drag.scale;
-        const tol = e.altKey ? 0 : SNAP_PX / drag.scale;
-
-        const { grip } = drag;
-        const min: [number, number] = [...drag.offsetMin] as [number, number];
-        const max: [number, number] = [...drag.offsetMax] as [number, number];
-
-        if (!grip) {
-            // Body drag: snap whichever edge lands on a guide first, then move both by the same amount.
-            const left = snap(drag.rectX + dx, drag.guidesX, tol);
-            const right = snap(drag.rectX + drag.rectW + dx, drag.guidesX, tol);
-            dx = Math.abs(left - (drag.rectX + dx)) <= Math.abs(right - (drag.rectX + drag.rectW + dx))
-                ? left - drag.rectX
-                : right - (drag.rectX + drag.rectW);
-
-            const top = snap(drag.rectY + dy, drag.guidesY, tol);
-            const bottom = snap(drag.rectY + drag.rectH + dy, drag.guidesY, tol);
-            dy = Math.abs(top - (drag.rectY + dy)) <= Math.abs(bottom - (drag.rectY + drag.rectH + dy))
-                ? top - drag.rectY
-                : bottom - (drag.rectY + drag.rectH);
-
-            min[0] += dx; max[0] += dx;
-            min[1] += dy; max[1] += dy;
-        } else {
-            if (grip.x === 'min') min[0] += snap(drag.rectX + dx, drag.guidesX, tol) - drag.rectX;
-            if (grip.x === 'max') max[0] += snap(drag.rectX + drag.rectW + dx, drag.guidesX, tol) - (drag.rectX + drag.rectW);
-            if (grip.y === 'min') min[1] += snap(drag.rectY + dy, drag.guidesY, tol) - drag.rectY;
-            if (grip.y === 'max') max[1] += snap(drag.rectY + drag.rectH + dy, drag.guidesY, tol) - (drag.rectY + drag.rectH);
-        }
-
-        target.offsetMin = min;
-        target.offsetMax = max;
-    }, [target]);
-
-    const onPointerUp = useCallback((e: React.PointerEvent) => {
+    /** End a drag: once, whether the pointer came up, was cancelled, or the tools went away mid-drag. */
+    const finish = useCallback(() => {
         if (!dragRef.current) return;
         dragRef.current = null;
-        try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* already gone */ }
+        endAltGuard();
         // HistoryContext brackets a drag on this event, so the whole drag undoes in one step.
         eventEmitter.emit('GIZMO_DRAG_END', { axis: null, nodeId: target?.id ?? null });
     }, [eventEmitter, target]);
+
+    const onPointerUp = useCallback((e: React.PointerEvent) => {
+        if (!dragRef.current) return;
+        try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* already gone */ }
+        finish();
+    }, [finish]);
+
+    // Pressing or letting go of Alt mid-drag snaps or frees the element where the pointer is, as on the 3D gizmo.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            const drag = dragRef.current;
+            if (!drag || e.key !== 'Alt') return;
+            apply(drag.lastX, drag.lastY, isSnap(e));
+        };
+        window.addEventListener('keydown', onKey);
+        window.addEventListener('keyup', onKey);
+        return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); };
+    }, [apply]);
+
+    // Unmounted mid-drag (the mode changed, the node went away): the drag still ends, or the history would wait on it.
+    useEffect(() => () => finish(), [finish]);
 
     if (!target) return null;
 
