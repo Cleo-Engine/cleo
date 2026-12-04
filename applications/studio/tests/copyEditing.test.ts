@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { Node, Scene } from 'cleo'
 import { instantiateTemplate, type Template } from '../src/utils/templates'
 import {
-  addChildRefusal, copyAround, copyIdsDerived, hasEditableChildren, isLockedInCopy, isTemplateNode, pickTarget,
+  addChildRefusal, copyAround, copyIdsDerived, copyLockApplies, hasEditableChildren, isLockedInCopy, isTemplateNode, pickTarget,
   restructureRefusal, setEditableChildren, EDITABLE_CHILDREN_VAR,
 } from '../src/utils/copyEditing'
 import { buildGameData } from '../src/features/publish/buildGameData'
@@ -33,6 +33,18 @@ function placed() {
   const bulb = pole.children[0]
   return { scene, scripts, copy, pole, bulb }
 }
+
+describe('which editor modes the copy lock applies in', () => {
+  // UI mode edits the scene's own UI nodes, most of which sit inside a placed Player copy in the examples: without
+  // the lock there, a drag or a field change became a silent per-copy override. A template tab must stay unlocked,
+  // because its root carries the copy marker and every node would read as locked.
+  it('applies in Scene and UI mode, never in a template tab or another mode', () => {
+    expect(copyLockApplies('scene')).toBe(true)
+    expect(copyLockApplies('ui')).toBe(true)
+    expect(copyLockApplies('template')).toBe(false)
+    for (const mode of ['landscape', 'tilemap', 'material', 'options']) expect(copyLockApplies(mode)).toBe(false)
+  })
+})
 
 describe('what a copy allows', () => {
   it('locks its insides by default: properties, structure, and a click selects the copy', () => {

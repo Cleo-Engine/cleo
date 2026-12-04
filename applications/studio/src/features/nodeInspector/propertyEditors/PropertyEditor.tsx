@@ -53,7 +53,7 @@ import ExposedProperties from '../ExposedProperties'
 import { useCleoEngine } from '../../EngineContext'
 import { DocScope } from '@cleo/app-kit/ui'
 import { useInspectorLock } from '../inspectorLock'
-import { copyAround, isLockedInCopy } from '../../../utils/copyEditing'
+import { copyAround, copyLockApplies, isLockedInCopy } from '../../../utils/copyEditing'
 
 export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) {
   const { activeTab, editorMode, templateRootId, projectSettings, isSimulating } = useCleoEngine();
@@ -81,7 +81,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
         <NodeInfo node={props.node} readOnly={ro} allowTypeChange={allowTypeChange} />
         {/* Inside a copy whose children are locked, a node stands where its template puts it; the copy's root and
             what Editable Children opens move freely. */}
-        {showTransform && (editorMode === 'scene' && !isSimulating && copyAround(props.node) && isLockedInCopy(props.node)
+        {showTransform && (copyLockApplies(editorMode) && !isSimulating && copyAround(props.node) && isLockedInCopy(props.node)
           ? <fieldset disabled className='opacity-60 border-0 m-0 p-0 min-w-0'><TransformEditor node={props.node} /></fieldset>
           : <TransformEditor node={props.node} />)}
         {/* What a save keeps of this node. Editable on a template instance's root, like its name: whether a
@@ -100,7 +100,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
 
         {/* A placed template copy's root: what its template exposes, set on this copy (outside the fieldset below,
             which locks the rest of the copy). */}
-        {editorMode === 'scene' && !isSimulating && !!props.node.getVariable(TEMPLATE_ID_VAR) && !isWithinTemplateInstance(props.node.parent) &&
+        {copyLockApplies(editorMode) && !isSimulating && !!props.node.getVariable(TEMPLATE_ID_VAR) && !isWithinTemplateInstance(props.node.parent) &&
           <ExposedProperties root={props.node} />}
 
         {/* Everything else is disabled in one shot for a template instance. */}

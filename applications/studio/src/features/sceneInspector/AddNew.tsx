@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SegmentedControl, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui';
 import { useCleoEngine } from '../EngineContext';
 import { ADD_CATEGORIES, ADD_ITEMS, UI_CATEGORIES, AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemDocKey, addItemTo } from './addCatalog';
-import { addChildRefusal } from '../../utils/copyEditing';
+import { addChildRefusal, copyLockApplies } from '../../utils/copyEditing';
 
 /** Which half of the catalog a palette shows. Two panels, one component. */
 export type AddScope = 'scene' | 'ui';
@@ -80,7 +80,7 @@ export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
   // A placed template instance (and its children) is read-only in Scene mode unless its Editable Children is on;
   // adding nodes would parent them into the locked subtree, so the whole group is disabled.
   const selectedNodeObj = editorScene && selectedNode ? editorScene.getNodeById(selectedNode) : null;
-  const locked = editorMode === 'scene' && !!addChildRefusal(selectedNodeObj);
+  const locked = copyLockApplies(editorMode) && !!addChildRefusal(selectedNodeObj);
 
   const ctx: AddContext = { editorScene, eventEmitter };
 

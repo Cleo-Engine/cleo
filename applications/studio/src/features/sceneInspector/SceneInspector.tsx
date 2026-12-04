@@ -23,7 +23,7 @@ import { liveGame, useLiveGame } from '../playWindow/liveGame';
 import SceneGraphView, { type GraphMove } from './SceneGraphView';
 import { useSceneNodeActions } from './useSceneNodeActions';
 import { selectSet, setPanelSelection, subscribePanelSelection } from './panelSelection';
-import { addChildRefusal, hasEditableChildren, isLockedInCopy, isTemplateNode, restructureRefusal, EDITABLE_CHILDREN_VAR } from '../../utils/copyEditing';
+import { addChildRefusal, copyLockApplies, hasEditableChildren, isLockedInCopy, isTemplateNode, restructureRefusal, EDITABLE_CHILDREN_VAR } from '../../utils/copyEditing';
 
 /** The panel's two views of one hierarchy. The choice is kept across sessions. */
 type SceneView = 'tree' | 'graph';
@@ -405,7 +405,7 @@ export default function SceneInspector() {
     if (!parent) return; // a drop past the root row would make a sibling of the scene root
     // Dropped ONTO a placed copy whose children are locked: offered to its template (every copy gets it), after the
     // user agrees. Onto (or into) a copy whose children are editable, it becomes that copy's own.
-    const intoCopy = editorMode === 'scene' ? addChildRefusal(parent) : null;
+    const intoCopy = copyLockApplies(editorMode) ? addChildRefusal(parent) : null;
     const ontoCopy = !!intoCopy && !!parent.getVariable(TEMPLATE_ID_VAR);
     if (intoCopy && !ontoCopy) {
       Logger.warn(`Cannot move a node there: ${intoCopy}`, 'Studio');
@@ -423,7 +423,7 @@ export default function SceneInspector() {
         Logger.warn('Cannot move a node to its child', 'Studio');
         continue;
       }
-      const fixed = editorMode === 'scene' ? restructureRefusal(node) : null;
+      const fixed = copyLockApplies(editorMode) ? restructureRefusal(node) : null;
       if (fixed) { Logger.warn(`Cannot move "${node.name}": ${fixed}`, 'Studio'); continue; }
       moving.push(node);
     }
@@ -469,7 +469,7 @@ export default function SceneInspector() {
     if (problem) { Logger.warn(problem, 'Studio'); return; }
     // Inside a placed template instance only the ROOT's name is the placement's own (an override that a
     // rebuild from the template restores). A child keeps the template's name, which is how it is found.
-    const fixed = editorMode === 'scene' ? restructureRefusal(node) : null;
+    const fixed = copyLockApplies(editorMode) ? restructureRefusal(node) : null;
     if (fixed) {
       Logger.warn(`Cannot rename "${node.name}": ${fixed}`, 'Studio');
       return;
@@ -487,7 +487,7 @@ export default function SceneInspector() {
       const node = editorScene?.getNodeById(id);
       if (!node) continue;
       // The instance root itself is deletable; inside it, only what the copy added (Editable Children).
-      const fixed = editorMode === 'scene' ? restructureRefusal(node) : null;
+      const fixed = copyLockApplies(editorMode) ? restructureRefusal(node) : null;
       if (fixed) {
         Logger.warn(`Cannot delete "${node.name}": ${fixed}`, 'Studio');
         continue;
@@ -606,7 +606,7 @@ export default function SceneInspector() {
       const scriptId = event.dataTransfer.getData(SCRIPT_MIME);
       const node = targetElement ? editorScene?.getNodeById(targetElement.id) : null;
       if (!node) { Logger.warn('Drop the script onto a node to attach it', 'Studio'); return; }
-      if (editorMode === 'scene' && isLockedInCopy(node)) {
+      if (copyLockApplies(editorMode) && isLockedInCopy(node)) {
         Logger.warn('Cannot attach a script to a template instance (turn on its Editable Children)', 'Studio');
         return;
       }
@@ -618,7 +618,7 @@ export default function SceneInspector() {
     const item = findAddItem(event.dataTransfer.getData(NEW_NODE_MIME));
     const parent = targetElement ? editorScene?.getNodeById(targetElement.id) : treeRoot();
     if (!item || !parent) return;
-    const closed = editorMode === 'scene' ? addChildRefusal(parent) : null;
+    const closed = copyLockApplies(editorMode) ? addChildRefusal(parent) : null;
     if (closed) {
       Logger.warn(`Cannot add a node there: ${closed}`, 'Studio');
       return;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Node, UINode, UIRootNode } from 'cleo';
 import { useCleoEngine } from '../EngineContext';
+import { copyLockApplies, isLockedInCopy } from '../../utils/copyEditing';
 
 /**
  * Direct manipulation for the selected UI element: drag to move, eight grips to resize.
@@ -50,7 +51,7 @@ function snap(value: number, guides: number[], tolerance: number): number {
 }
 
 export default function UIEditorTools() {
-    const { editorScene, eventEmitter, selectedNode } = useCleoEngine();
+    const { editorScene, eventEmitter, selectedNode, editorMode } = useCleoEngine();
     const [, setTick] = useState(0);
     const dragRef = useRef<{
         grip: Grip | null;
@@ -68,8 +69,10 @@ export default function UIEditorTools() {
     } | null>(null);
 
     const node = selectedNode ? editorScene?.getNodeById(selectedNode) : null;
-    // Roots are excluded: a screen root is the viewport, a world root keeps the ordinary 3D gizmo.
-    const target = node instanceof UINode && !(node instanceof UIRootNode) ? node : null;
+    // Roots are excluded: a screen root is the viewport, a world root keeps the ordinary 3D gizmo. So is the inside
+    // of a placed template copy, which is its template's to change (the inspector shows it read-only).
+    const target = node instanceof UINode && !(node instanceof UIRootNode)
+        && !(copyLockApplies(editorMode) && isLockedInCopy(node)) ? node : null;
 
     // The handles read `screenRect`, which the layout pass rewrites every frame.
     useEffect(() => {

@@ -6,7 +6,7 @@ import { useCleoEngine } from '../../EngineContext'
 import { getScriptIdOf } from '../../../utils/scripts'
 import { TEMPLATE_ID_VAR } from '../../../utils/templates'
 import { innerAttributeSections } from '../../../utils/instanceAttributes'
-import { copyAround } from '../../../utils/copyEditing'
+import { copyAround, copyLockApplies } from '../../../utils/copyEditing'
 
 // The Behaviors inspector panel: links a script to the selected node, then edits that node's values for the
 // script's `@attribute` fields. The script SOURCE is edited in the dedicated Script editor tab, not here.
@@ -19,7 +19,7 @@ export default function ScriptEditor() {
   // attributes are each placement's own, so those stay editable while the slot and the private attributes lock. With
   // the copy's Editable Children on, the slot opens too, and the private attributes still lock: they are the
   // behaviour's. While Simulating, readOnly means something else: nothing locks there.
-  const instance = !simulating && editorMode === 'scene' && !!node && (!!node.getVariable(TEMPLATE_ID_VAR) || !!copyAround(node))
+  const instance = !simulating && copyLockApplies(editorMode) && !!node && (!!node.getVariable(TEMPLATE_ID_VAR) || !!copyAround(node))
   const locked = `${readOnly ? 'opacity-60' : ''} border-0 m-0 p-0 min-w-0`
   // On the instance ROOT: every behavior inside it with public attributes, after the root's own.
   const templateId = instance ? node.getVariable(TEMPLATE_ID_VAR) : undefined

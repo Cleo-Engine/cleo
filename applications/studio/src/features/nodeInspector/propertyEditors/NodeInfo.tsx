@@ -16,7 +16,7 @@ import { TEMPLATE_ID_VAR } from '../../../utils/templates'
 import { isNameChanged } from '../../../utils/copyReference'
 import OverrideMark from '../OverrideMark'
 import { useInspectorLock } from '../inspectorLock';
-import { restructureRefusal } from '../../../utils/copyEditing'
+import { copyLockApplies, restructureRefusal } from '../../../utils/copyEditing'
 
 // Node.processMode, as the select names them.
 export const PROCESS_MODE_OPTIONS: { value: ProcessMode; label: string }[] = [
@@ -40,12 +40,12 @@ export default function NodeInfo(props: {node: Node, readOnly?: boolean, allowTy
   const { eventEmitter: eventEmitter, editorScene, scriptAssetOf, attachScriptToNode, detachScriptFromNode, editorMode, revertTemplateOverride, assetLibs } = useCleoEngine();
   // A placed template instance's ROOT keeps its own name (a per-instance override); everything inside it
   // keeps the template's names, which is what its children are found by.
-  const instanceRoot = editorMode === 'scene' && !!props.node.getVariable(TEMPLATE_ID_VAR);
+  const instanceRoot = copyLockApplies(editorMode) && !!props.node.getVariable(TEMPLATE_ID_VAR);
   // Sequencer mode keys nodes and never restructures them: no rename, type change or delete there.
   const lock = useInspectorLock();
   // A node the template made, inside a copy whose children are editable, keeps its name too: it is how the copy
   // finds it in its template (copyEditing.ts).
-  const nameLocked = (!!props.readOnly && !instanceRoot) || lock.locked || (editorMode === 'scene' && !!restructureRefusal(props.node));
+  const nameLocked = (!!props.readOnly && !instanceRoot) || lock.locked || (copyLockApplies(editorMode) && !!restructureRefusal(props.node));
   const { push, silently } = useHistory();
   const [nodeName, setNodeName] = useState(props.node.name);
   const [spawnOnStart, setSpawnOnStart] = useState(props.node.spawnOnStart);
