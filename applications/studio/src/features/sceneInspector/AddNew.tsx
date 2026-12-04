@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SegmentedControl, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui';
 import { useCleoEngine } from '../EngineContext';
 import { ADD_ITEMS, AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemDocKey, addItemTo, addMenuCategories } from './addCatalog';
+import { placeAtViewCentre } from '../viewportPlacement';
 import { addChildRefusal, copyLockApplies } from '../../utils/copyEditing';
 
 /** Which half of the catalog a palette shows. Two panels, one component. */
@@ -93,7 +94,8 @@ export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
   const onAdd = (item: AddItem) => {
     const parent = selectedNodeObj ?? treeRoot;
     if (!parent) return;
-    addItemTo(item, parent, ctx).catch(err => console.error(err));
+    // With nothing selected the node goes where you are looking (the middle of the view); a child stays on its parent.
+    addItemTo(item, parent, ctx).then(node => { if (parent === treeRoot) placeAtViewCentre(node, parent, item) }).catch(err => console.error(err));
   };
 
   const items = ADD_ITEMS.filter(item => item.category === category && features.isOn(featureOfAddItem(item.id)));

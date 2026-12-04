@@ -135,6 +135,10 @@ export class EditorOverlays {
     // Editor infinite grid overlay (off in published builds; toggled by Studio)
     public gridEnabled: boolean = false;
     public gridPlane: 0 | 1 = 0; // 0 = XZ ground (3D), 1 = XY front (2D)
+    /** The grid's primary cells (x, y) and where they start (z, w), in the plane's own axes (Renderer.setGridSpacing). */
+    public gridCell: [number, number, number, number] = [1, 1, 0, 0];
+    /** The grid's fine step (x, y), shown close up, and its coarse step (z, w), carrying the far view. */
+    public gridFine: [number, number, number, number] = [0.1, 0.1, 10, 10];
 
     // Editor skeleton overlay: drawn instanced + always-on-top in the gizmo pass (set by Studio).
     public skeletonOverlay: SkeletonOverlay | null = null;
@@ -185,6 +189,9 @@ export class EditorOverlays {
         this._shaderManager.setUniform('u_viewProj', this._view.viewProj);
         this._shaderManager.setUniform('u_viewPos', this._view.camera.position);
         this._shaderManager.setUniform('u_plane', this._gridPlaneFor(this._view.camera));
+        // Every frame, both: a program's uniforms stick, so a value left out would keep the last scene's spacing.
+        this._shaderManager.setUniform('u_cell', this.gridCell);
+        this._shaderManager.setUniform('u_fine', this.gridFine);
 
         // Fade radius scales with zoom so the grid always reads as infinite. In perspective
         // that tracks the camera's distance to the plane; in ortho it tracks the frustum extent.

@@ -91,7 +91,9 @@ selector, and your category choice is remembered.
 
 Every entry can be **clicked** — which parents it under the current selection — or **dragged** into
 the tree or the viewport. A dragged entry lands at the point under the cursor unless it is marked
-not placeable.
+not placeable. Clicked with nothing selected, a new node lands where a drop at the middle of the view
+would (on a surface, on the ground, in the [2D view](tilemap-2d.md#the-2d-view) on the tilemap's plane), so it is
+where you are looking; a child of a selected node starts on its parent instead.
 
 ### Gameplay
 
@@ -295,7 +297,8 @@ Viewport ▸ Shift speed-up).
 **Selection:** click to select, click empty space (the sky included) to deselect. Template instances
 select as one object (unless their [Editable children](#editable-children) is on), and the outline goes round all of it: every model and sprite in the instance, so
 a template made of two models is outlined as one shape. Terrain and tilemaps use analytic pickers — a
-tilemap only registers a hit where a tile is actually painted.
+tilemap only registers a hit where a tile is actually painted — and a sprite is picked only where its image
+is drawn, so a click on its empty corners goes through to what is behind it.
 
 **Several nodes:** **Ctrl+click** (⌘ on a Mac) adds a node to the selection or takes it out, and **Shift+click**
 adds it, in the viewport as in the Scene tree and graph; with either held, a click on empty space leaves the
@@ -314,11 +317,14 @@ keyboard):
 | **H**, **Alt+H** | Hides the selection, or shows it again when all of it is hidden; Alt+H shows again everything H hid since the scene opened. |
 | **Shift+H** | Isolates the selection: only it is drawn, with the scene's lights and sky, until Shift+H again (or the chip at the top of the view, or another scene, or Play). Like H, it is Studio's view only: nothing of it is saved. |
 | **End** | Drops each selected node straight down onto what is below it: the bottom of its bounds comes to rest on the first mesh or landscape under it (or rises out of one it is sunk into). One undo step. |
+| **Home** | Frames everything in the scene, keeping the way the camera looks (View ▸ Frame All). |
+| **=**, **-**, **Alt+0** | In an orthographic view (the [2D view](tilemap-2d.md#the-2d-view), a Top or Front pane): zoom in and out a step about the pointer, and show the art 1:1. |
 | **Ctrl+1** … **Ctrl+9** | Keeps the camera's view under that digit, for this scene or template. |
 | **1** … **9** | Takes the camera back to that view, with a short glide (at once with Animations off). The camera comes back level, so dragging to look round afterwards turns the way it always does. |
 | **Alt+←**, **Alt+→** | The previous selection and the next one, like a browser's back and forward (also in the Scene panel, and Edit ▸ Previous Selection). |
+| **Arrows**, **Shift+Arrows** | In the [2D view](tilemap-2d.md#moving-things-in-2d): nudge the selection one art pixel, or one cell, onto the grid. Holding an arrow is one undo step. |
 
-All of these but the digits, and the gizmo letters, Ctrl shortcuts and the command palette, can be changed in
+All of these but the digits and the arrows, and the gizmo letters, Ctrl shortcuts and the command palette, can be changed in
 **Options ▸ Studio ▸ Keyboard**.
 
 **Saved views:** **View ▸ Saved Views** lists the views kept for the open scene or template (choose one to go
@@ -384,7 +390,7 @@ letting go of the button, or Enter, keeps it.
 **Vertex snap:** hold **V** while moving: the node's pivot jumps onto the mesh corner nearest it on screen (within
 a short distance), so pieces meet exactly. **Surface snap** (the button beside the gizmo
 modes): dragging the Move gizmo's centre drops what it drags onto the surface under the pointer, its bottom resting
-on it.
+on it. The 2D view has **Grid snap** and **Pixel snap** in its place (see [Moving things in 2D](tilemap-2d.md#moving-things-in-2d)).
 
 With several nodes selected, the gizmo moves them all: by default it hangs on the last one clicked, and the others
 keep where they stand relative to it. A rotation turns them about that node, a scale scales their distances from it

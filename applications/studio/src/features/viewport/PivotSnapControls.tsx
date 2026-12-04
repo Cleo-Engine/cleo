@@ -7,7 +7,8 @@ import { actionTargets, subscribePanelSelection } from '../sceneInspector/panelS
 // Beside the gizmo modes: where the gizmo stands over several selected nodes (on the last one clicked, or at the middle
 // of them all), and surface snap (the Move gizmo's centre drops what it drags onto the surface under the pointer).
 // Studio preferences, so they hold in every project. The pivot choice only matters to several nodes, so it shows only
-// while two or more are selected.
+// while two or more are selected. The 2D view has no surface to drop onto: there, grid snap (every move lands on the
+// grid's cells, not only with Alt) and pixel snap (on whole art pixels) take surface snap's place.
 
 const PivotActiveIcon = () => (
   <svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round'>
@@ -27,7 +28,21 @@ const SurfaceSnapIcon = () => (
   </svg>
 )
 
-export function PivotSnapControls() {
+const GridSnapIcon = () => (
+  <svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round'>
+    <path d='M3.5 9h17M3.5 15h17M9 3.5v17M15 3.5v17' strokeOpacity='0.5' />
+    <rect x='9' y='9' width='6' height='6' fill='currentColor' stroke='none' />
+  </svg>
+)
+const PixelSnapIcon = () => (
+  <svg viewBox='0 0 24 24' width='15' height='15' fill='currentColor' stroke='none'>
+    <rect x='4' y='4' width='5' height='5' rx='0.6' /><rect x='9.5' y='9.5' width='5' height='5' rx='0.6' fillOpacity='0.55' />
+    <rect x='15' y='15' width='5' height='5' rx='0.6' /><rect x='15' y='4' width='5' height='5' rx='0.6' fillOpacity='0.3' />
+    <rect x='4' y='15' width='5' height='5' rx='0.6' fillOpacity='0.3' />
+  </svg>
+)
+
+export function PivotSnapControls({ twoD = false }: { twoD?: boolean }) {
   const prefs = useEditorPrefs()
   // How many nodes are selected (as usePivotProxy reads it), which decides whether the pivot choice shows.
   const { selectedNode } = useSelection()
@@ -43,11 +58,24 @@ export function PivotSnapControls() {
       ]}
       value={prefs.gizmoPivot}
       onChange={gizmoPivot => editorPrefsStore.set({ gizmoPivot })} />}
-    <Button size='icon' active={prefs.surfaceSnap} onClick={() => editorPrefsStore.set({ surfaceSnap: !prefs.surfaceSnap })}
+    {twoD ? <>
+      <Button size='icon' active={prefs.gridSnap2D} onClick={() => editorPrefsStore.set({ gridSnap2D: !prefs.gridSnap2D })}
+        title={prefs.gridSnap2D
+          ? "Grid snap on: a move lands on the grid's cells (the tilemap's under the grid). Click to turn it off; Alt still snaps"
+          : "Grid snap: every move lands on the grid's cells, not only while Alt is held"}>
+        <GridSnapIcon />
+      </Button>
+      <Button size='icon' active={prefs.pixelSnap2D} onClick={() => editorPrefsStore.set({ pixelSnap2D: !prefs.pixelSnap2D })}
+        title={prefs.pixelSnap2D
+          ? 'Pixel snap on: a move lands on whole art pixels (the pixels per unit of the scene). Click to turn it off'
+          : 'Pixel snap: a move lands on whole art pixels (the pixels per unit of the scene)'}>
+        <PixelSnapIcon />
+      </Button>
+    </> : <Button size='icon' active={prefs.surfaceSnap} onClick={() => editorPrefsStore.set({ surfaceSnap: !prefs.surfaceSnap })}
       title={prefs.surfaceSnap
         ? "Surface snap on: the Move gizmo's centre drops what it drags onto the surface under the pointer. Click to turn it off"
         : "Surface snap: the Move gizmo's centre drops what it drags onto the surface under the pointer"}>
       <SurfaceSnapIcon />
-    </Button>
+    </Button>}
   </>
 }

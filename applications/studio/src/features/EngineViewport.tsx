@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEngineViewport } from '@cleo/app-kit/engine/useEngineViewport';
 import { useCleoEngine } from "./EngineContext";
 import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey } from "cleo";
@@ -17,7 +17,7 @@ import PoseGizmo from "./rig/PoseGizmo";
 import RagdollPreview from './rig/RagdollPreview';
 import ReactionBench from './rig/reactions/ReactionBench';
 import useGizmoShortcuts from "./gizmo/useGizmoShortcuts";
-import type { TransformPatch } from "@cleo/app-kit/gizmo/gizmoDrag";
+import { setGizmoSnapGrid, type TransformPatch } from "@cleo/app-kit/gizmo/gizmoDrag";
 import { GizmoModeControls } from "@cleo/app-kit/gizmo/GizmoModeControls";
 import LandscapeBrush from "./landscape/LandscapeBrush";
 import ClothBrush from "./models/ClothBrush";
@@ -36,17 +36,17 @@ import DebugAnimationOverlay from "./DebugAnimationOverlay";
 import { useStateMachine } from "./animation/StateMachineContext";
 import { SegmentedControl, Select, useContextMenu } from "@cleo/app-kit/ui";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
-import { actionTargets, clickedSelection, selectSet } from "./sceneInspector/panelSelection";
+import { actionTargets, clickedSelection, selectSet, subscribePanelSelection } from "./sceneInspector/panelSelection";
 import { instantiateTemplate } from "../utils/templates";
 import { copyLockApplies, isLockedInCopy, pickTarget } from "../utils/copyEditing";
-import { placeAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky } from "./viewportPlacement";
+import { placeAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky, setViewCentreSource } from "./viewportPlacement";
 import type { MaterialAsset } from "../utils/materials";
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
 import { useSourceIngest, type IngestResult } from "./assetSources/useSourceIngest";
 import { PLACE_SOURCE_ASSET, type SourceDragPayload } from "./assetSources/dragPayload";
 import { toast } from "@cleo/app-kit/feedback/toastStore";
 import { NEW_NODE_MIME, addItemTo, findAddItem } from "./sceneInspector/addCatalog";
-import { captureViewport, releaseViewport } from "@cleo/app-kit/utils/pointerCapture";
+import { captureViewport, releaseViewport, capturePointer2D, releasePointer2D } from "@cleo/app-kit/utils/pointerCapture";
 import { GizmoMode, GizmoSpace, MODE_RENDERS_VIEWPORT, EditorMode } from "./EngineContext";
 import { useSelection } from "./SelectionContext";
 import { usePlayback } from "./PlaybackContext";
@@ -65,6 +65,11 @@ import { usePivotProxy, isPivotProxy } from "./viewport/usePivotProxy";
 import { PivotSnapControls } from "./viewport/PivotSnapControls";
 import { nearestVertexOnScreen, surfaceAlong } from "./viewport/snapping";
 import { selectionBounds } from "./viewport/frameNode";
+import { current2DGrid, sceneArtPpu } from "./viewport/view2D";
+import { movesGridMap, resolveSnap2D, snapPoint2D } from "./viewport/snap2D";
+import { effectiveGizmoMode2D, transformCaps2DOf } from "./viewport/transformCaps2D";
+import ZoomReadout from "./viewport/ZoomReadout";
+import { twoDOf } from "./options/projectSettings";
 import { refreshWorld, setWorldPose } from "../utils/multiTransform";
 
 /** Isolation's chip: a node in a frame, the rest of the scene left out. */
@@ -74,17 +79,21 @@ const IsolateIcon = () => (
     </svg>
 );
 import { boxSelectIds, type BoxCandidate } from "../utils/boxSelect";
+import { spriteDrawnAt } from "../utils/spriteAlphaPick";
 import { isLocked } from "../utils/nodeLock";
 import { subtreeBounds } from "./viewport/frameNode";
 import { PaneFrames, PaneLayoutSelect } from "./viewportPanes/ViewportPanes";
 import { panesAllowed } from "./viewportPanes/paneState";
 import { GIZMO_HIDDEN_MODES, viewportClickAction } from "./viewport/viewportClick";
 
+/** The 2D world's boxes box select takes by their middle, as it takes a model or a sprite (a 3D trigger goes by its icon). */
+const BOX_2D_TYPES = new Set(['body2D', 'characterBody2D', 'trigger', 'room2D', 'camera2D']);
+
 export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, editingTemplate, viewDimension, setViewDimension, isSceneReady,
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
-            mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty } = useCleoEngine();
+            mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings } = useCleoEngine();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
     const ensureSourceAsset = useSourceIngest();
     // What a drop reads after its download: the state as it is then, not as it was when the drop began.
@@ -245,8 +254,10 @@ export default function EngineViewport() {
             // Exclude gizmo nodes so a stray ray can never select the transform gizmo itself (the gizmo has its
             // own grab raycast in PositionGizmo), and the nodes picked only through their icons.
             const allNodes = Array.from(inspectedScene.nodes).filter(n => !(n as any).isGizmo && !pickedByIcon(n) && !isLocked(n));
-            const hits = Raycaster.raycast(ray, allNodes);
-            if (hits.length > 0) return asPicked(hits[0].node);
+            // A sprite is hit only where its image is drawn (utils/spriteAlphaPick.ts): its empty corners click through.
+            const hit = Raycaster.raycast(ray, allNodes)
+                .find(h => !(h.node instanceof SpriteNode) || spriteDrawnAt(h.node, ray.origin, ray.direction, camera));
+            if (hit) return asPicked(hit.node);
             // Nothing ordinary was hit. Terrain and tilemaps are deliberately skipped by Raycaster.raycast (a
             // terrain has its own analytic picker; a tilemap's box spans everything it has ever painted), so they
             // get their own pass here.
@@ -309,7 +320,9 @@ export default function EngineViewport() {
         /**
          * What box select can take, each with the point that stands for it: the same things a click can pick. Every
          * drawn model and sprite (in scene mode, a placed template instance as one, by its root), and the nodes picked
-         * by their icon, by where they stand -- while their icon shows. Never the root, terrain, tilemaps or UI.
+         * by their icon, by where they stand -- while their icon shows; and the 2D world's boxes (a Collider 2D, a
+         * Character Body 2D, a 2D scene's trigger, a Room, a Camera 2D), by their middle. Never the root, terrain,
+         * tilemaps or UI.
          */
         const boxCandidates = (): BoxCandidate[] => {
             const out: BoxCandidate[] = [];
@@ -322,7 +335,7 @@ export default function EngineViewport() {
                 if (icon) {
                     const iconShown = node.children.some(c => c instanceof SpriteNode && c.editorIcon && c.visible);
                     if (!iconShown) continue;
-                } else if (!((node instanceof ModelNode && !node.shadowOnly) || node instanceof SpriteNode)) continue;
+                } else if (!((node instanceof ModelNode && !node.shadowOnly) || node instanceof SpriteNode || BOX_2D_TYPES.has(node.nodeType))) continue;
                 const unit = editorMode === 'scene' ? pickTarget(node) : node;
                 if (unit === root || units.has(unit)) continue;
                 units.add(unit);
@@ -383,7 +396,10 @@ export default function EngineViewport() {
                     // Capture the mouse so the orbit/pan can run without the cursor escaping the viewport.
                     // Capturing only once the 5px threshold trips means a plain click-to-select never hides
                     // the cursor. Client coordinates freeze here; `wasDraggingRef` still gates the click.
-                    captureViewport(instance);
+                    // A 2D view pans by grabbing the scene, so the cursor stays visible and live: the canvas
+                    // captures the pointer instead of locking it, and keeps getting moves outside the view.
+                    if (viewDimension === '2D') capturePointer2D(instance);
+                    else captureViewport(instance);
                 }
             }
         };
@@ -417,7 +433,7 @@ export default function EngineViewport() {
                 setDragStartPos(null);
                 return;
             }
-            if (wasDraggingRef.current) releaseViewport();
+            if (wasDraggingRef.current) { releaseViewport(); releasePointer2D(instance); }
             setDragStartPos(null);
             // Don't reset isDragging immediately - let click handler check it first
         };
@@ -479,7 +495,7 @@ export default function EngineViewport() {
             viewport.removeEventListener('contextmenu', handleContextMenu);
             window.removeEventListener('mouseup', handleMouseUp);
         };
-    }, [instance, editorScene, inspectedScene, eventEmitter, isDragging, isGizmoDragging, dragStartPos, isPlayMode, isSimulating, editorMode]);
+    }, [instance, editorScene, inspectedScene, eventEmitter, isDragging, isGizmoDragging, dragStartPos, isPlayMode, isSimulating, editorMode, viewDimension]);
 
     useEffect(() => {
         const handleGizmoDragStart = () => {
@@ -507,6 +523,8 @@ export default function EngineViewport() {
     const prefs = useEditorPrefs();
     const prefsRef = useRef(prefs);
     prefsRef.current = prefs;
+    const viewDimensionRef = useRef(viewDimension);
+    viewDimensionRef.current = viewDimension;
 
     // Snapping a moved node (surface snap, vertex snap): what the drag moves, and how far its pivot stands above
     // its bottom, measured as it begins. V (Options ▸ Studio ▸ Keyboard) held is vertex snap.
@@ -521,6 +539,7 @@ export default function EngineViewport() {
         window.addEventListener('blur', blur);
         const start = (payload?: { axis?: string; nodeId?: string; mode?: string }) => {
             snapDragRef.current = null;
+            setGizmoSnapGrid(null);
             const scene = editorScene;
             const node = payload?.nodeId && scene ? scene.getNodeById(payload.nodeId) : null;
             if (!node || payload?.mode !== 'position') return;
@@ -528,6 +547,7 @@ export default function EngineViewport() {
             const selection = actionTargets(pivot ? selectedIdRef.current : node.id)
                 .map(id => scene!.getNodeById(id)).filter((n): n is Node => !!n);
             const moving = pivot ? selection : [node, ...selection];
+            beginSnap2DRef.current(moving);
             scene!.root.updateTransforms(null);
             const b = selectionBounds(pivot ? selection : [node]);
             snapDragRef.current = {
@@ -535,7 +555,7 @@ export default function EngineViewport() {
                 bottomOffset: b ? node.worldPosition[1] - b.min[1] : 0,
             };
         };
-        const end = () => { snapDragRef.current = null; };
+        const end = () => { snapDragRef.current = null; setGizmoSnapGrid(null); };
         eventEmitter.on('GIZMO_DRAG_START', start);
         eventEmitter.on('GIZMO_DRAG_END', end);
         return () => {
@@ -563,7 +583,8 @@ export default function EngineViewport() {
             if (vertex) setWorldPose(node, { position: vertex, quaternion: Vec.quat.clone(node.worldQuaternion) });
             return;
         }
-        if (!prefsRef.current.surfaceSnap || drag.axis !== 'screen') return;
+        // The 2D view's centre handle moves in the XY plane (planar gizmo): there is no surface along the view to drop on.
+        if (!prefsRef.current.surfaceSnap || drag.axis !== 'screen' || viewDimensionRef.current === '2D') return;
         // Along the line of sight through where the node now is: the surface under the pointer.
         const eye = cameraNode.worldPosition;
         const ortho = camera.type === 'orthographic';
@@ -590,11 +611,35 @@ export default function EngineViewport() {
     const history = useHistory();
     // Studio-view visibility (isolation): never marks the tab unsaved, never an undo step.
     const quietly = useCallback((fn: () => void) => { withoutDirty(() => history.silently(fn)); }, [withoutDirty, history]);
+    // The art pixel of the 2D zoom keys (1:1), which a pixel-art project's Zoom In/Out also step between.
+    const twoDRef = useRef(twoDOf(projectSettings));
+    twoDRef.current = twoDOf(projectSettings);
+    const artPpuOfView = useCallback(() => sceneArtPpu(instance?.scene, twoDRef.current), [instance]);
+    const pixelZoomOfView = useCallback(() => ({ ppu: artPpuOfView(), steps: twoDRef.current.pixelArt }), [artPpuOfView]);
+    // A move in the 2D view keeps to the grid on screen (viewport/snap2D.ts): the gizmo's (set as the drag begins, for
+    // it to read) and the arrow keys' nudge.
+    const snap2DFor = useCallback((moving: Node[]) => {
+        if (viewDimensionRef.current !== '2D' || !instance) return null;
+        const { spacing, map } = current2DGrid(instance);
+        return resolveSnap2D(spacing, artPpuOfView(), prefsRef.current, movesGridMap(map, moving));
+    }, [instance, artPpuOfView]);
+    const beginSnap2DRef = useRef<(moving: Node[]) => void>(() => {});
+    beginSnap2DRef.current = (moving) => { const snap = snap2DFor(moving); if (snap) setGizmoSnapGrid(snap); };
+    // What the 2D view's gizmo refuses the selection (a tilemap neither turns nor scales): the strip greys those
+    // modes out and the gizmo shows Move meanwhile.
+    const [selectionTick, setSelectionTick] = useState(0);
+    useEffect(() => subscribePanelSelection(() => setSelectionTick(t => t + 1)), []);
+    const blocked2D = useMemo(() => {
+        if (viewDimension !== '2D' || !editorScene) return {};
+        return transformCaps2DOf(actionTargets(selectedNode).map(id => editorScene.getNodeById(id)), editorScene.dimension === '2D');
+    }, [viewDimension, editorScene, selectedNode, selectionTick]);
     useViewportKeys({
         instance, scene: editorScene, emitter: eventEmitter, viewportRef, selectedNode, quietly,
         enabled: (editorMode === 'scene' || editorMode === 'template') && !isPlayMode,
         scopeKey: viewportScope,
         actions: nodeActions,
+        pixelZoom: pixelZoomOfView,
+        nudgeSnap: snap2DFor,
     });
     // Isolation (Shift+H) lasts for one document and never into Play.
     const [isolated, setIsolated] = useState(false);
@@ -643,14 +688,18 @@ export default function EngineViewport() {
             if (p) return { point: p as Vec.vec3 };
         }
 
-        // A tilemap's plane is the drop surface in a 2D scene, the way terrain is in a 3D one.
-        for (const tn of Array.from(editorScene.tilemaps) as any[]) {
-            const planeZ = tn.worldPosition[2];
-            const dz = ray.direction[2];
-            if (Math.abs(dz) < 1e-6) continue;
-            const t = (planeZ - ray.origin[2]) / dz;
-            if (t <= 0) continue;
-            return { point: Vec.vec3.scaleAndAdd(Vec.vec3.create(), ray.origin, ray.direction, t) };
+        // The 2D view: on a model under the pointer (a material dropped on it), else on the plane of the tilemap the
+        // grid is on (the map being painted, the selected one, the scene's first), else z = 0; onto the 2D snap.
+        if (viewDimension === '2D') {
+            const onModel = Raycaster.raycast(ray, Array.from(editorScene.nodes).filter(n => n instanceof ModelNode && !(n as any).isGizmo))[0];
+            if (onModel) return { point: onModel.point as Vec.vec3, node: onModel.node, triangle: onModel.triangle };
+            const map = current2DGrid(instance!).map;
+            const planeZ = map && map.visible ? map.worldPosition[2] : 0;
+            const t = Math.abs(ray.direction[2]) > 1e-6 ? (planeZ - ray.origin[2]) / ray.direction[2] : NaN;
+            const point = Vec.vec3.scaleAndAdd(Vec.vec3.create(), ray.origin, ray.direction, Number.isFinite(t) && t > 0 ? t : 10);
+            const snap = snap2DFor([]);
+            if (snap) [point[0], point[1]] = snapPoint2D([point[0], point[1]], snap);
+            return { point };
         }
 
         // Raycaster already skips the __editor__/__debug__ helpers; drop the gizmo too, as click-select does.
@@ -661,11 +710,9 @@ export default function EngineViewport() {
             .filter(h => h.node instanceof ModelNode || h.triangle !== undefined);
         if (hits.length > 0) return { point: hits[0].point as Vec.vec3, node: hits[0].node, triangle: hits[0].triangle };
 
-        // The fallback plane follows the RIG IN USE, not how the scene is authored: under the 2D camera
-        // the world you are looking at lies on z = 0, so intersecting y = 0 would put every drop behind
-        // the viewer — and that is true whether or not the scene calls itself 2D.
-        const axis = viewDimension === '2D' ? 2 : 1;
-        const t = -ray.origin[axis] / ray.direction[axis];
+        // The ground plane (y = 0). The 2D view, whatever the scene calls itself, was answered above on z = 0: the
+        // plane follows the RIG IN USE, not how the scene is authored.
+        const t = -ray.origin[1] / ray.direction[1];
         const distance = (Number.isFinite(t) && t > 0) ? t : 10;
         return { point: Vec.vec3.scaleAndAdd(Vec.vec3.create(), ray.origin, ray.direction, distance) };
     };
@@ -720,6 +767,14 @@ export default function EngineViewport() {
         : (editorMode === 'model' && modelEditTargetId)
             ? (editorScene.getNodeById(modelEditTargetId) ?? editorScene.root)
             : editorScene.root;
+
+    // An Add with nothing selected puts the new node where a drop at the middle of the view would land.
+    const viewCentreRef = useRef<() => ArrayLike<number> | null>(() => null);
+    viewCentreRef.current = () => {
+        const rect = viewportRef.current ? viewRectOf(instance, viewportRef.current) : null;
+        return rect ? dropHitAt(rect.left + rect.width / 2, rect.top + rect.height / 2)?.point ?? null : null;
+    };
+    useEffect(() => setViewCentreSource(() => viewCentreRef.current()), []);
 
     // The asset-source browser's place button (PLACE_SOURCE_ASSET): what a drop does, aimed at the middle of the
     // view, and a material onto the selected model (every one of its submeshes) rather than the one under a cursor.
@@ -919,8 +974,8 @@ export default function EngineViewport() {
                     <DebugVisibilityMenu />
                 )}
                 {showGizmoTools && <>
-                    <GizmoModeControls mode={gizmoMode} space={gizmoSpace} onMode={setGizmoMode} onSpace={setGizmoSpace} />
-                    {(editorMode === 'scene' || editorMode === 'template') && <PivotSnapControls />}
+                    <GizmoModeControls mode={gizmoMode} space={gizmoSpace} onMode={setGizmoMode} onSpace={setGizmoSpace} blocked={blocked2D} />
+                    {(editorMode === 'scene' || editorMode === 'template') && <PivotSnapControls twoD={viewDimension === '2D'} />}
                 </>}
                 {/* Splitting is a scene-mode, 3D-view thing; elsewhere the saved layout waits. */}
                 {editorMode === 'scene' && !isPlayMode && viewDimension === '3D' && <PaneLayoutSelect panes={panes} />}
@@ -942,6 +997,7 @@ export default function EngineViewport() {
                 onTransformChange={handleTransformChange}
                 viewportRef={viewportRef}
                 duplicates
+                mode={effectiveGizmoMode2D(gizmoMode, blocked2D)}
             />}
             {collisionShapes && <CollisionGizmo
                 selectedNodeId={selectedNode}
@@ -950,6 +1006,9 @@ export default function EngineViewport() {
             {/* Which way the world's axes point from the camera, bottom-left; click one to look along it. */}
             <ViewAxesWidget instance={instance} scene={editorScene} viewportRef={viewportRef} selectedNode={selectedNode}
                 enabled={viewAxesShown} />
+            {/* The 2D view's zoom (100% = art pixels 1:1) and the point under the cursor, bottom-right; click for 1:1. */}
+            <ZoomReadout instance={instance} scene={editorScene} ppu={artPpuOfView} selectedNode={selectedNode}
+                enabled={overRender && !isPlayMode && viewDimension === '2D' && (editorMode === 'scene' || editorMode === 'template' || editorMode === 'tilemap')} />
             {/* A directional light turning, from anywhere: where it shines from, in the top-left of the view. */}
             <SunDirectionWidget instance={instance} scene={editorScene} viewportRef={viewportRef} emitter={eventEmitter}
                 selectedNode={selectedNode} canAim={light => !(editorMode === 'scene' && isLockedInCopy(light))}

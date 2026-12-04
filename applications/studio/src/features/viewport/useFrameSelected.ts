@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { CameraNode, isTextEntryEvent } from 'cleo';
 import { useCleoEngine } from '../EngineContext';
-import { frameKeepingView } from './frameNode';
+import { frameAll, frameKeepingView } from './frameNode';
 import { actionTargets } from '../sceneInspector/panelSelection';
 import { matchesKey } from '../keymap/studioKeymap';
 
@@ -13,9 +13,20 @@ import { matchesKey } from '../keymap/studioKeymap';
  *
  * `listen` installs the F key; mount it once (the menu bar does).
  */
-export function useFrameSelected(listen = false): { canFrame: boolean; frameSelected: () => void } {
+export function useFrameSelected(listen = false): { canFrame: boolean; frameSelected: () => void; canFrameAll: boolean; frameEverything: () => void } {
   const { instance, inspectedScene, selectedNode, isPlayMode, isSimulating } = useCleoEngine();
   const canFrame = !!selectedNode && (!isPlayMode || isSimulating);
+  const canFrameAll = !isPlayMode || isSimulating;
+
+  // View ▸ Frame All (Home, in the viewport: useViewportKeys): the whole scene, keeping the camera's direction.
+  const frameEverything = useCallback(() => {
+    if (isPlayMode && !isSimulating) return;
+    const scene = instance?.scene;
+    const camera = scene?.activeCamera;
+    if (!scene || !inspectedScene || !(camera instanceof CameraNode) || !camera.isEditorOwned) return;
+    scene.root.updateTransforms(null);
+    frameAll(camera, inspectedScene.root);
+  }, [instance, inspectedScene, isPlayMode, isSimulating]);
 
   const frameSelected = useCallback(() => {
     if (!selectedNode || (isPlayMode && !isSimulating)) return;
@@ -56,5 +67,5 @@ export function useFrameSelected(listen = false): { canFrame: boolean; frameSele
     };
   }, [listen]);
 
-  return { canFrame, frameSelected };
+  return { canFrame, frameSelected, canFrameAll, frameEverything };
 }

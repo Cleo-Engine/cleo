@@ -2413,6 +2413,23 @@ export class Renderer {
         this._overlays.gridPlane = plane === 'xy' ? 1 : 0;
     }
 
+    /**
+     * Space the grid: its primary `cell` (per in-plane axis, starting at `origin`), the `fine` step it shows close up
+     * and the `coarse` one far out. No argument puts back the default 1 unit cells, 0.1 fine and 10 coarse; Studio's
+     * 2D view spaces it by the active tilemap's cells and the art pixel.
+     */
+    public setGridSpacing(spacing?: { cell: [number, number]; origin?: [number, number]; fine?: [number, number]; coarse?: [number, number] }): void {
+        const o = this._overlays;
+        if (!spacing) { o.gridCell = [1, 1, 0, 0]; o.gridFine = [0.1, 0.1, 10, 10]; return; }
+        const pos = (v: number, d: number) => (Number.isFinite(v) && v > 0 ? v : d);
+        const cx = pos(spacing.cell[0], 1), cy = pos(spacing.cell[1], 1);
+        const org = spacing.origin ?? [0, 0];
+        o.gridCell = [cx, cy, Number.isFinite(org[0]) ? org[0] : 0, Number.isFinite(org[1]) ? org[1] : 0];
+        const fine = spacing.fine ?? [cx / 10, cy / 10];
+        const coarse = spacing.coarse ?? [cx * 10, cy * 10];
+        o.gridFine = [pos(fine[0], cx / 10), pos(fine[1], cy / 10), pos(coarse[0], cx * 10), pos(coarse[1], cy * 10)];
+    }
+
     private _applyPostProcessing(scene: Scene): void {
         // BEFORE the thumbnail branch below, so an offscreen capture gets the authored exposure rather
         // than the scene's last metered one. See `_autoExposure.resolveExposure`. Not for a preview pane:

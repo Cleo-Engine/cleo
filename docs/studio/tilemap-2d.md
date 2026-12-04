@@ -443,12 +443,60 @@ of calls; mixing alpha and additive sprites that overlap splits more of them. Th
 ## Picking in the viewport
 
 A tilemap uses an analytic picker and **only registers a hit where a tile is actually painted**, so
-clicking a gap selects what is behind it rather than the map.
+clicking a gap selects what is behind it rather than the map. A sprite, likewise, is picked only where its image is
+drawn: a click on its transparent corners selects what is behind it.
+
+## The 2D view
+
+In Studio a 2D scene is viewed through an orthographic camera of Studio's own, which the game never sees. The
+viewport's 2D/3D switch changes the view without changing the scene's authored dimension. A template opens in the
+view it is made for: one holding a 2D node (a tilemap, a 2D body, a Camera 2D, a Room) or only flat sprites opens
+in 2D, framed on its content.
+
+- **Drag** with the left, right or middle button to pan: the scene stays under the pointer at any zoom. In
+  Tilemap mode, where the left button paints, the right and middle buttons pan.
+- **The wheel** zooms about the point under the pointer. In a pixel-art project (Options ▸ Project ▸ General ▸
+  2D) each notch steps between whole-pixel zooms, so art pixels stay square; otherwise the zoom is smooth.
+- **=** and **-** zoom in and out a step about the pointer, **Alt+0** shows the art 1:1 (one art pixel on one
+  screen pixel), and **Home** frames everything in the scene (also **View ▸ Frame All**, in 3D too).
+- **The chip** in the bottom-right corner reads the zoom (100% is 1:1) and the point under the pointer: in world
+  units, in art pixels, and the cell of the tilemap under it. Click it to show the art 1:1.
+- **The grid** lies on the cells of the tilemap being painted (else the selected one, else the scene's first),
+  starting at its origin, so its lines sit on the tile edges; close up, finer lines mark single art pixels. A scene
+  with no tilemap gets 1 unit cells.
+
+The art pixel is the scene's Camera 2D's pixels per unit, or the project's where the scene has none.
+
+### Moving things in 2D
+
+The 2D view's gizmo is the 3D one kept to the XY plane: Move and Scale along X, along Y, in the plane and from the
+centre, and Rotate about Z only. Dragging the centre moves in the plane. Scaling from the centre leaves Z alone, so a
+sprite keeps its depth. The 2D world's boxes, a Tilemap, a Room, a Camera 2D, a Collider 2D, a Character Body 2D and
+a 2D scene's Trigger, stand square to the world and are sized by their own fields. For them the gizmo moves only:
+Rotate and Scale are greyed out, with the reason on the button, and the gizmo shows Move while one of them is
+selected.
+
+A move keeps to the grid on screen, landing on its lines rather than moving by steps, so a node that starts
+between cells lands on one:
+
+- **Alt** held: on the grid's cells (the tilemap's, from its origin; 1 unit cells with no tilemap).
+- **Grid snap** (the grid button beside the gizmo modes): on the cells always, Alt or not.
+- **Pixel snap** (the button beside it, on by default): on whole art pixels otherwise, so nothing ends up between
+  two pixels.
+
+Moving the tilemap the grid lies on keeps it on the world's grid of its own cells, since its lines move with it. Both
+switches are Studio preferences, kept for every project.
+
+The **arrow keys** nudge the selection an art pixel at a time, and **Shift** with an arrow nudges it a whole
+cell; something between lines lands on the next one first. Holding an arrow keeps moving, as one undo step.
+
+**Ctrl+drag** draws a selection box, which takes the 2D world's boxes by their middle as it takes sprites.
+Something dropped into the 2D view (a template, an Add entry) lands on the tilemap's plane under the pointer,
+snapped the same way, unless it is dropped on a model.
 
 ## 2D cameras and rooms
 
-In Studio a 2D scene is viewed through an orthographic camera of Studio's own. The wheel zooms,
-and the viewport's 2D/3D switch changes the view without changing the scene's authored dimension.
+The game's view of a 2D scene is a Camera 2D's, and a Room says where it may go.
 
 ### Camera 2D
 

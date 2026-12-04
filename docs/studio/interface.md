@@ -47,6 +47,9 @@ few metres off, not across everything it reaches: framing the sky atmosphere bri
 middle instead of backing away to take in the whole sky. It moves the Studio camera only, so it does
 nothing during Play.
 
+**Frame All** (**Home** in the viewport) does the same for everything in the scene, leaving out Studio's own
+nodes, hidden ones and those picked by their icon (the sky, a volume, a light), whose reach is not where they are.
+
 After the menus come, when there is something to say:
 
 | Item | Shows |

@@ -136,7 +136,8 @@ The game's hold on the mouse and keyboard in Play, in the viewport and in a Play
 ### Keyboard
 
 Studio's editing shortcuts, each of which can be changed: the gizmo keys (W, E, R, X, and V for vertex snap),
-selecting (Ctrl+A, Esc, Alt+← / Alt+→), the view (F, H, Alt+H, Shift+H), editing (Delete, Ctrl+D / C / X / V / G,
+selecting (Ctrl+A, Esc, Alt+← / Alt+→), the view (F, Home, H, Alt+H, Shift+H, and = / - / Alt+0 to zoom a 2D view),
+editing (Delete, Ctrl+D / C / X / V / G,
 Ctrl+Shift+C / V for transforms, End) and the command palette (Ctrl+Shift+P).
 
 - Click an action's keys, then press the new ones; Esc cancels. Ctrl stands for Cmd on a Mac, and a letter is the
@@ -189,6 +190,21 @@ game must agree on these, or a player's saves would vanish with an update.
 - **Save folder** — where a published game keeps its saves: `<app data>/<folder>/saves` on the desktop
   (`%APPDATA%` on Windows), the storage namespace on the web. Empty = the title, or the project name.
   Set it before the first release and keep it: renaming it loses the saves players already have.
+
+**2D**
+
+How the project's 2D art is made. New tilesets, sprites, Camera 2D nodes and tilemaps start from these, and
+the 2D view zooms and snaps by them (see [Tilemaps and 2D](tilemap-2d.md)).
+
+- **Pixels per unit** — how many art pixels fit in one world unit: a new tileset's and a new Camera 2D's
+  pixels per unit, the size the 2D view's **1:1** zoom shows art at, and the step of its pixel snap. A scene
+  with a Camera 2D uses that camera's value instead. 16 by default.
+- **Pixel art** — images become tilesets unfiltered and without mipmaps, so pixels stay crisp, and the 2D
+  view's wheel zooms by whole-pixel steps (1:1, 2:1, 3:1 ...). Off: smooth filtering and a smooth zoom. On by
+  default.
+- **Sprite order** — how a new tilemap orders the sprites among its tiles: **Side view** (a platformer:
+  sprites draw over the tiles they stand on) or **Top-down (by Y)** (sprites lower on the screen draw in
+  front).
 
 ### Published game
 

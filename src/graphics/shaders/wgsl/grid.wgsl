@@ -14,6 +14,8 @@ struct GridUniforms {
     u_viewPos: vec3<f32>,         // camera world position (distance fade)
     u_fadeFar: f32,               // world-space radius where the grid fully fades out
     u_plane: i32,                 // 0 = XZ ground plane (3D), 1 = XY front plane (2D), 2 = YZ side plane
+    u_cell: vec4<f32>,            // xy: the primary cell size per in-plane axis; zw: where the cells start
+    u_fine: vec4<f32>,            // xy: the fine step that fades in close up (0.1u; a 2D art pixel); zw: the coarse step
 };
 @group(1) @binding(0) var<uniform> u_grid: GridUniforms;
 
@@ -21,7 +23,7 @@ struct GridUniforms {
  * Anti-aliased grid coverage for a given cell size. Returns ~1 on a line, 0 inside a cell, feathered to
  * roughly one pixel wide regardless of zoom.
  */
-fn gridLine(coord: vec2<f32>, scale: f32) -> f32 {
+fn gridLine(coord: vec2<f32>, scale: vec2<f32>) -> f32 {
     let g = coord / scale;
     let d = fwidth(g);
     let l = abs(fract(g - 0.5) - 0.5) / max(d, vec2<f32>(1e-8));
@@ -72,13 +74,20 @@ fn fs_main(in: VertexOutput) -> GridOut {
     //    how many pixels its cells occupy so density stays readable.
     let px = max(fwidth(coord.x), fwidth(coord.y));   // world units per pixel
 
-    let minorFade = smoothstep(6.0, 20.0, 0.1 / px);  // subgrid: appears when zoomed in
-    let majorFade = smoothstep(2.0, 8.0, 1.0 / px);   // primary 1u: fades out far away
-    let coarseFade = smoothstep(2.0, 8.0, 10.0 / px); // 10u: carries the far view
+    // The cells and their steps are Studio's (Renderer.setGridSpacing): 0.1 / 1 / 10 units by default; in 2D a
+    // tilemap's cells from its origin, and the art pixel as the fine step.
+    let cell = max(u_grid.u_cell.xy, vec2<f32>(1e-6));
+    let fine = max(u_grid.u_fine.xy, vec2<f32>(1e-6));
+    let coarseStep = max(u_grid.u_fine.zw, vec2<f32>(1e-6));
+    let local = coord - u_grid.u_cell.zw;
 
-    let minor = gridLine(coord, 0.1) * minorFade;
-    let major = gridLine(coord, 1.0) * majorFade;
-    let coarse = gridLine(coord, 10.0) * coarseFade;
+    let minorFade = smoothstep(6.0, 20.0, min(fine.x, fine.y) / px);        // subgrid: appears when zoomed in
+    let majorFade = smoothstep(2.0, 8.0, min(cell.x, cell.y) / px);         // primary cells: fade out far away
+    let coarseFade = smoothstep(2.0, 8.0, min(coarseStep.x, coarseStep.y) / px); // coarse: carries the far view
+
+    let minor = gridLine(local, fine) * minorFade;
+    let major = gridLine(local, cell) * majorFade;
+    let coarse = gridLine(local, coarseStep) * coarseFade;
 
     var a = 0.0;
     a = max(a, minor * 0.45);   // subgrid dimmer than the primary lines

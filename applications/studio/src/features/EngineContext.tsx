@@ -138,7 +138,10 @@ import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
-import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName } from "./options/projectSettings";
+import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf } from "./options/projectSettings";
+import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
+import { frameAll } from "./viewport/frameNode";
+import { inferTemplateDimension } from "../utils/templateDimension";
 import { getEditorPrefs, editorPrefsStore } from "./options/editorPrefs";
 import { setGizmoSnapSteps } from "@cleo/app-kit/gizmo/gizmoDrag";
 import { setGizmoFineFactor } from "@cleo/app-kit/gizmo/gizmoKeys";
@@ -1233,7 +1236,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // be the main scene OR a template tab's scene) so authored state machines are written back correctly.
   // `ownLighting`: a template tab whose content brings its own sun (an Environment), lit by it instead of the
   // preview rig — it meters exposure like a scene (tabMetersExposure).
-  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; parentMaterialAtOpen?: any; lockedKeys?: string[]; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean }>>(new Map());
+  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; parentMaterialAtOpen?: any; lockedKeys?: string[]; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean; dimension?: '2D' | '3D'; framed2D?: boolean }>>(new Map());
   const activeTabIdRef = useRef<string>(SCENE_TAB_ID);
   const activeTabKindRef = useRef<TabKind>('scene');
   /**
@@ -3262,6 +3265,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let ownLighting = false;
     // UI mode for a UI template (a HUD, a widget), Scene mode for any other; a tab rebuilt in place keeps its own.
     let templateMode: TemplateMode = 'scene';
+    // The view it opens in: what it holds says (a 2D body, a tilemap, a flat sprite), as a scene's own flag does.
+    let dimension: '2D' | '3D' = '3D';
     if (templateId) {
       // The ref, not the render-scoped array: hydration runs from a boot effect whose closure predates the
       // library arriving, and resolving against [] there would read as "template deleted".
@@ -3276,6 +3281,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // (hidden, never saved); outside the template's subtree, so Save Template never writes it either.
       const rootType: string | undefined = t.nodeJson?.type;
       if (rootType && isUINodeType(rootType)) templateMode = 'ui';
+      else dimension = inferTemplateDimension(t.nodeJson);
+      // Drawn as a 2D scene draws (the flat frame) before anything is added, as a 2D scene is parsed.
+      if (dimension === '2D') scene.dimension = '2D';
       let parent: Node = scene.root;
       if (rootType && rootType !== 'uiRoot' && isUINodeType(rootType)) {
         const canvas = new UIRootNode('Preview Canvas', 'screen');
@@ -3313,7 +3321,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // while the tab was open is not mistaken for this variant's own change. See saveVariant.
     const opened = templateId ? templatesRef.current.find(x => x.id === templateId) : undefined;
     const base = opened?.variant ? templatesRef.current.find(x => x.id === opened.variant!.baseTemplateId) : undefined;
-    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined, ownLighting });
+    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined, ownLighting, dimension });
     // the activate effect swaps the engine scene + dimension + selection
     commitTab({ id: tabId, kind: 'template', title: name, templateId: templateId ?? null, templateMode }, adoptTabId);
   };
@@ -6637,11 +6645,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // ...and the project's post chain with it: a preview tab shows the asset, not the scene's look.
     instance.renderer.setPostProcessingAllowed(TAB_RUNS_POST_PROCESSING[tab.kind]);
     requestAnimationFrame(() => requestAnimationFrame(() => { dirtyArmedRef.current = true; }));
-    // Template scenes are authored in 3D; the Main tab restores its own remembered dimension. (Terrain-)
-    // material tabs are skipped: their preview camera uses a self-contained orbit rig
-    // (createMaterialPreviewScene) that the free-fly CHANGE_DIMENSION handler must not overwrite.
-    if (tab.kind !== 'material' && tab.kind !== 'terrainMaterial')
-      setViewDimension(showsOpenScene(tab.kind) ? viewDimensionRef.current : '3D');
+    // The Main tab restores its own remembered dimension; a template opens in the one it is authored in
+    // (templateDimension.ts) and every other asset tab in 3D. (Terrain-)material tabs are skipped: their preview
+    // camera uses a self-contained orbit rig (createMaterialPreviewScene) that the free-fly CHANGE_DIMENSION
+    // handler must not overwrite.
+    if (tab.kind !== 'material' && tab.kind !== 'terrainMaterial') {
+      const dimension = showsOpenScene(tab.kind) ? viewDimensionRef.current : runtime?.dimension ?? '3D';
+      setViewDimension(dimension);
+      // A 2D template's first showing frames it: the 2D rig starts on the world's origin, at its default zoom.
+      if (dimension === '2D' && runtime && !runtime.framed2D) {
+        runtime.framed2D = true;
+        const camera = runtime.scene.activeCamera;
+        runtime.scene.root.updateTransforms(null);
+        if (camera instanceof CameraNode && camera.isEditorOwned) frameAll(camera, runtime.scene.root);
+      }
+    }
     eventEmitter.current.emit('TEXTURES_CHANGED');
     eventEmitter.current.emit('SCENE_CHANGED');
     // Animation tabs select via the skeleton tree (SELECT_JOINT), not the mesh, so start with none.
@@ -7505,7 +7523,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // during a gizmo drag and during Play, so a held key cancels rather than freezing mid-motion.
         // Only while it is the camera being viewed through: a split viewport navigates its focused pane.
         cameraNode.onUpdate = (delta) => {
-          if (instanceRef.current?.scene?.activeCamera === cameraNode) stepViewCamera2D(cameraNode, delta, viewCameraPrefs());
+          const inst = instanceRef.current;
+          if (!inst || inst.scene?.activeCamera !== cameraNode) return;
+          // The scene stays under the cursor; a pixel-art project's wheel steps between whole-pixel zooms.
+          const twoD = twoDOf(projectSettingsRef.current);
+          const ppu = sceneArtPpu(inst.scene, twoD);
+          stepViewCamera2D(cameraNode, delta, viewCameraPrefs(), view2DContext(inst, twoD.pixelArt ? ppu : 0));
+          // The grid on the painted (else selected, else first) tilemap's cells, an art pixel as its fine step.
+          apply2DGrid(inst, [tilemapBrush.current.activeTilemapId, selectedNodeRef.current], ppu);
         };
 
         // Orient the infinite grid onto the front (XY) plane for 2D.
@@ -7520,8 +7545,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           if (instanceRef.current?.scene?.activeCamera === cameraNode) stepViewCamera3D(cameraNode, delta, viewCameraPrefs());
         };
 
-        // Orient the infinite grid onto the ground (XZ) plane for 3D.
+        // Orient the infinite grid onto the ground (XZ) plane for 3D, at its 3D spacing.
         instanceRef.current.renderer.setGridPlane('xz');
+        reset2DGrid(instanceRef.current);
       }
     });
 

@@ -57,6 +57,9 @@ export const EDITOR_CAMERA_MAP: InputActionMap = {
       bindings: [
         { id: 'pan:x', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'right' }] },
         { id: 'pan:y', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'right' }] },
+        // Middle-drag pans too, as in most 3D tools.
+        { id: 'pan:mx', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'middle' }] },
+        { id: 'pan:my', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'middle' }] },
       ],
     },
     // 2D pans with EITHER button, so the ortho view needs no separate chord. Two bindings per axis
@@ -69,6 +72,9 @@ export const EDITOR_CAMERA_MAP: InputActionMap = {
         { id: 'pan2d:ly', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'left' }] },
         { id: 'pan2d:rx', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'right' }] },
         { id: 'pan2d:ry', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'right' }] },
+        // And the middle button, which keeps panning where the left one paints (Tilemap mode).
+        { id: 'pan2d:mx', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'middle' }] },
+        { id: 'pan2d:my', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'middle' }] },
       ],
     },
     // Shift held: the camera moves faster (ViewCameraPrefs.boost). A button of its own rather than a modifier on

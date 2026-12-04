@@ -14,7 +14,8 @@ import { editorPrefsStore, getEditorPrefs } from '../options/editorPrefs'
 
 export type KeyActionId =
   | 'gizmoMove' | 'gizmoRotate' | 'gizmoScale' | 'gizmoSpace' | 'vertexSnap'
-  | 'frame' | 'delete' | 'deselect' | 'selectAll' | 'selectionBack' | 'selectionForward'
+  | 'frame' | 'frameAll' | 'zoomIn' | 'zoomOut' | 'zoomActualPixels'
+  | 'delete' | 'deselect' | 'selectAll' | 'selectionBack' | 'selectionForward'
   | 'hide' | 'showHidden' | 'isolate' | 'drop'
   | 'duplicate' | 'copy' | 'cut' | 'paste' | 'group' | 'copyTransform' | 'pasteTransform'
   | 'commandPalette'
@@ -39,6 +40,10 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
   { id: 'selectionBack', label: 'Previous selection', group: 'Selection', default: 'Alt+ArrowLeft' },
   { id: 'selectionForward', label: 'Next selection', group: 'Selection', default: 'Alt+ArrowRight' },
   { id: 'frame', label: 'Frame the selection', group: 'View', default: 'KeyF' },
+  { id: 'frameAll', label: 'Frame everything', group: 'View', default: 'Home' },
+  { id: 'zoomIn', label: 'Zoom in (2D)', group: 'View', default: 'Equal' },
+  { id: 'zoomOut', label: 'Zoom out (2D)', group: 'View', default: 'Minus' },
+  { id: 'zoomActualPixels', label: 'Actual pixels, 1:1 (2D)', group: 'View', default: 'Alt+Digit0' },
   { id: 'hide', label: 'Hide the selection', group: 'View', default: 'KeyH' },
   { id: 'showHidden', label: 'Show what was hidden', group: 'View', default: 'Alt+KeyH' },
   { id: 'isolate', label: 'Isolate the selection', group: 'View', default: 'Shift+KeyH' },

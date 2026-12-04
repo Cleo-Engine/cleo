@@ -1,4 +1,4 @@
-import { Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, type Node, type Scene } from 'cleo'
+import { Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, isUINodeType, type Node, type Scene } from 'cleo'
 import type { CubemapFaces } from 'cleo/graphics/texture'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import { instantiateModelAsset, adoptModelMaterial, type ModelAsset } from '../utils/models'
@@ -18,6 +18,27 @@ export function placeAt(node: Node, worldPoint: ArrayLike<number>, parent: Node)
   const toLocal = Vec.mat4.invert(Vec.mat4.create(), parent.worldTransform)
   const local = toLocal ? Vec.vec3.transformMat4(Vec.vec3.create(), p, toLocal) : p
   node.setPosition([local[0], local[1], local[2]])
+}
+
+// Where a node added with nothing selected lands: the middle of the view, where its drop would land (on a surface, the
+// ground, or in 2D the grid's map plane, snapped). EngineViewport says where that is while it is mounted.
+let viewCentre: (() => ArrayLike<number> | null) | null = null
+
+/** Let `source` answer {@link placeAtViewCentre}; the returned function stops it. */
+export function setViewCentreSource(source: () => ArrayLike<number> | null): () => void {
+  viewCentre = source
+  return () => { if (viewCentre === source) viewCentre = null }
+}
+
+/**
+ * Put `node`, just added under the document's root (`parent`) by an Add with nothing selected, at the middle of the
+ * view: a new node goes where you are looking. A child of a selected node keeps its parent's origin instead, and a
+ * sky (not `placeable`) or a UI element has no place in the world to go to.
+ */
+export function placeAtViewCentre(node: Node, parent: Node, item: { placeable?: boolean }): void {
+  if (item.placeable === false || isUINodeType(node.nodeType) || node.parent !== parent) return
+  const point = viewCentre?.()
+  if (point) placeAt(node, point, parent)
 }
 
 export interface PlaceModelContext {

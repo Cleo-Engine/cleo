@@ -139,7 +139,37 @@ export function frameOrtho(camera: CameraNode, center: ArrayLike<number>, half: 
  */
 export function frameKeepingView(camera: CameraNode, target: Node | readonly Node[]): void {
   const b = selectionBounds(Array.isArray(target) ? target : [target as Node])
-  if (!b) return
+  if (b) frameBoundsKeepingView(camera, b)
+}
+
+/**
+ * The box Frame All (Home) frames: everything under `root` the scene shows, without Studio's own nodes, hidden ones,
+ * or the ones picked by their icon (a sky's or a volume's box is the world). Null for an empty scene.
+ */
+export function frameAllBounds(root: Node): SubtreeBounds | null {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
+  for (const node of userChildren(root)) {
+    if (node.isEditorOwned || !node.visible || pickedByIcon(node)) continue
+    const b = subtreeBounds(node)
+    if (!b) continue
+    for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], b.min[i]); max[i] = Math.max(max[i], b.max[i]) }
+  }
+  if (!Number.isFinite(min[0])) return null
+  const center = [0, 1, 2].map(i => (min[i] + max[i]) / 2)
+  const size = [0, 1, 2].map(i => max[i] - min[i])
+  return { min, max, center, size, radius: Math.max(0.25, Math.hypot(size[0], size[1], size[2]) / 2) }
+}
+
+/** View ▸ Frame All: the whole scene in `camera`'s view, without turning it. False when there is nothing to frame. */
+export function frameAll(camera: CameraNode, root: Node): boolean {
+  const b = frameAllBounds(root)
+  if (!b) return false
+  frameBoundsKeepingView(camera, b)
+  return true
+}
+
+/** Frame the box `b` in `camera` without turning it: the body of Frame Selected and Frame All. */
+function frameBoundsKeepingView(camera: CameraNode, b: SubtreeBounds): void {
   const center = b.center
   if (camera.camera.type === 'orthographic') {
     frameOrtho(camera, center, b.size.map(s => s / 2))
