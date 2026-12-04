@@ -81,7 +81,7 @@ export async function workspace(p: any, getHost: GetHost, signal?: AbortSignal):
       return afterChange(getHost, `Opened scene "${target.name}" (its undo history starts fresh).`)
     }
     case 'newScene': {
-      const id = await e.createScene(p.name?.trim() || undefined)
+      const id = await e.createScene(p.name?.trim() || undefined, p.dimension === '2D' || p.dimension === '3D' ? p.dimension : undefined)
       await until(() => getHost().engine.sceneList.some(s => s.id === id), 5000, 'the new scene to be listed', signal)
       const made = getHost().engine.sceneList.find(s => s.id === id)!
       if (p.open === false) return afterChange(getHost, `Created scene "${made.name}" (#${id}); not opened.`)

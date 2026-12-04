@@ -6,8 +6,8 @@ export { Room2DNode } from "../../core/scene/nodes/room2DNode";
 export { ParallaxLayerNode } from "../../core/scene/nodes/parallaxLayerNode";
 export { Tilemap, DEFAULT_FILL_LIMIT } from "../../graphics/tilemap/tilemap";
 export type { EntitySort } from "../../graphics/tilemap/tilemap";
-export type { TileEdit, TileOrientation } from "../../graphics/tilemap/tilemap";
-export { TilemapLayer, defaultLayerConfig } from "../../graphics/tilemap/tilemapLayer";
+export type { TileEdit, TileOrientation, TilemapLayersSnapshot } from "../../graphics/tilemap/tilemap";
+export { TilemapLayer, defaultLayerConfig, newLayerId } from "../../graphics/tilemap/tilemapLayer";
 export type { TilemapLayerConfig, LayerBounds } from "../../graphics/tilemap/tilemapLayer";
 export {
     cellToWorld, worldToCell, cellCorners, cellSortY, neighbours, neighbourCount, normalizeGrid,

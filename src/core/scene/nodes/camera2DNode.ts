@@ -6,6 +6,8 @@ import type { Camera2DLayout, SmoothDampState } from "../../math";
 import { CameraNode } from "./cameraNode";
 import { Node } from "./node";
 import type { Room2DNode } from "./room2DNode";
+import { applyPreset } from "../../presets";
+import { CAMERA_2D_PRESETS, type Camera2DPreset } from "./presets2D";
 
 /** What a Camera2D's late update needs from the scene, which it may not import (see node-split rules). */
 export interface Camera2DSceneView {
@@ -232,6 +234,11 @@ export class Camera2DNode extends CameraNode {
             if (gx <= hw * 2 && gy <= hh * 2) return last;
         }
         return null;
+    }
+
+    /** Applies a preset by id (see CAMERA_2D_PRESETS) or a preset object. Returns false for an unknown id. */
+    public applyPreset(idOrPreset: string | Camera2DPreset): boolean {
+        return applyPreset(this, CAMERA_2D_PRESETS, idOrPreset);
     }
 
     protected _serializePayload(): any {

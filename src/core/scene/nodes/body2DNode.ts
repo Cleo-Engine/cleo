@@ -1,6 +1,8 @@
 import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
+import { applyPreset } from "../../presets";
+import { BODY_2D_PRESETS, type Body2DPreset } from "./presets2D";
 
 /** What a 2D collider is to a body: a solid block, or a platform stood on from above only. */
 export type Body2DKind = 'solid' | 'oneWay';
@@ -62,6 +64,11 @@ export class Body2DNode extends Node {
     public getBoundingBox(): { min: vec3, max: vec3 } {
         const b = this.bounds(), z = this.worldPosition[2];
         return { min: vec3.fromValues(b[0], b[1], z - 0.05), max: vec3.fromValues(b[2], b[3], z + 0.05) };
+    }
+
+    /** Applies a preset by id (see BODY_2D_PRESETS) or a preset object. Returns false for an unknown id. */
+    public applyPreset(idOrPreset: string | Body2DPreset): boolean {
+        return applyPreset(this, BODY_2D_PRESETS, idOrPreset);
     }
 
     protected _serializePayload(): any {

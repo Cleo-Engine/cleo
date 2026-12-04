@@ -1,6 +1,8 @@
-import { Camera2DNode, Room2DNode, ParallaxLayerNode } from 'cleo'
+import { Camera2DNode, Room2DNode, ParallaxLayerNode, CAMERA_2D_PRESETS } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { DocScope, Hint } from '@cleo/app-kit/ui'
+import { DocScope, Hint, PresetMenu } from '@cleo/app-kit/ui'
+import { useEventBus } from '../../EventBusContext'
+import { useNodeTick } from '../../properties/DeclaredSections'
 import { CameraIcon, SpriteIcon } from '../sectionIcons'
 import SpriteEditor from './SpriteEditor'
 import DeclaredSections from '../../properties/DeclaredSections'
@@ -10,9 +12,15 @@ import DeclaredSections from '../../properties/DeclaredSections'
 // (docs/studio/tilemap-2d.md).
 
 export function Camera2DEditor(props: { node: Camera2DNode }) {
+  const eventEmitter = useEventBus()
+  useNodeTick(props.node)   // the rows follow a preset
   return (
     <DocScope page='studio/tilemap-2d'>
-      <Collapsable title='Camera 2D' icon={<CameraIcon />} persistKey='node.camera2D' defaultOpen>
+      <Collapsable title='Camera 2D' icon={<CameraIcon />} persistKey='node.camera2D' defaultOpen
+        right={<PresetMenu presets={CAMERA_2D_PRESETS} onApply={p => {
+          props.node.applyPreset(p)
+          eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node: props.node })
+        }} title='How it follows: platformer, top-down or one room at a time. Its target, pixels and resolution stay yours' />}>
         <div className='w-full p-2'>
           <DeclaredSections node={props.node} of={Camera2DNode} />
           <Hint className='mt-1'>It takes over in Play. Studio's view stays your own; the frame drawn here is the reference resolution.</Hint>

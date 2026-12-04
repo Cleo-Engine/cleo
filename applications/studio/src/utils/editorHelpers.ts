@@ -39,6 +39,7 @@ import {
   WheelNode,
   VehicleNode,
   PlayerSpawnNode,
+  TilemapNode,
 } from 'cleo';
 import type { FoliageCollision } from 'cleo';
 import type { NavObstacle, TriangleSoup } from 'cleo';
@@ -58,6 +59,7 @@ import { inHullSources, type HullSourceEntry } from './hullSources';
 import { dropPlayerSpawnMarkerNode, ensurePlayerSpawnMarker, playerSpawnMarkerOwner, type MarkerTemplateOf } from './playerSpawnMarker';
 import { iconTextureId, viewportIconKindOf, viewportIconTint, type ViewportIconKind } from './viewportIconKinds';
 import { gizmoWorldScale } from '@cleo/app-kit/gizmo/gizmoMath';
+import { tileCollisionLines } from '../features/tilemap/tileCollisionLines';
 
 /**
  * Editor-only visual helpers (light/probe icons, camera frustum gizmos, physics debug wireframes),
@@ -141,6 +143,8 @@ const ROOM_FRAME = '__editor__RoomFrame';
 const CAMERA2D_FRAME = '__editor__Camera2DFrame';
 /** A 2D body's, collider's or area's box: always drawn with the icons, coloured by kind. */
 const BOX2D_FRAME = '__editor__Box2DFrame';
+/** A tilemap's collision as the 2D physics reads it (the "Tile collision" row): solid, one-way and slope lines. */
+const TILE_COLLISION = '__editor__TileCollision';
 
 // Per-scene cache of the last-built shapes signature for each body/trigger id.
 const shapeSignatures = new WeakMap<Scene, Map<string, string>>();
@@ -787,6 +791,53 @@ function ensureBox2DFrame(node: CharacterBody2DNode | Body2DNode | TriggerNode) 
   };
   frame.onUpdate(0, 0);
   node.addChild(frame);
+}
+
+const TILE_COLLISION_COLORS = {
+  solid: [1, 0.35, 0.3] as [number, number, number],
+  oneWay: [1, 0.85, 0.3] as [number, number, number],
+  slope: [0.35, 0.9, 1] as [number, number, number],
+};
+/** How often, at most, the tile collision overlay is rebuilt while a map is being painted. */
+const TILE_COLLISION_REBUILD_MS = 120;
+/** Overlays whose map changed in a way its version does not count (a tileset's collision, a layer setting). */
+const staleTileCollision = new WeakSet<Node>();
+
+// A tilemap's collision, in the map node's space: the solid regions' outlines (red, the colour of a 2D collider's
+// box), one-way platforms' tops (amber) and slopes' floor lines (cyan). Rebuilt when the map's version moves, at most
+// every TILE_COLLISION_REBUILD_MS while it is painted, and on every reconcile (staleTileCollision). Only orthogonal
+// maps collide in 2D (World2D.refresh), so only they draw any.
+function ensureTileCollision(node: TilemapNode) {
+  const existing = node.getChildByName(TILE_COLLISION)[0];
+  if (existing) { staleTileCollision.add(existing); return; }
+  const holder = chrome(new Node(TILE_COLLISION));
+  let built = -1;
+  let lastBuild = -Infinity;
+  const rebuild = () => {
+    for (const child of [...holder.children]) {
+      holder.removeChild(child);
+      if (child instanceof ModelNode) child.dispose();
+    }
+    const map = node.tilemap;
+    if (map.grid.kind !== 'orthogonal') return;
+    const lines = tileCollisionLines((c, r, s) => map.collision2DAt(c, r, s), map.bounds(), map.grid.cellWidth, map.grid.cellHeight);
+    for (const kind of ['solid', 'oneWay', 'slope'] as const) {
+      if (lines[kind].indices.length) holder.addChild(wireModel(`${TILE_COLLISION}_${kind}`, lines[kind], TILE_COLLISION_COLORS[kind]));
+    }
+  };
+  holder.onUpdate = () => {
+    const version = node.tilemap.version;
+    const stale = staleTileCollision.has(holder);
+    if (version === built && !stale) return;
+    const now = performance.now();
+    if (now - lastBuild < TILE_COLLISION_REBUILD_MS) return;
+    staleTileCollision.delete(holder);
+    built = version;
+    lastBuild = now;
+    rebuild();
+  };
+  holder.onUpdate(0, 0);
+  node.addChild(holder);
 }
 
 /** Line pairs for a unit box (half extent 0.5) and for three unit-radius great circles. */
@@ -1710,6 +1761,15 @@ export function reconcileEditorHelpers(
       const existing = node.getChildByName(BOX2D_FRAME)[0];
       if (wanted && !existing) ensureBox2DFrame(node);
       else if (!wanted && existing) node.removeChild(existing);
+    } else if (node instanceof TilemapNode) {
+      const wanted = show('tileCollision');
+      const existing = node.getChildByName(TILE_COLLISION)[0];
+      if (wanted) ensureTileCollision(node);
+      else if (existing) {
+        node.removeChild(existing);
+        // Its lines are built here and owned outright: their buffers go with it.
+        for (const child of existing.children) if (child instanceof ModelNode) child.dispose();
+      }
     } else if (node instanceof Room2DNode) {
       const existing = node.getChildByName(ROOM_FRAME)[0];
       if (icons && !existing) ensureRoomFrame(node);

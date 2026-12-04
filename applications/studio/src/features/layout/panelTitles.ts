@@ -11,7 +11,7 @@ export const PANEL_TITLES: Record<string, string> = {
   animField: 'Blend Space Settings', animFieldPlot: 'Blend Space',
   clipInspector: 'Clip', clipTimeline: 'Timeline',
   particleTransport: 'Particle Preview',
-  tilePalette: 'Tiles', tilemapLayers: 'Layers',
+  tilemapTools: 'Tilemap Tools', tilemapLayers: 'Tilemap Layers',
   landscapeTools: 'Landscape Tools', landscapeLayers: 'Landscape Layers',
   rigFootPlacement: 'Foot Placement', rigRagdoll: 'Ragdoll', rigReactions: 'Reactions', rigBoneMasks: 'Bone Masks',
   optionsEngine: 'Engine', optionsEditor: 'Studio', optionsProject: 'Project',
@@ -84,7 +84,7 @@ const PANEL_DOC_PAGE: Record<string, string> = {
   animField: 'studio/animation', animFieldPlot: 'studio/animation',
   clipInspector: 'studio/animation', clipTimeline: 'studio/animation',
   particleTransport: 'studio/particles',
-  tilePalette: 'studio/tilemap-2d', tilemapLayers: 'studio/tilemap-2d',
+  tilemapTools: 'studio/tilemap-2d', tilemapLayers: 'studio/tilemap-2d',
   landscapeTools: 'studio/terrain', landscapeLayers: 'studio/terrain',
   // The ragdoll is documented with the rest of physics.
   rigFootPlacement: 'studio/animation', rigRagdoll: 'studio/physics', rigReactions: 'studio/reactions', rigBoneMasks: 'studio/animation',

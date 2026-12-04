@@ -122,6 +122,11 @@ export { WIND_PRESETS, type WindPreset } from "./core/scene/nodes/windPresets";
 export { WEATHER_PRESETS, type WeatherPreset } from "./core/scene/nodes/weatherPresets";
 export { SKY_ATMOSPHERE_PRESETS, type SkyAtmospherePreset } from "./core/scene/nodes/skyAtmospherePresets";
 export { CAMERA_RIG_PRESETS, type CameraRigPreset, type CameraRigPresetOptions } from "./core/scene/nodes/cameraRigPresets";
+export {
+    CHARACTER_BODY_2D_PRESETS, CAMERA_2D_PRESETS, BODY_2D_PRESETS,
+    type CharacterBody2DPreset, type CharacterBody2DPresetOptions, type Camera2DPreset, type Camera2DPresetOptions,
+    type Body2DPreset, type Body2DPresetOptions,
+} from "./core/scene/nodes/presets2D";
 export { CHARACTER_PRESETS, type CharacterPreset, type CharacterPresetOptions } from "./core/scene/nodes/characterPresets";
 export {
     PERCEPTION_PRESETS, FLOCKING_PRESETS, type PerceptionPreset, type FlockingPreset, type FlockingPresetOptions,

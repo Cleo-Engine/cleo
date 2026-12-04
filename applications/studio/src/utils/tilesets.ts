@@ -1,6 +1,7 @@
 import { Tileset, TilemapNode, isInlineTilesetId } from 'cleo'
 import type { Scene, TileMeta, TerrainSet, VariantSet, TilesetConfig, PrecipitationSprite } from 'cleo'
 import { cryptoRandomId } from './ids'
+import type { GridGuess } from './gridGuess'
 
 // A reusable, named Tileset asset — an atlas image sliced into a grid, plus the per-tile metadata that
 // makes tiles solid, animated, tinted or depth-anchored.
@@ -79,6 +80,18 @@ export function guessTileSize(imageWidth: number, imageHeight: number): number {
     return size
   }
   return DEFAULT_TILE_SIZE
+}
+
+/**
+ * The tile size a tileset cut from an image starts at: the grid read from its pixels (`guessGrid`) when it found
+ * one, tiles or frames, non-square included. An image that reads as one picture (an opaque atlas has no
+ * transparency to read) or could not be read falls back to `guessTileSize`: a tileset is cut into tiles, and a
+ * single sprite comes in through the image import instead.
+ */
+export function tileSizeFromGuess(guess: GridGuess | null, imageWidth: number, imageHeight: number): { tileWidth: number; tileHeight: number } {
+  if (guess && guess.kind !== 'single') return { tileWidth: guess.tileWidth, tileHeight: guess.tileHeight }
+  const s = guessTileSize(imageWidth, imageHeight)
+  return { tileWidth: s, tileHeight: s }
 }
 
 export function buildTilesetAsset(

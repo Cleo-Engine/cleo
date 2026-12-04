@@ -6,15 +6,16 @@
 /** Every Add-catalog id a scene_edit create takes as `type`, by the catalog's own categories. */
 export const ADD_TYPES = {
     gameplay: ['empty', 'character', 'controller', 'playerSpawn', 'sequence', 'navMesh'],
-    cameras: ['perspectiveCamera', 'orthographicCamera', 'camera2D', 'cameraRig'],
+    cameras: ['perspectiveCamera', 'orthographicCamera', 'cameraRig'],
     lights: ['directionalLight', 'pointLight', 'spotlight', 'areaLight', 'skyLight'],
     audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue'],
-    sprites: ['sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'room2D', 'parallaxLayer'],
+    // Studio's "2D" category (its value is still `sprites`).
+    sprites: ['sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D'],
     primitives: ['cube', 'sphere', 'capsule', 'cylinder', 'cone', 'torus', 'pyramid', 'quad', 'plane', 'circle', 'triangle'],
     complex: ['ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'arch', 'tube', 'hollowBox'],
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
     effects: ['decal', 'particleSystem', 'forceField'],
-    simulation: ['collider', 'body2D', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'cloth'],
+    simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'cloth'],
     ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput'],
 };
 

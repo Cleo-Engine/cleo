@@ -18,6 +18,7 @@ export type DebugCategory =
   | 'foliageColliders'
   | 'giProbes'
   | 'windField'
+  | 'tileCollision'
   | 'particles'
   | 'gameUi'
   | 'grid';
@@ -75,6 +76,10 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   // by it, and the Force Fields that move it. Off by default, and shown anyway while the Wind node or such a
   // field is selected, like a selected GI Volume's probes.
   { key: 'windField', label: 'Wind field', runtimeAvailable: true, only: '3D' },
+  // A 2D scene's tilemaps as the 2D physics reads them: the outline of their solid regions, one-way platforms' tops and
+  // slopes' floor lines (utils/editorHelpers.ts ensureTileCollision). Off by default: over a painted level it is a lot
+  // of lines, wanted while laying out collision rather than all the time.
+  { key: 'tileCollision', label: 'Tile collision', runtimeAvailable: true, only: '2D' },
   // Not an overlay: whether particle systems SIMULATE while authoring, like Niagara's realtime toggle.
   // Editor only — a playing game always simulates them.
   { key: 'particles', label: 'Preview particles', runtimeAvailable: false },

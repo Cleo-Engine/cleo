@@ -3,6 +3,7 @@ import type { Node, Scene } from 'cleo'
 import type { ShapeDescription } from '../engineContextTypes'
 import { ADD_ITEMS, addItemTo, findAddItem } from '../sceneInspector/addCatalog'
 import { featureOfAddItem, projectFeatures } from '../projectFeatures/featureUi'
+import { twoDOf } from '../options/projectSettings'
 import { featureById } from 'cleo'
 import { buildTemplateFromNode, instantiateTemplate, isWithinTemplateInstance, TEMPLATE_ID_VAR, type Template } from '../../utils/templates'
 import { OVERRIDES_VAR, overrideTarget, writeOverrides } from '../../utils/templateOverrides'
@@ -420,7 +421,8 @@ async function opCreate(ctx: EditCtx, op: any): Promise<string> {
     const feature = featureOfAddItem(op.type)
     if (feature && !projectFeatures(h.engine.projectSettings.features.disabled).isOn(feature))
       throw new Error(`"${op.type}" belongs to the ${featureById(feature)?.label ?? feature} feature, which this project leaves out (Project ▸ Features).`)
-    node = await addItemTo(item, parent, { editorScene: scene, eventEmitter: h.engine.eventEmitter })
+    // Made for the scene's own dimension (a sprite flat in a 2D one), with the project's 2D defaults.
+    node = await addItemTo(item, parent, { editorScene: scene, eventEmitter: h.engine.eventEmitter, twoD: twoDOf(h.engine.projectSettings) })
     what = op.type
   } else if (op.template) {
     const t = templateNamed(ctx, op.template)

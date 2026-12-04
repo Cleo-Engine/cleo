@@ -3,14 +3,17 @@ import ExperimentalTag from '../projectFeatures/ExperimentalTag';
 import { useEffect, useMemo, useState } from 'react';
 import { SegmentedControl, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui';
 import { useCleoEngine } from '../EngineContext';
-import { ADD_ITEMS, AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemDocKey, addItemTo, addMenuCategories } from './addCatalog';
+import { AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemDocKey, addItemTo, addItemsIn, addMenuCategories } from './addCatalog';
+import { twoDOf } from '../options/projectSettings';
 import { placeAtViewCentre } from '../viewportPlacement';
 import { addChildRefusal, copyLockApplies } from '../../utils/copyEditing';
 
 /** Which half of the catalog a palette shows. Two panels, one component. */
 export type AddScope = 'scene' | 'ui';
 
-const categoryKey = (scope: AddScope) => `cleo.addnew.category${scope === 'ui' ? '.ui' : ''}`;
+// Remembered per palette, and in the scene palette per view: the 2D view's choice is its own.
+const categoryKey = (scope: AddScope, dimension: '2D' | '3D') =>
+  `cleo.addnew.category${scope === 'ui' ? '.ui' : dimension === '2D' ? '.2d' : ''}`;
 
 // One grid cell. The grid sizes the cell, so a long label wraps to two lines instead of widening its
 // column.
@@ -50,33 +53,36 @@ function AddCell({ item, locked, onAdd }: { item: AddItem, locked: boolean, onAd
 }
 
 export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
-  const { editorScene, selectedNode, editorMode, editingTemplate, eventEmitter, templateRootId } = useCleoEngine();
+  const { editorScene, selectedNode, editorMode, editingTemplate, eventEmitter, templateRootId, viewDimension, projectSettings } = useCleoEngine();
   // A feature the project leaves out (Project ▸ Features) offers none of its nodes.
   const features = useProjectFeatures();
 
   // The palette's OWN scope decides its categories, not the Studio mode; the hosting panel picks the half. A category
-  // with nothing to offer (every item of a feature the project leaves out) is not shown.
+  // with nothing to offer (every item of a feature the project leaves out, or of the other view's dimension) is not
+  // shown: the 2D view offers the 2D category first and no 3D-only node.
+  const allowed = useMemo(() => (item: AddItem) => features.isOn(featureOfAddItem(item.id)), [features]);
   const categories = useMemo(
-    () => addMenuCategories(scope === 'ui' ? 'ui' : 'scene', item => features.isOn(featureOfAddItem(item.id))).map(e => e.category),
-    [scope, features]);
+    () => addMenuCategories(scope === 'ui' ? 'ui' : 'scene', allowed, viewDimension).map(e => e.category),
+    [scope, allowed, viewDimension]);
 
   // Validated against the VISIBLE list, not the whole catalog: a stored value can be valid for the other
   // palette, or name a since-renamed category, and match nothing here.
-  const [category, setCategory] = useState<AddCategory>(() => {
-    const stored = localStorage.getItem(categoryKey(scope)) as AddCategory | null;
+  const key = categoryKey(scope, viewDimension);
+  const remembered = (): AddCategory => {
+    const stored = localStorage.getItem(key) as AddCategory | null;
     return stored && categories.some(c => c.value === stored) ? stored : (categories[0]?.value ?? 'gameplay');
-  });
+  };
+  const [category, setCategory] = useState<AddCategory>(remembered);
 
+  // Back to what was last chosen in this view when the view switches, and when the choice stops being offered.
+  useEffect(() => { setCategory(remembered()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!categories.some(c => c.value === category)) {
-      const stored = localStorage.getItem(categoryKey(scope)) as AddCategory | null;
-      if (categories.length) setCategory(stored && categories.some(c => c.value === stored) ? stored : categories[0].value);
-    }
-  }, [categories, category, scope]);
+    if (categories.length && !categories.some(c => c.value === category)) setCategory(remembered());
+  }, [categories, category]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectCategory = (next: AddCategory) => {
     setCategory(next);
-    try { localStorage.setItem(categoryKey(scope), next); } catch { /* ignore */ }
+    try { localStorage.setItem(key, next); } catch { /* ignore */ }
   };
 
   // A placed template instance (and its children) is read-only in Scene mode unless its Editable Children is on;
@@ -87,7 +93,8 @@ export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
   // The document being edited: a template tab's template, else the scene. With nothing selected, a new node goes
   // there, never above a template's root.
   const treeRoot = (editingTemplate && templateRootId ? editorScene?.getNodeById(templateRootId) : null) ?? editorScene?.root;
-  const ctx: AddContext = { editorScene, eventEmitter, treeRoot, copiesLock: copyLockApplies(editorMode, editingTemplate) };
+  const ctx: AddContext = { editorScene, eventEmitter, treeRoot, copiesLock: copyLockApplies(editorMode, editingTemplate),
+                            dimension: viewDimension, twoD: twoDOf(projectSettings) };
 
   // Clicking parents onto the selection; with no selection the fallback is the document's root, which is only a
   // routing hop for a UI element, since `addItemTo` retargets it to (or creates) a screen Canvas anyway.
@@ -98,7 +105,7 @@ export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
     addItemTo(item, parent, ctx).then(node => { if (parent === treeRoot) placeAtViewCentre(node, parent, item) }).catch(err => console.error(err));
   };
 
-  const items = ADD_ITEMS.filter(item => item.category === category && features.isOn(featureOfAddItem(item.id)));
+  const items = addItemsIn(category, allowed, viewDimension);
 
   // Every item of this half belongs to a feature the project leaves out (the Game UI feature, for the UI palette).
   if (categories.length === 0)

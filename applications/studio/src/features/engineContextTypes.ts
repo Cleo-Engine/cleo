@@ -503,23 +503,3 @@ export type TerrainBrushState = {
   activeLandscapeId: string | null;
 };
 
-export type TilemapTool =
-  | 'brush' | 'eraser' | 'rect' | 'bucket' | 'stamp' | 'eyedropper' | 'randomize' | 'autotile';
-
-/**
- * The tilemap painting state, shared between the floating tool card, the palette panel and the viewport
- * brush. Held in a ref: the brush reads it from pointer handlers that register once.
- */
-export type TilemapBrushState = {
-  tool: TilemapTool;
-  /** Id of the tilemap node being painted (set by the inspector; falls back to the first in the scene). */
-  activeTilemapId: string | null;
-  activeLayer: number;
-  /** The palette selection as a rectangle — a single tile for the brush, a block for the stamp. */
-  stamp: { w: number; h: number; tiles: number[] };
-  /** Orientation applied to every tile this brush places. */
-  orient: { flipX: boolean; flipY: boolean; rot90: boolean };
-  /** Variant set the randomize tool draws from, and terrain set the auto-tile tool resolves against. */
-  variantSetId: number | null;
-  terrainId: number | null;
-};

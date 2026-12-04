@@ -3,8 +3,9 @@ import { useCleoEngine } from '../EngineContext'
 import { useDocument } from '../DocumentContext'
 import { useHistory } from '../HistoryContext'
 import type { TilesetAsset, TileMeta, TileMetaClip } from '../../utils/tilesets'
-import { applyTileMeta, guessTileSize, resliceTileset } from '../../utils/tilesets'
+import { applyTileMeta, resliceTileset } from '../../utils/tilesets'
 import { importAtlasImage } from './importAtlas'
+import { atlasTileSize } from './atlasGrid'
 
 // The tileset editing session: one working copy of the open tileset asset, shared by the atlas grid in the
 // viewport slot and the inspector in the Properties panel.
@@ -184,12 +185,13 @@ export function TilesetProvider({ children }: { children: React.ReactNode }) {
     const imported = await importAtlasImage(file, (event) => eventEmitter.emit(event as any))
     if (!imported) return false
     const fresh = !assetRef.current?.textureId
-    const tile = fresh ? guessTileSize(imported.width, imported.height) : undefined
+    // A fresh atlas is cut by the grid read from its pixels; a replaced one keeps its cut.
+    const tile = fresh ? atlasTileSize(imported.textureId, imported.width, imported.height) : undefined
     patch({
       textureId: imported.textureId,
       imageWidth: imported.width,
       imageHeight: imported.height,
-      ...(tile ? { tileWidth: tile, tileHeight: tile } : {}),
+      ...(tile ?? {}),
     })
     return true
   }, [eventEmitter, patch])

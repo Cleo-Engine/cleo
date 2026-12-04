@@ -46,7 +46,7 @@ import DialogueTabView from '../dialogue/DialogueTabView';
 import DialogueProperties from '../dialogue/DialogueProperties';
 import CaptionsLayer from '../dialogue/CaptionsLayer';
 import TilesetInspector from '../tileset/TilesetInspector';
-import TilePalette from '../tilemap/TilePalette';
+import TilemapToolsPanel from '../tilemap/TilemapToolsPanel';
 import TilemapLayersPanel from '../tilemap/TilemapLayersPanel';
 import LandscapeToolsPanel from '../landscape/LandscapeToolsPanel';
 import LandscapeLayersPanel from '../landscape/LandscapeLayersPanel';
@@ -362,10 +362,11 @@ function AnimFieldPlotPanel(_: IDockviewPanelProps) {
 }
 function AnimVariablesPanel(_: IDockviewPanelProps) { return <AnimVariables />; }
 function AnimStateMachinePanel(_: IDockviewPanelProps) { return <AnimStateMachine />; }
-// The tilemap editor's two panels. Shown only in tilemap mode — see hiddenPanelIds.
-function TilePalettePanel(_: IDockviewPanelProps) { return <TilePalette />; }
+// Tilemap mode's two panels, Landscape's arrangement: the tools (the palette filling what is left of the height, and the
+// panel scrolling once that is too little) and the layer stack. Shown only in tilemap mode — see hiddenPanelIds.
+function TilemapToolsDockPanel(_: IDockviewPanelProps) { return <SidePanel><TilemapToolsPanel /></SidePanel>; }
 function TilemapLayersDockPanel(_: IDockviewPanelProps) { return <SidePanel><TilemapLayersPanel /></SidePanel>; }
-// Landscape mode's two panels, the same arrangement. The viewport keeps a slim toolbar for the essentials.
+// Landscape mode's two panels. The viewport keeps a slim toolbar for the essentials.
 function LandscapeToolsDockPanel(_: IDockviewPanelProps) { return <SidePanel><LandscapeToolsPanel /></SidePanel>; }
 function LandscapeLayersDockPanel(_: IDockviewPanelProps) { return <SidePanel><LandscapeLayersPanel /></SidePanel>; }
 // Rig mode's tabs beside Properties (titled Skeleton). Ragdoll and Bone Masks read the dock-wide RigProvider
@@ -456,7 +457,7 @@ const panelComponents = {
   clipTimeline: ClipTimelinePanel,
   particleTransport: ParticleTransportDockPanel,
   sequencer: SequencerDockPanel,
-  tilePalette: TilePalettePanel,
+  tilemapTools: TilemapToolsDockPanel,
   tilemapLayers: TilemapLayersDockPanel,
   landscapeTools: LandscapeToolsDockPanel,
   landscapeLayers: LandscapeLayersDockPanel,

@@ -6,6 +6,7 @@ import { useCleoEngine } from '../EngineContext'
 import { CleoEngine, Logger, Node, isEditorOwnedName, isUINodeType } from 'cleo';
 import type { SceneChange } from 'cleo';
 import { NEW_NODE_MIME, addItemTo, findAddItem } from './addCatalog';
+import { twoDOf } from '../options/projectSettings';
 import { TEMPLATE_ID_VAR } from '../../utils/templates';
 import { LOCK_VAR, isLockedSelf } from '../../utils/nodeLock';
 import { matchesKey } from '../keymap/studioKeymap';
@@ -146,7 +147,7 @@ export default function SceneInspector() {
   // `inspectedScene` is the running play scene while Simulating, so the tree shows the live simulation (spawns,
   // despawns, renames). Every structural edit below stays gated on isPlayMode, which Simulate keeps true.
   const { inspectedScene: editorScene, isSimulating, eventEmitter, isPlayMode, editorMode, editingTemplate, templateRootId,
-          attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance } = useCleoEngine()
+          attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance, viewDimension, projectSettings } = useCleoEngine()
   const [ nodes, setNodes ] = useState<NodeDescription | null>(null);
   const [ filter, setFilter ] = useState('');
   // Play in window: the panel can show the running game's tree instead (playWindow/liveGame.ts).
@@ -625,7 +626,8 @@ export default function SceneInspector() {
       Logger.warn(`Cannot add a node there: ${closed}`, 'Studio');
       return;
     }
-    addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: treeRoot(), copiesLock: copyLockApplies(editorMode, editingTemplate) }).catch(err => console.error(err));
+    addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: treeRoot(), copiesLock: copyLockApplies(editorMode, editingTemplate),
+                              dimension: viewDimension, twoD: twoDOf(projectSettings) }).catch(err => console.error(err));
   };
 
   // Edit ▸ Delete in the menu bar: the same as the Delete key below, through the tree, so it is undoable

@@ -8,9 +8,10 @@ import {
 
 // Options ▸ Studio ▸ Keyboard: Studio's editing shortcuts, each rebindable. Click a chord and press the new one (Esc
 // cancels); a changed one has its default a click away. Two actions on one chord are flagged: the first handler to
-// see the key wins, which is rarely the one meant.
+// see the key wins, which is rarely the one meant. Tilemap and Landscape keys are read only in their modes, so they clash
+// only with each other's (keyConflicts).
 
-const GROUPS = ['Gizmo', 'Selection', 'View', 'Edit', 'Studio'] as const
+const GROUPS = ['Gizmo', 'Selection', 'View', 'Edit', 'Studio', 'Tilemap', 'Landscape'] as const
 
 export default function KeyboardOptions() {
   const prefs = useEditorPrefs()

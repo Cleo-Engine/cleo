@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { GIZMO_HIDDEN_MODES } from './viewport/viewportClick';
 import type { EditorMode } from './engineContextTypes';
 import { Logger, isDefaultInputMap, isDefaultAudioProjectSettings } from "cleo";
-import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf } from "./options/projectSettings";
+import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf, twoDOf } from "./options/projectSettings";
 import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
 import { splashFiles, type SplashFiles } from "./publish/splashFiles";
 import { useCleoEngine, KIND_LABEL } from "./EngineContext";
@@ -34,7 +34,8 @@ import { actionTargets, selectSet } from "./sceneInspector/panelSelection";
 import { canStepSelection, stepSelection } from "./sceneInspector/selectionHistory";
 import { chordLabel, matchesKey, useKeyBindings } from "./keymap/studioKeymap";
 import CommandPalette, { commandsFromMenu, type PaletteCommand } from "./commandPalette/CommandPalette";
-import { ADD_CATEGORIES, ADD_ITEMS, addItemTo } from "./sceneInspector/addCatalog";
+import { modeToolCommands } from "./commandPalette/modeToolCommands";
+import { ADD_CATEGORIES, ADD_ITEMS, addItemCategory, addItemTo, offeredIn } from "./sceneInspector/addCatalog";
 import { placeAtViewCentre } from "./viewportPlacement";
 import { useSelection } from "./SelectionContext";
 import { editorPrefsStore, useEditorPrefs } from "./options/editorPrefs";
@@ -112,7 +113,7 @@ function Transport({ title, disabled, active, accent, activeClass, onClick, pair
 const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
 
 export default function MenuBar() {
-  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, editingTemplate, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
+  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, editingTemplate, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, viewDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
   const history = useHistory();
   // What the project's features allow (Project ▸ Features): the palette offers no mode or node of one left out.
   const features = useProjectFeatures();
@@ -496,8 +497,11 @@ export default function MenuBar() {
         { kind: 'item', label: `Save All${dirtyCount > 0 ? ` (${dirtyCount})` : ''}`, icon: <SaveIcon />, shortcut: 'Ctrl+Shift+S',
           title: 'Save every asset with unsaved changes', disabled: saving || dirtyCount === 0, onSelect: () => void saveAll() },
         { kind: 'separator' },
-        { kind: 'item', label: 'New Scene', icon: <img src={iconFor('scene')} className='h-3.5 w-3.5' alt='' draggable={false} />,
-          title: 'Create a new scene asset', disabled: !stopped, onSelect: () => void createScene() },
+        { kind: 'item', label: 'New 3D Scene', icon: <img src={iconFor('scene')} className='h-3.5 w-3.5' alt='' draggable={false} />,
+          title: 'Create a new 3D scene asset: a sun to light it, the free-fly view', disabled: !stopped, onSelect: () => void createScene(undefined, '3D') },
+        // A 2D project's scene: a Camera 2D at the project's pixels per unit, drawn as 2D from the first frame.
+        ...(features.isOn('world2d') ? [{ kind: 'item' as const, label: 'New 2D Scene', icon: <img src={iconFor('scene')} className='h-3.5 w-3.5' alt='' draggable={false} />,
+          title: "Create a new 2D scene asset: a Camera 2D at the project's pixels per unit, the 2D view", disabled: !stopped, onSelect: () => void createScene(undefined, '2D') }] : []),
       ],
     },
     {
@@ -629,14 +633,16 @@ export default function MenuBar() {
     if (editing && root && editorScene) {
       const selected = selectedNode ? editorScene.getNodeById(selectedNode) : null;
       const parent = selected ?? root;
+      // What the Add palette offers in this view: no 3D-only node in the 2D view, nor 2D-only in the 3D one.
       for (const item of ADD_ITEMS) {
-        if (!features.isOn(featureOfAddItem(item.id))) continue;
-        const category = ADD_CATEGORIES.find(c => c.value === item.category)?.label ?? 'Add';
+        if (!features.isOn(featureOfAddItem(item.id)) || !offeredIn(item, viewDimension)) continue;
+        const category = ADD_CATEGORIES.find(c => c.value === addItemCategory(item, viewDimension))?.label ?? 'Add';
         out.push({
           id: `add/${item.id}`, label: item.label, path: `Add ▸ ${category}`,
           title: `A new ${item.label} under "${parent === root ? 'the root' : parent.name}"`,
           run: () => {
-            void addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: root, copiesLock: copyLockApplies(editorMode, editingTemplate) })
+            void addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: root, copiesLock: copyLockApplies(editorMode, editingTemplate),
+                                           dimension: viewDimension, twoD: twoDOf(projectSettings) })
               .then(node => { if (parent === root) placeAtViewCentre(node, parent, item); })
               .catch(err => console.error(err));
           },
@@ -665,6 +671,8 @@ export default function MenuBar() {
         if (!features.isOn(featureOfMode(mode))) continue;
         out.push({ id: `mode/${mode}`, label, path: 'Mode', run: () => setEditorMode(mode) });
       }
+      // Tilemap's or Landscape's tools, while that mode is open.
+      out.push(...modeToolCommands(editorMode));
       out.push({ id: 'opt/keyboard', label: 'Keyboard shortcuts', path: 'Options ▸ Studio',
         title: 'Change the keys of Studio\'s shortcuts', run: () => {
           setOptionsPage('editor', 'keyboard');

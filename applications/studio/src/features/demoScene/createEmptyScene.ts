@@ -1,4 +1,4 @@
-import { Scene, Camera, CameraNode, LightNode, DirectionalLight, LIGHT_UNIT } from 'cleo';
+import { Scene, Camera, CameraNode, Camera2DNode, LightNode, DirectionalLight, LIGHT_UNIT } from 'cleo';
 
 /**
  * Build Studio's navigable camera. The `__editor__` prefix excludes it from selection,
@@ -39,6 +39,19 @@ export function editorViewCamera(scene: Scene): CameraNode | undefined {
   const pinned = scene.activeCamera;
   if (pinned?.name === '__editor__Camera') return pinned;
   return scene.getNodesByName('__editor__Camera').find((n): n is CameraNode => n instanceof CameraNode) ?? pinned;
+}
+
+/**
+ * A blank 2D scene: Studio's camera and the game's Camera 2D, active and sized by the project's `pixelsPerUnit`, and
+ * no sun (the flat 2D frame draws sprites and tiles as authored). Drawn as 2D from the first frame.
+ */
+export function createEmpty2DScene(scene: Scene, pixelsPerUnit: number): void {
+  ensureEditorCamera(scene);
+  scene.dimension = '2D';
+  const camera = new Camera2DNode('camera 2D');
+  camera.pixelsPerUnit = pixelsPerUnit;
+  camera.active = true;
+  scene.addNode(camera);
 }
 
 /** A blank starting scene: just a Studio camera and a single directional light so content is lit. */

@@ -95,10 +95,16 @@ not placeable. Clicked with nothing selected, a new node lands where a drop at t
 would (on a surface, on the ground, in the [2D view](tilemap-2d.md#the-2d-view) on the tilemap's plane), so it is
 where you are looking; a child of a selected node starts on its parent instead.
 
+The palette follows the view. In the [2D view](tilemap-2d.md#the-2d-view) it offers the [2D](#2d) category first
+and nothing that only a 3D scene uses (meshes, skies, 3D colliders, the sun), and what it makes is made for 2D: a
+sprite lies flat in the plane, a Camera 2D takes the project's pixels per unit. In the 3D view the 2D-only nodes
+are left out. Each view remembers its own category.
+
 ### Gameplay
 
 The nodes a game's logic hangs on: empty holders, the character, driver and navigation mesh that AI and
-player characters are built from, and where the player starts. Colliders and triggers are in [Simulation](#simulation).
+player characters are built from, and where the player starts. Colliders and triggers are in [Simulation](#simulation),
+and a 2D game's in [2D](#2d).
 
 | Entry | What you get |
 |---|---|
@@ -122,7 +128,6 @@ What the game is seen through. The first active camera a scene starts with is th
 | **Perspective** | A camera that sees in perspective, as an eye does: far things are smaller. Field of view, clip planes and depth of field are in its [Camera](node-inspector.md#camera) card. |
 | **Orthographic** | A camera with no perspective: things keep their size however far they are. For top-down, isometric and side views. |
 | **Camera Rig** | A third-person camera boom, with its perspective camera child already attached: it follows a target, orbits it, and keeps out of walls. See [Camera Rig](node-inspector.md#camera-rig). |
-| **Camera 2D** | The 2D game camera: sized in art pixels, it follows a node through rooms. See [2D cameras and rooms](tilemap-2d.md#2d-cameras-and-rooms). |
 
 ### Lights
 
@@ -149,18 +154,24 @@ Sound in the world, the music and the spoken lines. See [Audio](audio.md).
 | **Music** | Plays a music asset's tracks and moves between them as the game asks. Scene-wide, so it is not placed. See [The Music node](music.md#the-music-node). |
 | **Dialogue** | Plays a dialogue asset's lines, with captions. See [The Dialogue node](dialogue.md#the-dialogue-node). |
 
-### Sprites
+### 2D
 
-The pieces of a 2D scene. Its colliders and triggers are in [Simulation](#simulation).
+The pieces of a 2D scene: its sprites and tilemaps, its camera and rooms, its bodies and triggers. The 2D view
+shows this category first. In the 3D view it holds the sprites and tilemaps a 3D scene draws too.
 
 | Entry | What you get |
 |---|---|
-| **Static** | A sprite: one picture from a tileset, facing the camera. It shows nothing until a tileset is picked. See [Sprite](tilemap-2d.md#sprite). |
-| **Animated** | A sprite that plays clips of frames from a tileset (12 frames a second, looping). See [Animated sprite](tilemap-2d.md#animated-sprite). |
-| **Tilemap** | A grid painted with tiles: orthogonal, 1 × 1 cells, one "Ground" layer. See [Tilemaps](tilemap-2d.md#tilemaps). |
-| **Character Body 2D** | A 2D character's box and its walking, jumping and falling. See [Character Body 2D](tilemap-2d.md#character-body-2d). |
-| **Room** | One `30 × 17` screen of a 2D world, which a Camera 2D keeps inside. See [Room](tilemap-2d.md#room). |
-| **Parallax Layer** | A backdrop sprite that moves with only part of the camera's travel, so it seems far away. See [Parallax Layer](tilemap-2d.md#parallax-layer). |
+| **Sprite** | One picture from a tileset: flat in the plane in the 2D view, facing the camera in the 3D one. It shows nothing until a tileset is picked. See [Sprite](tilemap-2d.md#sprite). |
+| **Animated Sprite** | A sprite that plays clips of frames from a tileset (12 frames a second, looping). See [Animated sprite](tilemap-2d.md#animated-sprite). |
+| **Tilemap** | A grid painted with tiles: orthogonal, 1 × 1 cells, one "Ground" layer. In a 2D scene, no 3D colliders and the project's sprite order. See [Tilemaps](tilemap-2d.md#tilemaps). |
+| **Camera 2D** | The 2D game camera, at the project's pixels per unit: sized in art pixels, it follows a node through rooms. 2D view only. See [2D cameras and rooms](tilemap-2d.md#2d-cameras-and-rooms). |
+| **Room** | One `30 × 17` screen of a 2D world, which a Camera 2D keeps inside. 2D view only. See [Room](tilemap-2d.md#room). |
+| **Parallax Layer** | A backdrop sprite that moves with only part of the camera's travel, so it seems far away. 2D view only. See [Parallax Layer](tilemap-2d.md#parallax-layer). |
+| **Character Body 2D** | A 2D character's box and its walking, jumping and falling. 2D view only. See [Character Body 2D](tilemap-2d.md#character-body-2d). |
+| **Collider 2D** | A 2D box: static, or falling onto the tilemaps and other colliders when it has mass. 2D view only. See [Collider 2D](tilemap-2d.md#collider-2d). |
+
+The **Trigger** is here in the 2D view as well, a 1 × 1 box there (see [Trigger 2D](tilemap-2d.md#trigger-2d)); in
+the 3D view it is in [Simulation](#simulation).
 
 ### Primitive Geometries
 
@@ -234,13 +245,12 @@ effects, and the force fields that push particles around.
 
 ### Simulation
 
-What the physics, the wind and the weather move: the bodies and sensors of both a 3D and a 2D scene,
-and the volumes and cloth they act on.
+What the physics, the wind and the weather move: the bodies and sensors of a 3D scene, and the volumes and
+cloth they act on. A 2D scene's are in [2D](#2d).
 
 | Entry | What you get |
 |---|---|
 | **Collider** | A [rigid body](physics.md#collider): a static 1 m box until you give it mass and fit its shapes. What you put under it moves with it, so a crate's model is its child, and a [Character](physics.md#character-setup) stands in one holding its capsule. |
-| **Collider 2D** | A 2D box: static, or falling onto the tilemaps and other colliders when it has mass. See [2D physics](tilemap-2d.md). |
 | **Trigger** | A sensor: a 1 m sphere in a 3D scene, a 1 × 1 box in a 2D one. The same node acts as either, by the scene it is in. See [Trigger](physics.md#trigger). |
 | **Water Volume** | One body of [water](water.md), experimental: an oval lake, 24 × 16 m, to start with. Its **Water body** card makes it a river, an ocean or a pool, and a river's **Flows into** runs it into another Water node. What is inside floats, and what moves through it ripples the surface. |
 | **Wind** | The wind for the whole scene, which plants sway in where their material asks for it. Scene-wide, so it is not placed. |
@@ -657,7 +667,8 @@ off in Play, or turn navmesh display on *during* Play to see what an agent is wa
 
 The menu lists only the rows that mean something for the scene on screen. A 2D scene has no skeletons,
 animation blends, navigation meshes, foliage, GI probes or wind, so it shows none of those rows, and they
-draw nothing there whatever they were set to in a 3D scene (which gets its settings back). A 2D scene on the
+draw nothing there whatever they were set to in a 3D scene (which gets its settings back). **Tile collision**
+is the other way round: a 2D scene's row only. A 2D scene on the
 **Full 3D** pipeline (**Renderer › 2D Scenes**) draws 3D content, so it shows every row, as do the model,
 animation and template tabs.
 
@@ -673,6 +684,7 @@ animation and template tabs.
 | Foliage colliders | on |
 | GI probes | off — every GI Volume's probes; a selected GI Volume shows its own with this off |
 | Wind field | off — the scene's wind: arrows of the air round the camera, streaks it carries and the Force Fields that move it; shown anyway while the Wind node or such a field is selected |
+| Tile collision | off — 2D only: each tilemap as the 2D physics reads it, the outline of its solid regions in red, one-way platforms' tops in amber and slopes' floor lines in cyan; it follows the brush as you paint |
 | Preview particles | on — whether particle effects simulate while you author; editor only, since a running game always simulates them |
 | Game UI | off — always shown in UI mode and in Play |
 | Reference grid | on |

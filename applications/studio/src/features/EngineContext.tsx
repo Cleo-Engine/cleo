@@ -26,10 +26,10 @@ import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
 import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
-import { defaultAudioProjectSettings, surfaceLibrary } from "cleo";
+import { defaultAudioProjectSettings, surfaceLibrary, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
 import EventEmitter from "@cleo/app-kit/utils/eventEmitter";
-import { createEmptyScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
+import { createEmptyScene, createEmpty2DScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
 import { createMaterialPreviewScene } from './demoScene/createMaterialPreviewScene';
 import { previewSphereGeometry, PREVIEW_TERRAIN_RADIUS, PREVIEW_TERRAIN_SIZE, REFERENCE_LANDSCAPE }
   from './demoScene/previewFraming';
@@ -140,6 +140,7 @@ import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
 import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf } from "./options/projectSettings";
 import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
+import { getTilemapBrush } from "./tilemap/tilemapBrushStore";
 import { frameAll } from "./viewport/frameNode";
 import { inferTemplateDimension } from "../utils/templateDimension";
 import { getEditorPrefs, editorPrefsStore } from "./options/editorPrefs";
@@ -190,7 +191,7 @@ import {
 import type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, PendingAnimationImportView, PendingRigPickView,
   AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace, TemplateMode,
-  SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, TilemapBrushState,
+  SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState,
 } from './engineContextTypes';
 import { currentOrNoop } from './loading/bootLoad';
 import { hostForScriptOpen, shownSceneKey, shownTabOf } from './scriptHost';
@@ -206,7 +207,7 @@ export type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, RetargetBoneOption, PendingAnimationImportView,
   PendingRigPickView, AnimationImportDecision, ShapeDescription,
   EditorMode, GizmoMode, GizmoSpace, SavingState, TabKind, ModelEditSession, EditorTab,
-  TerrainBrushState, TilemapTool, TilemapBrushState,
+  TerrainBrushState,
 } from './engineContextTypes';
 
 const EngineContext = createContext<{
@@ -364,7 +365,6 @@ const EngineContext = createContext<{
   stateMachineSourceScene: Scene | null; // scene the source node lives in (for Variable parameter pickers)
   commitAnimationStateMachine: (sm: any) => void;
   terrainBrush: React.MutableRefObject<TerrainBrushState>;
-  tilemapBrush: React.MutableRefObject<TilemapBrushState>;
   scripts: Map<string, string>;
   startPlay: () => void;
   /** Play without control: physics, AI and scripts run, viewed through the Studio camera. */
@@ -744,7 +744,8 @@ const EngineContext = createContext<{
   mainDirty: boolean;
   /** Open a scene asset in the Main tab (prompts Save/Discard/Cancel when the current scene is dirty). */
   openScene: (sceneId: string) => Promise<boolean>;
-  createScene: (name?: string) => Promise<string>;
+  /** A new empty scene asset, 2D or 3D (the project's default dimension when not given). Not opened; its id. */
+  createScene: (name?: string, dimension?: '2D' | '3D') => Promise<string>;
   renameScene: (sceneId: string, name: string) => void;
   /** Returns null on success, or a human-readable reason the scene cannot be deleted. */
   deleteScene: (sceneId: string) => Promise<string | null>;
@@ -869,7 +870,6 @@ const EngineContext = createContext<{
     stateMachineSourceScene: null,
     commitAnimationStateMachine: () => {},
     terrainBrush: { current: { activeLandscapeId: null } },
-    tilemapBrush: { current: { tool: 'brush', activeTilemapId: null, activeLayer: 0, stamp: { w: 1, h: 1, tiles: [0] }, orient: { flipX: false, flipY: false, rot90: false }, variantSetId: null, terrainId: null } },
     scripts: new Map(),
     startPlay: () => {},
     startSimulate: () => {},
@@ -1299,12 +1299,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     CleoEngine.authoringMode = isSceneReady && !isPlayMode;
   }, [isPlayMode, isSceneReady]);
   const terrainBrush = useRef<TerrainBrushState>({ activeLandscapeId: null });
-  const tilemapBrush = useRef<TilemapBrushState>({
-    tool: 'brush', activeTilemapId: null, activeLayer: 0,
-    stamp: { w: 1, h: 1, tiles: [0] },
-    orient: { flipX: false, flipY: false, rot90: false },
-    variantSetId: null, terrainId: null,
-  });
   const isGizmoDraggingRef = useRef(false);
   /** Cancels the Play-mode Escape subscription. Null while not playing. */
   const escapeSubRef = useRef<(() => void) | null>(null);
@@ -6860,27 +6854,35 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return `${base} (${n})`;
   };
 
-  /** Serialized blob for a brand-new empty scene (default light; the Studio camera is stripped). */
-  const buildEmptySceneData = async () => {
+  /**
+   * Serialized blob for a brand-new empty scene (the Studio camera is stripped): a 3D one with its sun, a 2D one with
+   * its Camera 2D. It carries its dimension's look (RENDER_2D_DEFAULTS or the same keys at their 3D values), so
+   * opening it does not keep the look of the scene open before it.
+   */
+  const buildEmptySceneData = async (dimension: '2D' | '3D') => {
     const tmp = new Scene();
-    createEmptyScene(tmp);
-    return buildGameData({
+    if (dimension === '2D') createEmpty2DScene(tmp, twoDOf(projectSettingsRef.current).pixelsPerUnit);
+    else createEmptyScene(tmp);
+    const data = await buildGameData({
       scene: tmp,
       scripts: new Map(),
       useCache: true,
     });
+    data.config = { ...data.config, render: { ...(dimension === '2D' ? RENDER_2D_DEFAULTS : RENDER_3D_DEFAULTS) } };
+    return data;
   };
 
-  /** Create a new empty scene asset. Does not open it. Returns the new scene id. */
-  const createScene = async (name?: string): Promise<string> => {
+  /** Create a new empty scene asset, 2D or 3D (the project's default dimension when not given). Does not open it. Returns the new scene id. */
+  const createScene = async (name?: string, dimension?: '2D' | '3D'): Promise<string> => {
     const meta = projectMetaRef.current;
     if (!meta) throw new Error('Project not loaded yet');
     const id = cryptoRandomId();
-    const sceneName = uniqueSceneName(name?.trim() || 'New Scene', meta.scenes);
-    const data = await buildEmptySceneData();
+    const made = dimension ?? meta.prefs?.dimension ?? '3D';
+    const sceneName = uniqueSceneName(name?.trim() || (made === '2D' ? 'New 2D Scene' : 'New Scene'), meta.scenes);
+    const data = await buildEmptySceneData(made);
     await saveSceneData(id, { ...data, savedAt: Date.now() });
-    await updateProjectMeta(m => ({ ...m, scenes: [...m.scenes, { id, name: sceneName, updatedAt: Date.now() }] }));
-    Logger.info(`Scene "${sceneName}" created`, 'Studio');
+    await updateProjectMeta(m => ({ ...m, scenes: [...m.scenes, { id, name: sceneName, updatedAt: Date.now(), dimension: made }] }));
+    Logger.info(`${made} scene "${sceneName}" created`, 'Studio');
     return id;
   };
 
@@ -6974,7 +6976,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let data = sceneId === openSceneIdRef.current
       ? (await saveCurrentScene(), await loadSceneData(sceneId))
       : await loadSceneData(sceneId);
-    if (!data) data = { ...(await buildEmptySceneData()), savedAt: Date.now() };
+    if (!data) data = { ...(await buildEmptySceneData(dimensionOfScene(sceneId))), savedAt: Date.now() };
     const clone = deepClone(data) as SceneAssetData;
     // Its copies whole first: a copy's ids are derived from its root, so new roots re-derive them, and every
     // reference into a copy follows (a link keeps no ids of its nodes to remap).
@@ -7029,7 +7031,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // Load the target before tearing anything down, so a failed read aborts cleanly. A scene whose blob
       // was never written (e.g. a fresh "Main" before its first save) opens empty.
       load.step('read').start();
-      const data = (await loadSceneData(sceneId)) ?? { ...(await buildEmptySceneData()), savedAt: Date.now() };
+      const data = (await loadSceneData(sceneId)) ?? { ...(await buildEmptySceneData(dimensionOfScene(sceneId))), savedAt: Date.now() };
       // The copies it keeps as links, rebuilt from the current templates before anything reads it.
       const rebuiltCopies = expandStoredScene(data, { templates: templatesRef.current, materials: materialsRef.current });
       load.step('read').done();
@@ -7530,7 +7532,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           const ppu = sceneArtPpu(inst.scene, twoD);
           stepViewCamera2D(cameraNode, delta, viewCameraPrefs(), view2DContext(inst, twoD.pixelArt ? ppu : 0));
           // The grid on the painted (else selected, else first) tilemap's cells, an art pixel as its fine step.
-          apply2DGrid(inst, [tilemapBrush.current.activeTilemapId, selectedNodeRef.current], ppu);
+          apply2DGrid(inst, [getTilemapBrush().activeTilemapId, selectedNodeRef.current], ppu);
         };
 
         // Orient the infinite grid onto the front (XY) plane for 2D.
@@ -8482,7 +8484,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       stateMachineSourceScene,
       commitAnimationStateMachine,
       terrainBrush,
-      tilemapBrush,
       isDirtySuppressed,
       scripts: scriptsRef.current,
       startPlay,

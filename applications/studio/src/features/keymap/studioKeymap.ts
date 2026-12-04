@@ -6,8 +6,12 @@
 // `ArrowLeft`). Ctrl stands for Cmd too on a Mac. A letter matches by the key it types as well as by where it sits, so a
 // shortcut reads the same on any keyboard layout.
 //
-// Not here, and fixed: Save, Undo and Redo (Ctrl+S, Ctrl+Z, Ctrl+Y), F1 for the docs, the debugger's F keys, and the
-// camera bookmarks' digits.
+// Not here, and fixed: Save, Undo and Redo (Ctrl+S, Ctrl+Z, Ctrl+Y), F1 for the docs, the debugger's F keys, the
+// camera bookmarks' digits, and the brush size keys ([ and ]).
+//
+// An action with a `scope` is read only in that mode (Tilemap, Landscape, or one of Landscape's Sculpt and Paint), so
+// its key can be the same as one used elsewhere: Landscape's W is Paint, never the Move gizmo. Two actions clash only
+// where both are read (`keyConflicts`).
 
 import { useSyncExternalStore } from 'react'
 import { editorPrefsStore, getEditorPrefs } from '../options/editorPrefs'
@@ -18,15 +22,35 @@ export type KeyActionId =
   | 'delete' | 'deselect' | 'selectAll' | 'selectionBack' | 'selectionForward'
   | 'hide' | 'showHidden' | 'isolate' | 'drop'
   | 'duplicate' | 'copy' | 'cut' | 'paste' | 'group' | 'copyTransform' | 'pasteTransform'
-  | 'commandPalette'
+  | 'commandPalette' | 'toggleEditMode'
+  | TilemapKeyActionId | LandscapeKeyActionId
+
+/** Tilemap mode's tools and the brush's orientation. */
+export type TilemapKeyActionId =
+  | 'tileBrush' | 'tileEraser' | 'tileRect' | 'tileBucket' | 'tilePick' | 'tileRandom' | 'tileTerrain'
+  | 'tileFlipX' | 'tileFlipY' | 'tileRotate'
+
+/** Landscape mode's three modes, and the tools of Sculpt and of Paint. */
+export type LandscapeKeyActionId =
+  | 'landscapeSculpt' | 'landscapePaint' | 'landscapeFoliage'
+  | 'sculptRaise' | 'sculptLower' | 'sculptSmooth' | 'sculptFlatten' | 'sculptSetHeight' | 'sculptRamp' | 'sculptNoise'
+  | 'sculptTerrace' | 'sculptErode' | 'sculptHydro'
+  | 'paintPaint' | 'paintErase' | 'paintClearToBase'
+
+/**
+ * Where an action is read: absent, wherever the viewport takes keys; otherwise only in that mode. A dotted scope is
+ * inside its parent (`landscape.sculpt` is read in Landscape mode while Sculpt is chosen).
+ */
+export type KeyScope = 'tilemap' | 'landscape' | 'landscape.sculpt' | 'landscape.paint'
 
 export interface KeyAction {
   id: KeyActionId
   label: string
-  group: 'Gizmo' | 'Selection' | 'View' | 'Edit' | 'Studio'
+  group: 'Gizmo' | 'Selection' | 'View' | 'Edit' | 'Studio' | 'Tilemap' | 'Landscape'
   default: string
   /** Held rather than pressed (read while a drag runs). */
   hold?: boolean
+  scope?: KeyScope
 }
 
 export const KEY_ACTIONS: readonly KeyAction[] = [
@@ -57,7 +81,48 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
   { id: 'pasteTransform', label: 'Paste transform', group: 'Edit', default: 'Ctrl+Shift+KeyV' },
   { id: 'drop', label: 'Drop to the ground', group: 'Edit', default: 'End' },
   { id: 'commandPalette', label: 'Command palette', group: 'Studio', default: 'Ctrl+Shift+KeyP' },
+  { id: 'toggleEditMode', label: 'Scene mode, or Tilemap / Landscape mode', group: 'Studio', default: 'Tab' },
+  // Tilemap mode: the digits pick a tool, as they do in Landscape mode; X, Y and Z turn what the brush places.
+  { id: 'tileBrush', label: 'Brush', group: 'Tilemap', default: 'Digit1', scope: 'tilemap' },
+  { id: 'tileEraser', label: 'Eraser', group: 'Tilemap', default: 'Digit2', scope: 'tilemap' },
+  { id: 'tileRect', label: 'Rectangle', group: 'Tilemap', default: 'Digit4', scope: 'tilemap' },
+  { id: 'tileBucket', label: 'Bucket fill', group: 'Tilemap', default: 'Digit5', scope: 'tilemap' },
+  { id: 'tilePick', label: 'Pick a tile', group: 'Tilemap', default: 'Digit7', scope: 'tilemap' },
+  { id: 'tileRandom', label: 'Random', group: 'Tilemap', default: 'Digit8', scope: 'tilemap' },
+  { id: 'tileTerrain', label: 'Terrain', group: 'Tilemap', default: 'Digit9', scope: 'tilemap' },
+  { id: 'tileFlipX', label: 'Flip what the brush places across', group: 'Tilemap', default: 'KeyX', scope: 'tilemap' },
+  { id: 'tileFlipY', label: 'Flip what the brush places up and down', group: 'Tilemap', default: 'KeyY', scope: 'tilemap' },
+  { id: 'tileRotate', label: 'Turn what the brush places', group: 'Tilemap', default: 'KeyZ', scope: 'tilemap' },
+  { id: 'landscapeSculpt', label: 'Sculpt', group: 'Landscape', default: 'KeyQ', scope: 'landscape' },
+  { id: 'landscapePaint', label: 'Paint', group: 'Landscape', default: 'KeyW', scope: 'landscape' },
+  { id: 'landscapeFoliage', label: 'Foliage', group: 'Landscape', default: 'KeyE', scope: 'landscape' },
+  { id: 'sculptRaise', label: 'Sculpt: Raise', group: 'Landscape', default: 'Digit1', scope: 'landscape.sculpt' },
+  { id: 'sculptLower', label: 'Sculpt: Lower', group: 'Landscape', default: 'Digit2', scope: 'landscape.sculpt' },
+  { id: 'sculptSmooth', label: 'Sculpt: Smooth', group: 'Landscape', default: 'Digit3', scope: 'landscape.sculpt' },
+  { id: 'sculptFlatten', label: 'Sculpt: Flatten', group: 'Landscape', default: 'Digit4', scope: 'landscape.sculpt' },
+  { id: 'sculptSetHeight', label: 'Sculpt: Set Height', group: 'Landscape', default: 'Digit5', scope: 'landscape.sculpt' },
+  { id: 'sculptRamp', label: 'Sculpt: Ramp', group: 'Landscape', default: 'Digit6', scope: 'landscape.sculpt' },
+  { id: 'sculptNoise', label: 'Sculpt: Noise', group: 'Landscape', default: 'Digit7', scope: 'landscape.sculpt' },
+  { id: 'sculptTerrace', label: 'Sculpt: Terrace', group: 'Landscape', default: 'Digit8', scope: 'landscape.sculpt' },
+  { id: 'sculptErode', label: 'Sculpt: Erode', group: 'Landscape', default: 'Digit9', scope: 'landscape.sculpt' },
+  { id: 'sculptHydro', label: 'Sculpt: Hydro', group: 'Landscape', default: 'Digit0', scope: 'landscape.sculpt' },
+  { id: 'paintPaint', label: 'Paint: Paint', group: 'Landscape', default: 'Digit1', scope: 'landscape.paint' },
+  { id: 'paintErase', label: 'Paint: Erase', group: 'Landscape', default: 'Digit2', scope: 'landscape.paint' },
+  { id: 'paintClearToBase', label: 'Paint: Clear to Ground', group: 'Landscape', default: 'Digit3', scope: 'landscape.paint' },
 ]
+
+/** Whether actions in scopes `a` and `b` are ever read at once: the same scope, or one inside the other. */
+export function scopesOverlap(a: KeyScope | undefined, b: KeyScope | undefined): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  return a.startsWith(`${b}.`) || b.startsWith(`${a}.`)
+}
+
+/** The action of `ids` a key press is, or null: what a mode's own key handler asks. */
+export function matchingAction<T extends KeyActionId>(e: KeyLike, ids: readonly T[]): T | null {
+  for (const id of ids) if (matchesKey(e, id)) return id
+  return null
+}
 
 const BY_ID = new Map(KEY_ACTIONS.map(a => [a.id, a]))
 
@@ -93,7 +158,8 @@ export function bindingOf(id: KeyActionId): Chord | null {
   return parseChord(own ?? BY_ID.get(id)?.default ?? '')
 }
 
-type KeyLike = { code: string; key?: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }
+/** What the keymap reads of a key press. */
+export type KeyLike = { code: string; key?: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }
 
 /** Whether a key press is the chord bound to `id`: the same key and exactly its modifiers. */
 export function matchesKey(e: KeyLike, id: KeyActionId): boolean {
@@ -133,17 +199,26 @@ export function chordLabel(id: KeyActionId): string {
   return formatChordLabel(bindingOf(id))
 }
 
-/** Actions bound to the same chord as another: the Keyboard page flags them. */
+/**
+ * Actions bound to the same chord as another read at the same time (scopesOverlap): the Keyboard page flags them. A
+ * mode's key that is also a key elsewhere is no clash: the mode reads its own first.
+ */
 export function keyConflicts(): Map<KeyActionId, KeyActionId[]> {
-  const byChord = new Map<string, KeyActionId[]>()
+  const byChord = new Map<string, KeyAction[]>()
   for (const a of KEY_ACTIONS) {
     const c = bindingOf(a.id)
     if (!c) continue
     const k = formatChord(c)
-    byChord.set(k, [...(byChord.get(k) ?? []), a.id])
+    byChord.set(k, [...(byChord.get(k) ?? []), a])
   }
   const out = new Map<KeyActionId, KeyActionId[]>()
-  for (const ids of byChord.values()) if (ids.length > 1) for (const id of ids) out.set(id, ids.filter(x => x !== id))
+  for (const actions of byChord.values()) {
+    if (actions.length < 2) continue
+    for (const a of actions) {
+      const others = actions.filter(b => b !== a && scopesOverlap(a.scope, b.scope)).map(b => b.id)
+      if (others.length) out.set(a.id, others)
+    }
+  }
   return out
 }
 

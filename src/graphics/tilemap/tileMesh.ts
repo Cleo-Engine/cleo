@@ -99,7 +99,8 @@ export class TileMesh {
 
         let v = 0, vert = 0, idx = 0;
         let band: DepthBand | null = null;
-        const layerAlpha = layer.cfg.opacity;
+        // Studio dims the layers it is not painting (editorAlpha); 1 everywhere else.
+        const layerAlpha = layer.cfg.opacity * layer.editorAlpha;
 
         for (const oi of order) {
             const li = cells[oi];

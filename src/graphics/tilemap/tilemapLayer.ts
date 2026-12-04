@@ -7,6 +7,11 @@ import {
 } from "./chunk";
 
 export interface TilemapLayerConfig {
+    /**
+     * Stable id (`l_<base36>`), unique within its map. What Studio's undo and the layer lock name a layer by: an
+     * index moves when a layer is added, removed or reordered, an id never does. Made when missing.
+     */
+    id: string;
     name: string;
     visible: boolean;
     /** Multiplied into every tile's alpha. */
@@ -26,10 +31,18 @@ export interface TilemapLayerConfig {
     ySorted: boolean;
     /** A collision layer: every tile on it collides, whether or not its tileset marks it solid. */
     collision: boolean;
+    /** Locked in Studio: its tiles are not painted or erased. Nothing at runtime reads it. Written only when set. */
+    locked?: boolean;
+}
+
+/** A new layer id. Random rather than counted: two maps merged by copy and paste must not collide. */
+export function newLayerId(): string {
+    return `l_${Math.floor(Math.random() * 0x7fffffff).toString(36)}${Math.floor(Math.random() * 0x7fffffff).toString(36)}`;
 }
 
 export function defaultLayerConfig(patch?: Partial<TilemapLayerConfig>): TilemapLayerConfig {
     const cfg: TilemapLayerConfig = {
+        id: '',
         name: 'Layer',
         visible: true,
         opacity: 1,
@@ -44,6 +57,8 @@ export function defaultLayerConfig(patch?: Partial<TilemapLayerConfig>): Tilemap
     // Re-clone after the spread: a caller's array must not end up shared with the layer, or editing one
     // layer's parallax in the inspector would silently move another's.
     cfg.parallax = patch?.parallax ? [patch.parallax[0], patch.parallax[1]] : [1, 1];
+    if (typeof cfg.id !== 'string' || !cfg.id) cfg.id = newLayerId();
+    if (!cfg.locked) delete cfg.locked;
     return cfg;
 }
 
@@ -54,6 +69,16 @@ export interface LayerBounds {
 export class TilemapLayer {
     public cfg: TilemapLayerConfig;
     public readonly chunks: Map<number, TileChunk> = new Map();
+    /**
+     * Hidden in Studio's view only (a layer hidden or another soloed in Tilemap mode). Never serialized and never set
+     * outside Studio, so the game draws the layer whatever this says there: `cfg.visible` is the game's switch.
+     */
+    public editorHidden = false;
+    /**
+     * Studio's dimming of the layers not being painted, multiplied into `cfg.opacity` when the chunk meshes are built.
+     * Never serialized; 1 outside Tilemap mode. Set it through `setEditorAlpha`, which rebuilds what it changes.
+     */
+    public editorAlpha = 1;
 
     constructor(cfg?: Partial<TilemapLayerConfig>) {
         this.cfg = defaultLayerConfig(cfg);
@@ -160,6 +185,13 @@ export class TilemapLayer {
         for (const chunk of this.chunks.values()) chunk.meshDirty = true;
     }
 
+    /** Studio's view dimming (see `editorAlpha`): rebuilds the chunk meshes only when it changes. */
+    public setEditorAlpha(alpha: number): void {
+        if (this.editorAlpha === alpha) return;
+        this.editorAlpha = alpha;
+        this.markAllMeshesDirty();
+    }
+
     public serialize(): any {
         const chunks: any[] = [];
         for (const chunk of this.chunks.values()) {
@@ -182,7 +214,9 @@ export class TilemapLayer {
      * published player), `data` (base64, what Studio saves), `cells` (plain array), or none.
      */
     public static parse(json: any): TilemapLayer {
-        const layer = new TilemapLayer(json ?? {});
+        // The settings without the cells, which would otherwise ride along in `cfg` for the layer's lifetime.
+        const { chunks: _chunks, ...settings } = json ?? {};
+        const layer = new TilemapLayer(settings);
         for (const cj of json?.chunks ?? []) {
             if (!cj) continue;
             const chunk = layer.chunkAt(cj.cx | 0, cj.cy | 0, true);

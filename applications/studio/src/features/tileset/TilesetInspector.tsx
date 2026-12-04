@@ -10,11 +10,12 @@ import { TextureSlotFrame, TextureSlotGrid } from '@cleo/app-kit/materials/Textu
 import { vec3ToHex } from '../../utils/UtilFunctions'
 import { awaitTextureImage } from '../../utils/textureReady'
 import {
-  TILESET_LIGHTING_MAPS, clearTileMeta, copyableTileMeta, guessTileSize, leftoverPixels, moveFrame,
+  TILESET_LIGHTING_MAPS, clearTileMeta, copyableTileMeta, leftoverPixels, moveFrame,
   pasteTileMeta, selectionFieldState, tilesetTextureIds, TILE_COLLISION_PRESETS, tileCollisionPreset, tileCollisionPatch,
 } from '../../utils/tilesets'
 import type { TileMeta, TilesetAsset, TilesetLightingMap, TileCollisionPreset } from '../../utils/tilesets'
 import { useTileset } from './TilesetContext'
+import { useAtlasTileSize } from './atlasGrid'
 import TextureSlotPicker from '../texture/TextureSlotPicker'
 import { TilePreview, TileThumb, useAtlasSrc } from './TileThumb'
 import { LightIcon, SkyboxIcon, SpriteIcon, TilesetIcon } from '../nodeInspector/sectionIcons'
@@ -90,7 +91,8 @@ function AtlasCard({ asset }: { asset: TilesetAsset }) {
 
   const left = leftoverPixels(asset)
   const overdrive = asset.overdrive ?? 1
-  const guess = guessTileSize(asset.imageWidth, asset.imageHeight)
+  // The grid read from the atlas's pixels: frames floating in their cells, tiles, non-square cells.
+  const guess = useAtlasTileSize(asset.textureId, asset.imageWidth, asset.imageHeight)
 
   return (
     <Collapsable title='Atlas' icon={<SpriteIcon />} persistKey='tileset.atlas'>
@@ -119,7 +121,7 @@ function AtlasCard({ asset }: { asset: TilesetAsset }) {
           <PropertyRow label='Tile size'>
             <div className='flex items-center gap-1'>
               <VectorInput value={[asset.tileWidth, asset.tileHeight]} labels={['W', 'H']} step={1} min={1}
-                precision={0} reset={[guess, guess]} onChange={setTileSize} />
+                precision={0} reset={[guess.tileWidth, guess.tileHeight]} onChange={setTileSize} />
               <Button variant='ghost' size='icon' active={square} className='h-6 w-6 p-1 shrink-0'
                 title={square ? 'Square tiles: width and height move together (click to unlock)' : 'Lock width and height together'}
                 onClick={() => {
@@ -136,8 +138,8 @@ function AtlasCard({ asset }: { asset: TilesetAsset }) {
                   onClick={() => { setSquare(true); patch({ tileWidth: s, tileHeight: s }) }}>{s}</Button>
               ))}
               <Button size='sm' variant='ghost' className='px-1.5 py-0 text-ui-sm' disabled={!asset.textureId}
-                title={`Guess from the image: ${guess} px`}
-                onClick={() => { setSquare(true); patch({ tileWidth: guess, tileHeight: guess }) }}>Guess</Button>
+                title={`Guess from the image: ${guess.tileWidth} × ${guess.tileHeight} px`}
+                onClick={() => { setSquare(guess.tileWidth === guess.tileHeight); patch(guess) }}>Guess</Button>
             </div>
           </PropertyRow>
           <PropertyRow label='Margin'>

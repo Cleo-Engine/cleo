@@ -9,7 +9,7 @@ import {
     getBrush, setBrush, subscribeBrush, activeStrength, setActiveStrength, strengthSpec, resolvePaintTarget,
     type LandscapeBrushSettings,
 } from "./landscapeBrushStore";
-import { toolForHotkey, modeForHotkey } from "./landscapeTools";
+import { toolForKey, modeForKey } from "./landscapeTools";
 import { getStamp } from "./stampStore";
 
 // ArrayLike, not `Float32Array | number[]`: gl-matrix's `vec3` is `[number, number, number] |
@@ -391,9 +391,10 @@ export default function LandscapeBrush({ viewportRef }: Props) {
             // WASD + Q/E gated on the left button (see EDITOR_CAMERA_MAP), and a left-drag that started
             // off the terrain never opened a stroke — so without this, flying forward switched to Paint.
             if (buttonsRef.current) return;
-            const mode = modeForHotkey(e.key);
-            if (mode && !e.shiftKey) { setBrush({ mode }); e.preventDefault(); return; }
-            const tool = toolForHotkey(b.mode, e.key);
+            // The keys are the keymap's (Options ▸ Studio ▸ Keyboard, the Landscape group).
+            const mode = modeForKey(e);
+            if (mode) { setBrush({ mode }); e.preventDefault(); return; }
+            const tool = toolForKey(b.mode, e);
             if (tool) {
                 setBrush(b.mode === 'sculpt' ? { sculptTool: tool as SculptTool } : { paintTool: tool as LandscapeBrushSettings['paintTool'] });
                 e.preventDefault();

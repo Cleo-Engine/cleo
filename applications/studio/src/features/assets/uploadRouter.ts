@@ -56,6 +56,12 @@ function addSound(file: File, onRegistered: () => void): void {
 export type UploadDeps = {
   importModelFiles: (files: File[]) => Promise<unknown>
   emit: (event: string) => void
+  /**
+   * Where images with no model go, when set: in the 2D view, the image review (sprites/useImageImport.ts), which
+   * makes sprites and sheets of them too. Unset, they become plain textures. Images that come with a model are
+   * that model's textures either way.
+   */
+  importImages?: (files: File[]) => Promise<unknown>
 }
 
 /**
@@ -79,6 +85,7 @@ export async function runUpload(files: File[], deps: UploadDeps): Promise<void> 
   if (!hasModel) {
     const images = files.filter(isImageFile)
     if (!images.length) return
+    if (deps.importImages) { await deps.importImages(images); return }
     images.forEach(addTexture)
     deps.emit('TEXTURES_CHANGED')
     return

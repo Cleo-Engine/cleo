@@ -442,7 +442,7 @@ export function toolDefinitions(bridge, opts = {}) {
     relay('workspace', 'workspace', {
         title: 'Scenes and tabs',
         description: 'The project\'s scenes and Studio\'s tabs. listScenes; openScene (clears that tab\'s undo history); '
-            + 'newScene (made and opened; open:false only makes it); renameScene; setMainScene (where the game starts); '
+            + 'newScene (made and opened; dimension "2D" makes a 2D one with a Camera 2D; open:false only makes it); renameScene; setMainScene (where the game starts); '
             + 'duplicateScene; setDimension ("2D"/"3D", of the open scene); openAsset (kind + name in its own tab: in a template '
             + 'or model tab scene_edit edits its nodes); switchTab ("scene" or a tab title); closeTab. Leaving unsaved work '
             + 'needs unsaved: "save" or "discard". Answers with Studio status afterwards.',

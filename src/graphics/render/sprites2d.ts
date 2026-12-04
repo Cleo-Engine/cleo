@@ -716,7 +716,7 @@ export class Sprite2DPasses {
             const tilemap = node.tilemap;
             for (let i = 0; i < tilemap.layers.length; i++) {
                 const layer = tilemap.layers[i];
-                if (!layer.cfg.visible || layer.cfg.opacity <= 0) continue;
+                if (!layer.cfg.visible || layer.editorHidden || layer.cfg.opacity <= 0) continue;
                 const tileset = tilemap.tilesetOf(i);
                 if (!tileset) continue;
 

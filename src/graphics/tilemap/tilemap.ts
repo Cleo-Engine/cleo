@@ -16,7 +16,7 @@ import {
     packCell, type TileChunk,
 } from './chunk';
 import { TileMesh } from './tileMesh';
-import { TilemapLayer, TilemapLayerConfig } from './tilemapLayer';
+import { TilemapLayer, TilemapLayerConfig, newLayerId } from './tilemapLayer';
 import { Tileset } from './tileset';
 import { greedyMerge } from './tilemapCollision';
 import { autoTileMask, cellNoise, pickWeightedVariant, resolveAutoTile } from './autotile';
@@ -31,6 +31,23 @@ export interface TileEdit {
     /** Present only when the write also changed the cell's tint override. */
     tintBefore?: number;
     tintAfter?: number;
+}
+
+/**
+ * A map's layer stack as it stood: every layer's settings in order, which one sprites join, and (when taken with
+ * cells) every layer's cells and tints. Studio's undo for a layer edit puts one back with `restoreLayers`.
+ */
+export interface TilemapLayersSnapshot {
+    entityLayerId: string | null;
+    layers: {
+        cfg: TilemapLayerConfig;
+        /** Null when the snapshot was taken without cells: the layer keeps whatever cells it has when restored. */
+        chunks: { cx: number; cy: number; cells: Uint32Array; tint: Uint32Array | null }[] | null;
+    }[];
+}
+
+function cloneLayerConfig(cfg: TilemapLayerConfig): TilemapLayerConfig {
+    return { ...cfg, parallax: [cfg.parallax[0], cfg.parallax[1]] };
 }
 
 /** Orientation applied to a placed tile. */
@@ -130,6 +147,7 @@ export class Tilemap {
 
     public addLayer(cfg?: Partial<TilemapLayerConfig>): TilemapLayer {
         const layer = new TilemapLayer({ name: `Layer ${this._layers.length + 1}`, order: this._layers.length, ...cfg });
+        while (this._layers.some(l => l.cfg.id === layer.cfg.id)) layer.cfg.id = newLayerId();
         this._layers.push(layer);
         this._version++;
         return layer;
@@ -138,23 +156,100 @@ export class Tilemap {
     public removeLayer(index: number): void {
         const layer = this._layers[index];
         if (!layer) return;
+        this._dropChunks(layer);
+        this._layers.splice(index, 1);
+        // The entity layer is a layer, not a slot: one below the removed one moves down with it.
+        if (index < this.entityLayer) this.entityLayer--;
+        if (this.entityLayer >= this._layers.length) this.entityLayer = Math.max(0, this._layers.length - 1);
+        this._version++;
+    }
+
+    /** Move a layer to another place in the stack. The entity layer stays the same layer. */
+    public moveLayer(from: number, to: number): void {
+        if (from === to) return;
+        const layer = this._layers[from];
+        if (!layer || to < 0 || to >= this._layers.length) return;
+        const entity = this._layers[this.entityLayer];
+        this._layers.splice(from, 1);
+        this._layers.splice(to, 0, layer);
+        const e = entity ? this._layers.indexOf(entity) : -1;
+        if (e >= 0) this.entityLayer = e;
+        this._version++;
+    }
+
+    /** Index of the layer with this id, or -1. */
+    public layerIndexById(id: string | null | undefined): number {
+        if (!id) return -1;
+        return this._layers.findIndex(l => l.cfg.id === id);
+    }
+
+    public layerById(id: string | null | undefined): TilemapLayer | null {
+        const i = this.layerIndexById(id);
+        return i >= 0 ? this._layers[i] : null;
+    }
+
+    /**
+     * The layer stack as it stands, for an undo step: settings and order always, cells and tints too when `cells` is
+     * set (an edit that adds, removes or clears layers). Copies throughout: later edits never reach into it.
+     */
+    public snapshotLayers(cells = false): TilemapLayersSnapshot {
+        return {
+            entityLayerId: this._layers[this.entityLayer]?.cfg.id ?? null,
+            layers: this._layers.map(layer => ({
+                cfg: cloneLayerConfig(layer.cfg),
+                chunks: cells
+                    ? [...layer.chunks.values()].filter(c => c.count > 0)
+                        .map(c => ({ cx: c.cx, cy: c.cy, cells: c.cells.slice(), tint: c.tint ? c.tint.slice() : null }))
+                    : null,
+            })),
+        };
+    }
+
+    /**
+     * Put a snapshot back IN PLACE, matching layers by id: a layer keeps its object (and, for a snapshot without
+     * cells, its cells), takes the snapshot's settings and place; a layer the snapshot lacks is dropped, one it has
+     * that the map lacks is made. Every mesh and collider is rebuilt.
+     */
+    public restoreLayers(snapshot: TilemapLayersSnapshot): void {
+        const byId = new Map(this._layers.map(l => [l.cfg.id, l]));
+        const next: TilemapLayer[] = [];
+        for (const entry of snapshot.layers) {
+            let layer = byId.get(entry.cfg.id);
+            byId.delete(entry.cfg.id);
+            if (!layer) layer = new TilemapLayer(cloneLayerConfig(entry.cfg));
+            if (entry.chunks) {
+                this._dropChunks(layer);
+                for (const c of entry.chunks) {
+                    const chunk = layer.chunkAt(c.cx, c.cy, true);
+                    if (!chunk) continue;
+                    chunk.cells.set(c.cells);
+                    chunk.tint = c.tint ? c.tint.slice() : null;
+                    let count = 0;
+                    for (let i = 0; i < chunk.cells.length; i++) if (chunk.cells[i] !== CELL_EMPTY) count++;
+                    chunk.count = count;
+                    chunk.meshDirty = true;
+                }
+            }
+            layer.cfg = cloneLayerConfig(entry.cfg);
+            layer.markAllMeshesDirty();
+            next.push(layer);
+        }
+        for (const gone of byId.values()) this._dropChunks(gone);
+        this._layers = next;
+        const entity = this.layerIndexById(snapshot.entityLayerId);
+        this.entityLayer = entity >= 0 ? entity : Math.min(this.entityLayer, Math.max(0, next.length - 1));
+        this._markAllBodiesDirty();
+        this._version++;
+    }
+
+    /** Free a layer's chunks and their meshes, flagging their colliders for a rebuild. */
+    private _dropChunks(layer: TilemapLayer): void {
         for (const chunk of layer.chunks.values()) {
             chunk.mesh?.dispose();
             chunk.mesh = null;
             this._dirtyBodies.add(chunkKey(chunk.cx, chunk.cy));
         }
-        this._layers.splice(index, 1);
-        if (this.entityLayer >= this._layers.length) this.entityLayer = Math.max(0, this._layers.length - 1);
-        this._version++;
-    }
-
-    public moveLayer(from: number, to: number): void {
-        if (from === to) return;
-        const layer = this._layers[from];
-        if (!layer || to < 0 || to >= this._layers.length) return;
-        this._layers.splice(from, 1);
-        this._layers.splice(to, 0, layer);
-        this._version++;
+        layer.chunks.clear();
     }
 
     // --- coordinates --------------------------------------------------------------------------
@@ -445,16 +540,20 @@ export class Tilemap {
         }
     }
 
-    /** Replay a diff. `undo` reverses it. Never records itself. */
-    public applyEdits(edits: TileEdit[], undo: boolean): void {
+    /**
+     * Replay a diff. `undo` reverses it. Never records itself. `layerIndex` sends every edit to that layer, whatever
+     * index it was recorded on: Studio finds a stroke's layer by id when it replays, since layers move.
+     */
+    public applyEdits(edits: TileEdit[], undo: boolean, layerIndex?: number): void {
         const outer = this._recording;
         this._recording = null;
         this.beginEdit();
         const ordered = undo ? [...edits].reverse() : edits;
         for (const e of ordered) {
-            this._write(e.layer, e.col, e.row, undo ? e.before : e.after);
+            const layer = layerIndex ?? e.layer;
+            this._write(layer, e.col, e.row, undo ? e.before : e.after);
             if (e.tintBefore !== undefined || e.tintAfter !== undefined) {
-                const l = this._layers[e.layer];
+                const l = this._layers[layer];
                 l?.setTint(e.col, e.row, (undo ? e.tintBefore : e.tintAfter) ?? 0);
             }
         }
@@ -726,7 +825,14 @@ export class Tilemap {
             const ts = Tileset.parse(tj);
             if (ts.id) tm._tilesets.set(ts.id, ts);
         }
-        for (const lj of json?.layers ?? []) tm._layers.push(TilemapLayer.parse(lj));
+        const ids = new Set<string>();
+        for (const lj of json?.layers ?? []) {
+            const layer = TilemapLayer.parse(lj);
+            // A map saved before layers had ids gets new ones; a duplicate (a hand-edited or merged file) too.
+            while (ids.has(layer.cfg.id)) layer.cfg.id = newLayerId();
+            ids.add(layer.cfg.id);
+            tm._layers.push(layer);
+        }
         if (tm._layers.length === 0) tm.addLayer();
         if (tm.entityLayer >= tm._layers.length) tm.entityLayer = tm._layers.length - 1;
         return tm;

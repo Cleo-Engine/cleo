@@ -138,14 +138,18 @@ The game's hold on the mouse and keyboard in Play, in the viewport and in a Play
 Studio's editing shortcuts, each of which can be changed: the gizmo keys (W, E, R, X, and V for vertex snap),
 selecting (Ctrl+A, Esc, Alt+← / Alt+→), the view (F, Home, H, Alt+H, Shift+H, and = / - / Alt+0 to zoom a 2D view),
 editing (Delete, Ctrl+D / C / X / V / G,
-Ctrl+Shift+C / V for transforms, End) and the command palette (Ctrl+Shift+P).
+Ctrl+Shift+C / V for transforms, End), the command palette (Ctrl+Shift+P), Tab between Scene mode and Tilemap or
+Landscape mode, and the tool keys of those two modes (Tilemap's digits and X / Y / Z; Landscape's Q / W / E and digits).
 
 - Click an action's keys, then press the new ones; Esc cancels. Ctrl stands for Cmd on a Mac, and a letter is the
   same key on any keyboard layout.
 - **Clear** leaves an action without keys; **Default** puts its own back; **Reset all shortcuts** puts every one back.
-- Two actions on the same keys are marked: only one of them gets the key.
+- Two actions on the same keys are marked: only one of them gets the key. A Tilemap or Landscape key is read only in
+  its mode, so it can share keys with an action outside it (Landscape's W is Paint there and the Move gizmo
+  elsewhere); it is marked only when it shares them with another key of the same mode.
 
-Save, Undo and Redo, F1, the debugger's keys and the camera bookmarks' digits stay as they are. Help ▸ Keyboard
+Save, Undo and Redo, F1, the debugger's keys, the camera bookmarks' digits and the brush size keys ([ and ]) stay as
+they are. Help ▸ Keyboard
 Shortcuts lists the defaults.
 
 ### Interface

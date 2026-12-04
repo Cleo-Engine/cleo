@@ -3,13 +3,17 @@
 A 2D game in Cleo is a scene authored as **2D**: you get the Tilemap editor instead of Landscape, a
 unified Y-sorted 2D draw pass, and sprites instead of meshes.
 
-Set the dimension in [Scene settings](scene-authoring.md#scene-settings). The
+Make one with **+ Add ▸ 2D Scene** in the Assets panel or **File ▸ New 2D Scene**: it starts with a
+[Camera 2D](#camera-2d) at the project's pixels per unit (**Project ▸ 2D**), no sun, and opens in the 2D view. An
+existing scene switches in [Scene settings](scene-authoring.md#scene-settings). The
 [Duskwell example](duskwell-example.md) is a small metroidvania made with everything on this page.
 
 ## Tilesets
 
 A **tileset** (`.tileset`) is a sliced atlas plus per-tile metadata. Create one with
-**+ Add ▸ Tileset** and pick an atlas image.
+**+ Add ▸ Tileset** and pick an atlas image: it is cut by the grid read from the image (see **Guess** below)
+and lands in Assets, where a double-click opens it. In the 2D view, [importing an image](#importing-images) as a
+sprite or a sheet makes one too.
 
 Tileset mode shows the atlas with its slicing grid in the main area, and the tileset's settings in the
 Properties panel, card by card. Every edit is undoable (**Ctrl+Z**), and dragging a value is one step.
@@ -28,7 +32,7 @@ fits in) is dimmed, so a wrong tile size shows at once.
 | Field | What it does |
 |---|---|
 | **Image** | The atlas texture, in the same slot as a material's: hover it for **Select** (search the project's textures), upload, or drop an image file or a texture from the Assets explorer on it. A new image keeps the slicing you set; only a tileset with no atlas yet guesses its tile size. Beside it: how many tiles the grid makes, and a warning when the slicing does not divide the image. |
-| **Tile size** | Width and height of one tile, in pixels. The link button keeps them equal (square tiles). The chips set a common size in one click, and **Guess** takes the largest of 64, 32, 16 and 8 that divides the image into at least 4 × 4 tiles, or 16 when none does. |
+| **Tile size** | Width and height of one tile, in pixels. The link button keeps them equal (square tiles). The chips set a common size in one click, and **Guess** reads the grid from the image's pixels: tiles drawn edge to edge, or a sheet's frames floating in their cells with transparency between them, non-square cells included. An image with no transparency to read takes the largest of 64, 32, 16 and 8 that divides it into at least 4 × 4 tiles, or 16 when none does. |
 | **Margin** | A border around the whole atlas, in pixels, before the first tile. |
 | **Spacing** | The gap between adjacent tiles, in pixels. |
 | **Pixels per unit** | Art pixels in a world unit. Sprites drawn from the tileset take their size from it: a tile's pixel size over this, times the node's scale, so a 16 px tile at 16 is one unit and a 135 px character frame 8.4, and everything drawn from tilesets at the same value shares one pixel grid. **= tile** sets it to the tile width (one tile, one unit: the tilemap's default 1 × 1 cells). Off (0): the old rule, a sprite is a unit square sized by its scale. |
@@ -121,14 +125,39 @@ red for solid, yellow for animated, green for any other metadata.
 > Sprites reference a **tileset and a tile index**, not a raw texture. That is what lets one atlas
 > back a whole set of sprites and animations.
 
+## Importing images
+
+In the 2D view an image brought in (the Assets panel's **Import**, a drop on Assets, or a drop on the view)
+is asked about first, as a model is: what it becomes, how it is cut and how big its pixels are. The image
+shows with the grid it was read as drawn over it, one image at a time. In the 3D view an image comes in as a
+texture.
+
+| Field | What it does |
+|---|---|
+| **Makes** | **Texture**: the image only, for a backdrop, a material or a tileset made later. **Sprite**: the whole image as one sprite (a tileset of one tile). **Sheet**: cut into a grid, a tileset's tiles or a character's frames. It starts on what the image reads as; a picture over 1024 × 1024 with no transparency starts as a texture. |
+| **Cell size** | A sheet's cell, in pixels, read from the image: tiles drawn edge to edge, or frames floating in their cells with transparency between them, non-square cells included. **Guess** goes back to what was read. |
+| **Pixels per unit** | Art pixels in a world unit, from **Project ▸ 2D**: a 16 px cell at 16 is one unit. |
+| **Pixel art** | Unfiltered with no mipmaps, so every pixel stays a crisp square. From **Project ▸ 2D**. |
+| **The same for the other images** | With several images, the rest go the same way, each cut by the grid read from its own pixels: one that reads as a single sprite stays one. |
+
+**Import** adds the texture, and for a sprite or a sheet its tileset, to Assets. Dropped on the view, each
+sprite or sheet also becomes a sprite there (its first cell), side by side from where it was dropped and
+selected together.
+
+Assets dragged onto the view make sprites too. A **tileset** makes a sprite of its first tile, flat in the
+2D view and facing the camera in the 3D one. In the 2D view a **texture** makes a sprite of the whole image,
+through the tileset that already cuts it whole or a new one at the scene's pixels per unit.
+
 ## Tilemaps
 
-Add one from **Sprites ▸ Tilemap** — orthogonal, 1×1 cells, one "Ground" layer.
+Add one from **2D ▸ Tilemap** — orthogonal, 1×1 cells, one "Ground" layer. In a 2D scene it builds no 3D
+colliders (only 2D bodies walk on it) and its sprite order is the project's (**Project ▸ 2D ▸ Sprite order**):
+**Side view** draws sprites on top of the tiles, **Top-down** sorts them by their feet.
 
 **Tilemap** — the node's inspector section: the grid kind — **orthogonal, isometric or hexagonal**,
 with an orientation, offset and side length for hexagons — the cell width and height, the
 [entity layer](#layers) sprites sort against, the **sprite order** on it, and the
-[collision depth](#collision). Painting and the layer stack are in [Tilemap mode](#painting).
+[collision depth](#collision). Painting and the layer stack are in [Tilemap mode](#tilemap-mode).
 
 - **Sprite order** — **By Y** (the default) suits a top-down map: a sprite sorts by the height of its base,
   so a character lower on screen draws in front, and against a Y-sorted layer's tile rows. **Side view**
@@ -155,38 +184,85 @@ The Tilemap node's own section: its grid, how its sprites sort, and the collider
 | **Entity layer** | The layer sprites join the draw band of when they depth-sort. |
 | **Layers** | How many layers the map has; they are edited in Tilemap mode. |
 
-## Painting
+## Tilemap mode
 
-Switch to **Tilemap mode** (2D scenes only). A floating tool card gives you eight tools:
+Switch to **Tilemap mode** (2D scenes only) from the mode switch, or press **Tab** with the pointer over the
+view; **Tab** again goes back to Scene mode. It is laid out as Landscape mode is: **Tilemap Tools** opens
+beside Properties, **Tilemap Layers** below it, and a toolbar runs along the top of the view. It paints the
+selected tilemap, or the one the selected node is under; otherwise the one it painted last, and
+selecting another tilemap while in the mode paints that one.
 
-| Tool | Does |
-|---|---|
-| **Brush** | Paint the selected tile. |
-| **Eraser** | Remove tiles. |
-| **Rect** | Fill a rectangle. |
-| **Bucket** | Flood fill. |
-| **Stamp** | Paint a selected block of tiles as one unit. |
-| **Pick** | Eyedropper — take the tile under the cursor. |
-| **Random** | Paint from a variant set. |
-| **Auto** | Paint with a terrain set; edges resolve automatically. |
+| Tool | Key | Does |
+|---|---|---|
+| **Brush** | **1** | Paint the tile picked in the palette. Pick a block of tiles and it lays the block. |
+| **Eraser** | **2** | Clear cells on the layer being painted. |
+| **Rect** | **4** | Drag a rectangle and fill it with the picked tile. |
+| **Bucket** | **5** | Fill the joined cells that match the one clicked. |
+| **Pick** | **7** | Take the tile under the pointer, turned as it is, and go back to the Brush. |
+| **Random** | **8** | Paint tiles drawn from a [variant set](#variants) of the tileset. |
+| **Terrain** | **9** | Paint a [terrain](#auto-tiling); its edges and corners join on their own. |
 
-**Orientation:** Flip X (**X**), Flip Y (**Y**), Rotate 90° (**Z**). These modify what the brush
-lays down, so one tile covers four rotations.
+Hold **Shift** while painting with the Brush, Rect or Bucket to erase instead. **Ctrl+Z undoes a whole
+stroke**, not one tile; every layer edit (add, remove, reorder, lock, rename, a setting, the layer's
+tileset) is a step of its own.
 
-**Panels:** the **Tiles** panel selects a tile or a block from the layer's tileset; the **Layers**
-panel manages the layer stack.
+**Turn** — **Flip X** (**X**), **Flip Y** (**Y**) and **Turn** (**Z**) change what the brush places, so
+one tile covers its mirror images and quarter turns. They are on the tools panel and the toolbar, and
+stay as they are until switched off.
 
-> **Ctrl+Z undoes a whole stroke**, not one tile — a stroke is pushed as a single history entry.
+**The palette** at the bottom of the tools panel shows the painted layer's tileset: pick a tile, or drag
+across several for a block. Choose the layer's tileset from its list, or drop one on it from Assets.
+
+**The toolbar** repeats the tools and the turns, and names the layer being painted, with a list to
+change it. When the brush cannot paint that layer it says why instead: **Locked**, **Hidden** (hidden
+in the view, or another layer soloed) or **No tileset**; a stroke there only repeats the reason.
+
+**Right mouse** — dragging pans the view, as it does everywhere. A click without moving opens a menu for
+the cell under the pointer: **Pick this tile**, **Paint its layer** (choose among the layers that have a
+tile there), **Fill here** and **Erase here** on the layer being painted.
+
+Every key can be changed in **Options ▸ Studio ▸ Keyboard** (the Tilemap group); the tools panel's
+**Shortcuts** shows the keys as they are now. They only work in Tilemap mode, so they can be the same as
+keys used elsewhere.
+
+### Shortcuts
+
+The keys of Tilemap mode as they are now: the tools, the turns, Shift to erase, the right-click menu and
+Tab back to Scene mode.
 
 ## Layers
 
 Each layer has its own tileset and its own place in the draw order. Use them to separate ground,
-detail, props and anything the player walks behind. Painting always targets the active layer, the
-one selected in the **Layers** panel; **+ Layer** adds one above.
+detail, props and anything the player walks behind. The brush paints the layer highlighted in
+**Tilemap Layers** (or chosen in the toolbar); **Add layer** adds one over it, in the same draw band,
+with the same tileset.
+
+The list is in draw order, the layer drawn on top first: drag a row to move it. Each row has:
+
+- **Eye** — hide the layer in Studio's view only; the game still draws it (that is **Visible in game**).
+- **Solo** — show this layer alone in Studio's view.
+- **Lock** — the brush leaves a locked layer alone, so it cannot be painted over by mistake.
+
+**Dim other layers** draws every layer but the one being painted faded, while in Tilemap mode. Hiding,
+solo and dimming are never saved with the scene.
 
 One layer is the map's **entity layer**: the draw band sprites and particle systems join. Layers below it
 draw behind them and layers above it in front, and on it they order by the map's
 [sprite order](#tilemaps).
+
+The selected layer's settings are under the list:
+
+| Field | Meaning |
+|---|---|
+| **Name** | What the layer is called in the list and the toolbar. |
+| **Visible in game** | Whether the game draws the layer at all. |
+| **Opacity** | How opaque the whole layer is drawn, 0 to 1. |
+| **Draw band** | The layer's place among the map's draw bands: a higher band draws over a lower one. |
+| **Z offset** | A small nudge along Z, so two layers in the same draw band do not flicker over each other. |
+| **Parallax** | How the layer scrolls with the camera, X and Y: 1 moves with the world, 0 stays pinned to the camera, between them reads as far away. A layer that is not at 1, 1 does not collide. |
+| **Y-sorted** | Sorts the layer's tiles by their rows against sprites, for a top-down map's walls and trees. |
+| **Collision layer** | Every tile painted on this layer is solid, whatever its tileset says: paint the collision on a layer of its own. |
+| **Entity layer** | Make this layer the one sprites join. |
 
 ## Collision
 
@@ -203,12 +279,12 @@ nothing is placed per tile.
 ## 2D physics
 
 2D games move their characters with the 2D physics, which reads tilemaps' tiles (solid, one-way, slopes)
-and 2D colliders, every frame the game plays. Collider 2Ds and Triggers are in the Add catalog's
-[Simulation](scene-authoring.md#simulation) category; a Character Body 2D is in Sprites.
+and 2D colliders, every frame the game plays. Character Body 2Ds, Collider 2Ds and Triggers are in the Add
+catalog's [2D](scene-authoring.md#2d) category, which the 2D view shows first.
 
 ### Character Body 2D
 
-A **Character Body 2D** (**Sprites ▸ Character Body 2D**) is a character's body, the 2D twin of a
+A **Character Body 2D** (**2D ▸ Character Body 2D**) is a character's body, the 2D twin of a
 [Character](ai-agents.md): a box standing on its feet at the node's position — give its sprite a pivot at the
 feet and the two line up. It slides along walls, lands on floors and one-way platforms, walks up and down
 slopes and steps (up to its **step height**), and keeps its sprite children facing the way it faces
@@ -217,6 +293,10 @@ slopes and steps (up to its **step height**), and keeps its sprite children faci
 It walks or flies, runs and jumps because something drives it: a **Controller** controls it, as a 3D
 Character's does, reading the player's input actions or deciding as an AI. Undriven it falls and keeps
 whatever velocity a script gives it.
+
+Its presets (the menu in the card's title) set how it moves: **Platformer**, the default, runs and jumps
+under gravity; **Top-Down** walks in every direction with no gravity and no jump; **Flyer** floats in every
+direction, easing in and out. Its box, layer and driver stay yours.
 
 - **Size** — the box's width and height.
 - **Layer** — the [collision layer](physics.md#layers) it is on, one of the project's, named for 2D and 3D
@@ -271,9 +351,10 @@ See [Characters and controllers](../scripting/characters-and-controllers.md).
 
 ### Collider 2D
 
-A **Collider 2D** (**Simulation ▸ Collider 2D**) is a box, centred on the node, that bodies collide with like
+A **Collider 2D** (**2D ▸ Collider 2D**) is a box, centred on the node, that bodies collide with like
 tiles: **solid**, or a **one-way platform**. **Enabled** off and nothing collides with it (a door that
-opened). Everything under it moves with it.
+opened). Everything under it moves with it. Its presets set what it is: a **Platform** (a static ledge 4
+units wide), a **One-Way** ledge, or a **Crate** (a 1-unit box with mass); its layers stay yours.
 
 - **Mass** `0` (the default): it stays where it is put. Move the node (a script, a sequence) and it is a
   moving platform: a body standing on it rides along.
@@ -297,7 +378,7 @@ opened). Everything under it moves with it.
 
 ### Trigger 2D
 
-A **Trigger** (**Simulation ▸ Trigger**) in a 2D scene is a trigger box, centred on the node and moved by its
+A **Trigger** (**2D ▸ Trigger**) in a 2D scene is a trigger box, centred on the node and moved by its
 **offset**, that tells scripts what comes in and goes out — `onTriggerEnter(other)` and
 `onTriggerExit(other)`, on the trigger and on what came in. It sees Character Body 2Ds and Collider 2Ds on
 the layers it **detects**, and with **detect triggers**, other triggers (a sword's hitbox seeing an enemy's
@@ -313,8 +394,9 @@ A sprite's inspector has three sections: the **Tileset** it draws from, its own 
 or **Animated Sprite**), and **Appearance**.
 
 **Tileset** — which tileset the sprite draws from, with ✎ to edit it. **+ Tileset from image…**
-imports an image and slices it into a new tileset; **Use existing…** picks one, or drag a tileset from
-the Assets panel onto the slot. Unlinked, the sprite draws nothing.
+imports an image and slices it into a new tileset, cut by the grid read from it, and leaves you on the
+sprite; **Use existing…** picks one, or drag a tileset from the Assets panel onto the slot. Unlinked, the
+sprite draws nothing.
 
 ### Sprite
 
@@ -322,7 +404,7 @@ A static sprite: a tileset plus one tile index, picked on the tile grid.
 
 | Field | Meaning |
 |---|---|
-| **Constraints** | How the sprite turns to the camera (below): **Free**, **Spherical** or **Cylindrical**. |
+| **Constraints** | How the sprite turns to the camera (below): **Free**, **Spherical** or **Cylindrical**. One added in the 2D view starts **Free**, flat in the plane; one added in the 3D view **Spherical**. |
 
 ### Animated Sprite
 
@@ -361,10 +443,12 @@ only reports it.
   [entity layer](#layers), as a particle emitter's sorting order does: 1 draws over the next layer up.
   0, the default, leaves the order to depth.
 - **Pivot** — the point of the image that sits at the node's position: 0, 0 its bottom-left corner, 1, 1
-  its top-right, 0.5, 0.5 (the default) its centre. **Base** puts it at the bottom centre. A character
+  its top-right, 0.5, 0.5 (the default) its centre. The nine points under the row put it on a corner, an
+  edge's middle or the centre in one click; the bottom middle is the base. A character
   pivots at its feet: its position is then where it stands, and it turns about its own body. For a sheet
   with empty space under the feet, the pivot's height is that space over the frame's height.
-- **Flip X**, **Flip Y** — mirror the image about the pivot: a character facing the other way.
+- **Flip X**, **Flip Y** — the two toggles beside the points: mirror the image about the pivot, a character
+  facing the other way.
 - **Lit** — the sprite takes the scene's light instead of showing its texture as it is: the key light
   (the sun, or the moon) and the shadows it casts on the sprite, the sky and ambient light, and every
   point and spot light that reaches it, per pixel, so smoke over a fire is lit from below by the fire and
@@ -500,7 +584,10 @@ The game's view of a 2D scene is a Camera 2D's, and a Room says where it may go.
 
 ### Camera 2D
 
-The game sees through a **Camera 2D** (**Cameras ▸ Camera 2D**), which takes over in Play. It is
+The game sees through a **Camera 2D** (**2D ▸ Camera 2D**, made at the project's pixels per unit), which
+takes over in Play. Its presets set how it follows: **Platformer Follow** a little above the feet, looking
+ahead the way the target runs; **Top-Down** centred, the same in every direction; **Fixed Room** holding each
+room still and sliding to the next, one screen at a time. Its target, pixels and resolution stay yours. It is
 orthographic and sized in art pixels:
 
 - **Pixels per unit** — art pixels in a world unit; match the tilesets'.
@@ -531,7 +618,7 @@ Its frame (the reference resolution at its zoom) is drawn in the Studio where it
 
 ### Room
 
-A **Room** (**Sprites ▸ Room**) is one screen of a 2D world: a rectangle, **size** wide and high, centred
+A **Room** (**2D ▸ Room**) is one screen of a 2D world: a rectangle, **size** wide and high, centred
 on the node, outlined in Studio. While the followed node stands in a room, the camera keeps its view
 inside it, centring the view on a room smaller than the screen. Rooms may touch: walking out of one
 slides the camera into the next, and scripts on the followed node and on the room hear `onRoomEnter` and
@@ -546,7 +633,7 @@ map or a script.
 
 ### Parallax Layer
 
-A **Parallax Layer** (**Sprites ▸ Parallax Layer**) is a backdrop sprite that moves with only part of the
+A **Parallax Layer** (**2D ▸ Parallax Layer**) is a backdrop sprite that moves with only part of the
 camera's travel: **parallax** 1 moves with the world, 0 stays on screen (a sky), 0.2 is a far range. With
 **repeat X** (and **repeat Y**) it fills the view however far the camera goes; repeating needs a tileset
 whose one tile is the whole image, as a background imported on its own is. **Scroll** drifts it by itself

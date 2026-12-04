@@ -92,8 +92,11 @@ describe('a landscape stroke', () => {
 
 describe('the tilemap stroke', () => {
   it('still records its hand-built undo step and marks the tab dirty — those are real edits', () => {
-    expect(TILEMAP_BRUSH).toMatch(/push\(\{\s*label: stroke\.label,/)
-    expect(TILEMAP_BRUSH).toContain("eventEmitter.emit('SCENE_CHANGED')")
+    // The brush hands its finished stroke to Tilemap mode's edits (useTilemapEdit), which push the step
+    // (tilemapHistory) and tell Studio.
+    expect(TILEMAP_BRUSH).toMatch(/recordRef\.current\(/)
+    expect(read('tilemap/tilemapHistory.ts')).toMatch(/push\(\{\s*label: opts\.label,/)
+    expect(read('tilemap/useTilemapEdit.ts')).toContain("eventEmitter.emit('SCENE_CHANGED')")
   })
 
   it('re-uploads the cursor in the layout its mesh was packed with', () => {

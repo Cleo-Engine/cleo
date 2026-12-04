@@ -58,7 +58,7 @@ between them. Search covers the root you are browsing.
 | **Landscape Material** | `.tmat` | **+ Add** | Landscape Material mode | a landscape — each has exactly one, and its slots are the surfaces you paint |
 | **Template** | `.tpl` | **+ Add**, or dragging a scene node onto this panel | Template mode | placed instances, runtime spawning |
 | **Model** | `.model` | Model import, or adopting a node subtree | Model mode | placed in scenes |
-| **Scene** | `.scene` | **+ Add** | The scene tab | one is the main scene |
+| **Scene** | `.scene` | **+ Add ▸ 3D Scene** or **2D Scene** | The scene tab | one is the main scene |
 | **Script** | `.script` | **+ Add** | [Script mode](scripting-workflow.md) | attached to nodes |
 | **Animation** | `.anim` | **+ Add** (pick a `.fbx`/`.glb`/`.gltf`), or [Cleo Creator](../creator/motion.md) | The [clip player](animation.md#the-clip-player) — clips stay in source-rig space | rig clip lists, state machines |
 | **Rig** | `.rig` | Model or animation import — one per distinct skeleton | [Rig mode](animation.md): clips, retargeting, IK, sockets, bone masks, poses | models built on that skeleton |
@@ -72,7 +72,7 @@ between them. Search covers the root you are browsing.
 | **Music** | `.music` | **+ Add ▸ Music**, or the pencil on a Music node | Its tab: the song's arrangement, heard as you shape it | linked from a Music node, which embeds a copy |
 | **Surface** | `.surface` | **+ Add ▸ Surface** | Its tab: the footstep and impact sounds, heard on pads | named by id from colliders, landscape surfaces, water and Footsteps nodes |
 | **Sequence** | `.sequence` | **+ Add ▸ Sequence**, or **Edit in Sequencer** on a Sequence node | [Sequencer mode](sequencer.md#sequencer-mode), over the open scene | linked from a Sequence node, which embeds a copy |
-| **Tileset** | `.tileset` | **+ Add** (pick an atlas) | Tileset mode | tilemap layers, sprites |
+| **Tileset** | `.tileset` | **+ Add** (pick an atlas), or importing an image as a sprite or a sheet in the 2D view | Tileset mode | tilemap layers, sprites |
 | **Audio source** | real | Import / drop | *no editor* | backs Sound samples |
 | **Sound sample** | `.sound` | **+ Add**, or derived | [Sound mode](audio.md) | sound nodes |
 
@@ -185,6 +185,9 @@ to acquire either.
 | A texture | A texture slot | Assigns it |
 | A script | A node in the tree | Attaches it |
 | A tileset | A sprite node's slot | Assigns it |
+| A tileset | The viewport | Places a sprite of its first tile: flat in the 2D view, facing the camera in the 3D one |
+| A texture | The 2D view | Places a sprite of the whole image, through a tileset cutting it whole (made at the scene's pixels per unit if there is none) |
+| Image files from the desktop | The 2D view, or the Assets panel in the 2D view | Asks what each becomes (texture, sprite, sheet), then makes it; on the view, places the sprites. See [Importing images](tilemap-2d.md#importing-images) |
 | A brain | A Controller's Brain slot | Links it |
 | A particle system | A Particle System node's **Effect** slot | Copies the effect onto the node and links it |
 | A sequence | The viewport | Adds a Sequence node playing it |

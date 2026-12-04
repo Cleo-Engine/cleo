@@ -18,6 +18,7 @@ import { missingFor, type MissingSourceGroup } from '../assetSources/repair'
 import { externalRootOf } from '../../utils/assetRoots'
 import { serializeAll } from '@cleo/app-kit/assets/fileManagerRoots'
 import { runUpload } from './uploadRouter'
+import { useImageImport } from '../sprites/useImageImport'
 import { badgeStyles, folderIconFor, iconFor, iconForPath, thumbnailOf } from './assetKinds'
 import MissingAssetsPopover from './MissingAssetsPopover'
 import ProbeBakePopover from './ProbeBakePopover'
@@ -70,8 +71,10 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, createTilesetFromImage, importAnimationFiles,
     enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterMusicEditor, enterDialogueEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
-    createMaterialInstance,
+    createMaterialInstance, viewDimension,
   } = useCleoEngine()
+  // In the 2D view an image is asked about (texture, sprite or sheet) on its way in, as a model is.
+  const importImages = useImageImport()
   const { vfs, libs, pathIndexRef, folderKindsRef, landingFolderRef, explorerPathRef, depsRef, externalRoots, externalRootsRef } = useVfs()
   const features = useProjectFeatures()
   // The tree's root reads "<project> Files" rather than SVAR's "My files".
@@ -159,6 +162,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       await runUpload(files, {
         importModelFiles,
         emit: (event: string) => eventEmitter.emit(event as any),
+        importImages: viewDimension === '2D' ? importImages : undefined,
       })
     } catch (err) {
       Logger.error('Import failed: ' + err, 'Studio')
@@ -166,7 +170,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
       importingRef.current = false
       setImporting(false)
     }
-  }, [importModelFiles, eventEmitter])
+  }, [importModelFiles, eventEmitter, viewDimension, importImages])
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : []
@@ -457,7 +461,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     // rig's editor (Bone Masks / Poses sections), where they get their rig and a bone tree to edit against.
     { label: 'Sound', icon: <img src={iconFor('soundSample')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('sound-import')?.click(), title: 'Import an audio file as a sound sample' },
     { label: 'Animation', icon: <img src={iconFor('animation')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => document.getElementById('animation-clip-import')?.click(), title: 'Import animation clips from a .fbx/.glb/.gltf and pick the character they belong to' },
-    { label: 'Scene', icon: <img src={iconFor('scene')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { void createScene() }, title: 'Create a new scene asset' },
+    { label: '3D Scene', icon: <img src={iconFor('scene')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { void createScene(undefined, '3D') }, title: 'Create a new 3D scene asset: a sun to light it, the free-fly view' },
+    { label: '2D Scene', icon: <img src={iconFor('scene')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { void createScene(undefined, '2D') }, title: "Create a new 2D scene asset: a Camera 2D at the project's pixels per unit, the 2D view" },
     { label: 'Folder', icon: <img src={iconFor('folder')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: newFolder, title: 'Create a folder in the current directory' },
   ] as AddMenuItem[]).filter(item => features.isOn(featureOfNewAsset(item.label)))
   return (<>

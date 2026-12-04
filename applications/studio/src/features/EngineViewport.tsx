@@ -24,7 +24,7 @@ import ClothBrush from "./models/ClothBrush";
 import ClothWeightOverlay from "./models/ClothWeightOverlay";
 import LandscapeToolbar from "./landscape/LandscapeToolbar";
 import TilemapBrush from "./tilemap/TilemapBrush";
-import TilemapInspector from "./tilemap/TilemapInspector";
+import TilemapToolbar from "./tilemap/TilemapToolbar";
 import DebugOverlay from "./logger/DebugOverlay";
 import AnimationSkeletonTool from "./animation/AnimationSkeletonTool";
 import AnimationPlayer from "./animation/AnimationPlayer";
@@ -54,6 +54,7 @@ import { viewRectOf } from "@cleo/app-kit/engine/viewRect";
 import { useViewportPanes } from "./viewportPanes/useViewportPanes";
 import { useGroupTransform } from "./viewport/useGroupTransform";
 import { useViewportKeys } from "./viewport/useViewportKeys";
+import { useEditModes } from "./viewport/useEditModes";
 import { viewScopeKey } from "./viewport/cameraBookmarks";
 import { endIsolation, isIsolated, subscribeIsolation } from "./viewport/isolation";
 import { useHistory } from "./HistoryContext";
@@ -80,6 +81,12 @@ const IsolateIcon = () => (
 );
 import { boxSelectIds, type BoxCandidate } from "../utils/boxSelect";
 import { spriteDrawnAt } from "../utils/spriteAlphaPick";
+import { awaitTextureImage } from "../utils/textureReady";
+import type { TilesetAsset } from "../utils/tilesets";
+import { isImageFile } from "./assets/uploadRouter";
+import { useImageImport } from "./sprites/useImageImport";
+import { buildWholeImageTileset, rowOffsets, spriteOfTileset, textureIdOfAssetDrag, tileWidthUnits, wholeImageTilesetOf } from "./sprites/spriteDrops";
+import { renderTilesetThumbnail } from "./tileset/tilesetThumbnail";
 import { isLocked } from "../utils/nodeLock";
 import { subtreeBounds } from "./viewport/frameNode";
 import { PaneFrames, PaneLayoutSelect } from "./viewportPanes/ViewportPanes";
@@ -93,7 +100,9 @@ export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, editingTemplate, viewDimension, setViewDimension, isSceneReady,
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
-            mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings } = useCleoEngine();
+            mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset } = useCleoEngine();
+    // Images dropped on the 2D view are asked about (texture, sprite, sheet) on their way in, as in Assets.
+    const importImages = useImageImport();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
     const ensureSourceAsset = useSourceIngest();
     // What a drop reads after its download: the state as it is then, not as it was when the drop began.
@@ -641,6 +650,8 @@ export default function EngineViewport() {
         pixelZoom: pixelZoomOfView,
         nudgeSnap: snap2DFor,
     });
+    // Tab between Scene and Tilemap / Landscape mode, and the painting mode painting the selected map.
+    useEditModes(viewportRef);
     // Isolation (Shift+H) lasts for one document and never into Play.
     const [isolated, setIsolated] = useState(false);
     useEffect(() => subscribeIsolation(() => setIsolated(isIsolated())), []);
@@ -809,14 +820,32 @@ export default function EngineViewport() {
         return () => { eventEmitter.off(PLACE_SOURCE_ASSET, onPlace); };
     }, [eventEmitter]);
 
+    // Sprites of `assets` (tile 0 of each), side by side from `point` along X, selected together.
+    const placeSprites = (assets: TilesetAsset[], parent: Node, point: Vec.vec3 | null, dimension: '2D' | '3D') => {
+        if (!assets.length) return;
+        const offsets = rowOffsets(assets.map(tileWidthUnits));
+        const nodes = assets.map((asset, i) => {
+            const node = spriteOfTileset(asset, 0, dimension);
+            parent.addChild(node);
+            if (point) placeAt(node, [point[0] + offsets[i], point[1], point[2]], parent);
+            return node;
+        });
+        eventEmitter.emit('TEXTURES_CHANGED');
+        eventEmitter.emit('SCENE_CHANGED');
+        selectSet(eventEmitter, nodes.map(n => n.id), nodes[0].id);
+    };
+
     // Drop a template (Templates panel), a model (Assets panel) or a new node (the Scene panel's Add
     // section) into the viewport; it is instantiated under the cursor.
     const onViewportDragOver = (e: React.DragEvent) => {
         // Sequencer mode animates the open scene and adds nothing to it: every drop is refused there.
         if (editorMode === 'sequence') return;
         const types = Array.from(e.dataTransfer.types);
+        // In 2D a texture (from Assets) and image files (from the desktop) make sprites as well.
+        const twoD = viewDimension === '2D' && (types.includes('Files') || types.includes('text/cleo-asset'));
         if (types.includes('text/cleo-template') || types.includes('text/cleo-model') || types.includes(NEW_NODE_MIME)
-            || types.includes('text/cleo-sequence') || types.includes('text/cleo-material') || types.includes(SOURCE_ASSET_MIME)) {
+            || types.includes('text/cleo-sequence') || types.includes('text/cleo-material') || types.includes(SOURCE_ASSET_MIME)
+            || types.includes('text/cleo-tileset') || twoD) {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
         }
@@ -857,6 +886,48 @@ export default function EngineViewport() {
             return;
         }
 
+        // A tileset makes a sprite of its first tile, flat in 2D and facing the camera in 3D.
+        const tilesetId = e.dataTransfer.getData('text/cleo-tileset');
+        if (tilesetId) {
+            e.preventDefault();
+            const asset = tilesets.find(t => t.id === tilesetId);
+            if (asset) placeSprites([asset], dropParent, point, viewDimension);
+            return;
+        }
+
+        // Image files on the 2D view: through the image review, then a sprite of each sprite or sheet made, side
+        // by side from the drop point (if Studio is still on the tab it was dropped on).
+        if (viewDimension === '2D' && e.dataTransfer.files.length) {
+            e.preventDefault();
+            const images = Array.from(e.dataTransfer.files).filter(isImageFile);
+            if (!images.length) { Logger.info('Only images make sprites here: models come in through Assets', 'Studio'); return; }
+            const drop = { tabId: activeTabId, parent: dropParent, point };
+            void importImages(images).then(made => {
+                if (liveRef.current.activeTabId !== drop.tabId) return;
+                placeSprites(made.flatMap(m => (m.tileset ? [m.tileset] : [])), drop.parent, drop.point, '2D');
+            });
+            return;
+        }
+
+        // A texture on the 2D view: a sprite of the whole image, through the tileset that already cuts it whole or
+        // a new one sized by the scene's pixels per unit.
+        const textureId = viewDimension === '2D' ? textureIdOfAssetDrag(e.dataTransfer.getData('text/cleo-asset')) : null;
+        if (textureId) {
+            e.preventDefault();
+            const existing = wholeImageTilesetOf(tilesets, textureId);
+            if (existing) { placeSprites([existing], dropParent, point, '2D'); return; }
+            const drop = { tabId: activeTabId, parent: dropParent, point, ppu: sceneArtPpu(editorScene, twoDOf(projectSettings)) };
+            void awaitTextureImage(textureId).then(image => {
+                if (!image) { Logger.warn(`"${textureId}" has no image to make a sprite of`, 'Studio'); return; }
+                if (liveRef.current.activeTabId !== drop.tabId) return;
+                const asset = buildWholeImageTileset(textureId, image.naturalWidth, image.naturalHeight, drop.ppu);
+                asset.thumbnail = renderTilesetThumbnail(asset) ?? undefined;
+                addTileset(asset);
+                placeSprites([asset], drop.parent, drop.point, '2D');
+            });
+            return;
+        }
+
         // A material asset dropped on a model links to the submesh under the cursor.
         const materialId = e.dataTransfer.getData('text/cleo-material');
         if (materialId) {
@@ -874,7 +945,8 @@ export default function EngineViewport() {
             e.preventDefault();
             const item = findAddItem(newNodeId);
             if (!item) return;
-            addItemTo(item, dropParent, { editorScene, eventEmitter, treeRoot: dropParent, copiesLock: copyLockApplies(editorMode, editingTemplate) })
+            addItemTo(item, dropParent, { editorScene, eventEmitter, treeRoot: dropParent, copiesLock: copyLockApplies(editorMode, editingTemplate),
+                                          dimension: viewDimension, twoD: twoDOf(projectSettings) })
                 .then(node => {
                     // Sky/clouds fill the scene — a world position is meaningless for them.
                     if (point && item.placeable !== false) placeAt(node, point, dropParent);
@@ -1031,7 +1103,7 @@ export default function EngineViewport() {
             />}
             {editorMode === 'tilemap' && <>
                 <TilemapBrush viewportRef={viewportRef} />
-                <TilemapInspector />
+                <TilemapToolbar />
             </>}
             {editorMode === 'model' && <>
                 <ClothBrush viewportRef={viewportRef} />

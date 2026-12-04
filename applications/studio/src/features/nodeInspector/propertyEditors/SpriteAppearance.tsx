@@ -1,14 +1,16 @@
 import { SpriteNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { useEventBus } from '../../EventBusContext'
-import { Hint, PropertyRow, PropertyTable } from '@cleo/app-kit/ui'
+import { Button, Hint, PropertyTable } from '@cleo/app-kit/ui'
 import { AppearanceIcon } from '../sectionIcons'
 import FollowLightRows from './FollowLightRows'
 import { DeclaredSection, useNodeTick } from '../../properties/DeclaredSections'
+import { FlipXIcon, FlipYIcon, PivotPicker } from '../../sprites/PivotPicker'
 
 // Tint, opacity, blending and the rest for any sprite (a static one, an animated one, a parallax layer): the
-// Appearance rows SpriteNode declares (src/properties/sprites.ts), with the card's own pivot shortcuts and Follow
-// Light (the lights near the sprite, by name). A sprite's image comes from its tileset, not a material.
+// Appearance rows SpriteNode declares (src/properties/sprites.ts), with the card's own pivot picker (nine points on
+// the quad) and flip toggles in place of the flip rows, and Follow Light (the lights near the sprite, by name). A
+// sprite's image comes from its tileset, not a material.
 
 const LIGHTING_HINT = {
   sixWay: 'Lit by the tileset\'s six-way lightmaps: the sun, its shadows and nearby lights relight it from their direction.',
@@ -17,7 +19,8 @@ const LIGHTING_HINT = {
 } as const
 
 const UP_TO_PIVOT = ['sprite.tint', 'sprite.opacity', 'sprite.blend', 'sprite.sortingOrder', 'sprite.pivot']
-const UP_TO_EXPOSURE = ['sprite.flipX', 'sprite.flipY', 'sprite.lit', 'sprite.exposureWeight']
+const FLIPS = ['sprite.flipX', 'sprite.flipY']
+const UP_TO_EXPOSURE = ['sprite.lit', 'sprite.exposureWeight']
 
 export default function SpriteAppearance(props: { node: SpriteNode }) {
   const eventEmitter = useEventBus()
@@ -32,17 +35,22 @@ export default function SpriteAppearance(props: { node: SpriteNode }) {
     <Collapsable title='Appearance' icon={<AppearanceIcon />} persistKey='spriteAppearance'>
       <div className='w-full p-2'>
         {part(UP_TO_PIVOT)}
-        <div className='flex justify-end gap-1 -mt-1 mb-1'>
-          <button type='button' className='text-ui-sm text-muted hover:text-fg px-1' title='Pivot at the centre: 0.5, 0.5'
-            onClick={() => setPivot([0.5, 0.5])}>Centre</button>
-          <button type='button' className='text-ui-sm text-muted hover:text-fg px-1' title='Pivot at the bottom centre: 0.5, 0'
-            onClick={() => setPivot([0.5, 0])}>Base</button>
+        <div className='flex items-start justify-end gap-2 -mt-1 mb-2'>
+          <PivotPicker value={sprite.pivot} onChange={setPivot} />
+          <div className='flex gap-1'>
+            <Button size='icon' className='h-6 w-6 p-1' active={sprite.flipX} aria-pressed={sprite.flipX}
+              title={sprite.flipX ? 'Flipped left to right (click to unflip)' : 'Flip X: mirror it left to right, about the pivot'}
+              onClick={() => { sprite.flipX = !sprite.flipX; changed() }}><FlipXIcon /></Button>
+            <Button size='icon' className='h-6 w-6 p-1' active={sprite.flipY} aria-pressed={sprite.flipY}
+              title={sprite.flipY ? 'Flipped top to bottom (click to unflip)' : 'Flip Y: mirror it top to bottom, about the pivot'}
+              onClick={() => { sprite.flipY = !sprite.flipY; changed() }}><FlipYIcon /></Button>
+          </div>
         </div>
         {part(UP_TO_EXPOSURE)}
         <PropertyTable columns={['45%', '55%']}>
           <FollowLightRows node={props.node} target={sprite} onChange={changed} />
         </PropertyTable>
-        {part(undefined, [...UP_TO_PIVOT, ...UP_TO_EXPOSURE])}
+        {part(undefined, [...UP_TO_PIVOT, ...FLIPS, ...UP_TO_EXPOSURE])}
         {sprite.lit && (
           // How it is lit is the tileset's (Tileset editor > Lighting maps), so every sprite from it agrees.
           <Hint>{LIGHTING_HINT[props.node.tileset?.lighting ?? 'flat']}</Hint>
