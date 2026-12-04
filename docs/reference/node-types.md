@@ -1170,9 +1170,17 @@ Resolved, read-only, and **live objects rewritten in place**: `rect`, `localRect
 `measuredContentSize`, `uiChildren`. While the game runs, `hovered` and `held` say whether the pointer
 is over an interactive element and pressed down on it.
 
+Focus, on every UI node: `focusMode: 'auto' | 'always' | 'never'` and the named neighbours `focusUp`,
+`focusDown`, `focusLeft`, `focusRight`, `focusNext`, `focusPrevious` (authored); `acceptsFocus`, `focused`,
+`focusVisible` (read-only); `focus()`, `blur()`, `moveFocus(direction)`, `activate()` (what Submit does to the
+focused element: a button presses, a toggle flips, a text field starts editing). Sends `ui:Focused`,
+`ui:Blurred` and `ui:Cancel`. The screen stack itself is `UI.screens` (`push`, `pop`, `remove`, `clear`, `has`,
+`top`, `list`), and `UI.focused` is the element holding the focus: see
+[UI → Screens](../scripting/ui.md#screens).
+
 | Type | `nodeType` | Own API |
 |---|---|---|
-| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`; readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix` |
+| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`; readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix`; focus: `focusWrap`; screen stack: `pausesGame`, `blocksGameInput`, `freesCursor`, `blocksBelow`, `closeOnCancel`, `initialFocus`, readouts `screenOptions`, `screenOrder` (0 when not open), `blocksPointer`; sends `ui:ScreenOpened`, `ui:ScreenClosed` |
 | `UIPanelNode` | `uiPanel` | A rectangle. Container and background. |
 | `UIStackNode` | `uiStack` | `direction: 'row' \| 'column'`, `gap`, `justify`, `align: 'start' \| 'center' \| 'end' \| 'stretch'`, `reverse` |
 | `UISpacerNode` | `uiSpacer` | `flex` |
@@ -1180,9 +1188,9 @@ is over an interactive element and pressed down on it.
 | `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'` (`'tile'` is drawn as `'fill'` for now), `uvRect` (stored, not drawn yet) |
 | `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (laid over `tint` while hovered or held); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
 | `UIProgressBarNode` | `uiProgressBar` | `min`, `max`, `value`, `fillTint`, `direction: 'ltr' \| 'rtl' \| 'btt' \| 'ttb'`, `smoothing`, `get fraction` |
-| `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`; sends `ui:ValueChanged` |
+| `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`, `nudge(steps)` (what Navigate left/right does while it holds the focus); sends `ui:ValueChanged` |
 | `UIToggleNode` | `uiToggle` | `checked`, `label`, `onTint`, `offTint`; handler **`onValueChanged(checked)`**; `toggle()`; sends `ui:ValueChanged` |
-| `UITextInputNode` | `uiTextInput` | `value`, `placeholder`, `maxLength`, `password`, `readOnly`, `fontSize`; handlers **`onValueChanged(value)`**, **`onSubmit(value)`**; `setValueFromInput(next)`, `submit()`; sends `ui:ValueChanged`, `ui:Submitted` |
+| `UITextInputNode` | `uiTextInput` | `value`, `placeholder`, `maxLength`, `password`, `readOnly`, `fontSize`; handlers **`onValueChanged(value)`**, **`onSubmit(value)`**; `setValueFromInput(next)`, `submit()`; `editing`, `setEditing(on)` (while editing, the keys type rather than navigate); sends `ui:ValueChanged`, `ui:Submitted` |
 
 > Assigning `value` on a slider or toggle **does not** fire `onValueChanged` — only user input
 > does. That is what stops a script that mirrors a value into a widget from re-entering itself.

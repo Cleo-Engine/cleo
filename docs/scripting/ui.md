@@ -272,6 +272,10 @@ export default class HudNode extends UIRootNode {
 }
 ```
 
+Escape is both the UI map's Pause and its Cancel. While this menu is open the game is paused, and with it
+the HUD's script (its process mode inherits), so the second Escape is heard as Cancel, which closes the
+menu. A script that must hear its keys while a paused menu is open needs `processMode = 'always'`.
+
 | Member | |
 |---|---|
 | `UI.screens.push(root, options?)` | Open a Canvas on top. It is shown while open, and its script runs while paused. Returns it, or null. |
