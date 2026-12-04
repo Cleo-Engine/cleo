@@ -1207,7 +1207,8 @@ export class Scene {
      */
     private _solveUI(): void {
         const roots = this.uiRoots;
-        if (roots.size === 0) return;
+        // The node count is read by the Performance panel; a scene whose UI went away has none.
+        if (roots.size === 0) { sceneStats.uiNodes = 0; return; }
 
         const uiStart = performance.now();
         const { width, height, dpr } = this._uiViewport;

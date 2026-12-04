@@ -119,7 +119,7 @@ type Sample = {
   workerStepMs: number; syncMs: number; roundTripMs: number; readyMs: number;
   lateFrames: number; workerFrames: number; writes: number; ops: number; bytesUp: number; bytesDown: number;
   drawn: number; extrapolated: number; leadMs: number; jitterMs: number;
-  sceneMs: number; transformMs: number; scriptMs: number; animatorMs: number; rigMs: number; clothMs: number; nodes: number;
+  sceneMs: number; transformMs: number; scriptMs: number; animatorMs: number; rigMs: number; clothMs: number; uiMs: number; uiNodes: number; nodes: number;
   untimedMs: number; untimedPeakMs: number; outsideMs: number; outsidePeakMs: number; renderExtraMs: number; renderExtraPeakMs: number;
   aiPathMs: number; aiQueries: number; aiAgents: number; navBuildMs: number; navBuilds: number; navReused: number;
   matWrites: number; matSkips: number; fallbackDraws: number; pipelinesBuilt: number;
@@ -147,7 +147,7 @@ const EMPTY: Sample = {
   workerStepMs: 0, syncMs: 0, roundTripMs: 0, readyMs: 0,
   lateFrames: 0, workerFrames: 0, writes: 0, ops: 0, bytesUp: 0, bytesDown: 0,
   drawn: 0, extrapolated: 0, leadMs: 0, jitterMs: 0,
-  sceneMs: 0, transformMs: 0, scriptMs: 0, animatorMs: 0, rigMs: 0, clothMs: 0, nodes: 0,
+  sceneMs: 0, transformMs: 0, scriptMs: 0, animatorMs: 0, rigMs: 0, clothMs: 0, uiMs: 0, uiNodes: 0, nodes: 0,
   untimedMs: 0, untimedPeakMs: 0, outsideMs: 0, outsidePeakMs: 0, renderExtraMs: 0, renderExtraPeakMs: 0,
   aiPathMs: 0, aiQueries: 0, aiAgents: 0, navBuildMs: 0, navBuilds: 0, navReused: 0,
   matWrites: 0, matSkips: 0, fallbackDraws: 0, pipelinesBuilt: 0,
@@ -395,6 +395,8 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
           animatorMs: sceneS?.animatorMs ?? 0,
           rigMs: sceneS?.rigMs ?? 0,
           clothMs: sceneS?.clothMs ?? 0,
+          uiMs: sceneS?.uiMs ?? 0,
+          uiNodes: sceneS?.uiNodes ?? 0,
           nodes: sceneS?.nodes ?? 0,
           aiPathMs: ai?.pathMs ?? 0,
           aiQueries: ai?.pathQueries ?? 0,
@@ -611,6 +613,8 @@ export default function PerformancePanel({ physicsThread, playPin, active = true
         <Row label='· transforms' value={`${fmt(d.transformMs)} ms`} />
         <Row label='· rigs' value={`${fmt(d.rigMs)} ms`} />
         <Row label='· cloth' value={`${fmt(d.clothMs)} ms`} />
+        <Row label='· UI' value={`${fmt(d.uiMs)} ms · ${d.uiNodes} nodes`}
+             title="Laying out the game UI's nodes this frame. Drawing them is the browser's, outside this panel." />
         {/* Path queries run inside the node loop (Scene), so these are a slice of it, not an addition. */}
         <Row label='· AI paths' value={`${fmt(d.aiPathMs)} ms · ${d.aiQueries} queries · ${d.aiAgents} agents`}
              title='Navmesh path queries this frame. Queries near the agent count per FRAME means a repath policy is not doing its job.' />

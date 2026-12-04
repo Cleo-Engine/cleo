@@ -8,7 +8,7 @@ import { clamp } from '@cleo/app-kit/utils/math';
  *
  * React owns structure and re-renders only when the scene tree changes. Everything that moves — rects,
  * opacity, text, fill fractions — is written straight to the DOM from here, once per frame, skipping any
- * node whose `layoutVersion` / `contentVersion` has not moved.
+ * node whose `layoutVersion` / `revision` has not moved.
  */
 
 /** The DOM handles for one UI node. Sub-element refs are null for types that do not use them. */
@@ -137,6 +137,8 @@ function measureContent(binding: UIBinding): void {
     if (node.sizing !== 'content') return;
     const w = box.offsetWidth;
     const h = box.offsetHeight;
+    // Nothing laid out (an ancestor not displayed): keep the last measurement rather than collapse to 0.
+    if (w === 0 && h === 0) return;
     // offsetWidth is pre-transform layout px, so it is already in the root's reference units.
     const measured = node.measuredContentSize;
     if (Math.abs(w - measured[0]) > 0.5 || Math.abs(h - measured[1]) > 0.5)
@@ -270,6 +272,9 @@ function syncContent(binding: UIBinding): void {
                 binding.input.value = node.value;
             binding.input.placeholder = node.placeholder;
             binding.input.readOnly = node.readOnly;
+            // The field stops typing at the node's limit; 0 is "no limit", which the DOM spells as no attribute.
+            if (node.maxLength > 0) binding.input.maxLength = node.maxLength;
+            else binding.input.removeAttribute('maxlength');
             binding.input.type = node.password ? 'password' : 'text';
             const is = binding.input.style;
             is.width = '100%';
@@ -300,6 +305,30 @@ const pendingMeasure: UIBinding[] = [];
 const seenImageRevision = new WeakMap<UIRegistry, number>();
 
 /**
+ * Bumped whenever the page finishes loading fonts: a face arriving resizes content-sized text with no counter of
+ * the node's moving, so it is the one reason to measure an unchanged node again.
+ */
+let fontEpoch = 0;
+let fontsWatched = false;
+function currentFontEpoch(): number {
+    if (!fontsWatched && typeof document !== 'undefined') {
+        fontsWatched = true;
+        document.fonts?.addEventListener?.('loadingdone', () => { fontEpoch++; });
+    }
+    return fontEpoch;
+}
+const seenFontEpoch = new WeakMap<UIRegistry, number>();
+
+/**
+ * Whether a content-sized node needs measuring this frame: something it is drawn from moved, or a font
+ * arrived; and it is on screen, since an element that is not displayed measures 0.
+ */
+export function needsMeasure(node: UINode, authored: boolean, layoutMoved: boolean, fontsMoved: boolean): boolean {
+    return node.sizing === 'content' && (authored || layoutMoved || fontsMoved)
+        && node.resolvedVisible && node.onScreen;
+}
+
+/**
  * Push one frame of resolved layout and content into the DOM.
  *
  * @param force Re-write every binding regardless of version; needed after a structural re-render has
@@ -316,6 +345,9 @@ export function syncUI(
     const imageRevision = TextureManager.Instance.imageRevision;
     const imagesMoved = seenImageRevision.get(registry) !== imageRevision;
     seenImageRevision.set(registry, imageRevision);
+    const fonts = currentFontEpoch();
+    const fontsMoved = seenFontEpoch.get(registry) !== fonts;
+    seenFontEpoch.set(registry, fonts);
     for (const binding of registry.values()) {
         const { node } = binding;
         // A node removed from the scene between the last React commit and this frame still has a binding.
@@ -326,8 +358,9 @@ export function syncUI(
         const revision = node.revision;
         const layoutVersion = node.layoutVersion;
         const authored = force || revision !== binding.lastRevision;
+        const layoutMoved = layoutVersion !== binding.lastLayout;
 
-        if (authored || layoutVersion !== binding.lastLayout) {
+        if (authored || layoutMoved) {
             syncLayout(binding, interactive, editorPick);
             binding.lastLayout = layoutVersion;
         }
@@ -338,12 +371,13 @@ export function syncUI(
             syncContent(binding);
         }
 
-        if (node.sizing === 'content') pendingMeasure.push(binding);
+        if (needsMeasure(node, authored, layoutMoved, fontsMoved)) pendingMeasure.push(binding);
     }
 
     // Measurements must come after every write, never interleaved: reading `offsetWidth` flushes pending
-    // layout, so measuring inside the loop above is one forced reflow per content-sized element.
-    // Unconditional, because a font load or container reflow resizes content without moving a counter.
+    // layout, so measuring inside the loop above is one forced reflow per content-sized element. Only
+    // nodes that changed are measured (needsMeasure); a node's own measurement feeding back moves its
+    // layoutVersion, so it is measured once more and settles.
     for (const binding of pendingMeasure) measureContent(binding);
     pendingMeasure.length = 0;
 }

@@ -3,6 +3,7 @@ import { CleoEngine } from 'cleo';
 import type { Scene, SceneChange, UINode } from 'cleo';
 import { UIBinding, UIRegistry, syncUI } from './uiSync';
 import { GAME_UI_FONT, isUI } from './uiTypes';
+import { changeTouchesUI } from './uiChanges';
 
 /**
  * The game UI, rendered as DOM over the WebGL canvas.
@@ -183,7 +184,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
  */
 const sceneSerials = new WeakMap<Scene, number>();
 let nextSceneSerial = 1;
-function sceneSerial(scene: Scene | null): number {
+function sceneSerial(scene: Scene | null | undefined): number {
     if (!scene) return 0;
     let serial = sceneSerials.get(scene);
     if (serial === undefined) { serial = nextSceneSerial++; sceneSerials.set(scene, serial); }
@@ -232,14 +233,17 @@ export default function UILayer({ getScene, interactive, onSelect, forceVisibleI
     const serial = sceneSerial(getScene());
     const roots = topLevelRoots(getScene());
     const rootsKey = roots.map(root => root.id).join('|');
+    // The serial this render drew, for the change filter below: a number, so the listener holds no scene.
+    const renderedSerial = useRef(serial);
+    renderedSerial.current = serial;
 
-    // Structure only: a transform or component change must not re-render here, or the imperative sync
-    // is pointless.
+    // Structure only, and only what reaches the UI (uiChanges.ts): a transform or component change, or a
+    // projectile spawned in Play, must not re-render here, or the imperative sync is pointless.
     useEffect(() => {
         // One re-render per frame at most, however many nodes a frame adds or removes.
         let frame = 0;
         const onChanged = (e?: SceneChange) => {
-            if (e && e.kind !== 'structure' && e.kind !== 'visibility' && e.kind !== 'name') return;
+            if (!changeTouchesUI(e, renderedSerial.current, sceneSerial)) return;
             if (frame) return;
             frame = requestAnimationFrame(() => { frame = 0; setStructureTick(t => t + 1); });
         };
