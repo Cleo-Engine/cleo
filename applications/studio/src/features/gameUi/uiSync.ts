@@ -1,6 +1,6 @@
 import { TextureManager } from 'cleo';
 import type { UINode, UIColor } from 'cleo';
-import { isUI } from './uiTypes';
+import { buttonOverlay, isUI } from './uiTypes';
 import { clamp } from '@cleo/app-kit/utils/math';
 
 /**
@@ -189,6 +189,10 @@ function syncContent(binding: UIBinding): void {
     if (isUI(node, 'uiButton')) {
         if (binding.label && binding.label.textContent !== node.label) binding.label.textContent = node.label;
         style.background = cssColor(node.disabled ? node.disabledTint : node.tint);
+        // The hover or pressed colour over the button's own, as a one-colour gradient: an image layer sits on top
+        // of the background colour, which is the composite wanted.
+        const overlay = buttonOverlay(node);
+        style.backgroundImage = overlay ? `linear-gradient(${cssColor(overlay)}, ${cssColor(overlay)})` : '';
         style.cursor = node.disabled ? 'not-allowed' : 'pointer';
         style.alignItems = 'center';
         style.justifyContent = 'center';

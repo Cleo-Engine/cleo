@@ -147,7 +147,9 @@ script on any element above it can listen for.
 |---|---|
 | **Label** | Its text. |
 | **Disabled** | Shown dimmed, and not pressed. |
-| **Disabled color** | Its tint while disabled. |
+| **Hover color** | Laid over its color while the pointer is over it. The default, white at low opacity, lightens any color. |
+| **Pressed color** | Laid over its color while the pointer holds it down. The default, black at low opacity, darkens any color. |
+| **Disabled color** | Its tint while disabled, in place of its color. |
 
 ### Column and Row
 
@@ -234,7 +236,7 @@ clipping of its children, corner radius, a border width and colour, and padding.
 | **Color** | Its fill, with alpha: a panel's background, a text's colour. On an image only the alpha counts. Column, Row and Spacer start with none. |
 | **Opacity** | How much of it, and of its children, shows. |
 | **Z order** | Sorts it among its siblings: higher draws on top. |
-| **Interactive** | Takes the pointer in the game: presses and drags. Off, the pointer goes through it. A hover look is not drawn yet. |
+| **Interactive** | Takes the pointer in the game: presses, drags and hovers (a button draws its hover color). Off, the pointer goes through it. |
 | **Clip children** | Cut its children off at its rect. |
 | **Corner radius** | Rounds its corners, in UI units. |
 | **Border width** | Its outline's thickness. `0`: none. |

@@ -101,6 +101,8 @@ element(UIImageNode, 'image', [
 element(UIButtonNode, 'button', [
     { key: 'label', type: String },
     { key: 'disabled', type: Boolean },
+    { key: 'hoverTint', label: 'Hover color', type: ColorAlpha },
+    { key: 'pressedTint', label: 'Pressed color', type: ColorAlpha },
     { key: 'disabledTint', label: 'Disabled color', type: ColorAlpha },
 ]);
 

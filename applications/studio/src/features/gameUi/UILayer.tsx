@@ -95,8 +95,24 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
         else if (isUI(node, 'uiToggle')) { e.stopPropagation(); node.toggle(); }
     }, [node, onSelect, interactive]);
 
+    // Where the pointer is, for a button's hover and pressed colours: reported to the node, which owns the state.
+    // Only while the game runs; in Studio a click selects. Enter and leave do not bubble, so each element hears its own.
+    const handlePointerEnter = useCallback(() => {
+        if (interactive) node.setPointerState(true, node.held);
+    }, [node, interactive]);
+    const handlePointerLeave = useCallback(() => {
+        if (interactive) node.setPointerState(false, false);
+    }, [node, interactive]);
+    const handlePointerUp = useCallback(() => {
+        if (interactive) node.setPointerState(node.hovered, false);
+    }, [node, interactive]);
+
     // Pointer capture keeps a slider drag tracking when the cursor leaves the thin track.
     const handlePointerDown = useCallback((e: React.PointerEvent) => {
+        // Held only on the innermost element the press landed in: pointerdown bubbles, and the panel a button
+        // sits in is not being pressed.
+        if (interactive && e.button === 0 && (e.target as Element).closest?.('[data-ui-id]') === e.currentTarget)
+            node.setPointerState(true, true);
         if (!interactive || !(isUI(node, 'uiSlider'))) return;
         e.stopPropagation();
         const el = e.currentTarget as HTMLElement;
@@ -142,6 +158,9 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
         style: { ...BOX_STYLE, ...editorOutline, ...forceStyle },
         onClick: handleClick,
         onPointerDown: handlePointerDown,
+        onPointerUp: handlePointerUp,
+        onPointerEnter: handlePointerEnter,
+        onPointerLeave: handlePointerLeave,
     } as any;
 
     if (isUI(node, 'uiImage'))

@@ -765,3 +765,16 @@ describe('onScreen follows the viewport', () => {
         expect(root.onScreen).toBe(true);
     });
 });
+
+describe('pointer state', () => {
+    it('starts off, is reported by the DOM layer, and is never saved', async () => {
+        const button = new UIButtonNode('Play');
+        expect(button.hovered).toBe(false);
+        expect(button.held).toBe(false);
+        button.setPointerState(true, true);
+        expect(button.hovered && button.held).toBe(true);
+        const json = JSON.stringify(await button.serialize());
+        expect(json).not.toContain('hovered');
+        expect(json).not.toContain('held');
+    });
+});

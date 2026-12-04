@@ -1,6 +1,6 @@
 import type {
   UIRootNode, UIImageNode, UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode, UITextNode,
-  UISpacerNode,
+  UISpacerNode, UIColor,
 } from 'cleo'
 
 /** Each UI node type, by the class it parses to. */
@@ -35,4 +35,16 @@ export const GAME_UI_FONT = {
  */
 export function isUI<K extends keyof UINodeTypes>(node: unknown, type: K): node is UINodeTypes[K] {
   return (node as { nodeType?: unknown } | null | undefined)?.nodeType === type
+}
+
+/**
+ * The colour laid over a button for the pointer: its pressed colour while the pointer holds it down, its hover colour
+ * while the pointer is over it, else none. A disabled button shows its disabled colour instead, and none of these.
+ * Drawn over the button's own colour, so the shipped translucent defaults lighten and darken whatever colour it is.
+ */
+export function buttonOverlay(node: UIButtonNode): UIColor | null {
+  if (node.disabled) return null
+  if (node.held) return node.pressedTint
+  if (node.hovered) return node.hoverTint
+  return null
 }

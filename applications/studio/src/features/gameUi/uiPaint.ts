@@ -4,6 +4,7 @@ import {
 } from 'cleo';
 import type { UIColor } from 'cleo';
 import { cssColor } from './uiSync';
+import { buttonOverlay } from './uiTypes';
 
 /**
  * The game UI painted onto a 2D canvas, for a movie frame (features/sequencer/movie/).
@@ -176,6 +177,8 @@ function drawBox(ctx: Ctx, node: UINode, w: number, h: number, o: UIPaintOptions
     }
     if (node instanceof UIButtonNode) {
         fill(ctx, node.disabled ? node.disabledTint : node.tint, w, h, radius);
+        const overlay = buttonOverlay(node);
+        if (overlay) fill(ctx, overlay, w, h, radius);
         stroke(ctx, node, w, h);
         drawText(ctx, node.label, contentBox(node, w, h), {
             family: o.defaultFamily, size: o.defaultFontSize, weight: 400, color: '#fff', align: 'center', vAlign: 'center',

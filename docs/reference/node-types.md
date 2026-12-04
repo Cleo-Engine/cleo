@@ -1167,7 +1167,8 @@ Authored properties shared by every UI node: `anchorMin`, `anchorMax`, `offsetMi
 
 Resolved, read-only, and **live objects rewritten in place**: `rect`, `localRect`, `screenRect`,
 `clipRect`, `resolvedOpacity`, `resolvedVisible`, `onScreen`, `layoutVersion`, `revision`,
-`measuredContentSize`, `uiChildren`.
+`measuredContentSize`, `uiChildren`. While the game runs, `hovered` and `held` say whether the pointer
+is over an interactive element and pressed down on it.
 
 | Type | `nodeType` | Own API |
 |---|---|---|
@@ -1177,7 +1178,7 @@ Resolved, read-only, and **live objects rewritten in place**: `rect`, `localRect
 | `UISpacerNode` | `uiSpacer` | `flex` |
 | `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em) |
 | `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'` (`'tile'` is drawn as `'fill'` for now), `uvRect` (stored, not drawn yet) |
-| `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (stored, not drawn yet); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
+| `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (laid over `tint` while hovered or held); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
 | `UIProgressBarNode` | `uiProgressBar` | `min`, `max`, `value`, `fillTint`, `direction: 'ltr' \| 'rtl' \| 'btt' \| 'ttb'`, `smoothing`, `get fraction` |
 | `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`; sends `ui:ValueChanged` |
 | `UIToggleNode` | `uiToggle` | `checked`, `label`, `onTint`, `offTint`; handler **`onValueChanged(checked)`**; `toggle()`; sends `ui:ValueChanged` |

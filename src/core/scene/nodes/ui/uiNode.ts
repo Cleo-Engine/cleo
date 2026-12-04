@@ -82,6 +82,10 @@ export class UINode extends Node {
     /** Content size measured by the DOM layer for `sizing: 'content'`, consumed by the NEXT solve. */
     protected _measured: [number, number] = [0, 0];
 
+    // --- Pointer state, reported by the DOM layer while the game runs. Never saved. ---
+    protected _hovered: boolean = false;
+    protected _held: boolean = false;
+
     /** Previous rect, so `layoutVersion` bumps only on an actual change rather than every frame. */
     private readonly _prevRect: UIRect = emptyRect();
 
@@ -184,6 +188,22 @@ export class UINode extends Node {
 
     /** Last measurement reported by the DOM layer, so it can tell whether anything actually changed. */
     public get measuredContentSize(): readonly [number, number] { return this._measured; }
+
+    /** The pointer is over this element. Only an interactive element hears the pointer, so only one can be. */
+    public get hovered(): boolean { return this._hovered; }
+    /** The pointer is pressed down on this element (a button being pressed, before it is let go). */
+    public get held(): boolean { return this._held; }
+
+    /**
+     * Report where the pointer is: over this element, and pressed down on it. The DOM layer calls it; a button draws
+     * its hover and pressed colours from it.
+     */
+    public setPointerState(hovered: boolean, held: boolean): void {
+        if (hovered === this._hovered && held === this._held) return;
+        this._hovered = hovered;
+        this._held = held;
+        this._touch();
+    }
 
     /** The main-axis size this node contributes to a parent {@link UIStackNode}. */
     protected _stackItem(horizontal: boolean): StackItem {
