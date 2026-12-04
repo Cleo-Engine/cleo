@@ -1,5 +1,5 @@
 import { clamp } from "../../../math";
-import { UIRect, UIScaleMode, UISpace, copyRect, edgeClamp, projectToScreen, quadHomography, rectsEqual, rootScale, setRect, worldUIScale } from "../../../uiLayout";
+import { UIRect, UIScaleMode, UISpace, copyRect, edgeClamp, projectToScreen, quadHomography, rectOffscreen, rectsEqual, rootScale, setRect, worldUIScale } from "../../../uiLayout";
 import { mat4, vec3 } from "gl-matrix";
 import { Node } from "../node";
 import { UINode, emptyRect, numTuple } from "./uiNode";
@@ -35,6 +35,10 @@ export class UIRootNode extends UINode {
     private _prevOriginX: number = NaN;
     private _prevOriginY: number = NaN;
     private _prevScaleFactor: number = NaN;
+    private _prevPlaneMatrix: number[] | null = null;
+    /** Scratch rects for the on-screen test, reused so the solve allocates nothing per frame. */
+    private readonly _drawnBounds: UIRect = emptyRect();
+    private readonly _viewportBounds: UIRect = emptyRect();
 
     constructor(name: string = 'UI', space: UISpace = 'screen', id?: string) {
         super(name, 'uiRoot', id);
@@ -189,12 +193,15 @@ export class UIRootNode extends UINode {
         if (!rectsEqual(this._prevRootRect, this._rect)
             || this._origin.x !== this._prevOriginX
             || this._origin.y !== this._prevOriginY
-            || this._scaleFactor !== this._prevScaleFactor) {
+            || this._scaleFactor !== this._prevScaleFactor
+            || !samePlane(this._planeMatrix, this._prevPlaneMatrix)) {
             this._layoutVersion++;
         }
         this._prevOriginX = this._origin.x;
         this._prevOriginY = this._origin.y;
         this._prevScaleFactor = this._scaleFactor;
+        // quadHomography returns a fresh array each frame, so the comparison above is by value.
+        this._prevPlaneMatrix = this._planeMatrix;
 
         this._solveChildren(this._origin, this._scaleFactor);
     }
@@ -211,7 +218,8 @@ export class UIRootNode extends UINode {
         setRect(this._rect, 0, 0, viewportWidth / s, viewportHeight / s);
         this._origin.x = 0;
         this._origin.y = 0;
-        this._onScreen = true;
+        // A collapsed host (a hidden panel, a minimised window) shows nothing.
+        this._onScreen = viewportWidth > 0 && viewportHeight > 0;
     }
 
     private _solveWorldRoot(
@@ -264,8 +272,16 @@ export class UIRootNode extends UINode {
         // A clamped label stays ON screen even when the anchor is behind the camera, so hideBehindCamera
         // does not apply to one.
         this._onScreen = p.inFront || this._clampToScreen || !this._hideBehindCamera;
+        setRect(this._viewportBounds, 0, 0, viewportWidth, viewportHeight);
 
-        if (!this._billboard) this._solvePlaneMatrix(viewProj, viewportWidth, viewportHeight);
+        if (!this._billboard) { this._solvePlaneMatrix(viewProj, viewportWidth, viewportHeight); return; }
+
+        // Off the edge of the viewport: nothing of it is drawn. A clamped label is pinned inside, so it
+        // never is.
+        if (this._onScreen && !this._clampToScreen) {
+            setRect(this._drawnBounds, ox, oy, w, h);
+            if (rectOffscreen(this._drawnBounds, this._viewportBounds)) this._onScreen = false;
+        }
     }
 
     /**
@@ -296,7 +312,19 @@ export class UIRootNode extends UINode {
 
         this._planeMatrix = quadHomography(corners, w, h);
         // A quad with a corner behind the camera has no valid 2D image; treat it as offscreen.
-        if (!this._planeMatrix) this._onScreen = false;
+        if (!this._planeMatrix) { this._onScreen = false; return; }
+
+        // The drawn quad is the projected corners' bounds; all of it past an edge shows nothing.
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const c of corners) {
+            if (!c) continue;
+            if (c[0] < minX) minX = c[0];
+            if (c[0] > maxX) maxX = c[0];
+            if (c[1] < minY) minY = c[1];
+            if (c[1] > maxY) maxY = c[1];
+        }
+        setRect(this._drawnBounds, minX, minY, maxX - minX, maxY - minY);
+        if (rectOffscreen(this._drawnBounds, this._viewportBounds)) this._onScreen = false;
     }
 
     protected _serializeUIPayload(): any {
@@ -335,4 +363,12 @@ export class UIRootNode extends UINode {
     public static parse(parent: Node, json: any): void {
         UINode._parseUI(new UIRootNode(json.name, 'screen', json.id), parent, json);
     }
+}
+
+/** Whether two plane matrices place the quad identically (both absent counts as the same). */
+function samePlane(a: number[] | null, b: number[] | null): boolean {
+    if (a === b) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
 }

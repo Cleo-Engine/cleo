@@ -646,4 +646,89 @@ describe('resolved geometry marks a node dirty', () => {
         scene.update(1 / 60, 0, false);
         expect(root.layoutVersion).toBeGreaterThan(settled);
     });
+
+    it('bumps layoutVersion on a flat world root that only turned', () => {
+        const scene = new Scene();
+        scene.setUIViewport(1920, 1080, 1);
+        scene.start();
+        const cameraNode = new CameraNode('cam', new Camera({ type: 'perspective', fov: 90, near: 0.1, far: 500 }));
+        cameraNode.active = true;
+        scene.addNode(cameraNode);
+
+        const root = new UIRootNode('poster', 'world');
+        root.billboard = false;
+        root.setPosition([0, 0, 20]);
+        scene.addNode(root);
+        scene.update(1 / 60, 0, false);
+        expect(root.planeMatrix).not.toBeNull();
+        const settled = root.layoutVersion;
+        scene.update(1 / 60, 0, false);
+        expect(root.layoutVersion).toBe(settled);
+
+        // Turning about its own pivot moves neither the origin nor the scale, only the plane.
+        root.setRotation([0, 20, 0]);
+        scene.update(1 / 60, 0, false);
+        expect(root.layoutVersion).toBeGreaterThan(settled);
+    });
+});
+
+describe('onScreen follows the viewport', () => {
+    let scene: Scene;
+    let cameraNode: CameraNode;
+    beforeEach(() => {
+        scene = new Scene();
+        scene.setUIViewport(1920, 1080, 1);
+        scene.start();
+        cameraNode = new CameraNode('cam', new Camera({ type: 'perspective', fov: 90, near: 0.1, far: 500 }));
+        cameraNode.active = true;
+        scene.addNode(cameraNode);
+    });
+    const solve = () => scene.update(1 / 60, 0, false);
+
+    it('is false for a world label projected past the edge of the viewport', () => {
+        const root = new UIRootNode('plate', 'world');
+        root.setPosition([0, 0, 10]);
+        scene.addNode(root);
+        solve();
+        expect(root.onScreen).toBe(true);
+
+        // In front of the camera, but far to the side.
+        root.setPosition([200, 0, 10]);
+        solve();
+        expect(root.onScreen).toBe(false);
+    });
+
+    it('stays true for a clamped marker, which is pinned inside the viewport', () => {
+        const root = new UIRootNode('marker', 'world');
+        root.clampToScreen = true;
+        root.setPosition([200, 0, 10]);
+        scene.addNode(root);
+        solve();
+        expect(root.onScreen).toBe(true);
+        expect(root.offscreen).toBe(true);
+    });
+
+    it('is false for a flat world panel whose whole quad is off to the side', () => {
+        const root = new UIRootNode('poster', 'world');
+        root.billboard = false;
+        root.setPosition([0, 0, 10]);
+        scene.addNode(root);
+        solve();
+        expect(root.onScreen).toBe(true);
+
+        root.setPosition([200, 0, 10]);
+        solve();
+        expect(root.onScreen).toBe(false);
+    });
+
+    it('is false for a screen root while its host has no size', () => {
+        const root = new UIRootNode('UI');
+        scene.addNode(root);
+        scene.setUIViewport(0, 0, 1);
+        solve();
+        expect(root.onScreen).toBe(false);
+        scene.setUIViewport(1280, 720, 1);
+        solve();
+        expect(root.onScreen).toBe(true);
+    });
 });
