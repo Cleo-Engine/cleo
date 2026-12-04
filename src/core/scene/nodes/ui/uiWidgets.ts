@@ -71,6 +71,11 @@ export class UIButtonNode extends UINode {
         sendUIEvent(this, 'Pressed');
     }
 
+    /** Submit on a focused button presses it. */
+    public activate(): void { this.press(); }
+
+    protected _autoFocusable(): boolean { return this._interactive && !this._disabled; }
+
     protected _serializeUIPayload(): any {
         return {
             label: this._label, disabled: this._disabled,
@@ -241,11 +246,33 @@ export class UISliderNode extends UINode {
      * then `ui:ValueChanged` at the slider. Separate from the `value` setter so a script assignment cannot loop.
      */
     public setValueFromFraction(fraction: number): void {
+        this._setValueAsPlayer(this._min + clamp(fraction, 0, 1) * (this._max - this._min));
+    }
+
+    /**
+     * Move the value by `steps` increments as the player would (`onValueChanged`, then `ui:ValueChanged`): its `step`,
+     * or a twentieth of the range when the step is 0. What the arrow keys and pad do while the slider holds the focus.
+     */
+    public nudge(steps: number): void {
+        const increment = this._step > 0 ? this._step : Math.abs(this._max - this._min) / 20;
+        this._setValueAsPlayer(this._value + steps * increment * (this._max >= this._min ? 1 : -1));
+    }
+
+    private _setValueAsPlayer(next: number): void {
         const before = this._value;
-        this.value = this._min + clamp(fraction, 0, 1) * (this._max - this._min);
+        this.value = next;
         if (this._value === before) return;
         callHandler(this, 'onValueChanged', () => this.onValueChanged(this._value));
         sendUIEvent(this, 'ValueChanged', this._value);
+    }
+
+    protected _autoFocusable(): boolean { return this._interactive; }
+
+    /** @internal Left and right move a focused slider's value (up and down, when it stands upright); the rest move on. */
+    public _nudgeByFocus(dx: number, dy: number): boolean {
+        if (this._vertical ? dy === 0 : dx === 0) return false;
+        this.nudge(this._vertical ? -dy : dx);
+        return true;
     }
 
     protected _serializeUIPayload(): any {
@@ -314,6 +341,11 @@ export class UIToggleNode extends UINode {
         sendUIEvent(this, 'ValueChanged', this._checked);
     }
 
+    /** Submit on a focused toggle flips it. */
+    public activate(): void { this.toggle(); }
+
+    protected _autoFocusable(): boolean { return this._interactive; }
+
     protected _serializeUIPayload(): any {
         return { checked: this._checked, label: this._label, onTint: [...this._onTint], offTint: [...this._offTint] };
     }
@@ -338,6 +370,8 @@ export class UITextInputNode extends UINode {
     private _password: boolean = false;
     private _readOnly: boolean = false;
     private _fontSize: number = 14;
+    /** The field holds the keyboard. Runtime state, reported by the DOM layer; never saved. */
+    private _editing: boolean = false;
 
     constructor(name: string = 'text input', id?: string) {
         super(name, 'uiTextInput', id);
@@ -398,6 +432,37 @@ export class UITextInputNode extends UINode {
         callHandler(this, 'onSubmit', () => this.onSubmit(this._value));
         sendUIEvent(this, 'Submitted', this._value);
     }
+
+    /** The field holds the keyboard: keys typed go into it, not to the game. */
+    public get editing(): boolean { return this._editing; }
+
+    /**
+     * Give the field the keyboard, or take it back. The DOM layer reports it as the field gains and loses the caret,
+     * and puts the caret in the field (or takes it out) when a script or Submit asks.
+     */
+    public setEditing(on: boolean): void {
+        if (on === this._editing) return;
+        this._editing = on;
+        this._touch();
+    }
+
+    /** Submit on a focused text field gives it the keyboard; Enter in it commits, Escape gives the keyboard back. */
+    public activate(): void { this.setEditing(true); }
+
+    /** @internal Cancel (a pad's B) while typing gives the keyboard back, and goes no further. */
+    public _cancelByFocus(): boolean {
+        if (!this._editing) return false;
+        this.setEditing(false);
+        return true;
+    }
+
+    /** @internal The focus moving on takes the keyboard with it. */
+    public _setFocusState(focused: boolean, visible: boolean): void {
+        if (!focused && this.focused) this.setEditing(false);
+        super._setFocusState(focused, visible);
+    }
+
+    protected _autoFocusable(): boolean { return this._interactive; }
 
     protected _serializeUIPayload(): any {
         return {

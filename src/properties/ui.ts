@@ -2,7 +2,7 @@
 // element's Anchor & Rect and Appearance, and each type's own fields, which its Element card shows (a root's:
 // Canvas). UI colours are sRGB 0..1 RGBA, which is what a colour's editor reads and writes as they are.
 
-import { ColorAlpha, Vec2, Vec4 } from '../core/scripting/fieldTypes';
+import { ColorAlpha, NodeName, Vec2, Vec4 } from '../core/scripting/fieldTypes';
 import { Choice, Integer } from '../core/properties/types';
 import { Node } from '../core/scene/nodes/node';
 import { Texture } from '../graphics/texture';
@@ -55,6 +55,12 @@ declareProperties(UINode, 'Appearance', [
         { key: 'borderColor', label: 'Border color', type: ColorAlpha },
         { key: 'padding', type: Vec4 },
     ] },
+    // Its own card in the inspector. Not on a root: a menu's root holds its focus, it does not take it.
+    { title: 'Focus', when: n => !(n instanceof UIRootNode), props: [
+        { key: 'focusMode', label: 'Focusable', type: Choice(['auto', 'always', 'never'], ['Auto', 'Always', 'Never']) },
+        ...([['focusUp', 'Up'], ['focusDown', 'Down'], ['focusLeft', 'Left'], ['focusRight', 'Right'], ['focusNext', 'Next'], ['focusPrevious', 'Previous']] as const)
+            .map(([key, label]): PropertyDeclaration<UINode> => ({ key, label, type: NodeName, when: n => n.focusMode !== 'never' })),
+    ] },
 ], { docs: DOCS, section: 'appearance' });
 
 // ----- Each type's own fields -----
@@ -73,6 +79,7 @@ declareProperties(UIRootNode, 'Canvas', [
         { key: 'maxScale', label: 'Max scale', type: Number, min: 0, step: 0.5, when: n => !screen(n) },
         { key: 'clampToScreen', label: 'Clamp to screen', type: Boolean, when: n => !screen(n) },
         { key: 'hideBehindCamera', label: 'Hide behind camera', type: Boolean, when: n => !screen(n) },
+        { key: 'focusWrap', label: 'Wrap focus', type: Boolean, when: screen },
     ] },
 ], { docs: DOCS, section: 'canvases' });
 

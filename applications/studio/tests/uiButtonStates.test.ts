@@ -8,13 +8,16 @@ import { syncUI, type UIBinding, type UIRegistry } from '../src/features/gameUi/
 // A button's hover and pressed colours were stored, templated and never drawn. The DOM layer now reports where the
 // pointer is (UINode.setPointerState), and the sync lays the matching colour over the button's own.
 
-/** A binding over a plain style object: what syncUI writes is read back from it. */
+/** A binding over a plain style object and attribute table: what syncUI writes is read back from them. */
 function bind(node: UIButtonNode): { binding: UIBinding; style: Record<string, string> } {
   const style: Record<string, string> = {}
-  const binding: UIBinding = {
-    node, box: { style, offsetWidth: 0, offsetHeight: 0 } as unknown as HTMLElement,
-    label: null, lastLayout: -1, lastRevision: -1,
+  const attrs = new Map<string, string>()
+  const box = {
+    style, offsetWidth: 0, offsetHeight: 0,
+    getAttribute: (k: string) => attrs.get(k) ?? null, hasAttribute: (k: string) => attrs.has(k),
+    setAttribute: (k: string, v: string) => { attrs.set(k, v) }, removeAttribute: (k: string) => { attrs.delete(k) },
   }
+  const binding: UIBinding = { node, box: box as unknown as HTMLElement, label: null, lastLayout: -1, lastRevision: -1 }
   return { binding, style }
 }
 

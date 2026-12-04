@@ -141,9 +141,12 @@ export default class PauseMenuNode extends UIRootNode {
 
 | Event | Sent by | Arguments |
 |---|---|---|
-| `ui:Pressed` | A button, when clicked or `press()`ed (not while `disabled`) | the button |
+| `ui:Pressed` | A button, when clicked, `press()`ed, or Submitted while it holds the focus (not while `disabled`) | the button |
 | `ui:ValueChanged` | A slider, toggle or text field, when the player changes it | the widget, its new value (`number`, `boolean` or `string`) |
 | `ui:Submitted` | A text field, on Enter or `submit()` | the field, its value |
+| `ui:Focused` | An element, when it takes the focus | the element |
+| `ui:Blurred` | An element, when it loses the focus | the element |
+| `ui:Cancel` | The focused element, on the UI map's Cancel (Escape, pad B) | the element |
 
 - **`where` matches the first argument**, the widget, so `{ name: 'Resume' }` picks one button. Without
   it, the listener hears every widget under the node; `Events.current.target` is the widget too.
@@ -183,7 +186,66 @@ which honours `disabled`.
 
 > **Assigning `value` sends nothing** — only user input does. That is what stops a script mirroring a
 > value into a widget from re-entering itself. To apply a value as if the user had, use
-> `setValueFromFraction`, `toggle()`, `setValueFromInput()` or `press()`.
+> `setValueFromFraction`, `nudge()`, `toggle()`, `setValueFromInput()` or `press()`.
+
+## Focus and navigation
+
+A menu can be played with the keyboard and a pad. Give one of its elements the **focus**, and from
+then on the `UI` input map drives the menu, every frame, paused or not:
+
+| Action | Default keys | What it does |
+|---|---|---|
+| **Navigate** | Arrow keys, left stick | Moves the focus to the nearest element that way on screen. Held, it repeats. |
+| **Submit** | Enter, pad A | `activate()`s the focused element: a button presses, a toggle flips, a text field takes the keyboard. |
+| **Cancel** | Escape, pad B | Sends `ui:Cancel` at the focused element, bubbling up to the menu. |
+
+Tab and Shift+Tab move along the tree, round and round. Left and right move a focused slider's
+value instead of the focus (up and down, for a vertical one).
+
+```ts
+import { Game, UIRootNode, UIButtonNode } from 'cleo'
+import { eventListener } from 'cleo/decorators'
+
+export default class PauseMenuNode extends UIRootNode {
+  open() {
+    Game.pause()
+    this.visible = true
+    this.getNode<UIButtonNode>('Card/Resume')?.focus()   // the pad and keys now move through this menu
+  }
+
+  @eventListener('ui:Cancel')
+  back() { this.close() }
+
+  close() {
+    this.visible = false
+    Game.resume()
+  }
+}
+```
+
+- **Nothing is focused until a script says so.** A menu that never calls `focus()` behaves as it did:
+  clicks press its buttons, and any keys it reads itself are its own. A click on a button takes the
+  focus only inside the menu being navigated.
+- **The frame a menu takes the focus**, the key that opened it does nothing in it: holding Down while
+  opening a menu does not move its focus, and the Enter that opened it does not press its first button.
+- **The focus follows the screen.** An element that is hidden, disabled or removed hands the focus to
+  the nearest element left in its menu; when the menu itself is hidden, nothing is focused.
+- **Neighbours** are found on screen. To route the focus another way, name them on the element:
+  `focusUp`, `focusDown`, `focusLeft`, `focusRight`, `focusNext` and `focusPrevious` (Studio: the
+  **Focus** card). `focusWrap` on the root wraps the arrows round at the edges.
+- **What can take it** is `focusMode`: `'auto'` (a usable button, slider, toggle or text field),
+  `'always'` (any element, an inventory slot drawn as a panel), `'never'`.
+
+| Member | On | |
+|---|---|---|
+| `focus()` | any element | Take the focus, with the ring showing. Returns false if it cannot. |
+| `blur()` | any element | Let it go: nothing is focused, and the menu stops navigating. |
+| `focused`, `focusVisible` | any element | Holds the focus; the ring shows (not after a click). |
+| `moveFocus(direction)` | any element | One step: `'up'`, `'down'`, `'left'`, `'right'`, `'next'`, `'previous'`. |
+| `activate()` | any element | What Submit does to it. |
+| `acceptsFocus` | any element | Whether it can take the focus now, by its `focusMode`. |
+| `nudge(steps)` | slider | Move the value by its `step` (or a twentieth of the range), as the player. |
+| `editing`, `setEditing(on)` | text field | It holds the keyboard; give it or take it back. |
 
 ## Showing and hiding
 

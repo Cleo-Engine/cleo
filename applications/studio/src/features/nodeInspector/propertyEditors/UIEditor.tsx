@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { UINode, UIRootNode, declarationOf } from 'cleo';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import { UI_ICONS, CanvasIcon } from '../../sceneInspector/uiIcons';
-import { TransformIcon, AppearanceIcon } from '../sectionIcons';
+import { TransformIcon, AppearanceIcon, FocusIcon } from '../sectionIcons';
 import { ACTIVE_TINT, DocScope } from '@cleo/app-kit/ui';
 import { useEventBus } from '../../EventBusContext';
 import { DeclaredSection } from '../../properties/DeclaredSections';
@@ -123,6 +123,12 @@ export default function UIEditor({ node }: { node: UINode }) {
             <Collapsable title='Appearance' icon={<AppearanceIcon />} persistKey='ui-appearance'>
                 <div className='w-full p-2'><DeclaredSection node={node} of={UINode} title='' /></div>
             </Collapsable>
+
+            {!isRoot && (
+                <Collapsable title='Focus' doc='studio/ui#focus' icon={<FocusIcon />} persistKey='ui-focus'>
+                    <div className='w-full p-2'><DeclaredSection node={node} of={UINode} title='Focus' bare /></div>
+                </Collapsable>
+            )}
         </DocScope>
     );
 }

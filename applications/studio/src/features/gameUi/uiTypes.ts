@@ -39,12 +39,13 @@ export function isUI<K extends keyof UINodeTypes>(node: unknown, type: K): node 
 
 /**
  * The colour laid over a button for the pointer: its pressed colour while the pointer holds it down, its hover colour
- * while the pointer is over it, else none. A disabled button shows its disabled colour instead, and none of these.
+ * while the pointer is over it or while it holds the focus with the ring showing, else none. A disabled button shows its disabled colour instead, and none of these.
  * Drawn over the button's own colour, so the shipped translucent defaults lighten and darken whatever colour it is.
  */
 export function buttonOverlay(node: UIButtonNode): UIColor | null {
   if (node.disabled) return null
   if (node.held) return node.pressedTint
-  if (node.hovered) return node.hoverTint
+  // The focus ring's element is lit as if hovered, so a pad player sees which button Submit presses.
+  if (node.hovered || (node.focused && node.focusVisible)) return node.hoverTint
   return null
 }

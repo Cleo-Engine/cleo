@@ -74,7 +74,7 @@ import type { Body2DNode } from "./nodes/body2DNode";
 import type { TriggerNode } from "./nodes/triggerNode";
 import type { World2D } from "../../physics2d/world2d";
 import { K } from "./sceneKinds";
-import { featureFactory, featureNodeKinds, onFeaturesChanged } from "../features/registry";
+import { featureFactory, featureNodeKinds, featuresVersion, onFeaturesChanged } from "../features/registry";
 
 /** Object-space up, rotated by the camera's world orientation to give the audio listener its up axis. */
 const UP_AXIS: vec3 = vec3.fromValues(0, 1, 0);
@@ -1047,6 +1047,8 @@ export class Scene {
             this._updateAudio(this._hasStarted && paused && !CleoEngine.authoringMode);
 
             this._solveUI();
+            // Game UI's focus, on this frame's layout: the menu being navigated hears the UI map, paused or not.
+            if (this._uiRoots.size > 0 && this._hasStarted && !CleoEngine.authoringMode) this._stepUIFrame(unscaledDelta);
 
             // The engine channel's deferred events (NODE_DIRTY): every frame, in Studio and while paused, once
             // everything has moved and before the frame is drawn.
@@ -1242,6 +1244,20 @@ export class Scene {
 
         sceneStats.uiNodes = this._uiNodes.size;
         sceneStats.uiMs = performance.now() - uiStart;
+    }
+
+    /** The Game UI feature's per-frame step (focus and navigation), looked up again only when the features change. */
+    private _uiFrameHook: ((scene: Scene, unscaledDelta: number) => void) | null = null;
+    private _uiFrameHookVersion = -1;
+
+    private _stepUIFrame(unscaledDelta: number): void {
+        if (this._uiFrameHookVersion !== featuresVersion()) {
+            this._uiFrameHookVersion = featuresVersion();
+            this._uiFrameHook = featureFactory<(scene: Scene, unscaledDelta: number) => void>('uiFrame') ?? null;
+        }
+        if (!this._uiFrameHook) return;
+        try { this._uiFrameHook(this, unscaledDelta); }
+        catch (e) { logScriptError(`Error in the game UI's focus`, e, 'Runtime'); }
     }
 
     /**

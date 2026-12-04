@@ -27,6 +27,9 @@ export interface UIBinding {
     lastRevision: number;
     /** An image node whose texture had no image to show at its last sync (loading, or released after upload). */
     waitingImage?: boolean;
+    /** The node held the focus (or a text field the keyboard) at the last sync: the page's focus moves on a change only. */
+    hadFocus?: boolean;
+    hadEditing?: boolean;
 }
 
 export type UIRegistry = Map<string, UIBinding>;
@@ -274,7 +277,8 @@ function syncContent(binding: UIBinding): void {
         if (binding.input) {
             // Never write the field while it is focused: that moves the caret to the end on every
             // keystroke.
-            if (document.activeElement !== binding.input && binding.input.value !== node.value)
+            const active = typeof document !== 'undefined' ? document.activeElement : null
+            if (active !== binding.input && binding.input.value !== node.value)
                 binding.input.value = node.value;
             binding.input.placeholder = node.placeholder;
             binding.input.readOnly = node.readOnly;
@@ -302,6 +306,73 @@ function syncContent(binding: UIBinding): void {
 
     style.background = cssColor(node.tint);
     applyBorder(style, node);
+}
+
+/** The ring round the element holding the focus, drawn while the game runs: light, with a dark edge for any background. */
+export const FOCUS_RING = { outline: '2px solid rgba(255, 255, 255, 0.95)', offset: '2px', halo: '0 0 0 4px rgba(0, 0, 0, 0.35)' };
+
+function setAttr(el: HTMLElement, name: string, value: string | null): void {
+    if (value === null) { if (el.hasAttribute(name)) el.removeAttribute(name); }
+    else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+
+/** What a widget is to assistive tech: its role and state, from the node. Plain elements carry none. */
+function syncRole(binding: UIBinding): void {
+    const { node, box } = binding;
+    let role: string | null = null;
+    let disabled: string | null = null, checked: string | null = null, orientation: string | null = null;
+    let min: string | null = null, max: string | null = null, now: string | null = null;
+    if (isUI(node, 'uiButton')) { role = 'button'; disabled = node.disabled ? 'true' : null; }
+    else if (isUI(node, 'uiToggle')) { role = 'switch'; checked = String(node.checked); }
+    else if (isUI(node, 'uiSlider')) {
+        role = 'slider'; orientation = node.vertical ? 'vertical' : 'horizontal';
+        min = String(node.min); max = String(node.max); now = String(node.value);
+    } else if (isUI(node, 'uiProgressBar')) {
+        role = 'progressbar'; min = String(node.min); max = String(node.max); now = String(node.value);
+    }
+    setAttr(box, 'role', role);
+    setAttr(box, 'aria-disabled', disabled);
+    setAttr(box, 'aria-checked', checked);
+    setAttr(box, 'aria-orientation', orientation);
+    setAttr(box, 'aria-valuemin', min);
+    setAttr(box, 'aria-valuemax', max);
+    setAttr(box, 'aria-valuenow', now);
+}
+
+/**
+ * The focus, while the game runs: the ring on the focused element, and the page's own focus following it (so assistive
+ * tech reads what the pad or keys landed on). An element that can take the focus gets `tabindex=-1`: focusable by the
+ * page, out of its Tab order, which the focus model keeps instead. The page's focus moves only when the node's does,
+ * never every frame, so a click in another panel keeps what it took.
+ */
+function syncFocus(binding: UIBinding, interactive: boolean): void {
+    const { node, box } = binding;
+    syncRole(binding);
+    if (!interactive) return;
+    const style = box.style;
+    const focusable = node.acceptsFocus;
+    setAttr(box, 'tabindex', focusable ? '-1' : null);
+    const ring = node.focused && node.focusVisible;
+    style.outline = ring ? FOCUS_RING.outline : focusable ? 'none' : '';
+    style.outlineOffset = ring ? FOCUS_RING.offset : '';
+    style.boxShadow = ring ? FOCUS_RING.halo : '';
+
+    const doc = typeof document !== 'undefined' ? document : null;
+    const editing = isUI(node, 'uiTextInput') && node.editing;
+    if (node.focused !== !!binding.hadFocus) {
+        binding.hadFocus = node.focused;
+        if (node.focused && !editing) box.focus?.({ preventScroll: true });
+        else if (!node.focused && doc?.activeElement === box) box.blur?.();
+    }
+    if (editing !== !!binding.hadEditing && binding.input) {
+        binding.hadEditing = editing;
+        if (editing && doc?.activeElement !== binding.input) binding.input.focus({ preventScroll: true });
+        else if (!editing && doc?.activeElement === binding.input) {
+            binding.input.blur();
+            // The keyboard leaves the field, the focus stays on it: back to the element, for the next key.
+            if (node.focused) box.focus?.({ preventScroll: true });
+        }
+    }
 }
 
 /** Reused across frames so the batched measure pass allocates nothing. */
@@ -372,6 +443,7 @@ export function syncUI(
         }
         if (authored) {
             syncContent(binding);
+            syncFocus(binding, interactive);
             binding.lastRevision = revision;
         } else if (imagesMoved && binding.waitingImage) {
             syncContent(binding);

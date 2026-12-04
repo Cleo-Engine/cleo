@@ -23,6 +23,7 @@ export class UIRootNode extends UINode {
     private _billboard: boolean = true;
     private _clampToScreen: boolean = false;
     private _hideBehindCamera: boolean = true;
+    private _focusWrap: boolean = false;
 
     /** Root scale applied by the DOM as a single `transform: scale()`. */
     private _scaleFactor: number = 1;
@@ -72,6 +73,12 @@ export class UIRootNode extends UINode {
     public set minScale(v: number) { const p = this._minScale; this._minScale = Math.max(0, v); this._touch(); this._notifyChange('component', 'minScale', p, this._minScale); }
     public get maxScale(): number { return this._maxScale; }
     public set maxScale(v: number) { const p = this._maxScale; this._maxScale = Math.max(0, v); this._touch(); this._notifyChange('component', 'maxScale', p, this._maxScale); }
+    /**
+     * Whether the arrow keys and pad wrap round inside this root's menu: Down from the last button comes back to the
+     * first. Off, the focus stays at the edge. Tab always wraps.
+     */
+    public get focusWrap(): boolean { return this._focusWrap; }
+    public set focusWrap(v: boolean) { const p = this._focusWrap; this._focusWrap = !!v; this._touch(); this._notifyChange('component', 'focusWrap', p, this._focusWrap); }
     public get billboard(): boolean { return this._billboard; }
     public set billboard(v: boolean) { const p = this._billboard; this._billboard = v; this._touch(); this._notifyChange('component', 'billboard', p, v); }
     public get clampToScreen(): boolean { return this._clampToScreen; }
@@ -341,6 +348,7 @@ export class UIRootNode extends UINode {
             billboard: this._billboard,
             clampToScreen: this._clampToScreen,
             hideBehindCamera: this._hideBehindCamera,
+            ...(this._focusWrap ? { focusWrap: true } : {}),
         };
     }
 
@@ -358,6 +366,7 @@ export class UIRootNode extends UINode {
         if (typeof ui.billboard === 'boolean') this._billboard = ui.billboard;
         if (typeof ui.clampToScreen === 'boolean') this._clampToScreen = ui.clampToScreen;
         if (typeof ui.hideBehindCamera === 'boolean') this._hideBehindCamera = ui.hideBehindCamera;
+        this._focusWrap = ui.focusWrap === true;
     }
 
     public static parse(parent: Node, json: any): void {

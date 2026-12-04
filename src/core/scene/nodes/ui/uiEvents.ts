@@ -13,12 +13,18 @@ import type { UINode } from "./uiNode";
  * Sent whether or not the game is paused, as a menu needs.
  */
 export const UIEvents = {
-    /** A button was pressed: by a click, or by a script calling `press()`. (button) */
+    /** A button was pressed: by a click, by Submit while it holds the focus, or by a script calling `press()`. (button) */
     Pressed: 'ui:Pressed',
     /** A slider, toggle or text field was changed by the player, or as if by them. (widget, value) */
     ValueChanged: 'ui:ValueChanged',
     /** A text field was committed with Enter, or by `submit()`. (field, value) */
     Submitted: 'ui:Submitted',
+    /** An element took the focus: by the arrow keys, pad or Tab, by a click in the menu being navigated, or by `focus()`. (element) */
+    Focused: 'ui:Focused',
+    /** An element lost the focus: it moved on, `blur()` let it go, or the element was hidden, disabled or removed. (element) */
+    Blurred: 'ui:Blurred',
+    /** The UI map's Cancel (Escape, pad B) while a menu holds the focus, sent at the focused element. (element) */
+    Cancel: 'ui:Cancel',
 } as const;
 
 /** One of the {@link UIEvents} names. */

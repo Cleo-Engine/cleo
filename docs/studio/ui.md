@@ -28,6 +28,7 @@ camera:
 | **Min scale** / **Max scale** | A world canvas: the limits of its scale with distance. |
 | **Clamp to screen** | A world canvas: keep it inside the screen's edges when what it follows is off screen. |
 | **Hide behind camera** | A world canvas: hide it while what it follows is behind the camera. |
+| **Wrap focus** | A screen canvas: the arrow keys and pad wrap round its menu, so Down from the last button comes back to the first. Off, the focus stops at the edge. Tab always wraps. |
 
 A UI element added or dropped outside a root goes into the first screen **Canvas** of the scene or
 template you are editing: never a World UI, a Canvas nested in other UI, or one inside a placed
@@ -246,6 +247,24 @@ clipping of its children, corner radius, a border width and colour, and padding.
 > **Tints are sRGB `0..1` RGBA**, not linear. `[1, 0, 0, 1]` is red at full alpha.
 
 Z-order sorts siblings; the tree provides the rest of the ordering.
+
+### Focus
+
+The element the arrow keys, a pad's stick and Tab move between in a menu, which **Submit** (Enter,
+pad A) acts on. Nothing holds the focus until a script gives it, with `focus()` on an element: from
+then on the UI map's **Navigate**, **Submit** and **Cancel** drive that menu, paused or not. A menu
+that never focuses anything works as before. See
+[UI (scripting) → Focus and navigation](../scripting/ui.md#focus-and-navigation).
+
+| Field | Meaning |
+|---|---|
+| **Focusable** | **Auto**: a button, slider, toggle or text input that is interactive (and a button not disabled) can take the focus. **Always**: this element can, whatever it is, like a panel standing for an inventory slot. **Never**: it is skipped. |
+| **Up** / **Down** / **Left** / **Right** | The element, by name, that direction moves the focus to. Empty: the nearest element that way on screen. |
+| **Next** / **Previous** | The element, by name, that Tab and Shift+Tab move to. Empty: the next or previous one in the tree. |
+
+The focused element shows a ring; a focused button also shows its **Hover color**. Submit presses a
+button, flips a toggle and puts the keyboard in a text input (Enter commits it, Escape leaves it). Left
+and right move a focused slider's value (up and down for an upright one) instead of the focus.
 
 ## Widgets and scripts
 

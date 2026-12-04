@@ -1813,6 +1813,41 @@ export function screenSizeClampFactor(onScreenPx: number, minPx: number, maxPx: 
     return 1;
 }
 
+/** An axis-aligned rectangle on screen, y down: the shape {@link navigationScore} compares. */
+export interface ScreenRectLike { x: number; y: number; width: number; height: number }
+
+/**
+ * How far `to` is from `from` for a step in the screen direction (`dx`, `dy`), each -1, 0 or 1 with exactly one of
+ * them non-zero, y DOWN (dy = 1 is down the screen): lower is nearer, Infinity when `to` is not that way at all.
+ * What a menu's arrow keys and pad stick pick the next button with.
+ *
+ * `to`'s centre must lie past `from`'s centre along the step. The score is the gap along the step (0 when the two
+ * overlap), plus twice the gap across it (0 when they share a row or column), plus a twentieth of how far their
+ * centres sit apart across it: a button straight ahead beats a nearer one off to the side, and among a row below,
+ * the one under the middle wins.
+ */
+export function navigationScore(from: ScreenRectLike, to: ScreenRectLike, dx: number, dy: number): number {
+    const horizontal = dx !== 0;
+    const sign = horizontal ? Math.sign(dx) : Math.sign(dy);
+    if (sign === 0) return Infinity;
+    // Along the step: centres, then the gap from from's leading edge to to's trailing edge.
+    const fromLo = horizontal ? from.x : from.y;
+    const fromHi = fromLo + (horizontal ? from.width : from.height);
+    const toLo = horizontal ? to.x : to.y;
+    const toHi = toLo + (horizontal ? to.width : to.height);
+    const along = ((toLo + toHi) - (fromLo + fromHi)) * 0.5 * sign;
+    if (!(along > 1e-6)) return Infinity;
+    const gapAlong = Math.max(0, sign > 0 ? toLo - fromHi : fromLo - toHi);
+    // Across the step: the gap between the two spans, and their centres' offset.
+    const fromA = horizontal ? from.y : from.x;
+    const fromB = fromA + (horizontal ? from.height : from.width);
+    const toA = horizontal ? to.y : to.x;
+    const toB = toA + (horizontal ? to.height : to.width);
+    const gapAcross = Math.max(0, toA - fromB, fromA - toB);
+    const centreAcross = Math.abs((toA + toB) - (fromA + fromB)) * 0.5;
+    return gapAlong + 2 * gapAcross + 0.05 * centreAcross;
+}
+
 /** One icon as {@link fanOutScreenIcons} lays it out: its centre on screen and its size, in the same units. */
 export interface ScreenIcon { x: number; y: number; size: number }
 

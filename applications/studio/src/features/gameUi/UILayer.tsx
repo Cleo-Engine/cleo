@@ -180,8 +180,17 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
             <div {...common}>
                 <input
                     ref={inputRef}
+                    // Out of the page's Tab order: the focus model moves Tab through the menu instead.
+                    tabIndex={-1}
                     onChange={e => interactive && node.setValueFromInput(e.target.value)}
-                    onKeyDown={e => { if (interactive && e.key === 'Enter') node.submit(); }}
+                    onFocus={() => { if (interactive) node.setEditing(true); }}
+                    onBlur={() => { if (interactive) node.setEditing(false); }}
+                    onKeyDown={e => {
+                        if (!interactive) return;
+                        // Enter commits; in a navigated menu it also hands the keys back, so the arrows move on.
+                        if (e.key === 'Enter') { node.submit(); if (node.focused) node.setEditing(false); }
+                        else if (e.key === 'Escape') node.setEditing(false);
+                    }}
                     // The engine owns the value; React must not also control it, or the caret jumps.
                     defaultValue={node.value}
                 />
@@ -275,9 +284,21 @@ export default function UILayer({ getScene, interactive, onSelect, forceVisibleI
     // A structural change produces elements with no styles; force one full write immediately.
     useEffect(() => { syncUI(registry, interactive, true, editorPick); }, [structureTick, registry, interactive, editorPick, serial, rootsKey]);
 
+    // Tab and Shift+Tab inside a navigated menu move its focus, and stay in it: the page's own Tab order would leave
+    // the game for whatever else the page holds.
+    const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+        if (!interactive || e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+        const id = (e.target as Element).closest?.('[data-ui-id]')?.getAttribute('data-ui-id');
+        const node = id ? registry.get(id)?.node : undefined;
+        if (!node?.focused) return;
+        e.preventDefault();
+        node.moveFocus(e.shiftKey ? 'previous' : 'next');
+    }, [interactive, registry]);
+
     return (
         <div
             data-cleo-overlay
+            onKeyDown={handleKeyDown}
             style={{
                 position: 'absolute', inset: 0, overflow: 'hidden',
                 // The text every element inherits, set here so it is the same wherever the layer is mounted.

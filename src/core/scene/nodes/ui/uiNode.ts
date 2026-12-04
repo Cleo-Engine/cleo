@@ -4,6 +4,7 @@ import { NodeType } from "../nodeType";
 import { Node } from "../node";
 import type { UIStackNode } from "./uiContainers";
 import type { UIRootNode } from "./uiRoot";
+import { blurUINode, focusUINode, moveUIFocus } from "./uiFocus";
 
 /**
  * The UI element base class and the types every UI node shares.
@@ -18,6 +19,16 @@ export type UITextAlign = 'left' | 'center' | 'right';
 export type UITextVAlign = 'top' | 'middle' | 'bottom';
 /** Whether an element's size is authored, or measured from its content by the DOM layer. */
 export type UISizing = 'fixed' | 'content';
+/**
+ * Whether an element can hold the focus that a menu's arrow keys and pad move: `auto` when it is a widget the player
+ * can use (a button, slider, toggle or text field that is interactive and not disabled), `always` for any element (a
+ * panel standing for an inventory slot), `never` to leave it out.
+ */
+export type UIFocusMode = 'auto' | 'always' | 'never';
+/** A step the focus can take from an element: a direction on screen, or along the reading order (Tab). */
+export type UIFocusDirection = 'up' | 'down' | 'left' | 'right' | 'next' | 'previous';
+export const UI_FOCUS_DIRECTIONS: readonly UIFocusDirection[] = ['up', 'down', 'left', 'right', 'next', 'previous'];
+const FOCUS_MODES: readonly UIFocusMode[] = ['auto', 'always', 'never'];
 
 /**
  * RGBA in 0..1, **sRGB** — deliberately not the linear convention materials use. UI is composited by
@@ -63,6 +74,14 @@ export class UINode extends Node {
     protected _borderRadius: number = 0;
     protected _borderWidth: number = 0;
     protected _borderColor: UIColor = rgba(0, 0, 0, 1);
+    protected _focusMode: UIFocusMode = 'auto';
+    /** Neighbours by NAME, one per step; empty: found on screen (or in tree order, for next and previous). */
+    protected _focusUp: string = '';
+    protected _focusDown: string = '';
+    protected _focusLeft: string = '';
+    protected _focusRight: string = '';
+    protected _focusNext: string = '';
+    protected _focusPrevious: string = '';
 
     // --- Resolved by the UI pass. Derived state: assigned directly, never through _notifyChange. ---
     protected _rect: UIRect = emptyRect();        // absolute, in the root's reference units
@@ -85,6 +104,9 @@ export class UINode extends Node {
     // --- Pointer state, reported by the DOM layer while the game runs. Never saved. ---
     protected _hovered: boolean = false;
     protected _held: boolean = false;
+    // --- Focus state, kept by the focus model (uiFocus.ts). Never saved. ---
+    protected _focused: boolean = false;
+    protected _focusVisible: boolean = false;
 
     /** Previous rect, so `layoutVersion` bumps only on an actual change rather than every frame. */
     private readonly _prevRect: UIRect = emptyRect();
@@ -154,6 +176,103 @@ export class UINode extends Node {
     public get borderColor(): UIColor { return this._borderColor; }
     public set borderColor(v: UIColor) { const p = this._borderColor; this._borderColor = numTuple(v, rgba(0, 0, 0, 1)); this._touch(); this._notifyChange('component', 'borderColor', p, this._borderColor); }
 
+    // --- Focus ---
+    /** Whether this element can hold the focus. See {@link UIFocusMode}. */
+    public get focusMode(): UIFocusMode { return this._focusMode; }
+    public set focusMode(v: UIFocusMode) { const p = this._focusMode; this._focusMode = FOCUS_MODES.includes(v) ? v : 'auto'; this._touch(); this._notifyChange('component', 'focusMode', p, this._focusMode); }
+    /** The element Up moves the focus to, by name; empty: the nearest one above. */
+    public get focusUp(): string { return this._focusUp; }
+    public set focusUp(v: string) { const p = this._focusUp; this._focusUp = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'focusUp', p, this._focusUp); }
+    /** The element Down moves the focus to, by name; empty: the nearest one below. */
+    public get focusDown(): string { return this._focusDown; }
+    public set focusDown(v: string) { const p = this._focusDown; this._focusDown = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'focusDown', p, this._focusDown); }
+    /** The element Left moves the focus to, by name; empty: the nearest one to the left. */
+    public get focusLeft(): string { return this._focusLeft; }
+    public set focusLeft(v: string) { const p = this._focusLeft; this._focusLeft = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'focusLeft', p, this._focusLeft); }
+    /** The element Right moves the focus to, by name; empty: the nearest one to the right. */
+    public get focusRight(): string { return this._focusRight; }
+    public set focusRight(v: string) { const p = this._focusRight; this._focusRight = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'focusRight', p, this._focusRight); }
+    /** The element Tab moves the focus to, by name; empty: the next one in the tree. */
+    public get focusNext(): string { return this._focusNext; }
+    public set focusNext(v: string) { const p = this._focusNext; this._focusNext = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'focusNext', p, this._focusNext); }
+    /** The element Shift+Tab moves the focus to, by name; empty: the previous one in the tree. */
+    public get focusPrevious(): string { return this._focusPrevious; }
+    public set focusPrevious(v: string) { const p = this._focusPrevious; this._focusPrevious = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'focusPrevious', p, this._focusPrevious); }
+
+    /** The neighbour named for a step, '' when none is. */
+    public focusNeighbour(direction: UIFocusDirection): string {
+        switch (direction) {
+            case 'up': return this._focusUp;
+            case 'down': return this._focusDown;
+            case 'left': return this._focusLeft;
+            case 'right': return this._focusRight;
+            case 'next': return this._focusNext;
+            case 'previous': return this._focusPrevious;
+        }
+        return '';
+    }
+
+    /** Whether this element can take the focus, by its {@link focusMode}. Where it is and whether it shows is not asked. */
+    public get acceptsFocus(): boolean {
+        if (this._focusMode === 'never') return false;
+        if (this._focusMode === 'always') return true;
+        return this._autoFocusable();
+    }
+
+    /** What `focusMode: 'auto'` means for this type: a widget the player can use now. Plain elements never are. */
+    protected _autoFocusable(): boolean { return false; }
+
+    /** This element holds the focus: Submit acts on it, the arrow keys and pad move on from it. */
+    public get focused(): boolean { return this._focused; }
+    /**
+     * The focus ring shows on it: the focus came by keys, pad or a script, not by a click (a button clicked keeps the
+     * focus without the ring, as on the web).
+     */
+    public get focusVisible(): boolean { return this._focusVisible; }
+
+    /**
+     * Give this element the focus, with its ring showing: from here the arrow keys and pad move through the menu it is
+     * in, Submit acts on the focused element and Cancel is sent at it. Returns false, and changes nothing, when it
+     * cannot take the focus ({@link acceptsFocus}) or is in no scene.
+     */
+    public focus(): boolean { return focusUINode(this, true); }
+
+    /** Let go of the focus, if this element holds it: nothing is focused afterwards and the menu stops navigating. */
+    public blur(): void { if (this._focused) blurUINode(this); }
+
+    /**
+     * Move the focus one step from this element, as the arrow keys, pad or Tab would: to the neighbour named for the
+     * step, else the nearest element that way on screen (for next and previous, along the tree). Returns whether it
+     * moved.
+     */
+    public moveFocus(direction: UIFocusDirection): boolean { return moveUIFocus(this, direction); }
+
+    /**
+     * Act on this element as Submit does when it holds the focus: a button presses, a toggle flips, a text field
+     * takes the keyboard. Plain elements do nothing.
+     */
+    public activate(): void { /* nothing to act on */ }
+
+    /**
+     * @internal A step of the arrow keys or pad while this element holds the focus, which a slider takes to move its
+     * value. Returns true when it took it, so the focus stays.
+     */
+    public _nudgeByFocus(_dx: number, _dy: number): boolean { return false; }
+
+    /**
+     * @internal Cancel while this element holds the focus, which a text field holding the keyboard takes to give it
+     * back. Returns true when it took it, so no `ui:Cancel` is sent.
+     */
+    public _cancelByFocus(): boolean { return false; }
+
+    /** @internal Set by the focus model only (uiFocus.ts). */
+    public _setFocusState(focused: boolean, visible: boolean): void {
+        if (focused === this._focused && visible === this._focusVisible) return;
+        this._focused = focused;
+        this._focusVisible = visible;
+        this._touch();
+    }
+
     // --- Resolved layout (read-only; LIVE objects reused across frames, never copies) ---
     /** Absolute rect in the root's reference units. */
     public get rect(): UIRect { return this._rect; }
@@ -200,9 +319,13 @@ export class UINode extends Node {
      */
     public setPointerState(hovered: boolean, held: boolean): void {
         if (hovered === this._hovered && held === this._held) return;
+        const pressed = held && !this._held;
         this._hovered = hovered;
         this._held = held;
         this._touch();
+        // A press on an element that can take the focus takes it, without the ring, if its menu is the one being
+        // navigated: a click on a HUD button in a game with no menu open leaves the focus alone.
+        if (pressed && this.acceptsFocus) focusUINode(this, false, true);
     }
 
     /** The main-axis size this node contributes to a parent {@link UIStackNode}. */
@@ -363,7 +486,19 @@ export class UINode extends Node {
             interactive: this._interactive, clip: this._clip, sizing: this._sizing,
             padding: [...this._padding], borderRadius: this._borderRadius,
             borderWidth: this._borderWidth, borderColor: [...this._borderColor],
+            ...this._serializeFocus(),
         };
+    }
+
+    /** The `focus` block: only what differs from the defaults, so the elements that never set it carry nothing. */
+    private _serializeFocus(): { focus?: Record<string, string> } {
+        const focus: Record<string, string> = {};
+        if (this._focusMode !== 'auto') focus.mode = this._focusMode;
+        for (const direction of UI_FOCUS_DIRECTIONS) {
+            const name = this.focusNeighbour(direction);
+            if (name) focus[direction] = name;
+        }
+        return Object.keys(focus).length > 0 ? { focus } : {};
     }
 
     /**
@@ -402,6 +537,15 @@ export class UINode extends Node {
         if (typeof ui.borderRadius === 'number') this._borderRadius = Math.max(0, ui.borderRadius);
         if (typeof ui.borderWidth === 'number') this._borderWidth = Math.max(0, ui.borderWidth);
         this._borderColor = numTuple(ui.borderColor, rgba(0, 0, 0, 1));
+        const focus = ui.focus && typeof ui.focus === 'object' ? ui.focus : {};
+        this._focusMode = FOCUS_MODES.includes(focus.mode) ? focus.mode : 'auto';
+        const name = (v: unknown) => typeof v === 'string' ? v.trim() : '';
+        this._focusUp = name(focus.up);
+        this._focusDown = name(focus.down);
+        this._focusLeft = name(focus.left);
+        this._focusRight = name(focus.right);
+        this._focusNext = name(focus.next);
+        this._focusPrevious = name(focus.previous);
     }
 
     /**
