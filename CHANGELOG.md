@@ -237,6 +237,8 @@ Sections written before that are generated commit lists.
   way when the view faced away from the scene's +Z (Studio's own starting view among them). **View ▸ Saved Views**
   lists the kept views to go back to, saves the current one under a digit and clears them, from the menu or the
   command palette.
+- **Pivot switch:** the gizmo's pivot choice (last clicked or middle of the selection) shows only while two or more
+  nodes are selected, the only time it does anything.
 
 ## v1.2.3.1 — 2026-12-02
 

@@ -1,9 +1,13 @@
+import { useEffect, useState } from 'react'
 import { Button, SegmentedControl } from '@cleo/app-kit/ui'
 import { editorPrefsStore, useEditorPrefs } from '../options/editorPrefs'
+import { useSelection } from '../SelectionContext'
+import { actionTargets, subscribePanelSelection } from '../sceneInspector/panelSelection'
 
 // Beside the gizmo modes: where the gizmo stands over several selected nodes (on the last one clicked, or at the middle
 // of them all), and surface snap (the Move gizmo's centre drops what it drags onto the surface under the pointer).
-// Studio preferences, so they hold in every project.
+// Studio preferences, so they hold in every project. The pivot choice only matters to several nodes, so it shows only
+// while two or more are selected.
 
 const PivotActiveIcon = () => (
   <svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round'>
@@ -25,15 +29,20 @@ const SurfaceSnapIcon = () => (
 
 export function PivotSnapControls() {
   const prefs = useEditorPrefs()
+  // How many nodes are selected (as usePivotProxy reads it), which decides whether the pivot choice shows.
+  const { selectedNode } = useSelection()
+  const [count, setCount] = useState(() => actionTargets(selectedNode).length)
+  useEffect(() => subscribePanelSelection(() => setCount(actionTargets(selectedNode).length)), [selectedNode])
+  useEffect(() => { setCount(actionTargets(selectedNode).length) }, [selectedNode])
   return <>
-    <SegmentedControl<'active' | 'center'>
+    {count >= 2 && <SegmentedControl<'active' | 'center'>
       joined size='sm'
       options={[
         { value: 'active', label: <PivotActiveIcon />, title: 'Pivot on the node clicked last: several selected nodes turn and scale about it' },
         { value: 'center', label: <PivotCenterIcon />, title: 'Pivot at the middle of the selection: several selected nodes turn and scale about their centre' },
       ]}
       value={prefs.gizmoPivot}
-      onChange={gizmoPivot => editorPrefsStore.set({ gizmoPivot })} />
+      onChange={gizmoPivot => editorPrefsStore.set({ gizmoPivot })} />}
     <Button size='icon' active={prefs.surfaceSnap} onClick={() => editorPrefsStore.set({ surfaceSnap: !prefs.surfaceSnap })}
       title={prefs.surfaceSnap
         ? "Surface snap on: the Move gizmo's centre drops what it drags onto the surface under the pointer. Click to turn it off"
