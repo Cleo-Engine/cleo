@@ -50,6 +50,23 @@ A screen canvas scales from a **reference resolution** (default `1920 × 1080`):
 *Scale with screen* is what you want for a game HUD. For now, test it by resizing the window: it
 should scale, not drift.
 
+### Screen stack
+
+A screen Canvas can be opened as a **screen**, a menu over the game and over other menus, from a
+script: `UI.screens.push(menu)`, closed with `UI.screens.pop()`. While it is open, the focus moves
+inside the top screen by the UI map (see [Focus](#focus)), and the screen takes from the game what this
+card says, giving each back when it closes. A hidden Canvas is shown while it is open. See
+[UI (scripting) → Screens](../scripting/ui.md#screens).
+
+| Field | Meaning |
+|---|---|
+| **Pauses game** | Pause the game while it is open, and resume when the last screen that paused it closes. A game paused already stays paused. |
+| **Blocks game input** | Turn the game's input maps off while it is open, all but `UI`, and back on after. |
+| **Frees cursor** | Free the mouse while it is open, and capture it again after if it was captured. |
+| **Blocks below** | Take every click over it, so nothing under it (the HUD, the game) is clicked; the touch controls hide. |
+| **Close on Cancel** | Close it on the UI map's **Cancel** (Escape, pad B), unless a script cancels the `ui:Cancel` event. |
+| **Initial focus** | The element, by name, that takes the focus when it opens. Empty: the first one that can. |
+
 ## Anchors and rectangles
 
 Layout is an **anchor pair plus two offsets**, as in Unity's `RectTransform`. The **Anchor & Rect**
@@ -310,10 +327,11 @@ would hope.
 
 ## Pause menus
 
-UI layout still solves while paused and buttons still respond to clicks. For the keys, give the
-menu's script `processMode = 'always'` (or `'whenPaused'`), so it gets actions while the game is
-paused. Open the menu with `Input.releaseMouse()`: the cursor then stays free, even when the backdrop
-is clicked, until the game resumes or re-enables its map. See
+Open a pause menu as a screen with **Pauses game** on: `UI.screens.push(menu)` pauses the game,
+turns its input off, frees the cursor and runs the menu's script while paused (`processMode =
+'always'`), and `UI.screens.pop()` gives all of it back. The menu's buttons are then played with the
+keys and a pad as well as the mouse. Opening a menu by hand still works: give its script
+`processMode = 'always'` and open it with `Input.releaseMouse()`. See
 [UI (scripting)](../scripting/ui.md#menus-and-pausing).
 
 ## See also

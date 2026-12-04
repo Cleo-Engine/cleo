@@ -1,6 +1,6 @@
 import type {
   UIRootNode, UIImageNode, UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode, UITextNode,
-  UISpacerNode, UIColor,
+  UISpacerNode, UIColor, UINode,
 } from 'cleo'
 
 /** Each UI node type, by the class it parses to. */
@@ -36,6 +36,15 @@ export const GAME_UI_FONT = {
 export function isUI<K extends keyof UINodeTypes>(node: unknown, type: K): node is UINodeTypes[K] {
   return (node as { nodeType?: unknown } | null | undefined)?.nodeType === type
 }
+
+/**
+ * Where an element stacks among its siblings: its z order, except a root open as a screen (UI.screens), which draws
+ * over every other root, the top screen highest.
+ */
+export function uiStackIndex(node: UINode): number {
+  return isUI(node, 'uiRoot') && node.screenOrder > 0 ? SCREEN_STACK_BASE + node.screenOrder : node.zOrder
+}
+const SCREEN_STACK_BASE = 100000
 
 /**
  * The colour laid over a button for the pointer: its pressed colour while the pointer holds it down, its hover colour

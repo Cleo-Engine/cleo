@@ -13,6 +13,7 @@ export const CameraIcon = () => (<S><path d='M3 8.5A1.5 1.5 0 0 1 4.5 7H8l1.5-2h
 export const SpriteIcon = () => (<S><rect x='3' y='4' width='18' height='16' rx='2' /><circle cx='8.5' cy='9' r='1.6' /><path d='M21 16l-5-4-8 6' /></S>);
 export const TilesetIcon = () => (<S><rect x='3' y='3' width='18' height='18' rx='2' /><path d='M9 3v18M15 3v18M3 9h18M3 15h18' /><rect x='9' y='9' width='6' height='6' fill='currentColor' stroke='none' /></S>);
 export const FramesIcon = () => (<S><rect x='3' y='6' width='12' height='12' rx='1.5' /><path d='M18 8v8M21 10v4' /></S>);
+export const ScreenStackIcon = () => (<S><rect x='3.5' y='8.5' width='13' height='11' rx='1.5' /><path d='M7.5 5.5h11a2 2 0 0 1 2 2v9' /></S>);
 export const FocusIcon = () => (<S><rect x='7.5' y='8.5' width='9' height='7' rx='1.5' /><rect x='3.5' y='4.5' width='17' height='15' rx='3.5' strokeDasharray='2.4 2.2' /></S>);
 export const AppearanceIcon = () => (<S><circle cx='12' cy='12' r='9' /><path d='M12 12l6-6' /><circle cx='12' cy='12' r='2' fill='currentColor' stroke='none' /></S>);
 export const PhysicsIcon = () => (<S><circle cx='7' cy='7' r='3.2' /><rect x='13' y='13' width='7.5' height='7.5' rx='1' /><path d='M9.2 9.2l3.6 3.6' /></S>);

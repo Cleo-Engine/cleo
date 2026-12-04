@@ -17,8 +17,9 @@ import type { MouseButton } from "./inputSources";
 import { Raycaster } from "../core/raycaster";
 import type { Ray, RaycastHit } from "../core/raycaster";
 import { CleoEngine } from "../core/engine";
-import { isUINodeType } from "../core/scene/nodes/nodeType";
+import { featureFactory } from "../core/features/registry";
 import type { Node } from "../core/scene/nodes/node";
+import type { Scene } from "../core/scene/scene";
 import type { PhysicsRaycastHit, PhysicsRaycastOptions } from "../physics/physicsSystem";
 
 export interface MousePickOptions {
@@ -65,11 +66,6 @@ function planeHit(ray: Ray, normal: vec3, through: vec3): vec3 | null {
     return vec3.scaleAndAdd(vec3.create(), ray.origin, ray.direction, t);
 }
 
-function hiddenByAncestor(node: Node): boolean {
-    for (let n: Node | null = node; n; n = n.parent as Node | null) if (!n.visible) return true;
-    return false;
-}
-
 export const mouse = {
     // ----- Cursor -----------------------------------------------------------------------------
 
@@ -92,22 +88,16 @@ export const mouse = {
     get overCanvas(): boolean { return snapshot().pointerOverCanvas; },
 
     /**
-     * The cursor is over an interactive Game UI node (a button, slider, toggle or text input, or any UI node
-     * marked interactive). A click-to-move game checks this so pressing a button does not also move the player.
+     * The cursor is over Game UI that takes the pointer: an interactive node (a button, slider, toggle or text input,
+     * or any UI node marked interactive) that is drawn and on screen, or anywhere on an open menu screen that blocks
+     * what is below it. A click-to-move game checks this so pressing a button does not also move the player.
      */
     get overUI(): boolean {
         const scene = CleoEngine.instance?.scene;
-        if (!scene) return false;
+        if (!scene || scene.uiRoots.size === 0) return false;
         const { px, py } = snapshot().pointer;
-        for (const node of scene.nodes) {
-            if (!isUINodeType(node.nodeType)) continue;
-            const ui = node as unknown as { interactive?: boolean; screenRect?: { x: number; y: number; width: number; height: number } };
-            const r = ui.screenRect;
-            if (!ui.interactive || !r) continue;
-            if (px < r.x || py < r.y || px > r.x + r.width || py > r.y + r.height) continue;
-            if (!hiddenByAncestor(node)) return true;
-        }
-        return false;
+        // The Game UI feature answers; a game built without it has no UI to be over.
+        return featureFactory<(scene: Scene, x: number, y: number) => boolean>('uiHitTest')?.(scene, px, py) ?? false;
     },
 
     // ----- Buttons ----------------------------------------------------------------------------

@@ -1,0 +1,63 @@
+// `UI`: the script-facing entry to game UI as a whole, beside the UI node classes: the screen stack and the focus.
+import { CleoEngine } from "../../core/engine";
+import type { UINode } from "../../core/scene/nodes/ui/uiNode";
+import type { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";
+import { focusedUINode } from "../../core/scene/nodes/ui/uiFocus";
+import { screenStackIfAny, topScreen, type UIScreenOptions } from "../../core/scene/nodes/ui/uiScreens";
+import { unwrapScriptNode } from "../../core/scene/nodes/nodeScripting";
+import { clearScreens, listScreens, popScreen, pushScreen, removeScreen } from "./screens";
+
+/**
+ * Menus as a stack of screens, each a UI root (a Canvas): open one over the game with `push`, close it with `pop`.
+ * While a screen is open the focus moves inside the top one, by the UI map's Navigate, Submit and Cancel; it takes
+ * the game's input, frees the cursor and takes the clicks over it, as its options say, and gives each back when it
+ * closes (whichever closes last).
+ *
+ *   UI.screens.push(this.getNode('Pause Menu'))          // a root in the scene, shown while open
+ *   UI.screens.push('Settings')                         // a template, made for the push and removed when it closes
+ *   UI.screens.pop()
+ */
+export const screens = {
+    /**
+     * Open `screen` on top: a UI root in the scene, or the name of a template holding one (made for the push, removed
+     * again when it closes). `options` override the root's own Screen stack settings for this push. A screen open
+     * already comes to the top. Returns the screen, or null when it cannot open.
+     */
+    push(screen: UIRootNode | string, options?: UIScreenOptions): UIRootNode | null {
+        return pushScreen(screen, options);
+    },
+    /** Close the top screen. Returns it, or null when none is open. */
+    pop(): UIRootNode | null {
+        return popScreen();
+    },
+    /** Close `screen` wherever it is in the stack. Returns whether it was open. */
+    remove(screen: UIRootNode): boolean {
+        return removeScreen(screen);
+    },
+    /** Close every open screen, top first. */
+    clear(): void {
+        clearScreens();
+    },
+    /** Whether `screen` is open. */
+    has(screen: UIRootNode): boolean {
+        const root = unwrapScriptNode(screen);
+        const scene = root?.scene;
+        return !!scene && !!screenStackIfAny(scene)?.some(e => e.root === root);
+    },
+    /** The top screen, or null. */
+    get top(): UIRootNode | null {
+        return topScreen(CleoEngine.instance?.scene);
+    },
+    /** The open screens, bottom first. */
+    get list(): UIRootNode[] {
+        return listScreens();
+    },
+};
+
+export const UI = {
+    screens,
+    /** The element holding the focus, or null. Give it with `node.focus()`, take it with `node.blur()`. */
+    get focused(): UINode | null {
+        return focusedUINode(CleoEngine.instance?.scene);
+    },
+};

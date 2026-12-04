@@ -112,7 +112,7 @@ Input.mouse.nx / .ny                // the same, 0..1
 Input.mouse.deltaX / .deltaY        // movement this frame (the only motion while captured)
 Input.mouse.wheelX / .wheelY        // scroll this frame
 Input.mouse.overCanvas              // the cursor is over the game
-Input.mouse.overUI                  // ...over an interactive Game UI node
+Input.mouse.overUI                  // ...over an interactive Game UI node, or an open menu screen
 
 Input.mouse.down(button?)           // held        — 'left' (default) | 'middle' | 'right' | 'back' | 'forward'
 Input.mouse.pressed(button?)        // went down this frame (a press + release in one frame still reports)

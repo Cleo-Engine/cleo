@@ -81,6 +81,15 @@ declareProperties(UIRootNode, 'Canvas', [
         { key: 'hideBehindCamera', label: 'Hide behind camera', type: Boolean, when: n => !screen(n) },
         { key: 'focusWrap', label: 'Wrap focus', type: Boolean, when: screen },
     ] },
+    // Its own card in the inspector: how it behaves opened as a screen (UI.screens.push).
+    { title: 'Screen stack', when: screen, props: [
+        { key: 'pausesGame', label: 'Pauses game', type: Boolean },
+        { key: 'blocksGameInput', label: 'Blocks game input', type: Boolean },
+        { key: 'freesCursor', label: 'Frees cursor', type: Boolean },
+        { key: 'blocksBelow', label: 'Blocks below', type: Boolean },
+        { key: 'closeOnCancel', label: 'Close on Cancel', type: Boolean },
+        { key: 'initialFocus', label: 'Initial focus', type: NodeName },
+    ] },
 ], { docs: DOCS, section: 'canvases' });
 
 /** An element type's own fields, documented under its heading of Element types. */

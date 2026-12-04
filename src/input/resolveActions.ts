@@ -226,6 +226,23 @@ function modifierSatisfied(modifier: ModifierSource, snapshot: DeviceSnapshot): 
     }
 }
 
+/**
+ * Whether a button-like source (a key, a mouse or pad button, an on-screen button) is held down in this snapshot.
+ * Axes, pointer motion and gestures are not buttons. What `InputSystem.consumeHeld` records and waits on.
+ */
+export function sourceHeld(source: BindingSource, snapshot: DeviceSnapshot): boolean {
+    switch (source.device) {
+        case 'key': case 'mouse': case 'gamepad':
+            return readSource(source, snapshot).value >= DEFAULT_PRESS_POINT;
+        case 'virtual': {
+            const reading = snapshot.virtual.get(source.control);
+            return reading?.kind === 'button' && reading.pressed;
+        }
+        default:
+            return false;
+    }
+}
+
 function modifiersSatisfied(binding: InputBinding, snapshot: DeviceSnapshot): boolean {
     if (!binding.modifiers || binding.modifiers.length === 0) return true;
     for (const modifier of binding.modifiers) if (!modifierSatisfied(modifier, snapshot)) return false;
@@ -289,7 +306,7 @@ function louder(a: Contribution, b: Contribution): Contribution {
 
 function resolveAction(
     action: InputAction, mapName: string, snapshot: DeviceSnapshot, suppressed: ReadonlySet<string>,
-    prev: ResolveState, next: ResolveState, dt: number,
+    prev: ResolveState, next: ResolveState, dt: number, consumed: SourceKeys,
 ): ActionState {
     const scratch: Vec2 = [0, 0];
 
@@ -310,6 +327,8 @@ function resolveAction(
         // A plain binding stands down while a modified one claims the same physical source this frame.
         if ((!binding.modifiers || binding.modifiers.length === 0) && suppressed.has(sourceKey(binding.source)))
             continue;
+        // Held through a menu opening or closing (InputSystem.consumeHeld): it reads nothing until let go.
+        if (consumed.size > 0 && consumed.has(sourceKey(binding.source))) continue;
 
         const reading = readSource(binding.source, snapshot);
         const slot = smoothingSlot(next, prev, `${mapName}/${action.name}/${binding.id}`, binding);
@@ -436,6 +455,7 @@ export function resolveFrame(
     snapshot: DeviceSnapshot,
     prev: ResolveState,
     dt: number,
+    consumed: SourceKeys = EMPTY_SET,
 ): ResolveResult {
     const next: ResolveState = { states: {}, smoothing: {} };
     const states = new Map<string, ActionState>();
@@ -449,7 +469,7 @@ export function resolveFrame(
             const qualified = `${map.name}/${action.name}`;
             const previous = prev.states[qualified];
             const state = live
-                ? resolveAction(action, map.name, snapshot, suppressed, prev, next, dt)
+                ? resolveAction(action, map.name, snapshot, suppressed, prev, next, dt, consumed)
                 : disabledState(action.kind, previous);
 
             next.states[qualified] = state;
@@ -474,3 +494,6 @@ export function resolveFrame(
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set<string>();
+
+/** Source keys (`sourceKey`) a frame skips: a set, or the keys of a map. */
+export type SourceKeys = { has(key: string): boolean; readonly size: number };

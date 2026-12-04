@@ -19,11 +19,11 @@ import {
     DEFAULT_INPUT_MAP, IDLE_STATE, cloneInputMap, idleState, parseInputMap,
 } from "./actionMap";
 import type { ActionState, InputActionMap, InputMap } from "./actionMap";
-import { GAMEPAD_AXES, GAMEPAD_BUTTONS } from "./inputSources";
+import { GAMEPAD_AXES, GAMEPAD_BUTTONS, sourceKey } from "./inputSources";
 import type { BindingSource, DeviceKind, MouseButton } from "./inputSources";
 import { DeviceSampler } from "./deviceSampler";
 import { GamepadSampler } from "./gamepadSampler";
-import { createResolveState, resolveFrame } from "./resolveActions";
+import { createResolveState, resolveFrame, sourceHeld } from "./resolveActions";
 // eventBus is a dependency-free leaf, so importing it here closes no cycle.
 import { authoring, engineEventBus } from "../core/eventBus";
 import type { ActionChange, DeviceSnapshot, ResolveState } from "./resolveActions";
@@ -75,6 +75,12 @@ export class InputSystem {
     private readonly _virtualDriven = new Set<string>();
     /** Whether the game reads an action an on-screen control drives: see {@link virtualControlsInUse}. */
     private _virtualInUse = false;
+    /** An open screen hides the on-screen controls (UI.screens, `blocksBelow`). */
+    private _virtualHidden = false;
+    /** Sources held when a menu opened or closed ({@link consumeHeld}), by source key: they read nothing until let go. */
+    private readonly _consumed = new Map<string, BindingSource>();
+    /** The last frame's device reading, which {@link consumeHeld} asks what is held. */
+    private _lastSnapshot: DeviceSnapshot | null = null;
     /** The box the overlay last laid the on-screen controls out in, kept to lay them out again when they go live. */
     private _virtualBox: { width: number; height: number } | null = null;
 
@@ -222,8 +228,12 @@ export class InputSystem {
 
         if (this._rebindResolve) { this._captureRebind(snapshot); return; }
 
+        this._lastSnapshot = snapshot;
+        if (this._consumed.size > 0)
+            for (const [key, source] of this._consumed) if (!sourceHeld(source, snapshot)) this._consumed.delete(key);
+
         const result = resolveFrame(this._allMaps, this.muted ? InputSystem._NO_MAPS : this._enabled,
-                                    snapshot, this._resolveState, dt);
+                                    snapshot, this._resolveState, dt, this._consumed);
         this._states = result.states;
         this._changed = result.changed;
         this._resolveState = result.next;
@@ -338,13 +348,40 @@ export class InputSystem {
      */
     public get virtualControlsInUse(): boolean { return this._virtualInUse; }
 
+    /**
+     * Hide the on-screen controls whatever the game reads, or let them show again: an open menu screen that takes
+     * every touch hides them, so a stick drawn under it moves nothing and swallows no tap.
+     */
+    public setVirtualControlsHidden(hidden: boolean): void {
+        if (hidden === this._virtualHidden) return;
+        this._virtualHidden = hidden;
+        this._refreshVirtualInUse();
+    }
+
+    /**
+     * Make every button held right now (a key, a mouse or pad button, an on-screen button) read as up until it is let
+     * go: the click on Resume that closes a menu must not also fire the gun the mouse button is bound to, and the
+     * Enter that opens one must not press its first button. Takes effect from the next frame.
+     */
+    public consumeHeld(): void {
+        const snapshot = this._lastSnapshot;
+        if (!snapshot) return;
+        for (const map of this._allMaps)
+            for (const action of map.actions)
+                for (const binding of action.bindings) {
+                    const key = sourceKey(binding.source);
+                    if (!this._consumed.has(key) && sourceHeld(binding.source, snapshot)) this._consumed.set(key, binding.source);
+                }
+    }
+
     private _drivesVirtual(action: string): boolean {
         return action === '*' ? this._virtualDriven.size > 0 : this._virtualDriven.has(action);
     }
 
     private _refreshVirtualInUse(): void {
         let live = false;
-        for (const action of this._asked) if (this._drivesVirtual(action)) { live = true; break; }
+        if (!this._virtualHidden)
+            for (const action of this._asked) if (this._drivesVirtual(action)) { live = true; break; }
         if (live !== this._virtualInUse) this._setVirtualInUse(live);
     }
 
@@ -514,6 +551,8 @@ export class InputSystem {
         this._resolveState = createResolveState();
         this._states = new Map();
         this._changed = [];
+        this._consumed.clear();
+        this._lastSnapshot = null;
         this._asked.clear();
         for (const [action, listeners] of this._listeners) if (listeners.size > 0) this._asked.add(action);
         this._refreshVirtualInUse();

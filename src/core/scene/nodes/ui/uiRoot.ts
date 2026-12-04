@@ -3,6 +3,7 @@ import { UIRect, UIScaleMode, UISpace, copyRect, edgeClamp, projectToScreen, qua
 import { mat4, vec3 } from "gl-matrix";
 import { Node } from "../node";
 import { UINode, emptyRect, numTuple } from "./uiNode";
+import { SCREEN_DEFAULTS, type UIScreenOptions } from "./uiScreens";
 
 /**
  * The UI root: the bridge between the scene and a screen (or world) rectangle.
@@ -24,6 +25,16 @@ export class UIRootNode extends UINode {
     private _clampToScreen: boolean = false;
     private _hideBehindCamera: boolean = true;
     private _focusWrap: boolean = false;
+    // How it behaves open as a screen (UI.screens.push): see UIScreenOptions.
+    private _pausesGame: boolean = SCREEN_DEFAULTS.pausesGame;
+    private _blocksGameInput: boolean = SCREEN_DEFAULTS.blocksGameInput;
+    private _freesCursor: boolean = SCREEN_DEFAULTS.freesCursor;
+    private _blocksBelow: boolean = SCREEN_DEFAULTS.blocksBelow;
+    private _closeOnCancel: boolean = SCREEN_DEFAULTS.closeOnCancel;
+    private _initialFocus: string = SCREEN_DEFAULTS.initialFocus;
+    // Its place in the screen stack, set by the stack: never saved.
+    private _screenOrder: number = 0;
+    private _blocksPointer: boolean = false;
 
     /** Root scale applied by the DOM as a single `transform: scale()`. */
     private _scaleFactor: number = 1;
@@ -79,6 +90,46 @@ export class UIRootNode extends UINode {
      */
     public get focusWrap(): boolean { return this._focusWrap; }
     public set focusWrap(v: boolean) { const p = this._focusWrap; this._focusWrap = !!v; this._touch(); this._notifyChange('component', 'focusWrap', p, this._focusWrap); }
+    /** Opened as a screen, it pauses the game until it closes (UI.screens.push). */
+    public get pausesGame(): boolean { return this._pausesGame; }
+    public set pausesGame(v: boolean) { const p = this._pausesGame; this._pausesGame = !!v; this._touch(); this._notifyChange('component', 'pausesGame', p, this._pausesGame); }
+    /** Opened as a screen, it turns the game's own input maps off (all but `UI`) until it closes. */
+    public get blocksGameInput(): boolean { return this._blocksGameInput; }
+    public set blocksGameInput(v: boolean) { const p = this._blocksGameInput; this._blocksGameInput = !!v; this._touch(); this._notifyChange('component', 'blocksGameInput', p, this._blocksGameInput); }
+    /** Opened as a screen, it frees the mouse until it closes, then captures it again if it was. */
+    public get freesCursor(): boolean { return this._freesCursor; }
+    public set freesCursor(v: boolean) { const p = this._freesCursor; this._freesCursor = !!v; this._touch(); this._notifyChange('component', 'freesCursor', p, this._freesCursor); }
+    /** Opened as a screen, it takes every click over it (nothing below is clicked) and hides the touch controls. */
+    public get blocksBelow(): boolean { return this._blocksBelow; }
+    public set blocksBelow(v: boolean) { const p = this._blocksBelow; this._blocksBelow = !!v; this._touch(); this._notifyChange('component', 'blocksBelow', p, this._blocksBelow); }
+    /** Opened as a screen, the UI map's Cancel closes it, unless a `ui:Cancel` listener cancels the event. */
+    public get closeOnCancel(): boolean { return this._closeOnCancel; }
+    public set closeOnCancel(v: boolean) { const p = this._closeOnCancel; this._closeOnCancel = !!v; this._touch(); this._notifyChange('component', 'closeOnCancel', p, this._closeOnCancel); }
+    /** Opened as a screen, the element (by name) that takes the focus; empty: the first one that can. */
+    public get initialFocus(): string { return this._initialFocus; }
+    public set initialFocus(v: string) { const p = this._initialFocus; this._initialFocus = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'initialFocus', p, this._initialFocus); }
+
+    /** Its screen settings, as UI.screens.push reads them. */
+    public get screenOptions(): Required<UIScreenOptions> {
+        return {
+            pausesGame: this._pausesGame, blocksGameInput: this._blocksGameInput, freesCursor: this._freesCursor,
+            blocksBelow: this._blocksBelow, closeOnCancel: this._closeOnCancel, initialFocus: this._initialFocus,
+        };
+    }
+
+    /** Its place in the open screens, 1 at the bottom; 0 while it is not open as a screen. The DOM draws higher on top. */
+    public get screenOrder(): number { return this._screenOrder; }
+    /** Open as a screen that takes every click over it: its whole rect takes the pointer, so nothing below is clicked. */
+    public get blocksPointer(): boolean { return this._blocksPointer; }
+
+    /** @internal Set by the screen stack only (src/modules/gameUi/screens.ts). */
+    public _setScreenState(order: number, blocksPointer: boolean): void {
+        if (order === this._screenOrder && blocksPointer === this._blocksPointer) return;
+        this._screenOrder = order;
+        this._blocksPointer = blocksPointer;
+        this._touch();
+    }
+
     public get billboard(): boolean { return this._billboard; }
     public set billboard(v: boolean) { const p = this._billboard; this._billboard = v; this._touch(); this._notifyChange('component', 'billboard', p, v); }
     public get clampToScreen(): boolean { return this._clampToScreen; }
@@ -349,7 +400,17 @@ export class UIRootNode extends UINode {
             clampToScreen: this._clampToScreen,
             hideBehindCamera: this._hideBehindCamera,
             ...(this._focusWrap ? { focusWrap: true } : {}),
+            ...this._serializeScreen(),
         };
+    }
+
+    /** The `screen` block: only what differs from the defaults, so a HUD carries nothing. */
+    private _serializeScreen(): { screen?: UIScreenOptions } {
+        const screen: Record<string, unknown> = {};
+        const own = this.screenOptions;
+        for (const key of Object.keys(SCREEN_DEFAULTS) as (keyof UIScreenOptions)[])
+            if (own[key] !== SCREEN_DEFAULTS[key]) screen[key] = own[key];
+        return Object.keys(screen).length > 0 ? { screen: screen as UIScreenOptions } : {};
     }
 
     protected _parsePayload(ui: any): void {
@@ -367,6 +428,14 @@ export class UIRootNode extends UINode {
         if (typeof ui.clampToScreen === 'boolean') this._clampToScreen = ui.clampToScreen;
         if (typeof ui.hideBehindCamera === 'boolean') this._hideBehindCamera = ui.hideBehindCamera;
         this._focusWrap = ui.focusWrap === true;
+        const screen = ui.screen && typeof ui.screen === 'object' ? ui.screen : {};
+        const flag = (v: unknown, fallback: boolean) => typeof v === 'boolean' ? v : fallback;
+        this._pausesGame = flag(screen.pausesGame, SCREEN_DEFAULTS.pausesGame);
+        this._blocksGameInput = flag(screen.blocksGameInput, SCREEN_DEFAULTS.blocksGameInput);
+        this._freesCursor = flag(screen.freesCursor, SCREEN_DEFAULTS.freesCursor);
+        this._blocksBelow = flag(screen.blocksBelow, SCREEN_DEFAULTS.blocksBelow);
+        this._closeOnCancel = flag(screen.closeOnCancel, SCREEN_DEFAULTS.closeOnCancel);
+        this._initialFocus = typeof screen.initialFocus === 'string' ? screen.initialFocus.trim() : SCREEN_DEFAULTS.initialFocus;
     }
 
     public static parse(parent: Node, json: any): void {

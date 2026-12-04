@@ -147,6 +147,8 @@ export default class PauseMenuNode extends UIRootNode {
 | `ui:Focused` | An element, when it takes the focus | the element |
 | `ui:Blurred` | An element, when it loses the focus | the element |
 | `ui:Cancel` | The focused element, on the UI map's Cancel (Escape, pad B) | the element |
+| `ui:ScreenOpened` | A root, when `UI.screens.push` opens it | the root |
+| `ui:ScreenClosed` | A root, when it closes as a screen | the root |
 
 - **`where` matches the first argument**, the widget, so `{ name: 'Resume' }` picks one button. Without
   it, the listener hears every widget under the node; `Events.current.target` is the widget too.
@@ -190,8 +192,9 @@ which honours `disabled`.
 
 ## Focus and navigation
 
-A menu can be played with the keyboard and a pad. Give one of its elements the **focus**, and from
-then on the `UI` input map drives the menu, every frame, paused or not:
+A menu can be played with the keyboard and a pad. Open it as a [screen](#screens), or give one of its
+elements the **focus**, and from then on the `UI` input map drives the menu, every frame, paused or
+not:
 
 | Action | Default keys | What it does |
 |---|---|---|
@@ -223,9 +226,9 @@ export default class PauseMenuNode extends UIRootNode {
 }
 ```
 
-- **Nothing is focused until a script says so.** A menu that never calls `focus()` behaves as it did:
-  clicks press its buttons, and any keys it reads itself are its own. A click on a button takes the
-  focus only inside the menu being navigated.
+- **Nothing is focused until a script says so**, by opening a screen or calling `focus()`. A menu that
+  does neither behaves as it did: clicks press its buttons, and any keys it reads itself are its own. A
+  click on a button takes the focus only inside the menu being navigated.
 - **The frame a menu takes the focus**, the key that opened it does nothing in it: holding Down while
   opening a menu does not move its focus, and the Enter that opened it does not press its first button.
 - **The focus follows the screen.** An element that is hidden, disabled or removed hands the focus to
@@ -246,6 +249,58 @@ export default class PauseMenuNode extends UIRootNode {
 | `acceptsFocus` | any element | Whether it can take the focus now, by its `focusMode`. |
 | `nudge(steps)` | slider | Move the value by its `step` (or a twentieth of the range), as the player. |
 | `editing`, `setEditing(on)` | text field | It holds the keyboard; give it or take it back. |
+
+`UI.focused` is the element holding the focus, or null.
+
+## Screens
+
+`UI.screens` is a stack of menus, each a screen Canvas (a `UIRootNode`). The top one is the menu being
+navigated: the focus lands on its first element (or its **Initial focus**) once it is laid out, and
+nothing below it takes the focus or, by default, a click.
+
+```ts
+import { UI, UIRootNode } from 'cleo'
+import { onAction } from 'cleo/decorators'
+
+export default class HudNode extends UIRootNode {
+  @onAction('Pause')
+  togglePause() {
+    const menu = this.scene.findNode('Pause Menu') as UIRootNode
+    if (UI.screens.has(menu)) UI.screens.remove(menu)
+    else UI.screens.push(menu, { pausesGame: true, closeOnCancel: true })
+  }
+}
+```
+
+| Member | |
+|---|---|
+| `UI.screens.push(root, options?)` | Open a Canvas on top. It is shown while open, and its script runs while paused. Returns it, or null. |
+| `UI.screens.push('Template', options?)` | Make a Canvas from a template and open it; it is removed again when it closes. |
+| `UI.screens.pop()` | Close the top screen. Returns it, or null. |
+| `UI.screens.remove(root)` | Close one wherever it is in the stack. |
+| `UI.screens.clear()` | Close them all. |
+| `UI.screens.top`, `.list`, `.has(root)` | The top screen; all of them, bottom first; whether one is open. |
+
+What a screen does while it is open comes from its root's **Screen stack** settings, which `push`'s
+`options` override for that push:
+
+| Option | Default | While open |
+|---|---|---|
+| `pausesGame` | `false` | The game is paused. It resumes when the last screen that paused it closes; a game paused already stays paused. |
+| `blocksGameInput` | `true` | The game's input maps are off, all but `UI`. |
+| `freesCursor` | `true` | The mouse is free; it is captured again afterwards if it was. |
+| `blocksBelow` | `true` | It takes every click over it, nothing under it is clicked, `Input.mouse.overUI` is true over it, and the touch controls hide. |
+| `closeOnCancel` | `false` | Cancel (Escape, pad B) closes it, unless a `ui:Cancel` listener calls `Events.current.cancel()`. |
+| `initialFocus` | `''` | The element, by name, the focus lands on. Empty: the first that can take it. |
+
+- **Each setting is undone by the last screen that wants it**: close a pause menu under an options
+  screen that also pauses and the game stays paused until the options screen closes too.
+- **The key or click that opens or closes a screen does nothing else.** What is held at that moment
+  reads as up until it is let go: the Enter that opened a menu does not press its first button, and
+  the click on Resume does not fire the gun bound to the mouse button.
+- **Closing gives the focus back** to the element that held it before the screen opened.
+- **A screen whose root is removed or despawned closes** on the next frame, giving back what it took.
+- **Loading a scene from a menu** gives the game back what the open screens took.
 
 ## Showing and hiding
 
@@ -284,6 +339,8 @@ off-screen arrow with.
 
 ## Menus and pausing
 
+The simplest pause menu is a [screen](#screens) with `pausesGame`: `UI.screens.push(menu, {
+pausesGame: true })` does all of the below, and `UI.screens.pop()` undoes it. To build one by hand:
 UI layout still solves while paused, and buttons still respond to clicks. Three things make a menu
 behave:
 

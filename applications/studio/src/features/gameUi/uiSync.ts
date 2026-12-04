@@ -1,6 +1,6 @@
 import { TextureManager } from 'cleo';
 import type { UINode, UIColor } from 'cleo';
-import { buttonOverlay, isUI } from './uiTypes';
+import { buttonOverlay, isUI, uiStackIndex } from './uiTypes';
 import { clamp } from '@cleo/app-kit/utils/math';
 
 /**
@@ -120,13 +120,14 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
     }
 
     style.opacity = String(node.opacity);
-    style.zIndex = String(node.zOrder);
+    style.zIndex = String(uiStackIndex(node));
     style.overflow = node.clip ? 'hidden' : '';
     // Interactivity is opt-in per node so a HUD never swallows a click meant for the 3D scene; in
     // Studio every element is clickable, because there a click selects rather than activates. Not a root:
     // a screen root covers the whole viewport, and the camera must still get the empty space. Roots are
-    // selected from the tree.
-    style.pointerEvents = (editorPick && !isUI(node, 'uiRoot')) || (interactive && node.interactive) ? 'auto' : 'none';
+    // selected from the tree. A root open as a screen that blocks what is below takes every click over it.
+    const blocks = interactive && isUI(node, 'uiRoot') && node.blocksPointer;
+    style.pointerEvents = (editorPick && !isUI(node, 'uiRoot')) || (interactive && node.interactive) || blocks ? 'auto' : 'none';
     style.padding = node.padding.some(v => v !== 0)
         ? `${node.padding[1]}px ${node.padding[2]}px ${node.padding[3]}px ${node.padding[0]}px`
         : '';

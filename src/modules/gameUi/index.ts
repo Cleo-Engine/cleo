@@ -9,6 +9,7 @@ import { UITextNode, UIImageNode } from "../../core/scene/nodes/ui/uiContent";
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from "../../core/scene/nodes/ui/uiWidgets";
 import { UINode } from "../../core/scene/nodes/ui/uiNode";
 import { stepGameUI } from "./frame";
+import { hitTestUI } from "../../core/scene/nodes/ui/uiScreens";
 import * as api from "./api";
 
 export * from "./api";
@@ -32,6 +33,8 @@ const feature: FeatureModule = {
         reg.nodeKind(UIRootNode, K.UI_ROOT);
         // The scene's per-frame step after its layout pass: focus, navigation, Submit and Cancel.
         reg.factory('uiFrame', stepGameUI);
+        // Input.mouse.overUI: whether the pointer is over UI that takes it.
+        reg.factory('uiHitTest', hitTestUI);
     },
 };
 

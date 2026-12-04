@@ -4,16 +4,18 @@ import type { Node } from "../node";
 import type { Scene } from "../../scene";
 import { UINode, type UIFocusDirection } from "./uiNode";
 import { sendUIEvent } from "./uiEvents";
+import type { CleoEvent } from "../../../events/event";
+import { topScreenEntry } from "./uiScreens";
 
 /**
  * The focus model: which element of a menu the arrow keys, pad and Tab move between, and what Submit and Cancel act
  * on. One focused element per scene, kept here rather than on the scene, so a scene that never shows a menu carries
  * nothing.
  *
- * Navigation is opt-in. A menu is navigated once something in it holds the focus (a script called `focus()`), and
- * from then on the UI map's Navigate, Submit and Cancel drive it, every frame, paused or not. A game whose menus read
- * Submit themselves, and never focus anything, sees no change: a click on its buttons takes no focus, because no menu
- * is being navigated.
+ * Navigation is opt-in. A menu is navigated once it is open as a screen (`UI.screens.push`: the top one is), or once
+ * something in it holds the focus (a script called `focus()`), and from then on the UI map's Navigate, Submit and
+ * Cancel drive it, every frame, paused or not. A game whose menus read Submit themselves, and never open a screen or
+ * focus anything, sees no change: a click on its buttons takes no focus, because no menu is being navigated.
  *
  * Runs once a frame from the scene, after the layout pass, so every rect compared is this frame's.
  */
@@ -44,8 +46,8 @@ interface FocusState {
     /** The direction held last frame ('' for none), and the real seconds until it steps again. */
     held: UIFocusDirection | '';
     repeatIn: number;
-    /** A menu was navigated last frame: on the first frame one is, a key already held or pressed does nothing. */
-    wasActive: boolean;
+    /** The menu navigated last frame: on the first frame another one is, a key already held or pressed does nothing. */
+    lastScope: UINode | null;
 }
 
 const states = new WeakMap<Scene, FocusState>();
@@ -53,7 +55,7 @@ const states = new WeakMap<Scene, FocusState>();
 function stateOf(scene: Scene): FocusState {
     let state = states.get(scene);
     if (!state) {
-        state = { focused: null, scope: null, held: '', repeatIn: 0, wasActive: false };
+        state = { focused: null, scope: null, held: '', repeatIn: 0, lastScope: null };
         states.set(scene, state);
     }
     return state;
@@ -91,9 +93,11 @@ function candidatesIn(scope: UINode, out: UINode[] = []): UINode[] {
     return out;
 }
 
-/** The menu being navigated in `scene`: the one the focus is in. Null while nothing holds the focus. */
-function activeScope(scene: Scene, state: FocusState): UINode | null {
-    if (state.focused && state.scope && state.scope.scene === scene) return state.scope;
+/** The menu being navigated in `scene`: the top screen, else the one the focus is in. Null while neither is. */
+function activeScope(scene: Scene, state: FocusState | undefined): UINode | null {
+    const top = topScreenEntry(scene);
+    if (top) return top.root;
+    if (state?.focused && state.scope && state.scope.scene === scene) return state.scope;
     return null;
 }
 
@@ -128,11 +132,15 @@ export function focusUINode(node: UINode, visible: boolean, fromPointer: boolean
     const scope = focusScopeOf(node);
     if (!scope) return false;
     const state = stateOf(scene);
+    // Nothing below an open screen takes the focus.
+    const top = topScreenEntry(scene)?.root ?? null;
+    if (top && !isInside(node, top)) return false;
+    // A click focuses only in the menu being navigated.
     if (fromPointer) {
         const active = activeScope(scene, state);
         if (!active || !isInside(node, active)) return false;
     }
-    setFocus(state, node, scope, visible);
+    setFocus(state, node, top ?? scope, visible);
     return true;
 }
 
@@ -195,8 +203,8 @@ function nearestThatWay(
 /** Move the focus one step from `from`, with the ring showing. Returns whether it moved. */
 export function moveUIFocus(from: UINode, direction: UIFocusDirection): boolean {
     const scene = from.scene;
-    const scope = focusScopeOf(from);
-    if (!scene || !scope) return false;
+    const scope = scene ? topScreenEntry(scene)?.root ?? focusScopeOf(from) : null;
+    if (!scene || !scope || !isInside(from, scope)) return false;
     const to = findFocusNeighbour(from, direction, scope);
     if (!to) return false;
     setFocus(stateOf(scene), to, scope, true);
@@ -218,6 +226,8 @@ function navigateDirection(state: Readonly<ActionState> | undefined): 'up' | 'do
  * still in that menu, or let the focus go when the menu itself went.
  */
 function keepFocusValid(scene: Scene, state: FocusState): void {
+    const top = topScreenEntry(scene);
+    if (top) { keepFocusInScreen(scene, state, top.root, top.options.initialFocus); return; }
     const focused = state.focused;
     if (!focused) return;
     const scope = state.scope;
@@ -238,6 +248,19 @@ function keepFocusValid(scene: Scene, state: FocusState): void {
     else clearFocus(state);
 }
 
+/**
+ * With a screen open, the focus belongs inside it: on an element of it that can hold the focus, else on the one it
+ * names to start with, else the first one, once its layout is solved. A screen with nothing to focus holds none.
+ */
+function keepFocusInScreen(scene: Scene, state: FocusState, screen: UINode, initial: string): void {
+    const focused = state.focused;
+    if (focused && focused.scene === scene && canLand(focused) && isInside(focused, screen)) { state.scope = screen; return; }
+    const list = candidatesIn(screen);
+    const land = (initial && list.find(c => c.name === initial)) || list[0] || null;
+    if (land) setFocus(state, land, screen, focused ? focused.focusVisible || !isInside(focused, screen) : true);
+    else if (focused) clearFocus(state);
+}
+
 /** One step of the arrow keys or pad from the focused element: a slider takes it, else the focus moves. */
 function step(state: FocusState, direction: 'up' | 'down' | 'left' | 'right'): void {
     const focused = state.focused;
@@ -251,19 +274,23 @@ function step(state: FocusState, direction: 'up' | 'down' | 'left' | 'right'): v
 
 /**
  * The per-frame step: keep the focus on something that can hold it, then act on the UI map's Navigate (with key
- * repeat, in real seconds), Submit and Cancel. Does nothing while no menu holds the focus.
+ * repeat, in real seconds), Submit and Cancel. Does nothing while no menu is navigated. `onCancel` hears where Cancel
+ * was sent and the event (null when nobody listened), for the screen stack to close a screen that asks.
  */
-export function stepUIFocus(scene: Scene, unscaledDelta: number, read: UIActionReader): void {
-    const state = states.get(scene);
+export function stepUIFocus(
+    scene: Scene, unscaledDelta: number, read: UIActionReader,
+    onCancel?: (at: UINode, event: CleoEvent | null) => void,
+): void {
+    const state = states.get(scene) ?? (topScreenEntry(scene) ? stateOf(scene) : undefined);
     if (!state) return;
     keepFocusValid(scene, state);
     const scope = activeScope(scene, state);
-    if (!scope) { state.wasActive = false; state.held = ''; return; }
+    if (!scope) { state.lastScope = null; state.held = ''; return; }
 
     const direction = navigateDirection(read(UI_NAVIGATE_ACTION));
-    if (!state.wasActive) {
+    if (scope !== state.lastScope) {
         // The frame a menu takes the focus: what was already held or pressed (the key that opened it) is not for it.
-        state.wasActive = true;
+        state.lastScope = scope;
         state.held = direction;
         state.repeatIn = REPEAT_DELAY;
         return;
@@ -284,6 +311,7 @@ export function stepUIFocus(scene: Scene, unscaledDelta: number, read: UIActionR
     if (read(UI_SUBMIT_ACTION)?.started) state.focused?.activate();
     if (read(UI_CANCEL_ACTION)?.started && !state.focused?._cancelByFocus()) {
         const at = state.focused ?? scope;
-        sendUIEvent(at, 'Cancel');
+        const event = sendUIEvent(at, 'Cancel');
+        onCancel?.(at, event);
     }
 }

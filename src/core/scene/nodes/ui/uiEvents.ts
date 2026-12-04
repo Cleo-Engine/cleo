@@ -25,6 +25,10 @@ export const UIEvents = {
     Blurred: 'ui:Blurred',
     /** The UI map's Cancel (Escape, pad B) while a menu holds the focus, sent at the focused element. (element) */
     Cancel: 'ui:Cancel',
+    /** A UI root was opened as a screen (`UI.screens.push`), sent at the root. (root) */
+    ScreenOpened: 'ui:ScreenOpened',
+    /** A screen closed (`UI.screens.pop` or `remove`, Cancel, or its root went), sent at the root. (root) */
+    ScreenClosed: 'ui:ScreenClosed',
 } as const;
 
 /** One of the {@link UIEvents} names. */

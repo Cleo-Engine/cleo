@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { UINode, UIRootNode, declarationOf } from 'cleo';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import { UI_ICONS, CanvasIcon } from '../../sceneInspector/uiIcons';
-import { TransformIcon, AppearanceIcon, FocusIcon } from '../sectionIcons';
+import { TransformIcon, AppearanceIcon, FocusIcon, ScreenStackIcon } from '../sectionIcons';
 import { ACTIVE_TINT, DocScope } from '@cleo/app-kit/ui';
 import { useEventBus } from '../../EventBusContext';
 import { DeclaredSection } from '../../properties/DeclaredSections';
@@ -110,6 +110,12 @@ export default function UIEditor({ node }: { node: UINode }) {
             {isRoot
                 ? <Collapsable title='Canvas' doc='studio/ui#canvases' icon={<TypeIcon />} persistKey='ui-payload'>{body}</Collapsable>
                 : <Collapsable title='Element' doc={payloadDoc} icon={<TypeIcon />} persistKey='ui-payload'>{body}</Collapsable>}
+
+            {isRoot && node.space !== 'world' && (
+                <Collapsable title='Screen stack' doc='studio/ui#screen-stack' icon={<ScreenStackIcon />} persistKey='ui-screen'>
+                    <div className='w-full p-2'><DeclaredSection node={node} of={UIRootNode} title='Screen stack' bare /></div>
+                </Collapsable>
+            )}
 
             {!isRoot && (
                 <Collapsable title='Anchor & Rect' doc='studio/ui#anchors-and-rectangles' icon={<TransformIcon />} persistKey='ui-rect'>

@@ -4,7 +4,7 @@ import {
 } from 'cleo';
 import type { UIColor } from 'cleo';
 import { cssColor } from './uiSync';
-import { buttonOverlay } from './uiTypes';
+import { buttonOverlay, uiStackIndex } from './uiTypes';
 
 /**
  * The game UI painted onto a 2D canvas, for a movie frame (features/sequencer/movie/).
@@ -42,7 +42,7 @@ export function topLevelRoots(roots: Iterable<UIRootNode>): UIRootNode[] {
 
 /** Siblings in paint order: z order, then tree order (CSS: every box is its own stacking context). */
 function paintOrder(nodes: readonly UINode[]): UINode[] {
-    return nodes.map((node, i) => ({ node, i })).sort((a, b) => a.node.zOrder - b.node.zOrder || a.i - b.i).map(e => e.node);
+    return nodes.map((node, i) => ({ node, i })).sort((a, b) => uiStackIndex(a.node) - uiStackIndex(b.node) || a.i - b.i).map(e => e.node);
 }
 
 const DEG = Math.PI / 180;

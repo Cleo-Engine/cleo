@@ -1047,8 +1047,9 @@ export class Scene {
             this._updateAudio(this._hasStarted && paused && !CleoEngine.authoringMode);
 
             this._solveUI();
-            // Game UI's focus, on this frame's layout: the menu being navigated hears the UI map, paused or not.
-            if (this._uiRoots.size > 0 && this._hasStarted && !CleoEngine.authoringMode) this._stepUIFrame(unscaledDelta);
+            // Game UI's screens and focus, on this frame's layout: the menu being navigated hears the UI map, paused or
+            // not. Also with no UI left: a scene loaded from inside a menu gets back what the menu took (the screens').
+            if (this._hasStarted && !CleoEngine.authoringMode) this._stepUIFrame(unscaledDelta);
 
             // The engine channel's deferred events (NODE_DIRTY): every frame, in Studio and while paused, once
             // everything has moved and before the frame is drawn.
