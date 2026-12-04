@@ -64,7 +64,7 @@ export class UIStackNode extends UINode {
     protected _solveChildren(origin: { x: number, y: number }, scale: number): void {
         const kids: UINode[] = [];
         for (const child of this._children)
-            if (child instanceof UINode && child.spawned) kids.push(child);
+            if (child instanceof UINode && child.spawned && !child.isTopLevelRoot) kids.push(child);
         if (kids.length === 0) return;
 
         const horizontal = this._direction === 'row';

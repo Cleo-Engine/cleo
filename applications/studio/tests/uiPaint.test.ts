@@ -117,4 +117,29 @@ describe('paintUI', () => {
     paintUI(ctx, scene.uiRoots, opts)
     expect(draws.filter(d => d.op === 'text').map(d => d.text)).toEqual(['Front', 'Back'])
   })
+
+  it('paints a Canvas nested in a panel once, inside the panel, at the outer scale', () => {
+    scene.setUIViewport(3840, 2160, 1)
+    const root = new UIRootNode('UI')
+    root.referenceResolution = [1920, 1080]
+    const panel = new UIPanelNode('Frame')
+    panel.setRect(100, 50, 400, 300)
+    const nested = new UIRootNode('Inner')
+    const label = new UITextNode('Label')
+    label.setRect(10, 20, 200, 30)
+    label.text = 'Inside'
+    label.align = 'left'
+    nested.addChild(label)
+    panel.addChild(nested)
+    root.addChild(panel)
+    scene.addNode(root)
+    solve()
+
+    const { ctx, draws } = recordingContext(3840, 2160)
+    paintUI(ctx, scene.uiRoots, opts)
+    const texts = draws.filter(d => d.op === 'text')
+    expect(texts.map(d => d.text)).toEqual(['Inside'])
+    // (100 + 10) reference px, doubled — not re-placed at the viewport origin with a second scale.
+    expect(texts[0].x).toBeCloseTo(220, 6)
+  })
 })

@@ -211,8 +211,7 @@ export class UINode extends Node {
     ): void {
         copyRect(this._prevRect, this._rect);
 
-        solveRect(this._rect, parentRect, this._anchorMin, this._anchorMax, this._offsetMin, this._offsetMax);
-        this._applyContentSize();
+        this._solveOwnRect(parentRect);
 
         setRect(this._localRect,
             this._rect.x - parentRect.x, this._rect.y - parentRect.y, this._rect.width, this._rect.height);
@@ -288,6 +287,18 @@ export class UINode extends Node {
         this._solveChildren(origin, scale);
     }
 
+    /** This node's own rect against its parent's: the anchor solve, then content sizing. */
+    protected _solveOwnRect(parentRect: UIRect): void {
+        solveRect(this._rect, parentRect, this._anchorMin, this._anchorMax, this._offsetMin, this._offsetMax);
+        this._applyContentSize();
+    }
+
+    /**
+     * True for a root the scene's UI pass solves by itself: a world-space root, or a screen root with no
+     * root above it. Every other UI node, nested screen roots included, is solved by its parent's walk.
+     */
+    public get isTopLevelRoot(): boolean { return false; }
+
     /**
      * Replace the solved extent with the measured content size, on any PINNED axis, when `sizing` asks.
      * Pinned axes only: a stretched axis is sized by the distance between its anchors. The measurement
@@ -299,18 +310,24 @@ export class UINode extends Node {
         if (this._anchorMin[1] === this._anchorMax[1] && this._measured[1] > 0) this._rect.height = this._measured[1];
     }
 
-    /** Solve every live UI child against this node's rect. {@link UIStackNode} overrides it. */
+    /**
+     * Solve every live UI child against this node's rect. {@link UIStackNode} overrides it. A top-level
+     * root below this node (a world-space one) is left to the scene's pass, which solves it once.
+     */
     protected _solveChildren(origin: { x: number, y: number }, scale: number): void {
         for (const child of this._children)
-            if (child instanceof UINode && child.spawned)
+            if (child instanceof UINode && child.spawned && !child.isTopLevelRoot)
                 child.solveUI(this._rect, this._clipRect, this._resolvedOpacity, this._resolvedVisible,
                     this._onScreen, origin, scale);
     }
 
-    /** Live UI children in paint order: `zOrder` ascending, ties broken by tree order. */
+    /**
+     * Live UI children in paint order: `zOrder` ascending, ties broken by tree order. A top-level root
+     * below this node is drawn at the top of the layer instead, so it is not one of them.
+     */
     public get uiChildren(): UINode[] {
         const kids: UINode[] = [];
-        for (const child of this._children) if (child instanceof UINode) kids.push(child);
+        for (const child of this._children) if (child instanceof UINode && !child.isTopLevelRoot) kids.push(child);
         // Array.prototype.sort is stable, so equal zOrders keep tree order — which is what authoring expects.
         return kids.sort((a, b) => a._zOrder - b._zOrder);
     }

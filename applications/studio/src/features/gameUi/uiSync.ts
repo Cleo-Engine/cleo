@@ -75,9 +75,10 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
     const { node, box } = binding;
     const style = box.style;
 
-    if (isUI(node, 'uiRoot')) {
-        // A root is positioned in real viewport pixels and carries the scale for its whole subtree;
-        // descendants lay out in reference units underneath it.
+    if (isUI(node, 'uiRoot') && node.isTopLevelRoot) {
+        // A top-level root is positioned in real viewport pixels and carries the scale for its whole
+        // subtree; descendants lay out in reference units underneath it. A screen root nested in other UI
+        // takes the branch below, like any box: its parent's element already carries the scale.
         const rect = node.rect;
         style.width = `${rect.width}px`;
         style.height = `${rect.height}px`;

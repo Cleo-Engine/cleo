@@ -190,13 +190,13 @@ function sceneSerial(scene: Scene | null): number {
     return serial;
 }
 
-/** The scene's top-level UI roots (a nested root is already rendered by its parent's subtree walk). */
+/**
+ * The scene's top-level UI roots. A screen root nested in other UI is rendered by its parent's subtree walk;
+ * a world root is always rendered here, wherever it sits in the tree.
+ */
 function topLevelRoots(scene: Scene | null): UINode[] {
     if (!scene) return [];
-    return Array.from(scene.uiRoots).filter(root => {
-        for (let p = root.parent; p; p = p.parent) if (isUI(p, 'uiRoot')) return false;
-        return true;
-    });
+    return Array.from(scene.uiRoots).filter(root => root.isTopLevelRoot);
 }
 
 /**

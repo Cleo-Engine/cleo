@@ -1230,8 +1230,9 @@ export class Scene {
         CleoEngine.authoringMode = false;
         try {
             for (const root of roots) {
-                // A nested root is resolved by its own iteration here, not by its parent's subtree walk, so
-                // its rect always comes from the viewport or its projection, never from an enclosing rect.
+                // A screen root nested in other UI is solved by its parent's walk, inside the parent's rect;
+                // solving it here as well would place it twice. World roots are always solved here.
+                if (!root.isTopLevelRoot) continue;
                 root.solveRoot(width, height, dpr, viewProj, orthographic, orthoVerticalExtent);
             }
         } finally {

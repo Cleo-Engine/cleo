@@ -365,6 +365,71 @@ describe('the UI layout pass', () => {
         // Dormant: not resolved, so the version cannot have moved.
         expect(panel.layoutVersion).toBe(before);
     });
+
+    it('solves a Canvas nested in a panel once, filling the panel in its scale', () => {
+        scene.setUIViewport(960, 540, 1);
+        const root = new UIRootNode('UI');
+        root.referenceResolution = [1920, 1080];
+        const panel = new UIPanelNode('frame');
+        panel.setRect(100, 50, 400, 300);
+        const nested = new UIRootNode('inner');
+        const label = new UITextNode('label');
+        label.setRect(10, 20, 80, 30);
+        nested.addChild(label);
+        panel.addChild(nested);
+        root.addChild(panel);
+        scene.addNode(root);
+        solve();
+
+        expect(root.isTopLevelRoot).toBe(true);
+        expect(nested.isTopLevelRoot).toBe(false);
+        expect(nested.rect).toEqual({ x: 100, y: 50, width: 400, height: 300 });
+        expect(nested.localRect).toEqual({ x: 0, y: 0, width: 400, height: 300 });
+        expect(nested.scaleFactor).toBeCloseTo(0.5, 10);
+        expect(label.rect).toEqual({ x: 110, y: 70, width: 80, height: 30 });
+        expect(label.screenRect).toEqual({ x: 55, y: 35, width: 40, height: 15 });
+
+        // Solved once per frame: a second solve used to drag the rect to the viewport and back, so the
+        // version moved every frame and the DOM re-synced the whole subtree.
+        const settled = [nested.layoutVersion, label.layoutVersion];
+        solve();
+        solve();
+        expect([nested.layoutVersion, label.layoutVersion]).toEqual(settled);
+    });
+
+    it('inherits visibility into a nested Canvas', () => {
+        const root = new UIRootNode('UI');
+        const panel = new UIPanelNode('frame');
+        const nested = new UIRootNode('inner');
+        panel.addChild(nested);
+        root.addChild(panel);
+        scene.addNode(root);
+        panel.visible = false;
+        solve();
+        expect(nested.resolvedVisible).toBe(false);
+    });
+
+    it('leaves a world-space root under a panel to the scene pass, and out of the panel\'s children', () => {
+        const cameraNode = new CameraNode('cam', new Camera({ type: 'perspective', fov: 90, near: 0.1, far: 100 }));
+        cameraNode.active = true;
+        scene.addNode(cameraNode);
+
+        const root = new UIRootNode('UI');
+        const panel = new UIPanelNode('frame');
+        const world = new UIRootNode('plate', 'world');
+        world.setPosition([0, 0, 10]);
+        panel.addChild(world);
+        root.addChild(panel);
+        scene.addNode(root);
+        solve();
+
+        expect(world.isTopLevelRoot).toBe(true);
+        expect(panel.uiChildren).not.toContain(world);
+        // Projected, not laid out as a 100x100 box in the panel.
+        expect(world.rect).toEqual({ x: 0, y: 0, width: 200, height: 60 });
+        expect(world.onScreen).toBe(true);
+        expect(world.origin.x).toBeGreaterThan(0);
+    });
 });
 
 describe('UI widget behaviour', () => {

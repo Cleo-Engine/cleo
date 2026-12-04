@@ -31,12 +31,12 @@ export interface UIPaintOptions {
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-/** Top-level roots, as UILayer renders them: a root nested in another is drawn by its parent's walk. */
+/**
+ * Top-level roots, as UILayer renders them: a screen root nested in other UI is drawn by its parent's walk,
+ * like any other box; a world root is always drawn from the top.
+ */
 export function topLevelRoots(roots: Iterable<UIRootNode>): UIRootNode[] {
-    return [...roots].filter(root => {
-        for (let p = root.parent; p; p = p.parent) if (p instanceof UIRootNode) return false;
-        return true;
-    });
+    return [...roots].filter(root => root.isTopLevelRoot);
 }
 
 /** Siblings in paint order: z order, then tree order (CSS: every box is its own stacking context). */
@@ -66,7 +66,7 @@ function paintRoot(ctx: Ctx, root: UIRootNode, o: UIPaintOptions): void {
 }
 
 function paintNode(ctx: Ctx, node: UINode, o: UIPaintOptions): void {
-    if (node instanceof UIRootNode) { paintRoot(ctx, node, o); return; }
+    if (node instanceof UIRootNode && node.isTopLevelRoot) { paintRoot(ctx, node, o); return; }
     if (!node.visible) return;
     const r = node.localRect;
     const w = r.width, h = r.height;
@@ -79,7 +79,8 @@ function paintNode(ctx: Ctx, node: UINode, o: UIPaintOptions): void {
     if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
     ctx.translate(-ox, -oy);
     withOpacity(ctx, node.opacity, node.uiChildren.length > 0, c => {
-        drawBox(c, node, w, h, o);
+        // A nested root is a plain container: the DOM writes no content for a root.
+        if (!(node instanceof UIRootNode)) drawBox(c, node, w, h, o);
         const bw = hasBorder(node) ? node.borderWidth : 0;
         if (node.clip) {
             // overflow: hidden clips to the padding box, rounded with the corners.

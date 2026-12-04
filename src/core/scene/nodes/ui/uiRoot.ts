@@ -99,8 +99,63 @@ export class UIRootNode extends UINode {
     public get planeMatrix(): number[] | null { return this._planeMatrix; }
 
     /**
-     * Resolve this root and its whole subtree. Called by the scene's UI pass, not by {@link solveUI}: a
-     * root's rect comes from the viewport or a projection, never from a parent rect.
+     * World roots, and screen roots with no root above them, are solved by the scene's pass through
+     * {@link solveRoot}. A screen root nested in other UI is solved by its parent's walk instead: it fills
+     * the parent's rect and inherits the parent's scale, so its own scale mode does not apply.
+     */
+    public get isTopLevelRoot(): boolean {
+        if (this._space === 'world') return true;
+        for (let n = this.parent; n; n = n.parent) if (n instanceof UIRootNode) return false;
+        return true;
+    }
+
+    /** A nested screen root fills its parent; it has no anchors of its own to solve. */
+    protected _solveOwnRect(parentRect: UIRect): void {
+        copyRect(this._rect, parentRect);
+    }
+
+    public solveUI(
+        parentRect: UIRect,
+        parentClip: UIRect,
+        parentOpacity: number,
+        parentVisible: boolean,
+        parentOnScreen: boolean,
+        origin: { x: number, y: number },
+        scale: number,
+    ): void {
+        super.solveUI(parentRect, parentClip, parentOpacity, parentVisible, parentOnScreen, origin, scale);
+        this._adoptParentSpace(scale);
+    }
+
+    public solveUIInSlot(
+        slot: UIRect,
+        stackRect: UIRect,
+        parentClip: UIRect,
+        parentOpacity: number,
+        parentVisible: boolean,
+        parentOnScreen: boolean,
+        origin: { x: number, y: number },
+        scale: number,
+        horizontal: boolean,
+        align: 'start' | 'center' | 'end' | 'stretch',
+    ): void {
+        super.solveUIInSlot(slot, stackRect, parentClip, parentOpacity, parentVisible, parentOnScreen,
+            origin, scale, horizontal, align);
+        this._adoptParentSpace(scale);
+    }
+
+    /** A nested root's readouts describe where its parent's walk put it. */
+    private _adoptParentSpace(scale: number): void {
+        this._scaleFactor = scale;
+        this._origin.x = this._screenRect.x;
+        this._origin.y = this._screenRect.y;
+        this._planeMatrix = null;
+        this._offscreen = false;
+    }
+
+    /**
+     * Resolve this root and its whole subtree. Called by the scene's UI pass for a top-level root (see
+     * {@link isTopLevelRoot}): its rect comes from the viewport or a projection, never from a parent rect.
      *
      * @param viewProj `projection * view` for the active camera, or null when there is no camera — world
      *                 roots then do not resolve.
