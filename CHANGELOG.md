@@ -230,6 +230,9 @@ Sections written before that are generated commit lists.
   modules, water, weather, materials, tilesets...) are gone; a little space keeps the groups apart.
 - **Template-instance banner:** a slim row of a template icon and the copy's actions (Editable children, Revert all,
   Make variant). The long sentence about what a copy may change is the icon's tooltip now.
+- **Scene Elements help:** pointing at any button in Scene Elements or UI Elements shows a card saying what it adds
+  (F1 opens the docs there). The Add catalog docs have a row for every button, the geometries, lights, cameras, audio,
+  sprite and UI entries included.
 
 ## v1.2.3.1 — 2026-12-02
 

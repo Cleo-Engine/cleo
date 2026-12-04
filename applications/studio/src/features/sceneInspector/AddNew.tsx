@@ -1,9 +1,9 @@
 import { useProjectFeatures, featureOfAddItem, experimentalFeatureOfAddItem, experimentalTitle } from '../projectFeatures/featureUi';
 import ExperimentalTag from '../projectFeatures/ExperimentalTag';
 import { useEffect, useMemo, useState } from 'react';
-import { SegmentedControl } from '@cleo/app-kit/ui';
+import { SegmentedControl, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui';
 import { useCleoEngine } from '../EngineContext';
-import { ADD_CATEGORIES, ADD_ITEMS, UI_CATEGORIES, AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemTo } from './addCatalog';
+import { ADD_CATEGORIES, ADD_ITEMS, UI_CATEGORIES, AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemDocKey, addItemTo } from './addCatalog';
 import { addChildRefusal } from '../../utils/copyEditing';
 
 /** Which half of the catalog a palette shows. Two panels, one component. */
@@ -17,13 +17,20 @@ const CELL = 'flex flex-col items-center justify-start gap-1 h-[62px] p-1 rounde
 const CELL_LABEL = 'text-ui-xs leading-tight text-center break-words line-clamp-2 w-full';
 
 function AddCell({ item, locked, onAdd }: { item: AddItem, locked: boolean, onAdd: (item: AddItem) => void }) {
-  // An experimental feature's item carries a flask in its corner, and its note in the tooltip.
+  // An experimental feature's item carries a flask in its corner, with its note as the flask's own tooltip.
   const experimental = experimentalFeatureOfAddItem(item.id);
+  // What the node is: its row of the Add catalog docs, as a hover card (F1 opens it). The plain title is only for a
+  // build whose docs lack the row.
+  const entry = useDocEntry(undefined, addItemDocKey(item));
+  const tip = useDocTooltip(entry);
   return (
     <button
       type='button'
+      ref={tip.ref}
+      {...tip.hoverProps}
+      aria-describedby={tip.describedBy}
       className={`${CELL} ${experimental ? 'relative' : ''}`}
-      title={experimental ? `${item.label} — ${experimentalTitle(experimental)}` : item.label}
+      title={entry ? undefined : experimental ? `${item.label} — ${experimentalTitle(experimental)}` : item.label}
       draggable={!locked}
       onDragStart={(e) => {
         // Not also text/plain: the scene tree's reparent path falls back to it and would try to resolve
@@ -35,7 +42,8 @@ function AddCell({ item, locked, onAdd }: { item: AddItem, locked: boolean, onAd
     >
       <span className='w-[28px] h-[28px] shrink-0 pointer-events-none flex items-center justify-center'><item.icon /></span>
       <span className={CELL_LABEL}>{item.label}</span>
-      {experimental && <ExperimentalTag feature={experimental} variant='icon' className='absolute top-0.5 right-0.5 pointer-events-none' />}
+      {experimental && <ExperimentalTag feature={experimental} variant='icon' className='absolute top-0.5 right-0.5' />}
+      {tip.card}
     </button>
   );
 }

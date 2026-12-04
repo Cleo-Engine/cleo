@@ -102,9 +102,9 @@ player characters are built from, and where the player starts. Colliders and tri
 |---|---|
 | **Empty** | A bare node: a transform, children, somewhere to hang a script. |
 | **Character** | The body a controller drives, standing in a [Collider](physics.md#character-setup) that holds its capsule (mass 1, no friction, no tipping). The Character is what gets selected. |
-| **Controller** | A driver that controls a character. |
+| **Controller** | The brain that drives a character: the player's input or an AI's decisions. Point it at a Character; see [Controller](node-inspector.md#gameplay). |
 | **Player Spawn** | Where the player starts: names a template a player drives and makes a copy of it there when the scene starts. Its arrow and disc show green where the template fits, red where it would start inside something. See [Player Spawn](node-inspector.md#player-spawn). |
-| **Nav Mesh** | A navmesh node with a default `20 × 10 × 20` bake box. |
+| **Nav Mesh** | The walkable surface AI characters find their way on, baked inside a `20 × 10 × 20` box. See [Navigation meshes](ai-agents.md#navigation-meshes). |
 | **Sequence** | Plays a cinematic: a `.sequence` asset's camera paths, cuts, property animation and script calls, edited in [Sequencer mode](sequencer.md). |
 
 > The Nav Mesh box defaults to a real size rather than the class default of "whole scene", so a node
@@ -113,50 +113,101 @@ player characters are built from, and where the player starts. Colliders and tri
 
 ### Cameras
 
-**Perspective**, **Orthographic**, **Camera Rig** (which ships with a perspective camera child
-already attached), **Camera 2D** (the 2D game camera: art pixels, follow, rooms; see
-[2D cameras and rooms](tilemap-2d.md#2d-cameras-and-rooms)).
+What the game is seen through. The first active camera a scene starts with is the one the player sees.
+
+| Entry | What you get |
+|---|---|
+| **Perspective** | A camera that sees in perspective, as an eye does: far things are smaller. Field of view, clip planes and depth of field are in its [Camera](node-inspector.md#camera) card. |
+| **Orthographic** | A camera with no perspective: things keep their size however far they are. For top-down, isometric and side views. |
+| **Camera Rig** | A third-person camera boom, with its perspective camera child already attached: it follows a target, orbits it, and keeps out of walls. See [Camera Rig](node-inspector.md#camera-rig). |
+| **Camera 2D** | The 2D game camera: sized in art pixels, it follows a node through rooms. See [2D cameras and rooms](tilemap-2d.md#2d-cameras-and-rooms). |
 
 ### Lights
 
-**Directional**, **Point**, **Spotlight**, and **Sky Light**, which lights the scene with the sky
-itself (not placeable — it is scene-wide).
+The lights of a scene, in real units (lux and lumens). The sky's own light is the Sky Light.
+
+| Entry | What you get |
+|---|---|
+| **Directional** | The sun: parallel light from one direction over the whole scene, casting the shadows of everything it reaches. |
+| **Point** | A bulb: light from one point in every direction, fading with distance. |
+| **Spotlight** | A torch or stage light: a cone of light from one point. |
+| **Area** | A glowing panel, facing down as a ceiling light does: soft light from a whole rectangle, with soft shadows. |
+| **Sky Light** | Lights the scene with the sky itself, so a surface facing up takes the zenith's colour and one facing a sunset its glow. Scene-wide, so it is not placed. See [Sky Light](node-inspector.md#sky-light). |
 
 ### Audio
 
-**Spatial Sound**, **Ambient Sound** *(not placeable — it has no position)*.
+Sound in the world, the music and the spoken lines. See [Audio](audio.md).
+
+| Entry | What you get |
+|---|---|
+| **Spatial Sound** | A sound that comes from where it stands: heard louder near it and from its side. See [Sound nodes](audio.md#sound-nodes). |
+| **Ambient Sound** | A sound that fills a `10 × 4 × 10` area, heard the same everywhere inside it and fading over 2 m at its edge: a forest, a room's hum. See [Area](audio.md#area). |
+| **Reverb Zone** | A `10 × 4 × 10` box whose echo every sound heard inside takes on: a room, a cave, a hall. See [Reverb zones](audio.md#reverb-zones). |
+| **Footsteps** | Plays the steps of the characters under it, the sound picked by the surface each foot lands on. See [Footsteps](surfaces.md#footsteps-node). |
+| **Music** | Plays a music asset's tracks and moves between them as the game asks. Scene-wide, so it is not placed. See [The Music node](music.md#the-music-node). |
+| **Dialogue** | Plays a dialogue asset's lines, with captions. See [The Dialogue node](dialogue.md#the-dialogue-node). |
 
 ### Sprites
 
-**Static sprite**, **Animated sprite**, **Tilemap** (orthogonal, 1×1 cells, one "Ground" layer), **Room** (one
-30 × 17 screen of a 2D world), **Parallax Layer** (a backdrop that moves with part of the camera's travel),
-**Character Body 2D** (a 2D character's box and locomotion). A 2D scene's colliders and triggers are in
-[Simulation](#simulation).
+The pieces of a 2D scene. Its colliders and triggers are in [Simulation](#simulation).
+
+| Entry | What you get |
+|---|---|
+| **Static** | A sprite: one picture from a tileset, facing the camera. It shows nothing until a tileset is picked. See [Sprite](tilemap-2d.md#sprite). |
+| **Animated** | A sprite that plays clips of frames from a tileset (12 frames a second, looping). See [Animated sprite](tilemap-2d.md#animated-sprite). |
+| **Tilemap** | A grid painted with tiles: orthogonal, 1 × 1 cells, one "Ground" layer. See [Tilemaps](tilemap-2d.md#tilemaps). |
+| **Character Body 2D** | A 2D character's box and its walking, jumping and falling. See [Character Body 2D](tilemap-2d.md#character-body-2d). |
+| **Room** | One `30 × 17` screen of a 2D world, which a Camera 2D keeps inside. See [Room](tilemap-2d.md#room). |
+| **Parallax Layer** | A backdrop sprite that moves with only part of the camera's travel, so it seems far away. See [Parallax Layer](tilemap-2d.md#parallax-layer). |
 
 ### Primitive Geometries
 
-Cube, Sphere, Capsule, Cylinder, Cone, Torus, Pyramid, Quad, **Plane** (2×2 with 16×16
-subdivisions, so it can be displaced), Circle, Triangle.
+Simple shapes to build and test with, each a model with the default material. The flat ones are drawn on both sides.
+
+| Entry | What you get |
+|---|---|
+| **Cube** | A 1 m cube. |
+| **Sphere** | A ball 1 m across. |
+| **Capsule** | A pill 1 m tall: a 0.5 m cylinder with half-spheres on its ends. |
+| **Cylinder** | A cylinder 1 m across and 1 m tall. |
+| **Cone** | A cone 1 m across its base and 1 m tall. |
+| **Torus** | A ring, like a doughnut, 1 m across. |
+| **Pyramid** | A four-sided pyramid on a 1 m square base, 1 m tall. |
+| **Quad** | A flat 1 m square, drawn on both sides. |
+| **Plane** | A flat 2 m square cut into 16 × 16 cells, so it can be displaced into a surface. |
+| **Circle** | A flat disc 1 m across. |
+| **Triangle** | A flat triangle. |
 
 ### Complex Geometries
 
-Ramp, Corner Ramp, Stairs, Spiral Stairs, Arch, Tube, Hollow Box — unit-size blockout shells for
-level layout.
+Unit-size blockout shells for laying a level out. Scale one to fit the space; put it under a Collider to make
+it solid.
+
+| Entry | What you get |
+|---|---|
+| **Ramp** | A wedge rising 1 m over 1 m. |
+| **Corner Ramp** | A wedge rising towards one corner, for the corner of two ramps. |
+| **Stairs** | A flight of 8 steps, 1 m wide, deep and tall. |
+| **Spiral Stairs** | 12 steps winding round a centre column, 1 m tall. |
+| **Arch** | A rounded doorway. |
+| **Tube** | A hollow cylinder: a pipe, a tunnel, a well. |
+| **Hollow Box** | A 1 m box with walls but no inside: a room to block out. |
 
 ### Environment
 
 The world around the level: the sky, its light and clouds, the terrain, and the volumes that tune how
 the scene is lit and culled. The wind, the weather and water are in [Simulation](#simulation).
 
-| Entry | Notes |
+| Entry | What you get |
 |---|---|
-| **Skybox** | Not placeable. **Removes any Sky Atmosphere.** |
-| **Sky Atmosphere** | Not placeable. **Removes any Skybox.** |
-| **Light Probe** | Default `10 × 10 × 10` influence volume. |
+| **Skybox** | A sky drawn from six images, the faces of a cube round the world. Scene-wide, so it is not placed. **Removes any Sky Atmosphere.** |
+| **Sky Atmosphere** | A physically based sky that follows the sun, with air and fog presets. Scene-wide, so it is not placed. **Removes any Skybox.** |
+| **Light Probe** | Captures the light and reflections round it for what is inside its `10 × 10 × 10` box: a room's own reflections. See [Light Probe](node-inspector.md#light-probe). |
 | **Exposure Volume** | A `10 × 10 × 10` box with its own exposure while the camera is inside. Overrides nothing until a field or preset is picked. |
+| **GI Volume** | A `10 × 4 × 10` box of probes that light what is inside with the light bounced off the scene: a room lit through its door. See [GI Volume](node-inspector.md#gi-volume). |
 | **Volumetric Fog** | A `20 × 6 × 20` box of mist the sun, torches and sky light scatter into. Size it with the face handles; the presets set the medium. |
-| **Clouds (volumetric)** | Not placeable. |
-| **Landscape** | Not placeable. `size 200`, `resolution 129`, `chunkQuads 32`. |
+| **Clouds** | Clouds that the sun lights and shadows, drifting over the whole sky. Scene-wide, so it is not placed. See [Volumetric Clouds](node-inspector.md#volumetric-clouds). |
+| **Landscape** | A terrain to sculpt and paint: 200 m across, 129 × 129 heights, drawn in chunks. Scene-wide, so it is not placed. |
 | **Occlusion Volume** | A `4 × 3 × 4` box whose contents are skipped while you cannot see it. Fit it inside a room's walls. |
 
 Skybox and Sky Atmosphere are mutually exclusive: they are two answers to the same question.
@@ -166,9 +217,9 @@ Skybox and Sky Atmosphere are mutually exclusive: they are two answers to the sa
 Things that are drawn on top of the world rather than being part of it: projected decals, particle
 effects, and the force fields that push particles around.
 
-| Entry | Notes |
+| Entry | What you get |
 |---|---|
-| **Decal** | A `2 × 1 × 2` box that projects straight down, with a default PBR material. |
+| **Decal** | A material projected straight down onto what is under it, inside a `2 × 1 × 2` box: a stain, a crack, a painted line. |
 | **Particle System** | Starts with the default effect (soft rising puffs) so it is visibly doing something; **Create asset** on its slot turns that into a reusable `.vfx`. |
 | **Force Field** | A spherical vortex that pushes the particles of emitters with the Force Fields module. |
 
@@ -184,29 +235,50 @@ effects, and the force fields that push particles around.
 What the physics, the wind and the weather move: the bodies and sensors of both a 3D and a 2D scene,
 and the volumes and cloth they act on.
 
-| Entry | Notes |
+| Entry | What you get |
 |---|---|
 | **Collider** | A [rigid body](physics.md#collider): a static 1 m box until you give it mass and fit its shapes. What you put under it moves with it, so a crate's model is its child, and a [Character](physics.md#character-setup) stands in one holding its capsule. |
 | **Collider 2D** | A 2D box: static, or falling onto the tilemaps and other colliders when it has mass. See [2D physics](tilemap-2d.md). |
 | **Trigger** | A sensor: a 1 m sphere in a 3D scene, a 1 × 1 box in a 2D one. The same node acts as either, by the scene it is in. See [Trigger](physics.md#trigger). |
-| **Water Volume** | *Experimental.* One body of [water](water.md): an oval lake, 24 × 16 m, to start with. Its **Water body** card makes it a river, an ocean or a pool, and a river's **Flows into** runs it into another Water node. What is inside floats, and what moves through it ripples the surface. |
-| **Wind** | Not placeable: one wind for the whole scene. Plants sway only where their material asks for it. |
+| **Water Volume** | One body of [water](water.md), experimental: an oval lake, 24 × 16 m, to start with. Its **Water body** card makes it a river, an ocean or a pool, and a river's **Flows into** runs it into another Water node. What is inside floats, and what moves through it ripples the surface. |
+| **Wind** | The wind for the whole scene, which plants sway in where their material asks for it. Scene-wide, so it is not placed. |
 | **Weather** | A `40 × 20 × 40` box of rain or snow on the landscape and the plants inside it, and falling through it if you ask (**Falling**). Size it with the face handles; the presets set the weather. |
-| **Cloth** | A banner, 0.9 × 1.2 m, held along its top edge. Under a character, set **Ride On** to make it a cape. |
+| **Cloth** | A cloth that hangs, swings and blows in the wind, experimental: a 0.9 × 1.2 m banner held along its top edge. Under a character, set **Ride On** to make it a cape. |
 | **Vehicle** | A 1200 kg box [chassis](vehicles.md) (a Collider, no mesh) holding an empty Vehicle. Add its wheels and choose its drive from the Vehicle's Properties; the meshes are yours. |
 
 ### UI — Layout
 
-The roots and containers a UI is laid out with. **Canvas** (screen-space root, not placeable), **World UI** (world-space root, **placeable**, pivot
-bottom-centre), **Column**, **Row**, **Spacer**.
+The roots and containers a UI is laid out with.
+
+| Entry | What you get |
+|---|---|
+| **Canvas** | The root of a screen-space UI: the HUD and menus drawn over the game. Not placed. |
+| **World UI** | The root of a UI that stands in the world, pivoted at its bottom centre: a name over a head, a sign. |
+| **Column** | Lays its children out one under another. See [Column and Row](ui.md#column-and-row). |
+| **Row** | Lays its children out side by side. See [Column and Row](ui.md#column-and-row). |
+| **Spacer** | Empty room that pushes its neighbours apart in a Column or Row. See [Spacer](ui.md#spacer). |
 
 ### UI — Elements
 
-The visible pieces of a UI: **Panel**, **Text**, **Image**, **Button**.
+The visible pieces of a UI.
+
+| Entry | What you get |
+|---|---|
+| **Panel** | A plain box that holds other elements; its colour, border and corners are in [Appearance](ui.md#appearance). |
+| **Text** | A line or block of text. See [Text](ui.md#text). |
+| **Image** | A picture. See [Image](ui.md#image). |
+| **Button** | A control to press, which calls its node's `onPress`. See [Button](ui.md#button). |
 
 ### UI — Widgets
 
-Interactive controls with a value: **Progress**, **Slider**, **Toggle**, **Text Input**.
+Interactive controls with a value.
+
+| Entry | What you get |
+|---|---|
+| **Progress** | A bar that fills to show a value: health, loading. See [Progress](ui.md#progress). |
+| **Slider** | A bar with a handle the player drags to pick a value. See [Slider](ui.md#slider). |
+| **Toggle** | A switch that is on or off. See [Toggle](ui.md#toggle). |
+| **Text Input** | A box the player types into. See [Text Input](ui.md#text-input). |
 
 Any UI element dropped outside a UI root is automatically retargeted into the scene's first root,
 creating one if there is none — so you cannot accidentally strand a button in world space.

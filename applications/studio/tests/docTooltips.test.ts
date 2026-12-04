@@ -8,6 +8,7 @@ import { MODE_DOC_PAGE, MODE_PANEL_TITLES, PANEL_TAB_DOC_PAGE, PANEL_TAB_DOC_SEC
 import { EDITOR_SRC, loadDocIndex, resolveSite, scanSource } from './support/docCoverage';
 import { PANE_CULLING_KEYS, paneCullingDoc } from '../src/features/viewportPanes/paneState';
 import { BUILT_IN_ADDONS } from '../src/features/addons/registry';
+import { ADD_ITEMS, addItemDocKey } from '../src/features/sceneInspector/addCatalog';
 import { sectionRows } from '@cleo/app-kit/docs/parseDocs';
 
 /**
@@ -205,6 +206,14 @@ describe('the real docs describe every editor title', () => {
     const modes = [...source.matchAll(/<Segment\b[^>]*\bmode='([^']+)'/g)].map(m => m[1]);
     expect(modes.length).toBeGreaterThan(3);
     expect(modes.filter(m => !resolveDocKey(index, [], `studio/modes#modes-you-choose::${m}`))).toEqual([]);
+  });
+
+  it('every Scene Elements and UI Elements button has a docs row saying what it adds', () => {
+    const misses = ADD_ITEMS
+      .map(item => ({ item, entry: resolveDocKey(index, [], addItemDocKey(item)) }))
+      .filter(({ entry }) => !entry || !entry.body.trim())
+      .map(({ item }) => `${item.id}: ${addItemDocKey(item)}`);
+    expect(misses).toEqual([]);
   });
 
   it('Help ▸ Keyboard Shortcuts lists the shortcuts tables of Studio and the Creator', () => {

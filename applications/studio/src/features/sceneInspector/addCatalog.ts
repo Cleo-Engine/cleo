@@ -135,6 +135,8 @@ export interface AddItem {
   category: AddCategory;
   /** False for nodes a world position is meaningless for (sky, clouds) — a viewport drop won't place them. */
   placeable?: boolean;
+  /** Its docs entry, when it is not its label's row in its category's table (see {@link addItemDocKey}). */
+  doc?: string;
   /** Builds the node but does NOT parent it: the caller decides where it lands. */
   create(ctx: AddContext): Promise<Node>;
 }
@@ -672,6 +674,17 @@ export const ADD_ITEMS: AddItem[] = [
     create: async () => new UITextInputNode('text input'),
   },
 ];
+
+/**
+ * The docs entry an Add button's hover card shows: its label's row in its category's table under "The Add catalog"
+ * (docs/studio/scene-authoring.md), e.g. `studio/scene-authoring#lights::Point`. tests/addCatalogDocs.test.ts checks
+ * every item's resolves.
+ */
+export function addItemDocKey(item: AddItem): string {
+  if (item.doc) return item.doc;
+  const category = ADD_CATEGORIES.find(c => c.value === item.category);
+  return `${category?.doc ?? 'studio/scene-authoring#the-add-catalog'}::${item.label}`;
+}
 
 export function findAddItem(id: string): AddItem | undefined {
   return ADD_ITEMS.find(item => item.id === id);
