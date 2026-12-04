@@ -57,7 +57,7 @@ export type ActionWhen = 'started' | 'released' | 'performed' | 'changed';
 
 /** One decorated member, as the engine reads it back (see {@link membersOfNode}). */
 export type ScriptMember =
-    | { kind: 'child' | 'find'; field: string; name: string; optional: boolean }
+    | { kind: 'child' | 'find' | 'path'; field: string; name: string; optional: boolean }
     | { kind: 'action'; method: string; action: string; when: ActionWhen }
     | { kind: 'event'; method: string; name: string; channel: string; once: boolean; priority: number; where?: EventWhereLiteral }
     | { kind: 'targetEvent'; method: string; name: string; channel: string; capture: boolean; once: boolean; priority: number; where?: EventWhereLiteral }
@@ -164,6 +164,24 @@ export function find(name: string): FieldDecorator<Node | null | undefined> {
     const target = needName('@find', name);
     return function <This, V extends Node | null | undefined>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
         record('@find', context, { kind: 'find', field: memberName('@find', context, 'field'), name: target });
+    };
+}
+
+/**
+ * Fills the field with the node `path` leads to from this one (`getNode`), at the same moments and with the
+ * same rules as `@child`. Unlike `@child`, the path is exact and may leave this node's subtree: `..` steps up
+ * to the parent, and `Torch#1` is the second child named Torch. It is what Studio writes when a node is
+ * dragged into a script.
+ *
+ * - `@node('..') holder: Node` — the parent
+ * - `@node('../Gate/Lamp') private _lamp?: LightNode` — the Lamp under the parent's Gate
+ *
+ * @param path Node names joined by `/`, relative to this node. Written out, not a variable.
+ */
+export function node(path: string): FieldDecorator<Node | null | undefined> {
+    const target = needName('@node', path);
+    return function <This, V extends Node | null | undefined>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
+        record('@node', context, { kind: 'path', field: memberName('@node', context, 'field'), name: target });
     };
 }
 
@@ -957,7 +975,7 @@ function overrideKey(m: ScriptMember): string {
         : m.kind === 'animParam' ? `animParam:${m.field}`
         : m.kind === 'animTrigger' || m.kind === 'animAction' ? `${m.kind}:${m.method}`
         : 'method' in m ? `${m.kind}:${m.method}:${'name' in m ? m.name : 'action' in m ? m.action : 'filter' in m ? m.filter : ''}`
-        : m.kind === 'child' || m.kind === 'find' ? `ref:${m.field}`
+        : m.kind === 'child' || m.kind === 'find' || m.kind === 'path' ? `ref:${m.field}`
         : `${m.kind}:${m.field}`;
 }
 
@@ -976,7 +994,7 @@ export function scriptMembersOf(Class: Function | null | undefined): readonly Sc
         if (!hasOwn(md, MEMBERS)) continue;
         const optional = new Set<string>(hasOwn(md, OPTIONAL) ? md[OPTIONAL] : []);
         for (const entry of md[MEMBERS] as Recorded[]) {
-            const member = (entry.kind === 'child' || entry.kind === 'find' || entry.kind === 'attribute'
+            const member = (entry.kind === 'child' || entry.kind === 'find' || entry.kind === 'path' || entry.kind === 'attribute'
                 ? { ...entry, optional: optional.has(entry.field) }
                 : entry) as ScriptMember;
             const key = overrideKey(member);

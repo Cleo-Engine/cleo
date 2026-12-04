@@ -113,7 +113,7 @@ one from there fails to load, with an error saying where it went.
 
 | Export | What it is |
 |---|---|
-| `child`, `find` | Fill a field with a node found by name: under this one, or anywhere in the scene. |
+| `child`, `find`, `node` | Fill a field with a node found by name (under this one, or anywhere in the scene) or by a path from this one. |
 | `onAction`, `onHold`, `onTap` | Call a method on an input action: a press (or another change), a hold, a tap. |
 | `onEvent`, `every` | Call a method on an event sent anywhere on its channel, or every so many seconds of game time. |
 | `eventListener`, `onClipEvent` | Call a method on an event dispatched at this node or beneath it; on a clip's event marker. |

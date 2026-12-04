@@ -26,13 +26,18 @@ the member below first, each with its documentation. Picking one writes its argu
 offers the input map's actions inside `@onAction('…')`, and adds it to the `cleo/decorators` import. Hovering
 a decorator shows its documentation, and inside its parentheses Studio shows what each argument means.
 
-## Finding nodes: `@child` and `@find`
+## Finding nodes: `@child`, `@find` and `@node`
 
 | Decorator | Fills the field with |
 |---|---|
 | `@child('Name')` | The nearest node called `Name` **under** this one. Breadth-first, so a direct child beats a deeper one of the same name. |
 | `@child('Bar/Fill')` | A path: the nearest `Bar` under this node, then the nearest `Fill` under that. |
 | `@find('Name')` | The node called `Name` anywhere in the scene (`findNode`). |
+| `@node('../Gate/Lamp')` | The node an exact path leads to from this one (`getNode`): `..` is the parent, `Torch#1` the second child named Torch. |
+
+`@node` is what the Script editor writes when you **drag** a node from the Scene panel into a script:
+the field, typed with the node's class, after the class's other fields, and `this.<field>` where you
+dropped it ([The script editor](../studio/scripting-workflow.md#the-script-editor)).
 
 The field is filled **before `onConstruct`**, and once more before `onStart` while it is still empty —
 so a node spawned by another script's `onConstruct` is found too. By `onStart` (and `onSpawn`, and
@@ -43,7 +48,7 @@ so a node spawned by another script's `onConstruct` is found too. By `onStart` (
   `muzzle?: Node` when its absence is fine, and the warning is not raised.
 - These fields are not inspector values: the Behaviors panel shows them as `Finds: muzzle → Muzzle`.
 
-Use plain fields for state you compute, and `@child` / `@find` only for a **literal name**. A name that
+Use plain fields for state you compute, and `@child` / `@find` / `@node` only for a **literal name**. A name that
 comes from a field (`this.findNode(this.targetName)`), or a lookup repeated every call, stays code.
 
 ## Input: `@onAction`

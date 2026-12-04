@@ -100,12 +100,30 @@ scene is already running.
 findNode(name: string): Node | undefined        // whole scene
 getNodesByName(name: string): Node[]            // whole scene
 getNodeById(id: string): Node | undefined       // whole scene
+getNode<T>(path: string): T | undefined         // a path from THIS node: '../Gate/Lamp'
 getChildByName(name: string): Node[]            // DIRECT CHILDREN ONLY
 getChildById(id: string): Node | null           // DIRECT CHILDREN ONLY
 get scene: Scene | null
 ```
 
 These are real methods on `Node`, which is what makes them available inside a class script.
+
+### Paths: `getNode`
+
+`getNode` follows a path of node names from this node: `..` steps up to the parent, `.` is this node, and
+`Torch#1` is the second child named Torch (names are not unique). It is the form a node-typed `@attribute`
+stores and `@node` takes, so the path keeps pointing at the same node in a copy of the tree, such as a
+template instance.
+
+```ts
+this.getNode('Muzzle')                            // a child
+this.getNode('../Gate/Lamp')                      // the Lamp under the parent's Gate
+this.getNode<LightNode>('../Gate/Lamp').intensity = 2
+```
+
+It walks the path on every call. For a node you use every frame, keep it in a field with
+[`@node('../Gate/Lamp')`](decorators.md#finding-nodes-child-find-and-node), which is filled once before
+`onStart`: dragging the node from the Scene panel into the script writes one.
 
 To search your own subtree, walk it:
 

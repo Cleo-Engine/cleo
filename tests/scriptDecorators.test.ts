@@ -234,6 +234,62 @@ describe('@child and @find through the script runtime', () => {
     });
 });
 
+describe('@node and getNode: paths from this node', () => {
+    it('fills a field from an exact path, up through the parent and past a namesake', () => {
+        const scene = new Scene();
+        const subject = tree('subject', tree('Torch'), tree('Torch'));
+        const yard = tree('Yard', tree('Gate', tree('Lamp')), subject);
+        scene.addNode(yard);
+        attachScriptFactory(subject, compileScript(`
+            import { Node } from 'cleo'
+            import { node } from 'cleo/decorators'
+            export default class A extends Node {
+              @node('..') holder?: Node
+              @node('../Gate/Lamp') lamp?: Node
+              @node('Torch#1') torch?: Node
+              @node('.') me?: Node
+              seen = ''
+              onConstruct() { this.seen = this.lamp?.name ?? 'none' }
+            }`));
+        scene.start();
+        const s = subject as any;
+        expect(s.seen).toBe('Lamp');
+        expect(s.holder).toBe(yard);
+        expect(s.lamp).toBe(yard.children[0].children[0]);
+        expect(s.torch).toBe(subject.children[1]);
+        expect(s.me).toBe(subject);
+    });
+
+    it('reports a path leading nowhere once, unless the field is optional', () => {
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+        const source = `
+            import { Node } from 'cleo'
+            import { node } from 'cleo/decorators'
+            export default class A extends Node {
+              @node('../Nowhere') required!: Node
+              @node('../Maybe') maybe?: Node
+            }`;
+        scripted(source);
+        scripted(source);
+        const said = warn.mock.calls.map(c => String(c[0]));
+        expect(said.filter(s => s.includes(`@node('../Nowhere')`))).toHaveLength(1);
+        expect(said.some(s => s.includes('Maybe'))).toBe(false);
+    });
+
+    it('getNode walks the same paths as relativeNodePath writes', () => {
+        const lamp = tree('Lamp');
+        const a = tree('A');
+        const b = tree('A');
+        const root = tree('Root', tree('Gate', lamp), a, b);
+        expect(a.getNode('../Gate/Lamp')).toBe(lamp);
+        expect(lamp.getNode('../../A#1')).toBe(b);
+        expect(a.getNode('..')).toBe(root);
+        expect(a.getNode('.')).toBe(a);
+        expect(a.getNode('Nope')).toBeUndefined();
+        expect(root.getNode('Gate/Lamp')).toBe(lamp);
+    });
+});
+
 describe('@onAction through the script runtime', () => {
     function actor(): any {
         return scripted(`
@@ -524,7 +580,7 @@ describe('@attribute', () => {
 });
 
 describe("the 'cleo/decorators' module", () => {
-    const NAMES = ['animAction', 'animParam', 'animTrigger', 'attribute', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'observable', 'onAction', 'onClipEvent', 'onDialogueEvent', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onMusicEvent', 'onTap', 'options', 'save', 'synced'];
+    const NAMES = ['animAction', 'animParam', 'animTrigger', 'attribute', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'node', 'observable', 'onAction', 'onClipEvent', 'onDialogueEvent', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onMusicEvent', 'onTap', 'options', 'save', 'synced'];
 
     it('is what scripts import the decorators from', () => {
         expect(Object.keys(resolveScriptModule('cleo/decorators')).sort()).toEqual(NAMES);

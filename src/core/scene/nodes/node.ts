@@ -17,6 +17,7 @@ import { NodeType } from "./nodeType";
 import type { NodeVariable, NodeVariableType, NodeVariableAccess } from "./nodeVariables";
 import { attachScriptFactory, fillScriptRefs, bindScriptLife, releaseScriptLife } from "./nodeScripting";
 import { noteFieldRefs } from "../../properties/fieldRefs";
+import { nodeAtRelativePath } from "../../save/nodePaths";
 import { parseChild } from "./childParser";
 import type { BVH } from "../../bvh";
 import type { ChangeKind, DirtyAspect, NodeDirty } from "../../eventBus";
@@ -1500,6 +1501,24 @@ export class Node {
   /** The node with this unique id anywhere in the scene, or `undefined`. */
   public getNodeById(id: string): Node | undefined {
     return this._scene?.getNodeById(id);
+  }
+
+  /**
+   * The node `path` leads to from this one, or `undefined`. A path is node names joined by `/`, read from
+   * here: `..` steps up to the parent, `.` is this node, and `Torch#1` is the second child named Torch. It
+   * is the form Studio writes when a node is dragged into a script, and the one a node-typed `@attribute`
+   * stores, so it keeps pointing at the same node in a copy of the tree (a template instance).
+   *
+   *   this.getNode('Muzzle')                       // a child
+   *   this.getNode('../Gate/Lamp')                 // the Lamp under the parent's Gate
+   *   this.getNode<LightNode>('../Gate/Lamp').intensity = 2
+   *
+   * Walks the path on every call: for a node used every frame, keep it in a field (`@node('../Gate/Lamp')`).
+   *
+   * @param path Names joined by `/`, relative to this node.
+   */
+  public getNode<T extends Node = Node>(path: string): T | undefined {
+    return (nodeAtRelativePath(this, path) ?? undefined) as T | undefined;
   }
 
   /** True if this node is somewhere beneath `ancestor` in the hierarchy (any depth). */

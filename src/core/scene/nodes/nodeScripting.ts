@@ -10,6 +10,7 @@ import { setEventErrorReporter } from "../../events/dispatcher";
 import { ValueSubject } from "../../events/subject";
 import { ANIMATOR_CHANNEL } from "../../../animation/animatorCommands";
 import { resolveAssetFields, resolveNodeFields } from "../../properties/fieldRefs";
+import { nodeAtRelativePath } from "../../save/nodePaths";
 import { InputSystem } from "../../../input/inputSystem";
 import type { ScriptMember } from "../../scripting/decorators";
 
@@ -82,6 +83,8 @@ function wrapNode(target: Node | null | undefined, requester: Node): any {
                 return (id: string) => wrapNode(node.scene?.getNodeById(id), requester);
             if (prop === 'getNodesByName')
                 return (name: string) => (node.scene?.getNodesByName(name) ?? []).map((found: Node) => wrapNode(found, requester));
+            if (prop === 'getNode')
+                return (path: string) => wrapNode(node.getNode(path), requester);
 
             // `this.scene` must go through the same re-wrapping, or its Node-returning members hand back
             // raw, un-access-checked nodes.
@@ -390,7 +393,7 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
 }
 
 /* -------------------------------------------------------------------------- */
-/* @child / @find                                                              */
+/* @child / @find / @node                                                      */
 /* -------------------------------------------------------------------------- */
 
 /** The node named `name` nearest under `root`, breadth-first (so a direct child wins), not `root` itself. */
@@ -433,9 +436,11 @@ export function fillScriptRefs(node: Node, final: boolean): void {
     if (!members.length) return;
     const n = node as any;
     for (const m of members) {
-        if (m.kind !== 'child' && m.kind !== 'find') continue;
+        if (m.kind !== 'child' && m.kind !== 'find' && m.kind !== 'path') continue;
         if (n[m.field] != null) continue;
-        const found = m.kind === 'child' ? descendantAt(node, m.name) : node.scene?.findNode(m.name);
+        const found = m.kind === 'child' ? descendantAt(node, m.name)
+            : m.kind === 'path' ? nodeAtRelativePath(node, m.name)
+            : node.scene?.findNode(m.name);
         if (found) { n[m.field] = found; continue; }
         if (!final || m.optional) continue;
         const key = `${m.kind}:${m.field}:${m.name}`;
@@ -443,6 +448,8 @@ export function fillScriptRefs(node: Node, final: boolean): void {
         reportedMissing.add(key);
         Logger.warn(m.kind === 'child'
             ? `'${node.name}': @child('${m.name}') found no '${m.name}' under it, so '${m.field}' stays empty. Declare it '${m.field}?:' if it may be missing.`
+            : m.kind === 'path'
+            ? `'${node.name}': @node('${m.name}') leads to no node from it, so '${m.field}' stays empty. Declare it '${m.field}?:' if it may be missing.`
             : `'${node.name}': @find('${m.name}') found no '${m.name}' in the scene, so '${m.field}' stays empty. Declare it '${m.field}?:' if it may be missing.`,
             'Script');
     }
