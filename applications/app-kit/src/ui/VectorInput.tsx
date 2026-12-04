@@ -137,7 +137,10 @@ export function VectorInput({
                 }}
                 onMouseDown={(e) => {
                   if (readOnly(e.currentTarget)) return;
-                  e.preventDefault(); dragging.current = i; (e.currentTarget as any).requestPointerLock?.();
+                  e.preventDefault(); dragging.current = i;
+                  // Refused when the window is not focused (and a promise that rejects, in newer Chromium): the drag
+                  // still works, the pointer just is not hidden.
+                  try { Promise.resolve((e.currentTarget as any).requestPointerLock?.()).catch(() => {}); } catch { /* refused */ }
                 }}
                 onDoubleClick={(e) => { if (reset && !readOnly(e.currentTarget)) applyAt(i, clamp(reset[i] ?? 0)); }}
               >
