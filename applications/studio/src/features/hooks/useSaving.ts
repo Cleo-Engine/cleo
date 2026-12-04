@@ -3,6 +3,7 @@ import { Logger } from 'cleo';
 import { startTask } from '@cleo/app-kit/feedback/progressStore';
 import { KIND_LABEL, SCENE_TAB_ID } from '../engineContextTypes';
 import { suspendSequencePreviews } from '../sequencer/previewRegistry';
+import { beforeScriptSave } from '../nodeInspector/scriptEditor/scriptSaveHooks';
 import type { EditorTab, SavingState, TabKind } from '../engineContextTypes';
 
 /**
@@ -88,7 +89,8 @@ export function useSaving(deps: {
       case 'model': await saveModelTab(tabId); break;
       case 'material': await saveMaterialTab(tabId); break;
       case 'terrainMaterial': await saveTerrainMaterialTab(tabId); break;
-      case 'script': saveScriptTab(tabId); break;
+      // Format on save (the script editor's switch) rewrites the buffer first, so the saved text is the formatted one.
+      case 'script': await beforeScriptSave(tab.scriptId); saveScriptTab(tabId); break;
       case 'tileset': {
         const session = tilesetApplyRef.current;
         if (!session || session.tabId !== tabId) return false;

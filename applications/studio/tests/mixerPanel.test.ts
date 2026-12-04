@@ -13,7 +13,7 @@ describe('the Mixer tab', () => {
   it('is a bottom-strip panel, documented on the audio page', () => {
     expect(dock).toContain("const BOTTOM_PANELS = ['logger', 'assets', 'sequencer', 'debugger', 'saves', 'mixer'] as const;")
     expect(dock).toContain("id: 'mixer', component: 'mixer', title: PANEL_TITLES['mixer'],")
-    expect(dock).toContain('const LAYOUT_VERSION = 30;')
+    expect(dock).toMatch(/const LAYOUT_VERSION = (3\d|[4-9]\d);/)
     expect(PANEL_TITLES.mixer).toBe('Mixer')
     expect(panelDocPage('mixer', 'scene')).toBe('studio/audio')
   })

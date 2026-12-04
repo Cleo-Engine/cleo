@@ -1,13 +1,14 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { getActiveCardEntry, isInspecting, resolveElementDoc } from '../docTargets';
 import { DOCS_WINDOW_ATTR, startWhatsThis, WhatsThisOverlay } from '../whatsThis';
-import { getDocsViewerState, openDocs, setDocsHome, subscribeDocsViewer } from './docsViewerStore';
+import { getDocsViewerState, openDocs, runDocsKeyClaims, setDocsHome, subscribeDocsViewer } from './docsViewerStore';
 import { DocsWindow } from './DocsWindow';
 
 // The docs viewer's one mount point per app, beside its other global surfaces (DialogHost, ToastStack):
 // the window while it is open, the What's This? overlay, and the two keys --
 //   F1        the docs for what is under the pointer: the hover card's entry when one shows, else the
-//             element's own entry, section or panel page (as What's This? would resolve it);
+//             element's own entry, section or panel page (as What's This? would resolve it); first, though,
+//             a surface that claimed the key (claimDocsKey: the script editor, for the name at its caret);
 //   Shift+F1  What's This?.
 
 export interface DocsViewerHostProps {
@@ -41,6 +42,8 @@ export function DocsViewerHost({ home, storageKey = 'cleo_docs_window', keysEnab
       e.preventDefault();
       if (e.shiftKey) { startWhatsThis(); return; }
       if (isInspecting()) return;
+      // A surface with a caret on a name (the script editor) explains that name.
+      if (runDocsKeyClaims()) return;
       const card = getActiveCardEntry();
       if (card) { openDocs({ page: card.page, line: card.line }); return; }
       const el = last && document.elementFromPoint(last.x, last.y);

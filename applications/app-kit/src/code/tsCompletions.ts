@@ -8,9 +8,41 @@
 // So `completionItems` is switched off in the mode configuration, and `typeScriptSuggestions` below does
 // what tsMode's SuggestAdapter does, line for line: monaco-editor 0.52.2,
 // esm/vs/language/typescript/tsMode.js, `SuggestAdapter` and `tagToString`. Re-check it on a Monaco upgrade.
+//
+// Beside TypeScript's list, from the worker's reading of where the caret is (cleoTsAnalysis.cursorContext):
+//   - inside a string argument, the names that string can be: a node's name for `findNode`, a path from the
+//     node the script runs on for `getNode`, an input action, a clip (what the application's string source,
+//     setScriptStringSource, offers for the call);
+//   - at the start of a statement in a method, or of a member in the class, the helpers (scriptHelpers.ts);
+//   - between the members, the engine handlers the class can still override, written with their parameters
+//     and, where the engine class implements one, the `super` call that keeps it.
 import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import { decoratorSiteAt, type DecoratorSite } from 'cleo';
 import { DECORATORS, DECORATOR_MODULE, decoratorImportEdit, decoratorsFor } from './decoratorHelp';
+import { cursorContextAt } from './cleoWorker';
+import type { CursorContext, Overridable, StringArgument } from './cleoTsAnalysis';
+import { helpersFor, type ScriptHelper } from './scriptHelpers';
+import { importEdit, type ImportNeeds } from './scriptImports';
+import { docsLink } from './scriptDocs';
+
+/** A value a string argument can take: what the completion list offers inside the quotes. */
+export interface StringChoice {
+  value: string;
+  /** Shown instead of the value (a surface's name for its id). */
+  label?: string;
+  /** Shown faint beside it: the node type, the rig a clip belongs to. */
+  detail?: string;
+}
+
+/** What the application knows a string argument can be (node names, actions, clips), for the script at `uri`. */
+export type ScriptStringSource = (arg: StringArgument, uri: string) => readonly StringChoice[];
+
+let stringSource: ScriptStringSource | null = null;
+
+/** Studio installs the names its scenes and project know; null removes them. */
+export function setScriptStringSource(source: ScriptStringSource | null): void {
+  stringSource = source;
+}
 
 type Model = Monaco.editor.ITextModel;
 type Item = Monaco.languages.CompletionItem;
@@ -39,11 +71,19 @@ export function registerScriptCompletions(monaco: typeof Monaco): void {
   defaults.addExtraLib(HELP_SOURCE, HELP_URI);
 
   monaco.languages.registerCompletionItemProvider('typescript', {
-    triggerCharacters: ['.', '@'],
-    async provideCompletionItems(model, position) {
-      const site = decoratorSiteAt(model.getValue(), model.getOffsetAt(position));
+    // Quotes and the path separator too: a name list opens as a string argument starts, and again per step.
+    triggerCharacters: ['.', '@', "'", '"', '/'],
+    async provideCompletionItems(model, position, context) {
+      const offset = model.getOffsetAt(position);
+      const site = decoratorSiteAt(model.getValue(), offset);
       if (site) return { suggestions: await decoratorItems(monaco, model, position, site) };
-      return typeScriptSuggestions(monaco, model, position);
+      const [ts, ctx] = await Promise.all([typeScriptSuggestions(monaco, model, position), cursorContextAt(monaco, model, offset)]);
+      if (model.isDisposed()) return;
+      const extra = ctx ? contextItems(monaco, model, position, ctx) : null;
+      if (extra?.only) return { suggestions: [...extra.items, ...(ts?.suggestions ?? [])] };
+      // A quote or slash typed outside a string argument the source knows: nothing of TypeScript's to add.
+      if (context.triggerCharacter && "'\"/".includes(context.triggerCharacter)) return ts?.suggestions.length ? ts : { suggestions: [] };
+      return { suggestions: [...(ts?.suggestions ?? []), ...(extra?.items ?? [])] };
     },
     async resolveCompletionItem(item) {
       return 'uri' in item ? resolveTypeScriptItem(monaco, item as TsItem) : item;
@@ -120,6 +160,110 @@ async function decoratorItems(monaco: typeof Monaco, model: Model, position: Mon
       command: entry.suggestInside && !hasArgs ? { id: 'editor.action.triggerSuggest', title: 'Suggest' } : undefined,
     };
   });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Names in strings, helpers, overrides                                        */
+/* -------------------------------------------------------------------------- */
+
+/** The extra items for where the caret is; `only` when they are all the list should hold (a name in a string). */
+function contextItems(monaco: typeof Monaco, model: Model, position: Monaco.Position, ctx: CursorContext): { items: Item[]; only: boolean } | null {
+  if (ctx.string) {
+    const choices = stringSource?.(ctx.string, model.uri.toString()) ?? [];
+    if (!choices.length) return null;
+    const start = model.getPositionAt(ctx.string.start);
+    const end = model.getPositionAt(ctx.string.end);
+    if (start.lineNumber !== end.lineNumber) return null;
+    // The whole content of the quotes: choosing a name replaces what was typed and what followed it.
+    const range = new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column);
+    return {
+      only: true,
+      items: choices.map((c, i): Item => ({
+        label: { label: c.label ?? c.value, description: c.detail },
+        kind: monaco.languages.CompletionItemKind.Value,
+        insertText: c.value,
+        filterText: c.value,
+        range,
+        sortText: `0${String(i).padStart(5, '0')}`,
+      })),
+    };
+  }
+
+  // Helpers and overrides start a statement or a member: not after a dot, nor in the middle of an expression.
+  const before = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
+  const word = /[A-Za-z_$][\w$]*$/.exec(before)?.[0] ?? '';
+  if (!/^\s*$/.test(before.slice(0, before.length - word.length))) return null;
+  if (ctx.where === 'module') return null;
+  const range = new monaco.Range(position.lineNumber, position.column - word.length, position.lineNumber, position.column);
+  const source = model.getValue();
+  const items = helpersFor(ctx.where).map(h => helperItem(monaco, model, source, h, range));
+  if (ctx.where === 'class') items.push(...ctx.overridable.map(o => overrideItem(monaco, model, source, o, range)));
+  return { only: false, items };
+}
+
+/** A snippet's two-space levels as tabs, which Monaco turns into the model's own indentation. */
+function tabbed(snippet: string): string {
+  return snippet.replace(/^((?: {2})+)/gm, m => '\t'.repeat(m.length / 2));
+}
+
+/** Text that is not a placeholder, safe inside a snippet. */
+function snippetText(text: string): string {
+  return text.replace(/[$}\\]/g, '\\$&');
+}
+
+function importEdits(monaco: typeof Monaco, model: Model, source: string, needs: ImportNeeds): Monaco.languages.TextEdit[] | undefined {
+  const edit = importEdit(source, needs);
+  if (!edit) return undefined;
+  const a = model.getPositionAt(edit.start);
+  const b = model.getPositionAt(edit.end);
+  return [{ range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column), text: edit.text }];
+}
+
+function helperItem(monaco: typeof Monaco, model: Model, source: string, h: ScriptHelper, range: Monaco.IRange): Item {
+  return {
+    label: { label: h.label, description: h.category },
+    kind: monaco.languages.CompletionItemKind.Snippet,
+    filterText: `${h.label} ${h.keywords}`,
+    insertText: tabbed(h.snippet),
+    insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+    range,
+    // After TypeScript's names at the same match quality.
+    sortText: `~1${h.id}`,
+    detail: `Helper: ${h.category}`,
+    documentation: {
+      value: `\`\`\`ts\n${h.snippet.replace(/\$\{\d+:([^}]*)\}/g, '$1').replace(/\$\d/g, '')}\n\`\`\`\n\n$(book) ${docsLink('Read about it in the docs', h.docs)}`,
+      isTrusted: true,
+      supportThemeIcons: true,
+    },
+    additionalTextEdits: h.imports ? importEdits(monaco, model, source, h.imports) : undefined,
+  };
+}
+
+/** What a handler with a return type gives back when the override has nothing to say. */
+function neutralReturn(returns: string): string {
+  const t = returns.replace(/^:\s*/, '');
+  return t === 'boolean' ? 'false' : t === 'number' ? '0' : t === 'string' ? "''" : 'undefined';
+}
+
+function overrideItem(monaco: typeof Monaco, model: Model, source: string, o: Overridable, range: Monaco.IRange): Item {
+  const head = `${o.name}(${snippetText(o.params)})${snippetText(o.returns)} {`;
+  const call = `super.${o.name}(${o.args})`;
+  const body = o.callsSuper
+    ? (o.returns ? [`\treturn ${call}$0`] : [`\t${call}`, '\t$0'])
+    : (o.returns ? ['\t$0', `\treturn ${neutralReturn(o.returns)}`] : ['\t$0']);
+  const keep = o.callsSuper ? `\n\n${o.declaredIn} does work of its own here: the override calls \`super\` to keep it.` : '';
+  return {
+    label: { label: o.name, detail: `(${o.args})`, description: `override ${o.declaredIn}` },
+    kind: monaco.languages.CompletionItemKind.Method,
+    filterText: o.name,
+    insertText: [head, ...body, '}'].join('\n'),
+    insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+    range,
+    sortText: `~0${o.name}`,
+    detail: `${o.name}(${o.params})${o.returns}`,
+    documentation: { value: `${o.doc}${keep}`, isTrusted: true },
+    additionalTextEdits: o.types.length ? importEdits(monaco, model, source, { cleo: o.types }) : undefined,
+  };
 }
 
 /* -------------------------------------------------------------------------- */

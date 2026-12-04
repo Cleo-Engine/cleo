@@ -438,6 +438,11 @@ export interface EditorTab {
   animationId?: string | null; // clip tabs: the edited `.anim` asset id
   modelId?: string | null; // mesh tabs: the previewed mesh asset id
   scriptId?: string | null; // script tabs: the edited script asset id
+  /**
+   * Script tabs: the tab the script was opened from, whose tree the Scene panel beside the editor shows — a
+   * template tab, or the scene tab. A closed or missing one is the scene tab (scriptHost.ts).
+   */
+  scriptHostTabId?: string | null;
   animationFieldId?: string | null; // animation-field tabs: the edited field asset id
   tilesetId?: string | null; // tileset tabs: the edited tileset asset id
   aiBrainId?: string | null; // aiBrain tabs: the edited AI brain asset id

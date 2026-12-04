@@ -1,6 +1,7 @@
 import { Node, typeFromAnnotation, defaultOf, isTextType, upgradePropertyType, storedValueFits } from 'cleo'
 import type { NodeVariableAccess, PropertyType } from 'cleo'
 import { cryptoRandomId } from './ids'
+import { stubsBody, stubTypes } from './scriptStubs'
 
 // A reusable Script asset. Two kinds:
 //
@@ -25,6 +26,9 @@ export type ScriptBaseType =
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'collider' | 'trigger'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput'
+  | 'tilemap' | 'navMesh' | 'decal' | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume'
+  | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps'
+  | 'music' | 'dialogue' | 'sequence' | 'vehicle' | 'wheel' | 'playerSpawn'
 
 /** The exported base class name for each script base type (what the generated class extends). */
 export const BASE_CLASS: Record<ScriptBaseType, string> = {
@@ -66,6 +70,26 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
   uiSlider: 'UISliderNode',
   uiToggle: 'UIToggleNode',
   uiTextInput: 'UITextInputNode',
+  tilemap: 'TilemapNode',
+  navMesh: 'NavMeshNode',
+  decal: 'DecalNode',
+  particleSystem: 'ParticleSystemNode',
+  forceField: 'ForceFieldNode',
+  waterVolume: 'WaterVolumeNode',
+  occlusionVolume: 'OcclusionVolumeNode',
+  exposureVolume: 'ExposureVolumeNode',
+  volumetricFog: 'VolumetricFogNode',
+  fluidVolume: 'FluidVolumeNode',
+  cloth: 'ClothNode',
+  giVolume: 'GIVolumeNode',
+  reverbZone: 'ReverbZoneNode',
+  footsteps: 'FootstepsNode',
+  music: 'MusicNode',
+  dialogue: 'DialogueNode',
+  sequence: 'SequenceNode',
+  vehicle: 'VehicleNode',
+  wheel: 'WheelNode',
+  playerSpawn: 'PlayerSpawnNode',
 }
 
 export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
@@ -79,6 +103,11 @@ export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
   uiButton: 'UI Button', uiStack: 'UI Stack', uiSpacer: 'UI Spacer',
   uiProgressBar: 'UI Progress Bar', uiSlider: 'UI Slider', uiToggle: 'UI Toggle',
   uiTextInput: 'UI Text Input',
+  tilemap: 'Tilemap', navMesh: 'Nav Mesh', decal: 'Decal', particleSystem: 'Particle System', forceField: 'Force Field',
+  waterVolume: 'Water', occlusionVolume: 'Occlusion Volume', exposureVolume: 'Exposure Volume',
+  volumetricFog: 'Volumetric Fog', fluidVolume: 'Fluid Volume', cloth: 'Cloth', giVolume: 'GI Volume',
+  reverbZone: 'Reverb Zone', footsteps: 'Footsteps', music: 'Music', dialogue: 'Dialogue', sequence: 'Sequence',
+  vehicle: 'Vehicle', wheel: 'Wheel', playerSpawn: 'Player Spawn',
 }
 
 /**
@@ -108,10 +137,10 @@ export type ScriptVarSchema = {
    */
   save?: true
   /**
-   * A `@child('Name')` / `@find('Name')` field: the engine fills it with a node before `onStart`. Never an
+   * A `@child('Name')` / `@find('Name')` / `@node('../Path')` field: the engine fills it with a node before `onStart`. Never an
    * inspector value, so it is hidden (and so never seeded or saved).
    */
-  ref?: { kind: 'child' | 'find'; name: string }
+  ref?: { kind: 'child' | 'find' | 'node'; name: string }
 }
 
 /**
@@ -347,7 +376,7 @@ function attributeOf(args: unknown[]): ScriptAttribute {
   return out
 }
 
-type FieldRef = { kind: 'child' | 'find'; name: string }
+type FieldRef = { kind: 'child' | 'find' | 'node'; name: string }
 
 // `@name`, optionally with a call whose first argument is a string literal: `@child('Muzzle')`, `@options("list")`.
 const DECORATOR = /(?<![\w$'"`])@([A-Za-z_$][\w$]*)(?![\w$:])/g
@@ -394,7 +423,7 @@ function keepDecorators(src: string, refs: FieldRef[], attrs: ScriptAttribute[])
     let token = ' '
     if (name === 'save') token = '@save: '
     else if (name === 'options' && arg && /^[A-Za-z_$][\w$]*$/.test(arg)) token = `@${name}:${arg} `
-    else if ((name === 'child' || name === 'find') && arg) { refs.push({ kind: name, name: arg }); token = `@ref:r${refs.length - 1} ` }
+    else if ((name === 'child' || name === 'find' || name === 'node') && arg) { refs.push({ kind: name, name: arg }); token = `@ref:r${refs.length - 1} ` }
     else if (name === 'attribute') { attrs.push(attributeOf(parseLiteralArgs(args))); token = `@attr:a${attrs.length - 1} ` }
     out += src.slice(last, m.index) + token
     last = end
@@ -622,212 +651,60 @@ export function scriptClassName(name: string): string {
   return ident.endsWith('Node') ? ident : `${ident}Node`
 }
 
-/** Handler stubs that actually apply to a given UI base type. */
 /**
- * Starters for the control node pair. Functions rather than strings, because both need the class name.
- *
- * The Character one deliberately shows a script READING its own state and leaves locomotion alone; the
- * Controller one shows `onThink` writing intent, which is the whole extension point for custom AI.
+ * What a starter says above its class, per base type: how a script on that kind of node is meant to work.
+ * Control nodes have the most to say: their locomotion is the ENGINE's, and a script writing the velocity
+ * too produces a character that stutters.
  */
-const CONTROL_STARTERS: Partial<Record<ScriptBaseType, (className: string, base: string) => string>> = {
-  character: (className, base) => `import { Logger, ${base} } from 'cleo'
-import { attribute, onAction } from 'cleo/decorators'
-
-// ${className} runs on a Character — a character whose walking, turning and jumping the ENGINE owns.
+const STARTER_NOTES: Partial<Record<ScriptBaseType, string>> = {
+  character: `// A script on a Character: a character whose walking, turning and jumping the ENGINE owns.
 //
-// Do not write this.velocity here: the character's locomotion writes it every frame from the intent a
-// Controller gave it, and a script fighting for the same field produces a character that stutters. To
-// influence movement, either tune the fields in the Character inspector or write the intent itself:
+// Do not write this.velocity: the character's locomotion writes it every frame from the intent a Controller
+// gave it. To influence movement, tune the Character in the inspector, or patch this frame's intent:
 //
 //   this.drive().speedScale = 0.5     // half speed, whatever is driving
 //
-// What a script on a Character IS for: reacting to what the character is doing, and holding game state.
-export default class ${className} extends ${base} {
-  /** Hit points: game state the character's script keeps, shown in the Behaviors panel. */
-  @attribute public health: number = 100
-
-  onUpdate(delta: number, time: number) {
-    // Measured motion, from the physics body — see the Character's Animator outputs in the inspector.
-    if (this.planarSpeed > 0.1 && !this.isGrounded) Logger.log(this.name + ' is airborne', 'Script')
-  }
-
-  // Runs when the Interact action is pressed (an action authored in the Input panel).
-  @onAction('Interact')
-  interact() {
-    Logger.log(this.name + ' interacted', 'Script')
-  }
-}
-`,
-  controller: (className, base) => `import { Logger, ${base} } from 'cleo'
-import { attribute } from 'cleo/decorators'
-
-// ${className} runs on a Controller — the thing that DRIVES a Character.
+// A script on a Character is for reacting to what the character does, and for holding game state.`,
+  controller: `// A script on a Controller: the thing that DRIVES a Character.
 //
-// onThink runs once per frame in the scene's control pass, before any node's onUpdate, and it runs LAST
-// within this controller — so whatever the Source (Player / AI) decided is already in place and this
-// method patches or replaces it.
+// onThink runs every frame in the scene's control pass, before any node's onUpdate, and LAST within this
+// controller, so it patches or replaces what the Source (Player / AI) decided. Set Source to "AI" in the
+// inspector to write the whole intent yourself:
 //
-// Set Source to "AI" in the inspector to write the whole intent yourself.
-export default class ${className} extends ${base} {
-  @attribute public followDistance: number = 3
-
-  onThink(delta: number) {
-    const controlled = this.controlled
-    if (!controlled) return
-
-    // \`drive()\` returns the character's intent for this frame and marks it fresh. \`move\` is [right, forward]
-    // in the frame named by \`basisYaw\` — leave basisYaw at 0 for world-relative movement.
-    const intent = controlled.drive()
-    intent.basisYaw = 0
-    intent.move[0] = 0
-    intent.move[1] = 1
-    // Face where you are going. Set speedScale below 1 to approach gently.
-    intent.aimYaw = 0
-    intent.speedScale = 1
-  }
-}
-`,
-  characterBody2D: (className, base) => `import { Input, Logger, ${base} } from 'cleo'
-import { attribute } from 'cleo/decorators'
-
-// ${className} runs on a Character Body 2D -- a 2D character whose walking, flying and jumping the ENGINE owns,
-// driven by a Controller (Player: Move and Jump; AI: a brain) exactly as a 3D Character is.
-//
-// To influence movement, tune the body in the inspector, or patch this frame's intent:
+//   const intent = this.controlled?.drive()   // this frame's intent, marked fresh
+//   if (intent) { intent.move[1] = 1; intent.speedScale = 1 }`,
+  characterBody2D: `// A script on a Character Body 2D: a 2D character whose walking and jumping the ENGINE owns, driven by
+// a Controller exactly as a 3D Character is. To influence movement, tune the body or patch the intent:
 //
 //   this.drive().speedScale = 0.5     // half speed, whatever is driving
 //
-// A game's OWN moves -- a dash, a double jump, a wall jump -- go in onMove2D, which runs every physics
-// substep (1/120 s or shorter) before the engine steers, so they come out the same at any frame rate.
-// Return true from it to own the substep: the engine's steering and jump skip it, your velocity2D stands.
-export default class ${className} extends ${base} {
-  @attribute('Jumping') public hasDoubleJump: boolean = true
-  @attribute('Jumping', { min: 0, max: 5, step: 1 }) public airJumps: number = 1
-
-  private _airJumpsLeft: number = 0
-
-  onUpdate(delta: number, time: number) {
-    if (this.justLanded) Logger.log(this.name + ' landed', 'Script')
-  }
-
-  onMove2D(dt: number, substep: number): boolean {
-    if (this.isGrounded) this._airJumpsLeft = this.hasDoubleJump ? this.airJumps : 0
-    // A jump pressed in the air, where the engine's own jump cannot launch: the double jump.
-    if (this.jumpRequested && !this.canJump && this._airJumpsLeft > 0) {
-      this.consumeJump()
-      this._airJumpsLeft--
-      this.velocity2D[1] = this.jumpSpeed * 0.9
-    }
-    return false
-  }
-}
-`,
+// A move of the game's own (a dash, a double jump: this.consumeJump(), this.velocity2D) goes in onMove2D,
+// below, which runs every physics substep so it comes out the same at any frame rate.`,
 }
 
-const UI_STARTERS: Partial<Record<ScriptBaseType, string>> = {
-  uiButton: `  onPress() {
-    Logger.log(this.name + ' pressed', 'Script')
-  }`,
-  uiToggle: `  onValueChanged(checked: boolean) {
-    Logger.log(this.name + ' = ' + checked, 'Script')
-  }`,
-  uiSlider: `  onValueChanged(value: number) {
-    Logger.log(this.name + ' = ' + value, 'Script')
-  }`,
-  uiTextInput: `  onValueChanged(value: string) {
-    Logger.log(this.name + ' = ' + value, 'Script')
-  }
-
-  onSubmit(value: string) {
-    Logger.log('submitted: ' + value, 'Script')
-  }`,
-  uiProgressBar: `  onUpdate(delta: number, time: number) {
-    // Bind the bar to whatever it reports on; the layout pass runs AFTER every onUpdate, so a value
-    // written here lands on screen the same frame.
-    const player = this.findNode('player')
-    if (player) this.value = (player as any).health ?? this.value
-  }`,
-  uiText: `  onUpdate(delta: number, time: number) {
-    // Assigning the same string is a no-op, so this is safe to run every frame.
-    this.text = 'Time: ' + time.toFixed(1)
-  }`,
-}
+const GENERIC_NOTE = `// The node already exists, so this class is never CONSTRUCTED: its methods are bound onto the live node,
+// and the engine calls the handlers below. Delete the ones you do not need. A field is the node's state;
+// mark it @attribute to show it in the inspector (the Behaviors panel):
+//
+//   @attribute({ min: 0, max: 20 }) speed: number = 5      // import { attribute } from 'cleo/decorators'`
 
 /**
- * The starter class source for a new script of `name` extending `baseType`. Handlers are method overrides;
- * fields are the node's state, and those marked `@attribute` show in the inspector.
+ * The starter class source for a new script of `name` extending `baseType`: every handler the engine calls on
+ * that kind of node, as an empty method saying when it runs (scriptStubs.ts). Handlers that change what the
+ * engine does merely by existing are there commented out, so a fresh script never changes its node.
  */
 export function defaultScriptClass(name: string, baseType: ScriptBaseType): string {
-  const base = BASE_CLASS[baseType]
+  const base = BASE_CLASS[currentBaseType(baseType)] ?? 'Node'
   const className = scriptClassName(name)
+  const names = [...new Set([...stubTypes(base), base])].sort()
+  const note = STARTER_NOTES[baseType] ?? GENERIC_NOTE
+  return `import { ${names.join(', ')} } from 'cleo'
 
-  // Control scripts get their own starter for the same reason UI ones do: the generic stub below drives
-  // the node by writing its position, which is exactly what a Character must NOT do — its locomotion
-  // owns its velocity, and a script fighting it produces a character that stutters.
-  const control = CONTROL_STARTERS[baseType]
-  if (control) return control(className, base)
-
-  // UI scripts need a starter built from the handlers their base class actually has; the generic stub
-  // below moves the node and reacts to collisions, which a screen rectangle cannot do.
-  if (base.startsWith('UI')) {
-    const body = UI_STARTERS[baseType] ?? `  onStart() {
-    Logger.log('Started: ' + this.name, 'Script')
-  }`
-    return `import { Logger, ${base} } from 'cleo'
-
-// ${className} runs on the UI element this script is attached to. Handlers are method overrides; a class
-// field marked @attribute shows in the inspector (the Behaviors panel), whatever its access.
+// ${className} runs on every node this script is attached to.
 //
-// The node already exists, so this class is never CONSTRUCTED — its methods are bound onto the live node.
-// UI layout is resolved once per frame AFTER every onUpdate, so anything written here is on screen the
-// same frame rather than one behind.
+${note}
 export default class ${className} extends ${base} {
-${body}
-}
-`
-  }
-
-  const imports = base === 'Node' ? 'Input, Logger, Node' : `Input, Logger, Node, ${base}`
-  return `import { ${imports} } from 'cleo'
-import { attribute, onAction } from 'cleo/decorators'
-
-// ${className} runs on every node this script is attached to. Handlers are method overrides; class fields are
-// the node's state. Mark one @attribute to show it in the inspector (the Behaviors panel), whatever its access;
-// the rest stay the script's own.
-//
-// The node already exists, so this class is never CONSTRUCTED — its methods are bound onto the live node.
-// Field initializers above still apply, but a constructor() you write here would never run. Use:
-//   onConstruct — once per node, even if it is dormant (spawnOnStart off). The only handler an unspawned
-//                 node gets, so it is where one decides whether to spawn itself.
-//   onSpawn     — once each time the node becomes live (again after a despawn/spawn cycle).
-//   onStart     — once per node, on its first spawn.
-export default class ${className} extends ${base} {
-  /** Units per second. */
-  @attribute({ min: 0, max: 20 }) public speed: number = 5
-  private _elapsed: number = 0
-
-  onStart() {
-    Logger.log('Started: ' + this.name, 'Script')
-  }
-
-  onUpdate(delta: number, time: number) {
-    // ACTIONS, not key codes. 'Move' and 'Jump' are authored in the Input panel, so the same two lines
-    // work on a keyboard, a gamepad and a touch screen — and the player can rebind them.
-    const move = Input.vector('Move')
-    this.addX(move[0] * this.speed * delta)
-    this.addZ(move[1] * this.speed * delta)
-    this._elapsed += delta
-  }
-
-  // Runs on the frame the Jump action is pressed. Pass 'released' as a second argument for the release.
-  @onAction('Jump')
-  jump() {
-    Logger.log(this.name + ' jumped', 'Script')
-  }
-
-  onCollision(other: Node) {
-    Logger.log(this.name + ' hit ' + other.name, 'Script')
-  }
+${stubsBody(base)}
 }
 `
 }

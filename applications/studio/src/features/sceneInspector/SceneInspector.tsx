@@ -171,16 +171,18 @@ export default function SceneInspector() {
   // The scene tab's root row is labelled from SceneMeta; the engine node stays named 'root' because
   // Scene.parse re-finds the root by that literal name. Display only.
   // A Sequencer tab shows the same open scene, so it shows the same name.
-  const sceneName = activeTab.kind === 'scene' || activeTab.kind === 'sequence' ? sceneList.find(s => s.id === openSceneId)?.name : undefined;
+  // So does a script tab over the scene (one opened from a template shows that template instead).
+  const showsOpenScene = activeTab.kind === 'scene' || activeTab.kind === 'sequence' || (activeTab.kind === 'script' && !templateRootId);
+  const sceneName = showsOpenScene ? sceneList.find(s => s.id === openSceneId)?.name : undefined;
   // Sequencer mode keys nodes and never restructures the scene: selection (and the eye, which keys) only.
   const structureLocked = editorMode === 'sequence';
 
-  // In template mode the inspector is rooted at the template node itself, so the Studio camera/light
-  // (siblings under the real scene root) stay hidden. Mesh mode keeps the real scene root: its root row is
-  // the drop target and the parent for the LOD level nodes.
+  // Wherever a template's tree is shown (its tab, and a script tab opened from it) the inspector is rooted at the
+  // template node itself, so the Studio camera/light (siblings under the real scene root) stay hidden. Mesh mode
+  // keeps the real scene root: its root row is the drop target and the parent for the LOD level nodes.
   const treeRoot = useCallback((): Node | undefined =>
-    (editorMode === 'template' && templateRootId) ? editorScene.getNodeById(templateRootId) : editorScene.root,
-    [editorScene, editorMode, templateRootId]);
+    templateRootId ? editorScene.getNodeById(templateRootId) : editorScene.root,
+    [editorScene, templateRootId]);
 
   const generateNodeList = useCallback(function build(node: Node): NodeDescription {
     // Template instance roots collapse to a single leaf row in scene mode, unless their Editable Children is on. The

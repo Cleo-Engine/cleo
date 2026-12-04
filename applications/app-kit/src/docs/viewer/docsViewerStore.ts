@@ -110,3 +110,26 @@ export function goForward(): void {
 export function noteDocsScroll(top: number): void {
   if (state.current) state.current.scroll = top;
 }
+
+// ---------------------------------------------------------------------------------------------------
+// F1 claimed by a surface that knows better than the pointer: the script editor, whose caret stands on the
+// name F1 should explain. A claim returns true when it took the key (it opens the docs itself, possibly
+// after asking a worker); the latest claim is asked first.
+
+type DocsKeyClaim = () => boolean;
+const claims: DocsKeyClaim[] = [];
+
+/** Ask first when F1 is pressed. Returns the function that withdraws the claim. */
+export function claimDocsKey(claim: DocsKeyClaim): () => void {
+  claims.push(claim);
+  return () => {
+    const i = claims.lastIndexOf(claim);
+    if (i >= 0) claims.splice(i, 1);
+  };
+}
+
+/** True if a claim took this F1 press. */
+export function runDocsKeyClaims(): boolean {
+  for (let i = claims.length - 1; i >= 0; i--) if (claims[i]()) return true;
+  return false;
+}

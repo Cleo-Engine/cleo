@@ -21,7 +21,9 @@ import 'monaco-editor/esm/vs/language/typescript/monaco.contribution.js';
 // at module scope, which is the only ordering that matters: Monaco reads MonacoEnvironment lazily, on
 // the first worker spawn, which cannot happen before an editor or model exists.
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker';
+// Monaco's TypeScript worker plus the script editor's own questions (cleoTs.worker.ts): engine-aware
+// colouring, the cursor's place in the class, the symbol under it.
+import TsWorker from './cleoTs.worker?worker';
 
 (self as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
   getWorker(_workerId: string, label: string) {
@@ -34,6 +36,8 @@ import { loadCleoTypes } from './cleoTypes';
 import { defineCleoThemes } from './monacoTheme';
 import { registerGlsl } from './glslMonaco';
 import { registerScriptCompletions } from './tsCompletions';
+import { registerSemanticTokens } from './semanticTokens';
+import { registerScriptDocs } from './scriptDocs';
 
 /**
  * Monaco's TypeScript grammar plus decorators: `@attribute`, `@onAction` as one `annotation` token, the token
@@ -91,6 +95,12 @@ export function ensureMonaco(): typeof monaco {
     diagnosticCodesToIgnore: [2531, 2532, 18047, 18048],
   });
   ts.typescriptDefaults.setEagerModelSync(true);
+  // What the parameter-hints switch (codeEditorPrefs.ts) shows: a name before a literal argument only, so
+  // `instantiate('Bullet')` gains `name:` and `move(dir)` stays as written.
+  ts.typescriptDefaults.setInlayHintsOptions({
+    includeInlayParameterNameHints: 'literals',
+    includeInlayParameterNameHintsWhenArgumentMatchesName: false,
+  });
 
   // Built-in TS hover stays on: a class script types `this` through its heritage, so `this.<member>`
   // hovers report the real member type and the engine's JSDoc.
@@ -101,6 +111,11 @@ export function ensureMonaco(): typeof monaco {
   // Set directly, before any model exists, it wins over the basic-language's lazily loaded grammar.
   monaco.languages.setMonarchTokensProvider('typescript', typescriptWithDecorators());
   defineCleoThemes(monaco);
+  // Engine-aware colouring over the grammar's (semanticTokens.ts); an editor opts in with
+  // 'semanticHighlighting.enabled', which standalone themes leave off.
+  registerSemanticTokens(monaco);
+  // The docs link under an engine name's hover, and the command it runs (scriptDocs.ts).
+  registerScriptDocs(monaco);
   registerGlsl(monaco);
 
   return monaco;

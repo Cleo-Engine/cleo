@@ -1,0 +1,5 @@
+/* Where a node or asset dragged over the script editor will land: a caret of the accent colour. */
+.monaco-editor .cleo-drop-caret {
+  border-left: 2px solid rgb(var(--accent));
+  margin-left: -1px;
+}

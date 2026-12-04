@@ -70,10 +70,12 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // 29: the rig mode gained a Reactions tab (how the skeleton reacts when hit, pushed or falling); a tree stored at
 // 28 has nowhere for it.
 // 30: the Mixer (the project's buses) joined the bottom strip; a tree stored at 29 has nowhere for it.
+// 31: the Script mode keeps the Scene panel, whose nodes drag into the code. Nothing else changed, so a store
+// at 30 is still read; only its Script tree is dropped (as 23 did for Options), rebuilding that one mode.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 30;
+const LAYOUT_VERSION = 31;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -404,6 +406,11 @@ function loadLayouts(): LayoutStore['layouts'] {
     if (!raw) return {};
     const saved = JSON.parse(raw) as LayoutStore;
     if (!saved?.layouts) return {};
+    // 30 differs only in the Script mode's tree (see LAYOUT_VERSION): keep every other mode's.
+    if ((saved.version as number) === 30) {
+      const { script: _script, ...rest } = saved.layouts;
+      return rest;
+    }
     // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped.
     if (saved.version !== LAYOUT_VERSION) return {};
     return saved.layouts;
@@ -546,9 +553,10 @@ export function hiddenPanelIds(
     case 'particleSystem':
       hide(...ADD_PANELS, 'scene', 'scripts');
       break;
-    // A script tab is a pure code editor rendered over the viewport.
+    // A script tab is a code editor rendered over the viewport. The Scene panel stays: a node dragged from it
+    // into the code becomes a reference to it (scriptDrops.ts).
     case 'script':
-      hide(...ADD_PANELS, 'scene', 'properties', 'scripts');
+      hide(...ADD_PANELS, 'properties', 'scripts');
       break;
   }
 

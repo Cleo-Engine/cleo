@@ -44,7 +44,8 @@ export default function ScriptSlot(props: { node: Node; onChanged: () => void })
     const path = uniquePath(taken, targetFolder(), created.name, KIND_EXT.script)
     setVfs(prev => applyAdd(prev, { path, kind: 'script', assetId: created.id, created: Date.now() }))
     changed()
-    enterScriptEditor(created.id)
+    // Handed over as well: the library state has not taken the new asset in yet.
+    enterScriptEditor(created.id, undefined, created)
   }
 
   const handleLink = (id: string) => { if (id && attachScriptToNode(props.node, id)) changed() }

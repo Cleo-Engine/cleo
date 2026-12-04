@@ -57,7 +57,7 @@ import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
 import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartAsset, submeshNodeJson, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
 import { downscaleTextures, levelTextureIds, maskTextureIds } from "../utils/lodTextures";
 import { detachForeignChildren, reattachForeignChildren } from "../utils/foreignChildren";
-import { ScriptAsset, ScriptBaseType, SCRIPT_ID_VAR, buildScriptAsset, applyScriptAsset, unlinkScript, getScriptIdOf, defaultScriptClass, defaultScriptModule, seedScriptFields, scriptKindOf, scriptKindOfAsset, SCRIPT_REFLECT_VERSION } from "../utils/scripts";
+import { ScriptAsset, ScriptBaseType, BASE_CLASS, SCRIPT_ID_VAR, buildScriptAsset, applyScriptAsset, unlinkScript, getScriptIdOf, defaultScriptClass, defaultScriptModule, seedScriptFields, scriptKindOf, scriptKindOfAsset, SCRIPT_REFLECT_VERSION } from "../utils/scripts";
 import { buildScriptGraphCtx, deriveBaseType, resolveScriptVariables, dependentsOf } from "../utils/scriptGraph";
 import { pushExternalSource } from "./scriptWorkspace/externalSourceStore";
 import { AnimationAsset, buildAnimationAsset, storeSkin, findEquivalentAnimation, withAnimationRef, withoutAnimationRef, extractEmbeddedClips } from "../utils/animationAssets";
@@ -190,6 +190,7 @@ import type {
   SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, TilemapBrushState,
 } from './engineContextTypes';
 import { currentOrNoop } from './loading/bootLoad';
+import { hostForScriptOpen, shownSceneKey, shownTabOf } from './scriptHost';
 import { beginLoad, currentLoad, subscribeLoad, yieldToPaint, type LoadHandle } from '@cleo/app-kit/feedback/loadingStore';
 
 // The types, constant tables and standalone helpers this file used to declare inline now live in sibling
@@ -655,7 +656,8 @@ const EngineContext = createContext<{
   /** Save a tileset asset and push it into every tilemap that embedded a copy. */
   saveTileset: (asset: TilesetAsset) => void;
   /** Open a script asset in its dedicated Script editor tab (creates a new 'node' script when no id is given). */
-  enterScriptEditor: (scriptId?: string) => void;
+  /** `mint`: the asset `scriptId` names, when it was added this same tick (the library has not taken it in yet). */
+  enterScriptEditor: (scriptId?: string, adoptTabId?: string, mint?: ScriptAsset) => void;
   /** Save the active Script tab's buffered source to its asset and clear the tab's dirty flag. */
   /** Buffer a Script tab's working source and mark the tab dirty (called by the tab editor on each edit). */
   setScriptTabSource: (tabId: string, scriptId: string, source: string) => void;
@@ -1224,8 +1226,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; parentMaterialAtOpen?: any; lockedKeys?: string[]; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean }>>(new Map());
   const activeTabIdRef = useRef<string>(SCENE_TAB_ID);
   const activeTabKindRef = useRef<TabKind>('scene');
-  /** The tab kind `applyActiveTab` last put the engine behind (unlike activeTabKindRef, which follows state). */
-  const appliedTabKindRef = useRef<TabKind | null>(null);
+  /**
+   * Which document `applyActiveTab` last put the engine behind (scriptHost.ts shownSceneKey): the open scene's
+   * key, or a tab's whose session scene it is. Unlike activeTabKindRef, which follows state.
+   */
+  const appliedSceneKeyRef = useRef<string | null>(null);
+  /** Whether a tab's session scene is built (a restored tab is not until it is first shown). */
+  const hasRuntime = (tabId: string) => tabRuntimeRef.current.has(tabId);
   const dirtyArmedRef = useRef(false); // suppress false-dirty from the helper reconciler right after open
   // Propagation (the sync*Instances family) edits live scenes and so emits SCENE_CHANGED, which mark()
   // would blame on the ACTIVE tab. Hold this while propagating.
@@ -2462,7 +2469,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   };
 
   const createScriptForNode = (node: Node, name?: string): ScriptAsset | null => {
-    const baseType = node.nodeType as ScriptBaseType;
+    // A node type no script base names (a new engine node, say) gets a Node script, which attaches anywhere.
+    const baseType: ScriptBaseType = node.nodeType in BASE_CLASS ? node.nodeType as ScriptBaseType : 'node';
     const assetName = name?.trim() || `${node.name} Script`;
     const asset = buildScriptAsset(assetName, baseType, defaultScriptClass(assetName, baseType));
     addScriptAsset(asset);
@@ -2575,14 +2583,29 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     } else if (mint) created = mint;
     // Focus an already-open tab for this script instead of duplicating it. Skipped when adopting: the
     // restored placeholder IS a tab for this script, so this would find it, focus it and build nothing.
+    // The tab it opens from is the tree the Scene panel shows beside it (scriptHost.ts): a template's script
+    // opened from the template's tab shows the template, whose nodes then drag in.
+    const opener = tabsRef.current.find(t => t.id === activeTabIdRef.current);
+    const host = hostForScriptOpen(opener);
     if (!adoptTabId) {
       const existing = tabs.find(t => t.kind === 'script' && t.scriptId === id);
-      if (existing) { setActiveTab(existing.id); return; }
+      if (existing) {
+        if (existing.id !== opener?.id && existing.scriptHostTabId !== host)
+          setTabs(prev => prev.map(t => (t.id === existing.id ? { ...t, scriptHostTabId: host } : t)));
+        setActiveTab(existing.id);
+        return;
+      }
     }
     const asset = created ?? scriptAssetsRef.current.find(a => a.id === id);
     const tabId = adoptTabId ?? cryptoRandomId();
-    scriptTabSourceRef.current.set(id, asset?.source ?? scriptTabSourceRef.current.get(id) ?? '');
-    commitTab({ id: tabId, kind: 'script', title: asset?.name ?? 'Script', scriptId: id }, adoptTabId);
+    // A script added this same tick (Create Script: add, then open) is not in the ref yet. Buffer nothing then,
+    // so the tab reads the asset once it renders: an empty buffer would open an empty editor, and saving it
+    // would wipe the script.
+    const source = asset?.source ?? scriptTabSourceRef.current.get(id);
+    if (source !== undefined) scriptTabSourceRef.current.set(id, source);
+    // A restored tab keeps the host it was saved with.
+    const restoredHost = adoptTabId ? tabsRef.current.find(t => t.id === adoptTabId)?.scriptHostTabId : undefined;
+    commitTab({ id: tabId, kind: 'script', title: asset?.name ?? 'Script', scriptId: id, scriptHostTabId: adoptTabId ? restoredHost ?? null : host }, adoptTabId);
   };
 
   // "Open this script at that line" for callers outside this provider — the Console's links to a script
@@ -3058,7 +3081,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   } = usePendingDecisions();
 
   const activeTab = tabs.find(t => t.id === activeTabId) ?? tabs[0];
-  const activeRuntime = activeTab.kind !== 'scene' ? tabRuntimeRef.current.get(activeTab.id) : undefined;
+  // A script tab shows the template it was opened from, when it was (scriptHost.ts): its runtime is that tab's.
+  const shownTab = shownTabOf(activeTab, tabs, hasRuntime);
+  const activeRuntime = shownTab.kind !== 'scene' ? tabRuntimeRef.current.get(shownTab.id) : undefined;
   // The scene the inspectors/gizmo/AddNew currently edit: the game scene (Main tab) or a template/material/animation scene.
   const activeScene = activeRuntime ? activeRuntime.scene : editorSceneRef.current;
   // What the tree, the Inspector and viewport picking show: the running simulation while Simulating, the
@@ -3068,7 +3093,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // Single mode value, derived from the active tab kind, for `editorMode === ...` consumers. The map is
   // exhaustive over TabKind, so a new kind cannot fall through to some other mode's panels.
   const editorMode: EditorMode = activeTab.kind === 'scene' ? mainMode : TAB_EDITOR_MODE[activeTab.kind];
-  const templateRootId = activeTab.kind === 'template' && activeRuntime ? activeRuntime.rootId : null;
+  // Set wherever a template's tree is on screen: its own tab, and a script tab opened from it.
+  const templateRootId = shownTab.kind === 'template' && activeRuntime ? activeRuntime.rootId : null;
   const editingTemplateName = activeTab.kind === 'template' ? activeTab.title : null;
   // Inherited vs overridden is judged against the base the tab DIFFS against — its snapshot from opening.
   const editingTemplateVariant = useMemo(() => {
@@ -4155,6 +4181,13 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    */
   const setActiveTab = (id: string) => {
     const tab = tabsRef.current.find(t => t.id === id);
+    // A script tab shows its host template's scene: build that first when it is still a restored placeholder.
+    // One that cannot be rebuilt is closed, and the script tab shows the scene instead (shownTabOf).
+    const host = tab?.kind === 'script' && tab.scriptHostTabId ? tabsRef.current.find(t => t.id === tab.scriptHostTabId) : undefined;
+    if (host?.kind === 'template' && !hydrateTab(host)) {
+      Logger.error(`"${host.title}" could not be reopened — the asset it edits is gone`, 'Studio');
+      removeTabById(host.id);
+    }
     if (tab && !hydrateTab(tab)) {
       Logger.error(`"${tab.title}" could not be reopened — the asset it edits is gone`, 'Studio');
       removeTabById(id);
@@ -4382,6 +4415,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (drop.has(activeTabId)) {
       const fallback = remaining[Math.max(0, firstIdx - 1)] ?? remaining[0];
       setActiveTab(fallback ? fallback.id : SCENE_TAB_ID);
+    } else {
+      // The script tab up stood over a template that just closed: put the engine back behind the scene rather
+      // than leave it on the dropped template's (its session is gone, so shownTabOf falls back).
+      const active = tabs.find(t => t.id === activeTabId);
+      if (active?.kind === 'script' && active.scriptHostTabId && drop.has(active.scriptHostTabId) && !isPlayModeRef.current)
+        applyActiveTab(active);
     }
   };
 
@@ -6542,13 +6581,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // two frames later, once the editor-helper reconciler's opening pass has settled.
     dirtyArmedRef.current = false;
     activeTabKindRef.current = tab.kind;
-    // A Sequencer tab shows the OPEN scene (it has no runtime): going between it and the scene tab keeps the
-    // same scene, so it keeps the selection and the view too.
-    const previousKind = appliedTabKindRef.current;
-    appliedTabKindRef.current = tab.kind;
+    // A Sequencer tab shows the OPEN scene (it has no runtime), and a script tab the scene or template it was
+    // opened from (scriptHost.ts): going between tabs that show one scene keeps the selection and the view too.
+    const previousKey = appliedSceneKeyRef.current;
+    const sceneKey = shownSceneKey(tab, tabsRef.current, hasRuntime);
+    appliedSceneKeyRef.current = sceneKey;
     const showsOpenScene = (k: TabKind | null) => k === 'scene' || k === 'sequence';
-    const sameScene = showsOpenScene(previousKind) && showsOpenScene(tab.kind);
-    const runtime = tab.kind !== 'scene' ? tabRuntimeRef.current.get(tab.id) : undefined;
+    const sameScene = previousKey === sceneKey;
+    const shown = shownTabOf(tab, tabsRef.current, hasRuntime);
+    const runtime = shown.kind !== 'scene' ? tabRuntimeRef.current.get(shown.id) : undefined;
     instance.setScene(runtime ? runtime.scene : editorSceneRef.current);
     // Hide Studio ground grid in (terrain-)material tabs so the preview sphere + its thumbnail stay clean.
     // Elsewhere defer to the debug-visibility channel in force rather than forcing it on -- this also runs on
@@ -6627,7 +6668,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // play scene, a background tab, a throwaway thumbnail scene. An event Studio emits itself carries
       // no `scene` at all, so this never touches the payload-less "something changed" that most panels send.
       if (e?.scene !== undefined && e.scene !== instanceRef.current?.scene) return logDirtySkip('other-scene', e);
-      markTabDirty(activeTabIdRef.current, describeChange(e));
+      // A script tab edits code only. The Scene panel beside it shows the scene or the template it was opened
+      // from, so a change made there (a rename, a script attached) is that tab's to save, not the script's.
+      const active = tabsRef.current.find(t => t.id === activeTabIdRef.current);
+      const target = active?.kind === 'script' ? shownSceneKey(active, tabsRef.current, hasRuntime) : activeTabIdRef.current;
+      markTabDirty(target, describeChange(e));
     };
     const emitter = eventEmitter.current;
     emitter.on('SCENE_CHANGED', mark);

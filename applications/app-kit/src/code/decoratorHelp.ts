@@ -22,8 +22,9 @@ export interface DecoratorEntry {
 export const DECORATORS: readonly DecoratorEntry[] = [
   { name: 'attribute', target: 'field', snippet: 'attribute' },
   { name: 'save', target: 'field', snippet: 'save' },
-  { name: 'child', target: 'field', snippet: "child('${1:Name}')" },
-  { name: 'find', target: 'field', snippet: "find('${1:Name}')" },
+  { name: 'child', target: 'field', snippet: "child('$1')", suggestInside: true },
+  { name: 'find', target: 'field', snippet: "find('$1')", suggestInside: true },
+  { name: 'node', target: 'field', snippet: "node('$1')", suggestInside: true },
   { name: 'options', target: 'field', snippet: "options('${1:list}')" },
   { name: 'synced', target: 'field', snippet: 'synced' },
   { name: 'observable', target: 'field', snippet: 'observable' },

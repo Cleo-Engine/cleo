@@ -99,8 +99,9 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   // Read each render, not memoized on the scene: opening a scene parses it into the SAME Scene object with a new
   // root, so a root kept from before would be an empty, detached one (Ctrl+A and Paste at the top level saw nothing).
   const treeRoot: Node | undefined =
-    (editorMode === 'template' && templateRootId) ? scene?.getNodeById(templateRootId) : scene?.root
-  const ctx = useMemo((): OpContext | null => (treeRoot ? { treeRoot, sceneMode: editorMode !== 'template' } : null), [treeRoot, editorMode])
+    templateRootId ? scene?.getNodeById(templateRootId) : scene?.root
+  // A template's tree (its tab, or a script tab opened from it) is not a scene's.
+  const ctx = useMemo((): OpContext | null => (treeRoot ? { treeRoot, sceneMode: !templateRootId } : null), [treeRoot, templateRootId])
   const maps = useMemo(() => ({ scripts }), [scripts])
 
   const lockedWhy = isPlayMode ? 'Not while the game runs'
@@ -691,7 +692,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
       // Not the browser's select-all of the page's text: it only ever reaches here away from text fields, where a
       // stray highlight (a log line) would otherwise keep it from ever selecting nodes.
       // The root as it is NOW (a host that has not re-rendered since a scene opened holds the one before).
-      const root = (editorMode === 'template' && templateRootId) ? scene?.getNodeById(templateRootId) : scene?.root
+      const root = templateRootId ? scene?.getNodeById(templateRootId) : scene?.root
       if (!root || isPlayMode) return false
       const all = root.children.filter(c => !c.isEditorOwned && !c.name.startsWith('__')).map(c => c.id)
       if (!all.length) return false

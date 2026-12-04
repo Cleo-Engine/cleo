@@ -14,13 +14,87 @@ engine's complete typings loaded, so you get autocomplete and type errors agains
 Typing `@` where a field or method goes lists the [decorators](../scripting/decorators.md), each with its
 documentation, and picking one adds it to the script's `cleo/decorators` import.
 
-A new script starts as a class extending `Node`. Change the base class to match the node it will sit
-on — `CharacterNode`, `UIRootNode`, `ControllerNode`, and so on. The base is resolved by class name.
+A script created from a node extends that node's class (`LightNode` for a light, `UIButtonNode` for a
+button; `Node` from **+ Add ▸ Script**) and starts with every handler the engine calls on that class
+already written in, each an empty method with a `// TODO:` saying when it runs:
+
+```ts
+  onCollision(other: Node) {
+    // TODO: this node's body started touching another body (both need a body)
+  }
+```
+
+Where the engine class does work of its own in a handler (a Sound's `onStart` plays it when **Play On
+Start** is set), the stub calls `super` first, so the node keeps doing it. A few handlers change what the
+engine does merely by existing, whatever their body; those start commented out, with a note saying what
+uncommenting does:
+
+| Handler | Defined at all, it… |
+|---|---|
+| `onSave` / `onRestore` | makes saves capture the node (see [Saving](../scripting/save-game.md#hooks)). |
+| `onAction` | receives every input action, and counts every action as read, so on-screen controls show. For one action, use `@onAction('Jump')`. |
+| `onMove2D` | is called on every physics substep of a 2D character body. |
+
+Change the base class to match the node it will sit on (`CharacterNode`, `UIRootNode`,
+`ControllerNode`, …); the base is resolved by class name.
 
 **Ctrl+S** saves. Save is captured before the code editor sees it, so it works while you are typing;
 undo is *not*, so the code editor keeps its own history.
 
 There is also a GLSL editing mode, for custom material shaders.
+
+## The script editor
+
+**Colours.** Names are coloured by what they are and where they come from: the engine's classes, methods
+and properties each in a colour of their own, the script's own in quieter ones, so `this.position` (the
+engine's) reads apart from `this.speed` (yours). A handler the engine calls (`onStart`, `onUpdate`) is in
+bold, and a decorator in rose.
+
+**Docs.** Hovering an engine name ends with a **Docs** link to the page that explains it. **F1** opens
+that page for the name at the caret, and **Go to Definition** (F12, Ctrl+click) on an engine name opens
+its docs too. On a name from another of your scripts, Go to Definition opens that script's tab at the
+line.
+
+**Dragging a node in.** The Scene panel stays beside the editor, showing the scene or the template the
+script was opened from: open a template's script from its tab (✎ or **+ Create Script** in the Behaviors
+panel) and the panel keeps that template's nodes, and an edit made there is the template's to save. Drag a
+node from the panel into the script and it becomes a field, filled before `onStart` with the path from the
+node the script runs on and typed with the node's class (its script's class when it runs one):
+`@node('../Gate/Lamp') lamp: LightNode`, the parent too (`@node('..') gate: Node`). Dropped in a method,
+`this.lamp` is written at the drop point: right there after `=`, `(` or `return`, on a new line below the
+end of a statement or of a `// TODO` comment. Dropped between the members, only the field is added. The
+script's own node is `this`. The imports are added for you.
+
+A node no path reaches wherever the script runs is found by name instead, `@find('Lamp')`: when no node in
+the panel runs the script, and when the script runs on a node of a template and the node dropped is outside
+that template's copy, since the template's other placements sit elsewhere.
+
+**Used by.** The chip above the editor names the node paths start from: the selected node when it runs
+the script, else the one last chosen in the chip's list (choosing one selects it too), else the first node
+in the panel that runs it.
+
+**Dragging an asset in.** A script is imported, a template becomes `this.scene?.instantiate('Bullet')`,
+a scene `Game.loadScene('Level 2')`; any other asset is its name as a string.
+
+**Names in strings.** Inside the quotes of `findNode('…')`, `getNode('…')`, `@child('…')`,
+`@node('…')`, `Input.pressed('…')`, `Game.loadScene('…')` or a parameter typed with a name kind (a
+clip, a sound, a socket), the completion list offers the names that fit: the scene's nodes, the paths
+from the script's node, the project's input actions, scenes and clips.
+
+**Helpers.** The wand above the editor lists code for what scripts do most (find a node, read an action,
+wait, spawn, cast a ray, play a sound, send an event, save a value), grouped, each with a link to its
+docs; a helper goes in at the caret with the imports it needs. The same helpers appear in the completion
+list at the start of a line. Between the members, the list also offers every handler the class can still
+override, written with its parameters (and its `super` call where the engine class needs one).
+
+**Switches** (the joined strip above the editor, for every script tab):
+
+- **Sticky scroll** — the class and method you are in stay at the top while their body scrolls.
+- **Bracket pairs** — matching brackets share a colour, and a guide joins the pair the caret is in.
+- **Parameter hints** — the parameter's name before a literal argument: `instantiate(name: 'Bullet')`.
+- **Minimap** — the whole script in miniature down the right edge.
+- **Ctrl+wheel zoom** — change the font size with the mouse wheel.
+- **Format on save** — tidy the indentation and spacing each time the script is saved.
 
 ## Attaching a script
 

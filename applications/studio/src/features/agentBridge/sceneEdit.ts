@@ -369,7 +369,8 @@ function attachScriptTo(ctx: EditCtx, node: Node, scriptName: string): string {
 /** Where a create lands without a parent: the template root in a template tab, the model in a model tab. */
 function defaultParent(ctx: EditCtx): Node {
   const { activeTab, templateRootId, modelEditTargetId } = ctx.h.engine
-  if (activeTab?.kind === 'template' && templateRootId) return ctx.scene.getNodeById(templateRootId) ?? ctx.scene.root
+  // A template's tree is on screen in its tab and in a script tab opened from it: new nodes go under its root.
+  if (templateRootId) return ctx.scene.getNodeById(templateRootId) ?? ctx.scene.root
   if (activeTab?.kind === 'model' && modelEditTargetId) return ctx.scene.getNodeById(modelEditTargetId) ?? ctx.scene.root
   return ctx.scene.root
 }
