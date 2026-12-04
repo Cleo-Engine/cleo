@@ -54,6 +54,7 @@ import { useCleoEngine } from '../../EngineContext'
 import { DocScope } from '@cleo/app-kit/ui'
 import { useInspectorLock } from '../inspectorLock'
 import { copyAround, copyLockApplies, isLockedInCopy } from '../../../utils/copyEditing'
+import { usesNodeTransform } from '../../../utils/usesNodeTransform'
 
 export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) {
   const { activeTab, editorMode, templateRootId, projectSettings, isSimulating } = useCleoEngine();
@@ -67,7 +68,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
   // A screen-space UI element has no meaningful world transform: the anchor solve owns its position. A
   // WORLD-space canvas is the exception — its `position` is the point it projects from.
   const isUI = isUINodeType(props.node.nodeType);
-  const showTransform = !root && (!isUI || (props.node instanceof UIRootNode && props.node.space === 'world'));
+  const showTransform = !root && usesNodeTransform(props.node);
 
   // Gated on the tab kind: a template/model tab's throwaway scene also has a root named 'root', and that
   // one is not a scene asset.

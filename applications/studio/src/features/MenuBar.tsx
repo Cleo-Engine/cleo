@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { GIZMO_HIDDEN_MODES } from './viewport/viewportClick';
+import type { EditorMode } from './engineContextTypes';
 import { Logger, isDefaultInputMap, isDefaultAudioProjectSettings } from "cleo";
 import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf } from "./options/projectSettings";
 import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
@@ -53,6 +54,8 @@ import {
 } from "./topbarIcons";
 import { clearBookmarks, listBookmarks, recallView, saveView, subscribeBookmarks, viewScopeKey } from "./viewport/cameraBookmarks";
 import ProjectFeaturesModal from "./projectFeatures/ProjectFeaturesModal";
+import { featureOfAddItem, featureOfMode, useProjectFeatures } from "./projectFeatures/featureUi";
+import { copyLockApplies } from "../utils/copyEditing";
 import FeatureCheckModal from "./projectFeatures/FeatureCheckModal";
 import MultiplayerModal from "./playWindow/MultiplayerModal";
 import type { FeatureUsage } from "./publish/featureUsage";
@@ -110,6 +113,8 @@ const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
 export default function MenuBar() {
   const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
   const history = useHistory();
+  // What the project's features allow (Project ▸ Features): the palette offers no mode or node of one left out.
+  const features = useProjectFeatures();
   // View ▸ Frame Selected, and the F key (installed here, once).
   const { canFrame, frameSelected } = useFrameSelected(true);
   // View ▸ Saved Views: the camera views kept with Ctrl+1..9 for the open scene or template (viewport/cameraBookmarks).
@@ -621,11 +626,12 @@ export default function MenuBar() {
       const selected = selectedNode ? editorScene.getNodeById(selectedNode) : null;
       const parent = selected ?? root;
       for (const item of ADD_ITEMS) {
+        if (!features.isOn(featureOfAddItem(item.id))) continue;
         const category = ADD_CATEGORIES.find(c => c.value === item.category)?.label ?? 'Add';
         out.push({
           id: `add/${item.id}`, label: item.label, path: `Add ▸ ${category}`,
           title: `A new ${item.label} under "${parent === root ? 'the root' : parent.name}"`,
-          run: () => { void addItemTo(item, parent, { editorScene, eventEmitter }).catch(err => console.error(err)); },
+          run: () => { void addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: root, copiesLock: copyLockApplies(editorMode) }).catch(err => console.error(err)); },
         });
       }
     }
@@ -644,7 +650,11 @@ export default function MenuBar() {
         run: () => editorPrefsStore.set({ surfaceSnap: !prefs.surfaceSnap }) },
     );
     if (activeTab.kind === 'scene' && !isPlayMode) {
-      for (const [mode, label] of [['scene', 'Scene'], ['landscape', 'Landscape'], ['ui', 'UI'], ['options', 'Options']] as const) {
+      // The same modes the mode selector offers: Landscape or Tilemap by the scene's dimension, and none whose feature
+      // the project leaves out.
+      const modes: [EditorMode, string][] = [['scene', 'Scene'], sceneDimension === '2D' ? ['tilemap', 'Tilemap'] : ['landscape', 'Landscape'], ['ui', 'UI'], ['options', 'Options']];
+      for (const [mode, label] of modes) {
+        if (!features.isOn(featureOfMode(mode))) continue;
         out.push({ id: `mode/${mode}`, label, path: 'Mode', run: () => setEditorMode(mode) });
       }
       out.push({ id: 'opt/keyboard', label: 'Keyboard shortcuts', path: 'Options ▸ Studio',

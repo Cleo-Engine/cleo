@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useProjectFeatures, featureOfMode } from './projectFeatures/featureUi';
 import { useCleoEngine, EditorMode } from "./EngineContext";
 import { useProject } from "./ProjectContext";
@@ -83,6 +84,11 @@ export default function ModeSelector() {
   const features = useProjectFeatures();
 
   const select = (mode: EditorMode) => { if (mode !== editorMode) setEditorMode(mode); };
+
+  // A feature switched off (Project ▸ Features) while its mode is open leaves that mode: UI mode with the Game UI
+  // feature off would edit what the project no longer ships, with no segment to leave by.
+  const modeFeatureOff = !features.isOn(featureOfMode(editorMode));
+  useEffect(() => { if (modeFeatureOff && activeTab.kind === 'scene') setEditorMode('scene'); }, [modeFeatureOff, activeTab.kind, setEditorMode]);
 
   // The scene/sculpt/renderer switch belongs to the scene tab; asset tabs hide it.
   if (activeTab.kind !== 'scene') return null;

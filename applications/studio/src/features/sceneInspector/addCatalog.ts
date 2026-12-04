@@ -89,6 +89,7 @@ import {
   SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
+import { isLockedInCopy } from '../../utils/copyEditing'
 import { defaultDecalMaterial } from '../../utils/materials'
 
 // The catalog of addable node types, as data rather than closures inside AddNew: the same item is created
@@ -125,6 +126,28 @@ export const UI_CATEGORIES: readonly AddCategory[] = ['uiLayout', 'uiCore', 'uiW
 export interface AddContext {
   editorScene: Scene;
   eventEmitter: EventEmitter;
+  /**
+   * The root of the document being edited: the scene's root, or a template tab's template root. A UI element added
+   * outside any root joins a Canvas under it, or a new Canvas made there. Absent: the scene's root.
+   */
+  treeRoot?: Node | null;
+  /** Whether placed template copies are locked here (copyLockApplies): a new element never joins a Canvas inside one. */
+  copiesLock?: boolean;
+}
+
+/** Which half of the Add catalog a menu offers: the scene's categories, the UI ones, or both. */
+export type AddMenuScope = 'scene' | 'ui' | 'both';
+
+/**
+ * The Add catalog's categories for a menu, each with the items it offers: the UI categories for `ui`, the others
+ * for `scene`, all of them for `both`. Items `allowed` refuses (a feature the project leaves out) are dropped, and
+ * so is a category left with none.
+ */
+export function addMenuCategories(scope: AddMenuScope, allowed: (item: AddItem) => boolean = () => true): { category: (typeof ADD_CATEGORIES)[number]; items: AddItem[] }[] {
+  return ADD_CATEGORIES
+    .filter(c => scope === 'both' || UI_CATEGORIES.includes(c.value) === (scope === 'ui'))
+    .map(category => ({ category, items: ADD_ITEMS.filter(i => i.category === category.value && allowed(i)) }))
+    .filter(entry => entry.items.length > 0);
 }
 
 export interface AddItem {
@@ -690,30 +713,42 @@ export function findAddItem(id: string): AddItem | undefined {
   return ADD_ITEMS.find(item => item.id === id);
 }
 
+/** Whether `node` is `top` or below it. */
+function isUnder(node: Node, top: Node): boolean {
+  for (let n: Node | null = node; n; n = n.parent) if (n === top) return true;
+  return false;
+}
+
 /**
  * Where a UI element should actually be parented.
  * Only a {@link UIRootNode} subtree is resolved by the layout pass, so a UI item dropped outside one is
- * retargeted to the scene's first root, creating one if the scene has none. Applied inside `addItemTo` so
- * the Add-grid click and both drop paths inherit it.
+ * retargeted to the first screen Canvas of the document being edited, creating one if there is none. Applied inside
+ * `addItemTo` so the Add-grid click and both drop paths inherit it.
+ * Not a world-space Canvas (a health bar over a character), not one nested in other UI, not one inside a locked
+ * placed copy, and in a template tab only the template's own.
  * A root itself is exempt: nesting a Canvas under another Canvas is meaningful.
  */
-function resolveUIParent(item: AddItem, parent: Node, ctx: AddContext, created: Node): Node {
+export function resolveUIParent(parent: Node, ctx: AddContext, created: Node): Node {
   if (!(created instanceof UINode)) return parent;
   if (created instanceof UIRootNode) return parent;
   if (parent instanceof UINode) return parent;
 
-  const existing = ctx.editorScene.uiRoots.values().next().value;
-  if (existing) return existing;
+  const top = ctx.treeRoot ?? ctx.editorScene.root;
+  for (const root of ctx.editorScene.uiRoots) {
+    if (root.space !== 'screen' || !root.isTopLevelRoot || !isUnder(root, top)) continue;
+    if (ctx.copiesLock && isLockedInCopy(root)) continue;
+    return root;
+  }
 
   const root = new UIRootNode('UI', 'screen');
-  ctx.editorScene.root.addChild(root);
+  top.addChild(root);
   return root;
 }
 
 /** Create the item, parent it under `parent` and select it. Returns the new node. */
 export async function addItemTo(item: AddItem, parent: Node, ctx: AddContext): Promise<Node> {
   const node = await item.create(ctx);
-  resolveUIParent(item, parent, ctx, node).addChild(node); // Node.addChild emits SCENE_CHANGED itself
+  resolveUIParent(parent, ctx, node).addChild(node); // Node.addChild emits SCENE_CHANGED itself
   // A Character (a Vehicle) comes in its Collider: the Character (the Vehicle) is what you go on to set up.
   const setUp = node.character ?? node.children.find(c => c.nodeType === 'vehicle') ?? node;
   ctx.eventEmitter.emit('SELECT_NODE', setUp.id);

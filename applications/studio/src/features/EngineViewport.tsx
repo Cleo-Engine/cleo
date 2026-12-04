@@ -38,7 +38,7 @@ import { SegmentedControl, Select, useContextMenu } from "@cleo/app-kit/ui";
 import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
 import { actionTargets, clickedSelection, selectSet } from "./sceneInspector/panelSelection";
 import { instantiateTemplate } from "../utils/templates";
-import { isLockedInCopy, pickTarget } from "../utils/copyEditing";
+import { copyLockApplies, isLockedInCopy, pickTarget } from "../utils/copyEditing";
 import { placeAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky } from "./viewportPlacement";
 import type { MaterialAsset } from "../utils/materials";
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
@@ -819,7 +819,7 @@ export default function EngineViewport() {
             e.preventDefault();
             const item = findAddItem(newNodeId);
             if (!item) return;
-            addItemTo(item, dropParent, { editorScene, eventEmitter })
+            addItemTo(item, dropParent, { editorScene, eventEmitter, treeRoot: dropParent, copiesLock: copyLockApplies(editorMode) })
                 .then(node => {
                     // Sky/clouds fill the scene — a world position is meaningless for them.
                     if (point && item.placeable !== false) placeAt(node, point, dropParent);

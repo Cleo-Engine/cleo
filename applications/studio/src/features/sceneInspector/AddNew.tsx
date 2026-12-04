@@ -3,7 +3,7 @@ import ExperimentalTag from '../projectFeatures/ExperimentalTag';
 import { useEffect, useMemo, useState } from 'react';
 import { SegmentedControl, useDocEntry, useDocTooltip } from '@cleo/app-kit/ui';
 import { useCleoEngine } from '../EngineContext';
-import { ADD_CATEGORIES, ADD_ITEMS, UI_CATEGORIES, AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemDocKey, addItemTo } from './addCatalog';
+import { ADD_ITEMS, AddCategory, AddContext, AddItem, NEW_NODE_MIME, addItemDocKey, addItemTo, addMenuCategories } from './addCatalog';
 import { addChildRefusal, copyLockApplies } from '../../utils/copyEditing';
 
 /** Which half of the catalog a palette shows. Two panels, one component. */
@@ -49,26 +49,27 @@ function AddCell({ item, locked, onAdd }: { item: AddItem, locked: boolean, onAd
 }
 
 export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
-  const { editorScene, selectedNode, editorMode, eventEmitter } = useCleoEngine();
+  const { editorScene, selectedNode, editorMode, eventEmitter, templateRootId } = useCleoEngine();
   // A feature the project leaves out (Project ▸ Features) offers none of its nodes.
   const features = useProjectFeatures();
 
-  // The palette's OWN scope decides its categories, not the Studio mode; the hosting panel picks the half.
+  // The palette's OWN scope decides its categories, not the Studio mode; the hosting panel picks the half. A category
+  // with nothing to offer (every item of a feature the project leaves out) is not shown.
   const categories = useMemo(
-    () => ADD_CATEGORIES.filter(c => UI_CATEGORIES.includes(c.value) === (scope === 'ui')),
-    [scope]);
+    () => addMenuCategories(scope === 'ui' ? 'ui' : 'scene', item => features.isOn(featureOfAddItem(item.id))).map(e => e.category),
+    [scope, features]);
 
   // Validated against the VISIBLE list, not the whole catalog: a stored value can be valid for the other
   // palette, or name a since-renamed category, and match nothing here.
   const [category, setCategory] = useState<AddCategory>(() => {
     const stored = localStorage.getItem(categoryKey(scope)) as AddCategory | null;
-    return stored && categories.some(c => c.value === stored) ? stored : categories[0].value;
+    return stored && categories.some(c => c.value === stored) ? stored : (categories[0]?.value ?? 'gameplay');
   });
 
   useEffect(() => {
     if (!categories.some(c => c.value === category)) {
       const stored = localStorage.getItem(categoryKey(scope)) as AddCategory | null;
-      setCategory(stored && categories.some(c => c.value === stored) ? stored : categories[0].value);
+      if (categories.length) setCategory(stored && categories.some(c => c.value === stored) ? stored : categories[0].value);
     }
   }, [categories, category, scope]);
 
@@ -82,17 +83,24 @@ export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
   const selectedNodeObj = editorScene && selectedNode ? editorScene.getNodeById(selectedNode) : null;
   const locked = copyLockApplies(editorMode) && !!addChildRefusal(selectedNodeObj);
 
-  const ctx: AddContext = { editorScene, eventEmitter };
+  // The document being edited: a template tab's template, else the scene. With nothing selected, a new node goes
+  // there, never above a template's root.
+  const treeRoot = (editorMode === 'template' && templateRootId ? editorScene?.getNodeById(templateRootId) : null) ?? editorScene?.root;
+  const ctx: AddContext = { editorScene, eventEmitter, treeRoot, copiesLock: copyLockApplies(editorMode) };
 
-  // Clicking parents onto the selection; with no selection the fallback is the scene root, which is only a
-  // routing hop since `addItemTo` retargets a UI element to (or creates) a UI root anyway.
+  // Clicking parents onto the selection; with no selection the fallback is the document's root, which is only a
+  // routing hop for a UI element, since `addItemTo` retargets it to (or creates) a screen Canvas anyway.
   const onAdd = (item: AddItem) => {
-    const parent = selectedNodeObj ?? editorScene?.root;
+    const parent = selectedNodeObj ?? treeRoot;
     if (!parent) return;
     addItemTo(item, parent, ctx).catch(err => console.error(err));
   };
 
   const items = ADD_ITEMS.filter(item => item.category === category && features.isOn(featureOfAddItem(item.id)));
+
+  // Every item of this half belongs to a feature the project leaves out (the Game UI feature, for the UI palette).
+  if (categories.length === 0)
+    return <div className='text-ui-sm text-muted px-2 py-1'>Nothing to add: the project leaves this feature out (Project ▸ Features).</div>;
 
   return (
     <>

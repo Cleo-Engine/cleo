@@ -7,7 +7,10 @@ import { useCleoEngine } from '../EngineContext'
 import { SCENE_TAB_ID } from '../engineContextTypes'
 import { useHistory } from '../HistoryContext'
 import { useFrameSelected } from '../viewport/useFrameSelected'
-import { ADD_CATEGORIES, ADD_ITEMS, UI_CATEGORIES, addItemTo, type AddItem } from './addCatalog'
+import { addItemTo, addMenuCategories, type AddItem, type AddMenuScope } from './addCatalog'
+import { featureOfAddItem, useProjectFeatures } from '../projectFeatures/featureUi'
+import { usesNodeTransform } from '../../utils/usesNodeTransform'
+import { copyLockApplies } from '../../utils/copyEditing'
 import { TEMPLATE_ID_VAR, buildTemplateFromNode } from '../../utils/templates'
 import { OVERRIDES_VAR } from '../../utils/templateOverrides'
 import { changeCount } from '../../utils/copyReference'
@@ -55,17 +58,19 @@ export interface SceneActionHost {
 }
 
 
-/** The Add catalog by its categories, for the Add child submenu; the UI ones under a UI parent only. */
-function addSubmenu(onPick: (item: AddItem) => void, ui: boolean): MenuEntry[] {
-  return ADD_CATEGORIES
-    .filter(c => ui || !UI_CATEGORIES.includes(c.value))
-    .map(c => ({
-      kind: 'submenu' as const, label: c.label,
-      items: ADD_ITEMS.filter(i => i.category === c.value).map(item => {
-        const Icon = item.icon
-        return { kind: 'item' as const, label: item.label, icon: <Icon />, onSelect: () => onPick(item) }
-      }),
-    }))
+/**
+ * The Add catalog by its categories, for the Add child submenu: UI elements only under a UI parent, never under
+ * anything else; both on the panel's empty space in UI mode and a template. Nothing of a feature the project leaves
+ * out.
+ */
+function addSubmenu(onPick: (item: AddItem) => void, scope: AddMenuScope, allowed: (item: AddItem) => boolean): MenuEntry[] {
+  return addMenuCategories(scope, allowed).map(({ category, items }) => ({
+    kind: 'submenu' as const, label: category.label,
+    items: items.map(item => {
+      const Icon = item.icon
+      return { kind: 'item' as const, label: item.label, icon: <Icon />, onSelect: () => onPick(item) }
+    }),
+  }))
 }
 
 export function useSceneNodeActions(host: SceneActionHost = {}) {
@@ -81,6 +86,9 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   tabsNow.current = { tabs, dirtyTabs }
   const history = useHistory()
   const { frameSelected } = useFrameSelected()
+  // A feature the project leaves out (Project ▸ Features) offers none of its nodes in the Add menus.
+  const features = useProjectFeatures()
+  const addAllowed = useCallback((item: AddItem) => features.isOn(featureOfAddItem(item.id)), [features])
   // The menus show the live chords: a rebinding re-renders them.
   const keyBindings = useKeyBindings()
 
@@ -292,8 +300,8 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
 
   const addChild = useCallback((parent: Node, item: AddItem) => {
     if (!editable || !scene) return
-    addItemTo(item, parent, { editorScene: scene, eventEmitter }).catch(err => console.error(err))
-  }, [editable, scene, eventEmitter])
+    addItemTo(item, parent, { editorScene: scene, eventEmitter, treeRoot, copiesLock: copyLockApplies(editorMode) }).catch(err => console.error(err))
+  }, [editable, scene, eventEmitter, treeRoot, editorMode])
 
   /**
    * Show or hide nodes in Studio, as the eye does, as ONE undo step whatever their number. The writes go with recording
@@ -518,7 +526,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
         kind: 'submenu', label: 'Add child', icon: <AddChildIcon />,
         disabled: !editable || !one || !!closed,
         title: !editable ? lockedWhy : !one ? 'One node at a time' : closed ?? undefined,
-        items: addSubmenu(it => addChild(node, it), node instanceof UINode),
+        items: addSubmenu(it => addChild(node, it), node instanceof UINode ? 'ui' : 'scene', addAllowed),
       },
       item('Cut', <CutIcon />, () => void cut(nodes), off(isRoot ? 'The root stays' : fixed), { shortcut: chordLabel('cut') }),
       item('Paste as child', <PasteIcon />, () => paste({ parent: node }),
@@ -612,7 +620,8 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
         kind: 'more',
         items: [
           ...place, { kind: 'separator' },
-          ...transformRows, { kind: 'separator' },
+          // Screen UI lays out by anchors, so moving its node transform does nothing: no transform rows for it.
+          ...(nodes.every(usesNodeTransform) ? [...transformRows, { kind: 'separator' as const }] : []),
           ...viewRows, { kind: 'separator' },
           ...select, { kind: 'separator' },
           ...templateRows, ...scriptRows, { kind: 'separator' },
@@ -621,7 +630,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
         ],
       },
     ]
-  }, [nodesOf, ctx, editable, lockedWhy, templates, host, selectMany, addHull, toggleIsolate, lockNodes, copyTransformOf,
+  }, [nodesOf, ctx, editable, lockedWhy, templates, host, selectMany, addHull, toggleIsolate, lockNodes, copyTransformOf, addAllowed,
     pasteTransformOnto, arrange, sameAs, scene, keyBindings, swap, group, toTopLevel, addChild, duplicate, copy, cut, paste, remove,
     frameSelected, isPlayMode, setVisible, enterTemplateEditor, createVariantFromInstance, revertTemplateOverride, unpack,
     saveAsTemplate, enterScriptEditor, detachScriptFromNode, createScriptForNode, copyPath, editorMode, activeTab, dirtyTabs, eject])
@@ -631,14 +640,14 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     if (!ctx) return []
     return [
       { kind: 'submenu', label: 'Add', icon: <AddChildIcon />, disabled: !editable, title: editable ? undefined : lockedWhy,
-        items: addSubmenu(it => addChild(ctx.treeRoot, it), editorMode === 'ui' || editorMode === 'template') },
+        items: addSubmenu(it => addChild(ctx.treeRoot, it), editorMode === 'ui' || editorMode === 'template' ? 'both' : 'scene', addAllowed) },
       { kind: 'item', label: 'Paste', icon: <PasteIcon />, shortcut: chordLabel('paste'), onSelect: () => paste({ parent: ctx.treeRoot }),
         disabled: !editable || !hasCopiedNodes(), title: !editable ? lockedWhy : !hasCopiedNodes() ? 'Nothing copied' : undefined },
       { kind: 'separator' },
       { kind: 'item', label: 'Expand all', icon: <ExpandAllIcon />, onSelect: () => host.setCollapsedBelow?.(ctx.treeRoot.id, false), disabled: !host.setCollapsedBelow },
       { kind: 'item', label: 'Collapse all', icon: <CollapseAllIcon />, onSelect: () => host.setCollapsedBelow?.(ctx.treeRoot.id, true), disabled: !host.setCollapsedBelow },
     ]
-  }, [ctx, editable, lockedWhy, addChild, paste, host])
+  }, [ctx, editable, lockedWhy, addChild, paste, host, addAllowed, editorMode])
 
   /** The menu bar's Edit rows for Studio's selection. */
   const editMenuEntries = useCallback((): MenuEntry[] => {
@@ -701,8 +710,8 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
         paste(node && node !== ctx.treeRoot ? { beside: node } : { parent: node ?? ctx.treeRoot })
         break
       case 'group': if (!nodes.length) return false; group(nodes); break
-      case 'copyTransform': if (!node || node === ctx?.treeRoot) return false; copyTransformOf(node); break
-      case 'pasteTransform': if (!nodes.length || !copiedTransformFrom()) return false; pasteTransformOnto(nodes); break
+      case 'copyTransform': if (!node || node === ctx?.treeRoot || !usesNodeTransform(node)) return false; copyTransformOf(node); break
+      case 'pasteTransform': if (!nodes.length || !copiedTransformFrom() || !nodes.every(usesNodeTransform)) return false; pasteTransformOnto(nodes); break
     }
     return take()
   }, [nodesOf, duplicate, copy, cut, paste, group, ctx, scene, editorMode, templateRootId, isPlayMode, selectMany, selectedNode,

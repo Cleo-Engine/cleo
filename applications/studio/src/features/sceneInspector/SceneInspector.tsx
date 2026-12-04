@@ -623,7 +623,7 @@ export default function SceneInspector() {
       Logger.warn(`Cannot add a node there: ${closed}`, 'Studio');
       return;
     }
-    addItemTo(item, parent, { editorScene, eventEmitter }).catch(err => console.error(err));
+    addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: treeRoot(), copiesLock: copyLockApplies(editorMode) }).catch(err => console.error(err));
   };
 
   // Edit ▸ Delete in the menu bar: the same as the Delete key below, through the tree, so it is undoable
