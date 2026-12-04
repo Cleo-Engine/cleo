@@ -280,8 +280,11 @@ Interactive controls with a value.
 | **Toggle** | A switch that is on or off. See [Toggle](ui.md#toggle). |
 | **Text Input** | A box the player types into. See [Text Input](ui.md#text-input). |
 
-Any UI element dropped outside a UI root is automatically retargeted into the scene's first root,
-creating one if there is none — so you cannot accidentally strand a button in world space.
+A UI element added from the palette, a menu or a drop outside any UI root goes into the first screen
+Canvas of the scene or template being edited (never a World UI, a nested Canvas or one inside a locked
+placed copy), or a new Canvas made at the top of the document. Add child under a UI element offers only
+UI elements. Dragging an element in the Scene tree, or pasting it, can still put it under a node that is
+not UI, where it does not lay out.
 
 ## Selecting and moving
 
@@ -354,8 +357,10 @@ root stays, so a template that draws nothing, such as a lone sound, can still be
 icons show in the template's own tab, where those parts are what you edit. With **Studio icons** off
 in the eye menu, these nodes are picked from the Scene tree.
 
-Selection is disabled in the modes where it would not mean anything: landscape, tilemap, UI,
-renderer, input, material, terrain material, animation and blend space.
+Selection is disabled in the modes where it would not mean anything: landscape, tilemap,
+renderer, input, material, terrain material, animation and blend space. UI mode selects the UI
+elements themselves (see [UI](ui.md#editing-in-the-viewport)); a click on empty space there clears the
+selection.
 
 **Gizmos:** the floating top-right chrome has **Move / Rotate / Scale**, the debug overlay eye menu, the
 [split viewport](#split-viewport) layout,
@@ -368,7 +373,8 @@ the band jumps to another quarter as you orbit past an axis. A wheel turned towa
 wheel or dragging it shows the whole band and fades the other two. A wheel can be grabbed anywhere across its band's
 width, on the ring too, and still edge-on, where it is a line. While dragging any gizmo or handle, hold
 **Ctrl** for a **fine** drag (it moves at a tenth of the pointer's speed, set in Options ▸ Studio ▸ Viewport ▸
-Fine drag) and **Alt** to **snap** to the steps set there; both can be pressed and let go mid-drag.
+Fine drag) and **Alt** to **snap** to the steps set there; both can be pressed and let go mid-drag. UI mode's
+grips snap with Alt too, to the parent's edges and centre; they have no fine drag yet.
 
 **Typing a value:** while dragging an axis of the Move or Rotate gizmo, or any Scale handle, type a number (keep
 the button down): the drag goes exactly that far, in metres, degrees or a scale factor (`-1.5`, `90`, `2`), and the

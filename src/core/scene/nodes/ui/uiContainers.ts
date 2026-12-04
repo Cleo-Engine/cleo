@@ -23,8 +23,8 @@ export class UIPanelNode extends UINode {
 /**
  * A row or column that positions its children in flow instead of by anchors.
  *
- * The stack owns only the main axis; children keep their cross-axis anchors. A child's `flex` (see
- * {@link UISpacerNode}) absorbs the slack.
+ * The stack places its children on both axes: along the main axis by their size and the spacers' `flex` (see
+ * {@link UISpacerNode}), across it by the stack's `align`. A child's own anchors and offsets give only its size.
  */
 
 export class UIStackNode extends UINode {
@@ -34,7 +34,7 @@ export class UIStackNode extends UINode {
     private _align: 'start' | 'center' | 'end' | 'stretch' = 'stretch';
     private _reverse: boolean = false;
 
-    /** Reused across frames so the layout pass allocates nothing per stack. */
+    /** Reused across frames, so the layout pass does not reallocate the slot and item lists per stack. */
     private readonly _slots: { offset: number, size: number }[] = [];
     private readonly _items: StackItem[] = [];
 
@@ -60,8 +60,8 @@ export class UIStackNode extends UINode {
     /**
      * Lay children out along the main axis, then solve each one against the slot it was given.
      *
-     * A child is solved against a one-child parent rect representing its slot, so its own anchors and
-     * offsets still apply on the CROSS axis.
+     * A child is placed in the slot it was given, across the stack by `align`; its own anchors and offsets
+     * contribute only its size.
      */
     protected _solveChildren(origin: { x: number, y: number }, scale: number): void {
         const kids: UINode[] = [];
@@ -92,8 +92,7 @@ export class UIStackNode extends UINode {
             else setRect(slotRect, innerX, innerY + slot.offset, innerW, slot.size);
 
             const child = kids[i];
-            // Inside a stack the main axis is owned by the layout, so the child's own main-axis anchors
-            // are overridden to "fill the slot"; the cross axis keeps whatever it was authored with.
+            // Inside a stack the layout owns both axes: the slot along the main one, `align` across it.
             child.solveUIInSlot(slotRect, this._rect, this._clipRect, this._resolvedOpacity,
                 this._resolvedVisible, this._onScreen, origin, scale, horizontal, this._align);
         }

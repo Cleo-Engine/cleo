@@ -16,7 +16,7 @@ an asset tab hides it, because that tab's mode is not a choice. All five are dis
 | **Scene** | Always. | Normal scene authoring: build the node tree, place and move nodes, edit their properties. |
 | **Landscape** | **3D scenes only.** | Sculpt, paint and scatter foliage on terrain. |
 | **Tilemap** | **2D scenes only.** | Paint tiles. |
-| **UI** | Always. | Screen-space layout and anchoring. |
+| **UI** | With the **Game UI** feature on (Project ▸ Features). | Screen-space layout and anchoring. |
 | **Options** | Always. | Engine, editor and project settings — renderer, input map, publishing… — over a live render. See [Options](options.md). |
 
 Landscape and Tilemap share one slot, chosen by the scene's authored dimension — see

@@ -29,8 +29,12 @@ camera:
 | **Clamp to screen** | A world canvas: keep it inside the screen's edges when what it follows is off screen. |
 | **Hide behind camera** | A world canvas: hide it while what it follows is behind the camera. |
 
-A UI element dropped outside a root is automatically retargeted into the scene's first root,
-creating one if there is none.
+A UI element added or dropped outside a root goes into the first screen **Canvas** of the scene or
+template you are editing: never a World UI, a Canvas nested in other UI, or one inside a placed
+template copy that is locked. If there is none, a new Canvas is made at the top of the document.
+
+A Canvas can sit inside other UI. It then fills its parent and takes the outer Canvas's scaling; its
+own scale mode applies only to a Canvas at the top.
 
 ### Canvas scaling
 
@@ -42,8 +46,8 @@ A screen canvas scales from a **reference resolution** (default `1920 × 1080`):
 | **Scale with screen** | Scales from the reference resolution, blending width and height by **Match**. |
 | **Constant physical** | Scales to a reference DPI, so a button stays the same physical size. |
 
-*Scale with screen* is what you want for a game HUD. Test it by resizing the window — it should
-scale, not drift.
+*Scale with screen* is what you want for a game HUD. For now, test it by resizing the window: it
+should scale, not drift.
 
 ## Anchors and rectangles
 
@@ -57,7 +61,7 @@ from each edge. The stored data is the same either way.
 |---|---|
 | Both `[0, 0]` | Pinned to one corner, fixed size. |
 | min `[0,0]`, max `[1,1]` | Stretches with the parent. |
-| Both `[0.5, 0.5]` | Centred, fixed size. |
+| Both `[0.5, 0.5]` | Pinned to the centre, fixed size. Centred when the offsets are symmetric, e.g. `-50` and `50`: the pivot does not move it. |
 | min `[0,0]`, max `[1,0]` | Full width, fixed height — a top or bottom bar. |
 
 | Field | Meaning |
@@ -70,7 +74,8 @@ from each edge. The stored data is the same either way.
 | **Rotation** | Degrees, about the pivot. |
 | **Scale** | Width and height multipliers, about the pivot. |
 
-**Sizing: content** makes an element size itself to what it contains.
+**Sizing: content** makes an element size itself to what it contains. It is set from a script for now
+(`node.sizing = 'content'`); the inspector does not show it yet.
 
 > Screen-space UI **ignores `Node.position`, `rotation` and `scale`**. Dragging a screen element in
 > the viewport writes offsets, not a transform. Only a world-space root uses the node transform.
@@ -83,9 +88,15 @@ there too. Play always draws it.
 
 In UI mode:
 
-- **Click selects** instead of activating, so you can select a button without pressing it.
-- **Drag to move**, with **eight resize grips**.
-- Everything is expressed as offset deltas, with snap-to-guide.
+- **Click selects** an element instead of activating it, so you can select a button without
+  pressing it. A Canvas is selected from the Scene panel; a click on empty space clears the selection.
+- **Drag to move**, with **eight resize grips**. Hold **Alt** to snap an edge to the parent's edges or
+  centre, as Alt snaps every other handle in Studio.
+- Everything is expressed as offset deltas, and a drag undoes in one step.
+- The camera still moves over empty space, and nodes, templates and models dragged in land on the
+  scene underneath.
+- Inside a placed template copy the UI is read-only, as in Scene mode: edit it in the template, or
+  turn on the copy's Editable Children.
 - A selected element and its ancestors are **force-visible**, so you can edit something you have
   hidden.
 
@@ -125,7 +136,7 @@ A texture drawn in its rectangle.
 | Field | Meaning |
 |---|---|
 | **Texture** | The image it shows, from the Assets panel. |
-| **Fit** | How the image fills its rect: **Fill** stretches, **Contain** fits inside, **Cover** fills and crops, **Tile** repeats. |
+| **Fit** | How the image fills its rect: **Fill** stretches, **Contain** fits inside, **Cover** fills and crops. **Tile** is drawn as Fill for now. |
 
 ### Button
 
@@ -205,11 +216,11 @@ A field the player types into.
 | **Password** | Show dots for what is typed. |
 | **Read only** | Shown, not edited. |
 
-### Containers do the work
+### Containers
 
 A **Column** or **Row** lays its children out with a gap, a justify and an align; a **Spacer** with
-a flex weight pushes things apart. Between them you rarely need to position anything by hand — build
-a HUD out of stacks and it survives resizing without further thought.
+a flex weight pushes things apart. A stack decides where each child sits, so dragging a child of one
+moves nothing; only its size counts. A stack lays out on one line, and only spacers grow.
 
 ## Appearance
 
@@ -218,15 +229,15 @@ clipping of its children, corner radius, a border width and colour, and padding.
 
 | Field | Meaning |
 |---|---|
-| **Color** | Its tint, with alpha, multiplying what it draws. |
+| **Color** | Its fill, with alpha: a panel's background, a text's colour. On an image only the alpha counts. Column, Row and Spacer start with none. |
 | **Opacity** | How much of it, and of its children, shows. |
 | **Z order** | Sorts it among its siblings: higher draws on top. |
-| **Interactive** | Takes the pointer: presses, hovers and drags. Off, the pointer goes through it. |
+| **Interactive** | Takes the pointer in the game: presses and drags. Off, the pointer goes through it. A hover look is not drawn yet. |
 | **Clip children** | Cut its children off at its rect. |
 | **Corner radius** | Rounds its corners, in UI units. |
 | **Border width** | Its outline's thickness. `0`: none. |
 | **Border color** | Its outline's colour, with alpha. |
-| **Padding** | The space kept inside its edges for its children: left, top, right and bottom. |
+| **Padding** | The space kept inside its edges, left, top, right and bottom: a stack's children, and the element's own text or label, sit inside it. Other children are still placed from its edges. |
 
 > **Tints are sRGB `0..1` RGBA**, not linear. `[1, 0, 0, 1]` is red at full alpha.
 
@@ -249,7 +260,8 @@ export default class PlayButtonNode extends UIButtonNode {
 > A script assigning `value` **does not** fire `onValueChanged` — only user input does. That is what
 > stops a script mirroring a value into a widget from re-entering itself.
 
-Writing a whole HUD from one script is the usual approach — see [UI (scripting)](../scripting/ui.md).
+The example games give each menu or HUD root one script that finds its widgets and wires them; see
+[UI (scripting)](../scripting/ui.md).
 
 ## Touch controls
 
@@ -257,8 +269,8 @@ The **virtual controls** editor lets you drag on-screen sticks and buttons over 
 using the same layout maths the runtime uses. Two ship by default: a movement stick and a jump
 button.
 
-They are previewed in Options ▸ Project ▸ Input, live in Play, and drawn only when the device reports a touch
-screen — there is no separate "is touch enabled" switch to keep in sync.
+They are previewed in Options ▸ Project ▸ Input, live in Play, and drawn only on a phone or tablet, once
+the game reads an action one of them drives. There is no separate "is touch enabled" switch to keep in sync.
 
 Bind them like any other input source; see [Input](input.md).
 
@@ -270,8 +282,11 @@ would hope.
 
 ## Pause menus
 
-UI layout still solves while paused and buttons still respond, so a pause menu needs no special
-handling beyond switching input maps.
+UI layout still solves while paused and buttons still respond to clicks. For the keys, give the
+menu's script `processMode = 'always'` (or `'whenPaused'`), so it gets actions while the game is
+paused. Open the menu with `Input.releaseMouse()`: the cursor then stays free, even when the backdrop
+is clicked, until the game resumes or re-enables its map. See
+[UI (scripting)](../scripting/ui.md#menus-and-pausing).
 
 ## See also
 

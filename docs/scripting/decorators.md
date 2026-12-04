@@ -61,8 +61,10 @@ a tap, once held long enough for a hold) or `'changed'` (every change).
 It works exactly like `onAction`, which a script may still have as well:
 
 - the call comes just before that frame's `onUpdate`;
-- **nothing is delivered while the game is paused** — a menu that must react while paused polls
-  `Input.started(…)` from `scene.addLateUpdate`, as the example menus do;
+- **while the game is paused** it is delivered only to a node whose process mode runs then
+  (`processMode = 'always'` or `'whenPaused'`; see [Lifecycle → Process mode](lifecycle.md#process-mode-what-runs-while-paused)),
+  which is how a pause menu hears its keys. A late update (`scene.addLateUpdate`) polling
+  `Input.started(…)` also works, and is what the older example menus do;
 - a throw (or a rejected promise) is logged and the frame carries on.
 
 The name is checked against the project's input map: `@onAction('Jupm')` is an error in the script

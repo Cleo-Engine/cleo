@@ -232,9 +232,9 @@ export class UINode extends Node {
     }
 
     /**
-     * Resolve this node into a slot a {@link UIStackNode} assigned it. The stack owns the MAIN axis, so
-     * the slot rect is used verbatim there; the cross axis still goes through the ordinary anchor solve
-     * unless `align` overrides it.
+     * Resolve this node into a slot a {@link UIStackNode} assigned it. The slot gives the MAIN axis verbatim;
+     * across, the stack's `align` places the node, at its authored (or measured) size unless it stretches.
+     * The node's own anchors and offsets give only its size here.
      */
     public solveUIInSlot(
         slot: UIRect,

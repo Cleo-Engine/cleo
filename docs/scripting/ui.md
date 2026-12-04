@@ -33,16 +33,18 @@ pivot: [number, number]
 |---|---|
 | both `[0, 0]` | Pinned to one corner; fixed size. |
 | min `[0,0]`, max `[1,1]` | Stretches with the parent. |
-| both `[0.5, 0.5]` | Centred; fixed size. |
+| both `[0.5, 0.5]` | Pinned to the centre; fixed size. Centred with symmetric offsets, e.g. `setRect(-50, -20, 100, 40)`: the pivot does not move it. |
 | min `[0,0]`, max `[1,0]` | Full width, fixed height — a top or bottom bar. |
 
 Helpers:
 
 ```ts
-setRect(x: number, y: number, w: number, h: number): void
-setAnchor(x: number, y: number): void
-stretch(l: number, t: number, r: number, b: number): void
+setRect(x: number, y: number, w: number, h: number): UINode
+setAnchor(x: number, y: number): UINode
+stretch(l: number, t: number, r: number, b: number): UINode
 ```
+
+Each returns the node, so they chain: `label.setAnchor(0.5, 0).setRect(-100, 20, 200, 40)`.
 
 Resolved values are read-only and **live objects rewritten in place**: `rect`, `localRect`,
 `screenRect`, `clipRect`, `resolvedOpacity`, `resolvedVisible`, `onScreen`, `measuredContentSize`.
@@ -176,13 +178,31 @@ off-screen arrow with.
 
 ## Menus and pausing
 
-UI layout still solves while paused, and buttons still respond, so a pause menu works with no
-special handling. Switch input context at the same time:
+UI layout still solves while paused, and buttons still respond to clicks. Three things make a menu
+behave:
+
+- **Keys while paused.** Give the menu's script `processMode = 'always'` (it also opens the menu) or
+  `'whenPaused'`, so its `@onAction` handlers and `onUpdate` run while the game is paused. See
+  [Lifecycle → Process mode](lifecycle.md#process-mode-what-runs-while-paused).
+- **Input maps.** Turn gameplay input off while the menu is open. The `UI` map (Navigate, Submit,
+  Cancel, Pause) is on by default.
+- **The cursor.** `Input.releaseMouse()` frees it and keeps it free: a click on the menu's backdrop
+  does not capture it again. Resuming the game or enabling a map again ends that, so the next click
+  on the game captures the mouse as usual.
 
 ```ts
-Game.pause()
-Input.enableMap('UI')
-Input.disableMap('Gameplay')
+open() {
+  Game.pause()
+  Input.disableMap('Gameplay')
+  Input.releaseMouse()
+  this.visible = true
+}
+
+close() {
+  this.visible = false
+  Input.enableMap('Gameplay')
+  Game.resume()
+}
 ```
 
 ## Layout helpers
