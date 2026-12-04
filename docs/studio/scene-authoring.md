@@ -370,14 +370,14 @@ readout shows it with a keyboard mark. Backspace edits it, and back to nothing h
 letting go of the button, or Enter, keeps it.
 
 **Vertex snap:** hold **V** while moving: the node's pivot jumps onto the mesh corner nearest it on screen (within
-a short distance), so pieces meet exactly. **Surface snap** (the button after the pivot switch beside the gizmo
+a short distance), so pieces meet exactly. **Surface snap** (the button beside the gizmo
 modes): dragging the Move gizmo's centre drops what it drags onto the surface under the pointer, its bottom resting
 on it.
 
 With several nodes selected, the gizmo moves them all: by default it hangs on the last one clicked, and the others
 keep where they stand relative to it. A rotation turns them about that node, a scale scales their distances from it
-and their own size. The **pivot switch** beside the gizmo modes puts the gizmo at the middle of the selection
-instead, so they all turn and scale about their centre. The whole drag is one undo step. **Ctrl+drag** on the Move
+and their own size. The **pivot switch** beside the gizmo modes, shown while two or more nodes are selected, puts the gizmo at the
+middle of the selection instead, so they all turn and scale about their centre. The whole drag is one undo step. **Ctrl+drag** on the Move
 gizmo (Ctrl held as the drag starts) duplicates the selection first and moves the copies, leaving the originals where
 they were; the copies end up selected. That Ctrl does not slow the drag: let go of it and press it again for a fine drag.
 
