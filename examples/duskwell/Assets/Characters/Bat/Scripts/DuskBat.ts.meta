@@ -112,13 +112,18 @@
         },
         "access": "private",
         "default": null,
-        "hidden": true
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Bat Brain"
+        }
       },
       {
         "name": "_player",
         "type": {
           "kind": "node",
-          "className": "Node"
+          "className": "DuskPlayer",
+          "script": true
         },
         "access": "private",
         "default": null,
@@ -126,6 +131,20 @@
         "ref": {
           "kind": "find",
           "name": "Player"
+        }
+      },
+      {
+        "name": "_camera",
+        "type": {
+          "kind": "node",
+          "className": "Camera2DNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "find",
+          "name": "Camera"
         }
       },
       {

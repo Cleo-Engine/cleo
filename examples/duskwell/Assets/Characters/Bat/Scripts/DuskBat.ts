@@ -1,5 +1,7 @@
 import { AnimatedSpriteNode, CharacterBody2DNode, ControllerNode, Node, TriggerNode } from 'cleo'
-import { find, child, attribute, animAction, eventListener } from 'cleo/decorators'
+import type { Camera2DNode } from 'cleo'
+import { find, child, attribute, animAction, eventListener, onEnter } from 'cleo/decorators'
+import type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'
 
 /**
  * Duskwell -- a bat. Attach to a flying Character Body 2D (no gravity, through one-way platforms) whose
@@ -33,9 +35,12 @@ export default class DuskBat extends CharacterBody2DNode {
   private _sprite: AnimatedSpriteNode = null
   @child('Bite')
   private _bite: TriggerNode = null
-  private _brain: ControllerNode = null
+  @child('Bat Brain')
+  private _brain?: ControllerNode
   @find('Player')
-  private _player: Node = null
+  private _player?: DuskPlayer
+  @find('Camera')
+  private _camera?: Camera2DNode
   private _home: [number, number] = [0, 0]
   private _awake: boolean = false
   private _waking: boolean = false
@@ -48,7 +53,6 @@ export default class DuskBat extends CharacterBody2DNode {
   private _bob: number = 0
 
   onStart() {
-    this._brain = this.children.find(c => c instanceof ControllerNode) as ControllerNode ?? null
     this.movement = 'fly'
     this.oneWayPlatforms = false
     this.flipSprites = false
@@ -154,9 +158,10 @@ export default class DuskBat extends CharacterBody2DNode {
     return false
   }
 
-  onTriggerEnter(other: Node) {
-    if (other.name !== 'Sword' || this._dead) return
-    this.takeHit(1, other)
+  /** The player's sword, while a swing has it switched on. */
+  @onEnter('Sword')
+  private _struck(sword: Node) {
+    if (!this._dead) this.takeHit(1, sword)
   }
 
   public takeHit(damage: number, from: Node | null) {
@@ -167,14 +172,13 @@ export default class DuskBat extends CharacterBody2DNode {
     this.velocity2D[1] = 3
     this._swoopLeft = 0
     this._awake = true
-    const cam = this.findNode('Camera') as any
-    cam?.shake?.(0.12, 0.15)
+    this._camera?.shake(0.12, 0.15)
     if (this.health <= 0) {
       this._dead = true
       if (this._bite) this._bite.enabled = false
       this._deadLeft = 1.4
       this._clip('die')
-      ;(this._player as any)?.collect?.('diamond', 1)
+      this._player?.collect('diamond', 1)
       return
     }
     this._hurtLeft = 0.35

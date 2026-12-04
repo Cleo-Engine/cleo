@@ -157,8 +157,14 @@ laptop with a touch screen answers false: it has a keyboard. The controls themse
 action one of them drives, so a title screen naming the Jump button should read Jump, as Duskwell's does.
 
 ```ts
-const touch = (this.lastDevice ?? (Input.hasTouchScreen ? 'virtual' : 'key')) === 'virtual'
-this.say(touch ? 'Dash: the Dash button' : 'Dash: Shift')
+// Every press of the game's buttons says what it came from (Duskwell's HUD does this).
+@onAction('Jump') @onAction('Dash')
+pressed(state: ActionState) { if (state.device) this.lastDevice = state.device }
+
+dashPrompt() {
+  const touch = (this.lastDevice ?? (Input.hasTouchScreen ? 'virtual' : 'key')) === 'virtual'
+  this.say(touch ? 'Dash: the Dash button' : 'Dash: Shift')
+}
 ```
 
 ## Mouse capture

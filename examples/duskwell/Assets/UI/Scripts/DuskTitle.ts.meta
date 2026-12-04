@@ -25,36 +25,18 @@
         }
       },
       {
-        "name": "continueAction",
+        "name": "_hint",
         "type": {
-          "kind": "name",
-          "name": "action"
+          "kind": "node",
+          "className": "UITextNode"
         },
-        "access": "public",
-        "default": "Jump",
-        "hidden": false,
-        "attribute": {}
-      },
-      {
-        "name": "newGameAction",
-        "type": {
-          "kind": "name",
-          "name": "action"
-        },
-        "access": "public",
-        "default": "Dash",
-        "hidden": false,
-        "attribute": {}
-      },
-      {
-        "name": "isOpen",
-        "type": {
-          "kind": "boolean"
-        },
-        "access": "public",
-        "default": false,
-        "hidden": false,
-        "attribute": {}
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Hint"
+        }
       }
     ],
     "reflect": 3

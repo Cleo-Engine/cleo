@@ -114,39 +114,6 @@
         }
       },
       {
-        "name": "attackAction",
-        "type": {
-          "kind": "name",
-          "name": "action"
-        },
-        "access": "public",
-        "default": "Attack",
-        "hidden": false,
-        "attribute": {}
-      },
-      {
-        "name": "jumpAction",
-        "type": {
-          "kind": "name",
-          "name": "action"
-        },
-        "access": "public",
-        "default": "Jump",
-        "hidden": false,
-        "attribute": {}
-      },
-      {
-        "name": "dashAction",
-        "type": {
-          "kind": "name",
-          "name": "action"
-        },
-        "access": "public",
-        "default": "Dash",
-        "hidden": false,
-        "attribute": {}
-      },
-      {
         "name": "killY",
         "type": {
           "kind": "number"
@@ -360,6 +327,20 @@
         }
       },
       {
+        "name": "_camera",
+        "type": {
+          "kind": "node",
+          "className": "Camera2DNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "find",
+          "name": "Camera"
+        }
+      },
+      {
         "name": "_baseWalk",
         "type": {
           "kind": "number"
@@ -471,33 +452,6 @@
         },
         "access": "private",
         "default": [],
-        "hidden": true
-      },
-      {
-        "name": "_notice",
-        "type": {
-          "kind": "string"
-        },
-        "access": "private",
-        "default": "",
-        "hidden": true
-      },
-      {
-        "name": "_noticeAge",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": 99,
-        "hidden": true
-      },
-      {
-        "name": "_device",
-        "type": {
-          "kind": "string"
-        },
-        "access": "private",
-        "default": "",
         "hidden": true
       },
       {

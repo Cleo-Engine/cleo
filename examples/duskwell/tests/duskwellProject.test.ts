@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { dataReady, readThisExample } from '@tools/exampleKit/testKit';
 import { layerByName } from '@engine/physics/collisionLayers';
 // The whole engine: it registers itself as the scripts' 'cleo' module, so the demo's scripts run headless.
-import { Scene, CleoEngine, ControllerNode, AISystem, NavGraph2D, parseNavGraph2D, EDGE_JUMP, setGameHost, SaveGame, setSaveStore, createMemorySaveStore, parseRuntimeScene, resetSaveSession, InputSystem } from 'cleo';
+import { Scene, CleoEngine, ControllerNode, AISystem, NavGraph2D, parseNavGraph2D, EDGE_JUMP, setGameHost, SaveGame, setSaveStore, createMemorySaveStore, parseRuntimeScene, resetSaveSession } from 'cleo';
 import type { CharacterBody2DNode } from 'cleo';
 import { fakeInput } from '@engine-tests/helpers/fakeInput';
 import { injectSaveFields } from '@studio/features/publish/buildGameData';
@@ -402,25 +402,26 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     });
 
     it('names the buttons of what the player plays with: keys, pad, or the on-screen controls', () => {
+        // The player says what it collected (dusk:Collected); the HUD words it, with the button for the device.
         const { scene, player } = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
         const p = player as any;
-        const device = vi.spyOn(InputSystem.instance, 'device').mockReturnValue(null);
-        const dashPrompt = () => { p.collect('dash'); return p.notice; };
+        const notice = () => (scene.findNode('Notice') as any).text;
+        const dashPrompt = () => { p.collect('dash'); return notice(); };
         try {
             run(scene, 0.1);
             // Nothing pressed yet, on a desktop: the keys.
             expect(dashPrompt()).toBe('Dash: Shift or L');
             // A jump from the on-screen button: from then on, the buttons on the screen.
-            device.mockImplementation(action => (action === 'Jump' ? 'virtual' : null));
-            run(scene, FRAME);
-            device.mockReturnValue(null);
+            input.tap('Jump', 'virtual');
             run(scene, 0.1);
             expect(dashPrompt()).toBe('Dash: the Dash button');
-            device.mockImplementation(action => (action === 'Attack' ? 'gamepad' : null));
+            input.tap('Attack', 'gamepad');
             run(scene, FRAME);
             expect(dashPrompt()).toBe('Dash: RB or B');
+            // The message goes after its seconds.
+            run(scene, 3.1);
+            expect(notice()).toBe('');
         } finally {
-            device.mockRestore();
             scene.stop?.();
         }
         // Nothing pressed yet, on a touch screen: the buttons on the screen.
@@ -428,10 +429,31 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         vi.stubGlobal('window', { ontouchstart: null });
         try {
             (fresh.player as any).collect('dash');
-            expect((fresh.player as any).notice).toBe('Dash: the Dash button');
+            expect((fresh.scene.findNode('Notice') as any).text).toBe('Dash: the Dash button');
         } finally {
             vi.unstubAllGlobals();
             fresh.scene.stop?.();
+        }
+    });
+
+    it('shows the player on the HUD from what the player sends: health, diamonds, a lamp lit', () => {
+        const { scene, player } = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
+        const p = player as any;
+        const text = (name: string) => (scene.findNode(name) as any).text;
+        try {
+            run(scene, FRAME);
+            expect([text('Health'), text('Diamonds')]).toEqual([`HP ${p.maxHealth} / ${p.maxHealth}`, 'Diamonds 0']);
+            p.collect('diamond', 2);
+            expect(text('Diamonds')).toBe('Diamonds 2');
+            p.takeHit(1, null);
+            expect(text('Health')).toBe(`HP ${p.maxHealth - 1} / ${p.maxHealth}`);
+            // The Long Hall's lamp.
+            player.teleport(40.5, 2);
+            run(scene, 0.3);
+            expect(text('Notice')).toBe('Checkpoint');
+            expect(text('Health')).toBe(`HP ${p.maxHealth} / ${p.maxHealth}`);
+        } finally {
+            scene.stop?.();
         }
     });
 
@@ -442,7 +464,8 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             try {
                 const title = scene.findNode('Title') as any;
                 title.open();
-                const hint = (title as any)._find('Hint').text;
+                const hint = (scene.findNode('Hint') as any).text;
+                expect(title.isOpen).toBe(true);
                 title.close();
                 return hint;
             } finally {

@@ -65,6 +65,21 @@
           "kind": "child",
           "name": "Lamp"
         }
+      },
+      {
+        "name": "_player",
+        "type": {
+          "kind": "node",
+          "className": "DuskPlayer",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "find",
+          "name": "Player"
+        }
       }
     ],
     "reflect": 3

@@ -1,6 +1,6 @@
 import { AnimatedSpriteNode, CharacterBody2DNode, Game, Input, Node } from 'cleo'
-import type { ActionName } from 'cleo'
-import { save, child, attribute, animAction, animParam, animTrigger } from 'cleo/decorators'
+import type { Camera2DNode } from 'cleo'
+import { save, child, find, attribute, animAction, animParam, animTrigger, eventDispatch, observable, onAction, onEnter, onExit } from 'cleo/decorators'
 
 /**
  * Duskwell -- the player: the warrior of the Medieval Warrior pack. Attach to the `Player` Character Body 2D;
@@ -17,15 +17,21 @@ import { save, child, attribute, animAction, animParam, animTrigger } from 'cleo
  *   * health, a hurt knock-back with a moment of invulnerability, death, and a respawn at the last lamp.
  * Pickups call `collect(kind)`; checkpoints call `setRespawn(x, y)`.
  *
+ * It shows nothing itself. What the HUD shows it hears as events: `dusk:PlayerReady` once as the game starts
+ * (health, the most, diamonds), `dusk:HealthChanged` and `dusk:DiamondsChanged` as they change, and
+ * `dusk:Collected` with each pickup's `{ kind, amount }`.
+ *
  * Anything that hurts on touch has an Area 2D that sees the player's layer, under a node with a
  * `contactDamage` field (a bat's `Bite`, a guard's `Blade`). Falling below `killY` costs the whole health.
  */
 export default class DuskPlayer extends CharacterBody2DNode {
   @attribute
   public maxHealth: number = 5
+  @observable('dusk:HealthChanged')
   @attribute
   public health: number = 5
   @save
+  @observable('dusk:DiamondsChanged')
   @attribute
   public diamonds: number = 0
   /** Seconds of invulnerability after a hit, the sprite flickering. */
@@ -45,12 +51,6 @@ export default class DuskPlayer extends CharacterBody2DNode {
   /** Seconds after a swing ends in which a press still chains the next one. */
   @attribute
   public comboWindow: number = 0.35
-  @attribute
-  public attackAction: ActionName = 'Attack'
-  @attribute
-  public jumpAction: ActionName = 'Jump'
-  @attribute
-  public dashAction: ActionName = 'Dash'
   /** Below this the player has fallen out of the world (the map's bottom edge is y = 0). */
   @attribute
   public killY: number = -4
@@ -97,6 +97,9 @@ export default class DuskPlayer extends CharacterBody2DNode {
 
   @child('Sprite')
   private _sprite: AnimatedSpriteNode = null
+  /** The camera that follows the player: snapped to it after a respawn, shaken by a hit. */
+  @find('Camera')
+  private _camera?: Camera2DNode
   private _baseWalk: number = 8
   private _baseMaxFall: number = 24
   /** The swing of the combo on now or last (1..3), 0 when the combo is over. */
@@ -112,10 +115,6 @@ export default class DuskPlayer extends CharacterBody2DNode {
   @save
   private _respawn: [number, number] = [0, 0]
   private _touching: Node[] = []
-  private _notice: string = ''
-  private _noticeAge: number = 99
-  /** The device the player last pressed one of this game's buttons with (see `_buttonFor`), '' before any. */
-  private _device: string = ''
   // The moves' memory, kept per substep in onMove2D.
   private _jumpHeld: boolean = false
   private _dashPress: number = 0
@@ -137,42 +136,40 @@ export default class DuskPlayer extends CharacterBody2DNode {
     // player stands, which is then the first respawn point.
     if (this.wasRestored) {
       this.teleport(this._respawn[0], this._respawn[1])
-      const cam = this.findNode('Camera') as any
-      cam?.snapToTarget?.()
+      this._camera?.snapToTarget()
     } else {
       this._respawn = [this.position[0], this.position[1]]
     }
     this.health = this.maxHealth
+    this._ready()
   }
 
-  /** The one-line message the HUD shows (a pickup, a checkpoint), and how long ago it came. */
-  public get notice(): string { return this._noticeAge < 3 ? this._notice : '' }
+  /** How the player starts (`dusk:PlayerReady`): what the HUD shows first. Every listener is bound by now. */
+  @eventDispatch('dusk:PlayerReady')
+  private _ready() {
+    return { health: this.health, maxHealth: this.maxHealth, diamonds: this.diamonds }
+  }
+
   public get isDead(): boolean { return this._dead }
   public get isDashing(): boolean { return this._dashLeft > 0 }
   public get isWallSliding(): boolean { return this._wallSliding }
 
-  public say(text: string) { this._notice = text; this._noticeAge = 0 }
+  /** Dash: kept a moment, so a press just before the dash is ready still dashes (onMove2D spends it). */
+  @onAction('Dash')
+  private _dashPressed() { this._dashPress = 0.12 }
 
-  /**
-   * A prompt's button for what the player plays with: the keys, the pad, or the on-screen controls. Judged by
-   * the last of this game's buttons they pressed; before any, by whether the screen is a touch screen.
-   */
-  private _buttonFor(keys: string, pad: string, touch: string): string {
-    const device = this._device || (Input.hasTouchScreen ? 'virtual' : 'key')
-    if (device === 'virtual' || device === 'touch') return touch
-    if (device === 'gamepad' || device === 'gamepadAxis') return pad
-    return keys
+  /** Attack: a swing, or the next of the combo. Not while hurt or dead: the controls are taken away. */
+  @onAction('Attack')
+  private _attackPressed() {
+    if (!this._dead && this._hurtLeft <= 0) this._attack()
   }
 
   /**
    * Once a frame, after the Player Controller wrote this frame's intent and before the 2D physics moves the
-   * body: read this game's own buttons, and take the controls away while hurt or dead.
+   * body: whether Jump is held (the jump cut), and the controls taken away while hurt or dead.
    */
   onUpdate(delta: number) {
-    this._noticeAge += delta
-    this._device = Input.device(this.jumpAction) ?? Input.device(this.attackAction) ?? Input.device(this.dashAction) ?? this._device
-    this._jumpHeld = Input.pressed(this.jumpAction)
-    if (Input.started(this.dashAction)) this._dashPress = 0.12
+    this._jumpHeld = Input.pressed('Jump')
     if (this._dead) {
       this._deathLeft -= delta
       this._lockControls()
@@ -190,7 +187,6 @@ export default class DuskPlayer extends CharacterBody2DNode {
       this._graceLeft -= delta
       if (this._graceLeft <= 0) this._combo = 0
     }
-    if (Input.started(this.attackAction) && this._hurtLeft <= 0) this._attack()
     this.walkSpeed = this._swinging && this.isGrounded ? this.attackRunSpeed : this._baseWalk
 
     // Whatever hurts on touch, while it still touches (a hit does nothing while invulnerable).
@@ -377,11 +373,14 @@ export default class DuskPlayer extends CharacterBody2DNode {
     else this._endCombo()
   }
 
-  onTriggerEnter(other: Node) {
+  /** Whatever the body overlaps, kept while it does: onUpdate asks each for its contact damage. */
+  @onEnter()
+  private _touched(other: Node) {
     if (!this._touching.includes(other)) this._touching.push(other)
   }
 
-  onTriggerExit(other: Node) {
+  @onExit()
+  private _untouched(other: Node) {
     const i = this._touching.indexOf(other)
     if (i >= 0) this._touching.splice(i, 1)
   }
@@ -390,8 +389,7 @@ export default class DuskPlayer extends CharacterBody2DNode {
   public takeHit(damage: number, from: Node | null) {
     if (this._dead || this._invulnLeft > 0) return
     this.health = Math.max(0, this.health - damage)
-    const cam = this.findNode('Camera') as any
-    cam?.shake?.(0.25, 0.25)
+    this._camera?.shake(0.25, 0.25)
     Game.hitStop(0.06)
     this._endCombo()
     this._dashLeft = 0
@@ -419,8 +417,7 @@ export default class DuskPlayer extends CharacterBody2DNode {
     this._invulnLeft = this.invulnerableSeconds
     this.teleport(this._respawn[0], this._respawn[1])
     this._resume()
-    const cam = this.findNode('Camera') as any
-    cam?.snapToTarget?.()
+    this._camera?.snapToTarget()
   }
 
   public setRespawn(x: number, y: number) {
@@ -431,12 +428,14 @@ export default class DuskPlayer extends CharacterBody2DNode {
     this.health = Math.min(this.maxHealth, this.health + amount)
   }
 
-  /** A pickup: a diamond, a heart, or one of the movement abilities. */
+  /** A pickup: a diamond, a heart, or one of the movement abilities. `dusk:Collected` tells the HUD which. */
+  @eventDispatch('dusk:Collected')
   public collect(kind: string, amount: number = 1) {
-    if (kind === 'diamond') { this.diamonds += amount; return }
-    if (kind === 'heart') { this.heal(amount); this.say('Health restored'); return }
-    if (kind === 'dash') { this.hasDash = true; this.say(`Dash: ${this._buttonFor('Shift or L', 'RB or B', `the ${this.dashAction} button`)}`); return }
-    if (kind === 'doubleJump') { this.hasDoubleJump = true; this.say('Double jump: jump again in the air'); return }
-    if (kind === 'wallJump') { this.hasWallJump = true; this.say('Wall jump: hold toward a wall, then jump'); return }
+    if (kind === 'diamond') this.diamonds += amount
+    else if (kind === 'heart') this.heal(amount)
+    else if (kind === 'dash') this.hasDash = true
+    else if (kind === 'doubleJump') this.hasDoubleJump = true
+    else if (kind === 'wallJump') this.hasWallJump = true
+    return { kind, amount }
   }
 }

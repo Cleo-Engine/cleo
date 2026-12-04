@@ -1,5 +1,6 @@
 import { Node, TriggerNode } from 'cleo'
-import { attribute } from 'cleo/decorators'
+import { attribute, find, onEnter } from 'cleo/decorators'
+import type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'
 
 /**
  * Duskwell -- something lying in the world for the player to take. Attach to an Area 2D that sees the
@@ -21,6 +22,8 @@ export default class DuskPickup extends TriggerNode {
   @attribute
   public bobSpeed: number = 3
 
+  @find('Player')
+  private _player?: DuskPlayer
   private _time: number = 0
   private _taken: boolean = false
   private _base: number[] = []
@@ -40,10 +43,12 @@ export default class DuskPickup extends TriggerNode {
     })
   }
 
-  onTriggerEnter(other: Node) {
-    if (this._taken || typeof (other as any).collect !== 'function') return
+  /** The player walks in. The filter lets its Sword through too (it is under Player): only the body takes it. */
+  @onEnter('Player')
+  private _touched(other: Node) {
+    if (this._taken || !this._player || other !== this._player) return
     this._taken = true
-    ;(other as any).collect(this.kind, this.amount)
+    this._player.collect(this.kind, this.amount)
     this.enabled = false
     this.remove()
   }

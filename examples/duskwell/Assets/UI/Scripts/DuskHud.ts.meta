@@ -13,24 +13,16 @@
     "kind": "class",
     "variables": [
       {
-        "name": "playerName",
+        "name": "noticeSeconds",
         "type": {
-          "kind": "string"
+          "kind": "number"
         },
         "access": "public",
-        "default": "Player",
+        "default": 3,
         "hidden": false,
-        "attribute": {}
-      },
-      {
-        "name": "_player",
-        "type": {
-          "kind": "node",
-          "className": "Node"
-        },
-        "access": "private",
-        "default": null,
-        "hidden": true
+        "attribute": {
+          "tooltip": "Seconds a message stays on screen; the next one replaces it sooner."
+        }
       },
       {
         "name": "_health",
@@ -73,6 +65,24 @@
           "kind": "child",
           "name": "Notice"
         }
+      },
+      {
+        "name": "_maxHealth",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true
+      },
+      {
+        "name": "_device",
+        "type": {
+          "kind": "string"
+        },
+        "access": "private",
+        "default": "",
+        "hidden": true
       }
     ],
     "reflect": 3

@@ -1,6 +1,7 @@
 import { AnimatedSpriteNode, Logger, Node, SaveGame, TriggerNode } from 'cleo'
 import type { Color } from 'cleo'
-import { save, child, attribute } from 'cleo/decorators'
+import { save, child, find, attribute, eventDispatch, onEnter } from 'cleo/decorators'
+import type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'
 
 /**
  * Duskwell -- a checkpoint: a lamp the player lights by walking past it. Attach to an Area 2D that sees the
@@ -8,7 +9,8 @@ import { save, child, attribute } from 'cleo/decorators'
  * where the player comes back after a death.
  *
  * Every lamp the player reaches saves the game to the `auto` slot (SaveGame): the diamonds and moves the
- * player carries, the lamps lit, the pickups taken. The title screen's Continue loads it.
+ * player carries, the lamps lit, the pickups taken. The title screen's Continue loads it. A lamp lit for the
+ * first time says so with `dusk:CheckpointLit`, which the HUD hears.
  */
 export default class DuskCheckpoint extends TriggerNode {
   @attribute
@@ -24,24 +26,31 @@ export default class DuskCheckpoint extends TriggerNode {
   private _lit: boolean = false
   @child('Lamp')
   private _lamp: AnimatedSpriteNode = null
+  @find('Player')
+  private _player?: DuskPlayer
 
   onStart() {
     // A lamp lit before a save comes back lit (the field is @save).
     if (this._lamp) this._lamp.tint = (this._lit ? this.litTint : this.unlitTint) as [number, number, number]
   }
 
-  onTriggerEnter(other: Node) {
-    const p = other as any
-    if (typeof p.setRespawn !== 'function') return
+  /** The player walks past. The filter lets its Sword through too (it is under Player): only the body counts. */
+  @onEnter('Player')
+  private _reached(other: Node) {
+    const p = this._player
+    if (!p || other !== p) return
     const here = this.worldPosition
     p.setRespawn(here[0], here[1] - this.size[1] / 2 + 0.01)
-    p.heal?.(this.healTo)
-    if (!this._lit) {
-      this._lit = true
-      if (this._lamp) this._lamp.tint = this.litTint as [number, number, number]
-      p.say?.('Checkpoint')
-    }
+    p.heal(this.healTo)
+    if (!this._lit) this._light()
     this._save()
+  }
+
+  @eventDispatch('dusk:CheckpointLit')
+  private _light() {
+    this._lit = true
+    if (this._lamp) this._lamp.tint = this.litTint as [number, number, number]
+    return this
   }
 
   /** The checkpoint save. Only where the game can save (it cannot in a test with no store, say). */

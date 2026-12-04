@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { InputSystem } from '../../src/input/inputSystem';
 import { idleState } from '../../src/input/actionMap';
 import type { ActionChange } from '../../src/input/resolveActions';
+import type { DeviceKind } from '../../src/input/inputSources';
 
 /**
  * Scripted input for headless play: spies on the input system's action reads, so a Player Controller and a
@@ -14,10 +15,11 @@ export interface FakeInput {
     setMove(x: number, y?: number): void;
     /** Any other vector action's reading (`Look`, say), until set again. */
     setVector(action: string, x: number, y?: number): void;
-    press(action: string): void;
+    /** `device`: what the press came from, as `ActionState.device` says it (a key, by default). */
+    press(action: string, device?: DeviceKind): void;
     release(action: string): void;
     /** A press and its release a frame later: `press` now, released by the next `endFrame`. */
-    tap(action: string): void;
+    tap(action: string, device?: DeviceKind): void;
     /** Spend this frame's edges. */
     endFrame(): void;
     restore(): void;
@@ -27,7 +29,8 @@ export interface FakeInput {
 export function fakeInput(moveActions: string | string[] = 'Move'): FakeInput {
     const moves = new Set(Array.isArray(moveActions) ? moveActions : [moveActions]);
     const held = new Set<string>();
-    const edges = new Set<string>();
+    /** This frame's presses, and the device each came from. */
+    const edges = new Map<string, DeviceKind>();
     const tapped = new Set<string>();
     const move: [number, number] = [0, 0];
     const vectors = new Map<string, [number, number]>();
@@ -40,17 +43,17 @@ export function fakeInput(moveActions: string | string[] = 'Move'): FakeInput {
         }),
         vi.spyOn(sys, 'pressed').mockImplementation((action: string) => held.has(action)),
         vi.spyOn(sys, 'started').mockImplementation((action: string) => edges.has(action)),
-        vi.spyOn(sys, 'changedThisFrame', 'get').mockImplementation((): ActionChange[] => [...edges].map(action => ({
+        vi.spyOn(sys, 'changedThisFrame', 'get').mockImplementation((): ActionChange[] => [...edges].map(([action, device]) => ({
             map: '', action,
-            state: { ...idleState('button'), value: 1, pressed: true, started: true, phase: 'performed', device: 'key' },
+            state: { ...idleState('button'), value: 1, pressed: true, started: true, phase: 'performed', device },
         }))),
     ];
     return {
         setMove(x, y = 0) { move[0] = x; move[1] = y; },
         setVector(action, x, y = 0) { vectors.set(action, [x, y]); },
-        press(action) { if (!held.has(action)) edges.add(action); held.add(action); },
+        press(action, device = 'key') { if (!held.has(action)) edges.set(action, device); held.add(action); },
         release(action) { held.delete(action); },
-        tap(action) { this.press(action); tapped.add(action); },
+        tap(action, device) { this.press(action, device); tapped.add(action); },
         endFrame() {
             edges.clear();
             for (const action of tapped) held.delete(action);

@@ -1,5 +1,7 @@
-import { AnimatedSpriteNode, CharacterBody2DNode, ControllerNode, Node } from 'cleo'
-import { find, child, attribute, animAction } from 'cleo/decorators'
+import { AnimatedSpriteNode, CharacterBody2DNode, ControllerNode, Node, TriggerNode } from 'cleo'
+import type { Camera2DNode } from 'cleo'
+import { find, child, attribute, animAction, onEnter } from 'cleo/decorators'
+import type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'
 
 /**
  * Duskwell -- a Ruin Guard: the knight of the Pixel Platformer set, gone dark. Attach to a walking
@@ -40,9 +42,14 @@ export default class DuskGuard extends CharacterBody2DNode {
 
   @child('Sprite')
   private _sprite: AnimatedSpriteNode = null
-  private _brain: ControllerNode = null
+  @child('Blade')
+  private _blade: TriggerNode = null
+  @child('Guard Brain')
+  private _brain?: ControllerNode
   @find('Player')
-  private _player: Node = null
+  private _player?: DuskPlayer
+  @find('Camera')
+  private _camera?: Camera2DNode
   private _home: [number, number] = [0, 0]
   private _attacking: boolean = false
   private _attackLeft: number = 0
@@ -52,7 +59,6 @@ export default class DuskGuard extends CharacterBody2DNode {
   private _deadLeft: number = 0
 
   onStart() {
-    this._brain = this.children.find(c => c instanceof ControllerNode) as ControllerNode ?? null
     this._home = [this.position[0], this.position[1]]
     // Where Return walks back to: the brain's goal point, read when a state targets 'point'.
     if (this._brain) this._brain.goalPoint = [this._home[0], this._home[1], 0]
@@ -63,7 +69,7 @@ export default class DuskGuard extends CharacterBody2DNode {
   public get isAttacking(): boolean { return this._attacking }
   public get isHurt(): boolean { return this._hurtLeft > 0 }
   public get isDead(): boolean { return this._dead }
-  public get targetDead(): boolean { return (this._player as any)?.isDead === true }
+  public get targetDead(): boolean { return this._player?.isDead === true }
   public get distanceFromHome(): number {
     return Math.hypot(this.position[0] - this._home[0], this.position[1] - this._home[1])
   }
@@ -121,8 +127,10 @@ export default class DuskGuard extends CharacterBody2DNode {
     return true
   }
 
-  onTriggerEnter(other: Node) {
-    if (other.name === 'Sword' && !this._dead) this.takeHit(1, other)
+  /** The player's sword, while a swing has it switched on. */
+  @onEnter('Sword')
+  private _struck(sword: Node) {
+    if (!this._dead) this.takeHit(1, sword)
   }
 
   public takeHit(damage: number, from: Node | null) {
@@ -133,14 +141,12 @@ export default class DuskGuard extends CharacterBody2DNode {
     this.velocity2D[1] = this.knockup
     this._attacking = false
     this._hurtLeft = this.hurtSeconds
-    const cam = this.findNode('Camera') as any
-    cam?.shake?.(0.12, 0.15)
+    this._camera?.shake(0.12, 0.15)
     if (this.health > 0) return
     this._dead = true
     this._deadLeft = 1.6
     this._deadClip()
-    const blade = this.getChildByName('Blade')[0] as any
-    if (blade) blade.enabled = false
-    ;(this._player as any)?.collect?.('diamond', this.reward)
+    if (this._blade) this._blade.enabled = false
+    this._player?.collect('diamond', this.reward)
   }
 }

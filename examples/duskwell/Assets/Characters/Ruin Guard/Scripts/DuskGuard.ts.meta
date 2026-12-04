@@ -115,6 +115,20 @@
         }
       },
       {
+        "name": "_blade",
+        "type": {
+          "kind": "node",
+          "className": "TriggerNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Blade"
+        }
+      },
+      {
         "name": "_brain",
         "type": {
           "kind": "node",
@@ -122,13 +136,18 @@
         },
         "access": "private",
         "default": null,
-        "hidden": true
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Guard Brain"
+        }
       },
       {
         "name": "_player",
         "type": {
           "kind": "node",
-          "className": "Node"
+          "className": "DuskPlayer",
+          "script": true
         },
         "access": "private",
         "default": null,
@@ -136,6 +155,20 @@
         "ref": {
           "kind": "find",
           "name": "Player"
+        }
+      },
+      {
+        "name": "_camera",
+        "type": {
+          "kind": "node",
+          "className": "Camera2DNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "find",
+          "name": "Camera"
         }
       },
       {

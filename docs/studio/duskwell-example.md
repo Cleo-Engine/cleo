@@ -76,8 +76,18 @@ Everything in the scene is an ordinary node you can select and change:
   `doubleJump` or `wallJump`) and `DuskCheckpoint`. The pickups are **Saved** nodes, so one taken before a save
   stays gone; a checkpoint saves to the `auto` slot, and its `_lit` is a `@save` field. The player's diamonds,
   moves and respawn point are `@save` fields of `DuskPlayer`. See [Saving and loading](../scripting/save-game.md).
-- **HUD** — a UI root with three texts that `DuskHud` writes each frame.
-- **Title** — a UI root, hidden, that `DuskTitle` shows over the paused game when there is a save to continue.
+- **HUD** — a UI root with three texts, Health, Diamonds and Notice. `DuskHud` is the only script that writes
+  them, and it reads no other node: it hears the game's events. `DuskPlayer` sends `dusk:PlayerReady` as it
+  starts, `dusk:HealthChanged` and `dusk:DiamondsChanged` from its `@observable` fields, and `dusk:Collected`
+  from `collect` (an `@eventDispatch` method); `DuskCheckpoint` sends `dusk:CheckpointLit`. The HUD words each
+  message, picks the button a prompt names by the last device the player pressed with (`@onAction`), and takes
+  the message down with `this.after`.
+- **Title** — a UI root, hidden, that `DuskTitle` opens as a [screen](../scripting/ui.md#screens) pausing the game
+  when there is a save to continue. Its buttons are heard with `@eventListener('ui:Pressed')`, and Jump and Dash
+  pick them too (`@onAction`, heard while paused because a screen's script runs then).
+
+The scripts find their nodes with `@child` and `@find`, hear the sword with `@onEnter('Sword')` and the player
+with `@onEnter('Player')`, and read Dash and Attack with `@onAction`: see [Decorators](../scripting/decorators.md).
 
 The 2D scene draws through the flat 2D frame: no 3D passes, a fixed exposure, bloom only from the torches and
 diamonds the tilesets' **overdrive** pushes past white.
