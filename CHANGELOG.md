@@ -239,6 +239,9 @@ Sections written before that are generated commit lists.
   command palette.
 - **Pivot switch:** the gizmo's pivot choice (last clicked or middle of the selection) shows only while two or more
   nodes are selected, the only time it does anything.
+- **View axes:** a gizmo in the bottom-left corner of the 3D view shows which way the world's X, Y and Z point from
+  the camera, turning with it. Clicking an axis end glides the camera round to look along it from that side, round
+  the selection (or the point ahead of the camera).
 
 ## v1.2.3.1 — 2026-12-02
 

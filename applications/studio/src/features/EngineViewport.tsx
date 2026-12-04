@@ -58,6 +58,7 @@ import { viewScopeKey } from "./viewport/cameraBookmarks";
 import { endIsolation, isIsolated, subscribeIsolation } from "./viewport/isolation";
 import { useHistory } from "./HistoryContext";
 import SunDirectionWidget from "./viewport/SunDirectionWidget";
+import ViewAxesWidget, { VIEW_AXES_SIZE } from "./viewport/ViewAxesWidget";
 import { chordLabel, isHoldKey } from "./keymap/studioKeymap";
 import { useEditorPrefs } from "./options/editorPrefs";
 import { usePivotProxy, isPivotProxy } from "./viewport/usePivotProxy";
@@ -101,6 +102,8 @@ export default function EngineViewport() {
     // Viewport chrome only means something over a render: modes that replace the canvas with their own
     // full-panel editor (script, tileset) get none of it, and neither does the loading splash.
     const overRender = MODE_RENDERS_VIEWPORT[editorMode] && isSceneReady && !hideForGraph;
+    // The view axes gizmo: a 3D scene or template being edited (not Play, not a 2D view).
+    const viewAxesShown = !!overRender && !isPlayMode && viewDimension === '3D' && (editorMode === 'scene' || editorMode === 'template');
     // Modes whose viewport is a brush surface or a settings preview rather than a scene to arrange.
     const gizmoIrrelevant = GIZMO_HIDDEN_MODES.includes(editorMode);
     const showGizmoTools = overRender && !isPlayMode && !gizmoIrrelevant;
@@ -879,8 +882,8 @@ export default function EngineViewport() {
              onContextMenu={(e) => e.preventDefault()}>
             {viewportMenu.element}
             <FoliageRulePopover target={editorMode === 'landscape' ? plantTarget : null} onClose={closePlant} />
-            {/* Logger.debug(...) toasts, bottom-left, in every editor mode. Self-expires after 10s. */}
-            <DebugOverlay />
+            {/* Logger.debug(...) toasts, bottom-left, in every editor mode, right of the view axes. Self-expires after 10s. */}
+            <DebugOverlay left={viewAxesShown ? VIEW_AXES_SIZE + 16 : 8} />
             {/* A frame and a header over each pane while the viewport is split. Renders nothing otherwise. */}
             {overRender && <PaneFrames panes={panes} />}
             {isolated && overRender && !isPlayMode && (
@@ -945,6 +948,9 @@ export default function EngineViewport() {
                 selectedNodeId={selectedNode}
                 viewportRef={viewportRef}
             />}
+            {/* Which way the world's axes point from the camera, bottom-left; click one to look along it. */}
+            <ViewAxesWidget instance={instance} scene={editorScene} viewportRef={viewportRef} selectedNode={selectedNode}
+                enabled={viewAxesShown} />
             {/* A directional light turning, from anywhere: where it shines from, in the top-left of the view. */}
             <SunDirectionWidget instance={instance} scene={editorScene} viewportRef={viewportRef} emitter={eventEmitter}
                 selectedNode={selectedNode} canAim={light => !(editorMode === 'scene' && isLockedInCopy(light))}

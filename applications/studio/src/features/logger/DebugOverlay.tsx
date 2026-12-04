@@ -32,7 +32,8 @@ function format(data: any[]): string {
   }).join(' ').slice(0, 300);
 }
 
-export default function DebugOverlay() {
+/** `left`: how far in from the view's left edge the toasts stand (clear of the view axes gizmo while it shows). */
+export default function DebugOverlay({ left = 8 }: { left?: number }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   // Forces a re-render as lines approach expiry, so the CSS fade tracks real elapsed time.
   const [, setTick] = useState(0);
@@ -68,7 +69,8 @@ export default function DebugOverlay() {
   return (
     <div
       data-cleo-overlay
-      className='absolute bottom-2 left-2 z-20 flex flex-col gap-1 pointer-events-none select-none max-w-[60%]'
+      className='absolute bottom-2 z-20 flex flex-col gap-1 pointer-events-none select-none max-w-[60%]'
+      style={{ left }}
     >
       {toasts.map((t) => {
         const remaining = TTL_MS - (now - t.born);

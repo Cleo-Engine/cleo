@@ -322,6 +322,12 @@ All of these but the digits, and the gizmo letters, Ctrl shortcuts and the comma
 back to it), keeps the current one under a digit (**Save Current View**, where a digit already in use is marked)
 and forgets them all (**Clear Saved Views**). It does what the digits do, from the menu or the command palette.
 
+**View axes:** the gizmo in the bottom-left corner of a 3D view shows which way the world's X (red), Y (green) and
+Z (blue) point from the camera; the filled discs are the positive ends. Click an end to glide the camera round to
+look along that axis from that side (**Y** looks from above), round the selection at the distance the camera is from
+it, or round the point 10 m ahead when nothing is selected. In a split view it shows in the pane being edited, and an
+orthographic pane (Top, Front...) only shows it.
+
 **Command palette:** **Ctrl+Shift+P** (or View ▸ Command Palette…) opens a box that finds, as you type, any menu
 row, any action on the selection (the right-click menu's, More options included), any node the Add catalog makes
 (added under the selection, or at the top level), the gizmo modes and switches, the modes and the Keyboard
