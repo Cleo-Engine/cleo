@@ -8,6 +8,7 @@ import { nodePath } from './nodeRefs'
 import { simpleValue } from './inspect'
 import { formatTrace, planEnd, planInput, yawOf, type InputStep, type WatchSample } from './playInput'
 import { withCapture } from './shots'
+import { UIPointerRouter, domHitAt, domPointerEmit, type PointerEl } from './uiPointer'
 
 // play_control: Play, Simulate, a run of a game already going, pause, stop. A run lasts `runSeconds` (or
 // until its last input is let go), returns early on the first error, and can drive the player with input
@@ -40,8 +41,11 @@ function keyOf(code: string): string {
   return code
 }
 
-/** Plays a plan into the page as the sampler sees it: keys on the window, the mouse on the render canvas. */
-class InputDriver {
+/**
+ * Plays a plan into the page as the sampler sees it: keys on the window, the mouse on the render canvas, except a
+ * press on game UI, which goes to the element under the cursor as a player's would (uiPointer.ts).
+ */
+export class InputDriver {
   private keys = new Set<string>()
   private buttons = new Set<number>()
   private next = 0
@@ -49,10 +53,12 @@ class InputDriver {
   private x: number
   private y: number
   private entered = false
+  private ui: UIPointerRouter
   constructor(private steps: InputStep[], private canvas: HTMLCanvasElement) {
     const rect = canvas.getBoundingClientRect()
     this.x = rect.width / 2
     this.y = rect.height / 2
+    this.ui = new UIPointerRouter(domHitAt, canvas as unknown as PointerEl, domPointerEmit)
   }
 
   /** Dispatch every step due by `t` seconds. */
@@ -78,17 +84,23 @@ class InputDriver {
         break
       case 'mousedown':
         this.buttons.add(s.button)
-        this.canvas.dispatchEvent(new MouseEvent('mousedown', { ...at, button: s.button, buttons: 1 << s.button }))
+        // Over game UI the element takes the press, and the game does not hear it.
+        if (!this.ui.down(at.clientX, at.clientY, s.button))
+          this.canvas.dispatchEvent(new MouseEvent('mousedown', { ...at, button: s.button, buttons: 1 << s.button }))
         break
       case 'mouseup':
         this.buttons.delete(s.button)
-        window.dispatchEvent(new MouseEvent('mouseup', { ...at, button: s.button }))
+        if (!this.ui.up(at.clientX, at.clientY, s.button))
+          window.dispatchEvent(new MouseEvent('mouseup', { ...at, button: s.button }))
         break
       case 'mouseto': {
         const dx = s.x - this.x, dy = s.y - this.y
         this.x = s.x
         this.y = s.y
-        this.canvas.dispatchEvent(new MouseEvent('mousemove', { ...at, clientX: rect.left + s.x, clientY: rect.top + s.y, movementX: dx, movementY: dy } as MouseEventInit))
+        const clientX = rect.left + s.x, clientY = rect.top + s.y
+        this.ui.move(clientX, clientY)
+        // The game keeps the cursor's position over UI too, so Input.mouse.overUI can say where it is.
+        this.canvas.dispatchEvent(new MouseEvent('mousemove', { ...at, clientX, clientY, movementX: dx, movementY: dy } as MouseEventInit))
         break
       }
       case 'mousemove':
@@ -103,7 +115,8 @@ class InputDriver {
   /** Let go of everything still held: a run never leaves a key down behind it. */
   releaseAll() {
     for (const code of this.keys) window.dispatchEvent(new KeyboardEvent('keyup', { code, key: keyOf(code), bubbles: true }))
-    for (const button of this.buttons) window.dispatchEvent(new MouseEvent('mouseup', { button, bubbles: true }))
+    for (const button of this.buttons) if (!this.ui.holds(button)) window.dispatchEvent(new MouseEvent('mouseup', { button, bubbles: true }))
+    this.ui.reset()
     this.keys.clear()
     this.buttons.clear()
     if (this.entered) this.canvas.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))

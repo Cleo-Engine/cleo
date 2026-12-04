@@ -29,7 +29,7 @@ test('tools/list advertises the catalog with its metadata and descriptions intac
     try {
         const { tools } = await client.listTools();
         const byName = Object.fromEntries(tools.map(t => [t.name, t]));
-        assert.equal(tools.length, 17);
+        assert.equal(tools.length, 18);
         // Every tool loads with the session: no tool-search turn before a first use.
         for (const t of tools) assert.equal(t._meta?.['anthropic/alwaysLoad'], true, t.name);
         // execute_js runs without a per-call prompt; Studio's Allow code execution switch gates it.

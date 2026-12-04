@@ -422,6 +422,23 @@ export function toolDefinitions(bridge, opts = {}) {
         annotations: WRITE,
     }, { timeoutMs: (/** @type {any} */ a) => 20000 + runLengthSeconds(a) * 1000 + extraMs(a) });
 
+    relay('game_ui', 'game.ui', {
+        title: 'Game UI',
+        description: 'Menus and HUD. tree: each UI element with its text or value, rect @x,y wxh in canvas pixels, and '
+            + 'interactive/disabled/focused/hidden; in play also the open screens and the focus. In play: press clicks an element '
+            + 'as a player would (a screen covering it takes the click, and is named; value sets a slider or types into a text '
+            + 'input, submit presses Enter); navigate plays the UI map keys, e.g. ["down","submit"], and reports the focus.',
+        inputSchema: {
+            action: z.enum(['tree', 'press', 'navigate']),
+            node: ref.optional(),
+            value: z.union([z.number(), z.string()]).optional(),
+            submit: z.boolean().optional(),
+            steps: z.array(z.enum(['up', 'down', 'left', 'right', 'submit', 'cancel'])).min(1).max(20).optional(),
+            root: ref.optional().describe('tree: only this subtree.'),
+        },
+        annotations: WRITE,
+    }, { timeoutMs: (/** @type {any} */ a) => 20000 + (a?.steps?.length ?? 0) * 200 });
+
     relay('workspace', 'workspace', {
         title: 'Scenes and tabs',
         description: 'The project\'s scenes and Studio\'s tabs. listScenes; openScene (clears that tab\'s undo history); '

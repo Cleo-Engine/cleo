@@ -19,6 +19,7 @@ import { describeMaterial, formatMaterial, linkMaterialForAgent, materialKind, u
 import { takeCapture, withCapture } from './shots'
 import { normalizeShape, sceneEdit, scriptsMapStep } from './sceneEdit'
 import { playControl } from './play'
+import { gameUi } from './gameUi'
 import { workspace } from './workspace'
 import { LIBRARIES } from './libraries'
 import { statusData } from './status'
@@ -390,6 +391,8 @@ const commands: Record<string, Command> = {
   },
 
   'play.control': playControl,
+
+  'game.ui': gameUi,
 
   workspace,
 

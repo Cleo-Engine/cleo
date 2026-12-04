@@ -19,7 +19,7 @@ test('every tool loads up front, and execute_js asks for no per-call approval', 
 
 test('the whole catalog stays within budget', () => {
     const total = defs.reduce((n, d) => n + size(d), 0);
-    assert.ok(total < 26_000, `catalog: ${total} characters`);
+    assert.ok(total < 27_000, `catalog: ${total} characters`);
     assert.ok(size(tool('scene_edit')) < 7_500, `scene_edit: ${size(tool('scene_edit'))} characters`);
     // Claude Code cuts up-front descriptions at 4,096 characters.
     for (const d of defs) assert.ok(d.config.description.length < 4096, d.name);
@@ -54,6 +54,16 @@ test('play_control takes input and watch, and its timeout covers the input', () 
     assert.equal(play.safeParse({ action: 'play', input: [{ at: 0, keys: 'W' }] }).success, false);
     assert.ok(runLengthSeconds(args) >= 3.5);
     assert.equal(runLengthSeconds({ action: 'run' }), 1.5);
+});
+
+test('game_ui reads, presses and navigates, with steps named rather than keys', () => {
+    const ui = schema(tool('game_ui'));
+    assert.ok(ui.safeParse({ action: 'tree', root: '/Pause Menu' }).success);
+    assert.ok(ui.safeParse({ action: 'press', node: '/Pause Menu/Volume', value: 0.5 }).success);
+    assert.ok(ui.safeParse({ action: 'press', node: 'Name', value: 'Ada', submit: true }).success);
+    assert.ok(ui.safeParse({ action: 'navigate', steps: ['down', 'down', 'submit'] }).success);
+    assert.equal(ui.safeParse({ action: 'navigate', steps: ['ArrowDown'] }).success, false);
+    assert.equal(ui.safeParse({ action: 'click', node: 'Play' }).success, false);
 });
 
 test('the catalog module lists every add type once, grouped, with the 2D ones among them', () => {
