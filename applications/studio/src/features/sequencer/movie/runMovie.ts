@@ -18,6 +18,7 @@ import {
 } from 'cleo'
 import type { CleoEngine, Scene, SequenceData, MovieProgress, MovieResult, UIRootNode } from 'cleo'
 import { paintUI } from '../../gameUi/uiPaint'
+import { GAME_UI_FONT } from '../../gameUi/uiTypes'
 import { createMp4Writer, createPngWriter, type MovieSettings, type MovieWriter } from './movieOutput'
 import { setBackgroundThrottling, type MovieFile, type MovieFolder } from './movieFiles'
 
@@ -72,13 +73,6 @@ export function movieNodeFor(scene: Scene, ref: MovieSequenceRef): { node: Seque
   return { node: host, host: true }
 }
 
-/** The font a UI node without a family inherits: the overlay's, as the DOM layer would. */
-function inheritedFont(): { family: string; size: number } {
-  const el = document.querySelector('[data-cleo-overlay]') ?? document.body
-  const cs = getComputedStyle(el)
-  return { family: cs.fontFamily || 'sans-serif', size: parseFloat(cs.fontSize) || 16 }
-}
-
 /** Seconds of sound mixed per window: how far the sound may trail the frames in the MP4 muxer. */
 const AUDIO_WINDOW = 5
 
@@ -101,7 +95,8 @@ export async function runMovieJob(deps: MovieJobDeps, ref: MovieSequenceRef, set
     }))
     // Text must not be measured in a fallback face and drawn in the real one a frame later.
     await document.fonts?.ready
-    const font = inheritedFont()
+    // What a UI node without a family inherits in the game: the UI layer's own font.
+    const font = { family: GAME_UI_FONT.family, size: GAME_UI_FONT.size }
 
     writer = target.kind === 'file'
       ? await createMp4Writer(target.file, settings, settings.audio)

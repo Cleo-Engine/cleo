@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CleoEngine } from 'cleo';
 import type { Scene, SceneChange, UINode } from 'cleo';
 import { UIBinding, UIRegistry, syncUI } from './uiSync';
-import { isUI } from './uiTypes';
+import { GAME_UI_FONT, isUI } from './uiTypes';
 
 /**
  * The game UI, rendered as DOM over the WebGL canvas.
@@ -257,6 +257,8 @@ export default function UILayer({ getScene, interactive, onSelect, forceVisibleI
             data-cleo-overlay
             style={{
                 position: 'absolute', inset: 0, overflow: 'hidden',
+                // The text every element inherits, set here so it is the same wherever the layer is mounted.
+                fontFamily: GAME_UI_FONT.family, fontSize: `${GAME_UI_FONT.size}px`, lineHeight: GAME_UI_FONT.lineHeight,
                 // Click-through while playing; hittable in Studio so empty space clears the selection.
                 pointerEvents: editorPick ? 'auto' : 'none',
             }}

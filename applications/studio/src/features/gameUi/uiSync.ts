@@ -277,6 +277,9 @@ function syncContent(binding: UIBinding): void {
             is.border = 'none';
             is.outline = 'none';
             is.background = 'transparent';
+            // A field does not inherit the page's font or colour on its own; the movie painter draws it black.
+            is.fontFamily = 'inherit';
+            is.color = '#000';
             is.fontSize = `${node.fontSize}px`;
             is.padding = '0 6px';
         }

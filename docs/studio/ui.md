@@ -110,7 +110,7 @@ A line or a block of text.
 |---|---|
 | **Text** | What it says. |
 | **Font size** | In UI units. |
-| **Font family** | A CSS font family. Empty: the canvas's. |
+| **Font family** | A CSS font family. Empty: the system sans-serif face, the same in Studio and in the published game. |
 | **Weight** | The font weight, 100 (thin) to 900 (black); 400 is regular. |
 | **Align** | **Left**, **Center** or **Right**. |
 | **Vertical** | **Top**, **Middle** or **Bottom** of its rect. |
