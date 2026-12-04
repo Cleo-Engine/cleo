@@ -233,6 +233,10 @@ Sections written before that are generated commit lists.
 - **Scene Elements help:** pointing at any button in Scene Elements or UI Elements shows a card saying what it adds
   (F1 opens the docs there). The Add catalog docs have a row for every button, the geometries, lights, cameras, audio,
   sprite and UI entries included.
+- **Saved camera views:** going back to a view kept with Ctrl+1..9 no longer turns the camera's mouse-look the wrong
+  way when the view faced away from the scene's +Z (Studio's own starting view among them). **View ▸ Saved Views**
+  lists the kept views to go back to, saves the current one under a digit and clears them, from the menu or the
+  command palette.
 
 ## v1.2.3.1 — 2026-12-02
 

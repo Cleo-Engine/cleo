@@ -32,6 +32,8 @@ export const ReloadIcon = () => (<S><path d='M19.5 12a7.5 7.5 0 1 1-2.2-5.3' /><
 // Stacked folders — the project browser.
 export const ProjectsIcon = () => (<S><path d='M3 8V6a1 1 0 0 1 1-1h4l2 2h6a1 1 0 0 1 1 1v1' /><path d='M2.5 10h17l-1.6 8.2a1 1 0 0 1-1 .8H5.1a1 1 0 0 1-1-.8Z' /></S>);
 // Corner brackets round a dot — View ▸ Frame Selected.
+/** View ▸ Saved Views: a camera with a bookmark ribbon. */
+export const SavedViewsIcon = () => (<S><rect x='3' y='7' width='13' height='11' rx='2' /><path d='M16 11l5-3v9l-5-3' /><path d='M6.5 7V3.5h5V7' /><path d='M6.5 3.5 9 5.5l2.5-2' /></S>);
 export const FrameIcon = () => (<S><path d='M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4' /><circle cx='12' cy='12' r='2.5' /></S>);
 // A bin — Edit ▸ Delete.
 export const DeleteIcon = () => (<S><path d='M4 7h16' /><path d='M9 7V4.5h6V7' /><path d='M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12' /><path d='M10 11v5M14 11v5' /></S>);

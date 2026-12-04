@@ -54,6 +54,7 @@ import { viewRectOf } from "@cleo/app-kit/engine/viewRect";
 import { useViewportPanes } from "./viewportPanes/useViewportPanes";
 import { useGroupTransform } from "./viewport/useGroupTransform";
 import { useViewportKeys } from "./viewport/useViewportKeys";
+import { viewScopeKey } from "./viewport/cameraBookmarks";
 import { endIsolation, isIsolated, subscribeIsolation } from "./viewport/isolation";
 import { useHistory } from "./HistoryContext";
 import SunDirectionWidget from "./viewport/SunDirectionWidget";
@@ -583,7 +584,7 @@ export default function EngineViewport() {
     };
 
     // Delete, Esc, H, End and the camera bookmarks, while the viewport has the keys (viewport/useViewportKeys).
-    const viewportScope = editorMode === 'template' ? `tab:${activeTabId}` : openSceneId ? `scene:${openSceneId}` : null;
+    const viewportScope = viewScopeKey(editorMode, activeTabId, openSceneId);
     const history = useHistory();
     // Studio-view visibility (isolation): never marks the tab unsaved, never an undo step.
     const quietly = useCallback((fn: () => void) => { withoutDirty(() => history.silently(fn)); }, [withoutDirty, history]);

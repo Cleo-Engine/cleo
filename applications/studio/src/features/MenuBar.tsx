@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { Logger, isDefaultInputMap, isDefaultAudioProjectSettings } from "cleo";
 import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf } from "./options/projectSettings";
 import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
@@ -48,7 +48,9 @@ import {
   SpinnerIcon, CheckIcon, AlertIcon, LayoutIcon, ReloadIcon,
   PlayGlyph, SimulateGlyph, PauseGlyph, StopGlyph, RestartGlyph, PlayWindowIcon, PlayEditorIcon,
   FrameIcon, DeleteIcon, KeyboardIcon, InfoIcon, WebIcon, DesktopIcon, InstallerIcon, FeaturesIcon, AddonsIcon,
+  SavedViewsIcon,
 } from "./topbarIcons";
+import { clearBookmarks, listBookmarks, recallView, saveView, subscribeBookmarks, viewScopeKey } from "./viewport/cameraBookmarks";
 import ProjectFeaturesModal from "./projectFeatures/ProjectFeaturesModal";
 import FeatureCheckModal from "./projectFeatures/FeatureCheckModal";
 import MultiplayerModal from "./playWindow/MultiplayerModal";
@@ -109,6 +111,12 @@ export default function MenuBar() {
   const history = useHistory();
   // View ▸ Frame Selected, and the F key (installed here, once).
   const { canFrame, frameSelected } = useFrameSelected(true);
+  // View ▸ Saved Views: the camera views kept with Ctrl+1..9 for the open scene or template (viewport/cameraBookmarks).
+  const [, bumpViews] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => subscribeBookmarks(bumpViews), []);
+  const viewScope = viewScopeKey(editorMode, activeTab.id, openSceneId);
+  const canViews = !!viewScope && !isPlayMode && (editorMode === 'scene' || editorMode === 'template');
+  const keptViews = viewScope ? listBookmarks(viewScope) : [];
   // Edit's node rows (Duplicate, Copy, Paste, Group, Swap with parent), and their shortcuts away from the Scene panel
   // (which takes its own, on its own selection): in the viewport, or with nothing focused.
   const nodeActions = useSceneNodeActions();
@@ -511,6 +519,27 @@ export default function MenuBar() {
         { kind: 'item', label: 'Frame Selected', icon: <FrameIcon />, shortcut: chordLabel('frame'),
           title: 'Bring the selected node to the middle of the view being edited, keeping the camera\'s direction',
           disabled: !canFrame, onSelect: frameSelected },
+        { kind: 'submenu', label: 'Saved Views', icon: <SavedViewsIcon />, disabled: !canViews,
+          title: canViews ? 'The Studio camera views kept for this scene or template' : 'Open a scene or template, and stop playing',
+          items: [
+            ...(keptViews.length
+              ? keptViews.map(n => ({
+                kind: 'item' as const, label: `View ${n}`, shortcut: String(n),
+                title: `Glide the Studio camera to view ${n}`, onSelect: () => { recallView(instance, viewScope, n); },
+              }))
+              : [{ kind: 'item' as const, label: 'No saved views', disabled: true,
+                title: 'Ctrl+1..9 in the viewport keeps the camera\'s view under that digit', onSelect: () => {} }]),
+            { kind: 'separator' as const },
+            { kind: 'submenu' as const, label: 'Save Current View', title: 'Keep the Studio camera\'s view under a digit',
+              items: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => ({
+                kind: 'item' as const, label: `View ${n}`, shortcut: `Ctrl+${n}`, checked: keptViews.includes(n),
+                title: keptViews.includes(n) ? `Keep this view as view ${n}, in place of the one kept there` : `Keep this view as view ${n}`,
+                onSelect: () => { saveView(instance, viewScope, n); },
+              })) },
+            { kind: 'item' as const, label: 'Clear Saved Views', danger: true, disabled: !keptViews.length,
+              title: 'Forget every view kept for this scene or template',
+              onSelect: () => { if (viewScope) clearBookmarks(viewScope); } },
+          ] },
         { kind: 'separator' },
         { kind: 'item', label: 'Reset Layout', icon: <LayoutIcon />, title: 'Restore the default panel layout',
           disabled: !stopped, onSelect: () => eventEmitter.emit('RESET_DOCK_LAYOUT') },

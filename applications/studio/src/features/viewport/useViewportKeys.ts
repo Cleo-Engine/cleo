@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { vec3 } from 'gl-matrix'
-import { CameraNode, Logger, isTextEntryEvent, type CleoEngine, type Node, type Scene } from 'cleo'
+import { isTextEntryEvent, type CleoEngine, type Node, type Scene } from 'cleo'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
 import { useHistory } from '../HistoryContext'
 import { actionTargets, selectSet } from '../sceneInspector/panelSelection'
 import { COLLISION_SHAPE_DELETE, selectedCollisionShape } from '../gizmo/collisionSelection'
 import { localTrsOf, pushTransformStep, setWorldPose, worldPoseOf } from '../../utils/multiTransform'
 import { planDrop } from './dropToGround'
-import { bookmarkAt, goToBookmark, storeBookmark } from './cameraBookmarks'
+import { cancelViewGlide, recallView, saveView } from './cameraBookmarks'
 import { endIsolation, isIsolated, isolate } from './isolation'
 import { matchesKey } from '../keymap/studioKeymap'
 
@@ -62,7 +62,6 @@ export function useViewportKeys(opts: Options): void {
     let lastDownInViewport = false
     let buttons = 0
     let dragging = false
-    let cancelGlide: (() => void) | null = null
 
     const viewport = () => live.current.viewportRef.current
     const onEnter = () => { over = true }
@@ -72,7 +71,7 @@ export function useViewportKeys(opts: Options): void {
       const v = viewport()
       lastDownInViewport = !!v && v.contains(e.target as globalThis.Node)
       // A press in the view stops a glide toward a bookmark: the user has taken the camera.
-      if (lastDownInViewport && cancelGlide) { cancelGlide(); cancelGlide = null }
+      if (lastDownInViewport) cancelViewGlide()
     }
     const onUp = (e: MouseEvent) => { buttons = e.buttons }
     const onBlur = () => { buttons = 0 }
@@ -144,19 +143,11 @@ export function useViewportKeys(opts: Options): void {
       history.rebaseline(plan.map(p => p.node))
     }
 
+    // The same as View ▸ Saved Views (cameraBookmarks.ts).
     const bookmark = (slot: number, store: boolean) => {
       const { instance, scopeKey } = live.current
-      const camera = instance?.scene?.activeCamera
-      if (!scopeKey || !(camera instanceof CameraNode) || !camera.isEditorOwned) return
-      if (store) {
-        storeBookmark(scopeKey, slot, camera)
-        toast.info(`View ${slot} kept: press ${slot} to come back to it`)
-        return
-      }
-      const mark = bookmarkAt(scopeKey, slot)
-      if (!mark) { Logger.info(`No view kept under ${slot}: Ctrl+${slot} keeps one`, 'Studio'); return }
-      cancelGlide?.()
-      cancelGlide = goToBookmark(camera, mark, document.documentElement.dataset.cleoMotion !== 'off')
+      if (store) saveView(instance, scopeKey, slot)
+      else recallView(instance, scopeKey, slot)
     }
 
     const onKey = (e: KeyboardEvent) => {
@@ -219,7 +210,7 @@ export function useViewportKeys(opts: Options): void {
       window.removeEventListener('keydown', onKey, true)
       emitter.off('GIZMO_DRAG_START', onDragStart)
       emitter.off('GIZMO_DRAG_END', onDragEnd)
-      cancelGlide?.()
+      cancelViewGlide()
     }
   }, [opts.emitter, opts.viewportRef])
 }

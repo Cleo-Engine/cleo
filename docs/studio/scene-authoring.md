@@ -312,11 +312,15 @@ keyboard):
 | **Shift+H** | Isolates the selection: only it is drawn, with the scene's lights and sky, until Shift+H again (or the chip at the top of the view, or another scene, or Play). Like H, it is Studio's view only: nothing of it is saved. |
 | **End** | Drops each selected node straight down onto what is below it: the bottom of its bounds comes to rest on the first mesh or landscape under it (or rises out of one it is sunk into). One undo step. |
 | **Ctrl+1** … **Ctrl+9** | Keeps the camera's view under that digit, for this scene or template. |
-| **1** … **9** | Takes the camera back to that view, with a short glide (at once with Animations off). |
+| **1** … **9** | Takes the camera back to that view, with a short glide (at once with Animations off). The camera comes back level, so dragging to look round afterwards turns the way it always does. |
 | **Alt+←**, **Alt+→** | The previous selection and the next one, like a browser's back and forward (also in the Scene panel, and Edit ▸ Previous Selection). |
 
 All of these but the digits, and the gizmo letters, Ctrl shortcuts and the command palette, can be changed in
 **Options ▸ Studio ▸ Keyboard**.
+
+**Saved views:** **View ▸ Saved Views** lists the views kept for the open scene or template (choose one to go
+back to it), keeps the current one under a digit (**Save Current View**, where a digit already in use is marked)
+and forgets them all (**Clear Saved Views**). It does what the digits do, from the menu or the command palette.
 
 **Command palette:** **Ctrl+Shift+P** (or View ▸ Command Palette…) opens a box that finds, as you type, any menu
 row, any action on the selection (the right-click menu's, More options included), any node the Add catalog makes
