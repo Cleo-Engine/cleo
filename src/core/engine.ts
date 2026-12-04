@@ -517,7 +517,11 @@ export class CleoEngine {
   /** The action-mapping input system: `engine.input.pressed('Jump')`, map enable/disable, rebinding. */
   public get input(): InputSystem { return InputSystem.instance; }
   public get isPaused(): boolean { return this._paused; }
-  public set isPaused(paused: boolean) { this._paused = paused; }
+  public set isPaused(paused: boolean) {
+    // Resuming is a menu closing: a click on the game may take the cursor again (Input.releaseMouse held it).
+    if (this._paused && !paused) InputSystem.instance.endCursorHold();
+    this._paused = paused;
+  }
   public get physics(): PhysicsSystem { return this._physicsSystem; }
   /** Navigation: which navmesh answers a path query, and what those queries cost. */
   public get ai(): AISystem { return this._aiSystem; }

@@ -136,7 +136,8 @@ export const mouse = {
 
     /** Capture the mouse (pointer lock). Needs a user gesture, like `Input.captureMouse`. */
     capture(): void { InputSystem.instance.requestPointerLock(); },
-    release(): void { InputSystem.instance.releasePointerLock(); },
+    /** Give the cursor back and keep it, as `Input.releaseMouse` does. */
+    release(): void { InputSystem.instance.holdCursorFree(); },
     get locked(): boolean { return InputSystem.instance.isPointerLocked; },
 
     // ----- In the world -----------------------------------------------------------------------

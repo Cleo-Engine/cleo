@@ -172,6 +172,12 @@ Input.isMouseCaptured
 Pointer lock has to be requested from a user gesture, so `captureMouse` is something you call from
 a click handler or a button press, not from `onStart`.
 
+`releaseMouse` keeps the cursor free. In Play and in a published game a click on the game normally takes
+the mouse, but after `releaseMouse` it does not, until the game calls `captureMouse`, resumes from
+`Game.pause()` or enables an input map again. That is what a menu needs: it opens with
+`releaseMouse()`, and a click on its backdrop cannot hide the cursor under it. Closing it the usual way
+(`Game.resume()`, or `Input.enableMap('Gameplay')`) lets the next click take the mouse again.
+
 The default `Look` binding already handles both cases: mouse movement drives it when the pointer is
 locked **or** while the left button is held, and never when the cursor is merely passing over the
 page.

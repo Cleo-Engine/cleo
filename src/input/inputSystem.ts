@@ -155,6 +155,8 @@ export class InputSystem {
 
     public enableMap(name: string): void {
         this._enabled.add(name);
+        // A map coming back on is a menu closing: clicking the game may take the cursor again.
+        this._device.cursorHeld = false;
         this._mapsChanged();
     }
 
@@ -444,8 +446,19 @@ export class InputSystem {
     /** Whether the game holds the whole keyboard from the browser right now (fullscreen, pointer locked). */
     public get isKeyboardLocked(): boolean { return this._device.isKeyboardLocked; }
 
-    public requestPointerLock(): void { this._device.requestPointerLock(); }
+    public requestPointerLock(): void { this._device.cursorHeld = false; this._device.requestPointerLock(); }
     public releasePointerLock(): void { this._device.releasePointerLock(); }
+
+    /**
+     * Let the cursor go and keep it free: a click on the canvas does not take it back while the game holds it,
+     * until {@link requestPointerLock}, {@link enableMap}, {@link endCursorHold} or a state reset. What a
+     * script's `Input.releaseMouse()` does, so a menu's backdrop click cannot hide the cursor under the menu.
+     */
+    public holdCursorFree(): void { this._device.cursorHeld = true; this._device.releasePointerLock(); }
+    /** End {@link holdCursorFree}: the engine calls it when a paused game resumes. */
+    public endCursorHold(): void { this._device.cursorHeld = false; }
+    /** Whether the game is holding the cursor free (see {@link holdCursorFree}). */
+    public get isCursorHeld(): boolean { return this._device.cursorHeld; }
     public get isPointerLocked(): boolean { return this._device.isPointerLocked; }
 
     /** The device snapshot of this frame — what `Input.mouse` reads. */

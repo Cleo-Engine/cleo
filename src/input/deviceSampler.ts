@@ -140,6 +140,13 @@ export class DeviceSampler {
     public releaseKey: string | null = 'Escape';
     /** Whether a click on the canvas should request pointer lock. Off by default. */
     public pointerLockOnClick = false;
+    /**
+     * The game let the cursor go on purpose (a script's `Input.releaseMouse()`, usually a menu opening), so a
+     * click on the canvas must not take it again: a menu's backdrop does not catch clicks, and one that reached
+     * the canvas would hide the cursor under the open menu. Ended by the game capturing it, resuming or
+     * re-enabling a map (InputSystem), and by a state reset.
+     */
+    public cursorHeld = false;
     /** Asked whether a code is bound, so `preventDefault` stays narrow. Defaults to "nothing is". */
     public isBoundCode: BoundCodeTest = () => false;
 
@@ -212,6 +219,7 @@ export class DeviceSampler {
         this._samples = [];
         this._gestureState = createGestureState();
         this._virtualState = createVirtualState();
+        this.cursorHeld = false;
     }
 
     public get canvas(): HTMLElement | null { return this._canvas; }
@@ -398,7 +406,7 @@ export class DeviceSampler {
         const button = MOUSE_BUTTONS[event.button];
         if (button) { if (!this._mouseButtons.has(button)) this._pressed.add(button); this._mouseButtons.add(button); }
         this._updatePosition(event);
-        if (this.pointerLockOnClick && event.button === 0) this.requestPointerLock();
+        if (this.pointerLockOnClick && !this.cursorHeld && event.button === 0) this.requestPointerLock();
         if (this.preventDefault) {
             event.preventDefault();
             // Cancelling the press also cancels the focus change it would make, so a field focused before

@@ -116,9 +116,13 @@ export const Input = {
         InputSystem.instance.requestPointerLock();
     },
 
-    /** Give the cursor back. */
+    /**
+     * Give the cursor back, and keep it: until the game calls {@link captureMouse}, resumes from a pause or
+     * enables a map again, a click on the game does not take it back. That is what a menu wants — a click on
+     * its backdrop must not hide the cursor under it.
+     */
     releaseMouse(): void {
-        InputSystem.instance.releasePointerLock();
+        InputSystem.instance.holdCursorFree();
     },
 
     get isMouseCaptured(): boolean {
