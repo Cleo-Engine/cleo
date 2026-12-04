@@ -1745,16 +1745,17 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const env = named('Environment'), course = named('Static Collision');
         expect(env.variables.__templateId.value).toBe(templates.get('Environment').id);
         expect(course.variables.__templateId.value).toBe(templates.get('Course').id);
-        // The Environment is the whole setting: the sun, the sky and its light, the clouds, the ocean and the GI over the floor.
+        // The Environment is the setting: the sun, the sky and its light, the clouds and the ocean. The GI over the floor is
+        // the scene's own (its bake is of this course), beside it.
         expect(env.children.map((c: any) => [c.type, c.name])).toEqual([['light', 'Sun'], ['skyAtmosphere', 'Sky Atmosphere'], ['skyLight', 'Sky Light'],
-            ['volumetricClouds', 'Volumetric Clouds'], ['waterVolume', 'Ocean'], ['giVolume', 'GI Volume']]);
+            ['volumetricClouds', 'Volumetric Clouds'], ['waterVolume', 'Ocean']]);
         expect(course.type).toBe('collider');
         expect(allNodes(course).filter((n: any) => n.type === 'collider').reduce((k: number, n: any) => k + n.collider.shapes.length, 0)).toBeGreaterThan(40);
         // The scene's top level is the placements: the setting, the Game Manager and its HUD, the car, the props, the
-        // course, the NPCs (the people, what they look at and hide behind, and the nav mesh they walk), and where the
-        // player starts.
+        // course, the NPCs (the people, what they look at and hide behind, and the nav mesh they walk), where the
+        // player starts, and the GI Volume.
         expect(sceneFile().scene.children.map((c: any) => c.type === 'playerSpawn' ? 'Player Spawn' : c.name))
-            .toEqual(['Environment', 'Game Manager', 'HUD', 'Car', 'Props', 'Static Collision', 'NPCs', 'NPC Points', 'NavMesh', 'Player Spawn']);
+            .toEqual(['Environment', 'Game Manager', 'HUD', 'Car', 'Props', 'Static Collision', 'NPCs', 'NPC Points', 'NavMesh', 'Player Spawn', 'GI Volume']);
         // And the running scene still finds its sun, sky and sky light inside the Environment.
         const scene = new Scene();
         scene.parse({ ...sceneFile(), scene: withoutModels(sceneFile().scene) }, true);

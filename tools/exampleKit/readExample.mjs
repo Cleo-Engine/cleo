@@ -9,7 +9,7 @@
 import fs from 'fs'
 import path from 'path'
 import { bundleModules, copyModules } from './editorModules.mjs'
-import { isExampleFolder, readExampleFolder } from './folder.mjs'
+import { isExampleFolder, readExampleFolder, settleScriptCopies } from './folder.mjs'
 
 export { bundleModules }
 
@@ -50,6 +50,9 @@ export async function readExample(dir, { expandCopies = false } = {}) {
     const { expandSceneJson } = copyModules()
     const templates = new Map((bundle.libraries?.templates ?? []).map(t => [t.id, t]))
     for (const file of Object.values(bundle.scenes ?? {})) if (file?.scene) expandSceneJson(file.scene, id => templates.get(id))
+    // A copy's nodes come from its template, which keeps no source on them: each gets the library's, as the scene's
+    // own nodes did on reading (a folder leaves those copies out; a reader puts them back).
+    settleScriptCopies(bundle, { fill: true, templates: false })
   }
   const read = (...parts) => {
     const p = parts.join('/')
