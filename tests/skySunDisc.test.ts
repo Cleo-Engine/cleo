@@ -78,3 +78,52 @@ describe('the sun disc drawn per pixel', () => {
         expect(SKY).toMatch(/SkyFogProgram, \[this\._targets\.sceneDepth\.depth, atmosphere\]/);
     });
 });
+
+describe('clouds in front of the sun disc', () => {
+    const CHUNK = read('src', 'graphics', 'shaders', 'wgsl', 'chunks', 'sunDiscBehindCloud.wgsl');
+    const RAYMARCH = read('src', 'graphics', 'shaders', 'wgsl', 'volumetricClouds.wgsl');
+    const UPSAMPLE = read('src', 'graphics', 'shaders', 'wgsl', 'cloudUpsample.wgsl');
+    const CLOUDS = read('src', 'graphics', 'render', 'clouds.ts');
+
+    /** sunDiscBehindCloud.wgsl's sunDiscExcess, in doubles. */
+    const excess = (alpha: number, t: number, opacity: number) => {
+        const sunCover = t < 0.01 ? 1 : 1 - Math.pow(Math.max(t, 0), 24);
+        return Math.max(0, (1 - alpha) - (1 - sunCover * opacity));
+    };
+
+    it('take back the part of the disc a cloud should hide, and nothing of the sky behind it', () => {
+        // What shows of the disc: (1 - alpha) - excess = 1 - sunCover x opacity.
+        const shown = (alpha: number, t: number) => (1 - alpha) - excess(alpha, t, 1);
+        // A cloud that lets half the sky through hides the disc; a hazy far cloud (alpha well under its cover) too.
+        expect(shown(0.5, 0.5)).toBeLessThan(1e-6);
+        expect(shown(0.2, 0.5)).toBeLessThan(1e-6);
+        // A thin wisp only dims it.
+        expect(shown(0.03, 0.97)).toBeGreaterThan(0.4);
+        expect(shown(0.03, 0.97)).toBeLessThan(0.6);
+        // Never more than the composite let through, so the pixel never goes below the cloud's own light.
+        for (const a of [0, 0.1, 0.5, 0.9, 1]) for (const t of [0, 0.005, 0.3, 0.9, 1]) expect(excess(a, t, 1)).toBeLessThanOrEqual(1 - a + 1e-12);
+    });
+
+    it('draw the disc as the sky does, and take it back per full-resolution pixel', () => {
+        // The same cut-offs and soft edge as skybox.wgsl's sunDisc.
+        expect(CHUNK).toMatch(/if \(dir\.y <= horizonY \|\| toSun\.y <= -0\.02 \|\| sunCos <= diskCos\) \{ return vec3<f32>\(0\.0\); \}/);
+        expect(CHUNK).toMatch(/return radiance \* smoothstep\(diskCos, mix\(diskCos, 1\.0, 0\.35\), sunCos\);/);
+        expect(DRAW).toMatch(/return u_sky\.u_sunDiscRadiance \* smoothstep\(diskCos, mix\(diskCos, 1\.0, 0\.35\), sunCos\);/);
+        expect(CHUNK).toMatch(/const SUN_DISC_EXTINCTION: f32 = 24\.0;/);
+        // The raymarch takes it back from its own colour; the reduced-resolution path leaves that to the upsample,
+        // which works per full-resolution pixel (on the cloud buffer, the bilinear upsample smeared it into a ring).
+        expect(RAYMARCH).toMatch(/color -= disc \* sunDiscExcess\(alpha, transmittance, u_cloud\.u_opacity\);/);
+        expect(UPSAMPLE).toMatch(/cloud\.rgb - disc \* sunDiscExcess\(cloud\.a, transmittance, u_up\.u_opacity\)/);
+        expect(CLOUDS).toMatch(/if \(scale < 0\.999\) this\.setSunDiscUniforms\(scene, false\);/);
+        expect(CLOUDS).toMatch(/this\._shaderManager\.setUniform\('u_opacity', node\.opacity\);\s+this\.setSunDiscUniforms\(scene, true\);/);
+        // A march that stopped because 99% of the light was blocked counts as opaque.
+        expect(RAYMARCH).toMatch(/let cover = select\(1\.0 - transmittance, 1\.0, transmittance < 0\.01\);/);
+    });
+
+    it('stop the disc where the sky draw stops it', async () => {
+        const { sunDiscHorizonY } = await import('../src/graphics/render/clouds');
+        const r = 6371000;
+        expect(sunDiscHorizonY(r)).toBe(-Math.sqrt(2 * r + 1) / (r + 1));
+        expect(SKY).toMatch(/setUniform\('u_sunDiscHorizonY', -Math\.sqrt\(2 \* r \+ 1\) \/ \(r \+ 1\)\)/);
+    });
+});

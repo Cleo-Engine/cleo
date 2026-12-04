@@ -242,6 +242,9 @@ Sections written before that are generated commit lists.
 - **View axes:** a gizmo in the bottom-left corner of the 3D view shows which way the world's X, Y and Z point from
   the camera, turning with it. Clicking an axis end glides the camera round to look along it from that side, round
   the selection (or the point ahead of the camera).
+- **Sun behind clouds:** the Sky Atmosphere's sun disc no longer shows sharp and white through clouds. A cloud now
+  hides the disc far more than it hides the sky (a cloud that lets half the sky through hides it, a thin wisp dims
+  it), leaving the glow it scatters, also behind hazy clouds near the horizon and in a sky with its clouds baked in.
 
 ## v1.2.3.1 — 2026-12-02
 
