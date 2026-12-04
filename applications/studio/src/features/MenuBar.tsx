@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
+import { GIZMO_HIDDEN_MODES } from './viewport/viewportClick';
 import { Logger, isDefaultInputMap, isDefaultAudioProjectSettings } from "cleo";
 import { isDefaultProjectSettings, resolveAppId, resolveSaveFolder, publishGraphicsOf } from "./options/projectSettings";
 import { gameIconFiles, type GameIconFiles } from "./publish/gameIcons";
@@ -629,7 +630,8 @@ export default function MenuBar() {
       }
     }
     const gizmo = 'Gizmo';
-    out.push(
+    // Only where the viewport shows the gizmo's toolbar: in UI, landscape or options mode they would act on nothing.
+    if (!GIZMO_HIDDEN_MODES.includes(editorMode)) out.push(
       { id: 'g/move', label: 'Move', path: gizmo, shortcut: chordLabel('gizmoMove'), run: () => setGizmoMode('position') },
       { id: 'g/rotate', label: 'Rotate', path: gizmo, shortcut: chordLabel('gizmoRotate'), run: () => setGizmoMode('rotation') },
       { id: 'g/scale', label: 'Scale', path: gizmo, shortcut: chordLabel('gizmoScale'), run: () => setGizmoMode('scale') },

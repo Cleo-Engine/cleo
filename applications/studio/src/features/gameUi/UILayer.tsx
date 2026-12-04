@@ -263,10 +263,10 @@ export default function UILayer({ getScene, interactive, onSelect, forceVisibleI
                 position: 'absolute', inset: 0, overflow: 'hidden',
                 // The text every element inherits, set here so it is the same wherever the layer is mounted.
                 fontFamily: GAME_UI_FONT.family, fontSize: `${GAME_UI_FONT.size}px`, lineHeight: GAME_UI_FONT.lineHeight,
-                // Click-through while playing; hittable in Studio so empty space clears the selection.
-                pointerEvents: editorPick ? 'auto' : 'none',
+                // Click-through always: in Studio the elements take their own clicks, and empty space reaches the
+                // viewport, whose camera moves there and whose click clears the selection.
+                pointerEvents: 'none',
             }}
-            onClick={editorPick ? () => onSelect!(null) : undefined}
         >
             {/* Keyed by scene too: a new scene's root with an old one's id must mount afresh, not update the old
                 element, whose previous fiber would keep the old node (and its scene) a render longer. */}

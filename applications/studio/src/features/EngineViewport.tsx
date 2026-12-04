@@ -78,8 +78,7 @@ import { isLocked } from "../utils/nodeLock";
 import { subtreeBounds } from "./viewport/frameNode";
 import { PaneFrames, PaneLayoutSelect } from "./viewportPanes/ViewportPanes";
 import { panesAllowed } from "./viewportPanes/paneState";
-
-const GIZMO_HIDDEN_MODES: EditorMode[] = ['landscape', 'tilemap', 'options', 'material', 'terrainMaterial', 'particleSystem'];
+import { GIZMO_HIDDEN_MODES, viewportClickAction } from "./viewport/viewportClick";
 
 export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, viewDimension, setViewDimension, isSceneReady,
@@ -428,19 +427,19 @@ export default function EngineViewport() {
             if (inOverlay(event.target)) return;
             // Play has no selection; Simulate picks from the running scene (inspectedScene) to inspect it.
             if (isPlayMode && !isSimulating) return;
-            // In landscape/tilemap/options modes the viewport is not a selection surface — options mode
-            // renders live only so bindings and on-screen controls can be judged against the real scene, and it
-            // hides the tree and Properties, so a selection there has nowhere to show. In material mode the
-            // preview sphere stays selected (it drives the material inspector), so clicks must not change it.
-            // Animation mode picks joints (see AnimationSkeletonTool), not the mesh, so mesh selection is off.
-            // The particle tab's Properties is the effect stack, not a node inspector, so a pick would show nothing.
-            if (editorMode === 'landscape' || editorMode === 'tilemap' || editorMode === 'ui' || editorMode === 'options' || editorMode === 'material' || editorMode === 'terrainMaterial' || editorMode === 'stateMachine' || editorMode === 'animation' || editorMode === 'rig' || editorMode === 'animationField' || editorMode === 'particleSystem') return;
-            
+            // Some modes do not select from the viewport at all (viewportClickAction says which, and why).
+            const action = viewportClickAction(editorMode);
+            if (action === 'none') return;
+
             if (wasDraggingRef.current || isGizmoDraggingRef.current || justFinishedGizmoDragRef.current) {
                 setIsDragging(false);
                 wasDraggingRef.current = false;
                 return;
             }
+
+            // UI mode: the elements take their own clicks above the canvas, so a click that reached it missed
+            // them all and clears the selection; an orbit drag returned above.
+            if (action === 'deselect') { eventEmitter.emit('SELECT_NODE', null); return; }
 
             try {
                 const picked = pickAt(event);

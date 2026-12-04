@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Node, UINode, isUINodeType } from 'cleo';
 import { useCleoEngine } from '../EngineContext';
 import UILayer from './UILayer';
 import UIEditorTools from './UIEditorTools';
 import { useDebugVisibility } from '../DebugVisibilityContext';
 import { usePaneView } from '../viewportPanes/paneView';
+import { DRAG_OVER_EVENTS, DRAG_PASS_THROUGH_CSS, nextDragOver } from './uiEditorDrag';
 
 /**
  * Studio's wrapper around the shared {@link UILayer}. Everything editor-only must stay here, so the
@@ -58,6 +59,16 @@ export default function UIEditorLayer() {
 
     // Authoring affordances are `ui` mode only; other modes still render the UI, but inert.
     const picking = authoring && editorMode === 'ui';
+
+    // While something is dragged over the page, the elements let the pointer through, so a drop over the HUD lands
+    // on the viewport underneath and is placed by its handlers.
+    const [dragOver, setDragOver] = useState(false);
+    useEffect(() => {
+        if (!picking) return;
+        const on = (e: Event) => setDragOver(was => nextDragOver(was, e.type));
+        for (const type of DRAG_OVER_EVENTS) window.addEventListener(type, on, true);
+        return () => { for (const type of DRAG_OVER_EVENTS) window.removeEventListener(type, on, true); setDragOver(false); };
+    }, [picking]);
     // Shown always in UI mode and in Play; elsewhere while authoring, only when the eye menu's Game UI
     // switch is on (off by default, so a HUD does not cover the scene being edited). The overlay box stays
     // mounted either way, so the UI viewport keeps being measured.
@@ -72,7 +83,8 @@ export default function UIEditorLayer() {
         : undefined;
 
     return (
-        <div ref={viewportRef} className='absolute inset-0 pointer-events-none' style={paneStyle}>
+        <div ref={viewportRef} data-ui-editor-layer className='absolute inset-0 pointer-events-none' style={paneStyle}>
+            {picking && dragOver && <style>{DRAG_PASS_THROUGH_CSS}</style>}
             {showUi && <UILayer
                 getScene={getScene}
                 interactive={isPlayMode}
