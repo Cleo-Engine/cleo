@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { Scene, UIRootNode, UIPanelNode, UITextNode } from 'cleo'
+import { Scene, UIRootNode, UIPanelNode, UITextNode, UISpacerNode } from 'cleo'
 import { paintUI, layoutLines } from '../src/features/gameUi/uiPaint'
 
 // A movie frame's game UI is painted onto a canvas (gameUi/uiPaint.ts), because the game's UI is DOM and a
@@ -116,6 +116,19 @@ describe('paintUI', () => {
     const { ctx, draws } = recordingContext()
     paintUI(ctx, scene.uiRoots, opts)
     expect(draws.filter(d => d.op === 'text').map(d => d.text)).toEqual(['Front', 'Back'])
+  })
+
+  it('paints nothing for a spacer, even one an older scene stored white', () => {
+    const root = new UIRootNode('UI')
+    const spacer = new UISpacerNode('Gap')
+    spacer.setRect(0, 0, 300, 30)
+    spacer.tint = [1, 1, 1, 1]
+    root.addChild(spacer)
+    scene.addNode(root)
+    solve()
+    const { ctx, draws } = recordingContext()
+    paintUI(ctx, scene.uiRoots, opts)
+    expect(draws.filter(d => d.op === 'fill' || d.op === 'fillRect')).toEqual([])
   })
 
   it('paints a Canvas nested in a panel once, inside the panel, at the outer scale', () => {

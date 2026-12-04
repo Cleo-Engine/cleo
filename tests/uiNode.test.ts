@@ -125,6 +125,32 @@ describe('UI node serialization', () => {
     });
 });
 
+describe('UI default fills', () => {
+    it('starts a Column, Row and Spacer transparent, and a Panel with its wash', () => {
+        expect(new UIStackNode('col', 'column').tint).toEqual([0, 0, 0, 0]);
+        expect(new UIStackNode('row', 'row').tint).toEqual([0, 0, 0, 0]);
+        expect(new UISpacerNode('gap').tint).toEqual([0, 0, 0, 0]);
+        expect(new UIPanelNode('p').tint).toEqual([0, 0, 0, 0.4]);
+    });
+
+    it('keeps a stack tint a scene stored', async () => {
+        const stack = new UIStackNode('col');
+        stack.tint = [1, 1, 1, 1];
+        const holder = new Node('holder');
+        parseNodeJson(holder, JSON.parse(JSON.stringify(await stack.serialize())));
+        expect((holder.children[0] as UIStackNode).tint).toEqual([1, 1, 1, 1]);
+    });
+
+    it('loads a ui block with no tint as the class default, not white', async () => {
+        const holder = new Node('holder');
+        const panel = new UIPanelNode('p');
+        const json = JSON.parse(JSON.stringify(await panel.serialize()));
+        delete json.ui.tint;
+        parseNodeJson(holder, json);
+        expect((holder.children[0] as UIPanelNode).tint).toEqual([0, 0, 0, 0.4]);
+    });
+});
+
 describe('UI node parse does not double-add', () => {
     // Node._commonParse already ends with parent.addChild(node). SpriteNode.parse and ~9 others call it a
     // SECOND time, which fires a spurious reparent-detach + reparent SCENE_CHANGED pair per node on every

@@ -1,10 +1,12 @@
 import type {
   UIRootNode, UIImageNode, UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode, UITextNode,
+  UISpacerNode,
 } from 'cleo'
 
 /** Each UI node type, by the class it parses to. */
 interface UINodeTypes {
   uiRoot: UIRootNode
+  uiSpacer: UISpacerNode
   uiImage: UIImageNode
   uiButton: UIButtonNode
   uiProgressBar: UIProgressBarNode

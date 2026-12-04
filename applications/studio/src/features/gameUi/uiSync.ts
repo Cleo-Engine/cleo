@@ -283,6 +283,9 @@ function syncContent(binding: UIBinding): void {
         return;
     }
 
+    // A spacer is empty room in a stack: it draws nothing, whatever an older scene stored as its tint.
+    if (isUI(node, 'uiSpacer')) { style.background = ''; return; }
+
     style.background = cssColor(node.tint);
     applyBorder(style, node);
 }

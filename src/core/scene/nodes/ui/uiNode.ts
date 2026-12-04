@@ -370,7 +370,8 @@ export class UINode extends Node {
         if (typeof ui.rotationDeg === 'number') this._rotationDeg = ui.rotationDeg;
         this._scale2d = numTuple(ui.scale2d, [1, 1]);
         if (typeof ui.opacity === 'number') this._opacity = clamp(ui.opacity, 0, 1);
-        this._tint = numTuple(ui.tint, rgba(1, 1, 1, 1));
+        // Absent: the class's own default (a panel's dark wash, a stack's nothing), not white for everyone.
+        this._tint = numTuple(ui.tint, this._tint);
         if (typeof ui.zOrder === 'number') this._zOrder = ui.zOrder;
         if (typeof ui.interactive === 'boolean') this._interactive = ui.interactive;
         if (typeof ui.clip === 'boolean') this._clip = ui.clip;

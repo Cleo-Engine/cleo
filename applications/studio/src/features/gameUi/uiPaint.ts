@@ -1,6 +1,6 @@
 import {
     UINode, UIRootNode, UITextNode, UIImageNode, UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode,
-    UITextInputNode, TextureManager,
+    UITextInputNode, UISpacerNode, TextureManager,
 } from 'cleo';
 import type { UIColor } from 'cleo';
 import { cssColor } from './uiSync';
@@ -237,7 +237,7 @@ function drawBox(ctx: Ctx, node: UINode, w: number, h: number, o: UIPaintOptions
         });
         return;
     }
-    if (node instanceof UIRootNode) return;
+    if (node instanceof UIRootNode || node instanceof UISpacerNode) return;
     fill(ctx, node.tint, w, h, radius);
     stroke(ctx, node, w, h);
 }

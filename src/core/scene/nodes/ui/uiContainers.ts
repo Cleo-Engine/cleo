@@ -42,6 +42,8 @@ export class UIStackNode extends UINode {
         super(name, 'uiStack', id);
         this._direction = direction;
         this._offsetMax = [200, 200];
+        // A layout container, not a panel: it starts with no fill of its own.
+        this._tint = rgba(0, 0, 0, 0);
     }
 
     public get direction(): 'row' | 'column' { return this._direction; }
@@ -123,6 +125,7 @@ export class UISpacerNode extends UINode {
 
     constructor(name: string = 'spacer', id?: string) {
         super(name, 'uiSpacer', id);
+        this._tint = rgba(0, 0, 0, 0);
     }
 
     public get flex(): number { return this._flex; }
