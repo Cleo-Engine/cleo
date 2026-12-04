@@ -41,9 +41,10 @@ up, 20 by 20 (captured when the scene opens).
 dusk, **3** night (the d-pad's left, up and right on a pad). A setup is where the sun is; the sky, the clouds, the
 moon, the Sky Light and the GI Volume follow it, and the eye adapts. How dark the dusk and the
 night look is the project's exposure compensation curve, set once in the render settings rather than by the
-script. The scene's **HUD** (its Controls panel, top left) says which setup is on and lists the keys. The setup is the script's
-`setup` field, an `@observable` one: setting it sends the event `sandbox:LightSetup`, which the HUD line answers.
-Another script can follow the light the same way, with `@onEvent('sandbox:LightSetup')` (see
+script. The scene's **HUD** (its Controls panel, top left) says which setup is on and lists the keys. The Game Manager
+never writes to it: its `applySetup` is an `@eventDispatch('sandbox:LightSetup')`, which sends the setup it applied
+(its index, name and sun elevation), and the HUD's **Light Setup** line has its own script, SandboxLightLabel, that
+hears it with `@onEvent('sandbox:LightSetup')`. Another script can follow the light the same way (see
 [Events](../scripting/events.md)).
 
 Its feet stay planted and locked on ramps, stairs and bumps. To try it, open **Sandbox** from the example gallery
@@ -64,7 +65,9 @@ Character and its script (`SandboxCharacter`), the Mannequin, the weapons in its
 stands idle. The player is its variant **Player** (`/Characters/Player/Player.tpl`): the Character's script is
 `SandboxPlayer` (input on top of the body's), and it adds the Camera Rig and its script, the Controller, and its own
 **HUD** (a screen canvas: the crosshair, the ammunition, the reload and the weapon wheel, so every copy of the Player
-brings and drives its own). An edit to the base (a weapon's grip, the Mannequin's machine) reaches the Player and every
+brings and drives its own). The HUD has its own script, SandboxHud: SandboxPlayer, its parent, tells it each frame
+what there is to show (`show`, plain facts: how far the weapon is out and aimed, the spread, the gun's rounds) and asks
+it to open, point and close the wheel, and the HUD alone lays out its widgets. An edit to the base (a weapon's grip, the Mannequin's machine) reaches the Player and every
 NPC. The level is two more:
 **Environment** (`/Level/Environment.tpl`: the sun, the sky atmosphere, the sky light, the clouds, the ocean and the GI
 Volume) and **Course**
@@ -796,7 +799,7 @@ anything the brain should read (a parameter whose source is **Builtin** names on
 
 Three weapons: a pistol, an AK-47 rifle and a SAPS-12 shotgun, carried in the right hand.
 Holding **Q** (RB on a pad) opens the **weapon wheel** (`/UI`: SandboxWeaponWheel on the HUD's Weapon Wheel): the game
-slows to a third, the camera stops turning, and the mouse or the right stick points at none (at the top), the pistol,
+slows to a third (the player's `wheelSlowMotion`: the wheel shows, the player decides the game's pace), the camera stops turning, and the mouse or the right stick points at none (at the top), the pistol,
 the rifle or the shotgun, each slot showing the weapon's side and what it has left; letting go takes out the one
 pointed at. A tap of Q swaps back to the last weapon. Not aimed, the weapon is held at the **low ready**, its muzzle at the ground ahead.
 Holding the **right mouse button** aims it (LT). Aiming, the character faces the camera and strafes, turns in place
@@ -989,8 +992,8 @@ again is as it was left. **R** (B on a pad) reloads, and so does a pull on an em
 Reload plays for the gun's `reloadSeconds` (in first person, the viewmodel's reload clips), and near its end the
 magazine fills from the reserve. Out of the reserve, the weapon is dry until the scene starts again: the Sandbox has no pickups yet.
 The Player's HUD (its own canvas, in the Player template) shows them: **Ammunition**, bottom right, the magazine, the
-reserve and the weapon's name; **Reloading** under the crosshair while it reloads. The script finds them under its
-own node (`@child('HUD/Ammo')`), never the scene's, so a second Player drives its own.
+reserve and the weapon's name; **Reloading** under the crosshair while it reloads. Its script (SandboxHud) finds them
+under itself (`@child('Ammunition/Ammo')`), never the scene's, so a second Player's HUD shows its own.
 
 **A shot is a raycast per pellet** (`examples/sandbox/Assets/Weapons/Scripts/SandboxGun.ts`, on each weapon's grip
 holder), each its own way inside the spread. In third person a pellet is two raycasts:

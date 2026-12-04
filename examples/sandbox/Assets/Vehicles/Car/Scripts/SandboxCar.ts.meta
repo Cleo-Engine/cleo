@@ -13,20 +13,6 @@
     "kind": "class",
     "variables": [
       {
-        "name": "interactAction",
-        "type": {
-          "kind": "name",
-          "name": "action"
-        },
-        "access": "public",
-        "default": "Interact",
-        "hidden": false,
-        "attribute": {
-          "group": "Driving",
-          "tooltip": "The action that gets in and out."
-        }
-      },
-      {
         "name": "driverLayer",
         "type": {
           "kind": "name",
@@ -305,15 +291,6 @@
       },
       {
         "name": "_driver",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": 0,
-        "hidden": true
-      },
-      {
-        "name": "_warnWait",
         "type": {
           "kind": "number"
         },

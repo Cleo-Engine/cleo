@@ -1,15 +1,19 @@
 import { Game, MathUtils, UIPanelNode } from 'cleo'
-import type { UINode, UITextNode } from 'cleo'
-import { attribute } from 'cleo/decorators'
+import type { UIImageNode, UITextNode } from 'cleo'
+import { attribute, child } from 'cleo/decorators'
+
+/** A weapon the wheel offers: its name, and what it has left. */
+export interface WheelGun {
+    displayName: string
+    ammo: number
+    reserve: number
+}
 
 /** What a slot shows: the weapon's name, and what it has left ('' for none). */
-export interface WheelSlot {
+interface WheelSlot {
     name: string
     ammo: string
 }
-
-/** The slots round the wheel, clockwise from the top: none, the pistol, the rifle, the shotgun (the weapon numbers). */
-const SLOT_NAMES = ['Slot Unarmed', 'Slot Pistol', 'Slot Rifle', 'Slot Shotgun']
 
 const IDLE_TINT: [number, number, number, number] = [0.04, 0.05, 0.06, 0.62]
 const LIT_TINT: [number, number, number, number] = [0.96, 0.66, 0.2, 0.9]
@@ -32,15 +36,12 @@ const LIT_TEXT: [number, number, number, number] = [0.06, 0.05, 0.04, 1]
  *
  * The mouse steers it as a cursor that stays inside the ring (`mouseRange` pixels to the rim); a stick points
  * straight at a slot. A slot lights up once the pointer is past `deadZone` of the way to the rim, and stays lit when
- * the pointer comes back: letting go takes out the last one lit (the weapon in the hands, until it moves). Open, it
- * slows the game to `slowMotion` (the camera, the input and the wheel run on in real time), easing in and out over
- * `fadeSeconds` as the wheel fades.
+ * the pointer comes back: letting go takes out the last one lit (the weapon in the hands, until it moves). It fades in
+ * and out over `fadeSeconds` of real time: the player slows the game while it is open.
+ *
+ * It is the HUD's (SandboxHud), which opens, points and closes it for the player; it writes its own slots and words.
  */
 export default class SandboxWeaponWheelNode extends UIPanelNode {
-    /** The game's speed while the wheel is open (1: it does not slow). */
-    @attribute('Wheel', { min: 0.05, max: 1, step: 0.05 })
-    public slowMotion: number = 0.3
-
     /** Seconds it takes to fade in, and out (real time). */
     @attribute('Wheel', { min: 0.01, max: 1, step: 0.01 })
     private fadeSeconds: number = 0.12
@@ -72,29 +73,48 @@ export default class SandboxWeaponWheelNode extends UIPanelNode {
     private _wheelLight: number[] = [0, 0, 0, 0]
     private _wheelInfo: WheelSlot[] = []
     private _wheelEquipped: number = 0
-    /** Whether the wheel has the game's speed (and so must give it back). */
-    private _wheelSlowed: boolean = false
-    private _wheelParts: {
-        slots: (UINode | null)[], labels: (UITextNode | null)[], ammo: (UITextNode | null)[], icons: (UINode | null)[],
-        pointer: UINode | null, name: UITextNode | null, count: UITextNode | null,
-    } | null = null
+
+    // The parts, round the wheel clockwise from the top: none, the pistol, the rifle, the shotgun (the weapon numbers).
+    @child('Slot Unarmed') private _slotUnarmed?: UIPanelNode
+    @child('Slot Pistol') private _slotPistol?: UIPanelNode
+    @child('Slot Rifle') private _slotRifle?: UIPanelNode
+    @child('Slot Shotgun') private _slotShotgun?: UIPanelNode
+    @child('Slot Unarmed/Label') private _labelUnarmed?: UITextNode
+    @child('Slot Pistol/Label') private _labelPistol?: UITextNode
+    @child('Slot Rifle/Label') private _labelRifle?: UITextNode
+    @child('Slot Shotgun/Label') private _labelShotgun?: UITextNode
+    @child('Slot Unarmed/Ammo') private _ammoUnarmed?: UITextNode
+    @child('Slot Pistol/Ammo') private _ammoPistol?: UITextNode
+    @child('Slot Rifle/Ammo') private _ammoRifle?: UITextNode
+    @child('Slot Shotgun/Ammo') private _ammoShotgun?: UITextNode
+    @child('Slot Pistol/Icon') private _iconPistol?: UIImageNode
+    @child('Slot Rifle/Icon') private _iconRifle?: UIImageNode
+    @child('Slot Shotgun/Icon') private _iconShotgun?: UIImageNode
+    @child('Wheel Pointer') private _pointer?: UIPanelNode
+    @child('Wheel Hub/Wheel Name') private _hubName?: UITextNode
+    @child('Wheel Hub/Wheel Ammo') private _hubAmmo?: UITextNode
+
+    private get _slots() { return [this._slotUnarmed, this._slotPistol, this._slotRifle, this._slotShotgun] }
+    private get _labels() { return [this._labelUnarmed, this._labelPistol, this._labelRifle, this._labelShotgun] }
+    private get _ammo() { return [this._ammoUnarmed, this._ammoPistol, this._ammoRifle, this._ammoShotgun] }
+    /** None has no icon. */
+    private get _icons() { return [null, this._iconPistol, this._iconRifle, this._iconShotgun] }
 
     onStart() {
-        this._wheelResolve()
         this.visible = false
         this.opacity = 0
     }
 
-    onDespawn() {
-        this._wheelGiveTime()
-    }
-
-    /** Open on `current` (lit to start with), the slots showing `info` (one per weapon number). */
-    public openWheel(current: number, info: WheelSlot[]) {
+    /**
+     * Open on `current` (lit to start with), its slots showing none and `guns` (the pistol, the rifle, the shotgun,
+     * by weapon number; null where there is none).
+     */
+    public openWheel(current: number, guns: (WheelGun | null)[]) {
         this.isOpen = true
         this.highlighted = current
         this._wheelEquipped = current
-        this._wheelInfo = info
+        this._wheelInfo = [{ name: 'Unarmed', ammo: 'Holster' }]
+        for (const gun of guns) this._wheelInfo.push({ name: gun?.displayName ?? '', ammo: gun ? `${gun.ammo} / ${gun.reserve}` : '' })
         this._wheelCursor[0] = 0; this._wheelCursor[1] = 0
         this._wheelText()
     }
@@ -138,7 +158,6 @@ export default class SandboxWeaponWheelNode extends UIPanelNode {
         const shown = this._wheelShown
         if (shown <= 0) {
             if (this.visible) this.visible = false
-            this._wheelGiveTime()
             return
         }
         if (!this.visible) this.visible = true
@@ -146,61 +165,32 @@ export default class SandboxWeaponWheelNode extends UIPanelNode {
         this.opacity = e
         const s = 0.88 + 0.12 * e
         this.scale2d = [s, s]
-        if (this.slowMotion < 1) {
-            Game.timeScale = 1 + (this.slowMotion - 1) * e
-            this._wheelSlowed = true
-        }
         this._wheelDraw(real)
-    }
-
-    /** The game's speed back, if the wheel had it. */
-    private _wheelGiveTime() {
-        if (!this._wheelSlowed) return
-        this._wheelSlowed = false
-        Game.timeScale = 1
-    }
-
-    private _wheelResolve() {
-        const find = (parent: any, name: string): any => parent?.getChildByName(name)[0] ?? null
-        const slots = SLOT_NAMES.map(n => find(this, n))
-        const hub = find(this, 'Wheel Hub')
-        this._wheelParts = {
-            slots,
-            labels: slots.map(s => find(s, 'Label')),
-            ammo: slots.map(s => find(s, 'Ammo')),
-            icons: slots.map(s => find(s, 'Icon')),
-            pointer: find(this, 'Wheel Pointer'),
-            name: find(hub, 'Wheel Name'),
-            count: find(hub, 'Wheel Ammo'),
-        }
     }
 
     /** The slots' names and counts, and the hub's: the slot lit. */
     private _wheelText() {
-        const parts = this._wheelParts
-        if (!parts) return
+        const labels = this._labels, ammo = this._ammo
         for (let k = 0; k < 4; k++) {
             const info = this._wheelInfo[k]
-            const label = parts.labels[k], ammo = parts.ammo[k]
-            if (label && info) label.text = info.name
-            if (ammo && info) ammo.text = info.ammo
+            if (labels[k] && info) labels[k]!.text = info.name
+            if (ammo[k] && info) ammo[k]!.text = info.ammo
         }
         const lit = this._wheelInfo[this.highlighted]
-        if (parts.name) parts.name.text = lit?.name ?? ''
-        if (parts.count) parts.count.text = this.highlighted === this._wheelEquipped ? 'In hand' : (lit?.ammo ?? '')
+        if (this._hubName) this._hubName.text = lit?.name ?? ''
+        if (this._hubAmmo) this._hubAmmo.text = this.highlighted === this._wheelEquipped ? 'In hand' : (lit?.ammo ?? '')
     }
 
     /** Each frame it shows: the slots lit or not (eased), the pointer where the cursor points. */
     private _wheelDraw(real: number) {
-        const parts = this._wheelParts
-        if (!parts) return
+        const slots = this._slots, labels = this._labels, ammo = this._ammo, icons = this._icons
         const mix = (a: number[], b: number[], t: number): [number, number, number, number] =>
             [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]
         for (let k = 0; k < 4; k++) {
             const goal = k === this.highlighted ? 1 : 0
             this._wheelLight[k] = MathUtils.damp(this._wheelLight[k], goal, 18, real)
             const t = this._wheelLight[k]
-            const slot = parts.slots[k]
+            const slot = slots[k]
             if (slot) {
                 slot.tint = mix(IDLE_TINT, LIT_TINT, t)
                 slot.borderColor = mix(IDLE_BORDER, LIT_BORDER, t)
@@ -208,11 +198,11 @@ export default class SandboxWeaponWheelNode extends UIPanelNode {
                 slot.scale2d = [s, s]
             }
             const text = mix(IDLE_TEXT, LIT_TEXT, t)
-            if (parts.labels[k]) parts.labels[k]!.tint = text
-            if (parts.ammo[k]) parts.ammo[k]!.tint = [text[0], text[1], text[2], 0.75]
-            if (parts.icons[k]) parts.icons[k]!.tint = [text[0], text[1], text[2], 0.92]
+            if (labels[k]) labels[k]!.tint = text
+            if (ammo[k]) ammo[k]!.tint = [text[0], text[1], text[2], 0.75]
+            if (icons[k]) icons[k]!.tint = [text[0], text[1], text[2], 0.92]
         }
-        const pointer = parts.pointer
+        const pointer = this._pointer
         if (pointer) {
             const c = this._wheelCursor
             const len = Math.hypot(c[0], c[1])

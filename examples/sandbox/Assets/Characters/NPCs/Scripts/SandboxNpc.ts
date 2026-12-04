@@ -1,6 +1,6 @@
 import { setMoveWorld } from 'cleo'
 import type { ControllerNode, Node } from 'cleo'
-import { attribute, eventListener, onEvent } from 'cleo/decorators'
+import { attribute, child, eventListener, onEvent } from 'cleo/decorators'
 import SandboxCharacterNode from '@/Characters/Base/Scripts/SandboxCharacter'
 
 /** What set an NPC off: a shot heard, one that nearly hit it, one that hit it, or a car. */
@@ -80,7 +80,9 @@ export default class SandboxNpcNode extends SandboxCharacterNode {
     @attribute('Knock-downs', { min: 5, max: 120, step: 1 })
     public stuckSeconds: number = 18
 
-    protected _brain: ControllerNode | null = null
+    /** Its AI Controller: the brain that sees, walks the nav mesh and runs its AI Brain asset. */
+    @child('AI Controller')
+    protected _brain?: ControllerNode
     /** Seconds since it started. */
     protected _now: number = 0
     /** The brain's state as this script last saw it, how long it has been in it, and how long it is to last. */
@@ -151,22 +153,12 @@ export default class SandboxNpcNode extends SandboxCharacterNode {
 
     onStart() {
         super.onStart?.()
-        this._brain = (this.children.find(c => c.nodeType === 'controller') as ControllerNode | undefined) ?? null
         const brain = this._brain as any
         if (brain) {
             // Its sight is the script's numbers (one place to tune them, beside the other senses).
             brain.perception = { ...brain.perception, range: this.sightRange, fieldOfView: this.sightAngle, reactionTime: this.noticeSeconds, memorySpan: 6 }
             // It sees the player alone: no ray is cast at another NPC (or at itself).
             brain.perceptionFilter = (c: any) => (c as any)?.team === 'player'
-        }
-        // Its shots sound where it is, not in the player's ears.
-        const sounds = this.getChildByName('Sounds')[0]
-        for (const cue of sounds?.children ?? []) {
-            const s = cue as any
-            if (s.nodeType !== 'sound') continue
-            s.mode = 'spatial'
-            s.refDistance = 4
-            s.maxDistance = 90
         }
     }
 

@@ -1,9 +1,10 @@
 import { Node } from 'cleo'
-import type { LightNode, LightProbeNode, UITextNode } from 'cleo'
-import { attribute, eventListener, observable, onAction } from 'cleo/decorators'
+import type { LightNode, LightProbeNode } from 'cleo'
+import { attribute, eventDispatch, onAction } from 'cleo/decorators'
 
-/** One of the light setups: what it is called on the HUD, and where it puts the sun. */
-interface LightSetup {
+/** One of the light setups: its key (1, 2 or 3), what it is called, and where it puts the sun. */
+export interface LightSetup {
+    index: number
     name: string
     /** Degrees over the horizon (under it when negative). */
     elevation: number
@@ -11,7 +12,9 @@ interface LightSetup {
 
 /**
  * The Sandbox's game manager: its three light setups, switched by the keys 1, 2 and 3 (the Day, Sunset and Night
- * actions; the d-pad's left, up and right on a pad), and the HUD line that says which is on.
+ * actions; the d-pad's left, up and right on a pad). Each switch sends `sandbox:LightSetup` with the setup: the HUD's
+ * Light Setup line (SandboxLightLabel) says which is on, and anything else may hear it with
+ * `@onEvent('sandbox:LightSetup')`.
  *
  * A light setup is where the sun is. Everything else follows it on its own: the sky and its clouds, the moon (it
  * stands opposite the sun, so it is up at night), the Sky Light's fill, the GI Volume (it relights its probes), the
@@ -43,11 +46,9 @@ export default class SandboxGameManagerNode extends Node {
     @attribute('Light setups', { min: -180, max: 180, step: 1 })
     public sunHeading: number = 35
 
-    /** The directional light that is the sun, the HUD text that names the setup, and the light probe to relight. */
+    /** The directional light that is the sun, and the light probe to relight. */
     @attribute('Scene')
     public sun: LightNode | null = null
-    @attribute('Scene')
-    public hudLine?: UITextNode | null = null
     @attribute('Scene')
     public probe?: LightProbeNode | null = null
     /**
@@ -57,12 +58,7 @@ export default class SandboxGameManagerNode extends Node {
     @attribute('Scene', { min: 0, max: 5, step: 0.1 })
     public probeRelightDelay: number = 1
 
-    /**
-     * The setup on now: 1 day, 2 sunset, 3 night (0 before the first frame). Setting it tells `sandbox:LightSetup`
-     * (the setup and the one before): the HUD line answers here, and anything else may with
-     * `@onEvent('sandbox:LightSetup')`.
-     */
-    @observable('sandbox:LightSetup')
+    /** The setup on now: 1 day, 2 sunset, 3 night (0 before the first frame). */
     public setup: number = 0
 
     /** Cancels the light probe's pending relight, or null when none is pending. */
@@ -84,14 +80,15 @@ export default class SandboxGameManagerNode extends Node {
     /** The three setups, in key order. */
     public get setups(): LightSetup[] {
         return [
-            { name: 'Day', elevation: this.dayElevation },
-            { name: 'Sunset', elevation: this.sunsetElevation },
-            { name: 'Night', elevation: this.nightElevation },
+            { index: 1, name: 'Day', elevation: this.dayElevation },
+            { index: 2, name: 'Sunset', elevation: this.sunsetElevation },
+            { index: 3, name: 'Night', elevation: this.nightElevation },
         ]
     }
 
-    /** Switch to setup `index` (1 day, 2 sunset, 3 night): the sun there, and (through `sandbox:LightSetup`) the HUD. */
-    public applySetup(index: number) {
+    /** Switch to setup `index` (1 day, 2 sunset, 3 night): the sun there. Sends `sandbox:LightSetup` with the setup. */
+    @eventDispatch('sandbox:LightSetup')
+    public applySetup(index: number): LightSetup {
         const i = Math.min(3, Math.max(1, Math.round(index)))
         const s = this.setups[i - 1]
         // A directional light shines along its +Z: pitched down by the elevation, turned to the heading.
@@ -103,12 +100,6 @@ export default class SandboxGameManagerNode extends Node {
             this.probe?.relight()
         })
         this.setup = i
-    }
-
-    /** The setup changed: the HUD says which. */
-    @eventListener('sandbox:LightSetup')
-    private _setupShown(setup: number) {
-        const s = this.setups[setup - 1]
-        if (this.hudLine && s) this.hudLine.text = `Light: ${s.name}`
+        return s
     }
 }

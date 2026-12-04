@@ -1,0 +1,182 @@
+{
+  "cleo": 1,
+  "guid": "1c9207803ec8e9b3028b4d876ad2355a",
+  "kind": "script",
+  "created": 0,
+  "record": {
+    "id": "1c9207803ec8e9b3028b4d876ad2355a",
+    "name": "SandboxHud",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "_crosshair",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Crosshair"
+        }
+      },
+      {
+        "name": "_tickTop",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Crosshair/Crosshair Top"
+        }
+      },
+      {
+        "name": "_tickBottom",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Crosshair/Crosshair Bottom"
+        }
+      },
+      {
+        "name": "_tickLeft",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Crosshair/Crosshair Left"
+        }
+      },
+      {
+        "name": "_tickRight",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Crosshair/Crosshair Right"
+        }
+      },
+      {
+        "name": "_ammunition",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Ammunition"
+        }
+      },
+      {
+        "name": "_ammo",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Ammunition/Ammo"
+        }
+      },
+      {
+        "name": "_reserve",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Ammunition/Reserve"
+        }
+      },
+      {
+        "name": "_weaponName",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Ammunition/Weapon Name"
+        }
+      },
+      {
+        "name": "_reloading",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Reloading"
+        }
+      },
+      {
+        "name": "_wheel",
+        "type": {
+          "kind": "node",
+          "className": "SandboxWeaponWheelNode",
+          "script": true
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Weapon Wheel"
+        }
+      },
+      {
+        "name": "_gap",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": -1,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

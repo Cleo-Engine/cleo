@@ -314,6 +314,33 @@
         "hidden": true
       },
       {
+        "name": "_character",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 0,
+        "hidden": true,
+        "ref": {
+          "kind": "node",
+          "name": ".."
+        }
+      },
+      {
+        "name": "_weapons",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "node",
+          "name": "../Weapons"
+        }
+      },
+      {
         "name": "firstPersonMix",
         "type": {
           "kind": "number"

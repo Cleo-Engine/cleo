@@ -1,6 +1,6 @@
 import { CharacterNode, MathUtils } from 'cleo'
-import type { Animator, CameraRigNode, ColliderNode, ControllerNode, LayerName, Node, TriggerName } from 'cleo'
-import { animTrigger, attribute, eventListener, observable } from 'cleo/decorators'
+import type { Animator, CameraRigNode, ColliderNode, ControllerNode, LayerName, ModelNode, Node, TriggerName } from 'cleo'
+import { animTrigger, attribute, child, eventListener, observable } from 'cleo/decorators'
 
 /**
  * A Sandbox character's body: everything the Mannequin's animator is told, whoever drives it. The base of the player
@@ -75,7 +75,6 @@ import { animTrigger, attribute, eventListener, observable } from 'cleo/decorato
  * feels (the stick, the lean, the running turn) is protected, set once here.
  */
 /** The weapons' grip holders (their SandboxGun) on the hand: 1 the pistol, 2 the rifle, 3 the shotgun. */
-const WEAPON_GRIPS = ['Pistol Grip', 'Rifle Grip', 'Shotgun Grip']
 /** The body's stance with each weapon in the hands: the pistol's, then the rifle's for both long guns. */
 const STANCES = [1, 2, 2]
 
@@ -393,6 +392,15 @@ export default class SandboxCharacterNode extends CharacterNode {
     protected _turnThreshold: number = -1
     /** The weapons' nodes on the hand: the grip holders (their SandboxGun), and their viewmodels under the camera. */
     protected _weaponNodes: (Node | null)[] | null = null
+    /** The animated model, and the weapons' grips on its right hand (an unarmed variant, a civilian, has none). */
+    @child('Mannequin')
+    protected _mannequin?: ModelNode
+    @child('Weapons/Pistol Grip')
+    protected _pistolGrip?: Node
+    @child('Weapons/Rifle Grip')
+    protected _rifleGrip?: Node
+    @child('Weapons/Shotgun Grip')
+    protected _shotgunGrip?: Node
     /** Seconds played, and until when the weapon in the hands is busy (coming up, reloading). */
     protected _time: number = 0
     protected _busyUntil: number = 0
@@ -452,8 +460,7 @@ export default class SandboxCharacterNode extends CharacterNode {
     protected lookRest(): number { return this.lookPitchRest }
     /** Find the weapons in the hands: the grips under Weapons (none: it carries none). */
     protected resolveWeapons(): void {
-        const weapons = this.getChildByName('Weapons')[0]
-        this._weaponNodes = WEAPON_GRIPS.map(n => weapons?.getChildByName(n)[0] ?? null)
+        this._weaponNodes = [this._pistolGrip ?? null, this._rifleGrip ?? null, this._shotgunGrip ?? null]
     }
     /** Where a shot goes from and along: written into `eye` and `look` (unit); false, and no shot, without one. */
     protected aimRay(eye: number[], look: number[]): boolean { return false }
@@ -893,11 +900,7 @@ export default class SandboxCharacterNode extends CharacterNode {
 
     /** The Mannequin's animator (the model under this Character). */
     protected get _animator(): Animator | null {
-        for (const c of this.children) {
-            const animator = (c as unknown as { animator?: Animator | null }).animator
-            if (animator) return animator
-        }
-        return null
+        return this._mannequin?.animator ?? null
     }
 
     /**

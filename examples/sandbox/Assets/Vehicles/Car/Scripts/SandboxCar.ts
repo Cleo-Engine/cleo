@@ -1,6 +1,6 @@
-import { ColliderNode, Input } from 'cleo'
-import type { ActionName, CameraRigNode, ControllerNode, LayerName, LightNode, Node, PointLight, Spotlight, VehicleNode } from 'cleo'
-import { attribute, child } from 'cleo/decorators'
+import { ColliderNode } from 'cleo'
+import type { CameraRigNode, ControllerNode, LayerName, LightNode, Node, PointLight, Spotlight, VehicleNode } from 'cleo'
+import { attribute, child, every, onAction } from 'cleo/decorators'
 
 /** What the car asks of the character who drives it (SandboxPlayer). */
 interface Driver extends Node {
@@ -62,10 +62,6 @@ interface CarCamera extends Node {
  * Parked, or S held against the way it rolls); the reverse lights are on in reverse. An empty car's are all off.
  */
 export default class SandboxCarNode extends ColliderNode {
-    /** The action that gets in and out. */
-    @attribute('Driving')
-    public interactAction: ActionName = 'Interact'
-
     /** The collision layer of the characters that may drive it (who the Door Zone looks for). */
     @attribute('Driving')
     public driverLayer: LayerName = 'Character'
@@ -122,35 +118,39 @@ export default class SandboxCarNode extends ColliderNode {
     /** Parked (empty), entering (the driver getting in), driving, stopping (braking to let the driver out), exiting. */
     private _state: 'parked' | 'entering' | 'driving' | 'stopping' | 'exiting' = 'parked'
     private _driver: Driver | null = null
-    /** Seconds to the next look ahead for people in the way. */
-    private _warnWait: number = 0
+
+    /**
+     * Interact: by the door of a parked car, whoever stands there gets in; in the car, the driver gets out (the car
+     * braking to a stop first), or bails out at speed. Heard before `onUpdate`, which carries the state on.
+     */
+    @onAction('Interact')
+    private _interact() {
+        const vehicle = this._vehicle
+        if (!vehicle) return
+        if (this._state === 'parked') this._board()
+        else if (this._state !== 'driving') return
+        else if (Math.abs(vehicle.speed) > this.bailSpeed && this._driver?.bailOut?.(this.velocity, this._doorOut(), this)) {
+            // Out at speed: the driver's own camera and Controller have it again at once, and the car brakes.
+            this._camera?.release()
+            this._controller?.release()
+            this._driver = null
+            this._state = 'parked'
+        } else this._state = 'stopping'
+    }
 
     onUpdate(delta: number) {
         const vehicle = this._vehicle
         if (!vehicle) return
-        const pressed = !!this.interactAction && Input.started(this.interactAction)
         switch (this._state) {
-            case 'parked': {
+            case 'parked':
                 vehicle.parked = true
-                if (pressed) this._board()
                 break
-            }
             case 'entering':
                 vehicle.parked = true
                 if (this._driver?.seated) this._state = 'driving'
                 break
             case 'driving':
                 vehicle.parked = false
-                if (!pressed) break
-                if (Math.abs(vehicle.speed) > this.bailSpeed && this._driver?.bailOut?.(this.velocity, this._doorOut(), this)) {
-                    // Out at speed: the driver's own camera and Controller have it again at once, and the car brakes.
-                    this._camera?.release()
-                    this._controller?.release()
-                    this._driver = null
-                    this._state = 'parked'
-                    break
-                }
-                this._state = 'stopping'
                 break
             case 'stopping':
                 // Brakes on (Parked) until it stands still on its wheels; then out, if there is room to get out.
@@ -172,7 +172,6 @@ export default class SandboxCarNode extends ColliderNode {
                 break
         }
         this._updateLamps(delta)
-        this._warnAhead(delta)
     }
 
     /** The lamps toward what the car is doing: off when empty; on, braking and reversing with a driver. */
@@ -252,10 +251,8 @@ export default class SandboxCarNode extends ColliderNode {
      * `warnSeconds` and a little wider than the car, and every character in it but the driver told to get out of
      * the way (`dodgeVehicle`).
      */
-    private _warnAhead(delta: number) {
-        this._warnWait -= delta
-        if (this._warnWait > 0) return
-        this._warnWait = 0.1
+    @every(0.1)
+    private _warnAhead() {
         const physics = this.scene?.physics
         const v = this.velocity
         const speed = Math.hypot(v[0], v[2])

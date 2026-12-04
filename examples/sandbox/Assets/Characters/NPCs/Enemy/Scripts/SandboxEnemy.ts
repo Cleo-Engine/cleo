@@ -126,6 +126,8 @@ export default class SandboxEnemyNode extends SandboxNpcNode {
     onStart() {
         super.onStart()
         if (this.turnDelay > 0.35) this.turnDelay = 0.35
+        // A moment in, when every enemy is placed: its partner.
+        this.after(0.2, () => this._pairUp())
     }
 
     onDespawn() {
@@ -134,7 +136,6 @@ export default class SandboxEnemyNode extends SandboxNpcNode {
     }
 
     onUpdate(delta: number) {
-        this._pairUp()
         this._keepAmmo()
         this._firing = false
         this._nearMisses = this._nearMisses.filter(t => this._now - t < 2.5)
@@ -309,7 +310,7 @@ export default class SandboxEnemyNode extends SandboxNpcNode {
 
     /** Its partner: the nearest other enemy placed within 10 m of it; the lower id leads. */
     private _pairUp(): void {
-        if (this._paired || this._now < 0.2) return
+        if (this._paired) return
         this._paired = true
         const me = this.worldPosition
         let best: SandboxEnemyNode | null = null, bestD = 10

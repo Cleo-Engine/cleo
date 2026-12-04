@@ -1,6 +1,6 @@
 import { Logger, MathUtils, Node } from 'cleo'
 import type { LayerName, TemplateName, TriggerName } from 'cleo'
-import { attribute, eventDispatch } from 'cleo/decorators'
+import { attribute, child, eventDispatch, node } from 'cleo/decorators'
 
 /** What one shot was, as the gun tells it (`weapon:Shot`). */
 export interface SandboxShot {
@@ -185,6 +185,12 @@ export default class SandboxGunNode extends Node {
     /** The last pull found the magazine empty. */
     public dry: boolean = false
 
+    /** The end of its bore: where a shot in third person starts and flashes (the gun itself without one). */
+    @child('Muzzle')
+    private _muzzle?: Node
+    /** Its character's sound cues: the holder (a Grip) is under Weapons, beside Sounds. */
+    @node('../../Sounds')
+    private _sounds?: Node
     /** Seconds to the next shot the rate allows (below 0: the shot is late by that much, and the next comes as early). */
     private _cooldown: number = 0
     private _held: boolean = false
@@ -281,7 +287,7 @@ export default class SandboxGunNode extends Node {
     private _shoot(eye: ArrayLike<number>, look: ArrayLike<number>, spread: number, shooter: unknown, view: SandboxShotView) {
         const physics = this.scene?.physics as any
         this.shots++
-        const muzzleNode = this.getChildByName('Muzzle')[0] ?? this
+        const muzzleNode = this._muzzle ?? this
         muzzleNode.updateTransforms(muzzleNode.parent ? muzzleNode.parent.worldTransform : null)
         const m = view.firstPerson && view.muzzle ? view.muzzle : muzzleNode.worldPosition
         const muzzle = [m[0], m[1], m[2]]
@@ -404,16 +410,11 @@ export default class SandboxGunNode extends Node {
         if (node) node.tracerLength = length
     }
 
-    /** The shot's cue, from the nearest `Sounds` group above the gun (the character's). */
+    /** The shot's cue, `shotSound` in its character's `Sounds` group. */
     private _playSound(): void {
         if (!this.shotSound) return
-        for (let n: Node | null = this.parent; n; n = n.parent) {
-            const group = n.getChildByName('Sounds')[0]
-            if (!group) continue
-            const cue = group.getChildByName(this.shotSound)[0] as any
-            cue?.play?.()
-            return
-        }
+        const cue = this._sounds?.getNode(this.shotSound) as any
+        cue?.play?.()
     }
 
     /** Whether `hit` struck a character that shots do not move (its capsule, or a limb of its reacting body). */

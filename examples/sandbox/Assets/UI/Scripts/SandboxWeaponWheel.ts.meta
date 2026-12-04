@@ -13,22 +13,6 @@
     "kind": "class",
     "variables": [
       {
-        "name": "slowMotion",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 0.3,
-        "hidden": false,
-        "attribute": {
-          "group": "Wheel",
-          "min": 0.05,
-          "max": 1,
-          "step": 0.05,
-          "tooltip": "The game's speed while the wheel is open (1: it does not slow)."
-        }
-      },
-      {
         "name": "fadeSeconds",
         "type": {
           "kind": "number"
@@ -175,13 +159,256 @@
         "hidden": true
       },
       {
-        "name": "_wheelSlowed",
+        "name": "_slotUnarmed",
         "type": {
-          "kind": "boolean"
+          "kind": "node",
+          "className": "UIPanelNode"
         },
         "access": "private",
-        "default": false,
-        "hidden": true
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Unarmed"
+        }
+      },
+      {
+        "name": "_slotPistol",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Pistol"
+        }
+      },
+      {
+        "name": "_slotRifle",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Rifle"
+        }
+      },
+      {
+        "name": "_slotShotgun",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Shotgun"
+        }
+      },
+      {
+        "name": "_labelUnarmed",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Unarmed/Label"
+        }
+      },
+      {
+        "name": "_labelPistol",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Pistol/Label"
+        }
+      },
+      {
+        "name": "_labelRifle",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Rifle/Label"
+        }
+      },
+      {
+        "name": "_labelShotgun",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Shotgun/Label"
+        }
+      },
+      {
+        "name": "_ammoUnarmed",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Unarmed/Ammo"
+        }
+      },
+      {
+        "name": "_ammoPistol",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Pistol/Ammo"
+        }
+      },
+      {
+        "name": "_ammoRifle",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Rifle/Ammo"
+        }
+      },
+      {
+        "name": "_ammoShotgun",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Shotgun/Ammo"
+        }
+      },
+      {
+        "name": "_iconPistol",
+        "type": {
+          "kind": "node",
+          "className": "UIImageNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Pistol/Icon"
+        }
+      },
+      {
+        "name": "_iconRifle",
+        "type": {
+          "kind": "node",
+          "className": "UIImageNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Rifle/Icon"
+        }
+      },
+      {
+        "name": "_iconShotgun",
+        "type": {
+          "kind": "node",
+          "className": "UIImageNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Slot Shotgun/Icon"
+        }
+      },
+      {
+        "name": "_pointer",
+        "type": {
+          "kind": "node",
+          "className": "UIPanelNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Wheel Pointer"
+        }
+      },
+      {
+        "name": "_hubName",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Wheel Hub/Wheel Name"
+        }
+      },
+      {
+        "name": "_hubAmmo",
+        "type": {
+          "kind": "node",
+          "className": "UITextNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Wheel Hub/Wheel Ammo"
+        }
       }
     ],
     "reflect": 3

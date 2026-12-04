@@ -1248,6 +1248,62 @@
         "hidden": true
       },
       {
+        "name": "_mannequin",
+        "type": {
+          "kind": "node",
+          "className": "ModelNode"
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Mannequin"
+        }
+      },
+      {
+        "name": "_pistolGrip",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Weapons/Pistol Grip"
+        }
+      },
+      {
+        "name": "_rifleGrip",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Weapons/Rifle Grip"
+        }
+      },
+      {
+        "name": "_shotgunGrip",
+        "type": {
+          "kind": "node",
+          "className": "Node"
+        },
+        "access": "protected",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Weapons/Shotgun Grip"
+        }
+      },
+      {
         "name": "_time",
         "type": {
           "kind": "number"

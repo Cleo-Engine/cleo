@@ -1,6 +1,6 @@
 import { CameraRigNode, Input, MathUtils, lerp } from 'cleo'
 import type { Node } from 'cleo'
-import { attribute } from 'cleo/decorators'
+import { attribute, node } from 'cleo/decorators'
 
 /**
  * The Sandbox car's camera: a chase camera that takes over from the driver's own, and gives the view back. Attach to
@@ -52,9 +52,8 @@ export default class SandboxCarCameraNode extends CameraRigNode {
     private _sinceLook: number = 0
 
     /** The node this rig follows: the car's Camera Target. */
-    private get _target(): Node | null {
-        return this.parent?.getChildByName('Camera Target')[0] ?? null
-    }
+    @node('../Camera Target')
+    private _target?: Node
 
     /** Take the view from `rig` (the driver's), from exactly where it is, and ease out to the chase framing. */
     public takeOver(rig: CameraRigNode) {

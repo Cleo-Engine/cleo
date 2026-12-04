@@ -101,20 +101,7 @@
         "hidden": false,
         "attribute": {
           "group": "Scene",
-          "tooltip": "The directional light that is the sun, the HUD text that names the setup, and the light probe to relight."
-        }
-      },
-      {
-        "name": "hudLine",
-        "type": {
-          "kind": "node",
-          "className": "UITextNode"
-        },
-        "access": "public",
-        "default": null,
-        "hidden": false,
-        "attribute": {
-          "group": "Scene"
+          "tooltip": "The directional light that is the sun, and the light probe to relight."
         }
       },
       {
