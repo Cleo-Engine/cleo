@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import './helpers/features';
 import { CleoEngine } from '../src/core/engine';
 import { Scene } from '../src/core/scene/scene';
@@ -12,6 +12,7 @@ import { UITextNode, UIImageNode } from '../src/core/scene/nodes/ui/uiContent';
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from '../src/core/scene/nodes/ui/uiWidgets';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { isUINodeType } from '../src/core/scene/nodes/nodeType';
+import { Logger } from '../src/core/logger';
 
 // Every UI type, with a mutation that must survive a serialize/parse round trip.
 const TYPES: { make: () => UINode, type: string, mutate?: (n: any) => void, check?: (n: any) => void }[] = [
@@ -486,6 +487,38 @@ describe('UI widget behaviour', () => {
         button.disabled = true;
         button.press();
         expect(fired).toBe(1);
+    });
+
+    it('logs a handler another script assigned when it throws, instead of throwing out of the click', async () => {
+        const error = vi.spyOn(Logger, 'error').mockImplementation(() => {});
+        try {
+            const button = new UIButtonNode('Resume');
+            button.onPress = () => { throw new Error('boom'); };
+            expect(() => button.press()).not.toThrow();
+            expect(error).toHaveBeenCalledTimes(1);
+            expect(String(error.mock.calls[0][0])).toContain('Error in onPress for node Resume: Error: boom');
+            expect(error.mock.calls[0][1]).toBe('Script');
+
+            const toggle = new UIToggleNode('Mute');
+            toggle.onValueChanged = async () => { throw new Error('later'); };
+            toggle.toggle();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(error).toHaveBeenCalledTimes(2);
+            expect(String(error.mock.calls[1][0])).toContain('Error in onValueChanged for node Mute');
+
+            const input = new UITextInputNode('Name');
+            input.onSubmit = () => { throw new Error('submit'); };
+            expect(() => input.submit()).not.toThrow();
+            const slider = new UISliderNode('Volume');
+            slider.onValueChanged = () => { throw new Error('slide'); };
+            expect(() => slider.setValueFromFraction(1)).not.toThrow();
+            input.onValueChanged = () => { throw new Error('type'); };
+            expect(() => input.setValueFromInput('Ada')).not.toThrow();
+            expect(error).toHaveBeenCalledTimes(5);
+        } finally {
+            error.mockRestore();
+        }
     });
 
     it('a slider quantizes to its step and clamps to its range', () => {

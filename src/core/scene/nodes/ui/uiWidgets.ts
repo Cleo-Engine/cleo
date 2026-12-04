@@ -2,10 +2,26 @@ import { clamp, dampTime } from "../../../math";
 import { Node } from "../node";
 import { UINode, numTuple, rgba } from "./uiNode";
 import type { UIColor, UIFillDirection } from "./uiNode";
+import { logScriptError } from "../../../scripting/scriptErrors";
 
 /**
  * Interactive UI elements: Button, ProgressBar, Slider, Toggle, TextInput.
  */
+
+/**
+ * Call a widget's handler so a throw, or a rejected promise, is logged as a script error rather than escaping
+ * into the click that fired it. A class script's own handler is already guarded and never throws; this catches
+ * a function another script assigned (`button.onPress = () => …`), which bypasses that guard.
+ */
+function callHandler(node: UINode, name: string, fn: () => unknown): void {
+    try {
+        const result = fn() as any;
+        if (result && typeof result.then === 'function')
+            result.then(undefined, (e: unknown) => logScriptError(`Error in ${name} for node ${node.name}`, e, 'Script'));
+    } catch (e) {
+        logScriptError(`Error in ${name} for node ${node.name}`, e, 'Script');
+    }
+}
 
 export class UIButtonNode extends UINode {
     private _label: string = 'Button';
@@ -45,7 +61,7 @@ export class UIButtonNode extends UINode {
      */
     public press(): void {
         if (this._disabled) return;
-        this.onPress();
+        callHandler(this, 'onPress', () => this.onPress());
     }
 
     protected _serializeUIPayload(): any {
@@ -214,7 +230,7 @@ export class UISliderNode extends UINode {
     public setValueFromFraction(fraction: number): void {
         const before = this._value;
         this.value = this._min + clamp(fraction, 0, 1) * (this._max - this._min);
-        if (this._value !== before) this.onValueChanged(this._value);
+        if (this._value !== before) callHandler(this, 'onValueChanged', () => this.onValueChanged(this._value));
     }
 
     protected _serializeUIPayload(): any {
@@ -273,7 +289,7 @@ export class UIToggleNode extends UINode {
     /** Flip the switch as a USER action, firing `onValueChanged`. The DOM layer calls this. */
     public toggle(): void {
         this.checked = !this._checked;
-        this.onValueChanged(this._checked);
+        callHandler(this, 'onValueChanged', () => this.onValueChanged(this._checked));
     }
 
     protected _serializeUIPayload(): any {
@@ -340,11 +356,11 @@ export class UITextInputNode extends UINode {
         if (this._readOnly) return;
         const before = this._value;
         this.value = next;
-        if (this._value !== before) this.onValueChanged(this._value);
+        if (this._value !== before) callHandler(this, 'onValueChanged', () => this.onValueChanged(this._value));
     }
 
     /** Commit the field (Enter), firing `onSubmit`. */
-    public submit(): void { this.onSubmit(this._value); }
+    public submit(): void { callHandler(this, 'onSubmit', () => this.onSubmit(this._value)); }
 
     protected _serializeUIPayload(): any {
         return {
