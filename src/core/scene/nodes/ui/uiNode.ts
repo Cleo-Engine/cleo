@@ -322,12 +322,14 @@ export class UINode extends Node {
     }
 
     /**
-     * Live UI children in paint order: `zOrder` ascending, ties broken by tree order. A top-level root
-     * below this node is drawn at the top of the layer instead, so it is not one of them.
+     * Live UI children in paint order: `zOrder` ascending, ties broken by tree order. A despawned child is
+     * not live, so the DOM layer drops its element; a top-level root below this node is drawn at the top
+     * of the layer instead, so it is not one of them either.
      */
     public get uiChildren(): UINode[] {
         const kids: UINode[] = [];
-        for (const child of this._children) if (child instanceof UINode && !child.isTopLevelRoot) kids.push(child);
+        for (const child of this._children)
+            if (child instanceof UINode && child.spawned && !child.isTopLevelRoot) kids.push(child);
         // Array.prototype.sort is stable, so equal zOrders keep tree order — which is what authoring expects.
         return kids.sort((a, b) => a._zOrder - b._zOrder);
     }

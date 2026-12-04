@@ -392,6 +392,23 @@ describe('the UI layout pass', () => {
         expect(panel.layoutVersion).toBe(before);
     });
 
+    it('drops a despawned child from the children it draws, and brings it back on spawn', () => {
+        const root = new UIRootNode('UI');
+        const menu = new UIPanelNode('menu');
+        const banner = new UITextNode('banner');
+        root.addChild(menu);
+        root.addChild(banner);
+        scene.addNode(root);
+        solve();
+        expect(root.uiChildren).toEqual([menu, banner]);
+
+        menu.despawn();
+        expect(root.uiChildren).toEqual([banner]);
+
+        menu.spawn();
+        expect(root.uiChildren).toEqual([menu, banner]);
+    });
+
     it('solves a Canvas nested in a panel once, filling the panel in its scale', () => {
         scene.setUIViewport(960, 540, 1);
         const root = new UIRootNode('UI');
