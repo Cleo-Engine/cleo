@@ -178,7 +178,7 @@ function MaterialPanel() {
 // The Properties panel hosts the mode-specific inspectors too, so DockLayout retitles its tab per mode.
 // Animation is the exception: it has its own three panels and hides Properties entirely.
 function PropertiesPanel(_: IDockviewPanelProps) {
-  const { editorMode, editingTerrainMaterialNode } = useCleoEngine();
+  const { editorMode, editingTemplate, editingTerrainMaterialNode } = useCleoEngine();
   const { node, readOnly, simulating } = useSelectedNode();
   // A node picked in the Scene panel's Game tree (Play in window): that node, in the running game.
   const live = useLiveGame();
@@ -216,7 +216,7 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   return (
     <SidePanel>
       {simulating ? <SimulationNotice /> : readOnly && <TemplateInstanceNotice revert />}
-      {editorMode === 'template' && <TemplateVariantNotice />}
+      {editingTemplate && <TemplateVariantNotice />}
       <NotShippedNotice node={node} />
       <ExperimentalNotice node={node} />
       {/* An editor-owned node (a preview tab's holder) is not the user's content: shown, never edited. */}

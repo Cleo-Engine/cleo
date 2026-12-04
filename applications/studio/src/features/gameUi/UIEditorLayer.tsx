@@ -13,8 +13,14 @@ import { DRAG_OVER_EVENTS, DRAG_PASS_THROUGH_CSS, nextDragOver } from './uiEdito
  * behaviours: clicks select instead of activating (every element hit-testable), and a selected element is
  * shown even when hidden, along with its ancestors.
  */
+/** Whether `node` is the node `rootId` or under it. */
+function inSubtree(node: Node | null | undefined, rootId: string | null): boolean {
+    for (let n = node ?? null; n; n = n.parent) if (n.id === rootId) return true;
+    return false;
+}
+
 export default function UIEditorLayer() {
-    const { instance, editorScene, eventEmitter, isPlayMode, editorMode, selectedNode } = useCleoEngine();
+    const { instance, editorScene, eventEmitter, isPlayMode, editorMode, selectedNode, editingTemplate, templateRootId } = useCleoEngine();
     const { visibility } = useDebugVisibility();
     const viewportRef = useRef<HTMLDivElement | null>(null);
 
@@ -37,9 +43,14 @@ export default function UIEditorLayer() {
 
     const authoring = !isPlayMode;
 
+    // In a template tab only the template's own nodes are picked: a widget template lays out on a preview Canvas of the
+    // tab's, which is not part of it, so a click on the Canvas's empty area deselects as a click on nothing does.
     const onSelect = useMemo(
-        () => (id: string | null) => eventEmitter.emit('SELECT_NODE', id),
-        [eventEmitter]);
+        () => (id: string | null) => {
+            if (id && editingTemplate && !inSubtree(editorScene?.getNodeById(id), templateRootId)) id = null;
+            eventEmitter.emit('SELECT_NODE', id);
+        },
+        [eventEmitter, editingTemplate, editorScene, templateRootId]);
 
     // The overlay's box must be measured here, not taken from the canvas: the UI's container is the
     // viewport panel, while `currentViewport` is the render-scaled internal size.

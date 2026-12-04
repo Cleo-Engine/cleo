@@ -8,15 +8,17 @@ also opens a document tab for it.
 
 ## Modes you choose
 
-The mode selector sits in the top bar and is only shown while the **scene tab** is active — opening
-an asset tab hides it, because that tab's mode is not a choice. All five are disabled during Play.
+The mode selector sits in the top bar. The **scene tab** offers all five. A **template tab** offers
+two, Scene and UI, over the template's own nodes (see [Template mode](#notes-on-particular-modes)). Any
+other asset tab hides the selector, because that tab's mode is not a choice. Every mode is disabled
+during Play.
 
 | Mode | Availability | For |
 |---|---|---|
 | **Scene** | Always. | Normal scene authoring: build the node tree, place and move nodes, edit their properties. |
 | **Landscape** | **3D scenes only.** | Sculpt, paint and scatter foliage on terrain. |
 | **Tilemap** | **2D scenes only.** | Paint tiles. |
-| **UI** | With the **Game UI** feature on (Project ▸ Features). | Screen-space layout and anchoring. |
+| **UI** | With the **Game UI** feature on (Project ▸ Features). Also in a template tab. | Screen-space layout and anchoring. |
 | **Options** | Always. | Engine, editor and project settings — renderer, input map, publishing… — over a live render. See [Options](options.md). |
 
 Landscape and Tilemap share one slot, chosen by the scene's authored dimension — see
@@ -26,7 +28,7 @@ Landscape and Tilemap share one slot, chosen by the scene's authored dimension �
 
 | Mode | Entered by | For |
 |---|---|---|
-| **Template** | Opening a `.tpl` | Authoring a prefab in its own throwaway scene. |
+| **Template** | Opening a `.tpl` | Authoring a prefab in its own throwaway scene, in its Scene or UI mode. |
 | **Model** | Opening a `.model` | LOD levels, cull distance, and a preview. |
 | **Material** | Opening a `.mat` | Editing a material on a preview sphere. |
 | **Terrain Material** | Opening a `.tmat` | Base surface, blend settings and foliage rules. |
@@ -45,7 +47,7 @@ Landscape and Tilemap share one slot, chosen by the scene's authored dimension �
 | Mode | Viewport | Panels |
 |---|---|---|
 | `scene` | 3D/2D scene | Everything: tree, **Scene Elements**, Properties, Behaviors, Physics, Logger, Assets |
-| `template` | The template's own scene | Same as Scene, with the tree rooted at the template root, and **both** Add palettes |
+| `template` | The template's own scene | Same as Scene, with the tree rooted at the template root, and **both** Add palettes. A template tab in its UI mode shows what `ui` shows, on the template's own UI |
 | `landscape` | Scene + brush | Tree, Properties, **Scene Elements**, plus a floating brush card. **No Behaviors** |
 | `tilemap` | Scene + tools | Tree, Properties, **Tiles**, **Layers**, plus a floating tool card. No Behaviors |
 | `ui` | Scene + DOM overlay | Everything, with **UI Elements** in place of Scene Elements |
@@ -83,6 +85,19 @@ an emissive effect's look is mostly its bloom. It still does not meter exposure.
 
 **Template mode** opens the prefab in a scene of its own. This is where to change anything inside a
 template: a placed instance is read-only in the scene except for its transform.
+
+A template tab has two modes of its own, switched from the mode selector or the command palette:
+
+- **Scene**: the template's tree, the gizmo, box select and the Scene Elements palette.
+- **UI**: the scene tab's UI mode on the template's own UI. Its elements are clicked, moved and resized
+  in the viewport, and UI Elements adds to the selected element, or else to the template's first
+  screen Canvas (made under the template's root if it has none).
+
+A template whose root is a UI node (a HUD, a menu, a widget) opens in UI mode; any other opens in
+Scene mode. After that, each tab keeps the mode it was left in, across a reload and a Play.
+
+A widget template (a panel or a button at the root, with no Canvas) is laid out on a **preview
+Canvas** that belongs to the tab. It is not part of the template and is never saved with it.
 
 **Animation mode** replaces the scene tree with the model's skeleton, and hides Properties — the
 three animation panels are the inspector there.

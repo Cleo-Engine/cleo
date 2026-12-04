@@ -111,7 +111,7 @@ function Transport({ title, disabled, active, accent, activeClass, onClick, pair
 const LOGO = `${import.meta.env.BASE_URL}brand/logo.png`;
 
 export default function MenuBar() {
-  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
+  const { instance, editorScene, setEditorMode, scripts, scriptAssets, startPlay, startSimulate, stopPlay, pausePlay, buildWindowPlayData, editorMode, editingTemplate, saveActiveTab, saveAll, dirtyTabs, activeTab, savingState, eventEmitter: eventEmitter, sceneList, mainSceneId, openSceneId, materials, terrainMaterials, templates, models, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets, audioSources, soundSamples, images, textures, sceneDimension, inputMap, audioSettings, scriptPaths, projectSettings, setProjectSettings, createScene, selectedNode, isPlayMode, isSceneReady } = useCleoEngine();
   const history = useHistory();
   // What the project's features allow (Project ▸ Features): the palette offers no mode or node of one left out.
   const features = useProjectFeatures();
@@ -120,7 +120,7 @@ export default function MenuBar() {
   // View ▸ Saved Views: the camera views kept with Ctrl+1..9 for the open scene or template (viewport/cameraBookmarks).
   const [, bumpViews] = useReducer((n: number) => n + 1, 0);
   useEffect(() => subscribeBookmarks(bumpViews), []);
-  const viewScope = viewScopeKey(editorMode, activeTab.id, openSceneId);
+  const viewScope = viewScopeKey(editingTemplate, activeTab.id, openSceneId);
   const canViews = !!viewScope && !isPlayMode && (editorMode === 'scene' || editorMode === 'template');
   const keptViews = viewScope ? listBookmarks(viewScope) : [];
   // Edit's node rows (Duplicate, Copy, Paste, Group, Swap with parent), and their shortcuts away from the Scene panel
@@ -188,7 +188,7 @@ export default function MenuBar() {
   const renderSettings = () => instance?.renderer.getRenderSettings();
   // Import/export/publish are project-level and stay tied to the scene: they act on the whole project, so a
   // library tab (template, (terrain-)material, mesh, script) has nothing for them to operate on.
-  const libEdit = editorMode === 'template' || editorMode === 'material' || editorMode === 'terrainMaterial'
+  const libEdit = editingTemplate || editorMode === 'material' || editorMode === 'terrainMaterial'
     || editorMode === 'model' || editorMode === 'script';
   const saving = savingState === 'saving';
   // Save targets whatever the active tab edits; Save All sweeps the rest. An animation tab has no asset —
@@ -631,7 +631,7 @@ export default function MenuBar() {
         out.push({
           id: `add/${item.id}`, label: item.label, path: `Add ▸ ${category}`,
           title: `A new ${item.label} under "${parent === root ? 'the root' : parent.name}"`,
-          run: () => { void addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: root, copiesLock: copyLockApplies(editorMode) }).catch(err => console.error(err)); },
+          run: () => { void addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: root, copiesLock: copyLockApplies(editorMode, editingTemplate) }).catch(err => console.error(err)); },
         });
       }
     }
@@ -664,6 +664,13 @@ export default function MenuBar() {
           // Once Options' panels are up: its Studio tab, on the Keyboard page.
           window.setTimeout(() => eventEmitter.emit('FOCUS_DOCK_PANEL', 'optionsEditor'), 300);
         } });
+    }
+    if (activeTab.kind === 'template' && !isPlayMode) {
+      // A template tab's own modes, as its mode selector offers them.
+      const modes: [EditorMode, string][] = [['scene', 'Scene'], ['ui', 'UI']];
+      for (const [mode, label] of modes) {
+        if (features.isOn(featureOfMode(mode))) out.push({ id: `mode/${mode}`, label, path: 'Mode', run: () => setEditorMode(mode) });
+      }
     }
     return out;
   };

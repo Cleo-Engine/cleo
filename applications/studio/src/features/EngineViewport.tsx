@@ -81,7 +81,7 @@ import { panesAllowed } from "./viewportPanes/paneState";
 import { GIZMO_HIDDEN_MODES, viewportClickAction } from "./viewport/viewportClick";
 
 export default function EngineViewport() {
-    const { instance, editorScene, eventEmitter, editorMode, viewDimension, setViewDimension, isSceneReady,
+    const { instance, editorScene, eventEmitter, editorMode, editingTemplate, viewDimension, setViewDimension, isSceneReady,
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
             mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty } = useCleoEngine();
@@ -586,7 +586,7 @@ export default function EngineViewport() {
     };
 
     // Delete, Esc, H, End and the camera bookmarks, while the viewport has the keys (viewport/useViewportKeys).
-    const viewportScope = viewScopeKey(editorMode, activeTabId, openSceneId);
+    const viewportScope = viewScopeKey(editingTemplate, activeTabId, openSceneId);
     const history = useHistory();
     // Studio-view visibility (isolation): never marks the tab unsaved, never an undo step.
     const quietly = useCallback((fn: () => void) => { withoutDirty(() => history.silently(fn)); }, [withoutDirty, history]);
@@ -715,7 +715,7 @@ export default function EngineViewport() {
     // In a template tab the editable subtree is rooted at the template root (a child of the scene root); drops must
     // parent there so they show in the hierarchy and save with the template. A model tab likewise parents drops
     // under the ACTIVE LOD level's root, which is refused unless that is level 0, the only one a save writes.
-    const currentDropParent = (): Node => (editorMode === 'template' && templateRootId)
+    const currentDropParent = (): Node => (editingTemplate && templateRootId)
         ? (editorScene.getNodeById(templateRootId) ?? editorScene.root)
         : (editorMode === 'model' && modelEditTargetId)
             ? (editorScene.getNodeById(modelEditTargetId) ?? editorScene.root)
@@ -819,7 +819,7 @@ export default function EngineViewport() {
             e.preventDefault();
             const item = findAddItem(newNodeId);
             if (!item) return;
-            addItemTo(item, dropParent, { editorScene, eventEmitter, treeRoot: dropParent, copiesLock: copyLockApplies(editorMode) })
+            addItemTo(item, dropParent, { editorScene, eventEmitter, treeRoot: dropParent, copiesLock: copyLockApplies(editorMode, editingTemplate) })
                 .then(node => {
                     // Sky/clouds fill the scene — a world position is meaningless for them.
                     if (point && item.placeable !== false) placeAt(node, point, dropParent);
@@ -924,7 +924,7 @@ export default function EngineViewport() {
                 </>}
                 {/* Splitting is a scene-mode, 3D-view thing; elsewhere the saved layout waits. */}
                 {editorMode === 'scene' && !isPlayMode && viewDimension === '3D' && <PaneLayoutSelect panes={panes} />}
-                {editorMode !== 'template' && editorMode !== 'material' && editorMode !== 'terrainMaterial' && editorMode !== 'options' && !isPlayMode && (
+                {!editingTemplate && editorMode !== 'material' && editorMode !== 'terrainMaterial' && editorMode !== 'options' && !isPlayMode && (
                     <Select
                         data-cleo-overlay
                         value={dimension}

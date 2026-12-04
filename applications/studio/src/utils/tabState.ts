@@ -116,6 +116,12 @@ function sanitize(raw: any, sceneTabId: string): TabState | null {
     }
     if (!isRestorableTab(t)) continue;
     seen.add(t.id);
+    // A template tab's mode is Scene or UI; anything else (a hand-edited blob, a retired mode) opens it fresh.
+    if (t.templateMode !== undefined && (t.kind !== 'template' || (t.templateMode !== 'scene' && t.templateMode !== 'ui'))) {
+      const { templateMode: _dropped, ...rest } = t;
+      tabs.push(rest);
+      continue;
+    }
     tabs.push(t);
   }
   if (!sceneTab) tabs.unshift({ id: sceneTabId, kind: 'scene', title: 'Scene' });

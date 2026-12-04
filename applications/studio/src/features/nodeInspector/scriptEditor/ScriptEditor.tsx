@@ -12,14 +12,14 @@ import { copyAround, copyLockApplies } from '../../../utils/copyEditing'
 // script's `@attribute` fields. The script SOURCE is edited in the dedicated Script editor tab, not here.
 export default function ScriptEditor() {
   const { node, readOnly, simulating } = useSelectedNode()
-  const { scriptAssetOf, editorMode } = useCleoEngine()
+  const { scriptAssetOf, editorMode, editingTemplate } = useCleoEngine()
   if (!node || isRootNode(node)) return null
 
   // Inside a placed template instance the script itself is the template's, but the values of its PUBLIC
   // attributes are each placement's own, so those stay editable while the slot and the private attributes lock. With
   // the copy's Editable Children on, the slot opens too, and the private attributes still lock: they are the
   // behaviour's. While Simulating, readOnly means something else: nothing locks there.
-  const instance = !simulating && copyLockApplies(editorMode) && !!node && (!!node.getVariable(TEMPLATE_ID_VAR) || !!copyAround(node))
+  const instance = !simulating && copyLockApplies(editorMode, editingTemplate) && !!node && (!!node.getVariable(TEMPLATE_ID_VAR) || !!copyAround(node))
   const locked = `${readOnly ? 'opacity-60' : ''} border-0 m-0 p-0 min-w-0`
   // On the instance ROOT: every behavior inside it with public attributes, after the root's own.
   const templateId = instance ? node.getVariable(TEMPLATE_ID_VAR) : undefined

@@ -49,10 +49,11 @@ describe('going back to a saved view', () => {
 
 describe('the saved views of a document', () => {
   it('are listed, cleared and heard, per scene or template', () => {
-    const scope = viewScopeKey('scene', 'main', 'scene-1')!;
+    const scope = viewScopeKey(false, 'main', 'scene-1')!;
     expect(scope).toBe('scene:scene-1');
-    expect(viewScopeKey('template', 'tab-7', 'scene-1')).toBe('tab:tab-7');
-    expect(viewScopeKey('scene', 'main', '')).toBe(null);
+    // A template tab keeps its own, whichever of its modes it is in.
+    expect(viewScopeKey(true, 'tab-7', 'scene-1')).toBe('tab:tab-7');
+    expect(viewScopeKey(false, 'main', '')).toBe(null);
     let heard = 0;
     const off = subscribeBookmarks(() => heard++);
     storeBookmark(scope, 3, camera([0, 0, 0]));

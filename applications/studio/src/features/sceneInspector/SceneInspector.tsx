@@ -145,7 +145,7 @@ const DropCursor = ({ top, left, indent }: { top: number; left: number; indent: 
 export default function SceneInspector() {
   // `inspectedScene` is the running play scene while Simulating, so the tree shows the live simulation (spawns,
   // despawns, renames). Every structural edit below stays gated on isPlayMode, which Simulate keeps true.
-  const { inspectedScene: editorScene, isSimulating, eventEmitter, isPlayMode, editorMode, templateRootId,
+  const { inspectedScene: editorScene, isSimulating, eventEmitter, isPlayMode, editorMode, editingTemplate, templateRootId,
           attachScriptToNode, activeTab, sceneList, openSceneId, selectedNode, instance } = useCleoEngine()
   const [ nodes, setNodes ] = useState<NodeDescription | null>(null);
   const [ filter, setFilter ] = useState('');
@@ -407,7 +407,7 @@ export default function SceneInspector() {
     if (!parent) return; // a drop past the root row would make a sibling of the scene root
     // Dropped ONTO a placed copy whose children are locked: offered to its template (every copy gets it), after the
     // user agrees. Onto (or into) a copy whose children are editable, it becomes that copy's own.
-    const intoCopy = copyLockApplies(editorMode) ? addChildRefusal(parent) : null;
+    const intoCopy = copyLockApplies(editorMode, editingTemplate) ? addChildRefusal(parent) : null;
     const ontoCopy = !!intoCopy && !!parent.getVariable(TEMPLATE_ID_VAR);
     if (intoCopy && !ontoCopy) {
       Logger.warn(`Cannot move a node there: ${intoCopy}`, 'Studio');
@@ -425,7 +425,7 @@ export default function SceneInspector() {
         Logger.warn('Cannot move a node to its child', 'Studio');
         continue;
       }
-      const fixed = copyLockApplies(editorMode) ? restructureRefusal(node) : null;
+      const fixed = copyLockApplies(editorMode, editingTemplate) ? restructureRefusal(node) : null;
       if (fixed) { Logger.warn(`Cannot move "${node.name}": ${fixed}`, 'Studio'); continue; }
       moving.push(node);
     }
@@ -471,7 +471,7 @@ export default function SceneInspector() {
     if (problem) { Logger.warn(problem, 'Studio'); return; }
     // Inside a placed template instance only the ROOT's name is the placement's own (an override that a
     // rebuild from the template restores). A child keeps the template's name, which is how it is found.
-    const fixed = copyLockApplies(editorMode) ? restructureRefusal(node) : null;
+    const fixed = copyLockApplies(editorMode, editingTemplate) ? restructureRefusal(node) : null;
     if (fixed) {
       Logger.warn(`Cannot rename "${node.name}": ${fixed}`, 'Studio');
       return;
@@ -489,7 +489,7 @@ export default function SceneInspector() {
       const node = editorScene?.getNodeById(id);
       if (!node) continue;
       // The instance root itself is deletable; inside it, only what the copy added (Editable Children).
-      const fixed = copyLockApplies(editorMode) ? restructureRefusal(node) : null;
+      const fixed = copyLockApplies(editorMode, editingTemplate) ? restructureRefusal(node) : null;
       if (fixed) {
         Logger.warn(`Cannot delete "${node.name}": ${fixed}`, 'Studio');
         continue;
@@ -608,7 +608,7 @@ export default function SceneInspector() {
       const scriptId = event.dataTransfer.getData(SCRIPT_MIME);
       const node = targetElement ? editorScene?.getNodeById(targetElement.id) : null;
       if (!node) { Logger.warn('Drop the script onto a node to attach it', 'Studio'); return; }
-      if (copyLockApplies(editorMode) && isLockedInCopy(node)) {
+      if (copyLockApplies(editorMode, editingTemplate) && isLockedInCopy(node)) {
         Logger.warn('Cannot attach a script to a template instance (turn on its Editable Children)', 'Studio');
         return;
       }
@@ -620,12 +620,12 @@ export default function SceneInspector() {
     const item = findAddItem(event.dataTransfer.getData(NEW_NODE_MIME));
     const parent = targetElement ? editorScene?.getNodeById(targetElement.id) : treeRoot();
     if (!item || !parent) return;
-    const closed = copyLockApplies(editorMode) ? addChildRefusal(parent) : null;
+    const closed = copyLockApplies(editorMode, editingTemplate) ? addChildRefusal(parent) : null;
     if (closed) {
       Logger.warn(`Cannot add a node there: ${closed}`, 'Studio');
       return;
     }
-    addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: treeRoot(), copiesLock: copyLockApplies(editorMode) }).catch(err => console.error(err));
+    addItemTo(item, parent, { editorScene, eventEmitter, treeRoot: treeRoot(), copiesLock: copyLockApplies(editorMode, editingTemplate) }).catch(err => console.error(err));
   };
 
   // Edit ▸ Delete in the menu bar: the same as the Delete key below, through the tree, so it is undoable

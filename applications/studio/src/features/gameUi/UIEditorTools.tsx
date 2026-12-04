@@ -20,7 +20,7 @@ function rootOf(node: UINode): UIRootNode | null {
 }
 
 export default function UIEditorTools() {
-    const { editorScene, eventEmitter, selectedNode, editorMode } = useCleoEngine();
+    const { editorScene, eventEmitter, selectedNode, editorMode, editingTemplate } = useCleoEngine();
     const [, setTick] = useState(0);
     // The drag, plus where the pointer last was, so pressing or letting go of Alt mid-drag re-solves in place.
     const dragRef = useRef<(UIDrag & { lastX: number; lastY: number }) | null>(null);
@@ -29,7 +29,7 @@ export default function UIEditorTools() {
     // Roots are excluded: a screen root is the viewport, a world root keeps the ordinary 3D gizmo. So is the inside
     // of a placed template copy, which is its template's to change (the inspector shows it read-only).
     const target = node instanceof UINode && !(node instanceof UIRootNode)
-        && !(copyLockApplies(editorMode) && isLockedInCopy(node)) ? node : null;
+        && !(copyLockApplies(editorMode, editingTemplate) && isLockedInCopy(node)) ? node : null;
 
     // The handles read `screenRect`, which the layout pass rewrites every frame.
     useEffect(() => {

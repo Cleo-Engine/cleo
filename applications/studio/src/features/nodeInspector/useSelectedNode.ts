@@ -13,7 +13,7 @@ const LIVE_REFRESH_MS = 250
 // Transform is read-only: those sections write Studio's persistent stores (bodies, scripts, materials),
 // which would leak a throwaway session's edits into the authored scene. `simulating` lets a panel say so.
 export function useSelectedNode(): { node: Node | null, readOnly: boolean, simulating: boolean } {
-  const { inspectedScene, selectedNode, editorMode, isSimulating } = useCleoEngine()
+  const { inspectedScene, selectedNode, editorMode, editingTemplate, isSimulating } = useCleoEngine()
   const [node, setNode] = useState<Node | null>(null)
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export function useSelectedNode(): { node: Node | null, readOnly: boolean, simul
 
   // A placed template instance and its children are read-only in Scene mode (but for what is the placement's own),
   // unless the copy's Editable Children is on (copyEditing.ts).
-  const readOnly = isSimulating || (copyLockApplies(editorMode) && !!node && isLockedInCopy(node))
+  const readOnly = isSimulating || (copyLockApplies(editorMode, editingTemplate) && !!node && isLockedInCopy(node))
 
   return { node, readOnly, simulating: isSimulating }
 }

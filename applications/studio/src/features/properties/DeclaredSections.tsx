@@ -72,11 +72,11 @@ function ExposeToggle(props: { exposed: boolean; onToggle: () => void }) {
 }
 
 function Rows(props: { node: DeclaredOwner; props: PropertyDeclaration[]; kind: string; bump: () => void } & RowOptions) {
-  const { eventEmitter, editorMode, templateRootId, inspectedScene } = useCleoEngine()
+  const { eventEmitter, editingTemplate, templateRootId, inspectedScene } = useCleoEngine()
   const shown = props.props.filter(p => !p.when || p.when(props.node))
   // In a template's tab, every writable row of the template's own nodes gets its eye.
   const node = props.node instanceof Node ? props.node : null
-  const templateRoot = editorMode === 'template' && templateRootId ? inspectedScene?.getNodeById(templateRootId) : null
+  const templateRoot = editingTemplate && templateRootId ? inspectedScene?.getNodeById(templateRootId) : null
   const exposable = !!node && !props.disabled && !props.onWrite && exposableInTemplate(node, templateRoot)
   const exposed = exposable && node ? exposedKeys(node) : []
   if (!shown.length) return null

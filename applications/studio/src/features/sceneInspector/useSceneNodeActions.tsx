@@ -76,7 +76,7 @@ function addSubmenu(onPick: (item: AddItem) => void, scope: AddMenuScope, allowe
 export function useSceneNodeActions(host: SceneActionHost = {}) {
   const engine = useCleoEngine()
   const {
-    inspectedScene: scene, editorMode, templateRootId, isPlayMode, eventEmitter, scripts, scriptAssets, templates,
+    inspectedScene: scene, editorMode, editingTemplate, templateRootId, isPlayMode, eventEmitter, scripts, scriptAssets, templates,
     addTemplate, enterTemplateEditor, enterScriptEditor, createScriptForNode, detachScriptFromNode,
     createVariantFromInstance, revertTemplateOverride, selectedNode, commitTemplate, reloadTab, tabs, dirtyTabs,
     activeTab, saveActiveTab, mainScene, withoutDirty, markTabDirty, assetLibs, setCopyEditableChildren,
@@ -301,8 +301,8 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
 
   const addChild = useCallback((parent: Node, item: AddItem) => {
     if (!editable || !scene) return
-    addItemTo(item, parent, { editorScene: scene, eventEmitter, treeRoot, copiesLock: copyLockApplies(editorMode) }).catch(err => console.error(err))
-  }, [editable, scene, eventEmitter, treeRoot, editorMode])
+    addItemTo(item, parent, { editorScene: scene, eventEmitter, treeRoot, copiesLock: copyLockApplies(editorMode, editingTemplate) }).catch(err => console.error(err))
+  }, [editable, scene, eventEmitter, treeRoot, editorMode, editingTemplate])
 
   /**
    * Show or hide nodes in Studio, as the eye does, as ONE undo step whatever their number. The writes go with recording
@@ -358,9 +358,9 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   /** Why dropping `dragIds` onto the placed copy `copyId` cannot add them to its template, or null. */
   const addToTemplateWhy = useCallback((dragIds: readonly string[], copyId: string): string | null => {
     const copyRoot = scene?.getNodeById(copyId)
-    if (!copyRoot || !editable || editorMode === 'template') return 'Only in a scene'
+    if (!copyRoot || !editable || editingTemplate) return 'Only in a scene'
     return addToTemplateRefusal(topLevelOf(nodesOf(dragIds)), copyRoot, templates)
-  }, [scene, editable, editorMode, nodesOf, templates])
+  }, [scene, editable, editingTemplate, nodesOf, templates])
 
   /**
    * Dropped onto a placed copy: the nodes join its template, so every copy of it gets them, after the user agrees.
@@ -368,7 +368,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
    * then the nodes come back where they were.
    */
   const addToTemplate = useCallback(async (dragged: Node[], copyRoot: Node) => {
-    if (!editable || !scene || editorMode === 'template') return
+    if (!editable || !scene || editingTemplate) return
     const top = topLevelOf(dragged)
     const why = addToTemplateRefusal(top, copyRoot, templates)
     if (why) { Logger.warn(why, 'Studio'); return }
@@ -407,14 +407,14 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     recordTemplateAdd(scene, top, history, apply, before, updated, label)
     reselect(parent && index >= 0 ? parent.children.filter(c => !top.includes(c))[index]?.id ?? null : null)
     Logger.info(`${one ? `"${top[0].name}" is` : `${top.length} nodes are`} now part of "${before.name}"`, 'Studio')
-  }, [editable, scene, editorMode, templates, maps, scriptAssets, history, commitTemplate, reloadTab, reselect])
+  }, [editable, scene, editingTemplate, templates, maps, scriptAssets, history, commitTemplate, reloadTab, reselect])
 
   /**
    * In a template's tab: take `node` out of the template (every copy loses it) and put it in the open scene at its
    * origin, as it stands in the template. The template must be saved first; it is saved again with the node gone.
    */
   const eject = useCallback(async (node: Node) => {
-    if (!editable || editorMode !== 'template' || !scene || !treeRoot) return
+    if (!editable || !editingTemplate || !scene || !treeRoot) return
     const why = ejectRefusal(node, treeRoot)
       ?? (!activeTab.templateId || dirtyTabs[activeTab.id] ? 'Save the template first' : null)
     if (why) { Logger.warn(why, 'Studio'); return }
@@ -444,7 +444,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     markTabDirty(SCENE_TAB_ID, 'eject from template')
     Logger.info(`Ejected "${node.name}" from "${template?.name ?? activeTab.title}": it is "${placed.name}" in "${sceneTitle}", at its origin`, 'Studio')
     reselect(null)
-  }, [editable, editorMode, scene, treeRoot, activeTab, dirtyTabs, templates, tabs, maps, scriptAssets, history,
+  }, [editable, editingTemplate, scene, treeRoot, activeTab, dirtyTabs, templates, tabs, maps, scriptAssets, history,
     saveActiveTab, withoutDirty, mainScene, markTabDirty, reselect])
 
   // --- the menus ------------------------------------------------------------------------------------
@@ -475,7 +475,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     const slotLocked = ctx.sceneMode && isLockedInCopy(node)
     const anyChildren = nodes.some(n => n.children.length > 0)
 
-    const inTemplateTab = editorMode === 'template'
+    const inTemplateTab = editingTemplate
     const ejectWhy = !inTemplateTab ? null
       : !one ? 'One node at a time'
       : ejectRefusal(node, ctx.treeRoot) ?? (!activeTab.templateId || dirtyTabs[activeTab.id] ? 'Save the template first' : null)
@@ -634,7 +634,7 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
   }, [nodesOf, ctx, editable, lockedWhy, templates, host, selectMany, addHull, toggleIsolate, lockNodes, copyTransformOf, addAllowed,
     pasteTransformOnto, arrange, sameAs, scene, keyBindings, swap, group, toTopLevel, addChild, duplicate, copy, cut, paste, remove,
     frameSelected, isPlayMode, setVisible, enterTemplateEditor, createVariantFromInstance, revertTemplateOverride, unpack,
-    saveAsTemplate, enterScriptEditor, detachScriptFromNode, createScriptForNode, copyPath, editorMode, activeTab, dirtyTabs, eject])
+    saveAsTemplate, enterScriptEditor, detachScriptFromNode, createScriptForNode, copyPath, editorMode, editingTemplate, activeTab, dirtyTabs, eject])
 
   /** The rows of a right-click on the panel's empty space. */
   const paneEntries = useCallback((): MenuEntry[] => {

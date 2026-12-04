@@ -68,11 +68,11 @@ export function isLockedInCopy(node: Node | null | undefined): boolean {
 
 /**
  * Whether the placed-copy lock applies in editor `mode`. Scene and UI mode both edit a scene's own nodes, so a
- * copy's insides are its template's in either. Never a template tab: it edits the template itself, and its root
- * carries the copy marker, so there every node would read as locked.
+ * copy's insides are its template's in either. Never in a template tab, in either of its modes (Scene, UI): it edits
+ * the template itself, and its root carries the copy marker, so there every node would read as locked.
  */
-export function copyLockApplies(mode: string): boolean {
-  return mode === 'scene' || mode === 'ui'
+export function copyLockApplies(mode: string, editingTemplate: boolean): boolean {
+  return !editingTemplate && (mode === 'scene' || mode === 'ui')
 }
 
 /** Why nodes cannot be added under `parent` in the scene, or null when they can. */

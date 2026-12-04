@@ -74,8 +74,8 @@ function Segment({ active, disabled, mode, onClick, children }: SegmentProps) {
 }
 
 /**
- * Toggleable, icon-based editor-mode selector. Scene/Landscape switch mode directly. Template focuses the
- * Templates bottom panel where you pick or create a template; it highlights only while one is being edited.
+ * Toggleable, icon-based editor-mode selector. In the scene tab: Scene, Landscape or Tilemap, UI and Options. In a
+ * template tab: Scene and UI, over the template's own nodes (the tab keeps the one last chosen in it).
  */
 export default function ModeSelector() {
   const { editorMode, setEditorMode, isPlayMode, activeTab } = useCleoEngine();
@@ -88,10 +88,12 @@ export default function ModeSelector() {
   // A feature switched off (Project ▸ Features) while its mode is open leaves that mode: UI mode with the Game UI
   // feature off would edit what the project no longer ships, with no segment to leave by.
   const modeFeatureOff = !features.isOn(featureOfMode(editorMode));
-  useEffect(() => { if (modeFeatureOff && activeTab.kind === 'scene') setEditorMode('scene'); }, [modeFeatureOff, activeTab.kind, setEditorMode]);
+  const switchable = activeTab.kind === 'scene' || activeTab.kind === 'template';
+  useEffect(() => { if (modeFeatureOff && switchable) setEditorMode('scene'); }, [modeFeatureOff, switchable, setEditorMode]);
 
-  // The scene/sculpt/renderer switch belongs to the scene tab; asset tabs hide it.
-  if (activeTab.kind !== 'scene') return null;
+  // The switch belongs to the scene tab and to a template tab; other asset tabs hide it.
+  if (!switchable) return null;
+  const template = activeTab.kind === 'template';
 
   // Landscape and Tilemap are the same slot, filled by whichever one the open scene's dimension uses.
   // Offering both would mean offering a tool that cannot render anything in the current scene.
@@ -100,10 +102,12 @@ export default function ModeSelector() {
   return (
     <div className='flex items-center h-full mx-[5px]'>
       <div className='flex items-center rounded-md overflow-hidden border border-fg/10 my-[2px]'>
-        <Segment active={editorMode === 'scene'} disabled={isPlayMode} mode='Scene' onClick={() => select('scene')}>
+        {/* A template tab's Scene mode is the 'template' mode: the template's tree, gizmo and Add palette. */}
+        <Segment active={editorMode === (template ? 'template' : 'scene')} disabled={isPlayMode} mode='Scene' onClick={() => select('scene')}>
           <SceneIcon /> Scene
         </Segment>
-        {is2D ? features.isOn(featureOfMode('tilemap')) && (
+        {/* Landscape, Tilemap and Options are the scene's, not a template's. */}
+        {template ? null : is2D ? features.isOn(featureOfMode('tilemap')) && (
           <Segment active={editorMode === 'tilemap'} disabled={isPlayMode} mode='Tilemap' onClick={() => select('tilemap')}>
             <TilemapIcon /> Tilemap
           </Segment>
@@ -119,9 +123,11 @@ export default function ModeSelector() {
           </Segment>
         )}
         {/* Engine, editor and project settings over the live viewport. Not dimension-gated. */}
-        <Segment active={editorMode === 'options'} disabled={isPlayMode} mode='Options' onClick={() => select('options')}>
-          <OptionsIcon /> Options
-        </Segment>
+        {!template && (
+          <Segment active={editorMode === 'options'} disabled={isPlayMode} mode='Options' onClick={() => select('options')}>
+            <OptionsIcon /> Options
+          </Segment>
+        )}
       </div>
     </div>
   );

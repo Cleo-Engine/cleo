@@ -24,7 +24,7 @@ import { resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, 
 import type { SaveDocument } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
-import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode } from "cleo";
+import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
 import { defaultAudioProjectSettings, surfaceLibrary } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
@@ -182,11 +182,11 @@ import { getShellBridge } from '@cleo/app-kit/platform/desktopShell';
 import { confirmDiscard, setSaveInFlight, setUnsavedWork, unloadGuardSuppressed } from './unloadGuard';
 import {
   EDITOR_CLEAR_COLOR, LEGACY_CLEAR_COLOR, tabMetersExposure, TAB_RUNS_POST_PROCESSING, SCENE_TAB_ID,
-  KIND_LABEL, TAB_EDITOR_MODE, MODE_SHOWS_SCENE_HELPERS,
+  KIND_LABEL, MODE_SHOWS_SCENE_HELPERS, editorModeOf, templateModeFor,
 } from './engineContextTypes';
 import type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, PendingAnimationImportView, PendingRigPickView,
-  AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace,
+  AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace, TemplateMode,
   SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, TilemapBrushState,
 } from './engineContextTypes';
 import { currentOrNoop } from './loading/bootLoad';
@@ -234,6 +234,12 @@ const EngineContext = createContext<{
    */
   audioPreloaded: boolean;
   editorMode: EditorMode;
+  /**
+   * A template tab is the active tab, in either of its modes (Scene, whose `editorMode` is `'template'`, or UI,
+   * whose is `'ui'`). What a template tab does differently from the scene tab keys on this, not on the mode.
+   */
+  editingTemplate: boolean;
+  /** The scene tab's sub-mode; in a template tab, its Scene (`'scene'`/`'template'`) or UI (`'ui'`) mode. */
   setEditorMode: (mode: EditorMode) => void;
   gizmoMode: GizmoMode;
   setGizmoMode: (mode: GizmoMode) => void;
@@ -784,6 +790,7 @@ const EngineContext = createContext<{
     texturesPreloaded: false,
     audioPreloaded: false,
     editorMode: 'scene',
+    editingTemplate: false,
     setEditorMode: () => {},
     gizmoMode: 'position',
     setGizmoMode: () => {},
@@ -1188,7 +1195,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    */
   const commitTab = (tab: EditorTab, adoptTabId?: string) => {
     if (adoptTabId) {
-      setTabs(prev => prev.map(t => (t.id === adoptTabId ? { ...tab, id: adoptTabId } : t)));
+      // A template tab rebuilt in place (restored, reloaded) stays in the mode it was in.
+      setTabs(prev => prev.map(t => (t.id === adoptTabId
+        ? { ...tab, id: adoptTabId, ...(tab.kind === 'template' && t.templateMode ? { templateMode: t.templateMode } : {}) }
+        : t)));
       return;
     }
     setTabs(prev => [...prev, tab]);
@@ -3092,7 +3102,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const inspectedScene = simulatedScene ?? activeScene;
   // Single mode value, derived from the active tab kind, for `editorMode === ...` consumers. The map is
   // exhaustive over TabKind, so a new kind cannot fall through to some other mode's panels.
-  const editorMode: EditorMode = activeTab.kind === 'scene' ? mainMode : TAB_EDITOR_MODE[activeTab.kind];
+  const editorMode: EditorMode = editorModeOf(activeTab, mainMode);
+  const editingTemplate = activeTab.kind === 'template';
   // Set wherever a template's tree is on screen: its own tab, and a script tab opened from it.
   const templateRootId = shownTab.kind === 'template' && activeRuntime ? activeRuntime.rootId : null;
   const editingTemplateName = activeTab.kind === 'template' ? activeTab.title : null;
@@ -3249,6 +3260,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let rootId: string;
     let name: string;
     let ownLighting = false;
+    // UI mode for a UI template (a HUD, a widget), Scene mode for any other; a tab rebuilt in place keeps its own.
+    let templateMode: TemplateMode = 'scene';
     if (templateId) {
       // The ref, not the render-scoped array: hydration runs from a boot effect whose closure predates the
       // library arriving, and resolving against [] there would read as "template deleted".
@@ -3258,7 +3271,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         dirtyArmedRef.current = wasArmed; // no tab opens, so nothing else would re-arm the one still showing
         return;
       }
-      rootId = instantiateTemplate(t, scene.root, engineMaps(), materialsRef.current);
+      // A widget (a panel, a button) lays out only under a Canvas, and its template holds none: it is opened on a
+      // screen Canvas of the tab's own. Not an __editor__ one, which would make the template editor-owned with it
+      // (hidden, never saved); outside the template's subtree, so Save Template never writes it either.
+      const rootType: string | undefined = t.nodeJson?.type;
+      if (rootType && isUINodeType(rootType)) templateMode = 'ui';
+      let parent: Node = scene.root;
+      if (rootType && rootType !== 'uiRoot' && isUINodeType(rootType)) {
+        const canvas = new UIRootNode('Preview Canvas', 'screen');
+        scene.addNode(canvas);
+        parent = canvas;
+      }
+      rootId = instantiateTemplate(t, parent, engineMaps(), materialsRef.current);
       // instantiateTemplate re-resolves __materialId but never __modelId, so refresh the clips from the
       // asset. Patched in place, not re-instantiated: a rebuild regenerates node ids, and instantiateTemplate
       // has just re-keyed template.scripts onto the ids it created.
@@ -3291,7 +3315,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const base = opened?.variant ? templatesRef.current.find(x => x.id === opened.variant!.baseTemplateId) : undefined;
     tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined, ownLighting });
     // the activate effect swaps the engine scene + dimension + selection
-    commitTab({ id: tabId, kind: 'template', title: name, templateId: templateId ?? null }, adoptTabId);
+    commitTab({ id: tabId, kind: 'template', title: name, templateId: templateId ?? null, templateMode }, adoptTabId);
   };
 
   /** A new variant of a template — inherits everything until edited — opened in its own tab. */
@@ -3392,10 +3416,18 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (wasSelected && !scene.getNodeById(wasSelected)) eventEmitter.current.emit('SELECT_NODE', rebuilt.id);
   };
 
-  // Public mode switch — only the Main tab's sub-mode (scene/landscape/tilemap/ui/renderer/input).
-  // Template/material/animation editing are tabs now (opened via enter*Editor), not modes, so they aren't
+  // Public mode switch: the Main tab's sub-mode (scene/landscape/tilemap/ui/options), or a template tab's own
+  // (Scene or UI). Material/animation editing are tabs (opened via enter*Editor), not modes, so they aren't
   // accepted here. The guard IS the MainMode narrowing, so a mode missing from it is silently unreachable.
   const setEditorMode = (mode: EditorMode) => {
+    // A template tab has a mode of its own, Scene or UI, kept on the tab (and with it, across reloads).
+    const active = tabsRef.current.find(t => t.id === activeTabIdRef.current);
+    if (active?.kind === 'template') {
+      const next = templateModeFor(mode);
+      if (next && next !== (active.templateMode ?? 'scene'))
+        setTabs(prev => prev.map(t => (t.id === active.id ? { ...t, templateMode: next } : t)));
+      return;
+    }
     if (MAIN_MODES.includes(mode as MainMode)) setMainMode(mode as MainMode);
   };
 
@@ -7360,7 +7392,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           withoutDirty(() => reconcileEditorHelpers(activeScene, vis, 'editor', selectedNodeRef.current, {
             playerTemplate: id => templatesRef.current.find(t => t.id === id) ?? null,
             // A template tab shows its template's parts with their icons; a placed copy anywhere else does not.
-            editedTemplateRootId: editorMode === 'template' ? tabRuntimeRef.current.get(activeTabIdRef.current)?.rootId ?? null : null,
+            editedTemplateRootId: editingTemplate ? tabRuntimeRef.current.get(activeTabIdRef.current)?.rootId ?? null : null,
             selectedIds: new Set(actionTargets(selectedNodeRef.current)),
           }));
         }
@@ -7417,7 +7449,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       emitter.off('GIZMO_DRAG_END', scheduleFresh);
       unsubscribeSelection();
     };
-  }, [activeScene, isPlayMode, isSimulating, editorMode]);
+  }, [activeScene, isPlayMode, isSimulating, editorMode, editingTemplate]);
 
   useEffect(() => {
     eventEmitter.current.on('CHANGE_DIMENSION', (dimension: '2D' | '3D') => {
@@ -8367,6 +8399,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       texturesPreloaded,
       audioPreloaded,
       editorMode,
+      editingTemplate,
       setEditorMode,
       gizmoMode,
       setGizmoMode,

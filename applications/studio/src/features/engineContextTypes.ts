@@ -253,6 +253,28 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
 };
 
 /**
+ * The modes a template tab switches between: Scene (its subtree in the viewport, the `'template'` mode) and UI
+ * (the scene tab's UI mode, on the template's own UI).
+ */
+export type TemplateMode = 'scene' | 'ui';
+
+/**
+ * The mode Studio is in for `tab`: the scene tab's sub-mode (`mainMode`), a template tab's own mode (its UI mode is
+ * the scene tab's `'ui'`, its Scene mode `'template'`), or the one mode every other tab kind has.
+ */
+export function editorModeOf(tab: Pick<EditorTab, 'kind' | 'templateMode'>, mainMode: EditorMode): EditorMode {
+  if (tab.kind === 'scene') return mainMode;
+  if (tab.kind === 'template' && tab.templateMode === 'ui') return 'ui';
+  return TAB_EDITOR_MODE[tab.kind];
+}
+
+/** What a mode asked of a template tab sets it to: UI, or Scene (asked as `'scene'` or `'template'`); null for any other. */
+export function templateModeFor(mode: EditorMode): TemplateMode | null {
+  if (mode === 'ui') return 'ui';
+  return mode === 'scene' || mode === 'template' ? 'scene' : null;
+}
+
+/**
  * Whether a tab's contents may drive AUTO-EXPOSURE. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
  * new tab kind with no entry is a compile error.
  *
@@ -431,6 +453,8 @@ export interface EditorTab {
   kind: TabKind;
   title: string;
   templateId?: string | null; // template tabs: source template id, null = unsaved new template
+  /** Template tabs: Scene or UI mode (`editorModeOf`), chosen when it opens and kept with the tab. */
+  templateMode?: TemplateMode;
   materialId?: string | null; // material tabs: source material asset id, null = unsaved new material
   terrainMaterialId?: string | null; // terrain-material tabs: source terrain-material asset id
   stateMachineSourceId?: string | null; // state-machine tabs: id of the original skinned node in the main scene

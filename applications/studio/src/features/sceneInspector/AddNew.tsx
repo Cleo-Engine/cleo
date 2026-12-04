@@ -49,7 +49,7 @@ function AddCell({ item, locked, onAdd }: { item: AddItem, locked: boolean, onAd
 }
 
 export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
-  const { editorScene, selectedNode, editorMode, eventEmitter, templateRootId } = useCleoEngine();
+  const { editorScene, selectedNode, editorMode, editingTemplate, eventEmitter, templateRootId } = useCleoEngine();
   // A feature the project leaves out (Project ▸ Features) offers none of its nodes.
   const features = useProjectFeatures();
 
@@ -81,12 +81,12 @@ export default function AddNew({ scope = 'scene' }: { scope?: AddScope }) {
   // A placed template instance (and its children) is read-only in Scene mode unless its Editable Children is on;
   // adding nodes would parent them into the locked subtree, so the whole group is disabled.
   const selectedNodeObj = editorScene && selectedNode ? editorScene.getNodeById(selectedNode) : null;
-  const locked = copyLockApplies(editorMode) && !!addChildRefusal(selectedNodeObj);
+  const locked = copyLockApplies(editorMode, editingTemplate) && !!addChildRefusal(selectedNodeObj);
 
   // The document being edited: a template tab's template, else the scene. With nothing selected, a new node goes
   // there, never above a template's root.
-  const treeRoot = (editorMode === 'template' && templateRootId ? editorScene?.getNodeById(templateRootId) : null) ?? editorScene?.root;
-  const ctx: AddContext = { editorScene, eventEmitter, treeRoot, copiesLock: copyLockApplies(editorMode) };
+  const treeRoot = (editingTemplate && templateRootId ? editorScene?.getNodeById(templateRootId) : null) ?? editorScene?.root;
+  const ctx: AddContext = { editorScene, eventEmitter, treeRoot, copiesLock: copyLockApplies(editorMode, editingTemplate) };
 
   // Clicking parents onto the selection; with no selection the fallback is the document's root, which is only a
   // routing hop for a UI element, since `addItemTo` retargets it to (or creates) a screen Canvas anyway.

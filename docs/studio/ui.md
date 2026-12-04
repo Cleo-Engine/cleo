@@ -118,6 +118,17 @@ In UI mode:
 - A selected element and its ancestors are **force-visible**, so you can edit something you have
   hidden.
 
+### In a template
+
+A template tab has a UI mode too: pick **UI** in its mode selector. Everything above applies to the
+template's own UI, such as the HUD canvas under a Player template. A template whose root is a UI node
+opens in UI mode.
+
+A widget template, such as a panel or a button saved on its own, has no Canvas to lay out on. Its tab
+shows it on a **preview Canvas** of the tab's own. That Canvas is not part of the template: it is not
+in the Scene panel, a click on its empty area clears the selection, and Save Template never writes it.
+Placed in a scene, the widget lays out under the Canvas it is dropped into.
+
 ## Element types
 
 Each type has its own fields, shown first in its inspector under **Element**: a text's string and

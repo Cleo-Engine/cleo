@@ -57,14 +57,14 @@ import { copyAround, copyLockApplies, isLockedInCopy } from '../../../utils/copy
 import { usesNodeTransform } from '../../../utils/usesNodeTransform'
 
 export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) {
-  const { activeTab, editorMode, templateRootId, projectSettings, isSimulating } = useCleoEngine();
+  const { activeTab, editorMode, editingTemplate, templateRootId, projectSettings, isSimulating } = useCleoEngine();
   const lock = useInspectorLock();
   const root = isRootNode(props.node);
   const ro = !!props.readOnly;
   // The template root, and only it. A template's whole point is that its root is the thing you place, and
   // enterTemplateEditor has to pick a type before you know what you are building — so the choice belongs
   // here, after the fact. Every other node keeps the plain read-only Type row.
-  const allowTypeChange = editorMode === 'template' && props.node.id === templateRootId;
+  const allowTypeChange = editingTemplate && props.node.id === templateRootId;
   // A screen-space UI element has no meaningful world transform: the anchor solve owns its position. A
   // WORLD-space canvas is the exception — its `position` is the point it projects from.
   const isUI = isUINodeType(props.node.nodeType);
@@ -82,7 +82,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
         <NodeInfo node={props.node} readOnly={ro} allowTypeChange={allowTypeChange} />
         {/* Inside a copy whose children are locked, a node stands where its template puts it; the copy's root and
             what Editable Children opens move freely. */}
-        {showTransform && (copyLockApplies(editorMode) && !isSimulating && copyAround(props.node) && isLockedInCopy(props.node)
+        {showTransform && (copyLockApplies(editorMode, editingTemplate) && !isSimulating && copyAround(props.node) && isLockedInCopy(props.node)
           ? <fieldset disabled className='opacity-60 border-0 m-0 p-0 min-w-0'><TransformEditor node={props.node} /></fieldset>
           : <TransformEditor node={props.node} />)}
         {/* What a save keeps of this node. Editable on a template instance's root, like its name: whether a
@@ -101,7 +101,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
 
         {/* A placed template copy's root: what its template exposes, set on this copy (outside the fieldset below,
             which locks the rest of the copy). */}
-        {copyLockApplies(editorMode) && !isSimulating && !!props.node.getVariable(TEMPLATE_ID_VAR) && !isWithinTemplateInstance(props.node.parent) &&
+        {copyLockApplies(editorMode, editingTemplate) && !isSimulating && !!props.node.getVariable(TEMPLATE_ID_VAR) && !isWithinTemplateInstance(props.node.parent) &&
           <ExposedProperties root={props.node} />}
 
         {/* Everything else is disabled in one shot for a template instance. */}

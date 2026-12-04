@@ -483,7 +483,9 @@ the icon for the template's name and what its root is. The row's ✎ opens the t
 [Editable children](#editable-children) on, it opens like any node, its template's nodes in italics.
 
 **Editing one:** open the template asset, which opens [Template mode](modes.md) — a throwaway scene
-rooted at the template's root.
+rooted at the template's root. Its tab has a Scene mode and a UI mode, like the scene tab: in UI mode the
+template's own UI (a HUD, a menu, a widget) is clicked, moved and resized in the viewport. A template whose
+root is a UI node opens in UI mode; see [Template mode](modes.md#notes-on-particular-modes).
 
 > The **inside** of a placed instance is read-only in the scene by default: its children, meshes, materials,
 > colliders and attached scripts all come from the template, so open the template to change them, or turn on

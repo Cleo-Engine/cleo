@@ -57,11 +57,11 @@ export function subscribeBookmarks(listener: () => void): () => void {
 }
 
 /**
- * The bookmarks' scope for a document: a template's tab, or the open scene. Null when there is neither (no project
- * open yet), and then nothing is kept.
+ * The bookmarks' scope for a document: a template's tab (in either of its modes), or the open scene. Null when there
+ * is neither (no project open yet), and then nothing is kept.
  */
-export function viewScopeKey(editorMode: string, activeTabId: string, openSceneId: string | null | undefined): string | null {
-  return editorMode === 'template' ? `tab:${activeTabId}` : openSceneId ? `scene:${openSceneId}` : null
+export function viewScopeKey(editingTemplate: boolean, activeTabId: string, openSceneId: string | null | undefined): string | null {
+  return editingTemplate ? `tab:${activeTabId}` : openSceneId ? `scene:${openSceneId}` : null
 }
 
 /** The view `camera` shows now, as a bookmark. */

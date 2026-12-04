@@ -39,10 +39,12 @@ describe('which editor modes the copy lock applies in', () => {
   // the lock there, a drag or a field change became a silent per-copy override. A template tab must stay unlocked,
   // because its root carries the copy marker and every node would read as locked.
   it('applies in Scene and UI mode, never in a template tab or another mode', () => {
-    expect(copyLockApplies('scene')).toBe(true)
-    expect(copyLockApplies('ui')).toBe(true)
-    expect(copyLockApplies('template')).toBe(false)
-    for (const mode of ['landscape', 'tilemap', 'material', 'options']) expect(copyLockApplies(mode)).toBe(false)
+    expect(copyLockApplies('scene', false)).toBe(true)
+    expect(copyLockApplies('ui', false)).toBe(true)
+    // A template tab, in its Scene mode ('template') and in its UI mode alike.
+    expect(copyLockApplies('template', true)).toBe(false)
+    expect(copyLockApplies('ui', true)).toBe(false)
+    for (const mode of ['landscape', 'tilemap', 'material', 'options']) expect(copyLockApplies(mode, false)).toBe(false)
   })
 })
 
