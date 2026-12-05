@@ -1,8 +1,8 @@
 {
-  "cleoScene": 1,
+  "cleoScene": 2,
   "dimension": "2D",
   "refs": {
-    "version": 5,
+    "version": 10,
     "materialIds": [],
     "modelIds": [],
     "templateIds": [
@@ -11,54 +11,63 @@
       "5324ec14c5e2e6c9cd89a28a9657dbb1",
       "966572914b7d932f46ee9e35e7037666"
     ],
+    "playerSpawnTemplateIds": [],
     "terrainMaterialIds": [],
-    "aiBrainIds": [
-      "0f8ca6d08a25dabb8f45c7cd482c6333",
-      "dee50a458417428157e05a3d50f12e0d"
-    ],
-    "animationFieldIds": [],
-    "foliageModelIds": [],
-    "soundSampleIds": [],
-    "audioSourceIds": [],
-    "animationIds": [],
-    "particleSystemIds": [],
     "tilesetIds": [
       "4528a08b435b708d50f0f84f34a08687",
-      "9a8bc653fa28cf67cc2b78a1cb5eeb6f",
-      "29246ba8ba9c1d613f76dd94e570aabc",
-      "fc75e180fc86673378dc6669184563b7",
-      "b91546500b8102dc9f0aa7d4dff11884",
-      "7aab2b4eb719012bc6464a7b0f6a27ea",
-      "b2a3da3627db44801d729ee2599a91cd",
       "9fcb6a8df4f0b3b813094b119d7f9cd0",
       "4ec0c0cfa235155727308dda6ffe379c",
       "7d513f40128d776793e13dc31a5e75e9",
       "c73f96e0077507e8d2b84151a857b28d",
-      "562bb9f71cccc59ea612a52fa5c49301"
+      "562bb9f71cccc59ea612a52fa5c49301",
+      "b91546500b8102dc9f0aa7d4dff11884",
+      "9a8bc653fa28cf67cc2b78a1cb5eeb6f",
+      "b2a3da3627db44801d729ee2599a91cd",
+      "7aab2b4eb719012bc6464a7b0f6a27ea",
+      "29246ba8ba9c1d613f76dd94e570aabc",
+      "fc75e180fc86673378dc6669184563b7"
     ],
+    "aiBrainIds": [
+      "dee50a458417428157e05a3d50f12e0d",
+      "0f8ca6d08a25dabb8f45c7cd482c6333"
+    ],
+    "particleSystemIds": [],
+    "sequenceIds": [],
+    "surfaceIds": [],
+    "musicIds": [],
+    "dialogueIds": [],
+    "spriteAnimIds": [],
+    "scriptIds": [
+      "e0c994760f9c66782feaff85ca8171ab",
+      "5635be0c7d627955d7e2a0670c885d0e",
+      "295122bc3e341caaf8810047f94917cc",
+      "1aed05f92f0cc5b980c5abf1be50ee9a",
+      "6e91a6f6260a20c04634ef9ed8af84f9",
+      "9df85359807001e6fb6058c9112e9792",
+      "255923d251c6cb5c818802af7ebda4da"
+    ],
+    "animationFieldIds": [],
+    "animControllerIds": [],
+    "boneMaskIds": [],
+    "poseAssetIds": [],
     "textureIds": [
-      "warrior.png",
-      "bat.png",
-      "knight.png",
-      "torch.png",
-      "lamp.png",
-      "diamond.png",
       "main_lev_build.png",
       "bg_01_background_png",
       "bg_02_background_png",
       "bg_03_background_A_png",
       "bg_04_background_png",
-      "bg_05_background_png"
+      "bg_05_background_png",
+      "torch.png",
+      "warrior.png",
+      "diamond.png",
+      "lamp.png",
+      "bat.png",
+      "knight.png"
     ],
-    "scriptIds": [
-      "295122bc3e341caaf8810047f94917cc",
-      "9df85359807001e6fb6058c9112e9792",
-      "255923d251c6cb5c818802af7ebda4da",
-      "1aed05f92f0cc5b980c5abf1be50ee9a",
-      "6e91a6f6260a20c04634ef9ed8af84f9",
-      "e0c994760f9c66782feaff85ca8171ab",
-      "5635be0c7d627955d7e2a0670c885d0e"
-    ]
+    "foliageModelIds": [],
+    "soundSampleIds": [],
+    "audioSourceIds": [],
+    "animationIds": []
   },
   "scene": {
     "id": "04c1c23fc69459021f2fb502f90b33c8",
@@ -328,6 +337,7 @@
               "collisionDepth": 0.5,
               "layers": [
                 {
+                  "id": "l_lzbmunae4h3a",
                   "name": "Ground",
                   "visible": true,
                   "opacity": 1,
@@ -337,6 +347,7 @@
                   "tilesetId": "4528a08b435b708d50f0f84f34a08687",
                   "ySorted": false,
                   "collision": false,
+                  "lit": true,
                   "chunks": [
                     {
                       "cx": 0,
@@ -650,7 +661,30 @@
                 "position": [70.5, 14, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [],
+                "children": [
+                  {
+                    "id": "dc160e0f-f987-4e94-b4d5-2b580c847c49",
+                    "name": "Light",
+                    "type": "light",
+                    "position": [0, 1.5, 2],
+                    "rotation": [0, 0, 0],
+                    "scale": [1, 1, 1],
+                    "children": [],
+                    "variables": {},
+                    "spawnOnStart": true,
+                    "lightType": "point",
+                    "light": {
+                      "unit": "photometric",
+                      "color": [1, 0.5167299509048462, 0],
+                      "intensity": 1000,
+                      "range": 10,
+                      "sourceRadius": 0.1,
+                      "legacyFalloff": false
+                    },
+                    "castShadows": false,
+                    "bake": true
+                  }
+                ],
                 "variables": {},
                 "spawnOnStart": true,
                 "sprite": {
@@ -697,7 +731,30 @@
                 "position": [3.5, 5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [],
+                "children": [
+                  {
+                    "id": "f267df59-d224-448f-81b7-ad62577e6938",
+                    "name": "Light",
+                    "type": "light",
+                    "position": [0, 1.5, 2],
+                    "rotation": [0, 0, 0],
+                    "scale": [1, 1, 1],
+                    "children": [],
+                    "variables": {},
+                    "spawnOnStart": true,
+                    "lightType": "point",
+                    "light": {
+                      "unit": "photometric",
+                      "color": [1, 0.5167299509048462, 0],
+                      "intensity": 1000,
+                      "range": 10,
+                      "sourceRadius": 0.1,
+                      "legacyFalloff": false
+                    },
+                    "castShadows": false,
+                    "bake": true
+                  }
+                ],
                 "variables": {},
                 "spawnOnStart": true,
                 "sprite": {
@@ -744,7 +801,30 @@
                 "position": [11.5, 5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [],
+                "children": [
+                  {
+                    "id": "11485a43-8004-483d-84e5-b45fe9f00fa7",
+                    "name": "Light",
+                    "type": "light",
+                    "position": [0, 1.5, 2],
+                    "rotation": [0, 0, 0],
+                    "scale": [1, 1, 1],
+                    "children": [],
+                    "variables": {},
+                    "spawnOnStart": true,
+                    "lightType": "point",
+                    "light": {
+                      "unit": "photometric",
+                      "color": [1, 0.5167299509048462, 0],
+                      "intensity": 1000,
+                      "range": 10,
+                      "sourceRadius": 0.1,
+                      "legacyFalloff": false
+                    },
+                    "castShadows": false,
+                    "bake": true
+                  }
+                ],
                 "variables": {},
                 "spawnOnStart": true,
                 "sprite": {
@@ -791,7 +871,30 @@
                 "position": [19.5, 5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [],
+                "children": [
+                  {
+                    "id": "20f9b8cc-20d9-4285-a030-4bf24556f078",
+                    "name": "Light",
+                    "type": "light",
+                    "position": [0, 1.5, 2],
+                    "rotation": [0, 0, 0],
+                    "scale": [1, 1, 1],
+                    "children": [],
+                    "variables": {},
+                    "spawnOnStart": true,
+                    "lightType": "point",
+                    "light": {
+                      "unit": "photometric",
+                      "color": [1, 0.5167299509048462, 0],
+                      "intensity": 1000,
+                      "range": 10,
+                      "sourceRadius": 0.1,
+                      "legacyFalloff": false
+                    },
+                    "castShadows": false,
+                    "bake": true
+                  }
+                ],
                 "variables": {},
                 "spawnOnStart": true,
                 "sprite": {
@@ -838,7 +941,30 @@
                 "position": [31.5, 5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [],
+                "children": [
+                  {
+                    "id": "af067f2c-6fd2-43c7-bb52-1a73f3842e3d",
+                    "name": "Light",
+                    "type": "light",
+                    "position": [0, 1.5, 2],
+                    "rotation": [0, 0, 0],
+                    "scale": [1, 1, 1],
+                    "children": [],
+                    "variables": {},
+                    "spawnOnStart": true,
+                    "lightType": "point",
+                    "light": {
+                      "unit": "photometric",
+                      "color": [1, 0.5167299509048462, 0],
+                      "intensity": 1000,
+                      "range": 10,
+                      "sourceRadius": 0.1,
+                      "legacyFalloff": false
+                    },
+                    "castShadows": false,
+                    "bake": true
+                  }
+                ],
                 "variables": {},
                 "spawnOnStart": true,
                 "sprite": {
@@ -885,7 +1011,30 @@
                 "position": [47.5, 2, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [],
+                "children": [
+                  {
+                    "id": "84023a50-8bcb-44f5-8cd1-fee140569501",
+                    "name": "Light",
+                    "type": "light",
+                    "position": [0, 1.5, 2],
+                    "rotation": [0, 0, 0],
+                    "scale": [1, 1, 1],
+                    "children": [],
+                    "variables": {},
+                    "spawnOnStart": true,
+                    "lightType": "point",
+                    "light": {
+                      "unit": "photometric",
+                      "color": [1, 0.5167299509048462, 0],
+                      "intensity": 1000,
+                      "range": 10,
+                      "sourceRadius": 0.1,
+                      "legacyFalloff": false
+                    },
+                    "castShadows": false,
+                    "bake": true
+                  }
+                ],
                 "variables": {},
                 "spawnOnStart": true,
                 "sprite": {
@@ -932,7 +1081,30 @@
                 "position": [56.5, 2, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [],
+                "children": [
+                  {
+                    "id": "67e9d52e-20a2-45a9-bc2f-b2f58db45f95",
+                    "name": "Light",
+                    "type": "light",
+                    "position": [0, 1.5, 2],
+                    "rotation": [0, 0, 0],
+                    "scale": [1, 1, 1],
+                    "children": [],
+                    "variables": {},
+                    "spawnOnStart": true,
+                    "lightType": "point",
+                    "light": {
+                      "unit": "photometric",
+                      "color": [1, 0.5167299509048462, 0],
+                      "intensity": 1000,
+                      "range": 10,
+                      "sourceRadius": 0.1,
+                      "legacyFalloff": false
+                    },
+                    "castShadows": false,
+                    "bake": true
+                  }
+                ],
                 "variables": {},
                 "spawnOnStart": true,
                 "sprite": {
@@ -987,965 +1159,299 @@
               {
                 "id": "de22d327d4c36524236f8cf6192e9e9c",
                 "name": "Diamond 1",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [70.5, 18.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "bd50b9a2ac08a424ef0276fba5a38145",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 1\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "e06c8d1e50c9dc5d4f7d21cd25324b88",
                 "name": "Diamond 2",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [30.5, 14.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "740b1cc7633911d4d69b0138d2353c0b",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 2\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "4188d88ac42606b5911fc08b28c4da9d",
                 "name": "Diamond 3",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [59.5, 12.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "dce1549630dc05b6e259f2b263d03318",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 3\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "740d187766142501988bbe8e85044300",
                 "name": "Diamond 4",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [22.5, 10.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "d8aa7efe509aed3f1f5f9209ff9af710",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 4\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "087ee672fd4af5444cc5e16c75618925",
                 "name": "Diamond 5",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [24.5, 10.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "66a388ec242f203cd86925ad77ddfa18",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 5\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "d8c42672e72df23d7a6bb76f1bab2ea9",
                 "name": "Diamond 6",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [52.5, 9.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "d56e5041521d3cee158b4433c4fad529",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 6\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "3386438f47ca6f24b583e6efa8e919ec",
                 "name": "Diamond 7",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [14.5, 7.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "7f672b886a461c787f9675e01427545e",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 7\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "8a0598d4fbe3bae18bf7d06e632f2460",
                 "name": "Diamond 8",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [64.5, 6.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "cb78af4dbf0ef513b170a04d922d71cc",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 8\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "895f7590c5e79ce0100ce058b9076dde",
                 "name": "Diamond 9",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [79.5, 6.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "be0492445d27d6364fcf355c553c1557",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 9\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "212e859aa1a7ee30a0e5cc784180f728",
                 "name": "Diamond 10",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "75f8b84e950a3a7a354569f95b170e4f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [81.5, 6.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "d08c32796ad13832ffddf43849d55318",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1.399999976158142, 1.399999976158142, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "75f8b84e950a3a7a354569f95b170e4f",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Diamond 10\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "diamond",
-                  "amount": 1
-                },
-                "saved": true
+                }
               },
               {
                 "id": "5946a8b4dd9d39c0c6996d3e17fae0b4",
                 "name": "Dash Relic",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "4a4434c4ed3e9dad6735ef01c2e1246f",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [60.5, 2.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "ec07013949e2455132debadb4eb0e08d",
-                    "name": "Gem",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [2.4000000953674316, 2.4000000953674316, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "b2a3da3627db44801d729ee2599a91cd",
-                      "tileset": {
-                        "id": "b2a3da3627db44801d729ee2599a91cd",
-                        "textureId": "diamond.png",
-                        "imageWidth": 40,
-                        "imageHeight": 9,
-                        "tileWidth": 8,
-                        "tileHeight": 9,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 5,
-                        "rows": 1,
-                        "overdrive": 1.6,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1.9, 0.8, 1.5],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3, 4],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true,
-                      "randomStart": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
+                "saved": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "1aed05f92f0cc5b980c5abf1be50ee9a",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "4a4434c4ed3e9dad6735ef01c2e1246f",
                     "access": "public"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [0.9, 0.9],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {
-                  "kind": "dash",
-                  "amount": 1
-                },
-                "saved": true
+                }
               }
             ],
             "variables": {},
@@ -1962,170 +1468,54 @@
               {
                 "id": "2a172a38653f165852f9f3205e3fd0d7",
                 "name": "Checkpoint 1",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "5324ec14c5e2e6c9cd89a28a9657dbb1",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [33.5, 5.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "68a8acc747ec72c86c801a4a8140c46d",
-                    "name": "Lamp",
-                    "type": "animatedSprite",
-                    "position": [0, -1.5, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1, 1, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "7aab2b4eb719012bc6464a7b0f6a27ea",
-                      "tileset": {
-                        "id": "7aab2b4eb719012bc6464a7b0f6a27ea",
-                        "textureId": "lamp.png",
-                        "imageWidth": 64,
-                        "imageHeight": 48,
-                        "tileWidth": 16,
-                        "tileHeight": 48,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 4,
-                        "rows": 1,
-                        "overdrive": 2,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false,
-                      "pivot": [0.5, 0]
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3],
-                      "frameSource": "node",
-                      "fps": 8,
-                      "loop": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "6e91a6f6260a20c04634ef9ed8af84f9",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "5324ec14c5e2e6c9cd89a28a9657dbb1",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Checkpoint 1\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [1.2, 3],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {}
+                }
               },
               {
                 "id": "f10f305bf8940dff1c138563e13568c9",
                 "name": "Checkpoint 2",
-                "type": "trigger",
+                "type": "node",
+                "instance": {
+                  "template": "5324ec14c5e2e6c9cd89a28a9657dbb1",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [40.5, 3.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "56cfb00371259479034f26c5f961a397",
-                    "name": "Lamp",
-                    "type": "animatedSprite",
-                    "position": [0, -1.5, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1, 1, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "7aab2b4eb719012bc6464a7b0f6a27ea",
-                      "tileset": {
-                        "id": "7aab2b4eb719012bc6464a7b0f6a27ea",
-                        "textureId": "lamp.png",
-                        "imageWidth": 64,
-                        "imageHeight": 48,
-                        "tileWidth": 16,
-                        "tileHeight": 48,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 4,
-                        "rows": 1,
-                        "overdrive": 2,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false,
-                      "pivot": [0.5, 0]
-                    },
-                    "animation": {
-                      "frames": [0, 1, 2, 3],
-                      "frameSource": "node",
-                      "fps": 8,
-                      "loop": true
-                    }
-                  }
-                ],
+                "spawnOnStart": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "6e91a6f6260a20c04634ef9ed8af84f9",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "5324ec14c5e2e6c9cd89a28a9657dbb1",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Checkpoint 2\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "sensor": {
-                  "shapes": [],
-                  "size": [1.2, 3],
-                  "offset": [0, 0],
-                  "layer": 256,
-                  "mask": 16,
-                  "detectTriggers": false,
-                  "continuous": false,
-                  "enabled": true
-                },
-                "scriptVars": {}
+                }
               }
             ],
             "variables": {},
@@ -2142,1384 +1532,60 @@
               {
                 "id": "e080d4f7f6c59c282ee66c968659b982",
                 "name": "Bat 1",
-                "type": "characterBody2D",
+                "type": "node",
+                "instance": {
+                  "template": "966572914b7d932f46ee9e35e7037666",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [46.5, 12, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "1834b843cad844ca36dfa672832ff929",
-                    "name": "Sprite",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1, 1, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "29246ba8ba9c1d613f76dd94e570aabc",
-                      "tileset": {
-                        "id": "29246ba8ba9c1d613f76dd94e570aabc",
-                        "textureId": "bat.png",
-                        "imageWidth": 512,
-                        "imageHeight": 448,
-                        "tileWidth": 64,
-                        "tileHeight": 64,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 8,
-                        "rows": 7,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false,
-                      "sortingOrder": 1,
-                      "pivot": [0.5, 0.35]
-                    },
-                    "animation": {
-                      "frames": [],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true
-                    },
-                    "animationSet": {
-                      "id": "59ffcfc902805044e7cc4db87727751a",
-                      "name": "Bat",
-                      "defaultClip": "sleep",
-                      "clips": [
-                        {
-                          "name": "sleep",
-                          "fps": 4,
-                          "loop": "pingpong",
-                          "frames": [
-                            {
-                              "tile": 0
-                            },
-                            {
-                              "tile": 1
-                            },
-                            {
-                              "tile": 2
-                            }
-                          ]
-                        },
-                        {
-                          "name": "wakeup",
-                          "fps": 16,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 3
-                            },
-                            {
-                              "tile": 4
-                            },
-                            {
-                              "tile": 5
-                            },
-                            {
-                              "tile": 6
-                            },
-                            {
-                              "tile": 7
-                            },
-                            {
-                              "tile": 8
-                            },
-                            {
-                              "tile": 9
-                            },
-                            {
-                              "tile": 10
-                            },
-                            {
-                              "tile": 11
-                            },
-                            {
-                              "tile": 12
-                            },
-                            {
-                              "tile": 13
-                            },
-                            {
-                              "tile": 14
-                            },
-                            {
-                              "tile": 15
-                            },
-                            {
-                              "tile": 16
-                            },
-                            {
-                              "tile": 17
-                            },
-                            {
-                              "tile": 18
-                            }
-                          ]
-                        },
-                        {
-                          "name": "fly",
-                          "fps": 12,
-                          "loop": "loop",
-                          "frames": [
-                            {
-                              "tile": 19
-                            },
-                            {
-                              "tile": 20
-                            },
-                            {
-                              "tile": 21
-                            },
-                            {
-                              "tile": 22
-                            },
-                            {
-                              "tile": 23
-                            },
-                            {
-                              "tile": 24
-                            },
-                            {
-                              "tile": 25
-                            },
-                            {
-                              "tile": 26
-                            },
-                            {
-                              "tile": 27
-                            }
-                          ]
-                        },
-                        {
-                          "name": "attack",
-                          "fps": 14,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 28
-                            },
-                            {
-                              "tile": 29
-                            },
-                            {
-                              "tile": 30
-                            },
-                            {
-                              "tile": 31
-                            },
-                            {
-                              "tile": 32
-                            },
-                            {
-                              "tile": 33
-                            },
-                            {
-                              "tile": 34
-                            },
-                            {
-                              "tile": 35
-                            }
-                          ],
-                          "next": "fly"
-                        },
-                        {
-                          "name": "hurt",
-                          "fps": 14,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 36
-                            },
-                            {
-                              "tile": 37
-                            },
-                            {
-                              "tile": 38
-                            },
-                            {
-                              "tile": 39
-                            },
-                            {
-                              "tile": 40
-                            }
-                          ],
-                          "next": "fly"
-                        },
-                        {
-                          "name": "die",
-                          "fps": 12,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 41
-                            },
-                            {
-                              "tile": 42
-                            },
-                            {
-                              "tile": 43
-                            },
-                            {
-                              "tile": 44
-                            },
-                            {
-                              "tile": 45
-                            },
-                            {
-                              "tile": 46
-                            },
-                            {
-                              "tile": 47
-                            },
-                            {
-                              "tile": 48
-                            },
-                            {
-                              "tile": 49
-                            },
-                            {
-                              "tile": 50
-                            },
-                            {
-                              "tile": 51
-                            },
-                            {
-                              "tile": 52
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "id": "2c6042be6723168a12eaed041047a80c",
-                    "name": "Bite",
-                    "type": "trigger",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1, 1, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sensor": {
-                      "shapes": [],
-                      "size": [0.9, 0.8],
-                      "offset": [0, 0.5],
-                      "layer": 128,
-                      "mask": 16,
-                      "detectTriggers": false,
-                      "continuous": false,
-                      "enabled": true
-                    }
-                  },
-                  {
-                    "id": "00c14b497e67e2f59ae3cf35744684f2",
-                    "name": "Bat Brain",
-                    "type": "controller",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1, 1, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "possessedId": "e080d4f7f6c59c282ee66c968659b982",
-                    "aimSourceId": null,
-                    "navMeshId": null,
-                    "controlSource": "ai",
-                    "moveAction": "Move",
-                    "lookAction": "Look",
-                    "jumpAction": "Jump",
-                    "sprintAction": "Sprint",
-                    "crouchAction": "",
-                    "aimSource": "world",
-                    "driveAimTarget": false,
-                    "goal": "idle",
-                    "targetKey": "target",
-                    "goalPoint": [0, 0, 0],
-                    "steering": {
-                      "maxSpeed": 3.2,
-                      "arriveRadius": 0.5,
-                      "slowRadius": 1.5,
-                      "standoff": 2,
-                      "wanderRadius": 1.2,
-                      "wanderDistance": 2.5,
-                      "wanderJitter": 90,
-                      "separationRadius": 1.5,
-                      "avoidDistance": 0,
-                      "avoidStrength": 1.5
-                    },
-                    "routeName": "",
-                    "flockRadius": 6,
-                    "separationWeight": 1.5,
-                    "alignmentWeight": 1,
-                    "cohesionWeight": 0.8,
-                    "perception": {
-                      "fieldOfView": 360,
-                      "range": 12,
-                      "memorySpan": 4,
-                      "reactionTime": 0.2
-                    },
-                    "eyeHeight": 0.5,
-                    "autoAcquire": true,
-                    "perceptionLayers": 16,
-                    "repath": {
-                      "interval": 0.5,
-                      "targetDrift": 1.5
-                    },
-                    "waypointRadius": 0.5,
-                    "whiskerCount": 3,
-                    "whiskerSpread": 60,
-                    "behavior": {
-                      "parameters": [
-                        {
-                          "name": "Dead",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "isDead"
-                          }
-                        },
-                        {
-                          "name": "Hurt",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "isHurt"
-                          }
-                        },
-                        {
-                          "name": "Awake",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "isAwake"
-                          }
-                        },
-                        {
-                          "name": "Swoop Ready",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "swoopReady"
-                          }
-                        },
-                        {
-                          "name": "Swooping",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "isSwooping"
-                          }
-                        },
-                        {
-                          "name": "From Home",
-                          "type": "number",
-                          "default": 0,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "distanceFromHome"
-                          }
-                        },
-                        {
-                          "name": "In Sight",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "sense",
-                            "name": "targetInSight"
-                          }
-                        },
-                        {
-                          "name": "Has Target",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "sense",
-                            "name": "hasTarget"
-                          }
-                        },
-                        {
-                          "name": "Distance",
-                          "type": "number",
-                          "default": 99,
-                          "source": {
-                            "kind": "sense",
-                            "name": "distanceToTarget"
-                          }
-                        }
-                      ],
-                      "states": [
-                        {
-                          "name": "Sleep",
-                          "goal": "idle",
-                          "speedScale": 0,
-                          "isEntry": true,
-                          "x": 40,
-                          "y": 160
-                        },
-                        {
-                          "name": "Wake",
-                          "goal": "script",
-                          "speedScale": 0,
-                          "x": 240,
-                          "y": 160
-                        },
-                        {
-                          "name": "Chase",
-                          "goal": "path",
-                          "x": 440,
-                          "y": 160
-                        },
-                        {
-                          "name": "Swoop",
-                          "goal": "script",
-                          "x": 640,
-                          "y": 60
-                        },
-                        {
-                          "name": "Hurt",
-                          "goal": "script",
-                          "speedScale": 0,
-                          "x": 640,
-                          "y": 260
-                        },
-                        {
-                          "name": "Roost",
-                          "goal": "path",
-                          "targetKey": "point",
-                          "speedScale": 0.6,
-                          "x": 440,
-                          "y": 320
-                        },
-                        {
-                          "name": "Dead",
-                          "goal": "idle",
-                          "speedScale": 0,
-                          "x": 40,
-                          "y": 320
-                        }
-                      ],
-                      "transitions": [
-                        {
-                          "from": "*",
-                          "to": "Dead",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Dead",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Chase",
-                          "to": "Hurt",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Hurt",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Swoop",
-                          "to": "Hurt",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Hurt",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Roost",
-                          "to": "Hurt",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Hurt",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Hurt",
-                          "to": "Chase",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Hurt",
-                                "op": "false"
-                              }
-                            ]
-                          },
-                          "minDwell": 0.1
-                        },
-                        {
-                          "from": "Sleep",
-                          "to": "Wake",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "In Sight",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Wake",
-                          "to": "Chase",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Awake",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Chase",
-                          "to": "Swoop",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Distance",
-                                "op": "lt",
-                                "value": 3
-                              },
-                              {
-                                "param": "Swoop Ready",
-                                "op": "true"
-                              }
-                            ]
-                          },
-                          "minDwell": 0.6
-                        },
-                        {
-                          "from": "Swoop",
-                          "to": "Chase",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Swooping",
-                                "op": "false"
-                              }
-                            ]
-                          },
-                          "minDwell": 0.2
-                        },
-                        {
-                          "from": "Chase",
-                          "to": "Roost",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Has Target",
-                                "op": "false"
-                              }
-                            ]
-                          },
-                          "minDwell": 1
-                        },
-                        {
-                          "from": "Roost",
-                          "to": "Chase",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "In Sight",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Roost",
-                          "to": "Sleep",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "From Home",
-                                "op": "lt",
-                                "value": 0.6
-                              }
-                            ]
-                          }
-                        }
-                      ]
-                    },
-                    "brain": "machine",
-                    "brainId": "dee50a458417428157e05a3d50f12e0d"
-                  }
-                ],
+                "spawnOnStart": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "9df85359807001e6fb6058c9112e9792",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "966572914b7d932f46ee9e35e7037666",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Bat 1\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "characterBody2D": {
-                  "size": [1.2, 1],
-                  "layer": 32,
-                  "movement": "fly",
-                  "walkSpeed": 3.2,
-                  "runSpeed": 3.2,
-                  "acceleration": 18,
-                  "deceleration": 100,
-                  "airControl": 0.7,
-                  "jumpHeight": 3.4,
-                  "jumpTimeToApex": 0.36,
-                  "fallGravityMultiplier": 1.7,
-                  "maxFallSpeed": 24,
-                  "coyoteSeconds": 0.1,
-                  "jumpBufferSeconds": 0.12,
-                  "stepHeight": 0.5,
-                  "flipSprites": false,
-                  "oneWayPlatforms": false
-                },
-                "scriptVars": {}
+                }
               },
               {
                 "id": "677af856755aa8adbc48bf97b438be8c",
                 "name": "Bat 2",
-                "type": "characterBody2D",
+                "type": "node",
+                "instance": {
+                  "template": "966572914b7d932f46ee9e35e7037666",
+                  "patch": {
+                    "version": 2,
+                    "nodes": {},
+                    "added": [],
+                    "removed": [],
+                    "scripts": {}
+                  }
+                },
                 "position": [67.5, 11, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
-                "children": [
-                  {
-                    "id": "fc11a73d832c3845dfbdbb86c6542c91",
-                    "name": "Sprite",
-                    "type": "animatedSprite",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1, 1, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sprite": {
-                      "constraints": "free",
-                      "tilesetId": "29246ba8ba9c1d613f76dd94e570aabc",
-                      "tileset": {
-                        "id": "29246ba8ba9c1d613f76dd94e570aabc",
-                        "textureId": "bat.png",
-                        "imageWidth": 512,
-                        "imageHeight": 448,
-                        "tileWidth": 64,
-                        "tileHeight": 64,
-                        "margin": 0,
-                        "spacing": 0,
-                        "columns": 8,
-                        "rows": 7,
-                        "pixelsPerUnit": 16,
-                        "tiles": {},
-                        "terrains": [],
-                        "variantSets": []
-                      },
-                      "tileIndex": 0,
-                      "tint": [1, 1, 1],
-                      "opacity": 1,
-                      "transparent": true,
-                      "side": "double",
-                      "wireframe": false,
-                      "sortingOrder": 1,
-                      "pivot": [0.5, 0.35]
-                    },
-                    "animation": {
-                      "frames": [],
-                      "frameSource": "node",
-                      "fps": 10,
-                      "loop": true
-                    },
-                    "animationSet": {
-                      "id": "59ffcfc902805044e7cc4db87727751a",
-                      "name": "Bat",
-                      "defaultClip": "sleep",
-                      "clips": [
-                        {
-                          "name": "sleep",
-                          "fps": 4,
-                          "loop": "pingpong",
-                          "frames": [
-                            {
-                              "tile": 0
-                            },
-                            {
-                              "tile": 1
-                            },
-                            {
-                              "tile": 2
-                            }
-                          ]
-                        },
-                        {
-                          "name": "wakeup",
-                          "fps": 16,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 3
-                            },
-                            {
-                              "tile": 4
-                            },
-                            {
-                              "tile": 5
-                            },
-                            {
-                              "tile": 6
-                            },
-                            {
-                              "tile": 7
-                            },
-                            {
-                              "tile": 8
-                            },
-                            {
-                              "tile": 9
-                            },
-                            {
-                              "tile": 10
-                            },
-                            {
-                              "tile": 11
-                            },
-                            {
-                              "tile": 12
-                            },
-                            {
-                              "tile": 13
-                            },
-                            {
-                              "tile": 14
-                            },
-                            {
-                              "tile": 15
-                            },
-                            {
-                              "tile": 16
-                            },
-                            {
-                              "tile": 17
-                            },
-                            {
-                              "tile": 18
-                            }
-                          ]
-                        },
-                        {
-                          "name": "fly",
-                          "fps": 12,
-                          "loop": "loop",
-                          "frames": [
-                            {
-                              "tile": 19
-                            },
-                            {
-                              "tile": 20
-                            },
-                            {
-                              "tile": 21
-                            },
-                            {
-                              "tile": 22
-                            },
-                            {
-                              "tile": 23
-                            },
-                            {
-                              "tile": 24
-                            },
-                            {
-                              "tile": 25
-                            },
-                            {
-                              "tile": 26
-                            },
-                            {
-                              "tile": 27
-                            }
-                          ]
-                        },
-                        {
-                          "name": "attack",
-                          "fps": 14,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 28
-                            },
-                            {
-                              "tile": 29
-                            },
-                            {
-                              "tile": 30
-                            },
-                            {
-                              "tile": 31
-                            },
-                            {
-                              "tile": 32
-                            },
-                            {
-                              "tile": 33
-                            },
-                            {
-                              "tile": 34
-                            },
-                            {
-                              "tile": 35
-                            }
-                          ],
-                          "next": "fly"
-                        },
-                        {
-                          "name": "hurt",
-                          "fps": 14,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 36
-                            },
-                            {
-                              "tile": 37
-                            },
-                            {
-                              "tile": 38
-                            },
-                            {
-                              "tile": 39
-                            },
-                            {
-                              "tile": 40
-                            }
-                          ],
-                          "next": "fly"
-                        },
-                        {
-                          "name": "die",
-                          "fps": 12,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 41
-                            },
-                            {
-                              "tile": 42
-                            },
-                            {
-                              "tile": 43
-                            },
-                            {
-                              "tile": 44
-                            },
-                            {
-                              "tile": 45
-                            },
-                            {
-                              "tile": 46
-                            },
-                            {
-                              "tile": 47
-                            },
-                            {
-                              "tile": 48
-                            },
-                            {
-                              "tile": 49
-                            },
-                            {
-                              "tile": 50
-                            },
-                            {
-                              "tile": 51
-                            },
-                            {
-                              "tile": 52
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  },
-                  {
-                    "id": "82089eccef28e598898093fde84e4612",
-                    "name": "Bite",
-                    "type": "trigger",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1, 1, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "sensor": {
-                      "shapes": [],
-                      "size": [0.9, 0.8],
-                      "offset": [0, 0.5],
-                      "layer": 128,
-                      "mask": 16,
-                      "detectTriggers": false,
-                      "continuous": false,
-                      "enabled": true
-                    }
-                  },
-                  {
-                    "id": "e38c71ef3b55214f7cdd204cf74f701f",
-                    "name": "Bat Brain",
-                    "type": "controller",
-                    "position": [0, 0, 0],
-                    "rotation": [0, 0, 0],
-                    "scale": [1, 1, 1],
-                    "children": [],
-                    "variables": {},
-                    "spawnOnStart": true,
-                    "possessedId": "677af856755aa8adbc48bf97b438be8c",
-                    "aimSourceId": null,
-                    "navMeshId": null,
-                    "controlSource": "ai",
-                    "moveAction": "Move",
-                    "lookAction": "Look",
-                    "jumpAction": "Jump",
-                    "sprintAction": "Sprint",
-                    "crouchAction": "",
-                    "aimSource": "world",
-                    "driveAimTarget": false,
-                    "goal": "idle",
-                    "targetKey": "target",
-                    "goalPoint": [0, 0, 0],
-                    "steering": {
-                      "maxSpeed": 3.2,
-                      "arriveRadius": 0.5,
-                      "slowRadius": 1.5,
-                      "standoff": 2,
-                      "wanderRadius": 1.2,
-                      "wanderDistance": 2.5,
-                      "wanderJitter": 90,
-                      "separationRadius": 1.5,
-                      "avoidDistance": 0,
-                      "avoidStrength": 1.5
-                    },
-                    "routeName": "",
-                    "flockRadius": 6,
-                    "separationWeight": 1.5,
-                    "alignmentWeight": 1,
-                    "cohesionWeight": 0.8,
-                    "perception": {
-                      "fieldOfView": 360,
-                      "range": 12,
-                      "memorySpan": 4,
-                      "reactionTime": 0.2
-                    },
-                    "eyeHeight": 0.5,
-                    "autoAcquire": true,
-                    "perceptionLayers": 16,
-                    "repath": {
-                      "interval": 0.5,
-                      "targetDrift": 1.5
-                    },
-                    "waypointRadius": 0.5,
-                    "whiskerCount": 3,
-                    "whiskerSpread": 60,
-                    "behavior": {
-                      "parameters": [
-                        {
-                          "name": "Dead",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "isDead"
-                          }
-                        },
-                        {
-                          "name": "Hurt",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "isHurt"
-                          }
-                        },
-                        {
-                          "name": "Awake",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "isAwake"
-                          }
-                        },
-                        {
-                          "name": "Swoop Ready",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "swoopReady"
-                          }
-                        },
-                        {
-                          "name": "Swooping",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "isSwooping"
-                          }
-                        },
-                        {
-                          "name": "From Home",
-                          "type": "number",
-                          "default": 0,
-                          "source": {
-                            "kind": "builtin",
-                            "name": "distanceFromHome"
-                          }
-                        },
-                        {
-                          "name": "In Sight",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "sense",
-                            "name": "targetInSight"
-                          }
-                        },
-                        {
-                          "name": "Has Target",
-                          "type": "boolean",
-                          "default": false,
-                          "source": {
-                            "kind": "sense",
-                            "name": "hasTarget"
-                          }
-                        },
-                        {
-                          "name": "Distance",
-                          "type": "number",
-                          "default": 99,
-                          "source": {
-                            "kind": "sense",
-                            "name": "distanceToTarget"
-                          }
-                        }
-                      ],
-                      "states": [
-                        {
-                          "name": "Sleep",
-                          "goal": "idle",
-                          "speedScale": 0,
-                          "isEntry": true,
-                          "x": 40,
-                          "y": 160
-                        },
-                        {
-                          "name": "Wake",
-                          "goal": "script",
-                          "speedScale": 0,
-                          "x": 240,
-                          "y": 160
-                        },
-                        {
-                          "name": "Chase",
-                          "goal": "path",
-                          "x": 440,
-                          "y": 160
-                        },
-                        {
-                          "name": "Swoop",
-                          "goal": "script",
-                          "x": 640,
-                          "y": 60
-                        },
-                        {
-                          "name": "Hurt",
-                          "goal": "script",
-                          "speedScale": 0,
-                          "x": 640,
-                          "y": 260
-                        },
-                        {
-                          "name": "Roost",
-                          "goal": "path",
-                          "targetKey": "point",
-                          "speedScale": 0.6,
-                          "x": 440,
-                          "y": 320
-                        },
-                        {
-                          "name": "Dead",
-                          "goal": "idle",
-                          "speedScale": 0,
-                          "x": 40,
-                          "y": 320
-                        }
-                      ],
-                      "transitions": [
-                        {
-                          "from": "*",
-                          "to": "Dead",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Dead",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Chase",
-                          "to": "Hurt",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Hurt",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Swoop",
-                          "to": "Hurt",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Hurt",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Roost",
-                          "to": "Hurt",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Hurt",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Hurt",
-                          "to": "Chase",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Hurt",
-                                "op": "false"
-                              }
-                            ]
-                          },
-                          "minDwell": 0.1
-                        },
-                        {
-                          "from": "Sleep",
-                          "to": "Wake",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "In Sight",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Wake",
-                          "to": "Chase",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Awake",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Chase",
-                          "to": "Swoop",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Distance",
-                                "op": "lt",
-                                "value": 3
-                              },
-                              {
-                                "param": "Swoop Ready",
-                                "op": "true"
-                              }
-                            ]
-                          },
-                          "minDwell": 0.6
-                        },
-                        {
-                          "from": "Swoop",
-                          "to": "Chase",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Swooping",
-                                "op": "false"
-                              }
-                            ]
-                          },
-                          "minDwell": 0.2
-                        },
-                        {
-                          "from": "Chase",
-                          "to": "Roost",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "Has Target",
-                                "op": "false"
-                              }
-                            ]
-                          },
-                          "minDwell": 1
-                        },
-                        {
-                          "from": "Roost",
-                          "to": "Chase",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "In Sight",
-                                "op": "true"
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "from": "Roost",
-                          "to": "Sleep",
-                          "condition": {
-                            "op": "and",
-                            "children": [
-                              {
-                                "param": "From Home",
-                                "op": "lt",
-                                "value": 0.6
-                              }
-                            ]
-                          }
-                        }
-                      ]
-                    },
-                    "brain": "machine",
-                    "brainId": "dee50a458417428157e05a3d50f12e0d"
-                  }
-                ],
+                "spawnOnStart": true,
                 "variables": {
-                  "__scriptId": {
-                    "type": "string",
-                    "value": "9df85359807001e6fb6058c9112e9792",
-                    "access": "public"
-                  },
                   "__templateId": {
                     "type": "string",
                     "value": "966572914b7d932f46ee9e35e7037666",
                     "access": "public"
-                  },
-                  "__overrides": {
-                    "type": "string",
-                    "value": "{\"\":{\"name\":\"Bat 2\"}}",
-                    "access": "private"
                   }
-                },
-                "spawnOnStart": true,
-                "characterBody2D": {
-                  "size": [1.2, 1],
-                  "layer": 32,
-                  "movement": "fly",
-                  "walkSpeed": 3.2,
-                  "runSpeed": 3.2,
-                  "acceleration": 18,
-                  "deceleration": 100,
-                  "airControl": 0.7,
-                  "jumpHeight": 3.4,
-                  "jumpTimeToApex": 0.36,
-                  "fallGravityMultiplier": 1.7,
-                  "maxFallSpeed": 24,
-                  "coyoteSeconds": 0.1,
-                  "jumpBufferSeconds": 0.12,
-                  "stepHeight": 0.5,
-                  "flipSprites": false,
-                  "oneWayPlatforms": false
-                },
-                "scriptVars": {}
+                }
               },
               {
                 "id": "87debf9a1f5182cf8e7701e81761d68a",
                 "name": "Ruin Guard 1",
                 "type": "characterBody2D",
-                "position": [45.5, 2, 0],
+                "position": [45.3257942199707, 2, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "children": [
@@ -3559,7 +1625,8 @@
                       "side": "double",
                       "wireframe": false,
                       "sortingOrder": 1,
-                      "pivot": [0.3671875, 0.015625]
+                      "pivot": [0.3671875, 0.015625],
+                      "flipX": true
                     },
                     "animation": {
                       "frames": [],
@@ -3570,6 +1637,162 @@
                     "animationSet": {
                       "id": "fcc98120b24005e5606b853ae44dc3ae",
                       "name": "Ruin Guard",
+                      "clips": [
+                        {
+                          "name": "idle",
+                          "frames": [
+                            {
+                              "tile": 0
+                            },
+                            {
+                              "tile": 1
+                            },
+                            {
+                              "tile": 2
+                            },
+                            {
+                              "tile": 3
+                            },
+                            {
+                              "tile": 4
+                            },
+                            {
+                              "tile": 5
+                            }
+                          ],
+                          "fps": 8,
+                          "loop": "loop"
+                        },
+                        {
+                          "name": "run",
+                          "frames": [
+                            {
+                              "tile": 6
+                            },
+                            {
+                              "tile": 7
+                            },
+                            {
+                              "tile": 8
+                            },
+                            {
+                              "tile": 9
+                            },
+                            {
+                              "tile": 10
+                            },
+                            {
+                              "tile": 11
+                            },
+                            {
+                              "tile": 12
+                            }
+                          ],
+                          "fps": 12,
+                          "loop": "loop"
+                        },
+                        {
+                          "name": "jump",
+                          "frames": [
+                            {
+                              "tile": 13
+                            }
+                          ],
+                          "fps": 8,
+                          "loop": "once"
+                        },
+                        {
+                          "name": "fall",
+                          "frames": [
+                            {
+                              "tile": 14
+                            }
+                          ],
+                          "fps": 8,
+                          "loop": "loop"
+                        },
+                        {
+                          "name": "land",
+                          "frames": [
+                            {
+                              "tile": 15
+                            },
+                            {
+                              "tile": 16
+                            },
+                            {
+                              "tile": 17
+                            }
+                          ],
+                          "fps": 16,
+                          "loop": "once"
+                        },
+                        {
+                          "name": "attack",
+                          "frames": [
+                            {
+                              "tile": 18
+                            },
+                            {
+                              "tile": 19
+                            },
+                            {
+                              "tile": 20,
+                              "events": [
+                                "swing"
+                              ],
+                              "hitboxes": [
+                                {
+                                  "area": "Blade",
+                                  "rect": [0.95, 0.9, 1.4, 1.2]
+                                }
+                              ]
+                            },
+                            {
+                              "tile": 21,
+                              "hitboxes": [
+                                {
+                                  "area": "Blade",
+                                  "rect": [0.95, 0.9, 1.4, 1.2]
+                                }
+                              ]
+                            },
+                            {
+                              "tile": 22
+                            },
+                            {
+                              "tile": 23
+                            },
+                            {
+                              "tile": 24
+                            },
+                            {
+                              "tile": 25
+                            }
+                          ],
+                          "fps": 12,
+                          "loop": "once"
+                        },
+                        {
+                          "name": "dead",
+                          "frames": [
+                            {
+                              "tile": 26
+                            },
+                            {
+                              "tile": 27
+                            },
+                            {
+                              "tile": 28
+                            },
+                            {
+                              "tile": 29
+                            }
+                          ],
+                          "fps": 8,
+                          "loop": "once"
+                        }
+                      ],
                       "defaultClip": "idle",
                       "machine": {
                         "entry": "idle",
@@ -3786,163 +2009,7 @@
                             "exitTime": 1
                           }
                         ]
-                      },
-                      "clips": [
-                        {
-                          "name": "idle",
-                          "fps": 8,
-                          "loop": "loop",
-                          "frames": [
-                            {
-                              "tile": 0
-                            },
-                            {
-                              "tile": 1
-                            },
-                            {
-                              "tile": 2
-                            },
-                            {
-                              "tile": 3
-                            },
-                            {
-                              "tile": 4
-                            },
-                            {
-                              "tile": 5
-                            }
-                          ]
-                        },
-                        {
-                          "name": "run",
-                          "fps": 12,
-                          "loop": "loop",
-                          "frames": [
-                            {
-                              "tile": 6
-                            },
-                            {
-                              "tile": 7
-                            },
-                            {
-                              "tile": 8
-                            },
-                            {
-                              "tile": 9
-                            },
-                            {
-                              "tile": 10
-                            },
-                            {
-                              "tile": 11
-                            },
-                            {
-                              "tile": 12
-                            }
-                          ]
-                        },
-                        {
-                          "name": "jump",
-                          "fps": 8,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 13
-                            }
-                          ]
-                        },
-                        {
-                          "name": "fall",
-                          "fps": 8,
-                          "loop": "loop",
-                          "frames": [
-                            {
-                              "tile": 14
-                            }
-                          ]
-                        },
-                        {
-                          "name": "land",
-                          "fps": 16,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 15
-                            },
-                            {
-                              "tile": 16
-                            },
-                            {
-                              "tile": 17
-                            }
-                          ]
-                        },
-                        {
-                          "name": "attack",
-                          "fps": 12,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 18
-                            },
-                            {
-                              "tile": 19
-                            },
-                            {
-                              "tile": 20,
-                              "events": [
-                                "swing"
-                              ],
-                              "hitboxes": [
-                                {
-                                  "area": "Blade",
-                                  "rect": [0.95, 0.9, 1.4, 1.2]
-                                }
-                              ]
-                            },
-                            {
-                              "tile": 21,
-                              "hitboxes": [
-                                {
-                                  "area": "Blade",
-                                  "rect": [0.95, 0.9, 1.4, 1.2]
-                                }
-                              ]
-                            },
-                            {
-                              "tile": 22
-                            },
-                            {
-                              "tile": 23
-                            },
-                            {
-                              "tile": 24
-                            },
-                            {
-                              "tile": 25
-                            }
-                          ]
-                        },
-                        {
-                          "name": "dead",
-                          "fps": 8,
-                          "loop": "once",
-                          "frames": [
-                            {
-                              "tile": 26
-                            },
-                            {
-                              "tile": 27
-                            },
-                            {
-                              "tile": 28
-                            },
-                            {
-                              "tile": 29
-                            }
-                          ]
-                        }
-                      ]
+                      }
                     }
                   },
                   {
@@ -3976,7 +2043,7 @@
                     "children": [],
                     "variables": {},
                     "spawnOnStart": true,
-                    "possessedId": "87debf9a1f5182cf8e7701e81761d68a",
+                    "controlledId": "87debf9a1f5182cf8e7701e81761d68a",
                     "aimSourceId": null,
                     "navMeshId": null,
                     "controlSource": "ai",
@@ -4459,7 +2526,17 @@
                   "stepHeight": 0.45,
                   "flipSprites": true
                 },
-                "scriptVars": {}
+                "script": "import { AnimatedSpriteNode, CharacterBody2DNode, ControllerNode, Node, TriggerNode } from 'cleo'\nimport type { Camera2DNode } from 'cleo'\nimport { find, child, attribute, animAction, onEnter } from 'cleo/decorators'\nimport type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'\n\n/**\n * Duskwell -- a Ruin Guard: the knight of the Pixel Platformer set, gone dark. Attach to a walking\n * Character Body 2D whose children are `Sprite` (the knight's clips, its state machine playing idle / run /\n * jump / fall / land from the body), `Blade` (an Area 2D the attack frames switch on) and, last, its `Guard\n * Brain` AI Controller.\n *\n * The brain decides what the guard does (the Guard Brain asset): walk its route, chase the player it sees\n * across the 2D navigation -- jumping between platforms where the path says --, attack when close and\n * level, search where it lost the player, walk home. This script does what a goal cannot: the swing, the\n * hurt and the death, and it publishes the facts the brain reads, as fields: `attackReady`, `isAttacking`,\n * `isHurt`, `isDead`, `targetDead`, `distanceFromHome`.\n *\n * The player's script reads `contactDamage` from the Blade's owner, so the Blade hurts the player while\n * the swing has it switched on.\n */\nexport default class DuskGuard extends CharacterBody2DNode {\n  @attribute\n  public maxHealth: number = 3\n  @attribute\n  public health: number = 3\n  @attribute\n  public contactDamage: number = 1\n  /** Seconds between swings. */\n  @attribute\n  public attackCooldown: number = 1.1\n  /** A sword hit's push away, and up. */\n  @attribute\n  public knockback: number = 7\n  @attribute\n  public knockup: number = 4\n  /** Seconds a hit staggers it. */\n  @attribute\n  public hurtSeconds: number = 0.35\n  /** Diamonds it drops. */\n  @attribute\n  public reward: number = 2\n\n  @child('Sprite')\n  private _sprite: AnimatedSpriteNode = null\n  @child('Blade')\n  private _blade: TriggerNode = null\n  @child('Guard Brain')\n  private _brain?: ControllerNode\n  @find('Player')\n  private _player?: DuskPlayer\n  @find('Camera')\n  private _camera?: Camera2DNode\n  private _home: [number, number] = [0, 0]\n  private _attacking: boolean = false\n  private _attackLeft: number = 0\n  private _cooldownLeft: number = 0\n  private _hurtLeft: number = 0\n  private _dead: boolean = false\n  private _deadLeft: number = 0\n\n  onStart() {\n    this._home = [this.position[0], this.position[1]]\n    // Where Return walks back to: the brain's goal point, read when a state targets 'point'.\n    if (this._brain) this._brain.goalPoint = [this._home[0], this._home[1], 0]\n    this.health = this.maxHealth\n  }\n\n  public get attackReady(): boolean { return !this._attacking && this._cooldownLeft <= 0 && this.isGrounded && !this._dead }\n  public get isAttacking(): boolean { return this._attacking }\n  public get isHurt(): boolean { return this._hurtLeft > 0 }\n  public get isDead(): boolean { return this._dead }\n  public get targetDead(): boolean { return this._player?.isDead === true }\n  public get distanceFromHome(): number {\n    return Math.hypot(this.position[0] - this._home[0], this.position[1] - this._home[1])\n  }\n\n  onUpdate(delta: number) {\n    this._cooldownLeft = Math.max(0, this._cooldownLeft - delta)\n    this._hurtLeft = Math.max(0, this._hurtLeft - delta)\n    if (this._sprite) this._sprite.opacity = this._hurtLeft > 0 && Math.floor(this._hurtLeft * 20) % 2 === 0 ? 0.4 : 1\n    if (this._dead) {\n      this._deadLeft -= delta\n      if (this._deadLeft <= 0) this.remove()\n      return\n    }\n    if (this._attacking) {\n      this._attackLeft -= delta\n      if (this._attackLeft <= 0) this._attacking = false\n    }\n    // The brain's Attack state is the cue; the swing is ours.\n    if (this._brain?.behaviorState === 'Attack' && this.attackReady) this._swing()\n  }\n\n  private _swing() {\n    const p = this._player\n    if (p) this.facing = p.worldPosition[0] - this.worldPosition[0]\n    this._attacking = true\n    this._attackLeft = 0.75\n    this._cooldownLeft = this.attackCooldown\n    this._attackClip()\n  }\n\n  // ----- the sprite: commands sent down to it (animator:*), never a call on it ------------------------\n\n  @animAction('attack', { restart: true })\n  private _attackClip(): void {}\n\n  @animAction('dead', { restart: true })\n  private _deadClip(): void {}\n\n  onAnimationFinished(clip: string) {\n    if (clip === 'attack') {\n      this._attacking = false\n      // Back on the sprite's state machine (idle, run).\n      this.dispatchDown('animator:Resume')\n    }\n  }\n\n  /** A hurt or dead guard's motion is its own: the knock-back's arc, slowed along the ground. */\n  onMove2D(dt: number): boolean {\n    if (this._hurtLeft <= 0 && !this._dead) return false\n    if (this.isGrounded) {\n      const v = this.velocity2D\n      const step = this.deceleration * dt\n      v[0] = v[0] > 0 ? Math.max(0, v[0] - step) : Math.min(0, v[0] + step)\n    }\n    return true\n  }\n\n  /** The player's sword, while a swing has it switched on. */\n  @onEnter('Sword')\n  private _struck(sword: Node) {\n    if (!this._dead) this.takeHit(1, sword)\n  }\n\n  public takeHit(damage: number, from: Node | null) {\n    if (this._dead) return\n    this.health -= damage\n    const away = from ? Math.sign(this.worldPosition[0] - from.worldPosition[0]) || 1 : 1\n    this.velocity2D[0] = away * this.knockback\n    this.velocity2D[1] = this.knockup\n    this._attacking = false\n    this._hurtLeft = this.hurtSeconds\n    this._camera?.shake(0.12, 0.15)\n    if (this.health > 0) return\n    this._dead = true\n    this._deadLeft = 1.6\n    this._deadClip()\n    if (this._blade) this._blade.enabled = false\n    this._player?.collect('diamond', this.reward)\n  }\n}\n",
+                "scriptVars": {
+                  "maxHealth": 3,
+                  "health": 3,
+                  "contactDamage": 1,
+                  "attackCooldown": 1.1,
+                  "knockback": 7,
+                  "knockup": 4,
+                  "hurtSeconds": 0.35,
+                  "reward": 2
+                }
               }
             ],
             "variables": {},
@@ -4526,7 +2603,7 @@
                   "movement": "walk",
                   "bounds": [0, 0, 84, 24],
                   "step": 0.5,
-                  "cell": 0,
+                  "cell": 0.5,
                   "cols": 0,
                   "rows": 0,
                   "nodes": "AACAPgAAwEEAAEA/AADAQQAAoD8AAMBBAADgPwAAwEEAAOA/AACAQAAAEEAAAMBBAAAQQAAAgEAAADBAAADAQQAAMEAAAIBAAABQQAAAwEEAAFBAAACAQAAAcEAAAMBBAABwQAAAgEAAAIhAAADAQQAAiEAAAIBAAACYQAAAwEEAAJhAAACAQAAAqEAAAMBBAACoQAAAgEAAALhAAADAQQAAuEAAAIBAAADIQAAAwEEAAMhAAACAQAAA2EAAAMBBAADYQAAAgEAAAOhAAADAQQAA6EAAAIBAAAD4QAAAwEEAAPhAAACAQAAABEEAAMBBAAAEQQAAgEAAAAxBAADAQQAADEEAAIBAAAAUQQAAwEEAABRBAACAQAAAHEEAAMBBAAAcQQAAgEAAACRBAADAQQAAJEEAAIBAAAAsQQAAwEEAACxBAACAQAAANEEAAMBBAAA0QQAAgEAAADxBAADAQQAAREEAAMBBAABEQQAAwEAAAExBAADAQQAATEEAAMBAAABUQQAAwEEAAFRBAADAQAAAXEEAAMBBAABcQQAAwEAAAGRBAADAQQAAZEEAAMBAAABsQQAAwEEAAGxBAADAQAAAdEEAAMBBAAB0QQAAwEAAAHxBAADAQQAAfEEAAMBAAACCQQAAwEEAAIJBAADAQAAAhkEAAMBBAACGQQAAwEAAAIpBAADAQQAAjkEAAMBBAACOQQAAgEAAAJJBAADAQQAAkkEAAIBAAACWQQAAwEEAAJZBAACAQAAAmkEAAMBBAACaQQAAgEAAAJ5BAADAQQAAnkEAAIBAAACiQQAAwEEAAKJBAAAQQQAAokEAAIBAAACmQQAAwEEAAKZBAAAQQQAApkEAAIBAAACqQQAAwEEAAKpBAAAQQQAAqkEAAIBAAACuQQAAwEEAAK5BAAAQQQAArkEAAIBAAACyQQAAwEEAALJBAAAQQQAAskEAAIBAAAC2QQAAwEEAALZBAAAQQQAAtkEAAIBAAAC6QQAAwEEAALpBAAAQQQAAukEAAIBAAAC+QQAAwEEAAL5BAAAQQQAAvkEAAIBAAADCQQAAwEEAAMJBAAAQQQAAwkEAAIBAAADGQQAAwEEAAMZBAAAQQQAAxkEAAIBAAADKQQAAwEEAAMpBAAAQQQAAykEAAIBAAADOQQAAwEEAAM5BAAAQQQAAzkEAAIBAAADSQQAAwEEAANJBAACAQAAA1kEAAMBBAADWQQAAgEAAANpBAADAQQAA2kEAAFBBAADaQQAAgEAAAN5BAADAQQAA3kEAAFBBAADeQQAAgEAAAOJBAADAQQAA4kEAAFBBAADiQQAAgEAAAOZBAADAQQAA5kEAAFBBAADmQQAAgEAAAOpBAADAQQAA6kEAAFBBAADqQQAAgEAAAO5BAADAQQAA7kEAAFBBAADuQQAAgEAAAPJBAADAQQAA8kEAAFBBAADyQQAAgEAAAPZBAADAQQAA9kEAAFBBAAD2QQAAgEAAAPpBAADAQQAA+kEAAFBBAAD6QQAAgEAAAP5BAADAQQAA/kEAAFBBAAD+QQAAgEAAAAFCAADAQQAAAUIAAFBBAAABQgAAgEAAAANCAADAQQAAA0IAAFBBAAADQgAAgEAAAAVCAADAQQAABUIAAIBAAAAHQgAAwEEAAAdCAACAQAAACUIAAMBBAAAJQgAAgEAAAAtCAADAQQAAC0IAAIBAAAANQgAAwEEAAA1CAACAQAAAD0IAAMBBAAAPQgAAgEAAABFCAADAQQAAEUIAAIBAAAATQgAAwEEAABNCAACAQAAAFUIAAMBBAAAVQgAAgEAAABdCAADAQQAAF0IAAIBAAAAZQgAAwEEAABlCAACAQAAAG0IAAMBBAAAbQgAAgEAAAB1CAADAQQAAH0IAAMBBAAAfQgAAAEAAACFCAADAQQAAIUIAAABAAAAjQgAAwEEAACNCAAAAQAAAJUIAAMBBAAAlQgAAAEAAACdCAADAQQAAJ0IAAABAAAApQgAAwEEAAClCAAAAQAAAK0IAAMBBAAArQgAAAEAAAC1CAADAQQAALUIAAKBAAAAtQgAAAEAAAC9CAADAQQAAL0IAAKBAAAAvQgAAAEAAADFCAADAQQAAMUIAAKBAAAAxQgAAAEAAADNCAADAQQAAM0IAAKBAAAAzQgAAAEAAADVCAADAQQAANUIAAKBAAAA1QgAAAEAAADdCAADAQQAAN0IAAKBAAAA3QgAAAEAAADlCAADAQQAAOUIAAKBAAAA5QgAAAEAAADtCAADAQQAAO0IAAKBAAAA7QgAAAEAAAD1CAADAQQAAPUIAAKBAAAA9QgAAAEAAAD9CAADAQQAAP0IAAKBAAAA/QgAAAEAAAEFCAADAQQAAQUIAAKBAAABBQgAAAEAAAENCAADAQQAAQ0IAAKBAAABDQgAAAEAAAEVCAADAQQAARUIAAABAAABHQgAAwEEAAElCAADAQQAASUIAAABBAABLQgAAwEEAAEtCAAAAQQAATUIAAMBBAABNQgAAAEEAAE9CAADAQQAAT0IAAABBAABRQgAAwEEAAFFCAAAAQQAAU0IAAMBBAABTQgAAAEEAAFVCAADAQQAAVUIAAABBAABXQgAAwEEAAFdCAAAAQQAAWUIAAMBBAABZQgAAAEEAAFtCAADAQQAAW0IAAABBAABdQgAAwEEAAF9CAADAQQAAX0IAAABAAABhQgAAwEEAAGFCAAAwQQAAYUIAAABAAABjQgAAwEEAAGNCAAAwQQAAY0IAAABAAABlQgAAwEEAAGVCAAAwQQAAZUIAAABAAABnQgAAwEEAAGdCAAAwQQAAZ0IAAABAAABpQgAAwEEAAGlCAAAwQQAAaUIAAABAAABrQgAAwEEAAGtCAAAwQQAAa0IAAABAAABtQgAAwEEAAG1CAAAwQQAAbUIAAABAAABvQgAAwEEAAG9CAAAwQQAAb0IAAABAAABxQgAAwEEAAHFCAAAwQQAAcUIAAABAAABzQgAAwEEAAHNCAAAwQQAAc0IAAABAAAB1QgAAwEEAAHVCAAAwQQAAdUIAAABAAAB3QgAAwEEAAHdCAAAwQQAAd0IAAABAAAB5QgAAwEEAAHtCAADAQQAAfUIAAMBBAAB/QgAAwEEAgIBCAADAQQCAgUIAAMBBAICCQgAAwEEAgINCAADAQQCAhEIAAMBBAICFQgAAwEEAgIZCAADAQQCAh0IAAMBBAICIQgAAwEEAgIhCAACIQQCAiEIAAABAAICJQgAAwEEAgIlCAACIQQCAiUIAAABAAICKQgAAwEEAgIpCAACIQQCAikIAAABAAICLQgAAwEEAgItCAACIQQCAi0IAAABAAICMQgAAwEEAgIxCAACIQQCAjEIAAGBBAICMQgAAAEAAgI1CAADAQQCAjUIAAIhBAICNQgAAYEEAgI1CAAAAQACAjkIAAMBBAICOQgAAiEEAgI5CAABgQQCAjkIAAABAAICPQgAAwEEAgI9CAACIQQCAj0IAAGBBAICPQgAAAEAAgJBCAADAQQCAkEIAAIhBAICQQgAAYEEAgJBCAAAAQACAkUIAAMBBAICRQgAAiEEAgJFCAABgQQCAkUIAAABAAICSQgAAwEEAgJJCAABgQQCAkkIAAABAAICTQgAAwEEAgJNCAABgQQCAk0IAAABAAICUQgAAwEEAgJRCAABgQQCAlEIAAABAAICVQgAAwEEAgJVCAABgQQCAlUIAAABAAICWQgAAwEEAgJZCAABgQQCAlkIAAABAAICXQgAAwEEAgJdCAABgQQCAl0IAAABAAICYQgAAwEEAgJhCAAAAQACAmUIAAMBBAICaQgAAwEEAgJpCAACgQACAm0IAAMBBAICbQgAAoEAAgJxCAADAQQCAnEIAAKBAAICdQgAAwEEAgJ1CAACgQACAnkIAAMBBAICeQgAAoEAAgJ9CAADAQQCAn0IAAKBAAICgQgAAwEEAgKBCAACgQACAoUIAAMBBAIChQgAAoEAAgKJCAADAQQCAokIAAKBAAICjQgAAwEEAgKNCAACgQACApEIAAMBBAICkQgAAoEAAgKVCAADAQQCApkIAAMBBAICnQgAAwEE=",
@@ -4581,7 +2658,7 @@
                   "version": 1,
                   "movement": "fly",
                   "bounds": [0, 0, 84, 24],
-                  "step": 0,
+                  "step": 0.5,
                   "cell": 0.5,
                   "cols": 168,
                   "rows": 48,
@@ -4654,6 +2731,239 @@
                 "animationSet": {
                   "id": "7c1d2b036de9af2c1808b4bc248de1a6",
                   "name": "Warrior",
+                  "clips": [
+                    {
+                      "name": "idle",
+                      "frames": [
+                        {
+                          "tile": 0
+                        },
+                        {
+                          "tile": 1
+                        },
+                        {
+                          "tile": 2
+                        },
+                        {
+                          "tile": 3
+                        },
+                        {
+                          "tile": 4
+                        },
+                        {
+                          "tile": 5
+                        },
+                        {
+                          "tile": 6
+                        },
+                        {
+                          "tile": 7
+                        },
+                        {
+                          "tile": 8
+                        },
+                        {
+                          "tile": 9
+                        }
+                      ],
+                      "fps": 10,
+                      "loop": "loop"
+                    },
+                    {
+                      "name": "run",
+                      "frames": [
+                        {
+                          "tile": 10
+                        },
+                        {
+                          "tile": 11
+                        },
+                        {
+                          "tile": 12,
+                          "events": [
+                            "step"
+                          ]
+                        },
+                        {
+                          "tile": 13
+                        },
+                        {
+                          "tile": 14
+                        },
+                        {
+                          "tile": 15,
+                          "events": [
+                            "step"
+                          ]
+                        }
+                      ],
+                      "fps": 12,
+                      "loop": "loop"
+                    },
+                    {
+                      "name": "jump",
+                      "frames": [
+                        {
+                          "tile": 16
+                        },
+                        {
+                          "tile": 17
+                        }
+                      ],
+                      "fps": 8,
+                      "loop": "once"
+                    },
+                    {
+                      "name": "fall",
+                      "frames": [
+                        {
+                          "tile": 18
+                        },
+                        {
+                          "tile": 19
+                        }
+                      ],
+                      "fps": 8,
+                      "loop": "loop"
+                    },
+                    {
+                      "name": "attack1",
+                      "frames": [
+                        {
+                          "tile": 20
+                        },
+                        {
+                          "tile": 21
+                        },
+                        {
+                          "tile": 22,
+                          "events": [
+                            "swing"
+                          ],
+                          "hitboxes": [
+                            {
+                              "area": "Sword",
+                              "rect": [1.6, 1.3, 2.8, 2]
+                            }
+                          ]
+                        },
+                        {
+                          "tile": 23
+                        }
+                      ],
+                      "fps": 14,
+                      "loop": "once"
+                    },
+                    {
+                      "name": "attack2",
+                      "frames": [
+                        {
+                          "tile": 24
+                        },
+                        {
+                          "tile": 25
+                        },
+                        {
+                          "tile": 26,
+                          "events": [
+                            "swing"
+                          ],
+                          "hitboxes": [
+                            {
+                              "area": "Sword",
+                              "rect": [1.6, 1.3, 2.8, 2]
+                            }
+                          ]
+                        },
+                        {
+                          "tile": 27
+                        }
+                      ],
+                      "fps": 14,
+                      "loop": "once"
+                    },
+                    {
+                      "name": "attack3",
+                      "frames": [
+                        {
+                          "tile": 28
+                        },
+                        {
+                          "tile": 29
+                        },
+                        {
+                          "tile": 30
+                        },
+                        {
+                          "tile": 31,
+                          "events": [
+                            "swing"
+                          ],
+                          "hitboxes": [
+                            {
+                              "area": "Sword",
+                              "rect": [1.9, 1.9, 3.6, 3.4]
+                            }
+                          ]
+                        },
+                        {
+                          "tile": 32
+                        }
+                      ],
+                      "fps": 12,
+                      "loop": "once"
+                    },
+                    {
+                      "name": "hurt",
+                      "frames": [
+                        {
+                          "tile": 33
+                        },
+                        {
+                          "tile": 34
+                        },
+                        {
+                          "tile": 35
+                        }
+                      ],
+                      "fps": 12,
+                      "loop": "once"
+                    },
+                    {
+                      "name": "death",
+                      "frames": [
+                        {
+                          "tile": 36
+                        },
+                        {
+                          "tile": 37
+                        },
+                        {
+                          "tile": 38
+                        },
+                        {
+                          "tile": 39
+                        },
+                        {
+                          "tile": 40
+                        },
+                        {
+                          "tile": 41
+                        },
+                        {
+                          "tile": 42
+                        },
+                        {
+                          "tile": 43
+                        },
+                        {
+                          "tile": 44
+                        }
+                      ],
+                      "fps": 10,
+                      "loop": "once"
+                    }
+                  ],
                   "defaultClip": "idle",
                   "machine": {
                     "entry": "idle",
@@ -4852,240 +3162,7 @@
                         "exitTime": 1
                       }
                     ]
-                  },
-                  "clips": [
-                    {
-                      "name": "idle",
-                      "fps": 10,
-                      "loop": "loop",
-                      "frames": [
-                        {
-                          "tile": 0
-                        },
-                        {
-                          "tile": 1
-                        },
-                        {
-                          "tile": 2
-                        },
-                        {
-                          "tile": 3
-                        },
-                        {
-                          "tile": 4
-                        },
-                        {
-                          "tile": 5
-                        },
-                        {
-                          "tile": 6
-                        },
-                        {
-                          "tile": 7
-                        },
-                        {
-                          "tile": 8
-                        },
-                        {
-                          "tile": 9
-                        }
-                      ]
-                    },
-                    {
-                      "name": "run",
-                      "fps": 12,
-                      "loop": "loop",
-                      "frames": [
-                        {
-                          "tile": 10
-                        },
-                        {
-                          "tile": 11
-                        },
-                        {
-                          "tile": 12,
-                          "events": [
-                            "step"
-                          ]
-                        },
-                        {
-                          "tile": 13
-                        },
-                        {
-                          "tile": 14
-                        },
-                        {
-                          "tile": 15,
-                          "events": [
-                            "step"
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "name": "jump",
-                      "fps": 8,
-                      "loop": "once",
-                      "frames": [
-                        {
-                          "tile": 16
-                        },
-                        {
-                          "tile": 17
-                        }
-                      ]
-                    },
-                    {
-                      "name": "fall",
-                      "fps": 8,
-                      "loop": "loop",
-                      "frames": [
-                        {
-                          "tile": 18
-                        },
-                        {
-                          "tile": 19
-                        }
-                      ]
-                    },
-                    {
-                      "name": "attack1",
-                      "fps": 14,
-                      "loop": "once",
-                      "frames": [
-                        {
-                          "tile": 20
-                        },
-                        {
-                          "tile": 21
-                        },
-                        {
-                          "tile": 22,
-                          "events": [
-                            "swing"
-                          ],
-                          "hitboxes": [
-                            {
-                              "area": "Sword",
-                              "rect": [1.6, 1.3, 2.8, 2]
-                            }
-                          ]
-                        },
-                        {
-                          "tile": 23
-                        }
-                      ]
-                    },
-                    {
-                      "name": "attack2",
-                      "fps": 14,
-                      "loop": "once",
-                      "frames": [
-                        {
-                          "tile": 24
-                        },
-                        {
-                          "tile": 25
-                        },
-                        {
-                          "tile": 26,
-                          "events": [
-                            "swing"
-                          ],
-                          "hitboxes": [
-                            {
-                              "area": "Sword",
-                              "rect": [1.6, 1.3, 2.8, 2]
-                            }
-                          ]
-                        },
-                        {
-                          "tile": 27
-                        }
-                      ]
-                    },
-                    {
-                      "name": "attack3",
-                      "fps": 12,
-                      "loop": "once",
-                      "frames": [
-                        {
-                          "tile": 28
-                        },
-                        {
-                          "tile": 29
-                        },
-                        {
-                          "tile": 30
-                        },
-                        {
-                          "tile": 31,
-                          "events": [
-                            "swing"
-                          ],
-                          "hitboxes": [
-                            {
-                              "area": "Sword",
-                              "rect": [1.9, 1.9, 3.6, 3.4]
-                            }
-                          ]
-                        },
-                        {
-                          "tile": 32
-                        }
-                      ]
-                    },
-                    {
-                      "name": "hurt",
-                      "fps": 12,
-                      "loop": "once",
-                      "frames": [
-                        {
-                          "tile": 33
-                        },
-                        {
-                          "tile": 34
-                        },
-                        {
-                          "tile": 35
-                        }
-                      ]
-                    },
-                    {
-                      "name": "death",
-                      "fps": 10,
-                      "loop": "once",
-                      "frames": [
-                        {
-                          "tile": 36
-                        },
-                        {
-                          "tile": 37
-                        },
-                        {
-                          "tile": 38
-                        },
-                        {
-                          "tile": 39
-                        },
-                        {
-                          "tile": 40
-                        },
-                        {
-                          "tile": 41
-                        },
-                        {
-                          "tile": 42
-                        },
-                        {
-                          "tile": 43
-                        },
-                        {
-                          "tile": 44
-                        }
-                      ]
-                    }
-                  ]
+                  }
                 }
               },
               {
@@ -5119,7 +3196,7 @@
                 "children": [],
                 "variables": {},
                 "spawnOnStart": true,
-                "possessedId": "114ff13797e418568d2ea44c16129faf",
+                "controlledId": "114ff13797e418568d2ea44c16129faf",
                 "aimSourceId": null,
                 "navMeshId": null,
                 "controlSource": "player",
@@ -5194,13 +3271,40 @@
               "stepHeight": 0.45,
               "flipSprites": true
             },
-            "scriptVars": {}
+            "script": "import { AnimatedSpriteNode, CharacterBody2DNode, Game, Input, Node } from 'cleo'\nimport type { Camera2DNode } from 'cleo'\nimport { save, child, find, attribute, animAction, animParam, animTrigger, eventDispatch, observable, onAction, onEnter, onExit } from 'cleo/decorators'\n\n/**\n * Duskwell -- the player: the warrior of the Medieval Warrior pack. Attach to the `Player` Character Body 2D;\n * its children are `Sprite` (the animation set, whose state machine plays idle / run / jump / fall on its\n * own), `Sword` (the Area 2D the attack frames switch on) and, last, the `Player Controller` that reads Move\n * and Jump into the body's intent -- so the engine runs and jumps it, as a 3D Character's controller does.\n *\n * Everything that makes it THIS game's warrior is here, the way the 3D examples add a roll or a sprint over\n * the engine's walking:\n *   * the moves a metroidvania hands out -- a double jump, a dash, a wall slide and wall jump -- each off\n *     until its pickup (`hasDoubleJump`, `hasDash`, `hasWallJump`), and a jump cut (let go early for a hop).\n *     They run in `onMove2D`, every physics substep, so a dash covers the same distance at any frame rate.\n *   * a three-hit combo on Attack -- press again during a swing, or just after it, for the next.\n *   * health, a hurt knock-back with a moment of invulnerability, death, and a respawn at the last lamp.\n * Pickups call `collect(kind)`; checkpoints call `setRespawn(x, y)`.\n *\n * It shows nothing itself. What the HUD shows it hears as events: `dusk:PlayerReady` once as the game starts\n * (health, the most, diamonds), `dusk:HealthChanged` and `dusk:DiamondsChanged` as they change, and\n * `dusk:Collected` with each pickup's `{ kind, amount }`.\n *\n * Anything that hurts on touch has an Area 2D that sees the player's layer, under a node with a\n * `contactDamage` field (a bat's `Bite`, a guard's `Blade`). Falling below `killY` costs the whole health.\n */\nexport default class DuskPlayer extends CharacterBody2DNode {\n  @attribute\n  public maxHealth: number = 5\n  @observable('dusk:HealthChanged')\n  @attribute\n  public health: number = 5\n  @save\n  @observable('dusk:DiamondsChanged')\n  @attribute\n  public diamonds: number = 0\n  /** Seconds of invulnerability after a hit, the sprite flickering. */\n  @attribute\n  public invulnerableSeconds: number = 1.1\n  /** Seconds the controls are taken away by a hit. */\n  @attribute\n  public hurtSeconds: number = 0.3\n  /** The knock-back of a hit: away, and up. */\n  @attribute\n  public knockback: number = 9\n  @attribute\n  public knockup: number = 7\n  /** Running speed while a swing is on: a swing commits. */\n  @attribute\n  public attackRunSpeed: number = 1.5\n  /** Seconds after a swing ends in which a press still chains the next one. */\n  @attribute\n  public comboWindow: number = 0.35\n  /** Below this the player has fallen out of the world (the map's bottom edge is y = 0). */\n  @attribute\n  public killY: number = -4\n  /** Seconds the death plays before the respawn. */\n  @attribute\n  public deathSeconds: number = 1.8\n\n  // --- the moves, found over the game (kept by a save) ---------------------------------------------------\n  @save\n  @attribute('Moves')\n  public hasDoubleJump: boolean = false\n  @save\n  @attribute('Moves')\n  public hasDash: boolean = false\n  @save\n  @attribute('Moves')\n  public hasWallJump: boolean = false\n  /** Jumps in the air before landing again, with the double jump, and their height as a share of a jump's. */\n  @attribute('Moves')\n  public airJumps: number = 1\n  @attribute('Moves')\n  public airJumpHeight: number = 0.85\n  /** Letting go of jump while still rising keeps this share of the speed: a tap is a hop. */\n  @attribute('Moves')\n  public jumpCut: number = 0.45\n  /** The dash: speed, seconds, seconds before the next, and dashes in the air before landing. */\n  @attribute('Moves')\n  public dashSpeed: number = 22\n  @attribute('Moves')\n  public dashTime: number = 0.2\n  @attribute('Moves')\n  public dashCooldown: number = 0.35\n  @attribute('Moves')\n  public airDashes: number = 1\n  /** The fastest slide down a wall pressed into; a wall jump's push away and up; seconds the push holds. */\n  @attribute('Moves')\n  public wallSlideSpeed: number = 3\n  @attribute('Moves')\n  public wallJumpX: number = 9\n  @attribute('Moves')\n  public wallJumpY: number = 12\n  @attribute('Moves')\n  public wallJumpLock: number = 0.16\n\n  @child('Sprite')\n  private _sprite: AnimatedSpriteNode = null\n  /** The camera that follows the player: snapped to it after a respawn, shaken by a hit. */\n  @find('Camera')\n  private _camera?: Camera2DNode\n  private _baseWalk: number = 8\n  private _baseMaxFall: number = 24\n  /** The swing of the combo on now or last (1..3), 0 when the combo is over. */\n  private _combo: number = 0\n  private _swinging: boolean = false\n  private _queued: boolean = false\n  private _graceLeft: number = 0\n  private _hurtLeft: number = 0\n  private _invulnLeft: number = 0\n  private _dead: boolean = false\n  private _deathLeft: number = 0\n  /** The last lamp's spot: where a death, and a loaded game, put the player. */\n  @save\n  private _respawn: [number, number] = [0, 0]\n  private _touching: Node[] = []\n  // The moves' memory, kept per substep in onMove2D.\n  private _jumpHeld: boolean = false\n  private _dashPress: number = 0\n  private _airJumpsLeft: number = 0\n  private _airDashesLeft: number = 0\n  private _dashLeft: number = 0\n  private _dashDir: number = 1\n  private _dashCooldownLeft: number = 0\n  private _wallLockLeft: number = 0\n  private _wallLockDir: number = 0\n  private _rising: boolean = false\n  private _engineJumpSeen: boolean = false\n  private _wallSliding: boolean = false\n\n  onStart() {\n    this._baseWalk = this.walkSpeed\n    this._baseMaxFall = this.maxFallSpeed\n    // A loaded game starts at the last lamp the save knew (`_respawn` is @save); a new one where the\n    // player stands, which is then the first respawn point.\n    if (this.wasRestored) {\n      this.teleport(this._respawn[0], this._respawn[1])\n      this._camera?.snapToTarget()\n    } else {\n      this._respawn = [this.position[0], this.position[1]]\n    }\n    this.health = this.maxHealth\n    this._ready()\n  }\n\n  /** How the player starts (`dusk:PlayerReady`): what the HUD shows first. Every listener is bound by now. */\n  @eventDispatch('dusk:PlayerReady')\n  private _ready() {\n    return { health: this.health, maxHealth: this.maxHealth, diamonds: this.diamonds }\n  }\n\n  public get isDead(): boolean { return this._dead }\n  public get isDashing(): boolean { return this._dashLeft > 0 }\n  public get isWallSliding(): boolean { return this._wallSliding }\n\n  /** Dash: kept a moment, so a press just before the dash is ready still dashes (onMove2D spends it). */\n  @onAction('Dash')\n  private _dashPressed() { this._dashPress = 0.12 }\n\n  /** Attack: a swing, or the next of the combo. Not while hurt or dead: the controls are taken away. */\n  @onAction('Attack')\n  private _attackPressed() {\n    if (!this._dead && this._hurtLeft <= 0) this._attack()\n  }\n\n  /**\n   * Once a frame, after the Player Controller wrote this frame's intent and before the 2D physics moves the\n   * body: whether Jump is held (the jump cut), and the controls taken away while hurt or dead.\n   */\n  onUpdate(delta: number) {\n    this._jumpHeld = Input.pressed('Jump')\n    if (this._dead) {\n      this._deathLeft -= delta\n      this._lockControls()\n      if (this._deathLeft <= 0) this.respawn()\n      return\n    }\n    this._invulnLeft = Math.max(0, this._invulnLeft - delta)\n    if (this._hurtLeft > 0) {\n      this._hurtLeft -= delta\n      this._lockControls()\n    }\n    if (this._sprite) this._sprite.opacity = this._invulnLeft > 0 && Math.floor(this._invulnLeft * 16) % 2 === 0 ? 0.35 : 1\n\n    if (this._graceLeft > 0) {\n      this._graceLeft -= delta\n      if (this._graceLeft <= 0) this._combo = 0\n    }\n    this.walkSpeed = this._swinging && this.isGrounded ? this.attackRunSpeed : this._baseWalk\n\n    // Whatever hurts on touch, while it still touches (a hit does nothing while invulnerable).\n    for (const n of this._touching) {\n      const owner = (n.parent as any) ?? null\n      const damage = (owner?.contactDamage ?? (n as any).contactDamage ?? 0) as number\n      if (damage > 0 && !owner?.isDead) this.takeHit(damage, n)\n    }\n    if (this.position[1] < this.killY) this.takeHit(this.maxHealth, null)\n  }\n\n  /** No steering and no jumps: the knock-back or the fall plays out. */\n  private _lockControls() {\n    const intent = this.drive()\n    intent.move[0] = 0\n    intent.move[1] = 0\n    intent.requests.jump = 0\n    this._dashPress = 0\n  }\n\n  /**\n   * Every physics substep, before the engine steers: this game's moves. Returning true owns the substep --\n   * the engine's running and jumping skip it -- which is what a dash, a knock-back and a death do.\n   */\n  onMove2D(dt: number, _substep: number): boolean {\n    const v = this.velocity2D\n    const grounded = this.isGrounded\n    // Landing refills what the air spends.\n    if (grounded) {\n      this._airJumpsLeft = this.hasDoubleJump ? Math.max(0, Math.floor(this.airJumps)) : 0\n      this._airDashesLeft = Math.max(0, Math.floor(this.airDashes))\n      this._rising = false\n    }\n    this._dashCooldownLeft = Math.max(0, this._dashCooldownLeft - dt)\n    this._wallLockLeft = Math.max(0, this._wallLockLeft - dt)\n    this._dashPress = Math.max(0, this._dashPress - dt)\n\n    // Hurt or dead: the knock-back's arc, slowed along the ground.\n    if (this._dead || this._hurtLeft > 0) {\n      if (grounded) v[0] = this._toward(v[0], 0, this.deceleration * dt)\n      return true\n    }\n\n    const steer = this.intent.move[0]\n    // --- the dash: a straight burst that holds its height and ends early on a wall ------------------------\n    if (this._dashPress > 0 && this.hasDash && this._dashLeft <= 0 && this._dashCooldownLeft <= 0\n        && (grounded || this._airDashesLeft > 0)) {\n      if (!grounded) this._airDashesLeft--\n      this._dashPress = 0\n      this._dashLeft = this.dashTime\n      this._dashDir = steer > 0.2 ? 1 : steer < -0.2 ? -1 : this.facing\n      this.facing = this._dashDir\n      this._dashCooldownLeft = this.dashCooldown\n      this._rising = false\n      this.gravityScale = 0\n      this._dashed()\n    }\n    if (this._dashLeft > 0) {\n      this._dashLeft = Math.max(0, this._dashLeft - dt)\n      if (this._dashDir > 0 ? this.contacts.wallRight : this.contacts.wallLeft) this._dashLeft = 0\n      v[0] = this._dashLeft > 0 ? this._dashDir * this.dashSpeed : this._dashDir * this._baseWalk\n      v[1] = 0\n      if (this._dashLeft <= 0) this.gravityScale = 1\n      this._dashing = this._dashLeft > 0\n      return true\n    }\n\n    // Just after a wall jump, steering back into that wall is ignored: the push away has to land first.\n    if (this._wallLockLeft > 0 && Math.sign(steer) === this._wallLockDir) this.drive().move[0] = 0\n\n    // --- the wall slide: pressing into a wall while falling ------------------------------------------\n    const pressing = (steer > 0.2 && this.contacts.wallRight) || (steer < -0.2 && this.contacts.wallLeft)\n    this._wallSliding = this.hasWallJump && !grounded && pressing && v[1] <= 0\n    this.maxFallSpeed = this._wallSliding ? this.wallSlideSpeed : this._baseMaxFall\n    this._slidingParam = this._wallSliding\n\n    // --- the jumps the engine does not make: off a wall, and in the air --------------------------------\n    if (this.jumpRequested && !this.canJump) {\n      const wall = this.onWall\n      if (this.hasWallJump && wall !== 0) {\n        this.consumeJump()\n        const away = -wall\n        v[0] = away * this.wallJumpX\n        v[1] = this.wallJumpY\n        this.facing = away\n        this._wallLockLeft = this.wallJumpLock\n        this._wallLockDir = -away\n        this._rising = true\n        this._wallSliding = false\n        this.drive().move[0] = 0\n        this._jumped()\n      } else if (this._airJumpsLeft > 0) {\n        this.consumeJump()\n        this._airJumpsLeft--\n        v[1] = this.jumpSpeed * Math.sqrt(Math.max(0, this.airJumpHeight))\n        this._rising = true\n        this._jumped()\n      }\n    }\n    // The engine's own jump, from the ground, is a rise too (seen once: the flag holds for the frame).\n    if (this.justJumped) {\n      if (!this._engineJumpSeen && v[1] > 0) this._rising = true\n      this._engineJumpSeen = true\n    } else this._engineJumpSeen = false\n\n    // Letting go while rising cuts the jump: the height follows how long it is held.\n    if (this._rising && !this._jumpHeld && v[1] > 0) {\n      v[1] *= this.jumpCut\n      this._rising = false\n    }\n    if (v[1] <= 0) this._rising = false\n    return false\n  }\n\n  private _toward(current: number, target: number, step: number): number {\n    return current < target ? Math.min(target, current + step) : Math.max(target, current - step)\n  }\n\n  private _attack() {\n    if (!this._sprite) return\n    // A press during a swing chains the next one when this one ends.\n    if (this._swinging) {\n      if (this._combo < 3) this._queued = true\n      return\n    }\n    // Just after one, it chains at once; otherwise the combo starts over.\n    this._swing(this._graceLeft > 0 && this._combo < 3 ? this._combo + 1 : 1)\n  }\n\n  private _swing(n: number) {\n    this._combo = n\n    this._swinging = true\n    this._queued = false\n    this._graceLeft = 0\n    this._swingClip(n)\n  }\n\n  // ----- the sprite: commands sent down to it (animator:*), never a call on it ------------------------\n\n  /** The sprite machine's `dashed` trigger. */\n  @animTrigger('dashed')\n  private _dashed(): void {}\n\n  /** The sprite machine's `jumped` trigger: a wall jump, an air jump. */\n  @animTrigger('jumped')\n  private _jumped(): void {}\n\n  /** The sprite machine's `dashing` and `wallSliding`: only a change is sent, however often they are set. */\n  @animParam('dashing')\n  private _dashing: boolean = false\n  @animParam('wallSliding')\n  private _slidingParam: boolean = false\n\n  /** Swing `n` of the combo: its clip, played from the start. */\n  @animAction()\n  private _swingClip(n: number) {\n    return { clip: 'attack' + n, restart: true }\n  }\n\n  @animAction('hurt', { restart: true })\n  private _hurtClip(): void {}\n\n  @animAction('death', { restart: true })\n  private _deathClip(): void {}\n\n  /** Back on its state machine after a clip it was told to play. */\n  private _resume(): void {\n    this.dispatchDown('animator:Resume')\n  }\n\n  private _endCombo() {\n    this._combo = 0\n    this._swinging = false\n    this._queued = false\n    this._graceLeft = 0\n  }\n\n  onAnimationFinished(clip: string) {\n    if (clip === 'hurt' && !this._dead) this._resume()\n    if (!clip.startsWith('attack') || !this._swinging) return\n    this._swinging = false\n    if (this._queued && this._combo < 3) this._swing(this._combo + 1)\n    else if (this._combo < 3) this._graceLeft = this.comboWindow\n    else this._endCombo()\n  }\n\n  /** Whatever the body overlaps, kept while it does: onUpdate asks each for its contact damage. */\n  @onEnter()\n  private _touched(other: Node) {\n    if (!this._touching.includes(other)) this._touching.push(other)\n  }\n\n  @onExit()\n  private _untouched(other: Node) {\n    const i = this._touching.indexOf(other)\n    if (i >= 0) this._touching.splice(i, 1)\n  }\n\n  /** A hit for `damage` from `from` (or the world): knock-back, invulnerability, or death. */\n  public takeHit(damage: number, from: Node | null) {\n    if (this._dead || this._invulnLeft > 0) return\n    this.health = Math.max(0, this.health - damage)\n    this._camera?.shake(0.25, 0.25)\n    Game.hitStop(0.06)\n    this._endCombo()\n    this._dashLeft = 0\n    this.gravityScale = 1\n    if (this.health <= 0) { this._die(); return }\n    this._invulnLeft = this.invulnerableSeconds\n    this._hurtLeft = this.hurtSeconds\n    const away = from ? Math.sign(this.worldPosition[0] - from.worldPosition[0]) || -this.facing : -this.facing\n    this.velocity2D[0] = away * this.knockback\n    this.velocity2D[1] = this.knockup\n    this._hurtClip()\n  }\n\n  private _die() {\n    this._dead = true\n    this._deathLeft = this.deathSeconds\n    this._deathClip()\n  }\n\n  /** Back at the last checkpoint, whole. */\n  public respawn() {\n    this._dead = false\n    this._hurtLeft = 0\n    this.health = this.maxHealth\n    this._invulnLeft = this.invulnerableSeconds\n    this.teleport(this._respawn[0], this._respawn[1])\n    this._resume()\n    this._camera?.snapToTarget()\n  }\n\n  public setRespawn(x: number, y: number) {\n    this._respawn = [x, y]\n  }\n\n  public heal(amount: number) {\n    this.health = Math.min(this.maxHealth, this.health + amount)\n  }\n\n  /** A pickup: a diamond, a heart, or one of the movement abilities. `dusk:Collected` tells the HUD which. */\n  @eventDispatch('dusk:Collected')\n  public collect(kind: string, amount: number = 1) {\n    if (kind === 'diamond') this.diamonds += amount\n    else if (kind === 'heart') this.heal(amount)\n    else if (kind === 'dash') this.hasDash = true\n    else if (kind === 'doubleJump') this.hasDoubleJump = true\n    else if (kind === 'wallJump') this.hasWallJump = true\n    return { kind, amount }\n  }\n}\n",
+            "scriptVars": {
+              "maxHealth": 5,
+              "health": 5,
+              "diamonds": 0,
+              "invulnerableSeconds": 1.1,
+              "hurtSeconds": 0.3,
+              "knockback": 9,
+              "knockup": 7,
+              "attackRunSpeed": 1.5,
+              "comboWindow": 0.35,
+              "killY": -4,
+              "deathSeconds": 1.8,
+              "hasDoubleJump": false,
+              "hasDash": false,
+              "hasWallJump": false,
+              "airJumps": 1,
+              "airJumpHeight": 0.85,
+              "jumpCut": 0.45,
+              "dashSpeed": 22,
+              "dashTime": 0.2,
+              "dashCooldown": 0.35,
+              "airDashes": 1,
+              "wallSlideSpeed": 3,
+              "wallJumpX": 9,
+              "wallJumpY": 12,
+              "wallJumpLock": 0.16
+            }
           },
           {
             "id": "c93483c5eb7b230cacab176ab01d3c11",
             "name": "Camera",
             "type": "camera2D",
-            "position": [4.5, 5.599999904632568, 10],
+            "position": [15, 8.4375, 10],
             "rotation": [0, 180, 0],
             "scale": [1, 1, 1],
             "children": [],
@@ -5402,7 +3506,10 @@
           "clampToScreen": false,
           "hideBehindCamera": true
         },
-        "scriptVars": {}
+        "script": "import { Input, UIRootNode } from 'cleo'\nimport type { ActionState, UITextNode } from 'cleo'\nimport { attribute, child, onAction, onEvent } from 'cleo/decorators'\n\n/**\n * Duskwell -- the HUD. Attach to the `HUD` screen-space UI Root. Everything the player reads on screen is\n * this script's: it hears the game's events and writes its widgets, and no other script touches them.\n *\n *   Health     uiText   \"HP 4 / 5\"             dusk:PlayerReady, dusk:HealthChanged (DuskPlayer)\n *   Diamonds   uiText   \"Diamonds 3\"           dusk:PlayerReady, dusk:DiamondsChanged (DuskPlayer)\n *   Notice     uiText   a one-line message     dusk:Collected (DuskPlayer), dusk:CheckpointLit (DuskCheckpoint)\n *\n * A message that names a button names it for what the player plays with: the keys, the pad, or the\n * on-screen controls, judged by the last of the game's buttons they pressed (before any, by whether the\n * screen is a touch screen).\n */\nexport default class DuskHud extends UIRootNode {\n  /** Seconds a message stays on screen; the next one replaces it sooner. */\n  @attribute\n  public noticeSeconds: number = 3\n\n  @child('Health')\n  private _health?: UITextNode\n  @child('Diamonds')\n  private _diamonds?: UITextNode\n  @child('Notice')\n  private _notice?: UITextNode\n  private _maxHealth: number = 0\n  /** The device the player last pressed one of the game's buttons with, '' before any. */\n  private _device: string = ''\n  /** Takes the message down, or null while none is up. */\n  private _clearNotice: (() => void) | null = null\n\n  /** The player as the game starts. */\n  @onEvent('dusk:PlayerReady')\n  private _playerReady(player: { health: number, maxHealth: number, diamonds: number }) {\n    this._maxHealth = player.maxHealth\n    this._showHealth(player.health)\n    this._showDiamonds(player.diamonds)\n  }\n\n  @onEvent('dusk:HealthChanged')\n  private _showHealth(health: number) {\n    if (this._health) this._health.text = `HP ${Math.max(0, Math.ceil(health))} / ${this._maxHealth}`\n  }\n\n  @onEvent('dusk:DiamondsChanged')\n  private _showDiamonds(diamonds: number) {\n    if (this._diamonds) this._diamonds.text = `Diamonds ${diamonds}`\n  }\n\n  /** A pickup: a word on what it gave, but for a diamond, which the count already shows. */\n  @onEvent('dusk:Collected')\n  private _collected(item: { kind: string }) {\n    if (item.kind === 'heart') this.say('Health restored')\n    else if (item.kind === 'dash') this.say(`Dash: ${this._buttonFor('Shift or L', 'RB or B', 'the Dash button')}`)\n    else if (item.kind === 'doubleJump') this.say('Double jump: jump again in the air')\n    else if (item.kind === 'wallJump') this.say('Wall jump: hold toward a wall, then jump')\n  }\n\n  @onEvent('dusk:CheckpointLit')\n  private _checkpointLit() { this.say('Checkpoint') }\n\n  /** Show `text` for `noticeSeconds`. */\n  public say(text: string) {\n    if (!this._notice) return\n    this._notice.text = text\n    this._clearNotice?.()\n    this._clearNotice = this.after(this.noticeSeconds, () => {\n      this._clearNotice = null\n      if (this._notice) this._notice.text = ''\n    })\n  }\n\n  /** The game's buttons: what the player presses them with picks the prompts. */\n  @onAction('Jump')\n  @onAction('Attack')\n  @onAction('Dash')\n  private _pressed(state: ActionState) {\n    if (state.device) this._device = state.device\n  }\n\n  private _buttonFor(keys: string, pad: string, touch: string): string {\n    const device = this._device || (Input.hasTouchScreen ? 'virtual' : 'key')\n    if (device === 'virtual' || device === 'touch') return touch\n    if (device === 'gamepad' || device === 'gamepadAxis') return pad\n    return keys\n  }\n}\n",
+        "scriptVars": {
+          "noticeSeconds": 3
+        }
       },
       {
         "id": "44129836b705d7c4dac8cb028400f1d0",
@@ -5667,7 +3774,10 @@
           "clampToScreen": false,
           "hideBehindCamera": true
         },
-        "scriptVars": {}
+        "script": "import { Input, Logger, SaveGame, UI, UIRootNode } from 'cleo'\nimport type { UITextNode } from 'cleo'\nimport { attribute, child, eventListener, onAction } from 'cleo/decorators'\n\n/**\n * Duskwell -- the title screen. Attach to the `Title` screen-space UI Root, authored hidden:\n *\n *   Backdrop\n *     Card\n *       Heading     \"Duskwell\"                              uiText\n *       Continue    loads the last checkpoint's save        uiButton\n *       New Game    starts again from the beginning         uiButton\n *       Hint        the keys (the on-screen buttons on a    uiText\n *                   touch screen)\n *\n * It shows only when there is a save to go back to and this session did not come from one: a first game\n * goes straight in, and so does one the title already let through (the `started` global, kept in every\n * save). It opens as a screen (UI.screens) that pauses the game and frees the cursor, and keeps the game's\n * input and the on-screen controls on: Jump picks Continue and Dash picks New Game, or click or tap.\n */\nexport default class DuskTitle extends UIRootNode {\n  /** The slot Continue loads: the one the checkpoints save to. */\n  @attribute\n  public slot: string = 'auto'\n\n  @child('Hint')\n  private _hint?: UITextNode\n\n  /** Whether it is open: on the screen stack. */\n  public get isOpen(): boolean { return UI.screens.has(this) }\n\n  async onStart() {\n    // Loaded (Continue, or the editor's Play from save), already past this screen, or nowhere to save to.\n    if (!SaveGame.available || SaveGame.loadedFrom || SaveGame.has('started')) return\n    let saved = false\n    try { saved = await SaveGame.exists(this.slot) } catch { saved = false }\n    if (!saved) { SaveGame.set('started', true); return }\n    this.open()\n  }\n\n  public open(): void {\n    // A touch screen has no Space or Shift: name the on-screen buttons, which carry the actions' names.\n    if (Input.hasTouchScreen && this._hint) this._hint.text = 'Jump  Continue   ·   Dash  New game'\n    // Jump and Dash are the Gameplay map's, and the on-screen buttons that press them sit under the title:\n    // both stay on. A screen's script runs while the game is paused, so the shortcuts below are heard.\n    UI.screens.push(this, { pausesGame: true, freesCursor: true, blocksGameInput: false, blocksBelow: false })\n  }\n\n  public close(): void {\n    UI.screens.remove(this)\n  }\n\n  @eventListener('ui:Pressed', { where: { name: 'Continue' } })\n  @onAction('Jump')\n  private _continue(): void {\n    if (!this.isOpen) return\n    this.close()\n    SaveGame.load(this.slot, { loadingScreen: { title: 'Duskwell' } })\n      .catch(e => Logger.warn(`Continue: ${e?.message ?? e}`, 'Script'))\n  }\n\n  @eventListener('ui:Pressed', { where: { name: 'New Game' } })\n  @onAction('Dash')\n  private _newGame(): void {\n    if (!this.isOpen) return\n    // The lamps, pickups and moves of the last game stay in its save (slot `auto`) until a lamp saves over it.\n    SaveGame.newGame()\n    SaveGame.set('started', true)\n    this.close()\n  }\n}\n",
+        "scriptVars": {
+          "slot": "auto"
+        }
       }
     ],
     "variables": {},
@@ -5675,59 +3785,177 @@
     "ambientLight": [7864.31982421875, 7864.31982421875, 7864.31982421875],
     "dimension": "2D"
   },
-  "textures": [],
-  "ui": {
-    "version": 1,
-    "elements": []
-  },
+  "textures": {},
   "config": {
     "graphics": {
       "clearColor": [0.03, 0.025, 0.04, 1]
     },
     "render": {
-      "toneMapper": "none",
-      "bloomMode": "threshold",
+      "quality": "high",
+      "renderScale": 1,
+      "ssaoSamples": 24,
+      "ssaoResolutionScale": 0.5,
+      "shadowMapResolution": 2048,
+      "shadowsEnabled": true,
+      "shadowCascades": 3,
+      "shadowDistance": 100,
+      "shadowSplitLambda": 0.5,
+      "shadowDepthBias": 0.005,
+      "shadowNormalBias": 1.5,
+      "shadowBiasVersion": 2,
+      "shadowFilterRadius": 1,
+      "shadowFilterMode": 0,
+      "shadowStrength": 1,
+      "shadowCascadeBlend": 0.1,
+      "shadowStabilize": true,
+      "shadowStagger": true,
+      "shadowCasterPad": 50,
+      "shadowFarDistance": 0,
+      "spotShadowsEnabled": true,
+      "spotShadowResolution": 1024,
+      "spotShadowDistance": 100,
+      "spotShadowBias": 0,
+      "pointShadowsEnabled": true,
+      "pointShadowResolution": 512,
+      "pointShadowDistance": 50,
+      "pointShadowBias": 0,
+      "bloomEnabled": true,
+      "clearColor": [0.03, 0.025, 0.04, 1],
+      "exposure": 2,
       "bloomThreshold": 1.2,
       "bloomKnee": 0.2,
-      "clearColor": [0.03, 0.025, 0.04, 1],
-      "pipeline2D": "flat",
-      "autoExposureEnabled": false,
       "bloomIntensity": 0.6,
-      "vignetteStrength": 0.3,
-      "filmGrainIntensity": 0,
+      "bloomMode": "threshold",
+      "bloomMix": 0.04,
+      "purkinjeStrength": 1,
+      "bloomMaskEnabled": false,
       "chromaticAberrationStrength": 0,
-      "taaEnabled": false,
-      "motionBlurEnabled": false,
+      "dofEnabled": false,
+      "dofFocusDistance": 10,
+      "dofFocusRange": 0,
+      "dofAperture": 2.8,
+      "dofMaxBlur": 24,
+      "dofNearCutoff": 0,
+      "lensFlareIntensity": 0,
+      "lensFlareThreshold": 1,
+      "lensFlareGhosts": 4,
+      "lensFlareHaloWidth": 0.45,
+      "lensDirtTexture": null,
+      "lensDirtIntensity": 0,
+      "vignetteStrength": 0.3,
+      "vignetteRoundness": 0,
+      "vignetteSmoothness": 0.4,
+      "filmGrainIntensity": 0,
+      "filmGrainSize": 2,
+      "filmGrainColored": false,
+      "saturation": 1,
+      "toneMapper": "none",
+      "pipeline2D": "flat",
+      "ambient2D": [0.42, 0.38, 0.55],
+      "colorGradingLut": null,
+      "colorGradingIntensity": 1,
       "ssaoEnabled": false,
-      "dofEnabled": false
+      "specularOcclusionEnabled": true,
+      "specularAaEnabled": true,
+      "horizonOcclusionEnabled": true,
+      "autoExposureEnabled": false,
+      "preExposure": true,
+      "exposureCompensation": 1,
+      "exposureCompensationCurve": [],
+      "exposureMinEV": 2,
+      "exposureMaxEV": 17,
+      "exposureSpeedUp": 3,
+      "exposureSpeedDown": 1,
+      "ssaoRadius": 0.5,
+      "ssaoPower": 1.5,
+      "ssaoBias": 0.025,
+      "ssaoThickness": 0.25,
+      "ssilEnabled": true,
+      "ssilIntensity": 1,
+      "ssrEnabled": true,
+      "giEnabled": true,
+      "giResolutionScale": 0.5,
+      "giRaysPerFrame": 131072,
+      "giFillDrawsPerFrame": 64,
+      "giMultiBounce": true,
+      "localExposureEnabled": false,
+      "localExposureStrength": 0.6,
+      "localExposureShadows": 1.5,
+      "localExposureHighlights": 1.5,
+      "volumetricFogEnabled": true,
+      "volumetricFogTileSize": 16,
+      "volumetricFogSlices": 64,
+      "volumetricFogDistance": 128,
+      "volumetricFogTemporal": true,
+      "volumetricFogLocalLights": true,
+      "volumetricFogLocalShadows": true,
+      "weatherShelterEnabled": true,
+      "weatherShelterResolution": 1024,
+      "precipitationDensity": 1,
+      "ssrResolutionScale": 0.5,
+      "ssrSteps": 32,
+      "ssrMaxRoughness": 0.6,
+      "ssrMaxDistance": 50,
+      "ssrThickness": 0.3,
+      "motionBlurEnabled": false,
+      "motionBlurIntensity": 1,
+      "motionBlurSamples": 12,
+      "motionBlurJitter": 0.5,
+      "motionBlurMaxLength": 20,
+      "taaEnabled": false,
+      "taaFeedback": 0.97,
+      "taaMotionFeedback": 0.88,
+      "taaClipStrength": 1,
+      "taaHistoryFilter": "catmullRom",
+      "taaSharpness": 0.25,
+      "fxaaEnabled": false,
+      "fxaaQuality": "medium",
+      "fxaaSubpixel": 0.75,
+      "fxaaEdgeThreshold": 0.125,
+      "frustumCulling": true,
+      "occlusionCulling": "all",
+      "foliageShadowDistance": 0,
+      "foliagePrepass": false,
+      "foliageGpuCulling": true,
+      "effectsFollowTimeScale": false,
+      "occlusionQueries": true,
+      "lightOcclusionCulling": true,
+      "foliageCullDistance": 65,
+      "particleLodDistanceScale": 1,
+      "foliageDensityFalloff": 0.75,
+      "foliageCellSize": 13,
+      "terrainLodEnabled": true,
+      "terrainLodDistance1": 120,
+      "terrainLodDistance2": 300,
+      "terrainLodStep1": 2,
+      "terrainLodStep2": 4,
+      "terrainLayerTextureSize": 1024
     }
   },
   "assetHashes": {
-    "tileset:4528a08b435b708d50f0f84f34a08687": "2476e203",
-    "tileset:9a8bc653fa28cf67cc2b78a1cb5eeb6f": "0918606c",
+    "template:966572914b7d932f46ee9e35e7037666": "c14d5f86",
+    "template:5324ec14c5e2e6c9cd89a28a9657dbb1": "9d2912dd",
+    "template:4a4434c4ed3e9dad6735ef01c2e1246f": "60352cc4",
+    "template:75f8b84e950a3a7a354569f95b170e4f": "0f93de11",
+    "script:9df85359807001e6fb6058c9112e9792": "53f2c6b7",
+    "script:255923d251c6cb5c818802af7ebda4da": "bcc77ddc",
+    "script:295122bc3e341caaf8810047f94917cc": "6073cff2",
+    "script:6e91a6f6260a20c04634ef9ed8af84f9": "785c40be",
+    "script:1aed05f92f0cc5b980c5abf1be50ee9a": "5f9889cb",
+    "script:e0c994760f9c66782feaff85ca8171ab": "7230e710",
+    "script:5635be0c7d627955d7e2a0670c885d0e": "96c235d7",
     "tileset:29246ba8ba9c1d613f76dd94e570aabc": "00fbbedd",
     "tileset:fc75e180fc86673378dc6669184563b7": "3429d49c",
-    "tileset:b91546500b8102dc9f0aa7d4dff11884": "9c8c83dd",
-    "tileset:7aab2b4eb719012bc6464a7b0f6a27ea": "bf2d2996",
-    "tileset:b2a3da3627db44801d729ee2599a91cd": "a1e760c9",
-    "tileset:9fcb6a8df4f0b3b813094b119d7f9cd0": "ed0c8d9d",
+    "tileset:9a8bc653fa28cf67cc2b78a1cb5eeb6f": "0918606c",
     "tileset:4ec0c0cfa235155727308dda6ffe379c": "72c876d7",
     "tileset:7d513f40128d776793e13dc31a5e75e9": "5efbefb2",
-    "tileset:c73f96e0077507e8d2b84151a857b28d": "45d452e9",
     "tileset:562bb9f71cccc59ea612a52fa5c49301": "7500e6d6",
-    "script:295122bc3e341caaf8810047f94917cc": "25073e3f",
-    "script:9df85359807001e6fb6058c9112e9792": "c47d6998",
-    "script:255923d251c6cb5c818802af7ebda4da": "ea492db7",
-    "script:1aed05f92f0cc5b980c5abf1be50ee9a": "354b2dfd",
-    "script:6e91a6f6260a20c04634ef9ed8af84f9": "f4caed94",
-    "script:e0c994760f9c66782feaff85ca8171ab": "acfb1f6f",
-    "script:5635be0c7d627955d7e2a0670c885d0e": "c4160836",
-    "template:75f8b84e950a3a7a354569f95b170e4f": "0f93de11",
-    "template:4a4434c4ed3e9dad6735ef01c2e1246f": "60352cc4",
-    "template:5324ec14c5e2e6c9cd89a28a9657dbb1": "9d2912dd",
-    "template:966572914b7d932f46ee9e35e7037666": "c14d5f86",
-    "aiBrain:0f8ca6d08a25dabb8f45c7cd482c6333": "64d8904a",
-    "aiBrain:dee50a458417428157e05a3d50f12e0d": "6f29d299"
+    "tileset:9fcb6a8df4f0b3b813094b119d7f9cd0": "ed0c8d9d",
+    "tileset:c73f96e0077507e8d2b84151a857b28d": "45d452e9",
+    "tileset:4528a08b435b708d50f0f84f34a08687": "2476e203",
+    "tileset:7aab2b4eb719012bc6464a7b0f6a27ea": "bf2d2996",
+    "tileset:b2a3da3627db44801d729ee2599a91cd": "a1e760c9",
+    "tileset:b91546500b8102dc9f0aa7d4dff11884": "9c8c83dd"
   },
   "assetHashVersion": 7
 }

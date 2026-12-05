@@ -91,3 +91,9 @@ with `@onEnter('Player')`, and read Dash and Attack with `@onAction`: see [Decor
 
 The 2D scene draws through the flat 2D frame: no 3D passes, a fixed exposure, bloom only from the torches and
 diamonds the tilesets' **overdrive** pushes past white.
+
+The rooms are lit by [2D lighting](tilemap-2d.md#2d-lighting). The map's Ground layer is **Lit**, under a dusky
+violet **Ambient** (Renderer ▸ 2D Scenes), so stone away from a flame sinks into the dusk. Each torch carries
+its own Point Light as a child, named **Light** (1000 lm, range 10, Height 2), which warms the floors and ledges
+around it and moves with its torch. The sky and woods behind (the Backdrop's parallax layers), the characters
+and the pickups are not lit: they draw as painted.
