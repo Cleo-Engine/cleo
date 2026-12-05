@@ -1,5 +1,8 @@
 #include "./alphaCutout.wgsl"
 #include "./shIrradiance.wgsl"
+#if CLEO_FOLIAGE
+#include "./foliageSurface.wgsl"
+#endif
 #if CLEO_EXTRAS
 #include "./materialExtras.wgsl"
 #include "./materialExtrasLighting.wgsl"
@@ -123,6 +126,7 @@ struct CelMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+#include "./foliageSurfaceMembers.wgsl"
 #include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: CelMaterial;
@@ -349,6 +353,14 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var matAmbient = u_material.ambient * baseTex;
     var matDiffuse = u_material.diffuse * baseTex;
     var matSpecular = u_material.specular;
+#if CLEO_FOLIAGE
+    // A Cel FOLIAGE material (the Foliage extra, graphics/materialExtras.ts), drawn instanced on a landscape
+    // (celInstanced.wgsl): the same per-plant variation, weather and gusts as a PBR plant, on both tints.
+    var foliageRoughness = 1.0;
+    var foliageTranslucency = 0.0;
+    foliageShade(&matDiffuse, &foliageRoughness, &foliageTranslucency, normal, fragPos, in.foliage, in.foliageWeather);
+    foliageShade(&matAmbient, &foliageRoughness, &foliageTranslucency, normal, fragPos, in.foliage, in.foliageWeather);
+#endif
 #if CLEO_EXTRAS
     // The SURFACE extras (chunks/materialExtras.wgsl): wet darkens and sharpens, cover settles on top.
     let wet = extrasWetness();

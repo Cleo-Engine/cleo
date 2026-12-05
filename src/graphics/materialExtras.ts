@@ -149,7 +149,7 @@ const DISSOLVE_FIELDS: readonly ExtraField[] = [
 
 /** Every extra, in the order the editor lists them. */
 export const EXTRAS: readonly ExtraSpec[] = [
-    { id: 'foliage', group: 'simulation', label: 'Foliage', bit: 0, shading: ['pbr'], fields: [], presets: [] },
+    { id: 'foliage', group: 'simulation', label: 'Foliage', bit: 0, shading: LIT, fields: [], presets: [] },
     {
         id: 'subsurface', group: 'lighting', label: 'Subsurface', bit: EXTRA_BITS.subsurface, shading: LIT,
         fields: SUBSURFACE_FIELDS,

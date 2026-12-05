@@ -588,8 +588,15 @@ export const FOLIAGE_STARTER: WindConfig & InteractionConfig & FoliageSurfaceCon
  * only terrain foliage layers look at this, to pick the foliage variants.
  */
 export function isFoliageMaterial(m: { foliage?: boolean; type?: string } | null | undefined): boolean {
-    return !!m && m.foliage === true && m.type === 'pbr';
+    return !!m && m.foliage === true && FOLIAGE_SHADING.has(m.type as string);
 }
+
+/**
+ * The shading models a foliage material can have: PBR (serialized as `type: 'foliage'`), and Blinn-Phong and Cel
+ * (serialized with `extras.foliage`, graphics/materialExtras.ts). A landscape draws each through its own foliage
+ * variant; Cel in the forward pass (render/foliage.ts forwardFoliagePass).
+ */
+const FOLIAGE_SHADING: ReadonlySet<string> = new Set(['pbr', 'blinn_phong', 'cel']);
 
 /**
  * Make a PBR material a FOLIAGE material, or back. Turning it into foliage fills every foliage surface value
@@ -597,7 +604,7 @@ export function isFoliageMaterial(m: { foliage?: boolean; type?: string } | null
  * draw's. Its wind and interaction settings, kept on any material, come back into effect as they were.
  */
 export function setFoliage(material: Material, on: boolean): void {
-    material.foliage = on && material.type === 'pbr';
+    material.foliage = on && FOLIAGE_SHADING.has(material.type);
     if (!material.foliage) return;
     const missing: any = {};
     for (const [key, value] of Object.entries(FOLIAGE_SURFACE_DEFAULTS))
@@ -1074,6 +1081,7 @@ export class Material {
                 ...uvJson(this),
                 ...windJson(this),
                 ...interactionJson(this),
+                ...(this.foliage ? foliageSurfaceJson(this) : {}),
                 ...emissiveWeightJson(this),
                 ...extrasJson(this),
                 // The AUTHORING spellings, which differ from the runtime map keys (`base` vs
@@ -1106,6 +1114,7 @@ export class Material {
                 ...uvJson(this),
                 ...windJson(this),
                 ...interactionJson(this),
+                ...(this.foliage ? foliageSurfaceJson(this) : {}),
                 ...emissiveWeightJson(this),
                 ...extrasJson(this),
                 textures: {

@@ -96,7 +96,9 @@ describe('shader variants are drop-in replacements for their base program', () =
     const FRAGMENT_OUTPUTS = ['GBuffer', 'PomForwardOut', 'ExtrasLit', 'ExtrasClassic'];
 
     /** Variant tags that change the vertex stage by design (foliage wind and weather displace positions). */
-    const VERTEX_VARIANTS = new Set(['wind', 'foliage', 'leanFoliage', 'prepassFoliage', 'leanOpaqueFoliage']);
+    const VERTEX_VARIANTS = new Set(['wind', 'foliage', 'leanFoliage', 'prepassFoliage', 'leanOpaqueFoliage',
+                                     // The instanced Cel program's foliage variants carry a shadow filter too.
+                                     'pcf.foliage', 'poisson.foliage']);
     const vertexOf = (glsl: string | undefined) => (glsl ?? '').replace(
         new RegExp(String.raw`struct (${FRAGMENT_OUTPUTS.join('|')}) \{[^}]*\};\r?\n`, 'g'), '');
 

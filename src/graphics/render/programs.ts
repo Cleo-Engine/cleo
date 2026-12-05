@@ -14,6 +14,8 @@ import BlinnPhongProgram from '../shaders/wgsl/blinnPhong.wgsl';
 import BlinnPhongSkinnedProgram from '../shaders/wgsl/blinnPhongSkinned.wgsl';
 import CelProgram from '../shaders/wgsl/cel.wgsl';
 import CelSkinnedProgram from '../shaders/wgsl/celSkinned.wgsl';
+// Cel on a landscape's foliage meshes, instanced and forward (render/foliage.ts forwardFoliagePass).
+import CelInstancedProgram from '../shaders/wgsl/celInstanced.wgsl';
 import OutlineProgram from '../shaders/wgsl/outline.wgsl';
 
 import ShadowMapProgram from '../shaders/wgsl/shadowMap.wgsl';
@@ -154,7 +156,7 @@ import SpriteProgram from '../shaders/wgsl/sprite.wgsl';
 
 export {
     BasicProgram, BasicInstancedProgram, BasicSkinnedProgram, BlinnPhongProgram,
-    BlinnPhongSkinnedProgram, CelProgram, CelSkinnedProgram, OutlineProgram,
+    BlinnPhongSkinnedProgram, CelProgram, CelSkinnedProgram, CelInstancedProgram, OutlineProgram,
     ShadowMapProgram, ShadowMapSkinnedProgram, ShadowMapInstancedProgram, ShadowMapInstancedCutoutProgram,
     ShadowMapCutoutProgram, ShadowMapSkinnedCutoutProgram, ShadowMapBasicCutoutProgram, ShadowMapBasicSkinnedCutoutProgram,
     ShadowDebugProgram, SkyboxProgram, VolumetricCloudsProgram, CloudNoiseBakeProgram,
@@ -383,6 +385,8 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['referenceBackdrop',            ReferenceBackdropProgram],
         // A custom material's cubemap uniform, wrapped from a 2:1 panorama (render/panoramaCubes.ts). APPENDED.
         ['panoramaCube',                 PanoramaCubeProgram],
+        // Cel on a landscape's foliage meshes, instanced and forward (render/foliage.ts). APPENDED.
+        ['celInstanced',                 CelInstancedProgram],
     ];
 }
 
@@ -437,6 +441,9 @@ export const FORWARD_PROGRAMS: Record<string, { resources: readonly ShaderResour
     blinn_phongSkinnedExtras: BlinnPhongSkinnedProgram,
     celExtras: CelProgram,
     celSkinnedExtras: CelSkinnedProgram,
+    // A landscape's Cel foliage meshes (render/foliage.ts forwardFoliagePass), and their foliage variant.
+    celInstanced: CelInstancedProgram,
+    celInstancedFoliage: CelInstancedProgram,
     blinn_phong: BlinnPhongProgram,
     blinn_phongSkinned: BlinnPhongSkinnedProgram,
     // Cel declares no env cube, so its group 0 is five plain material slots and

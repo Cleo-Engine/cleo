@@ -179,7 +179,11 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
                              // Foliage materials on its foliage layers (Material.Foliage): with or without wind,
                              // they draw through the foliage variants (variation, weather, interaction).
                              'pbrGeometryInstancedFoliage', 'pbrGeometryInstancedLeanFoliage',
-                             'shadowMapInstancedFoliage', 'shadowMapInstancedCutoutFoliage']) add(n);
+                             'shadowMapInstancedFoliage', 'shadowMapInstancedCutoutFoliage',
+                             // Blinn-Phong and Cel foliage (the Foliage extra on those shading models); Cel draws
+                             // forward. The prototypes' materials are not in the scene JSON, so these come with any
+                             // landscape.
+                             'blinn_phongGeometryInstancedFoliage', 'celInstanced', 'celInstancedFoliage']) add(n);
             break;
         // The far cards' wind: built only for a game that has a Wind node, or a Force Field that moves the
         // air (local wind sways the cards on its own).

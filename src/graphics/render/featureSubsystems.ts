@@ -154,7 +154,8 @@ export type FoliageSubsystem = Pick<FoliagePasses,
     'foliageShadowDistance' | 'foliagePrepass' | 'foliageGpuCulling' | 'foliageCullDistance' | 'foliageCellSize' |
     'foliageAdmitPerFrame' | 'foliageDensityFalloff' | 'gpuCullingSupported' | 'weatherHash' | 'snowColor' |
     'ensureFoliageUploaded' | 'preparePreview' | 'updateInteraction' | 'foliagePass' | 'prepareFoliageShadow' |
-    'foliageShadowPass' | 'prepareCapture' | 'drawCapture' | 'cellCullReasons' | 'colourChunks' | 'recordFoliageDraw'>;
+    'foliageShadowPass' | 'prepareCapture' | 'drawCapture' | 'cellCullReasons' | 'colourChunks' | 'recordFoliageDraw' |
+    'hasForwardFoliage' | 'forwardFoliagePass'>;
 
 /** With FoliagePasses' defaults (terrain/foliage.ts FOLIAGE_DENSITY_FALLOFF is 0.75), so the settings read the same. */
 export function createNullFoliage(): FoliageSubsystem {
@@ -165,5 +166,6 @@ export function createNullFoliage(): FoliageSubsystem {
         ensureFoliageUploaded() {}, preparePreview() {}, updateInteraction() {}, foliagePass() {},
         prepareFoliageShadow: () => 0, foliageShadowPass() {}, prepareCapture: () => false, drawCapture: () => 0,
         cellCullReasons: () => null, colourChunks: () => undefined, recordFoliageDraw() {},
+        hasForwardFoliage: () => false, forwardFoliagePass() {},
     };
 }

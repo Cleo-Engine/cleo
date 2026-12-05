@@ -43,7 +43,9 @@ const FORWARD_SHADERS = ['blinn_phong', 'blinn_phongSkinned', 'pbr', 'pbrSkinned
                          // The material-extras variants (built only once something draws with one: a name with
                          // no program yet is skipped, see `_forwardShaders`).
                          'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
-                         'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras'];
+                         'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras',
+                         // A landscape's Cel foliage (render/foliage.ts forwardFoliagePass).
+                         'celInstanced', 'celInstancedFoliage'];
 
 let _forwardShaderCache: string[] = [...FORWARD_SHADERS];
 let _forwardShaderCustomKey: string | null = null;

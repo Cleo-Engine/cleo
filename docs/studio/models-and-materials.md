@@ -424,7 +424,8 @@ The presets are **Burn**, **Teleport** and **Ash away**. A script sets it like a
 
 A **Foliage** material is a PBR, Blinn-Phong or Cel material that also moves and weathers. Make one with
 **Add ▸ Foliage Material** in the asset explorer, or switch on **Foliage** in a material's
-[Extras](#extras). It does all of this only on plants scattered by a landscape's foliage rules; on
+[Extras](#extras). A Cel foliage material draws in the forward pass, like every Cel material, so its plants
+keep their bands; a layer's far billboard or impostor is lit as PBR whatever the material. It does all of this only on plants scattered by a landscape's foliage rules; on
 a model placed by hand it renders without them. No other material runs any of it: the work lives in
 shader variants only foliage materials draw with, so a rock or a wall pays nothing.
 

@@ -19,7 +19,7 @@ import { shadowTouchesSphere, shadowFarthestFrom } from '../shadowCasters';
 import { CascadeSphere, HASH_SEED, mixNumber } from '../shadowMath';
 import { TextureManager } from '../systems/textureManager';
 import { TexturePacker } from '../systems/texturePacker';
-import { ShadowMapImpostorProgram, ShadowMapInstancedCutoutProgram, ShadowMapInstancedProgram, GEOMETRY_PROGRAMS, GeometryFoliageBillboardProgram, GeometryFoliageImpostorProgram } from './programs';
+import { ShadowMapImpostorProgram, ShadowMapInstancedCutoutProgram, ShadowMapInstancedProgram, GEOMETRY_PROGRAMS, FORWARD_PROGRAMS, GeometryFoliageBillboardProgram, GeometryFoliageImpostorProgram } from './programs';
 import type { FrameView } from './frameView';
 import type { PassEncoder } from './passEncoder';
 import { DEPTH_WRITE, shadowCasterDepth } from './pipelineCache';
@@ -1174,6 +1174,81 @@ export class FoliagePasses {
     private readonly _captureBatches = new WeakMap<FoliageLayer, FoliageBatch[][]>();
     private readonly _captureCells: FoliageCell[] = [];
 
+    /** Whether a foliage model draws in the FORWARD pass (forwardFoliagePass) rather than the G-buffer: Cel. */
+    public static drawsForward(model: Model): boolean {
+        const type = model.material.type;
+        return type === 'cel' || type === 'celSkinned';
+    }
+
+    /** Whether any visible landscape has a foliage layer with a model `forwardFoliagePass` draws. */
+    public hasForwardFoliage(scene: Scene): boolean {
+        for (const landscape of scene.landscapes) {
+            if (!landscape.visible) continue;
+            for (const layer of landscape.terrain.foliage) {
+                if (layer.kind === 'billboard' || this._bucketsOf(layer).length === 0) continue;
+                for (const level of layer.levels) for (const model of level.models)
+                    if (FoliagePasses.drawsForward(model)) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The landscapes' CEL foliage meshes, in the forward pass (render/forwardPass.ts, after the opaque forward
+     * queue, with the frame's forward lighting already uploaded): the chunks the G-buffer foliage pass culled and
+     * skipped them in, through `celInstanced` — or its foliage variant, for a Cel FOLIAGE material (wind,
+     * interaction, variation, weather). The far billboard or impostor of such a layer stays deferred.
+     */
+    public forwardFoliagePass(scene: Scene, pass: RenderPassEncoder): void {
+        for (const landscape of scene.landscapes) {
+            if (!landscape.visible) continue;
+            for (const layer of landscape.terrain.foliage) {
+                if (layer.kind === 'billboard') continue;
+                const layerBuckets = this._bucketsOf(layer);
+                if (layerBuckets.length === 0) continue;
+                let wind: ReturnType<FoliagePasses['_foliageWind']> | undefined;
+                for (let slot = 0; slot < layer.levels.length; slot++) {
+                    const cells = layerBuckets[slot];
+                    if (!cells || cells.length === 0) continue;
+                    let chunks: ReturnType<FoliagePasses['colourChunks']> | undefined;
+                    for (const model of layer.levels[slot].models) {
+                        if (!FoliagePasses.drawsForward(model)) continue;
+                        chunks ??= this.colourChunks(layer, slot);
+                        if (!chunks || chunks.length === 0) break;
+                        if (wind === undefined) wind = this._foliageWind(scene, layer);
+                        const foliage = !!wind && wind.foliage && isFoliageMaterial(model.material);
+                        const shaderType = foliage ? 'celInstancedFoliage' : 'celInstanced';
+                        this._shaderManager.bind(shaderType);
+                        this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
+                        this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
+                        if (foliage) this._setWindUniforms(scene, wind!, model.material);
+                        this._setLodFadeUniforms(layer, slot);
+                        const pipeline = this._pipelines.get(shaderType, FORWARD_PROGRAMS[shaderType], {
+                            cullMode: ModelDraw.cullFor(model.material.config.side),
+                            depthStencil: DEPTH_WRITE,
+                            targets: 1,
+                            vertex: 'model+instance',
+                            builtFor: 'blinn_phongGeometry',
+                        });
+                        pass.setPipeline(pipeline);
+                        this._materials.applyProperties(model.material);
+                        if (foliage) this._setFoliageWeather(wind!);
+                        // A plant is lit by the scene's fill and sky light, not by the light probe at its centre.
+                        this._shaderManager.setUniform('u_probeShare', 0);
+                        pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, model.material));
+                        if (this._bindGroups.declaresFrameLighting(pipeline))
+                            pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline));
+                        for (const batch of chunks) {
+                            if (batch.count === 0 || !batch.buffer) continue;
+                            this.recordFoliageDraw(pass, model.mesh, batch.buffer, batch.count, batch);
+                            frameStats.foliageDraws++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     public foliagePass(scene: Scene, pass: RenderPassEncoder): void {
         for (const landscape of scene.landscapes) {
             if (!landscape.visible) continue;
@@ -1244,12 +1319,15 @@ export class FoliagePasses {
                     const real = !!wind && slot < billboardBucket;
                     const windy = real && layer.levels[slot].distance < wind!.fadeEnd;
                     for (const model of models) {
+                        // A Cel plant is drawn in the forward pass instead (forwardFoliagePass): toon shading
+                        // cannot go through the Cook-Torrance deferred lighting.
+                        if (!billboard && FoliagePasses.drawsForward(model)) continue;
                         const parallax = !billboard && model.material.type === 'pbr' && usesParallax(model.materials);
                         // FOLIAGE materials take the foliage variants at every real level: variation and weather
                         // are part of how they look, not only motion, so they must not pop off with distance.
                         // A marching (POM) foliage prop stays still and plain rather than drop its relief.
                         const foliage = real && !billboard && wind!.foliage && isFoliageMaterial(model.material)
-                            && model.material.type === 'pbr' && !parallax;
+                            && (model.material.type === 'pbr' || model.material.type === 'blinn_phong') && !parallax;
                         const sway = billboard ? windy && !wind!.foliage : foliage;
                         // A mesh-uv PBR prop takes the LEAN program: no projection charts, no parallax frame,
                         // no specular AA — the derivative work every foliage fragment paid for nothing.

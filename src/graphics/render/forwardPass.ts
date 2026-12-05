@@ -171,9 +171,11 @@ export class ForwardPass {
             }
         }
 
+        // A landscape's Cel foliage, drawn forward after the opaque queue (render/foliage.ts forwardFoliagePass).
+        const forwardFoliage = this._host.passEnabled['foliage'] !== false && this._sys.foliage.hasForwardFoliage(scene);
         // Forward lighting is only needed if something is drawn through the material shaders.
         const needForward = transparentQueue.length > 0 || opaqueForwardQueue.length > 0 || scene.sprites.size > 0
-                            || gizmoNodes.length > 0 || helperNodes.length > 0;
+                            || gizmoNodes.length > 0 || helperNodes.length > 0 || forwardFoliage;
         if (needForward) {
             this._lighting.resetForwardLighting(scene);
             for (const light of scene.lights) this._lighting.setDirectionalOnForward(light);
@@ -206,6 +208,12 @@ export class ForwardPass {
         this._passes.scope('forwardOpaque');
         this.forwardDepthWrite = true;
         this._runForwardQueue('forwardOpaque', opaqueForwardQueue);
+        if (forwardFoliage) {
+            const foliagePass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'foliage.forward', false,
+                                                                 undefined, false);
+            this._sys.foliage.forwardFoliagePass(scene, foliagePass);
+            this._passes.endFullscreenPass(foliagePass);
+        }
 
         // Snapshot the complete opaque depth (deferred + forward) for the fullscreen passes below
         // and the later post-processing passes (god rays, screen-space materials).
