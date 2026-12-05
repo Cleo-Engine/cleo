@@ -142,8 +142,55 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         expect(by('DuskPickup')).toContain('Dash Relic');
     });
 
+    it("starts the player in The Approach, open to the sky, and walks it in through The Gate's door", () => {
+        const rooms = nodes().filter(n => n.type === 'room2D');
+        const approach = rooms.find(r => r.name === 'The Approach');
+        expect(approach.room2D).toEqual({ size: [36, 20], zone: 'Outskirts' });
+        expect(approach.position).toEqual([-18, 10, 0]);
+        const { scene, player } = play();
+        run(scene, 0.5);
+        expect(player.isGrounded).toBe(true);
+        expect(player.position[0]).toBeLessThan(-18);
+        expect(player.position[1]).toBeCloseTo(4, 4);
+        // The Gate's wall (column 0) is open at the floor: a walk right goes straight through into The Gate.
+        input.setMove(1, 0);
+        run(scene, 4.5);
+        expect(player.position[0]).toBeGreaterThan(2);
+        expect(player.position[1]).toBeCloseTo(4, 4);
+        scene.stop?.();
+    });
+
+    it('backs the ruins with a lit brick wall behind the characters, with windows, and leaves The Approach open', () => {
+        const { scene } = play();
+        const map = (scene.findNode('Map') as any).tilemap;
+        const layerOf = (name: string) => map.layers.findIndex((l: any) => l.cfg.name === name);
+        const back = layerOf('Back Wall'), detail = layerOf('Wall Detail'), ground = layerOf('Ground');
+        expect(back).toBeGreaterThanOrEqual(0);
+        expect(detail).toBeGreaterThanOrEqual(0);
+        for (const i of [back, detail]) {
+            const cfg = map.layers[i].cfg;
+            // Behind the sprites (the entity layer is Ground's band), lit by the torches, never solid.
+            expect(cfg.order).toBeLessThan(map.layers[ground].cfg.order);
+            expect(cfg.lit).toBe(true);
+            expect(cfg.collision).toBe(false);
+        }
+        const tile = (layer: number, col: number, row: number) => map.getTile(layer, col, row)?.tileIndex ?? -1;
+        // Bricks behind The Gate (columns 1-36) and The Long Hall (37-82); window bays in the Long Hall's wall.
+        expect(tile(back, 10, 12)).toBeGreaterThanOrEqual(0);
+        expect(tile(back, 50, 10)).toBeGreaterThanOrEqual(0);
+        const bay = new Set<number>();
+        for (let r = 15; r <= 22; r++) for (let c = 68; c <= 76; c++) bay.add(r * 128 + c);
+        expect(bay.has(tile(back, 39, 3))).toBe(true);
+        // Nothing behind The Approach: the backdrop's parallax shows there, and through the door.
+        for (let col = -35; col <= 0; col++) for (let row = 0; row <= 19; row++) expect(tile(back, col, row), `${col},${row}`).toBe(-1);
+        for (let row = 16; row <= 19; row++) expect(tile(ground, 0, row), `door ${row}`).toBe(-1);
+        scene.stop?.();
+    });
+
     it('lands the player on the floor, walks it, and hops it onto the step', () => {
         const { scene, player } = play();
+        // From just inside The Gate's door.
+        player.teleport(4.5, 4);
         run(scene, 0.5);
         expect(player.isGrounded).toBe(true);
         expect(player.position[1]).toBeCloseTo(4, 4);

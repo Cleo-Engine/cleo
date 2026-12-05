@@ -21,8 +21,9 @@ On a phone or tablet a stick and three buttons are drawn over the game (Options 
 controls), and only there. The stick reads Down only when it is pulled down on purpose, so a thumb that drifts low
 while running still jumps. The title screen and the dash pickup name the buttons of whatever you play with.
 
-**The Gate** is where you wake: a step to hop, stone platforms you can jump up through and stand on, and four
-diamonds. The lamp by the east door is a **checkpoint**: walk past it to light it, and you come back there,
+You wake in **The Approach**, outside the ruins at dusk, with the hills and woods of the backdrop in full view and a
+few broken columns on the way. Walk east through the door in the ruins' wall into **The Gate**: a step to hop, stone
+platforms you can jump up through and stand on, and four diamonds. The lamp by the east door is a **checkpoint**: walk past it to light it, and you come back there,
 whole, when you die. Every lamp also **saves the game**: next time, a title screen offers **Continue** (back
 at that lamp, with the diamonds and moves you had and the pickups you took gone) or **New game**. **The Long Hall** beyond has a Ruin Guard, two bats, a staircase of platforms up a
 pillar, more diamonds, a second lamp, and a pit six cells wide that a running jump does not clear. The
@@ -48,9 +49,13 @@ you can select and change:
 
 - **Map** — one tilemap, 16 pixels a cell, cells sized one world unit. Its tileset marks the rock tiles
   **solid** and the stone slabs **one-way**; its **3D colliders** are off and its **sprite order** is
-  **side view**. See [Tilemaps and 2D](tilemap-2d.md).
-- **Rooms** — two **Room** nodes over the map. The camera keeps its view inside the room the player is in and
-  slides across when the player walks through the door.
+  **side view**. Three layers: **Ground** (the rock, the floors and the slabs, the entity layer the characters
+  join), and behind it **Back Wall** (the brick wall inside the ruins, with window bays the sky shows through) and
+  **Wall Detail** (arched window frames, and the columns and wall stub outside). All three are painted with
+  Tilemap mode's Rect, Brush and Pick tools. See [Tilemaps and 2D](tilemap-2d.md).
+- **Rooms** — three **Room** nodes over the map, drawn with Tilemap mode's Room tool: The Approach (zone
+  Outskirts), The Gate and The Long Hall (zone Ruins). The camera keeps its view inside the room the player is in
+  and slides across when the player walks through a door.
 - **Camera** — a **Camera 2D** following `Player`, showing at least 480 × 270 art pixels, pixel-perfect,
   with a dead zone, look-ahead and a shake the player's script asks for on a hit.
 - **Backdrop** — five **Parallax Layers**, from a sky that stays on screen to near woods that move with most
@@ -103,8 +108,9 @@ words (`{health}`, `{count}` and `{button}` filled in) and the title's touch-scr
 The 2D scene draws through the flat 2D frame: no 3D passes, a fixed exposure, bloom only from the torches and
 diamonds the tilesets' **overdrive** pushes past white.
 
-The rooms are lit by [2D lighting](tilemap-2d.md#2d-lighting). The map's Ground layer is **Lit**, under a dusky
-violet **Ambient** (Renderer ▸ 2D Scenes), so stone away from a flame sinks into the dusk. Each torch carries
+The rooms are lit by [2D lighting](tilemap-2d.md#2d-lighting). The map's layers are **Lit**, under a dusky violet
+**Ambient** (Renderer ▸ 2D Scenes), so stone away from a flame sinks into the dusk, and the brick back wall shows
+each torch's pool of light behind the characters. Each torch carries
 its own Point Light as a child, named **Light** (1000 lm, range 10, Height 2), which warms the floors and ledges
 around it and moves with its torch. The seven torches are copies of the **Torch** template (Props/Torch): change
 the light or the flame there and every torch follows. The flame is the Torch tileset's tile animation. The sky and woods behind (the Backdrop's parallax layers), the characters

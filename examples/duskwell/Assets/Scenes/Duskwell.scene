@@ -361,10 +361,10 @@
                     {
                       "cx": 0,
                       "cy": 0,
-                      "count": 336,
+                      "count": 460,
                       "data": {
                         "$b64": {
-                          "h": "9125dbc2f00df85446cc21cf50c098c4511b97e654307e403fe3b968d367f1ba",
+                          "h": "06d98d7a434e8ab4e7dbb941f34f124fbceb6d5d252bfc2a793e265b522afb90",
                           "l": 4096
                         }
                       }
@@ -372,10 +372,10 @@
                     {
                       "cx": 1,
                       "cy": 0,
-                      "count": 191,
+                      "count": 311,
                       "data": {
                         "$b64": {
-                          "h": "aa41bd6d5932205e35d6df68e70c8b7ea51655f8fa2bc77bd4ef59bc4eb5258f",
+                          "h": "2792726dcde49964d08e5984d19467edd9bf6da14832847e6049a88edc7bf389",
                           "l": 4096
                         }
                       }
@@ -383,10 +383,150 @@
                     {
                       "cx": 2,
                       "cy": 0,
-                      "count": 102,
+                      "count": 390,
                       "data": {
                         "$b64": {
-                          "h": "9f584ae0a495ff0239b988c95f871e1cad0db05fd185229be504a42bf2e1dce5",
+                          "h": "a55dfeba12ac73bff6d5c9d3285651a6bd47667d472f5908f269668d186ac141",
+                          "l": 4096
+                        }
+                      }
+                    },
+                    {
+                      "cx": -2,
+                      "cy": 0,
+                      "count": 116,
+                      "data": {
+                        "$b64": {
+                          "h": "d05bd31b504c7c1f6999f56c3c06273aef9006314f1fbe136e029f1fad1bd5f9",
+                          "l": 4096
+                        }
+                      }
+                    },
+                    {
+                      "cx": -1,
+                      "cy": 0,
+                      "count": 256,
+                      "data": {
+                        "$b64": {
+                          "h": "3d16d88bec409f334e5d80b68d550a925f4657fef7502a7779d520d9c45729d7",
+                          "l": 4096
+                        }
+                      }
+                    },
+                    {
+                      "cx": 2,
+                      "cy": -1,
+                      "count": 112,
+                      "data": {
+                        "$b64": {
+                          "h": "f3f27d24d6b2b798df4f4b96aeaa343f8372ebf907f724c8f19cde346dbeb7b1",
+                          "l": 4096
+                        }
+                      }
+                    },
+                    {
+                      "cx": 0,
+                      "cy": -1,
+                      "count": 128,
+                      "data": {
+                        "$b64": {
+                          "h": "fe06188e69b7b18e11d13c8fe70ffef1494861779b9aeb3f51b002b00b5545d3",
+                          "l": 4096
+                        }
+                      }
+                    },
+                    {
+                      "cx": 1,
+                      "cy": -1,
+                      "count": 128,
+                      "data": {
+                        "$b64": {
+                          "h": "fe06188e69b7b18e11d13c8fe70ffef1494861779b9aeb3f51b002b00b5545d3",
+                          "l": 4096
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "l_oedw3osth1k3",
+                  "name": "Back Wall",
+                  "visible": true,
+                  "opacity": 1,
+                  "order": -2,
+                  "zOffset": 0,
+                  "parallax": [1, 1],
+                  "tilesetId": "4528a08b435b708d50f0f84f34a08687",
+                  "ySorted": false,
+                  "collision": false,
+                  "lit": true,
+                  "chunks": [
+                    {
+                      "cx": 0,
+                      "cy": 0,
+                      "count": 453,
+                      "data": {
+                        "$b64": {
+                          "h": "954d44499c0c960c131b8045712925cb4b7ef71b8b2577bf9131a6e8e84b961a",
+                          "l": 4096
+                        }
+                      }
+                    },
+                    {
+                      "cx": 1,
+                      "cy": 0,
+                      "count": 654,
+                      "data": {
+                        "$b64": {
+                          "h": "2cd626a3127b016475227a2ca1525a1bcd1fc8747f394c38ba6427704b52a14a",
+                          "l": 4096
+                        }
+                      }
+                    },
+                    {
+                      "cx": 2,
+                      "cy": 0,
+                      "count": 423,
+                      "data": {
+                        "$b64": {
+                          "h": "9a45e9db5df33d7281b97c5580c7a7e186ec8ad7fcf5775a345e53f48122bf0f",
+                          "l": 4096
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "l_u64hli6j6ai3",
+                  "name": "Wall Detail",
+                  "visible": true,
+                  "opacity": 1,
+                  "order": -1,
+                  "zOffset": 0,
+                  "parallax": [1, 1],
+                  "tilesetId": "4528a08b435b708d50f0f84f34a08687",
+                  "ySorted": false,
+                  "collision": false,
+                  "lit": true,
+                  "chunks": [
+                    {
+                      "cx": -1,
+                      "cy": 0,
+                      "count": 21,
+                      "data": {
+                        "$b64": {
+                          "h": "259a4a60e2992a05629f4d3fcba35a66064a90df95ad433f89d6ab727fa9c46c",
+                          "l": 4096
+                        }
+                      }
+                    },
+                    {
+                      "cx": 0,
+                      "cy": 0,
+                      "count": 32,
+                      "data": {
+                        "$b64": {
+                          "h": "1330772f7280942c3cea485ebc02112924e4804f8b1f6c51984a6c54f6618905",
                           "l": 4096
                         }
                       }
@@ -650,6 +790,21 @@
                   "size": [48, 24],
                   "zone": "Ruins"
                 }
+              },
+              {
+                "id": "9c4140ab-98b8-414a-8467-40fdd7165479",
+                "name": "The Approach",
+                "type": "room2D",
+                "position": [-18, 10, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "room2D": {
+                  "size": [36, 20],
+                  "zone": "Outskirts"
+                }
               }
             ],
             "variables": {},
@@ -865,15 +1020,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -900,15 +1047,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -935,15 +1074,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -970,15 +1101,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -1005,15 +1128,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -1040,15 +1155,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -1075,15 +1182,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -1110,15 +1209,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -1145,15 +1236,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -1180,15 +1263,7 @@
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -1215,15 +1290,7 @@
                   "template": "4a4434c4ed3e9dad6735ef01c2e1246f",
                   "patch": {
                     "version": 2,
-                    "nodes": {
-                      "Gem": {
-                        "merge": {
-                          "sprite": {
-                            "pivot": [0.5, 0.388889]
-                          }
-                        }
-                      }
-                    },
+                    "nodes": {},
                     "added": [],
                     "removed": [],
                     "scripts": {}
@@ -1582,7 +1649,7 @@
                 "scripts": {}
               }
             },
-            "position": [4.5, 4, 0],
+            "position": [-30.5, 4, 0],
             "rotation": [0, 0, 0],
             "scale": [1, 1, 1],
             "spawnOnStart": true,
@@ -1598,7 +1665,7 @@
             "id": "c93483c5eb7b230cacab176ab01d3c11",
             "name": "Camera",
             "type": "camera2D",
-            "position": [15, 8.4375, 10],
+            "position": [-21, 8.4375, 10],
             "rotation": [0, 180, 0],
             "scale": [1, 1, 1],
             "children": [],
@@ -2239,12 +2306,12 @@
   },
   "assetHashes": {
     "template:966572914b7d932f46ee9e35e7037666": "f2004153",
+    "template:961dabef6de71099915c26951bb3b783": "a1a0def9",
+    "template:ea6e6d96f3c9483a66a43a641e8709af": "cd998711",
     "template:5324ec14c5e2e6c9cd89a28a9657dbb1": "00d55b02",
     "template:4a4434c4ed3e9dad6735ef01c2e1246f": "7278153a",
     "template:75f8b84e950a3a7a354569f95b170e4f": "b13541f6",
     "template:febad1653e5c2322698e3f829b4438fb": "fd85a9b1",
-    "template:961dabef6de71099915c26951bb3b783": "a1a0def9",
-    "template:ea6e6d96f3c9483a66a43a641e8709af": "cd998711",
     "script:9df85359807001e6fb6058c9112e9792": "4a8e39c3",
     "script:255923d251c6cb5c818802af7ebda4da": "5c202dee",
     "script:295122bc3e341caaf8810047f94917cc": "b6912ae2",
