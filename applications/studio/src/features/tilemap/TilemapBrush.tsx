@@ -513,7 +513,19 @@ export default function TilemapBrush({ viewportRef }: Props) {
         // A bucket fills once, on the press.
         if (layerIndex >= 0 && s.tool !== 'bucket') {
           const line = MathUtils.gridLine(s.last.col, s.last.row, hit.col, hit.row)
-          record(hit.node, s, () => { for (const [c, r] of line) paintAt(map, layerIndex, s, c, r) })
+          const terrainId = s.tool === 'autotile' && !s.erase ? getTilemapBrush().terrainId : null
+          if (terrainId !== null) {
+            // A terrain lays the segment's new cells together and joins them against the finished shape.
+            const fresh = line.filter(([c, r]) => {
+              const key = cellKey(c, r)
+              if (s.visited.has(key)) return false
+              s.visited.add(key)
+              return true
+            })
+            if (fresh.length) record(hit.node, s, () => map.paintTerrainRegion(layerIndex, fresh, terrainId))
+          } else {
+            record(hit.node, s, () => { for (const [c, r] of line) paintAt(map, layerIndex, s, c, r) })
+          }
         }
         s.last = { col: hit.col, row: hit.row }
         showHover(hit, false)

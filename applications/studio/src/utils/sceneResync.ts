@@ -12,7 +12,7 @@ import { applyOverrides, pathOf, OVERRIDES_VAR } from './templateOverrides'
 import { captureCopyMaterials, replayCopyMaterials } from './copyMaterials'
 import { applyTerrainMaterialToLayer } from './terrainMaterials'
 
-import { toRuntimeTileset } from './tilesets'
+import { refreshSpriteTileset, refreshTilemapTileset } from './tilesets'
 import { getScriptIdOf, seedScriptFields, unlinkScript } from './scripts'
 import { hashAsset, assetHashKey, AssetLibs, hashesComparable } from './assetHash'
 import { captureAnimationState, restoreAnimationState, applyIkRig, applySockets, applyRagdollProfile, applyReactionSets } from './placedAnimation'
@@ -417,19 +417,20 @@ export function resyncScene(
   }
 
   // --- Tilemap layers: refresh the embedded tileset copy each layer draws from ---
-  // The cells are the user's work and must never be touched. A layer whose tileset was deleted is unlinked
-  // so it draws nothing rather than stale art.
+  // The cells are the user's work: they only move when the tileset was re-sliced since the copy was embedded, each to
+  // the number its tile has now (refreshTilemapTileset). A layer whose tileset was deleted is unlinked so it draws
+  // nothing rather than stale art.
   for (const tn of Array.from(scene.tilemaps) as any[]) {
     const tilemap = tn.tilemap
+    const refreshed = new Set<string>()
     for (const layer of tilemap.layers) {
       const id = layer.cfg.tilesetId
       if (!id) continue
       const asset = tilesetById.get(id)
       if (!asset) { layer.cfg.tilesetId = null; layer.markAllMeshesDirty(); changed = true; continue }
-      if (changedSince('tileset', id, hashOf(asset))) {
-        tilemap.registerTileset(toRuntimeTileset(asset))
-        changed = true
-      }
+      if (refreshed.has(id)) continue
+      refreshed.add(id)
+      if (changedSince('tileset', id, hashOf(asset)) && refreshTilemapTileset(tilemap, asset)) changed = true
     }
   }
 
@@ -492,10 +493,7 @@ export function resyncScene(
     if (!id || isInlineTilesetId(id)) continue
     const asset = tilesetById.get(id)
     if (!asset) { sprite.tileset = null; changed = true; continue }
-    if (changedSince('tileset', id, hashOf(asset))) {
-      sprite.tileset = toRuntimeTileset(asset)
-      changed = true
-    }
+    if (changedSince('tileset', id, hashOf(asset)) && refreshSpriteTileset(sprite, asset)) changed = true
   }
 
   return changed

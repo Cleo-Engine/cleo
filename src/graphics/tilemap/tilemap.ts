@@ -12,8 +12,8 @@ import {
     GridSpec, cellCorners, cellToWorld, neighbours, normalizeGrid, worldToCell,
 } from './cellMath';
 import {
-    CELL_EMPTY, CHUNK_SIZE, cellFlipX, cellFlipY, cellKey, cellRot90, cellTile, chunkCoord, chunkKey,
-    packCell, type TileChunk,
+    CELL_EMPTY, CHUNK_CELLS, CHUNK_SIZE, cellFlipX, cellFlipY, cellKey, cellRot90, cellTile, chunkCoord, chunkKey,
+    packCell, withTile, type TileChunk,
 } from './chunk';
 import { TileMesh } from './tileMesh';
 import { TilemapLayer, TilemapLayerConfig, newLayerId } from './tilemapLayer';
@@ -508,6 +508,60 @@ export class Tilemap {
             if (terrainId !== null) this._resolveTerrain(layer, nc, nr, tileset, terrainId);
         }
         this.endEdit();
+    }
+
+    /**
+     * Paint terrain `terrainId` over many cells at once and resolve them together: every cell is laid first, then it
+     * and each terrain neighbour is resolved once against the finished shape, so a rectangle or a fast stroke joins up
+     * the same as painting it cell by cell. A no-op when the layer's tileset has no such set.
+     */
+    public paintTerrainRegion(layer: number, cells: ReadonlyArray<readonly [number, number]>, terrainId: number): void {
+        const tileset = this.tilesetOf(layer);
+        const set = tileset?.terrainSet(terrainId);
+        if (!tileset || !set || cells.length === 0) return;
+        const seed = firstTileOf(set.tiles);
+        if (seed < 0) return;
+
+        this.beginEdit();
+        const touched = new Map<number, [number, number]>();
+        const note = (c: number, r: number) => touched.set(cellKey(c, r), [c, r]);
+        for (const [c, r] of cells) {
+            this._write(layer, c, r, packCell(seed));
+            note(c, r);
+        }
+        for (const [c, r] of cells) for (const [nc, nr] of neighbours(this._grid, c, r)) note(nc, nr);
+        for (const [c, r] of touched.values()) {
+            if (this._terrainOf(layer, c, r, tileset) === terrainId) this._resolveTerrain(layer, c, r, tileset, terrainId);
+        }
+        this.endEdit();
+    }
+
+    /**
+     * Move every cell of `layer` to the tile `remap` gives its tile (a re-sliced tileset, whose tiles were renumbered):
+     * each cell keeps its turn and its tint, and a cell whose tile is gone (-1, or past the remap's end) is cleared.
+     * Recorded like any other write. Returns how many cells changed.
+     */
+    public remapLayerTiles(layer: number, remap: ArrayLike<number>): number {
+        const l = this._layers[layer];
+        if (!l) return 0;
+        // Read first, write after: clearing a cell can free the chunk being walked.
+        const writes: [number, number, number][] = [];
+        for (const chunk of l.chunks.values()) {
+            for (let i = 0; i < CHUNK_CELLS; i++) {
+                const packed = chunk.cells[i];
+                if (packed === CELL_EMPTY) continue;
+                const tile = cellTile(packed);
+                const to = tile >= 0 && tile < remap.length ? remap[tile] : -1;
+                const next = to >= 0 ? withTile(packed, to) : CELL_EMPTY;
+                if (next === packed) continue;
+                writes.push([chunk.cx * CHUNK_SIZE + (i % CHUNK_SIZE), chunk.cy * CHUNK_SIZE + Math.floor(i / CHUNK_SIZE), next]);
+            }
+        }
+        if (writes.length === 0) return 0;
+        this.beginEdit();
+        for (const [c, r, packed] of writes) this._write(layer, c, r, packed);
+        this.endEdit();
+        return writes.length;
     }
 
     /** The terrain the tile at (c, r) belongs to, or null. */

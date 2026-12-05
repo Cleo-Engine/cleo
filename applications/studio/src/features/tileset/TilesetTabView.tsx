@@ -3,10 +3,16 @@ import { isTextEntryEvent } from 'cleo'
 import { Button, TextInput } from '@cleo/app-kit/ui'
 import { clamp } from '@cleo/app-kit/utils/math'
 import { useTileset } from './TilesetContext'
-import TileGrid, { MAX_TILE_ZOOM, MIN_TILE_ZOOM, type TileSelectMods } from './TileGrid'
+import TileGrid, { MAX_TILE_ZOOM, MIN_TILE_ZOOM, type PeeringPaint, type RegionEdit, type TileSelectMods } from './TileGrid'
+import { ToolbarIconButton } from '../../components/ToolGrid'
+import { HideEmptyIcon, RegionEditIcon } from './tilesetIcons'
+import { setHideEmpty, useEmptyTiles, useHideEmpty } from './emptyTiles'
+import { terrainColour } from '../../utils/terrainPeering'
+import { tileRects } from '../../utils/sliceRemap'
 import { token } from '@cleo/app-kit/utils/cssTokens'
 import {
   appendFrames, clearTileMeta, copyableTileMeta, frameBadges, pasteTileMeta, removeLastFrame, tileMetaSummary,
+  tilePlaceLabel,
 } from '../../utils/tilesets'
 
 // The tileset tab's main area: the atlas with its slicing grid. A tileset has no 3D preview, so nothing
@@ -37,7 +43,10 @@ export default function TilesetTabView() {
   const {
     asset, patch, importAtlas, selection, setSelection, framePick, finishFramePick, cancelFramePick, setTileMeta,
     edit, clipboard, setClipboard, save, dirty,
+    terrainEdit, setTerrainEdit, paintTerrainZone, regionEdit, setRegionEdit, setRegions,
   } = useTileset()
+  const hideEmpty = useHideEmpty()
+  const empty = useEmptyTiles(asset, hideEmpty)
   const [zoom, setZoom] = useState(2)
   const [busy, setBusy] = useState(false)
   const [hover, setHover] = useState<number | null>(null)
@@ -67,6 +76,24 @@ export default function TilesetTabView() {
   const animFrames = (animTile !== null && asset?.tiles[animTile]?.animation?.frames) || null
   const badges = useMemo(() => frameBadges(animFrames ?? []), [animFrames])
 
+  // Painting a terrain's bits: the set chosen in Auto-tiling's card.
+  const terrainSet = terrainEdit !== null ? asset?.terrains.find(t => t.id === terrainEdit) ?? null : null
+  const peering = useMemo<PeeringPaint | null>(() => {
+    if (!asset || !terrainSet) return null
+    return {
+      kind: terrainSet.kind,
+      colour: terrainColour(asset.terrains, terrainSet.id),
+      bitsOf: (index) => {
+        const t = asset.tiles[index]?.terrain
+        return t && t.id === terrainSet.id ? { member: true, mask: t.mask } : { member: false, mask: 0 }
+      },
+      onZone: paintTerrainZone,
+    }
+  }, [asset, terrainSet, paintTerrainZone])
+  const regioned = !!asset?.regions?.length
+  const regionEditing = useMemo<RegionEdit | null>(() => (regioned && regionEdit ? { onChange: setRegions } : null),
+    [regioned, regionEdit, setRegions])
+
   useEffect(() => {
     const el = areaRef.current
     if (!el) return
@@ -94,7 +121,7 @@ export default function TilesetTabView() {
   }, [asset?.id, asset?.imageWidth, asset?.imageHeight, area]) // not `asset`: every edit is a new object
 
   if (!asset) return null
-  const count = asset.columns * asset.rows
+  const count = tileRects(asset).length
 
   const setFrames = (frames: number[]) => {
     if (framePick === null) return
@@ -106,6 +133,26 @@ export default function TilesetTabView() {
     if (isTextEntryEvent(e.nativeEvent)) return
     const mod = e.ctrlKey || e.metaKey
     const key = e.key
+    if (key === 'Escape' && terrainEdit !== null) {
+      setTerrainEdit(null)
+      e.preventDefault()
+      return
+    }
+    if ((key === 'Delete' || key === 'Backspace') && regionEditing && selection.length > 0 && asset.regions) {
+      const gone = new Set(selection)
+      setRegions(asset.regions.filter((_, i) => !gone.has(i)), selection.length > 1 ? 'Remove regions' : 'Remove region')
+      setSelection([])
+      e.preventDefault(); e.stopPropagation()
+      return
+    }
+    if (key.startsWith('Arrow') && framePick === null && regioned) {
+      // Regions are a list, not a grid: the arrows step through it.
+      const from = selection.length ? selection[selection.length - 1] : -1
+      const step = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1
+      setSelection([clamp(from + step, 0, count - 1)])
+      e.preventDefault()
+      return
+    }
     if (key.startsWith('Arrow') && framePick === null) {
       if (selection.length === 0) { setSelection([0]); e.preventDefault(); return }
       const from = selection[selection.length - 1]
@@ -151,8 +198,12 @@ export default function TilesetTabView() {
   const hovered = hover !== null && hover < count ? hover : null
   const status = framePick !== null
     ? null
+    : terrainSet
+      ? `Painting “${terrainSet.name}”: click a tile’s middle to add it or take it out, its ${terrainSet.kind === 'edge' ? 'sides' : terrainSet.kind === 'corner' ? 'corners' : 'sides and corners'} for the neighbours that are the same terrain. Esc stops.`
+    : regionEditing
+      ? 'Drag on empty atlas to draw a region, drag a region to move it, its corner to size it. Delete removes the selected ones.'
     : hovered !== null
-      ? `Tile ${hovered} · col ${hovered % asset.columns}, row ${Math.floor(hovered / asset.columns)} · ${tileMetaSummary(asset.tiles[hovered])}`
+      ? `Tile ${hovered} · ${tilePlaceLabel(asset, hovered)} · ${tileMetaSummary(asset.tiles[hovered])}`
       : selection.length === 0
         ? 'Drag to select tiles; Shift adds, Ctrl toggles. Ctrl+wheel zooms, middle-drag pans.'
         : selection.length === 1
@@ -169,7 +220,9 @@ export default function TilesetTabView() {
           title='Tileset name'
         />
         <span className='text-ui-sm text-muted truncate'>
-          {asset.columns} x {asset.rows} tiles &middot; {asset.tileWidth}x{asset.tileHeight}px
+          {asset.regions?.length
+            ? <>{asset.regions.length} region{asset.regions.length === 1 ? '' : 's'}</>
+            : <>{asset.columns} x {asset.rows} tiles &middot; {asset.tileWidth}x{asset.tileHeight}px</>}
         </span>
         <div className='flex items-center gap-1 ml-auto'>
           <Button
@@ -190,6 +243,12 @@ export default function TilesetTabView() {
               void importAtlas(file).finally(() => setBusy(false))
             }}
           />
+          <ToolbarIconButton active={hideEmpty} title={hideEmpty ? 'Show the empty tiles' : 'Hide the empty tiles: those with no visible pixel'}
+            onClick={() => setHideEmpty(!hideEmpty)}><HideEmptyIcon /></ToolbarIconButton>
+          {regioned && (
+            <ToolbarIconButton active={regionEdit} title={regionEdit ? 'Stop editing regions' : 'Edit regions: draw, move and size them on the atlas'}
+              onClick={() => { setRegionEdit(!regionEdit); setTerrainEdit(null) }}><RegionEditIcon /></ToolbarIconButton>
+          )}
           <Button size='sm' variant='ghost' onClick={() => setZoom(z => Math.max(MIN_TILE_ZOOM, z / 1.5))} title='Zoom out'>-</Button>
           <span className='text-ui-sm text-muted w-10 text-center tabular-nums'>{Math.round(zoom * 100)}%</span>
           <Button size='sm' variant='ghost' onClick={() => setZoom(z => Math.min(MAX_TILE_ZOOM, z * 1.5))} title='Zoom in'>+</Button>
@@ -222,6 +281,9 @@ export default function TilesetTabView() {
           onCellContextMenu={framePick !== null ? (tile) => setFrames(removeLastFrame(animFrames ?? [], tile)) : undefined}
           onHover={setHover}
           showLeftover
+          hidden={empty}
+          peering={framePick === null ? peering : null}
+          regionEdit={framePick === null && !peering ? regionEditing : null}
           cursor={framePick !== null ? 'copy' : 'crosshair'}
           zoom={zoom}
           onZoomChange={setZoom}

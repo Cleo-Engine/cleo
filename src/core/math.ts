@@ -540,6 +540,58 @@ export function gridLine(c0: number, r0: number, c1: number, r1: number): [numbe
     }
 }
 
+
+/**
+ * Whether a polygon (flat xy pairs, either winding) is convex: at least three corners, every corner turning the same
+ * way (a straight one is allowed), and going round once, so a star that turns one way twice is not.
+ */
+export function isConvexPolygon(points: ArrayLike<number>): boolean {
+    const n = Math.floor(points.length / 2);
+    if (n < 3) return false;
+    let sign = 0;
+    let turned = 0;
+    for (let i = 0; i < n; i++) {
+        const a = i, b = (i + 1) % n, c = (i + 2) % n;
+        const ux = points[b * 2] - points[a * 2], uy = points[b * 2 + 1] - points[a * 2 + 1];
+        const vx = points[c * 2] - points[b * 2], vy = points[c * 2 + 1] - points[b * 2 + 1];
+        if ((ux === 0 && uy === 0) || (vx === 0 && vy === 0)) return false;
+        const z = ux * vy - uy * vx;
+        turned += Math.atan2(z, ux * vx + uy * vy);
+        if (Math.abs(z) < 1e-12) continue;
+        const s = Math.sign(z);
+        if (sign === 0) sign = s;
+        else if (s !== sign) return false;
+    }
+    return sign !== 0 && Math.abs(Math.abs(turned) - 2 * Math.PI) < 1e-6;
+}
+
+/**
+ * A convex outline (flat xy pairs, in order) cut down to at most `max` corners, each time dropping the corner whose
+ * triangle with its two neighbours is the smallest: the outline that loses the least area.
+ */
+export function simplifyConvexPolygon(points: ArrayLike<number>, max: number): number[] {
+    const pts: [number, number][] = [];
+    for (let i = 0; i + 1 < points.length; i += 2) pts.push([points[i], points[i + 1]]);
+    const keep = Math.max(3, Math.floor(max));
+    while (pts.length > keep) {
+        let best = 0, bestArea = Infinity;
+        for (let i = 0; i < pts.length; i++) {
+            const p = pts[(i + pts.length - 1) % pts.length], q = pts[i], r = pts[(i + 1) % pts.length];
+            const area = Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+            if (area < bestArea) { bestArea = area; best = i; }
+        }
+        pts.splice(best, 1);
+    }
+    return pts.flat();
+}
+
+/** The area two axis-aligned rectangles (x, y, width, height) share; 0 when they only touch or are apart. */
+export function rectOverlapArea(ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): number {
+    const w = Math.min(ax + aw, bx + bw) - Math.max(ax, bx);
+    const h = Math.min(ay + ah, by + bh) - Math.max(ay, by);
+    return w > 0 && h > 0 ? w * h : 0;
+}
+
 /**
  * Deterministic per-cell hash in [0, 1). Used instead of `Math.random` when scattering variants, so
  * repainting the same cells — or reloading the map — produces the same result.

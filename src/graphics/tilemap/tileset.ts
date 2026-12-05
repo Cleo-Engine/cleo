@@ -116,8 +116,8 @@ export interface TilesetConfig {
     ormTextureId?: string | null;
     /**
      * Art pixels per world unit: a sprite drawn from this tileset is its tile's pixel size over this, times
-     * its node's scale (a 16 px tile at 16 is one unit, a 135 px character frame 8.4), and a tilemap layer
-     * takes its cells from it. 0 or absent: the legacy rule, a sprite is a unit quad sized by its scale.
+     * its node's scale (a 16 px tile at 16 is one unit, a 135 px character frame 8.4). A tilemap's cells keep
+     * the map's own grid. 0 or absent: the legacy rule, a sprite is a unit quad sized by its scale.
      */
     pixelsPerUnit?: number;
     /**

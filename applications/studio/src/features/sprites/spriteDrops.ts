@@ -1,5 +1,5 @@
 import { Sprite, SpriteNode } from 'cleo'
-import { buildTilesetAsset, toRuntimeTileset, type TilesetAsset } from '../../utils/tilesets'
+import { buildTilesetAsset, tileCount, toRuntimeTileset, type TilesetAsset } from '../../utils/tilesets'
 
 // Sprites made by a drop on the view, as a model's drop makes a model: a tileset dropped shows its first tile, a
 // texture dropped in 2D shows the whole image (through a tileset of one tile cut around it), and image files dropped
@@ -12,13 +12,13 @@ import { buildTilesetAsset, toRuntimeTileset, type TilesetAsset } from '../../ut
 export function spriteOfTileset(asset: TilesetAsset, tile: number, dimension: '2D' | '3D'): SpriteNode {
   const node = new SpriteNode(asset.name, new Sprite(), dimension === '2D' ? 'free' : 'spherical')
   node.tileset = toRuntimeTileset(asset)
-  node.tileIndex = Math.max(0, Math.min(tile, asset.columns * asset.rows - 1))
+  node.tileIndex = Math.max(0, Math.min(tile, tileCount(asset) - 1))
   return node
 }
 
 /** The library's tileset that cuts `textureId` as one whole-image tile, if there is one. */
 export function wholeImageTilesetOf(tilesets: readonly TilesetAsset[], textureId: string): TilesetAsset | undefined {
-  return tilesets.find(t => t.textureId === textureId && t.columns * t.rows === 1
+  return tilesets.find(t => t.textureId === textureId && t.columns * t.rows === 1 && !t.regions?.length
     && t.tileWidth === t.imageWidth && t.tileHeight === t.imageHeight && !t.margin && !t.spacing)
 }
 

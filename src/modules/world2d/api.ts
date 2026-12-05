@@ -17,6 +17,6 @@ export {
     CHUNK_SIZE, CELL_EMPTY, packCell, cellTile, cellFlags, cellFlipX, cellFlipY, cellRot90, withTile, chunkKey, chunkCoord,
 } from "../../graphics/tilemap/chunk";
 export type { TileChunk } from "../../graphics/tilemap/chunk";
-export { autoTileMask, resolveAutoTile, pickWeightedVariant } from "../../graphics/tilemap/autotile";
+export { autoTileMask, resolveAutoTile, bestMatchTile, terrainMaskDistance, pickWeightedVariant } from "../../graphics/tilemap/autotile";
 export { greedyMerge } from "../../graphics/tilemap/tilemapCollision";
 export type { SolidBox } from "../../graphics/tilemap/tilemapCollision";

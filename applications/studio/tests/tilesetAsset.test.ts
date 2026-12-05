@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import {
   DEFAULT_TILE_SIZE, buildTilesetAsset, gridOf, guessTileSize, resliceTileset, toRuntimeTileset,
   reembedTilesets, detachTileset, tilesetIdsInScene, fromRuntimeTileset, weatherSpriteFromTileset, tilesetGridIsTight,
@@ -6,7 +6,7 @@ import {
   tileRect, leftoverPixels, applyTileMeta, clearTileMeta, selectionFieldState, copyableTileMeta, pasteTileMeta,
   tileMetaSummary,
 } from '../src/utils/tilesets';
-import { Scene, SpriteNode, Sprite, WeatherNode } from 'cleo';
+import { AnimatedSpriteNode, Scene, SpriteNode, Sprite, Tilemap, TilemapNode, WeatherNode } from 'cleo';
 import { collectReferencedTilesetIds, collectSceneTextureIds } from '../src/utils/references';
 
 // The pure half of the tileset asset: how an atlas is cut into a grid, and what happens to per-tile
@@ -107,11 +107,42 @@ describe('resliceTileset', () => {
     expect(next.tiles[15]).toBeUndefined();
   });
 
-  it('keeps everything when the grid grows', () => {
+  it('moves each tile’s metadata to where its picture now starts when the tiles shrink', () => {
+    // 16 px -> 8 px: tile 5 (16, 16) is now column 2, row 2 of 8 = 18; tile 15 (48, 48) is 54.
     const next = resliceTileset(sheet(), { tileWidth: 8, tileHeight: 8 }); // 8x8 = 64 tiles
     expect(next.tiles[0]).toEqual({ solid: true });
-    expect(next.tiles[5]).toEqual({ anchorRow: 1 });
-    expect(next.tiles[15]).toEqual({ zBias: 0.5 });
+    expect(next.tiles[18]).toEqual({ anchorRow: 1 });
+    expect(next.tiles[54]).toEqual({ zBias: 0.5 });
+    expect(next.tiles[5]).toBeUndefined();
+  });
+
+  it('follows the tiles when a wider atlas renumbers them, and back when it is cut as before', () => {
+    const wide = resliceTileset(sheet(), { imageWidth: 128 }); // 8 columns: tile 5 (row 1, col 1) is 9
+    expect(wide.columns).toBe(8);
+    expect(wide.tiles[9]).toEqual({ anchorRow: 1 });
+    expect(wide.tiles[5]).toBeUndefined();
+    expect(resliceTileset(wide, { imageWidth: 64 }).tiles).toEqual(sheet().tiles);
+  });
+
+  it('moves the terrain rules, variants and animation frames with the tiles', () => {
+    const asset = sheet();
+    asset.tiles[1] = { animation: { frames: [1, 5], fps: 8 }, terrain: { id: 1, mask: 2 } };
+    asset.terrains = [{ id: 1, name: 'T', kind: 'edge', tiles: { 2: [1] } }];
+    asset.variantSets = [{ id: 1, name: 'V', tiles: [{ index: 5, weight: 1 }] }];
+    const next = resliceTileset(asset, { tileWidth: 8, tileHeight: 8 });
+    // tile 1 (16, 0) -> 2; tile 5 (16, 16) -> 18
+    expect(next.tiles[2]).toEqual({ animation: { frames: [2, 18], fps: 8 }, terrain: { id: 1, mask: 2 } });
+    expect(next.terrains[0].tiles).toEqual({ 2: [2] });
+    expect(next.variantSets[0].tiles).toEqual([{ index: 18, weight: 1 }]);
+  });
+
+  it('cuts into regions and back to the grid without losing a tile cut the same', () => {
+    const regions: [number, number, number, number][] = [[16, 16, 16, 16], [0, 0, 16, 16]];
+    const cut = resliceTileset(sheet(), { regions });
+    expect(cut.tiles).toEqual({ 0: { anchorRow: 1 }, 1: { solid: true } });
+    const back = resliceTileset(cut, { regions: undefined });
+    expect(back.regions).toBeUndefined();
+    expect(back.tiles).toEqual({ 0: { solid: true }, 5: { anchorRow: 1 } });
   });
 
   it('swapping the atlas re-mirrors textureIds', () => {
@@ -306,6 +337,71 @@ describe('sprites and the tileset library', () => {
     expect(reembedTilesets(scene, [sheet()])).toBe(false);
     expect(detachTileset(scene, icon.tileset!.id)).toBe(true); // an explicit id still detaches
     expect(icon.tileset).toBeNull();
+  });
+});
+
+describe('a re-sliced tileset and what uses it', () => {
+  // 4 x 4 tiles of 16 px; cut at 8 px every tile keeps its top-left corner: tile 5 (16, 16) becomes 18, tile 15 (48, 48) 54.
+  const sheet = () => buildTilesetAsset('Sheet', 'sheet.png', 64, 64, { tileWidth: 16, tileHeight: 16 });
+  const resliced = (asset: ReturnType<typeof sheet>) => resliceTileset(asset, { tileWidth: 8, tileHeight: 8 });
+  const scenes: Scene[] = [];
+  afterEach(() => { while (scenes.length) scenes.pop()!.dispose(); });
+  const sceneWith = (...nodes: any[]) => {
+    const scene = new Scene();
+    scenes.push(scene);
+    for (const n of nodes) scene.addNode(n);
+    return scene;
+  };
+
+  it('moves a map’s cells to the tiles’ new numbers, keeping their turns, on every layer that draws from it', () => {
+    const asset = sheet();
+    const tm = new Tilemap({ kind: 'orthogonal', cellWidth: 1, cellHeight: 1 });
+    tm.addLayer({ name: 'Ground', tilesetId: asset.id });
+    tm.addLayer({ name: 'Other', tilesetId: 'elsewhere' });
+    tm.addLayer({ name: 'Detail', tilesetId: asset.id });
+    tm.registerTileset(toRuntimeTileset(asset));
+    tm.setTile(0, 0, 0, 5, { flipX: true });
+    tm.setTile(0, 1, 0, 1); // (16, 0) -> 2
+    tm.setTile(1, 0, 0, 5);
+    tm.setTile(2, 3, 3, 15);
+    const scene = sceneWith(new TilemapNode('Map', tm));
+
+    expect(reembedTilesets(scene, [resliced(asset)])).toBe(true);
+    expect(tm.getTile(0, 0, 0)).toEqual({ tileIndex: 18, flipX: true, flipY: false, rot90: false });
+    expect(tm.getTile(0, 1, 0)?.tileIndex).toBe(2);
+    expect(tm.getTile(1, 0, 0)?.tileIndex).toBe(5); // another tileset's layer is left alone
+    expect(tm.getTile(2, 3, 3)?.tileIndex).toBe(54);
+    // Once the copy matches, nothing moves again.
+    expect(reembedTilesets(scene, [resliced(asset)])).toBe(false);
+    expect(tm.getTile(0, 0, 0)?.tileIndex).toBe(18);
+  });
+
+  it('clears the cells whose picture the new cut no longer has', () => {
+    const asset = sheet();
+    const tm = new Tilemap({ kind: 'orthogonal', cellWidth: 1, cellHeight: 1 });
+    tm.addLayer({ name: 'Ground', tilesetId: asset.id });
+    tm.registerTileset(toRuntimeTileset(asset));
+    tm.setTile(0, 0, 0, 0);
+    tm.setTile(0, 1, 0, 1); // (16, 0): no 32 px tile starts there
+    const scene = sceneWith(new TilemapNode('Map', tm));
+    reembedTilesets(scene, [resliceTileset(asset, { tileWidth: 32, tileHeight: 32 })]);
+    expect(tm.getTile(0, 0, 0)?.tileIndex).toBe(0);
+    expect(tm.getTile(0, 1, 0)).toBeNull();
+  });
+
+  it('moves a sprite’s tile, an animated sprite’s frames and its clips', () => {
+    const asset = sheet();
+    const still = new SpriteNode('s', new Sprite({ tileset: toRuntimeTileset(asset) }));
+    still.tileIndex = 5;
+    const anim = new AnimatedSpriteNode('a', new Sprite({ tileset: toRuntimeTileset(asset) }), { frames: [1, 5, 15], fps: 8, loop: true });
+    anim.animationSet = { clips: [{ name: 'run', fps: 8, loop: true, frames: [{ tile: 5 }, { tile: 15 }] }] } as any;
+    const scene = sceneWith(still, anim);
+
+    expect(reembedTilesets(scene, [resliced(asset)])).toBe(true);
+    expect(still.tileIndex).toBe(18);
+    expect(anim.frames).toEqual([2, 18, 54]);
+    expect(anim.animationSet!.clips[0].frames.map(f => f.tile)).toEqual([18, 54]);
+    expect(still.tileset?.columns).toBe(8);
   });
 });
 

@@ -3,6 +3,9 @@ import { useCleoEngine } from '../EngineContext'
 import { Button, Hint, Select, cn } from '@cleo/app-kit/ui'
 import { toRuntimeTileset } from '../../utils/tilesets'
 import TileGrid from '../tileset/TileGrid'
+import { ToolbarIconButton } from '../../components/ToolGrid'
+import { setHideEmpty, useEmptyTiles, useHideEmpty } from '../tileset/emptyTiles'
+import { HideEmptyIcon } from '../tileset/tilesetIcons'
 import { useActiveTilemap } from './useActiveTilemap'
 import { useAssetDrop } from '../../utils/useAssetDrop'
 import { token } from '@cleo/app-kit/utils/cssTokens'
@@ -46,6 +49,8 @@ export default function TilePalette({ className }: { className?: string }) {
     setTilemapBrush({ stamp: { w: 1, h: 1, tiles: [0] }, variantSetId: null, terrainId: null })
   }
 
+  const hideEmpty = useHideEmpty()
+  const empty = useEmptyTiles(asset ?? null, hideEmpty)
   const { dragOver, dropProps } = useAssetDrop('text/cleo-tileset', assign)
   // Marker colours from the design tokens, read once per mount (not per tile, not at module scope).
   const markers = useMemo(() => ({ solid: token('--danger'), animated: token('--warning') }), [])
@@ -65,6 +70,8 @@ export default function TilePalette({ className }: { className?: string }) {
         {asset && (
           <Button size='sm' variant='ghost' title='Edit this tileset' onClick={() => enterTilesetEditor(asset.id)}>✎</Button>
         )}
+        <ToolbarIconButton active={hideEmpty} title={hideEmpty ? 'Show the empty tiles' : 'Hide the empty tiles: those with no visible pixel'}
+          onClick={() => setHideEmpty(!hideEmpty)}><HideEmptyIcon /></ToolbarIconButton>
         <Button size='sm' variant='ghost' onClick={() => setZoom(z => Math.max(0.5, z / 1.5))} title='Zoom out (Ctrl+wheel over the tiles)'>-</Button>
         <Button size='sm' variant='ghost' onClick={() => setZoom(z => Math.min(12, z * 1.5))} title='Zoom in (Ctrl+wheel over the tiles)'>+</Button>
       </div>
@@ -75,6 +82,7 @@ export default function TilePalette({ className }: { className?: string }) {
           asset={asset}
           selection={brush.stamp.tiles}
           zoom={zoom}
+          hidden={empty ?? undefined}
           onZoomChange={setZoom}
           onSelect={(indices, rect) => {
             // A pick is something to paint: from the eraser or the picker, back to the brush.

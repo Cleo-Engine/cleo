@@ -31,24 +31,39 @@ fits in) is dimmed, so a wrong tile size shows at once.
 
 | Field | What it does |
 |---|---|
-| **Image** | The atlas texture, in the same slot as a material's: hover it for **Select** (search the project's textures), upload, or drop an image file or a texture from the Assets explorer on it. A new image keeps the slicing you set; only a tileset with no atlas yet guesses its tile size. Beside it: how many tiles the grid makes, and a warning when the slicing does not divide the image. |
+| **Image** | The atlas texture, in the same slot as a material's: hover it for **Select** (search the project's textures), upload, or drop an image file or a texture from the Assets explorer on it. A new image keeps the slicing you set; only a tileset with no atlas yet guesses its tile size. Beside it: how many tiles the grid (or the regions) makes, and a warning when the slicing does not divide the image. |
+| **Cut** | How the image is cut into tiles. **Grid**: equal tiles in rows, by the fields below. **Regions**: one rectangle per picture, for a sheet whose pieces are not on a grid (props of different sizes, a packed character). Choosing Regions finds the pictures on the sheet (each group of touching opaque pixels, in reading order); a sheet with no transparency to read is cut into its grid's cells instead. A tileset cut into regions draws sprites; a tilemap layer needs a grid. |
+| **Regions** | With **Regions**: **Detect** finds the pictures again, replacing the regions, and **gap** joins pictures closer than that many pixels into one (a sword apart from its hilt). The regions are edited on the atlas: see [Working on the atlas](#working-on-the-atlas). |
 | **Tile size** | Width and height of one tile, in pixels. The link button keeps them equal (square tiles). The chips set a common size in one click, and **Guess** reads the grid from the image's pixels: tiles drawn edge to edge, or a sheet's frames floating in their cells with transparency between them, non-square cells included. An image with no transparency to read takes the largest of 64, 32, 16 and 8 that divides it into at least 4 × 4 tiles, or 16 when none does. |
 | **Margin** | A border around the whole atlas, in pixels, before the first tile. |
 | **Spacing** | The gap between adjacent tiles, in pixels. |
 | **Pixels per unit** | Art pixels in a world unit. Sprites drawn from the tileset take their size from it: a tile's pixel size over this, times the node's scale, so a 16 px tile at 16 is one unit and a 135 px character frame 8.4, and everything drawn from tilesets at the same value shares one pixel grid. **= tile** sets it to the tile width (one tile, one unit: the tilemap's default 1 × 1 cells). Off (0): the old rule, a sprite is a unit square sized by its scale. |
 | **Overdrive** | Brightness past white, in linear light (default 1). A tint can only darken a tile; overdrive makes it brighter than its texture, so fire, lava or magic crosses the bloom threshold and glows. Every sprite and tilemap tile drawn from the tileset gets it, unless a tile has its own. Around 3–4 is a strong glow at the default bloom settings; the slider runs to 8, and a typed value can go to 32. |
 
+With **Regions** the tile size, margin and spacing are hidden: each region is its own size.
+
+**Re-slicing.** A tile's number is its place on the atlas, so a new tile size, margin, spacing, image size or set
+of regions renumbers the tiles. Nothing is lost to that: each tile's metadata, its terrain bits, the variant sets
+and animation frames naming it move to where its picture now is (the tile with the same rectangle, else the one
+starting at the same corner; a region dragged to a new place keeps its number), and only what belonged to a
+picture the new cut no longer has goes. Dragging a size back and forth is one step that starts from where it began, so passing through a small size loses nothing. Until
+you save, the card says how many tiles move and how many are gone; saving moves the tilemaps' cells (keeping
+their turns and tints), the sprites' tiles and the animated sprites' frames to the new numbers too: at once in the
+open scenes, and in other scenes and templates using the tileset when each is next opened. A cell showing a tile
+that is gone is cleared.
+
 ### Selected tiles
 
 What the tiles selected on the atlas mean. The card shows the first selected tile as it will draw —
 animated, tinted, faded and brightened — with its position. With several tiles selected the fields show
 the first one's values, a **mixed** tag marks a field the others disagree on, and every change applies to
-all of them as one undo step. **Copy** and **Paste** carry a tile's collision, sorting and look to other
-tiles (not its animation or auto-tile membership); **Clear** removes everything a tile carries.
+all of them as one undo step. **Copy** and **Paste** carry a tile's collision, sorting, look, tags and
+properties to other tiles (not its animation or auto-tile membership); **Clear** removes everything a tile
+carries.
 
 | Field | What it does |
 |---|---|
-| **Collision** | What a body meets on this tile, on any tilemap layer with parallax 1: **None**; **Solid**; **One-way platform** (stood on from above, passed from below and the sides, dropped through with down + jump); a **slope** (45°, or either half of a 26° slope, rising or falling), solid below its line; or a **half block**. [2D character bodies](#2d-physics) read every kind; 3D bodies the solid ones (a slope is given the matching collider outline). A slope flipped on X mirrors. |
+| **Collision** | What a body meets on this tile, on any tilemap layer with parallax 1: **None**; **Solid**; **One-way platform** (stood on from above, passed from below and the sides, dropped through with down + jump); a **slope** (45°, or either half of a 26° slope, rising or falling), solid below its line; a **half block**; or a **Custom shape**, an outline drawn over the tile (below). [2D character bodies](#2d-physics) read every kind (a custom shape as a solid block); 3D bodies the solid ones, a slope or custom shape by its outline. A slope flipped on X mirrors. |
 | **Anchor row** | Rows down from this tile that it depth-sorts at: a two-tall tree anchors at its trunk. |
 | **Z bias** | A world-space nudge to the tile's depth sort, for when anchoring alone gets it wrong. |
 | **Span** | The tile's footprint in cells, for a prop larger than one tile. |
@@ -57,6 +72,22 @@ tiles (not its animation or auto-tile membership); **Clear** removes everything 
 | **Overdrive** | This tile's own overdrive, for example a flare frame brighter than the rest of the flame, or an unlit tile in a glowing set. A tile that has none follows the tileset's, and the slider says **tileset**; moving it gives the tile its own value, and the reset button makes it follow the tileset again. An animated sprite uses the overdrive of the frame on screen; an animated tilemap tile keeps its base tile's. |
 | **Animated** | The tile plays an animation. Turning it on narrows the selection to one tile and goes straight into frame picking (below). |
 | **FPS** | How fast the animation plays, in frames per second. The slider runs to 30; a typed value can go to 120. |
+
+**Custom shapes** — with **Collision** set to **Custom shape**, the card draws the tile with its outline over
+it. Drag a corner to move it (it lands on the tile's pixels; hold **Ctrl** to place it between them), click the
+dot halfway along an edge to add a corner there and drag it into place, and right-click a corner to remove it
+(an outline keeps at least three). The buttons beside it replace the whole outline: a box, the four halves, the
+two ramps, a box with cut corners, a diamond, and **From alpha**, the outline around the tile's opaque pixels cut
+down to at most eight corners. A body meets an outline as one convex piece, so an outline that folds inward is
+drawn in the warning colour with the hull bodies will meet dashed around it. A turned or mirrored cell turns its
+outline with it.
+
+**Tags and properties** — under the fields, free data a script reads off a placed tile with
+`tilemap.tileAt(...)`. **Tags** are labels a script tests for (`spikes`, `water`, `breakable`): type one and press
+Enter to add it to every selected tile, and × takes it off them all. A tag only some of the selected tiles have is
+shown faded. **Properties** are named values (a hazard's damage, a ladder's speed): **+ Property** adds one,
+the name and value commit on Enter or when you leave the field, and the kind (**Text**, **Number** or **Yes / no**)
+converts the value. Each edit applies to every selected tile on its own, so tiles that differ keep the rest.
 
 **Animated tiles** — select a tile, turn on **Animated** and Studio goes straight into frame
 picking: click tiles on the atlas in the order they play (drag a rectangle to add a row at once),
@@ -96,11 +127,21 @@ of picks that weight gives it, and × takes it out of the set. **Select on atlas
 
 ### Auto-tiling
 
-Terrain sets (Wang sets), where the engine picks the right tile from the neighbours: paint a shape with
-the **Auto** brush and the edges and corners resolve themselves. A set is **Edge**, **Corner** or
-**Blob**; select its tiles in the Wang sheet's order and **Assign** them, which records the neighbour
-mask each one fills. The set's tiles are shown in mask order, and **Select on atlas** selects them in
-that order, so assigning them again gives the same rules.
+Terrains (Wang sets), where the engine picks the right tile from the neighbours: paint a shape with the
+**Terrain** tool and the edges and corners resolve themselves. A terrain is **Edge** (its tiles care about the
+four sides), **Corner** (the four corners) or **Blob** (all eight, the 47-tile sets); changing the kind keeps the
+sides and corners both kinds have.
+
+A terrain is authored on its tiles, the way Godot paints them. Turn on **Paint bits** (the square split three by
+three) and the atlas shows each tile split the same way, in the terrain's colour: click a tile's **middle** to add
+it to the terrain or take it out, and click its **sides and corners** to mark which of its neighbours are the
+same terrain. A tile of another terrain clicked this way joins this one. **Esc**, or the button again, stops.
+The rules the brush reads follow from the tiles: every tile under the shape its bits make. The card counts the
+tiles and how many of the kind's shapes they cover (16 for Edge and Corner, 47 for Blob); where a shape has no
+tile the brush lays the nearest one, the fewest sides and then corners away, so a partial set still joins up.
+Several tiles with the same bits are picked between at random, stable per cell. Click a tile under the card to
+select it on the atlas, or **Select on atlas** for all of them. **+ Terrain** adds one and starts painting its
+bits; × deletes it and takes its bits off its tiles.
 
 ### Working on the atlas
 
@@ -121,6 +162,8 @@ red for solid, yellow for animated, green for any other metadata.
 | **Ctrl + wheel** | Zooms about the pointer. |
 | **Middle-drag** | Pans. |
 | **Fit / 1:1** | Fit the whole atlas in view, or show it at one atlas pixel per screen pixel. A tileset opens fitted. |
+| **Hide empty** | The toolbar's struck-through square covers the tiles with not one visible pixel and leaves them out of selections, so a sparse sheet reads as the tiles it has. The same toggle is on the tile palette in Tilemap mode, and Studio remembers it. |
+| **Edit regions** | With the tileset cut into regions, the toolbar's region button edits them on the atlas: drag on empty atlas to draw one, drag a region to move it and its corner to size it. **Delete** removes the selected regions, and the arrow keys step through them in order. Each change is one undo step, and the tiles' metadata follows the regions it belongs to. |
 
 > Sprites reference a **tileset and a tile index**, not a raw texture. That is what lets one atlas
 > back a whole set of sprites and animations.

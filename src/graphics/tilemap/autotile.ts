@@ -41,23 +41,42 @@ export function autoTileMask(kind: WangKind, same: boolean[]): number {
 }
 
 /**
- * Tile to draw for `mask`, or -1 when the set has nothing for it. Falls back to the edge-only mask
- * first, so an edge-authored set still answers a blob mask rather than punching a hole in the map.
+ * How far one mask is from another, for a set with no rule for the exact one: each side that differs counts twice a
+ * corner (a blob set's odd bits), since a wrong side shows as a seam along a whole edge and a wrong corner as a notch.
  */
-export function resolveAutoTile(set: TerrainSet, mask: number, rng: () => number = Math.random): number {
-    const pick = (candidates: number[] | undefined): number => {
-        if (!candidates || candidates.length === 0) return -1;
-        if (candidates.length === 1) return candidates[0];
-        return candidates[Math.min(candidates.length - 1, Math.floor(rng() * candidates.length))];
-    };
-    const exact = pick(set.tiles[mask]);
-    if (exact >= 0) return exact;
-    const edgesOnly = mask & 0b01010101;
-    if (edgesOnly !== mask) {
-        const relaxed = pick(set.tiles[edgesOnly]);
-        if (relaxed >= 0) return relaxed;
+export function terrainMaskDistance(kind: WangKind, a: number, b: number): number {
+    let d = 0;
+    for (let x = (a ^ b) >>> 0, bit = 0; x !== 0; x >>>= 1, bit++) if (x & 1) d += kind === 'blob' && bit % 2 === 1 ? 1 : 2;
+    return d;
+}
+
+/**
+ * The tile to draw for `mask`, or -1 when the set has no tiles at all: one of the exact rule's tiles, else one of the
+ * nearest rule's (the fewest sides, then corners, that differ; the lower mask on a tie), so a set that leaves some
+ * shapes out still draws its closest tile there rather than punching a hole in the map. An edge-authored set answers
+ * a blob mask with its edges' tile, the nearest by a corner or more.
+ */
+export function bestMatchTile(set: TerrainSet, mask: number, rng: () => number = Math.random): number {
+    let list: number[] | undefined = set.tiles[mask];
+    if (!list || list.length === 0) {
+        list = undefined;
+        let best = Infinity, bestKey = Infinity;
+        for (const key of Object.keys(set.tiles)) {
+            const candidates = set.tiles[Number(key)];
+            if (!candidates || candidates.length === 0) continue;
+            const k = Number(key);
+            const d = terrainMaskDistance(set.kind, mask, k);
+            if (d < best || (d === best && k < bestKey)) { best = d; bestKey = k; list = candidates; }
+        }
+        if (!list) return -1;
     }
-    return pick(set.tiles[0]);
+    if (list.length === 1) return list[0];
+    return list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
+}
+
+/** Tile to draw for `mask`, or -1 when the set has nothing at all: {@link bestMatchTile}. */
+export function resolveAutoTile(set: TerrainSet, mask: number, rng: () => number = Math.random): number {
+    return bestMatchTile(set, mask, rng);
 }
 
 /**
