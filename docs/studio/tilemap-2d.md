@@ -169,8 +169,8 @@ red for solid, yellow for animated, green for any other metadata.
 | **Esc** | Clears the selection (or cancels frame picking). |
 | **Delete** | Clears the selected tiles' metadata. |
 | **Ctrl+C / Ctrl+V** | Copies the first selected tile's metadata, and pastes it onto the selection. |
-| **Ctrl + wheel** | Zooms about the pointer. |
-| **Middle-drag** | Pans. |
+| **Wheel** | Zooms about the pointer, as the viewport does. |
+| **Right-drag** | Pans, as everywhere in Studio (the middle button pans too). A right click that does not move is still a click. |
 | **Fit / 1:1** | Fit the whole atlas in view, or show it at one atlas pixel per screen pixel. A tileset opens fitted. |
 | **Hide empty** | The toolbar's struck-through square covers the tiles with not one visible pixel and leaves them out of selections, so a sparse sheet reads as the tiles it has. The same toggle is on the tile palette in Tilemap mode, and Studio remembers it. |
 | **Edit regions** | With the tileset cut into regions, the toolbar's region button edits them on the atlas: drag on empty atlas to draw one, drag a region to move it and its corner to size it. **Delete** removes the selected regions, and the arrow keys step through them in order. Each change is one undo step, and the tiles' metadata follows the regions it belongs to. |
@@ -272,7 +272,8 @@ across, its columns swap too, and turned a quarter, a row of tiles stands up. Th
 shows the turn as it is now, and **Reset turn** puts the tiles back as the tileset draws them.
 
 **The palette** at the bottom of the tools panel shows the painted layer's tileset: pick a tile, or drag
-across several for a block. Choose the layer's tileset from its list, or drop one on it from Assets.
+across several for a block. The wheel zooms it and a right drag pans it, as on the atlas. Choose the layer's
+tileset from its list, or drop one on it from Assets.
 
 **The toolbar** repeats the tools and the turns, and names the layer being painted, with a list to
 change it. When the brush cannot paint that layer it says why instead: **Locked**, **Hidden** (hidden

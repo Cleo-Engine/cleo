@@ -18,7 +18,8 @@ import { useAtlasSrc } from './TileThumb'
 // tab can also paint a terrain's PEERING bits on the tiles (each tile split three by three), and both hosts can hide
 // the empty tiles.
 //
-// Ctrl+wheel zooms about the cursor and middle-drag pans, for every host.
+// As everywhere in Studio, for every host: the wheel zooms about the pointer, and a right drag pans (the middle button
+// too). A right click that does not move is still a click (frame picking takes the last frame off with it).
 
 export type TileRect = { col: number; row: number; w: number; h: number }
 
@@ -32,6 +33,8 @@ export type TileSelectMods = {
 
 export const MIN_TILE_ZOOM = 0.25
 export const MAX_TILE_ZOOM = 16
+/** How far a right press may move and still be a click rather than a pan, screen pixels (as the Tilemap brush's). */
+const PAN_SLOP = 4
 
 /** Painting a terrain's peering bits: a click on one of a tile's 3 x 3 zones. */
 export interface PeeringPaint {
@@ -140,8 +143,11 @@ export default function TileGrid({
   const ghostRef = useRef<PixelRect | null>(null)
   const [hover, setHover] = useState<number | null>(null)
   const hoverRef = useRef<number | null>(null)
-  /** A middle-button pan in progress: where it started, and the scroll position then. */
-  const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+  /**
+   * A right- or middle-button pan in progress: where it started, the scroll position then, its button, and whether it
+   * has moved past PAN_SLOP (a right press that has not is a click).
+   */
+  const panRef = useRef<{ x: number; y: number; left: number; top: number; button: number; moved: boolean } | null>(null)
   /** The image point to keep under the cursor across a zoom step, applied once the new size is laid out. */
   const zoomAnchorRef = useRef<{ ux: number; uy: number; clientX: number; clientY: number } | null>(null)
 
@@ -353,15 +359,15 @@ export default function TileGrid({
     scroller.scrollTop += rect.top + a.uy * zoom - a.clientY
   }, [zoom])
 
-  // Ctrl+wheel zoom on a NATIVE, non-passive listener: React registers wheel handlers as passive, where
-  // preventDefault is ignored and the browser zooms the whole page instead.
+  // Wheel zoom on a NATIVE, non-passive listener: React registers wheel handlers as passive, where preventDefault is
+  // ignored and the scroller would scroll (or, with Ctrl, the browser zoom the whole page) instead.
   const zoomRef = useRef({ zoom, setZoom })
   zoomRef.current = { zoom, setZoom }
   useEffect(() => {
     const scroller = scrollRef.current
     if (!scroller) return
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return
+      if (e.deltaY === 0) return
       e.preventDefault()
       const { zoom: z, setZoom: set } = zoomRef.current
       const next = clamp(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), MIN_TILE_ZOOM, MAX_TILE_ZOOM)
@@ -432,8 +438,8 @@ export default function TileGrid({
   }
   // Behind refs so the window listener below can register ONCE: these close over `asset` and the props, which
   // change identity on most renders.
-  const live = useRef({ emit, emitBox, rects, regionEdit, asset })
-  live.current = { emit, emitBox, rects, regionEdit, asset }
+  const live = useRef({ emit, emitBox, rects, regionEdit, asset, indexAt, onCellContextMenu })
+  live.current = { emit, emitBox, rects, regionEdit, asset, indexAt, onCellContextMenu }
 
   const setDragRect = (rect: TileRect | null) => {
     dragRectRef.current = rect
@@ -461,12 +467,12 @@ export default function TileGrid({
   }
 
   const onDown = (e: React.MouseEvent) => {
-    if (e.button === 1) {
-      // Middle button: pan. preventDefault stops the browser's own autoscroll.
+    if (e.button === 1 || e.button === 2) {
+      // Right or middle button: pan. preventDefault stops the browser's own autoscroll.
       const scroller = scrollRef.current
       if (!scroller) return
       e.preventDefault()
-      panRef.current = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, top: scroller.scrollTop }
+      panRef.current = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, top: scroller.scrollTop, button: e.button, moved: false }
       return
     }
     if (e.button !== 0) return
@@ -563,11 +569,23 @@ export default function TileGrid({
     const onWinMove = (e: MouseEvent) => {
       const pan = panRef.current, scroller = scrollRef.current
       if (!pan || !scroller) return
+      if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) <= PAN_SLOP) return
+      pan.moved = true
       scroller.scrollLeft = pan.left - (e.clientX - pan.x)
       scroller.scrollTop = pan.top - (e.clientY - pan.y)
     }
-    const onUp = () => {
+    const onUp = (e: MouseEvent) => {
+      const pan = panRef.current
       panRef.current = null
+      if (pan) {
+        // A right press that never moved is a right click: the host's, on the tile under it.
+        const { indexAt: tileAt, onCellContextMenu: onRightClick } = live.current
+        if (pan.button === 2 && !pan.moved && onRightClick) {
+          const i = tileAt(e)
+          if (i !== null) onRightClick(i)
+        }
+        return
+      }
       const d = dragRef.current
       if (!d) return
       dragRef.current = null
@@ -606,11 +624,10 @@ export default function TileGrid({
     }
   }, [])
 
+  // The right button is the pan's (a click without moving is handled on its release, above): no browser or panel menu.
   const onContextMenu = (e: React.MouseEvent) => {
-    if (!onCellContextMenu) return
     e.preventDefault()
-    const i = indexAt(e)
-    if (i !== null) onCellContextMenu(i)
+    e.stopPropagation()
   }
 
   if (!src) {

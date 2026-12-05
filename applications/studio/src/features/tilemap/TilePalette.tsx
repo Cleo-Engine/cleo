@@ -72,8 +72,8 @@ export default function TilePalette({ className }: { className?: string }) {
         )}
         <ToolbarIconButton active={hideEmpty} title={hideEmpty ? 'Show the empty tiles' : 'Hide the empty tiles: those with no visible pixel'}
           onClick={() => setHideEmpty(!hideEmpty)}><HideEmptyIcon /></ToolbarIconButton>
-        <Button size='sm' variant='ghost' onClick={() => setZoom(z => Math.max(0.5, z / 1.5))} title='Zoom out (Ctrl+wheel over the tiles)'>-</Button>
-        <Button size='sm' variant='ghost' onClick={() => setZoom(z => Math.min(12, z * 1.5))} title='Zoom in (Ctrl+wheel over the tiles)'>+</Button>
+        <Button size='sm' variant='ghost' onClick={() => setZoom(z => Math.max(0.5, z / 1.5))} title='Zoom out (or the wheel over the tiles)'>-</Button>
+        <Button size='sm' variant='ghost' onClick={() => setZoom(z => Math.min(12, z * 1.5))} title='Zoom in (or the wheel over the tiles)'>+</Button>
       </div>
 
       {asset ? (

@@ -205,7 +205,7 @@ export default function TilesetTabView() {
     : hovered !== null
       ? `Tile ${hovered} · ${tilePlaceLabel(asset, hovered)} · ${tileMetaSummary(asset.tiles[hovered])}`
       : selection.length === 0
-        ? 'Drag to select tiles; Shift adds, Ctrl toggles. Ctrl+wheel zooms, middle-drag pans.'
+        ? 'Drag to select tiles; Shift adds, Ctrl toggles. The wheel zooms, right-drag pans.'
         : selection.length === 1
           ? `Tile ${selection[0]} selected`
           : `${selection.length} tiles selected — edits apply to all of them`
