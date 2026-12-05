@@ -488,4 +488,6 @@ export const GEOMETRY_PROGRAMS: Record<string, { resources: readonly ShaderResou
     blinn_phongGeometry: GeometryBlinnPhongProgram,
     blinn_phongGeometrySkinned: GeometryBlinnPhongSkinnedProgram,
     blinn_phongGeometryInstanced: GeometryBlinnPhongInstancedProgram,
+    // A Blinn-Phong FOLIAGE material on a landscape (the Foliage extra): its variant's logical name.
+    blinn_phongGeometryInstancedFoliage: GeometryBlinnPhongInstancedProgram,
 };

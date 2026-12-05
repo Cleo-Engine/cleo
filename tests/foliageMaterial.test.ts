@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FOLIAGE_STARTER, Material, applyWind, foliageSurfaceOf, isFoliageMaterial, setFoliage, windConfigOf } from '../src/graphics/material';
 import { foliageProgramFor, physicalFor } from '../src/graphics/programVariants';
+import { FORWARD_PROGRAMS, GEOMETRY_PROGRAMS } from '../src/graphics/render/programs';
 import { WeatherNode } from '../src/core/scene/nodes/weatherNode';
 import { WEATHER_PRESETS } from '../src/core/scene/nodes/weatherPresets';
 
@@ -86,6 +87,19 @@ describe('foliageProgramFor', () => {
         expect(foliageProgramFor({ ...base, pbr: false })).toBe('blinn_phongGeometryInstanced');
         expect(foliageProgramFor({ ...base, parallax: true, foliage: true })).toBe('pbrGeometryInstancedPom');
         expect(foliageProgramFor({ ...base, billboard: true, sway: true })).toBe('foliageBillboardInstancedWind');
+    });
+
+    it('has a reflection for every program it can choose', () => {
+        // A name with no reflection draws with no bind-group layout: on WebGPU every foliage draw is invalid.
+        const flags = [false, true];
+        for (const billboard of flags) for (const sway of flags) for (const foliage of flags) for (const parallax of flags)
+            for (const afterPrepass of flags) for (const lean of flags) for (const pbr of flags) {
+                const name = foliageProgramFor({ billboard, sway, foliage, parallax, afterPrepass, lean, pbr });
+                if (billboard) continue;   // the cards bind their own reflection
+                expect(GEOMETRY_PROGRAMS[name], name).toBeTruthy();
+            }
+        expect(FORWARD_PROGRAMS.celInstanced).toBeTruthy();
+        expect(FORWARD_PROGRAMS.celInstancedFoliage).toBeTruthy();
     });
 
     it('resolves every foliage name to its variant', () => {
