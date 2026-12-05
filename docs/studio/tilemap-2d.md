@@ -179,6 +179,7 @@ texture.
 |---|---|
 | **Makes** | **Texture**: the image only, for a backdrop, a material or a tileset made later. **Sprite**: the whole image as one sprite (a tileset of one tile). **Sheet**: cut into a grid, a tileset's tiles or a character's frames. It starts on what the image reads as; a picture over 1024 × 1024 with no transparency starts as a texture. |
 | **Cell size** | A sheet's cell, in pixels, read from the image: tiles drawn edge to edge, or frames floating in their cells with transparency between them, non-square cells included. **Guess** goes back to what was read. |
+| **Animations: a clip a row** | For a sheet of a character's frames (on by default when the cells hold floating pictures): also make a [sprite animation](sprite-animation.md) on the new tileset, each row a clip named after it (`row 1`, `row 2`...) running from the row's first cell to its last with a picture, at 10 frames a second. Rename the clips and add the state machine in its tab. |
 | **Pixels per unit** | Art pixels in a world unit, from **Project ▸ 2D**: a 16 px cell at 16 is one unit. |
 | **Pixel art** | Unfiltered with no mipmaps, so every pixel stays a crisp square. From **Project ▸ 2D**. |
 | **The same for the other images** | With several images, the rest go the same way, each cut by the grid read from its own pixels: one that reads as a single sprite stays one. |
@@ -574,8 +575,12 @@ as parameters every frame — `grounded`, `velocityX`, `velocityY`, `speedX`, `o
 and the one-frame triggers `jumped`, `landed` — and scripts add their own (`setParam('dashing', true)`,
 `fireTrigger('attack')`).
 
-The **Clips** section lists the set's clips, shows what is playing (and the state that chose it), and
-previews any clip in the viewport.
+A set is a [sprite animation](sprite-animation.md), a `.spriteanim` asset made and edited in its own tab. The **Clips**
+section picks the one the sprite plays (or drop one from the Assets panel); the sprite keeps a copy, takes the
+animation's tileset, and is updated when the animation is saved. The pencil opens it, or makes one. A sprite whose clips
+are its own saves them to the library with the button beside the picker, linking the other sprites that play the same
+clips too. The section also shows what is playing (and the state that chose it), and previews any clip in the
+viewport.
 
 ### Draw order and batching
 

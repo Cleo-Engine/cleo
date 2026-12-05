@@ -188,8 +188,7 @@ export function nearestNames(name: string, candidates: Iterable<string>, max = 5
 const LINK_HINTS: Record<string, string> = {
   tileset: 'link a tileset with the op field assets: {"tileset": "<name>"}',
   // Not the tileset: a tileset holds the frames, the set (clips and their state machine) is the sprite's own.
-  animationSet: "an animated sprite's clips and states are its own, not its tileset's: place a template whose sprite has them "
-    + '(op field template), or set node.animationSet from a script; its frames come from assets: {"tileset": "<name>"}',
+  animationSet: 'link a sprite animation (its clips and state machine, and the tileset they show) with assets: {"spriteAnim": "<name>"}',
   sequence: 'link a sequence with assets: {"sequence": "<name>"}',
   material: 'set it with the op field material',
   socketAttachment: 'attach to a socket from a script (engine_api {"query":"socket attach"})',

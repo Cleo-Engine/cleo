@@ -1,4 +1,4 @@
-import { Scene, Node, CameraNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
+import { Scene, Node, CameraNode, AnimatedSpriteNode, isInlineTilesetId, rewriteLiveNodeRefs } from 'cleo'
 import { parseMusic } from 'cleo'
 import { linkMusicToNode } from './musicAssets'
 import { linkDialogueToNode } from './dialogueAssets'
@@ -12,7 +12,8 @@ import { applyOverrides, pathOf, OVERRIDES_VAR } from './templateOverrides'
 import { captureCopyMaterials, replayCopyMaterials } from './copyMaterials'
 import { applyTerrainMaterialToLayer } from './terrainMaterials'
 
-import { refreshSpriteTileset, refreshTilemapTileset } from './tilesets'
+import { refreshSpriteTileset, refreshTilemapTileset, toRuntimeTileset } from './tilesets'
+import { embeddedSpriteAnimSet, linkSpriteAnimToNode } from './spriteAnimAssets'
 import { getScriptIdOf, seedScriptFields, unlinkScript } from './scripts'
 import { hashAsset, assetHashKey, AssetLibs, hashesComparable } from './assetHash'
 import { captureAnimationState, restoreAnimationState, applyIkRig, applySockets, applyRagdollProfile, applyReactionSets } from './placedAnimation'
@@ -480,6 +481,23 @@ export function resyncScene(
       if (!asset) { node.dialogueId = null; changed = true; continue }
       if (JSON.stringify(node.dialogue) !== JSON.stringify(parseDialogue(asset.dialogue)) || node.dialogueName !== asset.name) {
         linkDialogueToNode(node, asset)
+        changed = true
+      }
+    }
+  }
+
+  // --- Sprite animations: each linked Animated Sprite's clips and machine (only where they differ), taking the
+  // set's tileset with it; a link to a deleted set is dropped, keeping the copy the sprite plays. Runs before the
+  // tileset refresh below, so a tileset swapped in here is refreshed too.
+  if (libs.spriteAnimAssets) {
+    const byId = new Map(libs.spriteAnimAssets.map(a => [a.id, a]))
+    for (const node of Array.from(scene.sprites) as any[]) {
+      if (!(node instanceof AnimatedSpriteNode) || !node.animationSetId) continue
+      const asset = byId.get(node.animationSetId)
+      if (!asset) { node.animationSetId = null; changed = true; continue }
+      const wantTileset = asset.tilesetId && node.tileset?.id !== asset.tilesetId ? tilesetById.get(asset.tilesetId) : undefined
+      if (wantTileset || JSON.stringify(node.animationSet) !== JSON.stringify(embeddedSpriteAnimSet(asset))) {
+        linkSpriteAnimToNode(node, asset, wantTileset ? toRuntimeTileset(wantTileset) : null)
         changed = true
       }
     }

@@ -113,7 +113,7 @@ export type { ShapeDescription } from '@cleo/app-kit/gizmo/shapeDescription';
 export const EDITOR_CLEAR_COLOR: [number, number, number, number] = [0.68, 0.80, 0.90, 1.0];
 export const LEGACY_CLEAR_COLOR = [0.65, 0.65, 0.71];
 
-export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue';
+export type EditorMode = 'scene' | 'landscape' | 'tilemap' | 'ui' | 'template' | 'options' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim';
 
 /**
  * Whether a mode paints the 3D viewport, or replaces it with a full-panel editor of its own; the
@@ -146,6 +146,7 @@ export const MODE_RENDERS_VIEWPORT: Record<EditorMode, boolean> = {
   surface: false,        // two sound choices on a page: no viewport
   music: false,          // the song's arrangement fills the panel
   dialogue: false,       // the lines and the selected one's voice fill the panel
+  spriteAnim: false,     // the preview, frames and state graph fill the panel
 };
 
 /**
@@ -179,6 +180,7 @@ export const MODE_SHOWS_SCENE_HELPERS: Record<EditorMode, boolean> = {
   surface: false,
   music: false,
   dialogue: false,
+  spriteAnim: false,
 };
 
 /**
@@ -213,6 +215,7 @@ export const MODE_SKELETON_OWNER: Record<EditorMode, boolean> = {
   surface: false,
   music: false,
   dialogue: false,
+  spriteAnim: false,
 };
 // The gizmo types live with the gizmo math in the app-kit; re-exported so editor code keeps one import.
 export type { GizmoMode, GizmoSpace } from '@cleo/app-kit/gizmo/types';
@@ -221,7 +224,7 @@ export type SavingState = 'idle' | 'saving' | 'saved' | 'error';
 // Browser-style editor tabs. `editorMode` is derived from the active tab (see EngineProvider). The scene
 // tab hosts the open scene asset; the library tabs each own a live edit session (a throwaway Scene in
 // tabRuntimeRef), except 'script' and 'tileset', which own no 3D scene and get no tabRuntimeRef entry.
-export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue';
+export type TabKind = 'scene' | 'template' | 'material' | 'terrainMaterial' | 'stateMachine' | 'animation' | 'animationField' | 'model' | 'script' | 'tileset' | 'texture' | 'soundSample' | 'aiBrain' | 'rig' | 'particleSystem' | 'sequence' | 'surface' | 'music' | 'dialogue' | 'spriteAnim';
 
 /**
  * The Studio mode a library tab puts Studio into. Exhaustive, like `MODE_RENDERS_VIEWPORT` above — a
@@ -250,6 +253,7 @@ export const TAB_EDITOR_MODE: Record<Exclude<TabKind, 'scene'>, EditorMode> = {
   surface: 'surface',
   music: 'music',
   dialogue: 'dialogue',
+  spriteAnim: 'spriteAnim',
 };
 
 /**
@@ -310,6 +314,7 @@ export const TAB_METERS_EXPOSURE: Record<TabKind, boolean> = {
   surface: false,        // no viewport at all
   music: false,          // no viewport at all
   dialogue: false,       // no viewport at all
+  spriteAnim: false,
 };
 
 /**
@@ -364,6 +369,7 @@ export const TAB_RUNS_POST_PROCESSING: Record<TabKind, boolean> = {
   surface: false,
   music: false,
   dialogue: false,
+  spriteAnim: false,
 };
 
 /**
@@ -400,6 +406,7 @@ export const TAB_ASSET_KIND: Record<TabKind, AssetKind | null> = {
   surface: 'surface',
   music: 'music',
   dialogue: 'dialogue',
+  spriteAnim: 'spriteAnim',
 };
 
 /**
@@ -430,6 +437,7 @@ export const KIND_LABEL: Record<TabKind, string> = {
   surface: 'Surface',
   music: 'Music',
   dialogue: 'Dialogue',
+  spriteAnim: 'Sprite animation',
 };
 
 // Reactive per-mesh-tab edit state (the tab's Scene itself lives in tabRuntimeRef). levelIds[i] is the
@@ -486,6 +494,8 @@ export interface EditorTab {
   musicId?: string | null;
   /** Dialogue tabs: the edited `.dialogue` asset id. */
   dialogueId?: string | null;
+  /** Sprite animation tabs: the edited `.spriteanim` asset id. */
+  spriteAnimId?: string | null;
   /**
    * Animator tabs: the skeleton whose Character Animation workspace this tab belongs to. Stamped when the
    * tab opens, since a character's machine reaches its skeleton only through a live node. Clip tabs carry it

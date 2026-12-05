@@ -119,6 +119,8 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     if (key === 'musicId') { push(out, 'music', val, key); continue }
     // A Dialogue node's link to the `.dialogue` asset it copied; the lines beside it are walked on for their voices.
     if (key === 'dialogueId') { push(out, 'dialogue', val, key); continue }
+    // An Animated Sprite's link to the `.spriteanim` asset its clips came from; the set beside it is the embedded copy.
+    if (key === 'animationSetId') { push(out, 'spriteAnim', val, key); continue }
     // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
@@ -260,6 +262,10 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     // A dialogue plays its lines' voices.
     case 'dialogue':
       for (const l of asset.dialogue?.lines ?? []) if (l.sampleId) push(out, 'soundSample', l.sampleId, 'lines[].sampleId')
+      break
+    // A sprite animation's frames are tiles of its tileset.
+    case 'spriteAnim':
+      if (typeof asset.tilesetId === 'string' && asset.tilesetId) push(out, 'tileset', asset.tilesetId, 'tilesetId')
       break
     // A song plays its stems' and stingers' samples.
     case 'music':
@@ -418,6 +424,7 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.surfaceIds, 'surface', SCENE_LINK_FIELD.surface)
   each(refs.musicIds, 'music', SCENE_LINK_FIELD.music)
   each(refs.dialogueIds, 'dialogue', SCENE_LINK_FIELD.dialogue)
+  each(refs.spriteAnimIds, 'spriteAnim', SCENE_LINK_FIELD.spriteAnim)
   each(refs.textureIds, 'texture', SCENE_LINK_FIELD.texture)
   each(refs.scriptIds, 'script', SCENE_LINK_FIELD.script)
   each(refs.animationFieldIds, 'animationField', SCENE_LINK_FIELD.animationField)
@@ -456,6 +463,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   surface: 'collider.surface',
   music: 'musicId',
   dialogue: 'dialogueId',
+  spriteAnim: 'animationSetId',
   animationField: 'state.fieldId',
   animController: 'stateMachine.controllerId',
   boneMask: 'layer.maskId',

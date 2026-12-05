@@ -109,6 +109,11 @@ export default function ImageImportModal() {
             </div>
           )}
 
+          {choice.kind === 'sheet' && (
+            <Toggle label='Animations: a clip a row' checked={!!choice.animations} onChange={animations => patch({ animations })}
+              title="A character's sheet: also make a sprite animation, each row of frames a clip as long as its pictures run" />
+          )}
+
           {choice.kind !== 'texture' && (
             <div className='flex items-center gap-2'>
               <SectionTitle title='Pixels per unit' />

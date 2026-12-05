@@ -44,6 +44,7 @@ export type EditorSessionsContextValue = Pick<EngineValue,
   | 'enterSurfaceEditor' | 'saveSurface' | 'editingSurfaceId' | 'registerSurfaceApply'
   | 'enterMusicEditor' | 'saveMusicAsset' | 'editingMusicId' | 'registerMusicApply' | 'linkMusicAssetToNode'
   | 'enterDialogueEditor' | 'saveDialogueAsset' | 'editingDialogueId' | 'registerDialogueApply' | 'linkDialogueAssetToNode'
+  | 'enterSpriteAnimEditor' | 'saveSpriteAnimAsset' | 'editingSpriteAnimId' | 'registerSpriteAnimApply' | 'linkSpriteAnimAssetToNode'
   // Particle system (a `.vfx` effect: emitters and their module stacks, previewed on a ground plane)
   | 'enterParticleSystemEditor' | 'saveParticleSystem' | 'editingParticleSystemId'
   | 'linkParticleSystemToNode' | 'extractParticleSystemFromNode' | 'registerParticleSystemApply'

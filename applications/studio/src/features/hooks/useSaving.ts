@@ -63,6 +63,9 @@ export function useSaving(deps: {
   // ...and the dialogue session, whose working copy lives in DialogueEditorProvider.
   const dialogueApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerDialogueApply = (reg: { tabId: string; apply: () => void } | null) => { dialogueApplyRef.current = reg; };
+  // ...and the sprite animation session, whose working copy lives in SpriteAnimProvider.
+  const spriteAnimApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
+  const registerSpriteAnimApply = (reg: { tabId: string; apply: () => void } | null) => { spriteAnimApplyRef.current = reg; };
   // ...and the particle session, whose working copy lives in ParticleEditorProvider.
   const particleSystemApplyRef = useRef<{ tabId: string; apply: () => void } | null>(null);
   const registerParticleSystemApply = (reg: { tabId: string; apply: () => void } | null) => { particleSystemApplyRef.current = reg; };
@@ -127,6 +130,12 @@ export function useSaving(deps: {
         session.apply();
         break;
       }
+      case 'spriteAnim': {
+        const session = spriteAnimApplyRef.current;
+        if (!session || session.tabId !== tabId) return false;
+        session.apply();
+        break;
+      }
       case 'particleSystem': {
         const session = particleSystemApplyRef.current;
         if (!session || session.tabId !== tabId) return false;
@@ -178,6 +187,7 @@ export function useSaving(deps: {
       case 'surface': return surfaceApplyRef;
       case 'music': return musicApplyRef;
       case 'dialogue': return dialogueApplyRef;
+      case 'spriteAnim': return spriteAnimApplyRef;
       case 'particleSystem': return particleSystemApplyRef;
       default: return null;
     }
@@ -290,6 +300,8 @@ export function useSaving(deps: {
       music: 0,
       // Leaf too: a dialogue names samples, and re-embeds into the scene before it is written.
       dialogue: 0,
+      // Leaf too: a sprite animation names a tileset, and re-embeds into scenes and templates before they are written.
+      spriteAnim: 0,
       // A leaf asset: an effect only names textures and models, never the other way round, and the scene
       // that embeds it saves last anyway — so the re-embed lands before the scene is hashed and written.
       particleSystem: 0,
@@ -309,7 +321,7 @@ export function useSaving(deps: {
 
   return {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   };
 }

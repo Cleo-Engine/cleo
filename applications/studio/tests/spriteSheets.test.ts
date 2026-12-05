@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectIslands, emptyRects, readingOrder, type Pixels, type PixelRect } from '../src/utils/spriteSheets'
+import { detectIslands, emptyRects, readingOrder, sheetRows, type Pixels, type PixelRect } from '../src/utils/spriteSheets'
 
 // Reading a sheet's pixels: the separate pictures on it (regions for a sheet not on a grid) and the empty cells of a
 // grid (what Hide empty covers).
@@ -62,5 +62,25 @@ describe('emptyRects', () => {
   it('reads a cell hanging off the image by the part inside it', () => {
     const img = sheet(8, 8, [7, 7, 1, 1])
     expect([...emptyRects(img, [[4, 4, 8, 8], [-4, -4, 8, 8]])]).toEqual([1])
+  })
+})
+
+describe('sheetRows', () => {
+  it('reads a character sheet as one clip a row, each as long as its pictures run', () => {
+    // A NightBorne-shaped sheet: 23 columns of 8 px cells, 5 rows holding 9, 6, 12, 5 and 23 frames.
+    const counts = [9, 6, 12, 5, 23]
+    const cols = 23, cell = 8
+    const rects: PixelRect[] = []
+    for (let r = 0; r < counts.length; r++) for (let c = 0; c < cols; c++) rects.push([c * cell, r * cell, cell, cell])
+    const img = sheet(cols * cell, counts.length * cell, ...counts.flatMap((n, r) =>
+      Array.from({ length: n }, (_, c): PixelRect => [c * cell + 2, r * cell + 2, 4, 4])))
+    const rows = sheetRows(cols, counts.length, emptyRects(img, rects))
+    expect(rows.map(r => r.tiles.length)).toEqual(counts)
+    expect(rows[1].tiles[0]).toBe(23)
+  })
+
+  it('keeps a blank frame between two pictures, and makes no clip of an empty row', () => {
+    const rows = sheetRows(4, 3, new Set([1, 3, 4, 5, 6, 7, 11]))
+    expect(rows).toEqual([{ row: 0, tiles: [0, 1, 2] }, { row: 2, tiles: [8, 9, 10] }])
   })
 })

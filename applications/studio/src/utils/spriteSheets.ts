@@ -106,3 +106,22 @@ export function emptyRects(img: Pixels, rects: readonly PixelRect[], alphaMin = 
   })
   return out
 }
+
+/** One row of a character sheet read as a clip: the row, and the tile indices of its frames. */
+export interface SheetRow { row: number; tiles: number[] }
+
+/**
+ * A character sheet's animations: each row of its grid one clip, running from the row's first cell to its last cell
+ * with a picture (a row of 6 frames on an 8-wide sheet stops at 6; an empty cell between two pictures stays, a held
+ * pause). A row with no picture makes no clip. `empty` is the grid's empty cells (emptyRects over its tile rects).
+ */
+export function sheetRows(columns: number, rows: number, empty: ReadonlySet<number>): SheetRow[] {
+  const out: SheetRow[] = []
+  for (let r = 0; r < rows; r++) {
+    let last = -1
+    for (let c = columns - 1; c >= 0; c--) if (!empty.has(r * columns + c)) { last = c; break }
+    if (last < 0) continue
+    out.push({ row: r, tiles: Array.from({ length: last + 1 }, (_, c) => r * columns + c) })
+  }
+  return out
+}

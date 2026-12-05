@@ -72,6 +72,7 @@ between them. Search covers the root you are browsing.
 | **Music** | `.music` | **+ Add ▸ Music**, or the pencil on a Music node | Its tab: the song's arrangement, heard as you shape it | linked from a Music node, which embeds a copy |
 | **Surface** | `.surface` | **+ Add ▸ Surface** | Its tab: the footstep and impact sounds, heard on pads | named by id from colliders, landscape surfaces, water and Footsteps nodes |
 | **Sequence** | `.sequence` | **+ Add ▸ Sequence**, or **Edit in Sequencer** on a Sequence node | [Sequencer mode](sequencer.md#sequencer-mode), over the open scene | linked from a Sequence node, which embeds a copy |
+| **Sprite Animation** | `.spriteanim` | **+ Add ▸ Sprite Animation**, or the pencil (or save button) in an Animated Sprite's **Clips** | [Its tab](sprite-animation.md): clips on a frame strip, the state machine on a graph | linked from an Animated Sprite, which embeds a copy and shows its tileset |
 | **Tileset** | `.tileset` | **+ Add** (pick an atlas), or importing an image as a sprite or a sheet in the 2D view | Tileset mode | tilemap layers, sprites |
 | **Audio source** | real | Import / drop | *no editor* | backs Sound samples |
 | **Sound sample** | `.sound` | **+ Add**, or derived | [Sound mode](audio.md) | sound nodes |

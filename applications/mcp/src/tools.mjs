@@ -242,7 +242,8 @@ export function toolDefinitions(bridge, opts = {}) {
             sequence: z.string().nullable().optional(),
             particleSystem: z.string().nullable().optional(),
             playerTemplate: z.string().nullable().optional(),
-        }).optional().describe('Link library assets by name (null unlinks): a sprite\'s tileset, a sequence node\'s sequence, a particle system\'s effect, a playerSpawn\'s template (one a player Controller drives).'),
+            spriteAnim: z.string().nullable().optional(),
+        }).optional().describe('Link library assets by name (null unlinks): a sprite\'s tileset, a sequence node\'s sequence, a particle system\'s effect, a playerSpawn\'s template (one a player Controller drives), an animated sprite\'s sprite animation (its clips and state machine, with their tileset).'),
         replace: z.boolean().optional().describe('makeTemplate: swap the node for an instance of the new template (default true).'),
         field: z.string().optional().describe('revertOverrides: one script field or "name" (default all).'),
     });
@@ -329,7 +330,7 @@ export function toolDefinitions(bridge, opts = {}) {
         title: 'List assets',
         description: 'The project\'s asset libraries by name: templates (prefabs), models, materials, landscape materials, scripts, '
             + 'animations, animation fields, animation controllers, rigs, AI brains, particle systems, sequences, sound surfaces, music, dialogue, sounds, '
-            + 'textures, tilesets. Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
+            + 'textures, tilesets, sprite animations (spriteAnim). Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
         inputSchema: {
             kind: assetKind.optional(),
             query: z.string().optional().describe('Only names containing this text (case-insensitive).'),

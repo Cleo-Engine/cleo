@@ -28,6 +28,7 @@ export const LIBRARIES: Record<string, (e: Engine) => LibraryItem[]> = {
   sound: e => e.soundSamples.map(s => ({ id: s.id, name: s.name })),
   texture: e => e.textures.map(t => ({ id: t.id, name: t.name })),
   tileset: e => e.tilesets.map(t => ({ id: t.id, name: t.name })),
+  spriteAnim: e => e.spriteAnimAssets.map(a => ({ id: a.id, name: a.name, note: `${a.set.clips.length} clip${a.set.clips.length === 1 ? '' : 's'}${a.set.machine ? `, ${a.set.machine.states.length} states` : ''}` })),
 }
 
 /** Each kind's tab opener: Studio's own enter*Editor, focusing the tab when it is open already. */
@@ -50,4 +51,5 @@ export const OPENERS: Record<string, (e: Engine, id: string) => void> = {
   sound: (e, id) => e.enterSoundEditor(id),
   texture: (e, id) => e.enterTextureEditor(id),
   tileset: (e, id) => e.enterTilesetEditor(id),
+  spriteAnim: (e, id) => { e.enterSpriteAnimEditor(id) },
 }

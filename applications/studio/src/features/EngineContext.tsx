@@ -71,6 +71,7 @@ import { SequenceAsset, buildSequenceAsset, detachSequence, reembedSequences } f
 import type { SurfaceAsset } from "../utils/surfaces";
 import { detachMusic, type MusicAsset } from "../utils/musicAssets";
 import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
+import { detachSpriteAnim, readSpriteAnimAsset, type SpriteAnimAsset } from "../utils/spriteAnimAssets";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
 import { isWindowPlayActive, windowPlay } from "./playWindow/windowPlay";
@@ -177,6 +178,7 @@ import { useSequenceEditor } from './hooks/useSequenceEditor';
 import { useSurfaceEditor } from './hooks/useSurfaceEditor';
 import { useMusicEditor } from './hooks/useMusicEditor';
 import { useDialogueEditor } from './hooks/useDialogueEditor';
+import { useSpriteAnimEditor } from './hooks/useSpriteAnimEditor';
 import { useTextureEditor } from './hooks/useTextureEditor';
 import { useSoundEditor } from './hooks/useSoundEditor';
 import { useAnimationFieldEditor } from './hooks/useAnimationFieldEditor';
@@ -626,6 +628,26 @@ const EngineContext = createContext<{
   linkDialogueAssetToNode: (node: import('cleo').DialogueNode, id: string | null) => void;
   /** DialogueEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a dialogue tab. */
   registerDialogueApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Sprite animations (`.spriteanim`: a 2D character's clips and the machine picking them, embedded into Animated Sprites)
+  spriteAnimAssets: SpriteAnimAsset[];
+  addSpriteAnimAsset: (a: SpriteAnimAsset) => void;
+  /** Drops the library entry, unlinks every sprite in every live scene (they keep their copy) and closes its tabs. */
+  removeSpriteAnimAsset: (id: string) => void;
+  updateSpriteAnimAsset: (id: string, a: SpriteAnimAsset) => void;
+  /** The sprite animation the active tab edits, or null when the active tab is not a sprite animation tab. */
+  editingSpriteAnimId: string | null;
+  /**
+   * Open (or focus) a sprite animation's tab, minting a new one (named `name`, on `init`'s tileset or made from its
+   * set) when called with no id. Returns the asset.
+   */
+  enterSpriteAnimEditor: (id?: string, adoptTabId?: string, name?: string,
+                          init?: Partial<Pick<SpriteAnimAsset, 'tilesetId' | 'set'>>) => SpriteAnimAsset | undefined;
+  /** Persist an edited sprite animation and push it into every sprite and library template that links it. */
+  saveSpriteAnimAsset: (asset: SpriteAnimAsset) => void;
+  /** Copy a library sprite animation onto a sprite and record the link, or pass null to unlink keeping the copy. */
+  linkSpriteAnimAssetToNode: (node: import('cleo').AnimatedSpriteNode, id: string | null) => void;
+  /** SpriteAnimProvider hands its Apply back here, so Ctrl+S and Save All reach a sprite animation tab. */
+  registerSpriteAnimApply: (reg: { tabId: string; apply: () => void } | null) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -1006,6 +1028,15 @@ const EngineContext = createContext<{
     saveDialogueAsset: () => {},
     linkDialogueAssetToNode: () => {},
     registerDialogueApply: () => {},
+    spriteAnimAssets: [],
+    addSpriteAnimAsset: () => {},
+    removeSpriteAnimAsset: () => {},
+    updateSpriteAnimAsset: () => {},
+    editingSpriteAnimId: null,
+    enterSpriteAnimEditor: () => undefined,
+    saveSpriteAnimAsset: () => {},
+    linkSpriteAnimAssetToNode: () => {},
+    registerSpriteAnimApply: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -2147,6 +2178,36 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const open of tabsRef.current.filter(t => t.kind === 'dialogue' && t.dialogueId === id)) removeTabById(open.id);
   };
 
+  // SPRITE ANIMATIONS. The dialogue arrangement: an Animated Sprite keeps a copy of its set, refreshed on SAVE (and
+  // into the library templates whose sprites link it, see useSpriteAnimEditor).
+  const [spriteAnimAssets, setSpriteAnimAssets] = useState<SpriteAnimAsset[]>([]);
+  const spriteAnimAssetsLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<SpriteAnimAsset[]>(libKey('spriteAnimAssets'));
+        const read = (list ?? []).map(readSpriteAnimAsset).filter((a): a is SpriteAnimAsset => !!a);
+        if (read.length) setSpriteAnimAssets(prev => prev.length ? prev : read);
+      } catch (e) { console.warn('Failed to load sprite animations:', e); }
+      finally { spriteAnimAssetsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('spriteAnimAssets'), spriteAnimAssets, spriteAnimAssetsLoadedRef);
+
+  const spriteAnimAssetsRef = useRef<SpriteAnimAsset[]>([]);
+  spriteAnimAssetsRef.current = spriteAnimAssets;
+
+  const addSpriteAnimAsset = (a: SpriteAnimAsset) => setSpriteAnimAssets(prev => [...prev, a]);
+  const updateSpriteAnimAsset = (id: string, a: SpriteAnimAsset) => setSpriteAnimAssets(prev => prev.map(x => x.id === id ? a : x));
+  const removeSpriteAnimAsset = (id: string) => {
+    setSpriteAnimAssets(prev => prev.filter(x => x.id !== id));
+    spriteAnimAssetsRef.current = spriteAnimAssetsRef.current.filter(x => x.id !== id);
+    let changed = false;
+    for (const scene of liveScenes()) if (detachSpriteAnim(scene, id)) changed = true;
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'spriteAnim' && t.spriteAnimId === id)) removeTabById(open.id);
+  };
+
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
   // so deleting a library entry leaves every character playing what it already copied.
@@ -2720,7 +2781,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (assetsLoaded || librariesRead) return;
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
-      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, animControllersLoadedRef,
+      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, animControllersLoadedRef,
       boneMasksLoadedRef, poseAssetsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
@@ -2934,6 +2995,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         case 'surface': return surfacesRef.current.some(s => s.id === id);
         case 'music': return musicAssetsRef.current.some(m => m.id === id);
         case 'dialogue': return dialogueAssetsRef.current.some(d => d.id === id);
+        case 'spriteAnim': return spriteAnimAssetsRef.current.some(a => a.id === id);
         case 'texture': return texturesRef.current.some(t => t.id === id);
         case 'soundSample': return soundSamplesRef.current.some(x => x.id === id);
         case 'rig': return rigsRef.current.some(r => r.id === id);
@@ -3149,6 +3211,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const editingSurfaceId = activeTab.kind === 'surface' ? (activeTab.surfaceId ?? null) : null;
   const editingMusicId = activeTab.kind === 'music' ? (activeTab.musicId ?? null) : null;
   const editingDialogueId = activeTab.kind === 'dialogue' ? (activeTab.dialogueId ?? null) : null;
+  const editingSpriteAnimId = activeTab.kind === 'spriteAnim' ? (activeTab.spriteAnimId ?? null) : null;
 
   // Non-reactive mirrors of the tab list, the mesh sessions and the asset libraries. The save + propagation
   // paths read these rather than the render-scoped state: Save All walks tabs sequentially with an await
@@ -3225,6 +3288,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     surfaces: surfacesRef.current,
     musicAssets: musicAssetsRef.current,
     dialogueAssets: dialogueAssetsRef.current,
+    spriteAnimAssets: spriteAnimAssetsRef.current,
     rigs: rigsRef.current,
     animControllers: animControllersRef.current, boneMasks: boneMasksRef.current, poseAssets: poseAssetsRef.current,
     animationFields: animationFieldsRef.current,
@@ -4199,6 +4263,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       case 'music': return !!tab.musicId && musicAssetsRef.current.some(m => m.id === tab.musicId);
       // A dialogue tab is the lines over the record: only the asset must exist.
       case 'dialogue': return !!tab.dialogueId && dialogueAssetsRef.current.some(d => d.id === tab.dialogueId);
+      // A sprite animation tab is the clips and machine over the record: only the asset must exist.
+      case 'spriteAnim': return !!tab.spriteAnimId && spriteAnimAssetsRef.current.some(a => a.id === tab.spriteAnimId);
       default: return true;
     }
     // A script tab is a pure code editor and never gets a runtime entry, so it can only be judged by whether
@@ -5695,6 +5761,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     dialogueAssetsRef, tabsRef, setTabs, addDialogueAsset, updateDialogueAsset, setActiveTab, commitTab, clearTabDirty,
     liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
   });
+  // ---- Sprite animation ------------------------------------------------------------------------------
+  const { enterSpriteAnimEditor, saveSpriteAnimAsset, linkSpriteAnimAssetToNode } = useSpriteAnimEditor({
+    spriteAnimAssetsRef, tilesetsRef, templatesRef, updateTemplate, tabsRef, setTabs, addSpriteAnimAsset, updateSpriteAnimAsset,
+    setActiveTab, commitTab, clearTabDirty,
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
+  });
   // The game's surface library follows Studio's (and the project's default), so a Play hears what is authored.
   useEffect(() => { surfaceLibrary.configure(surfaces, audioSettings.defaultSurface); }, [surfaces, audioSettings.defaultSurface]);
 
@@ -6835,7 +6907,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Saving: one action per tab, plus Save All ------------------------------------------------
   const {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   } = useSaving({
     tabsRef, dirtyTabsRef, activeTabIdRef, setSavingState,
@@ -8297,6 +8369,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addSurface, removeSurface, updateSurface,
     addMusicAsset, removeMusicAsset, updateMusicAsset,
     addDialogueAsset, removeDialogueAsset, updateDialogueAsset,
+    addSpriteAnimAsset, removeSpriteAnimAsset, updateSpriteAnimAsset,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -8307,10 +8380,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-       particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets,
+       particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -8368,6 +8441,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     enterSurfaceEditor, saveSurface, registerSurfaceApply,
     enterMusicEditor, saveMusicAsset, linkMusicAssetToNode, registerMusicApply,
     enterDialogueEditor, saveDialogueAsset, linkDialogueAssetToNode, registerDialogueApply,
+    enterSpriteAnimEditor, saveSpriteAnimAsset, linkSpriteAnimAssetToNode, registerSpriteAnimApply,
     enterRigEditor, setRigPreviewModel, rigPreviewModelId, saveRig, modelsOnRig, registerRigApply,
     openAnimController, createAnimatorForRig,
     enterClipEditor, setClipPreviewModel, clipPreviewModelId, modelsForClip,
@@ -8385,6 +8459,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingSurfaceId,
     editingMusicId,
     editingDialogueId,
+    editingSpriteAnimId,
     editingRigId,
     editingAnimationId,
     modelSession: activeTab.kind === 'model' ? (modelSessions[activeTab.id] ?? null) : null,
@@ -8398,7 +8473,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingTemplateName, editingTemplateVariant, templateRootId, editingMaterialName,
     editingTerrainMaterialName, editingTerrainMaterialNode,
     stateMachineTargetId, stateMachineSourceId, stateMachineSourceScene, pendingAnimationImport, pendingRigPick,
-    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingMusicId, editingDialogueId, editingRigId,
+    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingMusicId, editingDialogueId, editingSpriteAnimId, editingRigId,
     editingAnimationId,
     activeTab, modelSessions, pendingModelImport, sessionActions,
   ]);
@@ -8622,6 +8697,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       saveDialogueAsset,
       linkDialogueAssetToNode,
       registerDialogueApply,
+      spriteAnimAssets,
+      addSpriteAnimAsset,
+      removeSpriteAnimAsset,
+      updateSpriteAnimAsset,
+      editingSpriteAnimId,
+      enterSpriteAnimEditor,
+      saveSpriteAnimAsset,
+      linkSpriteAnimAssetToNode,
+      registerSpriteAnimApply,
       animControllers,
       addAnimController,
       removeAnimController,

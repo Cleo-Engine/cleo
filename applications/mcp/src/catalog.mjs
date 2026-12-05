@@ -42,4 +42,5 @@ export function addTypesText() {
 export const ASSET_KINDS = [
     'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'animController',
     'rig', 'aiBrain', 'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
+    'spriteAnim',
 ];

@@ -17,6 +17,8 @@ export interface ImageImportChoice {
   pixelsPerUnit: number
   /** Unfiltered with no mipmaps, so every pixel stays a crisp square. */
   pixelArt: boolean
+  /** A sheet of a character's frames also makes a sprite animation: a clip a row, as long as its pictures run. */
+  animations?: boolean
 }
 
 /** One image waiting for its choice. */
@@ -41,6 +43,8 @@ export function imageImportPlan(item: Pick<ImageImportItem, 'width' | 'height' |
     tileHeight: guess.tileHeight,
     pixelsPerUnit: twoD.pixelsPerUnit,
     pixelArt: twoD.pixelArt,
+    // Sprites floating in their cells are a character's frames, each row an animation; tiles edge to edge are not.
+    ...(guess.kind === 'frames' ? { animations: true } : {}),
   }
 }
 

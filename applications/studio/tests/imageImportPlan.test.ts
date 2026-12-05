@@ -10,7 +10,7 @@ describe('imageImportPlan', () => {
     expect(imageImportPlan({ width: 37, height: 53, guess: { kind: 'single', tileWidth: 37, tileHeight: 53, columns: 1, rows: 1 } }, twoD))
       .toEqual({ kind: 'sprite', tileWidth: 37, tileHeight: 53, pixelsPerUnit: 16, pixelArt: true })
     expect(imageImportPlan({ width: 1350, height: 135, guess: { kind: 'frames', tileWidth: 135, tileHeight: 135, columns: 10, rows: 1 } }, twoD))
-      .toMatchObject({ kind: 'sheet', tileWidth: 135, tileHeight: 135 })
+      .toMatchObject({ kind: 'sheet', tileWidth: 135, tileHeight: 135, animations: true })
     expect(imageImportPlan({ width: 256, height: 128, guess: { kind: 'tiles', tileWidth: 16, tileHeight: 16, columns: 16, rows: 8 } }, { pixelsPerUnit: 32, pixelArt: false }))
       .toEqual({ kind: 'sheet', tileWidth: 16, tileHeight: 16, pixelsPerUnit: 32, pixelArt: false })
   })

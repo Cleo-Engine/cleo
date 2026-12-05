@@ -275,10 +275,11 @@ disturb your layout.
 | **Scene** | The node hierarchy. Becomes **Skeleton** while you edit an animator, a clip or a rig. |
 | **Scene Elements** | The Add catalog for scene nodes. Scene, landscape and tilemap modes, and in a template. |
 | **UI Elements** | The Add catalog for UI nodes. UI mode, and in a template. |
-| **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. |
+| **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Sprite Animation*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. |
 | **Material** | Properties while a material tab is open: the material editor, on a preview sphere. |
 | **Landscape Material** | Properties while a landscape material tab is open: its ground, slots and blend rules. |
 | **Tileset** | Properties while a tileset tab is open: the atlas, tile selection, auto-tiling and variants. |
+| **Sprite Animation** | Properties while a sprite animation is open: the selected clip and frames, or the selected state and transition, and the parameters that drive its preview. |
 | **Brain** | Properties while an AI brain tab is open: the detail behind its canvas — conditions, desirability curves, fuzzy sets, and the parameters and variables the canvas does not show. |
 | **Particle System** | Properties while a particle effect is open: its emitters and their module stacks. |
 | **Texture** | Properties while a texture tab is open: how the image is sampled and imported. |

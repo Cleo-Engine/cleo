@@ -69,7 +69,7 @@ export default function AssetsExplorer({ active = true }: { active?: boolean }) 
 function AssetsExplorerHost({ active }: { active: boolean }) {
   const {
     enterMaterialEditor, enterFoliageMaterialEditor, enterTerrainMaterialEditor, enterTemplateEditor, enterScriptEditor, createScriptModule, createTilesetFromImage, importAnimationFiles,
-    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterMusicEditor, enterDialogueEditor, addAnimController,
+    enterAiBrainEditor, enterParticleSystemEditor, enterSequenceEditor, enterSurfaceEditor, enterMusicEditor, enterDialogueEditor, enterSpriteAnimEditor, addAnimController,
     importModelFiles, addTemplate, createScene, editorScene, scripts, eventEmitter, scriptAssets,
     createMaterialInstance, viewDimension,
   } = useCleoEngine()
@@ -454,6 +454,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     { label: 'Music', icon: <img src={iconFor('music')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterMusicEditor() }, title: 'Create adaptive music: stems, sections that move on the beat or the bar, stingers and markers' },
     // A conversation or a set of barks: lines with their speakers, captions and voices. Opened at once.
     { label: 'Dialogue', icon: <img src={iconFor('dialogue')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterDialogueEditor() }, title: 'Create dialogue: lines with speakers, captions timed over their voices, and events' },
+    // A 2D character's frame clips and the state machine that picks between them. Opened at once, on its tileset.
+    { label: 'Sprite Animation', icon: <img src={iconFor('spriteAnim')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => { enterSpriteAnimEditor() }, title: 'Create a sprite animation: frame clips from a tileset and the state machine an Animated Sprite plays them by' },
     // The three animation-authoring kinds are created empty and rig-less, straight into the library; the
     // reconcile files them under the landing folder like any asset created outside the explorer.
     { label: 'Animator', icon: <img src={iconFor('animController')} className='w-3.5 h-3.5' alt='' draggable={false} />, run: () => addAnimController(buildControllerAsset('New Animator')), title: 'Create a shareable animator: the graph that decides which clip a character plays' },

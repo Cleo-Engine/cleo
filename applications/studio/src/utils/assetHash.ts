@@ -12,6 +12,7 @@ import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { MusicAsset } from './musicAssets'
 import type { DialogueAsset } from './dialogueAssets'
+import type { SpriteAnimAsset } from './spriteAnimAssets'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
 import type { PoseAsset } from './poseAssets'
@@ -191,6 +192,8 @@ export interface AssetLibs {
   musicAssets?: MusicAsset[]
   /** Dialogue: embedded into Dialogue nodes (re-embedded on save and on resync). Carried and not hashed. */
   dialogueAssets?: DialogueAsset[]
+  /** Sprite animations: embedded into Animated Sprites (re-embedded on save and on resync). Carried and not hashed. */
+  spriteAnimAssets?: SpriteAnimAsset[]
 }
 
 /** The hash-map key for an asset of a given kind. Kept in one place so save and resync agree. */

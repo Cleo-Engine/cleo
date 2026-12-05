@@ -322,6 +322,16 @@ export function collectReferencedAiBrainIds(scene: Scene | null | undefined): Se
   return set
 }
 
+/** SPRITE ANIMATION asset ids a scene's Animated Sprites link (each embeds a copy of the set; this is about the links). */
+export function collectReferencedSpriteAnimIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.sprites ?? []) {
+    const id = (node as { animationSetId?: string | null }).animationSetId
+    if (typeof id === 'string' && id) set.add(id)
+  }
+  return set
+}
+
 /** DIALOGUE asset ids a scene's Dialogue nodes link (each embeds a copy; this is about the links). */
 export function collectReferencedDialogueIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -613,7 +623,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 7: sound surface links (`surfaceIds`).
 // 8: music links (`musicIds`).
 // 9: dialogue links (`dialogueIds`).
-export const SCENE_REFS_VERSION = 9
+// 10: sprite animation links (`spriteAnimIds`).
+export const SCENE_REFS_VERSION = 10
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -651,6 +662,7 @@ export function buildSceneRefs(
     surfaceIds: [...collectReferencedSurfaceIds(scene)],
     musicIds: [...collectReferencedMusicIds(scene)],
     dialogueIds: [...collectReferencedDialogueIds(scene)],
+    spriteAnimIds: [...collectReferencedSpriteAnimIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -686,6 +698,7 @@ export type SceneRefsShape = {
   surfaceIds: string[]
   musicIds: string[]
   dialogueIds: string[]
+  spriteAnimIds: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]

@@ -206,7 +206,7 @@ function opMaterial(ctx: EditCtx, node: Node, value: unknown, nodeName?: string)
   return () => upsertMaterial(ctx.h, ctx.getHost, name, spec, { made: ctx.made, label: ctx.label }).asset
 }
 
-interface AssetLinks { tileset?: string | null; sequence?: string | null; particleSystem?: string | null; playerTemplate?: string | null }
+interface AssetLinks { tileset?: string | null; sequence?: string | null; particleSystem?: string | null; playerTemplate?: string | null; spriteAnim?: string | null }
 
 /** The `assets` field checked against the node and the libraries; returns the change to make. */
 function opAssets(ctx: EditCtx, node: Node, links: AssetLinks): () => string[] {
@@ -235,6 +235,16 @@ function opAssets(ctx: EditCtx, node: Node, links: AssetLinks): () => string[] {
     const asset = links.particleSystem === null ? null : byName(e.particleSystems, links.particleSystem)
     if (links.particleSystem !== null && !asset) throw notFound('particle system', links.particleSystem, e.particleSystems)
     steps.push(() => { ctx.getHost().engine.linkParticleSystemToNode(node, asset?.id ?? null); return `particles=${asset?.name ?? 'none'}` })
+  }
+  if (links.spriteAnim !== undefined) {
+    if (!(node instanceof cleo.AnimatedSpriteNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a sprite animation links to an animated sprite.`)
+    const asset = links.spriteAnim === null ? null : byName(e.spriteAnimAssets, links.spriteAnim)
+    if (links.spriteAnim !== null && !asset) throw notFound('sprite animation', links.spriteAnim, e.spriteAnimAssets)
+    steps.push(() => {
+      ctx.getHost().engine.linkSpriteAnimAssetToNode(node, asset?.id ?? null)
+      e.eventEmitter.emit('TEXTURES_CHANGED')
+      return `spriteAnim=${asset?.name ?? 'none'}`
+    })
   }
   if (links.playerTemplate !== undefined) {
     if (!(node instanceof cleo.PlayerSpawnNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a player template goes on a Player Spawn.`)

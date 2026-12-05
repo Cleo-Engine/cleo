@@ -45,6 +45,8 @@ import MusicProperties from '../music/MusicProperties';
 import DialogueTabView from '../dialogue/DialogueTabView';
 import DialogueProperties from '../dialogue/DialogueProperties';
 import CaptionsLayer from '../dialogue/CaptionsLayer';
+import SpriteAnimTabView from '../spriteAnimation/SpriteAnimTabView';
+import SpriteAnimInspector from '../spriteAnimation/SpriteAnimInspector';
 import TilesetInspector from '../tileset/TilesetInspector';
 import TilemapToolsPanel from '../tilemap/TilemapToolsPanel';
 import TilemapLayersPanel from '../tilemap/TilemapLayersPanel';
@@ -115,6 +117,7 @@ function ViewportPanel(_: IDockviewPanelProps) {
       {editorMode === 'surface' && <SurfaceTabView />}
       {editorMode === 'music' && <MusicTabView />}
       {editorMode === 'dialogue' && <DialogueTabView />}
+      {editorMode === 'spriteAnim' && <SpriteAnimTabView />}
       {/* The game's captions, while it plays. */}
       {isPlayMode && <CaptionsLayer />}
       {/* Loading splash covers only the viewport; the rest of Studio stays visible */}
@@ -195,6 +198,7 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   if (editorMode === 'surface') return <SidePanel><SurfaceProperties /></SidePanel>;
   if (editorMode === 'music') return <SidePanel><MusicProperties /></SidePanel>;
   if (editorMode === 'dialogue') return <SidePanel><DialogueProperties /></SidePanel>;
+  if (editorMode === 'spriteAnim') return <SidePanel><SpriteAnimInspector /></SidePanel>;
   if (editorMode === 'rig') return <SidePanel><RigInspector /></SidePanel>;
   // The particle tab's Properties is the effect itself — its emitters and module stacks — never the
   // editor-owned preview node, which carries nothing the author should edit.
