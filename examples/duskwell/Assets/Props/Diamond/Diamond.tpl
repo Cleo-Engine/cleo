@@ -2,7 +2,7 @@
   "id": "75f8b84e950a3a7a354569f95b170e4f",
   "name": "Diamond",
   "nodeJson": {
-    "id": "d6e13a5b16c1163c3dd7c071e53426ca",
+    "id": "1fa2aa7a96a517dc7b15f8fdae9d7639",
     "name": "Diamond",
     "type": "trigger",
     "position": [0, 0, 0],
@@ -10,7 +10,7 @@
     "scale": [1, 1, 1],
     "children": [
       {
-        "id": "e6ab8c8a3122d933e01994584bef6c61",
+        "id": "5b11fc3ab4391363381e2b60d364ee61",
         "name": "Gem",
         "type": "animatedSprite",
         "position": [0, 0, 0],
@@ -44,15 +44,111 @@
           "opacity": 1,
           "transparent": true,
           "side": "double",
-          "wireframe": false
+          "wireframe": false,
+          "pivot": [0.5, 0.388889]
         },
         "animation": {
-          "frames": [0, 1, 2, 3, 4],
+          "frames": [],
           "frameSource": "node",
           "fps": 10,
           "loop": true,
           "randomStart": true
-        }
+        },
+        "animationSet": {
+          "id": "fa127a93e1afcc7583aca22d05fe6133",
+          "name": "Diamond",
+          "clips": [
+            {
+              "name": "spin",
+              "frames": [
+                {
+                  "tile": 0,
+                  "pivot": [0.5, 0.5]
+                },
+                {
+                  "tile": 1,
+                  "pivot": [0.5, 0.5]
+                },
+                {
+                  "tile": 2,
+                  "pivot": [0.5, 0.388889]
+                },
+                {
+                  "tile": 3,
+                  "pivot": [0.5, 0.388889]
+                },
+                {
+                  "tile": 4,
+                  "pivot": [0.5, 0.388889]
+                },
+                {
+                  "tile": 0,
+                  "pivot": [0.5, 0.277778]
+                },
+                {
+                  "tile": 1,
+                  "pivot": [0.5, 0.388889]
+                },
+                {
+                  "tile": 2,
+                  "pivot": [0.5, 0.388889]
+                },
+                {
+                  "tile": 3,
+                  "pivot": [0.5, 0.388889]
+                },
+                {
+                  "tile": 4,
+                  "pivot": [0.5, 0.5]
+                },
+                {
+                  "tile": 0,
+                  "pivot": [0.5, 0.5]
+                },
+                {
+                  "tile": 1,
+                  "pivot": [0.5, 0.5]
+                },
+                {
+                  "tile": 2,
+                  "pivot": [0.5, 0.611111]
+                },
+                {
+                  "tile": 3,
+                  "pivot": [0.5, 0.611111]
+                },
+                {
+                  "tile": 4,
+                  "pivot": [0.5, 0.611111]
+                },
+                {
+                  "tile": 0,
+                  "pivot": [0.5, 0.611111]
+                },
+                {
+                  "tile": 1,
+                  "pivot": [0.5, 0.611111]
+                },
+                {
+                  "tile": 2,
+                  "pivot": [0.5, 0.611111]
+                },
+                {
+                  "tile": 3,
+                  "pivot": [0.5, 0.611111]
+                },
+                {
+                  "tile": 4,
+                  "pivot": [0.5, 0.5]
+                }
+              ],
+              "fps": 10,
+              "loop": "loop"
+            }
+          ],
+          "defaultClip": "spin"
+        },
+        "animationSetId": "fa127a93e1afcc7583aca22d05fe6133"
       }
     ],
     "variables": {
@@ -73,12 +169,13 @@
       "continuous": false,
       "enabled": true
     },
-    "script": "import { Node, TriggerNode } from 'cleo'\nimport { attribute, find, onEnter } from 'cleo/decorators'\nimport type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'\n\n/**\n * Duskwell -- something lying in the world for the player to take. Attach to an Area 2D that sees the\n * player's layer; its children are the visuals (a sprite), which bob.\n *\n *   kind = 'diamond'     +`amount` diamonds\n *   kind = 'heart'       heals `amount`\n *   kind = 'dash' | 'doubleJump' | 'wallJump'   a movement ability, for good\n *\n * The player decides what a kind does (DuskPlayer.collect); this only hands it over and goes.\n */\nexport default class DuskPickup extends TriggerNode {\n  @attribute\n  public kind: string = 'diamond'\n  @attribute\n  public amount: number = 1\n  @attribute\n  public bobHeight: number = 0.12\n  @attribute\n  public bobSpeed: number = 3\n\n  @find('Player')\n  private _player?: DuskPlayer\n  private _time: number = 0\n  private _taken: boolean = false\n  private _base: number[] = []\n\n  onStart() {\n    this._time = (this.worldPosition[0] * 0.37) % 6.28\n    this._base = this.children.map(c => c.position[1])\n  }\n\n  onUpdate(delta: number) {\n    this._time += delta * this.bobSpeed\n    const y = Math.sin(this._time) * this.bobHeight\n    this.children.forEach((c, i) => {\n      if (this._base[i] === undefined) return\n      const p = c.position\n      c.setPosition([p[0], this._base[i] + y, p[2]])\n    })\n  }\n\n  /** The player walks in. The filter lets its Sword through too (it is under Player): only the body takes it. */\n  @onEnter('Player')\n  private _touched(other: Node) {\n    if (this._taken || !this._player || other !== this._player) return\n    this._taken = true\n    this._player.collect(this.kind, this.amount)\n    this.enabled = false\n    this.remove()\n  }\n}\n",
     "scriptVars": {
       "kind": "diamond",
       "amount": 1
     }
   },
-  "scripts": {},
-  "textureIds": []
+  "textureIds": [],
+  "scripts": {
+    "1fa2aa7a96a517dc7b15f8fdae9d7639": "import { Node, TriggerNode } from 'cleo'\nimport { attribute, find, onEnter } from 'cleo/decorators'\nimport type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'\n\n/**\n * Duskwell -- something lying in the world for the player to take. Attach to an Area 2D that sees the\n * player's layer; its children are the visuals (a sprite), which bob.\n *\n *   kind = 'diamond'     +`amount` diamonds\n *   kind = 'heart'       heals `amount`\n *   kind = 'dash' | 'doubleJump' | 'wallJump'   a movement ability, for good\n *\n * The player decides what a kind does (DuskPlayer.collect); this only hands it over and goes.\n */\nexport default class DuskPickup extends TriggerNode {\n  @attribute\n  public kind: string = 'diamond'\n  @attribute\n  public amount: number = 1\n  @attribute\n  public bobHeight: number = 0.12\n  @attribute\n  public bobSpeed: number = 3\n\n  @find('Player')\n  private _player?: DuskPlayer\n  private _time: number = 0\n  private _taken: boolean = false\n  private _base: number[] = []\n\n  onStart() {\n    this._time = (this.worldPosition[0] * 0.37) % 6.28\n    this._base = this.children.map(c => c.position[1])\n  }\n\n  onUpdate(delta: number) {\n    this._time += delta * this.bobSpeed\n    const y = Math.sin(this._time) * this.bobHeight\n    this.children.forEach((c, i) => {\n      if (this._base[i] === undefined) return\n      const p = c.position\n      c.setPosition([p[0], this._base[i] + y, p[2]])\n    })\n  }\n\n  /** The player walks in. The filter lets its Sword through too (it is under Player): only the body takes it. */\n  @onEnter('Player')\n  private _touched(other: Node) {\n    if (this._taken || !this._player || other !== this._player) return\n    this._taken = true\n    this._player.collect(this.kind, this.amount)\n    this.enabled = false\n    this.remove()\n  }\n}\n"
+  }
 }

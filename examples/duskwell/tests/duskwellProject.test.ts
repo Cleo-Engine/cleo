@@ -233,6 +233,39 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         expect(manifest().sceneMetas[0].refs.aiBrainIds.sort()).toEqual([...brains.keys()].sort());
     });
 
+    it('is made with the editor: its characters, enemies, props and torches are templates, its sprites play animation assets', () => {
+        // Placed copies of library templates, never nodes built by hand in the scene.
+        const templates = new Map(library('templates').map((t: any) => [t.id, t.name]));
+        const templateOf = (name: string) => templates.get(named(name)?.variables?.__templateId?.value);
+        expect(templateOf('Player')).toBe('Player');
+        expect(templateOf('Ruin Guard 1')).toBe('Ruin Guard');
+        for (const name of ['Bat 1', 'Bat 2']) expect(templateOf(name), name).toBe('Bat');
+        for (let i = 1; i <= 7; i++) expect(templateOf(`Torch ${i}`), `Torch ${i}`).toBe('Torch');
+        for (const name of ['Checkpoint 1', 'Checkpoint 2']) expect(templateOf(name), name).toBe('Checkpoint');
+        expect(templateOf('Dash Relic')).toBe('Dash Relic');
+        // Every animated sprite plays a sprite animation asset (made in the Sprite Animation editor) or its tile's own
+        // animation (the Tileset editor's): no frame list typed on a node.
+        const anims = new Map(library('spriteAnimAssets').map((a: any) => [a.id, a.name]));
+        expect([...anims.values()].sort()).toEqual(['Bat', 'Diamond', 'Ruin Guard', 'Warrior']);
+        const sprites = nodes().filter(n => n.type === 'animatedSprite');
+        expect(sprites.length).toBeGreaterThan(20);
+        for (const s of sprites) {
+            const viaAsset = !!s.animationSetId && anims.has(s.animationSetId);
+            const viaTile = s.animation?.frameSource === 'tile' && !s.animation.frames?.length;
+            expect(viaAsset || viaTile, s.name).toBe(true);
+        }
+        // The pickups' and the bat's bob is in their animations (per-frame pivots), not in a script.
+        const pivots = (name: string, clip: string) => library('spriteAnimAssets').find((a: any) => a.name === name)
+            .set.clips.find((c: any) => c.name === clip).frames.map((f: any) => f.pivot?.[1]);
+        expect(new Set(pivots('Diamond', 'spin')).size).toBeGreaterThan(2);
+        expect(new Set(pivots('Bat', 'fly')).size).toBeGreaterThan(2);
+        const source = (name: string) => library('scripts').find((s: any) => s.name === name).source as string;
+        expect(source('DuskPickup')).not.toMatch(/setPosition/);
+        expect(source('DuskBat')).not.toMatch(/setPosition|this\.movement\s*=|this\.oneWayPlatforms\s*=|this\.flipSprites\s*=/);
+        // The nodes a script meets are inspector fields (NodeName), not names in its code.
+        for (const name of ['DuskBat', 'DuskGuard', 'DuskPlayer', 'DuskPickup', 'DuskCheckpoint']) expect(source(name), name).not.toMatch(/@find\(/);
+    });
+
     it('walks the guard along its route until it sees the player', () => {
         const { scene, player } = play(['Bat 1', 'Bat 2']);
         player.teleport(5, 4);

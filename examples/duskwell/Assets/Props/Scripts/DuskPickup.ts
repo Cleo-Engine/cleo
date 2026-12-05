@@ -1,10 +1,12 @@
 import { Node, TriggerNode } from 'cleo'
-import { attribute, find, onEnter } from 'cleo/decorators'
+import type { NodeName } from 'cleo'
+import { attribute, onEnter } from 'cleo/decorators'
 import type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'
 
 /**
  * Duskwell -- something lying in the world for the player to take. Attach to an Area 2D that sees the
- * player's layer; its children are the visuals (a sprite), which bob.
+ * player's layer; its children are the visuals (the Diamond template's Gem, whose sprite animation turns it and
+ * bobs it).
  *
  *   kind = 'diamond'     +`amount` diamonds
  *   kind = 'heart'       heals `amount`
@@ -17,34 +19,19 @@ export default class DuskPickup extends TriggerNode {
   public kind: string = 'diamond'
   @attribute
   public amount: number = 1
+  /** Who takes it: picked in the inspector. */
   @attribute
-  public bobHeight: number = 0.12
-  @attribute
-  public bobSpeed: number = 3
+  public player: NodeName = 'Player'
 
-  @find('Player')
   private _player?: DuskPlayer
-  private _time: number = 0
   private _taken: boolean = false
-  private _base: number[] = []
 
   onStart() {
-    this._time = (this.worldPosition[0] * 0.37) % 6.28
-    this._base = this.children.map(c => c.position[1])
+    this._player = (this.findNode(this.player) ?? undefined) as DuskPlayer | undefined
   }
 
-  onUpdate(delta: number) {
-    this._time += delta * this.bobSpeed
-    const y = Math.sin(this._time) * this.bobHeight
-    this.children.forEach((c, i) => {
-      if (this._base[i] === undefined) return
-      const p = c.position
-      c.setPosition([p[0], this._base[i] + y, p[2]])
-    })
-  }
-
-  /** The player walks in. The filter lets its Sword through too (it is under Player): only the body takes it. */
-  @onEnter('Player')
+  /** The player walks in. Its weapon (under it) walks in too: only the body takes it. */
+  @onEnter()
   private _touched(other: Node) {
     if (this._taken || !this._player || other !== this._player) return
     this._taken = true

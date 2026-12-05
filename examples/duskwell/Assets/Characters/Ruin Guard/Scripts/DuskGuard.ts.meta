@@ -101,6 +101,91 @@
         }
       },
       {
+        "name": "swingSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.75,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds a swing lasts, and the death plays before it goes."
+        }
+      },
+      {
+        "name": "deathSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.6,
+        "hidden": false,
+        "attribute": {}
+      },
+      {
+        "name": "shakeStrength",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.12,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The camera's shake when it is hit: how far, and for how long."
+        }
+      },
+      {
+        "name": "shakeSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.15,
+        "hidden": false,
+        "attribute": {}
+      },
+      {
+        "name": "player",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Player",
+        "hidden": false,
+        "attribute": {
+          "group": "Scene",
+          "tooltip": "The player it fights, and the camera its hits shake."
+        }
+      },
+      {
+        "name": "camera",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Camera",
+        "hidden": false,
+        "attribute": {
+          "group": "Scene"
+        }
+      },
+      {
+        "name": "weapon",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Sword",
+        "hidden": false,
+        "attribute": {
+          "group": "Scene",
+          "tooltip": "The player's weapon: the Area 2D whose touch hurts it."
+        }
+      },
+      {
         "name": "_sprite",
         "type": {
           "kind": "node",
@@ -151,11 +236,7 @@
         },
         "access": "private",
         "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "find",
-          "name": "Player"
-        }
+        "hidden": true
       },
       {
         "name": "_camera",
@@ -165,11 +246,7 @@
         },
         "access": "private",
         "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "find",
-          "name": "Camera"
-        }
+        "hidden": true
       },
       {
         "name": "_home",

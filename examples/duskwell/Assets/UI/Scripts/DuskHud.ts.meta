@@ -25,6 +25,127 @@
         }
       },
       {
+        "name": "healthText",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "HP {health} / {max}",
+        "hidden": false,
+        "attribute": {
+          "group": "Text"
+        }
+      },
+      {
+        "name": "diamondsText",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Diamonds {count}",
+        "hidden": false,
+        "attribute": {
+          "group": "Text"
+        }
+      },
+      {
+        "name": "healedText",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Health restored",
+        "hidden": false,
+        "attribute": {
+          "group": "Text"
+        }
+      },
+      {
+        "name": "dashText",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Dash: {button}",
+        "hidden": false,
+        "attribute": {
+          "group": "Text"
+        }
+      },
+      {
+        "name": "dashKeys",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Shift or L",
+        "hidden": false,
+        "attribute": {
+          "group": "Text",
+          "tooltip": "What `{button}` says for the dash: on the keyboard, on a pad, on the on-screen controls."
+        }
+      },
+      {
+        "name": "dashPad",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "RB or B",
+        "hidden": false,
+        "attribute": {
+          "group": "Text"
+        }
+      },
+      {
+        "name": "dashTouch",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "the Dash button",
+        "hidden": false,
+        "attribute": {
+          "group": "Text"
+        }
+      },
+      {
+        "name": "doubleJumpText",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Double jump: jump again in the air",
+        "hidden": false,
+        "attribute": {
+          "group": "Text"
+        }
+      },
+      {
+        "name": "wallJumpText",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Wall jump: hold toward a wall, then jump",
+        "hidden": false,
+        "attribute": {
+          "group": "Text"
+        }
+      },
+      {
+        "name": "checkpointText",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Checkpoint",
+        "hidden": false,
+        "attribute": {
+          "group": "Text"
+        }
+      },
+      {
         "name": "_health",
         "type": {
           "kind": "node",

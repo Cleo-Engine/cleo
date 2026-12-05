@@ -33,24 +33,17 @@
         "attribute": {}
       },
       {
-        "name": "bobHeight",
+        "name": "player",
         "type": {
-          "kind": "number"
+          "kind": "name",
+          "name": "node"
         },
         "access": "public",
-        "default": 0.12,
+        "default": "Player",
         "hidden": false,
-        "attribute": {}
-      },
-      {
-        "name": "bobSpeed",
-        "type": {
-          "kind": "number"
-        },
-        "access": "public",
-        "default": 3,
-        "hidden": false,
-        "attribute": {}
+        "attribute": {
+          "tooltip": "Who takes it: picked in the inspector."
+        }
       },
       {
         "name": "_player",
@@ -61,19 +54,6 @@
         },
         "access": "private",
         "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "find",
-          "name": "Player"
-        }
-      },
-      {
-        "name": "_time",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": 0,
         "hidden": true
       },
       {
@@ -83,18 +63,6 @@
         },
         "access": "private",
         "default": false,
-        "hidden": true
-      },
-      {
-        "name": "_base",
-        "type": {
-          "kind": "list",
-          "of": {
-            "kind": "number"
-          }
-        },
-        "access": "private",
-        "default": [],
         "hidden": true
       }
     ],

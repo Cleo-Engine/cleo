@@ -267,7 +267,7 @@ async function scriptWrite(p: any, getHost: GetHost): Promise<CommandResult> {
   const lines = [
     `${existing ? (p.edits ? `Patched (${p.edits.length} edit${p.edits.length === 1 ? '' : 's'})` : 'Updated') : 'Created'} script "${asset.name}" `
       + `(${asset.kind === 'module' ? 'module' : `class extends ${BASE_CLASS[asset.baseType] ?? asset.baseType}, attaches to ${asset.baseType === 'node' ? 'any node' : `${asset.baseType} nodes`}`}). One undo step.`,
-    fields.length ? `Public fields (per-node inspector values): ${fields.map(v => `${v.name}: ${v.type} = ${JSON.stringify(v.default)}`).join('; ')}` : 'No public fields.',
+    fields.length ? `Public fields (per-node inspector values): ${fields.map(v => `${v.name}: ${typeof v.type === 'string' ? v.type : cleo.propertyTypeLabel(v.type)} = ${JSON.stringify(v.default)}`).join('; ')}` : 'No public fields.',
     compileError ? `Runtime compile FAILED: ${compileError}` : 'Runtime compile: ok.',
     typeReport,
   ]

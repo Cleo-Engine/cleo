@@ -40,7 +40,11 @@ Falling into the pit costs your whole health.
 
 ## How it is made
 
-Everything in the scene is an ordinary node you can select and change:
+Everything in it is made with Studio's own tools, and nothing is typed into a node or a script that an editor
+makes: the player, the enemies, the props and the torches are **templates** placed in the scene (open one from
+Assets to change every copy); the animations are **Sprite Animation** assets and **tileset tile animations**; and
+every number, word and node a script needs is a field in the inspector. Everything in the scene is an ordinary node
+you can select and change:
 
 - **Map** — one tilemap, 16 pixels a cell, cells sized one world unit. Its tileset marks the rock tiles
   **solid** and the stone slabs **one-way**; its **3D colliders** are off and its **sprite order** is
@@ -51,20 +55,22 @@ Everything in the scene is an ordinary node you can select and change:
   with a dead zone, look-ahead and a shake the player's script asks for on a hit.
 - **Backdrop** — five **Parallax Layers**, from a sky that stays on screen to near woods that move with most
   of the camera's travel.
-- **Player** — a **Character Body 2D** the engine walks and jumps, driven by its last child, a **Player
-  Controller** reading Move and Jump, as a 3D Character is. Its **Sprite** carries the warrior's animation set
-  (idle, run, jump, fall, three attacks, hurt, death) and a state machine that picks the movement clips from
-  the body on its own; its **Sword** is a Trigger the attack frames switch on and size. The `DuskPlayer`
+- **Player** — a placed copy of the **Player** template (Characters/Warrior): a **Character Body 2D** the engine
+  walks and jumps, driven by its last child, a **Player Controller** reading Move and Jump, as a 3D Character is.
+  Its **Sprite** plays the **Warrior** sprite animation (idle, run, jump, fall, three attacks, hurt, death), whose
+  state machine picks the movement clips from the body on its own; its **Sword** is a Trigger the attack frames switch on and size. The `DuskPlayer`
   script is the game's own moves: the double jump, the dash, the wall slide and wall jump (each off until its
   pickup), the jump cut, and the combo, health, the hit, death and the respawn.
-- **Enemies** — Character Bodies 2D, each driven by its last child, an **AI Controller** that runs an AI
-  Brain asset (open them in the AI tab) and sees only the player's layer (its **perception layers**):
+- **Enemies** — placed copies of the **Ruin Guard** and **Bat** templates: Character Bodies 2D, each driven by
+  its last child, an **AI Controller** that runs an AI Brain asset (open them in the AI tab) and sees only the
+  player's layer (its **perception layers**), and each with its own sprite animation asset:
   - The **Ruin Guard** walks, on its **Guard Brain**: Patrol (the route **Hall Watch**), Chase (`path` to the
     player), Attack, Hurt, Search (`investigate`), Return (`path` home) and Dead. `DuskGuard` swings — the
     attack clip's frames switch its **Blade** Trigger on — staggers, dies, and publishes the facts the
     brain reads: `attackReady`, `isAttacking`, `isHurt`, `isDead`, `targetDead`, `distanceFromHome`.
-  - Each **bat** flies and passes through one-way platforms, on its **Bat Brain**: Sleep, Wake, Chase,
-    Swoop, Hurt, Roost and Dead. `DuskBat` wakes it, owns the swoop's motion (`onMove2D`), and publishes
+  - Each **bat** flies and passes through one-way platforms (the template's **Movement**, **One-way platforms**
+    and **Flip sprites**), on its **Bat Brain**: Sleep, Wake, Chase, Swoop, Hurt, Roost and Dead. Its **Bat**
+    animation's fly clip bobs it on the wingbeat (each frame's pivot). `DuskBat` wakes it, owns the swoop's motion (`onMove2D`), and publishes
     `isAwake`, `swoopReady`, `isSwooping`, `isHurt`, `isDead`, `distanceFromHome`. Its **Bite** is a
     Trigger the player's script reads `contactDamage` from.
 - **Navigation** — two **Nav Meshes** in **2D** space over the whole map, baked from it: **Walker Nav**, a
@@ -72,8 +78,10 @@ Everything in the scene is an ordinary node you can select and change:
   drop-throughs), which also holds the guard's route; and **Flier Nav**, an air grid for a bat's. Each
   controller plans on the one that matches its body's movement, with no wiring. Change the map and bake
   again. See [Navigation in 2D](../scripting/ai.md#navigation-in-2d).
-- **Pickups** and **Checkpoints** — Triggers with `DuskPickup` (its `kind`: `diamond`, `heart`, `dash`,
-  `doubleJump` or `wallJump`) and `DuskCheckpoint`. The pickups are **Saved** nodes, so one taken before a save
+- **Pickups** and **Checkpoints** — copies of the **Diamond** template (the **Dash Relic** is its variant: bigger,
+  pink, `kind` dash) and the **Checkpoint** template, Triggers with `DuskPickup` (its `kind`: `diamond`, `heart`,
+  `dash`, `doubleJump` or `wallJump`) and `DuskCheckpoint`. A diamond's **Diamond** animation turns it and bobs it;
+  a lamp plays its tile's animation from the **Lamp** tileset. The pickups are **Saved** nodes, so one taken before a save
   stays gone; a checkpoint saves to the `auto` slot, and its `_lit` is a `@save` field. The player's diamonds,
   moves and respawn point are `@save` fields of `DuskPlayer`. See [Saving and loading](../scripting/save-game.md).
 - **HUD** — a UI root with three texts, Health, Diamonds and Notice. `DuskHud` is the only script that writes
@@ -86,8 +94,11 @@ Everything in the scene is an ordinary node you can select and change:
   when there is a save to continue. Its buttons are heard with `@eventListener('ui:Pressed')`, and Jump and Dash
   pick them too (`@onAction`, heard while paused because a screen's script runs then).
 
-The scripts find their nodes with `@child` and `@find`, hear the sword with `@onEnter('Sword')` and the player
-with `@onEnter('Player')`, and read Dash and Attack with `@onAction`: see [Decorators](../scripting/decorators.md).
+The scripts find their own children with `@child`; the nodes they meet elsewhere (the player, the camera, the
+player's weapon) are `NodeName` fields picked in the inspector ([Field types](../scripting/attribute-types.md)).
+They hear touches with `@onEnter` and read Dash and Attack with `@onAction`: see
+[Decorators](../scripting/decorators.md). Their timings, shakes and messages are inspector fields too: the HUD's
+words (`{health}`, `{count}` and `{button}` filled in) and the title's touch-screen hint included.
 
 The 2D scene draws through the flat 2D frame: no 3D passes, a fixed exposure, bloom only from the torches and
 diamonds the tilesets' **overdrive** pushes past white.
@@ -95,5 +106,6 @@ diamonds the tilesets' **overdrive** pushes past white.
 The rooms are lit by [2D lighting](tilemap-2d.md#2d-lighting). The map's Ground layer is **Lit**, under a dusky
 violet **Ambient** (Renderer ▸ 2D Scenes), so stone away from a flame sinks into the dusk. Each torch carries
 its own Point Light as a child, named **Light** (1000 lm, range 10, Height 2), which warms the floors and ledges
-around it and moves with its torch. The sky and woods behind (the Backdrop's parallax layers), the characters
+around it and moves with its torch. The seven torches are copies of the **Torch** template (Props/Torch): change
+the light or the flame there and every torch follows. The flame is the Torch tileset's tile animation. The sky and woods behind (the Backdrop's parallax layers), the characters
 and the pickups are not lit: they draw as painted.

@@ -77,6 +77,220 @@
         }
       },
       {
+        "name": "reward",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Diamonds it drops."
+        }
+      },
+      {
+        "name": "swoopSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.55,
+        "hidden": false,
+        "attribute": {
+          "group": "Swoop",
+          "tooltip": "Seconds the whole swoop lasts, and of them the wind-up, backing off at `windUpSpeed`."
+        }
+      },
+      {
+        "name": "windUpSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.15,
+        "hidden": false,
+        "attribute": {
+          "group": "Swoop"
+        }
+      },
+      {
+        "name": "windUpSpeed",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 2,
+        "hidden": false,
+        "attribute": {
+          "group": "Swoop"
+        }
+      },
+      {
+        "name": "aimHeight",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.2,
+        "hidden": false,
+        "attribute": {
+          "group": "Swoop",
+          "tooltip": "How far above the player's feet it aims."
+        }
+      },
+      {
+        "name": "knockup",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 3,
+        "hidden": false,
+        "attribute": {
+          "group": "Hit",
+          "tooltip": "A hit's lift; seconds it staggers; the share of its speed it keeps after a second of the stagger."
+        }
+      },
+      {
+        "name": "hurtSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.35,
+        "hidden": false,
+        "attribute": {
+          "group": "Hit"
+        }
+      },
+      {
+        "name": "hurtDrag",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.02,
+        "hidden": false,
+        "attribute": {
+          "group": "Hit"
+        }
+      },
+      {
+        "name": "deathSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 1.4,
+        "hidden": false,
+        "attribute": {
+          "group": "Hit",
+          "tooltip": "Seconds the death plays before it goes; its fall: gravity, top speed, and the sideways speed it keeps a second."
+        }
+      },
+      {
+        "name": "deathGravity",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 30,
+        "hidden": false,
+        "attribute": {
+          "group": "Hit"
+        }
+      },
+      {
+        "name": "deathMaxFall",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 14,
+        "hidden": false,
+        "attribute": {
+          "group": "Hit"
+        }
+      },
+      {
+        "name": "deathDrag",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.4,
+        "hidden": false,
+        "attribute": {
+          "group": "Hit"
+        }
+      },
+      {
+        "name": "shakeStrength",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.12,
+        "hidden": false,
+        "attribute": {
+          "group": "Hit",
+          "tooltip": "The camera's shake when it is hit: how far, and for how long."
+        }
+      },
+      {
+        "name": "shakeSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.15,
+        "hidden": false,
+        "attribute": {
+          "group": "Hit"
+        }
+      },
+      {
+        "name": "player",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Player",
+        "hidden": false,
+        "attribute": {
+          "group": "Scene",
+          "tooltip": "The player it swoops at, and the camera its hits shake."
+        }
+      },
+      {
+        "name": "camera",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Camera",
+        "hidden": false,
+        "attribute": {
+          "group": "Scene"
+        }
+      },
+      {
+        "name": "weapon",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Sword",
+        "hidden": false,
+        "attribute": {
+          "group": "Scene",
+          "tooltip": "The player's weapon: the Area 2D whose touch hurts it."
+        }
+      },
+      {
         "name": "_sprite",
         "type": {
           "kind": "node",
@@ -127,11 +341,7 @@
         },
         "access": "private",
         "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "find",
-          "name": "Player"
-        }
+        "hidden": true
       },
       {
         "name": "_camera",
@@ -141,11 +351,7 @@
         },
         "access": "private",
         "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "find",
-          "name": "Camera"
-        }
+        "hidden": true
       },
       {
         "name": "_home",
@@ -223,15 +429,6 @@
       },
       {
         "name": "_deadLeft",
-        "type": {
-          "kind": "number"
-        },
-        "access": "private",
-        "default": 0,
-        "hidden": true
-      },
-      {
-        "name": "_bob",
         "type": {
           "kind": "number"
         },

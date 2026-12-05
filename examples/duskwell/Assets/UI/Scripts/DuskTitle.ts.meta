@@ -25,6 +25,18 @@
         }
       },
       {
+        "name": "touchHint",
+        "type": {
+          "kind": "string"
+        },
+        "access": "public",
+        "default": "Jump  Continue   ·   Dash  New game",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The Hint's words on a touch screen, which has no Space or Shift: the on-screen buttons, by their actions."
+        }
+      },
+      {
         "name": "_hint",
         "type": {
           "kind": "node",
