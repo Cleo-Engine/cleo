@@ -530,6 +530,28 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
                                      filterSpecularRoughness(mapRoughness, N, u_material.specularAA));
 #endif
     out.gEmissiveAO = vec4<f32>(emissive, ao);
+#if CLEO_EXTRAS
+    // The LIGHTING extras, for the deferred pass (render/gBufferLayout.ts `gExtras`): the material's slot in the
+    // frame's extras table (render/extrasTable.ts), and the values that vary across the surface.
+    if ((u_material.extrasMask & 15) != 0 && u_material.extrasSlot > 0.0) {
+        var exAngle = 0.0;
+        if ((u_material.extrasMask & 4) != 0) {
+            // The stretch direction as an angle in a pair built from the normal the deferred pass will decode:
+            // the stored normal, through the target's own half-float rounding.
+            let exStored = octDecode(unpack2x16float(pack2x16float(octN)));
+            let exPair = extrasNormalBasis(exStored);
+            let exTbn = tbnOf(in);
+            let exFrame = extrasTangentFrame(exStored, exTbn[0], exTbn[1],
+                                             extrasAnisoDirection(uv, u_material.anisoRotation, u_material.anisoRadial != 0));
+            // A direction and its opposite stretch alike: fold to half a turn, 0..1.
+            var exA = atan2(dot(exFrame[0], exPair[1]), dot(exFrame[0], exPair[0]));
+            if (exA < 0.0) { exA += 3.14159265; }
+            exAngle = clamp(exA / 3.14159265, 0.0, 1.0);
+        }
+        out.gExtras = vec4<f32>(u_material.extrasSlot, clamp(u_material.sssThickness, 0.0, 1.0), exAngle,
+                                clamp(u_material.coatAmount, 0.0, 1.0) * select(0.0, 1.0, (u_material.extrasMask & 2) != 0));
+    }
+#endif
 #if CLEO_POM
     out.depth = pomDepth;
 #endif

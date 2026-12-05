@@ -2,6 +2,7 @@
 #include "./shIrradiance.wgsl"
 #if CLEO_EXTRAS
 #include "./materialExtras.wgsl"
+#include "./materialExtrasLighting.wgsl"
 #endif
 
 /**
@@ -10,6 +11,22 @@
  * signatures in every variant.
  */
 var<private> cleoShininessScale: f32 = 1.0;
+
+#if CLEO_EXTRAS
+/** This fragment's lighting extras (chunks/materialExtrasLit.wgsl), set in fs_main before any light is shaded. */
+var<private> cleoExtrasLit: ExtrasLit;
+#endif
+
+/**
+ * The normal a light's shadow is looked up with: turned toward a light BEHIND the surface when the Subsurface
+ * extra lets light through, so the transmission is not shadowed by the surface itself.
+ */
+fn cleoShadowNormal(xNormal: vec3<f32>, xToLight: vec3<f32>) -> vec3<f32> {
+#if CLEO_EXTRAS
+    if (extrasBackLit(cleoExtrasLit) && dot(xNormal, xToLight) < 0.0) { return -xNormal; }
+#endif
+    return xNormal;
+}
 // Forward Blinn-Phong shading, shared by the plain and skinned programs.
 //
 // Uses the light STRUCTS from chunks/pbrLighting.wgsl (the same lights feed both material models) but
@@ -119,8 +136,17 @@ fn computeDirectionalLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<
     let spec = pow(max(dot(normal, halfwayDir), 0.0), u_material.shininess * cleoShininessScale);
 
     let viewDepth = -(u_lighting.u_view * vec4<f32>(fragPos, 1.0)).z;
-    let shadow = directionalShadow(fragPos, normal, viewDepth);
+    let shadow = directionalShadow(fragPos, cleoShadowNormal(normal, -light.direction), viewDepth);
 
+#if CLEO_EXTRAS
+    // The lighting extras (chunks/materialExtrasLighting.wgsl): Subsurface's wrap and back-light, a strand
+    // highlight for Anisotropy, a clear coat's second highlight.
+    if ((cleoExtrasLit.mask & 15) != 0) {
+        let xc = extrasClassicLight(normal, viewDir, -light.direction, u_material.shininess * cleoShininessScale, cleoExtrasLit);
+        return (1.0 - shadow) * radiance * ((xc.diffuse + xc.through) * materialDiffuse + xc.specular * materialSpecular
+                                            + vec3<f32>(xc.coat));
+    }
+#endif
     return (1.0 - shadow) * radiance * (diff * materialDiffuse + spec * materialSpecular);
 }
 
@@ -148,6 +174,12 @@ fn computePunctualLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<f32
     let spec = pow(max(dot(normal, halfwayDir), 0.0), u_material.shininess * cleoShininessScale);
 
     let radiance = light.color * (light.intensity * attenuation * cone * visibility);
+#if CLEO_EXTRAS
+    if ((cleoExtrasLit.mask & 15) != 0) {
+        let xc = extrasClassicLight(normal, viewDir, lightDir, u_material.shininess * cleoShininessScale, cleoExtrasLit);
+        return radiance * ((xc.diffuse + xc.through) * materialDiffuse + xc.specular * materialSpecular + vec3<f32>(xc.coat));
+    }
+#endif
     return radiance * (diff * materialDiffuse + spec * materialSpecular);
 }
 
@@ -226,6 +258,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     matAmbient = mix(matAmbient, u_material.coverColor, cover);
     matSpecular = mix(matSpecular, vec3<f32>((1.0 - u_material.coverRoughness) * 0.3), cover);
     reflectivity = mix(reflectivity, 0.0, cover);
+    // The LIGHTING extras, gathered once for every light; Iridescence tints the highlight by the film.
+    cleoExtrasLit = extrasLitOfMaterial(normal, tbn[2], tbn[0], tbn[1], su.uv0, viewDir);
+    if (extrasLitOn(cleoExtrasLit, 8)) {
+        matSpecular *= extrasIridescenceTint(cleoExtrasLit, max(dot(normal, viewDir), 0.0));
+    }
 #endif
 
     // Single ambient term: the SCENE ambient plus its sky light, against the material's own ambient
@@ -250,7 +287,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (cleoLightReaches(cl.light, fragPos)) {
             result += computePunctualLight(fragPos, normal, viewDir, cl.light,
                                            cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
-                                                                  fragPos, normal, cl.light.position),
+                                                                  fragPos, cleoShadowNormal(normal, cl.light.position - fragPos),
+                                                                  cl.light.position),
                                            matDiffuse, matSpecular);
         }
     }
@@ -263,6 +301,17 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (u_lighting.u_envMapLinear != 0) { env = envC; }
         let reflection = env * matSpecular * u_lighting.u_preExposure;
         result = mix(result, reflection, reflectivity / 2.0);
+#if CLEO_EXTRAS
+        // A clear coat reflects the environment on top of everything, sharply.
+        if (extrasLitOn(cleoExtrasLit, 2)) {
+            let xCN = cleoExtrasLit.coatNormal;
+            let xFc = extrasSchlick(0.04, clamp(dot(xCN, viewDir), 0.0, 1.0)) * cleoExtrasLit.coatAmount;
+            let xCC = textureSampleLevel(u_envMap_texture, u_envMap_sampler, reflect(I, xCN), cleoExtrasLit.coatRoughness * 4.0).rgb;
+            var xCE = toLinear(xCC);
+            if (u_lighting.u_envMapLinear != 0) { xCE = xCC; }
+            result = result * (1.0 - xFc) + xCE * (xFc * u_lighting.u_preExposure);
+        }
+#endif
     }
 
     // Emissive (sRGB-decoded map). Output stays LINEAR HDR — tonemap and gamma happen at the present.

@@ -290,9 +290,8 @@ parent's, except Foliage, which stays the parent's like the shader.
 **Lighting** — how light meets the surface: Subsurface, Clearcoat, Anisotropy and Iridescence. A deferred
 material carries them to the lighting pass in the G-buffer's extras target, so they keep SSAO, decals and
 screen-space reflections, and the **Extras** [debug channel](rendering.md#channels) shows a colour on every
-pixel that has them. Up to 127 materials with lighting extras can be on screen at once; past that the rest
-shade without them. The optional **Extras map** scales two of them per texel: its red channel is the
-Subsurface **Thickness** and its green the Clearcoat **Amount**.
+pixel that has them. Up to 99 materials with lighting extras can be on screen at once in the deferred
+pass (materials with identical settings share one); past that the rest shade without them.
 
 **Surface** — what lies on the surface or happens to it: Wetness, Cover, Rim glow and Dissolve.
 
@@ -313,7 +312,7 @@ colour, and thin parts glow when a light is behind them. Use it for skin, wax, m
 | **Transmission** | How much light from behind shines through. |
 | **Distortion** | How much the surface's normal bends the light that comes through. Higher spreads the glow. |
 | **Falloff** | How tightly the glow gathers around a light seen through the surface. Higher is smaller and sharper. |
-| **Thickness** | How thick the material is: thicker passes less light through. The Extras map's red channel scales it per texel. |
+| **Thickness** | How thick the material is: thicker passes less light through. |
 
 The presets are **Skin**, **Wax**, **Marble**, **Jade**, **Milk**, **Soap** and **Cream**. Their scatter
 colours follow measured albedos of real materials; tune Radius and Falloff to your model's size. On a Cel
@@ -326,10 +325,10 @@ paint, lacquer, varnish, glaze and polished plastic.
 
 | Setting | What it does |
 |---|---|
-| **Amount** | How much of the coat there is. The Extras map's green channel scales it per texel. |
+| **Amount** | How much of the coat there is. |
 | **Roughness** | How blurred the coat's reflection is, independent of the surface below. |
 | **Tint** | A colour the coat filters the surface below through, like an amber varnish. White is clear. |
-| **Follows normal map** | The coat takes the bumps of the normal map. Off, it is a smooth shell over them, as on car paint. |
+| **Follows normal map** | The coat takes the bumps of the normal map. Off, it is a smooth shell over them, as on car paint. A material drawn through the deferred pass (an opaque PBR one) keeps one normal, so its coat always follows the map. |
 
 The presets are **Car paint**, **Lacquer**, **Varnished wood**, **Glazed ceramic** and **Polished plastic**.
 A Blinn-Phong material gets a second sharp highlight and a Cel material a second hard-edged one.

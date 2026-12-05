@@ -32,8 +32,14 @@ describe('material extras in the shaders', () => {
     });
 
     it('compiles the extras code into the extras variants only', () => {
-        for (const chunk of ['pbrForward', 'pbrGBuffer', 'blinnPhongForward', 'celForward'])
-            expect(read(`chunks/${chunk}.wgsl`), chunk).toMatch(/#if CLEO_EXTRAS\n#include "\.\/materialExtras\.wgsl"\n#endif/);
+        // The G-buffer chunk takes the surface extras; the forward ones the per-light shading too.
+        expect(read('chunks/pbrGBuffer.wgsl')).toMatch(/#if CLEO_EXTRAS\n#include "\.\/materialExtras\.wgsl"\n#endif/);
+        for (const chunk of ['pbrForward', 'blinnPhongForward', 'celForward'])
+            expect(read(`chunks/${chunk}.wgsl`), chunk)
+                .toMatch(/#if CLEO_EXTRAS\n#include "\.\/materialExtras\.wgsl"\n#include "\.\/materialExtrasLighting\.wgsl"\n#endif/);
+        // The deferred pass rebuilds the same per-fragment inputs from its table and the G-buffer.
+        expect(read('deferredLighting.wgsl'))
+            .toMatch(/#if CLEO_EXTRAS\n#include "\.\/chunks\/materialExtrasLit\.wgsl"\n#include "\.\/chunks\/materialExtrasLighting\.wgsl"\n#endif/);
         for (const name of EXTRAS_LOGICAL_NAMES) {
             expect(EXTRA_LOGICAL_NAMES[name], name).toBeTruthy();
             expect(LAZY_LOGICAL_NAMES.has(name), name).toBe(true);

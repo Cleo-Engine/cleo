@@ -9,6 +9,7 @@
 // extras add to each light (chunks/materialExtrasLighting.wgsl).
 
 #include "./extrasNoise.wgsl"
+#include "./materialExtrasLit.wgsl"
 
 // The bits, as materialExtras.ts EXTRA_BITS spells them: subsurface 1, clearcoat 2, anisotropy 4,
 // iridescence 8, wetness 16, cover 32, rim glow 64, dissolve 128. Literals in the calls below, not module
@@ -75,4 +76,34 @@ fn extrasEmission(exNormal: vec3<f32>, exView: vec3<f32>, exDissolveEdge: f32) -
         exE += u_material.dissolveEdgeColor * (u_material.dissolveEdgeIntensity * exDissolveEdge);
     }
     return exE;
+}
+
+/**
+ * The lighting extras of this material at a fragment: `exNormal` the shading normal, `exGeo` the geometric one,
+ * `exT`/`exB` the tangent frame (world), `exUv` the surface uv, `exView` the direction to the eye.
+ */
+fn extrasLitOfMaterial(exNormal: vec3<f32>, exGeo: vec3<f32>, exT: vec3<f32>, exB: vec3<f32>,
+                       exUv: vec2<f32>, exView: vec3<f32>) -> ExtrasLit {
+    var exLit: ExtrasLit;
+    exLit.mask = u_material.extrasMask & 15;
+    exLit.sssColor = u_material.sssColor;
+    exLit.sssRadius = clamp(u_material.sssRadius, 0.0, 1.0);
+    exLit.sssTransmission = clamp(u_material.sssTransmission, 0.0, 1.0);
+    exLit.sssDistortion = clamp(u_material.sssDistortion, 0.0, 1.0);
+    exLit.sssPower = max(u_material.sssPower, 1.0);
+    exLit.sssThickness = clamp(u_material.sssThickness, 0.0, 1.0);
+    exLit.coatTint = u_material.coatTint;
+    exLit.coatAmount = clamp(u_material.coatAmount, 0.0, 1.0);
+    exLit.coatRoughness = clamp(u_material.coatRoughness, 0.0, 1.0);
+    exLit.coatNormal = select(exGeo, exNormal, u_material.coatUsesNormalMap != 0);
+    exLit.anisoStrength = clamp(u_material.anisoStrength, -0.95, 0.95);
+    let exFrame = extrasTangentFrame(exNormal, exT, exB,
+                                     extrasAnisoDirection(exUv, u_material.anisoRotation, u_material.anisoRadial != 0));
+    exLit.anisoT = exFrame[0];
+    exLit.anisoB = exFrame[1];
+    exLit.iridStrength = clamp(u_material.iridStrength, 0.0, 1.0);
+    exLit.iridIor = max(u_material.iridIor, 1.0);
+    exLit.iridThickness = mix(u_material.iridThicknessMax, u_material.iridThicknessMin,
+                              clamp(dot(exNormal, exView), 0.0, 1.0));
+    return exLit;
 }

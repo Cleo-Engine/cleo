@@ -75,6 +75,11 @@ describe('programsFor', () => {
         expect(names).toContain('blinn_phong~pcf.extras');
         // A dissolving caster's shadow draws through the cutout program, which cuts the same holes.
         expect(names).toContain('shadowMapCutout');
+        // Only a LIGHTING extra on a deferred (PBR) material needs the lighting pass's extras variant.
+        expect(names.some(n => n.startsWith('deferredLighting~') && n.endsWith('extras'))).toBe(false);
+        const coat = createProgramUsage();
+        usageFromSceneJson(model({ type: 'pbr', extras: { clearcoat: { on: true } } }), coat);
+        expect(programsFor(coat)).toContain('deferredLighting~pcf.extras');
     });
 
     it('builds the panorama wrap only for a custom material with a cubemap uniform', () => {

@@ -72,6 +72,12 @@ function hasExtrasJson(m: any): boolean {
     return Object.keys(extras).some(id => id !== 'foliage' && extras[id]?.on === true);
 }
 
+/** Whether a serialized material has a LIGHTING extra: the deferred lighting pass then draws its extras variant. */
+function litExtrasJson(m: any): boolean {
+    const extras = m?.extras;
+    return !!extras && ['subsurface', 'clearcoat', 'anisotropy', 'iridescence'].some(id => extras[id]?.on === true);
+}
+
 /** Whether a serialized material dissolves (its shadow then draws through the cutout program). */
 function dissolvesJson(m: any): boolean {
     return m?.extras?.dissolve?.on === true;
@@ -103,6 +109,7 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
         if (extras && base !== 'basic') {
             add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : '') + extras);
             if (base === 'pbr') add(`pbrGeometry${skinned ? 'Skinned' : ''}${pom}${extras}`);
+            if (base === 'pbr' && litExtrasJson(m)) add('deferredLightingExtras');
         }
         if (base === 'pbr' || base === 'blinn_phong' || base === 'basic') {
             add(`${base}Geometry${skinned ? 'Skinned' : ''}${base === 'pbr' ? pom : ''}`);

@@ -1,5 +1,5 @@
 import { mat4, type vec3 } from 'gl-matrix';
-import { EXTRA_BITS } from '../materialExtras';
+import { EXTRA_BITS, LIGHTING_EXTRAS_MASK } from '../materialExtras';
 import { resolveWeatherAt } from './weatherPack';
 import { ShaderManager } from '../systems/shaderManager';
 import { MaterialSync, MATERIAL_VIEW_SIZE } from '../shaderOptimizer';
@@ -146,6 +146,11 @@ export class MaterialBinder {
     public applyExtrasDraw(material: Material, node: { readonly worldPosition: ArrayLike<number> }): void {
         const mask = Number(material.properties.get('extrasMask')) | 0;
         if (!mask) return;
+        // Its slot in the frame's extras table, which a G-buffer draw writes into the extras target for the
+        // deferred lighting pass (render/extrasTable.ts). A no-op on the forward programs, which read the
+        // material block directly.
+        if (mask & LIGHTING_EXTRAS_MASK)
+            this._shaderManager.setUniform('u_material.extrasSlot', this._view.extrasTable.slotOf(material, this._view.frameIndex) / 255);
         const follows = ((mask & EXTRA_BITS.wetness) && material.properties.get('wetFollowsWeather') === true)
             || ((mask & EXTRA_BITS.cover) && material.properties.get('coverFollowsWeather') === true);
         if (!follows) return;

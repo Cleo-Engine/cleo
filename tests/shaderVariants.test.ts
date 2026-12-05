@@ -90,7 +90,10 @@ describe('shader variants are drop-in replacements for their base program', () =
      * declaration nothing in the vertex stage uses cannot change its attributes, so those structs — and
      * only those — are compared out.
      */
-    const FRAGMENT_OUTPUTS = ['GBuffer', 'PomForwardOut'];
+    // Plus the fragment-only helper structs a variant brings in (the material extras' per-fragment inputs,
+    // chunks/materialExtrasLit.wgsl and chunks/materialExtrasLighting.wgsl): naga declares every struct type in
+    // both stages, though no vertex stage touches them.
+    const FRAGMENT_OUTPUTS = ['GBuffer', 'PomForwardOut', 'ExtrasLit', 'ExtrasClassic'];
 
     /** Variant tags that change the vertex stage by design (foliage wind and weather displace positions). */
     const VERTEX_VARIANTS = new Set(['wind', 'foliage', 'leanFoliage', 'prepassFoliage', 'leanOpaqueFoliage']);

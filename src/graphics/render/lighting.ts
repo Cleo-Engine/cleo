@@ -412,7 +412,11 @@ export class LightingPasses {
         ssrEnabled: boolean; ssrTexelSize: number[]; bakeOnly: boolean;
         gi: Texture; giEnabled: boolean; giTexelSize: number[];
     }): void {
-        const pipeline = this._pipelines.fullscreen('deferredLighting', DeferredLightingProgram);
+        // The `extras` variant while any material on screen has a lighting extra (render/extrasTable.ts): it shades
+        // them by the slot each G-buffer texel carries. Every uniform below goes to whichever program draws.
+        const extras = this._view.extrasTable.count > 0;
+        const program = extras ? 'deferredLightingExtras' : 'deferredLighting';
+        const pipeline = this._pipelines.fullscreen(program, DeferredLightingProgram);
         pass.setPipeline(pipeline);
 
         // Group 0: the G-buffer plus SSIL and SSR. Both always bind a complete texture even when disabled —
@@ -426,12 +430,13 @@ export class LightingPasses {
         this._shaderManager.setUniform('u_viewPos', o.viewPos);
 
         // Upload all lights once for the whole screen.
-        this._setDeferredLighting(scene, o.bakeOnly);
+        this._setDeferredLighting(scene, o.bakeOnly, program);
 
         // Shadows
-        this._shaderManager.bind('deferredLighting');
+        this._shaderManager.bind(program);
         this._shaderManager.setUniform('u_view', o.view);
-        this._shadows.uploadShadowUniforms('deferredLighting');
+        this._shadows.uploadShadowUniforms(program);
+        if (extras) this._shaderManager.setUniform('u_extrasRecords', this._view.extrasTable.data);
         pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline));
 
         // The light probes, both lobes the same way: every probe in view, looped over per pixel in claim

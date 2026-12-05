@@ -80,6 +80,7 @@ const RULES: Readonly<Record<string, Rule>> = {
     blinn_phongSkinnedExtras: filteredExtras('blinn_phongSkinned'),
     celExtras: filteredExtras('cel'),
     celSkinnedExtras: filteredExtras('celSkinned'),
+    deferredLightingExtras: filteredExtras('deferredLighting'),
     pbrGeometryExtras: fixed('pbrGeometry', 'extras'),
     pbrGeometryPomExtras: fixed('pbrGeometry', 'pom.extras'),
     pbrGeometrySkinnedExtras: fixed('pbrGeometrySkinned', 'extras'),
@@ -122,6 +123,7 @@ export const EXTRA_LOGICAL_NAMES: Readonly<Record<string, string>> = {
     blinn_phongSkinnedExtras: 'blinn_phongSkinned',
     celExtras: 'cel',
     celSkinnedExtras: 'celSkinned',
+    deferredLightingExtras: 'deferredLighting',
     pbrGeometryExtras: 'pbrGeometry',
     pbrGeometryPomExtras: 'pbrGeometry',
     pbrGeometrySkinnedExtras: 'pbrGeometrySkinned',
@@ -133,6 +135,7 @@ export const EXTRAS_LOGICAL_NAMES: readonly string[] = [
     'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
     'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras',
     'pbrGeometryExtras', 'pbrGeometryPomExtras', 'pbrGeometrySkinnedExtras', 'pbrGeometrySkinnedPomExtras',
+    'deferredLightingExtras',
 ];
 
 /**
