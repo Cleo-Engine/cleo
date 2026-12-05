@@ -546,8 +546,9 @@ revert marker. A template instance nested inside another is left out: select it 
 **Exposed properties** — which built-in properties (a light's intensity, a sound's volume, a child's position) a
 placement may set is the template's call. In the template's tab every row of the Properties panel that can be
 written has an eye at its end: open, each placed copy sets its own value; shut (the default), it is set in the
-template for every copy. A copy placed inside the template has the eye on its own rows too, but not on the nodes
-inside it, which its own template decides.
+template for every copy. A row that sets more than one property has one eye for all of them: a sprite's **Flip** row
+exposes its Flip X and Flip Y together. A copy placed inside the template has the eye on its own rows too, but not
+on the nodes inside it, which its own template decides.
 
 Selecting a placed instance's **root** then shows, in Properties after the root's own cards, a section for every
 node of it with exposed properties, headed with the node's path and type (`Lamp/Bulb · Light`), holding just

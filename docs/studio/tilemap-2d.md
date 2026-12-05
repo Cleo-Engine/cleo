@@ -538,12 +538,13 @@ only reports it.
   [entity layer](#layers), as a particle emitter's sorting order does: 1 draws over the next layer up.
   0, the default, leaves the order to depth.
 - **Pivot** — the point of the image that sits at the node's position: 0, 0 its bottom-left corner, 1, 1
-  its top-right, 0.5, 0.5 (the default) its centre. The nine points under the row put it on a corner, an
+  its top-right, 0.5, 0.5 (the default) its centre. The nine points before its numbers put it on a corner, an
   edge's middle or the centre in one click; the bottom middle is the base. A character
   pivots at its feet: its position is then where it stands, and it turns about its own body. For a sheet
   with empty space under the feet, the pivot's height is that space over the frame's height.
-- **Flip X**, **Flip Y** — the two toggles beside the points: mirror the image about the pivot, a character
-  facing the other way.
+- **Flip**, **Flip X**, **Flip Y** — the row under the pivot, two toggles: **Flip X** mirrors the image left to
+  right, **Flip Y** top to bottom, both about the pivot; a character facing the other way. In a template's tab one eye
+  exposes both, so each placed copy can face its own way.
 - **Lit** — the sprite takes the scene's light instead of showing its texture as it is: the key light
   (the sun, or the moon) and the shadows it casts on the sprite, the sky and ambient light, and every
   point and spot light that reaches it, per pixel, so smoke over a fire is lit from below by the fire and

@@ -1,8 +1,8 @@
 import { ACTIVE_TINT, ACTIVE_TINT_HOVER, cn } from '@cleo/app-kit/ui'
 import Glyph from '../sceneInspector/iconBase'
 
-// A sprite's pivot as nine points on its quad (corners, edge middles, centre), and its flips as two icon toggles:
-// the Appearance card's shortcuts for the rows it declares (src/properties/sprites.ts).
+// A sprite's pivot as nine points on its quad (corners, edge middles, centre), and the icons of its two flips: drawn
+// in the Appearance card's Pivot and Flip rows (spriteRows.tsx) and by a sprite animation's clips and frames.
 
 /** The nine pivots, top row first: [x, y] with 0, 0 the bottom-left corner (V up, as the sprite's pivot is). */
 export const PIVOT_POINTS: readonly { at: [number, number]; name: string }[] = [
