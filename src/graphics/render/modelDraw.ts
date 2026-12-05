@@ -366,6 +366,7 @@ export class ModelDraw {
         if (!pipeline) return false;
         pass.setPipeline(pipeline);
         this._materials.applyProperties(mat);
+        this._materials.applyExtrasDraw(mat, node);
         pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, mat, state.envCube));
         this._bindFrameLighting(pass, pipeline, state);
         this._bindObjectData(pass, pipeline, node);

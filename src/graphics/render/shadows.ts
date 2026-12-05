@@ -12,6 +12,7 @@ import { Framebuffer } from '../framebuffer';
 import { LayeredDepthFramebuffer } from '../layeredDepthFramebuffer';
 import { AreaLight, DirectionalLight, DEFAULT_ANGULAR_RADIUS, Spotlight, PointLight } from '../lighting';
 import { Material, isFoliageMaterial } from '../material';
+import { dissolves } from '../materialExtras';
 import { Mesh } from '../mesh';
 import { Model } from '../model';
 import { frameStats } from '../renderStats';
@@ -136,7 +137,11 @@ export interface ShadowCasterState {
     reachX: number; reachY: number; reachZ: number; reachR: number;
 }
 
-export type ShadowCutout = { texture: Texture, cutoff: number, useRed: boolean };
+export type ShadowCutout = {
+    texture: Texture, cutoff: number, useRed: boolean,
+    /** The material's Dissolve extra for the cutout programs' `u_dissolve` (amount, size, edge, 1), or absent. */
+    dissolve?: Float32Array,
+};
 
 /** What ShadowPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface ShadowPassesHost {
@@ -540,6 +545,23 @@ export class ShadowPasses {
     }
 
     /**
+     * `shadowCutoutOf` for a placed caster, which also dissolves with its material's Dissolve extra
+     * (graphics/materialExtras.ts): such a caster takes the cutout program even with no texture to cut by
+     * (the fallback texture, threshold 0), and `u_dissolve` carries the extra so its shadow loses the
+     * texels its surface does. Instanced foliage keeps `shadowCutoutOf`: extras do not reach those layers.
+     */
+    private _casterCutoutOf(material: Material): ShadowCutout | null {
+        const cut = this.shadowCutoutOf(material);
+        if (!dissolves(material)) return cut;
+        const p = material.properties;
+        const dissolve = Float32Array.of(Number(p.get('dissolveAmount')) || 0, Number(p.get('dissolveScale')) || 0.25,
+                                         Number(p.get('dissolveEdgeWidth')) || 0, 1);
+        return cut ? { ...cut, dissolve }
+                   : { texture: this._bindGroups.fallbackTexture, cutoff: 0, useRed: false, dissolve };
+    }
+    private static readonly _NO_DISSOLVE = new Float32Array(4);
+
+    /**
      * How much wider this scene's sun makes the shadow filter, relative to the real sun.
      *
      * The specular half of "a light has a size" is exact — see `sphereLightSample` / `discLightSample`.
@@ -893,6 +915,7 @@ export class ShadowPasses {
                     // cutout program is what is bound — so give it a threshold nothing can fall below.
                     this._shaderManager.setUniform('u_cutoff', cut ? cut.cutoff : 0.0);
                     this._shaderManager.setUniform('u_useRed', cut ? cut.useRed : false);
+                    this._shaderManager.setUniform('u_dissolve', cut?.dissolve ?? ShadowPasses._NO_DISSOLVE);
                     pass.setBindGroup(0, this._bindGroups.textureGroup(state.pipeline, 0,
                         [cut ? cut.texture : this._bindGroups.fallbackTexture]));
                     const start = submeshes ? submeshes[i].start : 0;
@@ -1138,6 +1161,8 @@ export class ShadowPasses {
             if (cut) {
                 anyCutout = true;
                 key = mixNumber(mixNumber(mixNumber(key, this._sys.modelDraw.objectId(cut.texture)), cut.cutoff), cut.useRed ? 1 : 0);
+                // A dissolve animates: its amount is part of what a cached shadow was drawn with.
+                if (cut.dissolve) key = mixNumber(mixNumber(key, cut.dissolve[0]), cut.dissolve[1] + cut.dissolve[2]);
             }
             if (!m.config.castShadow || m.config.wireframe) wholeBuffer = false;
         }
@@ -1192,7 +1217,7 @@ export class ShadowPasses {
     private _shadowCutoutCached(material: Material): ShadowCutout | null {
         const entry = this._shadowCutoutMemo.get(material);
         if (entry && entry.frame === this._view.frameIndex) return entry.cut;
-        const cut = this.shadowCutoutOf(material);
+        const cut = this._casterCutoutOf(material);
         if (entry) { entry.frame = this._view.frameIndex; entry.cut = cut; }
         else this._shadowCutoutMemo.set(material, { frame: this._view.frameIndex, cut });
         return cut;

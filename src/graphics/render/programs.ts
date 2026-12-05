@@ -428,6 +428,15 @@ export const FORWARD_PROGRAMS: Record<string, { resources: readonly ShaderResour
     // The parallax variants' logical names; `_pipelineFor` swaps in the variant's own WGSL.
     pbrPom: PBRProgram,
     pbrSkinnedPom: PBRSkinnedProgram,
+    // The material-extras variants' logical names (graphics/materialExtras.ts), the same way.
+    pbrExtras: PBRProgram,
+    pbrPomExtras: PBRProgram,
+    pbrSkinnedExtras: PBRSkinnedProgram,
+    pbrSkinnedPomExtras: PBRSkinnedProgram,
+    blinn_phongExtras: BlinnPhongProgram,
+    blinn_phongSkinnedExtras: BlinnPhongSkinnedProgram,
+    celExtras: CelProgram,
+    celSkinnedExtras: CelSkinnedProgram,
     blinn_phong: BlinnPhongProgram,
     blinn_phongSkinned: BlinnPhongSkinnedProgram,
     // Cel declares no env cube, so its group 0 is five plain material slots and
@@ -451,6 +460,10 @@ export const GEOMETRY_PROGRAMS: Record<string, { resources: readonly ShaderResou
     pbrGeometryInstanced: GeometryPBRInstancedProgram,
     pbrGeometryPom: GeometryPBRProgram,
     pbrGeometrySkinnedPom: GeometryPBRSkinnedProgram,
+    pbrGeometryExtras: GeometryPBRProgram,
+    pbrGeometryPomExtras: GeometryPBRProgram,
+    pbrGeometrySkinnedExtras: GeometryPBRSkinnedProgram,
+    pbrGeometrySkinnedPomExtras: GeometryPBRSkinnedProgram,
     pbrGeometryInstancedPom: GeometryPBRInstancedProgram,
     pbrGeometryInstancedFoliage: GeometryPBRInstancedProgram,
     pbrGeometryOpaque: GeometryPBRProgram,

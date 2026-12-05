@@ -62,15 +62,32 @@ function marches(m: any): boolean {
     return m?.type === 'pbr' && !!m.textures?.displacementMap && m.uvProjection !== 'triplanar';
 }
 
+/**
+ * The serialized form of `usesExtras` (programVariants.ts): a material EXTRA switched on (graphics/materialExtras.ts
+ * writes `extras.<id>.on`). Foliage is not one: it has variants of its own.
+ */
+function hasExtrasJson(m: any): boolean {
+    const extras = m?.extras;
+    if (!extras || typeof extras !== 'object') return false;
+    return Object.keys(extras).some(id => id !== 'foliage' && extras[id]?.on === true);
+}
+
+/** Whether a serialized material dissolves (its shadow then draws through the cutout program). */
+function dissolvesJson(m: any): boolean {
+    return m?.extras?.dissolve?.on === true;
+}
+
 /** Add the programs one serialized model can draw with: forward and G-buffer, static or skinned. */
 function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
     const skinned = !!model?.skin;
     const mats = materialsOf(model);
     const pom = mats.some(marches) ? 'Pom' : '';
+    // One submesh with an extra puts the whole model on the extras variants, as usesExtras does at draw time.
+    const extras = mats.some(hasExtrasJson) ? 'Extras' : '';
     const add = (n: string) => use.names.add(n);
     for (const m of mats) {
         const type: string = typeof m?.type === 'string' ? m.type : 'pbr';
-        const cutout = (m?.alphaCutoff ?? 0) > 0 || !!m?.textures?.maskMap;
+        const cutout = (m?.alphaCutoff ?? 0) > 0 || !!m?.textures?.maskMap || dissolvesJson(m);
         if (m?.terrainMaterial || type === 'terrain') { add('terrain'); add('terrainGeometry'); continue; }
         if (m?.customMaterial || type.startsWith('custom')) {
             // Compiled at runtime from its own source; the stand-ins it falls back to are the PBR pair.
@@ -82,6 +99,11 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
         // Forward (transparent, cel, blinn-phong, the forward path, probe captures) and deferred both:
         // which one a material takes depends on runtime state the JSON does not pin down.
         add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : ''));
+        // The extras variants, beside the plain ones: Studio and a running game switch extras on and off.
+        if (extras && base !== 'basic') {
+            add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : '') + extras);
+            if (base === 'pbr') add(`pbrGeometry${skinned ? 'Skinned' : ''}${pom}${extras}`);
+        }
         if (base === 'pbr' || base === 'blinn_phong' || base === 'basic') {
             add(`${base}Geometry${skinned ? 'Skinned' : ''}${base === 'pbr' ? pom : ''}`);
             if (!skinned && base !== 'basic') add(`${base}GeometryInstanced${base === 'pbr' ? pom : ''}`);

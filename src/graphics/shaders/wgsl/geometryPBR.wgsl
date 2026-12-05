@@ -7,6 +7,9 @@
 // @variant pom CLEO_POM=1
 // No `discard` at all, for an opaque material drawn with no dissolve: keeps early-Z (pbrGBuffer.wgsl).
 // @variant opaque CLEO_POM=0 CLEO_OPAQUE=1
+// The material EXTRAS compiled in (chunks/materialExtras.wgsl). Never opaque: Dissolve discards.
+// @variant extras CLEO_POM=0 CLEO_EXTRAS=1
+// @variant pom.extras CLEO_POM=1 CLEO_EXTRAS=1
 
 #include "./chunks/modelVertex.wgsl"
 #include "./chunks/pbrGBuffer.wgsl"

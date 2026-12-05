@@ -2,6 +2,7 @@ import { mat4, vec3 } from 'gl-matrix';
 import type { Camera } from '../../core/camera';
 import type { Scene } from '../../core/scene/scene';
 import type { PaneCulling } from './viewLayout';
+import type { WeatherPack } from './weatherPack';
 
 /**
  * The renderer's per-frame view state, one object shared by reference between `Renderer` and the
@@ -119,6 +120,11 @@ export interface FrameView {
      * fades or particles, the post chain's depth and sky effects left out.
      */
     flat2D: boolean;
+    /**
+     * The frame's Weather volumes, packed (render/weather.ts WeatherPasses.prepare), or null before the first
+     * frame. Read per draw by the material extras that follow the weather (MaterialBinder.applyExtrasDraw).
+     */
+    weather: WeatherPack | null;
 }
 
 /** A FrameView at its defaults. `camera` is assigned at the top of every frame, before any read. */
@@ -148,6 +154,7 @@ export function createFrameView(): FrameView {
         hasPrevViewProj: false,
         scene: null,
         flat2D: false,
+        weather: null,
     };
 }
 

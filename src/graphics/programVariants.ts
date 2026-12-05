@@ -30,6 +30,8 @@ const FILTER_TAG = (f: ShadowFilter) => f === 1 ? 'poisson' : 'pcf';
 const filtered = (base: string): Rule => ({ base, tag: FILTER_TAG });
 const filteredPom = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '.pom' });
 const fixed = (base: string, tag: string): Rule => ({ base, tag: () => tag });
+const filteredExtras = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '.extras' });
+const filteredPomExtras = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '.pom.extras' });
 
 /** Every logical name that resolves to a variant, by name. */
 const RULES: Readonly<Record<string, Rule>> = {
@@ -68,6 +70,20 @@ const RULES: Readonly<Record<string, Rule>> = {
     // The far cards of a foliage rule: the wind alone.
     foliageBillboardInstancedWind: fixed('foliageBillboardInstanced', 'wind'),
     shadowMapInstancedCutoutWind: fixed('shadowMapInstancedCutout', 'wind'),
+    // The material EXTRAS (graphics/materialExtras.ts, chunks/materialExtras.wgsl): a model with any extra
+    // switched on draws through these. No other material compiles or runs any of it.
+    pbrExtras: filteredExtras('pbr'),
+    pbrPomExtras: filteredPomExtras('pbr'),
+    pbrSkinnedExtras: filteredExtras('pbrSkinned'),
+    pbrSkinnedPomExtras: filteredPomExtras('pbrSkinned'),
+    blinn_phongExtras: filteredExtras('blinn_phong'),
+    blinn_phongSkinnedExtras: filteredExtras('blinn_phongSkinned'),
+    celExtras: filteredExtras('cel'),
+    celSkinnedExtras: filteredExtras('celSkinned'),
+    pbrGeometryExtras: fixed('pbrGeometry', 'extras'),
+    pbrGeometryPomExtras: fixed('pbrGeometry', 'pom.extras'),
+    pbrGeometrySkinnedExtras: fixed('pbrGeometrySkinned', 'extras'),
+    pbrGeometrySkinnedPomExtras: fixed('pbrGeometrySkinned', 'pom.extras'),
 };
 
 /**
@@ -97,7 +113,27 @@ export const EXTRA_LOGICAL_NAMES: Readonly<Record<string, string>> = {
     shadowMapInstancedCutoutFoliage: 'shadowMapInstancedCutout',
     foliageBillboardInstancedWind: 'foliageBillboardInstanced',
     shadowMapInstancedCutoutWind: 'shadowMapInstancedCutout',
+    // The material extras likewise: the base programs have them compiled out.
+    pbrExtras: 'pbr',
+    pbrPomExtras: 'pbr',
+    pbrSkinnedExtras: 'pbrSkinned',
+    pbrSkinnedPomExtras: 'pbrSkinned',
+    blinn_phongExtras: 'blinn_phong',
+    blinn_phongSkinnedExtras: 'blinn_phongSkinned',
+    celExtras: 'cel',
+    celSkinnedExtras: 'celSkinned',
+    pbrGeometryExtras: 'pbrGeometry',
+    pbrGeometryPomExtras: 'pbrGeometry',
+    pbrGeometrySkinnedExtras: 'pbrGeometrySkinned',
+    pbrGeometrySkinnedPomExtras: 'pbrGeometrySkinned',
 };
+
+/** The material-extras program names (above): an opt-in feature, built only when something draws with one. */
+export const EXTRAS_LOGICAL_NAMES: readonly string[] = [
+    'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
+    'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras',
+    'pbrGeometryExtras', 'pbrGeometryPomExtras', 'pbrGeometrySkinnedExtras', 'pbrGeometrySkinnedPomExtras',
+];
 
 /**
  * Variant names Studio does NOT build at boot: they serve an opt-in feature (the foliage prepass), so
@@ -107,6 +143,7 @@ export const EXTRA_LOGICAL_NAMES: Readonly<Record<string, string>> = {
 export const LAZY_LOGICAL_NAMES: ReadonlySet<string> = new Set([
     'pbrGeometryInstancedPrepass', 'pbrGeometryInstancedPrepassFoliage',
     'pbrGeometryInstancedLeanOpaque', 'pbrGeometryInstancedLeanOpaqueFoliage',
+    ...EXTRAS_LOGICAL_NAMES,
 ]);
 
 /** Logical names whose program depends on the shadow filter. */
@@ -151,6 +188,15 @@ export function opaqueEligible(materials: readonly { properties: Map<string, unk
 export function usesParallax(materials: readonly { properties: Map<string, unknown> }[]): boolean {
     return materials.some(m => !!m.properties.get('hasDisplacementMap')
                                && m.properties.get('uvProjection') !== 2);
+}
+
+/**
+ * Whether any of `materials` has a material EXTRA switched on (graphics/materialExtras.ts `extrasMask`): the
+ * model draws through its program's `extras` variant, which keeps every extra behind its own runtime bit, so
+ * one submesh with an extra is enough to choose it. Foliage is not counted: it has variants of its own.
+ */
+export function usesExtras(materials: readonly { properties: Map<string, unknown> }[]): boolean {
+    return materials.some(m => ((m.properties.get('extrasMask') as number) | 0) !== 0);
 }
 
 // --- Particle simulation ----------------------------------------------------------------------------

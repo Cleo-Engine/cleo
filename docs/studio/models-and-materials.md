@@ -282,8 +282,7 @@ Dissolve.
 Each category has a switch in its header. Switching one on builds that part into the material's shaders
 and opens its settings, and **Presets ▾** beside the switch fills them in with one click. A material with
 every extra off draws exactly as it did before and pays nothing for them. They work on PBR, Blinn-Phong
-and Cel materials alike, and Basic takes Cover, Rim glow and Dissolve. Custom (shader) and landscape
-materials have none. A [material instance](#material-instances) can switch extras on or off over its
+and Cel materials alike. Basic (unlit), Custom (shader) and landscape materials have none. A [material instance](#material-instances) can switch extras on or off over its
 parent's, except Foliage, which stays the parent's like the shader.
 
 **Simulation** — what moves the surface: Foliage.

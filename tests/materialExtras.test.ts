@@ -12,12 +12,12 @@ import {
 // keeps its exact bytes.
 
 const shadings = () => [
-    Material.PBR({}), Material.Default({}), Material.Cel({}), Material.Basic({}),
+    Material.PBR({}), Material.Default({}), Material.Cel({}),
 ];
 
 describe('material extras', () => {
     it('writes nothing for a material with none on', () => {
-        for (const m of shadings()) expect('extras' in m.serialize(), m.type).toBe(false);
+        for (const m of [...shadings(), Material.Basic({})]) expect('extras' in m.serialize(), m.type).toBe(false);
     });
 
     it('round-trips every extra a shading model takes, with all its settings', () => {
@@ -38,7 +38,7 @@ describe('material extras', () => {
     });
 
     it('offers each shading model the extras it can draw', () => {
-        expect(extrasFor('basic').map(e => e.id)).toEqual(['cover', 'rimGlow', 'dissolve']);
+        expect(extrasFor('basic')).toEqual([]);
         expect(extrasFor('celSkinned').map(e => e.id)).toEqual(extrasFor('cel').map(e => e.id));
         expect(extrasFor('pbr').map(e => e.id)).toContain('foliage');
         expect(extrasFor('terrain')).toEqual([]);

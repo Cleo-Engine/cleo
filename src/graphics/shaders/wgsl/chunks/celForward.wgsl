@@ -1,5 +1,15 @@
 #include "./alphaCutout.wgsl"
 #include "./shIrradiance.wgsl"
+#if CLEO_EXTRAS
+#include "./materialExtras.wgsl"
+#endif
+
+/**
+ * A scale on the highlight's shininess, 1 unless an extra changes it (Wetness tightens the highlight; see
+ * chunks/materialExtras.wgsl). A private global rather than a parameter, so the light functions keep their
+ * signatures in every variant.
+ */
+var<private> cleoShininessScale: f32 = 1.0;
 // Forward Cel (toon) shading, shared by the plain and skinned programs.
 //
 // Uses the light STRUCTS from chunks/pbrLighting.wgsl (the same lights feed every material model) but
@@ -73,6 +83,7 @@ struct CelMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: CelMaterial;
 
@@ -178,7 +189,7 @@ fn celRamp(t: f32) -> vec3<f32> {
 
 /** A hard-edged highlight: the Blinn lobe THRESHOLDED rather than used as a magnitude. */
 fn celSpecular(NoH: f32) -> f32 {
-    let lobe = pow(max(NoH, 0.0), max(u_material.shininess, 1.0));
+    let lobe = pow(max(NoH, 0.0), max(u_material.shininess * cleoShininessScale, 1.0));
     let w = celEdgeWidth();
     return smoothstep(u_material.specularThreshold - w, u_material.specularThreshold + w, lobe);
 }
@@ -261,6 +272,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                                su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
         if (mask < u_material.alphaCutoff) { discard; }
     }
+#if CLEO_EXTRAS
+    // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
+    let extrasEdge = extrasDissolve(in.objPos);
+#endif
 
     var normal = tbn[2];
     let viewDir = normalize(u_lighting.u_viewPos - fragPos);
@@ -281,9 +296,22 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         baseTex = toLinear(sampleSurface(u_material_baseTexture_texture, u_material_baseTexture_sampler, su, su.uv0).rgb);
     }
 
-    let matAmbient = u_material.ambient * baseTex;
-    let matDiffuse = u_material.diffuse * baseTex;
-    let matSpecular = u_material.specular;
+    var matAmbient = u_material.ambient * baseTex;
+    var matDiffuse = u_material.diffuse * baseTex;
+    var matSpecular = u_material.specular;
+#if CLEO_EXTRAS
+    // The SURFACE extras (chunks/materialExtras.wgsl): wet darkens and sharpens, cover settles on top.
+    let wet = extrasWetness();
+    let wetDark = extrasWetDarkening(wet);
+    matDiffuse *= wetDark;
+    matAmbient *= wetDark;
+    matSpecular = mix(matSpecular, max(matSpecular, vec3<f32>(0.6)), wet);
+    cleoShininessScale = mix(1.0, 4.0, wet);
+    let cover = extrasCover(normal, fragPos);
+    matDiffuse = mix(matDiffuse, u_material.coverColor, cover);
+    matAmbient = mix(matAmbient, u_material.coverColor, cover);
+    matSpecular = mix(matSpecular, vec3<f32>((1.0 - u_material.coverRoughness) * 0.3), cover);
+#endif
 
     // Single ambient term: the SCENE ambient plus its sky light, against the material's own ambient
     // tint. Zeroed when the scene sets neither. NOT quantized — it has no direction to band along, and
@@ -326,6 +354,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, su.uv0).rgb);
     }
     unlit += emission;
+#if CLEO_EXTRAS
+    unlit += extrasEmission(normal, viewDir, extrasEdge);
+#endif
     // The rim and the emission are absolute; the lit result is already pre-exposed.
     result = min(result + unlit * u_lighting.u_preExposure, vec3<f32>(32768.0));
 

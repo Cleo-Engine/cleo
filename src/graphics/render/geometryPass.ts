@@ -3,7 +3,8 @@ import { AnimatedModel } from '../../animation/animatedModel';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import { ModelNode } from '../../core/scene/nodes/modelNode';
 import { Scene } from '../../core/scene/scene';
-import { usesParallax, opaqueEligible } from '../programVariants';
+import { usesParallax, usesExtras, opaqueEligible } from '../programVariants';
+import { hasExtras } from '../materialExtras';
 import { frameStats } from '../renderStats';
 import type { RenderPassEncoder } from '../rhi/device';
 import { device } from '../rhi/deviceHandle';
@@ -42,8 +43,10 @@ const INSTANCE_KEY_SPAN = 2 ** 26;
  * key, then the draw), and building `base + 'Pom'` there made a new string each time — which every
  * name-keyed lookup after it (the program, its reflection, the sort intern) then had to hash afresh.
  */
-const PBR_GEOMETRY = { plain: 'pbrGeometry', pom: 'pbrGeometryPom', opaque: 'pbrGeometryOpaque' } as const;
-const PBR_GEOMETRY_SKINNED = { plain: 'pbrGeometrySkinned', pom: 'pbrGeometrySkinnedPom', opaque: 'pbrGeometrySkinnedOpaque' } as const;
+const PBR_GEOMETRY = { plain: 'pbrGeometry', pom: 'pbrGeometryPom', opaque: 'pbrGeometryOpaque',
+                       extras: 'pbrGeometryExtras', pomExtras: 'pbrGeometryPomExtras' } as const;
+const PBR_GEOMETRY_SKINNED = { plain: 'pbrGeometrySkinned', pom: 'pbrGeometrySkinnedPom', opaque: 'pbrGeometrySkinnedOpaque',
+                               extras: 'pbrGeometrySkinnedExtras', pomExtras: 'pbrGeometrySkinnedPomExtras' } as const;
 
 /**
  * The deferred geometry pass: which nodes the G-buffer holds, the opaque draw sort (program, then
@@ -185,7 +188,7 @@ export class GeometryPass {
             // Only non-animated pbr/blinn_phong materials (14-float layout) can be instanced.
             // Multi-material models never instance: the key is one mesh + one material, and an
             // instanced draw covers the whole index buffer rather than a range.
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong')) {
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)) {
                 // Two object ids packed into one exact integer, not a string built per node per frame.
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
@@ -273,7 +276,7 @@ export class GeometryPass {
             if (!node.initialized) node.initializeModel();
             const mat = node.model.material;
             const animated = node.model instanceof AnimatedModel;
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong')) {
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)) {
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
                 if (!group) { group = []; groups.set(key, group); }
@@ -328,6 +331,10 @@ export class GeometryPass {
                 // The parallax variant if ANY submesh marches: it keeps the runtime test, so it is
                 // right for the ones that do not too. See programVariants.ts.
                 const names = animated ? PBR_GEOMETRY_SKINNED : PBR_GEOMETRY;
+                // A material EXTRA on any submesh (graphics/materialExtras.ts): its variant keeps every extra
+                // behind a runtime bit, and can discard (Dissolve), so it is never the opaque program.
+                if (usesExtras(node.model.materials))
+                    return usesParallax(node.model.materials) ? names.pomExtras : names.extras;
                 if (usesParallax(node.model.materials)) return names.pom;
                 // No cutout on any submesh and no despawn dissolve under way: the no-discard program,
                 // which keeps early-Z (chunks/pbrGBuffer.wgsl, CLEO_OPAQUE). A dissolving node falls

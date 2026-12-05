@@ -3,6 +3,9 @@
 #if CLEO_FOLIAGE
 #include "./foliageSurface.wgsl"
 #endif
+#if CLEO_EXTRAS
+#include "./materialExtras.wgsl"
+#endif
 // The PBR G-buffer fragment stage, shared by the plain, skinned and instanced geometry programs.
 //
 // It uses VertexOutput and tbnOf() without including chunks/modelVarying.wgsl itself: whichever
@@ -205,6 +208,7 @@ struct PBRMaterial {
      * foliage draw.
      */
     foliageSnow: vec4<f32>,
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
 
@@ -398,6 +402,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // The camera see-through hole (chunks/cameraHole.wgsl): off unless this draw opted in.
     if (!cameraHoleKeeps(in.camHole, in.camHoleParams, in.position.xy)) { discard; }
 #endif
+#if CLEO_EXTRAS
+    // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
+    let extrasEdge = extrasDissolve(in.objPos);
+#endif
 
     var albedo = u_material.baseColor;
     if (u_material.hasBaseColorTexture != 0) {
@@ -455,6 +463,25 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     var foliageTranslucency = saturate(u_material.translucency);
     foliageShade(&albedo, &roughness, &foliageTranslucency, N, in.fragPos, in.foliage, in.foliageWeather);
 #endif
+    var reflectance = u_material.reflectance;
+#if CLEO_EXTRAS
+    // The SURFACE extras (chunks/materialExtras.wgsl), before the surface is written: wet, then covered,
+    // then the extras' own light.
+    let extrasV = normalize(u_material.viewPos - in.fragPos);
+    let wet = extrasWetness();
+    albedo *= extrasWetDarkening(wet);
+    roughness = mix(roughness, 0.06, wet);
+    reflectance = mix(reflectance, 0.35, wet);   // water's F0 of 0.02, as a reflectance
+    let cover = extrasCover(N, in.fragPos);
+    albedo = mix(albedo, u_material.coverColor, cover);
+    roughness = mix(roughness, u_material.coverRoughness, cover);
+    metallic = mix(metallic, 0.0, cover);
+    reflectance = mix(reflectance, 0.5, cover);
+    let extrasGlow = extrasEmission(N, extrasV, extrasEdge);
+#endif
+#if CLEO_EXTRAS
+    emissive += extrasGlow;
+#endif
 
     var out: GBuffer;
     out.gExtras = vec4<f32>(0.0);
@@ -491,7 +518,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // rim of blur around every object. Here the derivative is taken across one triangle's own normal.
     let octN = octEncode(N);
     // A translucent texel carries its transmission tint where reflectance goes (chunks/translucencyTint.wgsl).
-    let reflectanceOrTint = select(u_material.reflectance, packTranslucencyTint(u_material.translucencyTint), translucency > 0.0);
+    let reflectanceOrTint = select(reflectance, packTranslucencyTint(u_material.translucencyTint), translucency > 0.0);
 #if CLEO_LEAN
     // No geometric specular AA on the lean foliage path: it takes two more derivative pairs per fragment,
     // and foliage is rough enough that its specular barely aliases.

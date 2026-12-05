@@ -2,6 +2,9 @@
 #include "./shIrradiance.wgsl"
 #include "./areaLights.wgsl"
 #include "./translucencyTint.wgsl"
+#if CLEO_EXTRAS
+#include "./materialExtras.wgsl"
+#endif
 // Forward PBR (metallic-roughness) shading, shared by the plain and skinned programs.
 //
 // Computes the same Cook-Torrance result as deferredLighting.wgsl from the same light structures — the
@@ -156,6 +159,7 @@ struct PBRMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
 
@@ -347,6 +351,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
                                su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
         if (mask < u_material.alphaCutoff) { discard; }
     }
+#if CLEO_EXTRAS
+    // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
+    let extrasEdge = extrasDissolve(in.objPos);
+#endif
 
     var albedo = u_material.baseColor;
     if (u_material.hasBaseColorTexture != 0) {
@@ -377,12 +385,28 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     roughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, u_material.specularAA);
     roughness = filterSpecularRoughness(roughness, N, u_material.specularAA);
     let V = normalize(u_lighting.u_viewPos - fragPos);
+    var reflectance = u_material.reflectance;
+#if CLEO_EXTRAS
+    // The SURFACE extras (chunks/materialExtras.wgsl), before the surface is written: wet, then covered,
+    // then the extras' own light.
+    let extrasV = normalize(u_lighting.u_viewPos - in.fragPos);
+    let wet = extrasWetness();
+    albedo *= extrasWetDarkening(wet);
+    roughness = mix(roughness, 0.06, wet);
+    reflectance = mix(reflectance, 0.35, wet);   // water's F0 of 0.02, as a reflectance
+    let cover = extrasCover(N, in.fragPos);
+    albedo = mix(albedo, u_material.coverColor, cover);
+    roughness = mix(roughness, u_material.coverRoughness, cover);
+    metallic = mix(metallic, 0.0, cover);
+    reflectance = mix(reflectance, 0.5, cover);
+    let extrasGlow = extrasEmission(N, extrasV, extrasEdge);
+#endif
 
     // Ambient (IBL approximation), kept SPLIT: the two lobes are occluded differently. See
     // `computeSpecularAO` in chunks/pbrLighting.wgsl.
     // Read from the material directly, where the deferred twin reads it out of the G-buffer's freed
     // blue channel. Same remapping, same result.
-    let F0 = mix(vec3<f32>(dielectricF0(u_material.reflectance)), albedo, metallic);
+    let F0 = mix(vec3<f32>(dielectricF0(reflectance)), albedo, metallic);
     let NoV = max(dot(N, V), 0.0);
 
     // Scene-wide indirect fill. This was the DIRECTIONAL light's own `ambient`, which every path added
@@ -496,6 +520,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     if (u_material.hasEmissiveMap != 0) {
         emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv).rgb);
     }
+#if CLEO_EXTRAS
+    emission += extrasGlow;
+#endif
     // Stored pre-exposed, and below the half-float ceiling (graphics/preExposure.ts HDR_STORE_MAX).
     color = min(color + emission * u_lighting.u_preExposure, vec3<f32>(32768.0));
 

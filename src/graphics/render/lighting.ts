@@ -39,7 +39,11 @@ import { CULL_OCCLUDED, CULL_OUTSIDE, type CullVerdict } from './cullGhosts';
 /** The material shader keys that receive per-frame forward lighting/shadow/env uploads. Custom
  *  forward materials are appended at runtime via `customForwardTypes()`. */
 const FORWARD_SHADERS = ['blinn_phong', 'blinn_phongSkinned', 'pbr', 'pbrSkinned', 'pbrPom', 'pbrSkinnedPom', 'terrainForward',
-                         'cel', 'celSkinned'];
+                         'cel', 'celSkinned',
+                         // The material-extras variants (built only once something draws with one: a name with
+                         // no program yet is skipped, see `_forwardShaders`).
+                         'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
+                         'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras'];
 
 let _forwardShaderCache: string[] = [...FORWARD_SHADERS];
 let _forwardShaderCustomKey: string | null = null;

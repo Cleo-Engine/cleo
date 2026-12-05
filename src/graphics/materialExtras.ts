@@ -32,8 +32,11 @@ import { definePresets, type Preset } from '../core/presets';
 export type ExtraId = 'foliage' | 'subsurface' | 'clearcoat' | 'anisotropy' | 'iridescence'
     | 'wetness' | 'cover' | 'rimGlow' | 'dissolve';
 export type ExtraGroup = 'simulation' | 'lighting' | 'surface';
-/** The shading models extras are offered on. Skinned twins count as their base model. */
-export type ExtrasShading = 'pbr' | 'blinn_phong' | 'cel' | 'basic';
+/**
+ * The shading models extras are offered on. Skinned twins count as their base model. Basic (unlit) takes none:
+ * its vertex layout carries no normal and its programs also draw sprites and editor helpers.
+ */
+export type ExtrasShading = 'pbr' | 'blinn_phong' | 'cel';
 
 /** What an extra's setting is: a number, a linear RGB colour, an on/off switch, or an angle in degrees. */
 export type ExtraFieldKind = 'number' | 'color' | 'toggle' | 'angle';
@@ -78,7 +81,6 @@ export const EXTRA_BITS = {
 export const LIGHTING_EXTRAS_MASK = EXTRA_BITS.subsurface | EXTRA_BITS.clearcoat | EXTRA_BITS.anisotropy | EXTRA_BITS.iridescence;
 
 const LIT: readonly ExtrasShading[] = ['pbr', 'blinn_phong', 'cel'];
-const ALL: readonly ExtrasShading[] = ['pbr', 'blinn_phong', 'cel', 'basic'];
 
 const num = (key: string, label: string, def: number, min: number, max: number, step = 0.01): ExtraField =>
     ({ key, label, kind: 'number', default: def, min, max, step });
@@ -214,7 +216,7 @@ export const EXTRAS: readonly ExtraSpec[] = [
         ]),
     },
     {
-        id: 'cover', group: 'surface', label: 'Cover', bit: EXTRA_BITS.cover, shading: ALL,
+        id: 'cover', group: 'surface', label: 'Cover', bit: EXTRA_BITS.cover, shading: LIT,
         fields: COVER_FIELDS,
         presets: presetsOf(COVER_FIELDS, [
             ['snow', 'Snow', 'Bright snow on everything that faces the sky.', {}],
@@ -231,7 +233,7 @@ export const EXTRAS: readonly ExtraSpec[] = [
         ]),
     },
     {
-        id: 'rimGlow', group: 'surface', label: 'Rim glow', bit: EXTRA_BITS.rimGlow, shading: ALL,
+        id: 'rimGlow', group: 'surface', label: 'Rim glow', bit: EXTRA_BITS.rimGlow, shading: LIT,
         fields: RIM_GLOW_FIELDS,
         presets: presetsOf(RIM_GLOW_FIELDS, [
             ['ghost', 'Ghost', 'A pale glow round the silhouette.', { rimGlowColor: [0.55, 0.85, 1], rimGlowPower: 2, rimGlowStrength: 3 }],
@@ -241,7 +243,7 @@ export const EXTRAS: readonly ExtraSpec[] = [
         ]),
     },
     {
-        id: 'dissolve', group: 'surface', label: 'Dissolve', bit: EXTRA_BITS.dissolve, shading: ALL,
+        id: 'dissolve', group: 'surface', label: 'Dissolve', bit: EXTRA_BITS.dissolve, shading: LIT,
         fields: DISSOLVE_FIELDS,
         presets: presetsOf(DISSOLVE_FIELDS, [
             ['burn', 'Burn', 'Eaten away from glowing orange edges.', {}],
@@ -263,7 +265,7 @@ export function extraSpec(id: ExtraId): ExtraSpec {
 /** A material type's shading model, its skinned twin counted as itself; null for one that takes no extras. */
 export function extrasShadingOf(type: string): ExtrasShading | null {
     const base = type.endsWith('Skinned') ? type.slice(0, -'Skinned'.length) : type;
-    return base === 'pbr' || base === 'blinn_phong' || base === 'cel' || base === 'basic' ? base : null;
+    return base === 'pbr' || base === 'blinn_phong' || base === 'cel' ? base : null;
 }
 
 /** The extras a material of `type` can take, in the editor's order. */
