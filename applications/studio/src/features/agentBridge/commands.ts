@@ -27,6 +27,7 @@ import { applyTextEdits } from './textEdits'
 import { enginePack } from './engineFiles'
 import { assetFiles, assetTree } from './assetFiles'
 import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
+import { describeLayer } from './tilemapLayers'
 
 // The Studio side of every MCP tool (applications/mcp/src/tools.mjs names the methods). The bigger
 // commands live beside this file (sceneEdit.ts, play.ts, workspace.ts, materials.ts, shots.ts); this is the
@@ -115,6 +116,8 @@ function nodeAssets(h: BridgeHost, node: Node): Record<string, unknown> | null {
   const mid = node.getVariable(MODEL_ID_VAR)
   if (typeof mid === 'string') out.model = e.models.find(m => m.id === mid)?.name ?? mid
   if (node instanceof cleo.SpriteNode) out.tileset = node.tileset ? (e.tilesets.find(t => t.id === node.tileset!.id)?.name ?? node.tileset.id) : null
+  if (node instanceof cleo.AnimatedSpriteNode && node.animationSetId)
+    out.spriteAnim = e.spriteAnimAssets.find(a => a.id === node.animationSetId)?.name ?? node.animationSetId
   if (node instanceof cleo.AnimatedSpriteNode && node.clipNames.length)
     out.clips = { names: node.clipNames, playing: node.clip, state: node.state }
   if (node instanceof cleo.SequenceNode)
@@ -122,7 +125,7 @@ function nodeAssets(h: BridgeHost, node: Node): Record<string, unknown> | null {
   if (node instanceof cleo.ParticleSystemNode)
     out.particleSystem = node.particleSystemId ? (e.particleSystems.find(q => q.id === node.particleSystemId)?.name ?? node.particleSystemId) : '(embedded copy)'
   if (node instanceof cleo.TilemapNode)
-    out.layers = node.tilemap.layers.map(l => ({ name: l.cfg.name, tileset: l.cfg.tilesetId ? (e.tilesets.find(t => t.id === l.cfg.tilesetId)?.name ?? l.cfg.tilesetId) : null }))
+    out.layers = node.tilemap.layers.map(l => describeLayer(l, id => e.tilesets.find(t => t.id === id)?.name))
   return Object.keys(out).length ? out : null
 }
 

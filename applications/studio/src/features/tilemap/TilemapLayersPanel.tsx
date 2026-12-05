@@ -157,9 +157,9 @@ function LayerSettings({ layer, map, edit }: { layer: TilemapLayer; map: Tilemap
       <PropertyRow label='Parallax'>
         <span className='flex gap-1'>
           <NumberInput value={layer.cfg.parallax[0]} step={0.05}
-            onChange={v => edit('Layer parallax', id, l => { l.cfg.parallax = [v, l.cfg.parallax[1]] }, `parallax:${id}`)} />
+            onChange={v => edit('Layer parallax', id, (l, m) => { l.cfg.parallax = [v, l.cfg.parallax[1]]; m.layersChanged() }, `parallax:${id}`)} />
           <NumberInput value={layer.cfg.parallax[1]} step={0.05}
-            onChange={v => edit('Layer parallax', id, l => { l.cfg.parallax = [l.cfg.parallax[0], v] }, `parallax:${id}`)} />
+            onChange={v => edit('Layer parallax', id, (l, m) => { l.cfg.parallax = [l.cfg.parallax[0], v]; m.layersChanged() }, `parallax:${id}`)} />
         </span>
       </PropertyRow>
       <PropertyRow label='Y-sorted'>
@@ -170,7 +170,7 @@ function LayerSettings({ layer, map, edit }: { layer: TilemapLayer; map: Tilemap
           onChange={v => edit(v ? 'Light layer' : 'Unlight layer', id, l => { if (v) l.cfg.lit = true; else delete l.cfg.lit })} />
       </PropertyRow>
       <PropertyRow label='Collision layer'>
-        <Toggle checked={layer.cfg.collision} onChange={v => edit('Collision layer', id, l => { l.cfg.collision = v })} />
+        <Toggle checked={layer.cfg.collision} onChange={v => edit('Collision layer', id, (l, m) => { l.cfg.collision = v; m.layersChanged() })} />
       </PropertyRow>
       <PropertyRow label='Entity layer' divider={false}>
         <Toggle checked={entity} disabled={entity}

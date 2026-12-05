@@ -206,6 +206,17 @@ export class Tilemap {
     }
 
     /**
+     * After a layer's settings were changed in place (`layer.cfg`: collision, parallax, tileset, opacity...): rebuild
+     * every mesh and collider, and let the 2D physics' cached view of the map go, so what draws and what collides
+     * follow at once.
+     */
+    public layersChanged(): void {
+        for (const layer of this._layers) layer.markAllMeshesDirty();
+        this._markAllBodiesDirty();
+        this._version++;
+    }
+
+    /**
      * Put a snapshot back IN PLACE, matching layers by id: a layer keeps its object (and, for a snapshot without
      * cells, its cells), takes the snapshot's settings and place; a layer the snapshot lacks is dropped, one it has
      * that the map lacks is made. Every mesh and collider is rebuilt.

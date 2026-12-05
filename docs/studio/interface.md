@@ -228,7 +228,7 @@ The letter shortcuts never fire while a text field, a dropdown or the code edito
 the letter is typed instead — nor while a mouse button is held, since **W**, **E** and **Q** also fly
 the camera. A checkbox or slider does not count as typing, so the letters work right after you click one.
 
-Tilemap mode adds its tool keys (**1** to **9**) and **X** / **Y** / **Z** for flip and rotate; see
+Tilemap mode adds its tool keys (**1** to **0**) and **X** / **Y** / **Z** to flip and turn what the brush places; see
 [Tilemaps](tilemap-2d.md#tilemap-mode). Landscape mode has **Q** / **W** / **E** and its own digits; see
 [Terrain](terrain.md). Both sets can be changed in Options ▸ Studio ▸ Keyboard too.
 

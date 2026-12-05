@@ -344,7 +344,7 @@ The selected layer's settings are under the list:
 
 ## Collision
 
-Give tiles a **collision** in the tileset — solid, a one-way platform, a slope — and the tilemap collides:
+Give tiles a **collision** in the tileset — solid, a one-way platform, a slope, a shape of its own — and the tilemap collides:
 nothing is placed per tile.
 
 - **2D character bodies** ([2D physics](#2d-physics)) read the painted tiles directly, every kind of

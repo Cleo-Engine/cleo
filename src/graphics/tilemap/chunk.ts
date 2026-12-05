@@ -14,7 +14,8 @@ export const CHUNK_CELLS = CHUNK_SIZE * CHUNK_SIZE;
 export const CELL_EMPTY = 0;
 
 // Packed cell layout (Uint32): bits 0..23 tile index + 1 (0 means empty), bit 24 flip X, bit 25 flip Y,
-// bit 26 rotate 90. Tiled's H/V/D encoding, so an imported .tmx maps across with no conversion.
+// bit 26 "rot90", which is the DIAGONAL flip (a transpose, applied before the flips): Tiled's H/V/D encoding, so an
+// imported .tmx maps across with no conversion. A quarter turn clockwise is rot90 + flip X.
 const TILE_MASK = 0x00ffffff;
 export const FLAG_FLIP_X = 1 << 24;
 export const FLAG_FLIP_Y = 1 << 25;

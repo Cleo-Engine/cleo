@@ -435,7 +435,8 @@ Neither needs setting up here.
 - A **landscape** registers its heightfield directly with the physics world, with **no owning node**.
   That is what makes `hit.node === null` the cheapest terrain test there is.
 - A **tilemap** merges its solid tiles into as few boxes as possible, so a hand-painted floor becomes
-  a handful of colliders rather than hundreds.
+  a handful of colliders rather than hundreds. In a 2D scene the 2D physics reads the painted tiles
+  themselves instead, shapes and all: see [Collision](tilemap-2d.md#collision).
 - **Foliage** colliders are pooled and created near the camera rather than for every instance.
 - Terrain contacts only ever look at the cells a body overlaps, and a cell whose height range the body
   cannot reach is skipped before anything is built. Rays walk only the cells the segment crosses.

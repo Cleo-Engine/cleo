@@ -219,9 +219,14 @@ Solid tiles are merged into as few boxes as possible (`greedyMerge`) before bein
 ```ts
 addLayer(cfg?): TilemapLayer
 removeLayer(i: number) ; moveLayer(from: number, to: number)
+layerById(id) ; layerIndexById(id) ; layersChanged()
 get layers / tilesets / version / time / editing / origin
 registerTileset(ts: Tileset) ; tilesetById(id) ; tilesetOf(layerIndex)
 ```
+
+A layer's settings live on `layer.cfg` (`collision`, `parallax`, `tilesetId`, `lit`, ...). After changing one
+in place, call `layersChanged()`: the map rebuilds its meshes and colliders and the 2D physics lets go of its
+cached view, so what draws and what collides follow at once.
 
 ### Bounds and chunks
 
@@ -231,8 +236,10 @@ bounds(): LayerBounds
 ```
 
 Tilemaps are chunked and effectively infinite: `CHUNK_SIZE` cells per chunk, `CELL_EMPTY` for an
-empty cell, and a packed cell carries tile index plus flip/rotate flags (`packCell`, `cellTile`,
-`cellFlags`, `cellFlipX`, `cellFlipY`, `cellRot90`, `withTile`).
+empty cell, and a packed cell carries tile index plus Tiled's three orientation flags (`packCell`, `cellTile`,
+`cellFlags`, `cellFlipX`, `cellFlipY`, `cellRot90`, `withTile`): flip X, flip Y, and `rot90`, which despite its
+name is Tiled's diagonal flip (the tile mirrored across its top-left to bottom-right diagonal; the diagonal is
+applied first, then the flips). A quarter turn clockwise is `rot90` with flip X, the brush's **Z** turn.
 
 ---
 

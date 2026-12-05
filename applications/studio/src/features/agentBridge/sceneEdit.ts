@@ -14,6 +14,7 @@ import { instantiateModelAsset } from '../../utils/models'
 import { applyMaterialAsset } from '../../utils/materials'
 import { applyScriptAsset, getScriptIdOf, unlinkScript, upgradeScriptVar, type ScriptVarSchema } from '../../utils/scripts'
 import { toRuntimeTileset } from '../../utils/tilesets'
+import { planLayerEdits } from './tilemapLayers'
 import { meshPositions, shapeFitSource } from '../../utils/editorHelpers'
 import { fitShapeToPoints } from '../nodeInspector/physicsEditors/shapeListOps'
 import {
@@ -153,7 +154,7 @@ export function scriptsMapStep(h: BridgeHost, nodeId: string, label: string): ()
 // --- op fields -------------------------------------------------------------------------------------------
 
 /** The fields create and update both take: what a node is and has. */
-const NODE_FIELDS = ['name', 'position', 'rotation', 'scale', 'visible', 'props', 'scriptFields', 'material', 'shapes', 'assets']
+const NODE_FIELDS = ['name', 'position', 'rotation', 'scale', 'visible', 'props', 'scriptFields', 'material', 'shapes', 'assets', 'layers']
 
 /** Which fields each op takes. The tool schema is one flat object, so the check that a field fits its op is here. */
 export const OP_FIELDS: Record<string, ReadonlySet<string>> = {
@@ -299,6 +300,11 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   const material = op.material ? opMaterial(ctx, node, op.material, op.name) : undefined
   const shapes = op.shapes !== undefined && op.shapes !== null ? opShapes(h, node, op.shapes) : undefined
   const assets = op.assets ? opAssets(ctx, node, op.assets) : undefined
+  let layers: ((map: cleo.Tilemap) => string[]) | undefined
+  if (op.layers !== undefined && op.layers !== null) {
+    if (!(node instanceof cleo.TilemapNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: layers are a tilemap's.`)
+    layers = planLayerEdits(node.tilemap, op.layers, h.engine.tilesets)
+  }
 
   if (!fresh) await ctx.track(node)
   // Inside a placed copy (or its root), an exposed property's value is the copy's own: its link keeps it through every
@@ -357,6 +363,12 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   }
   if (assets) {
     did.push(...assets())
+    emitter.emit('SCENE_CHANGED', { kind: 'component', node })
+  }
+  if (layers) {
+    // The map's own layers, so the call's snapshot undoes them with the rest.
+    did.push(`layers(${layers((node as cleo.TilemapNode).tilemap).join('; ')})`)
+    emitter.emit('TEXTURES_CHANGED')
     emitter.emit('SCENE_CHANGED', { kind: 'component', node })
   }
   return did

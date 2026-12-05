@@ -229,21 +229,23 @@ export function toolDefinitions(bridge, opts = {}) {
         rotation: vec3.optional().describe('Local Euler DEGREES.'),
         scale: vec3.optional(),
         visible: z.boolean().optional(),
-        props: z.record(z.string(), z.any()).optional().describe('By node_get `props` names, e.g. {"light.intensity": 800}. An `inspector` row is written as the inspector writes it (its clamps hold); a Material, Texture, Sound or Tileset row takes the asset name or id, a node row a node ref.'),
-        scriptFields: z.record(z.string(), z.any()).optional().describe('The attached script\'s public fields. A Material, Texture, Sound or Tileset field takes the asset\'s name or id; a node field (typed Node, LightNode, ...) takes a node ref; a Color takes [r, g, b] (0..1).'),
+        props: z.record(z.string(), z.any()).optional().describe('By node_get `props` names, e.g. {"light.intensity": 800}; an `inspector` row keeps the inspector clamps. Asset rows take a name or id, node rows a node ref.'),
+        scriptFields: z.record(z.string(), z.any()).optional().describe('The attached script\'s public fields: asset fields take a name or id, node fields (Node, LightNode, ...) a node ref, a Color [r, g, b] (0..1).'),
         material: z.union([z.string(), z.strictObject({ name: z.string().optional(), ...materialFields })]).optional()
             .describe('Asset name, or a spec as material_write takes (linear RGB) making one named after the node.'),
         shapes: z.union([z.literal('fit'), z.array(z.record(z.string(), z.any()))]).optional().describe('collider/trigger '
-            + 'only: [{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (a box '
-            + 'around the meshes under it). A collider is the rigid body: what is under it moves with it; props mass (0 = '
-            + 'static), friction, layer, mask. A trigger fires onTriggerEnter/Exit on itself; in 2D it takes props size/offset.'),
+            + 'only: [{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the '
+            + 'meshes under it). A collider is the rigid body (what is under it moves with it): props mass (0 = static), '
+            + 'friction, layer, mask. A trigger fires onTriggerEnter/Exit on itself; in 2D: props size/offset.'),
         assets: z.strictObject({
             tileset: z.string().nullable().optional(),
             sequence: z.string().nullable().optional(),
             particleSystem: z.string().nullable().optional(),
             playerTemplate: z.string().nullable().optional(),
             spriteAnim: z.string().nullable().optional(),
-        }).optional().describe('Link library assets by name (null unlinks): a sprite\'s tileset, a sequence node\'s sequence, a particle system\'s effect, a playerSpawn\'s template (one a player Controller drives), an animated sprite\'s sprite animation (its clips and state machine, with their tileset).'),
+        }).optional().describe('Link library assets by name (null unlinks): sprite tileset, sequence, particle effect, playerSpawn template, animated sprite spriteAnim.'),
+        layers: z.array(z.record(z.string(), z.any())).optional().describe('tilemap: [{layer: id or name, lit, collision, '
+            + 'visible, opacity, ySorted, locked, order, zOffset, parallax, tileset, name}], {add: name, ...}, {layer, remove: true}.'),
         replace: z.boolean().optional().describe('makeTemplate: swap the node for an instance of the new template (default true).'),
         field: z.string().optional().describe('revertOverrides: one script field or "name" (default all).'),
     });
