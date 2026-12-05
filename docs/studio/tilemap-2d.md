@@ -676,10 +676,12 @@ anywhere lands in one:
 A node lands centred in its cells, not on their lines. One that shows a box in the view (a sprite's image, a Collider
 2D, a Room, a Character Body 2D) lands with the box in the cells: a box a whole number of cells across fills them
 exactly, its edges on the lines, wherever its pivot is (a one-tile torch pivoting at its base fills its tile), and a
-smaller or odd-sized one sits centred in its cell. Anything else, and a selection of several, lands on the middle of a
-cell. A dragged [rect grip](#rect-grips) puts its edge on a line. Moving the tilemap the grid lies on keeps it on the
-lines of the world's grid of its own cells, since its lines move with it. Both switches are Studio preferences, kept
-for every project.
+smaller or odd-sized one sits centred in its cell. A group, or a template whose root shows nothing, lands by the box
+round what its nodes show, so each keeps its place in its cell. Something placed by its origin stays on the lines: a
+tilemap (its cells are its lines), a parallax layer, a Camera 2D, or a group holding one. An empty node, and a
+selection of several, lands on the middle of a cell. A dragged [rect grip](#rect-grips) puts its edge on a line. Moving
+the tilemap the grid lies on keeps it on the lines of the world's grid of its own cells, since its lines move with it.
+Both switches are Studio preferences, kept for every project.
 
 The **arrow keys** nudge the selection an art pixel at a time, and **Shift** with an arrow nudges it a whole
 cell, from cell to cell; something off them lands in the next one first. Holding an arrow keeps moving, as one undo

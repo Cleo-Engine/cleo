@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellLanding, movesGridMap, nudge2D, onGrid1, rectSnapGrid, resolveSnap2D, snapPoint2D } from '../src/features/viewport/snap2D'
+import { cellLanding, landingFor, movesGridMap, nudge2D, onGrid1, rectSnapGrid, resolveSnap2D, snapPoint2D, type LandingLook } from '../src/features/viewport/snap2D'
 import type { GridSpacing2D } from '../src/utils/grid2D'
 
 // What a move in the 2D view snaps to: the grid on screen (a tilemap's cells from its origin), else the world's unit
@@ -162,5 +162,43 @@ describe('cellLanding', () => {
   it("leaves a rect's dragged edges on the lines", () => {
     const s = resolveSnap2D(spacing([1, 1], [0.25, 0]), 16, { gridSnap2D: true, pixelSnap2D: false })
     expect(rectSnapGrid(s)).toEqual({ step: [1, 1], origin: [0.25, 0] })
+  })
+})
+
+describe('landingFor', () => {
+  interface T { kind: string; at: [number, number]; rect?: ReturnType<typeof rect>; children: T[] }
+  const look: LandingLook<T> = {
+    rect: n => n.rect ?? null,
+    onLines: n => n.kind === 'tilemap' || n.kind === 'parallaxLayer' || n.kind === 'camera2D',
+    children: n => n.children,
+    at: n => n.at,
+  }
+  const torch = (x: number): T => ({ kind: 'sprite', at: [x, 2], rect: rect(x - 0.5, 2, x + 0.5, 4), children: [] })
+
+  it('lands a group by the rect round what its nodes show, so they keep their places in their cells', () => {
+    const group: T = { kind: 'node', at: [0, 0], children: [torch(3.5), torch(11.5)] }
+    const moving = landingFor(group, look)
+    expect(moving).toEqual({ rect: rect(3, 2, 12, 4), at: [0, 0] })
+    // Nine cells across, from a line: the group's origin lands on a line, every torch still fills its cell.
+    const s = resolveSnap2D(spacing([1, 1], [0, 0]), 16, { gridSnap2D: true, pixelSnap2D: false }, false, moving)
+    expect(snapPoint2D([0.3, 0.2], s)).toEqual([0, 0])
+  })
+
+  it('keeps anything placed by its origin on the lines: a tilemap, a parallax layer, a camera, or a group holding one', () => {
+    for (const kind of ['tilemap', 'parallaxLayer', 'camera2D']) expect(landingFor({ kind, at: [0, 0], children: [] }, look)).toBe('lines')
+    const backdrop: T = { kind: 'node', at: [0, 0], children: [{ kind: 'parallaxLayer', at: [18, 9.7], rect: rect(5, -2, 31, 22), children: [] }] }
+    expect(landingFor(backdrop, look)).toBe('lines')
+    const s = resolveSnap2D(spacing([1, 1], [0, 0]), 16, { gridSnap2D: true, pixelSnap2D: false }, false, 'lines')
+    expect(s.landing).toEqual([0, 0])
+    expect(snapPoint2D([2.6, 3.3], s)).toEqual([3, 3])
+  })
+
+  it('lands a node with a rect of its own by it, whatever hangs off it', () => {
+    const body: T = { kind: 'characterBody2D', at: [5, 1], rect: rect(4.5, 1, 5.5, 3), children: [torch(9.5)] }
+    expect(landingFor(body, look)).toEqual({ rect: rect(4.5, 1, 5.5, 3), at: [5, 1] })
+  })
+
+  it("puts an empty node, or a group of nodes that show nothing, on a cell's middle", () => {
+    expect(landingFor({ kind: 'node', at: [1, 1], children: [{ kind: 'light', at: [1, 1], children: [] }] }, look)).toBeNull()
   })
 })

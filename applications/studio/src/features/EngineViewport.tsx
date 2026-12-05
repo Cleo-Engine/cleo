@@ -68,7 +68,7 @@ import { PivotSnapControls } from "./viewport/PivotSnapControls";
 import { nearestVertexOnScreen, surfaceAlong } from "./viewport/snapping";
 import { selectionBounds } from "./viewport/frameNode";
 import { current2DGrid, sceneArtPpu } from "./viewport/view2D";
-import { movesGridMap, resolveSnap2D, snapPoint2D } from "./viewport/snap2D";
+import { landingFor, movesGridMap, resolveSnap2D, snapPoint2D, type LandingLook } from "./viewport/snap2D";
 import { rect2DOf } from "./gizmo/rect2DTargets";
 import { effectiveGizmoMode2D, transformCaps2DOf } from "./viewport/transformCaps2D";
 import ZoomReadout from "./viewport/ZoomReadout";
@@ -99,6 +99,17 @@ import { GIZMO_HIDDEN_MODES, viewportClickAction } from "./viewport/viewportClic
 
 /** The 2D world's boxes box select takes by their middle, as it takes a model or a sprite (a 3D trigger goes by its icon). */
 const BOX_2D_TYPES = new Set(['body2D', 'lightOccluder2D', 'characterBody2D', 'trigger', 'room2D', 'camera2D']);
+
+/** Nodes placed by their origin, which a 2D move keeps on the grid's lines: a tilemap's cells are its lines. */
+const ORIGIN_2D_TYPES = new Set(['tilemap', 'parallaxLayer', 'camera2D']);
+
+/** How a 2D move looks at the scene's nodes for where they land (viewport/snap2D.ts landingFor). */
+const LANDING_LOOK: LandingLook<Node> = {
+    rect: n => rect2DOf(n, true),
+    onLines: n => ORIGIN_2D_TYPES.has(n.nodeType),
+    children: n => n.children.filter(c => !c.isEditorOwned && !c.name.startsWith('__editor__')),
+    at: n => [n.worldPosition[0], n.worldPosition[1]],
+};
 
 export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, editingTemplate, viewDimension, setViewDimension, isSceneReady,
@@ -631,16 +642,15 @@ export default function EngineViewport() {
     const artPpuOfView = useCallback(() => sceneArtPpu(instance?.scene, twoDRef.current), [instance]);
     const pixelZoomOfView = useCallback(() => ({ ppu: artPpuOfView(), steps: twoDRef.current.pixelArt }), [artPpuOfView]);
     // A move in the 2D view keeps to the grid on screen (viewport/snap2D.ts): the gizmo's (set as the drag begins, for
-    // it to read) and the arrow keys' nudge. One node lands with what it shows in its cells (its rect), several on
-    // cells' middles.
+    // it to read) and the arrow keys' nudge. One node lands with what it and the nodes under it show in their cells, an
+    // origin (a tilemap, a parallax layer, a camera) on the lines; several on cells' middles.
     const snap2DFor = useCallback((moving: Node[]) => {
         if (viewDimensionRef.current !== '2D' || !instance) return null;
         const { spacing, map } = current2DGrid(instance);
         const distinct = new Set(moving); // the gizmo's node is in the selection it passes too
         const one = distinct.size === 1 ? moving[0] : null;
-        const at = one?.worldPosition;
         return resolveSnap2D(spacing, artPpuOfView(), prefsRef.current, movesGridMap(map, moving),
-            one && at ? { rect: rect2DOf(one, true), at: [at[0], at[1]] } : null);
+            one ? landingFor(one, LANDING_LOOK) : null);
     }, [instance, artPpuOfView]);
     const beginSnap2DRef = useRef<(moving: Node[]) => void>(() => {});
     beginSnap2DRef.current = (moving) => { const snap = snap2DFor(moving); if (snap) setGizmoSnapGrid(snap); };

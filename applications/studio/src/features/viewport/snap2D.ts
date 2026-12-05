@@ -7,8 +7,10 @@ import type { GridSpacing2D } from '../../utils/grid2D'
 // one. The app-kit gizmo reads it (setGizmoSnapGrid), and so do the arrow-key nudge and drops.
 //
 // A node lands IN a cell, not on its lines (cellLanding): a sprite, a collider or a room so that what it shows fills
-// its cells, anything else on a cell's middle. A rect's dragged edge lands on the lines (rectSnapGrid), and so does a
-// tilemap moved with its own grid: its cells are the lines.
+// its cells; a group by what its nodes show together (landingFor), so they stay where they were in their cells; an
+// empty node on a cell's middle. A rect's dragged edge lands on the lines (rectSnapGrid), and so does anything whose
+// position is an origin rather than a thing in a cell: a tilemap (its cells are its lines), a parallax layer, a camera,
+// or a group holding one.
 
 export interface Snap2DPrefs {
   gridSnap2D: boolean
@@ -32,6 +34,46 @@ export function movesGridMap(map: SnapTreeNode | null, moving: Iterable<SnapTree
 export interface Moving2D {
   rect: Rect2 | null
   at: readonly [number, number]
+}
+
+/** How to look at a node for where it lands (the scene's own, or a test's). */
+export interface LandingLook<N> {
+  /** The rect it shows in the view itself, or null. */
+  rect: (node: N) => Rect2 | null
+  /** Its position is an origin, on the lines: a tilemap, a parallax layer, a camera. */
+  onLines: (node: N) => boolean
+  /** The nodes under it that move with it (not the editor's). */
+  children: (node: N) => readonly N[]
+  /** Where it is, in the view's plane. */
+  at: (node: N) => readonly [number, number]
+}
+
+/**
+ * What a move of `node` lands by: 'lines' when it, or anything under it, is placed by its origin (a tilemap, a
+ * parallax layer, a camera); else its own rect, or the rect round everything under it that shows one (a template's
+ * sprite, the torches of a group), so a group keeps its nodes where they were in their cells; null for nothing shown
+ * (a cell's middle).
+ */
+export function landingFor<N>(node: N, look: LandingLook<N>): Moving2D | 'lines' | null {
+  let lines = false
+  let min0 = Infinity, min1 = Infinity, max0 = -Infinity, max1 = -Infinity
+  const visit = (n: N, top: boolean) => {
+    if (lines) return
+    if (look.onLines(n)) { lines = true; return }
+    const r = look.rect(n)
+    if (r) {
+      min0 = Math.min(min0, r.min[0]); min1 = Math.min(min1, r.min[1])
+      max0 = Math.max(max0, r.max[0]); max1 = Math.max(max1, r.max[1])
+    }
+    // A node with a rect of its own lands by it; what hangs off it (a light, a hitbox) does not move the box.
+    if (r && top) { for (const c of look.children(n)) if (anyOnLines(c)) { lines = true; return } return }
+    for (const c of look.children(n)) visit(c, false)
+  }
+  const anyOnLines = (n: N): boolean => look.onLines(n) || look.children(n).some(anyOnLines)
+  visit(node, true)
+  if (lines) return 'lines'
+  const at = look.at(node)
+  return Number.isFinite(min0) ? { rect: { min: [min0, min1], max: [max0, max1] }, at: [at[0], at[1]] } : null
 }
 
 /** `v` into [0, m). */
@@ -59,18 +101,18 @@ export function cellLanding(cell: readonly [number, number], moving: Moving2D | 
 
 /**
  * The 2D drag snap for the grid on screen (`spacing`, null: the world's unit grid) at `ppu` art pixels per unit, for
- * `moving` (one node's rect, for where in a cell it lands: cellLanding). A drag that moves the grid's own map keeps to
- * the world's grid of the same cells instead (origin 0,0), on the lines: lines that travel with the map are no place
- * to land it, and its cells are its lines.
+ * `moving` (landingFor: a rect, for where in a cell it lands, 'lines' for an origin, null for a cell's middle). A drag
+ * that moves the grid's own map keeps to the world's grid of the same cells instead (origin 0,0), on the lines: lines
+ * that travel with the map are no place to land it, and its cells are its lines.
  */
 export function resolveSnap2D(spacing: GridSpacing2D | null, ppu: number, prefs: Snap2DPrefs, movesTheMap = false,
-  moving: Moving2D | null = null): SnapGrid2D {
+  moving: Moving2D | 'lines' | null = null): SnapGrid2D {
   const cell: [number, number] = spacing ? [spacing.cell[0], spacing.cell[1]] : [1, 1]
   const origin: [number, number] = spacing && !movesTheMap ? [spacing.origin[0], spacing.origin[1]] : [0, 0]
   return {
     cell,
     origin,
-    landing: movesTheMap ? [0, 0] : cellLanding(cell, moving),
+    landing: movesTheMap || moving === 'lines' ? [0, 0] : cellLanding(cell, moving),
     pixel: ppu > 0 ? 1 / ppu : 0,
     gridAlways: prefs.gridSnap2D,
     pixelAlways: prefs.pixelSnap2D,
