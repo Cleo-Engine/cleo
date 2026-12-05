@@ -17,6 +17,8 @@ struct GBuffer {
     @location(0) albedoMetallic: vec4<f32>,
     @location(1) normalRoughness: vec4<f32>,
     @location(2) emissiveAO: vec4<f32>,
+    // The material's lighting extras (render/gBufferLayout.ts): r = extras-table slot / 255, 0 = none.
+    @location(3) gExtras: vec4<f32>,
 };
 
 @fragment
@@ -30,6 +32,7 @@ fn fs_main(in: VertexOutput) -> GBuffer {
     if (!lodFadeKeeps(in.lodFade, in.position.xy)) { discard; }
 
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     out.albedoMetallic = vec4<f32>(toLinear(c.rgb), 0.0);   // sRGB -> linear
     // A fixed UP normal rather than the quad's: grass then lights evenly from above instead of
     // flickering dark as the camera orbits the billboards.

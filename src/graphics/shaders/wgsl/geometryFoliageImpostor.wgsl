@@ -219,6 +219,8 @@ struct GBuffer {
     @location(0) albedoMetallic: vec4<f32>,
     @location(1) normalRoughness: vec4<f32>,
     @location(2) emissiveAO: vec4<f32>,
+    // The material's lighting extras (render/gBufferLayout.ts): r = extras-table slot / 255, 0 = none.
+    @location(3) gExtras: vec4<f32>,
 };
 
 /**
@@ -283,6 +285,7 @@ fn fs_main(in: ImpostorVarying) -> GBuffer {
     // metallic, so the deferred lighting adds the back-lit glow the mesh levels have.
     let translucency = in.translucency * (1.0 - cover);
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     out.albedoMetallic = vec4<f32>(lin, select(0.0, -translucency, translucency > 0.0));
     let octN = octEncode(nWorld);
     out.normalRoughness = vec4<f32>(octN.x, octN.y, 0.5, roughness);

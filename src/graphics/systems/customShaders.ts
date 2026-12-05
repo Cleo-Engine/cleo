@@ -508,6 +508,8 @@ const DEFERRED_INTERFACE: PreludeInterface = {
         { name: 'gNormalRoughness', type: 'vec4', comment: 'written for you from Surface.normal — do not assign' },
         { name: 'gEmissiveAO', type: 'vec4', comment: 'rgb = emissive, a = ambient occlusion' },
     ],
+    // Written 0 ("no extras") by the GLSL ES epilogue; see PreludeInterface.es300Outputs.
+    es300Outputs: [{ name: 'gExtras', type: 'vec4', comment: 'written for you: no lighting extras' }],
     // No engine samplers: a G-buffer pass writes surface parameters and samples no environment.
     samplers: [],
     uniforms: COMMON_UNIFORMS,
@@ -561,6 +563,11 @@ void main() {
 }
 `;
 
+/** {@link DEFERRED_EPILOGUE} for the GLSL ES dialect: it also writes the extras target. See `es300Outputs`. */
+const DEFERRED_EPILOGUE_ES300 = DEFERRED_EPILOGUE.replace(
+    '    gEmissiveAO      = vec4(s.emissive, s.ao);\n}',
+    '    gEmissiveAO      = vec4(s.emissive, s.ao);\n    gExtras          = vec4(0.0);\n}');
+
 // --- Dialects -----------------------------------------------------------------------------------
 // The same user snippet compiles twice: GLSL ES 300 for WebGL2, and Vulkan GLSL for naga to translate
 // to WGSL. The dialects disagree only about how the ENGINE's declarations are spelled.
@@ -602,6 +609,14 @@ interface PreludeInterface {
     userBlock: BlockSlot;
     /** Fragment outputs, in location order. Identical in both dialects. */
     outputs: ValueDecl[];
+    /**
+     * Outputs after `outputs`, in the GLSL ES dialect ONLY. The Vulkan dialect is what `customWgslHash`
+     * hashes and what a material's stored `compiledWgsl` was translated from, so an output added there would
+     * invalidate every stored translation. The deferred mode's extras target (render/gBufferLayout.ts) is
+     * declared this way: WebGL2 has no per-target write mask, so its program writes the target (with 0), while
+     * on WebGPU the pipeline masks the target off instead (PipelineOptions.shaderTargets).
+     */
+    es300Outputs?: ValueDecl[];
     /**
      * Struct TYPE definitions, emitted before the uniform block that uses them. Separate from `body`,
      * which renders after the uniforms — a Vulkan block member needs its type already declared.
@@ -675,8 +690,8 @@ function declareVaryings(varyings: ValueDecl[], dialect: ShaderDialect): string 
         : `layout(location = ${i}) in ${v.type} ${v.name};${trailingComment(v.comment)}`).join('\n');
 }
 
-function declareOutputs(outputs: ValueDecl[]): string {
-    return outputs.map((o, i) => `layout(location = ${i}) out ${o.type} ${o.name};${trailingComment(o.comment)}`).join('\n');
+function declareOutputs(outputs: ValueDecl[], first: number = 0): string {
+    return outputs.map((o, i) => `layout(location = ${first + i}) out ${o.type} ${o.name};${trailingComment(o.comment)}`).join('\n');
 }
 
 /** A coordinate of the right shape to sample each ES sampler type with. Never actually read. */
@@ -732,6 +747,7 @@ function renderPrelude(iface: PreludeInterface, userUniforms: CustomUniform[], d
         versionHeader(dialect),
         declareVaryings(iface.varyings, dialect),
         declareOutputs(iface.outputs),
+        dialect === 'es300' && iface.es300Outputs ? declareOutputs(iface.es300Outputs, iface.outputs.length) : '',
         engineSamplers.glsl,
         iface.structs ?? '',
         declareUniforms(iface.uniforms, dialect, 'CleoEngineUniforms', iface.engineBlock),
@@ -1150,7 +1166,8 @@ export function assembleCustomFragment(
                 : renderMode === 'deferred' ? DEFERRED_INTERFACE
                 : forwardInterfaceFor(fragmentSource);
     const epilogue = renderMode === 'screen' ? SCREEN_EPILOGUE
-                   : renderMode === 'deferred' ? DEFERRED_EPILOGUE : FORWARD_EPILOGUE;
+                   : renderMode === 'deferred' ? (dialect === 'es300' ? DEFERRED_EPILOGUE_ES300 : DEFERRED_EPILOGUE)
+                   : FORWARD_EPILOGUE;
 
     return renderPrelude(iface, uniforms, dialect) + NL + fragmentSource + NL + epilogue;
 }
@@ -1311,6 +1328,7 @@ mat3 TBN;
 layout(location = 0) out vec4 gAlbedoMetallic;
 layout(location = 1) out vec4 gNormalRoughness;
 layout(location = 2) out vec4 gEmissiveAO;
+layout(location = 3) out vec4 gExtras;
 vec2 cleoOctWrap(vec2 v) {
     return (1.0 - abs(v.yx)) * vec2(v.x >= 0.0 ? 1.0 : -1.0, v.y >= 0.0 ? 1.0 : -1.0);
 }
@@ -1324,6 +1342,7 @@ void main() {
     gAlbedoMetallic  = vec4(1.0, 0.0, 1.0, 0.0) + k;   // magenta = compile error
     gNormalRoughness = vec4(cleoOctEncode(normalize(TBN[2])), 0.5, 1.0);
     gEmissiveAO      = vec4(0.0, 0.0, 0.0, 1.0);
+    gExtras          = vec4(0.0);
 }
 `;
 

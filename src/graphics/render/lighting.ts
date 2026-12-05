@@ -415,6 +415,7 @@ export class LightingPasses {
         // the shader gates on u_ssaoEnabled / u_ssrEnabled, but the sampler still has to point somewhere valid.
         pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [
             gBuffer.colors[0], gBuffer.colors[1], gBuffer.colors[2], gBuffer.depth, o.ssao, o.ssr, o.gi,
+            gBuffer.colors[3],
         ]));
 
         this._shaderManager.setUniform('u_invViewProj', o.invViewProj);

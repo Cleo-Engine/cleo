@@ -36,7 +36,7 @@ How a 2D scene draws. Saved with the scene; a 3D scene ignores it.
 Blit one internal buffer instead of the final composite. This is the fastest way to answer "why does
 this look wrong":
 
-**Final, Lit Scene, Albedo, Metallic, Normal, Roughness, Emissive, AO, Depth, SSAO, Indirect,
+**Final, Lit Scene, Albedo, Metallic, Normal, Roughness, Emissive, AO, Extras, Depth, SSAO, Indirect,
 Reflections, Refl. Share, GI, GI Share, Shadow, Cascades, Bloom, Bloom Mask, Velocity, TAA History,
 Overdraw.**
 
@@ -49,6 +49,7 @@ it is multiplied by each surface's colour.
 |---|---|
 | A material that lights oddly | **Normal** — a normal map imported as sRGB is obvious here. |
 | Something too shiny or too flat | **Metallic**, **Roughness** |
+| A material whose Subsurface, Clearcoat, Anisotropy or Iridescence does not show | **Extras** — black means the surface carries no lighting extras; each material with some gets a colour of its own. |
 | A reflection that is missing or in the wrong place | **Reflections**, **Refl. Share** |
 | A room too bright or too dark, or light leaking through a wall | **GI**, **GI Share** |
 | Shadows in the wrong place | **Shadow**, **Cascades** |

@@ -73,6 +73,13 @@ export interface PipelineOptions {
     target?: RenderTarget | null;
     /** False writes depth only: every colour target's write mask off. */
     colorWrite?: boolean;
+    /**
+     * How many colour targets the fragment stage actually writes, when fewer than `targets`: the rest get
+     * write mask 0, which WebGPU requires for a target with no shader output. Only a custom deferred
+     * material uses it — its stored WGSL predates the G-buffer's extras target (render/gBufferLayout.ts) and
+     * is hash-checked, so it cannot gain the output. Absent: every target is written.
+     */
+    shaderTargets?: number;
 }
 
 /** The program reflection `PipelineCache.get` takes. */
@@ -103,6 +110,7 @@ interface MemoSlot {
     blend: BlendState | undefined;
     depthStencil: DepthStencilState | undefined;
     colorWrite: boolean;
+    shaderTargets: number | undefined;
 }
 
 /**
@@ -248,7 +256,8 @@ export class PipelineCache {
             && slot.target === target && slot.filter === filter && slot.cubeFace === cubeFace
             && slot.cullMode === cullMode && slot.targets === targets && slot.topology === topology
             && slot.vertex === vertex && slot.builtFor === builtFor && slot.blend === options.blend
-            && slot.depthStencil === options.depthStencil && slot.colorWrite === colorWrite)
+            && slot.depthStencil === options.depthStencil && slot.colorWrite === colorWrite
+            && slot.shaderTargets === options.shaderTargets)
             return slot.pipeline;
         const pipeline = this.get(program, reflection, options);
         this._remember(memo, owner, slot, pipeline, program, reflection, target, filter, cubeFace, cullMode, targets,
@@ -273,7 +282,8 @@ export class PipelineCache {
             && slot.target === target && slot.filter === filter && slot.cubeFace === cubeFace
             && slot.cullMode === cullMode && slot.targets === targets && slot.topology === topology
             && slot.vertex === vertex && slot.builtFor === builtFor && slot.blend === options.blend
-            && slot.depthStencil === options.depthStencil && slot.colorWrite === colorWrite)
+            && slot.depthStencil === options.depthStencil && slot.colorWrite === colorWrite
+            && slot.shaderTargets === options.shaderTargets)
             return slot.pipeline;
         const pipeline = this.getOrDefer(program, reflection, options);
         // Not remembered while it builds: the next draw asks again, and finds it once it is ready.
@@ -290,13 +300,15 @@ export class PipelineCache {
                       options: PipelineOptions, colorWrite: boolean): void {
         if (!slot) {
             slot = { pipeline, program, reflection, target, filter, cubeFace, cullMode, targets, topology, vertex,
-                     builtFor, blend: options.blend, depthStencil: options.depthStencil, colorWrite };
+                     builtFor, blend: options.blend, depthStencil: options.depthStencil, colorWrite,
+                     shaderTargets: options.shaderTargets };
             memo.slots.set(owner, slot);
         } else {
             slot.pipeline = pipeline; slot.program = program; slot.reflection = reflection; slot.target = target;
             slot.filter = filter; slot.cubeFace = cubeFace; slot.cullMode = cullMode; slot.targets = targets;
             slot.topology = topology; slot.vertex = vertex; slot.builtFor = builtFor; slot.blend = options.blend;
             slot.depthStencil = options.depthStencil; slot.colorWrite = colorWrite;
+            slot.shaderTargets = options.shaderTargets;
         }
     }
 
@@ -365,7 +377,7 @@ export class PipelineCache {
     /** `get`'s body: null only when `defer` and the pipeline is being built off the main thread. */
     private _lookup(program: string, reflection: PipelineReflection, options: PipelineOptions, defer: boolean): RenderPipeline | null {
         const { blend, depthStencil, cullMode = 'none', targets = 1,
-                topology = 'triangle-list', vertex = false, builtFor = null, colorWrite = true } = options;
+                topology = 'triangle-list', vertex = false, builtFor = null, colorWrite = true, shaderTargets } = options;
         // A logical name served by a variant (programVariants.ts): WebGPU compiles the WGSL handed in
         // here, not the program ShaderManager has, so the variant's own source has to replace the base
         // reflection the caller passed — and its name keys the cache, so a filter switch builds anew.
@@ -415,7 +427,7 @@ export class PipelineCache {
         const cubeFace = this._view.cubeFace && device.capabilities.conventions.originTopLeft;
         const key = PipelineCache._keyOf(program, cullMode, targets, topology, vertex, builtFor, cubeFace,
                                          !!reflection.vertexWgsl, this._formatKey(target, targets),
-                                         blend ?? null, resolvedDepth ?? null, colorWrite);
+                                         blend ?? null, resolvedDepth ?? null, colorWrite, shaderTargets);
         let pipeline = this._byKey.get(key);
         if (!pipeline && defer && !this._asyncFailed.has(key)) {
             if (!this._pending.has(key)) this._buildAsync(key, program, reflection, target, options, resolvedDepth, cubeFace);
@@ -440,6 +452,7 @@ export class PipelineCache {
                 blend: blend ?? null,
                 depthStencil: resolvedDepth ?? null,
                 ...(colorWrite ? {} : { colorWrite: false }),
+                ...(shaderTargets !== undefined ? { shaderTargets } : {}),
             };
             pipeline = device.createRenderPipeline(this._describe(recipe, vertexModule, module));
             this._byKey.set(key, pipeline);
@@ -466,7 +479,7 @@ export class PipelineCache {
     private _buildAsync(key: string, program: string, reflection: PipelineReflection, target: RenderTarget | null | undefined,
                         options: PipelineOptions, depthStencil: DepthStencilState | undefined, cubeFace: boolean): void {
         const { blend, cullMode = 'none', targets = 1, topology = 'triangle-list', vertex = false, builtFor = null,
-                colorWrite = true } = options;
+                colorWrite = true, shaderTargets } = options;
         const colorFormats = target ? target.colorViews.slice(0, targets).map(v => v.texture.format) : [];
         const module = this.shaderModuleFor(program, reflection, !reflection.vertexWgsl);
         const vertexModule = reflection.vertexWgsl
@@ -482,6 +495,7 @@ export class PipelineCache {
             blend: blend ?? null,
             depthStencil: depthStencil ?? null,
             ...(colorWrite ? {} : { colorWrite: false }),
+            ...(shaderTargets !== undefined ? { shaderTargets } : {}),
         };
         this._pending.add(key);
         const start = performance.now();
@@ -680,7 +694,7 @@ export class PipelineCache {
         if (!reflection.wgsl) return null;
         const key = PipelineCache._keyOf(r.program, r.cullMode, r.targets, r.topology, r.vertex, r.builtFor,
                                          r.cubeFace, false, r.colorFormats.join(','), r.blend, r.depthStencil,
-                                         r.colorWrite !== false);
+                                         r.colorWrite !== false, r.shaderTargets);
         if (this._byKey.has(key) || this._pending.has(key)) return null;
         const module = this.shaderModuleFor(r.program, reflection, true);
         // Pending while it builds, so a draw that wants it meanwhile waits rather than building it again.
@@ -704,14 +718,17 @@ export class PipelineCache {
     private static _keyOf(program: string, cullMode: CullMode, targets: number, topology: PrimitiveTopology,
                           vertex: PipelineRecipe['vertex'], builtFor: string | null, cubeFace: boolean,
                           separateVertexStage: boolean, formats: string, blend: BlendState | null,
-                          depthStencil: DepthStencilState | null, colorWrite: boolean): string {
+                          depthStencil: DepthStencilState | null, colorWrite: boolean,
+                          shaderTargets?: number): string {
         return program + '|' + cullMode + '|' + targets + '|' + topology + '|' + vertex
              + '|' + (builtFor ?? '') + (cubeFace ? '|cw' : '')
              + (separateVertexStage ? '|vs' : '')
              + '|' + formats
              + (blend ? '|' + PipelineCache._blendKey(blend) : '')
              + (depthStencil ? '|' + PipelineCache._depthKey(depthStencil) : '')
-             + (colorWrite ? '' : '|nc');
+             + (colorWrite ? '' : '|nc')
+             // Only when set, so every key written before it existed — and every shipped recipe — is unchanged.
+             + (shaderTargets !== undefined ? '|st' + shaderTargets : '');
     }
 
     /** The device descriptor for a pipeline state: shared by `get` and the recipe warm-up, like the key. */
@@ -734,7 +751,8 @@ export class PipelineCache {
                 // shape every one of these used to have unconditionally.
                 format: (s.colorFormats[i] ?? 'rgba8unorm') as TextureFormat,
                 ...(s.blend ? { blend: s.blend } : {}),
-                ...(s.colorWrite === false ? { writeMask: PipelineCache._NO_COLOR_WRITE } : {}),
+                ...(s.colorWrite === false || (s.shaderTargets !== undefined && i >= s.shaderTargets)
+                    ? { writeMask: PipelineCache._NO_COLOR_WRITE } : {}),
             })),
         };
     }

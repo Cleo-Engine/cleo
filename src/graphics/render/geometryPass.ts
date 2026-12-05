@@ -25,6 +25,7 @@ import type { Visibility } from './visibility';
 import type { LightingPasses } from './lighting';
 import { ShaderManager } from '../systems/shaderManager';
 import { FOLIAGE_LOD_OFF, type FoliageSubsystem } from './featureSubsystems';
+import { GBUFFER_CLEARS, GBUFFER_TARGETS } from './gBufferLayout';
 
 /** One node in the opaque sort: its key, and the program chosen for it. */
 interface SortRecord {
@@ -112,6 +113,27 @@ export class GeometryPass {
     private readonly _sortPool: SortRecord[] = [];
     private readonly _sortList: SortRecord[] = [];
     private static readonly _bySortKey = (a: SortRecord, b: SortRecord): number => a.key - b.key;
+    private readonly _customScratch: SortRecord[] = [];
+
+    /**
+     * Move the custom deferred materials to the front of the sorted list, keeping both halves in sort order.
+     *
+     * Their stored programs do not write the G-buffer's extras target (render/gBufferLayout.ts): it is masked
+     * off for them (PipelineOptions.shaderTargets). Drawn FIRST, a custom surface leaves the target at its
+     * cleared 0 where it ends up visible, and anything drawn later in front of it writes its own value. Drawn
+     * after an extras surface it covers, it would inherit that surface's extras. Instanced groups and foliage
+     * come after this list already, and every one of their programs writes the target.
+     */
+    private static _customFirst(list: SortRecord[], scratch: SortRecord[]): void {
+        let customs = 0;
+        for (let i = 0; i < list.length; i++) if (list[i].shader.startsWith('customGeom:')) customs++;
+        if (customs === 0 || customs === list.length) return;
+        scratch.length = 0;
+        for (let i = 0; i < list.length; i++) if (list[i].shader.startsWith('customGeom:')) scratch.push(list[i]);
+        for (let i = 0; i < list.length; i++) if (!list[i].shader.startsWith('customGeom:')) scratch.push(list[i]);
+        for (let i = 0; i < list.length; i++) list[i] = scratch[i];
+        scratch.length = 0;
+    }
 
     /**
      * Instanced groups by numeric mesh+material key, kept across frames so their arrays are reused, and
@@ -122,7 +144,7 @@ export class GeometryPass {
 
     /** How the G-buffer draw binds materials (see ModelDraw.drawMaterials). */
     private readonly _drawState: MaterialDrawState = {
-        targets: 3, depthStencil: DEPTH_WRITE, blend: undefined, customMode: 'deferred', frameLighting: false,
+        targets: GBUFFER_TARGETS, depthStencil: DEPTH_WRITE, blend: undefined, customMode: 'deferred', frameLighting: false,
         terrainSelfShadow: true, envCube: null, memo: this._pipelineMemo,
     };
 
@@ -138,7 +160,8 @@ export class GeometryPass {
         // One pass for every node: the target and its clear belong to the pass, while the per-draw
         // state (which program, which cull mode, which textures) belongs to the pipelines and bind
         // groups set inside it.
-        const pass = this._passes.beginFullscreenPass(this._targets.gBuffer.renderTarget, 'geometry', true);
+        const pass = this._passes.beginFullscreenPass(this._targets.gBuffer.renderTarget, 'geometry', true,
+                                                      undefined, true, false, GBUFFER_CLEARS);
 
         // No unbind needed here: the geometry pass's bind group clears the units the previous frame's
         // lighting pass left the G-buffer textures on, which would otherwise be a feedback hazard.
@@ -184,6 +207,7 @@ export class GeometryPass {
             }
         }
         list.sort(GeometryPass._bySortKey);
+        GeometryPass._customFirst(list, this._customScratch);
         // Every record this pass reads, appended and uploaded once before its draws (the singles of the
         // instance groups too — they draw through the same path).
         for (let i = 0; i < list.length; i++) this._modelDraw.ensureRow(list[i].node);
@@ -267,6 +291,7 @@ export class GeometryPass {
             }
         }
         list.sort(GeometryPass._bySortKey);
+        GeometryPass._customFirst(list, this._customScratch);
         for (let i = 0; i < list.length; i++) this._modelDraw.ensureRow(list[i].node);
         for (let i = 0; i < order.length; i++) {
             const group = groups.get(order[i])!;
@@ -346,7 +371,7 @@ export class GeometryPass {
         const pipeline = this._pipelines.memoizedOrDefer(this._instancedMemo, material, shaderType, reflection, {
             cullMode: ModelDraw.cullFor(material.config.side),
             depthStencil: DEPTH_WRITE,
-            targets: 3,
+            targets: GBUFFER_TARGETS,
             topology: material.config.wireframe ? 'line-list' : 'triangle-list',
             vertex: 'model+instance',
             builtFor: material.type,

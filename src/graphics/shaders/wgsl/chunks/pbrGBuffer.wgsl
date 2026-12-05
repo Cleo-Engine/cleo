@@ -218,6 +218,8 @@ struct GBuffer {
     @location(0) gAlbedoMetallic: vec4<f32>,    // rgb = albedo, a = metallic
     @location(1) gNormalRoughness: vec4<f32>,   // rg = oct normal, b = reflectance, a = roughness
     @location(2) gEmissiveAO: vec4<f32>,        // rgb = emissive, a = ambient occlusion
+    // The material's lighting extras (render/gBufferLayout.ts): r = extras-table slot / 255, 0 = none.
+    @location(3) gExtras: vec4<f32>,
 #if CLEO_POM
     // The parallax hit's depth (see parallaxDepth), so lighting, SSAO and every later depth test see
     // the relief rather than the polygon. `pom` variants only — it disables early-Z for the draw.
@@ -422,6 +424,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // Named `out` like the colour path's result, so naga allocates the same identifiers and the vertex
     // stage stays byte-identical to the base program's (tests/shaderVariants.test.ts).
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     if (u_material.alphaCutoff < -1e30) {
         out.gAlbedoMetallic = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv)
             + sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv)
@@ -454,6 +457,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
 #endif
 
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     // The parallax self-shadow is folded into ALBEDO - an approximation the G-buffer forces. There is
     // no spare channel, and AO is not a substitute: deferredLighting spends AO on the INDIRECT terms
     // only, so a sun shadow routed through it would never darken the sun.

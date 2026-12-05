@@ -32,6 +32,7 @@ import { ShaderManager } from '../systems/shaderManager';
 import { ModelDraw } from './modelDraw';
 import type { RenderSubsystems } from './subsystems';
 import { FOLIAGE_LOD_OFF } from './featureSubsystems';
+import { GBUFFER_TARGETS } from './gBufferLayout';
 
 /** A foliage layer's cells bucketed on the ground plane, for the shadow pass's range query. */
 export interface FoliageCellGrid {
@@ -1107,7 +1108,7 @@ export class FoliagePasses {
                     const pipeline = this._pipelines.get(shaderType, reflection, {
                         cullMode: billboard ? 'none' : ModelDraw.cullFor(model.material.config.side),
                         depthStencil: DEPTH_WRITE,
-                        targets: 3,
+                        targets: GBUFFER_TARGETS,
                         vertex: 'model+instance',
                         builtFor: 'blinn_phongGeometry',
                     });
@@ -1215,7 +1216,7 @@ export class FoliagePasses {
                         const pipeline = this._pipelines.get(shaderType, GEOMETRY_PROGRAMS[shaderType], {
                             cullMode: ModelDraw.cullFor(model.material.config.side),
                             depthStencil: DEPTH_WRITE,
-                            targets: 3, colorWrite: false,
+                            targets: GBUFFER_TARGETS, colorWrite: false,
                             vertex: 'model+instance', builtFor: 'blinn_phongGeometry',
                         });
                         pass.setPipeline(pipeline);
@@ -1272,7 +1273,7 @@ export class FoliagePasses {
                             depthStencil: afterPrepass
                                 ? { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'equal' }
                                 : { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
-                            targets: 3,   // the G-buffer
+                            targets: GBUFFER_TARGETS,
                             vertex: 'model+instance',
                             builtFor: 'blinn_phongGeometry',
                         });
@@ -1339,7 +1340,7 @@ export class FoliagePasses {
             // The quad is rebuilt facing the camera in the vertex stage, so it can never show its back.
             cullMode: 'none',
             depthStencil: DEPTH_WRITE,
-            targets: 3,   // the G-buffer
+            targets: GBUFFER_TARGETS,
             vertex: 'model+instance',
             builtFor: 'blinn_phongGeometry',
         });

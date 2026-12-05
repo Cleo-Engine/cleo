@@ -55,6 +55,8 @@ struct GBuffer {
     @location(0) gAlbedoMetallic: vec4<f32>,    // rgb = albedo, a = metallic
     @location(1) gNormalRoughness: vec4<f32>,   // rg = oct normal, b = reflectance, a = roughness
     @location(2) gEmissiveAO: vec4<f32>,        // rgb = emissive, a = ambient occlusion
+    // The material's lighting extras (render/gBufferLayout.ts): r = extras-table slot / 255, 0 = none.
+    @location(3) gExtras: vec4<f32>,
 };
 
 @fragment
@@ -113,6 +115,7 @@ fn fs_main(in: VertexOutput) -> GBuffer {
     }
 
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     out.gAlbedoMetallic = vec4<f32>(albedo, metallic);
     // Reflectance 0.5 — the neutral dielectric, i.e. exactly the 0.04 F0 this path has always had.
     // Blinn-Phong has no reflectance to author: its `reflectivity` already means metallic here.

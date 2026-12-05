@@ -45,6 +45,11 @@ const GI_LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
 // over their claims), a = the share they claimed. The most specific indirect diffuse: it claims first.
 @group(0) @binding(12) var u_gi_texture: texture_2d<f32>;
 @group(0) @binding(13) var u_gi_sampler: sampler;
+// The material's lighting extras (render/gBufferLayout.ts): r = its slot in the extras table / 255 (0 = none),
+// g = subsurface thickness, b = anisotropy direction, a = clearcoat mask. The fourth G-buffer target, and
+// the pass's fifteenth texture.
+@group(0) @binding(14) var u_gExtras_texture: texture_2d<f32>;
+@group(0) @binding(15) var u_gExtras_sampler: sampler;
 
 // --- IBL ----------------------------------------------------------------------------------------
 //
@@ -431,6 +436,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let normalRoughness = textureSampleLevel(u_gNormalRoughness_texture,
                                          u_gNormalRoughness_sampler, uv, 0.0);
     let emissiveAO = textureSampleLevel(u_gEmissiveAO_texture, u_gEmissiveAO_sampler, uv, 0.0);
+    let gExtrasTexel = textureSampleLevel(u_gExtras_texture, u_gExtras_sampler, uv, 0.0);
 
     // The alpha is SIGNED: a translucent dielectric (leaf, grass) stores `-translucency` where metallic
     // would be — see chunks/pbrGBuffer.wgsl. Transmission is ADDITIVE: the lit face shades exactly as an
@@ -448,7 +454,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let N = octDecode(vec2<f32>(normalRoughness.x, normalRoughness.y));
     let reflectance = select(normalRoughness.b, 0.5, translucency > 0.0);
     let roughness = normalRoughness.a;
-    let emissive = emissiveAO.rgb * u_lighting.u_preExposure;
+    // `min(slot, 0)` is always 0 (an 8-bit unorm is never negative): it keeps the extras target READ in the
+    // programs that shade no extras, so every variant's bind group has the same entries.
+    let emissive = emissiveAO.rgb * u_lighting.u_preExposure + vec3<f32>(min(gExtrasTexel.r, 0.0));
     let ao = emissiveAO.a;
 
     let worldPos = reconstructWorldPos(uv, depth);
