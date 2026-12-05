@@ -268,7 +268,9 @@ fn extrasClassicLight(xN: vec3<f32>, xV: vec3<f32>, xL: vec3<f32>, xShininess: f
     if (extrasLitOn(xLit, 1)) {
         let xW = xLit.sssRadius * xLit.sssColor;
         let xOne = vec3<f32>(1.0);
-        xOut.diffuse = clamp((vec3<f32>(xNoLraw) + xW) / ((xOne + xW) * (xOne + xW)), vec3<f32>(0.0), xOne);
+        // Not energy-normalised as the PBR wrap is: in these models it is a look, a shadow line pushed round
+        // the form (and Cel bands it, where the normalised wrap's dimmer values would all fall in the dark band).
+        xOut.diffuse = clamp((vec3<f32>(xNoLraw) + xW) / (xOne + xW), vec3<f32>(0.0), xOne);
         let xBack = normalize(xL + xN * xLit.sssDistortion);
         xOut.through = xLit.sssColor * (pow(clamp(dot(xV, -xBack), 0.0, 1.0), xLit.sssPower)
                                         * xLit.sssTransmission * (1.0 - xLit.sssThickness));

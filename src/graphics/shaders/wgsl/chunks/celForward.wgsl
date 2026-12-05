@@ -40,9 +40,11 @@ fn celExtrasLight(xNormal: vec3<f32>, xView: vec3<f32>, xL: vec3<f32>, xVisibili
     let xc = extrasClassicLight(xNormal, xView, xL, max(u_material.shininess * cleoShininessScale, 1.0), cleoExtrasLit);
     let xd = xc.diffuse * xVisibility;
     let xBands = vec3<f32>(celRamp(xd.x).x, celRamp(xd.y).y, celRamp(xd.z).z);
-    let xThrough = min(xc.through * xVisibility, vec3<f32>(1.0));
-    let xThroughBands = vec3<f32>(celRamp(xThrough.x).x, celRamp(xThrough.y).y, celRamp(xThrough.z).z);
     let xW = celEdgeWidth();
+    // The back-light as one flat band of the scatter colour where it shows at all: banded like the diffuse, its
+    // small values would all fall in the darkest band and vanish.
+    let xThroughBands = smoothstep(vec3<f32>(0.03 - xW), vec3<f32>(0.03 + xW), xc.through * xVisibility)
+                      * cleoExtrasLit.sssColor * cleoExtrasLit.sssTransmission;
     let xSpec = smoothstep(u_material.specularThreshold - xW, u_material.specularThreshold + xW, xc.specular) * xVisibility;
     let xCoat = smoothstep(0.5 - xW, 0.5 + xW, xc.coat) * xVisibility;
     return (xBands + xThroughBands) * xDiffuse + xSpec * xSpecular + vec3<f32>(xCoat);
