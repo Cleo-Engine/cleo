@@ -99,6 +99,8 @@ describe('the flat 2D frame', () => {
     it('draws a pixel-perfect 2D camera at art resolution through a snapped camera, then scales it up', () => {
         const pp = methodBody('_renderPixelPerfect', passes());
         expect(pp).toContain('Math.round(p[0] * ppu) / ppu');
+        // Its target's sides even, so the snapped camera's edges are whole art pixels.
+        expect(pp).toContain('pixelPerfectTargetSize(this._targets.scene.width, this._targets.scene.height, scale, PIXEL_MARGIN)');
         expect(pp).toMatch(/this\._view\.camera = snapped;\s*try \{ this\._sprites\.render2DPass\(scene, target\.renderTarget\); \}\s*finally \{ this\._view\.camera = logical; \}/);
         expect(pp).toContain("'2d.upscale'");
         expect(pp).toContain("this._fullscreen.bind(pass, 'pixelUpscale', PixelUpscaleProgram, [target.colors[0]])");

@@ -1,5 +1,6 @@
 import { mat4, vec3 } from 'gl-matrix';
 import { Camera } from '../../core/camera';
+import { pixelPerfectTargetSize } from '../../core/math';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import type { Camera2DNode } from '../../core/scene/nodes/camera2DNode';
 import type { ModelNode } from '../../core/scene/nodes/modelNode';
@@ -186,8 +187,8 @@ export class Frame2DPasses {
     private _renderPixelPerfect(scene: Scene, camera2D: Camera2DNode, bg: [number, number, number, number]): void {
         const logical = this._view.camera;
         const scale = Math.max(1, Math.round(camera2D.layout.scale));
-        const w = Math.ceil(this._targets.scene.width / scale) + 2 * PIXEL_MARGIN;
-        const h = Math.ceil(this._targets.scene.height / scale) + 2 * PIXEL_MARGIN;
+        // Even sides, so the snapped camera's edges are whole art pixels (core/math pixelPerfectTargetSize).
+        const [w, h] = pixelPerfectTargetSize(this._targets.scene.width, this._targets.scene.height, scale, PIXEL_MARGIN);
         const target = this._lowResTarget(w, h);
 
         // The camera snapped to the art-pixel grid, the target's size in art pixels.

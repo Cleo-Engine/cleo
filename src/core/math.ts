@@ -2130,6 +2130,22 @@ export function camera2DLayout(viewWidth: number, viewHeight: number, refWidth: 
 }
 
 /**
+ * The art-resolution target a pixel-perfect 2D frame draws into, for a `viewWidth` x `viewHeight` screen at `scale`
+ * screen pixels per art pixel, with `margin` art pixels all round (for the sub-pixel shift of the upscale). Both sides
+ * are EVEN: the snapped camera sits on an art pixel and sees half the target each way, so an odd side would put its
+ * edges, and every pixel centre, half an art pixel off the texel grid. Each tile would then sample its neighbour's
+ * edge row in the atlas: tiles drawn a pixel off, and a line of background where that neighbour is transparent.
+ */
+export function pixelPerfectTargetSize(viewWidth: number, viewHeight: number, scale: number, margin: number): [number, number] {
+    const s = Math.max(1, Math.round(scale));
+    const side = (v: number) => {
+        const n = Math.ceil(Math.max(1, v) / s) + 2 * Math.max(0, Math.round(margin));
+        return n + (n & 1);
+    };
+    return [side(viewWidth), side(viewHeight)];
+}
+
+/**
  * One axis of a dead-zone follow: the camera centre `camera` moves only as far as it takes to keep
  * `target` within `half` of it.
  */

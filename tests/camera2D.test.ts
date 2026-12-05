@@ -3,7 +3,7 @@ import { mat4, vec3 } from 'gl-matrix';
 import './helpers/features';
 import { CleoEngine } from '../src/core/engine';
 import { Camera } from '../src/core/camera';
-import { camera2DLayout, confineAxis, deadzoneAxis, parallaxSpan, smoothDamp } from '../src/core/math';
+import { camera2DLayout, confineAxis, deadzoneAxis, parallaxSpan, pixelPerfectTargetSize, smoothDamp } from '../src/core/math';
 import type { Camera2DLayout, ParallaxSpan } from '../src/core/math';
 import { Scene } from '../src/core/scene/scene';
 import { Node } from '../src/core/scene/nodes/node';
@@ -288,5 +288,22 @@ describe('program usage', () => {
         const none = { names: new Set<string>() } as any;
         usageFromSceneJson({ type: 'camera2D', camera2D: { pixelPerfect: false }, children: [] }, none);
         expect(none.names.has('pixelUpscale')).toBe(false);
+    });
+});
+
+describe('pixelPerfectTargetSize', () => {
+    it('keeps both sides of the art-resolution target even, so the snapped camera sees whole art pixels each way', () => {
+        // 1437 x 753 at 2x: 718.5 x 376.5 art pixels, 719 x 377 rounded up, 723 x 381 with the margin: odd, and a
+        // camera on an art pixel would see 361.5 / 190.5 of them each way, every pixel centre on a texel edge.
+        expect(pixelPerfectTargetSize(1437, 753, 2, 2)).toEqual([724, 382]);
+        expect(pixelPerfectTargetSize(1600, 840, 3, 2)).toEqual([538, 284]);
+        for (const [w, h, s] of [[1280, 720, 2], [1366, 768, 2], [1919, 1079, 4], [801, 451, 1], [1600, 900, 3]]) {
+            const [tw, th] = pixelPerfectTargetSize(w, h, s, 2);
+            expect(tw % 2, `${w}x${h}@${s}`).toBe(0);
+            expect(th % 2, `${w}x${h}@${s}`).toBe(0);
+            // Never smaller than the screen in art pixels, plus the margin.
+            expect(tw).toBeGreaterThanOrEqual(Math.ceil(w / s) + 4);
+            expect(th).toBeGreaterThanOrEqual(Math.ceil(h / s) + 4);
+        }
     });
 });
