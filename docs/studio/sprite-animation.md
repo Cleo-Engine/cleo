@@ -84,7 +84,7 @@ The selected frames; with several, a change applies to all of them.
 | **Duration** | How long it stays on screen, in milliseconds; none: one frame of the clip's rate. |
 | **Events** | Names fired as the frame comes on screen: scripts hear `onAnimationEvent(event, clip)` on the sprite and its parent (a footstep, the moment a sword connects). |
 | **Hitboxes** | 2D Triggers of the character, by name, switched on for this frame, each placed and sized for it (x, y, width, height in world units from the character, mirrored when it faces left). Every hitbox the set names is off on the frames that do not list it. |
-| **Pivot** | This frame's own pivot, for a frame that moves the body off its feet (a lunge). |
+| **Pivot** | This frame's own pivot, for a frame that moves the body off its feet (a lunge); none: the clip's, else the sprite's own. A playing pivot is only drawn: the sprite's own Pivot is what the scene saves. |
 
 ### State
 

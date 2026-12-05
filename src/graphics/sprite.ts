@@ -228,6 +228,13 @@ export class Sprite {
    */
   public get pivot(): [number, number] { return this._pivot; }
   public set pivot(value: [number, number]) { this._pivot = pivotOf(value); }
+  /**
+   * The pivot a playing clip or frame stands the image on (AnimatedSpriteNode), drawn over {@link pivot} while it
+   * plays; null for the sprite's own. Never saved: a save mid-animation keeps the sprite's own pivot.
+   */
+  public framePivot: [number, number] | null = null;
+  /** The pivot the image is drawn about this instant: the playing frame's, else the sprite's own. */
+  public get drawnPivot(): [number, number] { return this.framePivot ?? this._pivot; }
   /** Mirror the image left to right, about the pivot: a character facing the other way. */
   public get flipX(): boolean { return this._flipX; }
   public set flipX(value: boolean) { this._flipX = value === true; }

@@ -128,7 +128,7 @@ export function outlineFromSprite(n: Shape2DNode): boolean {
   const pixels = image ? atlasPixels(image) : null
   if (!sprite || !pixels) return false
   sprite.uvRectInto(_uv)
-  const quad = { size: sprite.sprite.quadSize(sprite.currentTile, [1, 1]), pivot: sprite.pivot, flipX: sprite.flipX, flipY: sprite.flipY }
+  const quad = { size: sprite.sprite.quadSize(sprite.currentTile, [1, 1]), pivot: sprite.sprite.drawnPivot, flipX: sprite.flipX, flipY: sprite.flipY }
   const points = colliderPointsFromSprite(pixels, uvPixelRect(_uv, pixels.width, pixels.height), quad, sprite.worldTransform, n.worldTransform)
   if (!points) return false
   n.points = points

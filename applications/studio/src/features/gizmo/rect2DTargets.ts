@@ -342,8 +342,10 @@ function spriteAngle(sprite: SpriteNode): number {
 /** The four corners of a sprite's quad in the world (a camera-facing one as the 2D view, looking down -Z, sees it). */
 export function spriteQuadCorners(sprite: SpriteNode): [number, number][] {
   const size = sprite.sprite.quadSize(sprite.currentTile, [1, 1])
-  const px = sprite.flipX ? 1 - sprite.pivot[0] : sprite.pivot[0]
-  const py = sprite.flipY ? 1 - sprite.pivot[1] : sprite.pivot[1]
+  // What is on screen: a playing clip's pivot, else the sprite's own.
+  const pivot = sprite.sprite.drawnPivot
+  const px = sprite.flipX ? 1 - pivot[0] : pivot[0]
+  const py = sprite.flipY ? 1 - pivot[1] : pivot[1]
   const s = sprite.worldScale
   const angle = spriteAngle(sprite)
   const o = worldXY(sprite)

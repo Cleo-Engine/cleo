@@ -1196,7 +1196,7 @@ export class Sprite2DPasses {
     private _baseY(node: SpriteNode): number {
         const sprite = node.sprite;
         const size = sprite.quadSize(node.currentTile, this._quadSize);
-        const py = sprite.flipY ? 1 - sprite.pivot[1] : sprite.pivot[1];
+        const py = sprite.flipY ? 1 - sprite.drawnPivot[1] : sprite.drawnPivot[1];
         return node.worldPosition[1] - py * size[1] * node.worldScale[1];
     }
     private readonly _quadSize: [number, number] = [1, 1];
