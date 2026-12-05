@@ -1,5 +1,6 @@
 import { Mesh } from '../graphics/mesh';
 import { Material } from '../graphics/material';
+import { extrasJson, parseExtras } from '../graphics/materialExtras';
 import { serializeGeometry, type Submesh } from '../graphics/model';
 import { Geometry } from '../core/geometry';
 import { Logger } from '../core/logger';
@@ -285,6 +286,8 @@ export class AnimatedModel {
                 }
             }, config);
         }
+        // The material EXTRAS (graphics/materialExtras.ts), which Material.parse reads the same way.
+        parseExtras(material, m.extras);
         return material;
         };
 
@@ -484,6 +487,8 @@ export class AnimatedModel {
                 config: cfg
             };
         }
+        // The material EXTRAS, exactly as Material.serialize writes them (nothing when none is on).
+        Object.assign(material, extrasJson(mat));
         return material;
         };
 

@@ -2,6 +2,7 @@ import { defaultBlendRule, parseBlendRule, cloneBlendRule, legacyAutoRule } from
 import type { TerrainBlendRule } from '../terrain/terrainLayers';
 import { finiteOr } from '../core/math';
 import { normaliseWaterLook, type WaterLook } from '../water/waterLook';
+import { extrasJson, foliageOf, parseExtras, setExtraBit, type ExtraId } from './materialExtras';
 
 interface MaterialConfig {
     side?: 'front' | 'back' | 'double';
@@ -605,6 +606,15 @@ export function setFoliage(material: Material, on: boolean): void {
 }
 
 /**
+ * Switch one of a material's EXTRAS (graphics/materialExtras.ts) on or off. Foliage is the material's
+ * `foliage` flag (`setFoliage`); every other extra is a bit of its `extrasMask`.
+ */
+export function setMaterialExtra(material: Material, id: ExtraId, on: boolean): void {
+    if (id === 'foliage') setFoliage(material, on);
+    else setExtraBit(material, id, on);
+}
+
+/**
  * How much of the camera's exposure an emissive surface takes, 0..1 (HDRP's emission "exposure weight",
  * the same as `Sprite.exposureWeight`). 1, the default, is physical: the glow is a luminance like any
  * other, so it is faint at noon and fierce in a cave. Lower weights hold it closer to one look in every
@@ -992,6 +1002,7 @@ export class Material {
                 ...windJson(this),
                 ...interactionJson(this),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 textures: {
                     texture: this.textures.get('texture'),
                     mask: this.textures.get('maskMap'),
@@ -1026,6 +1037,7 @@ export class Material {
                 ...interactionJson(this),
                 ...(isFoliage ? foliageSurfaceJson(this) : {}),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 // Fixed keys, not a dump of the map: that keeps the derived `ormTexture` out of assets.
                 textures: {
                     baseColorTexture: this.textures.get('baseColorTexture'),
@@ -1063,6 +1075,7 @@ export class Material {
                 ...windJson(this),
                 ...interactionJson(this),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 // The AUTHORING spellings, which differ from the runtime map keys (`base` vs
                 // `baseTexture`, `ramp` vs `rampMap`, `mask` vs `maskMap`) exactly as the Basic and
                 // Blinn-Phong branches do. Anything walking these generically stays correct;
@@ -1094,6 +1107,7 @@ export class Material {
                 ...windJson(this),
                 ...interactionJson(this),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 textures: {
                     base: this.textures.get('baseTexture'),
                     specular: this.textures.get('specularMap'),
@@ -1116,7 +1130,9 @@ export class Material {
                   || m.windRole !== undefined || m.windFlutter !== undefined)) applyWind(material, m);
         if (m && (m.interactBend !== undefined || m.interactRecovery !== undefined)) applyInteraction(material, m);
         if (m && m.emissiveExposureWeight !== undefined) setEmissiveExposureWeight(material, m.emissiveExposureWeight);
+        if (m && foliageOf(m.extras)) setFoliage(material, true);
         if (material.foliage) applyFoliageSurface(material, m);
+        if (m) parseExtras(material, m.extras);
         return material;
     }
 

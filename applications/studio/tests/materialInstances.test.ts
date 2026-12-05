@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Material, CustomMaterial } from 'cleo'
+import { Material, CustomMaterial, setMaterialExtra, isExtraOn, applyExtraPreset, extraValues } from 'cleo'
 import {
   buildInstanceAsset, deterministicInstanceId, diffMaterial, effectiveOverrides, flattenInstance, instanceName,
   instancesOf, isLockedKey, isMaterialInstance, isStructuralKey, materialize, rematerialize, revertKeys, saveInstance,
@@ -172,5 +172,55 @@ describe('records', () => {
     expect(id).toMatch(/^[0-9a-f]{32}$/)
     expect(deterministicInstanceId('model', 'm1', 'p1')).toBe(id)
     expect(deterministicInstanceId('model', 'm1', 'p2')).not.toBe(id)
+  })
+})
+
+describe('material extras through an instance', () => {
+  // Extras (graphics/materialExtras.ts) serialize as `extras.<id>` with `on: true` and every setting, so an
+  // instance switches one on or off with ordinary dotted overrides.
+  const withSubsurface = () => {
+    const m = SAMPLES.pbr()
+    setMaterialExtra(m, 'subsurface', true)
+    applyExtraPreset(m, 'subsurface', 'wax')
+    return m
+  }
+
+  it('reads back as no edit', () => {
+    const json = withSubsurface().serialize()
+    const again = Material.parse(JSON.parse(JSON.stringify(json))).serialize()
+    expect(diffMaterial(json, again)).toEqual({})
+  })
+
+  it('lets an instance switch on an extra its parent does not have', () => {
+    const parent = SAMPLES.pbr().serialize()
+    const edited = Material.parse(parent)
+    setMaterialExtra(edited, 'clearcoat', true)
+    const overrides = diffMaterial(parent, edited.serialize())
+    expect(overrides['extras.clearcoat.on']).toBe(true)
+    const back = Material.parse(materialize(parent, overrides))
+    expect(isExtraOn(back, 'clearcoat')).toBe(true)
+    expect(extraValues(back, 'clearcoat')).toEqual(extraValues(edited, 'clearcoat'))
+  })
+
+  it('lets an instance switch its parent\'s extra off', () => {
+    const parent = withSubsurface().serialize()
+    const edited = Material.parse(parent)
+    setMaterialExtra(edited, 'subsurface', false)
+    const overrides = diffMaterial(parent, edited.serialize())
+    const back = Material.parse(materialize(parent, overrides))
+    expect(isExtraOn(back, 'subsurface')).toBe(false)
+    // ...and a parent edit to the extra's settings still reaches an instance that left them alone.
+    const sibling = Material.parse(parent)
+    applyExtraPreset(sibling, 'subsurface', 'jade')
+    const parent2 = sibling.serialize()
+    const follower = Material.parse(materialize(parent2, {}))
+    expect(extraValues(follower, 'subsurface').sssColor).toEqual([0.45, 0.9, 0.55])
+  })
+
+  it('keeps Foliage the parent\'s, like the shading model', () => {
+    expect(isStructuralKey('extras.foliage.on')).toBe(true)
+    expect(isStructuralKey('type')).toBe(true)
+    expect(isStructuralKey('extras.subsurface.on')).toBe(false)
+    expect(isStructuralKey('extras.dissolve.dissolveAmount')).toBe(false)
   })
 })

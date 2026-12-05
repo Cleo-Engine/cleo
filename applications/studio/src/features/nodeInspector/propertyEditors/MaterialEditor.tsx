@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useReducer } from 'react';
 import { ModelNode, Material, CustomMaterial, TERRAIN_RELIEF_ENABLED, emissiveExposureWeightOf, setEmissiveExposureWeight,
-         FOLIAGE_STARTER, applyFoliageSurface, applyInteraction, applyWind, foliageSurfaceOf, isFoliageMaterial, setFoliage } from 'cleo';
+         FOLIAGE_STARTER, applyFoliageSurface, applyInteraction, applyWind, foliageSurfaceOf, isFoliageMaterial,
+         EXTRAS, extrasFor, extraValues, isExtraOn, applyExtra, applyExtraPreset, setMaterialExtra, type ExtraId } from 'cleo';
 import { useEventBus } from '../../EventBusContext';
 import { vec3ToHex } from '../../../utils/UtilFunctions';
 import { newCustomMaterial } from '../../../utils/customMaterials';
@@ -10,7 +11,9 @@ import CustomMaterialEditor from './CustomMaterialEditor';
 import UvMappingSection from './UvMappingSection';
 import { PropertyTable, PropertyRow, Field, Select, NumberInput, Slider, Toggle, ColorInput, Section, DocScope, MarkedValue } from '@cleo/app-kit/ui';
 import { CutoutSection, FoliageSections, PbrPropertiesSection, type MaterialFieldValues, type MaterialPatch } from '@cleo/app-kit/materials/MaterialFields';
-import { MaterialIcon } from '../sectionIcons';
+import { MaterialIcon, ExtrasIcon, FoliageIcon, SubsurfaceIcon, ClearcoatIcon, AnisotropyIcon, IridescenceIcon, WetnessIcon,
+         CoverIcon, RimGlowIcon, DissolveIcon } from '../sectionIcons';
+import { MaterialExtras, type ExtraValue } from '@cleo/app-kit/materials/MaterialExtras';
 import { PBR_TEXTURE_SLOTS, TextureSlotFrame } from '@cleo/app-kit/materials/TextureSlots';
 
 /**
@@ -39,9 +42,9 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
   const isTerrain = (material as any).terrainMaterial === true
     || (material as any).foliageInclude !== undefined;
 
-  // 'foliage' is a PBR material that also runs the foliage behaviour (Material.Foliage): in memory its
-  // shading type stays 'pbr', and the flag `material.foliage` is what makes it foliage.
-  type ShaderType = 'basic' | 'blinn_phong' | 'pbr' | 'foliage' | 'cel' | 'custom';
+  // Foliage is not a shading model here any more: it is one of the material's EXTRAS (the Extras card below,
+  // graphics/materialExtras.ts), the `material.foliage` flag on top of its shading.
+  type ShaderType = 'basic' | 'blinn_phong' | 'pbr' | 'cel' | 'custom';
   // ORDER MATTERS. `basic` is the fallthrough, so every type that is not basic must be matched before
   // it: a 'cel' material read as basic would have `material.type` rewritten to 'basic' by the seeding
   // effect below, destroying it just by opening the inspector. `custom` stays first because a
@@ -50,10 +53,10 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     const t = m.type as string;
     return t.startsWith('custom') ? 'custom'
       : (t.includes('blinn_phong') || t.includes('default')) ? 'blinn_phong'
-      : t.includes('pbr') ? (!isTerrain && isFoliageMaterial(m) ? 'foliage' : 'pbr')
+      : t.includes('pbr') ? 'pbr'
       : (!isTerrain && t.includes('cel')) ? 'cel' : 'basic';
   };
-  const isPbrLike = (t: ShaderType) => t === 'pbr' || t === 'foliage';
+  const isPbrLike = (t: ShaderType) => t === 'pbr';
   const [shaderType, setShaderType] = useState<ShaderType>(detectShaderType(material));
 
   const [diffuse, setDiffuse] = useState(vec3ToHex(material.properties.get('diffuse')));
@@ -153,16 +156,14 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     // CustomMaterial happens in handleShaderTypeChange.
     if (shaderType === 'custom') return;
 
-    material.type = (shaderType === 'foliage' ? 'pbr' : shaderType) as any;
-    // Foliage on or off. A material turned into foliage with no wind or interaction of its own -- not an
-    // older PBR material that carried them -- starts from the foliage starter values.
-    const becomesFoliage = shaderType === 'foliage' && !isFoliageMaterial(material);
-    if (becomesFoliage && !material.properties.has('windStrength') && !material.properties.has('interactBend')) {
-      applyWind(material, FOLIAGE_STARTER);
-      applyInteraction(material, FOLIAGE_STARTER);
-      applyFoliageSurface(material, FOLIAGE_STARTER);
+    material.type = shaderType as any;
+    // The extras this shading model cannot draw go off (Foliage among them): a Basic material keeps no
+    // Subsurface, and nothing would ever offer to switch it back off.
+    if (!isTerrain) {
+      const offered = new Set<string>(extrasFor(shaderType).map(e => e.id));
+      for (const spec of EXTRAS)
+        if (!offered.has(spec.id) && isExtraOn(material, spec.id)) setMaterialExtra(material, spec.id, false);
     }
-    setFoliage(material, shaderType === 'foliage');
 
     if (shaderType === 'basic') {
       const carried = material.properties.get('color') || material.properties.get('baseColor') || material.properties.get('diffuse') || [1,1,1];
@@ -253,7 +254,6 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     } else if (cur === 'custom') {
       setMat(next === 'basic' ? Material.Basic({}, cfg)
         : next === 'pbr' ? Material.PBR({}, cfg)
-        : next === 'foliage' ? Material.Foliage({}, cfg, FOLIAGE_STARTER)
         : next === 'cel' ? Material.Cel({}, cfg)
         : Material.Default({}, cfg));
     }
@@ -276,6 +276,34 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     markMaterialDirty();
   };
   const updateOption = (patch: Partial<typeof options>) => { setOptions((prev) => ({ ...prev, ...patch })); markMaterialDirty(); };
+
+  // The Extras card's writes (graphics/materialExtras.ts). Switching Foliage on for a material that carries no
+  // wind or interaction of its own -- not an older PBR material that kept them -- starts it from the starter values.
+  const toggleExtra = (id: string, on: boolean) => {
+    const m = mat();
+    if (id === 'foliage' && on && !isFoliageMaterial(m) && !m.properties.has('windStrength') && !m.properties.has('interactBend')) {
+      applyWind(m, FOLIAGE_STARTER);
+      applyInteraction(m, FOLIAGE_STARTER);
+      applyFoliageSurface(m, FOLIAGE_STARTER);
+    }
+    setMaterialExtra(m, id as ExtraId, on);
+    bumpShared();
+    markMaterialDirty();
+  };
+  const changeExtra = (id: string, key: string, value: ExtraValue) => {
+    applyExtra(mat(), id as ExtraId, { [key]: value });
+    bumpShared();
+    markMaterialDirty();
+  };
+  const presetExtra = (id: string, presetId: string) => {
+    applyExtraPreset(mat(), id as ExtraId, presetId);
+    bumpShared();
+    markMaterialDirty();
+  };
+  const extraIcons = {
+    foliage: <FoliageIcon />, subsurface: <SubsurfaceIcon />, clearcoat: <ClearcoatIcon />, anisotropy: <AnisotropyIcon />,
+    iridescence: <IridescenceIcon />, wetness: <WetnessIcon />, cover: <CoverIcon />, rimGlow: <RimGlowIcon />, dissolve: <DissolveIcon />,
+  };
 
   // The shared sections' values, read live; and their patches, written back as the material's own keys.
   const live = mat().properties;
@@ -304,7 +332,7 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
   };
   // A PBR material from before Foliage materials existed, still carrying the wind or bend it had then:
   // those do nothing on PBR now, so offer the switch that brings them back.
-  const legacyFoliage = shaderType === 'pbr' && !isTerrain
+  const legacyFoliage = shaderType === 'pbr' && !isTerrain && !isFoliageMaterial(mat())
     && (Number(live.get('windStrength') ?? 0) > 0 || Number(live.get('interactBend') ?? 0) > 0);
   const applyShared = (patch: MaterialPatch) => {
     for (const [key, value] of Object.entries(patch)) {
@@ -461,8 +489,6 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
             <option value='basic'>Basic</option>
             <option value='blinn_phong'>Blinn-Phong</option>
             <option value='pbr'>PBR</option>
-            {/* PBR plus wind, contact, variation, weather and gusts -- on terrain foliage only. */}
-            {!isTerrain && <option value='foliage'>Foliage</option>}
             {/* Terrain is deferred-only and cel is forward-only, so a cel paint layer would silently
                 render as PBR. The Terrain Material inspector mounts this Studio whole, which is the
                 only way that option would ever be reachable. */}
@@ -607,8 +633,8 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
         {legacyFoliage && (
           <div className='text-ui-xs text-warning px-1 pb-2'>
             Has wind settings from before Foliage materials, which PBR ignores —{' '}
-            <button type='button' className='underline' onClick={() => handleShaderTypeChange('foliage')}>switch to Foliage</button>
-            {' '}to use them.
+            <button type='button' className='underline' onClick={() => toggleExtra('foliage', true)}>switch on Foliage</button>
+            {' '}in Extras to use them.
           </div>
         )}
 
@@ -630,8 +656,6 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
           </>
         )}
 
-        {shaderType === 'foliage' && <FoliageSections value={windValues} onChange={applyShared} />}
-
         <Section title='Options'>
           <div className='flex flex-col gap-1.5'>
             <MarkedValue marks='config.wireframe'><Toggle label='Wireframe' checked={options.wireframe} onChange={(c) => updateOption({ wireframe: c })} /></MarkedValue>
@@ -652,6 +676,23 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
         </Section>
       </div>
     </Collapsable>
+    {/* Optional parts of the material's shaders, switched on one at a time. None for a terrain paint layer
+        (deferred-only, drawn by the landscape's own program) or a custom shader (which is the author's). */}
+    {!isTerrain && shaderType !== 'custom' && (
+      <MaterialExtras
+        extras={extrasFor(shaderType)}
+        isOn={(id) => isExtraOn(mat(), id as ExtraId)}
+        values={(id) => extraValues(mat(), id as ExtraId)}
+        onToggle={toggleExtra}
+        onChange={changeExtra}
+        onPreset={presetExtra}
+        bodies={{ foliage: <FoliageSections value={windValues} onChange={applyShared} /> }}
+        icons={extraIcons}
+        icon={<ExtrasIcon />}
+        // PBR foliage is spelled by the material's serialized `type` ('foliage'), which an instance cannot change.
+        toggleMarks={shaderType === 'pbr' ? { foliage: 'type' } : undefined}
+      />
+    )}
     </DocScope>
   )
 }

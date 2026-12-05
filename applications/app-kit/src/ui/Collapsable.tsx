@@ -23,28 +23,38 @@ interface CollapsableProps {
      * The title's hover card is that entry — explanation belongs in the docs, not in a hint here.
      */
     doc?: string | false;
+    /**
+     * Controlled open state: the card shows this and reports a header click through `onOpenChange` (a card that
+     * must open when something else happens, like a material extra being switched on). `persistKey` still
+     * remembers what the click asked for. Absent: the card keeps its own state.
+     */
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
 }
 
 const storagePrefix = 'cleo.collapsable.';
 
-export default function Collapsable({ title, children, icon, badge, right, defaultOpen = true, persistKey, className, doc }: CollapsableProps) {
+export default function Collapsable({ title, children, icon, badge, right, defaultOpen = true, persistKey, className, doc,
+                                      open: openProp, onOpenChange }: CollapsableProps) {
     const contentId = useId();
     const storageKey = persistKey ? storagePrefix + persistKey : null;
     const entry = useDocEntry(title, doc);
     const tip = useDocTooltip(entry);
 
-    const [open, setOpen] = useState<boolean>(() => {
+    const [openState, setOpen] = useState<boolean>(() => {
         if (storageKey) {
             try { const v = localStorage.getItem(storageKey); if (v != null) return v === '1'; } catch { /* ignore */ }
         }
         return defaultOpen;
     });
 
-    const toggle = () => setOpen((prev) => {
-        const next = !prev;
+    const open = openProp ?? openState;
+    const toggle = () => {
+        const next = !open;
         if (storageKey) { try { localStorage.setItem(storageKey, next ? '1' : '0'); } catch { /* ignore */ } }
-        return next;
-    });
+        if (openProp === undefined) setOpen(next);
+        onOpenChange?.(next);
+    };
 
     return (
         <div className={cn('w-full mb-2', className)}>
