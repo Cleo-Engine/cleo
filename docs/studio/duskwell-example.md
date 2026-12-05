@@ -77,7 +77,9 @@ you can select and change:
     and **Flip sprites**), on its **Bat Brain**: Sleep, Wake, Chase, Swoop, Hurt, Roost and Dead. Its **Bat**
     animation's fly clip bobs it on the wingbeat (each frame's pivot). `DuskBat` wakes it, owns the swoop's motion (`onMove2D`), and publishes
     `isAwake`, `swoopReady`, `isSwooping`, `isHurt`, `isDead`, `distanceFromHome`. Its **Bite** is a
-    Trigger the player's script reads `contactDamage` from.
+    Trigger the player's script reads `contactDamage` from. The bat's frames are drawn facing left, so the template's
+    DuskBat field **Art faces left** is on: it is mirrored when it flies right, and it keeps facing the player while it
+    backs off for a swoop or reels from a hit.
 - **Navigation** — two **Nav Meshes** in **2D** space over the whole map, baked from it: **Walker Nav**, a
   platform graph for the guard's body (its walks, the jumps up the plank and pillar, the drops and the
   drop-throughs), which also holds the guard's route; and **Flier Nav**, an air grid for a bat's. Each

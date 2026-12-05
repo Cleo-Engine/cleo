@@ -372,6 +372,49 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         expect(closest).toBeLessThan(2.5);
     });
 
+    it("faces a bat the way it flies, its art facing left, and toward the player as it reels from a hit", () => {
+        // The Bat art faces left: the template's DuskBat field says so (set in its inspector).
+        const tpl = library('templates').find((t: any) => t.name === 'Bat');
+        expect(tpl.nodeJson.scriptVars.artFacesLeft).toBe(true);
+        const { scene, player } = play(['Ruin Guard 1', 'Bat 2']);
+        const bat = scene.findNode('Bat 1') as CharacterBody2DNode & Record<string, any>;
+        const sprite = bat.children.find(c => c.name === 'Sprite') as any;
+        player.teleport(46, 5);
+        run(scene, 2.5);
+        expect(bat.isAwake).toBe(true);
+        const seen = { right: 0, left: 0, wrong: 0, watching: 0, turnedAway: 0 };
+        const chase = (seconds: number) => run(scene, seconds, () => {
+            const vx = bat.velocity2D[0];
+            const toPlayer = player.position[0] - bat.position[0];
+            if (bat.isSwooping || bat.isHurt) {
+                // Backing off before the lunge, or reeling from a hit: still facing the player (flipped when it is right).
+                if (Math.abs(toPlayer) > 0.5) { seen.watching++; if (sprite.flipX !== toPlayer > 0) seen.turnedAway++; }
+                return;
+            }
+            if (Math.abs(vx) < 1) return;
+            if (vx > 0) seen.right++; else seen.left++;
+            // Left-facing art, so flying right is the mirrored one.
+            if (sprite.flipX !== vx > 0) seen.wrong++;
+        });
+        player.teleport(58, 2);
+        chase(4);
+        player.teleport(40, 2);
+        chase(4);
+        expect(seen.right).toBeGreaterThan(10);
+        expect(seen.left).toBeGreaterThan(10);
+        // A frame at a turn may lag the turn by one update.
+        expect(seen.wrong).toBeLessThanOrEqual(2);
+        expect(seen.turnedAway).toBeLessThanOrEqual(1);
+        // Struck from its right, it is knocked back left but keeps facing the player (mirrored: the player is right).
+        player.teleport(bat.position[0] + 1.5, bat.position[1]);
+        run(scene, FRAME);
+        bat.takeHit(1, player);
+        run(scene, 0.1);
+        expect(bat.isHurt).toBe(true);
+        expect(bat.velocity2D[0]).toBeLessThan(0);
+        expect(sprite.flipX).toBe(true);
+    });
+
     it('wakes a bat that swoops through the plank to bite, and that the sword combo kills', () => {
         const { scene, player } = play(['Ruin Guard 1']);
         run(scene, 0.3);

@@ -152,10 +152,13 @@ export default class DuskBat extends CharacterBody2DNode {
     } else if ((state === 'Chase' || state === 'Roost') && s && s.clip !== 'fly' && this._swoopLeft <= 0 && this._hurtLeft <= 0) {
       this._clip('fly')
     }
-    // Face the way it flies, or the player. (The bob is the fly clip's: its frames' pivots.)
+    // Face the way it flies, else the player. Winding up a swoop, lunging and reeling from a hit it keeps its eyes on
+    // the player: it backs off rather than turning tail. (The bob is the fly clip's: its frames' pivots.)
     const vx = this.velocity2D[0]
     const p = this._player
-    const facingLeft = (Math.abs(vx) > 0.1 ? vx : p ? p.worldPosition[0] - this.worldPosition[0] : 1) < 0
+    const toPlayer = p ? p.worldPosition[0] - this.worldPosition[0] : 0
+    const watching = !!p && (this._swoopLeft > 0 || this._hurtLeft > 0)
+    const facingLeft = (watching ? toPlayer : Math.abs(vx) > 0.1 ? vx : toPlayer || 1) < 0
     if (s) s.flipX = this.artFacesLeft ? !facingLeft : facingLeft
   }
 
