@@ -4,7 +4,7 @@ import {
 } from 'cleo';
 import type { ExposureCurveKey, Preset } from 'cleo';
 import { useEngineHost } from '../engine/EngineHost';
-import { DocScope, Section, Slider, Toggle, Field, NumberInput, PresetMenu, SegmentedControl, Select, Hint, TexturePicker, cn, labelClass } from '../ui';
+import { DocScope, Section, Slider, Toggle, Field, NumberInput, PresetMenu, SegmentedControl, Select, Hint, TexturePicker, ColorInput, colorToHex, cn, labelClass } from '../ui';
 
 // The renderer's labels ("Foliage Density", "LOD1 Detail") are longer than the inspector's; at the shared
 // 12px they wrap in Field's default 70px column.
@@ -191,6 +191,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const [precipDensity, setPrecipDensity] = useState<number>(() => renderer?.precipitationDensity ?? 1);
   const [toneMapper, setToneMapper] = useState<string>(() => renderer?.toneMapper ?? 'agx');
   const [pipeline2D, setPipeline2D] = useState<'flat' | 'full'>(() => renderer?.pipeline2D ?? 'flat');
+  const [ambient2D, setAmbient2D] = useState<[number, number, number]>(() => renderer?.ambient2D ?? [1, 1, 1]);
   const [lutId, setLutId] = useState<string | null>(() => renderer?.colorGradingLut ?? null);
   const [dofEnabled, setDofEnabled] = useState<boolean>(() => renderer?.dofEnabled ?? false);
   const [dofFocus, setDofFocus] = useState<number>(() => renderer?.dofFocusDistance ?? 10);
@@ -300,6 +301,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const syncFromRenderer = useCallback(() => {
     if (!renderer) return;
     setPipeline2D(renderer.pipeline2D);
+    setAmbient2D(renderer.ambient2D);
     setDebugViewState(renderer.debugView);
     setDebugValidity(renderer.debugValidity);
     setEv100(renderer.ev100);
@@ -500,6 +502,12 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
               { value: 'full', label: 'Full 3D', title: 'The whole 3D frame under the 2D content: models, 3D lights, shadows and the sky draw too.' },
             ]}
           />
+        </div>
+        {/* The light lit sprites and lit tilemap layers take where no light reaches: white shows them as drawn. */}
+        <div className='flex items-center gap-1 my-1 text-ui'>
+          <span className={cn(labelClass, LABEL_W, 'shrink-0')}>Ambient</span>
+          <ColorInput color={colorToHex(ambient2D)}
+            onChange={(c) => { renderer.ambient2D = c; setAmbient2D(renderer.ambient2D); touch(); }} />
         </div>
       </div></Collapsable>
 

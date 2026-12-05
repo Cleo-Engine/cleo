@@ -362,7 +362,13 @@ get/set castShadows: boolean
 get/set bake: boolean      // captured into the light probes (default true); off = live only
 bakeSnapshot(): LightBakeSnapshot   // what a probe's bake of it depends on (probeBakeState.ts)
 get/set index: number      // record slot; -1 once past MAX_LIGHTS (1024)
+get/set height2D: number   // in a 2D scene: how far in front of the art it hangs (its position's Z)
 ```
+
+In a 2D scene's flat frame a light lights only lit sprites and lit tilemap layers (`TilemapLayerConfig.lit`), at the
+frame's fixed light exposure (`FLAT_2D_LIGHT_SCALE`, EV100 1) over `RenderSettings.ambient2D`; shadows and baking do
+not apply. `POINT_LIGHT_PRESETS_2D` and `DIRECTIONAL_LIGHT_PRESETS_2D` (`lightPresetsFor(light, '2D')`) are the 2D
+presets. See [2D lighting](../studio/tilemap-2d.md#2d-lighting).
 
 `probeBakeStaleness(probes, lights)` (core/scene/probeBakeState.ts) lists the baked probes whose bake no
 longer matches the lights set to bake that reach them, and what changed (`moved`, `turned`, `colour`,

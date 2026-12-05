@@ -49,8 +49,10 @@ struct SpriteLitVaryings {
     @location(6) @interpolate(flat) right: vec3<f32>,
     @location(7) @interpolate(flat) up: vec3<f32>,
     @location(8) @interpolate(flat) centre: vec3<f32>,
-    // ... and (light radius, soft fade in metres).
+    // ... and (light radius, soft fade in metres) ...
     @location(9) @interpolate(flat) params: vec2<f32>,
+    // ... and its mirroring: -1 along an axis the sprite is flipped on (its record's UV scale is negative there).
+    @location(10) @interpolate(flat) flip: vec2<f32>,
 };
 
 // The same block the Basic program reads (chunks/basicVertex.wgsl), so the 2D pass's uploads land alike.
@@ -82,6 +84,7 @@ fn vs_main(
     out.centre = model[3].xyz;
     // Half the placed quad's smaller world extent (render/sprites2d.ts `spriteLightRadius`): see `lightRadius`.
     out.params = vec2<f32>(0.5 * min(length(model[0].xyz), length(model[1].xyz)), params.w);
+    out.flip = vec2<f32>(select(1.0, -1.0, uvt.x < 0.0), select(1.0, -1.0, uvt.y < 0.0));
     out.worldPos = world.xyz;
     out.viewDepth = -view.z;
     out.position = u_transform.u_projection * view;
@@ -126,6 +129,11 @@ struct SpriteLitMaterial {
      * (`localLights`) and `keyColor` / the local share of each sprite's fill are zero. 0 = the CPU key and fill alone.
      */
     gridLights: i32,
+    /**
+     * What the grid's lights are multiplied by: the flat 2D frame's fixed light exposure (FLAT_2D_LIGHT_SCALE), which
+     * the CPU has already put into `sunColor`, `keyColor` and the fill. 1 in 3D; 0 (unset) reads as 1.
+     */
+    lightScale: f32,
 };
 @group(1) @binding(1) var<uniform> u_material: SpriteLitMaterial;
 
@@ -142,6 +150,8 @@ var<private> spriteRight: vec3<f32>;
 var<private> spriteUp: vec3<f32>;
 var<private> spriteBack: vec3<f32>;
 var<private> spriteLightRadius: f32;
+// -1 along an axis the sprite is mirrored on: its picture, and so its baked lighting and normal map, runs backwards there.
+var<private> spriteFlip: vec2<f32>;
 
 /** Six-way: how much light from `l` (a unit direction toward it, in the sprite's frame) the frame scatters to the eye. */
 fn sixWayLight(l: vec3<f32>, pos: vec4<f32>, neg: vec4<f32>) -> f32 {
@@ -152,9 +162,9 @@ fn sixWayLight(l: vec3<f32>, pos: vec4<f32>, neg: vec4<f32>) -> f32 {
     return w.x * x + w.y * y + w.z * z;
 }
 
-/** `d`, a world direction, in the sprite's frame (right, up, back). */
+/** `d`, a world direction, in the frame of the sprite's PICTURE (right, up, back): mirrored as the sprite is. */
 fn spriteFrame(d: vec3<f32>) -> vec3<f32> {
-    return vec3<f32>(dot(d, spriteRight), dot(d, spriteUp), dot(d, spriteBack));
+    return vec3<f32>(dot(d, spriteRight) * spriteFlip.x, dot(d, spriteUp) * spriteFlip.y, dot(d, spriteBack));
 }
 
 /** GGX highlight of one light (Cook-Torrance, Schlick Fresnel, Smith-Schlick visibility), times N.L. */
@@ -197,7 +207,8 @@ fn localLights(p: vec3<f32>, viewDepth: f32, fragXY: vec2<f32>, mode: i32, N: ve
     let cluster = cleoClusterOf(fragXY, viewDepth);
     let first = cleoClusterOffset(cluster);
     let count = cleoClusterCount(cluster);
-    let k = 1.0 / max(preExposure, 1e-8);
+    let scale = select(1.0, u_material.lightScale, u_material.lightScale > 0.0);
+    let k = scale / max(preExposure, 1e-8);
     for (var i = 0; i < count; i++) {
         let cl = cleoLight(cleoClusterLight(first + i));
         if (cleoLightReaches(cl.light, p)) {
@@ -250,6 +261,7 @@ fn fs_main(in: SpriteLitVaryings) -> @location(0) vec4<f32> {
     spriteUp = in.up;
     spriteBack = back;
     spriteLightRadius = in.params.x;
+    spriteFlip = in.flip;
     let ambient = in.extra.yzw;
     // The key light's shadow ON THE QUAD (a single tap: smoke is soft, and its own self-shadow is baked),
     // at the shadow strength the scene sets, and the clouds'.
@@ -278,7 +290,8 @@ fn fs_main(in: SpriteLitVaryings) -> @location(0) vec4<f32> {
         // Surface: base colour, normal, ORM.
         var albedo = tint;
         if (m.hasTexture != 0) { albedo *= toLinear(tex.rgb); alpha *= tex.a; }
-        let nt = mapA.xyz * 2.0 - 1.0;
+        // The normal map runs backwards along a mirrored axis, as the picture does.
+        let nt = (mapA.xyz * 2.0 - 1.0) * vec3<f32>(in.flip, 1.0);
         let toward = -spriteBack;
         let N = normalize(spriteRight * nt.x + spriteUp * nt.y + toward * nt.z);
         let V = normalize(m.viewPos - in.worldPos);

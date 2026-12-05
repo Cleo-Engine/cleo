@@ -271,6 +271,15 @@ screen-space reflections, which reflect the same copy of last frame's image SSIL
 | `terrainLodStep2` | `number` | `4` | Detail divisor at LOD 2 (¼). |
 | `terrainLayerTextureSize` | `512 \| 1024 \| 2048` | `1024` | Size every landscape surface is resampled to. They share one texture array, so they share one size. |
 
+## 2D scenes
+
+How a 2D scene (`Scene.dimension` `'2D'`) draws. A 3D scene ignores both.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `pipeline2D` | `'flat' \| 'full'` | `'flat'` | **Flat**: the [flat 2D frame](../studio/tilemap-2d.md#the-2d-frame), tiles, sprites and particles in one sorted pass at an exposure of 1, none of the 3D passes. **Full**: the whole 3D frame under the 2D content, for a 2.5D scene. |
+| `ambient2D` | `[number, number, number]` | `[1, 1, 1]` | The light [lit sprites and lit tilemap layers](../studio/tilemap-2d.md#2d-lighting) take where no light reaches them, as a display colour 0..1: white shows them as drawn, a dark blue makes a night the lights cut into. The flat frame only. |
+
 ## See also
 
 [Rendering (editor)](../studio/rendering.md) · [Rendering (scripting)](../scripting/rendering.md) · [API index](api-index.md)

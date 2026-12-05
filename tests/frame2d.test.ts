@@ -5,6 +5,7 @@ import { Scene, sceneDimensionOf } from '../src/core/scene/scene';
 import { Tilemap } from '../src/graphics/tilemap/tilemap';
 import { RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from '../src/graphics/render/settingsTypes';
 import { methodBody, rendererSource } from './helpers/rendererSource';
+import { hasLit2D } from '../src/graphics/render/frame2d';
 
 // The flat 2D frame: a 2D scene (Scene.dimension) drawn with none of the 3D passes. These pin what it runs
 // and what it does not, and the data that decides it.
@@ -105,9 +106,24 @@ describe('the flat 2D frame', () => {
         expect(frame()).toMatch(/camera2D\.pixelPerfect && !this\._thumbnailMode && !this\._subsystems\.capture\.presentTarget\s*&& !this\._movie\.active && !this\._view\.capturing/);
     });
 
-    it('builds the light grid only for lit editor chrome, never for the game', () => {
+    it('builds the light grid only for lit 2D content or lit editor chrome, never for an unlit game', () => {
         const scene = methodBody('render', passes());
-        expect(scene).toMatch(/if \(gizmos\.length > 0 \|\| helpers\.length > 0\) \{[^}]*buildLightGrid\(scene\)/);
+        expect(scene).toMatch(/if \(lit2D \|\| gizmos\.length > 0 \|\| helpers\.length > 0\) \{[^}]*buildLightGrid\(scene\)/);
+        expect(scene).toContain('this._view.lit2D = lit2D;');
+    });
+
+    it('lights 2D content only where a visible lit sprite or a visible lit layer asks for it', () => {
+        const sprite = (lit: boolean, extra: Record<string, unknown> = {}) => ({ visible: true, editorIcon: false, sprite: { lit }, ...extra });
+        const map = (layers: { lit?: boolean; visible?: boolean }[], visible = true) =>
+            ({ visible, tilemap: { layers: layers.map(cfg => ({ cfg: { visible: true, ...cfg } })) } });
+        const scene = (sprites: unknown[], tilemaps: unknown[]) => ({ sprites: new Set(sprites), tilemaps: new Set(tilemaps) }) as any;
+        expect(hasLit2D(scene([sprite(false)], [map([{}])]))).toBe(false);
+        expect(hasLit2D(scene([sprite(true)], []))).toBe(true);
+        // Studio's viewport icons and hidden sprites never count.
+        expect(hasLit2D(scene([sprite(true, { editorIcon: true }), sprite(true, { visible: false })], []))).toBe(false);
+        expect(hasLit2D(scene([], [map([{ lit: true }])]))).toBe(true);
+        expect(hasLit2D(scene([], [map([{ lit: true, visible: false }])]))).toBe(false);
+        expect(hasLit2D(scene([], [map([{ lit: true }], false)]))).toBe(false);
     });
 
     it('is unjittered, and leaves no previous view for a 3D frame to reproject through', () => {

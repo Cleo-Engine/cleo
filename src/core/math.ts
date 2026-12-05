@@ -2665,3 +2665,104 @@ export function softClip(x: number, knee = 0.8): number {
 export function gammaEncode(x: number, gamma = 2.2): number {
     return x <= 0 ? 0 : Math.pow(x, 1 / gamma);
 }
+
+// --- Height fields and normal maps from pixels ----------------------------------------------------------------
+// The kernels behind a generated normal map (graphics/tilemap/normalMapGen.ts). Each works on one compact w x h
+// block (a tile's pixels, copied out of its atlas): reads past the block's edge CLAMP to it, so a tile never takes a
+// slope from its neighbour in the atlas.
+
+/**
+ * A height field from RGBA bytes: each pixel's luminance (Rec. 709 weights on the stored values) times its alpha,
+ * 0..1, so bright paint stands up and a transparent pixel is the floor. `out[i]` is pixel i of the w x h block.
+ */
+export function luminanceHeight(rgba: ArrayLike<number>, width: number, height: number, out: Float32Array): Float32Array {
+    for (let i = 0, n = width * height; i < n; i++) {
+        const o = i * 4;
+        out[i] = (0.2126 * rgba[o] + 0.7152 * rgba[o + 1] + 0.0722 * rgba[o + 2]) / 255 * (rgba[o + 3] / 255);
+    }
+    return out;
+}
+
+/**
+ * Chamfer distance (3-4, two passes, in pixels) from every pixel of a w x h block to the nearest pixel whose alpha
+ * is under half. Pixels past the block's edge do not count as transparent (the block clamps), so a fully opaque
+ * block is Infinity everywhere and a transparent pixel is 0.
+ */
+export function distanceToTransparent(rgba: ArrayLike<number>, width: number, height: number, out: Float32Array): Float32Array {
+    const BIG = 1e9;
+    for (let i = 0, n = width * height; i < n; i++) out[i] = rgba[i * 4 + 3] < 128 ? 0 : BIG;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const i = y * width + x;
+            let d = out[i];
+            if (d === 0) continue;
+            if (x > 0) d = Math.min(d, out[i - 1] + 3);
+            if (y > 0) {
+                d = Math.min(d, out[i - width] + 3);
+                if (x > 0) d = Math.min(d, out[i - width - 1] + 4);
+                if (x < width - 1) d = Math.min(d, out[i - width + 1] + 4);
+            }
+            out[i] = d;
+        }
+    }
+    for (let y = height - 1; y >= 0; y--) {
+        for (let x = width - 1; x >= 0; x--) {
+            const i = y * width + x;
+            let d = out[i];
+            if (d === 0) continue;
+            if (x < width - 1) d = Math.min(d, out[i + 1] + 3);
+            if (y < height - 1) {
+                d = Math.min(d, out[i + width] + 3);
+                if (x < width - 1) d = Math.min(d, out[i + width + 1] + 4);
+                if (x > 0) d = Math.min(d, out[i + width - 1] + 4);
+            }
+            out[i] = d;
+        }
+    }
+    for (let i = 0, n = width * height; i < n; i++) out[i] = out[i] >= BIG ? Infinity : out[i] / 3;
+    return out;
+}
+
+/**
+ * A rounded bevel from a {@link distanceToTransparent} field: 0 on a transparent pixel, rising along a quarter circle
+ * to 1 at `radius` pixels in, flat beyond. In place.
+ */
+export function bevelHeight(distance: Float32Array, radius: number): Float32Array {
+    for (let i = 0; i < distance.length; i++) {
+        const d = distance[i];
+        if (!(radius > 0) || d >= radius) { distance[i] = d === 0 ? 0 : 1; continue; }
+        const t = 1 - d / radius;
+        distance[i] = Math.sqrt(Math.max(0, 1 - t * t));
+    }
+    return distance;
+}
+
+/**
+ * Tangent-space normals (OpenGL: x right, y UP the picture, z toward the viewer) from a w x h height field by the
+ * Sobel operator, clamped at the block's edges, encoded as RGBA bytes (x, y, z mapped from -1..1 to 0..255; alpha
+ * 255). `strength` is how many pixels tall a 0-to-1 rise in height is: 1 makes a one-pixel step of full height a
+ * 45° slope. A flat field is (128, 128, 255).
+ */
+export function sobelNormals(heights: ArrayLike<number>, width: number, height: number, strength: number,
+                             out: Uint8Array | Uint8ClampedArray): Uint8Array | Uint8ClampedArray {
+    const at = (x: number, y: number) =>
+        heights[Math.min(height - 1, Math.max(0, y)) * width + Math.min(width - 1, Math.max(0, x))];
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const tl = at(x - 1, y - 1), t = at(x, y - 1), tr = at(x + 1, y - 1);
+            const l = at(x - 1, y), r = at(x + 1, y);
+            const bl = at(x - 1, y + 1), b = at(x, y + 1), br = at(x + 1, y + 1);
+            // Per-pixel slopes: the Sobel sums over 8 (two pixels apart, weighted 1-2-1).
+            const dx = ((tr + 2 * r + br) - (tl + 2 * l + bl)) / 8 * strength;
+            const dDown = ((bl + 2 * b + br) - (tl + 2 * t + tr)) / 8 * strength;
+            // Rising to the right tilts the normal left; rising DOWN the picture tilts it up.
+            const nx = -dx, ny = dDown, inv = 1 / Math.hypot(nx, ny, 1);
+            const o = (y * width + x) * 4;
+            out[o] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+            out[o + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+            out[o + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+            out[o + 3] = 255;
+        }
+    }
+    return out;
+}

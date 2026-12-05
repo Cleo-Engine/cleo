@@ -26,7 +26,9 @@ import { TilePreview, TileThumb, useAtlasImage, useAtlasSrc } from './TileThumb'
 import { atlasPixels } from './emptyTiles'
 import TileShapeEditor from './TileShapeEditor'
 import TileDataEditor from './TileDataEditor'
-import { LightIcon, SkyboxIcon, SpriteIcon, TilesetIcon } from '../nodeInspector/sectionIcons'
+import { LightIcon, SkyboxIcon, SpriteIcon, SurfaceIcon, TilesetIcon } from '../nodeInspector/sectionIcons'
+import { useEventBus } from '../EventBusContext'
+import { makeTilesetNormalMap } from './makeNormalMap'
 
 // The tileset tab's Properties panel: how the atlas is sliced, what the selected tiles mean (solid,
 // animated, tinted, depth-anchored), the maps lit sprites shade with, and the variant and auto-tile sets
@@ -464,24 +466,42 @@ const LIGHTING_MAP_LABELS: Record<TilesetLightingMap, { label: string; title: st
 }
 
 /**
- * The atlases a LIT sprite (Sprite.lit) shades with, cut into the same cells as the atlas: six-way
- * lightmaps for smoke and the like, or a normal (and ORM) map for a surface. The asset's `textureIds`
- * follow, so the maps ship with whatever uses the tileset.
+ * The atlases a LIT sprite (Sprite.lit) or a lit tilemap layer shades with, cut into the same cells as the atlas:
+ * six-way lightmaps for smoke and the like, or a normal (and ORM) map for a surface. The asset's `textureIds`
+ * follow, so the maps ship with whatever uses the tileset. The Normal slot can make its map from the atlas.
  */
 function LightingMapsCard({ asset }: { asset: TilesetAsset }) {
   const { patch } = useTileset()
+  const bus = useEventBus()
+  const [making, setMaking] = useState(false)
   const sixWay = !!asset.sixWayPositiveTextureId && !!asset.sixWayNegativeTextureId
   const mode = sixWay ? 'Six-way' : asset.normalTextureId ? 'Surface' : 'Flat'
   const set = (key: TilesetLightingMap, id: string | null) => {
     const next = { ...asset, [key]: id || undefined }
     patch({ [key]: id || undefined, textureIds: tilesetTextureIds(next) })
   }
+  const generate = async () => {
+    setMaking(true)
+    try {
+      const id = await makeTilesetNormalMap(asset)
+      if (!id) return
+      bus.emit('TEXTURES_CHANGED')
+      set('normalTextureId', id)
+    } finally { setMaking(false) }
+  }
+  const generateButton = (
+    <Button variant='ghost' size='icon' className='h-5 w-5 p-0.5' disabled={making} onClick={() => { void generate() }}
+      title="Generate from the atlas: a normal map with a bevel round each tile's transparent edge and relief from its paint, tile by tile">
+      <SurfaceIcon />
+    </Button>
+  )
   return (
     <Collapsable title='Lighting maps' icon={<LightIcon />} persistKey='tileset.lighting' defaultOpen={false} badge={mode}>
       <div className='w-full p-2'>
         <TextureSlotGrid>
           {TILESET_LIGHTING_MAPS.map(key => (
-            <TextureSlotFrame key={key} label={LIGHTING_MAP_LABELS[key].label} title={LIGHTING_MAP_LABELS[key].title}>
+            <TextureSlotFrame key={key} label={LIGHTING_MAP_LABELS[key].label} title={LIGHTING_MAP_LABELS[key].title}
+              caption={key === 'normalTextureId' ? generateButton : undefined}>
               <TextureSlotPicker value={asset[key] ?? null} fit='contain' onChange={(id) => set(key, id)} />
             </TextureSlotFrame>
           ))}

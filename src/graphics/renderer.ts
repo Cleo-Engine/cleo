@@ -310,6 +310,8 @@ export class Renderer {
     private readonly _frame2D: Frame2DPasses;
     /** How a 2D scene is drawn (RenderSettings.pipeline2D). */
     private _pipeline2D: Pipeline2D = 'flat';
+    /** The 2D ambient, as authored (RenderSettings.ambient2D). */
+    private _ambient2D: [number, number, number] = [1, 1, 1];
     /** Editor chrome: the overlay layer, grid, helpers, gizmos, skeleton overlay and selection mask (render/editorOverlays.ts). */
     private readonly _overlays: EditorOverlays;
     /** The debug channels: G-buffer, lighting and shadow views, overdraw heat map, validity overlay (render/debugViews.ts). */
@@ -944,6 +946,9 @@ export class Renderer {
         if (isCamera2D(active)) active.fitView(this._renderWidth, this._renderHeight);
         if (this._view.flat2D && !flat) this.invalidateTemporalHistory();
         this._view.flat2D = flat;
+        // Lit 2D content is the flat frame's alone (render/frame2d.ts decides, per frame).
+        this._view.lit2D = false;
+        if (flat) for (let i = 0; i < 3; i++) this._view.ambient2D[i] = Math.pow(this._ambient2D[i], 2.2);
         // A sweep frame culls nothing, so every material the scene can draw asks for its pipeline. What the scene
         // can spawn steps first, so its particle systems have something to simulate and draw.
         const culling = this._visibility.frustumCulling;
@@ -2936,6 +2941,18 @@ export class Renderer {
     public get pipeline2D(): Pipeline2D { return this._pipeline2D; }
     public set pipeline2D(mode: Pipeline2D) { this._pipeline2D = mode === 'full' ? 'full' : 'flat'; }
 
+    /**
+     * What a 2D scene's lit sprites and lit tilemap layers take where no light reaches (RenderSettings.ambient2D): a
+     * colour, white showing them as drawn. A copy; a Sequencer property track keys it as a vector.
+     */
+    public get ambient2D(): [number, number, number] { return [this._ambient2D[0], this._ambient2D[1], this._ambient2D[2]]; }
+    public set ambient2D(c: ArrayLike<number>) {
+        for (let i = 0; i < 3; i++) {
+            const v = Number(c?.[i]);
+            this._ambient2D[i] = Number.isFinite(v) ? Math.max(0, v) : 1;
+        }
+    }
+
     public get toneMapper(): ToneMapper { return this._post.toneMapper; }
     public set toneMapper(m: ToneMapper) { this._post.toneMapper = m; }
 
@@ -3670,6 +3687,7 @@ export class Renderer {
             saturation: this._post.saturation,
             toneMapper: this._post.toneMapper,
             pipeline2D: this._pipeline2D,
+            ambient2D: this.ambient2D,
             colorGradingLut: this._post.colorGradingLut,
             colorGradingIntensity: this._post.colorGradingIntensity,
             ssaoEnabled: this._ssil.ssaoEnabled,
@@ -3831,6 +3849,8 @@ export class Renderer {
         // `config.render` blob rather than a patch.
         this.toneMapper = s.toneMapper ?? 'agx';
         if (s.pipeline2D !== undefined) this.pipeline2D = s.pipeline2D;
+        // Unconditional, as the tone mapper: a blob from before the setting means white, not the last scene's.
+        this.ambient2D = s.ambient2D ?? [1, 1, 1];
         if (s.colorGradingLut !== undefined) this.colorGradingLut = s.colorGradingLut;
         if (s.colorGradingIntensity !== undefined) this.colorGradingIntensity = s.colorGradingIntensity;
         if (s.ssaoEnabled !== undefined) this.ssaoEnabled = s.ssaoEnabled;

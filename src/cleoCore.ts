@@ -139,6 +139,7 @@ export {
 } from "./graphics/renderPresets";
 export {
     DIRECTIONAL_LIGHT_PRESETS, POINT_LIGHT_PRESETS, SPOT_LIGHT_PRESETS, AREA_LIGHT_PRESETS, lightPresetsFor,
+    POINT_LIGHT_PRESETS_2D, DIRECTIONAL_LIGHT_PRESETS_2D,
     spotEquivalentLumens, newLightOptions,
     type LightPreset, type LightPresetOptions,
 } from "./graphics/lightPresets";
@@ -475,7 +476,7 @@ export type {
 export { Sprite, gridTileset, legacySheetTileset, remapLegacyFrame, isInlineTilesetId, INLINE_TILESET_PREFIX } from "./graphics/sprite";
 export type { SpriteOptions, SpriteSide, SpriteBlend } from "./graphics/sprite";
 export { DirectionalLight, PointLight, Spotlight, AreaLight, AREA_LIGHT_SHAPES, DEFAULT_AREA_LUMENS, DEFAULT_AREA_WIDTH,
-         DEFAULT_AREA_HEIGHT, MIN_AREA_LIGHT_SIZE, LIGHT_UNIT, REFERENCE_ILLUMINANCE, DEFAULT_DIRECTIONAL_LUX,
+         DEFAULT_AREA_HEIGHT, MIN_AREA_LIGHT_SIZE, LIGHT_UNIT, REFERENCE_ILLUMINANCE, FLAT_2D_LIGHT_SCALE, FLAT_2D_LIGHT_EV100, DEFAULT_DIRECTIONAL_LUX,
          DEFAULT_LUMENS, DEFAULT_RANGE, DEFAULT_SOURCE_RADIUS, DEFAULT_ANGULAR_RADIUS,
          DEFAULT_SCENE_AMBIENT_LUX, MAX_LIGHTS, legacyRange,
          distanceAttenuation, legacyAmbientFromSceneJson, exposureCurveStops } from "./graphics/lighting";
@@ -551,6 +552,8 @@ export { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from 
 // Where a plant's collider sits on it: shared with the navmesh bake (AI), so it stays with the engine.
 export { foliageColliderPose } from "./terrain/foliageColliderPose";
 export { Tileset, MAX_TILESET_OVERDRIVE } from "./graphics/tilemap/tileset";
+export { generateNormalMap, DEFAULT_NORMAL_MAP_OPTIONS } from "./graphics/tilemap/normalMapGen";
+export type { NormalMapOptions } from "./graphics/tilemap/normalMapGen";
 export type { TilesetConfig, TileMeta, TileAnimation, TerrainSet, VariantSet, WangKind } from "./graphics/tilemap/tileset";
 export { Raycaster } from "./core/raycaster";
 export type { Ray, RaycastHit } from "./core/raycaster";

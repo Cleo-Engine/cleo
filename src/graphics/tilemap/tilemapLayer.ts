@@ -33,6 +33,12 @@ export interface TilemapLayerConfig {
     collision: boolean;
     /** Locked in Studio: its tiles are not painted or erased. Nothing at runtime reads it. Written only when set. */
     locked?: boolean;
+    /**
+     * Lit: in a 2D scene's flat frame its tiles take the scene's lights and its 2D ambient (RenderSettings.ambient2D),
+     * bent by the tileset's normal map when it has one (tilemapLit.wgsl), instead of showing as painted. A 3D frame
+     * draws it as painted. Written only when set.
+     */
+    lit?: boolean;
 }
 
 /** A new layer id. Random rather than counted: two maps merged by copy and paste must not collide. */
@@ -59,6 +65,7 @@ export function defaultLayerConfig(patch?: Partial<TilemapLayerConfig>): Tilemap
     cfg.parallax = patch?.parallax ? [patch.parallax[0], patch.parallax[1]] : [1, 1];
     if (typeof cfg.id !== 'string' || !cfg.id) cfg.id = newLayerId();
     if (!cfg.locked) delete cfg.locked;
+    if (cfg.lit !== true) delete cfg.lit;
     return cfg;
 }
 

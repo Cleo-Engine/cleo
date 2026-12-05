@@ -69,6 +69,8 @@ import {
   VehicleNode,
   LIGHT_UNIT,
   newLightOptions,
+  lightPresetsFor,
+  applyPreset,
 } from 'cleo'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
@@ -154,6 +156,21 @@ export function addDimensionOf(ctx: Pick<AddContext, 'dimension' | 'editorScene'
 
 /** How a new sprite faces: flat in a 2D scene's plane ('free'), toward the camera in a 3D one. */
 const spriteFacing = (ctx: AddContext): 'free' | 'spherical' => (addDimensionOf(ctx) === '2D' ? 'free' : 'spherical');
+
+/** How far in front of the art a light added in a 2D view hangs (LightNode.height2D): a torch's pool a few tiles wide. */
+export const LIGHT_HEIGHT_2D = 1.5;
+
+/**
+ * A light as `ctx`'s view makes it: in 2D, the first of its 2D presets (a torch, the moon), and a point or spot light
+ * raised {@link LIGHT_HEIGHT_2D} off the art (placeAtViewCentre keeps the lift over the plane it lands on).
+ */
+function lightFor(ctx: AddContext, node: LightNode): LightNode {
+  if (addDimensionOf(ctx) !== '2D') return node;
+  const presets = lightPresetsFor(node.light, '2D');
+  if (presets !== lightPresetsFor(node.light)) applyPreset(node.light, presets, presets[0]);
+  if (node.type !== 'directional') node.height2D = LIGHT_HEIGHT_2D;
+  return node;
+}
 
 /** Whether `item` is offered in a `dimension` view (any view when none is given). */
 export function offeredIn(item: AddItem, dimension?: AddDimension): boolean {
@@ -309,18 +326,19 @@ export const ADD_ITEMS: AddItem[] = [
   // Lights/probes get their editor icon (__editor__LightSprite / __editor__ProbeHelper) added
   // automatically by the reconciler, keyed off the node type.
   {
-    id: 'directionalLight', label: 'Directional', icon: DirectionalLightIcon, category: 'lights', dimension: '3D',
-    create: async () => new LightNode('directional light',
-      new DirectionalLight({ unit: LIGHT_UNIT, ...newLightOptions('directional') }), true),
+    // In 2D, the moon over the whole picture: it shines into the screen as made (its forward), lighting lit art evenly.
+    id: 'directionalLight', label: 'Directional', icon: DirectionalLightIcon, category: 'lights',
+    create: async (ctx) => lightFor(ctx, new LightNode('directional light',
+      new DirectionalLight({ unit: LIGHT_UNIT, ...newLightOptions('directional') }), true)),
   },
   {
     id: 'pointLight', label: 'Point', icon: PointLightIcon, category: 'lights',
     // Photometric from the start, never the legacy `{}` (a ~9.4 million lm lamp).
-    create: async () => new LightNode('point light', new PointLight({ unit: LIGHT_UNIT, ...newLightOptions('point') })),
+    create: async (ctx) => lightFor(ctx, new LightNode('point light', new PointLight({ unit: LIGHT_UNIT, ...newLightOptions('point') }))),
   },
   {
     id: 'spotlight', label: 'Spotlight', icon: SpotlightIcon, category: 'lights',
-    create: async () => new LightNode('spot light', new Spotlight({ unit: LIGHT_UNIT, ...newLightOptions('spot') })),
+    create: async (ctx) => lightFor(ctx, new LightNode('spot light', new Spotlight({ unit: LIGHT_UNIT, ...newLightOptions('spot') }))),
   },
   {
     id: 'areaLight', label: 'Area', icon: AreaLightIcon, category: 'lights', dimension: '3D',

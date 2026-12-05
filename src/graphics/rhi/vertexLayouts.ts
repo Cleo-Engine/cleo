@@ -186,15 +186,17 @@ export function modelVertexLayout(drawnBy: readonly ReflectedAttribute[],
 }
 
 /**
- * The tilemap chunk vertex: position.xy | uv.xy | colour.rgba, 32-byte stride. Locations are fixed
- * here rather than reflected, matching the explicit `layout(location = ...)` in tilemap.vs.
+ * The tilemap chunk vertex: position.xy | uv.xy | colour.rgba | frame, 36-byte stride. Locations are fixed
+ * here rather than reflected, matching the explicit `@location`s in tilemap.wgsl and tilemapLit.wgsl. `a_frame`
+ * is the cell's turn (TileMesh `frameCode`), which only the lit program reads: its normal map's axes.
  */
 export const TILE_VERTEX_LAYOUT: VertexBufferLayout = {
-    arrayStride: 32,
+    arrayStride: 36,
     stepMode: 'vertex',
     attributes: [
         { name: 'a_position', shaderLocation: 0, offset: 0,  format: 'float32x2' },
         { name: 'a_uv',       shaderLocation: 1, offset: 8,  format: 'float32x2' },
         { name: 'a_color',    shaderLocation: 2, offset: 16, format: 'float32x4' },
+        { name: 'a_frame',    shaderLocation: 3, offset: 32, format: 'float32' },
     ],
 };

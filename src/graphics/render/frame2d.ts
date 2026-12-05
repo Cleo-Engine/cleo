@@ -27,12 +27,30 @@ export interface Frame2DHost {
     readonly clearColor: number[];
 }
 
+/**
+ * Whether `scene` shows anything lit in 2D: a visible lit sprite (not one of Studio's icons) or a visible lit layer
+ * of a visible tilemap. What turns the flat frame's light grid on.
+ */
+export function hasLit2D(scene: Pick<Scene, 'sprites' | 'tilemaps'>): boolean {
+    for (const node of scene.sprites) if (node.visible && !node.editorIcon && node.sprite?.lit) return true;
+    for (const node of scene.tilemaps) {
+        if (!node.visible) continue;
+        for (const layer of node.tilemap.layers) if (layer.cfg.lit && layer.cfg.visible) return true;
+    }
+    return false;
+}
+
 /** Art pixels of margin round a pixel-perfect frame's low-resolution target, for the sub-pixel shift. */
 const PIXEL_MARGIN = 2;
 
 /**
  * The scene half of the flat 2D frame (`Renderer._renderFrame2D`): the background, the one sorted 2D pass
  * (tilemap layers, sprites and particles, render/sprites2d.ts), and Studio's chrome and selection mask.
+ *
+ * LIT 2D: a lit sprite (Sprite.lit) or a lit tilemap layer (TilemapLayerConfig.lit) takes the scene's lights
+ * -- the same Light nodes as 3D, through this frame's light grid (an orthographic camera's one cluster) at the
+ * fixed light exposure FLAT_2D_LIGHT_SCALE -- over the 2D ambient (RenderSettings.ambient2D). The grid is built
+ * only when the scene has lit 2D content (or lit chrome): an all-unlit 2D game builds nothing more than before.
  * Nothing 3D runs: no shadows, G-buffer, deferred lighting, sky, temporal resolve or exposure meter. A 2D
  * scene's 3D models are not drawn here at all -- a scene that mixes them in asks for the full pipeline
  * (`RenderSettings.pipeline2D: 'full'`).
@@ -93,9 +111,11 @@ export class Frame2DPasses {
         this._shadows.clearShadowMaps();
 
         // Chrome that is LIT (the camera gizmo is Blinn-Phong) reads the frame's lights from group 3, like
-        // any forward draw: give it this frame's, from whatever lights the scene holds. Only when there is
-        // chrome to draw, which a published game never has.
-        if (gizmos.length > 0 || helpers.length > 0) {
+        // any forward draw: give it this frame's, from whatever lights the scene holds. So do lit sprites and lit
+        // tilemap layers. Only when there is either: a published game's unlit 2D frame never builds a grid.
+        const lit2D = hasLit2D(scene);
+        this._view.lit2D = lit2D;
+        if (lit2D || gizmos.length > 0 || helpers.length > 0) {
             this._passes.scope('lightGrid');
             this._lighting.buildLightGrid(scene);
             this._lighting.resetForwardLighting(scene);

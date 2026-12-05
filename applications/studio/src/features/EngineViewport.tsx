@@ -40,7 +40,7 @@ import { useSceneNodeActions } from "./sceneInspector/useSceneNodeActions";
 import { actionTargets, clickedSelection, selectSet, subscribePanelSelection } from "./sceneInspector/panelSelection";
 import { instantiateTemplate } from "../utils/templates";
 import { copyLockApplies, isLockedInCopy, pickTarget } from "../utils/copyEditing";
-import { placeAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky, setViewCentreSource } from "./viewportPlacement";
+import { placeAt, placeNewAt, placeModelAsset, materialDropTarget, applyDroppedMaterial, setSceneSky, setViewCentreSource } from "./viewportPlacement";
 import type { MaterialAsset } from "../utils/materials";
 import { SOURCE_ASSET_MIME, decodeSourceDrag } from "./assetSources/dragPayload";
 import { useSourceIngest, type IngestResult } from "./assetSources/useSourceIngest";
@@ -959,7 +959,7 @@ export default function EngineViewport() {
                                           dimension: viewDimension, twoD: twoDOf(projectSettings) })
                 .then(node => {
                     // Sky/clouds fill the scene — a world position is meaningless for them.
-                    if (point && item.placeable !== false) placeAt(node, point, dropParent);
+                    if (point && item.placeable !== false) placeNewAt(node, point, dropParent);
                 })
                 .catch(err => console.error('Failed to add node:', err));
             return;

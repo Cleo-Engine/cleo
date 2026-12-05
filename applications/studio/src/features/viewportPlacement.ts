@@ -1,4 +1,4 @@
-import { Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, isUINodeType, type Node, type Scene } from 'cleo'
+import { LightNode, Logger, Model, ModelNode, Skybox, SkyboxNode, Vec, isUINodeType, type Node, type Scene } from 'cleo'
 import type { CubemapFaces } from 'cleo/graphics/texture'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import { instantiateModelAsset, adoptModelMaterial, type ModelAsset } from '../utils/models'
@@ -20,6 +20,17 @@ export function placeAt(node: Node, worldPoint: ArrayLike<number>, parent: Node)
   node.setPosition([local[0], local[1], local[2]])
 }
 
+/**
+ * {@link placeAt} for a node an Add just made: a light made for a 2D view keeps its Height in front of the plane it
+ * lands on (addCatalog `lightFor` raised it), where placeAt alone would sink it into the art.
+ */
+export function placeNewAt(node: Node, worldPoint: ArrayLike<number>, parent: Node): void {
+  const light = node instanceof LightNode && node.type !== 'directional' && node.scene?.dimension === '2D' ? node : null
+  const lift = light?.height2D ?? 0
+  placeAt(node, worldPoint, parent)
+  if (light && lift) light.height2D += lift
+}
+
 // Where a node added with nothing selected lands: the middle of the view, where its drop would land (on a surface, the
 // ground, or in 2D the grid's map plane, snapped). EngineViewport says where that is while it is mounted.
 let viewCentre: (() => ArrayLike<number> | null) | null = null
@@ -38,7 +49,8 @@ export function setViewCentreSource(source: () => ArrayLike<number> | null): () 
 export function placeAtViewCentre(node: Node, parent: Node, item: { placeable?: boolean }): void {
   if (item.placeable === false || isUINodeType(node.nodeType) || node.parent !== parent) return
   const point = viewCentre?.()
-  if (point) placeAt(node, point, parent)
+  if (!point) return
+  placeNewAt(node, point, parent)
 }
 
 export interface PlaceModelContext {

@@ -10,7 +10,7 @@ import {
   TerrainMaterialAsset, collectTerrainMaterialTextureIds,
   collectFoliageRuleTextureIds, collectFoliageLayerTextureIds,
 } from './terrainMaterials'
-import type { TilesetAsset } from './tilesets'
+import { tilesetTextureIds, type TilesetAsset } from './tilesets'
 import { serializedTerrainLayers } from './terrainJson'
 import { forEachFieldAssetRef } from './fieldAssets'
 
@@ -41,7 +41,8 @@ export function collectReferencedTextureIds(
   for (const t of templates) collectTextureIds(t.nodeJson, set)
   for (const t of terrainMaterials)
     for (const id of collectTerrainMaterialTextureIds(t.material)) set.add(id)
-  for (const t of tilesets) if (t.textureId) set.add(t.textureId)
+  // A tileset asset's atlas and its lighting maps (`textureIds` mirrors both, but may be stale on an old record).
+  for (const t of tilesets) for (const id of tilesetTextureIds(t)) if (id) set.add(id)
   return set
 }
 
@@ -92,9 +93,13 @@ export function collectSceneTextureIds(
       const sprite = w.precipitationSprite?.textureId
       if (sprite && !isBuiltinTextureId(sprite)) set.add(sprite)
     }
-    // Live tilemaps: each layer's tileset draws from one atlas texture.
+    // Live tilemaps: each layer's tileset draws from one atlas texture, and a lit layer bends its light with the
+    // tileset's normal map, so its lighting maps ship too.
     for (const tn of scene.tilemaps)
-      for (const ts of tn.tilemap.tilesets.values()) if (ts.textureId) set.add(ts.textureId)
+      for (const ts of tn.tilemap.tilesets.values()) {
+        if (ts.textureId) set.add(ts.textureId)
+        for (const map of ts.lightingTextureIds) set.add(map)
+      }
     // Live sprites: one embedded tileset each. They carry no material asset, so the getNodeMaterial pass
     // above sees nothing of theirs.
     for (const sn of scene.sprites) {
@@ -141,12 +146,17 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
   // A serialized tilemap's atlas ids sit on its embedded tilesets, NOT inside a `textures` map, so the
   // generic walk cannot see them. A sprite embeds a single tileset under `sprite.tileset` rather than a
   // `tilesets` array, so it needs its own line.
+  const lightingKeys = ['sixWayPositiveTextureId', 'sixWayNegativeTextureId', 'normalTextureId', 'ormTextureId']
   const walkTilesets = (n: any): void => {
-    for (const ts of n?.tilemap?.tilesets ?? []) if (ts?.textureId) set.add(ts.textureId)
+    // A tilemap's tilesets, with their lighting maps (a lit layer's normal map).
+    for (const ts of n?.tilemap?.tilesets ?? []) {
+      if (ts?.textureId) set.add(ts.textureId)
+      for (const key of lightingKeys) if (typeof ts?.[key] === 'string' && ts[key]) set.add(ts[key])
+    }
     const spriteTileset = n?.sprite?.tileset
     if (spriteTileset?.textureId) set.add(spriteTileset.textureId)
     // Its lighting maps (Sprite.lit): six-way lightmaps, or a normal and an ORM map.
-    for (const key of ['sixWayPositiveTextureId', 'sixWayNegativeTextureId', 'normalTextureId', 'ormTextureId'])
+    for (const key of lightingKeys)
       if (typeof spriteTileset?.[key] === 'string' && spriteTileset[key]) set.add(spriteTileset[key])
     // A uiImage's texture id sits on its `ui` payload, not in a `textures` map. Missing it packs no
     // texture and the published game's UI images come back blank with nothing logged.

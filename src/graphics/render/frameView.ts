@@ -119,6 +119,13 @@ export interface FrameView {
      * fades or particles, the post chain's depth and sky effects left out.
      */
     flat2D: boolean;
+    /**
+     * True while a flat 2D frame lights its lit sprites and lit tilemap layers (render/frame2d.ts): the scene has
+     * one. Read by the 2D pass to draw them through their lit programs; false in every 3D frame.
+     */
+    lit2D: boolean;
+    /** The flat frame's ambient for lit 2D content, linear (RenderSettings.ambient2D): [1, 1, 1] is the art as drawn. */
+    readonly ambient2D: Float32Array;
 }
 
 /** A FrameView at its defaults. `camera` is assigned at the top of every frame, before any read. */
@@ -148,6 +155,8 @@ export function createFrameView(): FrameView {
         hasPrevViewProj: false,
         scene: null,
         flat2D: false,
+        lit2D: false,
+        ambient2D: new Float32Array([1, 1, 1]),
     };
 }
 

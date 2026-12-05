@@ -13,6 +13,8 @@ import { declareProperties } from './declare';
 const directional = (n: LightNode) => n.light instanceof DirectionalLight;
 const area = (n: LightNode) => n.light instanceof AreaLight;
 const spot = (n: LightNode) => n.light instanceof Spotlight;
+/** A light in a 2D scene: no shadow or probe sees it in the flat frame, and its z is its Height. */
+const flat = (n: LightNode) => n.scene?.dimension === '2D';
 
 declareProperties(LightNode, 'Light', [
     { title: 'Emission', props: [
@@ -25,8 +27,11 @@ declareProperties(LightNode, 'Light', [
         { key: 'light.flickerSpeed', label: 'Flicker Speed', type: Number, min: 0, step: 0.5,
           when: n => !directional(n) && (n.light as any).flickerAmount > 0 },
     ] },
-    { title: 'Shadows', props: [{ key: 'castShadows', label: 'Cast Shadows', type: Boolean }] },
-    { title: 'Baking', props: [{ key: 'bake', type: Boolean }] },
+    { title: '2D', when: n => flat(n) && !directional(n), props: [
+        { key: 'height2D', label: 'Height', type: Number, step: 0.1 },
+    ] },
+    { title: 'Shadows', when: n => !flat(n), props: [{ key: 'castShadows', label: 'Cast Shadows', type: Boolean }] },
+    { title: 'Baking', when: n => !flat(n), props: [{ key: 'bake', type: Boolean }] },
     { title: 'Cone', when: spot, props: [
         { key: 'light.cutOff', label: 'Inner Angle', type: Number, min: 0, max: 80, step: 0.5 },
         { key: 'light.outerCutOff', label: 'Outer Angle', type: Number, min: 0, max: 80, step: 0.5 },

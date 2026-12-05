@@ -46,6 +46,8 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     decalSurface: 'feature', decalResolve: 'feature', decalColor: 'feature',
     fluidVolume: 'feature', fluidVolumeResolve: 'feature', fluidVolumeComposite: 'feature',
     spriteLit: 'feature', sprite: 'feature', pixelUpscale: 'feature', water: 'feature', waterUnderwater: 'feature',
+    // A lit tilemap layer (TilemapLayerConfig.lit), in a 2D scene's flat frame.
+    tilemapLit: 'feature',
     // The live waves on running water (render/waterWaves.ts): compiled with the surface they are drawn on.
     waterWaveField: 'feature', waterWaveAdvect: 'feature', waterWaveStep: 'feature',
     waterFlowGround: 'feature', waterFlowShift: 'feature', waterFlowAdvect: 'feature', waterFlowLimit: 'feature',

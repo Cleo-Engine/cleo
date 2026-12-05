@@ -7,7 +7,7 @@ import {
   tileMetaSummary,
 } from '../src/utils/tilesets';
 import { AnimatedSpriteNode, Scene, SpriteNode, Sprite, Tilemap, TilemapNode, WeatherNode } from 'cleo';
-import { collectReferencedTilesetIds, collectSceneTextureIds } from '../src/utils/references';
+import { collectPublishedTextureIds, collectReferencedTilesetIds, collectSceneTextureIds } from '../src/utils/references';
 
 // The pure half of the tileset asset: how an atlas is cut into a grid, and what happens to per-tile
 // metadata when that grid changes underneath it.
@@ -374,6 +374,20 @@ describe('a re-sliced tileset and what uses it', () => {
     // Once the copy matches, nothing moves again.
     expect(reembedTilesets(scene, [resliced(asset)])).toBe(false);
     expect(tm.getTile(0, 0, 0)?.tileIndex).toBe(18);
+  });
+
+  it('ships a tilemap tileset’s lighting maps with its atlas, live and serialized (a lit layer’s normal map)', async () => {
+    const asset = { ...sheet(), normalTextureId: 'sheet normal.png' };
+    const tm = new Tilemap({ kind: 'orthogonal', cellWidth: 1, cellHeight: 1 });
+    tm.addLayer({ name: 'Ground', tilesetId: asset.id, lit: true });
+    tm.registerTileset(toRuntimeTileset(asset));
+    tm.setTile(0, 0, 0, 1);
+    const node = new TilemapNode('Map', tm);
+    const scene = sceneWith(node);
+    expect([...collectSceneTextureIds(scene)]).toEqual(expect.arrayContaining(['sheet.png', 'sheet normal.png']));
+    const published = new Set<string>();
+    collectPublishedTextureIds(await node.serialize(), published);
+    expect([...published]).toEqual(expect.arrayContaining(['sheet.png', 'sheet normal.png']));
   });
 
   it('clears the cells whose picture the new cut no longer has', () => {

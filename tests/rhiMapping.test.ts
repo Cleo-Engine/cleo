@@ -309,13 +309,14 @@ describe('vertexLayouts', () => {
 });
 
 describe('TILE_VERTEX_LAYOUT', () => {
-    // position.xy | uv.xy | colour.rgba. tileMesh.ts now derives FLOATS_PER_VERTEX from this stride, so
-    // a change here moves the scratch-buffer arithmetic with it instead of silently disagreeing.
-    it('packs 8 floats into a 32-byte stride', () => {
-        expect(TILE_VERTEX_LAYOUT.arrayStride).toBe(32);
-        expect(TILE_VERTEX_LAYOUT.arrayStride / 4).toBe(8);
+    // position.xy | uv.xy | colour.rgba | frame (the cell's turn, for a lit layer's normal map). tileMesh.ts
+    // derives FLOATS_PER_VERTEX from this stride, so a change here moves the scratch-buffer arithmetic with it
+    // instead of silently disagreeing.
+    it('packs 9 floats into a 36-byte stride', () => {
+        expect(TILE_VERTEX_LAYOUT.arrayStride).toBe(36);
+        expect(TILE_VERTEX_LAYOUT.arrayStride / 4).toBe(9);
         expect(TILE_VERTEX_LAYOUT.attributes.map(a => [a.name, a.offset, a.shaderLocation])).toEqual([
-            ['a_position', 0, 0], ['a_uv', 8, 1], ['a_color', 16, 2],
+            ['a_position', 0, 0], ['a_uv', 8, 1], ['a_color', 16, 2], ['a_frame', 32, 3],
         ]);
     });
 
@@ -323,7 +324,7 @@ describe('TILE_VERTEX_LAYOUT', () => {
     // must be distinct and gapless from 0 or the shader binds the wrong buffer slice.
     it('assigns distinct sequential locations', () => {
         const locations = TILE_VERTEX_LAYOUT.attributes.map(a => a.shaderLocation);
-        expect(locations).toEqual([0, 1, 2]);
+        expect(locations).toEqual([0, 1, 2, 3]);
     });
 
     // The offsets have to tile the stride exactly: any gap means the colour attribute reads into the

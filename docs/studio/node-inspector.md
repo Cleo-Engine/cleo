@@ -238,6 +238,11 @@ starts at 1500 lm, brightened the same way.
 - **Source** — directional lights: **Angular Radius**, the sun's apparent radius in radians (the
   real sun is 0.00465). It sets how broad the sun's reflection is on smooth surfaces, and softens
   shadow edges in proportion.
+- **2D** — in a 2D scene, point and spot lights: **Height**, how far in front of the art the light hangs, in
+  units. A light low over the art rakes across a normal map's bumps and reaches a small circle; a high one lights
+  a wider circle more evenly. Lights added in a 2D view start 1.5 in front of the art. Shadows and baking do not
+  apply in 2D, so those groups are hidden there, and **Presets** offers 2D ones (Torch, Lamp, Glow, and Moon for a
+  directional light). See [2D lighting](tilemap-2d.md#2d-lighting).
 
 | Field | Meaning |
 |---|---|
@@ -253,7 +258,7 @@ starts at 1500 lm, brightened the same way.
 | **Outer Angle** | The half-angle where it reaches nothing, in degrees; always a little wider than the inner one. Narrowing the cone does not brighten the light. |
 | **Shape** | A rectangle (a ceiling panel, a window, a screen) or a disk (a round downlight), across the light's local X and Y. |
 | **Width** | Along the light's local X, in metres. A disk's **Diameter**. |
-| **Height** | Along the light's local Y, in metres. |
+| **Height** | Along an area light's local Y, in metres. In a 2D scene, how far in front of the art a point or spot light hangs, in units (its position's Z). |
 | **Two-sided** | Both faces glow, half the lumens each: a hanging tube or a lantern pane. Off, only the front face (the light's forward) does. |
 | **Angular Radius** | The sun's apparent radius in radians (the real sun is 0.00465): how broad its reflection is, and how soft its shadow edges. |
 

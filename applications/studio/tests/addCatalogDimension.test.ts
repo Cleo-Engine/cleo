@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { Scene, SpriteNode, AnimatedSpriteNode, TilemapNode, Camera2DNode } from 'cleo'
+import { Scene, SpriteNode, AnimatedSpriteNode, TilemapNode, Camera2DNode, LightNode } from 'cleo'
 import EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
-  ADD_ITEMS, addItemCategory, addItemsIn, addMenuCategories, findAddItem, offeredIn, type AddContext,
+  ADD_ITEMS, addItemCategory, addItemsIn, addMenuCategories, findAddItem, offeredIn, LIGHT_HEIGHT_2D, type AddContext,
 } from '../src/features/sceneInspector/addCatalog'
 
 // The Add catalog follows the view: the 2D view offers the 2D category first and nothing only a 3D scene uses, the
@@ -39,9 +39,9 @@ describe('the Add catalog by dimension', () => {
   })
 
   it('marks the meshes, skies and 3D bodies 3D-only, and shares lights, sound and gameplay', () => {
-    for (const id of ['cube', 'stairs', 'skybox', 'landscape', 'collider', 'character', 'directionalLight', 'perspectiveCamera'])
+    for (const id of ['cube', 'stairs', 'skybox', 'landscape', 'collider', 'character', 'areaLight', 'perspectiveCamera'])
       expect(findAddItem(id)!.dimension).toBe('3D')
-    for (const id of ['empty', 'controller', 'playerSpawn', 'pointLight', 'spotlight', 'spatialSound', 'music', 'particleSystem'])
+    for (const id of ['empty', 'controller', 'playerSpawn', 'pointLight', 'spotlight', 'directionalLight', 'spatialSound', 'music', 'particleSystem'])
       expect(findAddItem(id)!.dimension).toBeUndefined()
   })
 })
@@ -50,6 +50,22 @@ describe('what an Add item makes in each dimension', () => {
   const ctx = (dimension: '2D' | '3D', spriteOrder: 'side' | 'topDown' = 'side'): AddContext => ({
     editorScene: new Scene(), eventEmitter: new EventEmitter(), dimension,
     twoD: { pixelsPerUnit: 32, pixelArt: true, spriteOrder },
+  })
+
+  it('makes a 2D light from its 2D presets, raised off the art; a 3D one as before', async () => {
+    const torch = await findAddItem('pointLight')!.create(ctx('2D')) as LightNode
+    const bulb = await findAddItem('pointLight')!.create(ctx('3D')) as LightNode
+    expect(torch.light.intensity).toBe(400)
+    expect(torch.height2D).toBe(LIGHT_HEIGHT_2D)
+    expect(bulb.light.intensity).toBe(1500)
+    expect(bulb.position[2]).toBe(0)
+    const moon = await findAddItem('directionalLight')!.create(ctx('2D')) as LightNode
+    expect(moon.light.intensity).toBe(2)
+    expect(moon.position[2]).toBe(0)
+    // No 2D table for a spot: it keeps the engine's defaults, raised as the others.
+    const spot = await findAddItem('spotlight')!.create(ctx('2D')) as LightNode
+    expect(spot.light.intensity).toBe(1500)
+    expect(spot.height2D).toBe(LIGHT_HEIGHT_2D)
   })
 
   it('lays a sprite flat in 2D and turns it to the camera in 3D', async () => {

@@ -165,6 +165,10 @@ function LayerSettings({ layer, map, edit }: { layer: TilemapLayer; map: Tilemap
       <PropertyRow label='Y-sorted'>
         <Toggle checked={layer.cfg.ySorted} onChange={v => edit('Layer Y-sorting', id, l => { l.cfg.ySorted = v; l.markAllMeshesDirty() })} />
       </PropertyRow>
+      <PropertyRow label='Lit'>
+        <Toggle checked={layer.cfg.lit === true}
+          onChange={v => edit(v ? 'Light layer' : 'Unlight layer', id, l => { if (v) l.cfg.lit = true; else delete l.cfg.lit })} />
+      </PropertyRow>
       <PropertyRow label='Collision layer'>
         <Toggle checked={layer.cfg.collision} onChange={v => edit('Collision layer', id, l => { l.cfg.collision = v })} />
       </PropertyRow>

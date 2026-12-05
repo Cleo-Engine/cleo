@@ -99,10 +99,10 @@ remove it (×). The anchor tile is outlined while picking.
 
 ### Lighting maps
 
-The atlases a **lit** sprite (**Appearance ▸ Lit**) shades with instead of drawing the atlas as it is,
-cut into the same cells. Every sprite drawn from the tileset uses them. Each is a texture slot like the
-atlas's, and the card's badge says how lit sprites from the tileset shade: **Six-way**, **Surface** or
-**Flat**.
+The atlases a **lit** sprite (**Appearance ▸ Lit**) or a [lit layer](#layers) shades with instead of drawing
+the atlas as it is, cut into the same cells. Every sprite and layer drawn from the tileset uses them. Each is
+a texture slot like the atlas's, and the card's badge says how lit sprites from the tileset shade:
+**Six-way**, **Surface** or **Flat**.
 
 - **Six-way +** and **Six-way −** — six-way lightmaps, for smoke, steam, dust: anything soft and
   see-through. The FX Creator bakes them (**Bake ▸ Six-way lightmaps**, the Six-way + and Six-way −
@@ -116,7 +116,15 @@ atlas's, and the card's badge says how lit sprites from the tileset shade: **Six
   B metallic). The atlas is then the base colour. The FX Creator bakes all three for a liquid (**Bake ▸
   Surface maps**: the albedo, normal and ORM outputs; the albedo goes in the atlas slot).
 
-Six-way wins when both six-way maps are set. With no maps a lit sprite is shaded flat.
+Six-way wins when both six-way maps are set. With no maps a lit sprite is shaded flat. A lit tilemap
+layer reads the normal map only.
+
+The button under the **Normal** slot makes a normal map from the atlas itself and sets it: each tile on its
+own, with a bevel rising a few pixels in from its transparent edge (a crate or a ledge stands out of what is
+behind it) and relief from its paint's brightness (dark mortar sinks between bright bricks). A fully opaque
+tile gets no bevel, so a floor of tiles meets flat at every seam. The map is a texture of its own, named after
+the tileset, with the atlas's filtering, so a pixel-art map stays sharp. Paint over it, or set your own, for
+more control.
 
 ### Variants
 
@@ -330,6 +338,7 @@ The selected layer's settings are under the list:
 | **Z offset** | A small nudge along Z, so two layers in the same draw band do not flicker over each other. |
 | **Parallax** | How the layer scrolls with the camera, X and Y: 1 moves with the world, 0 stays pinned to the camera, between them reads as far away. A layer that is not at 1, 1 does not collide. |
 | **Y-sorted** | Sorts the layer's tiles by their rows against sprites, for a top-down map's walls and trees. |
+| **Lit** | The layer takes the scene's lights and its [2D ambient](#2d-lighting) instead of showing its tiles as painted, bent by its tileset's normal map when it has one. Off, the layer draws as painted whatever lights are near. |
 | **Collision layer** | Every tile painted on this layer is solid, whatever its tileset says: paint the collision on a layer of its own. |
 | **Entity layer** | Make this layer the one sprites join. |
 
@@ -775,15 +784,43 @@ motion blur or exposure meter — so a 2D game spends its frame on its own art. 
 
 Two things follow from that:
 
-- **3D content is not drawn** in a 2D scene: models, 3D lights' light, the sky. A scene that mixes them in
-  (2.5D) sets [Renderer › 2D Scenes › Pipeline](rendering.md#2d-scenes) to **Full 3D**, which draws the
-  whole 3D frame under the 2D content, as every 2D scene drew before.
-- **Lit sprites draw unlit** for now: 2D lights come with their own lighting.
+- **3D content is not drawn** in a 2D scene: models and the sky. A scene that mixes them in (2.5D) sets
+  [Renderer › 2D Scenes › Pipeline](rendering.md#2d-scenes) to **Full 3D**, which draws the whole 3D frame
+  under the 2D content, as every 2D scene drew before.
+- **Lights light only what is lit**: [lit sprites and lit layers](#2d-lighting). Everything else shows as
+  drawn.
 
 Switching a scene to 2D also gives it the **2D look**: no tone curve (Renderer › Tone and post ›
 Tone mapper **None**), and bloom only from what is driven past white — a tileset's or sprite's
 [overdrive](#atlas) — rather than the soft share of everything a 3D image gets. Switching back to 3D
 restores the 3D look, unless the 2D one was retuned.
+
+## 2D lighting
+
+A 2D scene is lit by the same **Light** nodes as a 3D one: add a **Point Light**, a **Spotlight** or a
+**Directional** light from the Add menu. What they light is opted in: a sprite with **Appearance ▸ Lit**, and
+a tilemap layer with **Lit** on (in [Layers](#layers)). Everything else shows as drawn, so a lit room can sit
+in an unlit scene.
+
+Lit art is the art times the light reaching it. Where no light reaches, that is the scene's **2D ambient**
+([Renderer › 2D Scenes › Ambient](rendering.md#2d-scenes)): white shows lit art as drawn, and a dark blue makes
+a night that torches cut pools of light into. The lights add on top.
+
+- **Brightness** — lights keep their real units (lumens, lux), seen at a fixed light exposure that the flat
+  frame uses for every 2D scene, so a light means the same thing in every room. The light's **Presets** offer
+  2D ones: **Torch** (400 lm, warm, a few tiles round it), **Lamp** (800 lm, a room), **Glow** (40 lm, cyan, a
+  gem or a window), and **Moon** for a directional light (cold, over the whole scene). A light added in a 2D
+  view starts from the first of them.
+- **Height** — a point or spot light hangs in front of the art, by its **2D › Height** in the light's card
+  (its Z). Low, it rakes across a normal map's bumps and reaches a small circle; high, it lights a wider
+  circle more evenly.
+- **Normal maps** — a tileset's [Normal map](#lighting-maps) bends each pixel's light, so bricks and ledges
+  catch it on the side facing the light. A flipped or turned tile turns its map with it. The **Normal** slot
+  can make one from the atlas. Without a map, lit art takes its light softly from every side, as a flat
+  card facing the camera.
+- **What 2D does not use** — shadows, light probes and baking, so the light's card hides them in a 2D scene.
+
+The flat frame only: a scene on the **Full 3D** pipeline lights its sprites through the 3D frame instead.
 
 ## Switching dimension
 
