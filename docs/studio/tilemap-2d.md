@@ -241,8 +241,8 @@ The Tilemap node's own section: its grid, how its sprites sort, and the collider
 ## Tilemap mode
 
 Switch to **Tilemap mode** (2D scenes only) from the mode switch, or press **Tab** with the pointer over the
-view; **Tab** again goes back to Scene mode. It is laid out as Landscape mode is: **Tilemap Tools** opens
-beside Properties, **Tilemap Layers** below it, and a toolbar runs along the top of the view. It paints the
+view; **Tab** again goes back to Scene mode. **Tilemap Tools** opens beside Properties with **Tilemap Layers**
+the tab next to it, and a toolbar runs along the top of the view. It paints the
 selected tilemap, or the one the selected node is under; otherwise the one it painted last, and
 selecting another tilemap while in the mode paints that one.
 
@@ -284,9 +284,8 @@ the cell under the pointer: **Pick this tile**, **Select all of this tile** (eve
 holding the same tile), **Paint its layer** (choose among the layers that have a tile there), **Fill
 here** and **Erase here** on the layer being painted.
 
-Every key can be changed in **Options ▸ Studio ▸ Keyboard** (the Tilemap group); the tools panel's
-**Shortcuts** shows the keys as they are now. They only work in Tilemap mode, so they can be the same as
-keys used elsewhere.
+Every key can be changed in **Options ▸ Studio ▸ Keyboard** (the Tilemap group), where they show as they are
+now. They only work in Tilemap mode, so they can be the same as keys used elsewhere.
 
 ### Selecting tiles
 
@@ -304,11 +303,6 @@ selects every painted cell of the layer. The selection is outlined in violet.
 Drag from inside the selection to move its tiles: they are lifted and put down where you let go, as one
 step to undo. While the Select tool is out these keys act on tiles only, never on the scene's nodes, so
 **Delete** cannot remove the map itself.
-
-### Shortcuts
-
-The keys of Tilemap mode as they are now: the tools, the turns, Shift to erase, Alt to pick, the
-selection's keys, the right-click menu and Tab back to Scene mode.
 
 ## Layers
 

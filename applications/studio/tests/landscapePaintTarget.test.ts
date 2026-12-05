@@ -26,11 +26,13 @@ describe('the landscape layer stack is on screen', () => {
     expect(DOCK).toMatch(/for \(const id of modeTabs\) \{[\s\S]{0,160}panel\.api\.setActive\(\)/)
   })
 
-  it('gives Tilemap mode the same arrangement: its tools with Properties, its layers in the group below', () => {
+  it('gives Tilemap mode its tools with Properties and its layers as the tab next to them, opening on the tools', () => {
     expect(DOCK).toMatch(/const TILEMAP_PANELS = \['tilemapTools', 'tilemapLayers'\]/)
-    expect(DOCK).toMatch(/id: 'tilemapLayers', component: 'tilemapLayers'[\s\S]{0,120}referencePanel: 'landscapeLayers', direction: 'within'/)
-    expect(DOCK).toMatch(/editorMode === 'tilemap' \? \['tilemapTools', 'tilemapLayers'\]/)
-    expect(Number(/const LAYOUT_VERSION = (\d+)/.exec(DOCK)?.[1])).toBeGreaterThanOrEqual(32)
+    expect(DOCK).toMatch(/id: 'tilemapLayers', component: 'tilemapLayers'[\s\S]{0,120}referencePanel: 'tilemapTools', direction: 'within'/)
+    expect(DOCK).toMatch(/editorMode === 'tilemap' \? \['tilemapTools'\]/)
+    expect(Number(/const LAYOUT_VERSION = (\d+)/.exec(DOCK)?.[1])).toBeGreaterThanOrEqual(33)
+    // A store at 32 is still read, without its Tilemap tree.
+    expect(DOCK).toMatch(/saved\.version as number\) === 32\)[\s\S]{0,80}tilemap: _dropped/)
   })
 
   it('bumped the layout version, or every existing user keeps the old arrangement', () => {

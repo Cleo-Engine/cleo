@@ -75,10 +75,13 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // 32: Tilemap mode took Landscape mode's arrangement: Tilemap Tools (the tools, with the palette in it) tabbed with
 // Properties and Tilemap Layers in the group under it, where the Tiles and Layers tabs were. A tree stored at 31 names
 // a panel that no longer exists, in every mode (each tree holds every panel the mode shows), so all are dropped.
+// 33: Tilemap Layers became the tab next to Tilemap Tools rather than the group under it, so the palette has the
+// rail's whole height. Nothing else changed, so a store at 32 is still read; only its Tilemap tree is dropped (as 23
+// did for Options), rebuilding that one mode.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 32;
+const LAYOUT_VERSION = 33;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -142,7 +145,7 @@ const ANIMATION_FIELD_PANELS = ['animField', 'animFieldPlot'] as const;
  */
 const PARTICLE_PANELS = ['particleTransport'] as const;
 
-/** Tilemap-mode panels, Landscape mode's two again: the tools (and the palette) and the layer stack. Shown only there. */
+/** Tilemap-mode panels: the tools (and the palette) and the layer stack, tabbed side by side. Shown only there. */
 const TILEMAP_PANELS = ['tilemapTools', 'tilemapLayers'] as const;
 
 /** Landscape-mode panels: the brush and its tools, and the base + paint layer stack. Shown only there. */
@@ -231,10 +234,11 @@ function buildDefaultLayout(api: DockviewApi) {
     position: { referencePanel: 'properties', direction: 'below' },
     initialHeight: Math.round(height * 0.45),
   });
-  // Tilemap mode's layer stack, in that same group: the two modes are never open at once, so each has the group alone.
+  // Tilemap mode's layer stack is the tab next to its tools: the palette keeps the rail's whole height, and the layer
+  // being painted is named (and changed) in the toolbar over the view.
   api.addPanel({
     id: 'tilemapLayers', component: 'tilemapLayers', title: PANEL_TITLES['tilemapLayers'],
-    position: { referencePanel: 'landscapeLayers', direction: 'within' },
+    position: { referencePanel: 'tilemapTools', direction: 'within' }, inactive: true,
   });
   // Docked with Properties on the right rail. None of these is in CHROME_PANELS, so they survive into
   // the mode that owns them, where the rest of that tab strip is hidden.
@@ -414,7 +418,12 @@ function loadLayouts(): LayoutStore['layouts'] {
     if (!raw) return {};
     const saved = JSON.parse(raw) as LayoutStore;
     if (!saved?.layouts) return {};
-    // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped.
+    // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped; a store at 32
+    // differs only in the Tilemap tree.
+    if ((saved.version as number) === 32) {
+      const { tilemap: _dropped, ...rest } = saved.layouts;
+      return rest;
+    }
     if (saved.version !== LAYOUT_VERSION) return {};
     return saved.layouts;
   } catch {
@@ -773,8 +782,8 @@ export default function DockLayout() {
       if (!(isPlayMode && !isSimulating && pinMixerInPlay)) restoreBottomTab(api);
       // Landscape mode opens on its tools, not on Properties: the tools and the layer stack under them
       // ARE the mode. Skipped when they are already up, because setActive also takes global focus.
-      // Tilemap mode likewise, on its tools and its layers.
-      const modeTabs = editorMode === 'landscape' ? ['landscapeTools'] : editorMode === 'tilemap' ? ['tilemapTools', 'tilemapLayers'] : [];
+      // Tilemap mode likewise, on its tools (its layers are the tab beside them).
+      const modeTabs = editorMode === 'landscape' ? ['landscapeTools'] : editorMode === 'tilemap' ? ['tilemapTools'] : [];
       for (const id of modeTabs) {
         const panel = api.getPanel(id);
         if (panel && panel.group?.activePanel?.id !== id) panel.api.setActive();

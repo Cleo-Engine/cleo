@@ -1,9 +1,7 @@
-import React from 'react'
 import { Hint, Select, DocScope, labelClass } from '@cleo/app-kit/ui'
-import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { ToolGrid } from '../../components/ToolGrid'
-import { chordLabel, useKeyBindings } from '../keymap/studioKeymap'
-import { ORIENT_ACTIONS, TILEMAP_TOOLS } from './tilemapTools'
+import { useKeyBindings } from '../keymap/studioKeymap'
+import { TILEMAP_TOOLS } from './tilemapTools'
 import { setTilemapBrush, useTilemapBrush } from './tilemapBrushStore'
 import { useActiveTilemap } from './useActiveTilemap'
 import { useCleoEngine } from '../EngineContext'
@@ -60,24 +58,6 @@ export default function TilemapToolsPanel() {
 
         <TilePalette className='flex-1 min-h-[180px]' />
 
-        <Collapsable title='Shortcuts' persistKey='tilemap.shortcuts'>
-          <div className='p-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-ui-sm'>
-            {[
-              [`${chordLabel('tileBrush') || '—'} … ${chordLabel('tileRoom') || '—'}`, 'Pick a tool'],
-              [ORIENT_ACTIONS.map(o => chordLabel(o.keyAction) || '—').join(' / '), 'Flip across / up and down / turn'],
-              ['Shift + drag', 'Erase instead'],
-              ['Alt + click / drag', 'Pick a tile / a block'],
-              [[chordLabel('copy'), chordLabel('cut'), chordLabel('paste')].map(k => k || '—').join(' / '), 'Copy / cut / paste the selected tiles'],
-              [`${chordLabel('delete') || '—'}, ${chordLabel('deselect') || '—'}`, 'Delete the selected tiles, select none'],
-              ['Right-drag, middle-drag', 'Pan the view'],
-              ['Right-click', 'Pick the tile, its layer, select, fill, erase'],
-              [chordLabel('toggleEditMode') || '—', 'Back to Scene mode'],
-              ['Ctrl + Z', 'Undo a whole stroke'],
-            ].map(([k, v]) => (
-              <React.Fragment key={k}><span className='text-muted whitespace-nowrap'>{k}</span><span>{v}</span></React.Fragment>
-            ))}
-          </div>
-        </Collapsable>
       </div>
     </DocScope>
   )
