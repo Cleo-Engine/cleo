@@ -90,9 +90,13 @@ describe('what stops the brush', () => {
     expect(paintRefusal(ground, { ...b, hiddenLayerIds: [ground.cfg.id] })).toMatch(/hidden/)
     expect(paintRefusal(ground, { ...b, soloLayerId: walls.cfg.id })).toMatch(/hidden/)
     expect(paintRefusal(decor, b)).toMatch(/no tileset/)
-    // The eraser and the picker need no tileset.
+    // The eraser, the picker and Select need no tileset.
     expect(paintRefusal(decor, { ...b, tool: 'eraser' })).toBeNull()
     expect(paintRefusal(decor, { ...b, tool: 'eyedropper' })).toBeNull()
+    expect(paintRefusal(decor, { ...b, tool: 'select' })).toBeNull()
+    expect(paintRefusal(walls, { ...b, tool: 'select' })).toMatch(/locked/)
+    // A Room is drawn over any layer: it lays no tiles.
+    expect(paintRefusal(walls, { ...b, tool: 'room' })).toBeNull()
   })
 })
 

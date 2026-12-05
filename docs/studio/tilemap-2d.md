@@ -194,21 +194,28 @@ selecting another tilemap while in the mode paints that one.
 
 | Tool | Key | Does |
 |---|---|---|
-| **Brush** | **1** | Paint the tile picked in the palette. Pick a block of tiles and it lays the block. |
-| **Eraser** | **2** | Clear cells on the layer being painted. |
-| **Rect** | **4** | Drag a rectangle and fill it with the picked tile. |
-| **Bucket** | **5** | Fill the joined cells that match the one clicked. |
-| **Pick** | **7** | Take the tile under the pointer, turned as it is, and go back to the Brush. |
-| **Random** | **8** | Paint tiles drawn from a [variant set](#variants) of the tileset. |
+| **Brush** | **1** | Paint the tiles picked in the palette. A block of tiles is laid as a block, repeated edge to edge from where the stroke began, so a drag lays it as a pattern. |
+| **Eraser** | **2** | Clear cells on the layer being painted. Where a [terrain](#auto-tiling) loses a tile, the tiles around it join up again. |
+| **Line** | **3** | Drag a straight line; it is laid when you let go. |
+| **Rect** | **4** | Drag a rectangle and fill it with the picked tiles (a block fills it as a pattern). |
+| **Bucket** | **5** | Fill the joined cells that match the one clicked. It fills once per click, however far you drag. |
+| **Select** | **6** | Drag to select cells; see [Selecting tiles](#selecting-tiles). |
+| **Pick** | **7** | Take the tile under the pointer, turned as it is, and go back to the Brush. Drag over several cells to take them as a block. |
+| **Random** | **8** | Paint tiles drawn from a [variant set](#variants) of the tileset, or, with no set chosen, from the tiles picked in the palette. |
 | **Terrain** | **9** | Paint a [terrain](#auto-tiling); its edges and corners join on their own. |
+| **Room** | **0** | Drag out a [Room](#room) on the grid, as wide and tall as the cells covered. It is added beside the scene's other rooms and selected. |
 
-Hold **Shift** while painting with the Brush, Rect or Bucket to erase instead. **Ctrl+Z undoes a whole
-stroke**, not one tile; every layer edit (add, remove, reorder, lock, rename, a setting, the layer's
-tileset) is a step of its own.
+A fast drag leaves no gaps: the brush fills in every cell between two pointer positions, and paints
+each cell once per stroke. Hold **Shift** with a tool that lays tiles to clear them instead, and **Alt**
+to pick with any tool (a click takes one tile, a drag a block) and carry on with it. **Ctrl+Z undoes a
+whole stroke**, not one tile; every layer edit (add, remove, reorder, lock, rename, a setting, the
+layer's tileset) is a step of its own.
 
-**Turn** — **Flip X** (**X**), **Flip Y** (**Y**) and **Turn** (**Z**) change what the brush places, so
-one tile covers its mirror images and quarter turns. They are on the tools panel and the toolbar, and
-stay as they are until switched off.
+**Turn** — **Flip X** (**X**) mirrors what the brush places left to right, **Flip Y** (**Y**) mirrors it
+top to bottom and **Turn** (**Z**) turns it a quarter clockwise; each acts on the turn already there, so
+any of the eight ways to turn and mirror a tile is a few presses away. A block turns as a whole: mirrored
+across, its columns swap too, and turned a quarter, a row of tiles stands up. The **F** beside the buttons
+shows the turn as it is now, and **Reset turn** puts the tiles back as the tileset draws them.
 
 **The palette** at the bottom of the tools panel shows the painted layer's tileset: pick a tile, or drag
 across several for a block. Choose the layer's tileset from its list, or drop one on it from Assets.
@@ -218,17 +225,35 @@ change it. When the brush cannot paint that layer it says why instead: **Locked*
 in the view, or another layer soloed) or **No tileset**; a stroke there only repeats the reason.
 
 **Right mouse** — dragging pans the view, as it does everywhere. A click without moving opens a menu for
-the cell under the pointer: **Pick this tile**, **Paint its layer** (choose among the layers that have a
-tile there), **Fill here** and **Erase here** on the layer being painted.
+the cell under the pointer: **Pick this tile**, **Select all of this tile** (every cell of its layer
+holding the same tile), **Paint its layer** (choose among the layers that have a tile there), **Fill
+here** and **Erase here** on the layer being painted.
 
 Every key can be changed in **Options ▸ Studio ▸ Keyboard** (the Tilemap group); the tools panel's
 **Shortcuts** shows the keys as they are now. They only work in Tilemap mode, so they can be the same as
 keys used elsewhere.
 
+### Selecting tiles
+
+The **Select** tool works on the cells of one layer. Drag a rectangle to select it, hold **Shift** to add
+another, and click without dragging to let go of the selection; **Escape** lets go too, and **Ctrl+A**
+selects every painted cell of the layer. The selection is outlined in violet.
+
+| Key | Does |
+|---|---|
+| **Ctrl+C** | Copy the selected tiles. |
+| **Ctrl+X** | Copy them and clear the cells. |
+| **Ctrl+V** | Put the copy on the Brush, to lay wherever you click. |
+| **Delete** | Clear the selected cells. |
+
+Drag from inside the selection to move its tiles: they are lifted and put down where you let go, as one
+step to undo. While the Select tool is out these keys act on tiles only, never on the scene's nodes, so
+**Delete** cannot remove the map itself.
+
 ### Shortcuts
 
-The keys of Tilemap mode as they are now: the tools, the turns, Shift to erase, the right-click menu and
-Tab back to Scene mode.
+The keys of Tilemap mode as they are now: the tools, the turns, Shift to erase, Alt to pick, the
+selection's keys, the right-click menu and Tab back to Scene mode.
 
 ## Layers
 

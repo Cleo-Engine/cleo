@@ -1,14 +1,14 @@
 import React from 'react'
 import { Hint, Select, DocScope, labelClass } from '@cleo/app-kit/ui'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
-import { ToolGrid, toolTitle } from '../../components/ToolGrid'
-import { ToolbarIconButton } from '../../components/ToolGrid'
+import { ToolGrid } from '../../components/ToolGrid'
 import { chordLabel, useKeyBindings } from '../keymap/studioKeymap'
 import { ORIENT_ACTIONS, TILEMAP_TOOLS } from './tilemapTools'
 import { setTilemapBrush, useTilemapBrush } from './tilemapBrushStore'
 import { useActiveTilemap } from './useActiveTilemap'
 import { useCleoEngine } from '../EngineContext'
 import TilePalette from './TilePalette'
+import TurnControls from './TurnControls'
 
 // Tilemap Tools, the Landscape Tools of a 2D scene: the map painted, the tool, how the brush turns what it places,
 // what the tool needs (a variant set, a terrain), and the palette of the painted layer's tileset. Everything writes the
@@ -34,22 +34,17 @@ export default function TilemapToolsPanel() {
 
         <div className={row}>
           <span className={labelClass}>Turn</span>
-          <span className='flex items-center gap-1'>
-            {ORIENT_ACTIONS.map(o => (
-              <ToolbarIconButton key={o.id} active={brush.orient[o.id]} title={toolTitle(o)}
-                onClick={() => setTilemapBrush({ orient: { ...brush.orient, [o.id]: !brush.orient[o.id] } })}><o.icon /></ToolbarIconButton>
-            ))}
-          </span>
+          <TurnControls />
         </div>
 
         {brush.tool === 'randomize' && (
           <div className='space-y-1'>
             <Select value={brush.variantSetId ?? ''} title='The variant set Random paints from'
               onChange={e => setTilemapBrush({ variantSetId: e.target.value === '' ? null : Number(e.target.value) })}>
-              <option value=''>Variant set…</option>
+              <option value=''>The tiles picked in the palette</option>
               {(tileset?.variantSets ?? []).map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
             </Select>
-            {(!tileset || tileset.variantSets.length === 0) && <Hint>This layer's tileset has no variant sets: make one in the tileset's tab.</Hint>}
+            {brush.variantSetId === null && <Hint>Pick several tiles in the palette (drag across them): Random paints one of them in each cell.</Hint>}
           </div>
         )}
         {brush.tool === 'autotile' && (
@@ -68,11 +63,14 @@ export default function TilemapToolsPanel() {
         <Collapsable title='Shortcuts' persistKey='tilemap.shortcuts'>
           <div className='p-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-ui-sm'>
             {[
-              [`${chordLabel('tileBrush') || '—'} … ${chordLabel('tileTerrain') || '—'}`, 'Pick a tool'],
-              [ORIENT_ACTIONS.map(o => chordLabel(o.keyAction) || '—').join(' / '), 'Flip across / flip up and down / turn'],
+              [`${chordLabel('tileBrush') || '—'} … ${chordLabel('tileRoom') || '—'}`, 'Pick a tool'],
+              [ORIENT_ACTIONS.map(o => chordLabel(o.keyAction) || '—').join(' / '), 'Flip across / up and down / turn'],
               ['Shift + drag', 'Erase instead'],
+              ['Alt + click / drag', 'Pick a tile / a block'],
+              [[chordLabel('copy'), chordLabel('cut'), chordLabel('paste')].map(k => k || '—').join(' / '), 'Copy / cut / paste the selected tiles'],
+              [`${chordLabel('delete') || '—'}, ${chordLabel('deselect') || '—'}`, 'Delete the selected tiles, select none'],
               ['Right-drag, middle-drag', 'Pan the view'],
-              ['Right-click', 'Pick the tile, choose its layer, fill, erase'],
+              ['Right-click', 'Pick the tile, its layer, select, fill, erase'],
               [chordLabel('toggleEditMode') || '—', 'Back to Scene mode'],
               ['Ctrl + Z', 'Undo a whole stroke'],
             ].map(([k, v]) => (

@@ -1,6 +1,7 @@
 import { Hint, Select } from '@cleo/app-kit/ui'
-import { FLOATING_TOOLBAR_CLASS, ToolIcons, ToolbarDivider, ToolbarIconButton, toolTitle } from '../../components/ToolGrid'
-import { ORIENT_ACTIONS, TILEMAP_TOOLS } from './tilemapTools'
+import { FLOATING_TOOLBAR_CLASS, ToolIcons, ToolbarDivider } from '../../components/ToolGrid'
+import { TILEMAP_TOOLS } from './tilemapTools'
+import TurnControls from './TurnControls'
 import { setTilemapBrush, useTilemapBrush } from './tilemapBrushStore'
 import { useActiveTilemap } from './useActiveTilemap'
 import { paintRefusal } from './layerState'
@@ -28,10 +29,7 @@ export default function TilemapToolbar() {
     <div data-cleo-overlay className={FLOATING_TOOLBAR_CLASS} onMouseDown={e => e.stopPropagation()}>
       <ToolIcons tools={TILEMAP_TOOLS} value={brush.tool} onChange={tool => setTilemapBrush({ tool })} />
       <ToolbarDivider />
-      {ORIENT_ACTIONS.map(o => (
-        <ToolbarIconButton key={o.id} active={brush.orient[o.id]} title={toolTitle(o)}
-          onClick={() => setTilemapBrush({ orient: { ...brush.orient, [o.id]: !brush.orient[o.id] } })}><o.icon /></ToolbarIconButton>
-      ))}
+      <TurnControls />
       <ToolbarDivider />
       <Select className='w-36' value={layer.cfg.id} key={revision} title='The layer the brush paints into'
         onChange={e => selectLayer(e.target.value)}>

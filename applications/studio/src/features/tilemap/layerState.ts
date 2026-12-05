@@ -6,14 +6,15 @@ import type { TilemapBrushSettings } from './tilemapBrushStore'
 
 /**
  * Why the brush will not paint `layer` now, or null when it will: a locked layer is left alone, a hidden one (by hand,
- * or another soloed) is not painted blind, and a layer with no tileset has nothing to paint with (the eraser and the
- * picker excepted, which need none).
+ * or another soloed) is not painted blind, and a layer with no tileset has nothing to paint with (the eraser, the
+ * picker and Select excepted, which need none). The Room tool draws no tiles, so nothing refuses it.
  */
 export function paintRefusal(layer: TilemapLayer, b: Pick<TilemapBrushSettings, 'tool' | 'hiddenLayerIds' | 'soloLayerId'>): string | null {
+  if (b.tool === 'room') return null
   if (layer.cfg.locked) return `“${layer.cfg.name}” is locked: unlock it in Tilemap Layers to paint it.`
   const hidden = b.soloLayerId ? b.soloLayerId !== layer.cfg.id : b.hiddenLayerIds.includes(layer.cfg.id)
   if (hidden) return `“${layer.cfg.name}” is hidden in the view: show it in Tilemap Layers to paint it.`
-  if (!layer.cfg.tilesetId && b.tool !== 'eraser' && b.tool !== 'eyedropper')
+  if (!layer.cfg.tilesetId && b.tool !== 'eraser' && b.tool !== 'eyedropper' && b.tool !== 'select')
     return `“${layer.cfg.name}” has no tileset: pick one in Tilemap Tools.`
   return null
 }

@@ -6,16 +6,22 @@ import { useSyncExternalStore } from 'react'
 //
 // PERSISTED per browser: the choices (the tool, how the brush turns what it places, whether the other layers are
 // dimmed). Never what belongs to a scene or a tileset: the map and layer painted, the palette selection, the variant
-// and terrain sets, the layers hidden or soloed for the view.
+// and terrain sets, the layers hidden or soloed for the view, the selected cells and the copied block.
 //
 // The snapshot is immutable and replaced only on a real change: `useSyncExternalStore` compares by reference.
 
-export type TilemapTool = 'brush' | 'eraser' | 'rect' | 'bucket' | 'eyedropper' | 'randomize' | 'autotile'
+export type TilemapTool = 'brush' | 'eraser' | 'line' | 'rect' | 'bucket' | 'select' | 'eyedropper' | 'randomize' | 'autotile' | 'room'
 
 export interface TileOrient { flipX: boolean; flipY: boolean; rot90: boolean }
 
-/** The palette selection as a rectangle: one tile, or a block the brush lays as a block. -1 = leave the cell. */
-export interface TileStamp { w: number; h: number; tiles: number[] }
+/**
+ * The palette selection as a rectangle: one tile, or a block the brush lays as a block. -1 = leave the cell. `flags`:
+ * each tile's own turn (brushOps.turnBits), for a block picked or copied off the map; absent, none is turned.
+ */
+export interface TileStamp { w: number; h: number; tiles: number[]; flags?: number[] }
+
+/** Cells selected with the Select tool, on one layer of one map. */
+export interface TileSelection { mapId: string; layerId: string; cells: readonly (readonly [number, number])[] }
 
 export interface TilemapBrushSettings {
   tool: TilemapTool
@@ -36,6 +42,10 @@ export interface TilemapBrushSettings {
   hiddenLayerIds: readonly string[]
   /** The layer shown alone, or null. */
   soloLayerId: string | null
+  /** The Select tool's cells, or null. */
+  selection: TileSelection | null
+  /** The block Copy or Cut took, which Paste puts on the brush. */
+  clipboard: TileStamp | null
 }
 
 const PERSISTED = ['tool', 'orient', 'dimOthers'] as const
@@ -51,10 +61,12 @@ export const DEFAULT_TILEMAP_BRUSH: TilemapBrushSettings = {
   activeLayerIdByMap: {},
   hiddenLayerIds: [],
   soloLayerId: null,
+  selection: null,
+  clipboard: null,
 }
 
 const STORAGE_KEY = 'cleo_tilemap_brush_v1'
-const TOOLS: readonly TilemapTool[] = ['brush', 'eraser', 'rect', 'bucket', 'eyedropper', 'randomize', 'autotile']
+const TOOLS: readonly TilemapTool[] = ['brush', 'eraser', 'line', 'rect', 'bucket', 'select', 'eyedropper', 'randomize', 'autotile', 'room']
 
 function load(): TilemapBrushSettings {
   try {

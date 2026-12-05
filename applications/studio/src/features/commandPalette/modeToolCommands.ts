@@ -1,8 +1,8 @@
 import type { EditorMode } from '../engineContextTypes'
 import type { PaletteCommand } from './CommandPalette'
 import { chordLabel } from '../keymap/studioKeymap'
-import { ORIENT_ACTIONS, TILEMAP_TOOLS } from '../tilemap/tilemapTools'
-import { getTilemapBrush, setTilemapBrush } from '../tilemap/tilemapBrushStore'
+import { ORIENT_ACTIONS, TILEMAP_TOOLS, applyOrientAction, resetTurn } from '../tilemap/tilemapTools'
+import { setTilemapBrush } from '../tilemap/tilemapBrushStore'
 import { MODES, PAINT_TOOLS, SCULPT_TOOLS } from '../landscape/landscapeTools'
 import { setBrush } from '../landscape/landscapeBrushStore'
 
@@ -21,11 +21,9 @@ export function modeToolCommands(mode: EditorMode): PaletteCommand[] {
       })),
       ...ORIENT_ACTIONS.map(o => ({
         id: `tilemap/${o.id}`, label: o.label, path, title: o.hint, shortcut: keyOf(o.keyAction),
-        run: () => {
-          const orient = getTilemapBrush().orient
-          setTilemapBrush({ orient: { ...orient, [o.id]: !orient[o.id] } })
-        },
+        run: () => applyOrientAction(o.id),
       })),
+      { id: 'tilemap/resetTurn', label: 'Reset turn', path, title: 'Place the tiles as the tileset draws them', run: resetTurn },
     ]
   }
   if (mode === 'landscape') {

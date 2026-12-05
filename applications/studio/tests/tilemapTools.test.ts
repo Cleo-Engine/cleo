@@ -34,7 +34,9 @@ describe('the tilemap tool catalog', () => {
     expect(tilemapToolForKey(press('Digit5', '5'))).toBe('bucket')
     // AZERTY's digit row types symbols.
     expect(tilemapToolForKey(press('Digit2', 'é'))).toBe('eraser')
-    expect(tilemapToolForKey(press('Digit3', '3'))).toBeUndefined()
+    expect(tilemapToolForKey(press('Digit3', '3'))).toBe('line')
+    expect(tilemapToolForKey(press('Digit6', '6'))).toBe('select')
+    expect(tilemapToolForKey(press('Digit0', '0'))).toBe('room')
     expect(orientForKey(press('KeyZ', 'z'))).toBe('rot90')
     // Ctrl+Z is Undo, never a turn.
     expect(orientForKey(press('KeyZ', 'z', { ctrl: true }))).toBeUndefined()
@@ -62,7 +64,7 @@ describe('the painting modes in the command palette', () => {
 
   it('offers each mode its own tools, with their live keys, and nothing elsewhere', () => {
     const tilemap = modeToolCommands('tilemap')
-    expect(tilemap.map(c => c.label)).toEqual([...TILEMAP_TOOLS, ...ORIENT_ACTIONS].map(t => t.label))
+    expect(tilemap.map(c => c.label)).toEqual([...[...TILEMAP_TOOLS, ...ORIENT_ACTIONS].map(t => t.label), 'Reset turn'])
     expect(tilemap.find(c => c.id === 'tilemap/bucket')?.shortcut).toBe('5')
     editorPrefsStore.set({ keyBindings: { tileBucket: 'KeyB' } })
     expect(modeToolCommands('tilemap').find(c => c.id === 'tilemap/bucket')?.shortcut).toBe('B')
@@ -77,7 +79,11 @@ describe('the painting modes in the command palette', () => {
     run('tilemap', 'tilemap/flipX')
     run('tilemap', 'tilemap/flipX')
     run('tilemap', 'tilemap/rot90')
-    expect(getTilemapBrush().orient).toEqual({ flipX: false, flipY: false, rot90: true })
+    // Turns are actions on what is there: two flips undo each other, and a quarter turn clockwise is Tiled's
+    // diagonal flip followed by the mirror across.
+    expect(getTilemapBrush().orient).toEqual({ flipX: true, flipY: false, rot90: true })
+    run('tilemap', 'tilemap/resetTurn')
+    expect(getTilemapBrush().orient).toEqual({ flipX: false, flipY: false, rot90: false })
     run('landscape', 'landscape/paint/erase')
     expect([getBrush().mode, getBrush().paintTool]).toEqual(['paint', 'erase'])
   })

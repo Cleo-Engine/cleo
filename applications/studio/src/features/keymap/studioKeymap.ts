@@ -27,7 +27,8 @@ export type KeyActionId =
 
 /** Tilemap mode's tools and the brush's orientation. */
 export type TilemapKeyActionId =
-  | 'tileBrush' | 'tileEraser' | 'tileRect' | 'tileBucket' | 'tilePick' | 'tileRandom' | 'tileTerrain'
+  | 'tileBrush' | 'tileEraser' | 'tileLine' | 'tileRect' | 'tileBucket' | 'tileSelect' | 'tilePick' | 'tileRandom'
+  | 'tileTerrain' | 'tileRoom'
   | 'tileFlipX' | 'tileFlipY' | 'tileRotate'
 
 /** Landscape mode's three modes, and the tools of Sculpt and of Paint. */
@@ -85,14 +86,17 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
   // Tilemap mode: the digits pick a tool, as they do in Landscape mode; X, Y and Z turn what the brush places.
   { id: 'tileBrush', label: 'Brush', group: 'Tilemap', default: 'Digit1', scope: 'tilemap' },
   { id: 'tileEraser', label: 'Eraser', group: 'Tilemap', default: 'Digit2', scope: 'tilemap' },
+  { id: 'tileLine', label: 'Line', group: 'Tilemap', default: 'Digit3', scope: 'tilemap' },
   { id: 'tileRect', label: 'Rectangle', group: 'Tilemap', default: 'Digit4', scope: 'tilemap' },
   { id: 'tileBucket', label: 'Bucket fill', group: 'Tilemap', default: 'Digit5', scope: 'tilemap' },
+  { id: 'tileSelect', label: 'Select tiles', group: 'Tilemap', default: 'Digit6', scope: 'tilemap' },
   { id: 'tilePick', label: 'Pick a tile', group: 'Tilemap', default: 'Digit7', scope: 'tilemap' },
   { id: 'tileRandom', label: 'Random', group: 'Tilemap', default: 'Digit8', scope: 'tilemap' },
   { id: 'tileTerrain', label: 'Terrain', group: 'Tilemap', default: 'Digit9', scope: 'tilemap' },
+  { id: 'tileRoom', label: 'Room', group: 'Tilemap', default: 'Digit0', scope: 'tilemap' },
   { id: 'tileFlipX', label: 'Flip what the brush places across', group: 'Tilemap', default: 'KeyX', scope: 'tilemap' },
   { id: 'tileFlipY', label: 'Flip what the brush places up and down', group: 'Tilemap', default: 'KeyY', scope: 'tilemap' },
-  { id: 'tileRotate', label: 'Turn what the brush places', group: 'Tilemap', default: 'KeyZ', scope: 'tilemap' },
+  { id: 'tileRotate', label: 'Turn what the brush places a quarter clockwise', group: 'Tilemap', default: 'KeyZ', scope: 'tilemap' },
   { id: 'landscapeSculpt', label: 'Sculpt', group: 'Landscape', default: 'KeyQ', scope: 'landscape' },
   { id: 'landscapePaint', label: 'Paint', group: 'Landscape', default: 'KeyW', scope: 'landscape' },
   { id: 'landscapeFoliage', label: 'Foliage', group: 'Landscape', default: 'KeyE', scope: 'landscape' },

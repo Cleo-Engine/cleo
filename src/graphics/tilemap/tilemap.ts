@@ -486,21 +486,43 @@ export class Tilemap {
         const seed = firstTileOf(set.tiles);
         if (seed < 0) return;
 
-        const belongs = (c: number, r: number): boolean => {
-            const index = cellTile(this.getPacked(layer, c, r));
-            return index >= 0 && tileset.metaOf(index)?.terrain?.id === terrainId;
-        };
-        const resolve = (c: number, r: number): void => {
-            const same = neighbours(this._grid, c, r).map(([nc, nr]) => belongs(nc, nr));
-            const tile = resolveAutoTile(set, autoTileMask(set.kind, same), () => cellNoise(c, r, terrainId));
-            if (tile >= 0) this._write(layer, c, r, packCell(tile));
-        };
-
         this.beginEdit();
         this._write(layer, col, row, packCell(seed));
-        resolve(col, row);
-        for (const [nc, nr] of neighbours(this._grid, col, row)) if (belongs(nc, nr)) resolve(nc, nr);
+        this._resolveTerrain(layer, col, row, tileset, terrainId);
+        for (const [nc, nr] of neighbours(this._grid, col, row))
+            if (this._terrainOf(layer, nc, nr, tileset) === terrainId) this._resolveTerrain(layer, nc, nr, tileset, terrainId);
         this.endEdit();
+    }
+
+    /**
+     * Re-resolve the terrain tiles around (col, row) against their sets' rules, after that cell changed by other means
+     * than a terrain brush (erased, or painted with a plain tile): the edges and corners of the terrain it left join up
+     * again. Each neighbour is resolved against its own terrain; tiles of no terrain are left alone.
+     */
+    public reresolveTerrainAround(layer: number, col: number, row: number): void {
+        const tileset = this.tilesetOf(layer);
+        if (!tileset || tileset.terrains.length === 0) return;
+        this.beginEdit();
+        for (const [nc, nr] of neighbours(this._grid, col, row)) {
+            const terrainId = this._terrainOf(layer, nc, nr, tileset);
+            if (terrainId !== null) this._resolveTerrain(layer, nc, nr, tileset, terrainId);
+        }
+        this.endEdit();
+    }
+
+    /** The terrain the tile at (c, r) belongs to, or null. */
+    private _terrainOf(layer: number, c: number, r: number, tileset: Tileset): number | null {
+        const index = cellTile(this.getPacked(layer, c, r));
+        return index >= 0 ? (tileset.metaOf(index)?.terrain?.id ?? null) : null;
+    }
+
+    /** Write the tile of `terrainId`'s set that fits (c, r)'s neighbours of the same terrain. */
+    private _resolveTerrain(layer: number, c: number, r: number, tileset: Tileset, terrainId: number): void {
+        const set = tileset.terrainSet(terrainId);
+        if (!set) return;
+        const same = neighbours(this._grid, c, r).map(([nc, nr]) => this._terrainOf(layer, nc, nr, tileset) === terrainId);
+        const tile = resolveAutoTile(set, autoTileMask(set.kind, same), () => cellNoise(c, r, terrainId));
+        if (tile >= 0) this._write(layer, c, r, packCell(tile));
     }
 
     /** Paint a cell with a randomly chosen member of a variant set, stable for that cell. */

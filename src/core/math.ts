@@ -521,6 +521,26 @@ export function lcgRandom(seed: number): () => number {
 }
 
 /**
+ * The cells of a straight line from (c0, r0) to (c1, r1), both ends included, in order: Bresenham's line, so each step
+ * moves to one of the eight neighbours and no cell is skipped. What a tile brush walks between two pointer samples, so
+ * a fast stroke leaves no gaps.
+ */
+export function gridLine(c0: number, r0: number, c1: number, r1: number): [number, number][] {
+    const out: [number, number][] = [];
+    const dc = Math.abs(c1 - c0), dr = -Math.abs(r1 - r0);
+    const sc = c0 < c1 ? 1 : -1, sr = r0 < r1 ? 1 : -1;
+    let err = dc + dr;
+    let c = c0, r = r0;
+    for (;;) {
+        out.push([c, r]);
+        if (c === c1 && r === r1) return out;
+        const e2 = 2 * err;
+        if (e2 >= dr) { err += dr; c += sc; }
+        if (e2 <= dc) { err += dc; r += sr; }
+    }
+}
+
+/**
  * Deterministic per-cell hash in [0, 1). Used instead of `Math.random` when scattering variants, so
  * repainting the same cells — or reloading the map — produces the same result.
  */
