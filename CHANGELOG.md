@@ -10,6 +10,16 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Material Extras:** the material editor has an Extras card of toggleable categories, each switching on a part of
+  the material's shaders, on PBR, Blinn-Phong and Cel materials alike, with presets in each header. **Simulation:**
+  Foliage, moved here from the Shader dropdown and no longer PBR-only (a Cel foliage plant keeps its bands). **Lighting:**
+  Subsurface (Skin, Wax, Marble, Jade, Milk, Soap, Cream), Clearcoat (Car paint, Lacquer, Varnished wood, Glazed
+  ceramic, Polished plastic), Anisotropy (Brushed metal, Hair, Satin, Vinyl, Brushed disc) and Iridescence (Soap
+  bubble, Oil slick, Beetle shell, Pearl, Anodized titanium). **Surface:** Wetness and Cover (Snow, Frost, Dust, Sand,
+  Moss, Ash), either of which can follow the Weather volumes, Rim glow, and Dissolve, whose shadow dissolves with it.
+  A material with none switched on draws exactly as before; a deferred material keeps SSAO, decals and screen-space
+  reflections through a fourth G-buffer target, shown by the new Extras debug channel. glTF clearcoat, anisotropy and
+  iridescence import into them.
 - **Docking guides:** while a panel is on the move, in Studio and in Cleo Creator, drop targets appear: four at the
   middle of the workspace's edges, which dock it along that whole side, and a compass on the group under the
   pointer, which puts it beside that group or in it as a tab. Hovering one previews the area it takes; letting go

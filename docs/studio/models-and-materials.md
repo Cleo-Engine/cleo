@@ -291,7 +291,9 @@ parent's, except Foliage, which stays the parent's like the shader.
 material carries them to the lighting pass in the G-buffer's extras target, so they keep SSAO, decals and
 screen-space reflections, and the **Extras** [debug channel](rendering.md#channels) shows a colour on every
 pixel that has them. Up to 99 materials with lighting extras can be on screen at once in the deferred
-pass (materials with identical settings share one); past that the rest shade without them.
+pass (materials with identical settings share one); past that the rest shade without them. A glTF file's
+`KHR_materials_clearcoat`, `KHR_materials_anisotropy` and `KHR_materials_iridescence` switch on Clearcoat,
+Anisotropy and Iridescence on import, with their factors; their textures are not read.
 
 **Surface** — what lies on the surface or happens to it: Wetness, Cover, Rim glow and Dissolve.
 

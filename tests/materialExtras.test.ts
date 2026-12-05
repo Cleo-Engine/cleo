@@ -1,11 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FOLIAGE_STARTER, Material, isFoliageMaterial, setMaterialExtra } from '../src/graphics/material';
+import { FOLIAGE_STARTER, Material, applyMaterialExtras, isFoliageMaterial, setMaterialExtra } from '../src/graphics/material';
 import {
     EXTRAS, EXTRA_BITS, LIGHTING_EXTRAS_MASK, applyExtraPreset, extraSpec, extraValues, extrasFor, extrasMaskOf,
-    hasExtras, hasLightingExtras, isExtraOn, type ExtraId,
+    extrasOfGltfExtensions, hasExtras, hasLightingExtras, isExtraOn, type ExtraId,
 } from '../src/graphics/materialExtras';
+
+describe('material extras from glTF', () => {
+    it('reads the extensions that describe an extra', () => {
+        const extras = extrasOfGltfExtensions({
+            KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: 0.1 },
+            KHR_materials_anisotropy: { anisotropyStrength: 0.5, anisotropyRotation: Math.PI / 2 },
+            KHR_materials_iridescence: { iridescenceFactor: 1 },
+            KHR_materials_sheen: { sheenColorFactor: [1, 1, 1] },
+        });
+        expect(extras.clearcoat).toEqual({ coatAmount: 1, coatRoughness: 0.1 });
+        expect(extras.anisotropy!.anisoRotation).toBeCloseTo(90);
+        // The extension's own defaults where the file leaves them out.
+        expect(extras.iridescence).toEqual({ iridStrength: 1, iridIor: 1.3, iridThicknessMin: 100, iridThicknessMax: 400 });
+        expect(Object.keys(extras).sort()).toEqual(['anisotropy', 'clearcoat', 'iridescence']);
+        // A zero factor is the extension switched off.
+        expect(extrasOfGltfExtensions({ KHR_materials_clearcoat: { clearcoatFactor: 0 } })).toEqual({});
+        const m = Material.PBR({});
+        applyMaterialExtras(m, extras);
+        expect(isExtraOn(m, 'clearcoat') && isExtraOn(m, 'anisotropy') && isExtraOn(m, 'iridescence')).toBe(true);
+    });
+});
 
 // Material EXTRAS (graphics/materialExtras.ts): optional parts of a material's shaders, switched on one at a
 // time. These pin the asset side: what is written, what comes back, and that a material which never used one

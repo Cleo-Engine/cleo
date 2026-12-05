@@ -1,5 +1,6 @@
 import { Geometry } from "../../core/geometry";
-import { Material, applyFoliageSurface, applyInteraction, applyWind, setFoliage, type FoliageSurfaceConfig, type InteractionConfig, type WindConfig } from "../material";
+import { Material, applyFoliageSurface, applyInteraction, applyMaterialExtras, applyWind, setFoliage, type FoliageSurfaceConfig, type InteractionConfig, type WindConfig } from "../material";
+import { extrasOfGltfExtensions, type ExtraId, type ExtraValue } from "../materialExtras";
 import { TextureManager } from "../systems/textureManager";
 import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel } from "../../animation/animatedModel";
 import { bakeClipCubicSplines } from "../../animation/samplerBake";
@@ -92,6 +93,11 @@ interface GLTFMaterial {
          * optional texture and colour factor are not read: the transmission colour is the base colour.
          */
         KHR_materials_diffuse_transmission?: { diffuseTransmissionFactor?: number };
+        /** Read into the material EXTRAS (graphics/materialExtras.ts `extrasOfGltfExtensions`); textures are not. */
+        KHR_materials_clearcoat?: { clearcoatFactor?: number; clearcoatRoughnessFactor?: number };
+        KHR_materials_anisotropy?: { anisotropyStrength?: number; anisotropyRotation?: number };
+        KHR_materials_iridescence?: { iridescenceFactor?: number; iridescenceIor?: number;
+                                      iridescenceThicknessMinimum?: number; iridescenceThicknessMaximum?: number };
     };
     /**
      * Engine settings glTF has no field for, written by Cleo's own exporters (the Creator's Foliage
@@ -292,6 +298,8 @@ export interface GltfMaterialDescriptor {
     interaction?: InteractionConfig;
     /** A FOLIAGE material (`extras.cleo.materialType: 'foliage'`): its surface settings, else undefined. */
     foliage?: FoliageSurfaceConfig;
+    /** The material extras its standard extensions describe (clearcoat, anisotropy, iridescence), by extra. */
+    materialExtras?: Partial<Record<ExtraId, Record<string, ExtraValue>>>;
     textures: {
         baseColorTexture?: number;
         metallicRoughnessTexture?: number;
@@ -774,6 +782,7 @@ export class GLTFLoader {
             wind: windOf(gltfMaterial),
             interaction: interactionOf(gltfMaterial),
             foliage: foliageOf(gltfMaterial),
+            materialExtras: extrasOfGltfExtensions(gltfMaterial.extensions),
             textures,
             name: gltfMaterial.name,
         };
@@ -1160,6 +1169,7 @@ export class GLTFLoader {
         if (interaction) applyInteraction(material, interaction);
         const foliage = foliageOf(gltfMaterial);
         if (foliage) { setFoliage(material, true); applyFoliageSurface(material, foliage); }
+        applyMaterialExtras(material, extrasOfGltfExtensions(gltfMaterial.extensions));
         this.materialCache.set(materialIndex, material);
         return material;
     }

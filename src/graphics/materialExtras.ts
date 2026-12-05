@@ -402,6 +402,30 @@ export function foliageOf(json: unknown): boolean {
     return !!entry && typeof entry === 'object' && entry.on === true;
 }
 
+/**
+ * The material extras a glTF material's standard extensions describe, as `{ id: settings }` for `setMaterialExtra`
+ * and `applyExtra`: KHR_materials_clearcoat, KHR_materials_anisotropy and KHR_materials_iridescence. Their textures
+ * are not read (the extras take no maps); each factor becomes the setting it names, with the extension's defaults.
+ */
+export function extrasOfGltfExtensions(ext: Record<string, any> | undefined): Partial<Record<ExtraId, Record<string, ExtraValue>>> {
+    const out: Partial<Record<ExtraId, Record<string, ExtraValue>>> = {};
+    if (!ext || typeof ext !== 'object') return out;
+    const num = (v: unknown, d: number) => typeof v === 'number' && Number.isFinite(v) ? v : d;
+    const coat = ext.KHR_materials_clearcoat;
+    if (coat && num(coat.clearcoatFactor, 0) > 0)
+        out.clearcoat = { coatAmount: num(coat.clearcoatFactor, 0), coatRoughness: num(coat.clearcoatRoughnessFactor, 0) };
+    const aniso = ext.KHR_materials_anisotropy;
+    if (aniso && num(aniso.anisotropyStrength, 0) !== 0)
+        out.anisotropy = { anisoStrength: num(aniso.anisotropyStrength, 0),
+                           anisoRotation: num(aniso.anisotropyRotation, 0) * 180 / Math.PI };
+    const irid = ext.KHR_materials_iridescence;
+    if (irid && num(irid.iridescenceFactor, 0) > 0)
+        out.iridescence = { iridStrength: num(irid.iridescenceFactor, 0), iridIor: num(irid.iridescenceIor, 1.3),
+                            iridThicknessMin: num(irid.iridescenceThicknessMinimum, 100),
+                            iridThicknessMax: num(irid.iridescenceThicknessMaximum, 400) };
+    return out;
+}
+
 /** Every setting key of every extra (the shaders' material blocks declare each one; tests hold them together). */
 export function extraPropertyKeys(): string[] {
     return EXTRAS.flatMap(e => e.fields.map(f => f.key));

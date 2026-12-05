@@ -2,7 +2,7 @@ import { defaultBlendRule, parseBlendRule, cloneBlendRule, legacyAutoRule } from
 import type { TerrainBlendRule } from '../terrain/terrainLayers';
 import { finiteOr } from '../core/math';
 import { normaliseWaterLook, type WaterLook } from '../water/waterLook';
-import { extrasJson, foliageOf, parseExtras, setExtraBit, type ExtraId } from './materialExtras';
+import { applyExtra, extrasJson, foliageOf, parseExtras, setExtraBit, type ExtraId } from './materialExtras';
 
 interface MaterialConfig {
     side?: 'front' | 'back' | 'double';
@@ -619,6 +619,15 @@ export function setFoliage(material: Material, on: boolean): void {
 export function setMaterialExtra(material: Material, id: ExtraId, on: boolean): void {
     if (id === 'foliage') setFoliage(material, on);
     else setExtraBit(material, id, on);
+}
+
+/** Switch on each extra in `extras` with its settings (the glTF importers: graphics/materialExtras.ts `extrasOfGltfExtensions`). */
+export function applyMaterialExtras(material: Material, extras: Partial<Record<ExtraId, Record<string, unknown>>>): void {
+    for (const [id, cfg] of Object.entries(extras) as [ExtraId, Record<string, unknown>][]) {
+        if (id === 'foliage' || !cfg) continue;
+        applyExtra(material, id, cfg);
+        setExtraBit(material, id, true);
+    }
 }
 
 /**
