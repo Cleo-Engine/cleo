@@ -69,6 +69,7 @@ import { nearestVertexOnScreen, surfaceAlong } from "./viewport/snapping";
 import { selectionBounds } from "./viewport/frameNode";
 import { current2DGrid, sceneArtPpu } from "./viewport/view2D";
 import { movesGridMap, resolveSnap2D, snapPoint2D } from "./viewport/snap2D";
+import { rect2DOf } from "./gizmo/rect2DTargets";
 import { effectiveGizmoMode2D, transformCaps2DOf } from "./viewport/transformCaps2D";
 import ZoomReadout from "./viewport/ZoomReadout";
 import RoomLabels2D from "./viewport/RoomLabels2D";
@@ -630,11 +631,16 @@ export default function EngineViewport() {
     const artPpuOfView = useCallback(() => sceneArtPpu(instance?.scene, twoDRef.current), [instance]);
     const pixelZoomOfView = useCallback(() => ({ ppu: artPpuOfView(), steps: twoDRef.current.pixelArt }), [artPpuOfView]);
     // A move in the 2D view keeps to the grid on screen (viewport/snap2D.ts): the gizmo's (set as the drag begins, for
-    // it to read) and the arrow keys' nudge.
+    // it to read) and the arrow keys' nudge. One node lands with what it shows in its cells (its rect), several on
+    // cells' middles.
     const snap2DFor = useCallback((moving: Node[]) => {
         if (viewDimensionRef.current !== '2D' || !instance) return null;
         const { spacing, map } = current2DGrid(instance);
-        return resolveSnap2D(spacing, artPpuOfView(), prefsRef.current, movesGridMap(map, moving));
+        const distinct = new Set(moving); // the gizmo's node is in the selection it passes too
+        const one = distinct.size === 1 ? moving[0] : null;
+        const at = one?.worldPosition;
+        return resolveSnap2D(spacing, artPpuOfView(), prefsRef.current, movesGridMap(map, moving),
+            one && at ? { rect: rect2DOf(one, true), at: [at[0], at[1]] } : null);
     }, [instance, artPpuOfView]);
     const beginSnap2DRef = useRef<(moving: Node[]) => void>(() => {});
     beginSnap2DRef.current = (moving) => { const snap = snap2DFor(moving); if (snap) setGizmoSnapGrid(snap); };

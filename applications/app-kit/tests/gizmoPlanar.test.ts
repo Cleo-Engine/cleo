@@ -92,6 +92,15 @@ describe('a planar move', () => {
         expect(p[1]).toBeCloseTo(1.75, 5);
     });
 
+    it('lands where in a cell the grid says: its middle, and its art pixels still from the lines', () => {
+        setGizmoSnapGrid(grid({ cell: [2, 1], origin: [0.5, 0], landing: [1, 0.5], pixelAlways: true }));
+        const p = moveCentre([0, 0, 0], [3.2, 1.2], true);
+        expect(p[0]).toBeCloseTo(3.5, 5);
+        expect(p[1]).toBeCloseTo(1.5, 5);
+        const free = moveCentre([0, 0, 0], [3.2, 1.2], false);
+        expect((free[0] - 0.5) * 16).toBeCloseTo(Math.round((3.2 - 0.5) * 16), 4);
+    });
+
     it('snaps to cells without Alt while grid snap is on', () => {
         setGizmoSnapGrid(grid({ gridAlways: true }));
         const p = moveCentre([0, 0, 0], [1.4, 2.6], false);

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { movesGridMap, nudge2D, onGrid1, resolveSnap2D, snapPoint2D } from '../src/features/viewport/snap2D'
+import { cellLanding, movesGridMap, nudge2D, onGrid1, rectSnapGrid, resolveSnap2D, snapPoint2D } from '../src/features/viewport/snap2D'
 import type { GridSpacing2D } from '../src/utils/grid2D'
 
 // What a move in the 2D view snaps to: the grid on screen (a tilemap's cells from its origin), else the world's unit
-// grid; whole art pixels with pixel snap. And the arrow keys' nudge onto the same lines.
+// grid; whole art pixels with pixel snap. A node lands IN a cell (what it shows fills its cells, or it sits on a cell's
+// middle), a rect's edge on a line. And the arrow keys' nudge from cell to cell.
+
+const rect = (x0: number, y0: number, x1: number, y1: number) => ({ min: [x0, y0] as [number, number], max: [x1, y1] as [number, number] })
 
 const spacing = (cell: [number, number], origin: [number, number]): GridSpacing2D => ({ cell, origin, fine: [1 / 16, 1 / 16], coarse: [cell[0] * 10, cell[1] * 10] })
 const prefs = { gridSnap2D: false, pixelSnap2D: true }
@@ -27,10 +30,16 @@ describe('resolveSnap2D', () => {
     expect(s.pixelAlways).toBe(false)
   })
 
-  it("moves the map itself on the world's grid of its cells: its own lines travel with it", () => {
-    const s = resolveSnap2D(spacing([2, 2], [0.5, 0.5]), 16, prefs, true)
+  it("moves the map itself on the world's grid of its cells, on the lines: its own lines travel with it", () => {
+    const s = resolveSnap2D(spacing([2, 2], [0.5, 0.5]), 16, prefs, true, { rect: rect(0, 0, 3, 3), at: [1.5, 1.5] })
     expect(s.cell).toEqual([2, 2])
     expect(s.origin).toEqual([0, 0])
+    expect(s.landing).toEqual([0, 0])
+  })
+
+  it('lands anything else in the cells: on their middles, or with what it shows filling them', () => {
+    expect(resolveSnap2D(spacing([2, 1], [0, 0]), 16, prefs).landing).toEqual([1, 0.5])
+    expect(resolveSnap2D(spacing([1, 1], [0, 0]), 16, prefs, false, { rect: rect(3.5, 2, 4.5, 3), at: [4, 2] }).landing).toEqual([0.5, 0])
   })
 
   it('has no pixel step without pixels per unit', () => {
@@ -61,22 +70,22 @@ describe('nudge2D', () => {
   it('moves one art pixel a press, one cell with Shift', () => {
     const [x] = nudge2D([0, 0], [1, 0], snap, false)
     expect(x).toBeCloseTo(px, 12)
-    const [, y] = nudge2D([0, 0], [0, -1], snap, true)
-    expect(y).toBeCloseTo(-1, 12)
+    const [, y] = nudge2D([0.5, 0.5], [0, -1], snap, true)
+    expect(y).toBeCloseTo(-0.5, 12)
   })
 
-  it('lands a node between lines on the next one in the direction of travel first', () => {
+  it('lands a node off the step\'s points on the next one in the direction of travel first', () => {
     const [x] = nudge2D([0.3, 0], [1, 0], snap, true)
-    expect(x).toBeCloseTo(1, 12)
+    expect(x).toBeCloseTo(0.5, 12)
     const [x2] = nudge2D([0.3, 0], [-1, 0], snap, true)
-    expect(x2).toBeCloseTo(0, 12)
+    expect(x2).toBeCloseTo(-0.5, 12)
     const [x3] = nudge2D([5.03 * px, 0], [1, 0], snap, false)
     expect(x3 / px).toBeCloseTo(6, 9)
   })
 
-  it('takes float noise on a line as being on it', () => {
-    const [x] = nudge2D([3 + 1e-9, 0], [1, 0], snap, true)
-    expect(x).toBeCloseTo(4, 12)
+  it('takes float noise on a point as being on it', () => {
+    const [x] = nudge2D([3.5 + 1e-9, 0], [1, 0], snap, true)
+    expect(x).toBeCloseTo(4.5, 12)
   })
 
   it('leaves the other axis where it was', () => {
@@ -85,9 +94,9 @@ describe('nudge2D', () => {
     expect(y / px).toBeCloseTo(Math.floor(0.77 / px) + 1, 9)
   })
 
-  it("keeps to a map's cells from its origin", () => {
+  it("keeps to a map's cells from its origin, landing in them", () => {
     const map = resolveSnap2D(spacing([2, 2], [0.5, 0.5]), 16, prefs)
-    expect(nudge2D([0.5, 0.5], [1, 1], map, true)).toEqual([2.5, 2.5])
+    expect(nudge2D([1.5, 1.5], [1, 1], map, true)).toEqual([3.5, 3.5])
   })
 })
 
@@ -106,14 +115,52 @@ describe('snapPoint2D', () => {
     expect(x * 16).toBeCloseTo(16, 9)
     expect(y * 16).toBeCloseTo(8, 9)
   })
-  it('lands on cells with grid snap on, or with Alt', () => {
+  it("lands on a cell's middle with grid snap on, or with Alt", () => {
     const on = resolveSnap2D(spacing([2, 2], [0.5, 0.5]), 16, { gridSnap2D: true, pixelSnap2D: true })
-    expect(snapPoint2D(at, on)).toEqual([0.5, 0.5])
+    expect(snapPoint2D(at, on)).toEqual([1.5, 1.5])
     const alt = resolveSnap2D(null, 16, { gridSnap2D: false, pixelSnap2D: false })
-    expect(snapPoint2D([1.6, -0.4], alt, true)).toEqual([2, 0])
+    expect(snapPoint2D([1.6, -0.4], alt, true)).toEqual([1.5, -0.5])
+  })
+  it('lands on whole art pixels from the lines, not the cells\' middles, with only pixel snap on', () => {
+    const s = resolveSnap2D(spacing([1, 1], [0, 0]), 10, { gridSnap2D: false, pixelSnap2D: true })
+    const [x] = snapPoint2D([0.33, 0], s)
+    expect(x).toBeCloseTo(0.3, 12)
   })
   it('leaves the point alone with both off', () => {
     const off = resolveSnap2D(null, 16, { gridSnap2D: false, pixelSnap2D: false })
     expect(snapPoint2D(at, off)).toEqual(at)
+  })
+})
+
+describe('cellLanding', () => {
+  const unit: [number, number] = [1, 1]
+  it("puts a node with nothing to show on a cell's middle", () => {
+    expect(cellLanding([2, 1], null)).toEqual([1, 0.5])
+    expect(cellLanding(unit, { rect: null, at: [0.3, 0.3] })).toEqual([0.5, 0.5])
+  })
+  it('fills the cells with a rect a whole number of cells across, whatever the pivot', () => {
+    // A one-tile sprite pivoting at its feet: its feet on the cell's floor, in the middle across.
+    expect(cellLanding(unit, { rect: rect(3.5, 2, 4.5, 3), at: [4, 2] })).toEqual([0.5, 0])
+    // Two cells wide, centred: on a line across, so its edges are on the lines.
+    expect(cellLanding(unit, { rect: rect(1, 0.5, 3, 1.5), at: [2, 1] })).toEqual([0, 0.5])
+    // A 16 px tile on 16 px cells, its pivot off-centre.
+    const [x, y] = cellLanding([2, 2], { rect: rect(0.2, 0.4, 2.2, 2.4), at: [1.1, 0.9] })
+    expect(x).toBeCloseTo(0.9, 12)
+    expect(y).toBeCloseTo(0.5, 12)
+  })
+  it('centres any other rect in its cell', () => {
+    const [x, y] = cellLanding(unit, { rect: rect(0.7, 3, 1.3, 4.4), at: [1, 3] })
+    expect(x).toBeCloseTo(0.5, 12)
+    expect(y).toBeCloseTo(0.8, 12)
+  })
+  it('lands a snapped node with its rect in the cells', () => {
+    const s = resolveSnap2D(spacing([1, 1], [0, 0]), 16, { gridSnap2D: true, pixelSnap2D: false }, false,
+      { rect: rect(3.5, 2, 4.5, 3), at: [4, 2] })
+    // Dropped near (6.8, 4.3): the torch fills the cell from x 6 to 7, y 4 to 5.
+    expect(snapPoint2D([6.8, 4.3], s)).toEqual([6.5, 4])
+  })
+  it("leaves a rect's dragged edges on the lines", () => {
+    const s = resolveSnap2D(spacing([1, 1], [0.25, 0]), 16, { gridSnap2D: true, pixelSnap2D: false })
+    expect(rectSnapGrid(s)).toEqual({ step: [1, 1], origin: [0.25, 0] })
   })
 })

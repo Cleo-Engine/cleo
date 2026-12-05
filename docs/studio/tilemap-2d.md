@@ -665,19 +665,25 @@ a Character Body 2D and a 2D scene's Trigger, stand square to the world and are 
 button, and the gizmo shows Move while one of them is selected. A circle, capsule or polygon Collider 2D (or Light
 Occluder 2D) turns and scales with its node, so the whole gizmo works on it.
 
-A move keeps to the grid on screen, landing on its lines rather than moving by steps, so a node that starts
-between cells lands on one:
+A move keeps to the grid on screen, landing in its cells rather than moving by steps, so a node that starts
+anywhere lands in one:
 
-- **Alt** held: on the grid's cells (the tilemap's, from its origin; 1 unit cells with no tilemap).
-- **Grid snap** (the grid button beside the gizmo modes): on the cells always, Alt or not.
+- **Alt** held: in the grid's cells (the tilemap's, from its origin; 1 unit cells with no tilemap).
+- **Grid snap** (the grid button beside the gizmo modes): in the cells always, Alt or not.
 - **Pixel snap** (the button beside it, on by default): on whole art pixels otherwise, so nothing ends up between
   two pixels.
 
-Moving the tilemap the grid lies on keeps it on the world's grid of its own cells, since its lines move with it. Both
-switches are Studio preferences, kept for every project.
+A node lands centred in its cells, not on their lines. One that shows a box in the view (a sprite's image, a Collider
+2D, a Room, a Character Body 2D) lands with the box in the cells: a box a whole number of cells across fills them
+exactly, its edges on the lines, wherever its pivot is (a one-tile torch pivoting at its base fills its tile), and a
+smaller or odd-sized one sits centred in its cell. Anything else, and a selection of several, lands on the middle of a
+cell. A dragged [rect grip](#rect-grips) puts its edge on a line. Moving the tilemap the grid lies on keeps it on the
+lines of the world's grid of its own cells, since its lines move with it. Both switches are Studio preferences, kept
+for every project.
 
 The **arrow keys** nudge the selection an art pixel at a time, and **Shift** with an arrow nudges it a whole
-cell; something between lines lands on the next one first. Holding an arrow keeps moving, as one undo step.
+cell, from cell to cell; something off them lands in the next one first. Holding an arrow keeps moving, as one undo
+step.
 
 **Ctrl+drag** draws a selection box, which takes the 2D world's boxes by their middle as it takes sprites.
 Something dropped into the 2D view (a template, an Add entry) lands on the tilemap's plane under the pointer,

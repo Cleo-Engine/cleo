@@ -57,14 +57,20 @@ export function setGizmoSnapSteps(steps: { translate: number; rotateDeg: number;
     if (steps.scale > 0) snapSteps.scale = steps.scale;
 }
 /**
- * Where a PLANAR drag (a 2D view's) snaps, in world X/Y: to the cells of the map it is over (`cell`, from `origin`)
- * while Alt is held or grid snap is on, else to the art pixel (`pixel` units) while pixel snap is on. Absolute, not by
- * the delta: a node that starts between cells lands on one. Studio sets it as a 2D drag begins; null leaves planar
- * drags to the 3D rule (Alt snaps the delta by `snapSteps`).
+ * Where a PLANAR drag (a 2D view's) snaps, in world X/Y: into the cells of the map it is over (`cell`, lines from
+ * `origin`, landing `landing` into a cell) while Alt is held or grid snap is on, else onto the art pixel (`pixel`
+ * units, from `origin`) while pixel snap is on. Absolute, not by the delta: a node that starts between cells lands in
+ * one. Studio sets it as a 2D drag begins; null leaves planar drags to the 3D rule (Alt snaps the delta by
+ * `snapSteps`).
  */
 export interface SnapGrid2D {
     cell: [number, number];
     origin: [number, number];
+    /**
+     * Where in a cell the moved node lands, from the cell's lower-left corner: half a cell its middle, 0 on the lines
+     * (absent: on the lines).
+     */
+    landing?: [number, number];
     pixel: number;
     gridAlways: boolean;
     pixelAlways: boolean;
@@ -78,7 +84,9 @@ export function setGizmoSnapGrid(grid: SnapGrid2D | null): void {
 export function planarSnapStep(snap: boolean): { step: [number, number]; origin: [number, number] } | null {
     const g = snapGrid2D.current;
     if (!g) return null;
-    if ((snap || g.gridAlways) && g.cell[0] > 0 && g.cell[1] > 0) return { step: g.cell, origin: g.origin };
+    if ((snap || g.gridAlways) && g.cell[0] > 0 && g.cell[1] > 0) {
+        return { step: g.cell, origin: [g.origin[0] + (g.landing?.[0] ?? 0), g.origin[1] + (g.landing?.[1] ?? 0)] };
+    }
     if (g.pixelAlways && g.pixel > 0) return { step: [g.pixel, g.pixel], origin: g.origin };
     return null;
 }
