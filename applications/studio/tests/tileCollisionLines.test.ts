@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { TILE_NONE, TILE_ONE_WAY, TILE_SLOPE, TILE_SOLID } from 'cleo'
+import { TILE_NONE, TILE_ONE_WAY, TILE_SHAPE, TILE_SLOPE, TILE_SOLID } from 'cleo'
 import { tileCollisionLines, type LineSet } from '../src/features/tilemap/tileCollisionLines'
 
 // The eye menu's Tile collision overlay: a map's collision as the 2D physics reads it. Solid regions as joined
@@ -51,6 +51,20 @@ describe('tile collision lines', () => {
     expect(tileCollisionLines(solid, null, 1, 1).solid.indices).toEqual([])
     expect(tileCollisionLines(solid, { minCol: 0, minRow: 0, maxCol: 1, maxRow: 1 }, 0, 1).solid.indices).toEqual([])
     expect(tileCollisionLines(solid, { minCol: 0, minRow: 0, maxCol: 99, maxRow: 99 }, 1, 1, 1000).solid.indices).toEqual([])
+  })
+
+  it("draws a shaped tile's outline round its cell, solid or one-way, and as its hull", () => {
+    const cells: Kinds = { '0,0': TILE_SHAPE, '2,0': TILE_SHAPE }
+    const shapes: Record<string, { points: number[]; oneWay: boolean }> = {
+      // A ramp up to the right, with a corner pushed inward that the hull leaves out.
+      '0,0': { points: [0, 0, 1, 0, 0.6, 0.3, 1, 1], oneWay: false },
+      '2,0': { points: [0, 0.5, 1, 0.5, 1, 1, 0, 1], oneWay: true },
+    }
+    const lines = tileCollisionLines(sampler(cells), { minCol: 0, minRow: 0, maxCol: 2, maxRow: 0 }, 1, 1, undefined,
+      (c, r) => shapes[`${c},${r}`] ?? null)
+    // Row 0 spans y -1..0.
+    expect(segments(lines.solid)).toEqual(['0,-1>1,-1', '1,-1>1,0', '1,0>0,-1'].sort())
+    expect(segments(lines.oneWay)).toHaveLength(4)
   })
 
   it('follows a map whose painted cells start away from the origin', () => {

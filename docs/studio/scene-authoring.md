@@ -676,7 +676,7 @@ animation and template tabs.
 
 | Category | Default (editor) |
 |---|---|
-| Collision wireframes | on — in 2D, the boxes of Character Body 2Ds and Collider 2Ds; the selected Collider's shows anyway |
+| Collision wireframes | on — in 2D, the boxes of Character Body 2Ds and the outlines of Collider 2Ds; the selected Collider's shows anyway |
 | Trigger volumes | on — in 2D, the boxes of Triggers; the selected 3D Trigger's shows anyway |
 | Studio icons | on — the markers of nodes that draw nothing of their own, and what those nodes are picked by: lights, sounds, the volumes (light probes, GI, exposure, occlusion and fog volumes, water, fluids, navmeshes, decals, 3D triggers), the environment (sky atmosphere, skybox, sky light, clouds, wind, weather), particle systems, force fields and cameras, and a 2D world's rooms and Camera 2D frames |
 | Bounding boxes | off |

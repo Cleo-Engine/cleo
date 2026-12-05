@@ -642,6 +642,12 @@ export default function EngineViewport() {
     // modes out and the gizmo shows Move meanwhile.
     const [selectionTick, setSelectionTick] = useState(0);
     useEffect(() => subscribePanelSelection(() => setSelectionTick(t => t + 1)), []);
+    // A Collider 2D's shape decides whether it turns and scales: changing it in the inspector re-reads the caps.
+    useEffect(() => {
+        const onChange = (e?: { node?: Node }) => { if (e?.node?.nodeType === 'body2D') setSelectionTick(t => t + 1); };
+        eventEmitter.on('SCENE_CHANGED', onChange);
+        return () => { eventEmitter.off('SCENE_CHANGED', onChange); };
+    }, [eventEmitter]);
     const blocked2D = useMemo(() => {
         if (viewDimension !== '2D' || !editorScene) return {};
         return transformCaps2DOf(actionTargets(selectedNode).map(id => editorScene.getNodeById(id)), editorScene.dimension === '2D');

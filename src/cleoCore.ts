@@ -76,7 +76,8 @@ export type {
 } from "./physics2d/locomotion2d";
 export { stepBody2D, MAX_SUBSTEP_2D } from "./physics2d/body2d";
 export type { Body2DSim, Body2DStepHook } from "./physics2d/body2d";
-export { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE } from "./physics2d/types";
+export { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE, TILE_SHAPE } from "./physics2d/types";
+export type { ConvexShape2D, Ground2D } from "./physics2d/types";
 export type { RayHit2D } from "./physics2d/collide2d";
 export { LightNode } from "./core/scene/nodes/lightNode";
 export type { LightType, LightBakeSnapshot } from "./core/scene/nodes/lightNode";

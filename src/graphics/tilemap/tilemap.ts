@@ -3,7 +3,7 @@
 // only flagged stale from here, which keeps the model testable and worker-safe.
 
 // Aliased because `Material` is not imported here but the physics one reads better named for what it is.
-import { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE } from '../../physics2d/types';
+import { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE, TILE_SHAPE } from '../../physics2d/types';
 import { PhysicsBody } from '../../physics/physicsBody';
 import type { PhysicsSystem } from '../../physics/physicsSystem';
 import { vec3 } from 'gl-matrix';
@@ -344,10 +344,11 @@ export class Tilemap {
     }
 
     /**
-     * What cell (col, row) is to the 2D physics (src/physics2d): solid, a one-way platform, a slope (its
-     * floor heights at the left and right edges written into `slope`), or nothing -- across every layer that
-     * collides, solid winning over a slope over a one-way platform. A collision layer's tiles are solid; a
-     * tile is otherwise what its tileset says (TileMeta.slope, oneWay, solid). A slope flipped on X is
+     * What cell (col, row) is to the 2D physics (src/physics2d): solid, a shape (its tile's own collision outline,
+     * TileMeta.shape: see {@link collision2DShapeAt}), a one-way platform, a slope (its floor heights at the left
+     * and right edges written into `slope`), or nothing -- across every layer that collides, solid winning over a
+     * shape over a slope over a one-way platform. A collision layer's tiles are solid; a tile is otherwise what its
+     * tileset says (TileMeta.slope, oneWay, solid), within its outline when it has one. A slope flipped on X is
      * mirrored; one flipped on Y (a ceiling slope) is taken as solid.
      */
     public collision2DAt(col: number, row: number, slope: [number, number]): number {
@@ -358,20 +359,54 @@ export class Tilemap {
             const packed = layer.get(col, row);
             const index = cellTile(packed);
             if (index < 0) continue;
-            if (layer.cfg.collision) return TILE_SOLID;
             const meta = this.tilesetOf(i)?.metaOf(index);
+            // A slope is its own outline: TileMeta.slope wins over TileMeta.shape.
+            const shaped = !!meta?.shape && meta.shape.length >= 6 && !meta.slope;
+            if (layer.cfg.collision) {
+                if (!shaped) return TILE_SOLID;
+                best = TILE_SHAPE;
+                continue;
+            }
             if (!meta) continue;
             if (meta.slope && !cellFlipY(packed)) {
-                if (best !== TILE_SLOPE) {
+                if (best !== TILE_SLOPE && best !== TILE_SHAPE) {
                     const flip = cellFlipX(packed);
                     slope[0] = flip ? meta.slope[1] : meta.slope[0];
                     slope[1] = flip ? meta.slope[0] : meta.slope[1];
                     best = TILE_SLOPE;
                 }
-            } else if (meta.slope || meta.solid) return TILE_SOLID;
-            else if (meta.oneWay && best === TILE_NONE) best = TILE_ONE_WAY;
+            } else if (meta.slope) return TILE_SOLID;
+            else if (meta.solid) {
+                if (!shaped) return TILE_SOLID;
+                best = TILE_SHAPE;
+            } else if (meta.oneWay) {
+                if (shaped) best = TILE_SHAPE;
+                else if (best === TILE_NONE) best = TILE_ONE_WAY;
+            }
         }
         return best;
+    }
+
+    /**
+     * The outline of a TILE_SHAPE cell (see {@link collision2DAt}) as the 2D physics meets it: the first colliding
+     * layer's shaped tile there, its TileMeta.shape turned as the cell is (tile-local, 0..1 from the cell's
+     * bottom-left), and whether it is a one-way platform (a one-way tile; a solid one or a collision layer's is not).
+     * Null when the cell has no shaped tile.
+     */
+    public collision2DShapeAt(col: number, row: number): { points: number[]; oneWay: boolean } | null {
+        let oneWay: { points: number[]; oneWay: boolean } | null = null;
+        for (let i = 0; i < this._layers.length; i++) {
+            const layer = this._layers[i];
+            if (!this._layerCollides(layer)) continue;
+            const packed = layer.get(col, row);
+            const index = cellTile(packed);
+            if (index < 0) continue;
+            const meta = this.tilesetOf(i)?.metaOf(index);
+            if (!meta?.shape || meta.shape.length < 6 || meta.slope) continue;
+            if (layer.cfg.collision || meta.solid) return { points: orientShape(meta.shape, packed), oneWay: false };
+            if (meta.oneWay && !oneWay) oneWay = { points: orientShape(meta.shape, packed), oneWay: true };
+        }
+        return oneWay;
     }
 
     public solidAtWorld(x: number, y: number): boolean {

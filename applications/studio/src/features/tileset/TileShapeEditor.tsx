@@ -30,7 +30,8 @@ function PresetGlyph({ points }: { points: readonly number[] }) {
   )
 }
 
-const AlphaIcon = () => (
+/** An outline read from a picture's opaque pixels: here and on a Collider 2D's "From sprite". */
+export const AlphaIcon = () => (
   <Glyph>
     <path d='M8 18c-3-1-4-5-2-8s5-5 8-5 6 3 5 7-4 7-8 7z' strokeDasharray='2.5 2' />
     <path d='M7 17l3-9h4l3 9' />

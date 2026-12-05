@@ -1,13 +1,16 @@
 import {
-  Body2DNode, Camera2DNode, CharacterBody2DNode, NavMeshNode, Room2DNode, SpriteNode, TriggerNode, type Node,
+  Body2DNode, Camera2DNode, CharacterBody2DNode, MathUtils, NavMeshNode, Room2DNode, SpriteNode, TriggerNode, type Node,
 } from 'cleo'
 import type { RectTarget } from '@cleo/app-kit/gizmo/RectGizmo'
+import type { PointsTarget } from '@cleo/app-kit/gizmo/PointsGizmo'
 import { fromFrame, rect2, rectAround, toFrame, type Rect2 } from '@cleo/app-kit/gizmo/rectGizmoMath'
 
 // The rectangles a node shows grips on in the 2D view, and how a dragged rect becomes the node's own fields: a room's,
 // a collider's and a trigger's size (and a trigger's offset), a character body's size on its feet, a Camera 2D's zoom
-// (its frame) and dead zone, a sprite's scale (its quad, in Scale mode only). Every one but the sprite's is
-// world-aligned, as the 2D world is (transformCaps2D): only the sprite's turns with the node.
+// (its frame) and dead zone, a sprite's scale (its quad, in Scale mode only). Every one but the sprite's and a shaped
+// Collider 2D's is world-aligned, as the 2D world is (transformCaps2D): those turn with the node. A circle's grips size
+// its radius; a capsule's its size; a polygon's (in Scale mode) stretch its corners, which have grips of their own
+// (polygonPointsTarget, for PointsGizmo).
 
 /** The grips' and outlines' colours: each kind's wireframe colour (editorHelpers). */
 export const RECT_COLORS = {
@@ -69,6 +72,140 @@ function roomTarget(room: Room2DNode): RectTarget {
     capture: captureWith(room, pairCopy(() => room.size, v => { room.size = v })),
     apply: next => { room.size = sizeOf(next); placeXY(room, centreOf(next)) },
     minSize: [MIN_RECT_SIZE, MIN_RECT_SIZE],
+  }
+}
+
+/** How far a node is turned about Z in the world, radians (the 2D view's turn: no tilt). */
+function zAngle(node: Node): number {
+  const q = node.worldQuaternion
+  return 2 * Math.atan2(q[2], q[3])
+}
+/** A node's world scale in X and Y, unsigned (a mirrored node's outline is the same size). */
+const scaleXY = (node: Node): [number, number] => [Math.abs(node.worldScale[0]) || 1, Math.abs(node.worldScale[1]) || 1]
+
+/** A circle Collider 2D: the square round it, about its centre, sizing its radius. */
+function circleTarget(body: Body2DNode): RectTarget {
+  let startRadius = body.radius
+  return {
+    label: 'Collider 2D circle', color: RECT_COLORS.collider,
+    rect: () => fromBounds(body.bounds()),
+    z: () => body.worldPosition[2],
+    capture: () => {
+      startRadius = body.radius
+      const r = body.radius
+      return () => { body.radius = r }
+    },
+    apply: (next, start) => {
+      const w0 = start.max[0] - start.min[0], w1 = next.max[0] - next.min[0]
+      if (w0 > 0) body.radius = Math.max(MIN_RECT_SIZE / 2, startRadius * (w1 / w0))
+    },
+    keepAspect: 'always', centred: true,
+    minSize: [MIN_RECT_SIZE, MIN_RECT_SIZE],
+  }
+}
+
+/** A capsule Collider 2D: its size, in the node's turned frame, the node following the rectangle's centre. */
+function capsuleTarget(body: Body2DNode): RectTarget {
+  const angle = () => zAngle(body)
+  return {
+    label: 'Collider 2D capsule', color: RECT_COLORS.collider,
+    angle,
+    rect: () => {
+      const [sx, sy] = scaleXY(body)
+      const o = toFrame(worldXY(body), angle())
+      const hw = body.size[0] * sx / 2, hh = body.size[1] * sy / 2
+      return rect2(o[0] - hw, o[1] - hh, o[0] + hw, o[1] + hh)
+    },
+    z: () => body.worldPosition[2],
+    capture: captureWith(body, pairCopy(() => body.size, v => { body.size = v })),
+    apply: next => {
+      const [sx, sy] = scaleXY(body)
+      const [w, h] = sizeOf(next)
+      body.size = [w / sx, h / sy]
+      placeXY(body, fromFrame(centreOf(next), angle()))
+    },
+    minSize: [MIN_RECT_SIZE, MIN_RECT_SIZE],
+  }
+}
+
+/** The box round flat xy pairs: [minX, minY, maxX, maxY]. */
+function pointsBox(pts: readonly number[]): [number, number, number, number] {
+  const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (let i = 0; i + 1 < pts.length; i += 2) {
+    b[0] = Math.min(b[0], pts[i]); b[1] = Math.min(b[1], pts[i + 1])
+    b[2] = Math.max(b[2], pts[i]); b[3] = Math.max(b[3], pts[i + 1])
+  }
+  return b
+}
+
+/**
+ * A polygon Collider 2D's corners' box, in the node's turned frame: dragging it stretches the corners (the node stays
+ * put). Shown in Scale mode; the corners have their own grips (polygonPointsTarget).
+ */
+function polygonBoxTarget(body: Body2DNode): RectTarget {
+  const angle = () => zAngle(body)
+  let startPoints = [...body.points]
+  return {
+    label: 'Collider 2D polygon', color: RECT_COLORS.collider,
+    angle,
+    rect: () => {
+      const [sx, sy] = scaleXY(body)
+      const o = toFrame(worldXY(body), angle())
+      const b = pointsBox(body.points)
+      return rect2(o[0] + b[0] * sx, o[1] + b[1] * sy, o[0] + b[2] * sx, o[1] + b[3] * sy)
+    },
+    z: () => body.worldPosition[2],
+    capture: () => {
+      startPoints = [...body.points]
+      const saved = [...body.points]
+      return () => { body.points = saved }
+    },
+    apply: (next, start) => {
+      const [sx, sy] = scaleXY(body)
+      const o = toFrame(worldXY(body), angle())
+      const [w0, h0] = sizeOf(start), [w1, h1] = sizeOf(next)
+      body.points = startPoints.map((v, i) => {
+        const x = i % 2 === 0
+        const f = (x ? o[0] + v * sx : o[1] + v * sy)
+        const from = x ? start.min[0] : start.min[1], to = x ? next.min[0] : next.min[1]
+        const k = x ? (w0 > 0 ? w1 / w0 : 1) : (h0 > 0 ? h1 / h0 : 1)
+        return ((to + (f - from) * k) - (x ? o[0] : o[1])) / (x ? sx : sy)
+      })
+    },
+    minSize: [MIN_RECT_SIZE, MIN_RECT_SIZE],
+  }
+}
+
+/**
+ * A polygon Collider 2D's corners, as PointsGizmo drags them: its `points` carried into the world by the node's
+ * transform, and back. Null for any other node.
+ */
+export function polygonPointsTarget(node: Node | null | undefined): PointsTarget | null {
+  if (!(node instanceof Body2DNode) || node.shape !== 'polygon') return null
+  const body = node
+  return {
+    label: 'Collider 2D polygon', color: RECT_COLORS.collider,
+    points: () => {
+      const m = body.worldTransform, p = body.points, out: number[] = []
+      for (let i = 0; i + 1 < p.length; i += 2) out.push(m[0] * p[i] + m[4] * p[i + 1] + m[12], m[1] * p[i] + m[5] * p[i + 1] + m[13])
+      return out
+    },
+    setPoints: world => {
+      // The node's XY transform undone: [m0 m4; m1 m5] (x, y) + (m12, m13) = world.
+      const m = body.worldTransform
+      const det = m[0] * m[5] - m[4] * m[1]
+      if (Math.abs(det) < 1e-12) return
+      const out: number[] = []
+      for (let i = 0; i + 1 < world.length; i += 2) {
+        const x = world[i] - m[12], y = world[i + 1] - m[13]
+        out.push((m[5] * x - m[4] * y) / det, (-m[1] * x + m[0] * y) / det)
+      }
+      body.points = out
+    },
+    z: () => body.worldPosition[2],
+    capture: () => { const saved = [...body.points]; return () => { body.points = saved } },
+    minPoints: 3,
+    folded: () => body.points.length >= 6 && !MathUtils.isConvexPolygon(body.points),
   }
 }
 
@@ -248,7 +385,12 @@ export function rect2DTargets(node: Node | null | undefined, ctx: Rect2DContext)
   if (!node) return []
   if (node instanceof Room2DNode) return [roomTarget(node)]
   if (node instanceof CharacterBody2DNode) return [characterBodyTarget(node)]
-  if (node instanceof Body2DNode) return [colliderTarget(node)]
+  if (node instanceof Body2DNode) {
+    if (node.shape === 'circle') return [circleTarget(node)]
+    if (node.shape === 'capsule') return [capsuleTarget(node)]
+    if (node.shape === 'polygon') return ctx.mode === 'scale' ? [polygonBoxTarget(node)] : []
+    return [colliderTarget(node)]
+  }
   if (node instanceof TriggerNode) return ctx.sceneIs2D ? [triggerTarget(node)] : []
   if (node instanceof Camera2DNode) return cameraTargets(node)
   // An unbounded one bakes the whole level: no box to grab.

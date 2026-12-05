@@ -2387,6 +2387,115 @@ export function convexPolygonDistance2D(poly: readonly (readonly [number, number
     return inside ? -best : best;
 }
 
+/** How many corners {@link capsulePolygon2D} gives a capsule or a circle. */
+export const CAPSULE_2D_CORNERS = 12;
+// Its corners' directions: every 30 degrees from 15, so the outline has a flat top, bottom and sides.
+const _CAPSULE_COS: number[] = [];
+const _CAPSULE_SIN: number[] = [];
+for (let i = 0; i < CAPSULE_2D_CORNERS; i++) {
+    const a = (15 + 30 * i) * Math.PI / 180;
+    _CAPSULE_COS.push(Math.cos(a));
+    _CAPSULE_SIN.push(Math.sin(a));
+}
+
+/**
+ * A capsule's outline in 2D, `halfWidth` by `halfHeight` round (cx, cy), as {@link CAPSULE_2D_CORNERS} corners
+ * counter-clockwise, written into `out` as flat xy pairs from `offset`: a circle of the smaller half's radius cut
+ * through its middle and pulled apart along the longer side. With equal halves it is a circle's 12-gon (within 1.7%
+ * of the radius), with a flat top, bottom and sides. Returns `out`.
+ */
+export function capsulePolygon2D(cx: number, cy: number, halfWidth: number, halfHeight: number,
+                                 out: number[] = [], offset = 0): number[] {
+    const r = Math.max(0, Math.min(halfWidth, halfHeight));
+    const ex = Math.max(0, halfWidth - r), ey = Math.max(0, halfHeight - r);
+    for (let i = 0; i < CAPSULE_2D_CORNERS; i++) {
+        const c = _CAPSULE_COS[i], s = _CAPSULE_SIN[i];
+        out[offset + i * 2] = cx + r * c + (c > 0 ? ex : -ex);
+        out[offset + i * 2 + 1] = cy + r * s + (s > 0 ? ey : -ey);
+    }
+    return out;
+}
+
+/** Twice the signed area of a polygon (flat xy pairs, `count` corners): positive counter-clockwise. */
+export function polygonArea2x2D(pts: ArrayLike<number>, count: number): number {
+    let a = 0;
+    for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        a += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1];
+    }
+    return a;
+}
+
+/** Whether (x, y) is inside a convex polygon (flat xy pairs, counter-clockwise, `count` corners), its edges included. */
+export function pointInConvexPolygon2D(pts: ArrayLike<number>, count: number, x: number, y: number): boolean {
+    if (count < 3) return false;
+    for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        const ax = pts[i * 2], ay = pts[i * 2 + 1];
+        if ((pts[j * 2] - ax) * (y - ay) - (pts[j * 2 + 1] - ay) * (x - ax) < 0) return false;
+    }
+    return true;
+}
+
+/**
+ * Whether the rectangle [minX, minY, maxX, maxY] and a convex polygon (flat xy pairs, counter-clockwise, `count`
+ * corners) overlap, by separating axes: the rectangle's two and each edge's normal. Touching is not overlapping.
+ */
+export function rectOverlapsConvexPolygon2D(pts: ArrayLike<number>, count: number,
+                                            minX: number, minY: number, maxX: number, maxY: number): boolean {
+    if (count < 3) return false;
+    const EPS = 1e-9;
+    let pminX = Infinity, pminY = Infinity, pmaxX = -Infinity, pmaxY = -Infinity;
+    for (let i = 0; i < count; i++) {
+        const x = pts[i * 2], y = pts[i * 2 + 1];
+        if (x < pminX) pminX = x; if (x > pmaxX) pmaxX = x;
+        if (y < pminY) pminY = y; if (y > pmaxY) pmaxY = y;
+    }
+    if (pmaxX <= minX + EPS || pminX >= maxX - EPS || pmaxY <= minY + EPS || pminY >= maxY - EPS) return false;
+    for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        const ax = pts[i * 2], ay = pts[i * 2 + 1];
+        // The outward normal of a counter-clockwise edge; the polygon lies at or below `a`'s projection on it.
+        const nx = pts[j * 2 + 1] - ay, ny = -(pts[j * 2] - ax);
+        const limit = nx * ax + ny * ay;
+        // The rectangle's corner furthest against the normal.
+        const near = nx * (nx > 0 ? minX : maxX) + ny * (ny > 0 ? minY : maxY);
+        if (near >= limit - EPS * Math.hypot(nx, ny)) return false;
+    }
+    return true;
+}
+
+/**
+ * Where the ray from (ox, oy) along (dx, dy) enters a convex polygon (flat xy pairs, counter-clockwise, `count`
+ * corners), by Cyrus-Beck clipping: writes [t, edge] into `out` -- `t` in lengths of (dx, dy), 0 when the ray starts
+ * inside, and the edge it crossed in by (its first corner's index; -1 when it starts inside) -- and returns true; false
+ * when it misses the polygon within `maxT`.
+ */
+export function rayEntersConvexPolygon2D(pts: ArrayLike<number>, count: number, ox: number, oy: number,
+                                         dx: number, dy: number, maxT: number, out: [number, number]): boolean {
+    if (count < 3) return false;
+    let tIn = 0, tOut = maxT, edge = -1;
+    for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        const ax = pts[i * 2], ay = pts[i * 2 + 1];
+        const nx = pts[j * 2 + 1] - ay, ny = -(pts[j * 2] - ax);
+        const denom = nx * dx + ny * dy;
+        // How far outside this edge's line the origin is (> 0 outside).
+        const dist = nx * (ox - ax) + ny * (oy - ay);
+        if (denom === 0) {
+            if (dist > 0) return false;
+            continue;
+        }
+        const t = -dist / denom;
+        if (denom < 0) { if (t > tIn) { tIn = t; edge = i; } }
+        else if (t < tOut) tOut = t;
+        if (tIn > tOut) return false;
+    }
+    out[0] = tIn;
+    out[1] = edge;
+    return true;
+}
+
 /**
  * Where a body balancing over a point must step to stop (the linear inverted pendulum's capture point): its
  * centre of mass's ground position plus its velocity times √(height / g). Horizontal [x, z].

@@ -56,6 +56,7 @@ function flagsFor(h: BridgeHost, withs: ReadonlySet<string>) {
     else if (scripts.has(n.id)) out.push('script=(inline)')
     // A collider's type is in the outline already; whether it falls is not.
     if (n instanceof cleo.ColliderNode || n instanceof cleo.Body2DNode) out.push(n.mass > 0 ? `mass=${n.mass}` : 'static')
+    if (n instanceof cleo.Body2DNode && n.shape !== 'box') out.push(`shape=${n.shape}`)
     const tid = n.getVariable(TEMPLATE_ID_VAR)
     if (typeof tid === 'string') out.push(`template=${templates.find(t => t.id === tid)?.name ?? '?'}`)
     const mid = n.getVariable(MODEL_ID_VAR)

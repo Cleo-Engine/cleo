@@ -910,11 +910,19 @@ onMove2D(dt, substep): boolean | void              // a script's moves, every ph
 
 ```ts
 size: [number, number] ; kind: 'solid' | 'oneWay' ; enabled: boolean
-mass: number ; gravityScale: number        // mass > 0: it falls and lands
+shape: 'box' | 'circle' | 'capsule' | 'polygon'
+radius: number                             // a circle's
+points: number[]                           // a polygon's corners [x0, y0, x1, y1, ...], its own units (its hull is met)
+mass: number ; gravityScale: number        // mass > 0 on a box: it falls and lands
 layer: number ; mask: number               // tilemaps are on layer 1
-velocity2D: [number, number] ; grounded: boolean ; get isDynamic: boolean
+velocity2D: [number, number] ; grounded: boolean ; get isDynamic: boolean ; get isShaped: boolean
+outline(out?): number[]                    // the shape's corners in its own units, counter-clockwise
+worldOutline(): { verts, count, version }  // turned, scaled and moved with the node
 bounds(out?): [minX, minY, maxX, maxY]
 ```
+
+A box stands square to the world, sized by `size`; a circle, capsule (12-sided, flat on top) or polygon turns and
+scales with its node, and only a box falls.
 
 A 2D trigger is a [TriggerNode](#triggernode--trigger) in a 2D scene.
 

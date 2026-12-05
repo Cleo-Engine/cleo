@@ -775,9 +775,11 @@ export function box2DCategory(node: CharacterBody2DNode | Body2DNode | TriggerNo
 }
 
 // A 2D physics node's box, followed per frame: a character body's stands on its feet (cyan), a collider's is
-// centred on it (red), a trigger's is centred on it moved by its offset (amber; drawn unmirrored).
+// centred on it (red), a trigger's is centred on it moved by its offset (amber; drawn unmirrored). A Collider 2D shaped
+// as a circle, capsule or polygon draws its outline instead (ensureCollider2DOutline).
 function ensureBox2DFrame(node: CharacterBody2DNode | Body2DNode | TriggerNode) {
   if (node.getChildByName(BOX2D_FRAME).length) return;
+  if (node instanceof Body2DNode) { ensureCollider2DOutline(node); return; }
   const color: [number, number, number] = node instanceof CharacterBody2DNode ? [0.35, 0.9, 1]
     : node instanceof Body2DNode ? [1, 0.35, 0.3] : [1, 0.75, 0.25];
   const frame = wireModel(BOX2D_FRAME, unitRectLines(), color);
@@ -792,6 +794,51 @@ function ensureBox2DFrame(node: CharacterBody2DNode | Body2DNode | TriggerNode) 
   };
   frame.onUpdate(0, 0);
   node.addChild(frame);
+}
+
+/** Line pairs round a closed outline (flat xy pairs, in order), at z 0. */
+function outlineLines(pts: readonly number[]): { positions: [number, number, number][]; indices: number[] } {
+  const positions: [number, number, number][] = [];
+  const indices: number[] = [];
+  const n = Math.floor(pts.length / 2);
+  for (let i = 0; i < n; i++) {
+    positions.push([pts[i * 2], pts[i * 2 + 1], 0]);
+    indices.push(i, (i + 1) % n);
+  }
+  return { positions, indices };
+}
+
+/** What a Collider 2D's drawn outline was built from: rebuilt when it changes. */
+function collider2DOutlineKey(node: Body2DNode): string {
+  return node.shape === 'box' ? 'box' : `${node.shape}|${node.radius}|${node.size[0]},${node.size[1]}|${node.shape === 'polygon' ? node.points.join(',') : ''}`;
+}
+
+// A Collider 2D's outline, in red: its box (square to the world, sized by `size` whatever the node's scale), or its
+// circle's, capsule's or polygon's corners in the node's space (turning and scaling with it), rebuilt when the shape,
+// its radius, size or corners change. The physics meets a polygon's hull; the outline drawn is its corners as placed,
+// so a corner pushed inward shows (and the corner grips draw it in the warning colour).
+function ensureCollider2DOutline(node: Body2DNode) {
+  const holder = chrome(new Node(BOX2D_FRAME));
+  const color: [number, number, number] = [1, 0.35, 0.3];
+  let built = '';
+  let lines: ModelNode | null = null;
+  holder.onUpdate = () => {
+    const key = collider2DOutlineKey(node);
+    if (key !== built) {
+      built = key;
+      if (lines) { holder.removeChild(lines); lines.dispose(); }
+      const pts = node.shape === 'polygon' ? node.points : node.shape === 'box' ? [-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5] : node.outline();
+      lines = wireModel(`${BOX2D_FRAME}_lines`, outlineLines(pts), color);
+      holder.addChild(lines);
+    }
+    if (node.shape !== 'box' || !lines) return;
+    // A box stands square to the world at its size: the node's scale undone.
+    const s = node.worldScale;
+    const w = node.size[0] / (Math.abs(s[0]) || 1), h = node.size[1] / (Math.abs(s[1]) || 1);
+    if (Math.abs(lines.scale[0] - w) > 1e-5 || Math.abs(lines.scale[1] - h) > 1e-5) lines.setScale([w, h, 1]);
+  };
+  holder.onUpdate(0, 0);
+  node.addChild(holder);
 }
 
 const TILE_COLLISION_COLORS = {
@@ -821,7 +868,8 @@ function ensureTileCollision(node: TilemapNode) {
     }
     const map = node.tilemap;
     if (map.grid.kind !== 'orthogonal') return;
-    const lines = tileCollisionLines((c, r, s) => map.collision2DAt(c, r, s), map.bounds(), map.grid.cellWidth, map.grid.cellHeight);
+    const lines = tileCollisionLines((c, r, s) => map.collision2DAt(c, r, s), map.bounds(), map.grid.cellWidth, map.grid.cellHeight,
+      undefined, (c, r) => map.collision2DShapeAt(c, r));
     for (const kind of ['solid', 'oneWay', 'slope'] as const) {
       if (lines[kind].indices.length) holder.addChild(wireModel(`${TILE_COLLISION}_${kind}`, lines[kind], TILE_COLLISION_COLORS[kind]));
     }

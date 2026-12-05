@@ -101,12 +101,27 @@ declareProperties(CharacterBody2DNode, 'Character Body 2D', [
     ] },
 ], { docs: DOCS });
 
+/** A polygon's corners from a box `size` across, round the node: what a box turned polygon starts from. */
+const boxPoints = (size: [number, number]): number[] => {
+    const hw = Math.max(0.05, size[0]) / 2, hh = Math.max(0.05, size[1]) / 2;
+    return [-hw, -hh, hw, -hh, hw, hh, -hw, hh];
+};
+
 declareProperties(Body2DNode, 'Collider 2D', [
     { title: '', props: [
-        { key: 'size', type: Vec2, min: 0, step: 0.1 },
+        { key: 'shape', type: Choice(['box', 'circle', 'capsule', 'polygon'], ['Box', 'Circle', 'Capsule', 'Polygon']),
+          set: (n, v) => {
+              const next = v as Body2DNode['shape'];
+              // A box turned polygon keeps its outline: its corners become the polygon's.
+              if (next === 'polygon' && n.shape !== 'polygon') n.points = boxPoints(n.size);
+              if (next === 'circle' && n.shape !== 'circle') n.radius = Math.max(0.05, Math.min(n.size[0], n.size[1]) / 2);
+              n.shape = next;
+          } },
+        { key: 'size', type: Vec2, min: 0, step: 0.1, when: n => n.shape === 'box' || n.shape === 'capsule' },
+        { key: 'radius', type: Number, min: 0, step: 0.05, when: n => n.shape === 'circle' },
         { key: 'kind', type: Choice(['solid', 'oneWay'], ['Solid', 'One-way platform']) },
-        { key: 'mass', type: Number, min: 0, step: 0.1 },
-        { key: 'gravityScale', label: 'Gravity scale', type: Number, step: 0.1, when: n => n.mass > 0 },
+        { key: 'mass', type: Number, min: 0, step: 0.1, when: n => n.shape === 'box' },
+        { key: 'gravityScale', label: 'Gravity scale', type: Number, step: 0.1, when: n => n.shape === 'box' && n.mass > 0 },
         { key: 'layer', type: CollisionLayer },
         { key: 'mask', label: 'Collides with', type: CollisionMask },
         { key: 'enabled', type: Boolean },

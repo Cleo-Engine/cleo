@@ -16,6 +16,11 @@ describe('transformCaps2D', () => {
     }
   })
 
+  it('lets a Collider 2D shaped as a circle, capsule or polygon turn and scale: its outline does', () => {
+    for (const shape of ['circle', 'capsule', 'polygon']) expect(transformCaps2D({ nodeType: 'body2D', shape }), shape).toEqual({})
+    expect(Object.keys(transformCaps2D({ nodeType: 'body2D', shape: 'box' }))).toHaveLength(2)
+  })
+
   it('allows everything else, and nothing selected', () => {
     for (const nodeType of ['sprite', 'animatedSprite', 'parallaxLayer', 'model', 'light', 'empty'])
       expect(transformCaps2D({ nodeType }), nodeType).toEqual({})

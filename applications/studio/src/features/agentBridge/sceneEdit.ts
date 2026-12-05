@@ -62,7 +62,9 @@ function fittedBox(owner: Node): ShapeDescription {
 /** An op's `shapes` checked: a list of shapes, or 'fit' for one box fitted to what is under the node. */
 function opShapes(h: BridgeHost, node: Node, value: unknown): ShapeDescription[] | 'fit' {
   const flat = h.engine.sceneDimension === '2D'
-  if (node instanceof cleo.Body2DNode) throw new Error(`"${node.name}" is a Collider 2D: its box is props size [w, h] (and offset), not shapes.`)
+  if (node instanceof cleo.Body2DNode)
+    throw new Error(`"${node.name}" is a Collider 2D: set props shape ('box', 'circle', 'capsule' or 'polygon') with size [w, h] `
+      + '(box, capsule), radius (circle) or points [x0, y0, x1, y1, ...] (a convex polygon in its own units), not shapes.')
   if (flat && node instanceof cleo.TriggerNode)
     throw new Error(`In a 2D scene "${node.name}" is a box: set props size [w, h] and offset [x, y], not shapes.`)
   if (!(node instanceof cleo.ColliderNode) && !(node instanceof cleo.TriggerNode))

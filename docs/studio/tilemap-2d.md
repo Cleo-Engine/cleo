@@ -63,7 +63,7 @@ carries.
 
 | Field | What it does |
 |---|---|
-| **Collision** | What a body meets on this tile, on any tilemap layer with parallax 1: **None**; **Solid**; **One-way platform** (stood on from above, passed from below and the sides, dropped through with down + jump); a **slope** (45°, or either half of a 26° slope, rising or falling), solid below its line; a **half block**; or a **Custom shape**, an outline drawn over the tile (below). [2D character bodies](#2d-physics) read every kind (a custom shape as a solid block); 3D bodies the solid ones, a slope or custom shape by its outline. A slope flipped on X mirrors. |
+| **Collision** | What a body meets on this tile, on any tilemap layer with parallax 1: **None**; **Solid**; **One-way platform** (stood on from above, passed from below and the sides, dropped through with down + jump); a **slope** (45°, or either half of a 26° slope, rising or falling), solid below its line; a **half block**; or a **Custom shape**, an outline drawn over the tile (below). [2D character bodies](#2d-physics) read every kind, a custom shape by its outline (a ramp of any steepness walked like a slope, a half block stood on at its top); 3D bodies the solid ones, a slope or custom shape by its outline. A slope flipped on X mirrors. |
 | **Anchor row** | Rows down from this tile that it depth-sorts at: a two-tall tree anchors at its trunk. |
 | **Z bias** | A world-space nudge to the tile's depth sort, for when anchoring alone gets it wrong. |
 | **Span** | The tile's footprint in cells, for a prop larger than one tile. |
@@ -347,8 +347,8 @@ nothing is placed per tile.
 
 ## 2D physics
 
-2D games move their characters with the 2D physics, which reads tilemaps' tiles (solid, one-way, slopes)
-and 2D colliders, every frame the game plays. Character Body 2Ds, Collider 2Ds and Triggers are in the Add
+2D games move their characters with the 2D physics, which reads tilemaps' tiles (solid, one-way, slopes,
+custom shapes) and 2D colliders, every frame the game plays. Character Body 2Ds, Collider 2Ds and Triggers are in the Add
 catalog's [2D](scene-authoring.md#2d) category, which the 2D view shows first.
 
 ### Character Body 2D
@@ -420,8 +420,8 @@ See [Characters and controllers](../scripting/characters-and-controllers.md).
 
 ### Collider 2D
 
-A **Collider 2D** (**2D ▸ Collider 2D**) is a box, centred on the node, that bodies collide with like
-tiles: **solid**, or a **one-way platform**. **Enabled** off and nothing collides with it (a door that
+A **Collider 2D** (**2D ▸ Collider 2D**) is a box, a circle, a capsule or a convex polygon, centred on the
+node, that bodies collide with like tiles: **solid**, or a **one-way platform**. **Enabled** off and nothing collides with it (a door that
 opened). Everything under it moves with it. Its presets set what it is: a **Platform** (a static ledge 4
 units wide), a **One-Way** ledge, or a **Crate** (a 1-unit box with mass); its layers stay yours.
 
@@ -431,19 +431,33 @@ units wide), a **One-Way** ledge, or a **Crate** (a 1-unit box with mass); its l
   solid and one-way tiles and on other Collider 2Ds — a crate knocked off a ledge, a boulder. It slides to
   a stop on the ground. A script can give it a velocity (`velocity2D`) to throw it; `grounded` says
   whether it rests on something.
+- **Shape** other than **Box**: bodies meet its outline. A character stands on its top, walks up and down a
+  side no steeper than 50° as it walks a slope, is stopped by a steeper one, steps over a low one as it steps
+  over a low ledge, and bumps its head on its underside: a boulder, a rounded hill, a tilted plank, a ramp.
+  It turns and scales with its node (a box keeps square to the world and is sized by **Size**), and it stays
+  where it is put: only a box falls. A one-way shape is stood on along its top and passed everywhere else.
 - **Layer** and **Collides with** — the [collision layer](physics.md#layers) it is on and the layers it lands
   on. Two Collider 2Ds collide when each one's **Collides with** holds the other's **Layer**. Tilemaps are on
   **Default**: leave it out and the collider falls through the tiles.
 
 | Field | Meaning |
 |---|---|
-| **Size** | Width and height, in world units, centred on the node. |
+| **Shape** | **Box**, **Circle**, **Capsule** or **Polygon**. Choosing a polygon starts it on the box's corners; a circle starts as wide as the box. |
+| **Size** | Width and height, in world units, centred on the node: a box's, or a capsule's (its round ends span the narrower side). |
+| **Radius** | A circle's radius, in the node's units. |
 | **Kind** | **Solid**, a block; or a **One-way platform**, stood on from above and passed from below. |
-| **Mass** | 0: it stays where it is put, or where a script moves it. Above 0 it falls onto the tilemaps and other colliders. |
+| **Mass** | A box only. 0: it stays where it is put, or where a script moves it. Above 0 it falls onto the tilemaps and other colliders. |
 | **Gravity scale** | How strongly gravity pulls it, times the 2D world's. |
 | **Layer** | The collision layer it is on. |
 | **Collides with** | The layers it lands on and stops at. Tilemaps are on Default. |
 | **Enabled** | Off, nothing collides with it (a door that opened). |
+
+A **Polygon**'s corners are dragged in the view ([rect grips](#rect-grips)). Its **From sprite** button (under the
+fields) sets them to the outline around the opaque pixels of a sprite the collider carries, sits on or sits beside,
+cut down to at most ten corners on the picture's pixels: a rock or a crate drawn with rounded corners gets a collider
+that fits it. Bodies meet a polygon as one convex piece: corners that fold inward are drawn in the warning colour,
+the hint under the fields says so, and bodies meet the shape around them. A circle and a capsule are drawn and met
+as twelve-sided outlines, flat on top, so a body stands still on them.
 
 ### Trigger 2D
 
@@ -628,10 +642,11 @@ The art pixel is the scene's Camera 2D's pixels per unit, or the project's where
 
 The 2D view's gizmo is the 3D one kept to the XY plane: Move and Scale along X, along Y, in the plane and from the
 centre, and Rotate about Z only. Dragging the centre moves in the plane. Scaling from the centre leaves Z alone, so a
-sprite keeps its depth. The 2D world's boxes, a Tilemap, a Room, a Camera 2D, a Collider 2D, a Character Body 2D and
-a 2D scene's Trigger, stand square to the world and are sized by their own fields, which their
+sprite keeps its depth. The 2D world's boxes, a Tilemap, a Room, a Camera 2D, a box Collider 2D, a Character Body 2D
+and a 2D scene's Trigger, stand square to the world and are sized by their own fields, which their
 [rect grips](#rect-grips) drag. For them the gizmo moves only: Rotate and Scale are greyed out, with the reason on the
-button, and the gizmo shows Move while one of them is selected.
+button, and the gizmo shows Move while one of them is selected. A circle, capsule or polygon Collider 2D turns and
+scales with its node, so the whole gizmo works on it.
 
 A move keeps to the grid on screen, landing on its lines rather than moving by steps, so a node that starts
 between cells lands on one:
@@ -658,7 +673,11 @@ the selected Room, Collider 2D, Character Body 2D, 2D Trigger and 2D Nav Mesh bo
 each corner and edge, beside the Move gizmo. Dragging a grip moves its edges and keeps the opposite ones; each kind
 turns the rectangle into its own fields:
 
-- a **Room**, a **Collider 2D** and a **Nav Mesh** box: their **size**, the node following the rectangle's centre;
+- a **Room**, a box **Collider 2D** and a **Nav Mesh** box: their **size**, the node following the rectangle's centre;
+- a circle **Collider 2D**: its **radius**, the square round it keeping its shape about the node; a capsule: its
+  **size**, along the node's turn; a polygon, in **Scale** mode: its corners stretched with the rectangle. A polygon
+  also shows a grip on every corner, in any mode: drag one to move it, click the dot halfway along an edge to add a
+  corner there and drag it into place, and right-click a corner to remove it (a polygon keeps at least three);
 - a **Character Body 2D**: its **size**, standing on its feet, so dragging the top makes it taller where it stands;
 - a **Trigger**: its **size** and **offset**, the node staying where it is (a hitbox drawn out in front of a character);
 - a **Camera 2D**: its frame, whose grips **zoom** it (about its centre, keeping the reference shape), and its
