@@ -9,22 +9,10 @@
  * the change in its offset on pinned and stretched axes alike.
  */
 
-/** Which edges a grip moves. `null` on an axis means "leave it alone". */
-export type Grip = { key: string; x: 'min' | 'max' | null; y: 'min' | 'max' | null; cursor: string };
+import { GRIPS, SNAP_PX, edgeSnap, snapToGuides, type Grip } from '@cleo/app-kit/gizmo/rectGizmoMath'
 
-export const GRIPS: Grip[] = [
-  { key: 'nw', x: 'min', y: 'min', cursor: 'nwse-resize' },
-  { key: 'n', x: null, y: 'min', cursor: 'ns-resize' },
-  { key: 'ne', x: 'max', y: 'min', cursor: 'nesw-resize' },
-  { key: 'w', x: 'min', y: null, cursor: 'ew-resize' },
-  { key: 'e', x: 'max', y: null, cursor: 'ew-resize' },
-  { key: 'sw', x: 'min', y: 'max', cursor: 'nesw-resize' },
-  { key: 's', x: null, y: 'max', cursor: 'ns-resize' },
-  { key: 'se', x: 'max', y: 'max', cursor: 'nwse-resize' },
-]
-
-/** Screen pixels within which a dragged edge snaps to a guide, while snapping. */
-export const SNAP_PX = 6
+// The grips and the guide snapping are app-kit's (gizmo/rectGizmoMath), shared with the 2D view's rect handles.
+export { GRIPS, SNAP_PX, edgeSnap, snapToGuides, type Grip }
 
 /** What a drag knows from its start: the grip (null for the body), the offsets and rect then, and the guides. */
 export interface UIDrag {
@@ -42,31 +30,6 @@ export interface UIDrag {
   rectY: number
   rectW: number
   rectH: number
-}
-
-/** Snap `value` to the nearest guide within `tolerance`, else return it unchanged. */
-export function snapToGuides(value: number, guides: number[], tolerance: number): number {
-  let best = value
-  let bestDist = tolerance
-  for (const g of guides) {
-    const d = Math.abs(value - g)
-    if (d < bestDist) { bestDist = d; best = g }
-  }
-  return best
-}
-
-/**
- * How far to shift a box whose near edge is at `lo` and far edge at `hi` so one of them sits on a guide: the edge
- * that snaps, the nearer one when both do, and 0 when neither is within `tolerance`. (Comparing raw distances
- * instead let the edge that did not snap, at distance 0, always win, so a body drag never snapped.)
- */
-export function edgeSnap(lo: number, hi: number, guides: number[], tolerance: number): number {
-  const dLo = snapToGuides(lo, guides, tolerance) - lo
-  const dHi = snapToGuides(hi, guides, tolerance) - hi
-  const loSnapped = dLo !== 0
-  const hiSnapped = dHi !== 0
-  if (loSnapped && (!hiSnapped || Math.abs(dLo) <= Math.abs(dHi))) return dLo
-  return hiSnapped ? dHi : 0
 }
 
 /**

@@ -294,12 +294,14 @@ export const ADD_ITEMS: AddItem[] = [
     // surfaces get baked. (The baked contours themselves are still world-space, so moving the node
     // afterwards cannot invalidate a path — it just makes the bake stale.)
     id: 'navMesh', label: 'Nav Mesh', icon: NavMeshIcon, category: 'gameplay',
-    create: async () => {
+    create: async (ctx) => {
       const node = new NavMeshNode('navigation');
       // A default box rather than the class default of unbounded. Parsing keeps unbounded so old
       // scenes are untouched, but a node you just added should show its volume and its cyan preview
       // immediately -- an "unbounded" default would make the whole feature a field nobody finds.
       node.size = [20, 10, 20];
+      // A 2D scene's navigates its platforms (a platform graph or an air grid), over a screen's worth.
+      if (ctx.editorScene?.dimension === '2D') { node.space = '2D'; node.size = [30, 17, 1]; }
       return node;
     },
   },

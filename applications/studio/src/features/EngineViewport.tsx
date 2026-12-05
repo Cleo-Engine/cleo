@@ -10,6 +10,7 @@ import CollisionGizmo from "./gizmo/CollisionGizmo";
 import CollisionShapeMenu from "./gizmo/CollisionShapeMenu";
 import BoxVolumeGizmo from "./gizmo/BoxVolumeGizmo";
 import WaterGizmo from "./gizmo/WaterGizmo";
+import Rect2DGizmo from "./gizmo/Rect2DGizmo";
 import { useCollisionShapeSelection } from "./gizmo/collisionSelection";
 import SocketPreviews from "./sockets/SocketPreviews";
 import SocketGizmo from "./sockets/SocketGizmo";
@@ -70,6 +71,8 @@ import { current2DGrid, sceneArtPpu } from "./viewport/view2D";
 import { movesGridMap, resolveSnap2D, snapPoint2D } from "./viewport/snap2D";
 import { effectiveGizmoMode2D, transformCaps2DOf } from "./viewport/transformCaps2D";
 import ZoomReadout from "./viewport/ZoomReadout";
+import RoomLabels2D from "./viewport/RoomLabels2D";
+import { useDebugVisibility } from "./DebugVisibilityContext";
 import { twoDOf } from "./options/projectSettings";
 import { refreshWorld, setWorldPose } from "../utils/multiTransform";
 
@@ -148,6 +151,7 @@ export default function EngineViewport() {
     const [marquee, setMarquee] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
     // The right-click menu on a node in the view: the Scene panel's (useSceneNodeActions).
     const nodeActions = useSceneNodeActions();
+    const { visibility } = useDebugVisibility();
     const viewportMenu = useContextMenu('Node');
     // Landscape mode's right-click on a plant (FoliageRulePopover).
     const [plantTarget, setPlantTarget] = useState<PlantTarget | null>(null);
@@ -1081,6 +1085,10 @@ export default function EngineViewport() {
             {/* The 2D view's zoom (100% = art pixels 1:1) and the point under the cursor, bottom-right; click for 1:1. */}
             <ZoomReadout instance={instance} scene={editorScene} ppu={artPpuOfView} selectedNode={selectedNode}
                 enabled={overRender && !isPlayMode && viewDimension === '2D' && (editorMode === 'scene' || editorMode === 'template' || editorMode === 'tilemap')} />
+            {/* Each 2D room's name at its top-left corner, where a click selects it; with the Studio icons. */}
+            <RoomLabels2D instance={instance} scene={editorScene} viewportRef={viewportRef}
+                enabled={!!overRender && !isPlayMode && viewDimension === '2D' && visibility.icons.editor
+                    && (editorMode === 'scene' || editorMode === 'template' || editorMode === 'tilemap')} />
             {/* A directional light turning, from anywhere: where it shines from, in the top-left of the view. */}
             <SunDirectionWidget instance={instance} scene={editorScene} viewportRef={viewportRef} emitter={eventEmitter}
                 selectedNode={selectedNode} canAim={light => !(editorMode === 'scene' && isLockedInCopy(light))}
@@ -1095,6 +1103,14 @@ export default function EngineViewport() {
             {collisionShapes && !editingShape && <BoxVolumeGizmo
                 selectedNodeId={selectedNode}
                 viewportRef={viewportRef}
+            />}
+            {/* The 2D view's rects: a room's, a 2D collider's, body's and trigger's, a Camera 2D's frame and dead zone,
+                and a sprite's quad in Scale mode. */}
+            {collisionShapes && !editingShape && <Rect2DGizmo
+                selectedNodeId={selectedNode}
+                viewportRef={viewportRef}
+                snapFor={snap2DFor}
+                twoD={viewDimension === '2D'}
             />}
             {/* A Water node's rivers, lakes, boxes and oceans: points, banks, faces. */}
             {collisionShapes && !editingShape && <WaterGizmo

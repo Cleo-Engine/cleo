@@ -46,6 +46,7 @@ import type { NavObstacle, TriangleSoup } from 'cleo';
 import { CameraGeometry } from './EditorModels';
 import { gatherNavSoup } from './navBakeSources';
 import { boundedBox, navPreviewSignature, planNavOverlays } from './navOverlayPlan';
+import { navGraph2DLines } from './navBake2D';
 import type { NavOverlayBox, NavOverlayPlan } from './navOverlayPlan';
 import { decalBoxFrame, decalBoxLines, planDecalBox } from './decalOverlayPlan';
 import type { DecalOverlayFrame } from './decalOverlayPlan';
@@ -1401,7 +1402,49 @@ function navMeshSignature(navMesh: any): string {
   return counts.length + '|' + verts.length + '|' + hash.toFixed(3);
 }
 
+/** The colours of a baked 2D graph's lines: walks as the 3D mesh's cyan, jumps amber, drops violet, open air cyan. */
+const NAV2D_COLORS = {
+  walk: [0.1, 0.85, 0.75] as [number, number, number],
+  jump: [0.95, 0.75, 0.25] as [number, number, number],
+  drop: [0.8, 0.5, 1] as [number, number, number],
+  air: [0.1, 0.85, 0.75] as [number, number, number],
+};
+
+/** What a 2D bake's lines were built from: rebuilt when a re-bake stores another graph. */
+function navGraph2DSignature(navMesh: NavMeshNode): string {
+  const d = navMesh.graph2DData;
+  return `2d|${navMesh.bakedSource2D ?? ''}|${d.nodes.length}|${d.edges.length}|${d.free.length}|${d.bounds.join(',')}`;
+}
+
+/**
+ * A 2D Nav Mesh's baked graph, as lines on the 2D view: each point a tick on the surface it stands on, the walks along
+ * it, the jumps as arcs, the drops off a ledge and down, a flier's open air as its outline. In world space at the node's
+ * depth, as the 3D mesh is: the graph is baked in world space and does not follow the node.
+ */
+function ensureNavGraph2DDebug(scene: Scene, navMesh: NavMeshNode) {
+  const name = NAVMESH_PREFIX + navMesh.id;
+  const sig = navGraph2DSignature(navMesh);
+  const cache = sigMapFor(scene);
+  const existing = scene.getNodesByName(name)[0];
+  if (existing && cache.get(name) === sig) return;
+  if (existing) {
+    scene.removeNode(existing);
+    // Its lines are built here and owned outright: their buffers go with it.
+    for (const child of existing.children) if (child instanceof ModelNode) child.dispose();
+  }
+  if (!navMesh.isBaked) { cache.delete(name); return; }
+  const lines = navGraph2DLines(navMesh.graph2DData, navMesh.worldPosition[2]);
+  const holder = chrome(new Node(name));
+  // Named off the navmesh prefix: the clean-up pass reads an id after it, and would drop these as orphans.
+  for (const kind of ['walk', 'jump', 'drop', 'air'] as const) {
+    if (lines[kind].indices.length) holder.addChild(wireModel(`__debug__nav2d_${kind}`, lines[kind], NAV2D_COLORS[kind]));
+  }
+  scene.addNode(holder);
+  cache.set(name, sig);
+}
+
 function ensureNavMeshDebug(scene: Scene, navMesh: any) {
+  if (navMesh.space === '2D') return ensureNavGraph2DDebug(scene, navMesh);
   const name = NAVMESH_PREFIX + navMesh.id;
   const sig = navMeshSignature(navMesh);
   const cache = sigMapFor(scene);
@@ -1843,7 +1886,8 @@ export function reconcileEditorHelpers(
     // The soup only when the plan will use it: re-gathering the whole level's colliders for an UNSELECTED
     // navmesh — on every structural change, which in play mode is every spawned effect — was pure waste.
     const selected = navMesh.id === selectedId;
-    const gathered = selected ? navSoupFor(scene) : EMPTY_GATHER;
+    // A 2D one bakes from the 2D collision world: the 3D soup's walkable preview says nothing about it.
+    const gathered = selected && navMesh.space !== '2D' ? navSoupFor(scene) : EMPTY_GATHER;
     const plan = planNavOverlays(navMesh, gathered.soup, selected, gathered.obstacles);
     if (plan.box) ensureNavVolumeBox(scene, navMesh, plan.box);
     ensureNavPreview(scene, navMesh, plan);

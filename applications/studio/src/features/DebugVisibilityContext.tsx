@@ -64,8 +64,9 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   // because Studio has no physics. Play is the only place its inputs are real.
   { key: 'animation', label: 'Animation blend', runtimeAvailable: true, only: '3D' },
   // Worth having at runtime as well as in Studio: a bake can look right standing still and be
-  // wrong the moment an agent tries to cross a seam, and the overlay is how you see which.
-  { key: 'navMesh', label: 'Navigation mesh', runtimeAvailable: true, only: '3D' },
+  // wrong the moment an agent tries to cross a seam, and the overlay is how you see which. In 2D, a 2D Nav
+  // Mesh's baked graph: its points, walks, jumps and drops (or a flier's open air).
+  { key: 'navMesh', label: 'Navigation mesh', runtimeAvailable: true },
   // The colliders foliage props get in Play, drawn on the scattered instances near the camera — the same
   // disc and cap the physics uses — so a trunk collider can be checked against the trunks it stands on.
   { key: 'foliageColliders', label: 'Foliage colliders', runtimeAvailable: true, only: '3D' },

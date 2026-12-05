@@ -629,9 +629,9 @@ The art pixel is the scene's Camera 2D's pixels per unit, or the project's where
 The 2D view's gizmo is the 3D one kept to the XY plane: Move and Scale along X, along Y, in the plane and from the
 centre, and Rotate about Z only. Dragging the centre moves in the plane. Scaling from the centre leaves Z alone, so a
 sprite keeps its depth. The 2D world's boxes, a Tilemap, a Room, a Camera 2D, a Collider 2D, a Character Body 2D and
-a 2D scene's Trigger, stand square to the world and are sized by their own fields. For them the gizmo moves only:
-Rotate and Scale are greyed out, with the reason on the button, and the gizmo shows Move while one of them is
-selected.
+a 2D scene's Trigger, stand square to the world and are sized by their own fields, which their
+[rect grips](#rect-grips) drag. For them the gizmo moves only: Rotate and Scale are greyed out, with the reason on the
+button, and the gizmo shows Move while one of them is selected.
 
 A move keeps to the grid on screen, landing on its lines rather than moving by steps, so a node that starts
 between cells lands on one:
@@ -650,6 +650,28 @@ cell; something between lines lands on the next one first. Holding an arrow keep
 **Ctrl+drag** draws a selection box, which takes the 2D world's boxes by their middle as it takes sprites.
 Something dropped into the 2D view (a template, an Add entry) lands on the tilemap's plane under the pointer,
 snapped the same way, unless it is dropped on a model.
+
+### Rect grips
+
+The 2D twin of the 3D [volume handles](scene-authoring.md#volume-handles), and UI mode's box grips put on the world:
+the selected Room, Collider 2D, Character Body 2D, 2D Trigger and 2D Nav Mesh box show their rectangle with a grip on
+each corner and edge, beside the Move gizmo. Dragging a grip moves its edges and keeps the opposite ones; each kind
+turns the rectangle into its own fields:
+
+- a **Room**, a **Collider 2D** and a **Nav Mesh** box: their **size**, the node following the rectangle's centre;
+- a **Character Body 2D**: its **size**, standing on its feet, so dragging the top makes it taller where it stands;
+- a **Trigger**: its **size** and **offset**, the node staying where it is (a hitbox drawn out in front of a character);
+- a **Camera 2D**: its frame, whose grips **zoom** it (about its centre, keeping the reference shape), and its
+  **dead zone**, dashed inside the frame, sized about its centre too. With **look ahead**, faint frames either side
+  show where the view goes when the target runs;
+- a **Sprite**, in **Scale** mode: its picture, whose grips **scale** the node. The corners keep the picture's shape
+  and the edges stretch it; the pivot keeps its place in the picture, so it grows from the grip's opposite side.
+
+**Shift** grows both sides about the centre, **Ctrl** drags finely, and **Escape** puts the rectangle back. A dragged
+edge lands on the grid as a move does (Alt or Grid snap: the cells; Pixel snap: whole art pixels), and while
+snapping it also lines up with the edges and centres of the other rooms, colliders, bodies, triggers and sprites in
+the scene, a dashed guide showing the line it took. The size reads beside the grip as it changes, and each drag is
+one undo step.
 
 ## 2D cameras and rooms
 
@@ -677,7 +699,8 @@ orthographic and sized in art pixels:
 - **Confine to rooms** — keep the view inside the room the target stands in, and slide into the next one
   over **room transition** seconds when it crosses over.
 
-Its frame (the reference resolution at its zoom) is drawn in the Studio where it stands.
+Its frame (the reference resolution at its zoom) is drawn in the Studio where it stands; selected, its grips zoom it
+and size its dead zone (see [Rect grips](#rect-grips)).
 
 | Field | Meaning |
 |---|---|
@@ -698,6 +721,9 @@ slides the camera into the next, and scripts on the followed node and on the roo
 `onRoomExit`. Out of every room — falling down a pit, jumping past a room's top — the view stays in the
 last one; only a jump far away (a teleport) frees it. **Zone** is a free label (an area of the world) for a
 map or a script.
+
+In the 2D view each room's name (and zone) sits at its top-left corner, where a click selects it, while the Studio
+icons are shown; a room too small on screen to hold it goes unlabelled. Selected, its grips size it.
 
 | Field | Meaning |
 |---|---|

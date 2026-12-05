@@ -8,11 +8,11 @@ import { overlayDimensionOf } from '../src/utils/sceneDimension';
 import { box2DCategory } from '../src/utils/editorHelpers';
 
 // The viewport's eye menu offers the rows that mean something for the scene on screen. A 2D scene drawn by
-// the flat 2D frame has no skeletons, animation blends, navmeshes, foliage, GI probes or wind; everything
-// else (collision, triggers, icons, bounds, particles, game UI, the grid) is shared. A 3D scene has no tile collision
+// the flat 2D frame has no skeletons, animation blends, foliage, GI probes or wind; everything else (collision,
+// triggers, icons, bounds, navigation, particles, game UI, the grid) is shared. A 3D scene has no tile collision
 // (its tilemaps are drawn by the 3D pipeline, and collide in 3D).
 
-const THREE_D_ONLY: DebugCategory[] = ['skeleton', 'animation', 'navMesh', 'foliageColliders', 'giProbes', 'windField'];
+const THREE_D_ONLY: DebugCategory[] = ['skeleton', 'animation', 'foliageColliders', 'giProbes', 'windField'];
 const TWO_D_ONLY: DebugCategory[] = ['tileCollision'];
 const allOn = (): DebugVisibility => {
     const v = defaultDebugVisibility();
@@ -26,7 +26,7 @@ describe('debug overlay rows by dimension', () => {
         const in3D = DEBUG_CATEGORIES.filter(c => debugCategoryApplies(c.key, '3D')).map(c => c.key);
         expect(DEBUG_CATEGORIES.map(c => c.key).filter(k => !in3D.includes(k))).toEqual(TWO_D_ONLY);
         expect(DEBUG_CATEGORIES.map(c => c.key).filter(k => !in2D.includes(k)).sort()).toEqual([...THREE_D_ONLY].sort());
-        expect(in2D).toEqual(['colliders', 'triggers', 'icons', 'boundingBoxes', 'tileCollision', 'particles', 'gameUi', 'grid']);
+        expect(in2D).toEqual(['colliders', 'triggers', 'icons', 'boundingBoxes', 'navMesh', 'tileCollision', 'particles', 'gameUi', 'grid']);
     });
 
     it('turns the rows that do not apply off in both channels, without touching the stored switches', () => {

@@ -39,7 +39,7 @@ export function transformCaps2D(node: CapsNode | null | undefined, sceneIs2D = t
   if (!node || !kind || (node.nodeType === 'trigger' && !sceneIs2D)) return {}
   return {
     rotation: `${kind} stays square to the 2D world: it does not turn`,
-    scale: `${kind} is sized by ${SIZE_FIELD[node.nodeType]}, not by scale`,
+    scale: `${kind} is sized by ${SIZE_FIELD[node.nodeType]}, not by scale${node.nodeType === 'tilemap' ? '' : ': drag its grips'}`,
   }
 }
 

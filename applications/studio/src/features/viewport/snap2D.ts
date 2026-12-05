@@ -77,3 +77,14 @@ export function snapPoint2D(p: readonly [number, number], snap: SnapGrid2D, alt 
     return [onGrid1(p[0], snap.pixel, snap.origin[0]), onGrid1(p[1], snap.pixel, snap.origin[1])]
   return [p[0], p[1]]
 }
+
+/**
+ * The grid a 2D rect's dragged edge lands on (the rect grips, RectGizmo): the cells with grid snap on (or `alt`), else
+ * whole art pixels with pixel snap on, else none. The rule {@link snapPoint2D} keeps for a point.
+ */
+export function rectSnapGrid(snap: SnapGrid2D, alt = false): { step: [number, number]; origin: [number, number] } | null {
+  if ((alt || snap.gridAlways) && snap.cell[0] > 0 && snap.cell[1] > 0)
+    return { step: [snap.cell[0], snap.cell[1]], origin: [snap.origin[0], snap.origin[1]] }
+  if (snap.pixelAlways && snap.pixel > 0) return { step: [snap.pixel, snap.pixel], origin: [snap.origin[0], snap.origin[1]] }
+  return null
+}

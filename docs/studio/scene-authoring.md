@@ -424,7 +424,9 @@ A selected light probe (with a bounded box), exposure volume, fog volume or weat
 same square handles as a collision shape on all six faces. Dragging one moves that face alone: the
 opposite face stays put and the node moves by half the change. Hold **Shift** to grow both sides about
 the centre, **Alt** to snap the size to the translate step, and **Ctrl** for a fine drag. **Escape** during a drag puts the box
-back. The node's own Move, Rotate and Scale gizmo stays up alongside, and each drag is one undo step.
+back. The node's own Move, Rotate and Scale gizmo stays up alongside, and each drag is one undo step. In the 2D view
+the 2D world's rectangles (rooms, 2D colliders, bodies and triggers, a Camera 2D's frame) have
+[rect grips](tilemap-2d.md#rect-grips) of the same kind.
 
 > The 2D/3D switch in the viewport is **view-only**. The scene's authored dimension is a different
 > setting, in Scene settings, and it is the one that decides whether you get Landscape or Tilemap
