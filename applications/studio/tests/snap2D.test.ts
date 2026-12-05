@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cellLanding, landingFor, movesGridMap, nudge2D, onGrid1, rectSnapGrid, resolveSnap2D, snapPoint2D, type LandingLook } from '../src/features/viewport/snap2D'
 import type { GridSpacing2D } from '../src/utils/grid2D'
+import { cellSnapFor, mapCellAt, mapCellCentre } from '../src/utils/gridCells2D'
 
 // What a move in the 2D view snaps to: the grid on screen (a tilemap's cells from its origin), else the world's unit
 // grid; whole art pixels with pixel snap. A node lands IN a cell (what it shows fills its cells, or it sits on a cell's
@@ -8,7 +9,8 @@ import type { GridSpacing2D } from '../src/utils/grid2D'
 
 const rect = (x0: number, y0: number, x1: number, y1: number) => ({ min: [x0, y0] as [number, number], max: [x1, y1] as [number, number] })
 
-const spacing = (cell: [number, number], origin: [number, number]): GridSpacing2D => ({ cell, origin, fine: [1 / 16, 1 / 16], coarse: [cell[0] * 10, cell[1] * 10] })
+const spacing = (cell: [number, number], origin: [number, number], kind: GridSpacing2D['kind'] = 'orthogonal'): GridSpacing2D =>
+  ({ cell, origin, fine: [1 / 16, 1 / 16], coarse: [cell[0] * 10, cell[1] * 10], kind })
 const prefs = { gridSnap2D: false, pixelSnap2D: true }
 
 describe('resolveSnap2D', () => {
@@ -200,5 +202,58 @@ describe('landingFor', () => {
 
   it("puts an empty node, or a group of nodes that show nothing, on a cell's middle", () => {
     expect(landingFor({ kind: 'node', at: [1, 1], children: [{ kind: 'light', at: [1, 1], children: [] }] }, look)).toBeNull()
+  })
+})
+
+describe('an isometric or hexagonal map', () => {
+  const iso = { worldPosition: [2, 3, 0], tilemap: { grid: { kind: 'isometric' as const, cellWidth: 2, cellHeight: 1 } } }
+  const hex = { worldPosition: [0, 0, 0], tilemap: { grid: { kind: 'hexagonal' as const, cellWidth: 1, cellHeight: 1.1547, hexOrientation: 'pointy' as const } } }
+  const on = { gridSnap2D: true, pixelSnap2D: true }
+
+  it('lands a move on the centre of the cell under it', () => {
+    const s = resolveSnap2D(spacing([2, 1], [2, 3], 'isometric'), 16, on, false, null, cellSnapFor(iso))
+    // Cell (0, 0)'s diamond hangs from the map's origin: its centre half a cell below it.
+    expect(snapPoint2D([2.2, 2.4], s)).toEqual([2, 2.5])
+    expect(snapPoint2D([3.1, 1.9], s)).toEqual([3, 2])
+    const h = resolveSnap2D(spacing([1, 1.1547], [0, 0], 'hexagonal'), 16, on, false, null, cellSnapFor(hex))
+    const [x, y] = snapPoint2D([0.45, -0.6], h)
+    expect(x).toBeCloseTo(0.5, 6)
+    expect(y).toBeCloseTo(-0.57735, 4)
+  })
+
+  it('steps Shift + an arrow to the next cell over, from a cell centre', () => {
+    const h = resolveSnap2D(spacing([1, 1.1547], [0, 0], 'hexagonal'), 16, on, false, null, cellSnapFor(hex))
+    const [x0, y0] = [0.5, -0.57735]
+    const [x1, y1] = nudge2D([x0, y0], [1, 0], h, true)
+    expect(x1).toBeCloseTo(1.5, 5)
+    expect(y1).toBeCloseTo(y0, 4)
+    // Off a centre, it lands on its own cell's first.
+    const [x2] = nudge2D([0.4, -0.5], [1, 0], h, true)
+    expect(x2).toBeCloseTo(0.5, 5)
+    // An art pixel at a time without Shift, as anywhere.
+    const [x3] = nudge2D([0, 0], [1, 0], h, false)
+    expect(x3).toBeCloseTo(1 / 16, 9)
+  })
+
+  it('keeps a rect grip on the art pixel: the cells have no lines an edge could keep to', () => {
+    const s = resolveSnap2D(spacing([2, 1], [2, 3], 'isometric'), 16, on, false, null, cellSnapFor(iso))
+    expect(rectSnapGrid(s)).toEqual({ step: [1 / 16, 1 / 16], origin: [2, 3] })
+  })
+
+  it('moves the map itself on the world lattice of its cell size, not onto its own cells', () => {
+    const s = resolveSnap2D(spacing([2, 1], [2, 3], 'isometric'), 16, on, true, null, cellSnapFor(iso))
+    expect(s.toCell).toBeUndefined()
+    expect(snapPoint2D([2.9, 1.2], s)).toEqual([2, 1])
+  })
+})
+
+describe('mapCellAt', () => {
+  it("reads the cell of any grid kind under a point, from the map node's own position", () => {
+    const iso = { worldPosition: [2, 3, 0], tilemap: { grid: { kind: 'isometric' as const, cellWidth: 2, cellHeight: 1 } } }
+    const hex = { worldPosition: [-4, 1, 0], tilemap: { grid: { kind: 'hexagonal' as const, cellWidth: 1, cellHeight: 1.1547 } } }
+    for (const map of [iso, hex]) for (const [c, r] of [[0, 0], [3, -2], [-5, 4]] as [number, number][]) {
+      const [x, y] = mapCellCentre(map, c, r)
+      expect(mapCellAt(map, x, y)).toEqual([c, r])
+    }
   })
 })

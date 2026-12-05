@@ -70,6 +70,7 @@ import { selectionBounds } from "./viewport/frameNode";
 import { current2DGrid, sceneArtPpu } from "./viewport/view2D";
 import { landingFor, movesGridMap, resolveSnap2D, snapPoint2D, type LandingLook } from "./viewport/snap2D";
 import { rect2DOf } from "./gizmo/rect2DTargets";
+import { cellSnapFor } from "../utils/gridCells2D";
 import { effectiveGizmoMode2D, transformCaps2DOf } from "./viewport/transformCaps2D";
 import ZoomReadout from "./viewport/ZoomReadout";
 import RoomLabels2D from "./viewport/RoomLabels2D";
@@ -649,8 +650,10 @@ export default function EngineViewport() {
         const { spacing, map } = current2DGrid(instance);
         const distinct = new Set(moving); // the gizmo's node is in the selection it passes too
         const one = distinct.size === 1 ? moving[0] : null;
+        // An isometric or hexagonal map's cells: their centres (utils/gridCells2D.ts).
+        const cells = map && spacing && spacing.kind !== 'orthogonal' && (map as any).tilemap ? cellSnapFor(map as any) : null;
         return resolveSnap2D(spacing, artPpuOfView(), prefsRef.current, movesGridMap(map, moving),
-            one ? landingFor(one, LANDING_LOOK) : null);
+            one ? landingFor(one, LANDING_LOOK) : null, cells);
     }, [instance, artPpuOfView]);
     const beginSnap2DRef = useRef<(moving: Node[]) => void>(() => {});
     beginSnap2DRef.current = (moving) => { const snap = snap2DFor(moving); if (snap) setGizmoSnapGrid(snap); };

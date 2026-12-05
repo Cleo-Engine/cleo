@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { findGridMap, gridCellAt, gridSpacingFor2D, isGridMap, sameGridSpacing, type GridNodeLike } from '../src/utils/grid2D'
+import { findGridMap, gridSpacingFor2D, isGridMap, sameGridSpacing, type GridNodeLike } from '../src/utils/grid2D'
 import { cameraPixelsPerUnit, scenePixelsPerUnit } from '../src/utils/pixelsPerUnit'
 import { DEFAULT_TWO_D_SETTINGS } from '../src/features/options/projectSettings'
 
-// Studio's 2D grid: on a tilemap's cells from its origin, an art pixel as the fine step, and the map it follows.
+// Studio's 2D grid: on a tilemap's cells from its origin, in their shape (squares, isometric diamonds, hexagons), an
+// art pixel as the fine step, and the map it follows.
 
-const map = (id: string, w: number, h: number, pos: [number, number, number] = [0, 0, 0], extra: Partial<GridNodeLike> = {}, kind = 'orthogonal'): GridNodeLike =>
-  ({ id, nodeType: 'tilemap', name: id, worldPosition: pos, tilemap: { grid: { kind, cellWidth: w, cellHeight: h } }, ...extra })
+const map = (id: string, w: number, h: number, pos: [number, number, number] = [0, 0, 0], extra: Partial<GridNodeLike> = {}, kind = 'orthogonal', hex: Record<string, unknown> = {}): GridNodeLike =>
+  ({ id, nodeType: 'tilemap', name: id, worldPosition: pos, tilemap: { grid: { kind, cellWidth: w, cellHeight: h, ...hex } }, ...extra })
 
 describe('gridSpacingFor2D', () => {
   it('spaces the grid on the map\'s cells, from its origin', () => {
@@ -30,9 +31,27 @@ describe('gridSpacingFor2D', () => {
     expect(gridSpacingFor2D(map('a', 0.05, 0.05), 16).fine[0]).toBeCloseTo(0.005)
   })
 
-  it('does not follow an isometric or hex map', () => {
-    expect(isGridMap(map('iso', 1, 0.5, [0, 0, 0], {}, 'isometric'))).toBe(false)
-    expect(gridSpacingFor2D(map('hex', 1, 1, [5, 5, 0], {}, 'hexagonal'), 16).origin).toEqual([0, 0])
+  it('is square on a square-celled map', () => {
+    const s = gridSpacingFor2D(map('a', 1, 1), 16)
+    expect(s.kind).toBe('orthogonal')
+    expect(s.hexOrientation).toBeUndefined()
+  })
+
+  it('follows an isometric map in diamonds, from its origin', () => {
+    const iso = map('iso', 2, 1, [3, 4, 0], {}, 'isometric')
+    expect(isGridMap(iso)).toBe(true)
+    const s = gridSpacingFor2D(iso, 16)
+    expect(s.kind).toBe('isometric')
+    expect(s.cell).toEqual([2, 1])
+    expect(s.origin).toEqual([3, 4])
+  })
+
+  it('follows a hex map in hexagons laid as the engine lays them: an offset of its family, the side half the cell', () => {
+    const s = gridSpacingFor2D(map('hex', 1, 1.2, [5, 5, 0], {}, 'hexagonal'), 16)
+    expect(s).toMatchObject({ kind: 'hexagonal', origin: [5, 5], hexOrientation: 'pointy', hexOffset: 'odd-r', hexSide: 0.6 })
+    const flat = gridSpacingFor2D(map('hex', 1.2, 1, [0, 0, 0], {}, 'hexagonal', { hexOrientation: 'flat', hexOffset: 'even-r', hexSideLength: 0.5 }), 16)
+    // A row offset on a flat-top map snaps to the column family, as cellMath.normalizeGrid does.
+    expect(flat).toMatchObject({ hexOrientation: 'flat', hexOffset: 'odd-q', hexSide: 0.5 })
   })
 })
 
@@ -47,7 +66,7 @@ describe('findGridMap', () => {
     expect(findGridMap([null, a], [b])).toBe(a)
   })
 
-  it('skips a preferred node that is no square-celled map', () => {
+  it('skips a preferred node that is no map', () => {
     expect(findGridMap([sprite, null], [a])).toBe(a)
   })
 
@@ -57,20 +76,14 @@ describe('findGridMap', () => {
   })
 })
 
-describe('gridCellAt', () => {
-  it('counts columns right and rows down from the map\'s origin', () => {
-    const m = map('a', 2, 1, [10, 5, 0])
-    expect(gridCellAt(m, 10.1, 4.9)).toEqual([0, 0])
-    expect(gridCellAt(m, 13.9, 3.5)).toEqual([1, 1])
-    expect(gridCellAt(m, 9.9, 5.1)).toEqual([-1, -1])
-  })
-})
-
 describe('sameGridSpacing', () => {
   it('compares every step', () => {
     const s = gridSpacingFor2D(map('a', 1, 1), 16)
     expect(sameGridSpacing(s, gridSpacingFor2D(map('b', 1, 1), 16))).toBe(true)
     expect(sameGridSpacing(s, gridSpacingFor2D(map('a', 1, 1, [1, 0, 0]), 16))).toBe(false)
+    expect(sameGridSpacing(s, gridSpacingFor2D(map('a', 1, 1, [0, 0, 0], {}, 'isometric'), 16))).toBe(false)
+    expect(sameGridSpacing(gridSpacingFor2D(map('h', 1, 1, [0, 0, 0], {}, 'hexagonal'), 16),
+      gridSpacingFor2D(map('h', 1, 1, [0, 0, 0], {}, 'hexagonal', { hexOffset: 'even-r' }), 16))).toBe(false)
     expect(sameGridSpacing(s, null)).toBe(false)
     expect(sameGridSpacing(null, null)).toBe(true)
   })

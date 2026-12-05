@@ -1,6 +1,7 @@
 import type { SnapGrid2D } from '@cleo/app-kit/gizmo/gizmoDrag'
 import type { Rect2 } from '@cleo/app-kit/gizmo/rectGizmoMath'
 import type { GridSpacing2D } from '../../utils/grid2D'
+import type { CellSnap2D } from '../../utils/gridCells2D'
 
 // What a drag in the 2D view snaps to: the grid the view shows. Its cells while Alt is held (always, with Grid snap
 // on), else whole art pixels with Pixel snap on. Absolute, as the lines are: a node that starts between cells lands in
@@ -11,6 +12,14 @@ import type { GridSpacing2D } from '../../utils/grid2D'
 // empty node on a cell's middle. A rect's dragged edge lands on the lines (rectSnapGrid), and so does anything whose
 // position is an origin rather than a thing in a cell: a tilemap (its cells are its lines), a parallax layer, a camera,
 // or a group holding one.
+//
+// On an isometric or hexagonal map the cells are no rectangles: a move lands on the centre of the cell under it
+// (`toCell`), Shift + an arrow steps to the next cell over (`stepCell`), and a rect's edge keeps to the art pixel.
+
+/** The 2D snap: the gizmo's (app-kit SnapGrid2D), and the arrow keys' step to the next cell on a non-square grid. */
+export interface Snap2D extends SnapGrid2D {
+  stepCell?: CellSnap2D['step']
+}
 
 export interface Snap2DPrefs {
   gridSnap2D: boolean
@@ -106,10 +115,10 @@ export function cellLanding(cell: readonly [number, number], moving: Moving2D | 
  * that travel with the map are no place to land it, and its cells are its lines.
  */
 export function resolveSnap2D(spacing: GridSpacing2D | null, ppu: number, prefs: Snap2DPrefs, movesTheMap = false,
-  moving: Moving2D | 'lines' | null = null): SnapGrid2D {
+  moving: Moving2D | 'lines' | null = null, cells: CellSnap2D | null = null): Snap2D {
   const cell: [number, number] = spacing ? [spacing.cell[0], spacing.cell[1]] : [1, 1]
   const origin: [number, number] = spacing && !movesTheMap ? [spacing.origin[0], spacing.origin[1]] : [0, 0]
-  return {
+  const snap: Snap2D = {
     cell,
     origin,
     landing: movesTheMap || moving === 'lines' ? [0, 0] : cellLanding(cell, moving),
@@ -117,6 +126,13 @@ export function resolveSnap2D(spacing: GridSpacing2D | null, ppu: number, prefs:
     gridAlways: prefs.gridSnap2D,
     pixelAlways: prefs.pixelSnap2D,
   }
+  // An isometric or hexagonal map's cells (`cells`, from gridCells2D.cellSnapFor): onto their centres. Not while the
+  // map itself moves, which keeps to the world's lattice of its cell size.
+  if (cells && spacing && spacing.kind !== 'orthogonal' && !movesTheMap) {
+    snap.toCell = cells.centre
+    snap.stepCell = cells.step
+  }
+  return snap
 }
 
 /** Where the cells' landing points start: the lines' origin moved into the cell by the snap's landing. */
@@ -134,7 +150,9 @@ export function onGrid1(v: number, step: number, origin: number): number {
  * `byCell` (from cell to cell, landing in each as a drag does). A node off the step's points lands on the nearest one
  * in the direction of travel first, so the next press moves it a whole step.
  */
-export function nudge2D(at: readonly [number, number], dir: readonly [number, number], snap: SnapGrid2D, byCell: boolean): [number, number] {
+export function nudge2D(at: readonly [number, number], dir: readonly [number, number], snap: Snap2D, byCell: boolean): [number, number] {
+  // A non-square grid's cells: on to the next one over (or this one's centre first).
+  if (byCell && snap.stepCell) return snap.stepCell(at, dir)
   const out: [number, number] = [at[0], at[1]]
   for (const c of [0, 1] as const) {
     if (!dir[c]) continue
@@ -157,6 +175,7 @@ export function nudge2D(at: readonly [number, number], dir: readonly [number, nu
  * planarSnapStep).
  */
 export function snapPoint2D(p: readonly [number, number], snap: SnapGrid2D, alt = false): [number, number] {
+  if ((alt || snap.gridAlways) && snap.toCell) return snap.toCell(p[0], p[1])
   if ((alt || snap.gridAlways) && snap.cell[0] > 0 && snap.cell[1] > 0)
     return [onGrid1(p[0], snap.cell[0], landingOrigin(snap, 0)), onGrid1(p[1], snap.cell[1], landingOrigin(snap, 1))]
   if (snap.pixelAlways && snap.pixel > 0)
@@ -170,7 +189,8 @@ export function snapPoint2D(p: readonly [number, number], snap: SnapGrid2D, alt 
  * ({@link snapPoint2D}).
  */
 export function rectSnapGrid(snap: SnapGrid2D, alt = false): { step: [number, number]; origin: [number, number] } | null {
-  if ((alt || snap.gridAlways) && snap.cell[0] > 0 && snap.cell[1] > 0)
+  // A non-square grid has no lines an edge could keep to: the art pixel.
+  if ((alt || snap.gridAlways) && snap.cell[0] > 0 && snap.cell[1] > 0 && !snap.toCell)
     return { step: [snap.cell[0], snap.cell[1]], origin: [snap.origin[0], snap.origin[1]] }
   if (snap.pixelAlways && snap.pixel > 0) return { step: [snap.pixel, snap.pixel], origin: [snap.origin[0], snap.origin[1]] }
   return null

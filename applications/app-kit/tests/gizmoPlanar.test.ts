@@ -101,6 +101,19 @@ describe('a planar move', () => {
         expect((free[0] - 0.5) * 16).toBeCloseTo(Math.round((3.2 - 0.5) * 16), 4);
     });
 
+    it("lands a plane move on the centre of a non-square grid's cell (toCell), and an axis move on art pixels", () => {
+        const toCell = (x: number, y: number): [number, number] => [Math.round(x - 0.5) + 0.5, Math.round(y) * 0.75];
+        setGizmoSnapGrid(grid({ toCell, pixelAlways: true }));
+        const p = moveCentre([0, 0, 0], [3.2, 1.4], true);
+        expect(p[0]).toBeCloseTo(3.5, 5);
+        expect(p[1]).toBeCloseTo(0.75, 5);
+        // Along X only: whole art pixels, never the rectangle cells the grid no longer has.
+        const session = beginDrag('x', 'position', 'world', frameAt([0, 0, 0]), targetAt([0, 0, 0]), [0, 0, 30], [0, 0, -1], orthoView(), { planar: true });
+        const out = solveDrag(session, [1.03, 0, 30], [0, 0, -1], orthoView(), true);
+        if (out.patch.kind !== 'position') throw new Error('expected a position patch');
+        expect(out.patch.local[0] * 16).toBeCloseTo(Math.round(1.03 * 16), 4);
+    });
+
     it('snaps to cells without Alt while grid snap is on', () => {
         setGizmoSnapGrid(grid({ gridAlways: true }));
         const p = moveCentre([0, 0, 0], [1.4, 2.6], false);

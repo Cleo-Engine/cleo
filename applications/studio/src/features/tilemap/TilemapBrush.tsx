@@ -35,6 +35,13 @@ const SELECT_SCAN_MAX = 1_000_000
 const CURSOR_COLOR: [number, number, number] = [1, 0.9, 0.2]
 const SELECTION_COLOR: [number, number, number] = [0.72, 0.55, 1]
 
+/**
+ * The glow round the hovered cell on the grid (Renderer.setGridHover): the cursor's colour, on the cells within this
+ * many of it, fading out by the distance.
+ */
+const HOVER_GLOW_CELLS = 3
+const HOVER_GLOW_COLOR: [number, number, number, number] = [CURSOR_COLOR[0], CURSOR_COLOR[1], CURSOR_COLOR[2], 0.9]
+
 /** Tools whose tile is the brush's (the palette selection, turned): the ones the picker hands its tile back to. */
 const STAMP_TOOLS: readonly TilemapTool[] = ['brush', 'line', 'rect', 'bucket', 'randomize']
 
@@ -205,10 +212,23 @@ export default function TilemapBrush({ viewportRef }: Props) {
       shownKey = full
       cursor.show(cellsOutline(node.tilemap.grid, cells()), origin)
     }
-    const hideCursor = () => { shownKey = ''; cursor.hide() }
+    /** The grid glows round the cell (`col`, `row`) of `node`'s map: the hovered one, or the one a drag is at. */
+    let glowKey = ''
+    const glowAt = (node: TilemapNode, col: number, row: number) => {
+      const key = `${node.id}|${col},${row}`
+      if (key === glowKey) return
+      glowKey = key
+      instance.renderer.setGridHover(node.tilemap.cellToWorld(col, row), HOVER_GLOW_CELLS, HOVER_GLOW_COLOR)
+    }
+    const hideCursor = () => {
+      shownKey = ''
+      cursor.hide()
+      if (glowKey) { glowKey = ''; instance.renderer.setGridHover(null) }
+    }
 
     /** What the cursor shows while no button is held: the cells the tool would touch at the hovered cell. */
     const showHover = (hit: Hit, alt: boolean) => {
+      glowAt(hit.node, hit.col, hit.row)
       const b = getTilemapBrush()
       if (!alt && (b.tool === 'brush' || b.tool === 'line' || b.tool === 'rect')) {
         const block = turnBlock(b.stamp, b.orient)
@@ -224,6 +244,7 @@ export default function TilemapBrush({ viewportRef }: Props) {
     /** What the cursor shows during a drag: the shape the release will make. */
     const showDrag = (node: TilemapNode, s: Stroke) => {
       const { start, end } = s
+      glowAt(node, end.col, end.row)
       if (s.tool === 'line') {
         showCells(node, `line|${start.col},${start.row}|${end.col},${end.row}`,
           () => MathUtils.gridLine(start.col, start.row, end.col, end.row))
@@ -770,6 +791,8 @@ export default function TilemapBrush({ viewportRef }: Props) {
       // arrive, so close the stroke here; a paint stroke's edits still count (a drag's shape is dropped), and the
       // camera must get its input back.
       onUp(null)
+      // And the grid's hover glow goes with the brush.
+      hideCursor()
     }
   }, [instance, editorScene, eventEmitter, editorMode, viewportRef])
 

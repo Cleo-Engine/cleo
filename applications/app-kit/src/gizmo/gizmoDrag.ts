@@ -71,6 +71,11 @@ export interface SnapGrid2D {
      * (absent: on the lines).
      */
     landing?: [number, number];
+    /**
+     * A grid whose cells are not rectangles (an isometric or hexagonal map): the centre of the cell under a point,
+     * where a move in the plane lands instead of on `cell` / `origin`. A drag along one axis keeps to the art pixel.
+     */
+    toCell?: (x: number, y: number) => [number, number];
     pixel: number;
     gridAlways: boolean;
     pixelAlways: boolean;
@@ -84,11 +89,17 @@ export function setGizmoSnapGrid(grid: SnapGrid2D | null): void {
 export function planarSnapStep(snap: boolean): { step: [number, number]; origin: [number, number] } | null {
     const g = snapGrid2D.current;
     if (!g) return null;
-    if ((snap || g.gridAlways) && g.cell[0] > 0 && g.cell[1] > 0) {
+    if ((snap || g.gridAlways) && g.cell[0] > 0 && g.cell[1] > 0 && !g.toCell) {
         return { step: g.cell, origin: [g.origin[0] + (g.landing?.[0] ?? 0), g.origin[1] + (g.landing?.[1] ?? 0)] };
     }
     if (g.pixelAlways && g.pixel > 0) return { step: [g.pixel, g.pixel], origin: g.origin };
     return null;
+}
+
+/** The cell centre a planar move lands on now, on a grid whose cells are not rectangles (see {@link SnapGrid2D}). */
+export function planarCellSnap(snap: boolean): ((x: number, y: number) => [number, number]) | null {
+    const g = snapGrid2D.current;
+    return g?.toCell && (snap || g.gridAlways) ? g.toCell : null;
 }
 
 /** `v` on the grid of `step` from `origin`. */
@@ -529,8 +540,16 @@ function solveTranslate(
         const world = v3(session.origin);
         vec3.scaleAndAdd(world, world, a1, d1);
         vec3.scaleAndAdd(world, world, a2, d2);
-        // The world XY plane (however the node is turned about Z): onto the grid in world X and Y.
-        if (grid && Math.abs(n[2]) > 0.999) {
+        // The world XY plane (however the node is turned about Z): onto the grid in world X and Y, or the centre of the
+        // cell under it on an isometric or hexagonal map.
+        const toCell = session.planar ? planarCellSnap(snap) : null;
+        if (toCell && Math.abs(n[2]) > 0.999) {
+            const [x, y] = toCell(world[0], world[1]);
+            world[0] = x; world[1] = y;
+            const moved = vec3.subtract(vec3.create(), world, session.origin);
+            d1 = vec3.dot(moved, a1);
+            d2 = vec3.dot(moved, a2);
+        } else if (grid && Math.abs(n[2]) > 0.999) {
             world[0] = onGrid(world[0], grid.step[0], grid.origin[0]);
             world[1] = onGrid(world[1], grid.step[1], grid.origin[1]);
             const moved = vec3.subtract(vec3.create(), world, session.origin);

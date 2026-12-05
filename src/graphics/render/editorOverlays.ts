@@ -110,6 +110,33 @@ export function selectionDrawableSets(scene: Scene, ids: Iterable<string>, prima
 const MASK_PRIMARY = [1.0, 1.0, 1.0];
 const MASK_OTHER = [0.6, 0.6, 0.6];
 
+/** A grid's cells as Renderer.setGridSpacing takes them: their kind, and a hexagon's layout (cellMath's GridSpec). */
+export interface GridShapeSpec {
+    kind?: 'orthogonal' | 'isometric' | 'hexagonal';
+    hexOrientation?: 'pointy' | 'flat';
+    hexOffset?: 'odd-r' | 'even-r' | 'odd-q' | 'even-q';
+    hexSide?: number;
+}
+
+/**
+ * grid.wgsl's u_shape for cells `cellWidth` x `cellHeight`: x 0 square, 1 isometric, 2 hexagonal; y 1 flat-top; z 1 the
+ * odd rows (columns) shifted; w the straight side, by default half the cell along the stacking axis, as
+ * cellMath.normalizeGrid has it.
+ */
+export function gridShapeOf(spec: GridShapeSpec, cellWidth: number, cellHeight: number): [number, number, number, number] {
+    const kind = spec.kind === 'isometric' ? 1 : spec.kind === 'hexagonal' ? 2 : 0;
+    const flat = spec.hexOrientation === 'flat';
+    const odd = flat ? spec.hexOffset !== 'even-q' : spec.hexOffset !== 'even-r';
+    const side = Number.isFinite(spec.hexSide) && (spec.hexSide as number) > 0 ? spec.hexSide as number : (flat ? cellWidth : cellHeight) / 2;
+    return [kind, flat ? 1 : 0, odd ? 1 : 0, side];
+}
+
+/** grid.wgsl's u_hover: the hovered cell's centre, the cells round it that glow (3 by default), on; off for none. */
+export function gridHoverOf(point: readonly number[] | null, radiusCells: number = 3): [number, number, number, number] {
+    if (!point || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return [0, 0, 0, 0];
+    return [point[0], point[1], Number.isFinite(radiusCells) && radiusCells > 0 ? radiusCells : 3, 1];
+}
+
 export class EditorOverlays {
     private readonly _shaderManager = ShaderManager.Instance;
 
@@ -139,6 +166,15 @@ export class EditorOverlays {
     public gridCell: [number, number, number, number] = [1, 1, 0, 0];
     /** The grid's fine step (x, y), shown close up, and its coarse step (z, w), carrying the far view. */
     public gridFine: [number, number, number, number] = [0.1, 0.1, 10, 10];
+    /**
+     * The cells' shape (grid.wgsl u_shape): x 0 square, 1 isometric, 2 hexagonal; y hex 0 pointy-top, 1 flat-top;
+     * z 1 the odd rows (columns) shifted, 0 the even; w the hexagon's straight side (Renderer.setGridSpacing).
+     */
+    public gridShape: [number, number, number, number] = [0, 0, 0, 0];
+    /** Tilemap mode's hover glow: the hovered cell's centre (x, y), how many cells round it glow (z), on (w). */
+    public gridHover: [number, number, number, number] = [0, 0, 0, 0];
+    /** The hover glow's colour (rgb) and strength (a). */
+    public gridHoverColor: [number, number, number, number] = [1, 0.9, 0.2, 1];
 
     // Editor skeleton overlay: drawn instanced + always-on-top in the gizmo pass (set by Studio).
     public skeletonOverlay: SkeletonOverlay | null = null;
@@ -192,6 +228,9 @@ export class EditorOverlays {
         // Every frame, both: a program's uniforms stick, so a value left out would keep the last scene's spacing.
         this._shaderManager.setUniform('u_cell', this.gridCell);
         this._shaderManager.setUniform('u_fine', this.gridFine);
+        this._shaderManager.setUniform('u_shape', this.gridShape);
+        this._shaderManager.setUniform('u_hover', this.gridHover);
+        this._shaderManager.setUniform('u_hoverColor', this.gridHoverColor);
 
         // Fade radius scales with zoom so the grid always reads as infinite. In perspective
         // that tracks the camera's distance to the plane; in ortho it tracks the frustum extent.

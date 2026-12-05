@@ -86,7 +86,7 @@ import { GeometryPass } from './render/geometryPass';
 import { ForwardPass } from './render/forwardPass';
 import { Frame2DPasses } from './render/frame2d';
 import type { Camera2DNode } from '../core/scene/nodes/camera2DNode';
-import { EditorOverlays } from './render/editorOverlays';
+import { EditorOverlays, gridHoverOf, gridShapeOf } from './render/editorOverlays';
 import { DebugViews } from './render/debugViews';
 import { Capture } from './render/capture';
 import { MovieCapture } from './render/movieCapture';
@@ -2421,12 +2421,18 @@ export class Renderer {
 
     /**
      * Space the grid: its primary `cell` (per in-plane axis, starting at `origin`), the `fine` step it shows close up
-     * and the `coarse` one far out. No argument puts back the default 1 unit cells, 0.1 fine and 10 coarse; Studio's
-     * 2D view spaces it by the active tilemap's cells and the art pixel.
+     * and the `coarse` one far out, and the cells' `kind`: square (the default), isometric diamonds, or hexagons laid
+     * as a tilemap lays them (`hexOrientation`, `hexOffset`, `hexSide`: cellMath's GridSpec). No argument puts back the
+     * default 1 unit squares, 0.1 fine and 10 coarse; Studio's 2D view spaces it by the active tilemap's cells and the
+     * art pixel.
      */
-    public setGridSpacing(spacing?: { cell: [number, number]; origin?: [number, number]; fine?: [number, number]; coarse?: [number, number] }): void {
+    public setGridSpacing(spacing?: {
+        cell: [number, number]; origin?: [number, number]; fine?: [number, number]; coarse?: [number, number];
+        kind?: 'orthogonal' | 'isometric' | 'hexagonal'; hexOrientation?: 'pointy' | 'flat';
+        hexOffset?: 'odd-r' | 'even-r' | 'odd-q' | 'even-q'; hexSide?: number;
+    }): void {
         const o = this._overlays;
-        if (!spacing) { o.gridCell = [1, 1, 0, 0]; o.gridFine = [0.1, 0.1, 10, 10]; return; }
+        if (!spacing) { o.gridCell = [1, 1, 0, 0]; o.gridFine = [0.1, 0.1, 10, 10]; o.gridShape = [0, 0, 0, 0]; return; }
         const pos = (v: number, d: number) => (Number.isFinite(v) && v > 0 ? v : d);
         const cx = pos(spacing.cell[0], 1), cy = pos(spacing.cell[1], 1);
         const org = spacing.origin ?? [0, 0];
@@ -2434,6 +2440,17 @@ export class Renderer {
         const fine = spacing.fine ?? [cx / 10, cy / 10];
         const coarse = spacing.coarse ?? [cx * 10, cy * 10];
         o.gridFine = [pos(fine[0], cx / 10), pos(fine[1], cy / 10), pos(coarse[0], cx * 10), pos(coarse[1], cy * 10)];
+        o.gridShape = gridShapeOf(spacing, cx, cy);
+    }
+
+    /**
+     * Tilemap mode's hover glow on the grid: the cells within `radiusCells` of the cell centred at `point` glow in
+     * `color` (rgb, a: strength), fading out by the distance in cells. Null turns it off.
+     */
+    public setGridHover(point: [number, number] | null, radiusCells: number = 3, color?: [number, number, number, number]): void {
+        const o = this._overlays;
+        o.gridHover = gridHoverOf(point, radiusCells);
+        if (point && color) o.gridHoverColor = [color[0], color[1], color[2], color[3]];
     }
 
     private _applyPostProcessing(scene: Scene): void {

@@ -2799,6 +2799,46 @@ export function segmentsCross2D(px: number, py: number, qx: number, qy: number,
     return d1 * d2 <= 0 && d3 * d4 < 0;
 }
 
+/**
+ * How far map-local (x, y) lies inside the edges of the hexagonal cell holding it, cells `cellWidth` x `cellHeight`
+ * laid as a tilemap lays them (cellMath cellToWorld): pointy-top rows (flat-top columns) `(along + side) / 2` apart,
+ * the odd ones shifted half a cell when `odd`, else the even ones. 0 on an edge. The TS twin of grid.wgsl's
+ * hexEdgeDistance, which draws the 2D grid's hexagons.
+ */
+export function hexCellInside2D(x: number, y: number, cellWidth: number, cellHeight: number, flat: boolean, odd: boolean, side: number): number {
+    const inside = (dx: number, dy: number, a: number, b: number, s2: number) => {
+        const ax = Math.abs(dx), ay = Math.abs(dy), k = b - s2;
+        return Math.min(a - ax, (a * b - ax * k - ay * a) / Math.max(Math.sqrt(k * k + a * a), 1e-8));
+    };
+    const shifted = (i: number) => { const p = ((i % 2) + 2) % 2; return odd ? p === 1 : p === 0; };
+    const w = cellWidth, h = cellHeight;
+    let best = -Infinity;
+    if (!flat) {
+        const spacing = Math.max((h + side) / 2, 1e-6);
+        const r0 = Math.floor((-y - h / 2) / spacing);
+        for (let dr = 0; dr < 2; dr++) {
+            const r = r0 + dr, shift = shifted(r) ? 0.5 : 0;
+            const c0 = Math.floor(x / w - 0.5 - shift);
+            for (let dc = 0; dc < 2; dc++) {
+                const cx = (c0 + dc + 0.5 + shift) * w, cy = -(r * spacing + h / 2);
+                best = Math.max(best, inside(x - cx, y - cy, w / 2, h / 2, side / 2));
+            }
+        }
+    } else {
+        const spacing = Math.max((w + side) / 2, 1e-6);
+        const c0 = Math.floor((x - w / 2) / spacing);
+        for (let dc = 0; dc < 2; dc++) {
+            const c = c0 + dc, shift = shifted(c) ? 0.5 : 0;
+            const r0 = Math.floor(-y / h - 0.5 - shift);
+            for (let dr = 0; dr < 2; dr++) {
+                const cx = c * spacing + w / 2, cy = -((r0 + dr + 0.5 + shift) * h);
+                best = Math.max(best, inside(y - cy, x - cx, h / 2, w / 2, side / 2));
+            }
+        }
+    }
+    return best;
+}
+
 /** Distance from the 2D point (x, y) to the segment a-b (a point, when a and b meet). */
 export function segmentDistance2D(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
     const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;

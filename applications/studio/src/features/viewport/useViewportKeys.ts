@@ -9,8 +9,7 @@ import { useHistory } from '../HistoryContext'
 import { actionTargets, selectSet } from '../sceneInspector/panelSelection'
 import { COLLISION_SHAPE_DELETE, selectedCollisionShape } from '../gizmo/collisionSelection'
 import { localTrsOf, pushTransformStep, setWorldPose, worldPoseOf, type LocalTrs } from '../../utils/multiTransform'
-import type { SnapGrid2D } from '@cleo/app-kit/gizmo/gizmoDrag'
-import { nudge2D } from './snap2D'
+import { nudge2D, type Snap2D } from './snap2D'
 import { planDrop } from './dropToGround'
 import { cancelViewGlide, recallView, saveView } from './cameraBookmarks'
 import { endIsolation, isIsolated, isolate } from './isolation'
@@ -73,7 +72,7 @@ interface Options {
    * The 2D view's snap for the arrow-key nudge, given what moves (viewport/snap2D.ts): its art pixel and cells. Null
    * outside the 2D view, where the arrows are left alone.
    */
-  nudgeSnap?: (moving: Node[]) => SnapGrid2D | null
+  nudgeSnap?: (moving: Node[]) => Snap2D | null
 }
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
@@ -201,7 +200,7 @@ export function useViewportKeys(opts: Options): void {
 
     // Arrows in the 2D view: the selection one art pixel along (Shift: one cell), onto the grid. Presses and repeats
     // until every arrow is up make one undo step.
-    let nudge: { nodes: Node[]; before: LocalTrs[]; snap: SnapGrid2D; keys: Set<string> } | null = null
+    let nudge: { nodes: Node[]; before: LocalTrs[]; snap: Snap2D; keys: Set<string> } | null = null
     const endNudge = () => {
       const n = nudge
       nudge = null

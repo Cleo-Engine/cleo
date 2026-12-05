@@ -275,6 +275,10 @@ shows the turn as it is now, and **Reset turn** puts the tiles back as the tiles
 across several for a block. The wheel zooms it and a right drag pans it, as on the atlas. Choose the layer's
 tileset from its list, or drop one on it from Assets.
 
+**The cursor** outlines in yellow the cells the tool would touch under the pointer, and the grid glows round the
+hovered cell in the same colour, fading out over the three cells around it, so you can see where you are at any
+zoom. The glow follows a drag's end too, and goes when the pointer leaves the map or the mode.
+
 **The toolbar** repeats the tools and the turns, and names the layer being painted, with a list to
 change it. When the brush cannot paint that layer it says why instead: **Locked**, **Hidden** (hidden
 in the view, or another layer soloed) or **No tileset**; a stroke there only repeats the reason.
@@ -644,8 +648,10 @@ in 2D, framed on its content.
 - **The chip** in the bottom-right corner reads the zoom (100% is 1:1) and the point under the pointer: in world
   units, in art pixels, and the cell of the tilemap under it. Click it to show the art 1:1.
 - **The grid** lies on the cells of the tilemap being painted (else the selected one, else the scene's first),
-  starting at its origin, so its lines sit on the tile edges; close up, finer lines mark single art pixels. A scene
-  with no tilemap gets 1 unit cells.
+  starting at its origin, so its lines sit on the tile edges, in the cells' own shape: squares on an orthogonal map,
+  diamonds on an isometric one, hexagons on a hexagonal one (pointy- or flat-topped, shifted rows or columns as the
+  map's Grid fields lay them). Every tenth line is stronger far out, except on hexagons; close up, finer square lines
+  mark single art pixels. A scene with no tilemap gets 1 unit squares.
 
 The art pixel is the scene's Camera 2D's pixels per unit, or the project's where the scene has none.
 
@@ -666,6 +672,10 @@ anywhere lands in one:
 - **Grid snap** (the grid button beside the gizmo modes): in the cells always, Alt or not.
 - **Pixel snap** (the button beside it, on by default): on whole art pixels otherwise, so nothing ends up between
   two pixels.
+
+On an isometric or hexagonal map a move lands on the centre of the cell under it, **Shift** with an arrow steps to
+the next cell over in that direction, and a rect grip keeps to the art pixel (those cells have no straight lines an
+edge could follow). On an orthogonal map:
 
 A node lands centred in its cells, not on their lines. One that shows a box in the view (a sprite's image, a Collider
 2D, a Room, a Character Body 2D) lands with the box in the cells: a box a whole number of cells across fills them

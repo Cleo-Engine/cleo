@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CameraNode, type CleoEngine, type Scene } from 'cleo'
 import { orthoPointAt, pixelZoomOf, setPixelZoom } from '@cleo/app-kit/engine/viewCamera'
-import { findGridMap, gridCellAt, type GridNodeLike } from '../../utils/grid2D'
+import { findGridMap, type GridNodeLike } from '../../utils/grid2D'
+import { mapCellAt } from '../../utils/gridCells2D'
 import { view2DContext } from './view2D'
 import { chordLabel } from '../keymap/studioKeymap'
 
@@ -58,7 +59,8 @@ export default function ZoomReadout({ instance, scene, ppu, selectedNode, enable
         if (art > 0) pixel = [Math.floor(p[0] * art), Math.floor(p[1] * art)]
         const selected = selectedNode ? scene?.getNodeById(selectedNode) ?? null : null
         const map = scene ? findGridMap([selected as GridNodeLike | null], scene.nodes as Iterable<any>) : null
-        cell = map ? gridCellAt(map, p[0], p[1]) : null
+        // The cell of any grid kind (square, isometric, hexagonal), by the engine's cell maths.
+        cell = map ? mapCellAt(map as any, p[0], p[1]) : null
       }
       const next: Reading = { zoom, world, pixel, cell }
       const key = JSON.stringify([formatZoom(zoom), world && world.map(fmt), pixel, cell])
