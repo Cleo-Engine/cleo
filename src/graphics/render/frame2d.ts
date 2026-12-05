@@ -51,7 +51,10 @@ const PIXEL_MARGIN = 2;
  * -- the same Light nodes as 3D, through this frame's light grid (an orthographic camera's one cluster) at the
  * fixed light exposure FLAT_2D_LIGHT_SCALE -- over the 2D ambient (RenderSettings.ambient2D). The grid is built
  * only when the scene has lit 2D content (or lit chrome): an all-unlit 2D game builds nothing more than before.
- * Nothing 3D runs: no shadows, G-buffer, deferred lighting, sky, temporal resolve or exposure meter. A 2D
+ * 2D SHADOWS: a light that Casts Shadows is blocked by the Light Occluder 2Ds, through this frame's occluder edges
+ * (render/occluders2D.ts), built beside the light grid whenever anything is lit.
+ *
+ * Nothing 3D runs: no shadow maps, G-buffer, deferred lighting, sky, temporal resolve or exposure meter. A 2D
  * scene's 3D models are not drawn here at all -- a scene that mixes them in asks for the full pipeline
  * (`RenderSettings.pipeline2D: 'full'`).
  *
@@ -88,6 +91,11 @@ export class Frame2DPasses {
     private readonly _eyeOffset = vec3.create();
     private readonly _snappedPosition = vec3.create();
 
+    /** The occluder edges' view: the world rectangle the camera sees, and its working space. */
+    private readonly _viewRect: [number, number, number, number] = [0, 0, 0, 0];
+    private readonly _viewInverse = mat4.create();
+    private readonly _corner = vec3.create();
+
     /**
      * Draw the 2D scene. `pixel` is the active 2D camera when the frame is pixel-perfect, else null; it was
      * fitted to the screen (Camera2DNode.fitView) before the frame's matrices were built.
@@ -123,6 +131,10 @@ export class Frame2DPasses {
             this._lighting.bindShadowsToForwardShaders();
             this._lighting.bindEnvToForwardShaders(scene);
         }
+        // The occluders' edges, for the lights that Cast Shadows, over what this view shows: only when anything is
+        // lit, else the lit programs (a 3D frame's sprites too) are told there are none.
+        if (lit2D) this._lighting.occluders2D.build(scene.lightOccluders2D, scene.lights, this._worldViewRect());
+        else this._lighting.occluders2D.clear();
         // The editor-only decals (none in a 2D scene) the overlay draws, so last frame's never linger.
         this._decals.collectDecals(scene);
 
@@ -148,6 +160,23 @@ export class Frame2DPasses {
         this._passes.scope('outlineMask');
         this._overlays.renderSelectionMask({ models: [], sprites: selection.primary.sprites },
                                            { models: [], sprites: selection.others.sprites });
+    }
+
+    /** The world rectangle this frame's camera sees (min x, min y, max x, max y), from its view-projection. */
+    private _worldViewRect(): [number, number, number, number] {
+        const inv = mat4.invert(this._viewInverse, this._view.viewProj);
+        const rect = this._viewRect;
+        rect[0] = rect[1] = Infinity;
+        rect[2] = rect[3] = -Infinity;
+        if (!inv) { rect[0] = rect[1] = rect[2] = rect[3] = 0; return rect; }
+        const p = this._corner;
+        for (let i = 0; i < 4; i++) {
+            vec3.set(p, i & 1 ? 1 : -1, i & 2 ? 1 : -1, 0);
+            vec3.transformMat4(p, p, inv);
+            rect[0] = Math.min(rect[0], p[0]); rect[1] = Math.min(rect[1], p[1]);
+            rect[2] = Math.max(rect[2], p[0]); rect[3] = Math.max(rect[3], p[1]);
+        }
+        return rect;
     }
 
     /**

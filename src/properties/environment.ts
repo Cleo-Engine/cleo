@@ -13,7 +13,10 @@ import { declareProperties } from './declare';
 const directional = (n: LightNode) => n.light instanceof DirectionalLight;
 const area = (n: LightNode) => n.light instanceof AreaLight;
 const spot = (n: LightNode) => n.light instanceof Spotlight;
-/** A light in a 2D scene: no shadow or probe sees it in the flat frame, and its z is its Height. */
+/**
+ * A light in a 2D scene: no probe sees it in the flat frame and its z is its Height. Its shadows are 2D, cast by
+ * the Light Occluder 2Ds (render/occluders2D.ts), so Cast Shadows stays.
+ */
 const flat = (n: LightNode) => n.scene?.dimension === '2D';
 
 declareProperties(LightNode, 'Light', [
@@ -30,7 +33,7 @@ declareProperties(LightNode, 'Light', [
     { title: '2D', when: n => flat(n) && !directional(n), props: [
         { key: 'height2D', label: 'Height', type: Number, step: 0.1 },
     ] },
-    { title: 'Shadows', when: n => !flat(n), props: [{ key: 'castShadows', label: 'Cast Shadows', type: Boolean }] },
+    { title: 'Shadows', props: [{ key: 'castShadows', label: 'Cast Shadows', type: Boolean }] },
     { title: 'Baking', when: n => !flat(n), props: [{ key: 'bake', type: Boolean }] },
     { title: 'Cone', when: spot, props: [
         { key: 'light.cutOff', label: 'Inner Angle', type: Number, min: 0, max: 80, step: 0.5 },

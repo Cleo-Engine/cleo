@@ -3,7 +3,7 @@ import { effectiveGizmoMode2D, transformCaps2D, transformCaps2DOf } from '../src
 
 // The 2D world's rectangles are world-aligned and sized by their own fields: the 2D view's gizmo only moves them.
 
-const MOVE_ONLY = ['tilemap', 'room2D', 'camera2D', 'characterBody2D', 'body2D', 'trigger']
+const MOVE_ONLY = ['tilemap', 'room2D', 'camera2D', 'characterBody2D', 'body2D', 'lightOccluder2D', 'trigger']
 
 describe('transformCaps2D', () => {
   it('refuses turning and scaling the 2D rectangles, with a reason for each', () => {
@@ -19,6 +19,9 @@ describe('transformCaps2D', () => {
   it('lets a Collider 2D shaped as a circle, capsule or polygon turn and scale: its outline does', () => {
     for (const shape of ['circle', 'capsule', 'polygon']) expect(transformCaps2D({ nodeType: 'body2D', shape }), shape).toEqual({})
     expect(Object.keys(transformCaps2D({ nodeType: 'body2D', shape: 'box' }))).toHaveLength(2)
+    // A Light Occluder 2D shares the shapes, so it shares the rule.
+    for (const shape of ['circle', 'capsule', 'polygon']) expect(transformCaps2D({ nodeType: 'lightOccluder2D', shape }), shape).toEqual({})
+    expect(Object.keys(transformCaps2D({ nodeType: 'lightOccluder2D', shape: 'box' }))).toHaveLength(2)
   })
 
   it('allows everything else, and nothing selected', () => {

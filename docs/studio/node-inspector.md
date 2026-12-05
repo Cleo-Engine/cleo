@@ -219,7 +219,8 @@ starts at 1500 lm, brightened the same way.
   renderer fits its shadow cascades around the camera. Spot and point lights get shadow maps of their
   own, reaching as far as the light's range, a few at a time
   ([Spot shadows](rendering.md#spot-shadows), [Point shadows](rendering.md#point-shadows)); any
-  beyond that cap go unshadowed.
+  beyond that cap go unshadowed. In a 2D scene it casts [2D shadows](tilemap-2d.md#2d-shadows) instead: the
+  Light Occluder 2Ds block the light, with hard edges.
 - **Baking** — **Bake**, on by default: the light is captured into the light probes (and, in time, into
   baked lighting). Off, it still lights the scene live but no probe sees it — a flashlight, a muzzle flash,
   a light that moves or switches with gameplay, whose light frozen into a probe would linger where it no
@@ -240,9 +241,9 @@ starts at 1500 lm, brightened the same way.
   shadow edges in proportion.
 - **2D** — in a 2D scene, point and spot lights: **Height**, how far in front of the art the light hangs, in
   units. A light low over the art rakes across a normal map's bumps and reaches a small circle; a high one lights
-  a wider circle more evenly. Lights added in a 2D view start 1.5 in front of the art. Shadows and baking do not
-  apply in 2D, so those groups are hidden there, and **Presets** offers 2D ones (Torch, Lamp, Glow, and Moon for a
-  directional light). See [2D lighting](tilemap-2d.md#2d-lighting).
+  a wider circle more evenly. Lights added in a 2D view start 1.5 in front of the art. Baking does not apply in
+  2D, so that group is hidden there; **Shadows** stays, for [2D shadows](tilemap-2d.md#2d-shadows). **Presets**
+  offers 2D ones (Torch, Lamp, Glow, and Moon for a directional light). See [2D lighting](tilemap-2d.md#2d-lighting).
 
 | Field | Meaning |
 |---|---|
@@ -252,7 +253,7 @@ starts at 1500 lm, brightened the same way.
 | **Source Radius** | How big the bulb is, in metres. It spreads the highlight into an image of the source, dimming its peak as much as it widens it: dramatic on polished surfaces, invisible on rough ones. |
 | **Flicker** | How far the intensity wanders, as a share of it: a torch about 0.15 to 0.25, a candle 0.1, a lamp 0. |
 | **Flicker Speed** | Roughly how many swells a second the slowest layer of the flicker makes; faster layers ride on top. |
-| **Cast Shadows** | The first directional light with it on is the scene's sun, whose cascades follow the camera. Spot and point lights get shadow maps of their own (a few at a time, Options ▸ Engine ▸ Renderer). A one-sided area light casts through a spot light's map facing its emitting side, a two-sided one through a point light's cube. |
+| **Cast Shadows** | The first directional light with it on is the scene's sun, whose cascades follow the camera. Spot and point lights get shadow maps of their own (a few at a time, Options ▸ Engine ▸ Renderer). A one-sided area light casts through a spot light's map facing its emitting side, a two-sided one through a point light's cube. In a 2D scene, the Light Occluder 2Ds block the light instead ([2D shadows](tilemap-2d.md#2d-shadows)). |
 | **Bake** | Captured into the light probes. Off, the light still lights the scene live, but no probe sees it: a flashlight, a muzzle flash, a light that moves or switches. |
 | **Inner Angle** | The spot light's full-brightness half-angle, in degrees. |
 | **Outer Angle** | The half-angle where it reaches nothing, in degrees; always a little wider than the inner one. Narrowing the cone does not brighten the light. |

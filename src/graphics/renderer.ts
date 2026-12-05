@@ -426,6 +426,7 @@ export class Renderer {
             pointShadows: () => this._shadows.pointShadowFBO.texture,
             lightGrid: () => this._lighting.activeLightGrid.texture,
             weatherShelter: () => this._shadows.shelterFBO.texture,
+            occluders2D: () => this._lighting.occluders2D.texture,
         }, this._targets);
         this._fullscreen = new FullscreenPasses(this._pipelines, this._bindGroups);
         this._materials = new MaterialBinder({

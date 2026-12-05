@@ -16,7 +16,7 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   water: ['waterVolume'],
   particles: ['particleSystem', 'forceField'],
   weather: ['weather'],
-  world2d: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer'],
+  world2d: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'lightOccluder2D'],
   physics2d: ['characterBody2D', 'body2D'],
   cloth: ['cloth'],
   vehicles: ['vehicle'],

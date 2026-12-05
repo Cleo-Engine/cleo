@@ -19,6 +19,7 @@ export type DebugCategory =
   | 'giProbes'
   | 'windField'
   | 'tileCollision'
+  | 'lightOccluders'
   | 'particles'
   | 'gameUi'
   | 'grid';
@@ -81,6 +82,9 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   // slopes' floor lines (utils/editorHelpers.ts ensureTileCollision). Off by default: over a painted level it is a lot
   // of lines, wanted while laying out collision rather than all the time.
   { key: 'tileCollision', label: 'Tile collision', runtimeAvailable: true, only: '2D' },
+  // The Light Occluder 2Ds' outlines (editorHelpers ensureCollider2DOutline, lilac): they draw nothing in the game, so
+  // this is how they are seen, placed and picked. On by default, as the collision wireframes are.
+  { key: 'lightOccluders', label: 'Light occluders', runtimeAvailable: true, only: '2D' },
   // Not an overlay: whether particle systems SIMULATE while authoring, like Niagara's realtime toggle.
   // Editor only — a playing game always simulates them.
   { key: 'particles', label: 'Preview particles', runtimeAvailable: false },
@@ -117,7 +121,7 @@ export function effectiveDebugVisibility(v: DebugVisibility, dim: OverlayDimensi
 
 // These categories default to Editor-on; every other overlay defaults off and is opted into. Runtime is
 // off for all.
-const EDITOR_ON_BY_DEFAULT = new Set<DebugCategory>(['colliders', 'triggers', 'icons', 'foliageColliders', 'particles', 'grid']);
+const EDITOR_ON_BY_DEFAULT = new Set<DebugCategory>(['colliders', 'triggers', 'icons', 'foliageColliders', 'lightOccluders', 'particles', 'grid']);
 
 /**
  * The rows `icons` replaced, one per kind of marker. A blob saved before it has these instead: the one

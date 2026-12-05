@@ -9,6 +9,8 @@ import { AnimatedSpriteNode } from '../core/scene/nodes/animatedSpriteNode';
 import { TilemapNode } from '../core/scene/nodes/tilemapNode';
 import { CharacterBody2DNode } from '../core/scene/nodes/characterBody2DNode';
 import { Body2DNode } from '../core/scene/nodes/body2DNode';
+import { LightOccluder2DNode } from '../core/scene/nodes/lightOccluder2DNode';
+import type { Shape2DNode } from '../core/scene/nodes/shape2DNode';
 import { declareProperties, type PropertyDeclaration } from './declare';
 
 const DOCS = 'studio/tilemap-2d';
@@ -27,6 +29,10 @@ declareProperties(SpriteNode, 'Sprite', [
         { key: 'sprite.flipX', label: 'Flip X', type: Boolean },
         { key: 'sprite.flipY', label: 'Flip Y', type: Boolean },
         { key: 'sprite.lit', label: 'Lit', type: Boolean },
+        // A lit sprite in a 2D scene takes the Light Occluder 2Ds' shadows, by this much.
+        { key: 'sprite.receivesShadows', label: 'Receive shadows', type: Boolean, when: n => n.sprite.lit },
+        { key: 'sprite.shadowIntensity', label: 'Shadow intensity', type: Number, min: 0, max: 1, step: 0.05,
+          when: n => n.sprite.lit && n.sprite.receivesShadows },
         { key: 'sprite.exposureWeight', label: 'Exposure weight', type: Number, min: 0, max: 1, step: 0.05 },
         { key: 'sprite.softness', label: 'Soft fade', type: Number, min: 0, max: 1, step: 0.01 },
         { key: 'sprite.transparent', label: 'Transparent', type: Boolean },
@@ -107,23 +113,36 @@ const boxPoints = (size: [number, number]): number[] => {
     return [-hw, -hh, hw, -hh, hw, hh, -hw, hh];
 };
 
-declareProperties(Body2DNode, 'Collider 2D', [
+/** The outline's rows, shared by the Collider 2D and the Light Occluder 2D (Shape2DNode). */
+const SHAPE_2D_PROPS: PropertyDeclaration<Shape2DNode>[] = [
+    { key: 'shape', type: Choice(['box', 'circle', 'capsule', 'polygon'], ['Box', 'Circle', 'Capsule', 'Polygon']),
+      set: (n, v) => {
+          const next = v as Shape2DNode['shape'];
+          // A box turned polygon keeps its outline: its corners become the polygon's.
+          if (next === 'polygon' && n.shape !== 'polygon') n.points = boxPoints(n.size);
+          if (next === 'circle' && n.shape !== 'circle') n.radius = Math.max(0.05, Math.min(n.size[0], n.size[1]) / 2);
+          n.shape = next;
+      } },
+    { key: 'size', type: Vec2, min: 0, step: 0.1, when: n => n.shape === 'box' || n.shape === 'capsule' },
+    { key: 'radius', type: Number, min: 0, step: 0.05, when: n => n.shape === 'circle' },
+];
+
+declareProperties<Body2DNode>(Body2DNode, 'Collider 2D', [
     { title: '', props: [
-        { key: 'shape', type: Choice(['box', 'circle', 'capsule', 'polygon'], ['Box', 'Circle', 'Capsule', 'Polygon']),
-          set: (n, v) => {
-              const next = v as Body2DNode['shape'];
-              // A box turned polygon keeps its outline: its corners become the polygon's.
-              if (next === 'polygon' && n.shape !== 'polygon') n.points = boxPoints(n.size);
-              if (next === 'circle' && n.shape !== 'circle') n.radius = Math.max(0.05, Math.min(n.size[0], n.size[1]) / 2);
-              n.shape = next;
-          } },
-        { key: 'size', type: Vec2, min: 0, step: 0.1, when: n => n.shape === 'box' || n.shape === 'capsule' },
-        { key: 'radius', type: Number, min: 0, step: 0.05, when: n => n.shape === 'circle' },
+        ...SHAPE_2D_PROPS,
         { key: 'kind', type: Choice(['solid', 'oneWay'], ['Solid', 'One-way platform']) },
         { key: 'mass', type: Number, min: 0, step: 0.1, when: n => n.shape === 'box' },
         { key: 'gravityScale', label: 'Gravity scale', type: Number, step: 0.1, when: n => n.shape === 'box' && n.mass > 0 },
         { key: 'layer', type: CollisionLayer },
         { key: 'mask', label: 'Collides with', type: CollisionMask },
+        { key: 'enabled', type: Boolean },
+    ] },
+], { docs: DOCS });
+
+declareProperties<LightOccluder2DNode>(LightOccluder2DNode, 'Light Occluder 2D', [
+    { title: '', props: [
+        ...SHAPE_2D_PROPS,
+        { key: 'insideLit', label: 'Lit inside', type: Boolean },
         { key: 'enabled', type: Boolean },
     ] },
 ], { docs: DOCS });

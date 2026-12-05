@@ -3,15 +3,15 @@ import type { GizmoMode } from '@cleo/app-kit/gizmo/types'
 // What the 2D view's gizmo may do to a node. The 2D world's rectangles (a tilemap's cells, a room, a 2D camera's view,
 // a 2D body's box, a 2D trigger's box) are world-aligned and sized by their own fields, whatever the node's rotation
 // and scale: turning or scaling one would change nothing the game uses, or worse, only how it looks. So the gizmo
-// offers Move alone for them, and says why on the greyed-out modes. A Collider 2D shaped as a circle, capsule or polygon
-// is the exception: its outline turns and scales with the node, so it does all three.
+// offers Move alone for them, and says why on the greyed-out modes. A Collider 2D or a Light Occluder 2D shaped as a
+// circle, capsule or polygon is the exception: its outline turns and scales with the node, so it does all three.
 
 export type BlockedModes = Partial<Record<GizmoMode, string>>
 
 export interface CapsNode {
   nodeType: string
   name?: string
-  /** A Collider 2D's outline: anything but a box turns and scales. */
+  /** A Collider 2D's or Light Occluder 2D's outline: anything but a box turns and scales. */
   shape?: string
 }
 
@@ -21,6 +21,7 @@ const KIND: Record<string, string> = {
   camera2D: 'A Camera 2D',
   characterBody2D: 'A Character Body 2D',
   body2D: 'A Collider 2D',
+  lightOccluder2D: 'A Light Occluder 2D',
   trigger: 'A 2D trigger',
 }
 
@@ -30,6 +31,7 @@ const SIZE_FIELD: Record<string, string> = {
   camera2D: 'its Zoom',
   characterBody2D: 'its Size',
   body2D: 'its Size',
+  lightOccluder2D: 'its Size',
   trigger: 'its Size',
 }
 
@@ -40,7 +42,7 @@ const SIZE_FIELD: Record<string, string> = {
 export function transformCaps2D(node: CapsNode | null | undefined, sceneIs2D = true): BlockedModes {
   const kind = node ? KIND[node.nodeType] : undefined
   if (!node || !kind || (node.nodeType === 'trigger' && !sceneIs2D)) return {}
-  if (node.nodeType === 'body2D' && node.shape && node.shape !== 'box') return {}
+  if ((node.nodeType === 'body2D' || node.nodeType === 'lightOccluder2D') && node.shape && node.shape !== 'box') return {}
   return {
     rotation: `${kind} stays square to the 2D world: it does not turn`,
     scale: `${kind} is sized by ${SIZE_FIELD[node.nodeType]}, not by scale${node.nodeType === 'tilemap' ? '' : ': drag its grips'}`,

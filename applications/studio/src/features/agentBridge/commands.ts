@@ -58,6 +58,12 @@ function flagsFor(h: BridgeHost, withs: ReadonlySet<string>) {
     // A collider's type is in the outline already; whether it falls is not.
     if (n instanceof cleo.ColliderNode || n instanceof cleo.Body2DNode) out.push(n.mass > 0 ? `mass=${n.mass}` : 'static')
     if (n instanceof cleo.Body2DNode && n.shape !== 'box') out.push(`shape=${n.shape}`)
+    // A light occluder's outline, and whether what it covers is in its shadow or off altogether.
+    if (n instanceof cleo.LightOccluder2DNode) {
+      if (n.shape !== 'box') out.push(`shape=${n.shape}`)
+      if (!n.insideLit) out.push('dark inside')
+      if (!n.enabled) out.push('off')
+    }
     const tid = n.getVariable(TEMPLATE_ID_VAR)
     if (typeof tid === 'string') out.push(`template=${templates.find(t => t.id === tid)?.name ?? '?'}`)
     const mid = n.getVariable(MODEL_ID_VAR)

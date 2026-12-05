@@ -1,4 +1,4 @@
-import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode } from 'cleo'
+import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
 import ModelSlot from './ModelSlot'
@@ -41,6 +41,7 @@ import VolumetricFogEditor from './VolumetricFogEditor'
 import TilemapEditor from './TilemapEditor'
 import { Camera2DEditor, Room2DEditor, ParallaxLayerEditor } from './Camera2DEditors'
 import { CharacterBody2DEditor, Body2DEditor } from './Physics2DEditors'
+import LightOccluder2DEditor from './LightOccluder2DEditor'
 import { ColliderEditor, TriggerEditor } from '../physicsEditors/ColliderEditor'
 import LandscapeEditor from './LandscapeEditor'
 import SceneSettings from './SceneSettings'
@@ -151,6 +152,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'parallaxLayer' && <ParallaxLayerEditor key={props.node.id} node={props.node as ParallaxLayerNode} /> }
           { props.node.nodeType === 'characterBody2D' && <CharacterBody2DEditor key={props.node.id} node={props.node as CharacterBody2DNode} /> }
           { props.node.nodeType === 'body2D' && <Body2DEditor key={props.node.id} node={props.node as Body2DNode} /> }
+          { props.node.nodeType === 'lightOccluder2D' && <LightOccluder2DEditor key={props.node.id} node={props.node as LightOccluder2DNode} /> }
           { props.node.nodeType === 'collider' && <ColliderEditor key={props.node.id} node={props.node as ColliderNode} /> }
           { props.node.nodeType === 'trigger' && <TriggerEditor key={props.node.id} node={props.node as TriggerNode} /> }
           { props.node.nodeType === 'landscape' && <LandscapeEditor key={props.node.id} node={props.node as LandscapeNode} /> }

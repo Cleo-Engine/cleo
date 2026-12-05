@@ -158,6 +158,22 @@ describe('2D lighting', () => {
         expect(unlit.names.has('tilemapLit')).toBe(false);
     });
 
+    it('reads the occluder edges in both lit programs, per light record and for the sun, weighed by receive', async () => {
+        const { readFileSync } = await import('node:fs');
+        for (const name of ['tilemapLit', 'spriteLit']) {
+            const names = ((programTable().find(([n]) => n === name)![1].resources) as any[]).map(r => r.name);
+            for (const n of ['u_shadow2D', 'u_occluders2D_texture']) expect(names, `${name} ${n}`).toContain(n);
+            const src = readFileSync(`src/graphics/shaders/wgsl/${name}.wgsl`, 'utf8');
+            // The record the light loop decodes is the one the edge headers are indexed by.
+            expect(src, name).toContain('let record = cleoClusterLight(first + i);');
+            expect(src, name).toMatch(/mix\(1\.0, shadow2DVisible\([^)]*cl\.light\.position\.xy, record\), (in\.)?receive\)/);
+            expect(src, name).toMatch(/mix\(1\.0, shadow2DSunVisible\(in\.worldPos\.xy, [^)]*\), in\.receive\)/);
+        }
+        // A tile's receive rides its vertex (location 4); a sprite's its record (t4.y, stored as 1 minus it).
+        expect(readFileSync('src/graphics/shaders/wgsl/tilemapLit.wgsl', 'utf8')).toContain('@location(4) shadow: f32');
+        expect(readFileSync('src/graphics/shaders/wgsl/spriteLit.wgsl', 'utf8')).toContain('out.receive = 1.0 - params.y;');
+    });
+
     it('gives each tile vertex its cell\'s turn, so a lit layer\'s normal map turns with the tile', () => {
         expect(frameCode(false, false, false)).toBe(0);
         expect(frameCode(true, false, false)).toBe(1);

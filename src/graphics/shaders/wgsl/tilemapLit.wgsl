@@ -14,11 +14,16 @@
 // tile's texture axes come per vertex (`a_frame`, the cell's turn: TileMesh `frameCode`), never from screen
 // derivatives, which straddle two tiles at every seam. Without a map a tile faces the camera and takes its light
 // half-Lambert, as a flat lit sprite does (spriteLit.wgsl mode 0), so lit tiles and lit sprites match.
+//
+// 2D SHADOWS. A light that Casts Shadows is blocked by the Light Occluder 2Ds (chunks/shadow2D.wgsl): where one
+// stands between it and the pixel, its light (and the sun's) is taken away by as much as the tile takes shadows
+// (`a_shadow`, TileMeta.shadowIntensity): at 1 a pixel no light reaches is the art times the 2D ambient.
 
 #include "./chunks/tonemap.wgsl"
 // pbrLighting first, for the SpotLight struct and the falloff the surfaces use.
 #include "./chunks/pbrLighting.wgsl"
 #include "./chunks/clusteredLights.wgsl"
+#include "./chunks/shadow2D.wgsl"
 
 const TILE_LIT_PI: f32 = 3.14159265359;
 
@@ -31,6 +36,8 @@ struct VertexOutput {
     @location(3) viewDepth: f32,
     // The tile's texture axes in the world plane, unit: +u (the normal map's x) in xy, +v (its y) in zw.
     @location(4) @interpolate(flat) frame: vec4<f32>,
+    // How much the occluders' shadows darken it, 0..1.
+    @location(5) @interpolate(flat) receive: f32,
 };
 
 struct TilemapTransform {
@@ -77,6 +84,7 @@ fn vs_main(
     @location(1) texCoord: vec2<f32>,
     @location(2) color: vec4<f32>,
     @location(3) frameCode: f32,
+    @location(4) shadow: f32,
 ) -> VertexOutput {
     var out: VertexOutput;
     out.uv = texCoord;
@@ -86,6 +94,7 @@ fn vs_main(
     out.worldPos = world.xyz;
     out.viewDepth = -view.z;
     out.frame = tileFrame(u32(frameCode + 0.5));
+    out.receive = shadow;
     out.position = u_transform.u_projection * view;
     return out;
 }
@@ -111,6 +120,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // The key directional light: Lambert on a mapped tile, half-Lambert on a flat one.
     let sunNL = dot(N, s.u_sunDir);
     var light = s.u_sunColor * select(sunNL * 0.5 + 0.5, max(sunNL, 0.0), mapped) * s.u_lightScale / TILE_LIT_PI;
+    if (dot(s.u_sunColor, s.u_sunColor) > 0.0) { light *= mix(1.0, shadow2DSunVisible(in.worldPos.xy, s.u_sunDir), in.receive); }
 
     // Every point and spot light reaching the pixel, as the surfaces take them (falloff, cone, source radius).
     let cluster = cleoClusterOf(in.position.xy, in.viewDepth);
@@ -118,13 +128,15 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let count = cleoClusterCount(cluster);
     let k = s.u_lightScale / max(s.u_preExposure, 1e-8);
     for (var i = 0; i < count; i++) {
-        let cl = cleoLight(cleoClusterLight(first + i));
+        let record = cleoClusterLight(first + i);
+        let cl = cleoLight(record);
         if (cleoLightReaches(cl.light, in.worldPos)) {
             let toLight = cl.light.position - in.worldPos;
             let d2 = max(dot(toLight, toLight), cl.light.sourceRadius * cl.light.sourceRadius);
             let L = toLight * inverseSqrt(max(dot(toLight, toLight), 1e-8));
             let cone = spotAttenuation(dot(-L, cl.light.direction), cl.light.coneScale, cl.light.coneOffset);
-            let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * k);
+            let seen = mix(1.0, shadow2DVisible(in.worldPos.xy, cl.light.position.xy, record), in.receive);
+            let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * k * seen);
             let nl = dot(N, L);
             light += E * select(nl * 0.5 + 0.5, max(nl, 0.0), mapped) / TILE_LIT_PI;
         }

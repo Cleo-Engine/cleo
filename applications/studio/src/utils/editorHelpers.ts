@@ -40,6 +40,8 @@ import {
   VehicleNode,
   PlayerSpawnNode,
   TilemapNode,
+  LightOccluder2DNode,
+  Shape2DNode,
 } from 'cleo';
 import type { FoliageCollision } from 'cleo';
 import type { NavObstacle, TriangleSoup } from 'cleo';
@@ -142,8 +144,10 @@ const EFFECTSHAPE_PREFIX = '__debug__effectshape_';
 /** A 2D room's outline, and a 2D camera's reference frame: always drawn, like the light icons. */
 const ROOM_FRAME = '__editor__RoomFrame';
 const CAMERA2D_FRAME = '__editor__Camera2DFrame';
-/** A 2D body's, collider's or area's box: always drawn with the icons, coloured by kind. */
+/** A 2D body's, collider's or area's box, or a light occluder's outline: drawn by their eye-menu rows, coloured by kind. */
 const BOX2D_FRAME = '__editor__Box2DFrame';
+/** A Light Occluder 2D's outline colour (rect2DTargets RECT_COLORS.occluder). */
+const LIGHT_OCCLUDER_COLOR: [number, number, number] = [0.75, 0.55, 1];
 /** A tilemap's collision as the 2D physics reads it (the "Tile collision" row): solid, one-way and slope lines. */
 const TILE_COLLISION = '__editor__TileCollision';
 
@@ -808,18 +812,18 @@ function outlineLines(pts: readonly number[]): { positions: [number, number, num
   return { positions, indices };
 }
 
-/** What a Collider 2D's drawn outline was built from: rebuilt when it changes. */
-function collider2DOutlineKey(node: Body2DNode): string {
+/** What a Collider 2D's (or Light Occluder 2D's) drawn outline was built from: rebuilt when it changes. */
+function collider2DOutlineKey(node: Shape2DNode): string {
   return node.shape === 'box' ? 'box' : `${node.shape}|${node.radius}|${node.size[0]},${node.size[1]}|${node.shape === 'polygon' ? node.points.join(',') : ''}`;
 }
 
 // A Collider 2D's outline, in red: its box (square to the world, sized by `size` whatever the node's scale), or its
 // circle's, capsule's or polygon's corners in the node's space (turning and scaling with it), rebuilt when the shape,
 // its radius, size or corners change. The physics meets a polygon's hull; the outline drawn is its corners as placed,
-// so a corner pushed inward shows (and the corner grips draw it in the warning colour).
-function ensureCollider2DOutline(node: Body2DNode) {
+// so a corner pushed inward shows (and the corner grips draw it in the warning colour). A Light Occluder 2D's outline is
+// drawn the same way, in its own colour.
+function ensureCollider2DOutline(node: Shape2DNode, color: [number, number, number] = [1, 0.35, 0.3]) {
   const holder = chrome(new Node(BOX2D_FRAME));
-  const color: [number, number, number] = [1, 0.35, 0.3];
   let built = '';
   let lines: ModelNode | null = null;
   holder.onUpdate = () => {
@@ -1845,6 +1849,12 @@ export function reconcileEditorHelpers(
       // which the inspector changes while the helper already exists.
       if (icons) ensureSoundHelpers(node, node.id === selectedId);
       else { const child = node.getChildByName(SOUND_RADIUS)[0]; if (child) node.removeChild(child); }
+    } else if (node instanceof LightOccluder2DNode) {
+      // What blocks 2D lights: its own row (Light occluders), lilac, as the grips.
+      const wanted = show('lightOccluders');
+      const existing = node.getChildByName(BOX2D_FRAME)[0];
+      if (wanted && !existing) ensureCollider2DOutline(node, LIGHT_OCCLUDER_COLOR);
+      else if (!wanted && existing) node.removeChild(existing);
     } else if (node instanceof CharacterBody2DNode || node instanceof Body2DNode || (node instanceof TriggerNode && node.is2D)) {
       // A 2D body's box is its collision shape and a 2D trigger's its trigger, so they follow the rows the 3D
       // wireframes do -- in a 2D scene, the only collision those two rows have to show.

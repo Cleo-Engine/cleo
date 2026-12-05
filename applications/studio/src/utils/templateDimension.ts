@@ -4,7 +4,7 @@
 
 /** Node types that only a 2D scene has. */
 const TWO_D_TYPES: ReadonlySet<string> = new Set([
-  'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'area2D',
+  'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'lightOccluder2D', 'characterBody2D', 'body2D', 'area2D',
 ])
 
 /** Node types that only a 3D scene has: a flat sprite beside one of these is a 3D template's sprite. */

@@ -10,7 +10,7 @@ export const ADD_TYPES = {
     lights: ['directionalLight', 'pointLight', 'spotlight', 'areaLight', 'skyLight'],
     audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue'],
     // Studio's "2D" category (its value is still `sprites`).
-    sprites: ['sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D'],
+    sprites: ['sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D'],
     primitives: ['cube', 'sphere', 'capsule', 'cylinder', 'cone', 'torus', 'pyramid', 'quad', 'plane', 'circle', 'triangle'],
     complex: ['ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'arch', 'tube', 'hollowBox'],
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
@@ -26,7 +26,7 @@ export const ADD_TYPES = {
 export const EXPERIMENTAL_TYPES = ['waterVolume', 'cloth'];
 
 /** The types a 2D scene is built from (its physics, camera and world). 3D meshes are not drawn there; lights light its lit sprites and layers. */
-export const TYPES_2D = ['camera2D', 'sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'body2D', 'room2D', 'parallaxLayer', 'trigger',
+export const TYPES_2D = ['camera2D', 'sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'body2D', 'lightOccluder2D', 'room2D', 'parallaxLayer', 'trigger',
     'pointLight', 'spotlight', 'directionalLight'];
 
 /** Every id, flat. */

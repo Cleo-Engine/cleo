@@ -97,7 +97,7 @@ import { panesAllowed } from "./viewportPanes/paneState";
 import { GIZMO_HIDDEN_MODES, viewportClickAction } from "./viewport/viewportClick";
 
 /** The 2D world's boxes box select takes by their middle, as it takes a model or a sprite (a 3D trigger goes by its icon). */
-const BOX_2D_TYPES = new Set(['body2D', 'characterBody2D', 'trigger', 'room2D', 'camera2D']);
+const BOX_2D_TYPES = new Set(['body2D', 'lightOccluder2D', 'characterBody2D', 'trigger', 'room2D', 'camera2D']);
 
 export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, editingTemplate, viewDimension, setViewDimension, isSceneReady,
@@ -642,9 +642,12 @@ export default function EngineViewport() {
     // modes out and the gizmo shows Move meanwhile.
     const [selectionTick, setSelectionTick] = useState(0);
     useEffect(() => subscribePanelSelection(() => setSelectionTick(t => t + 1)), []);
-    // A Collider 2D's shape decides whether it turns and scales: changing it in the inspector re-reads the caps.
+    // A Collider 2D's or Light Occluder 2D's shape decides whether it turns and scales: changing it in the inspector
+    // re-reads the caps.
     useEffect(() => {
-        const onChange = (e?: { node?: Node }) => { if (e?.node?.nodeType === 'body2D') setSelectionTick(t => t + 1); };
+        const onChange = (e?: { node?: Node }) => {
+            if (e?.node?.nodeType === 'body2D' || e?.node?.nodeType === 'lightOccluder2D') setSelectionTick(t => t + 1);
+        };
         eventEmitter.on('SCENE_CHANGED', onChange);
         return () => { eventEmitter.off('SCENE_CHANGED', onChange); };
     }, [eventEmitter]);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Body2DNode, Camera2DNode, SpriteNode, type Node } from 'cleo'
+import { Camera2DNode, Shape2DNode, SpriteNode, type Node } from 'cleo'
 import RectGizmoView from '@cleo/app-kit/gizmo/RectGizmo'
 import PointsGizmoView from '@cleo/app-kit/gizmo/PointsGizmo'
 import { rectGuides } from '@cleo/app-kit/gizmo/rectGizmoMath'
@@ -38,9 +38,9 @@ export default function Rect2DGizmo({ selectedNodeId, viewportRef, snapFor, twoD
   const readOnly = editorMode === 'scene' && !!node && isLockedInCopy(node)
   const sceneIs2D = editorScene?.dimension === '2D'
   // A Collider 2D's shape picks its grips: re-read when the inspector (or an undo) changes it.
-  const [shape, setShape] = useState(node instanceof Body2DNode ? node.shape : null)
+  const [shape, setShape] = useState(node instanceof Shape2DNode ? node.shape : null)
   useEffect(() => {
-    const read = () => setShape(node instanceof Body2DNode ? node.shape : null)
+    const read = () => setShape(node instanceof Shape2DNode ? node.shape : null)
     read()
     eventEmitter.on('SCENE_CHANGED', read)
     return () => { eventEmitter.off('SCENE_CHANGED', read) }

@@ -158,6 +158,8 @@ export class TileMesh {
             }
 
             const frame = frameCode(cellRot90(packed), cellFlipX(packed), cellFlipY(packed));
+            // How much Light Occluder 2D shadows darken it (the lit program's; the base tile's, as the tint).
+            const shadow = tileset.shadowIntensityOf(tile);
             for (const [ux, uy] of CORNERS) {
                 const [s, t] = orientUVFlags(ux, uy, cellRot90(packed), cellFlipX(packed), cellFlipY(packed));
                 scratchVerts[v++] = left + ux * (right - left);
@@ -166,6 +168,7 @@ export class TileMesh {
                 scratchVerts[v++] = uvScratch[1] + t * (uvScratch[3] - uvScratch[1]);
                 scratchVerts[v++] = r; scratchVerts[v++] = g; scratchVerts[v++] = b; scratchVerts[v++] = a;
                 scratchVerts[v++] = frame;
+                scratchVerts[v++] = shadow;
             }
             scratchIndices[idx++] = vert; scratchIndices[idx++] = vert + 1; scratchIndices[idx++] = vert + 2;
             scratchIndices[idx++] = vert; scratchIndices[idx++] = vert + 2; scratchIndices[idx++] = vert + 3;

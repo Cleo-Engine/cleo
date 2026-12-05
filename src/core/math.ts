@@ -2766,3 +2766,26 @@ export function sobelNormals(heights: ArrayLike<number>, width: number, height: 
     }
     return out;
 }
+
+/**
+ * Whether the segment p-q crosses the segment a-b: the 2D shadow test, from a lit pixel to a light across an
+ * occluder's edge (shaders/wgsl/chunks/shadow2D.wgsl `shadow2DCrosses`, the same test). p and q must lie on opposite
+ * sides of a-b's line; a and b on opposite sides of p-q's line or ON it, so a segment through a corner shared by two
+ * edges meets both and no light leaks between them. Parallel or collinear segments never cross.
+ */
+export function segmentsCross2D(px: number, py: number, qx: number, qy: number,
+                                ax: number, ay: number, bx: number, by: number): boolean {
+    const rx = qx - px, ry = qy - py, sx = bx - ax, sy = by - ay;
+    const d1 = rx * (ay - py) - ry * (ax - px);
+    const d2 = rx * (by - py) - ry * (bx - px);
+    const d3 = sx * (py - ay) - sy * (px - ax);
+    const d4 = sx * (qy - ay) - sy * (qx - ax);
+    return d1 * d2 <= 0 && d3 * d4 < 0;
+}
+
+/** Distance from the 2D point (x, y) to the segment a-b (a point, when a and b meet). */
+export function segmentDistance2D(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+    return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+}

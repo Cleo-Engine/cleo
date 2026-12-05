@@ -249,6 +249,24 @@ describe('editing tile metadata', () => {
   it('tileMetaSummary names what a tile carries', () => {
     expect(tileMetaSummary(undefined)).toBe('plain');
     expect(tileMetaSummary(sheet().tiles[0])).toBe('solid · animated, 2 frames · tinted');
+    expect(tileMetaSummary({ solid: true, shadowIntensity: 0 })).toBe('solid · no shadows');
+    expect(tileMetaSummary({ shadowIntensity: 0.5 })).toBe('shadows 0.5');
+  });
+
+  it('a tile\'s shadow intensity is edited across a selection, copied with what the tile is, and kept at 0', () => {
+    // Off is 0, which the compaction keeps; 1, the default, is not stored.
+    const a = applyTileMeta(sheet(), [2], { shadowIntensity: 0 });
+    expect(a.tiles[2]).toEqual({ shadowIntensity: 0 });
+    expect([...selectionFieldState(a, [2, 3]).mixed]).toEqual(['shadowIntensity']);
+    const clip = copyableTileMeta(a.tiles[2]);
+    expect(clip).toEqual({ shadowIntensity: 0 });
+    expect(pasteTileMeta(a, [3], clip).tiles[3]).toEqual({ shadowIntensity: 0 });
+    expect(applyTileMeta(a, [2], { shadowIntensity: undefined }).tiles[2]).toBeUndefined();
+    // Into the engine's tileset, which the tile mesh reads.
+    const half = applyTileMeta(a, [4], { shadowIntensity: 0.5 });
+    expect(toRuntimeTileset(half).shadowIntensityOf(2)).toBe(0);
+    expect(toRuntimeTileset(half).shadowIntensityOf(4)).toBe(0.5);
+    expect(toRuntimeTileset(half).shadowIntensityOf(5)).toBe(1);
   });
 });
 

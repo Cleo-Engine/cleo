@@ -261,7 +261,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'with workspace openAsset, edit it there, then scene_save. Batch a whole build in one call and add `capture`: '
             + '{"ops":[{"op":"create","type":"collider","as":"$b","position":[0,2,0],"props":{"mass":1}},{"op":"create",'
             + '"type":"cube","parent":"$b","material":{"baseColor":[0.8,0.1,0.1]}},{"op":"update","node":"$b","shapes":"fit"}],'
-            + '"capture":{"focus":"$b"}}. Returns each op\'s result with paths and ids. Refused during Play.',
+            + '"capture":{"focus":"$b"}}. Returns each op\'s paths and ids. Refused during Play.',
         inputSchema: {
             ops: z.array(op).min(1).max(500),
             label: z.string().optional().describe('Undo label.'),

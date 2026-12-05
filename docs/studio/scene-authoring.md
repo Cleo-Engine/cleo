@@ -169,6 +169,7 @@ shows this category first. In the 3D view it holds the sprites and tilemaps a 3D
 | **Parallax Layer** | A backdrop sprite that moves with only part of the camera's travel, so it seems far away. 2D view only. See [Parallax Layer](tilemap-2d.md#parallax-layer). |
 | **Character Body 2D** | A 2D character's box and its walking, jumping and falling. 2D view only. See [Character Body 2D](tilemap-2d.md#character-body-2d). |
 | **Collider 2D** | A 2D box: static, or falling onto the tilemaps and other colliders when it has mass. 2D view only. See [Collider 2D](tilemap-2d.md#collider-2d). |
+| **Light Occluder 2D** | A shape that blocks 2D lights that Cast Shadows: put one over a wall, a pillar or a ledge. Draws nothing in the game. 2D view only. See [Light Occluder 2D](tilemap-2d.md#light-occluder-2d). |
 
 The **Trigger** is here in the 2D view as well, a 1 × 1 box there (see [Trigger 2D](tilemap-2d.md#trigger-2d)); in
 the 3D view it is in [Simulation](#simulation).
@@ -670,7 +671,7 @@ off in Play, or turn navmesh display on *during* Play to see what an agent is wa
 The menu lists only the rows that mean something for the scene on screen. A 2D scene has no skeletons,
 animation blends, navigation meshes, foliage, GI probes or wind, so it shows none of those rows, and they
 draw nothing there whatever they were set to in a 3D scene (which gets its settings back). **Tile collision**
-is the other way round: a 2D scene's row only. A 2D scene on the
+and **Light occluders** are the other way round: a 2D scene's rows only. A 2D scene on the
 **Full 3D** pipeline (**Renderer › 2D Scenes**) draws 3D content, so it shows every row, as do the model,
 animation and template tabs.
 
@@ -687,6 +688,7 @@ animation and template tabs.
 | GI probes | off — every GI Volume's probes; a selected GI Volume shows its own with this off |
 | Wind field | off — the scene's wind: arrows of the air round the camera, streaks it carries and the Force Fields that move it; shown anyway while the Wind node or such a field is selected |
 | Tile collision | off — 2D only: each tilemap as the 2D physics reads it, the outline of its solid regions in red, one-way platforms' tops in amber and slopes' floor lines in cyan; it follows the brush as you paint |
+| Light occluders | on — 2D only: the outline of each [Light Occluder 2D](tilemap-2d.md#light-occluder-2d), in lilac; they draw nothing in the game, so this is how they are seen and picked |
 | Preview particles | on — whether particle effects simulate while you author; editor only, since a running game always simulates them |
 | Game UI | off — always shown in UI mode and in Play |
 | Reference grid | on |

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CharacterBody2DNode, Body2DNode, ControllerNode, LOCOMOTION_2D_DEFAULTS, MathUtils, jumpPhysics, CHARACTER_BODY_2D_PRESETS, BODY_2D_PRESETS } from 'cleo'
-import type { Body2DMovement } from 'cleo'
+import type { Body2DMovement, Shape2DNode } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { Button, DocScope, SectionTitle, Hint, PresetMenu } from '@cleo/app-kit/ui'
 import { useEventBus } from '../../EventBusContext'
@@ -117,8 +117,11 @@ function LiveReadout({ body }: { body: CharacterBody2DNode }) {
 
 const _uv = new Float32Array(4)
 
-/** A polygon collider's corners read from the sprite it carries, sits on or sits beside; false when none can be read. */
-function outlineFromSprite(n: Body2DNode): boolean {
+/**
+ * A polygon Collider 2D's (or Light Occluder 2D's) corners read from the sprite it carries, sits on or sits beside; false
+ * when none can be read.
+ */
+export function outlineFromSprite(n: Shape2DNode): boolean {
   const sprite = outlineSpriteFor(n)
   const tileset = sprite?.sprite?.tileset
   const image = tileset?.textureId ? textureImage(tileset.textureId) : null

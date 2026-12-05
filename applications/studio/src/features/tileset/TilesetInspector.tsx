@@ -356,6 +356,21 @@ function SelectedTilesCard({ asset }: { asset: TilesetAsset }) {
               </td>
             </tr>
           )}
+          <PropertyRow label='Receive shadows' hint='On a lit layer, the shadows of Light Occluder 2Ds darken this tile where a light that Casts Shadows does not reach it. Off: lights reach it through every occluder.'>
+            <div className='flex items-center gap-2'>
+              <Toggle checked={(primary.shadowIntensity ?? 1) > 0} onChange={(c) => set({ shadowIntensity: c ? undefined : 0 })} />
+              <Mixed on={mixed.has('shadowIntensity')} />
+            </div>
+          </PropertyRow>
+          {(primary.shadowIntensity ?? 1) > 0 && (
+            <PropertyRow label='Shadow intensity' hint='How dark its shadows are: at 1, a spot no light reaches shows the 2D ambient; at 0.5, half the blocked light still reaches it.'>
+              <div className='flex items-center gap-1'>
+                <Slider className='flex-1 my-0' min={0} max={1} step={0.05} value={primary.shadowIntensity ?? 1}
+                  onChange={(v) => set({ shadowIntensity: v >= 1 ? undefined : Math.max(0, v) })} />
+                <Mixed on={mixed.has('shadowIntensity')} />
+              </div>
+            </PropertyRow>
+          )}
           <PropertyRow label='Anchor row'>
             <div className='flex items-center gap-1'>
               <Scrub value={primary.anchorRow ?? 0} unit='rows' reset={0} onChange={(v) => set({ anchorRow: v || undefined })} />

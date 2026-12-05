@@ -81,6 +81,7 @@ export default function LightEditor(props: {node: LightNode}) {
           </Button>
         </>}
       </DeclaredSection>
+      <DeclaredSection node={props.node} title='2D' />
       <DeclaredSection node={props.node} title='Shadows' />
       <DeclaredSection node={props.node} title='Baking' />
       <DeclaredSection node={props.node} title='Cone' />

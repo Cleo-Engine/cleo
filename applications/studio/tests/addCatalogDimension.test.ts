@@ -13,7 +13,7 @@ const ids = (items: { id: string }[]) => items.map(i => i.id)
 describe('the Add catalog by dimension', () => {
   it('offers exactly the 2D pieces in the 2D category of the 2D view, in order', () => {
     expect(ids(addItemsIn('sprites', undefined, '2D'))).toEqual([
-      'sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'trigger',
+      'sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D', 'trigger',
     ])
   })
 
@@ -62,6 +62,9 @@ describe('what an Add item makes in each dimension', () => {
     const moon = await findAddItem('directionalLight')!.create(ctx('2D')) as LightNode
     expect(moon.light.intensity).toBe(2)
     expect(moon.position[2]).toBe(0)
+    // Its 2D shadows are asked for, not given: a 3D sun still casts from the start.
+    expect(moon.castShadows).toBe(false)
+    expect((await findAddItem('directionalLight')!.create(ctx('3D')) as LightNode).castShadows).toBe(true)
     // No 2D table for a spot: it keeps the engine's defaults, raised as the others.
     const spot = await findAddItem('spotlight')!.create(ctx('2D')) as LightNode
     expect(spot.light.intensity).toBe(1500)

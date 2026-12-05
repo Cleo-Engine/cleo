@@ -57,13 +57,15 @@ that is gone is cleared.
 What the tiles selected on the atlas mean. The card shows the first selected tile as it will draw —
 animated, tinted, faded and brightened — with its position. With several tiles selected the fields show
 the first one's values, a **mixed** tag marks a field the others disagree on, and every change applies to
-all of them as one undo step. **Copy** and **Paste** carry a tile's collision, sorting, look, tags and
+all of them as one undo step. **Copy** and **Paste** carry a tile's collision, shadows, sorting, look, tags and
 properties to other tiles (not its animation or auto-tile membership); **Clear** removes everything a tile
 carries.
 
 | Field | What it does |
 |---|---|
 | **Collision** | What a body meets on this tile, on any tilemap layer with parallax 1: **None**; **Solid**; **One-way platform** (stood on from above, passed from below and the sides, dropped through with down + jump); a **slope** (45°, or either half of a 26° slope, rising or falling), solid below its line; a **half block**; or a **Custom shape**, an outline drawn over the tile (below). [2D character bodies](#2d-physics) read every kind, a custom shape by its outline (a ramp of any steepness walked like a slope, a half block stood on at its top); 3D bodies the solid ones, a slope or custom shape by its outline. A slope flipped on X mirrors. |
+| **Receive shadows** | On a [lit](#layers) layer, the [2D shadows](#2d-shadows) of Light Occluder 2Ds darken the tile where a light that Casts Shadows does not reach it. On by default; off, light reaches the tile through every occluder (a glowing gem, a lit window). |
+| **Shadow intensity** | How dark those shadows are, 0 to 1. At **1** (the default) a spot no light reaches shows exactly the scene's [2D ambient](#2d-lighting); at **0.5** half the blocked light still reaches it. Shown while Receive shadows is on. |
 | **Anchor row** | Rows down from this tile that it depth-sorts at: a two-tall tree anchors at its trunk. |
 | **Z bias** | A world-space nudge to the tile's depth sort, for when anchoring alone gets it wrong. |
 | **Span** | The tile's footprint in cells, for a prop larger than one tile. |
@@ -549,6 +551,10 @@ only reports it.
   or flat with neither. The **Tint** is then the colour of what scatters the light: a grey for smoke.
   A lit sprite takes the camera's whole exposure, like a model; **Exposure weight** applies only to what
   it emits (the fire a six-way negative map marks).
+- **Receive shadows** and **Shadow intensity** — a lit sprite in a 2D scene darkens where a
+  [Light Occluder 2D](#light-occluder-2d) blocks a light that Casts Shadows ([2D shadows](#2d-shadows)): a character
+  walking behind a wall goes dark. At intensity **1** (the default) a sprite no light reaches shows the 2D ambient; at
+  **0.5** half the blocked light still reaches it. Off, light reaches it through every occluder (a ghost, a glow).
 - **Exposure weight** — how much the camera's exposure brightens the sprite. A sprite is unlit, so at 1
   (the default) it is multiplied by the exposure like everything lit, and a flame that reads right in
   daylight turns to a white smear at night or in a dark interior, where the exposure is hundreds of times
@@ -651,11 +657,11 @@ The art pixel is the scene's Camera 2D's pixels per unit, or the project's where
 
 The 2D view's gizmo is the 3D one kept to the XY plane: Move and Scale along X, along Y, in the plane and from the
 centre, and Rotate about Z only. Dragging the centre moves in the plane. Scaling from the centre leaves Z alone, so a
-sprite keeps its depth. The 2D world's boxes, a Tilemap, a Room, a Camera 2D, a box Collider 2D, a Character Body 2D
-and a 2D scene's Trigger, stand square to the world and are sized by their own fields, which their
+sprite keeps its depth. The 2D world's boxes, a Tilemap, a Room, a Camera 2D, a box Collider 2D or Light Occluder 2D,
+a Character Body 2D and a 2D scene's Trigger, stand square to the world and are sized by their own fields, which their
 [rect grips](#rect-grips) drag. For them the gizmo moves only: Rotate and Scale are greyed out, with the reason on the
-button, and the gizmo shows Move while one of them is selected. A circle, capsule or polygon Collider 2D turns and
-scales with its node, so the whole gizmo works on it.
+button, and the gizmo shows Move while one of them is selected. A circle, capsule or polygon Collider 2D (or Light
+Occluder 2D) turns and scales with its node, so the whole gizmo works on it.
 
 A move keeps to the grid on screen, landing on its lines rather than moving by steps, so a node that starts
 between cells lands on one:
@@ -678,12 +684,13 @@ snapped the same way, unless it is dropped on a model.
 ### Rect grips
 
 The 2D twin of the 3D [volume handles](scene-authoring.md#volume-handles), and UI mode's box grips put on the world:
-the selected Room, Collider 2D, Character Body 2D, 2D Trigger and 2D Nav Mesh box show their rectangle with a grip on
+the selected Room, Collider 2D, Light Occluder 2D, Character Body 2D, 2D Trigger and 2D Nav Mesh box show their rectangle with a grip on
 each corner and edge, beside the Move gizmo. Dragging a grip moves its edges and keeps the opposite ones; each kind
 turns the rectangle into its own fields:
 
-- a **Room**, a box **Collider 2D** and a **Nav Mesh** box: their **size**, the node following the rectangle's centre;
-- a circle **Collider 2D**: its **radius**, the square round it keeping its shape about the node; a capsule: its
+- a **Room**, a box **Collider 2D** or **Light Occluder 2D** and a **Nav Mesh** box: their **size**, the node following
+  the rectangle's centre;
+- a circle **Collider 2D** or **Light Occluder 2D** (the two share their shapes): its **radius**, the square round it keeping its shape about the node; a capsule: its
   **size**, along the node's turn; a polygon, in **Scale** mode: its corners stretched with the rectangle. A polygon
   also shows a grip on every corner, in any mode: drag one to move it, click the dot halfway along an edge to add a
   corner there and drag it into place, and right-click a corner to remove it (a polygon keeps at least three);
@@ -778,7 +785,7 @@ from the scene tree, never by a viewport click.
 
 A 2D scene draws through the renderer's **flat 2D frame**: the background, then one sorted and batched
 pass of tilemap layers, sprites and particles, then bloom and the rest of the post chain. None of the 3D
-frame runs — no shadows, lighting pass, sky, fog, ambient occlusion, reflections, temporal antialiasing,
+frame runs — no shadow maps ([2D shadows](#2d-shadows) are its own), lighting pass, sky, fog, ambient occlusion, reflections, temporal antialiasing,
 motion blur or exposure meter — so a 2D game spends its frame on its own art. The exposure is fixed at
 1, so a pixel shows as it was drawn.
 
@@ -818,9 +825,50 @@ a night that torches cut pools of light into. The lights add on top.
   catch it on the side facing the light. A flipped or turned tile turns its map with it. The **Normal** slot
   can make one from the atlas. Without a map, lit art takes its light softly from every side, as a flat
   card facing the camera.
-- **What 2D does not use** — shadows, light probes and baking, so the light's card hides them in a 2D scene.
+- **Shadows** — a light with **Cast Shadows** on is blocked by [Light Occluder 2Ds](#light-occluder-2d)
+  ([2D shadows](#2d-shadows)).
+- **What 2D does not use** — light probes and baking, so the light's card hides them in a 2D scene.
 
 The flat frame only: a scene on the **Full 3D** pipeline lights its sprites through the 3D frame instead.
+
+### 2D shadows
+
+A light with **Shadows › Cast Shadows** on is stopped by the scene's [Light Occluder 2Ds](#light-occluder-2d): shapes
+placed over the walls, pillars and ledges that should block light. Where an occluder stands between a lit pixel and
+the light, the light does not reach that pixel, on lit layers and lit sprites alike: a torch throws the shadows of the
+pillars round it across the floor, and a character walking behind a wall goes dark.
+
+- **Hard edges** — a shadow runs straight from the corners of the occluder that casts it, crisp at any zoom, the look
+  of pixel art. It has no softness and no height: it is the shape of the occluder, however high the light hangs.
+- **What takes them** — lit tiles and lit sprites, each by its own **Shadow intensity**: a tile's in the tileset's
+  [Selected tiles](#selected-tiles) card, a sprite's in [Appearance](#appearance). At 1 (the default) a spot no light
+  reaches shows exactly the scene's 2D ambient; at 0 the tile or sprite ignores shadows. Unlit art never darkens.
+- **The occluder's own area** — with **Lit inside** on (the default), the shadow starts at the occluder's far side,
+  so the wall it covers takes the light along its face. Off, the occluder's own area is in its shadow too. An
+  occluder that holds a light does not block it: a torch hung in a wall still lights.
+- **Which lights** — point and spot lights with Cast Shadows on, out to their range. A directional light with it on
+  casts along its direction across the plane; one shining straight into the screen casts none. A directional light
+  added in a 2D view starts with it off. Lights without it go through every occluder, as before.
+
+Each light tests the edges of the occluders within its range, so the cost grows with how many occluders a light
+reaches: keep Cast Shadows to the lights that need it, and cover a long wall with one occluder rather than many.
+
+### Light Occluder 2D
+
+A **Light Occluder 2D** (**2D ▸ Light Occluder 2D**) is a shape that blocks the light of lights that Cast Shadows
+([2D shadows](#2d-shadows)). It draws nothing in the game; the viewport outlines it in lilac (eye menu **Light
+occluders**, on by default), and it is placed, sized and turned as a [Collider 2D](#collider-2d) is: the same shapes,
+the same [rect grips](#rect-grips) and corner grips, and a **Polygon**'s **From sprite** button, which fits it to the
+outline of a sprite it carries, sits on or sits beside. Put one over each wall, floor or platform that should cast,
+or make it a child of a moving sprite so its shadow follows it.
+
+| Field | Meaning |
+|---|---|
+| **Shape** | **Box**, **Circle**, **Capsule** or **Polygon**, as a Collider 2D's. A box keeps square to the world; the others turn and scale with the node. |
+| **Size** | Width and height, in world units, centred on the node: a box's, or a capsule's. |
+| **Radius** | A circle's radius, in the node's units. |
+| **Lit inside** | On: the shadow starts at its far side, and what it covers takes the light. Off: its own area is in its shadow too. |
+| **Enabled** | Off, it blocks no light (a door that opened). Hidden, likewise. |
 
 ## Switching dimension
 

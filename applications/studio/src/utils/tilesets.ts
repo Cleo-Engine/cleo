@@ -326,7 +326,7 @@ export function tileCollisionPatch(preset: TileCollisionPreset): Partial<TileMet
 
 /** The fields the Selected tiles card edits, in the order it shows them. */
 const EDITED_TILE_FIELDS: (keyof TileMeta)[] = [
-  'solid', 'oneWay', 'slope', 'shape', 'anchorRow', 'zBias', 'spanX', 'spanY', 'tint', 'opacity', 'overdrive', 'animation',
+  'solid', 'oneWay', 'slope', 'shape', 'shadowIntensity', 'anchorRow', 'zBias', 'spanX', 'spanY', 'tint', 'opacity', 'overdrive', 'animation',
 ]
 
 const sameField = (key: keyof TileMeta, a: unknown, b: unknown): boolean => {
@@ -354,7 +354,7 @@ export function selectionFieldState(asset: TilesetAsset, indices: readonly numbe
  * The fields Copy / Paste carry between tiles: what a tile IS (collision, sorting, look). Animation frames,
  * terrain membership and variant weights name specific tiles and stay where they are.
  */
-export const COPYABLE_TILE_FIELDS = ['solid', 'oneWay', 'slope', 'shape', 'anchorRow', 'zBias', 'spanX', 'spanY', 'tint', 'opacity', 'overdrive', 'tags', 'props'] as const
+export const COPYABLE_TILE_FIELDS = ['solid', 'oneWay', 'slope', 'shape', 'shadowIntensity', 'anchorRow', 'zBias', 'spanX', 'spanY', 'tint', 'opacity', 'overdrive', 'tags', 'props'] as const
 export type TileMetaClip = Pick<TileMeta, typeof COPYABLE_TILE_FIELDS[number]>
 
 /** A detached copy of the copyable fields of `meta`. */
@@ -385,6 +385,8 @@ export function tileMetaSummary(meta: TileMeta | undefined): string {
   if (meta.slope) parts.push('slope')
   else if (meta.solid) parts.push(meta.shape?.length ? 'custom shape' : 'solid')
   if (meta.oneWay) parts.push('one-way')
+  if (meta.shadowIntensity === 0) parts.push('no shadows')
+  else if (meta.shadowIntensity !== undefined && meta.shadowIntensity < 1) parts.push(`shadows ${meta.shadowIntensity}`)
   if (meta.animation) parts.push(`animated, ${meta.animation.frames.length} frame${meta.animation.frames.length === 1 ? '' : 's'}`)
   if ((meta.spanX ?? 1) > 1 || (meta.spanY ?? 1) > 1) parts.push(`${meta.spanX ?? 1}x${meta.spanY ?? 1} cells`)
   if (meta.anchorRow) parts.push(`anchor row ${meta.anchorRow}`)

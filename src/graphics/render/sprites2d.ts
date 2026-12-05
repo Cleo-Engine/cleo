@@ -857,7 +857,7 @@ export class Sprite2DPasses {
         if (sprite.flipX) { const u = uv[0]; uv[0] = uv[2]; uv[2] = u; }
         if (sprite.flipY) { const v = uv[1]; uv[1] = uv[3]; uv[3] = v; }
         packSpriteRecord(out, offset, this._spriteMatrices, s * 16, dissolveOf(node.effectiveFade), uv,
-                         soft, sprite.tint, sprite.opacity, intensity, ambient);
+                         soft, sprite.tint, sprite.opacity, intensity, ambient, sprite.shadowIntensity);
         frameStats.objects++;
         frameStats.spritesDrawn++;
     }
@@ -934,6 +934,8 @@ export class Sprite2DPasses {
         const grid = lit && this._litGrid();
         if (lit) this._setBatchLight(lead, material, s, grid);
         if (grid) this._sys.lighting.lightGrid.uploadUniforms(this._shaderManager);
+        // The 2D occluder edges: live in a lit flat 2D frame, written off everywhere else (a 3D frame draws this program too).
+        if (lit) this._sys.lighting.occluders2D.uploadUniforms(this._shaderManager, this._view.flat2D && this._view.lit2D);
         this._materials.applyProperties(material);
         pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, material));
         if (lit && this._bindGroups.declaresShadowGroup(pipeline)) {
@@ -1160,7 +1162,7 @@ export class Sprite2DPasses {
 
     /**
      * A lit tile band's light (tilemapLit.wgsl), into the bound program's block: the 2D ambient, the key directional
-     * light, the frame's fixed light exposure and the light grid's addressing.
+     * light, the frame's fixed light exposure, the light grid's addressing and the 2D occluder edges'.
      */
     private _setTileLight(node: TilemapNode, hasNormal: boolean): void {
         const sm = this._shaderManager;
@@ -1172,6 +1174,7 @@ export class Sprite2DPasses {
         sm.setUniform('u_sunDir', light ? light.sunDirection : NO_LOCAL_LIGHT.keyDirection);
         sm.setUniform('u_sunColor', light ? light.sunColor : NO_LOCAL_LIGHT.keyColor);
         this._sys.lighting.lightGrid.uploadUniforms(sm);
+        this._sys.lighting.occluders2D.uploadUniforms(sm, this._view.flat2D);
     }
 
     /** Builds a sprite's world matrix with its camera-facing billboard constraint applied (render/billboard.ts). */

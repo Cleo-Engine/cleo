@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { Body2DNode, Camera2DNode, CharacterBody2DNode, NavMeshNode, Node, Room2DNode, Scene, Sprite, SpriteNode, TriggerNode } from 'cleo'
+import { Body2DNode, Camera2DNode, CharacterBody2DNode, LightOccluder2DNode, NavMeshNode, Node, Room2DNode, Scene, Sprite, SpriteNode, TriggerNode } from 'cleo'
 import { GRIPS, solveRectDrag, type RectDragOptions } from '@cleo/app-kit/gizmo/rectGizmoMath'
 import type { RectTarget } from '@cleo/app-kit/gizmo/RectGizmo'
-import { guideRects, rect2DOf, rect2DTargets } from '../src/features/gizmo/rect2DTargets'
+import { RECT_COLORS, guideRects, polygonPointsTarget, rect2DOf, rect2DTargets } from '../src/features/gizmo/rect2DTargets'
 import { rectSnapGrid } from '../src/features/viewport/snap2D'
 
 // The 2D view's rect grips as each node takes them: a size, a size on the feet, an offset, a zoom, a dead zone, a
@@ -131,5 +131,24 @@ describe('rect grips on 2D nodes', () => {
     expect(rectSnapGrid(snap, true)?.step).toEqual([1, 1])
     expect(rectSnapGrid(snap, false)?.step).toEqual([1 / 16, 1 / 16])
     expect(rectSnapGrid({ ...snap, pixelAlways: false }, false)).toBeNull()
+  })
+})
+
+describe("a Light Occluder 2D's grips", () => {
+  it("are a Collider 2D's, by shape, in its own colour", () => {
+    const scene = new Scene()
+    const occ = new LightOccluder2DNode('Wall', [3, 1])
+    scene.addNode(occ)
+    scene.root.updateTransforms(null)
+    const ctx = { mode: 'position' as const, sceneIs2D: true }
+    const box = rect2DTargets(occ, ctx)
+    expect(box.map(t => [t.label, t.color])).toEqual([['Light Occluder 2D', RECT_COLORS.occluder]])
+    occ.shape = 'circle'
+    expect(rect2DTargets(occ, ctx)[0].label).toBe('Light Occluder 2D circle')
+    occ.shape = 'polygon'
+    expect(rect2DTargets(occ, ctx)).toEqual([])
+    expect(rect2DTargets(occ, { ...ctx, mode: 'scale' })[0].label).toBe('Light Occluder 2D polygon')
+    expect(polygonPointsTarget(occ)?.color).toBe(RECT_COLORS.occluder)
+    expect(rect2DOf(occ, true)).not.toBeNull()
   })
 })

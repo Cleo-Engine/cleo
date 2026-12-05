@@ -20,7 +20,7 @@ const LIGHTING_HINT = {
 
 const UP_TO_PIVOT = ['sprite.tint', 'sprite.opacity', 'sprite.blend', 'sprite.sortingOrder', 'sprite.pivot']
 const FLIPS = ['sprite.flipX', 'sprite.flipY']
-const UP_TO_EXPOSURE = ['sprite.lit', 'sprite.exposureWeight']
+const UP_TO_EXPOSURE = ['sprite.lit', 'sprite.receivesShadows', 'sprite.shadowIntensity', 'sprite.exposureWeight']
 
 export default function SpriteAppearance(props: { node: SpriteNode }) {
   const eventEmitter = useEventBus()

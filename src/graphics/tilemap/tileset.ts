@@ -54,6 +54,11 @@ export interface TileMeta {
     props?: Record<string, string | number | boolean>;
     /** Free labels a script tests for: 'spikes', 'water', 'breakable'. */
     tags?: string[];
+    /**
+     * How much the shadows of Light Occluder 2Ds darken this tile on a lit layer, 0..1 (absent: 1). At 1 a pixel
+     * no light reaches shows the 2D ambient; 0 takes no shadows. Stored only when it is not 1.
+     */
+    shadowIntensity?: number;
 }
 
 /** A set of tiles that auto-tile against each other. `tiles` maps an edge/corner mask to candidates. */
@@ -314,6 +319,12 @@ export class Tileset {
     }
 
     public isSolid(tileIndex: number): boolean { return this._meta.get(tileIndex)?.solid === true; }
+
+    /** How much 2D shadows darken the tile, 0..1 ({@link TileMeta.shadowIntensity}; 1 when unset). */
+    public shadowIntensityOf(tileIndex: number): number {
+        const v = this._meta.get(tileIndex)?.shadowIntensity;
+        return typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+    }
 
     public terrainSet(id: number): TerrainSet | undefined { return this._terrains.find(t => t.id === id); }
     public variantSet(id: number): VariantSet | undefined { return this._variants.find(v => v.id === id); }

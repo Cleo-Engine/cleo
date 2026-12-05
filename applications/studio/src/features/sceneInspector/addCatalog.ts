@@ -64,6 +64,7 @@ import {
   ParallaxLayerNode,
   CharacterBody2DNode,
   Body2DNode,
+  LightOccluder2DNode,
   ColliderNode,
   TriggerNode,
   VehicleNode,
@@ -88,7 +89,7 @@ import {
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
   SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
-  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, ColliderIcon,
+  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon,
 } from './nodeIcons'
 import { createLandscapeNode } from '../../utils/landscapeSlots'
 import { isLockedInCopy } from '../../utils/copyEditing'
@@ -162,13 +163,16 @@ export const LIGHT_HEIGHT_2D = 1.5;
 
 /**
  * A light as `ctx`'s view makes it: in 2D, the first of its 2D presets (a torch, the moon), and a point or spot light
- * raised {@link LIGHT_HEIGHT_2D} off the art (placeAtViewCentre keeps the lift over the plane it lands on).
+ * raised {@link LIGHT_HEIGHT_2D} off the art (placeAtViewCentre keeps the lift over the plane it lands on), and a
+ * directional one casting no shadows until asked to.
  */
 function lightFor(ctx: AddContext, node: LightNode): LightNode {
   if (addDimensionOf(ctx) !== '2D') return node;
   const presets = lightPresetsFor(node.light, '2D');
   if (presets !== lightPresetsFor(node.light)) applyPreset(node.light, presets, presets[0]);
   if (node.type !== 'directional') node.height2D = LIGHT_HEIGHT_2D;
+  // A 2D sun's shadows reach across the whole view: off until asked for, as a point light's start.
+  else node.castShadows = false;
   return node;
 }
 
@@ -645,6 +649,11 @@ export const ADD_ITEMS: AddItem[] = [
     // A 2D box collider: static, or falling with mass onto the tilemaps and other colliders.
     id: 'body2D', label: 'Collider 2D', icon: Collider2DIcon, category: 'sprites', dimension: '2D',
     create: async () => new Body2DNode('collider 2D', [2, 0.5]),
+  },
+  {
+    // A shape that blocks 2D lights that Cast Shadows: a wall's, a pillar's, a ledge's outline (Collider 2D's shapes).
+    id: 'lightOccluder2D', label: 'Light Occluder 2D', icon: LightOccluder2DIcon, category: 'sprites', dimension: '2D',
+    create: async () => new LightOccluder2DNode('light occluder 2D', [2, 1]),
   },
   {
     // A sensor: a 1 m sphere in a 3D scene, a 1 x 1 box in a 2D one (the node is the same; the scene's

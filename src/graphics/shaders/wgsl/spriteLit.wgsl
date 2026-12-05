@@ -21,6 +21,10 @@
 // BATCHED (render/sprites2d.ts): one draw holds every lit sprite that shares the tileset's maps. Each
 // instance's record (objectData.ts `packSpriteRecord`) carries its tint, opacity, intensity, soft fade and
 // fill; its frame and light radius come from its own matrix. The block holds what the batch shares.
+//
+// 2D SHADOWS. In the flat 2D frame a light that Casts Shadows is blocked by the Light Occluder 2Ds
+// (chunks/shadow2D.wgsl), the sun's too, by as much as the sprite takes shadows (its record's `receive`,
+// Sprite.shadowIntensity); elsewhere there are no edges and every light reaches as before.
 
 #include "./chunks/dither.wgsl"
 #include "./chunks/objectData.wgsl"
@@ -30,6 +34,7 @@
 // pbrLighting first, for the SpotLight struct and the falloff the surfaces use.
 #include "./chunks/pbrLighting.wgsl"
 #include "./chunks/clusteredLights.wgsl"
+#include "./chunks/shadow2D.wgsl"
 
 const SPRITE_PI: f32 = 3.14159265359;
 
@@ -51,8 +56,10 @@ struct SpriteLitVaryings {
     @location(8) @interpolate(flat) centre: vec3<f32>,
     // ... and (light radius, soft fade in metres) ...
     @location(9) @interpolate(flat) params: vec2<f32>,
-    // ... and its mirroring: -1 along an axis the sprite is flipped on (its record's UV scale is negative there).
+    // ... and its mirroring: -1 along an axis the sprite is flipped on (its record's UV scale is negative there) ...
     @location(10) @interpolate(flat) flip: vec2<f32>,
+    // ... and how much 2D shadows darken it, 0..1 (its record stores 1 minus it, so 0 is the default's).
+    @location(11) @interpolate(flat) receive: f32,
 };
 
 // The same block the Basic program reads (chunks/basicVertex.wgsl), so the 2D pass's uploads land alike.
@@ -85,6 +92,7 @@ fn vs_main(
     // Half the placed quad's smaller world extent (render/sprites2d.ts `spriteLightRadius`): see `lightRadius`.
     out.params = vec2<f32>(0.5 * min(length(model[0].xyz), length(model[1].xyz)), params.w);
     out.flip = vec2<f32>(select(1.0, -1.0, uvt.x < 0.0), select(1.0, -1.0, uvt.y < 0.0));
+    out.receive = 1.0 - params.y;
     out.worldPos = world.xyz;
     out.viewDepth = -view.z;
     out.position = u_transform.u_projection * view;
@@ -199,7 +207,7 @@ struct LocalLight {
  * pre-exposure: absolute, like the rest of this program's light, which multiplies it in once at the end.
  */
 fn localLights(p: vec3<f32>, viewDepth: f32, fragXY: vec2<f32>, mode: i32, N: vec3<f32>, V: vec3<f32>,
-               roughness: f32, f0: vec3<f32>, pos: vec4<f32>, neg: vec4<f32>, preExposure: f32) -> LocalLight {
+               roughness: f32, f0: vec3<f32>, pos: vec4<f32>, neg: vec4<f32>, preExposure: f32, receive: f32) -> LocalLight {
     var out: LocalLight;
     out.sixWay = vec3<f32>(0.0);
     out.diffuse = vec3<f32>(0.0);
@@ -210,7 +218,8 @@ fn localLights(p: vec3<f32>, viewDepth: f32, fragXY: vec2<f32>, mode: i32, N: ve
     let scale = select(1.0, u_material.lightScale, u_material.lightScale > 0.0);
     let k = scale / max(preExposure, 1e-8);
     for (var i = 0; i < count; i++) {
-        let cl = cleoLight(cleoClusterLight(first + i));
+        let record = cleoClusterLight(first + i);
+        let cl = cleoLight(record);
         if (cleoLightReaches(cl.light, p)) {
             let toLight = cl.light.position - p;
             // A medium's light floor (`lightRadius`), a surface's own source radius: see the material block.
@@ -218,7 +227,9 @@ fn localLights(p: vec3<f32>, viewDepth: f32, fragXY: vec2<f32>, mode: i32, N: ve
             let d2 = max(dot(toLight, toLight), floorRadius * floorRadius);
             let L = toLight * inverseSqrt(max(dot(toLight, toLight), 1e-8));
             let cone = spotAttenuation(dot(-L, cl.light.direction), cl.light.coneScale, cl.light.coneOffset);
-            let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * k);
+            // The occluders' say (1 outside the flat 2D frame), weighed by how much the sprite takes shadows.
+            let seen = mix(1.0, shadow2DVisible(p.xy, cl.light.position.xy, record), receive);
+            let E = cl.light.color * (cl.light.intensity * distanceAttenuation(d2, cl.light.invRangeSquared) * cone * k * seen);
             if (mode == 1) {
                 out.sixWay += E * sixWayLight(spriteFrame(L), pos, neg);
             } else if (mode == 2) {
@@ -266,7 +277,9 @@ fn fs_main(in: SpriteLitVaryings) -> @location(0) vec4<f32> {
     // The key light's shadow ON THE QUAD (a single tap: smoke is soft, and its own self-shadow is baked),
     // at the shadow strength the scene sets, and the clouds'.
     let tap = shadowVisibility(in.worldPos, in.viewDepth);
-    let vis = (1.0 - (1.0 - tap) * u_shadow.u_shadowStrength) * cleoCloudShadow(in.worldPos);
+    // In the flat 2D frame, the occluders between the sprite and the sun too (1 elsewhere).
+    let vis = (1.0 - (1.0 - tap) * u_shadow.u_shadowStrength) * cleoCloudShadow(in.worldPos)
+            * mix(1.0, shadow2DSunVisible(in.worldPos.xy, m.sunDir), in.receive);
     let tint = toLinear(in.look.rgb);
     var rgb = vec3<f32>(0.0);
     var alpha = in.look.a;
@@ -280,7 +293,7 @@ fn fs_main(in: SpriteLitVaryings) -> @location(0) vec4<f32> {
         rgb = tint * (ambient * fill + (m.sunColor * vis * sun + m.keyColor * key) / SPRITE_PI);
         if (m.gridLights != 0) {
             let local = localLights(in.worldPos, in.viewDepth, in.position.xy, 1, vec3<f32>(0.0, 0.0, 1.0),
-                                    vec3<f32>(0.0, 0.0, 1.0), 1.0, vec3<f32>(0.04), mapA, mapB, m.preExposure);
+                                    vec3<f32>(0.0, 0.0, 1.0), 1.0, vec3<f32>(0.04), mapA, mapB, m.preExposure, in.receive);
             rgb += tint * local.sixWay / SPRITE_PI;
         }
         // A fire inside the smoke: the colour atlas where the negative map says it emits.
@@ -309,7 +322,7 @@ fn fs_main(in: SpriteLitVaryings) -> @location(0) vec4<f32> {
              + m.keyColor * spriteSpecular(N, V, m.keyDir, roughness, f0);
         if (m.gridLights != 0) {
             let local = localLights(in.worldPos, in.viewDepth, in.position.xy, 2, N, V, roughness, f0,
-                                    mapA, mapB, m.preExposure);
+                                    mapA, mapB, m.preExposure, in.receive);
             rgb += diffuse * local.diffuse / SPRITE_PI + local.specular;
         }
         // A little of the fill in the highlight, so a glossy liquid is not flat away from the lights.
@@ -324,7 +337,7 @@ fn fs_main(in: SpriteLitVaryings) -> @location(0) vec4<f32> {
         rgb = albedo * (ambient + (m.sunColor * vis * sunWrap + m.keyColor * keyWrap) / SPRITE_PI);
         if (m.gridLights != 0) {
             let local = localLights(in.worldPos, in.viewDepth, in.position.xy, 0, n, n, 1.0, vec3<f32>(0.04),
-                                    mapA, mapB, m.preExposure);
+                                    mapA, mapB, m.preExposure, in.receive);
             rgb += albedo * local.diffuse / SPRITE_PI;
         }
     }
