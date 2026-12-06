@@ -65,11 +65,12 @@ export function apply2DGrid(instance: CleoEngine, preferIds: readonly (string | 
   instance.renderer.setGridSpacing(spacing)
 }
 
-/** Put the grid back to its 3D spacing (1 unit cells, 0.1 fine, 10 coarse). */
+/** Put the grid back to its 3D spacing (1 unit squares, 0.1 fine, 10 coarse), without Tilemap mode's hover glow. */
 export function reset2DGrid(instance: CleoEngine): void {
   appliedSpacing.set(instance, null)
   appliedMap.set(instance, null)
   instance.renderer.setGridSpacing()
+  instance.renderer.setGridHover(null)
 }
 
 /** The grid the 2D view shows now and the map it is on, or nulls in 3D (or before the first 2D frame). */

@@ -35,6 +35,9 @@ describe('the grid shape', () => {
         // Isometric edges where x/w + y/h and x/w - y/h are whole.
         expect(GRID).toContain('local.x / cell.x + local.y / cell.y, local.x / cell.x - local.y / cell.y');
         for (const u of ["'u_shape', this.gridShape", "'u_hover', this.gridHover", "'u_hoverColor', this.gridHoverColor"]) expect(OVERLAYS).toContain(u);
+        // The glow is the 2D front plane's (u_plane 1) and only on the cell lines: never a 3D ground grid, never the tiles.
+        expect(GRID).toContain('if (u_grid.u_plane == 1 && u_grid.u_hover.w > 0.5) {');
+        expect(GRID).toContain('let lit = cellLine * glow;');
     });
 });
 

@@ -275,9 +275,10 @@ shows the turn as it is now, and **Reset turn** puts the tiles back as the tiles
 across several for a block. The wheel zooms it and a right drag pans it, as on the atlas. Choose the layer's
 tileset from its list, or drop one on it from Assets.
 
-**The cursor** outlines in yellow the cells the tool would touch under the pointer, and the grid glows round the
-hovered cell in the same colour, fading out over the three cells around it, so you can see where you are at any
-zoom. The glow follows a drag's end too, and goes when the pointer leaves the map or the mode.
+**The cursor** outlines in yellow the cells the tool would touch under the pointer, and the grid's lines round the
+hovered cell take the same colour, fading out over the three cells around it, so you can see where you are at any
+zoom; the tiles themselves are left as they are. The glow follows a drag's end too, and goes when the pointer leaves
+the map or the mode.
 
 **The toolbar** repeats the tools and the turns, and names the layer being painted, with a list to
 change it. When the brush cannot paint that layer it says why instead: **Locked**, **Hidden** (hidden

@@ -204,15 +204,16 @@ fn fs_main(in: VertexOutput) -> GridOut {
     // how much of the bloom mask the lines erase (grid alpha doubles as the mask-erase factor).
     a *= 0.5;
 
-    // 6. Tilemap mode's hover: the cells round the hovered one glow in its colour, their lines and a faint fill,
-    //    full at that cell and fading out by the distance in cells.
-    if (u_grid.u_hover.w > 0.5) {
+    // 6. Tilemap mode's hover: the cell lines round the hovered cell take its colour, full at that cell and fading out
+    //    by the distance in cells. Only the lines: the tiles inside the cells are left as they are. Only the 2D
+    //    front plane: a 3D view's ground grid never glows.
+    if (u_grid.u_plane == 1 && u_grid.u_hover.w > 0.5) {
         let reach = max(u_grid.u_hover.z, 0.5);
         let away = length((coord - u_grid.u_hover.xy) / cell);
         let glow = (1.0 - smoothstep(0.5, reach + 0.5, away)) * u_grid.u_hoverColor.a;
-        let lit = max(cellLine * glow, glow * 0.16);
+        let lit = cellLine * glow;
         if (lit > 0.0) {
-            col = mix(col, u_grid.u_hoverColor.rgb, clamp(lit / max(a + lit, 1e-6) + cellLine * glow, 0.0, 1.0));
+            col = mix(col, u_grid.u_hoverColor.rgb, clamp(lit * 1.5, 0.0, 1.0));
             a = max(a, lit * 0.85);
         }
     }
