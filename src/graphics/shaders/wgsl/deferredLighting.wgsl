@@ -6,6 +6,10 @@
 // only Studio's debug view needs that, and Studio builds the base program.
 // @variant pcf CLEO_SHADOW_FILTER=0 CLEO_NO_CASCADE_DEBUG
 // @variant poisson CLEO_SHADOW_FILTER=1 CLEO_NO_CASCADE_DEBUG
+// The material LIGHTING extras compiled in (graphics/materialExtras.ts): drawn while any material on screen has
+// Subsurface, Clearcoat, Anisotropy or Iridescence (render/extrasTable.ts).
+// @variant pcf.extras CLEO_SHADOW_FILTER=0 CLEO_NO_CASCADE_DEBUG CLEO_EXTRAS=1
+// @variant poisson.extras CLEO_SHADOW_FILTER=1 CLEO_NO_CASCADE_DEBUG CLEO_EXTRAS=1
 
 #include "./chunks/fullscreen.wgsl"
 // Cascaded shadow maps. Every uniform and every sampling function lives in the shared chunk, so this
@@ -17,6 +21,19 @@
 #include "./chunks/areaLights.wgsl"
 #include "./chunks/octNormal.wgsl"
 #include "./chunks/translucencyTint.wgsl"
+#if CLEO_EXTRAS
+#include "./chunks/materialExtrasLit.wgsl"
+#include "./chunks/materialExtrasLighting.wgsl"
+#endif
+
+/**
+ * The frame's material lighting extras, by slot (render/extrasTable.ts EXTRAS_RECORD_VEC4 vec4s each; slot 0
+ * none). Declared, and read, by every variant so the bind group never depends on which one draws.
+ */
+struct ExtrasTableUniforms {
+    u_extrasRecords: array<vec4<f32>, 500>,
+};
+@group(1) @binding(7) var<uniform> u_extrasTable: ExtrasTableUniforms;
 
 const MAX_REFLECTION_LOD: f32 = 4.0;
 /** Relative depth difference beyond which an AO/SSIL neighbour is treated as a different surface. */
@@ -45,6 +62,11 @@ const GI_LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
 // over their claims), a = the share they claimed. The most specific indirect diffuse: it claims first.
 @group(0) @binding(12) var u_gi_texture: texture_2d<f32>;
 @group(0) @binding(13) var u_gi_sampler: sampler;
+// The material's lighting extras (render/gBufferLayout.ts): r = its slot in the extras table / 255 (0 = none),
+// g = subsurface thickness, b = anisotropy direction, a = clearcoat mask. The fourth G-buffer target, and
+// the pass's fifteenth texture.
+@group(0) @binding(14) var u_gExtras_texture: texture_2d<f32>;
+@group(0) @binding(15) var u_gExtras_sampler: sampler;
 
 // --- IBL ----------------------------------------------------------------------------------------
 //
@@ -280,6 +302,77 @@ fn probeReflection(layer: i32, dir: vec3<f32>, N: vec3<f32>, V: vec3<f32>, rough
     return prefiltered * envSplitSum(F0, brdf) * energyCompensation(F0, NoV, roughness);
 }
 
+#if CLEO_EXTRAS
+/**
+ * The lighting extras of the texel whose G-buffer extras target holds `xTexel` (slot `xSlot` > 0): the material's
+ * settings from the frame's table (render/extrasTable.ts lays the record out), the per-pixel ones from the target.
+ */
+fn extrasLitOfTexel(xSlot: i32, xTexel: vec4<f32>, xN: vec3<f32>, xV: vec3<f32>) -> ExtrasLit {
+    let xBase = xSlot * 5;
+    let xR0 = u_extrasTable.u_extrasRecords[xBase];
+    let xR1 = u_extrasTable.u_extrasRecords[xBase + 1];
+    let xR2 = u_extrasTable.u_extrasRecords[xBase + 2];
+    let xR3 = u_extrasTable.u_extrasRecords[xBase + 3];
+    let xR4 = u_extrasTable.u_extrasRecords[xBase + 4];
+    var xLit: ExtrasLit;
+    xLit.mask = i32(round(xR0.x));
+    xLit.sssRadius = xR0.y;
+    xLit.sssTransmission = xR0.z;
+    xLit.sssDistortion = xR0.w;
+    xLit.sssColor = xR1.xyz;
+    xLit.sssPower = max(xR1.w, 1.0);
+    xLit.sssThickness = xTexel.y;
+    xLit.coatTint = xR2.xyz;
+    xLit.coatRoughness = xR2.w;
+    xLit.coatAmount = xTexel.w;
+    // The G-buffer carries one normal: the coat follows the normal map in the deferred pass.
+    xLit.coatNormal = xN;
+    xLit.anisoStrength = clamp(xR3.x, -0.95, 0.95);
+    let xPair = extrasNormalBasis(xN);
+    let xAngle = xTexel.z * 3.14159265;
+    let xT = normalize(xPair[0] * cos(xAngle) + xPair[1] * sin(xAngle));
+    xLit.anisoT = xT;
+    xLit.anisoB = cross(xN, xT);
+    xLit.iridStrength = xR3.y;
+    xLit.iridIor = max(xR3.z, 1.0);
+    xLit.iridThickness = mix(xR4.x, xR3.w, clamp(dot(xN, xV), 0.0, 1.0));
+    return xLit;
+}
+
+/**
+ * The environment's prefiltered light along `xR` at roughness `xRough`, as the reflection blend below gathers it
+ * (the reflecting probes in claim order, then the scene's environment), without its split-sum term: what a clear
+ * coat reflects, at the coat's own roughness.
+ */
+fn extrasEnvironment(xPos: vec3<f32>, xR: vec3<f32>, xRough: f32) -> vec3<f32> {
+    var xShare = 1.0;
+    var xLight = vec3<f32>(0.0);
+    for (var xi = 0; xi < min(u_lighting.u_reflProbeCount, MAX_REFLECTION_PROBES); xi++) {
+        let xBlend = u_lighting.u_reflProbeBlend[xi];
+        let xW = probeWeight(xPos, u_lighting.u_reflProbeInvVolume[xi], xBlend.xyz, i32(xBlend.w));
+        if (xW <= 0.0) { continue; }
+        let xParams = u_lighting.u_reflProbeParams[xi];
+        var xDir = xR;
+        if (xParams.z > 0.5 && xBlend.w < 0.5) {
+            xDir = boxProjected(xR, xPos, u_lighting.u_reflProbeInvVolume[xi], u_lighting.u_reflProbeCapture[xi].xyz);
+        }
+        let xClaim = xW * xShare;
+        xLight += textureSampleLevel(u_reflectionAtlas_texture, u_reflectionAtlas_sampler, reflectionAtlasUv(xDir),
+                                     i32(xParams.x), xRough * MAX_REFLECTION_LOD).rgb * (xParams.y * xClaim);
+        xShare -= xClaim;
+        if (xShare <= 1e-3) { break; }
+    }
+    if (u_lighting.u_envMapMode == 2) {
+        xLight += textureSampleLevel(u_envMap_texture, u_envMap_sampler, xR, xRough * MAX_REFLECTION_LOD).rgb
+                * u_lighting.u_skyReflectionScale * xShare;
+    } else if (u_lighting.u_envMapMode == 1) {
+        xLight += pow(textureSampleLevel(u_envMap_texture, u_envMap_sampler, xR, xRough * MAX_REFLECTION_LOD).rgb,
+                      vec3<f32>(2.2)) * (u_lighting.u_preExposure * pow(1.0 - xRough, 4.0) * xShare);
+    }
+    return xLight;
+}
+#endif
+
 /** Lighting probe `i`'s irradiance at a surface facing `n`, as a probe's irradiance cube gave it (E/pi). */
 fn lightProbeIrradiance(i: i32, n: vec3<f32>) -> vec3<f32> {
     let base = i * 9;
@@ -431,6 +524,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let normalRoughness = textureSampleLevel(u_gNormalRoughness_texture,
                                          u_gNormalRoughness_sampler, uv, 0.0);
     let emissiveAO = textureSampleLevel(u_gEmissiveAO_texture, u_gEmissiveAO_sampler, uv, 0.0);
+    let gExtrasTexel = textureSampleLevel(u_gExtras_texture, u_gExtras_sampler, uv, 0.0);
 
     // The alpha is SIGNED: a translucent dielectric (leaf, grass) stores `-translucency` where metallic
     // would be — see chunks/pbrGBuffer.wgsl. Transmission is ADDITIVE: the lit face shades exactly as an
@@ -448,11 +542,23 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let N = octDecode(vec2<f32>(normalRoughness.x, normalRoughness.y));
     let reflectance = select(normalRoughness.b, 0.5, translucency > 0.0);
     let roughness = normalRoughness.a;
-    let emissive = emissiveAO.rgb * u_lighting.u_preExposure;
+    // `min(slot, 0)` is always 0 (an 8-bit unorm is never negative): it keeps the extras target READ in the
+    // programs that shade no extras, so every variant's bind group has the same entries.
+    // The extras table likewise, behind a test no texel passes.
+    let extrasKeep = select(0.0, u_extrasTable.u_extrasRecords[0].x, gExtrasTexel.r < -1.0);
+    let emissive = emissiveAO.rgb * u_lighting.u_preExposure + vec3<f32>(min(gExtrasTexel.r, 0.0) + extrasKeep);
     let ao = emissiveAO.a;
 
     let worldPos = reconstructWorldPos(uv, depth);
     let V = normalize(u_lighting.u_viewPos - worldPos);
+#if CLEO_EXTRAS
+    // The material LIGHTING extras of this texel: its slot in the frame's table (0 = none), see extrasLitOfTexel.
+    let extrasSlot = i32(round(gExtrasTexel.x * 255.0));
+    var extrasLit: ExtrasLit;
+    extrasLit.mask = 0;
+    if (extrasSlot > 0) { extrasLit = extrasLitOfTexel(extrasSlot, gExtrasTexel, N, V); }
+    let extrasLighting = (extrasLit.mask & 15) != 0;
+#endif
 
     // Indirect lighting. When a light probe / environment is available, use full split-sum IBL
     // (diffuse irradiance + prefiltered specular + BRDF LUT); otherwise fall back to flat ambient.
@@ -587,6 +693,25 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (open > 0.0) { envNorm = mix(1.0, clamp(giLum / open, 0.0, 1.0), gi.a); }
     }
     indirect.specular = indirect.specular * (envShare * envNorm) + probeSpecular;
+#if CLEO_EXTRAS
+    if (extrasLighting) {
+        let xNoV = max(dot(N, V), 0.0);
+        // Iridescence: the film's colour against the plain Fresnel it replaces, as a tint on the reflection.
+        if (extrasLitOn(extrasLit, 8)) {
+            let xPlain = fresnelSchlick(xNoV, F0);
+            let xFilm = extrasIridescence(1.0, extrasLit.iridIor, xNoV, extrasLit.iridThickness, F0);
+            indirect.specular *= mix(vec3<f32>(1.0), xFilm / max(xPlain, vec3<f32>(1e-3)), extrasLit.iridStrength);
+        }
+        // Clearcoat: the environment reflected sharply off the coat, over a base that gets what it lets through.
+        if (extrasLitOn(extrasLit, 2) && extrasLit.coatAmount > 0.0) {
+            let xFc = extrasSchlick(0.04, xNoV) * extrasLit.coatAmount;
+            let xUnder = (1.0 - xFc) * mix(vec3<f32>(1.0), extrasLit.coatTint, extrasLit.coatAmount);
+            indirect.specular = indirect.specular * xUnder
+                              + extrasEnvironment(worldPos, reflect(-V, N), extrasLit.coatRoughness) * xFc;
+            indirect.diffuse *= xUnder;
+        }
+    }
+#endif
 
     // Distance in front of the camera, which is what selects a cascade.
     let viewDepth = -(u_lighting.u_view * vec4<f32>(worldPos, 1.0)).z;
@@ -601,9 +726,22 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // into the leaf's own shadow, and the transmission would shadow itself out. The reflected lobe is
     // zero on that side anyway, so the one lookup serves both.
     let sunL = -u_lighting.u_dirLight.direction;
-    let sunShadowN = select(N, -N, translucency > 0.0 && dot(N, sunL) < 0.0);
+    // The Subsurface extra's transmission likewise.
+    var backLit = translucency > 0.0;
+#if CLEO_EXTRAS
+    backLit = backLit || extrasBackLit(extrasLit);
+#endif
+    let sunShadowN = select(N, -N, backLit && dot(N, sunL) < 0.0);
     let sunShadow = directionalShadow(worldPos, sunShadowN, viewDepth);
+#if CLEO_EXTRAS
+    if (extrasLighting) {
+        Lo += extrasDirectionalLight(u_lighting.u_dirLight, N, V, albedo, metallic, roughness, 1.0 - sunShadow, extrasLit);
+    } else {
+        Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, albedo, metallic, roughness, 1.0 - sunShadow);
+    }
+#else
     Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, albedo, metallic, roughness, 1.0 - sunShadow);
+#endif
     if (translucency > 0.0) {
         Lo += evaluateDirectionalTransmission(u_lighting.u_dirLight, N, V, surfaceAlbedo, translucency,
                                               1.0 - sunShadow);
@@ -618,7 +756,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let cl = cleoLight(cleoClusterLight(first + i));
         if (cleoLightReaches(cl.light, worldPos)) {
             // Same normal turn as the sun's, for the same reason.
-            let shadowN = select(N, -N, translucency > 0.0 && dot(N, cl.light.position - worldPos) < 0.0);
+            let shadowN = select(N, -N, backLit && dot(N, cl.light.position - worldPos) < 0.0);
             let ext = cleoAreaIndex(cl);
             var visibility = 0.0;
             if (ext >= 0) {
@@ -630,7 +768,15 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             } else {
                 visibility = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
                                                     worldPos, shadowN, cl.light.position);
+#if CLEO_EXTRAS
+                if (extrasLighting) {
+                    Lo += extrasSpotLight(cl.light, worldPos, N, V, albedo, metallic, roughness, visibility, extrasLit);
+                } else {
+                    Lo += evaluateSpotLight(cl.light, worldPos, N, V, albedo, metallic, roughness, visibility);
+                }
+#else
                 Lo += evaluateSpotLight(cl.light, worldPos, N, V, albedo, metallic, roughness, visibility);
+#endif
             }
             if (translucency > 0.0) {
                 Lo += evaluateSpotTransmission(cl.light, worldPos, N, V, surfaceAlbedo, translucency, visibility);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FOLIAGE_STARTER, Material, applyWind, foliageSurfaceOf, isFoliageMaterial, setFoliage, windConfigOf } from '../src/graphics/material';
 import { foliageProgramFor, physicalFor } from '../src/graphics/programVariants';
+import { FORWARD_PROGRAMS, GEOMETRY_PROGRAMS } from '../src/graphics/render/programs';
 import { WeatherNode } from '../src/core/scene/nodes/weatherNode';
 import { WEATHER_PRESETS } from '../src/core/scene/nodes/weatherPresets';
 
@@ -56,10 +57,21 @@ describe('Foliage material', () => {
         expect(back.serialize().type).toBe('pbr');
     });
 
-    it('never makes a non-PBR material foliage', () => {
-        const blinn = Material.Default({});
-        setFoliage(blinn, true);
-        expect(isFoliageMaterial(blinn)).toBe(false);
+    it('makes Blinn-Phong and Cel materials foliage too, and round-trips them through extras', () => {
+        // The Foliage extra (graphics/materialExtras.ts) is not PBR-only: Blinn-Phong takes its own instanced
+        // foliage variant and Cel draws forward (render/foliage.ts forwardFoliagePass).
+        for (const m of [Material.Default({}), Material.Cel({})]) {
+            setFoliage(m, true);
+            expect(isFoliageMaterial(m), m.type).toBe(true);
+            const json = m.serialize();
+            expect(json.type, m.type).toBe(m.type);
+            expect(json.extras.foliage.on).toBe(true);
+            expect(isFoliageMaterial(Material.parse(json)), m.type).toBe(true);
+        }
+        // Not Basic (unlit), and not a skinned material: foliage is drawn instanced from static meshes.
+        const basic = Material.Basic({});
+        setFoliage(basic, true);
+        expect(isFoliageMaterial(basic)).toBe(false);
     });
 });
 
@@ -70,16 +82,31 @@ describe('foliageProgramFor', () => {
         expect(foliageProgramFor(base)).toBe('pbrGeometryInstancedLean');
         expect(foliageProgramFor({ ...base, lean: false, foliage: true })).toBe('pbrGeometryInstancedFoliage');
         expect(foliageProgramFor({ ...base, afterPrepass: true, foliage: true })).toBe('pbrGeometryInstancedLeanOpaqueFoliage');
-        // Blinn-Phong never sways now; a marching prop stays plain.
-        expect(foliageProgramFor({ ...base, pbr: false, foliage: true })).toBe('blinn_phongGeometryInstanced');
+        // A Blinn-Phong foliage material takes its own variant; a plain one does not; a marching prop stays plain.
+        expect(foliageProgramFor({ ...base, pbr: false, foliage: true })).toBe('blinn_phongGeometryInstancedFoliage');
+        expect(foliageProgramFor({ ...base, pbr: false })).toBe('blinn_phongGeometryInstanced');
         expect(foliageProgramFor({ ...base, parallax: true, foliage: true })).toBe('pbrGeometryInstancedPom');
         expect(foliageProgramFor({ ...base, billboard: true, sway: true })).toBe('foliageBillboardInstancedWind');
+    });
+
+    it('has a reflection for every program it can choose', () => {
+        // A name with no reflection draws with no bind-group layout: on WebGPU every foliage draw is invalid.
+        const flags = [false, true];
+        for (const billboard of flags) for (const sway of flags) for (const foliage of flags) for (const parallax of flags)
+            for (const afterPrepass of flags) for (const lean of flags) for (const pbr of flags) {
+                const name = foliageProgramFor({ billboard, sway, foliage, parallax, afterPrepass, lean, pbr });
+                if (billboard) continue;   // the cards bind their own reflection
+                expect(GEOMETRY_PROGRAMS[name], name).toBeTruthy();
+            }
+        expect(FORWARD_PROGRAMS.celInstanced).toBeTruthy();
+        expect(FORWARD_PROGRAMS.celInstancedFoliage).toBeTruthy();
     });
 
     it('resolves every foliage name to its variant', () => {
         for (const [name, tag] of [['pbrGeometryInstancedFoliage', 'foliage'], ['pbrGeometryInstancedLeanFoliage', 'leanFoliage'],
                                    ['pbrGeometryInstancedPrepassFoliage', 'prepassFoliage'], ['pbrGeometryInstancedLeanOpaqueFoliage', 'leanOpaqueFoliage'],
-                                   ['shadowMapInstancedFoliage', 'foliage'], ['shadowMapInstancedCutoutFoliage', 'foliage']])
+                                   ['shadowMapInstancedFoliage', 'foliage'], ['shadowMapInstancedCutoutFoliage', 'foliage'],
+                                   ['blinn_phongGeometryInstancedFoliage', 'foliage'], ['celInstancedFoliage', 'pcf.foliage']])
             expect(physicalFor(name, 0), name).toMatch(new RegExp(`~${tag}$`));
     });
 });

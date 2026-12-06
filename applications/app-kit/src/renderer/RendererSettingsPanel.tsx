@@ -23,6 +23,7 @@ const CHANNELS: { key: string; label: string }[] = [
   { key: 'roughness', label: 'Roughness' },
   { key: 'emissive',  label: 'Emissive' },
   { key: 'ao',        label: 'AO' },
+  { key: 'extras',    label: 'Extras' },
   { key: 'depth',     label: 'Depth' },
   { key: 'ssao',      label: 'SSAO' },
   { key: 'ssil',      label: 'Indirect' },

@@ -37,6 +37,8 @@ export interface PipelineRecipe {
     depthStencil: DepthStencilState | null;
     /** False for a depth-only draw (every colour write mask off). Absent = true. */
     colorWrite?: boolean;
+    /** The colour targets the fragment stage writes, when fewer than `targets` (PipelineOptions.shaderTargets). */
+    shaderTargets?: number;
     /**
      * A GPU particle pipeline (graphics/particles/particleRenderer.ts), which the particle renderer builds and warms
      * itself: the fields above are then placeholders. Absent for every pipeline the cache builds.

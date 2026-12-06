@@ -96,7 +96,13 @@ export class PassEncoder {
                                  clearValue?: [number, number, number, number],
                                  clearDepth: boolean = clear,
                                  /** Clear EVERY colour attachment to `clearValue`, not attachment 0 alone. */
-                                 clearAll: boolean = false): RenderPassEncoder {
+                                 clearAll: boolean = false,
+                                 /**
+                                  * Per attachment, a clear value that replaces the one chosen above whenever that
+                                  * attachment is cleared: the G-buffer's extras target clears to 0 ("no extras")
+                                  * however its colour targets clear (render/gBufferLayout.ts GBUFFER_CLEARS).
+                                  */
+                                 clearOverrides?: readonly ([number, number, number, number] | undefined)[]): RenderPassEncoder {
         this.encoder = this.acquireEncoder(label);
         // So `_pipelineFor` can read the formats it has to agree with. Same lifetime as the encoder.
         this.target = target;
@@ -115,7 +121,7 @@ export class PassEncoder {
         const colorAttachments = (clear && (!clearValue || clearAll))
             ? target.colorViews.map((_view, index) => ({
                 target: index, loadOp: 'clear' as const, storeOp: 'store' as const,
-                clearValue: clearValue ?? standingValue,
+                clearValue: clearOverrides?.[index] ?? clearValue ?? standingValue,
             }))
             : [{
                 target: 0,

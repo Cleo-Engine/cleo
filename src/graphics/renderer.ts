@@ -11,6 +11,7 @@ import { lightFlickerClock } from './lightFlicker';
 import { Mesh } from './mesh';
 import type { ShaderProgram, ShaderProgramDescriptor } from './rhi/shaderProgram';
 import { Framebuffer } from './framebuffer';
+import { createGBuffer } from './render/gBufferLayout';
 import { LayeredDepthFramebuffer } from './layeredDepthFramebuffer';
 import { RenderGraphBuilder } from './renderGraph/graph';
 import type { CompiledGraph, ResourceId } from './renderGraph/graph';
@@ -691,7 +692,7 @@ export class Renderer {
         this._shadows.pointStaticFBO = new LayeredDepthFramebuffer();
         this._shadows.spotStaticFBO = new LayeredDepthFramebuffer();
         this._shadows.shelterFBO = new LayeredDepthFramebuffer();
-        this._targets.gBuffer = new Framebuffer({ colorAttachments: 3, colorTextureOptions: { mipMap: false, precision: 'high' } });
+        this._targets.gBuffer = createGBuffer();
         // Bloom carries linear HDR (bright pixels can far exceed 1.0), so both the bright buffer and the
         // ping-pong blur targets are float — an RGBA8 bloom would clamp and defeat the HDR bright-pass.
         for (let i = 0; i < PostEffects.BLOOM_MIP_COUNT; i++)

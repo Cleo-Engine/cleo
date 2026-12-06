@@ -9,6 +9,7 @@ import { AnimatedModel } from '../../../animation/animatedModel';
 import type { Scene } from '../../../core/scene/scene';
 import { Logger } from '../../../core/logger';
 import { Framebuffer } from '../../framebuffer';
+import { createGBuffer } from '../gBufferLayout';
 import type { Mesh } from '../../mesh';
 import { device } from '../../rhi/deviceHandle';
 import { DEFAULT_BLEND, OVERLAY_BLEND, type BlendState } from '../../rhi/types';
@@ -942,11 +943,11 @@ export class GiSystem {
         if (this._capture && this._captureSide === S) return;
         this._capture?.destroy();
         this._captureBack?.destroy();
-        // The frame G-buffer's own layout (three rgba16f targets and depth), so the frame's geometry
-        // pipelines draw into it unchanged — the back-face atlas too, for the same pipelines.
-        this._capture = new Framebuffer({ colorAttachments: 3, colorTextureOptions: { mipMap: false, precision: 'high' } });
+        // The frame G-buffer's own layout (render/gBufferLayout.ts), so the frame's geometry pipelines draw
+        // into it unchanged — the back-face atlas too, for the same pipelines.
+        this._capture = createGBuffer();
         this._capture.create(6 * S, GI_CAPTURE_SLOTS * S);
-        this._captureBack = new Framebuffer({ colorAttachments: 3, colorTextureOptions: { mipMap: false, precision: 'high' } });
+        this._captureBack = createGBuffer();
         this._captureBack.create(6 * S, GI_CAPTURE_SLOTS * S);
         this._captureSide = S;
     }

@@ -18,7 +18,7 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     blinn_phongGeometryInstanced: 'feature',
     pbr: 'feature', pbrSkinned: 'feature', pbrGeometry: 'feature', pbrGeometrySkinned: 'feature',
     pbrGeometryInstanced: 'feature',
-    cel: 'feature', celSkinned: 'feature',
+    cel: 'feature', celSkinned: 'feature', celInstanced: 'feature',
     terrain: 'feature', terrainGeometry: 'feature', terrainForward: 'feature', foliageBillboardInstanced: 'feature', occlusionBox: 'core',
     foliageImpostorInstanced: 'feature', shadowMapImpostorInstanced: 'feature',
     tilemap: 'feature',

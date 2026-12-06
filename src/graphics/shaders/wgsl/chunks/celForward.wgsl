@@ -1,5 +1,58 @@
 #include "./alphaCutout.wgsl"
 #include "./shIrradiance.wgsl"
+#if CLEO_FOLIAGE
+#include "./foliageSurface.wgsl"
+#endif
+#if CLEO_EXTRAS
+#include "./materialExtras.wgsl"
+#include "./materialExtrasLighting.wgsl"
+#endif
+
+/**
+ * A scale on the highlight's shininess, 1 unless an extra changes it (Wetness tightens the highlight; see
+ * chunks/materialExtras.wgsl). A private global rather than a parameter, so the light functions keep their
+ * signatures in every variant.
+ */
+var<private> cleoShininessScale: f32 = 1.0;
+
+#if CLEO_EXTRAS
+/** This fragment's lighting extras (chunks/materialExtrasLit.wgsl), set in fs_main before any light is shaded. */
+var<private> cleoExtrasLit: ExtrasLit;
+#endif
+
+/**
+ * The normal a light's shadow is looked up with: turned toward a light BEHIND the surface when the Subsurface
+ * extra lets light through, so the transmission is not shadowed by the surface itself.
+ */
+fn cleoShadowNormal(xNormal: vec3<f32>, xToLight: vec3<f32>) -> vec3<f32> {
+#if CLEO_EXTRAS
+    if (extrasBackLit(cleoExtrasLit) && dot(xNormal, xToLight) < 0.0) { return -xNormal; }
+#endif
+    return xNormal;
+}
+
+#if CLEO_EXTRAS
+/**
+ * One light's lighting extras, the toon way (chunks/materialExtrasLighting.wgsl `extrasClassicLight`): the
+ * wrapped light banded per channel, so the Subsurface colour fills the band next to the shadow line; the strand
+ * highlight and the clear coat's second highlight cut hard like the model's own; the back-light banded too.
+ * `xVisibility` is folded in before the quantizer, as the plain path does.
+ */
+fn celExtrasLight(xNormal: vec3<f32>, xView: vec3<f32>, xL: vec3<f32>, xVisibility: f32,
+                  xDiffuse: vec3<f32>, xSpecular: vec3<f32>) -> vec3<f32> {
+    let xc = extrasClassicLight(xNormal, xView, xL, max(u_material.shininess * cleoShininessScale, 1.0), cleoExtrasLit);
+    let xd = xc.diffuse * xVisibility;
+    let xBands = vec3<f32>(celRamp(xd.x).x, celRamp(xd.y).y, celRamp(xd.z).z);
+    let xW = celEdgeWidth();
+    // The back-light as one flat band of the scatter colour where it shows at all: banded like the diffuse, its
+    // small values would all fall in the darkest band and vanish.
+    let xThroughBands = smoothstep(vec3<f32>(0.03 - xW), vec3<f32>(0.03 + xW), xc.through * xVisibility)
+                      * cleoExtrasLit.sssColor * cleoExtrasLit.sssTransmission;
+    let xSpec = smoothstep(u_material.specularThreshold - xW, u_material.specularThreshold + xW, xc.specular) * xVisibility;
+    let xCoat = smoothstep(0.5 - xW, 0.5 + xW, xc.coat) * xVisibility;
+    return (xBands + xThroughBands) * xDiffuse + xSpec * xSpecular + vec3<f32>(xCoat);
+}
+#endif
 // Forward Cel (toon) shading, shared by the plain and skinned programs.
 //
 // Uses the light STRUCTS from chunks/pbrLighting.wgsl (the same lights feed every material model) but
@@ -73,6 +126,8 @@ struct CelMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+#include "./foliageSurfaceMembers.wgsl"
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: CelMaterial;
 
@@ -178,7 +233,7 @@ fn celRamp(t: f32) -> vec3<f32> {
 
 /** A hard-edged highlight: the Blinn lobe THRESHOLDED rather than used as a magnitude. */
 fn celSpecular(NoH: f32) -> f32 {
-    let lobe = pow(max(NoH, 0.0), max(u_material.shininess, 1.0));
+    let lobe = pow(max(NoH, 0.0), max(u_material.shininess * cleoShininessScale, 1.0));
     let w = celEdgeWidth();
     return smoothstep(u_material.specularThreshold - w, u_material.specularThreshold + w, lobe);
 }
@@ -198,7 +253,12 @@ fn computeDirectionalLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<
     let radiance = light.color * light.intensity;
 
     let viewDepth = -(u_lighting.u_view * vec4<f32>(fragPos, 1.0)).z;
-    let visibility = 1.0 - directionalShadow(fragPos, normal, viewDepth);
+    let visibility = 1.0 - directionalShadow(fragPos, cleoShadowNormal(normal, -light.direction), viewDepth);
+#if CLEO_EXTRAS
+    if ((cleoExtrasLit.mask & 15) != 0) {
+        return radiance * celExtrasLight(normal, viewDir, -light.direction, visibility, materialDiffuse, materialSpecular);
+    }
+#endif
 
     let lambert = max(dot(normal, -light.direction), 0.0) * visibility;
     let halfwayDir = normalize(-light.direction + viewDir);
@@ -235,6 +295,11 @@ fn computePunctualLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<f32
     let spec = celSpecular(dot(normal, halfwayDir)) * visibility;
 
     let radiance = light.color * (light.intensity * attenuation * cone);
+#if CLEO_EXTRAS
+    if ((cleoExtrasLit.mask & 15) != 0) {
+        return radiance * celExtrasLight(normal, viewDir, lightDir, visibility, materialDiffuse, materialSpecular);
+    }
+#endif
     return radiance * (celRamp(lambert) * materialDiffuse + spec * materialSpecular);
 }
 
@@ -261,6 +326,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                                su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
         if (mask < u_material.alphaCutoff) { discard; }
     }
+#if CLEO_EXTRAS
+    // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
+    let extrasEdge = extrasDissolve(in.objPos);
+#endif
 
     var normal = tbn[2];
     let viewDir = normalize(u_lighting.u_viewPos - fragPos);
@@ -281,9 +350,37 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         baseTex = toLinear(sampleSurface(u_material_baseTexture_texture, u_material_baseTexture_sampler, su, su.uv0).rgb);
     }
 
-    let matAmbient = u_material.ambient * baseTex;
-    let matDiffuse = u_material.diffuse * baseTex;
-    let matSpecular = u_material.specular;
+    var matAmbient = u_material.ambient * baseTex;
+    var matDiffuse = u_material.diffuse * baseTex;
+    var matSpecular = u_material.specular;
+#if CLEO_FOLIAGE
+    // A Cel FOLIAGE material (the Foliage extra, graphics/materialExtras.ts), drawn instanced on a landscape
+    // (celInstanced.wgsl): the same per-plant variation, weather and gusts as a PBR plant, on both tints.
+    var foliageRoughness = 1.0;
+    var foliageTranslucency = 0.0;
+    foliageShade(&matDiffuse, &foliageRoughness, &foliageTranslucency, normal, fragPos, in.foliage, in.foliageWeather);
+    foliageShade(&matAmbient, &foliageRoughness, &foliageTranslucency, normal, fragPos, in.foliage, in.foliageWeather);
+#endif
+#if CLEO_EXTRAS
+    // The SURFACE extras (chunks/materialExtras.wgsl): wet darkens and sharpens, cover settles on top.
+    let wet = extrasWetness();
+    let wetDark = extrasWetDarkening(wet);
+    matDiffuse *= wetDark;
+    matAmbient *= wetDark;
+    matSpecular = mix(matSpecular, max(matSpecular, vec3<f32>(0.6)), wet);
+    cleoShininessScale = mix(1.0, 4.0, wet);
+    let cover = extrasCover(normal, fragPos);
+    matDiffuse = mix(matDiffuse, u_material.coverColor, cover);
+    matAmbient = mix(matAmbient, u_material.coverColor, cover);
+    matSpecular = mix(matSpecular, vec3<f32>((1.0 - u_material.coverRoughness) * 0.3), cover);
+    // The LIGHTING extras, gathered once for every light; Iridescence tints the highlight by the film.
+    cleoExtrasLit = extrasLitOfMaterial(normal, tbn[2], tbn[0], tbn[1], su.uv0, viewDir);
+    var extrasIrid = vec3<f32>(1.0);
+    if (extrasLitOn(cleoExtrasLit, 8)) {
+        extrasIrid = extrasIridescenceTint(cleoExtrasLit, max(dot(normal, viewDir), 0.0));
+        matSpecular *= extrasIrid;
+    }
+#endif
 
     // Single ambient term: the SCENE ambient plus its sky light, against the material's own ambient
     // tint. Zeroed when the scene sets neither. NOT quantized — it has no direction to band along, and
@@ -308,7 +405,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (cleoLightReaches(cl.light, fragPos)) {
             result += computePunctualLight(fragPos, normal, viewDir, cl.light,
                                            cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
-                                                                  fragPos, normal, cl.light.position),
+                                                                  fragPos, cleoShadowNormal(normal, cl.light.position - fragPos),
+                                                                  cl.light.position),
                                            matDiffuse, matSpecular);
         }
     }
@@ -319,6 +417,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let rimW = celEdgeWidth();
     let fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), max(u_material.rimPower, 0.001));
     var unlit = smoothstep(0.5 - rimW, 0.5 + rimW, fresnel) * u_material.rimStrength * u_material.rimColor;
+#if CLEO_EXTRAS
+    // Iridescence colours the rim as it colours the highlight: the film shows most at grazing angles.
+    unlit *= extrasIrid;
+#endif
 
     // Emissive (sRGB-decoded map). Output stays LINEAR HDR — tonemap and gamma happen at the present.
     var emission = u_material.emissive * 1.25 * u_material.emissiveIntensity;
@@ -326,6 +428,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, su.uv0).rgb);
     }
     unlit += emission;
+#if CLEO_EXTRAS
+    unlit += extrasEmission(normal, viewDir, extrasEdge);
+#endif
     // The rim and the emission are absolute; the lit result is already pre-exposed.
     result = min(result + unlit * u_lighting.u_preExposure, vec3<f32>(32768.0));
 

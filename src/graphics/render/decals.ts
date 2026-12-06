@@ -24,6 +24,7 @@ import type { ViewProjection } from './viewProjection';
 import { ShaderManager } from '../systems/shaderManager';
 import { ModelDraw } from './modelDraw';
 import type { RenderSubsystems } from './subsystems';
+import { GBUFFER_SURFACE_TARGETS } from './gBufferLayout';
 
 /** What DecalPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface DecalPassesHost {
@@ -376,8 +377,12 @@ export class DecalPasses {
             target: dbuffer.renderTarget,
         }));
         // `_pipelines.fullscreen`'s vertex setup, with three targets.
+        // Over the three SURFACE targets alone (render/gBufferLayout.ts): a decal changes a surface's colour and
+        // normal, never its lighting extras, so `gExtras` is left as the geometry pass wrote it.
+        const surfaceTarget = gBuffer.renderTargetFor(GBUFFER_SURFACE_TARGETS);
         const resolvePipeline = this._pipelines.getOrDefer('decalResolve', DecalResolveProgram,
-                                                           { vertex: 'model', builtFor: 'decalResolve', targets: 3, target: gBuffer.renderTarget });
+                                                           { vertex: 'model', builtFor: 'decalResolve', targets: GBUFFER_SURFACE_TARGETS,
+                                                             target: surfaceTarget });
         if (!resolvePipeline || surfacePipelines.every(p => !p)) return;
 
         const pass = this._passes.beginFullscreenPass(dbuffer.renderTarget, 'decals', true, [0, 0, 0, 1], false, true);
@@ -401,11 +406,11 @@ export class DecalPasses {
         this._passes.endFullscreenPass(pass);
 
         // A pass cannot sample what it writes, and the resolve writes the G-buffer.
-        this._passes.copyColors(gBuffer.colors, copy.colors, w, h);
+        this._passes.copyColors(gBuffer.colors.slice(0, GBUFFER_SURFACE_TARGETS), copy.colors, w, h);
 
         // Never binds `_targets.gBuffer.depth`: it is attached to this pass. The shader tells untouched pixels
         // apart by the DBuffer's alphas instead, and discards them.
-        const resolve = this._passes.beginFullscreenPass(gBuffer.renderTarget, 'decals.resolve', false, undefined, false);
+        const resolve = this._passes.beginFullscreenPass(surfaceTarget, 'decals.resolve', false, undefined, false);
         this._shaderManager.bind('decalResolve');
         resolve.setPipeline(resolvePipeline);
         resolve.setBindGroup(0, this._bindGroups.textureGroup(resolvePipeline, 0, [

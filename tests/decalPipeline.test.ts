@@ -77,11 +77,14 @@ describe('surface decals', () => {
         // compatible with decals.resolve", every frame with a bullet hole in it invalid, the screen black.
         const body = methodBody('surfaceDecalPass');
         expect(body).toMatch(/getOrDefer\('decalSurface'[\s\S]*?target: dbuffer\.renderTarget/);
-        expect(body).toMatch(/getOrDefer\('decalResolve'[\s\S]*?target: gBuffer\.renderTarget/);
+        // The resolve draws into the G-buffer's three SURFACE targets alone (render/gBufferLayout.ts), so the
+        // pipeline and the pass name the same alias target.
+        expect(body).toMatch(/const surfaceTarget = gBuffer\.renderTargetFor\(GBUFFER_SURFACE_TARGETS\)/);
+        expect(body).toMatch(/getOrDefer\('decalResolve'[\s\S]*?target: surfaceTarget/);
         // ...and the targets exist by then: allocated before the pipelines are asked for.
         expect(body.indexOf('const dbuffer =')).toBeLessThan(body.indexOf("getOrDefer('decalSurface'"));
         expect(body).toMatch(/beginFullscreenPass\(dbuffer\.renderTarget, 'decals'/);
-        expect(body).toMatch(/beginFullscreenPass\(gBuffer\.renderTarget, 'decals\.resolve'/);
+        expect(body).toMatch(/beginFullscreenPass\(surfaceTarget, 'decals\.resolve'/);
     });
 
     it('clear every DBuffer attachment, not attachment 0 alone', () => {
@@ -216,7 +219,8 @@ describe('the programs', () => {
                                               'pixelUpscale', 'water', 'waterUnderwater', 'waterWaveField',
                                               'waterWaveAdvect', 'waterWaveStep', 'waterFlowGround', 'waterFlowShift',
                                               'waterFlowAdvect', 'waterFlowLimit', 'waterFlowDepth', 'waterFlowAccelerate',
-                                              'waterFlowWaves', 'waterFlowSurface', 'referenceBackdrop', 'panoramaCube']);
+                                              'waterFlowWaves', 'waterFlowSurface', 'referenceBackdrop', 'panoramaCube',
+                                              'celInstanced']);
     });
 
     it('read every map through the flipbook cells, inset per cell so no neighbouring frame bleeds in', () => {

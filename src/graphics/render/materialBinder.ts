@@ -1,4 +1,6 @@
-import { mat4 } from 'gl-matrix';
+import { mat4, type vec3 } from 'gl-matrix';
+import { EXTRA_BITS, LIGHTING_EXTRAS_MASK } from '../materialExtras';
+import { resolveWeatherAt } from './weatherPack';
 import { ShaderManager } from '../systems/shaderManager';
 import { MaterialSync, MATERIAL_VIEW_SIZE } from '../shaderOptimizer';
 import type { Material, CustomMaterial } from '../material';
@@ -134,6 +136,34 @@ export class MaterialBinder {
         // types that do not declare it (basic, blinn-phong), which is what keeps this one line enough.
         this._shaderManager.setUniform('u_material.specularAA', this._host.specularAa());
     }
+
+    /**
+     * The material EXTRAS' per-DRAW values (graphics/materialExtras.ts), after `applyProperties`: the Weather
+     * volumes at this model, for a Wetness or Cover that follows them. Per draw, not per material, because two
+     * models sharing a material can stand in different weather, so it is written past the material memo.
+     * A no-op for a material with no extra that follows the weather.
+     */
+    public applyExtrasDraw(material: Material, node: { readonly worldPosition: ArrayLike<number> }): void {
+        const mask = Number(material.properties.get('extrasMask')) | 0;
+        if (!mask) return;
+        // Its slot in the frame's extras table, which a G-buffer draw writes into the extras target for the
+        // deferred lighting pass (render/extrasTable.ts). A no-op on the forward programs, which read the
+        // material block directly.
+        if (mask & LIGHTING_EXTRAS_MASK)
+            this._shaderManager.setUniform('u_material.extrasSlot', this._view.extrasTable.slotOf(material, this._view.frameIndex) / 255);
+        const follows = ((mask & EXTRA_BITS.wetness) && material.properties.get('wetFollowsWeather') === true)
+            || ((mask & EXTRA_BITS.cover) && material.properties.get('coverFollowsWeather') === true);
+        if (!follows) return;
+        const pack = this._view.weather;
+        if (!pack || pack.count === 0) { this._shaderManager.setUniform('u_material.extrasWeather', MaterialBinder._NO_WEATHER); return; }
+        const s = resolveWeatherAt(pack, node.worldPosition as vec3);
+        // No shelter: a placed model has no shelter-map lookup (yet), so it stays wet under a roof.
+        this._extrasWeather[0] = s.wet;
+        this._extrasWeather[1] = s.snow;
+        this._shaderManager.setUniform('u_material.extrasWeather', this._extrasWeather);
+    }
+    private readonly _extrasWeather = new Float32Array(2);
+    private static readonly _NO_WEATHER = new Float32Array(2);
 
     /**
      * Upload a custom material's per-draw values to the currently bound program: time, camera, the

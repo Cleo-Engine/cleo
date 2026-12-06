@@ -208,9 +208,11 @@ scene's grading.
 | **Basic** | Unlit. UI-ish things, effects, anything that should not react to light. |
 | **Blinn-Phong** | Cheap classical shading. Specular is genuine `pow(NdotH, shininess)`. |
 | **PBR** | The default choice. Metallic-roughness. |
-| **Foliage** | PBR that moves and weathers: grass, leaves, needles, bark of plants scattered on a landscape. See [Foliage materials](#foliage-materials). |
 | **Cel (toon)** | Banded shading. **Forward only.** |
 | **Custom (shader)** | Your own GLSL/WGSL fragment shader with declared uniforms. |
+
+Foliage used to be a shader mode of its own. It is now one of the [Extras](#extras), switched on over a
+PBR material; existing foliage materials open with it on.
 
 ### Sections
 
@@ -256,7 +258,7 @@ See [UV mapping](#uv-mapping-textures-that-dont-stretch).
 **Height** — a height map turned into parallax relief on PBR, with its depth in world units, an
 invert for depth maps and clipping at the UV border. See [Height and parallax](#height-and-parallax).
 
-**Wind**, **Interaction**, **Variation**, **Weather**, **Gusts** — Foliage only; see
+**Wind**, **Interaction**, **Variation**, **Weather**, **Gusts** — inside **Extras › Foliage**; see
 [Foliage materials](#foliage-materials).
 
 **Options** — side (front / back / both), transparency, shadow casting, probe participation, decals,
@@ -271,12 +273,162 @@ wireframe.
 | **Receive decals** | Decals land on the surface. Off, no decal does, on any route: bullet holes, blood and the like stay on the ground and walls around it. A character's skin is the usual case (the Sandbox's Mannequins). It costs one depth pass over the surfaces with it off that a visible decal's box reaches; a frame with none pays nothing. |
 | **Side** | Which faces draw: the front, the back, or both. |
 
+### Extras
+
+The Extras card, under the Material card, holds optional parts of a material's shaders that you switch
+on one at a time: Foliage, Subsurface, Clearcoat, Anisotropy, Iridescence, Wetness, Cover, Rim glow and
+Dissolve.
+
+Each category has a switch in its header. Switching one on builds that part into the material's shaders
+and opens its settings, and **Presets ▾** beside the switch fills them in with one click. A material with
+every extra off draws exactly as it did before and pays nothing for them. They work on PBR, Blinn-Phong
+and Cel materials alike. Basic (unlit), Custom (shader) and landscape materials have none. A [material instance](#material-instances) can switch extras on or off over its
+parent's, except Foliage, which stays the parent's like the shader.
+
+**Simulation** — what moves the surface: Foliage.
+
+**Lighting** — how light meets the surface: Subsurface, Clearcoat, Anisotropy and Iridescence. A deferred
+material carries them to the lighting pass in the G-buffer's extras target, so they keep SSAO, decals and
+screen-space reflections, and the **Extras** [debug channel](rendering.md#channels) shows a colour on every
+pixel that has them. Up to 99 materials with lighting extras can be on screen at once in the deferred
+pass (materials with identical settings share one); past that the rest shade without them. A glTF file's
+`KHR_materials_clearcoat`, `KHR_materials_anisotropy` and `KHR_materials_iridescence` switch on Clearcoat,
+Anisotropy and Iridescence on import, with their factors; their textures are not read.
+
+**Surface** — what lies on the surface or happens to it: Wetness, Cover, Rim glow and Dissolve.
+
+#### Foliage
+
+Foliage makes a material sway, part and weather on plants scattered by a landscape's foliage rules. See
+[Foliage materials](#foliage-materials).
+
+#### Subsurface
+
+Subsurface lets light enter the surface and come out somewhere else: shadows soften and take the scatter
+colour, and thin parts glow when a light is behind them. Use it for skin, wax, marble, jade, milk and soap.
+
+| Setting | What it does |
+|---|---|
+| **Scatter colour** | The colour light takes inside the material and carries into the shadow side. Skin scatters red, jade green. |
+| **Radius** | How far light wraps past the shadow line. 0 keeps a hard edge; 1 lights well round the back. |
+| **Transmission** | How much light from behind shines through. |
+| **Distortion** | How much the surface's normal bends the light that comes through. Higher spreads the glow. |
+| **Falloff** | How tightly the glow gathers around a light seen through the surface. Higher is smaller and sharper. |
+| **Thickness** | How thick the material is: thicker passes less light through. |
+
+The presets are **Skin**, **Wax**, **Marble**, **Jade**, **Milk**, **Soap** and **Cream**. Their scatter
+colours follow measured albedos of real materials; tune Radius and Falloff to your model's size. On a Cel
+material the scatter colour tints the band nearest the shadow line.
+
+#### Clearcoat
+
+Clearcoat adds a second, clear and glossy layer of reflection on top of the surface. Use it for car
+paint, lacquer, varnish, glaze and polished plastic.
+
+| Setting | What it does |
+|---|---|
+| **Amount** | How much of the coat there is. |
+| **Roughness** | How blurred the coat's reflection is, independent of the surface below. |
+| **Tint** | A colour the coat filters the surface below through, like an amber varnish. White is clear. |
+| **Follows normal map** | The coat takes the bumps of the normal map. Off, it is a smooth shell over them, as on car paint. A material drawn through the deferred pass (an opaque PBR one) keeps one normal, so its coat always follows the map. |
+
+The presets are **Car paint**, **Lacquer**, **Varnished wood**, **Glazed ceramic** and **Polished plastic**.
+A Blinn-Phong material gets a second sharp highlight and a Cel material a second hard-edged one.
+
+#### Anisotropy
+
+Anisotropy stretches highlights along a direction, as on brushed metal, hair and satin.
+
+| Setting | What it does |
+|---|---|
+| **Strength** | How far highlights stretch. Negative values stretch them the other way. |
+| **Rotation** | The direction they stretch in, in degrees from the texture's u direction. |
+| **Radial** | Highlights run round the centre of the texture instead, as on a record or a spun disc. |
+
+The presets are **Brushed metal**, **Hair**, **Satin**, **Vinyl** and **Brushed disc**. It follows the
+model's tangents, so a mesh imported without them shows no stretch. On a Cel material it draws the bright
+band of anime-style hair.
+
+#### Iridescence
+
+Iridescence is the colour a thin film makes, shifting as you turn the surface: soap bubbles, oil on
+water, beetle shells, pearl and anodized metal.
+
+| Setting | What it does |
+|---|---|
+| **Strength** | How much of the reflection takes the film's colour. |
+| **Film IOR** | The film's index of refraction. Higher gives stronger, more saturated colour. |
+| **Thinnest (nm)** | The film's thickness where you look straight at it, in nanometres. |
+| **Thickest (nm)** | The film's thickness at grazing angles. The colours cycle as the thickness runs between the two. |
+
+The presets are **Soap bubble**, **Oil slick**, **Beetle shell**, **Pearl** and **Anodized titanium**.
+
+#### Wetness
+
+Wetness makes the surface look wet: darker where it soaks the water in, and glossier.
+
+| Setting | What it does |
+|---|---|
+| **Amount** | How wet it is. |
+| **Porosity** | How much the surface soaks water in and darkens. Stone and earth are porous, metal and glazed tiles are not. |
+| **Follows weather** | The amount is taken from the [Weather](node-inspector.md#weather) volumes the model stands in, times Amount. |
+
+The presets are **Damp**, **Rain-soaked** and **Glossy**. A model placed by hand does not get the weather's
+shelter map, so it stays wet under a roof.
+
+#### Cover
+
+Cover settles a layer on what faces up — snow, frost, dust, sand, moss or ash — in world space, so it
+stays on top however the model is turned.
+
+| Setting | What it does |
+|---|---|
+| **Colour** | The colour of the layer. |
+| **Amount** | How much of the surface it covers, from the flattest tops down to the sides. |
+| **Sharpness** | How hard the layer's edge is. |
+| **Roughness** | How rough the layer is. Snow and moss are rough; frost glitters a little. |
+| **Breakup** | How much noise breaks the edge up into patches. |
+| **Breakup size** | The size of those patches, in metres. |
+| **Follows weather** | The amount is taken from the snow of the [Weather](node-inspector.md#weather) volumes the model stands in, times Amount. |
+
+The presets are **Snow**, **Frost**, **Dust**, **Sand**, **Moss** and **Ash**.
+
+#### Rim glow
+
+Rim glow lights the edges of the surface as seen from the camera, in its own colour: ghosts, pickups,
+shields and holograms. It is emissive, so it blooms and glows in the dark.
+
+| Setting | What it does |
+|---|---|
+| **Colour** | The glow's colour. |
+| **Tightness** | How close to the silhouette the glow stays. Higher is a thinner rim. |
+| **Intensity** | How bright the glow is, in the same units as Emissive power. |
+
+The presets are **Ghost**, **Pickup**, **Shield** and **Holo**.
+
+#### Dissolve
+
+Dissolve burns the surface away through noise, leaving a glowing edge: for deaths, teleports and
+spawning in. Its shadow dissolves with it.
+
+| Setting | What it does |
+|---|---|
+| **Amount** | How much is gone: 0 is whole, 1 is gone. Animate it from a script. |
+| **Noise size** | The size of the holes as they open, in metres. |
+| **Edge width** | How wide the glowing band at the edge of each hole is. |
+| **Edge colour** | The band's colour. |
+| **Edge intensity** | How bright the band glows. 0 crumbles away with no glow. |
+
+The presets are **Burn**, **Teleport** and **Ash away**. A script sets it like any material value:
+`material.properties.set('dissolveAmount', t)`.
+
 ### Foliage materials
 
-A **Foliage** material is a PBR material — the same properties, textures and look — that also moves
-and weathers. Make one with **Add ▸ Foliage Material** in the asset explorer, or switch a material's
-**Shader** to Foliage. It does all of this only on plants scattered by a landscape's foliage rules; on
-a model placed by hand it renders as plain PBR. No other material runs any of it: the work lives in
+A **Foliage** material is a PBR, Blinn-Phong or Cel material that also moves and weathers. Make one with
+**Add ▸ Foliage Material** in the asset explorer, or switch on **Foliage** in a material's
+[Extras](#extras). A Cel foliage material draws in the forward pass, like every Cel material, so its plants
+keep their bands; a layer's far billboard or impostor is lit as PBR whatever the material. It does all of this only on plants scattered by a landscape's foliage rules; on
+a model placed by hand it renders without them. No other material runs any of it: the work lives in
 shader variants only foliage materials draw with, so a rock or a wall pays nothing.
 
 ![A foliage material's Wind, Interaction, Variation, Weather and Gusts sections](../media/foliage-material.jpg)
@@ -313,7 +465,7 @@ passes over it, so gusts show as waves rolling across a meadow. On a **Leaves** 
 flip** turns leaves over in the gusts to show their paler **Underside colour**.
 
 A PBR material from before Foliage materials existed may still carry wind or bend settings; they do
-nothing on PBR, and the Properties section offers **switch to Foliage**, which brings them back as they
+nothing on PBR, and the material editor offers **switch on Foliage**, which brings them back as they
 were.
 
 **More foliage behaviour to come.** Ideas researched for later: a persistent trample map, so walked

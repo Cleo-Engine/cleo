@@ -9,7 +9,7 @@ import { Scene } from '../../core/scene/scene';
 import { Framebuffer } from '../framebuffer';
 import { RenderPass } from '../gpuProfiler';
 import { CustomMaterial } from '../material';
-import { usesParallax } from '../programVariants';
+import { usesExtras, usesParallax } from '../programVariants';
 import { frameStats } from '../renderStats';
 import type { RenderPassEncoder } from '../rhi/device';
 import { DEFAULT_BLEND } from '../rhi/types';
@@ -42,9 +42,21 @@ const FORWARD_SKINNED: Readonly<Record<string, string>> = {
 };
 /** The parallax variant of each forward program that has one. */
 const FORWARD_POM: Readonly<Record<string, string>> = { pbr: 'pbrPom', pbrSkinned: 'pbrSkinnedPom' };
+/** The material-extras variant of each forward program that has one (graphics/materialExtras.ts). */
+const FORWARD_EXTRAS: Readonly<Record<string, string>> = {
+    pbr: 'pbrExtras', pbrPom: 'pbrPomExtras', pbrSkinned: 'pbrSkinnedExtras', pbrSkinnedPom: 'pbrSkinnedPomExtras',
+    blinn_phong: 'blinn_phongExtras', blinn_phongSkinned: 'blinn_phongSkinnedExtras',
+    cel: 'celExtras', celSkinned: 'celSkinnedExtras',
+};
 /** The forward programs lit by the light probes per draw (`u_probeSH` / `u_probeShare` in their chunks). */
 const PROBE_LIT_FORWARD: ReadonlySet<string> = new Set([
     'pbr', 'pbrSkinned', 'pbrPom', 'pbrSkinnedPom', 'blinn_phong', 'blinn_phongSkinned', 'cel', 'celSkinned',
+    ...Object.values(FORWARD_EXTRAS),
+]);
+/** The forward programs that take a reflection cube from the probe holding them, extras variants included. */
+const ENV_REFLECTING: ReadonlySet<string> = new Set([
+    'blinn_phong', 'blinn_phongSkinned', 'pbr', 'pbrSkinned',
+    'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'pbrExtras', 'pbrSkinnedExtras',
 ]);
 
 /** What ForwardPass reads from the renderer that owns it: its own state, not another subsystem's. */
@@ -159,9 +171,11 @@ export class ForwardPass {
             }
         }
 
+        // A landscape's Cel foliage, drawn forward after the opaque queue (render/foliage.ts forwardFoliagePass).
+        const forwardFoliage = this._host.passEnabled['foliage'] !== false && this._sys.foliage.hasForwardFoliage(scene);
         // Forward lighting is only needed if something is drawn through the material shaders.
         const needForward = transparentQueue.length > 0 || opaqueForwardQueue.length > 0 || scene.sprites.size > 0
-                            || gizmoNodes.length > 0 || helperNodes.length > 0;
+                            || gizmoNodes.length > 0 || helperNodes.length > 0 || forwardFoliage;
         if (needForward) {
             this._lighting.resetForwardLighting(scene);
             for (const light of scene.lights) this._lighting.setDirectionalOnForward(light);
@@ -194,6 +208,12 @@ export class ForwardPass {
         this._passes.scope('forwardOpaque');
         this.forwardDepthWrite = true;
         this._runForwardQueue('forwardOpaque', opaqueForwardQueue);
+        if (forwardFoliage) {
+            const foliagePass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'foliage.forward', false,
+                                                                 undefined, false);
+            this._sys.foliage.forwardFoliagePass(scene, foliagePass);
+            this._passes.endFullscreenPass(foliagePass);
+        }
 
         // Snapshot the complete opaque depth (deferred + forward) for the fullscreen passes below
         // and the later post-processing passes (god rays, screen-space materials).
@@ -480,6 +500,9 @@ export class ForwardPass {
         // name-keyed lookup after it.
         const pom = FORWARD_POM[shaderType];
         if (pom && usesParallax(node.model.materials)) shaderType = pom;
+        // A material EXTRA on any submesh: the variant with them compiled in (chunks/materialExtras.wgsl).
+        const extras = FORWARD_EXTRAS[shaderType];
+        if (extras && usesExtras(node.model.materials)) shaderType = extras;
 
         // Decided BEFORE the program is bound, because the pipeline binds it: on the RHI path
         // `pipeline.apply()` is what calls into ShaderManager, and binding here as well would just be
@@ -500,8 +523,7 @@ export class ForwardPass {
         // cube (unit 7). Always re-set — a previous draw may have bound a different cube.
         // Skipped during probe capture, to avoid feedback.
         if (!this._view.capturing && this._view.scene &&
-            (shaderType === 'blinn_phong' || shaderType === 'blinn_phongSkinned' ||
-             shaderType === 'pbr' || shaderType === 'pbrSkinned' || shaderType.startsWith('custom:'))) {
+            (ENV_REFLECTING.has(shaderType) || shaderType.startsWith('custom:'))) {
             // Reflections are all the forward path takes from a probe; its lighting is the sky and ambient.
             // Without a probe or an environment map, the sky light's prefiltered sky — linear, like a probe's.
             const probe = this._view.scene.probeForPoint(node.worldPosition, true);

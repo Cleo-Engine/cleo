@@ -1,4 +1,7 @@
 #include "./alphaCutout.wgsl"
+#if CLEO_FOLIAGE
+#include "./foliageSurface.wgsl"
+#endif
 // Deferred geometry pass for Blinn-Phong ("default") materials, shared by the plain, skinned and
 // instanced programs.
 //
@@ -42,6 +45,7 @@ struct BlinnPhongGeometryMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+#include "./foliageSurfaceMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: BlinnPhongGeometryMaterial;
 
@@ -55,6 +59,8 @@ struct GBuffer {
     @location(0) gAlbedoMetallic: vec4<f32>,    // rgb = albedo, a = metallic
     @location(1) gNormalRoughness: vec4<f32>,   // rg = oct normal, b = reflectance, a = roughness
     @location(2) gEmissiveAO: vec4<f32>,        // rgb = emissive, a = ambient occlusion
+    // The material's lighting extras (render/gBufferLayout.ts): r = extras-table slot / 255, 0 = none.
+    @location(3) gExtras: vec4<f32>,
 };
 
 @fragment
@@ -87,7 +93,7 @@ fn fs_main(in: VertexOutput) -> GBuffer {
 
     // Blinn-Phong shininess -> perceptual roughness. Biased rougher (matte) so typical default
     // materials aren't glossy and don't pick up env reflection (shininess 32 -> ~0.49).
-    let roughness = clamp(pow(2.0 / (u_material.shininess + 2.0), 0.25), 0.08, 1.0);
+    var roughness = clamp(pow(2.0 / (u_material.shininess + 2.0), 0.25), 0.08, 1.0);
     // Legacy materials are dielectric; only "very specular" ones (high reflectivity) reflect the env.
     let metallic = clamp(u_material.reflectivity, 0.0, 1.0);
 
@@ -104,6 +110,13 @@ fn fs_main(in: VertexOutput) -> GBuffer {
         }
     }
 
+#if CLEO_FOLIAGE
+    // A FOLIAGE Blinn-Phong material (the Foliage extra, graphics/materialExtras.ts): the same per-plant
+    // variation, weather and gusts as a PBR one. No translucency to pass: this model has none.
+    var foliageTranslucency = 0.0;
+    foliageShade(&albedo, &roughness, &foliageTranslucency, N, in.fragPos, in.foliage, in.foliageWeather);
+#endif
+
     // Match the old forward path's emissive boost of 1.25.
     var emissive = u_material.emissive * 1.25 * u_material.emissiveIntensity;
     if (u_material.hasEmissiveMap != 0) {
@@ -113,6 +126,7 @@ fn fs_main(in: VertexOutput) -> GBuffer {
     }
 
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     out.gAlbedoMetallic = vec4<f32>(albedo, metallic);
     // Reflectance 0.5 — the neutral dielectric, i.e. exactly the 0.04 F0 this path has always had.
     // Blinn-Phong has no reflectance to author: its `reflectivity` already means metallic here.

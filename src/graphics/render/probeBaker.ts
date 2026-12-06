@@ -8,6 +8,7 @@ import type { LightProbeNode } from '../../core/scene/nodes/lightProbeNode';
 import type { ModelNode } from '../../core/scene/nodes/modelNode';
 import type { Scene } from '../../core/scene/scene';
 import { Framebuffer } from '../framebuffer';
+import { createGBuffer } from './gBufferLayout';
 import { device } from '../rhi/deviceHandle';
 import { Texture } from '../texture';
 import { PrefilterOctProgram } from './programs';
@@ -273,7 +274,7 @@ export class ProbeBaker {
         for (let i = 0; i < 6; i++) {
             // The frame G-buffer's own layout (Renderer: `_targets.gBuffer`), so the frame's geometry
             // pipelines draw into it unchanged and the deferred pass reads it unchanged.
-            const fb = new Framebuffer({ colorAttachments: 3, colorTextureOptions: { mipMap: false, precision: 'high' } });
+            const fb = createGBuffer();
             fb.create(res, res);
             faces.push(fb);
         }
@@ -378,7 +379,7 @@ export class ProbeBaker {
                 const frustum = this._frustum;
                 // The first part of a face clears it; the parts after draw over it.
                 const first = job.cursor === 0;
-                const pass = this._passes.beginFullscreenPass(gpu.faces[face].renderTarget, 'probeGBuffer', first, [0, 0, 0, 0], first);
+                const pass = this._passes.beginFullscreenPass(gpu.faces[face].renderTarget, 'probeGBuffer', first, [0, 0, 0, 0], first, true);
                 const admitted = this._sys.geometry.captureInto(pass, scene, inCapture, (node) => {
                     const s = node.getBoundingSphere();
                     return frustum.intersectsSphere(s.center[0], s.center[1], s.center[2], s.radius);

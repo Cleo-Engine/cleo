@@ -45,7 +45,10 @@ const STRUCTURAL_ROOTS = new Set([
   'type', 'customMaterial', 'compiledWgsl', 'compiledWgslType', 'compiledWgslHash', 'renderMode', 'baseType',
   'fragmentSource', 'uniforms', 'waterMaterial', 'terrainMaterial',
 ])
-const STRUCTURAL_KEYS = new Set(['config.transparent'])
+// Foliage on a Blinn-Phong or Cel material (graphics/materialExtras.ts): PBR spells it in `type`, which is
+// structural already, and every shading model keeps one rule. The other extras pick a shader VARIANT at draw time,
+// as a height map does, so an instance may switch them.
+const STRUCTURAL_KEYS = new Set(['config.transparent', 'extras.foliage', 'extras.foliage.on'])
 
 /** True when `key` (or the object it sits in) is one an instance cannot change. */
 export function isStructuralKey(key: string): boolean {

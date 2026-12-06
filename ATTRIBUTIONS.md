@@ -378,6 +378,14 @@ relative to `src/graphics/shaders/wgsl/`.
   `applications/studio/src/utils/lodTextures.ts`. (Castaño, 2010; Golus, n.d.)
 - **Colour temperature to RGB**. `src/graphics/colorTemperature.ts`. (Helland, 2012)
 
+- **Material extras** (Studio's Extras card, `src/graphics/materialExtras.ts`): Subsurface's per-channel wrapped
+  diffuse and back-light, Clearcoat's second lobe with Kelemen visibility, Anisotropy's GGX and correlated visibility
+  with Filament's bent reflection normal and a Kajiya-Kay strand highlight for the classic models, Iridescence's
+  thin-film Fresnel, Wetness's darkening and gloss, and the deferred pass's anisotropy direction stored in a
+  normal-built basis. `chunks/materialExtras.wgsl`, `chunks/materialExtrasLit.wgsl`, `chunks/materialExtrasLighting.wgsl`,
+  `deferredLighting.wgsl`. (Barré-Brisebois & Bouchard, 2011; Belcour & Barla, 2017; Burley, 2012; Duff et al., 2017;
+  Green, 2004; Guy & Agopian, n.d.; Heitz, 2014; Kajiya & Kay, 1989; Kelemen & Szirmay-Kalos, 2001; Lagarde, 2013a)
+
 ### Shadows, culling and light assignment
 
 - **Cascaded shadow maps** with the practical split scheme and stable, texel-snapped cascades. `chunks/shadows.wgsl`,
@@ -571,6 +579,8 @@ Batcher, K. E. (1968). Sorting networks and their applications. In *Proceedings 
 
 Bayer, B. (1973). An optimum method for two-level rendition of continuous-tone pictures. In *IEEE International Conference on Communications* (Vol. 1, pp. 11–15).
 
+Belcour, L., & Barla, P. (2017). A practical extension to microfacet theory for the modeling of varying iridescence. *ACM Transactions on Graphics, 36*(4), Article 65. https://doi.org/10.1145/3072959.3073620
+
 Beyer, H. T. (2015). *Implementation of a method for hydraulic erosion* [Bachelor's thesis, Technische Universität München].
 
 Blinn, J. F. (1977). Models of light reflection for computer synthesized pictures. *ACM SIGGRAPH Computer Graphics, 11*(2), 192–198. https://doi.org/10.1145/965141.563893
@@ -661,6 +671,8 @@ Gottschalk, S., Lin, M. C., & Manocha, D. (1996). OBBTree: A hierarchical struct
 
 Green, G. (1838). On the motion of waves in a variable canal of small depth and width. *Transactions of the Cambridge Philosophical Society, 6*, 457–462.
 
+Green, S. (2004). Real-time approximations to subsurface scattering. In R. Fernando (Ed.), *GPU gems: Programming techniques, tips, and tricks for real-time graphics* (Chapter 16). Addison-Wesley.
+
 Greenheck, D. (2026). *EZ-Tree* (Version 1.1.0) [Computer software]. https://github.com/dgreenheck/ez-tree
 
 Gribb, G., & Hartmann, K. (2001). *Fast extraction of viewing frustum planes from the world-view-projection matrix* [Unpublished manuscript].
@@ -723,6 +735,8 @@ Johansen, R. S. (2026a, March 30). *Fast and gorgeous erosion filter*. runevisio
 
 Johansen, R. S. (2026b, January 22). *Phacelle – Cheap directional noise*. runevision. https://blog.runevision.com/2026/01/phacelle-cheap-directional-noise.html
 
+Kajiya, J. T., & Kay, T. L. (1989). Rendering fur with three dimensional textures. *ACM SIGGRAPH Computer Graphics, 23*(3), 271–280. https://doi.org/10.1145/74334.74361
+
 Kalal, Z., Mikolajczyk, K., & Matas, J. (2010). Forward-backward error: Automatic detection of tracking failures. In *2010 20th International Conference on Pattern Recognition* (pp. 2756–2759). IEEE. https://doi.org/10.1109/ICPR.2010.675
 
 Kaplanyan, A. S., Hill, S., Patney, A., & Lefohn, A. (2016). Filtering distributions of normals for shading antialiasing. In U. Assarsson & W. Hunt (Eds.), *Eurographics/ACM SIGGRAPH Symposium on High Performance Graphics* (pp. 151–162). The Eurographics Association. https://doi.org/10.2312/hpg.20161201
@@ -734,6 +748,8 @@ Karis, B. (2014a, August 11). *High-quality temporal supersampling* [Conference 
 Karis, B. (2014b, September 10). *Physically based shading on mobile*. Unreal Engine. https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile
 
 Kay, T. L., & Kajiya, J. T. (1986). Ray tracing complex scenes. *ACM SIGGRAPH Computer Graphics, 20*(4), 269–278. https://doi.org/10.1145/15886.15916
+
+Kelemen, C., & Szirmay-Kalos, L. (2001). A microfacet based coupled specular-matte BRDF model with importance sampling. In *Eurographics 2001 Short Presentations*. Eurographics Association.
 
 The Khronos Group. (2024). *Khronos PBR Neutral tone mapper* [Computer software]. GitHub. https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral
 

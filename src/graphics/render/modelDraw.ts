@@ -16,6 +16,7 @@ import type { ViewProjection } from './viewProjection';
 import { ShaderManager } from '../systems/shaderManager';
 import type { ObjectTable } from '../objectTable';
 import { dissolveOf } from '../objectData';
+import { GBUFFER_SURFACE_TARGETS } from './gBufferLayout';
 
 /**
  * Which of `beginModel`'s per-draw names a program declares. A program that reads the per-object table
@@ -42,7 +43,7 @@ function identityPalette(count: number): Float32Array {
  * frame's lighting. Persistent per call site and updated per draw, so a draw allocates nothing.
  */
 export interface MaterialDrawState {
-    /** Colour attachments of the pass: 3 for the G-buffer, 1 otherwise. */
+    /** Colour attachments of the pass: GBUFFER_TARGETS for the G-buffer, 1 otherwise. */
     targets: number;
     /** A shared constant (DEPTH_WRITE, DEPTH_TEST): the pipeline memo compares it by identity. */
     depthStencil: DepthStencilState;
@@ -330,6 +331,10 @@ export class ModelDraw {
                 depthStencil: state.depthStencil,
                 blend: state.blend,
                 targets: state.targets,
+                // A deferred one writes the three surface targets and not the extras one: see
+                // GeometryPass._customFirst and render/gBufferLayout.ts.
+                shaderTargets: state.customMode === 'deferred' && state.targets > GBUFFER_SURFACE_TARGETS
+                    ? GBUFFER_SURFACE_TARGETS : undefined,
                 topology,
                 vertex: animated ? 'model+skin' : 'model',
                 // `material.type` even when the mesh is SKINNED: `initializeModel` packs every mesh
@@ -361,6 +366,7 @@ export class ModelDraw {
         if (!pipeline) return false;
         pass.setPipeline(pipeline);
         this._materials.applyProperties(mat);
+        this._materials.applyExtrasDraw(mat, node);
         pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, mat, state.envCube));
         this._bindFrameLighting(pass, pipeline, state);
         this._bindObjectData(pass, pipeline, node);

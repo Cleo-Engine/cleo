@@ -131,6 +131,17 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Nothing to show: the channel's pass did not run this frame (SSR switched off, or skipped). Black
     // rather than the bound placeholder, which would read as a buffer full of answers.
     if (mode == 9) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+    // The G-buffer's extras target (render/gBufferLayout.ts): black where a surface has no lighting extras;
+    // elsewhere a hue per extras-table slot, brightened by the per-pixel values (thickness, clearcoat mask)
+    // so a mask map reads on it. The slot is r / 255, far too dim to show as it is.
+    if (mode == 10) {
+        let slot = round(t.r * 255.0);
+        if (slot < 0.5) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+        let hue = fract(slot * 0.618034);
+        let rgb = clamp(abs(fract(vec3<f32>(hue) + vec3<f32>(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0,
+                        vec3<f32>(0.0), vec3<f32>(1.0));
+        return vec4<f32>(rgb * (0.35 + 0.65 * max(t.g, t.a)), 1.0);
+    }
     // Passthrough RGB (albedo, emissive, …).
     return vec4<f32>(t.rgb, 1.0);
 }

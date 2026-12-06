@@ -3,6 +3,9 @@
 #if CLEO_FOLIAGE
 #include "./foliageSurface.wgsl"
 #endif
+#if CLEO_EXTRAS
+#include "./materialExtras.wgsl"
+#endif
 // The PBR G-buffer fragment stage, shared by the plain, skinned and instanced geometry programs.
 //
 // It uses VertexOutput and tbnOf() without including chunks/modelVarying.wgsl itself: whichever
@@ -205,6 +208,7 @@ struct PBRMaterial {
      * foliage draw.
      */
     foliageSnow: vec4<f32>,
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
 
@@ -218,6 +222,8 @@ struct GBuffer {
     @location(0) gAlbedoMetallic: vec4<f32>,    // rgb = albedo, a = metallic
     @location(1) gNormalRoughness: vec4<f32>,   // rg = oct normal, b = reflectance, a = roughness
     @location(2) gEmissiveAO: vec4<f32>,        // rgb = emissive, a = ambient occlusion
+    // The material's lighting extras (render/gBufferLayout.ts): r = extras-table slot / 255, 0 = none.
+    @location(3) gExtras: vec4<f32>,
 #if CLEO_POM
     // The parallax hit's depth (see parallaxDepth), so lighting, SSAO and every later depth test see
     // the relief rather than the polygon. `pom` variants only — it disables early-Z for the draw.
@@ -396,6 +402,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // The camera see-through hole (chunks/cameraHole.wgsl): off unless this draw opted in.
     if (!cameraHoleKeeps(in.camHole, in.camHoleParams, in.position.xy)) { discard; }
 #endif
+#if CLEO_EXTRAS
+    // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
+    let extrasEdge = extrasDissolve(in.objPos);
+#endif
 
     var albedo = u_material.baseColor;
     if (u_material.hasBaseColorTexture != 0) {
@@ -422,6 +432,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // Named `out` like the colour path's result, so naga allocates the same identifiers and the vertex
     // stage stays byte-identical to the base program's (tests/shaderVariants.test.ts).
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     if (u_material.alphaCutoff < -1e30) {
         out.gAlbedoMetallic = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv)
             + sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv)
@@ -452,8 +463,28 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     var foliageTranslucency = saturate(u_material.translucency);
     foliageShade(&albedo, &roughness, &foliageTranslucency, N, in.fragPos, in.foliage, in.foliageWeather);
 #endif
+    var reflectance = u_material.reflectance;
+#if CLEO_EXTRAS
+    // The SURFACE extras (chunks/materialExtras.wgsl), before the surface is written: wet, then covered,
+    // then the extras' own light.
+    let extrasV = normalize(u_material.viewPos - in.fragPos);
+    let wet = extrasWetness();
+    albedo *= extrasWetDarkening(wet);
+    roughness = mix(roughness, 0.06, wet);
+    reflectance = mix(reflectance, 0.35, wet);   // water's F0 of 0.02, as a reflectance
+    let cover = extrasCover(N, in.fragPos);
+    albedo = mix(albedo, u_material.coverColor, cover);
+    roughness = mix(roughness, u_material.coverRoughness, cover);
+    metallic = mix(metallic, 0.0, cover);
+    reflectance = mix(reflectance, 0.5, cover);
+    let extrasGlow = extrasEmission(N, extrasV, extrasEdge);
+#endif
+#if CLEO_EXTRAS
+    emissive += extrasGlow;
+#endif
 
     var out: GBuffer;
+    out.gExtras = vec4<f32>(0.0);
     // The parallax self-shadow is folded into ALBEDO - an approximation the G-buffer forces. There is
     // no spare channel, and AO is not a substitute: deferredLighting spends AO on the INDIRECT terms
     // only, so a sun shadow routed through it would never darken the sun.
@@ -487,7 +518,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     // rim of blur around every object. Here the derivative is taken across one triangle's own normal.
     let octN = octEncode(N);
     // A translucent texel carries its transmission tint where reflectance goes (chunks/translucencyTint.wgsl).
-    let reflectanceOrTint = select(u_material.reflectance, packTranslucencyTint(u_material.translucencyTint), translucency > 0.0);
+    let reflectanceOrTint = select(reflectance, packTranslucencyTint(u_material.translucencyTint), translucency > 0.0);
 #if CLEO_LEAN
     // No geometric specular AA on the lean foliage path: it takes two more derivative pairs per fragment,
     // and foliage is rough enough that its specular barely aliases.
@@ -499,6 +530,28 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
                                      filterSpecularRoughness(mapRoughness, N, u_material.specularAA));
 #endif
     out.gEmissiveAO = vec4<f32>(emissive, ao);
+#if CLEO_EXTRAS
+    // The LIGHTING extras, for the deferred pass (render/gBufferLayout.ts `gExtras`): the material's slot in the
+    // frame's extras table (render/extrasTable.ts), and the values that vary across the surface.
+    if ((u_material.extrasMask & 15) != 0 && u_material.extrasSlot > 0.0) {
+        var exAngle = 0.0;
+        if ((u_material.extrasMask & 4) != 0) {
+            // The stretch direction as an angle in a pair built from the normal the deferred pass will decode:
+            // the stored normal, through the target's own half-float rounding.
+            let exStored = octDecode(unpack2x16float(pack2x16float(octN)));
+            let exPair = extrasNormalBasis(exStored);
+            let exTbn = tbnOf(in);
+            let exFrame = extrasTangentFrame(exStored, exTbn[0], exTbn[1],
+                                             extrasAnisoDirection(uv, u_material.anisoRotation, u_material.anisoRadial != 0));
+            // A direction and its opposite stretch alike: fold to half a turn, 0..1.
+            var exA = atan2(dot(exFrame[0], exPair[1]), dot(exFrame[0], exPair[0]));
+            if (exA < 0.0) { exA += 3.14159265; }
+            exAngle = clamp(exA / 3.14159265, 0.0, 1.0);
+        }
+        out.gExtras = vec4<f32>(u_material.extrasSlot, clamp(u_material.sssThickness, 0.0, 1.0), exAngle,
+                                clamp(u_material.coatAmount, 0.0, 1.0) * select(0.0, 1.0, (u_material.extrasMask & 2) != 0));
+    }
+#endif
 #if CLEO_POM
     out.depth = pomDepth;
 #endif

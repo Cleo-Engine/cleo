@@ -57,6 +57,31 @@ describe('programsFor', () => {
         expect(programsFor(pom)).toContain('pbrGeometry~pom');
     });
 
+    it('builds the material-extras variants only for a model with an extra switched on', () => {
+        const model = (material: object, skin?: boolean) => ({ type: 'model', model: { material, ...(skin ? { skin: {} } : {}) } });
+        const plain = createProgramUsage();
+        usageFromSceneJson(model({ type: 'pbr', extras: { subsurface: {} } }), plain);   // an entry without on: true is off
+        usageFromSceneJson(model({ type: 'foliage' }), plain);                             // Foliage has its own variants
+        expect(programsFor(plain).filter(n => n.includes('extras'))).toEqual([]);
+
+        const lit = createProgramUsage();
+        usageFromSceneJson(model({ type: 'pbr', extras: { wetness: { on: true } } }), lit);
+        usageFromSceneJson(model({ type: 'cel', extras: { rimGlow: { on: true } } }, true), lit);
+        usageFromSceneJson(model({ type: 'blinn_phong', extras: { dissolve: { on: true } } }), lit);
+        const names = programsFor(lit);
+        expect(names).toContain('pbr~pcf.extras');
+        expect(names).toContain('pbrGeometry~extras');
+        expect(names).toContain('celSkinned~pcf.extras');
+        expect(names).toContain('blinn_phong~pcf.extras');
+        // A dissolving caster's shadow draws through the cutout program, which cuts the same holes.
+        expect(names).toContain('shadowMapCutout');
+        // Only a LIGHTING extra on a deferred (PBR) material needs the lighting pass's extras variant.
+        expect(names.some(n => n.startsWith('deferredLighting~') && n.endsWith('extras'))).toBe(false);
+        const coat = createProgramUsage();
+        usageFromSceneJson(model({ type: 'pbr', extras: { clearcoat: { on: true } } }), coat);
+        expect(programsFor(coat)).toContain('deferredLighting~pcf.extras');
+    });
+
     it('builds the panorama wrap only for a custom material with a cubemap uniform', () => {
         const custom = (uniforms: object[]) => ({ type: 'custom_1', customMaterial: true, uniforms });
         const plain = createProgramUsage();

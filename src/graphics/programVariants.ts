@@ -30,6 +30,8 @@ const FILTER_TAG = (f: ShadowFilter) => f === 1 ? 'poisson' : 'pcf';
 const filtered = (base: string): Rule => ({ base, tag: FILTER_TAG });
 const filteredPom = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '.pom' });
 const fixed = (base: string, tag: string): Rule => ({ base, tag: () => tag });
+const filteredExtras = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '.extras' });
+const filteredPomExtras = (base: string): Rule => ({ base, tag: f => FILTER_TAG(f) + '.pom.extras' });
 
 /** Every logical name that resolves to a variant, by name. */
 const RULES: Readonly<Record<string, Rule>> = {
@@ -41,6 +43,10 @@ const RULES: Readonly<Record<string, Rule>> = {
     blinn_phongSkinned: filtered('blinn_phongSkinned'),
     cel: filtered('cel'),
     celSkinned: filtered('celSkinned'),
+    celInstanced: filtered('celInstanced'),
+    // A Cel FOLIAGE material on a landscape (the Foliage extra): wind, interaction, variation, weather.
+    celInstancedFoliage: { base: 'celInstanced', tag: f => FILTER_TAG(f) + '.foliage' },
+    blinn_phongGeometryInstancedFoliage: fixed('blinn_phongGeometryInstanced', 'foliage'),
     deferredLighting: filtered('deferredLighting'),
     pbrGeometry: fixed('pbrGeometry', 'flat'),
     pbrGeometryPom: fixed('pbrGeometry', 'pom'),
@@ -68,6 +74,21 @@ const RULES: Readonly<Record<string, Rule>> = {
     // The far cards of a foliage rule: the wind alone.
     foliageBillboardInstancedWind: fixed('foliageBillboardInstanced', 'wind'),
     shadowMapInstancedCutoutWind: fixed('shadowMapInstancedCutout', 'wind'),
+    // The material EXTRAS (graphics/materialExtras.ts, chunks/materialExtras.wgsl): a model with any extra
+    // switched on draws through these. No other material compiles or runs any of it.
+    pbrExtras: filteredExtras('pbr'),
+    pbrPomExtras: filteredPomExtras('pbr'),
+    pbrSkinnedExtras: filteredExtras('pbrSkinned'),
+    pbrSkinnedPomExtras: filteredPomExtras('pbrSkinned'),
+    blinn_phongExtras: filteredExtras('blinn_phong'),
+    blinn_phongSkinnedExtras: filteredExtras('blinn_phongSkinned'),
+    celExtras: filteredExtras('cel'),
+    celSkinnedExtras: filteredExtras('celSkinned'),
+    deferredLightingExtras: filteredExtras('deferredLighting'),
+    pbrGeometryExtras: fixed('pbrGeometry', 'extras'),
+    pbrGeometryPomExtras: fixed('pbrGeometry', 'pom.extras'),
+    pbrGeometrySkinnedExtras: fixed('pbrGeometrySkinned', 'extras'),
+    pbrGeometrySkinnedPomExtras: fixed('pbrGeometrySkinned', 'pom.extras'),
 };
 
 /**
@@ -93,11 +114,35 @@ export const EXTRA_LOGICAL_NAMES: Readonly<Record<string, string>> = {
     pbrGeometryInstancedLeanOpaqueFoliage: 'pbrGeometryInstanced',
     // Foliage and wind names likewise always mean their variant: the base programs have it compiled out.
     pbrGeometryInstancedFoliage: 'pbrGeometryInstanced',
+    blinn_phongGeometryInstancedFoliage: 'blinn_phongGeometryInstanced',
+    celInstancedFoliage: 'celInstanced',
     shadowMapInstancedFoliage: 'shadowMapInstanced',
     shadowMapInstancedCutoutFoliage: 'shadowMapInstancedCutout',
     foliageBillboardInstancedWind: 'foliageBillboardInstanced',
     shadowMapInstancedCutoutWind: 'shadowMapInstancedCutout',
+    // The material extras likewise: the base programs have them compiled out.
+    pbrExtras: 'pbr',
+    pbrPomExtras: 'pbr',
+    pbrSkinnedExtras: 'pbrSkinned',
+    pbrSkinnedPomExtras: 'pbrSkinned',
+    blinn_phongExtras: 'blinn_phong',
+    blinn_phongSkinnedExtras: 'blinn_phongSkinned',
+    celExtras: 'cel',
+    celSkinnedExtras: 'celSkinned',
+    deferredLightingExtras: 'deferredLighting',
+    pbrGeometryExtras: 'pbrGeometry',
+    pbrGeometryPomExtras: 'pbrGeometry',
+    pbrGeometrySkinnedExtras: 'pbrGeometrySkinned',
+    pbrGeometrySkinnedPomExtras: 'pbrGeometrySkinned',
 };
+
+/** The material-extras program names (above): an opt-in feature, built only when something draws with one. */
+export const EXTRAS_LOGICAL_NAMES: readonly string[] = [
+    'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
+    'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras',
+    'pbrGeometryExtras', 'pbrGeometryPomExtras', 'pbrGeometrySkinnedExtras', 'pbrGeometrySkinnedPomExtras',
+    'deferredLightingExtras',
+];
 
 /**
  * Variant names Studio does NOT build at boot: they serve an opt-in feature (the foliage prepass), so
@@ -107,6 +152,9 @@ export const EXTRA_LOGICAL_NAMES: Readonly<Record<string, string>> = {
 export const LAZY_LOGICAL_NAMES: ReadonlySet<string> = new Set([
     'pbrGeometryInstancedPrepass', 'pbrGeometryInstancedPrepassFoliage',
     'pbrGeometryInstancedLeanOpaque', 'pbrGeometryInstancedLeanOpaqueFoliage',
+    // Foliage on a Blinn-Phong or Cel material (the Foliage extra): rare, so built when first drawn.
+    'blinn_phongGeometryInstancedFoliage', 'celInstancedFoliage',
+    ...EXTRAS_LOGICAL_NAMES,
 ]);
 
 /** Logical names whose program depends on the shadow filter. */
@@ -153,6 +201,15 @@ export function usesParallax(materials: readonly { properties: Map<string, unkno
                                && m.properties.get('uvProjection') !== 2);
 }
 
+/**
+ * Whether any of `materials` has a material EXTRA switched on (graphics/materialExtras.ts `extrasMask`): the
+ * model draws through its program's `extras` variant, which keeps every extra behind its own runtime bit, so
+ * one submesh with an extra is enough to choose it. Foliage is not counted: it has variants of its own.
+ */
+export function usesExtras(materials: readonly { properties: Map<string, unknown> }[]): boolean {
+    return materials.some(m => ((m.properties.get('extrasMask') as number) | 0) !== 0);
+}
+
 // --- Particle simulation ----------------------------------------------------------------------------
 
 /** Bits of a particle strip mask: modules compiled out of `particleSim~s<mask>`. */
@@ -177,7 +234,8 @@ const PARTICLE_SIM_NAMES: readonly string[] =
 export function foliageProgramFor(o: { billboard: boolean; sway: boolean; foliage: boolean; parallax: boolean;
                                        afterPrepass: boolean; lean: boolean; pbr: boolean }): string {
     if (o.billboard) return o.sway ? 'foliageBillboardInstancedWind' : 'foliageBillboardInstanced';
-    if (!o.pbr) return 'blinn_phongGeometryInstanced';
+    // Blinn-Phong (and, in a G-buffer capture, Cel): a foliage material takes its own variant.
+    if (!o.pbr) return o.foliage ? 'blinn_phongGeometryInstancedFoliage' : 'blinn_phongGeometryInstanced';
     if (o.parallax) return 'pbrGeometryInstancedPom';
     const suffix = o.foliage ? 'Foliage' : '';
     if (o.afterPrepass) return 'pbrGeometryInstancedLeanOpaque' + suffix;

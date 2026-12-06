@@ -2,6 +2,7 @@ import { defaultBlendRule, parseBlendRule, cloneBlendRule, legacyAutoRule } from
 import type { TerrainBlendRule } from '../terrain/terrainLayers';
 import { finiteOr } from '../core/math';
 import { normaliseWaterLook, type WaterLook } from '../water/waterLook';
+import { applyExtra, extrasJson, foliageOf, parseExtras, setExtraBit, type ExtraId } from './materialExtras';
 
 interface MaterialConfig {
     side?: 'front' | 'back' | 'double';
@@ -587,8 +588,15 @@ export const FOLIAGE_STARTER: WindConfig & InteractionConfig & FoliageSurfaceCon
  * only terrain foliage layers look at this, to pick the foliage variants.
  */
 export function isFoliageMaterial(m: { foliage?: boolean; type?: string } | null | undefined): boolean {
-    return !!m && m.foliage === true && m.type === 'pbr';
+    return !!m && m.foliage === true && FOLIAGE_SHADING.has(m.type as string);
 }
+
+/**
+ * The shading models a foliage material can have: PBR (serialized as `type: 'foliage'`), and Blinn-Phong and Cel
+ * (serialized with `extras.foliage`, graphics/materialExtras.ts). A landscape draws each through its own foliage
+ * variant; Cel in the forward pass (render/foliage.ts forwardFoliagePass).
+ */
+const FOLIAGE_SHADING: ReadonlySet<string> = new Set(['pbr', 'blinn_phong', 'cel']);
 
 /**
  * Make a PBR material a FOLIAGE material, or back. Turning it into foliage fills every foliage surface value
@@ -596,12 +604,30 @@ export function isFoliageMaterial(m: { foliage?: boolean; type?: string } | null
  * draw's. Its wind and interaction settings, kept on any material, come back into effect as they were.
  */
 export function setFoliage(material: Material, on: boolean): void {
-    material.foliage = on && material.type === 'pbr';
+    material.foliage = on && FOLIAGE_SHADING.has(material.type);
     if (!material.foliage) return;
     const missing: any = {};
     for (const [key, value] of Object.entries(FOLIAGE_SURFACE_DEFAULTS))
         if (!material.properties.has(key)) missing[key] = value;
     applyFoliageSurface(material, missing);
+}
+
+/**
+ * Switch one of a material's EXTRAS (graphics/materialExtras.ts) on or off. Foliage is the material's
+ * `foliage` flag (`setFoliage`); every other extra is a bit of its `extrasMask`.
+ */
+export function setMaterialExtra(material: Material, id: ExtraId, on: boolean): void {
+    if (id === 'foliage') setFoliage(material, on);
+    else setExtraBit(material, id, on);
+}
+
+/** Switch on each extra in `extras` with its settings (the glTF importers: graphics/materialExtras.ts `extrasOfGltfExtensions`). */
+export function applyMaterialExtras(material: Material, extras: Partial<Record<ExtraId, Record<string, unknown>>>): void {
+    for (const [id, cfg] of Object.entries(extras) as [ExtraId, Record<string, unknown>][]) {
+        if (id === 'foliage' || !cfg) continue;
+        applyExtra(material, id, cfg);
+        setExtraBit(material, id, true);
+    }
 }
 
 /**
@@ -992,6 +1018,7 @@ export class Material {
                 ...windJson(this),
                 ...interactionJson(this),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 textures: {
                     texture: this.textures.get('texture'),
                     mask: this.textures.get('maskMap'),
@@ -1026,6 +1053,7 @@ export class Material {
                 ...interactionJson(this),
                 ...(isFoliage ? foliageSurfaceJson(this) : {}),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 // Fixed keys, not a dump of the map: that keeps the derived `ormTexture` out of assets.
                 textures: {
                     baseColorTexture: this.textures.get('baseColorTexture'),
@@ -1062,7 +1090,9 @@ export class Material {
                 ...uvJson(this),
                 ...windJson(this),
                 ...interactionJson(this),
+                ...(this.foliage ? foliageSurfaceJson(this) : {}),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 // The AUTHORING spellings, which differ from the runtime map keys (`base` vs
                 // `baseTexture`, `ramp` vs `rampMap`, `mask` vs `maskMap`) exactly as the Basic and
                 // Blinn-Phong branches do. Anything walking these generically stays correct;
@@ -1093,7 +1123,9 @@ export class Material {
                 ...uvJson(this),
                 ...windJson(this),
                 ...interactionJson(this),
+                ...(this.foliage ? foliageSurfaceJson(this) : {}),
                 ...emissiveWeightJson(this),
+                ...extrasJson(this),
                 textures: {
                     base: this.textures.get('baseTexture'),
                     specular: this.textures.get('specularMap'),
@@ -1116,7 +1148,9 @@ export class Material {
                   || m.windRole !== undefined || m.windFlutter !== undefined)) applyWind(material, m);
         if (m && (m.interactBend !== undefined || m.interactRecovery !== undefined)) applyInteraction(material, m);
         if (m && m.emissiveExposureWeight !== undefined) setEmissiveExposureWeight(material, m.emissiveExposureWeight);
+        if (m && foliageOf(m.extras)) setFoliage(material, true);
         if (material.foliage) applyFoliageSurface(material, m);
+        if (m) parseExtras(material, m.extras);
         return material;
     }
 

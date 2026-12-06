@@ -2,6 +2,10 @@
 #include "./shIrradiance.wgsl"
 #include "./areaLights.wgsl"
 #include "./translucencyTint.wgsl"
+#if CLEO_EXTRAS
+#include "./materialExtras.wgsl"
+#include "./materialExtrasLighting.wgsl"
+#endif
 // Forward PBR (metallic-roughness) shading, shared by the plain and skinned programs.
 //
 // Computes the same Cook-Torrance result as deferredLighting.wgsl from the same light structures — the
@@ -156,6 +160,7 @@ struct PBRMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
 
@@ -199,6 +204,16 @@ struct ForwardLighting {
  * one): the spread a far mip averaged out of the bumps, which `normalMapRoughness` folds into the lobe.
  */
 var<private> cleoNormalMapLength: f32 = 1.0;
+
+#if CLEO_EXTRAS
+/** The environment along `xDir` at roughness `xRough`, decoded and pre-exposed as the plain reflection below. */
+fn extrasEnvSample(xDir: vec3<f32>, xRough: f32) -> vec3<f32> {
+    let xC = textureSampleLevel(u_envMap_texture, u_envMap_sampler, xDir, xRough * MAX_REFLECTION_LOD).rgb;
+    var xE = toLinear(xC);
+    if (u_lighting.u_envMapLinear != 0) { xE = xC; }
+    return xE * u_lighting.u_preExposure;
+}
+#endif
 
 /** The shading normal, flipped for a BACK face — see chunks/pbrGBuffer.wgsl. */
 fn getNormal(in: VertexOutput, front: bool, su: SurfaceUv, uv: vec2<f32>) -> vec3<f32> {
@@ -347,6 +362,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
                                su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
         if (mask < u_material.alphaCutoff) { discard; }
     }
+#if CLEO_EXTRAS
+    // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
+    let extrasEdge = extrasDissolve(in.objPos);
+#endif
 
     var albedo = u_material.baseColor;
     if (u_material.hasBaseColorTexture != 0) {
@@ -377,12 +396,32 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     roughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, u_material.specularAA);
     roughness = filterSpecularRoughness(roughness, N, u_material.specularAA);
     let V = normalize(u_lighting.u_viewPos - fragPos);
+    var reflectance = u_material.reflectance;
+#if CLEO_EXTRAS
+    // The SURFACE extras (chunks/materialExtras.wgsl), before the surface is written: wet, then covered,
+    // then the extras' own light.
+    let extrasV = normalize(u_lighting.u_viewPos - in.fragPos);
+    let wet = extrasWetness();
+    albedo *= extrasWetDarkening(wet);
+    roughness = mix(roughness, 0.06, wet);
+    reflectance = mix(reflectance, 0.35, wet);   // water's F0 of 0.02, as a reflectance
+    let cover = extrasCover(N, in.fragPos);
+    albedo = mix(albedo, u_material.coverColor, cover);
+    roughness = mix(roughness, u_material.coverRoughness, cover);
+    metallic = mix(metallic, 0.0, cover);
+    reflectance = mix(reflectance, 0.5, cover);
+    let extrasGlow = extrasEmission(N, extrasV, extrasEdge);
+    // The LIGHTING extras (chunks/materialExtrasLighting.wgsl), gathered once for every light below.
+    let extrasTbn = tbnOf(in);
+    let extrasLit = extrasLitOfMaterial(N, select(-extrasTbn[2], extrasTbn[2], front), extrasTbn[0], extrasTbn[1], uv, V);
+    let extrasLighting = (extrasLit.mask & 15) != 0;
+#endif
 
     // Ambient (IBL approximation), kept SPLIT: the two lobes are occluded differently. See
     // `computeSpecularAO` in chunks/pbrLighting.wgsl.
     // Read from the material directly, where the deferred twin reads it out of the G-buffer's freed
     // blue channel. Same remapping, same result.
-    let F0 = mix(vec3<f32>(dielectricF0(u_material.reflectance)), albedo, metallic);
+    let F0 = mix(vec3<f32>(dielectricF0(reflectance)), albedo, metallic);
     let NoV = max(dot(N, V), 0.0);
 
     // Scene-wide indirect fill. This was the DIRECTIONAL light's own `ambient`, which every path added
@@ -423,6 +462,29 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
         let sharpnessFade = pow(1.0 - roughness, 4.0);
         ambientSpecular = env * (F0 * dfg.x + dfg.y)
                         * energyCompensation(F0, NoV, roughness) * sharpnessFade;
+#if CLEO_EXTRAS
+        if (extrasLighting) {
+            // Anisotropy reflects along the stretch, Iridescence colours the reflection, and a clear coat
+            // reflects the environment sharply over a base that only gets what it lets through.
+            let xEnvN = extrasAnisoReflectionNormal(N, V, roughness, extrasLit);
+            var xEnvF0 = F0;
+            if (extrasLitOn(extrasLit, 8)) {
+                xEnvF0 = mix(F0, extrasIridescence(1.0, extrasLit.iridIor, NoV, extrasLit.iridThickness, F0),
+                             extrasLit.iridStrength);
+            }
+            ambientSpecular = extrasEnvSample(reflect(-V, xEnvN), roughness) * (xEnvF0 * dfg.x + dfg.y)
+                            * energyCompensation(xEnvF0, NoV, roughness) * sharpnessFade;
+            if (extrasLitOn(extrasLit, 2)) {
+                let xCN = extrasLit.coatNormal;
+                let xFc = extrasSchlick(0.04, clamp(dot(xCN, V), 0.0, 1.0)) * extrasLit.coatAmount;
+                let xCoatSharp = pow(1.0 - extrasLit.coatRoughness, 2.0);
+                let xUnder = (1.0 - xFc) * mix(vec3<f32>(1.0), extrasLit.coatTint, extrasLit.coatAmount);
+                ambientSpecular = ambientSpecular * xUnder
+                                + extrasEnvSample(reflect(-V, xCN), extrasLit.coatRoughness) * (xFc * xCoatSharp);
+                ambientDiffuse = ambientDiffuse * xUnder;
+            }
+        }
+#endif
     }
 
     var Lo = vec3<f32>(0.0);
@@ -433,9 +495,23 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     // self-shadow belongs. The deferred twin cannot do this — it has no light list — and folds
     // selfShadow into albedo instead; see chunks/pbrGBuffer.wgsl.
     let viewDepth = -(u_lighting.u_view * vec4<f32>(fragPos, 1.0)).z;
-    let sunShadowN = select(N, -N, translucency > 0.0 && dot(N, -u_lighting.u_dirLight.direction) < 0.0);
+    // A surface lit from behind looks its shadow up with the normal turned toward the light: translucency, and
+    // the Subsurface extra's transmission.
+    var backLit = translucency > 0.0;
+#if CLEO_EXTRAS
+    backLit = backLit || extrasBackLit(extrasLit);
+#endif
+    let sunShadowN = select(N, -N, backLit && dot(N, -u_lighting.u_dirLight.direction) < 0.0);
     let sunVisibility = (1.0 - directionalShadow(fragPos, sunShadowN, viewDepth)) * selfShadow;
+#if CLEO_EXTRAS
+    if (extrasLighting) {
+        Lo += extrasDirectionalLight(u_lighting.u_dirLight, N, V, frontAlbedo, metallic, roughness, sunVisibility, extrasLit);
+    } else {
+        Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, frontAlbedo, metallic, roughness, sunVisibility);
+    }
+#else
     Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, frontAlbedo, metallic, roughness, sunVisibility);
+#endif
     if (translucency > 0.0) {
         Lo += evaluateDirectionalTransmission(u_lighting.u_dirLight, N, V, surfaceAlbedo, translucency,
                                               sunVisibility);
@@ -450,7 +526,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     for (var i = 0; i < count; i++) {
         let cl = cleoLight(cleoClusterLight(first + i));
         if (cleoLightReaches(cl.light, fragPos)) {
-            let shadowN = select(N, -N, translucency > 0.0 && dot(N, cl.light.position - fragPos) < 0.0);
+            let shadowN = select(N, -N, backLit && dot(N, cl.light.position - fragPos) < 0.0);
             let ext = cleoAreaIndex(cl);
             var visibility = 0.0;
             if (ext >= 0) {
@@ -460,7 +536,15 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
             } else {
                 visibility = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
                                                     fragPos, shadowN, cl.light.position);
+#if CLEO_EXTRAS
+                if (extrasLighting) {
+                    Lo += extrasSpotLight(cl.light, fragPos, N, V, frontAlbedo, metallic, roughness, visibility, extrasLit);
+                } else {
+                    Lo += evaluateSpotLight(cl.light, fragPos, N, V, frontAlbedo, metallic, roughness, visibility);
+                }
+#else
                 Lo += evaluateSpotLight(cl.light, fragPos, N, V, frontAlbedo, metallic, roughness, visibility);
+#endif
             }
             if (translucency > 0.0) {
                 Lo += evaluateSpotTransmission(cl.light, fragPos, N, V, surfaceAlbedo, translucency, visibility);
@@ -496,6 +580,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     if (u_material.hasEmissiveMap != 0) {
         emission *= toLinear(sampleSurface(u_material_emissiveMap_texture, u_material_emissiveMap_sampler, su, uv).rgb);
     }
+#if CLEO_EXTRAS
+    emission += extrasGlow;
+#endif
     // Stored pre-exposed, and below the half-float ceiling (graphics/preExposure.ts HDR_STORE_MAX).
     color = min(color + emission * u_lighting.u_preExposure, vec3<f32>(32768.0));
 

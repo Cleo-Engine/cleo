@@ -182,7 +182,7 @@ export class DebugViews {
             return;
         }
 
-        // mode: 0 passthrough RGB · 1 normal remap · 2 alpha->grayscale · 3 depth · 4 red->grayscale · 8 signed metallic · 9 black
+        // mode: 0 passthrough RGB · 1 normal remap · 2 alpha->grayscale · 3 depth · 4 red->grayscale · 8 signed metallic · 9 black · 10 extras
         let tex: Texture;
         let mode = 0;
         switch (this.debugView) {
@@ -194,6 +194,8 @@ export class DebugViews {
             case 'roughness': tex = this._targets.gBuffer.colors[1];    mode = 2; break;
             case 'emissive':  tex = this._targets.gBuffer.colors[2];    mode = 0; break;
             case 'ao':        tex = this._targets.gBuffer.colors[2];    mode = 2; break;
+            // The material lighting extras each pixel carries (render/gBufferLayout.ts): a hue per material.
+            case 'extras':    tex = this._targets.gBuffer.colors[3];    mode = 10; break;
             // Mode 3 reads its own `texture_depth_2d` binding rather than this one — a depth texture
             // cannot satisfy a colour sampler on WebGPU. The colour slot still needs SOMETHING valid.
             case 'depth':     tex = this._targets.gBuffer.colors[0];    mode = 3; break;

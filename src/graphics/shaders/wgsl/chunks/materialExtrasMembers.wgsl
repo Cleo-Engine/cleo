@@ -1,0 +1,47 @@
+    // --- Material extras (graphics/materialExtras.ts, chunks/materialExtras.wgsl) -----------------------
+    // Included INSIDE the material block of every lit program, base and `extras` variants alike, so the
+    // block's layout never depends on the variant (tests/shaderVariants.test.ts). Only the `extras` variants
+    // read them. Every member is a material property of the same name, written by MaterialBinder.
+    /** The bits of the extras that are on (materialExtras.ts EXTRA_BITS); 0 in every material without one. */
+    extrasMask: i32,
+    /** The material's slot in the frame's extras table / 255 (render/extrasTable.ts); 0 = none. Renderer state. */
+    extrasSlot: f32,
+    /** Whether the Extras map is bound: r = subsurface thickness, g = clearcoat mask. */
+    hasExtrasMap: i32,
+    /** The Weather volumes at the model (wetness, snow), written per draw by the renderer. */
+    extrasWeather: vec2<f32>,
+    sssColor: vec3<f32>,
+    sssRadius: f32,
+    sssTransmission: f32,
+    sssDistortion: f32,
+    sssPower: f32,
+    sssThickness: f32,
+    coatTint: vec3<f32>,
+    coatAmount: f32,
+    coatRoughness: f32,
+    coatUsesNormalMap: i32,
+    anisoStrength: f32,
+    anisoRotation: f32,
+    anisoRadial: i32,
+    iridStrength: f32,
+    iridIor: f32,
+    iridThicknessMin: f32,
+    iridThicknessMax: f32,
+    wetAmount: f32,
+    wetPorosity: f32,
+    wetFollowsWeather: i32,
+    coverColor: vec3<f32>,
+    coverAmount: f32,
+    coverSharpness: f32,
+    coverRoughness: f32,
+    coverBreakup: f32,
+    coverScale: f32,
+    coverFollowsWeather: i32,
+    rimGlowColor: vec3<f32>,
+    rimGlowPower: f32,
+    rimGlowStrength: f32,
+    dissolveEdgeColor: vec3<f32>,
+    dissolveAmount: f32,
+    dissolveScale: f32,
+    dissolveEdgeWidth: f32,
+    dissolveEdgeIntensity: f32,

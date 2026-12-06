@@ -3,7 +3,8 @@ import { AnimatedModel } from '../../animation/animatedModel';
 import { isEditorOnlyNode } from '../../core/scene/editorNodes';
 import { ModelNode } from '../../core/scene/nodes/modelNode';
 import { Scene } from '../../core/scene/scene';
-import { usesParallax, opaqueEligible } from '../programVariants';
+import { usesParallax, usesExtras, opaqueEligible } from '../programVariants';
+import { hasExtras } from '../materialExtras';
 import { frameStats } from '../renderStats';
 import type { RenderPassEncoder } from '../rhi/device';
 import { device } from '../rhi/deviceHandle';
@@ -25,6 +26,7 @@ import type { Visibility } from './visibility';
 import type { LightingPasses } from './lighting';
 import { ShaderManager } from '../systems/shaderManager';
 import { FOLIAGE_LOD_OFF, type FoliageSubsystem } from './featureSubsystems';
+import { GBUFFER_CLEARS, GBUFFER_TARGETS } from './gBufferLayout';
 
 /** One node in the opaque sort: its key, and the program chosen for it. */
 interface SortRecord {
@@ -41,8 +43,10 @@ const INSTANCE_KEY_SPAN = 2 ** 26;
  * key, then the draw), and building `base + 'Pom'` there made a new string each time — which every
  * name-keyed lookup after it (the program, its reflection, the sort intern) then had to hash afresh.
  */
-const PBR_GEOMETRY = { plain: 'pbrGeometry', pom: 'pbrGeometryPom', opaque: 'pbrGeometryOpaque' } as const;
-const PBR_GEOMETRY_SKINNED = { plain: 'pbrGeometrySkinned', pom: 'pbrGeometrySkinnedPom', opaque: 'pbrGeometrySkinnedOpaque' } as const;
+const PBR_GEOMETRY = { plain: 'pbrGeometry', pom: 'pbrGeometryPom', opaque: 'pbrGeometryOpaque',
+                       extras: 'pbrGeometryExtras', pomExtras: 'pbrGeometryPomExtras' } as const;
+const PBR_GEOMETRY_SKINNED = { plain: 'pbrGeometrySkinned', pom: 'pbrGeometrySkinnedPom', opaque: 'pbrGeometrySkinnedOpaque',
+                               extras: 'pbrGeometrySkinnedExtras', pomExtras: 'pbrGeometrySkinnedPomExtras' } as const;
 
 /**
  * The deferred geometry pass: which nodes the G-buffer holds, the opaque draw sort (program, then
@@ -112,6 +116,27 @@ export class GeometryPass {
     private readonly _sortPool: SortRecord[] = [];
     private readonly _sortList: SortRecord[] = [];
     private static readonly _bySortKey = (a: SortRecord, b: SortRecord): number => a.key - b.key;
+    private readonly _customScratch: SortRecord[] = [];
+
+    /**
+     * Move the custom deferred materials to the front of the sorted list, keeping both halves in sort order.
+     *
+     * Their stored programs do not write the G-buffer's extras target (render/gBufferLayout.ts): it is masked
+     * off for them (PipelineOptions.shaderTargets). Drawn FIRST, a custom surface leaves the target at its
+     * cleared 0 where it ends up visible, and anything drawn later in front of it writes its own value. Drawn
+     * after an extras surface it covers, it would inherit that surface's extras. Instanced groups and foliage
+     * come after this list already, and every one of their programs writes the target.
+     */
+    private static _customFirst(list: SortRecord[], scratch: SortRecord[]): void {
+        let customs = 0;
+        for (let i = 0; i < list.length; i++) if (list[i].shader.startsWith('customGeom:')) customs++;
+        if (customs === 0 || customs === list.length) return;
+        scratch.length = 0;
+        for (let i = 0; i < list.length; i++) if (list[i].shader.startsWith('customGeom:')) scratch.push(list[i]);
+        for (let i = 0; i < list.length; i++) if (!list[i].shader.startsWith('customGeom:')) scratch.push(list[i]);
+        for (let i = 0; i < list.length; i++) list[i] = scratch[i];
+        scratch.length = 0;
+    }
 
     /**
      * Instanced groups by numeric mesh+material key, kept across frames so their arrays are reused, and
@@ -122,7 +147,7 @@ export class GeometryPass {
 
     /** How the G-buffer draw binds materials (see ModelDraw.drawMaterials). */
     private readonly _drawState: MaterialDrawState = {
-        targets: 3, depthStencil: DEPTH_WRITE, blend: undefined, customMode: 'deferred', frameLighting: false,
+        targets: GBUFFER_TARGETS, depthStencil: DEPTH_WRITE, blend: undefined, customMode: 'deferred', frameLighting: false,
         terrainSelfShadow: true, envCube: null, memo: this._pipelineMemo,
     };
 
@@ -138,7 +163,8 @@ export class GeometryPass {
         // One pass for every node: the target and its clear belong to the pass, while the per-draw
         // state (which program, which cull mode, which textures) belongs to the pipelines and bind
         // groups set inside it.
-        const pass = this._passes.beginFullscreenPass(this._targets.gBuffer.renderTarget, 'geometry', true);
+        const pass = this._passes.beginFullscreenPass(this._targets.gBuffer.renderTarget, 'geometry', true,
+                                                      undefined, true, false, GBUFFER_CLEARS);
 
         // No unbind needed here: the geometry pass's bind group clears the units the previous frame's
         // lighting pass left the G-buffer textures on, which would otherwise be a feedback hazard.
@@ -162,7 +188,7 @@ export class GeometryPass {
             // Only non-animated pbr/blinn_phong materials (14-float layout) can be instanced.
             // Multi-material models never instance: the key is one mesh + one material, and an
             // instanced draw covers the whole index buffer rather than a range.
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong')) {
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)) {
                 // Two object ids packed into one exact integer, not a string built per node per frame.
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
@@ -184,6 +210,7 @@ export class GeometryPass {
             }
         }
         list.sort(GeometryPass._bySortKey);
+        GeometryPass._customFirst(list, this._customScratch);
         // Every record this pass reads, appended and uploaded once before its draws (the singles of the
         // instance groups too — they draw through the same path).
         for (let i = 0; i < list.length; i++) this._modelDraw.ensureRow(list[i].node);
@@ -249,7 +276,7 @@ export class GeometryPass {
             if (!node.initialized) node.initializeModel();
             const mat = node.model.material;
             const animated = node.model instanceof AnimatedModel;
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong')) {
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)) {
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
                 if (!group) { group = []; groups.set(key, group); }
@@ -267,6 +294,7 @@ export class GeometryPass {
             }
         }
         list.sort(GeometryPass._bySortKey);
+        GeometryPass._customFirst(list, this._customScratch);
         for (let i = 0; i < list.length; i++) this._modelDraw.ensureRow(list[i].node);
         for (let i = 0; i < order.length; i++) {
             const group = groups.get(order[i])!;
@@ -303,6 +331,10 @@ export class GeometryPass {
                 // The parallax variant if ANY submesh marches: it keeps the runtime test, so it is
                 // right for the ones that do not too. See programVariants.ts.
                 const names = animated ? PBR_GEOMETRY_SKINNED : PBR_GEOMETRY;
+                // A material EXTRA on any submesh (graphics/materialExtras.ts): its variant keeps every extra
+                // behind a runtime bit, and can discard (Dissolve), so it is never the opaque program.
+                if (usesExtras(node.model.materials))
+                    return usesParallax(node.model.materials) ? names.pomExtras : names.extras;
                 if (usesParallax(node.model.materials)) return names.pom;
                 // No cutout on any submesh and no despawn dissolve under way: the no-discard program,
                 // which keeps early-Z (chunks/pbrGBuffer.wgsl, CLEO_OPAQUE). A dissolving node falls
@@ -346,7 +378,7 @@ export class GeometryPass {
         const pipeline = this._pipelines.memoizedOrDefer(this._instancedMemo, material, shaderType, reflection, {
             cullMode: ModelDraw.cullFor(material.config.side),
             depthStencil: DEPTH_WRITE,
-            targets: 3,
+            targets: GBUFFER_TARGETS,
             topology: material.config.wireframe ? 'line-list' : 'triangle-list',
             vertex: 'model+instance',
             builtFor: material.type,
