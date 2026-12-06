@@ -229,20 +229,23 @@ export function toolDefinitions(bridge, opts = {}) {
         rotation: vec3.optional().describe('Local Euler DEGREES.'),
         scale: vec3.optional(),
         visible: z.boolean().optional(),
-        props: z.record(z.string(), z.any()).optional().describe('By node_get `props` names, e.g. {"light.intensity": 800}. An `inspector` row is written as the inspector writes it (its clamps hold); a Material, Texture, Sound or Tileset row takes the asset name or id, a node row a node ref.'),
-        scriptFields: z.record(z.string(), z.any()).optional().describe('The attached script\'s public fields. A Material, Texture, Sound or Tileset field takes the asset\'s name or id; a node field (typed Node, LightNode, ...) takes a node ref; a Color takes [r, g, b] (0..1).'),
+        props: z.record(z.string(), z.any()).optional().describe('By node_get `props` names, e.g. {"light.intensity": 800}; an `inspector` row keeps the inspector clamps. Asset rows take a name or id, node rows a node ref.'),
+        scriptFields: z.record(z.string(), z.any()).optional().describe('The attached script\'s public fields: asset fields take a name or id, node fields (Node, LightNode, ...) a node ref, a Color [r, g, b] (0..1).'),
         material: z.union([z.string(), z.strictObject({ name: z.string().optional(), ...materialFields })]).optional()
             .describe('Asset name, or a spec as material_write takes (linear RGB) making one named after the node.'),
         shapes: z.union([z.literal('fit'), z.array(z.record(z.string(), z.any()))]).optional().describe('collider/trigger '
-            + 'only: [{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (a box '
-            + 'around the meshes under it). A collider is the rigid body: what is under it moves with it; props mass (0 = '
-            + 'static), friction, layer, mask. A trigger fires onTriggerEnter/Exit on itself; in 2D it takes props size/offset.'),
+            + 'only: [{type: box|sphere|capsule|cylinder|plane, width/height/depth or radius/height, offset}], or "fit" (boxes the '
+            + 'meshes under it). A collider is the rigid body (what is under it moves with it): props mass (0 = static), '
+            + 'friction, layer, mask. A trigger fires onTriggerEnter/Exit on itself; in 2D: props size/offset.'),
         assets: z.strictObject({
             tileset: z.string().nullable().optional(),
             sequence: z.string().nullable().optional(),
             particleSystem: z.string().nullable().optional(),
             playerTemplate: z.string().nullable().optional(),
-        }).optional().describe('Link library assets by name (null unlinks): a sprite\'s tileset, a sequence node\'s sequence, a particle system\'s effect, a playerSpawn\'s template (one a player Controller drives).'),
+            spriteAnim: z.string().nullable().optional(),
+        }).optional().describe('Link library assets by name (null unlinks): sprite tileset, sequence, particle effect, playerSpawn template, animated sprite spriteAnim.'),
+        layers: z.array(z.record(z.string(), z.any())).optional().describe('tilemap: [{layer: id or name, lit, collision, '
+            + 'visible, opacity, ySorted, locked, order, zOffset, parallax, tileset, name}], {add: name, ...}, {layer, remove: true}.'),
         replace: z.boolean().optional().describe('makeTemplate: swap the node for an instance of the new template (default true).'),
         field: z.string().optional().describe('revertOverrides: one script field or "name" (default all).'),
     });
@@ -258,7 +261,7 @@ export function toolDefinitions(bridge, opts = {}) {
             + 'with workspace openAsset, edit it there, then scene_save. Batch a whole build in one call and add `capture`: '
             + '{"ops":[{"op":"create","type":"collider","as":"$b","position":[0,2,0],"props":{"mass":1}},{"op":"create",'
             + '"type":"cube","parent":"$b","material":{"baseColor":[0.8,0.1,0.1]}},{"op":"update","node":"$b","shapes":"fit"}],'
-            + '"capture":{"focus":"$b"}}. Returns each op\'s result with paths and ids. Refused during Play.',
+            + '"capture":{"focus":"$b"}}. Returns each op\'s paths and ids. Refused during Play.',
         inputSchema: {
             ops: z.array(op).min(1).max(500),
             label: z.string().optional().describe('Undo label.'),
@@ -329,7 +332,7 @@ export function toolDefinitions(bridge, opts = {}) {
         title: 'List assets',
         description: 'The project\'s asset libraries by name: templates (prefabs), models, materials, landscape materials, scripts, '
             + 'animations, animation fields, animation controllers, rigs, AI brains, particle systems, sequences, sound surfaces, music, dialogue, sounds, '
-            + 'textures, tilesets. Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
+            + 'textures, tilesets, sprite animations (spriteAnim). Filter by kind and/or name. tree: the Assets explorer\'s folders and files as paths instead.',
         inputSchema: {
             kind: assetKind.optional(),
             query: z.string().optional().describe('Only names containing this text (case-insensitive).'),
@@ -442,7 +445,7 @@ export function toolDefinitions(bridge, opts = {}) {
     relay('workspace', 'workspace', {
         title: 'Scenes and tabs',
         description: 'The project\'s scenes and Studio\'s tabs. listScenes; openScene (clears that tab\'s undo history); '
-            + 'newScene (made and opened; open:false only makes it); renameScene; setMainScene (where the game starts); '
+            + 'newScene (made and opened; dimension "2D" makes a 2D one with a Camera 2D; open:false only makes it); renameScene; setMainScene (where the game starts); '
             + 'duplicateScene; setDimension ("2D"/"3D", of the open scene); openAsset (kind + name in its own tab: in a template '
             + 'or model tab scene_edit edits its nodes); switchTab ("scene" or a tab title); closeTab. Leaving unsaved work '
             + 'needs unsaved: "save" or "discard". Answers with Studio status afterwards.',

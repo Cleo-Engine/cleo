@@ -1,8 +1,9 @@
 import EventEmitter from '@cleo/app-kit/utils/eventEmitter';
 import { Logger } from 'cleo';
-import { TilesetAsset, buildTilesetAsset, guessTileSize } from '../../utils/tilesets';
+import { TilesetAsset, buildTilesetAsset } from '../../utils/tilesets';
 import { cryptoRandomId } from '../../utils/ids';
 import { importAtlasImage } from '../tileset/importAtlas';
+import { atlasTileSize } from '../tileset/atlasGrid';
 import { renderTilesetThumbnail } from '../tileset/tilesetThumbnail';
 import type { EditorTab } from '../engineContextTypes';
 
@@ -62,19 +63,20 @@ export function useTilesetEditor(deps: {
   const createTilesetFromImage = async (file: File): Promise<TilesetAsset | null> => {
     const imported = await importAtlasImage(file, (event) => eventEmitter.current.emit(event as any));
     if (!imported) return null;
-    const tile = guessTileSize(imported.width, imported.height);
+    // Cut by the grid read from its pixels: a strip of frames, a sparse atlas, non-square cells.
+    const tile = atlasTileSize(imported.textureId, imported.width, imported.height);
     // A texture's id is its filename; trim the extension for a readable asset name.
     const name = imported.textureId.replace(/\.[^./\\]+$/, '') || imported.textureId;
-    const asset = buildTilesetAsset(name, imported.textureId, imported.width, imported.height, {
-      tileWidth: tile, tileHeight: tile,
-    });
+    const asset = buildTilesetAsset(name, imported.textureId, imported.width, imported.height, tile);
     // The image is already decoded on this path (importAtlasImage registers it through addTextureFromData),
     // so the card preview can be rendered now rather than waiting for the first save.
     asset.thumbnail = renderTilesetThumbnail(asset) ?? undefined;
     addTileset(asset);
-    // The library update lands in the next commit, so seed the ref directly — enterTilesetEditor reads it.
+    // The library update lands in the next commit, so seed the ref directly: a tab opened at once reads it.
     tilesetsRef.current = [...tilesetsRef.current, asset];
-    enterTilesetEditor(asset.id);
+    // No jump to the tileset tab: this runs from a sprite's or a map's tileset slot as often as from Assets, and
+    // the work in hand is there. The new asset is in Assets; double-click opens it.
+    Logger.info(`Tileset "${asset.name}" made, ${asset.columns} × ${asset.rows} tiles of ${asset.tileWidth} × ${asset.tileHeight} px: double-click it in Assets to open it`, 'Studio');
     // The asset itself, not just its id: a caller that wants to reference it immediately (a sprite's
     // tileset slot) cannot find it in `tilesets` yet — that state update lands a commit later.
     return asset;

@@ -39,6 +39,10 @@ export interface EditorPrefs {
   gizmoPivot: 'active' | 'center';
   /** The Move gizmo's centre handle drops what it drags onto the surface under the pointer. */
   surfaceSnap: boolean;
+  /** 2D view: a moved node always lands on the grid's cells (the map's under the grid), not only while Alt is held. */
+  gridSnap2D: boolean;
+  /** 2D view: a moved node lands on whole art pixels (the scene's pixels per unit) when it is not snapping to cells. */
+  pixelSnap2D: boolean;
   /**
    * Options ▸ Studio ▸ Keyboard: the user's own chords for Studio's shortcuts (keymap/studioKeymap.ts), by action id;
    * an empty string unbinds one. Only what differs from the defaults is kept.
@@ -78,6 +82,8 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   gizmoFineFactor: 0.1,
   gizmoPivot: 'active',
   surfaceSnap: false,
+  gridSnap2D: false,
+  pixelSnap2D: true,
   keyBindings: {},
   pinPerformanceInPlay: false,
   pinMixerInPlay: false,
@@ -123,6 +129,8 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
     gizmoFineFactor: pos(o.gizmoFineFactor, d.gizmoFineFactor, 0.01, 1),
     gizmoPivot: o.gizmoPivot === 'center' ? 'center' : 'active',
     surfaceSnap: o.surfaceSnap === true,
+    gridSnap2D: o.gridSnap2D === true,
+    pixelSnap2D: o.pixelSnap2D !== false,
     keyBindings: parseKeyBindings(o.keyBindings),
     pinPerformanceInPlay: o.pinPerformanceInPlay === true,
     pinMixerInPlay: o.pinMixerInPlay === true,

@@ -25,7 +25,8 @@ import type { RenderTarget } from '../rhi/resources';
 import { DEFAULT_BLEND, SPRITE_ADDITIVE_BLEND, OVERLAY_BLEND } from '../rhi/types';
 import type { BlendState } from '../rhi/types';
 import { TextureManager } from '../systems/textureManager';
-import { TilemapProgram, SpriteProgram, SpriteLitProgram } from './programs';
+import { TilemapProgram, TilemapLitProgram, SpriteProgram, SpriteLitProgram } from './programs';
+import { FLAT_2D_LIGHT_SCALE } from '../lighting';
 import type { FrameView } from './frameView';
 import type { FrameTargets } from './frameTargets';
 import type { PassEncoder } from './passEncoder';
@@ -552,8 +553,8 @@ export class Sprite2DPasses {
         this._spriteAdditive[s] = additive ? 1 : 0;
         const blendDigit = additive ? BLEND_ADDITIVE : blendClass;
         // A lit sprite (Sprite.lit) draws with its own program and material; the overlay's icons are never lit.
-        // Nor is anything in a flat 2D frame yet, which builds no 3D light grid for the lit program to read.
-        const lit = blendClass !== BLEND_OVERLAY && sprite.lit && !this._view.flat2D;
+        // In a flat 2D frame, only when it lights its lit content (FrameView.lit2D: it built the light grid).
+        const lit = blendClass !== BLEND_OVERLAY && sprite.lit && (!this._view.flat2D || this._view.lit2D);
         this._spriteLit[s] = lit ? 1 : 0;
         let key: number;
         if (lit) {
@@ -716,7 +717,7 @@ export class Sprite2DPasses {
             const tilemap = node.tilemap;
             for (let i = 0; i < tilemap.layers.length; i++) {
                 const layer = tilemap.layers[i];
-                if (!layer.cfg.visible || layer.cfg.opacity <= 0) continue;
+                if (!layer.cfg.visible || layer.editorHidden || layer.cfg.opacity <= 0) continue;
                 const tileset = tilemap.tilesetOf(i);
                 if (!tileset) continue;
 
@@ -856,7 +857,7 @@ export class Sprite2DPasses {
         if (sprite.flipX) { const u = uv[0]; uv[0] = uv[2]; uv[2] = u; }
         if (sprite.flipY) { const v = uv[1]; uv[1] = uv[3]; uv[3] = v; }
         packSpriteRecord(out, offset, this._spriteMatrices, s * 16, dissolveOf(node.effectiveFade), uv,
-                         soft, sprite.tint, sprite.opacity, intensity, ambient);
+                         soft, sprite.tint, sprite.opacity, intensity, ambient, sprite.shadowIntensity);
         frameStats.objects++;
         frameStats.spritesDrawn++;
     }
@@ -876,13 +877,17 @@ export class Sprite2DPasses {
         const light = this._sys.lighting.frameLight(scene);
         const m = this._spriteMatrices, at = s * 16;
         vec3.set(this._litPos, m[at + 12], m[at + 13], m[at + 14]);
-        const ambient = this._sys.lighting.probeAmbientAt(scene, this._litPos, light.ambient, this._litScratch);
+        // A flat 2D frame's fill is its 2D ambient (no probes, no sky), and its lights take its fixed exposure.
+        const flat = this._view.flat2D;
+        const ambient = flat ? this._view.ambient2D
+            : this._sys.lighting.probeAmbientAt(scene, this._litPos, light.ambient, this._litScratch);
         out[0] = ambient[0]; out[1] = ambient[1]; out[2] = ambient[2];
         if (!this._litGrid()) {
+            const scale = flat ? FLAT_2D_LIGHT_SCALE : 1;
             const local = gatherParticleLocalLight([this._litPos[0], this._litPos[1], this._litPos[2]], light.localLights);
-            out[0] += local.fill[0] / Math.PI; out[1] += local.fill[1] / Math.PI; out[2] += local.fill[2] / Math.PI;
+            out[0] += local.fill[0] * scale / Math.PI; out[1] += local.fill[1] * scale / Math.PI; out[2] += local.fill[2] * scale / Math.PI;
             key[k] = local.keyDirection[0]; key[k + 1] = local.keyDirection[1]; key[k + 2] = local.keyDirection[2];
-            key[k + 3] = local.keyColor[0]; key[k + 4] = local.keyColor[1]; key[k + 5] = local.keyColor[2];
+            key[k + 3] = local.keyColor[0] * scale; key[k + 4] = local.keyColor[1] * scale; key[k + 5] = local.keyColor[2] * scale;
         }
         return out;
     }
@@ -929,6 +934,8 @@ export class Sprite2DPasses {
         const grid = lit && this._litGrid();
         if (lit) this._setBatchLight(lead, material, s, grid);
         if (grid) this._sys.lighting.lightGrid.uploadUniforms(this._shaderManager);
+        // The 2D occluder edges: live in a lit flat 2D frame, written off everywhere else (a 3D frame draws this program too).
+        if (lit) this._sys.lighting.occluders2D.uploadUniforms(this._shaderManager, this._view.flat2D && this._view.lit2D);
         this._materials.applyProperties(material);
         pass.setBindGroup(0, this._bindGroups.materialGroup(pipeline, material));
         if (lit && this._bindGroups.declaresShadowGroup(pipeline)) {
@@ -953,6 +960,9 @@ export class Sprite2DPasses {
      */
     private _setBatchLight(lead: SpriteNode, material: Material, s: number, grid: boolean): void {
         material.properties.set('gridLights', grid ? 1 : 0);
+        // The flat 2D frame's fixed light exposure on every light it takes (sun, key, grid); 1 in 3D.
+        const scale = this._view.flat2D ? FLAT_2D_LIGHT_SCALE : 1;
+        material.properties.set('lightScale', scale);
         const scene = lead.scene;
         if (!scene) {
             material.properties.set('sunColor', [0, 0, 0]);
@@ -961,7 +971,7 @@ export class Sprite2DPasses {
         }
         const light = this._sys.lighting.frameLight(scene);
         material.properties.set('sunDir', [light.sunDirection[0], light.sunDirection[1], light.sunDirection[2]]);
-        material.properties.set('sunColor', [light.sunColor[0], light.sunColor[1], light.sunColor[2]]);
+        material.properties.set('sunColor', [light.sunColor[0] * scale, light.sunColor[1] * scale, light.sunColor[2] * scale]);
         const key = this._litKeyLight, k = s * 6;
         material.properties.set('keyDir', grid ? NO_LOCAL_LIGHT.keyDirection : [key[k], key[k + 1], key[k + 2]]);
         material.properties.set('keyColor', grid ? NO_LOCAL_LIGHT.keyColor : [key[k + 3], key[k + 4], key[k + 5]]);
@@ -1102,7 +1112,10 @@ export class Sprite2DPasses {
         // The pipeline binds the program, but the uniforms below are written by name into the bound
         // program's block, so it still has to be current before them.
         if (!pass || !chunk.mesh.vertexBuffer || !chunk.mesh.indexBuffer) return;
-        const pipeline = this._pipelines.get('tilemap', TilemapProgram, {
+        // A lit layer takes the scene's lights in a flat 2D frame that lights its lit content (frame2d.ts).
+        const lit = layer.cfg.lit === true && this._view.lit2D;
+        const program = lit ? 'tilemapLit' : 'tilemap';
+        const pipeline = this._pipelines.get(program, lit ? TilemapLitProgram : TilemapProgram, {
             // Blended, depth-tested against the 3D scene, no depth writes (tiles are sorted, and a
             // written depth would occlude the band drawn after).
             cullMode: 'none',
@@ -1111,7 +1124,7 @@ export class Sprite2DPasses {
             vertex: 'tile',
         });
         pass.setPipeline(pipeline);
-        this._shaderManager.bind('tilemap');
+        this._shaderManager.bind(program);
         this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
         this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
 
@@ -1130,12 +1143,38 @@ export class Sprite2DPasses {
 
         const texture = TextureManager.Instance.getTexture(tileset.textureId)
             || TextureManager.Instance.getTexture('Null');
-        pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [texture ?? this._bindGroups.fallbackTexture]));
+        if (lit) {
+            // The tileset's normal map beside its atlas, when it has one that is loaded; else the tiles face the camera.
+            const normal = tileset.normalTextureId ? TextureManager.Instance.getTexture(tileset.normalTextureId) : null;
+            this._setTileLight(node, !!normal);
+            pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0,
+                [texture ?? this._bindGroups.fallbackTexture, normal ?? this._bindGroups.fallbackTexture]));
+            pass.setBindGroup(3, this._bindGroups.frameLightingGroup(pipeline, false));
+        } else {
+            pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [texture ?? this._bindGroups.fallbackTexture]));
+        }
         pass.setVertexBuffer(0, chunk.mesh.vertexBuffer);
         pass.setIndexBuffer(chunk.mesh.indexBuffer, 'uint16');
         pass.drawIndexed(indexCount, 1, indexOffset);
         frameStats.tilemapDraws++;
         frameStats.objects++;
+    }
+
+    /**
+     * A lit tile band's light (tilemapLit.wgsl), into the bound program's block: the 2D ambient, the key directional
+     * light, the frame's fixed light exposure, the light grid's addressing and the 2D occluder edges'.
+     */
+    private _setTileLight(node: TilemapNode, hasNormal: boolean): void {
+        const sm = this._shaderManager;
+        sm.setUniform('u_hasNormal', hasNormal ? 1 : 0);
+        sm.setUniform('u_lightScale', FLAT_2D_LIGHT_SCALE);
+        sm.setUniform('u_ambient2D', this._view.ambient2D);
+        const scene = node.scene;
+        const light = scene ? this._sys.lighting.frameLight(scene) : null;
+        sm.setUniform('u_sunDir', light ? light.sunDirection : NO_LOCAL_LIGHT.keyDirection);
+        sm.setUniform('u_sunColor', light ? light.sunColor : NO_LOCAL_LIGHT.keyColor);
+        this._sys.lighting.lightGrid.uploadUniforms(sm);
+        this._sys.lighting.occluders2D.uploadUniforms(sm, this._view.flat2D);
     }
 
     /** Builds a sprite's world matrix with its camera-facing billboard constraint applied (render/billboard.ts). */
@@ -1157,7 +1196,7 @@ export class Sprite2DPasses {
     private _baseY(node: SpriteNode): number {
         const sprite = node.sprite;
         const size = sprite.quadSize(node.currentTile, this._quadSize);
-        const py = sprite.flipY ? 1 - sprite.pivot[1] : sprite.pivot[1];
+        const py = sprite.flipY ? 1 - sprite.drawnPivot[1] : sprite.drawnPivot[1];
         return node.worldPosition[1] - py * size[1] * node.worldScale[1];
     }
     private readonly _quadSize: [number, number] = [1, 1];

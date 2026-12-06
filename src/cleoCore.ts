@@ -76,7 +76,8 @@ export type {
 } from "./physics2d/locomotion2d";
 export { stepBody2D, MAX_SUBSTEP_2D } from "./physics2d/body2d";
 export type { Body2DSim, Body2DStepHook } from "./physics2d/body2d";
-export { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE } from "./physics2d/types";
+export { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE, TILE_SHAPE } from "./physics2d/types";
+export type { ConvexShape2D, Ground2D } from "./physics2d/types";
 export type { RayHit2D } from "./physics2d/collide2d";
 export { LightNode } from "./core/scene/nodes/lightNode";
 export type { LightType, LightBakeSnapshot } from "./core/scene/nodes/lightNode";
@@ -122,6 +123,11 @@ export { WIND_PRESETS, type WindPreset } from "./core/scene/nodes/windPresets";
 export { WEATHER_PRESETS, type WeatherPreset } from "./core/scene/nodes/weatherPresets";
 export { SKY_ATMOSPHERE_PRESETS, type SkyAtmospherePreset } from "./core/scene/nodes/skyAtmospherePresets";
 export { CAMERA_RIG_PRESETS, type CameraRigPreset, type CameraRigPresetOptions } from "./core/scene/nodes/cameraRigPresets";
+export {
+    CHARACTER_BODY_2D_PRESETS, CAMERA_2D_PRESETS, BODY_2D_PRESETS,
+    type CharacterBody2DPreset, type CharacterBody2DPresetOptions, type Camera2DPreset, type Camera2DPresetOptions,
+    type Body2DPreset, type Body2DPresetOptions,
+} from "./core/scene/nodes/presets2D";
 export { CHARACTER_PRESETS, type CharacterPreset, type CharacterPresetOptions } from "./core/scene/nodes/characterPresets";
 export {
     PERCEPTION_PRESETS, FLOCKING_PRESETS, type PerceptionPreset, type FlockingPreset, type FlockingPresetOptions,
@@ -133,6 +139,7 @@ export {
 } from "./graphics/renderPresets";
 export {
     DIRECTIONAL_LIGHT_PRESETS, POINT_LIGHT_PRESETS, SPOT_LIGHT_PRESETS, AREA_LIGHT_PRESETS, lightPresetsFor,
+    POINT_LIGHT_PRESETS_2D, DIRECTIONAL_LIGHT_PRESETS_2D,
     spotEquivalentLumens, newLightOptions,
     type LightPreset, type LightPresetOptions,
 } from "./graphics/lightPresets";
@@ -470,7 +477,7 @@ export type {
 export { Sprite, gridTileset, legacySheetTileset, remapLegacyFrame, isInlineTilesetId, INLINE_TILESET_PREFIX } from "./graphics/sprite";
 export type { SpriteOptions, SpriteSide, SpriteBlend } from "./graphics/sprite";
 export { DirectionalLight, PointLight, Spotlight, AreaLight, AREA_LIGHT_SHAPES, DEFAULT_AREA_LUMENS, DEFAULT_AREA_WIDTH,
-         DEFAULT_AREA_HEIGHT, MIN_AREA_LIGHT_SIZE, LIGHT_UNIT, REFERENCE_ILLUMINANCE, DEFAULT_DIRECTIONAL_LUX,
+         DEFAULT_AREA_HEIGHT, MIN_AREA_LIGHT_SIZE, LIGHT_UNIT, REFERENCE_ILLUMINANCE, FLAT_2D_LIGHT_SCALE, FLAT_2D_LIGHT_EV100, DEFAULT_DIRECTIONAL_LUX,
          DEFAULT_LUMENS, DEFAULT_RANGE, DEFAULT_SOURCE_RADIUS, DEFAULT_ANGULAR_RADIUS,
          DEFAULT_SCENE_AMBIENT_LUX, MAX_LIGHTS, legacyRange,
          distanceAttenuation, legacyAmbientFromSceneJson, exposureCurveStops } from "./graphics/lighting";
@@ -546,6 +553,8 @@ export { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from 
 // Where a plant's collider sits on it: shared with the navmesh bake (AI), so it stays with the engine.
 export { foliageColliderPose } from "./terrain/foliageColliderPose";
 export { Tileset, MAX_TILESET_OVERDRIVE } from "./graphics/tilemap/tileset";
+export { generateNormalMap, DEFAULT_NORMAL_MAP_OPTIONS } from "./graphics/tilemap/normalMapGen";
+export type { NormalMapOptions } from "./graphics/tilemap/normalMapGen";
 export type { TilesetConfig, TileMeta, TileAnimation, TerrainSet, VariantSet, WangKind } from "./graphics/tilemap/tileset";
 export { Raycaster } from "./core/raycaster";
 export type { Ray, RaycastHit } from "./core/raycaster";

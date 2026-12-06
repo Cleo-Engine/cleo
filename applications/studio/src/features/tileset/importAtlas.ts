@@ -13,7 +13,7 @@ export interface ImportedAtlas {
 }
 
 /** A free texture id derived from a filename, suffixed on collision. A texture id is never renamed. */
-function uniqueTextureId(filename: string): string {
+export function uniqueTextureId(filename: string): string {
   const tm = TextureManager.Instance
   if (!tm.getTexture(filename)) return filename
   const dot = filename.lastIndexOf('.')

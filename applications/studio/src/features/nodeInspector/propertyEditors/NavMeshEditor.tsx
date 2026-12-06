@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react'
-import { NavMeshNode, bakeNavMesh } from 'cleo'
+import { useEffect, useMemo, useState } from 'react'
+import { CharacterBody2DNode, EMPTY_NAV_GRAPH_2D, NavMeshNode, bakeNavMesh, type NavBakeStats2D } from 'cleo'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import { startTask } from '@cleo/app-kit/feedback/progressStore'
 import { useCleoEngine } from '../../EngineContext'
 import {
-  Button, DocScope, PropertyRow, PropertyTable, Slider, Toggle, cn,
+  Button, ComboSelect, DocScope, PropertyRow, PropertyTable, Slider, Toggle, cn,
 } from '@cleo/app-kit/ui'
 import { gatherNavSoup } from '../../../utils/navBakeSources'
 import { navPreviewSkippedFor } from '../../../utils/editorHelpers'
 import { NavMeshIcon } from '../../sceneInspector/nodeIcons'
 import { DeclaredSection, useNodeTick } from '../../properties/DeclaredSections'
+import { agentFromBody, agentMatchesBody, bakeNav2D, levelBounds2D, nav2DIsStale, nav2DReport } from '../../../utils/navBake2D'
 
 // Every row's explanation is its row in docs/studio/ai-agents.md › Navigation meshes, shown as the
 // label's hover card; only the live status lines below carry their own tooltips.
@@ -34,8 +35,129 @@ interface BakeReport {
 }
 
 export default function NavMeshEditor(props: { node: NavMeshNode }) {
-  const { eventEmitter, editorScene } = useCleoEngine()
   useNodeTick(props.node)
+  return props.node.space === '2D' ? <NavMesh2DEditor node={props.node} /> : <NavMesh3DEditor node={props.node} />
+}
+
+/** How long the 2D card waits after a change before asking whether the bake is stale (it samples the level). */
+const STALE_CHECK_MS = 300
+
+/**
+ * A 2D Nav Mesh (its space set to 2D): a platform graph for a walker, or a grid of open air for a flier, baked from the
+ * scene's tilemaps and 2D colliders inside its box for the agent under Agent 2D. A Character Body 2D lends its profile.
+ */
+function NavMesh2DEditor({ node }: { node: NavMeshNode }) {
+  const { eventEmitter, editorScene } = useCleoEngine()
+  const [stats, setStats] = useState<NavBakeStats2D | null>(null)
+  const [baking, setBaking] = useState(false)
+  const [stale, setStale] = useState(false)
+  const [nothing, setNothing] = useState(false)
+  useEffect(() => { setStats(null); setNothing(false) }, [node])
+
+  // Whether the level, the box or the agent moved on since the bake: asked a moment after each change.
+  useEffect(() => {
+    let timer = 0
+    const check = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setStale(!!editorScene && nav2DIsStale(editorScene, node)), STALE_CHECK_MS)
+    }
+    check()
+    eventEmitter.on('SCENE_CHANGED', check)
+    return () => { window.clearTimeout(timer); eventEmitter.off('SCENE_CHANGED', check) }
+  }, [eventEmitter, editorScene, node])
+
+  const bodies = useMemo(() => editorScene ? [...editorScene.bodies2D].filter(b => b instanceof CharacterBody2DNode) : [],
+    // Re-read with the scene's structure; the card re-renders on every change anyway.
+    [editorScene, editorScene?.bodies2D.size])
+  const matched = bodies.find(b => agentMatchesBody(node.agent2D, b))
+
+  const bake = () => {
+    if (!editorScene) return
+    setBaking(true)
+    const task = startTask({ title: `Baking 2D navigation — ${node.name}`, steps: [{ name: node.name, status: 'running', detail: 'Flying every jump' }], indeterminate: true })
+    // Deferred a frame so the button can paint its disabled state first: the bake is synchronous.
+    setTimeout(() => {
+      try {
+        const result = bakeNav2D(editorScene, node)
+        setStats(result)
+        setNothing(!result)
+        setStale(false)
+        task.setStep(0, result
+          ? { status: 'done', detail: nav2DReport(result, node.agent2D.movement) }
+          : { status: 'failed', error: 'Nothing to bake over: paint a tilemap or add a Collider 2D.' })
+        eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node })
+      } catch (e) {
+        task.setStep(0, { status: 'failed', error: String((e as Error)?.message ?? e) })
+        throw e
+      } finally {
+        task.finish()
+        setBaking(false)
+      }
+    }, 0)
+  }
+
+  const clear = () => {
+    node.setGraph2D(EMPTY_NAV_GRAPH_2D, null)
+    setStats(null)
+    eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node })
+  }
+
+  /** Size the box round the level's tiles and colliders (room above for jumps), and centre the node on it. */
+  const fit = () => {
+    const b = editorScene ? levelBounds2D(editorScene) : null
+    if (!b) return
+    node.setWorldPosition([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, node.worldPosition[2]])
+    node.size = [b[2] - b[0], b[3] - b[1], Math.max(1, node.size[2])]
+    eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node })
+  }
+
+  const takeBody = (id: string) => {
+    const body = bodies.find(b => b.id === id)
+    if (!body) return
+    node.agent2D = agentFromBody(body, node.agent2D.maxDrop)
+    eventEmitter.emit('SCENE_CHANGED', { kind: 'component', node })
+  }
+
+  const status: { text: string; title: string; warn?: boolean } | null =
+    nothing ? { warn: true, text: 'Nothing to bake over.', title: 'The bake reads the tilemaps\' collision tiles and the Collider 2D nodes inside the box: paint a tilemap or add a collider.' }
+    : stats ? { text: nav2DReport(stats, node.agent2D.movement), title: 'What the last bake kept: the points an agent can stand on, and the jumps and drops it flew and kept.' }
+    : stale ? { warn: true, text: 'The level or the agent changed since the bake — re-bake.', title: 'The tiles, the colliders, the box or the agent profile differ from what the bake read.' }
+    : !node.isBaked && !baking ? { text: 'Not baked yet.', title: 'Controllers walk straight at their target until a graph exists.' }
+    : !node.bounded ? { text: 'No box: the whole level is baked.', title: 'Give the width and height a value to bake only inside a box you place and drag.' }
+    : null
+
+  return (
+    <DocScope page='studio/ai-agents'>
+    <Collapsable title='Nav Mesh' doc='studio/ai-agents#navigation-meshes' icon={<NavMeshIcon />} persistKey='navMesh'>
+      <div className='w-full p-2'>
+        <DeclaredSection node={node} title='' keys={['space', 'size']} columns={['32%', '68%']} />
+        <PropertyTable columns={['32%', '68%']}>
+          <PropertyRow label='Bake'>
+            <span className='flex items-center gap-1'>
+              <Button size='sm' onClick={bake} disabled={baking}>{baking ? 'Baking…' : 'Bake'}</Button>
+              {node.isBaked && <Button size='sm' variant='ghost' onClick={clear}>Clear</Button>}
+              <Button size='sm' variant='ghost' className='ml-auto' onClick={fit}
+                title='Fit the box round the level: its tiles and colliders, with room above for jumps'>Fit</Button>
+            </span>
+          </PropertyRow>
+          <PropertyRow label='Agent from'>
+            <ComboSelect value={matched?.id ?? ''} noun='character body' allowCustom={false} allowEmpty={false}
+              choices={bodies.map(b => ({ value: b.id, label: b.name }))} onChange={takeBody}
+              title='Take the agent profile (box, speed, jump) from a Character Body 2D in the scene; named here while the two agree' />
+          </PropertyRow>
+        </PropertyTable>
+        <DeclaredSection node={node} title='Agent 2D' columns={['32%', '68%']} />
+        {status && (
+          <div className={cn('mt-1 text-ui-sm cursor-help', status.warn ? 'text-warning' : 'text-muted')} title={status.title}>{status.text}</div>
+        )}
+      </div>
+    </Collapsable>
+    </DocScope>
+  )
+}
+
+function NavMesh3DEditor(props: { node: NavMeshNode }) {
+  const { eventEmitter, editorScene } = useCleoEngine()
   const [state, setState] = useState<TerrainSampling>({ includeTerrain: true, terrainStep: 2 })
   const [report, setReport] = useState<BakeReport | null>(null)
   const [baking, setBaking] = useState(false)
@@ -161,7 +283,7 @@ export default function NavMeshEditor(props: { node: NavMeshNode }) {
     <DocScope page='studio/ai-agents'>
     <Collapsable title='Nav Mesh' doc='studio/ai-agents#navigation-meshes' icon={<NavMeshIcon />} persistKey='navMesh'>
       <div className='w-full p-2'>
-        <DeclaredSection node={props.node} title='' keys={['size']} columns={['32%', '68%']} />
+        <DeclaredSection node={props.node} title='' keys={['space', 'size']} columns={['32%', '68%']} />
         <PropertyTable columns={['32%', '68%']}>
           <PropertyRow label='Bake'>
             <span className='flex items-center gap-1'>
@@ -172,7 +294,7 @@ export default function NavMeshEditor(props: { node: NavMeshNode }) {
             </span>
           </PropertyRow>
         </PropertyTable>
-        <DeclaredSection node={props.node} title='' skip={['size']} columns={['32%', '68%']} />
+        <DeclaredSection node={props.node} title='' skip={['space', 'size']} columns={['32%', '68%']} />
         <PropertyTable columns={['32%', '68%']}>
           <PropertyRow label='Terrain'>
             <span className='flex items-center gap-2'>

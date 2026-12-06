@@ -87,7 +87,7 @@ import { GeometryPass } from './render/geometryPass';
 import { ForwardPass } from './render/forwardPass';
 import { Frame2DPasses } from './render/frame2d';
 import type { Camera2DNode } from '../core/scene/nodes/camera2DNode';
-import { EditorOverlays } from './render/editorOverlays';
+import { EditorOverlays, gridHoverOf, gridShapeOf } from './render/editorOverlays';
 import { DebugViews } from './render/debugViews';
 import { Capture } from './render/capture';
 import { MovieCapture } from './render/movieCapture';
@@ -311,6 +311,8 @@ export class Renderer {
     private readonly _frame2D: Frame2DPasses;
     /** How a 2D scene is drawn (RenderSettings.pipeline2D). */
     private _pipeline2D: Pipeline2D = 'flat';
+    /** The 2D ambient, as authored (RenderSettings.ambient2D). */
+    private _ambient2D: [number, number, number] = [1, 1, 1];
     /** Editor chrome: the overlay layer, grid, helpers, gizmos, skeleton overlay and selection mask (render/editorOverlays.ts). */
     private readonly _overlays: EditorOverlays;
     /** The debug channels: G-buffer, lighting and shadow views, overdraw heat map, validity overlay (render/debugViews.ts). */
@@ -425,6 +427,7 @@ export class Renderer {
             pointShadows: () => this._shadows.pointShadowFBO.texture,
             lightGrid: () => this._lighting.activeLightGrid.texture,
             weatherShelter: () => this._shadows.shelterFBO.texture,
+            occluders2D: () => this._lighting.occluders2D.texture,
         }, this._targets);
         this._fullscreen = new FullscreenPasses(this._pipelines, this._bindGroups);
         this._materials = new MaterialBinder({
@@ -945,6 +948,9 @@ export class Renderer {
         if (isCamera2D(active)) active.fitView(this._renderWidth, this._renderHeight);
         if (this._view.flat2D && !flat) this.invalidateTemporalHistory();
         this._view.flat2D = flat;
+        // Lit 2D content is the flat frame's alone (render/frame2d.ts decides, per frame).
+        this._view.lit2D = false;
+        if (flat) for (let i = 0; i < 3; i++) this._view.ambient2D[i] = Math.pow(this._ambient2D[i], 2.2);
         // A sweep frame culls nothing, so every material the scene can draw asks for its pipeline. What the scene
         // can spawn steps first, so its particle systems have something to simulate and draw.
         const culling = this._visibility.frustumCulling;
@@ -2414,6 +2420,40 @@ export class Renderer {
         this._overlays.gridPlane = plane === 'xy' ? 1 : 0;
     }
 
+    /**
+     * Space the grid: its primary `cell` (per in-plane axis, starting at `origin`), the `fine` step it shows close up
+     * and the `coarse` one far out, and the cells' `kind`: square (the default), isometric diamonds, or hexagons laid
+     * as a tilemap lays them (`hexOrientation`, `hexOffset`, `hexSide`: cellMath's GridSpec). No argument puts back the
+     * default 1 unit squares, 0.1 fine and 10 coarse; Studio's 2D view spaces it by the active tilemap's cells and the
+     * art pixel.
+     */
+    public setGridSpacing(spacing?: {
+        cell: [number, number]; origin?: [number, number]; fine?: [number, number]; coarse?: [number, number];
+        kind?: 'orthogonal' | 'isometric' | 'hexagonal'; hexOrientation?: 'pointy' | 'flat';
+        hexOffset?: 'odd-r' | 'even-r' | 'odd-q' | 'even-q'; hexSide?: number;
+    }): void {
+        const o = this._overlays;
+        if (!spacing) { o.gridCell = [1, 1, 0, 0]; o.gridFine = [0.1, 0.1, 10, 10]; o.gridShape = [0, 0, 0, 0]; return; }
+        const pos = (v: number, d: number) => (Number.isFinite(v) && v > 0 ? v : d);
+        const cx = pos(spacing.cell[0], 1), cy = pos(spacing.cell[1], 1);
+        const org = spacing.origin ?? [0, 0];
+        o.gridCell = [cx, cy, Number.isFinite(org[0]) ? org[0] : 0, Number.isFinite(org[1]) ? org[1] : 0];
+        const fine = spacing.fine ?? [cx / 10, cy / 10];
+        const coarse = spacing.coarse ?? [cx * 10, cy * 10];
+        o.gridFine = [pos(fine[0], cx / 10), pos(fine[1], cy / 10), pos(coarse[0], cx * 10), pos(coarse[1], cy * 10)];
+        o.gridShape = gridShapeOf(spacing, cx, cy);
+    }
+
+    /**
+     * Tilemap mode's hover glow on the grid: the cells within `radiusCells` of the cell centred at `point` glow in
+     * `color` (rgb, a: strength), fading out by the distance in cells. Null turns it off.
+     */
+    public setGridHover(point: [number, number] | null, radiusCells: number = 3, color?: [number, number, number, number]): void {
+        const o = this._overlays;
+        o.gridHover = gridHoverOf(point, radiusCells);
+        if (point && color) o.gridHoverColor = [color[0], color[1], color[2], color[3]];
+    }
+
     private _applyPostProcessing(scene: Scene): void {
         // BEFORE the thumbnail branch below, so an offscreen capture gets the authored exposure rather
         // than the scene's last metered one. See `_autoExposure.resolveExposure`. Not for a preview pane:
@@ -2919,6 +2959,18 @@ export class Renderer {
     /** How a 2D scene is drawn: the flat 2D frame, or the full 3D one under it (RenderSettings.pipeline2D). */
     public get pipeline2D(): Pipeline2D { return this._pipeline2D; }
     public set pipeline2D(mode: Pipeline2D) { this._pipeline2D = mode === 'full' ? 'full' : 'flat'; }
+
+    /**
+     * What a 2D scene's lit sprites and lit tilemap layers take where no light reaches (RenderSettings.ambient2D): a
+     * colour, white showing them as drawn. A copy; a Sequencer property track keys it as a vector.
+     */
+    public get ambient2D(): [number, number, number] { return [this._ambient2D[0], this._ambient2D[1], this._ambient2D[2]]; }
+    public set ambient2D(c: ArrayLike<number>) {
+        for (let i = 0; i < 3; i++) {
+            const v = Number(c?.[i]);
+            this._ambient2D[i] = Number.isFinite(v) ? Math.max(0, v) : 1;
+        }
+    }
 
     public get toneMapper(): ToneMapper { return this._post.toneMapper; }
     public set toneMapper(m: ToneMapper) { this._post.toneMapper = m; }
@@ -3654,6 +3706,7 @@ export class Renderer {
             saturation: this._post.saturation,
             toneMapper: this._post.toneMapper,
             pipeline2D: this._pipeline2D,
+            ambient2D: this.ambient2D,
             colorGradingLut: this._post.colorGradingLut,
             colorGradingIntensity: this._post.colorGradingIntensity,
             ssaoEnabled: this._ssil.ssaoEnabled,
@@ -3815,6 +3868,8 @@ export class Renderer {
         // `config.render` blob rather than a patch.
         this.toneMapper = s.toneMapper ?? 'agx';
         if (s.pipeline2D !== undefined) this.pipeline2D = s.pipeline2D;
+        // Unconditional, as the tone mapper: a blob from before the setting means white, not the last scene's.
+        this.ambient2D = s.ambient2D ?? [1, 1, 1];
         if (s.colorGradingLut !== undefined) this.colorGradingLut = s.colorGradingLut;
         if (s.colorGradingIntensity !== undefined) this.colorGradingIntensity = s.colorGradingIntensity;
         if (s.ssaoEnabled !== undefined) this.ssaoEnabled = s.ssaoEnabled;

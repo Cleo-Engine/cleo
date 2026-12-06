@@ -9,10 +9,12 @@ import { BOX_VOLUME_EDITED } from '../gizmo/BoxVolumeGizmo'
 import PropertyField from './PropertyField'
 import { canExpose, exposableInTemplate, exposedKeys, setExposed } from '../../utils/exposedProperties'
 import { HiddenIcon, VisibleIcon } from '../sceneInspector/nodeIcons'
+import { arrangeRows, rowGroupsOf, type RowGroup } from './rowGroups'
 
 // A node's inspector rows, generated from what its class declares (src/properties): one row per property, each
 // edited by its type through PropertyField, the editor a script's attribute of that type has too. A row's
-// tooltip is its label's docs row. The card around the rows, and anything a type cannot say (presets, bake
+// tooltip is its label's docs row. A few rows draw as one with an editor of their own (rowGroups.ts: a sprite's
+// pivot points, its Flip toggles). The card around the rows, and anything a type cannot say (presets, bake
 // buttons, previews), stays the card's own.
 
 /** What an editor reads a vector or colour as: a plain array (a node may hold a Float32Array). */
@@ -71,7 +73,7 @@ function ExposeToggle(props: { exposed: boolean; onToggle: () => void }) {
   )
 }
 
-function Rows(props: { node: DeclaredOwner; props: PropertyDeclaration[]; kind: string; bump: () => void } & RowOptions) {
+function Rows(props: { node: DeclaredOwner; props: PropertyDeclaration[]; kind: string; bump: () => void; groups?: readonly RowGroup[] } & RowOptions) {
   const { eventEmitter, editingTemplate, templateRootId, inspectedScene } = useCleoEngine()
   const shown = props.props.filter(p => !p.when || p.when(props.node))
   // In a template's tab, every writable row of the template's own nodes gets its eye.
@@ -80,37 +82,61 @@ function Rows(props: { node: DeclaredOwner; props: PropertyDeclaration[]; kind: 
   const exposable = !!node && !props.disabled && !props.onWrite && exposableInTemplate(node, templateRoot)
   const exposed = exposable && node ? exposedKeys(node) : []
   if (!shown.length) return null
+
+  const write = (decl: PropertyDeclaration, value: unknown) => {
+    writeProperty(props.node, decl, value)
+    eventEmitter.emit('SCENE_CHANGED', { kind: props.kind, node: props.node })
+    props.onWrite?.(decl.key)
+    props.onChange?.()
+    props.bump()
+  }
+  const field = (decl: PropertyDeclaration) => {
+    const p = resolveProperty(decl, props.node)
+    return (
+      <PropertyField type={p.type} node={node} value={fieldValue(readProperty(props.node, decl))}
+        min={p.min} max={p.max} step={p.step} multiline={p.multiline} readout={p.readout}
+        scale={p.scale} unit={p.unit} display={p.display}
+        nodeFilter={p.accepts ? (n => p.accepts!(props.node, n)) : undefined}
+        onChange={value => write(decl, value)} />
+    )
+  }
+  /** One row setting `decls`: its editor, each key's mark, and one eye exposing all of them together. */
+  const row = (decls: PropertyDeclaration[], label: string, content: React.ReactNode) => {
+    const resolved = decls.map(d => resolveProperty(d, props.node))
+    const keys = resolved.map(p => p.key)
+    const eye = exposable && !!node && decls.every(d => canExpose(d, node))
+    const open = keys.every(k => exposed.includes(k))
+    return (
+      <PropertyRow key={keys[0]} label={label} divider={!!resolved[resolved.length - 1].divider}>
+        <div className='flex min-w-0 items-center gap-1'>
+          <fieldset disabled={resolved.some(p => p.readonly) || !!props.disabled} className='min-w-0 flex-1 border-0 m-0 p-0'>
+            {content}
+          </fieldset>
+          {keys.map(k => <React.Fragment key={k}>{props.mark?.(k)}</React.Fragment>)}
+          {eye && (
+            <ExposeToggle exposed={open} onToggle={() => {
+              for (const k of keys) setExposed(node!, k, !open)
+              eventEmitter.emit('SCENE_CHANGED', { kind: 'variable', node })
+              props.bump()
+            }} />
+          )}
+        </div>
+      </PropertyRow>
+    )
+  }
+
   return (
     <PropertyTable columns={props.columns ?? ['45%', '55%']}>
-      {shown.map(decl => {
-        const p = resolveProperty(decl, props.node)
-        return (
-          <PropertyRow key={p.key} label={p.label} divider={!!p.divider}>
-            <div className='flex min-w-0 items-center gap-1'>
-              <fieldset disabled={!!p.readonly || !!props.disabled} className='min-w-0 flex-1 border-0 m-0 p-0'>
-                <PropertyField type={p.type} node={props.node instanceof Node ? props.node : null} value={fieldValue(readProperty(props.node, decl))}
-                  min={p.min} max={p.max} step={p.step} multiline={p.multiline} readout={p.readout}
-                  scale={p.scale} unit={p.unit} display={p.display}
-                  nodeFilter={p.accepts ? (n => p.accepts!(props.node, n)) : undefined}
-                  onChange={value => {
-                    writeProperty(props.node, decl, value)
-                    eventEmitter.emit('SCENE_CHANGED', { kind: props.kind, node: props.node })
-                    props.onWrite?.(p.key)
-                    props.onChange?.()
-                    props.bump()
-                  }} />
-              </fieldset>
-              {props.mark?.(p.key)}
-              {exposable && node && canExpose(decl, node) && (
-                <ExposeToggle exposed={exposed.includes(p.key)} onToggle={() => {
-                  setExposed(node, p.key, !exposed.includes(p.key))
-                  eventEmitter.emit('SCENE_CHANGED', { kind: 'variable', node })
-                  props.bump()
-                }} />
-              )}
-            </div>
-          </PropertyRow>
-        )
+      {arrangeRows(shown, props.groups ?? []).map(item => {
+        if ('decl' in item) return row([item.decl], resolveProperty(item.decl, props.node).label, field(item.decl))
+        const { group, decls } = item
+        const of = (key: string) => decls.find(d => d.key === key)!
+        return row(decls, group.label ?? resolveProperty(decls[0], props.node).label, group.render({
+          value: key => readProperty(props.node, of(key)),
+          write: (key, value) => write(of(key), value),
+          field: key => field(of(key)),
+          label: key => resolveProperty(of(key), props.node).label,
+        }))
       })}
     </PropertyTable>
   )
@@ -133,7 +159,7 @@ export function DeclaredSection(props: {
   const section = decl?.sections.find(s => s.title === props.title)
   if (!decl || !section || (section.when && !section.when(props.node))) return null
   const own = section.props.filter(p => (!props.keys || props.keys.includes(p.key)) && !props.skip?.includes(p.key))
-  const rows = <><Rows node={props.node} props={own} kind={decl.kind} bump={bump} onChange={props.onChange} disabled={props.disabled} columns={props.columns} onWrite={props.onWrite} mark={props.mark} />{props.children}</>
+  const rows = <><Rows node={props.node} props={own} kind={decl.kind} groups={rowGroupsOf(decl)} bump={bump} onChange={props.onChange} disabled={props.disabled} columns={props.columns} onWrite={props.onWrite} mark={props.mark} />{props.children}</>
   return section.title && !props.bare ? <Section title={section.title} right={props.right}>{rows}</Section> : rows
 }
 
@@ -146,7 +172,7 @@ export default function DeclaredSections(props: { node: DeclaredOwner; except?: 
   return (
     <>
       {sections.map(s => {
-        const rows = <Rows key={s.title} node={props.node} props={s.props} kind={decl.kind} bump={bump} onChange={props.onChange} disabled={props.disabled} columns={props.columns} onWrite={props.onWrite} mark={props.mark} />
+        const rows = <Rows key={s.title} node={props.node} props={s.props} kind={decl.kind} groups={rowGroupsOf(decl)} bump={bump} onChange={props.onChange} disabled={props.disabled} columns={props.columns} onWrite={props.onWrite} mark={props.mark} />
         return s.title ? <Section key={s.title} title={s.title}>{rows}</Section> : rows
       })}
     </>

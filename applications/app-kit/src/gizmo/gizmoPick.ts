@@ -401,7 +401,22 @@ export function planeQuadGeometry(frame: GizmoFrame, id: PlaneId): PlaneQuad {
  * Rotation gets rings and nothing else; move and scale share the axis + plane + centre set, where the
  * centre means "screen-space move" and "uniform scale" respectively.
  */
-export function buildPickShapes(mode: GizmoMode, frame: GizmoFrame): PickShape[] {
+export function buildPickShapes(mode: GizmoMode, frame: GizmoFrame, planar = false): PickShape[] {
+    const shapes = buildAllPickShapes(mode, frame);
+    return planar ? shapes.filter(s => inPlanarSet(mode, s.id)) : shapes;
+}
+
+/**
+ * The handles a PLANAR gizmo keeps (a 2D view, which edits only the XY plane): move and scale along X, Y, in the XY
+ * plane and from the centre; rotate about Z. A filter, not handles of its own, so what is drawn (`handleSpecs`) and
+ * what is pickable here stay the same set.
+ */
+export function inPlanarSet(mode: GizmoMode, id: HandleId): boolean {
+    if (mode === 'rotation') return id === 'z';
+    return id === 'screen' || id === 'xy' || id === 'x' || id === 'y';
+}
+
+function buildAllPickShapes(mode: GizmoMode, frame: GizmoFrame): PickShape[] {
     const shapes: PickShape[] = [];
     const s = frame.scale;
 

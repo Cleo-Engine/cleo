@@ -45,8 +45,10 @@ import MusicProperties from '../music/MusicProperties';
 import DialogueTabView from '../dialogue/DialogueTabView';
 import DialogueProperties from '../dialogue/DialogueProperties';
 import CaptionsLayer from '../dialogue/CaptionsLayer';
+import SpriteAnimTabView from '../spriteAnimation/SpriteAnimTabView';
+import SpriteAnimInspector from '../spriteAnimation/SpriteAnimInspector';
 import TilesetInspector from '../tileset/TilesetInspector';
-import TilePalette from '../tilemap/TilePalette';
+import TilemapToolsPanel from '../tilemap/TilemapToolsPanel';
 import TilemapLayersPanel from '../tilemap/TilemapLayersPanel';
 import LandscapeToolsPanel from '../landscape/LandscapeToolsPanel';
 import LandscapeLayersPanel from '../landscape/LandscapeLayersPanel';
@@ -115,6 +117,7 @@ function ViewportPanel(_: IDockviewPanelProps) {
       {editorMode === 'surface' && <SurfaceTabView />}
       {editorMode === 'music' && <MusicTabView />}
       {editorMode === 'dialogue' && <DialogueTabView />}
+      {editorMode === 'spriteAnim' && <SpriteAnimTabView />}
       {/* The game's captions, while it plays. */}
       {isPlayMode && <CaptionsLayer />}
       {/* Loading splash covers only the viewport; the rest of Studio stays visible */}
@@ -195,6 +198,7 @@ function PropertiesPanel(_: IDockviewPanelProps) {
   if (editorMode === 'surface') return <SidePanel><SurfaceProperties /></SidePanel>;
   if (editorMode === 'music') return <SidePanel><MusicProperties /></SidePanel>;
   if (editorMode === 'dialogue') return <SidePanel><DialogueProperties /></SidePanel>;
+  if (editorMode === 'spriteAnim') return <SidePanel><SpriteAnimInspector /></SidePanel>;
   if (editorMode === 'rig') return <SidePanel><RigInspector /></SidePanel>;
   // The particle tab's Properties is the effect itself — its emitters and module stacks — never the
   // editor-owned preview node, which carries nothing the author should edit.
@@ -362,10 +366,11 @@ function AnimFieldPlotPanel(_: IDockviewPanelProps) {
 }
 function AnimVariablesPanel(_: IDockviewPanelProps) { return <AnimVariables />; }
 function AnimStateMachinePanel(_: IDockviewPanelProps) { return <AnimStateMachine />; }
-// The tilemap editor's two panels. Shown only in tilemap mode — see hiddenPanelIds.
-function TilePalettePanel(_: IDockviewPanelProps) { return <TilePalette />; }
+// Tilemap mode's two panels, Landscape's arrangement: the tools (the palette filling what is left of the height, and the
+// panel scrolling once that is too little) and the layer stack. Shown only in tilemap mode — see hiddenPanelIds.
+function TilemapToolsDockPanel(_: IDockviewPanelProps) { return <SidePanel><TilemapToolsPanel /></SidePanel>; }
 function TilemapLayersDockPanel(_: IDockviewPanelProps) { return <SidePanel><TilemapLayersPanel /></SidePanel>; }
-// Landscape mode's two panels, the same arrangement. The viewport keeps a slim toolbar for the essentials.
+// Landscape mode's two panels. The viewport keeps a slim toolbar for the essentials.
 function LandscapeToolsDockPanel(_: IDockviewPanelProps) { return <SidePanel><LandscapeToolsPanel /></SidePanel>; }
 function LandscapeLayersDockPanel(_: IDockviewPanelProps) { return <SidePanel><LandscapeLayersPanel /></SidePanel>; }
 // Rig mode's tabs beside Properties (titled Skeleton). Ragdoll and Bone Masks read the dock-wide RigProvider
@@ -456,7 +461,7 @@ const panelComponents = {
   clipTimeline: ClipTimelinePanel,
   particleTransport: ParticleTransportDockPanel,
   sequencer: SequencerDockPanel,
-  tilePalette: TilePalettePanel,
+  tilemapTools: TilemapToolsDockPanel,
   tilemapLayers: TilemapLayersDockPanel,
   landscapeTools: LandscapeToolsDockPanel,
   landscapeLayers: LandscapeLayersDockPanel,

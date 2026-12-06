@@ -4,6 +4,7 @@ import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import TilesetSlot, { tilesetAssetOf } from './TilesetSlot';
 import SpriteAppearance from './SpriteAppearance';
 import TileGrid from '../../tileset/TileGrid';
+import { tileCount } from '../../../utils/tilesets';
 import { useCleoEngine } from '../../EngineContext';
 import { useEventBus } from '../../EventBusContext';
 import { Hint, DocScope } from '@cleo/app-kit/ui';
@@ -37,7 +38,7 @@ export default function SpriteEditor(props: {node: SpriteNode}) {
         <div className='w-full p-2'>
           {asset ? (
             <>
-              <Hint className='mb-1'>Tile {tileIndex} of {asset.columns * asset.rows}</Hint>
+              <Hint className='mb-1'>Tile {tileIndex} of {tileCount(asset)}</Hint>
               <TileGrid
                 className='max-h-[280px]'
                 asset={asset}

@@ -26,10 +26,10 @@ import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
 import { bringAutoloads, clearAutoloads, CleoEngine, Scene, InputSystem, DEFAULT_INPUT_MAP, parseInputMap, cloneInputMap, Model, Geometry, Material, CustomMaterial, TerrainMaterial, FOLIAGE_STARTER, Terrain, allTerrainFoliageRules, Node, ModelNode, CameraNode, AnimatedModel, TextureManager, AudioManager, Logger, Loader, buildBoneMapping, mappingReport, retargetAnimation, describeRetarget, setGameHost, registerTemplates, registerAssetTable, disposeModelSubtree, foliageRuleKey, assetGraph, assetKey, markEditorOwned, isEditorOwnedName, LandscapeNode, UIRootNode, isUINodeType } from "cleo";
 import type { SceneChange, TerrainFoliageRule, InputMap, LoadProgressListener, RenderSettings, AudioProjectSettings } from "cleo";
-import { defaultAudioProjectSettings, surfaceLibrary } from "cleo";
+import { defaultAudioProjectSettings, surfaceLibrary, RENDER_2D_DEFAULTS, RENDER_3D_DEFAULTS } from "cleo";
 import { useAudioSettings } from "./hooks/useAudioSettings";
 import EventEmitter from "@cleo/app-kit/utils/eventEmitter";
-import { createEmptyScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
+import { createEmptyScene, createEmpty2DScene, ensureEditorCamera, editorViewCamera } from './demoScene/createEmptyScene';
 import { createMaterialPreviewScene } from './demoScene/createMaterialPreviewScene';
 import { previewSphereGeometry, PREVIEW_TERRAIN_RADIUS, PREVIEW_TERRAIN_SIZE, REFERENCE_LANDSCAPE }
   from './demoScene/previewFraming';
@@ -71,6 +71,7 @@ import { SequenceAsset, buildSequenceAsset, detachSequence, reembedSequences } f
 import type { SurfaceAsset } from "../utils/surfaces";
 import { detachMusic, type MusicAsset } from "../utils/musicAssets";
 import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
+import { detachSpriteAnim, readSpriteAnimAsset, type SpriteAnimAsset } from "../utils/spriteAnimAssets";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
 import { isWindowPlayActive, windowPlay } from "./playWindow/windowPlay";
@@ -138,7 +139,11 @@ import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
 import { EDITOR_CAMERA_MAP } from "@cleo/app-kit/engine/viewCameraMap";
 import { KEYS, libKey, inputMapKey, projectSettingsKey } from "../utils/storageKeys";
-import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName } from "./options/projectSettings";
+import { ProjectSettings, DEFAULT_PROJECT_SETTINGS, parseProjectSettings, applyEngineRuntime, applyCollisionLayers, physicsBackendOverride, resolveGameName, twoDOf } from "./options/projectSettings";
+import { apply2DGrid, reset2DGrid, sceneArtPpu, view2DContext } from "./viewport/view2D";
+import { getTilemapBrush } from "./tilemap/tilemapBrushStore";
+import { frameAll } from "./viewport/frameNode";
+import { inferTemplateDimension } from "../utils/templateDimension";
 import { getEditorPrefs, editorPrefsStore } from "./options/editorPrefs";
 import { setGizmoSnapSteps } from "@cleo/app-kit/gizmo/gizmoDrag";
 import { setGizmoFineFactor } from "@cleo/app-kit/gizmo/gizmoKeys";
@@ -173,6 +178,7 @@ import { useSequenceEditor } from './hooks/useSequenceEditor';
 import { useSurfaceEditor } from './hooks/useSurfaceEditor';
 import { useMusicEditor } from './hooks/useMusicEditor';
 import { useDialogueEditor } from './hooks/useDialogueEditor';
+import { useSpriteAnimEditor } from './hooks/useSpriteAnimEditor';
 import { useTextureEditor } from './hooks/useTextureEditor';
 import { useSoundEditor } from './hooks/useSoundEditor';
 import { useAnimationFieldEditor } from './hooks/useAnimationFieldEditor';
@@ -187,7 +193,7 @@ import {
 import type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, PendingAnimationImportView, PendingRigPickView,
   AnimationImportDecision, EditorMode, GizmoMode, GizmoSpace, TemplateMode,
-  SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState, TilemapBrushState,
+  SavingState, TabKind, ModelEditSession, EditorTab, TerrainBrushState,
 } from './engineContextTypes';
 import { currentOrNoop } from './loading/bootLoad';
 import { hostForScriptOpen, shownSceneKey, shownTabOf } from './scriptHost';
@@ -203,7 +209,7 @@ export type {
   PendingModelImportView, ModelImportDecision, ModelImportOptions, ModelImportResult, RetargetBoneOption, PendingAnimationImportView,
   PendingRigPickView, AnimationImportDecision, ShapeDescription,
   EditorMode, GizmoMode, GizmoSpace, SavingState, TabKind, ModelEditSession, EditorTab,
-  TerrainBrushState, TilemapTool, TilemapBrushState,
+  TerrainBrushState,
 } from './engineContextTypes';
 
 const EngineContext = createContext<{
@@ -361,7 +367,6 @@ const EngineContext = createContext<{
   stateMachineSourceScene: Scene | null; // scene the source node lives in (for Variable parameter pickers)
   commitAnimationStateMachine: (sm: any) => void;
   terrainBrush: React.MutableRefObject<TerrainBrushState>;
-  tilemapBrush: React.MutableRefObject<TilemapBrushState>;
   scripts: Map<string, string>;
   startPlay: () => void;
   /** Play without control: physics, AI and scripts run, viewed through the Studio camera. */
@@ -623,6 +628,26 @@ const EngineContext = createContext<{
   linkDialogueAssetToNode: (node: import('cleo').DialogueNode, id: string | null) => void;
   /** DialogueEditorProvider hands its Apply back here, so Ctrl+S and Save All reach a dialogue tab. */
   registerDialogueApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Sprite animations (`.spriteanim`: a 2D character's clips and the machine picking them, embedded into Animated Sprites)
+  spriteAnimAssets: SpriteAnimAsset[];
+  addSpriteAnimAsset: (a: SpriteAnimAsset) => void;
+  /** Drops the library entry, unlinks every sprite in every live scene (they keep their copy) and closes its tabs. */
+  removeSpriteAnimAsset: (id: string) => void;
+  updateSpriteAnimAsset: (id: string, a: SpriteAnimAsset) => void;
+  /** The sprite animation the active tab edits, or null when the active tab is not a sprite animation tab. */
+  editingSpriteAnimId: string | null;
+  /**
+   * Open (or focus) a sprite animation's tab, minting a new one (named `name`, on `init`'s tileset or made from its
+   * set) when called with no id. Returns the asset.
+   */
+  enterSpriteAnimEditor: (id?: string, adoptTabId?: string, name?: string,
+                          init?: Partial<Pick<SpriteAnimAsset, 'tilesetId' | 'set'>>) => SpriteAnimAsset | undefined;
+  /** Persist an edited sprite animation and push it into every sprite and library template that links it. */
+  saveSpriteAnimAsset: (asset: SpriteAnimAsset) => void;
+  /** Copy a library sprite animation onto a sprite and record the link, or pass null to unlink keeping the copy. */
+  linkSpriteAnimAssetToNode: (node: import('cleo').AnimatedSpriteNode, id: string | null) => void;
+  /** SpriteAnimProvider hands its Apply back here, so Ctrl+S and Save All reach a sprite animation tab. */
+  registerSpriteAnimApply: (reg: { tabId: string; apply: () => void } | null) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -741,7 +766,8 @@ const EngineContext = createContext<{
   mainDirty: boolean;
   /** Open a scene asset in the Main tab (prompts Save/Discard/Cancel when the current scene is dirty). */
   openScene: (sceneId: string) => Promise<boolean>;
-  createScene: (name?: string) => Promise<string>;
+  /** A new empty scene asset, 2D or 3D (the project's default dimension when not given). Not opened; its id. */
+  createScene: (name?: string, dimension?: '2D' | '3D') => Promise<string>;
   renameScene: (sceneId: string, name: string) => void;
   /** Returns null on success, or a human-readable reason the scene cannot be deleted. */
   deleteScene: (sceneId: string) => Promise<string | null>;
@@ -866,7 +892,6 @@ const EngineContext = createContext<{
     stateMachineSourceScene: null,
     commitAnimationStateMachine: () => {},
     terrainBrush: { current: { activeLandscapeId: null } },
-    tilemapBrush: { current: { tool: 'brush', activeTilemapId: null, activeLayer: 0, stamp: { w: 1, h: 1, tiles: [0] }, orient: { flipX: false, flipY: false, rot90: false }, variantSetId: null, terrainId: null } },
     scripts: new Map(),
     startPlay: () => {},
     startSimulate: () => {},
@@ -1003,6 +1028,15 @@ const EngineContext = createContext<{
     saveDialogueAsset: () => {},
     linkDialogueAssetToNode: () => {},
     registerDialogueApply: () => {},
+    spriteAnimAssets: [],
+    addSpriteAnimAsset: () => {},
+    removeSpriteAnimAsset: () => {},
+    updateSpriteAnimAsset: () => {},
+    editingSpriteAnimId: null,
+    enterSpriteAnimEditor: () => undefined,
+    saveSpriteAnimAsset: () => {},
+    linkSpriteAnimAssetToNode: () => {},
+    registerSpriteAnimApply: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -1233,7 +1267,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // be the main scene OR a template tab's scene) so authored state machines are written back correctly.
   // `ownLighting`: a template tab whose content brings its own sun (an Environment), lit by it instead of the
   // preview rig — it meters exposure like a scene (tabMetersExposure).
-  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; parentMaterialAtOpen?: any; lockedKeys?: string[]; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean }>>(new Map());
+  const tabRuntimeRef = useRef<Map<string, { scene: Scene; rootId: string; sourceScene?: Scene; sourceNodeId?: string; sourceTabId?: string; tm?: TerrainMaterial; helperTerrain?: Terrain; baseAtOpen?: Template; parentMaterialAtOpen?: any; lockedKeys?: string[]; editNode?: ModelNode; previewSphere?: ModelNode; previewModelId?: string; skinnedId?: string; ownLighting?: boolean; dimension?: '2D' | '3D'; framed2D?: boolean }>>(new Map());
   const activeTabIdRef = useRef<string>(SCENE_TAB_ID);
   const activeTabKindRef = useRef<TabKind>('scene');
   /**
@@ -1296,12 +1330,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     CleoEngine.authoringMode = isSceneReady && !isPlayMode;
   }, [isPlayMode, isSceneReady]);
   const terrainBrush = useRef<TerrainBrushState>({ activeLandscapeId: null });
-  const tilemapBrush = useRef<TilemapBrushState>({
-    tool: 'brush', activeTilemapId: null, activeLayer: 0,
-    stamp: { w: 1, h: 1, tiles: [0] },
-    orient: { flipX: false, flipY: false, rot90: false },
-    variantSetId: null, terrainId: null,
-  });
   const isGizmoDraggingRef = useRef(false);
   /** Cancels the Play-mode Escape subscription. Null while not playing. */
   const escapeSubRef = useRef<(() => void) | null>(null);
@@ -2150,6 +2178,36 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const open of tabsRef.current.filter(t => t.kind === 'dialogue' && t.dialogueId === id)) removeTabById(open.id);
   };
 
+  // SPRITE ANIMATIONS. The dialogue arrangement: an Animated Sprite keeps a copy of its set, refreshed on SAVE (and
+  // into the library templates whose sprites link it, see useSpriteAnimEditor).
+  const [spriteAnimAssets, setSpriteAnimAssets] = useState<SpriteAnimAsset[]>([]);
+  const spriteAnimAssetsLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<SpriteAnimAsset[]>(libKey('spriteAnimAssets'));
+        const read = (list ?? []).map(readSpriteAnimAsset).filter((a): a is SpriteAnimAsset => !!a);
+        if (read.length) setSpriteAnimAssets(prev => prev.length ? prev : read);
+      } catch (e) { console.warn('Failed to load sprite animations:', e); }
+      finally { spriteAnimAssetsLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('spriteAnimAssets'), spriteAnimAssets, spriteAnimAssetsLoadedRef);
+
+  const spriteAnimAssetsRef = useRef<SpriteAnimAsset[]>([]);
+  spriteAnimAssetsRef.current = spriteAnimAssets;
+
+  const addSpriteAnimAsset = (a: SpriteAnimAsset) => setSpriteAnimAssets(prev => [...prev, a]);
+  const updateSpriteAnimAsset = (id: string, a: SpriteAnimAsset) => setSpriteAnimAssets(prev => prev.map(x => x.id === id ? a : x));
+  const removeSpriteAnimAsset = (id: string) => {
+    setSpriteAnimAssets(prev => prev.filter(x => x.id !== id));
+    spriteAnimAssetsRef.current = spriteAnimAssetsRef.current.filter(x => x.id !== id);
+    let changed = false;
+    for (const scene of liveScenes()) if (detachSpriteAnim(scene, id)) changed = true;
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    for (const open of tabsRef.current.filter(t => t.kind === 'spriteAnim' && t.spriteAnimId === id)) removeTabById(open.id);
+  };
+
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
   // so deleting a library entry leaves every character playing what it already copied.
@@ -2723,7 +2781,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (assetsLoaded || librariesRead) return;
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
-      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, animControllersLoadedRef,
+      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, animControllersLoadedRef,
       boneMasksLoadedRef, poseAssetsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
@@ -2937,6 +2995,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         case 'surface': return surfacesRef.current.some(s => s.id === id);
         case 'music': return musicAssetsRef.current.some(m => m.id === id);
         case 'dialogue': return dialogueAssetsRef.current.some(d => d.id === id);
+        case 'spriteAnim': return spriteAnimAssetsRef.current.some(a => a.id === id);
         case 'texture': return texturesRef.current.some(t => t.id === id);
         case 'soundSample': return soundSamplesRef.current.some(x => x.id === id);
         case 'rig': return rigsRef.current.some(r => r.id === id);
@@ -3152,6 +3211,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   const editingSurfaceId = activeTab.kind === 'surface' ? (activeTab.surfaceId ?? null) : null;
   const editingMusicId = activeTab.kind === 'music' ? (activeTab.musicId ?? null) : null;
   const editingDialogueId = activeTab.kind === 'dialogue' ? (activeTab.dialogueId ?? null) : null;
+  const editingSpriteAnimId = activeTab.kind === 'spriteAnim' ? (activeTab.spriteAnimId ?? null) : null;
 
   // Non-reactive mirrors of the tab list, the mesh sessions and the asset libraries. The save + propagation
   // paths read these rather than the render-scoped state: Save All walks tabs sequentially with an await
@@ -3228,6 +3288,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     surfaces: surfacesRef.current,
     musicAssets: musicAssetsRef.current,
     dialogueAssets: dialogueAssetsRef.current,
+    spriteAnimAssets: spriteAnimAssetsRef.current,
     rigs: rigsRef.current,
     animControllers: animControllersRef.current, boneMasks: boneMasksRef.current, poseAssets: poseAssetsRef.current,
     animationFields: animationFieldsRef.current,
@@ -3262,6 +3323,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let ownLighting = false;
     // UI mode for a UI template (a HUD, a widget), Scene mode for any other; a tab rebuilt in place keeps its own.
     let templateMode: TemplateMode = 'scene';
+    // The view it opens in: what it holds says (a 2D body, a tilemap, a flat sprite), as a scene's own flag does.
+    let dimension: '2D' | '3D' = '3D';
     if (templateId) {
       // The ref, not the render-scoped array: hydration runs from a boot effect whose closure predates the
       // library arriving, and resolving against [] there would read as "template deleted".
@@ -3276,6 +3339,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // (hidden, never saved); outside the template's subtree, so Save Template never writes it either.
       const rootType: string | undefined = t.nodeJson?.type;
       if (rootType && isUINodeType(rootType)) templateMode = 'ui';
+      else dimension = inferTemplateDimension(t.nodeJson);
+      // Drawn as a 2D scene draws (the flat frame) before anything is added, as a 2D scene is parsed.
+      if (dimension === '2D') scene.dimension = '2D';
       let parent: Node = scene.root;
       if (rootType && rootType !== 'uiRoot' && isUINodeType(rootType)) {
         const canvas = new UIRootNode('Preview Canvas', 'screen');
@@ -3313,7 +3379,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // while the tab was open is not mistaken for this variant's own change. See saveVariant.
     const opened = templateId ? templatesRef.current.find(x => x.id === templateId) : undefined;
     const base = opened?.variant ? templatesRef.current.find(x => x.id === opened.variant!.baseTemplateId) : undefined;
-    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined, ownLighting });
+    tabRuntimeRef.current.set(tabId, { scene, rootId, baseAtOpen: base ? cloneJson(base) : undefined, ownLighting, dimension });
     // the activate effect swaps the engine scene + dimension + selection
     commitTab({ id: tabId, kind: 'template', title: name, templateId: templateId ?? null, templateMode }, adoptTabId);
   };
@@ -4197,6 +4263,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       case 'music': return !!tab.musicId && musicAssetsRef.current.some(m => m.id === tab.musicId);
       // A dialogue tab is the lines over the record: only the asset must exist.
       case 'dialogue': return !!tab.dialogueId && dialogueAssetsRef.current.some(d => d.id === tab.dialogueId);
+      // A sprite animation tab is the clips and machine over the record: only the asset must exist.
+      case 'spriteAnim': return !!tab.spriteAnimId && spriteAnimAssetsRef.current.some(a => a.id === tab.spriteAnimId);
       default: return true;
     }
     // A script tab is a pure code editor and never gets a runtime entry, so it can only be judged by whether
@@ -5693,6 +5761,12 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     dialogueAssetsRef, tabsRef, setTabs, addDialogueAsset, updateDialogueAsset, setActiveTab, commitTab, clearTabDirty,
     liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
   });
+  // ---- Sprite animation ------------------------------------------------------------------------------
+  const { enterSpriteAnimEditor, saveSpriteAnimAsset, linkSpriteAnimAssetToNode } = useSpriteAnimEditor({
+    spriteAnimAssetsRef, tilesetsRef, templatesRef, updateTemplate, tabsRef, setTabs, addSpriteAnimAsset, updateSpriteAnimAsset,
+    setActiveTab, commitTab, clearTabDirty,
+    liveScenes: () => liveScenes(), onScenesChanged: () => eventEmitter.current.emit('SCENE_CHANGED'),
+  });
   // The game's surface library follows Studio's (and the project's default), so a Play hears what is authored.
   useEffect(() => { surfaceLibrary.configure(surfaces, audioSettings.defaultSurface); }, [surfaces, audioSettings.defaultSurface]);
 
@@ -6637,11 +6711,21 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // ...and the project's post chain with it: a preview tab shows the asset, not the scene's look.
     instance.renderer.setPostProcessingAllowed(TAB_RUNS_POST_PROCESSING[tab.kind]);
     requestAnimationFrame(() => requestAnimationFrame(() => { dirtyArmedRef.current = true; }));
-    // Template scenes are authored in 3D; the Main tab restores its own remembered dimension. (Terrain-)
-    // material tabs are skipped: their preview camera uses a self-contained orbit rig
-    // (createMaterialPreviewScene) that the free-fly CHANGE_DIMENSION handler must not overwrite.
-    if (tab.kind !== 'material' && tab.kind !== 'terrainMaterial')
-      setViewDimension(showsOpenScene(tab.kind) ? viewDimensionRef.current : '3D');
+    // The Main tab restores its own remembered dimension; a template opens in the one it is authored in
+    // (templateDimension.ts) and every other asset tab in 3D. (Terrain-)material tabs are skipped: their preview
+    // camera uses a self-contained orbit rig (createMaterialPreviewScene) that the free-fly CHANGE_DIMENSION
+    // handler must not overwrite.
+    if (tab.kind !== 'material' && tab.kind !== 'terrainMaterial') {
+      const dimension = showsOpenScene(tab.kind) ? viewDimensionRef.current : runtime?.dimension ?? '3D';
+      setViewDimension(dimension);
+      // A 2D template's first showing frames it: the 2D rig starts on the world's origin, at its default zoom.
+      if (dimension === '2D' && runtime && !runtime.framed2D) {
+        runtime.framed2D = true;
+        const camera = runtime.scene.activeCamera;
+        runtime.scene.root.updateTransforms(null);
+        if (camera instanceof CameraNode && camera.isEditorOwned) frameAll(camera, runtime.scene.root);
+      }
+    }
     eventEmitter.current.emit('TEXTURES_CHANGED');
     eventEmitter.current.emit('SCENE_CHANGED');
     // Animation tabs select via the skeleton tree (SELECT_JOINT), not the mesh, so start with none.
@@ -6823,7 +6907,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // ---- Saving: one action per tab, plus Save All ------------------------------------------------
   const {
     registerAnimationApply, registerTilesetApply, registerTextureApply, registerSoundApply,
-    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
+    registerAiBrainApply, registerSurfaceApply, registerMusicApply, registerDialogueApply, registerSpriteAnimApply, registerParticleSystemApply, registerRigApply, registerSequenceApply, saveTabById, runSave,
     saveActiveTab, saveAll, saveProjectToStorage,
   } = useSaving({
     tabsRef, dirtyTabsRef, activeTabIdRef, setSavingState,
@@ -6842,27 +6926,35 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return `${base} (${n})`;
   };
 
-  /** Serialized blob for a brand-new empty scene (default light; the Studio camera is stripped). */
-  const buildEmptySceneData = async () => {
+  /**
+   * Serialized blob for a brand-new empty scene (the Studio camera is stripped): a 3D one with its sun, a 2D one with
+   * its Camera 2D. It carries its dimension's look (RENDER_2D_DEFAULTS or the same keys at their 3D values), so
+   * opening it does not keep the look of the scene open before it.
+   */
+  const buildEmptySceneData = async (dimension: '2D' | '3D') => {
     const tmp = new Scene();
-    createEmptyScene(tmp);
-    return buildGameData({
+    if (dimension === '2D') createEmpty2DScene(tmp, twoDOf(projectSettingsRef.current).pixelsPerUnit);
+    else createEmptyScene(tmp);
+    const data = await buildGameData({
       scene: tmp,
       scripts: new Map(),
       useCache: true,
     });
+    data.config = { ...data.config, render: { ...(dimension === '2D' ? RENDER_2D_DEFAULTS : RENDER_3D_DEFAULTS) } };
+    return data;
   };
 
-  /** Create a new empty scene asset. Does not open it. Returns the new scene id. */
-  const createScene = async (name?: string): Promise<string> => {
+  /** Create a new empty scene asset, 2D or 3D (the project's default dimension when not given). Does not open it. Returns the new scene id. */
+  const createScene = async (name?: string, dimension?: '2D' | '3D'): Promise<string> => {
     const meta = projectMetaRef.current;
     if (!meta) throw new Error('Project not loaded yet');
     const id = cryptoRandomId();
-    const sceneName = uniqueSceneName(name?.trim() || 'New Scene', meta.scenes);
-    const data = await buildEmptySceneData();
+    const made = dimension ?? meta.prefs?.dimension ?? '3D';
+    const sceneName = uniqueSceneName(name?.trim() || (made === '2D' ? 'New 2D Scene' : 'New Scene'), meta.scenes);
+    const data = await buildEmptySceneData(made);
     await saveSceneData(id, { ...data, savedAt: Date.now() });
-    await updateProjectMeta(m => ({ ...m, scenes: [...m.scenes, { id, name: sceneName, updatedAt: Date.now() }] }));
-    Logger.info(`Scene "${sceneName}" created`, 'Studio');
+    await updateProjectMeta(m => ({ ...m, scenes: [...m.scenes, { id, name: sceneName, updatedAt: Date.now(), dimension: made }] }));
+    Logger.info(`${made} scene "${sceneName}" created`, 'Studio');
     return id;
   };
 
@@ -6956,7 +7048,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     let data = sceneId === openSceneIdRef.current
       ? (await saveCurrentScene(), await loadSceneData(sceneId))
       : await loadSceneData(sceneId);
-    if (!data) data = { ...(await buildEmptySceneData()), savedAt: Date.now() };
+    if (!data) data = { ...(await buildEmptySceneData(dimensionOfScene(sceneId))), savedAt: Date.now() };
     const clone = deepClone(data) as SceneAssetData;
     // Its copies whole first: a copy's ids are derived from its root, so new roots re-derive them, and every
     // reference into a copy follows (a link keeps no ids of its nodes to remap).
@@ -7011,7 +7103,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // Load the target before tearing anything down, so a failed read aborts cleanly. A scene whose blob
       // was never written (e.g. a fresh "Main" before its first save) opens empty.
       load.step('read').start();
-      const data = (await loadSceneData(sceneId)) ?? { ...(await buildEmptySceneData()), savedAt: Date.now() };
+      const data = (await loadSceneData(sceneId)) ?? { ...(await buildEmptySceneData(dimensionOfScene(sceneId))), savedAt: Date.now() };
       // The copies it keeps as links, rebuilt from the current templates before anything reads it.
       const rebuiltCopies = expandStoredScene(data, { templates: templatesRef.current, materials: materialsRef.current });
       load.step('read').done();
@@ -7505,7 +7597,14 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // during a gizmo drag and during Play, so a held key cancels rather than freezing mid-motion.
         // Only while it is the camera being viewed through: a split viewport navigates its focused pane.
         cameraNode.onUpdate = (delta) => {
-          if (instanceRef.current?.scene?.activeCamera === cameraNode) stepViewCamera2D(cameraNode, delta, viewCameraPrefs());
+          const inst = instanceRef.current;
+          if (!inst || inst.scene?.activeCamera !== cameraNode) return;
+          // The scene stays under the cursor; a pixel-art project's wheel steps between whole-pixel zooms.
+          const twoD = twoDOf(projectSettingsRef.current);
+          const ppu = sceneArtPpu(inst.scene, twoD);
+          stepViewCamera2D(cameraNode, delta, viewCameraPrefs(), view2DContext(inst, twoD.pixelArt ? ppu : 0));
+          // The grid on the painted (else selected, else first) tilemap's cells, an art pixel as its fine step.
+          apply2DGrid(inst, [getTilemapBrush().activeTilemapId, selectedNodeRef.current], ppu);
         };
 
         // Orient the infinite grid onto the front (XY) plane for 2D.
@@ -7520,8 +7619,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           if (instanceRef.current?.scene?.activeCamera === cameraNode) stepViewCamera3D(cameraNode, delta, viewCameraPrefs());
         };
 
-        // Orient the infinite grid onto the ground (XZ) plane for 3D.
+        // Orient the infinite grid onto the ground (XZ) plane for 3D, at its 3D spacing.
         instanceRef.current.renderer.setGridPlane('xz');
+        reset2DGrid(instanceRef.current);
       }
     });
 
@@ -8269,6 +8369,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addSurface, removeSurface, updateSurface,
     addMusicAsset, removeMusicAsset, updateMusicAsset,
     addDialogueAsset, removeDialogueAsset, updateDialogueAsset,
+    addSpriteAnimAsset, removeSpriteAnimAsset, updateSpriteAnimAsset,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -8279,10 +8380,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-       particleSystems, sequences, surfaces, musicAssets, dialogueAssets, animControllers, boneMasks, poseAssets,
+       particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -8340,6 +8441,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     enterSurfaceEditor, saveSurface, registerSurfaceApply,
     enterMusicEditor, saveMusicAsset, linkMusicAssetToNode, registerMusicApply,
     enterDialogueEditor, saveDialogueAsset, linkDialogueAssetToNode, registerDialogueApply,
+    enterSpriteAnimEditor, saveSpriteAnimAsset, linkSpriteAnimAssetToNode, registerSpriteAnimApply,
     enterRigEditor, setRigPreviewModel, rigPreviewModelId, saveRig, modelsOnRig, registerRigApply,
     openAnimController, createAnimatorForRig,
     enterClipEditor, setClipPreviewModel, clipPreviewModelId, modelsForClip,
@@ -8357,6 +8459,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingSurfaceId,
     editingMusicId,
     editingDialogueId,
+    editingSpriteAnimId,
     editingRigId,
     editingAnimationId,
     modelSession: activeTab.kind === 'model' ? (modelSessions[activeTab.id] ?? null) : null,
@@ -8370,7 +8473,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     editingTemplateName, editingTemplateVariant, templateRootId, editingMaterialName,
     editingTerrainMaterialName, editingTerrainMaterialNode,
     stateMachineTargetId, stateMachineSourceId, stateMachineSourceScene, pendingAnimationImport, pendingRigPick,
-    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingMusicId, editingDialogueId, editingRigId,
+    editingAnimationFieldId, animationFieldTargetId, editingSoundId, editingAiBrainId, editingParticleSystemId, editingSequenceId, editingSurfaceId, editingMusicId, editingDialogueId, editingSpriteAnimId, editingRigId,
     editingAnimationId,
     activeTab, modelSessions, pendingModelImport, sessionActions,
   ]);
@@ -8456,7 +8559,6 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       stateMachineSourceScene,
       commitAnimationStateMachine,
       terrainBrush,
-      tilemapBrush,
       isDirtySuppressed,
       scripts: scriptsRef.current,
       startPlay,
@@ -8595,6 +8697,15 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       saveDialogueAsset,
       linkDialogueAssetToNode,
       registerDialogueApply,
+      spriteAnimAssets,
+      addSpriteAnimAsset,
+      removeSpriteAnimAsset,
+      updateSpriteAnimAsset,
+      editingSpriteAnimId,
+      enterSpriteAnimEditor,
+      saveSpriteAnimAsset,
+      linkSpriteAnimAssetToNode,
+      registerSpriteAnimApply,
       animControllers,
       addAnimController,
       removeAnimController,

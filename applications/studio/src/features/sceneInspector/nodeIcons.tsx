@@ -132,6 +132,10 @@ export const CharacterBody2DIcon = () => (
 export const Collider2DIcon = () => (
   <S><rect x="3.5" y="8" width="17" height="8" rx="1" /><path d="M7 16l4-8M12 16l4-8M17 16l3.5-7" opacity="0.6" /></S>
 );
+/** A Light Occluder 2D: a light, a block, and the shadow fanning out behind it. */
+export const LightOccluder2DIcon = () => (
+  <S><circle cx="5.5" cy="6.5" r="2.3" /><rect x="10.5" y="8.5" width="4" height="7" rx="0.6" /><path d="M14.5 8.5L21 12M14.5 15.5L21 21" opacity="0.6" /></S>
+);
 /** A 2D area: a dashed box with a mark in it. Unused since an Area 2D loads as a Trigger (TriggerIcon). */
 export const Area2DIcon = () => (
   <S><path d="M4 7V4h3M10 4h4M17 4h3v3M20 10v4M20 17v3h-3M14 20h-4M7 20H4v-3M4 14v-4" /><circle cx="12" cy="12" r="2.2" /></S>

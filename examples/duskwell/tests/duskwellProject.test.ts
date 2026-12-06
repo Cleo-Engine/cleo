@@ -142,8 +142,55 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         expect(by('DuskPickup')).toContain('Dash Relic');
     });
 
+    it("starts the player in The Approach, open to the sky, and walks it in through The Gate's door", () => {
+        const rooms = nodes().filter(n => n.type === 'room2D');
+        const approach = rooms.find(r => r.name === 'The Approach');
+        expect(approach.room2D).toEqual({ size: [36, 20], zone: 'Outskirts' });
+        expect(approach.position).toEqual([-18, 10, 0]);
+        const { scene, player } = play();
+        run(scene, 0.5);
+        expect(player.isGrounded).toBe(true);
+        expect(player.position[0]).toBeLessThan(-18);
+        expect(player.position[1]).toBeCloseTo(4, 4);
+        // The Gate's wall (column 0) is open at the floor: a walk right goes straight through into The Gate.
+        input.setMove(1, 0);
+        run(scene, 4.5);
+        expect(player.position[0]).toBeGreaterThan(2);
+        expect(player.position[1]).toBeCloseTo(4, 4);
+        scene.stop?.();
+    });
+
+    it('backs the ruins with a lit brick wall behind the characters, with windows, and leaves The Approach open', () => {
+        const { scene } = play();
+        const map = (scene.findNode('Map') as any).tilemap;
+        const layerOf = (name: string) => map.layers.findIndex((l: any) => l.cfg.name === name);
+        const back = layerOf('Back Wall'), detail = layerOf('Wall Detail'), ground = layerOf('Ground');
+        expect(back).toBeGreaterThanOrEqual(0);
+        expect(detail).toBeGreaterThanOrEqual(0);
+        for (const i of [back, detail]) {
+            const cfg = map.layers[i].cfg;
+            // Behind the sprites (the entity layer is Ground's band), lit by the torches, never solid.
+            expect(cfg.order).toBeLessThan(map.layers[ground].cfg.order);
+            expect(cfg.lit).toBe(true);
+            expect(cfg.collision).toBe(false);
+        }
+        const tile = (layer: number, col: number, row: number) => map.getTile(layer, col, row)?.tileIndex ?? -1;
+        // Bricks behind The Gate (columns 1-36) and The Long Hall (37-82); window bays in the Long Hall's wall.
+        expect(tile(back, 10, 12)).toBeGreaterThanOrEqual(0);
+        expect(tile(back, 50, 10)).toBeGreaterThanOrEqual(0);
+        const bay = new Set<number>();
+        for (let r = 15; r <= 22; r++) for (let c = 68; c <= 76; c++) bay.add(r * 128 + c);
+        expect(bay.has(tile(back, 39, 3))).toBe(true);
+        // Nothing behind The Approach: the backdrop's parallax shows there, and through the door.
+        for (let col = -35; col <= 0; col++) for (let row = 0; row <= 19; row++) expect(tile(back, col, row), `${col},${row}`).toBe(-1);
+        for (let row = 16; row <= 19; row++) expect(tile(ground, 0, row), `door ${row}`).toBe(-1);
+        scene.stop?.();
+    });
+
     it('lands the player on the floor, walks it, and hops it onto the step', () => {
         const { scene, player } = play();
+        // From just inside The Gate's door.
+        player.teleport(4.5, 4);
         run(scene, 0.5);
         expect(player.isGrounded).toBe(true);
         expect(player.position[1]).toBeCloseTo(4, 4);
@@ -233,6 +280,39 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         expect(manifest().sceneMetas[0].refs.aiBrainIds.sort()).toEqual([...brains.keys()].sort());
     });
 
+    it('is made with the editor: its characters, enemies, props and torches are templates, its sprites play animation assets', () => {
+        // Placed copies of library templates, never nodes built by hand in the scene.
+        const templates = new Map(library('templates').map((t: any) => [t.id, t.name]));
+        const templateOf = (name: string) => templates.get(named(name)?.variables?.__templateId?.value);
+        expect(templateOf('Player')).toBe('Player');
+        expect(templateOf('Ruin Guard 1')).toBe('Ruin Guard');
+        for (const name of ['Bat 1', 'Bat 2']) expect(templateOf(name), name).toBe('Bat');
+        for (let i = 1; i <= 7; i++) expect(templateOf(`Torch ${i}`), `Torch ${i}`).toBe('Torch');
+        for (const name of ['Checkpoint 1', 'Checkpoint 2']) expect(templateOf(name), name).toBe('Checkpoint');
+        expect(templateOf('Dash Relic')).toBe('Dash Relic');
+        // Every animated sprite plays a sprite animation asset (made in the Sprite Animation editor) or its tile's own
+        // animation (the Tileset editor's): no frame list typed on a node.
+        const anims = new Map(library('spriteAnimAssets').map((a: any) => [a.id, a.name]));
+        expect([...anims.values()].sort()).toEqual(['Bat', 'Diamond', 'Ruin Guard', 'Warrior']);
+        const sprites = nodes().filter(n => n.type === 'animatedSprite');
+        expect(sprites.length).toBeGreaterThan(20);
+        for (const s of sprites) {
+            const viaAsset = !!s.animationSetId && anims.has(s.animationSetId);
+            const viaTile = s.animation?.frameSource === 'tile' && !s.animation.frames?.length;
+            expect(viaAsset || viaTile, s.name).toBe(true);
+        }
+        // The pickups' and the bat's bob is in their animations (per-frame pivots), not in a script.
+        const pivots = (name: string, clip: string) => library('spriteAnimAssets').find((a: any) => a.name === name)
+            .set.clips.find((c: any) => c.name === clip).frames.map((f: any) => f.pivot?.[1]);
+        expect(new Set(pivots('Diamond', 'spin')).size).toBeGreaterThan(2);
+        expect(new Set(pivots('Bat', 'fly')).size).toBeGreaterThan(2);
+        const source = (name: string) => library('scripts').find((s: any) => s.name === name).source as string;
+        expect(source('DuskPickup')).not.toMatch(/setPosition/);
+        expect(source('DuskBat')).not.toMatch(/setPosition|this\.movement\s*=|this\.oneWayPlatforms\s*=|this\.flipSprites\s*=/);
+        // The nodes a script meets are inspector fields (NodeName), not names in its code.
+        for (const name of ['DuskBat', 'DuskGuard', 'DuskPlayer', 'DuskPickup', 'DuskCheckpoint']) expect(source(name), name).not.toMatch(/@find\(/);
+    });
+
     it('walks the guard along its route until it sees the player', () => {
         const { scene, player } = play(['Bat 1', 'Bat 2']);
         player.teleport(5, 4);
@@ -290,6 +370,49 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         expect(flew).toBe(true);
         expect(inside).toBe(false);
         expect(closest).toBeLessThan(2.5);
+    });
+
+    it("faces a bat the way it flies, its art facing left, and toward the player as it reels from a hit", () => {
+        // The Bat art faces left: the template's DuskBat field says so (set in its inspector).
+        const tpl = library('templates').find((t: any) => t.name === 'Bat');
+        expect(tpl.nodeJson.scriptVars.artFacesLeft).toBe(true);
+        const { scene, player } = play(['Ruin Guard 1', 'Bat 2']);
+        const bat = scene.findNode('Bat 1') as CharacterBody2DNode & Record<string, any>;
+        const sprite = bat.children.find(c => c.name === 'Sprite') as any;
+        player.teleport(46, 5);
+        run(scene, 2.5);
+        expect(bat.isAwake).toBe(true);
+        const seen = { right: 0, left: 0, wrong: 0, watching: 0, turnedAway: 0 };
+        const chase = (seconds: number) => run(scene, seconds, () => {
+            const vx = bat.velocity2D[0];
+            const toPlayer = player.position[0] - bat.position[0];
+            if (bat.isSwooping || bat.isHurt) {
+                // Backing off before the lunge, or reeling from a hit: still facing the player (flipped when it is right).
+                if (Math.abs(toPlayer) > 0.5) { seen.watching++; if (sprite.flipX !== toPlayer > 0) seen.turnedAway++; }
+                return;
+            }
+            if (Math.abs(vx) < 1) return;
+            if (vx > 0) seen.right++; else seen.left++;
+            // Left-facing art, so flying right is the mirrored one.
+            if (sprite.flipX !== vx > 0) seen.wrong++;
+        });
+        player.teleport(58, 2);
+        chase(4);
+        player.teleport(40, 2);
+        chase(4);
+        expect(seen.right).toBeGreaterThan(10);
+        expect(seen.left).toBeGreaterThan(10);
+        // A frame at a turn may lag the turn by one update.
+        expect(seen.wrong).toBeLessThanOrEqual(2);
+        expect(seen.turnedAway).toBeLessThanOrEqual(1);
+        // Struck from its right, it is knocked back left but keeps facing the player (mirrored: the player is right).
+        player.teleport(bat.position[0] + 1.5, bat.position[1]);
+        run(scene, FRAME);
+        bat.takeHit(1, player);
+        run(scene, 0.1);
+        expect(bat.isHurt).toBe(true);
+        expect(bat.velocity2D[0]).toBeLessThan(0);
+        expect(sprite.flipX).toBe(true);
     });
 
     it('wakes a bat that swoops through the plank to bite, and that the sword combo kills', () => {

@@ -3,7 +3,8 @@
 Landscapes are heightfields with a layered surface and scattered foliage. Add one from
 **Environment ▸ Landscape**, then switch to **Landscape mode** to shape it.
 
-Landscape mode is only available in **3D scenes**.
+Landscape mode is only available in **3D scenes**. **Tab** in the viewport switches between Scene mode and Landscape
+mode; entering it with a landscape selected edits that landscape.
 
 ![Landscape mode on the Valley: the sculpt tools, the brush and the layer stack](../media/landscape-editor.jpg)
 
@@ -64,6 +65,10 @@ because the Studio camera flies on WASD and Q / E with the left button down.
 | **Ctrl + drag** | Smooth, whatever the tool |
 | **Ctrl + click** | Flatten and Set Height: pick the height under the cursor |
 | **Esc** | Cancel a ramp |
+| **Tab** | Back to Scene mode |
+
+Q / W / E and the digits can be changed in **Options ▸ Studio ▸ Keyboard** (the Landscape group); the tool buttons'
+tooltips and corner badges show the keys in force.
 
 Every stroke is **one undo step**, and so is a fill, an invert or a heightmap import.
 

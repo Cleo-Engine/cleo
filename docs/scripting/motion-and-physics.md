@@ -444,8 +444,9 @@ run every physics substep; see [2D characters](characters-and-controllers.md#2d-
 
 A `TriggerNode` in a 2D scene is a 2D trigger box (`size`, `offset`): it reports `onTriggerEnter` /
 `onTriggerExit` as 3D triggers do, for character bodies and `Body2DNode` colliders on the layers it
-detects. A `Body2DNode` with `mass` falls onto the tilemaps (layer 1) and other colliders; its `velocity2D`
-and `grounded` read and steer that. Queries:
+detects. A `Body2DNode` is a box, or with `shape` a circle, capsule or convex polygon that bodies stand on, walk
+up and bump into by its outline; a box with `mass` falls onto the tilemaps (layer 1) and other colliders, its
+`velocity2D` and `grounded` reading and steering that. Queries:
 
 ```ts
 scene.physics2D.raycast(x, y, dx, dy, maxDistance)   // { x, y, distance, owner } | null

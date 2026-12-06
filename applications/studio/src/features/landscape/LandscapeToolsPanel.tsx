@@ -1,12 +1,14 @@
 import React, { useState } from 'react'
 import type { SculptTool, FalloffCurve, BrushShape } from 'cleo'
-import { Button, DiceIcon, FileButton, Hint, NumberInput, SegmentedControl, Select, Slider, Toggle, cn, labelClass } from '@cleo/app-kit/ui'
+import { Button, DiceIcon, FileButton, Hint, NumberInput, SegmentedControl, Select, Slider, Toggle, labelClass } from '@cleo/app-kit/ui'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
 import {
   useLandscapeBrush, setBrush, activeStrength, setActiveStrength, strengthSpec, activeToolKey,
   type LandscapeMode, type PaintTool, type FlattenMode,
 } from './landscapeBrushStore'
-import { MODES, SCULPT_TOOLS, PAINT_TOOLS, type LandscapeToolInfo } from './landscapeTools'
+import { MODES, SCULPT_TOOLS, PAINT_TOOLS } from './landscapeTools'
+import { ToolGrid, toolTitle } from '../../components/ToolGrid'
+import { chordLabel, useKeyBindings } from '../keymap/studioKeymap'
 import { useStamp, setStamp, loadStampFile } from './stampStore'
 import { Logger } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
@@ -30,12 +32,13 @@ export default function LandscapeToolsPanel() {
   const key = activeToolKey(brush)
   const spec = strengthSpec(key)
   const strength = activeStrength(brush)
+  useKeyBindings()
 
   return (
     <div className='flex flex-col text-fg p-2 gap-2'>
       <SegmentedControl<LandscapeMode> grow
         options={MODES.map(m => ({
-          value: m.id, title: m.hint,
+          value: m.id, title: toolTitle(m),
           label: <span className='flex items-center gap-1'><span className='w-4 h-4'><m.icon /></span>{m.label}</span>,
         }))}
         value={brush.mode} onChange={mode => setBrush({ mode })} />
@@ -115,8 +118,8 @@ export default function LandscapeToolsPanel() {
       <Collapsable title='Shortcuts' persistKey='landscape.shortcuts'>
         <div className='p-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-ui-sm'>
           {[
-            ['Q / W / E', 'Sculpt / Paint / Foliage'],
-            ['1 … 0', 'Pick a tool'],
+            [MODES.map(m => chordLabel(m.keyAction) || '—').join(' / '), 'Sculpt / Paint / Foliage'],
+            [`${chordLabel('sculptRaise') || '—'} … ${chordLabel('sculptHydro') || '—'}`, 'Pick a tool'],
             ['[ and ]', 'Brush size'],
             ['Shift + [ and ]', 'Strength'],
             ['Ctrl + wheel', 'Brush size'],
@@ -124,28 +127,12 @@ export default function LandscapeToolsPanel() {
             ['Ctrl + drag', 'Smooth'],
             ['Ctrl + click', 'Flatten: pick the height'],
             ['Esc', 'Cancel a ramp'],
+            [chordLabel('toggleEditMode') || '—', 'Back to Scene mode'],
           ].map(([k, v]) => (
             <React.Fragment key={k}><span className='text-muted whitespace-nowrap'>{k}</span><span>{v}</span></React.Fragment>
           ))}
         </div>
       </Collapsable>
-    </div>
-  )
-}
-
-function ToolGrid<T extends string>({ tools, value, onChange }: { tools: LandscapeToolInfo<T>[]; value: T; onChange: (t: T) => void }) {
-  return (
-    <div className='grid grid-cols-4 gap-1'>
-      {tools.map(t => (
-        <Button key={t.id} title={`${t.label}${t.hotkey ? ` (${t.hotkey})` : ''}: ${t.hint}`}
-          active={t.id === value}
-          className={cn('relative flex-col gap-0.5 px-1 py-1.5 text-ui-xs font-normal', t.id !== value && 'border-control text-muted hover:text-fg')}
-          onClick={() => onChange(t.id)}>
-          <span className='w-6 h-6'><t.icon /></span>
-          <span className='truncate max-w-full'>{t.label}</span>
-          {t.hotkey && <span className='absolute top-0.5 right-1 text-ui-2xs opacity-60'>{t.hotkey}</span>}
-        </Button>
-      ))}
     </div>
   )
 }

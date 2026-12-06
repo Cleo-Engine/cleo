@@ -69,6 +69,7 @@ import type { MusicNode } from "./nodes/musicNode";
 import type { DialogueNode } from "./nodes/dialogueNode";
 import type { Camera2DNode } from "./nodes/camera2DNode";
 import type { Room2DNode } from "./nodes/room2DNode";
+import type { LightOccluder2DNode } from "./nodes/lightOccluder2DNode";
 import type { CharacterBody2DNode } from "./nodes/characterBody2DNode";
 import type { Body2DNode } from "./nodes/body2DNode";
 import type { TriggerNode } from "./nodes/triggerNode";
@@ -309,6 +310,8 @@ export class Scene {
     // The 2D cameras (a CameraNode kind, told apart by node type) and the rooms they confine to, likewise.
     private _cameras2D: Set<Camera2DNode> = new Set();
     private _rooms2D: Set<Room2DNode> = new Set();
+    // The shapes that block 2D lights (the 2D frame's shadows), likewise.
+    private _lightOccluders2D: Set<LightOccluder2DNode> = new Set();
     // The 2D physics' bodies, colliders and areas, by node type too; and the world that moves them.
     private _bodies2D: Set<CharacterBody2DNode> = new Set();
     private _colliders2D: Set<Body2DNode> = new Set();
@@ -1474,6 +1477,7 @@ export class Scene {
         this._dialogues = new Set();
         this._cameras2D = new Set();
         this._rooms2D = new Set();
+        this._lightOccluders2D = new Set();
         this._bodies2D = new Set();
         this._colliders2D = new Set();
         this._areas2D = new Set();
@@ -1503,6 +1507,7 @@ export class Scene {
             if (kinds === 0 && node.nodeType === 'music') { this._musics.add(node as MusicNode); continue; }
             if (kinds === 0 && node.nodeType === 'dialogue') { this._dialogues.add(node as DialogueNode); continue; }
             if (kinds === 0 && node.nodeType === 'room2D') { this._rooms2D.add(node as Room2DNode); continue; }
+            if (kinds === 0 && node.nodeType === 'lightOccluder2D') { this._lightOccluders2D.add(node as LightOccluder2DNode); continue; }
             if (kinds === 0 && node.nodeType === 'characterBody2D') { this._bodies2D.add(node as CharacterBody2DNode); continue; }
             if (kinds === 0 && node.nodeType === 'body2D') { this._colliders2D.add(node as Body2DNode); continue; }
             // Not `continue`d: a trigger can ride a socket (a hitbox in a hand) like any other node.
@@ -1839,6 +1844,13 @@ export class Scene {
         if (this._dirty)
             this._breadthFirstTraversal();
         return this._rooms2D;
+    }
+
+    /** Every Light Occluder 2D ({@link LightOccluder2DNode}) in the scene: what blocks 2D lights that Cast Shadows. */
+    public get lightOccluders2D(): Set<LightOccluder2DNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._lightOccluders2D;
     }
 
     /** Every 2D character body ({@link CharacterBody2DNode}) in the scene. */

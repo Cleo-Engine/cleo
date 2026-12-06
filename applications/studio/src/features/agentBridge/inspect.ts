@@ -187,7 +187,8 @@ export function nearestNames(name: string, candidates: Iterable<string>, max = 5
 /** Why a property cannot be set through `props`, with what to use instead: an asset link has its own field. */
 const LINK_HINTS: Record<string, string> = {
   tileset: 'link a tileset with the op field assets: {"tileset": "<name>"}',
-  animationSet: "an animated sprite's clips come with its tileset: assets: {\"tileset\": \"<name>\"}",
+  // Not the tileset: a tileset holds the frames, the set (clips and their state machine) is the sprite's own.
+  animationSet: 'link a sprite animation (its clips and state machine, and the tileset they show) with assets: {"spriteAnim": "<name>"}',
   sequence: 'link a sequence with assets: {"sequence": "<name>"}',
   material: 'set it with the op field material',
   socketAttachment: 'attach to a socket from a script (engine_api {"query":"socket attach"})',

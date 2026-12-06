@@ -22,6 +22,9 @@ export default class DuskTitle extends UIRootNode {
   /** The slot Continue loads: the one the checkpoints save to. */
   @attribute
   public slot: string = 'auto'
+  /** The Hint's words on a touch screen, which has no Space or Shift: the on-screen buttons, by their actions. */
+  @attribute
+  public touchHint: string = 'Jump  Continue   ·   Dash  New game'
 
   @child('Hint')
   private _hint?: UITextNode
@@ -40,7 +43,7 @@ export default class DuskTitle extends UIRootNode {
 
   public open(): void {
     // A touch screen has no Space or Shift: name the on-screen buttons, which carry the actions' names.
-    if (Input.hasTouchScreen && this._hint) this._hint.text = 'Jump  Continue   ·   Dash  New game'
+    if (Input.hasTouchScreen && this._hint) this._hint.text = this.touchHint
     // Jump and Dash are the Gameplay map's, and the on-screen buttons that press them sit under the title:
     // both stay on. A screen's script runs while the game is paused, so the shortcuts below are heard.
     UI.screens.push(this, { pausesGame: true, freesCursor: true, blocksGameInput: false, blocksBelow: false })

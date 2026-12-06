@@ -103,6 +103,7 @@ import PBRProgram from '../shaders/wgsl/pbr.wgsl';
 import PBRSkinnedProgram from '../shaders/wgsl/pbrSkinned.wgsl';
 import TerrainForwardProgram from '../shaders/wgsl/terrainForward.wgsl';
 import TilemapProgram from '../shaders/wgsl/tilemap.wgsl';
+import TilemapLitProgram from '../shaders/wgsl/tilemapLit.wgsl';
 
 // Deferred pipeline shaders
 import GeometryPBRProgram from '../shaders/wgsl/geometryPBR.wgsl';
@@ -172,7 +173,7 @@ export {
     OutlinePostProgram, MotionBlurVelocityProgram, TaaResolveProgram, MotionBlurTileMaxProgram,
     MotionBlurNeighborMaxProgram, MotionBlurGatherProgram, ObjectVelocityProgram, ObjectVelocitySkinnedProgram,
     ObjectVelocityBasicSkinnedProgram, PBRProgram, PBRSkinnedProgram, TerrainForwardProgram,
-    TilemapProgram, GeometryPBRProgram, GeometryPBRSkinnedProgram, GeometryPBRInstancedProgram,
+    TilemapProgram, TilemapLitProgram, GeometryPBRProgram, GeometryPBRSkinnedProgram, GeometryPBRInstancedProgram,
     GeometryBlinnPhongProgram, GeometryBlinnPhongSkinnedProgram, GeometryBlinnPhongInstancedProgram, GeometryTerrainProgram,
     GeometryFoliageBillboardProgram, GeometryFoliageImpostorProgram, OcclusionBoxProgram, ShadowMapImpostorProgram,
     GeometryBasicProgram, GeometryBasicSkinnedProgram, DeferredLightingProgram, SsilProgram,
@@ -387,6 +388,8 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['panoramaCube',                 PanoramaCubeProgram],
         // Cel on a landscape's foliage meshes, instanced and forward (render/foliage.ts). APPENDED.
         ['celInstanced',                 CelInstancedProgram],
+        // A lit tilemap layer in the flat 2D frame: its tiles take the scene's lights (render/sprites2d.ts). APPENDED.
+        ['tilemapLit',                   TilemapLitProgram],
     ];
 }
 

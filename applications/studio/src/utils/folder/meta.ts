@@ -46,7 +46,7 @@ export const isFileSlot = (v: unknown): boolean =>
 const KINDS: ReadonlySet<string> = new Set<AssetKind>([
   'image', 'texture', 'audioSource', 'soundSample', 'material', 'terrainMaterial', 'template', 'model', 'scene',
   'script', 'animationField', 'animation', 'rig', 'tileset', 'aiBrain', 'animController', 'boneMask', 'pose',
-  'particleSystem', 'sequence', 'surface', 'music', 'dialogue',
+  'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'spriteAnim',
 ])
 
 export function isAssetKind(v: unknown): v is AssetKind {

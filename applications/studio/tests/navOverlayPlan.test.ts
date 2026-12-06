@@ -58,6 +58,16 @@ describe('planNavOverlays: selection is the only gate', () => {
     expect(plan.box!.dimmed).toBe(false)
     expect(plan.preview).not.toBeNull()
   })
+
+  it('plans a 2D node its box and no 3D surface, reading no soup', () => {
+    const node = boundedNode([30, 17, 1])
+    node.space = '2D'
+    const plan = planNavOverlays(node, { positions: new Float32Array(0) } as unknown as TriangleSoup, true)
+    expect(plan.box).not.toBeNull()
+    expect(plan.preview).toBeNull()
+    node.size = [0, 0, 0]
+    expect(planNavOverlays(node, EMPTY, true).box).toBeNull()
+  })
 })
 
 describe('planNavOverlays: an UNBOUNDED node still gets overlays', () => {

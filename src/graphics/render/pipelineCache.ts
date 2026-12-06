@@ -593,7 +593,7 @@ export class PipelineCache {
      */
     public vertexLayoutsFor(program: string, shape: 'model' | 'model+instance' | 'model+skin' | 'tile',
                               builtFor?: string | null): VertexBufferLayout[] {
-        // The tile vertex is genuinely its own format — position.xy | uv.xy | colour.rgba, 32 bytes —
+        // The tile vertex is genuinely its own format — position.xy | uv.xy | colour.rgba | frame | shadow, 40 bytes —
         // and its locations are declared in the shader rather than reflected, so it needs none of the
         // model-attribute machinery below.
         if (shape === 'tile') return [TILE_VERTEX_LAYOUT];

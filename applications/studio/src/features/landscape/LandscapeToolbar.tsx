@@ -1,7 +1,8 @@
 import { type LandscapeNode, type SculptTool } from 'cleo'
-import { Button, Hint, Select, Slider, cn } from '@cleo/app-kit/ui'
+import { Button, Hint, Select, Slider } from '@cleo/app-kit/ui'
 import { useLandscapeBrush, setBrush, resolvePaintTarget, activeStrength, setActiveStrength, strengthSpec, activeToolKey, type PaintTool } from './landscapeBrushStore'
-import { MODES, SCULPT_TOOLS, PAINT_TOOLS, type LandscapeToolInfo } from './landscapeTools'
+import { MODES, SCULPT_TOOLS, PAINT_TOOLS } from './landscapeTools'
+import { FLOATING_TOOLBAR_CLASS, ToolIcons, ToolbarDivider as Divider, ToolbarIconButton as IconButton, toolTitle } from '../../components/ToolGrid'
 import { useActiveLandscape } from './useActiveLandscape'
 import { useCleoEngine } from '../EngineContext'
 import { layerStackOf } from '../../utils/terrainAccess'
@@ -15,8 +16,7 @@ const SIZE_MIN = 0.5, SIZE_MAX = 250
 const toSlider = (r: number) => Math.log(r / SIZE_MIN) / Math.log(SIZE_MAX / SIZE_MIN)
 const fromSlider = (t: number) => +(SIZE_MIN * Math.pow(SIZE_MAX / SIZE_MIN, t)).toFixed(2)
 
-const bar = 'absolute top-2 left-2 right-2 z-20 flex flex-wrap items-center gap-1 rounded-md border border-control'
-  + ' bg-surface-raised/95 px-1.5 py-1 text-fg shadow-lg select-none w-fit max-w-[calc(100%-1rem)]'
+const bar = FLOATING_TOOLBAR_CLASS
 
 export default function LandscapeToolbar() {
   const brush = useLandscapeBrush()
@@ -34,12 +34,12 @@ export default function LandscapeToolbar() {
   return (
     <div data-cleo-overlay className={bar} onMouseDown={e => e.stopPropagation()}>
       {MODES.map(m => (
-        <IconButton key={m.id} active={brush.mode === m.id} title={`${m.label}: ${m.hint}`}
+        <IconButton key={m.id} active={brush.mode === m.id} title={toolTitle(m)}
           onClick={() => setBrush({ mode: m.id })}><m.icon /></IconButton>
       ))}
       <Divider />
-      {brush.mode === 'sculpt' && <Tools tools={SCULPT_TOOLS} value={brush.sculptTool} onChange={(t: SculptTool) => setBrush({ sculptTool: t })} />}
-      {brush.mode === 'paint' && <Tools tools={PAINT_TOOLS} value={brush.paintTool} onChange={(t: PaintTool) => setBrush({ paintTool: t })} />}
+      {brush.mode === 'sculpt' && <ToolIcons tools={SCULPT_TOOLS} value={brush.sculptTool} onChange={(t: SculptTool) => setBrush({ sculptTool: t })} />}
+      {brush.mode === 'paint' && <ToolIcons tools={PAINT_TOOLS} value={brush.paintTool} onChange={(t: PaintTool) => setBrush({ paintTool: t })} />}
       {brush.mode === 'foliage' && (
         <Button size='sm' variant={brush.foliageErase ? 'danger' : 'default'} className='py-1'
           title='Erase every foliage instance under the brush instead of scattering (Shift inverts too)'
@@ -98,22 +98,4 @@ function PaintTarget({ node, revision }: { node: LandscapeNode; revision: number
   )
 }
 
-function Tools<T extends string>({ tools, value, onChange }: { tools: LandscapeToolInfo<T>[]; value: T; onChange: (t: T) => void }) {
-  return <>
-    {tools.map(t => (
-      <IconButton key={t.id} active={t.id === value} title={`${t.label}${t.hotkey ? ` (${t.hotkey})` : ''}: ${t.hint}`}
-        onClick={() => onChange(t.id)}><t.icon /></IconButton>
-    ))}
-  </>
-}
 
-function IconButton({ active, title, onClick, children }: { active: boolean; title: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <Button title={title} onClick={onClick} size='icon' variant={active ? 'default' : 'ghost'} active={active}
-      className={cn('w-7 h-7 p-1', !active && 'hover:bg-control-hover')}>
-      {children}
-    </Button>
-  )
-}
-
-const Divider = () => <span className='mx-0.5 h-5 w-px bg-fg/15' />

@@ -214,14 +214,37 @@ entityLayer: number
 Solid tiles are merged into as few boxes as possible (`greedyMerge`) before being handed to physics
 — a hand-painted floor becomes a handful of colliders rather than hundreds.
 
+### Shadows
+
+Tiles do not cast 2D shadows: [Light Occluder 2Ds](#light-occluders) do. A lit tile takes them by its meta's
+`shadowIntensity` (0..1, absent = 1; the tileset's **Shadow intensity**): at 1 a spot no light reaches shows the 2D
+ambient, at 0 the tile ignores shadows.
+
+```ts
+tileset.shadowIntensityOf(tileIndex: number): number
+```
+
+Change it at runtime and re-register the tileset so the map rebuilds its meshes:
+
+```ts
+const ts = tilemap.tilesetById('Ruins')!
+ts.setMeta(12, { ...ts.metaOf(12), shadowIntensity: 0 })   // a glowing tile: no shadows on it
+tilemap.registerTileset(ts)
+```
+
 ### Layers and tilesets
 
 ```ts
 addLayer(cfg?): TilemapLayer
 removeLayer(i: number) ; moveLayer(from: number, to: number)
+layerById(id) ; layerIndexById(id) ; layersChanged()
 get layers / tilesets / version / time / editing / origin
 registerTileset(ts: Tileset) ; tilesetById(id) ; tilesetOf(layerIndex)
 ```
+
+A layer's settings live on `layer.cfg` (`collision`, `parallax`, `tilesetId`, `lit`, ...). After changing one
+in place, call `layersChanged()`: the map rebuilds its meshes and colliders and the 2D physics lets go of its
+cached view, so what draws and what collides follow at once.
 
 ### Bounds and chunks
 
@@ -231,10 +254,25 @@ bounds(): LayerBounds
 ```
 
 Tilemaps are chunked and effectively infinite: `CHUNK_SIZE` cells per chunk, `CELL_EMPTY` for an
-empty cell, and a packed cell carries tile index plus flip/rotate flags (`packCell`, `cellTile`,
-`cellFlags`, `cellFlipX`, `cellFlipY`, `cellRot90`, `withTile`).
+empty cell, and a packed cell carries tile index plus Tiled's three orientation flags (`packCell`, `cellTile`,
+`cellFlags`, `cellFlipX`, `cellFlipY`, `cellRot90`, `withTile`): flip X, flip Y, and `rot90`, which despite its
+name is Tiled's diagonal flip (the tile mirrored across its top-left to bottom-right diagonal; the diagonal is
+applied first, then the flips). A quarter turn clockwise is `rot90` with flip X, the brush's **Z** turn.
 
 ---
+
+## Light occluders
+
+```ts
+const door = this.findNode('Door Shadow') as LightOccluder2DNode
+door.enabled = false                     // the door opened: light goes through
+door.insideLit = false                   // its own area in its shadow too
+door.shape = 'polygon'; door.points = [-1, 0, 1, 0, 0, 2]
+```
+
+A `LightOccluder2DNode` blocks the 2D lights that Cast Shadows (`light.castShadows`). Its shape is a Collider 2D's
+(`size`, `shape`, `radius`, `points`), and it moves, turns and scales with its node, so one parented to a moving
+platform casts a moving shadow. A lit sprite takes the shadows by `sprite.shadowIntensity` (0..1, default 1).
 
 ## Sprites
 

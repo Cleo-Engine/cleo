@@ -40,6 +40,16 @@ export const LIGHT_UNIT = 'photometric';
  */
 export const REFERENCE_ILLUMINANCE = 78643.2;
 
+/**
+ * The EV100 the flat 2D frame sees its lights at. That frame shows the art at exposure 1 (its pixels as authored),
+ * which no real light reaches; its LIGHTS take this exposure instead, so a torch of real lumens lights a 2D room as
+ * it lights one at night in 3D (the Valley's torch pools meter about EV 1), and the 2D ambient
+ * (RenderSettings.ambient2D) sets how dark the rest is.
+ */
+export const FLAT_2D_LIGHT_EV100 = 1;
+/** What the flat 2D frame multiplies every light by: the exposure of {@link FLAT_2D_LIGHT_EV100} (2^15). */
+export const FLAT_2D_LIGHT_SCALE = REFERENCE_ILLUMINANCE / (1.2 * Math.pow(2, FLAT_2D_LIGHT_EV100));
+
 /** Clear midday sun. Bright, but a bit under the ~120,000 lx peak — that is a summer noon, not a default. */
 export const DEFAULT_DIRECTIONAL_LUX = 100000;
 /** The sun's apparent radius: half of 0.53 degrees, in radians. Drives the sun's specular disc. */

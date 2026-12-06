@@ -138,6 +138,51 @@
         }
       },
       {
+        "name": "hitStopSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.06,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "A hit: the moment the game holds still, and the camera's shake (how far, and for how long)."
+        }
+      },
+      {
+        "name": "shakeStrength",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.25,
+        "hidden": false,
+        "attribute": {}
+      },
+      {
+        "name": "shakeSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.25,
+        "hidden": false,
+        "attribute": {}
+      },
+      {
+        "name": "camera",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Camera",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "The camera that follows the player: snapped to it after a respawn, shaken by a hit. Picked in the inspector."
+        }
+      },
+      {
         "name": "hasDoubleJump",
         "type": {
           "kind": "boolean"
@@ -252,6 +297,19 @@
         }
       },
       {
+        "name": "dashBufferSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.12,
+        "hidden": false,
+        "attribute": {
+          "group": "Moves",
+          "tooltip": "Seconds a Dash press is kept, so one just before the dash is ready still dashes."
+        }
+      },
+      {
         "name": "airDashes",
         "type": {
           "kind": "number"
@@ -334,11 +392,7 @@
         },
         "access": "private",
         "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "find",
-          "name": "Camera"
-        }
+        "hidden": true
       },
       {
         "name": "_baseWalk",
@@ -356,6 +410,15 @@
         },
         "access": "private",
         "default": 24,
+        "hidden": true
+      },
+      {
+        "name": "_baseGravity",
+        "type": {
+          "kind": "number"
+        },
+        "access": "private",
+        "default": 1,
         "hidden": true
       },
       {

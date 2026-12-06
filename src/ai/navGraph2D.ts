@@ -661,5 +661,6 @@ export function navGraph2DSourceHash(world: CollisionWorld2D, bounds: NavBounds2
         mix(top > -Infinity ? 2 : 0);
     }
     for (const b of world.boxes) for (const v of [b.minX, b.minY, b.maxX, b.maxY]) mix(Math.round(v * 100));
+    for (const s of world.shapes ?? []) for (let i = 0; i < s.count * 2; i++) mix(Math.round(s.verts[i] * 100));
     return h.toString(16);
 }

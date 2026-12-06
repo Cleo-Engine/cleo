@@ -190,10 +190,10 @@ export const FEATURES: readonly FeatureDef[] = [
     // --- 2D --------------------------------------------------------------------------------------------------
     {
         id: 'world2d', label: '2D world', group: '2d',
-        description: 'Tilemaps, 2D cameras, rooms and parallax layers.',
-        nodeTypes: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer'],
+        description: 'Tilemaps, 2D cameras, rooms, parallax layers and light occluders.',
+        nodeTypes: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'lightOccluder2D'],
         shaderModules: wgsl('tilemap', 'pixelUpscale'),
-        apiNames: ['TilemapNode', 'Tilemap', 'Camera2DNode', 'Room2DNode', 'ParallaxLayerNode'],
+        apiNames: ['TilemapNode', 'Tilemap', 'Camera2DNode', 'Room2DNode', 'ParallaxLayerNode', 'LightOccluder2DNode'],
     },
     {
         id: 'physics2d', label: '2D physics', group: '2d',

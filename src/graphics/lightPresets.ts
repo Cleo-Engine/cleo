@@ -1,6 +1,7 @@
 import {
     AreaLight, DEFAULT_ANGULAR_RADIUS, DEFAULT_AREA_HEIGHT, DEFAULT_AREA_LUMENS, DEFAULT_AREA_WIDTH, DEFAULT_DIRECTIONAL_LUX,
-    DEFAULT_LUMENS, DEFAULT_RANGE, DEFAULT_SOURCE_RADIUS, DirectionalLight, Spotlight, type AreaLightShape, type Light,
+    DEFAULT_LUMENS, DEFAULT_RANGE, DEFAULT_SOURCE_RADIUS, DirectionalLight, PointLight, Spotlight, type AreaLightShape,
+    type Light,
 } from "./lighting";
 import { kelvinToRgb } from "./colorTemperature";
 import { definePresets, type Preset } from "../core/presets";
@@ -134,8 +135,32 @@ export const AREA_LIGHT_PRESETS: LightPreset[] = definePresets(AREA_BASE, [
         { color: kelvinToRgb(7500), intensity: 400, range: 5, width: 1.21, height: 0.68 }],
 ]);
 
-/** The preset table that fits `light`'s type. */
-export function lightPresetsFor(light: Light): LightPreset[] {
+// A 2D scene's lights, real lumens and lux seen at the flat frame's fixed light exposure (FLAT_2D_LIGHT_EV100): what
+// a torch at a light Height of about 1.5 does to the tiles round it. A light raised that high lights the art under
+// it a little past white and fades out by its range.
+export const POINT_LIGHT_PRESETS_2D: LightPreset[] = definePresets(PUNCTUAL_BASE, [
+    ['torch2D', 'Torch', 'A 400 lm 1900 K flame that lights a few tiles round it.',
+        { color: kelvinToRgb(1900), intensity: 400, range: 8, sourceRadius: 0.1 }],
+    ['lamp2D', 'Lamp', 'An 800 lm warm-white lamp, enough to light a room.',
+        { color: kelvinToRgb(2700), intensity: 800, range: 10, sourceRadius: 0.05 }],
+    ['glow2D', 'Glow', 'A faint 40 lm cyan glow for a gem, a mushroom or a lit window.',
+        { color: [0.45, 0.9, 1], intensity: 40, range: 3, sourceRadius: 0.05 }],
+]);
+
+export const DIRECTIONAL_LIGHT_PRESETS_2D: LightPreset[] = definePresets<LightPresetOptions>(
+    { color: kelvinToRgb(9000), intensity: 2, angularRadius: DEFAULT_ANGULAR_RADIUS }, [
+    ['moon2D', 'Moon', 'Cold 2 lx moonlight over the whole scene, on top of its 2D ambient.', {}],
+]);
+
+/**
+ * The preset table that fits `light`'s type, and in a 2D scene its 2D table where there is one (a point light's,
+ * a directional light's): the same Light nodes, tuned to the flat 2D frame.
+ */
+export function lightPresetsFor(light: Light, dimension: '2D' | '3D' = '3D'): LightPreset[] {
+    if (dimension === '2D') {
+        if (light instanceof DirectionalLight) return DIRECTIONAL_LIGHT_PRESETS_2D;
+        if (light instanceof PointLight) return POINT_LIGHT_PRESETS_2D;
+    }
     if (light instanceof DirectionalLight) return DIRECTIONAL_LIGHT_PRESETS;
     if (light instanceof Spotlight) return SPOT_LIGHT_PRESETS;
     if (light instanceof AreaLight) return AREA_LIGHT_PRESETS;

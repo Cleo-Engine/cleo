@@ -1,12 +1,12 @@
 import { AnimatedSpriteNode, CharacterBody2DNode, ControllerNode, Node, TriggerNode } from 'cleo'
-import type { Camera2DNode } from 'cleo'
-import { find, child, attribute, animAction, onEnter } from 'cleo/decorators'
+import type { Camera2DNode, NodeName } from 'cleo'
+import { child, attribute, animAction, onEnter } from 'cleo/decorators'
 import type DuskPlayer from '@/Characters/Warrior/Scripts/DuskPlayer'
 
 /**
- * Duskwell -- a Ruin Guard: the knight of the Pixel Platformer set, gone dark. Attach to a walking
- * Character Body 2D whose children are `Sprite` (the knight's clips, its state machine playing idle / run /
- * jump / fall / land from the body), `Blade` (an Area 2D the attack frames switch on) and, last, its `Guard
+ * Duskwell -- a Ruin Guard: the knight of the Pixel Platformer set, gone dark (the Ruin Guard template). Attach to a
+ * walking Character Body 2D whose children are `Sprite` (the Ruin Guard sprite animation, its state machine playing
+ * idle / run / jump / fall / land from the body), `Blade` (an Area 2D the attack frames switch on) and, last, its `Guard
  * Brain` AI Controller.
  *
  * The brain decides what the guard does (the Guard Brain asset): walk its route, chase the player it sees
@@ -39,6 +39,26 @@ export default class DuskGuard extends CharacterBody2DNode {
   /** Diamonds it drops. */
   @attribute
   public reward: number = 2
+  /** Seconds a swing lasts, and the death plays before it goes. */
+  @attribute
+  public swingSeconds: number = 0.75
+  @attribute
+  public deathSeconds: number = 1.6
+  /** The camera's shake when it is hit: how far, and for how long. */
+  @attribute
+  public shakeStrength: number = 0.12
+  @attribute
+  public shakeSeconds: number = 0.15
+
+  // --- who it meets: picked in the inspector --------------------------------------------------------------
+  /** The player it fights, and the camera its hits shake. */
+  @attribute('Scene')
+  public player: NodeName = 'Player'
+  @attribute('Scene')
+  public camera: NodeName = 'Camera'
+  /** The player's weapon: the Area 2D whose touch hurts it. */
+  @attribute('Scene')
+  public weapon: NodeName = 'Sword'
 
   @child('Sprite')
   private _sprite: AnimatedSpriteNode = null
@@ -46,9 +66,7 @@ export default class DuskGuard extends CharacterBody2DNode {
   private _blade: TriggerNode = null
   @child('Guard Brain')
   private _brain?: ControllerNode
-  @find('Player')
   private _player?: DuskPlayer
-  @find('Camera')
   private _camera?: Camera2DNode
   private _home: [number, number] = [0, 0]
   private _attacking: boolean = false
@@ -59,6 +77,8 @@ export default class DuskGuard extends CharacterBody2DNode {
   private _deadLeft: number = 0
 
   onStart() {
+    this._player = (this.findNode(this.player) ?? undefined) as DuskPlayer | undefined
+    this._camera = (this.findNode(this.camera) ?? undefined) as Camera2DNode | undefined
     this._home = [this.position[0], this.position[1]]
     // Where Return walks back to: the brain's goal point, read when a state targets 'point'.
     if (this._brain) this._brain.goalPoint = [this._home[0], this._home[1], 0]
@@ -95,7 +115,7 @@ export default class DuskGuard extends CharacterBody2DNode {
     const p = this._player
     if (p) this.facing = p.worldPosition[0] - this.worldPosition[0]
     this._attacking = true
-    this._attackLeft = 0.75
+    this._attackLeft = this.swingSeconds
     this._cooldownLeft = this.attackCooldown
     this._attackClip()
   }
@@ -127,10 +147,10 @@ export default class DuskGuard extends CharacterBody2DNode {
     return true
   }
 
-  /** The player's sword, while a swing has it switched on. */
-  @onEnter('Sword')
-  private _struck(sword: Node) {
-    if (!this._dead) this.takeHit(1, sword)
+  /** The player's weapon, while a swing has it switched on. */
+  @onEnter()
+  private _struck(other: Node) {
+    if (!this._dead && other.name === this.weapon) this.takeHit(1, other)
   }
 
   public takeHit(damage: number, from: Node | null) {
@@ -141,10 +161,10 @@ export default class DuskGuard extends CharacterBody2DNode {
     this.velocity2D[1] = this.knockup
     this._attacking = false
     this._hurtLeft = this.hurtSeconds
-    this._camera?.shake(0.12, 0.15)
+    this._camera?.shake(this.shakeStrength, this.shakeSeconds)
     if (this.health > 0) return
     this._dead = true
-    this._deadLeft = 1.6
+    this._deadLeft = this.deathSeconds
     this._deadClip()
     if (this._blade) this._blade.enabled = false
     this._player?.collect('diamond', this.reward)

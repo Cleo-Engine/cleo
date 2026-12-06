@@ -13,11 +13,37 @@ import { attribute, child, onAction, onEvent } from 'cleo/decorators'
  * A message that names a button names it for what the player plays with: the keys, the pad, or the
  * on-screen controls, judged by the last of the game's buttons they pressed (before any, by whether the
  * screen is a touch screen).
+ *
+ * Every word on screen is a field, written in the inspector: `{health}`, `{max}`, `{count}` and `{button}` are
+ * filled in.
  */
 export default class DuskHud extends UIRootNode {
   /** Seconds a message stays on screen; the next one replaces it sooner. */
   @attribute
   public noticeSeconds: number = 3
+
+  // --- the words --------------------------------------------------------------------------------------------
+  @attribute('Text')
+  public healthText: string = 'HP {health} / {max}'
+  @attribute('Text')
+  public diamondsText: string = 'Diamonds {count}'
+  @attribute('Text')
+  public healedText: string = 'Health restored'
+  @attribute('Text')
+  public dashText: string = 'Dash: {button}'
+  /** What `{button}` says for the dash: on the keyboard, on a pad, on the on-screen controls. */
+  @attribute('Text')
+  public dashKeys: string = 'Shift or L'
+  @attribute('Text')
+  public dashPad: string = 'RB or B'
+  @attribute('Text')
+  public dashTouch: string = 'the Dash button'
+  @attribute('Text')
+  public doubleJumpText: string = 'Double jump: jump again in the air'
+  @attribute('Text')
+  public wallJumpText: string = 'Wall jump: hold toward a wall, then jump'
+  @attribute('Text')
+  public checkpointText: string = 'Checkpoint'
 
   @child('Health')
   private _health?: UITextNode
@@ -41,25 +67,26 @@ export default class DuskHud extends UIRootNode {
 
   @onEvent('dusk:HealthChanged')
   private _showHealth(health: number) {
-    if (this._health) this._health.text = `HP ${Math.max(0, Math.ceil(health))} / ${this._maxHealth}`
+    if (this._health) this._health.text = this.healthText
+      .replace('{health}', String(Math.max(0, Math.ceil(health)))).replace('{max}', String(this._maxHealth))
   }
 
   @onEvent('dusk:DiamondsChanged')
   private _showDiamonds(diamonds: number) {
-    if (this._diamonds) this._diamonds.text = `Diamonds ${diamonds}`
+    if (this._diamonds) this._diamonds.text = this.diamondsText.replace('{count}', String(diamonds))
   }
 
   /** A pickup: a word on what it gave, but for a diamond, which the count already shows. */
   @onEvent('dusk:Collected')
   private _collected(item: { kind: string }) {
-    if (item.kind === 'heart') this.say('Health restored')
-    else if (item.kind === 'dash') this.say(`Dash: ${this._buttonFor('Shift or L', 'RB or B', 'the Dash button')}`)
-    else if (item.kind === 'doubleJump') this.say('Double jump: jump again in the air')
-    else if (item.kind === 'wallJump') this.say('Wall jump: hold toward a wall, then jump')
+    if (item.kind === 'heart') this.say(this.healedText)
+    else if (item.kind === 'dash') this.say(this.dashText.replace('{button}', this._buttonFor(this.dashKeys, this.dashPad, this.dashTouch)))
+    else if (item.kind === 'doubleJump') this.say(this.doubleJumpText)
+    else if (item.kind === 'wallJump') this.say(this.wallJumpText)
   }
 
   @onEvent('dusk:CheckpointLit')
-  private _checkpointLit() { this.say('Checkpoint') }
+  private _checkpointLit() { this.say(this.checkpointText) }
 
   /** Show `text` for `noticeSeconds`. */
   public say(text: string) {

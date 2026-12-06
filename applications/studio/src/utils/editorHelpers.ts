@@ -39,12 +39,16 @@ import {
   WheelNode,
   VehicleNode,
   PlayerSpawnNode,
+  TilemapNode,
+  LightOccluder2DNode,
+  Shape2DNode,
 } from 'cleo';
 import type { FoliageCollision } from 'cleo';
 import type { NavObstacle, TriangleSoup } from 'cleo';
 import { CameraGeometry } from './EditorModels';
 import { gatherNavSoup } from './navBakeSources';
 import { boundedBox, navPreviewSignature, planNavOverlays } from './navOverlayPlan';
+import { navGraph2DLines } from './navBake2D';
 import type { NavOverlayBox, NavOverlayPlan } from './navOverlayPlan';
 import { decalBoxFrame, decalBoxLines, planDecalBox } from './decalOverlayPlan';
 import type { DecalOverlayFrame } from './decalOverlayPlan';
@@ -58,6 +62,7 @@ import { inHullSources, type HullSourceEntry } from './hullSources';
 import { dropPlayerSpawnMarkerNode, ensurePlayerSpawnMarker, playerSpawnMarkerOwner, type MarkerTemplateOf } from './playerSpawnMarker';
 import { iconTextureId, viewportIconKindOf, viewportIconTint, type ViewportIconKind } from './viewportIconKinds';
 import { gizmoWorldScale } from '@cleo/app-kit/gizmo/gizmoMath';
+import { tileCollisionLines } from '../features/tilemap/tileCollisionLines';
 
 /**
  * Editor-only visual helpers (light/probe icons, camera frustum gizmos, physics debug wireframes),
@@ -139,8 +144,12 @@ const EFFECTSHAPE_PREFIX = '__debug__effectshape_';
 /** A 2D room's outline, and a 2D camera's reference frame: always drawn, like the light icons. */
 const ROOM_FRAME = '__editor__RoomFrame';
 const CAMERA2D_FRAME = '__editor__Camera2DFrame';
-/** A 2D body's, collider's or area's box: always drawn with the icons, coloured by kind. */
+/** A 2D body's, collider's or area's box, or a light occluder's outline: drawn by their eye-menu rows, coloured by kind. */
 const BOX2D_FRAME = '__editor__Box2DFrame';
+/** A Light Occluder 2D's outline colour (rect2DTargets RECT_COLORS.occluder). */
+const LIGHT_OCCLUDER_COLOR: [number, number, number] = [0.75, 0.55, 1];
+/** A tilemap's collision as the 2D physics reads it (the "Tile collision" row): solid, one-way and slope lines. */
+const TILE_COLLISION = '__editor__TileCollision';
 
 // Per-scene cache of the last-built shapes signature for each body/trigger id.
 const shapeSignatures = new WeakMap<Scene, Map<string, string>>();
@@ -770,9 +779,11 @@ export function box2DCategory(node: CharacterBody2DNode | Body2DNode | TriggerNo
 }
 
 // A 2D physics node's box, followed per frame: a character body's stands on its feet (cyan), a collider's is
-// centred on it (red), a trigger's is centred on it moved by its offset (amber; drawn unmirrored).
+// centred on it (red), a trigger's is centred on it moved by its offset (amber; drawn unmirrored). A Collider 2D shaped
+// as a circle, capsule or polygon draws its outline instead (ensureCollider2DOutline).
 function ensureBox2DFrame(node: CharacterBody2DNode | Body2DNode | TriggerNode) {
   if (node.getChildByName(BOX2D_FRAME).length) return;
+  if (node instanceof Body2DNode) { ensureCollider2DOutline(node); return; }
   const color: [number, number, number] = node instanceof CharacterBody2DNode ? [0.35, 0.9, 1]
     : node instanceof Body2DNode ? [1, 0.35, 0.3] : [1, 0.75, 0.25];
   const frame = wireModel(BOX2D_FRAME, unitRectLines(), color);
@@ -787,6 +798,99 @@ function ensureBox2DFrame(node: CharacterBody2DNode | Body2DNode | TriggerNode) 
   };
   frame.onUpdate(0, 0);
   node.addChild(frame);
+}
+
+/** Line pairs round a closed outline (flat xy pairs, in order), at z 0. */
+function outlineLines(pts: readonly number[]): { positions: [number, number, number][]; indices: number[] } {
+  const positions: [number, number, number][] = [];
+  const indices: number[] = [];
+  const n = Math.floor(pts.length / 2);
+  for (let i = 0; i < n; i++) {
+    positions.push([pts[i * 2], pts[i * 2 + 1], 0]);
+    indices.push(i, (i + 1) % n);
+  }
+  return { positions, indices };
+}
+
+/** What a Collider 2D's (or Light Occluder 2D's) drawn outline was built from: rebuilt when it changes. */
+function collider2DOutlineKey(node: Shape2DNode): string {
+  return node.shape === 'box' ? 'box' : `${node.shape}|${node.radius}|${node.size[0]},${node.size[1]}|${node.shape === 'polygon' ? node.points.join(',') : ''}`;
+}
+
+// A Collider 2D's outline, in red: its box (square to the world, sized by `size` whatever the node's scale), or its
+// circle's, capsule's or polygon's corners in the node's space (turning and scaling with it), rebuilt when the shape,
+// its radius, size or corners change. The physics meets a polygon's hull; the outline drawn is its corners as placed,
+// so a corner pushed inward shows (and the corner grips draw it in the warning colour). A Light Occluder 2D's outline is
+// drawn the same way, in its own colour.
+function ensureCollider2DOutline(node: Shape2DNode, color: [number, number, number] = [1, 0.35, 0.3]) {
+  const holder = chrome(new Node(BOX2D_FRAME));
+  let built = '';
+  let lines: ModelNode | null = null;
+  holder.onUpdate = () => {
+    const key = collider2DOutlineKey(node);
+    if (key !== built) {
+      built = key;
+      if (lines) { holder.removeChild(lines); lines.dispose(); }
+      const pts = node.shape === 'polygon' ? node.points : node.shape === 'box' ? [-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5] : node.outline();
+      lines = wireModel(`${BOX2D_FRAME}_lines`, outlineLines(pts), color);
+      holder.addChild(lines);
+    }
+    if (node.shape !== 'box' || !lines) return;
+    // A box stands square to the world at its size: the node's scale undone.
+    const s = node.worldScale;
+    const w = node.size[0] / (Math.abs(s[0]) || 1), h = node.size[1] / (Math.abs(s[1]) || 1);
+    if (Math.abs(lines.scale[0] - w) > 1e-5 || Math.abs(lines.scale[1] - h) > 1e-5) lines.setScale([w, h, 1]);
+  };
+  holder.onUpdate(0, 0);
+  node.addChild(holder);
+}
+
+const TILE_COLLISION_COLORS = {
+  solid: [1, 0.35, 0.3] as [number, number, number],
+  oneWay: [1, 0.85, 0.3] as [number, number, number],
+  slope: [0.35, 0.9, 1] as [number, number, number],
+};
+/** How often, at most, the tile collision overlay is rebuilt while a map is being painted. */
+const TILE_COLLISION_REBUILD_MS = 120;
+/** Overlays whose map changed in a way its version does not count (a tileset's collision, a layer setting). */
+const staleTileCollision = new WeakSet<Node>();
+
+// A tilemap's collision, in the map node's space: the solid regions' outlines (red, the colour of a 2D collider's
+// box), one-way platforms' tops (amber) and slopes' floor lines (cyan). Rebuilt when the map's version moves, at most
+// every TILE_COLLISION_REBUILD_MS while it is painted, and on every reconcile (staleTileCollision). Only orthogonal
+// maps collide in 2D (World2D.refresh), so only they draw any.
+function ensureTileCollision(node: TilemapNode) {
+  const existing = node.getChildByName(TILE_COLLISION)[0];
+  if (existing) { staleTileCollision.add(existing); return; }
+  const holder = chrome(new Node(TILE_COLLISION));
+  let built = -1;
+  let lastBuild = -Infinity;
+  const rebuild = () => {
+    for (const child of [...holder.children]) {
+      holder.removeChild(child);
+      if (child instanceof ModelNode) child.dispose();
+    }
+    const map = node.tilemap;
+    if (map.grid.kind !== 'orthogonal') return;
+    const lines = tileCollisionLines((c, r, s) => map.collision2DAt(c, r, s), map.bounds(), map.grid.cellWidth, map.grid.cellHeight,
+      undefined, (c, r) => map.collision2DShapeAt(c, r));
+    for (const kind of ['solid', 'oneWay', 'slope'] as const) {
+      if (lines[kind].indices.length) holder.addChild(wireModel(`${TILE_COLLISION}_${kind}`, lines[kind], TILE_COLLISION_COLORS[kind]));
+    }
+  };
+  holder.onUpdate = () => {
+    const version = node.tilemap.version;
+    const stale = staleTileCollision.has(holder);
+    if (version === built && !stale) return;
+    const now = performance.now();
+    if (now - lastBuild < TILE_COLLISION_REBUILD_MS) return;
+    staleTileCollision.delete(holder);
+    built = version;
+    lastBuild = now;
+    rebuild();
+  };
+  holder.onUpdate(0, 0);
+  node.addChild(holder);
 }
 
 /** Line pairs for a unit box (half extent 0.5) and for three unit-radius great circles. */
@@ -1350,7 +1454,49 @@ function navMeshSignature(navMesh: any): string {
   return counts.length + '|' + verts.length + '|' + hash.toFixed(3);
 }
 
+/** The colours of a baked 2D graph's lines: walks as the 3D mesh's cyan, jumps amber, drops violet, open air cyan. */
+const NAV2D_COLORS = {
+  walk: [0.1, 0.85, 0.75] as [number, number, number],
+  jump: [0.95, 0.75, 0.25] as [number, number, number],
+  drop: [0.8, 0.5, 1] as [number, number, number],
+  air: [0.1, 0.85, 0.75] as [number, number, number],
+};
+
+/** What a 2D bake's lines were built from: rebuilt when a re-bake stores another graph. */
+function navGraph2DSignature(navMesh: NavMeshNode): string {
+  const d = navMesh.graph2DData;
+  return `2d|${navMesh.bakedSource2D ?? ''}|${d.nodes.length}|${d.edges.length}|${d.free.length}|${d.bounds.join(',')}`;
+}
+
+/**
+ * A 2D Nav Mesh's baked graph, as lines on the 2D view: each point a tick on the surface it stands on, the walks along
+ * it, the jumps as arcs, the drops off a ledge and down, a flier's open air as its outline. In world space at the node's
+ * depth, as the 3D mesh is: the graph is baked in world space and does not follow the node.
+ */
+function ensureNavGraph2DDebug(scene: Scene, navMesh: NavMeshNode) {
+  const name = NAVMESH_PREFIX + navMesh.id;
+  const sig = navGraph2DSignature(navMesh);
+  const cache = sigMapFor(scene);
+  const existing = scene.getNodesByName(name)[0];
+  if (existing && cache.get(name) === sig) return;
+  if (existing) {
+    scene.removeNode(existing);
+    // Its lines are built here and owned outright: their buffers go with it.
+    for (const child of existing.children) if (child instanceof ModelNode) child.dispose();
+  }
+  if (!navMesh.isBaked) { cache.delete(name); return; }
+  const lines = navGraph2DLines(navMesh.graph2DData, navMesh.worldPosition[2]);
+  const holder = chrome(new Node(name));
+  // Named off the navmesh prefix: the clean-up pass reads an id after it, and would drop these as orphans.
+  for (const kind of ['walk', 'jump', 'drop', 'air'] as const) {
+    if (lines[kind].indices.length) holder.addChild(wireModel(`__debug__nav2d_${kind}`, lines[kind], NAV2D_COLORS[kind]));
+  }
+  scene.addNode(holder);
+  cache.set(name, sig);
+}
+
 function ensureNavMeshDebug(scene: Scene, navMesh: any) {
+  if (navMesh.space === '2D') return ensureNavGraph2DDebug(scene, navMesh);
   const name = NAVMESH_PREFIX + navMesh.id;
   const sig = navMeshSignature(navMesh);
   const cache = sigMapFor(scene);
@@ -1703,6 +1849,12 @@ export function reconcileEditorHelpers(
       // which the inspector changes while the helper already exists.
       if (icons) ensureSoundHelpers(node, node.id === selectedId);
       else { const child = node.getChildByName(SOUND_RADIUS)[0]; if (child) node.removeChild(child); }
+    } else if (node instanceof LightOccluder2DNode) {
+      // What blocks 2D lights: its own row (Light occluders), lilac, as the grips.
+      const wanted = show('lightOccluders');
+      const existing = node.getChildByName(BOX2D_FRAME)[0];
+      if (wanted && !existing) ensureCollider2DOutline(node, LIGHT_OCCLUDER_COLOR);
+      else if (!wanted && existing) node.removeChild(existing);
     } else if (node instanceof CharacterBody2DNode || node instanceof Body2DNode || (node instanceof TriggerNode && node.is2D)) {
       // A 2D body's box is its collision shape and a 2D trigger's its trigger, so they follow the rows the 3D
       // wireframes do -- in a 2D scene, the only collision those two rows have to show.
@@ -1710,6 +1862,15 @@ export function reconcileEditorHelpers(
       const existing = node.getChildByName(BOX2D_FRAME)[0];
       if (wanted && !existing) ensureBox2DFrame(node);
       else if (!wanted && existing) node.removeChild(existing);
+    } else if (node instanceof TilemapNode) {
+      const wanted = show('tileCollision');
+      const existing = node.getChildByName(TILE_COLLISION)[0];
+      if (wanted) ensureTileCollision(node);
+      else if (existing) {
+        node.removeChild(existing);
+        // Its lines are built here and owned outright: their buffers go with it.
+        for (const child of existing.children) if (child instanceof ModelNode) child.dispose();
+      }
     } else if (node instanceof Room2DNode) {
       const existing = node.getChildByName(ROOM_FRAME)[0];
       if (icons && !existing) ensureRoomFrame(node);
@@ -1783,7 +1944,8 @@ export function reconcileEditorHelpers(
     // The soup only when the plan will use it: re-gathering the whole level's colliders for an UNSELECTED
     // navmesh — on every structural change, which in play mode is every spawned effect — was pure waste.
     const selected = navMesh.id === selectedId;
-    const gathered = selected ? navSoupFor(scene) : EMPTY_GATHER;
+    // A 2D one bakes from the 2D collision world: the 3D soup's walkable preview says nothing about it.
+    const gathered = selected && navMesh.space !== '2D' ? navSoupFor(scene) : EMPTY_GATHER;
     const plan = planNavOverlays(navMesh, gathered.soup, selected, gathered.obstacles);
     if (plan.box) ensureNavVolumeBox(scene, navMesh, plan.box);
     ensureNavPreview(scene, navMesh, plan);

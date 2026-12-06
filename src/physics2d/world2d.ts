@@ -1,4 +1,4 @@
-import { rects2DIntersect } from '../core/math';
+import { convexHull2D, rects2DIntersect } from '../core/math';
 import { decayRequests } from '../core/control/intent';
 import { logScriptError } from '../core/scripting/scriptErrors';
 import { Node } from '../core/scene/nodes/node';
@@ -12,7 +12,9 @@ import { createMoveResult, floorBetween, moveAndSlide, overlapsSolid, raycast2D 
 import type { RayHit2D } from './collide2d';
 import { stepBody2D } from './body2d';
 import type { Locomotion2DTuning } from './locomotion2d';
-import type { Box2D, CollisionWorld2D, Grid2D } from './types';
+import { ShapeIndex2D, createConvexShape2D, setConvexShape2D } from './shape2d';
+import { TILE_NONE, TILE_SHAPE, TILE_SLOPE } from './types';
+import type { Box2D, CollisionWorld2D, ConvexShape2D, Grid2D, Ground2D } from './types';
 import { DEFAULT_LAYER_NAMES, LAYER, layerByName, layersCollide } from '../physics/collisionLayers';
 
 /** What the 2D world reads from the scene each step (the scene's typed lists). */
@@ -39,6 +41,98 @@ const MAX_FALL_SPEED = 50;
 const GROUND_DRAG_SECONDS = 0.15;
 /** Each step of a falling collider is cut into substeps of at most this, as a character body's are. */
 const MAX_SUBSTEP = 1 / 120;
+/** Past this many shaped colliders, queries find them through a spatial hash instead of walking them all. */
+const SHAPE_INDEX_MIN = 64;
+
+/** Past this many cells in a map's painted rectangle, its cells' kinds are read from the map each time, not kept. */
+const MAX_KIND_CACHE_CELLS = 1 << 22;
+
+/**
+ * A tilemap as the 2D world reads it, kept across steps: its cells' kinds (Tilemap.collision2DAt), each read once
+ * and kept in a flat array over the painted rectangle, and its shaped tiles' polygons in the world, built when first
+ * met. Both are forgotten when the map is painted or moved.
+ */
+class TilemapGrid2D implements Grid2D {
+    public originX = 0;
+    public originY = 0;
+    public cellWidth = 1;
+    public cellHeight = 1;
+    private readonly _shapes = new Map<number, ConvexShape2D | null>();
+    private _version = -1;
+    private readonly _local: number[] = [];
+    // Kinds over the painted rectangle (-1: not read yet); a slope's two heights by cell, for its few cells.
+    private _kinds = new Int8Array(0);
+    private readonly _slopes = new Map<number, [number, number]>();
+    private _minCol = 0;
+    private _minRow = 0;
+    private _cols = 0;
+    private _rows = 0;
+    private _cached = false;
+
+    constructor(private readonly node: TilemapNode) {}
+
+    /** Bring it up to the map's place and cell size, forgetting what it read when the map moved or was painted. */
+    public sync(): void {
+        const map = this.node.tilemap, p = this.node.worldPosition;
+        const g = map.grid;
+        if (p[0] !== this.originX || p[1] !== this.originY || g.cellWidth !== this.cellWidth || g.cellHeight !== this.cellHeight
+            || map.version !== this._version) {
+            this._shapes.clear();
+            this._slopes.clear();
+            const b = map.bounds();
+            const cols = b ? b.maxCol - b.minCol + 1 : 0, rows = b ? b.maxRow - b.minRow + 1 : 0;
+            this._cached = !!b && cols * rows <= MAX_KIND_CACHE_CELLS;
+            this._minCol = b?.minCol ?? 0; this._minRow = b?.minRow ?? 0;
+            this._cols = cols; this._rows = rows;
+            if (this._cached) {
+                if (this._kinds.length < cols * rows) this._kinds = new Int8Array(cols * rows);
+                this._kinds.fill(-1, 0, cols * rows);
+            }
+        }
+        this.originX = p[0]; this.originY = p[1];
+        this.cellWidth = g.cellWidth; this.cellHeight = g.cellHeight;
+        this._version = map.version;
+    }
+
+    public sample(col: number, row: number, slope: [number, number]): number {
+        if (!this._cached) return this.node.tilemap.collision2DAt(col, row, slope);
+        const c = col - this._minCol, r = row - this._minRow;
+        // Outside the painted rectangle every cell is empty.
+        if (c < 0 || r < 0 || c >= this._cols || r >= this._rows) return TILE_NONE;
+        const i = r * this._cols + c;
+        let k = this._kinds[i];
+        if (k < 0) {
+            k = this.node.tilemap.collision2DAt(col, row, slope);
+            this._kinds[i] = k;
+            if (k === TILE_SLOPE) this._slopes.set(i, [slope[0], slope[1]]);
+            return k;
+        }
+        if (k === TILE_SLOPE) { const s = this._slopes.get(i)!; slope[0] = s[0]; slope[1] = s[1]; }
+        return k;
+    }
+
+    public shape(col: number, row: number): ConvexShape2D | null {
+        // Exact for |col|, |row| < 2^20: far past any map.
+        const key = (row + 1048576) * 2097152 + (col + 1048576);
+        let s = this._shapes.get(key);
+        if (s !== undefined) return s;
+        const outline = this.sample(col, row, [0, 0]) === TILE_SHAPE ? this.node.tilemap.collision2DShapeAt(col, row) : null;
+        if (!outline) s = null;
+        else {
+            const local = this._local;
+            local.length = 0;
+            const x0 = this.originX + col * this.cellWidth, y0 = this.originY - (row + 1) * this.cellHeight;
+            const pairs: [number, number][] = [];
+            for (let i = 0; i + 1 < outline.points.length; i += 2) pairs.push([x0 + outline.points[i] * this.cellWidth, y0 + outline.points[i + 1] * this.cellHeight]);
+            // A drawn outline may fold inward; a body meets its hull (as the tileset editor says).
+            for (const [x, y] of convexHull2D(pairs)) local.push(x, y);
+            s = setConvexShape2D(createConvexShape2D(null, outline.oneWay), local, local.length / 2);
+            if (s.count === 0) s = null;
+        }
+        this._shapes.set(key, s);
+        return s;
+    }
+}
 
 /**
  * The scene's 2D physics (Scene.physics2D): each frame the game plays, it drops every 2D collider with
@@ -49,8 +143,17 @@ const MAX_SUBSTEP = 1 / 120;
 export class World2D {
     /** World units per second squared, down: what pulls a 2D collider with mass (times its gravityScale). */
     public gravity: number = 9.81;
-    private readonly _world: CollisionWorld2D = { grids: [], boxes: [] };
-    private readonly _boxByOwner = new Map<Node, Box2D>();
+    private readonly _world: CollisionWorld2D = { grids: [], boxes: [], shapes: [], shapeIndex: null };
+    /** What each collider is in the world (its box or its shape), for what stands on it to be carried by. */
+    private readonly _groundByOwner = new Map<Node, Ground2D>();
+    /** Each tilemap's grid, kept across steps (its shaped tiles' polygons are built once). */
+    private readonly _gridOf = new WeakMap<TilemapNode, TilemapGrid2D>();
+    /** Each shaped collider's polygon, with the outline version it was built from. */
+    private readonly _shapeOf = new WeakMap<Body2DNode, { shape: ConvexShape2D, version: number }>();
+    private readonly _index = new ShapeIndex2D();
+    /** The shapes the index was built over, to tell when it must be built again. */
+    private readonly _indexed: ConvexShape2D[] = [];
+    private _shapesMoved = false;
     private readonly _move = createMoveResult();
     /** The body whose script hook the bound {@link _hook} calls, and the tuning it may retune mid-frame. */
     private _hookBody: CharacterBody2DNode | null = null;
@@ -60,7 +163,7 @@ export class World2D {
     private readonly _areaRect: [number, number, number, number] = [0, 0, 0, 0];
     private readonly _otherRect: [number, number, number, number] = [0, 0, 0, 0];
     /** The world one falling collider sees: the grids and boxes its layers collide with, never itself. */
-    private readonly _seen: CollisionWorld2D = { grids: [], boxes: [] };
+    private readonly _seen: CollisionWorld2D = { grids: [], boxes: [], shapes: [] };
 
     /** The world as of the last step (or {@link refresh}): what queries read. */
     public get world(): CollisionWorld2D { return this._world; }
@@ -87,33 +190,72 @@ export class World2D {
         return mask;
     }
 
-    /** Rebuild the collision world from the scene: its tilemaps and enabled 2D colliders, as they stand. */
+    /**
+     * Rebuild the collision world from the scene: its tilemaps and enabled 2D colliders, as they stand. Shapes are
+     * rebuilt only for colliders that moved or changed, and their spatial index only when one did.
+     */
     public refresh(view: World2DSceneView, carry: boolean = false): void {
         const grids: Grid2D[] = this._world.grids;
         grids.length = 0;
         for (const node of view.tilemaps) {
             const map = node.tilemap;
             if (map.grid.kind !== 'orthogonal') continue;
-            const p = node.worldPosition;
-            grids.push({
-                originX: p[0], originY: p[1], cellWidth: map.grid.cellWidth, cellHeight: map.grid.cellHeight,
-                sample: (col, row, slope) => map.collision2DAt(col, row, slope),
-            });
+            let grid = this._gridOf.get(node);
+            if (!grid) { grid = new TilemapGrid2D(node); this._gridOf.set(node, grid); }
+            grid.sync();
+            grids.push(grid);
         }
         const boxes = this._world.boxes;
+        const shapes = this._world.shapes!;
         boxes.length = 0;
-        this._boxByOwner.clear();
+        const shapeCount = shapes.length;
+        shapes.length = 0;
+        this._groundByOwner.clear();
+        this._shapesMoved = false;
         for (const node of view.colliders2D) {
-            const b = node.bounds();
             const p = node.worldPosition;
             const dx = carry && Number.isFinite(node.lastX) ? p[0] - node.lastX : 0;
             const dy = carry && Number.isFinite(node.lastY) ? p[1] - node.lastY : 0;
             if (carry) { node.lastX = p[0]; node.lastY = p[1]; }
             if (!node.enabled || !node.visible) continue;
-            const box: Box2D = { minX: b[0], minY: b[1], maxX: b[2], maxY: b[3], oneWay: node.kind === 'oneWay', dx, dy, owner: node };
+            const oneWay = node.kind === 'oneWay';
+            if (node.isShaped) {
+                const s = this._shapeFor(node);
+                if (s.count === 0) continue;
+                s.dx = dx; s.dy = dy; s.oneWay = oneWay;
+                shapes.push(s);
+                this._groundByOwner.set(node, s);
+                continue;
+            }
+            const b = node.bounds();
+            const box: Box2D = { minX: b[0], minY: b[1], maxX: b[2], maxY: b[3], oneWay, dx, dy, owner: node };
             boxes.push(box);
-            this._boxByOwner.set(node, box);
+            this._groundByOwner.set(node, box);
         }
+        // The index, over many shapes, rebuilt when one moved or the list changed.
+        if (shapes.length > SHAPE_INDEX_MIN) {
+            const changed = this._shapesMoved || shapes.length !== shapeCount || this._world.shapeIndex !== this._index
+                || shapes.some((s, i) => this._indexed[i] !== s);
+            if (changed) {
+                this._index.build(shapes);
+                this._indexed.length = 0;
+                for (const s of shapes) this._indexed.push(s);
+            }
+            this._world.shapeIndex = this._index;
+        } else this._world.shapeIndex = null;
+    }
+
+    /** A shaped collider's polygon, rebuilt when its outline in the world changed. */
+    private _shapeFor(node: Body2DNode): ConvexShape2D {
+        let entry = this._shapeOf.get(node);
+        if (!entry) { entry = { shape: createConvexShape2D(node), version: -1 }; this._shapeOf.set(node, entry); }
+        const outline = node.worldOutline();
+        if (outline.version !== entry.version) {
+            setConvexShape2D(entry.shape, outline.verts, outline.count);
+            entry.version = outline.version;
+            this._shapesMoved = true;
+        }
+        return entry.shape;
     }
 
     /** One frame of `dt` seconds of game time. */
@@ -145,7 +287,7 @@ export class World2D {
         sim.stepHeight = body.stepHeight; sim.oneWayPlatforms = body.oneWayPlatforms;
 
         // Carried by the platform it stands on, by what the platform moved since the last step.
-        const ground = body.groundNode ? this._boxByOwner.get(body.groundNode) : undefined;
+        const ground = body.groundNode ? this._groundByOwner.get(body.groundNode) : undefined;
         if (ground && body.contacts.grounded && (ground.dx !== 0 || ground.dy !== 0)) {
             sim.x += ground.dx;
             sim.y += ground.dy;
@@ -185,12 +327,17 @@ export class World2D {
         const seen = this._seen;
         seen.grids.length = 0;
         seen.boxes.length = 0;
+        seen.shapes!.length = 0;
         if (node.mask & TILEMAP_LAYER) for (const g of this._world.grids) seen.grids.push(g);
-        const own = this._boxByOwner.get(node);
+        const own = this._groundByOwner.get(node) as Box2D | undefined;
         for (const box of this._world.boxes) {
             if (box === own) continue;
             const other = box.owner as Body2DNode;
             if (layersCollide(node.layer, node.mask, other.layer ?? 1, other.mask ?? -1)) seen.boxes.push(box);
+        }
+        for (const s of this._world.shapes!) {
+            const other = s.owner as Body2DNode;
+            if (layersCollide(node.layer, node.mask, other.layer ?? 1, other.mask ?? -1)) seen.shapes!.push(s);
         }
 
         const p = node.worldPosition;
@@ -206,7 +353,7 @@ export class World2D {
         const steps = Math.max(1, Math.ceil(dt / MAX_SUBSTEP));
         const sub = dt / steps;
         let grounded = false;
-        let restingOn: Box2D | null = null;
+        let restingOn: Ground2D | null = null;
         for (let i = 0; i < steps; i++) {
             const out = moveAndSlide(seen, shape, v[0] * sub, v[1] * sub,
                 { dropThrough: false, stepUp: 0, snapDown: 0, grounded }, this._move);
@@ -230,8 +377,8 @@ export class World2D {
         node.lastX = shape.x; node.lastY = cy;
     }
 
-    /** The box a falling collider rested on at its last step, which carries it while it moves. */
-    private readonly _restingOn = new WeakMap<Body2DNode, Box2D>();
+    /** What a falling collider rested on at its last step, which carries it while it moves. */
+    private readonly _restingOn = new WeakMap<Body2DNode, Ground2D>();
 
     /** The bound hook: the body's `onMove2D`, then what it may have retuned for the rest of the frame. */
     private _callHook(dt: number, substep: number): boolean {

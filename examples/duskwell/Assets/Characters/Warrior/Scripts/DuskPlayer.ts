@@ -1,6 +1,6 @@
 import { AnimatedSpriteNode, CharacterBody2DNode, Game, Input, Node } from 'cleo'
-import type { Camera2DNode } from 'cleo'
-import { save, child, find, attribute, animAction, animParam, animTrigger, eventDispatch, observable, onAction, onEnter, onExit } from 'cleo/decorators'
+import type { Camera2DNode, NodeName } from 'cleo'
+import { save, child, attribute, animAction, animParam, animTrigger, eventDispatch, observable, onAction, onEnter, onExit } from 'cleo/decorators'
 
 /**
  * Duskwell -- the player: the warrior of the Medieval Warrior pack. Attach to the `Player` Character Body 2D;
@@ -57,6 +57,16 @@ export default class DuskPlayer extends CharacterBody2DNode {
   /** Seconds the death plays before the respawn. */
   @attribute
   public deathSeconds: number = 1.8
+  /** A hit: the moment the game holds still, and the camera's shake (how far, and for how long). */
+  @attribute
+  public hitStopSeconds: number = 0.06
+  @attribute
+  public shakeStrength: number = 0.25
+  @attribute
+  public shakeSeconds: number = 0.25
+  /** The camera that follows the player: snapped to it after a respawn, shaken by a hit. Picked in the inspector. */
+  @attribute
+  public camera: NodeName = 'Camera'
 
   // --- the moves, found over the game (kept by a save) ---------------------------------------------------
   @save
@@ -83,6 +93,9 @@ export default class DuskPlayer extends CharacterBody2DNode {
   public dashTime: number = 0.2
   @attribute('Moves')
   public dashCooldown: number = 0.35
+  /** Seconds a Dash press is kept, so one just before the dash is ready still dashes. */
+  @attribute('Moves')
+  public dashBufferSeconds: number = 0.12
   @attribute('Moves')
   public airDashes: number = 1
   /** The fastest slide down a wall pressed into; a wall jump's push away and up; seconds the push holds. */
@@ -97,11 +110,11 @@ export default class DuskPlayer extends CharacterBody2DNode {
 
   @child('Sprite')
   private _sprite: AnimatedSpriteNode = null
-  /** The camera that follows the player: snapped to it after a respawn, shaken by a hit. */
-  @find('Camera')
   private _camera?: Camera2DNode
+  // What the inspector set, which a swing, a wall slide and a dash change for a moment and put back.
   private _baseWalk: number = 8
   private _baseMaxFall: number = 24
+  private _baseGravity: number = 1
   /** The swing of the combo on now or last (1..3), 0 when the combo is over. */
   private _combo: number = 0
   private _swinging: boolean = false
@@ -130,8 +143,10 @@ export default class DuskPlayer extends CharacterBody2DNode {
   private _wallSliding: boolean = false
 
   onStart() {
+    this._camera = (this.findNode(this.camera) ?? undefined) as Camera2DNode | undefined
     this._baseWalk = this.walkSpeed
     this._baseMaxFall = this.maxFallSpeed
+    this._baseGravity = this.gravityScale
     // A loaded game starts at the last lamp the save knew (`_respawn` is @save); a new one where the
     // player stands, which is then the first respawn point.
     if (this.wasRestored) {
@@ -156,7 +171,7 @@ export default class DuskPlayer extends CharacterBody2DNode {
 
   /** Dash: kept a moment, so a press just before the dash is ready still dashes (onMove2D spends it). */
   @onAction('Dash')
-  private _dashPressed() { this._dashPress = 0.12 }
+  private _dashPressed() { this._dashPress = this.dashBufferSeconds }
 
   /** Attack: a swing, or the next of the combo. Not while hurt or dead: the controls are taken away. */
   @onAction('Attack')
@@ -249,7 +264,7 @@ export default class DuskPlayer extends CharacterBody2DNode {
       if (this._dashDir > 0 ? this.contacts.wallRight : this.contacts.wallLeft) this._dashLeft = 0
       v[0] = this._dashLeft > 0 ? this._dashDir * this.dashSpeed : this._dashDir * this._baseWalk
       v[1] = 0
-      if (this._dashLeft <= 0) this.gravityScale = 1
+      if (this._dashLeft <= 0) this.gravityScale = this._baseGravity
       this._dashing = this._dashLeft > 0
       return true
     }
@@ -389,11 +404,11 @@ export default class DuskPlayer extends CharacterBody2DNode {
   public takeHit(damage: number, from: Node | null) {
     if (this._dead || this._invulnLeft > 0) return
     this.health = Math.max(0, this.health - damage)
-    this._camera?.shake(0.25, 0.25)
-    Game.hitStop(0.06)
+    this._camera?.shake(this.shakeStrength, this.shakeSeconds)
+    Game.hitStop(this.hitStopSeconds)
     this._endCombo()
     this._dashLeft = 0
-    this.gravityScale = 1
+    this.gravityScale = this._baseGravity
     if (this.health <= 0) { this._die(); return }
     this._invulnLeft = this.invulnerableSeconds
     this._hurtLeft = this.hurtSeconds

@@ -43,6 +43,19 @@
         "attribute": {}
       },
       {
+        "name": "player",
+        "type": {
+          "kind": "name",
+          "name": "node"
+        },
+        "access": "public",
+        "default": "Player",
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Who lights it: picked in the inspector."
+        }
+      },
+      {
         "name": "_lit",
         "type": {
           "kind": "boolean"
@@ -75,11 +88,7 @@
         },
         "access": "private",
         "default": null,
-        "hidden": true,
-        "ref": {
-          "kind": "find",
-          "name": "Player"
-        }
+        "hidden": true
       }
     ],
     "reflect": 3

@@ -34,6 +34,8 @@ interface LightingFacts {
     readonly lightGrid: boolean;
     /** The weather's shelter map (chunks/terrainWeather.wgsl), binding 8. */
     readonly weather: boolean;
+    /** The flat 2D frame's occluder edges (chunks/shadow2D.wgsl), binding 10. */
+    readonly occluders2D: boolean;
     readonly bindings: ReadonlySet<number>;
 }
 
@@ -45,6 +47,8 @@ export interface BindGroupHost {
     lightGrid(): Texture;
     /** The weather's shelter map (render/shadows.ts `renderShelter`), or its 1x1 fallback. */
     weatherShelter(): Texture;
+    /** The flat 2D frame's occluder edges (render/occluders2D.ts): an empty row in a frame that has none. */
+    occluders2D(): Texture;
 }
 
 /**
@@ -410,7 +414,7 @@ export class BindGroupCache {
     /** Does this program declare group 3 at all, in any part? */
     public declaresFrameLighting(pipeline: RenderPipeline): boolean {
         const facts = this._factsOf(pipeline);
-        return facts.shadows || facts.spotShadows || facts.pointShadows || facts.lightGrid || facts.weather;
+        return facts.shadows || facts.spotShadows || facts.pointShadows || facts.lightGrid || facts.weather || facts.occluders2D;
     }
 
     /**
@@ -431,6 +435,7 @@ export class BindGroupCache {
                 pointShadows: group3.some(r => r.glslName === 'u_pointShadows'),
                 lightGrid: group3.some(r => r.glslName === 'u_lightData'),
                 weather: group3.some(r => r.glslName === 'u_weatherShelter'),
+                occluders2D: group3.some(r => r.glslName === 'u_occluders2D'),
                 bindings: new Set(group3.map(r => r.binding)),
             };
             this._lightingFacts.set(pipeline, facts);
@@ -476,6 +481,8 @@ export class BindGroupCache {
         if (facts.lightGrid && declared.has(6)) { textures.push(this._host.lightGrid()); bindings.push(6); }
         // The weather's shelter map, after the light grid (chunks/terrainWeather.wgsl).
         if (facts.weather && declared.has(8)) { textures.push(this._host.weatherShelter()); bindings.push(8); }
+        // The 2D occluder edges, last (chunks/shadow2D.wgsl): the lit tile and lit sprite programs, 3D frames included.
+        if (facts.occluders2D && declared.has(10)) { textures.push(this._host.occluders2D()); bindings.push(10); }
         return this.textureGroup(pipeline, 3, textures, bindings, pipeline);
     }
 }

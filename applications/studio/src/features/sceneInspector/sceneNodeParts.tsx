@@ -5,7 +5,7 @@ import { SkyIcon } from '../nodeInspector/sectionIcons'
 import {
   CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon, NavMeshIcon, ModelIcon, LightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon, SkyboxIcon, SkyLightIcon, CloudsIcon, WindIcon, WeatherIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, LandscapeIcon, VisibleIcon, HiddenIcon, SoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, FluidVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon, WheelIcon,
-  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, ColliderIcon, TriggerIcon, PlayerSpawnIcon,
+  SequenceIcon, Camera2DIcon, Room2DIcon, ParallaxLayerIcon, CharacterBody2DIcon, Collider2DIcon, LightOccluder2DIcon, ColliderIcon, TriggerIcon, PlayerSpawnIcon,
   TemplateIcon,
 } from './nodeIcons'
 import { nodeTypeLabel } from './nodeTypeCatalog'
@@ -33,7 +33,7 @@ const TYPE_ICONS: Record<string, () => JSX.Element> = {
   particleSystem: ParticlesIcon, forceField: ForceFieldIcon, cloth: ClothIcon, vehicle: VehicleIcon, wheel: WheelIcon, waterVolume: WaterVolumeIcon, fluidVolume: FluidVolumeIcon, occlusionVolume: OcclusionVolumeIcon,
   sequence: SequenceIcon,
   camera2D: Camera2DIcon, room2D: Room2DIcon, parallaxLayer: ParallaxLayerIcon,
-  characterBody2D: CharacterBody2DIcon, body2D: Collider2DIcon,
+  characterBody2D: CharacterBody2DIcon, body2D: Collider2DIcon, lightOccluder2D: LightOccluder2DIcon,
   collider: ColliderIcon, trigger: TriggerIcon, playerSpawn: PlayerSpawnIcon,
 };
 

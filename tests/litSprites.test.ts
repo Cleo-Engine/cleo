@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { Tileset } from '../src/graphics/tilemap/tileset';
 import { Sprite } from '../src/graphics/sprite';
 import { usageFromSceneJson, createProgramUsage } from '../src/graphics/programUsage';
-import { FORWARD_PROGRAMS } from '../src/graphics/render/programs';
+import { FORWARD_PROGRAMS, programTable } from '../src/graphics/render/programs';
+import { frameCode } from '../src/graphics/tilemap/tileMesh';
 
 // Lit sprites (Sprite.lit): the tileset carries the lighting maps -- six-way lightmaps for smoke, or a
 // normal and an ORM map for a surface -- and a lit sprite draws with the `spriteLit` program through a
@@ -116,5 +117,68 @@ describe('lit sprite light radius', () => {
         expect(src).toContain('0.5 * min(length(model[0].xyz), length(model[1].xyz))');
         expect(src).toContain('spriteLightRadius = in.params.x;');
         expect(src).toContain('select(cl.light.sourceRadius, max(cl.light.sourceRadius, spriteLightRadius), mode != 2)');
+    });
+});
+
+// 2D lighting in the flat 2D frame: lit sprites and lit tilemap layers take the scene's lights at the frame's fixed
+// light exposure, over the 2D ambient, and a normal map turns with a mirrored sprite or a turned tile.
+describe('2D lighting', () => {
+    it('lights the flat frame at one fixed light exposure (EV100 1), however the scene is exposed', async () => {
+        const { FLAT_2D_LIGHT_SCALE, FLAT_2D_LIGHT_EV100, REFERENCE_ILLUMINANCE } = await import('../src/graphics/lighting');
+        expect(FLAT_2D_LIGHT_EV100).toBe(1);
+        expect(FLAT_2D_LIGHT_SCALE).toBeCloseTo(REFERENCE_ILLUMINANCE / 2.4, 6);
+        const { readFileSync } = await import('node:fs');
+        // A lit sprite's local lights are multiplied by it (0, a 3D frame's, reads as 1).
+        expect(readFileSync('src/graphics/shaders/wgsl/spriteLit.wgsl', 'utf8'))
+            .toContain('select(1.0, u_material.lightScale, u_material.lightScale > 0.0)');
+    });
+
+    it('turns a mirrored sprite\'s normal map and six-way frame with its picture', async () => {
+        const { readFileSync } = await import('node:fs');
+        const src = readFileSync('src/graphics/shaders/wgsl/spriteLit.wgsl', 'utf8');
+        expect(src).toContain('let nt = (mapA.xyz * 2.0 - 1.0) * vec3<f32>(in.flip, 1.0);');
+        expect(src).toContain('dot(d, spriteRight) * spriteFlip.x, dot(d, spriteUp) * spriteFlip.y');
+    });
+
+    it('draws a lit layer with its own program, which a published game ships only when a layer is lit', () => {
+        const entry = programTable().find(([name]) => name === 'tilemapLit');
+        expect(entry).toBeTruthy();
+        const names = (entry![1].resources as any[]).map(r => r.name);
+        // The atlas and the normal map beside it, the shading block, and the frame's light grid.
+        for (const n of ['u_tileset_texture', 'u_normal_texture', 'u_shade', 'u_transform', 'u_cluster', 'u_lightData_texture'])
+            expect(names, n).toContain(n);
+        // The last program in the table: a new program is appended, never inserted (attribute locations).
+        expect(programTable().at(-1)![0]).toBe('tilemapLit');
+        const lit = createProgramUsage();
+        usageFromSceneJson({ type: 'tilemap', tilemap: { layers: [{ name: 'Ground' }, { name: 'Walls', lit: true }] } }, lit);
+        expect(lit.names.has('tilemap')).toBe(true);
+        expect(lit.names.has('tilemapLit')).toBe(true);
+        const unlit = createProgramUsage();
+        usageFromSceneJson({ type: 'tilemap', tilemap: { layers: [{ name: 'Ground' }] } }, unlit);
+        expect(unlit.names.has('tilemapLit')).toBe(false);
+    });
+
+    it('reads the occluder edges in both lit programs, per light record and for the sun, weighed by receive', async () => {
+        const { readFileSync } = await import('node:fs');
+        for (const name of ['tilemapLit', 'spriteLit']) {
+            const names = ((programTable().find(([n]) => n === name)![1].resources) as any[]).map(r => r.name);
+            for (const n of ['u_shadow2D', 'u_occluders2D_texture']) expect(names, `${name} ${n}`).toContain(n);
+            const src = readFileSync(`src/graphics/shaders/wgsl/${name}.wgsl`, 'utf8');
+            // The record the light loop decodes is the one the edge headers are indexed by.
+            expect(src, name).toContain('let record = cleoClusterLight(first + i);');
+            expect(src, name).toMatch(/mix\(1\.0, shadow2DVisible\([^)]*cl\.light\.position\.xy, record\), (in\.)?receive\)/);
+            expect(src, name).toMatch(/mix\(1\.0, shadow2DSunVisible\(in\.worldPos\.xy, [^)]*\), in\.receive\)/);
+        }
+        // A tile's receive rides its vertex (location 4); a sprite's its record (t4.y, stored as 1 minus it).
+        expect(readFileSync('src/graphics/shaders/wgsl/tilemapLit.wgsl', 'utf8')).toContain('@location(4) shadow: f32');
+        expect(readFileSync('src/graphics/shaders/wgsl/spriteLit.wgsl', 'utf8')).toContain('out.receive = 1.0 - params.y;');
+    });
+
+    it('gives each tile vertex its cell\'s turn, so a lit layer\'s normal map turns with the tile', () => {
+        expect(frameCode(false, false, false)).toBe(0);
+        expect(frameCode(true, false, false)).toBe(1);
+        expect(frameCode(false, true, false)).toBe(2);
+        expect(frameCode(false, false, true)).toBe(4);
+        expect(frameCode(true, true, true)).toBe(7);
     });
 });

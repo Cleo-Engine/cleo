@@ -10,6 +10,20 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **2D Studio:** the 2D view pans and zooms under the cursor on its map's grid, which takes the tilemap's cell shape
+  (squares, isometric diamonds or hexagons), and moves land in its cells. Images turn into sprites and tilesets as
+  they enter a 2D scene, and Tilemap mode works like Landscape mode: gap-free strokes, stamps that turn as a block,
+  Line, Select and Room tools, a palette and atlases that zoom with the wheel and pan with a right drag, and the grid
+  glowing round the hovered cell. Tilesets re-slice without scrambling what uses them, cut into regions, and gain a
+  terrain editor, collision outlines, tags and properties. Sprite animations are `.spriteanim` assets with their own
+  tab (frame strip, onion skin, pivots, events, hitboxes, and a state machine on a graph). Rooms, colliders, bodies,
+  triggers, the camera frame and nav box get rect grips with smart guides; Collider 2Ds take circle, capsule and
+  polygon shapes (traced from a sprite), and tiles take custom collision shapes. **2D lighting:** the same Light
+  nodes as 3D light tilemap layers and sprites over a 2D ambient, with normal maps made from the atlas, and a new
+  **Light Occluder 2D** casts hard shadows that lit tiles and sprites receive by an intensity. **Duskwell** is made
+  with Studio's tools throughout, starts outside the ruins in The Approach, and its torches light a brick back wall.
+  **Fixes:** a pixel-perfect 2D camera no longer draws tiles a pixel off with lines of background between them at
+  some window sizes, and a scene saved mid-animation keeps its sprites' own pivots.
 - **Material Extras:** the material editor has an Extras card of toggleable categories, each switching on a part of
   the material's shaders, on PBR, Blinn-Phong and Cel materials alike, with presets in each header. **Simulation:**
   Foliage, moved here from the Shader dropdown and no longer PBR-only (a Cel foliage plant keeps its bands). **Lighting:**

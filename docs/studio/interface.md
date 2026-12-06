@@ -30,7 +30,7 @@ screen's pixel scan across it, and its tooltip names the open project.
 
 | Menu | Holds |
 |---|---|
-| **File** | **Save** (Ctrl+S) the active tab, **Save All** (Ctrl+Shift+S) every tab with unsaved changes, **New Scene**. |
+| **File** | **Save** (Ctrl+S) the active tab, **Save All** (Ctrl+Shift+S) every tab with unsaved changes, **New 3D Scene** (a sun, the free-fly view) and **New 2D Scene** (a [Camera 2D](tilemap-2d.md#camera-2d), the 2D view). |
 | **Edit** | **Undo** and **Redo** (named after what they undo), **Delete** the selected node. |
 | **View** | **Frame Selected** (F), **Saved Views** (the camera views kept with Ctrl+1…9: go to one, save the current one, clear them; see [Saved views](scene-authoring.md#selecting-and-moving)), **Reset Layout** and, in the desktop app, **Reload Studio** (it asks about unsaved changes first; the desktop app has no Ctrl+R). |
 | **Project** | **Import Project…** (a project `.zip`), **Export Project** (the whole project to a `.zip`), **Features…** (the engine features the games ship, see [Project features](project-features.md)), **Addons…** (editor addons: the MCP server and Claude Code, see [Addons](addons.md)), and **Publish ▸** Web (HTML), Desktop (Electron) or Desktop installer. See [Projects](projects.md) and [Publishing](publishing.md). |
@@ -46,6 +46,9 @@ instead. A node picked by its icon (a volume, the sky, a light, a sound) is fram
 few metres off, not across everything it reaches: framing the sky atmosphere brings its icon to the
 middle instead of backing away to take in the whole sky. It moves the Studio camera only, so it does
 nothing during Play.
+
+**Frame All** (**Home** in the viewport) does the same for everything in the scene, leaving out Studio's own
+nodes, hidden ones and those picked by their icon (the sky, a volume, a light), whose reach is not where they are.
 
 After the menus come, when there is something to say:
 
@@ -206,6 +209,7 @@ returns you to whatever the scene tab was doing.
 | **V** while moving | Snap the moved node's pivot onto the nearest mesh corner |
 | A number while dragging | Move, turn or scale by exactly that much (metres, degrees, a factor) |
 | **Ctrl + Shift + P** | Command palette: find any command, action or node to add by name |
+| **Tab** | In the viewport: Scene mode to Tilemap mode (a 2D scene) or Landscape mode (a 3D one), and back |
 | **Ctrl/Cmd + D** | Duplicate the selected nodes (in the Scene panel or the viewport) |
 | **Ctrl/Cmd + C** / **X** / **V** | Copy, cut, paste nodes (see [Context menu](scene-authoring.md#context-menu)) |
 | **Ctrl/Cmd + G** | Group the selected nodes under a new node |
@@ -224,7 +228,9 @@ The letter shortcuts never fire while a text field, a dropdown or the code edito
 the letter is typed instead — nor while a mouse button is held, since **W**, **E** and **Q** also fly
 the camera. A checkbox or slider does not count as typing, so the letters work right after you click one.
 
-Tilemap mode adds **X** / **Y** / **Z** for flip and rotate; see [Tilemaps](tilemap-2d.md).
+Tilemap mode adds its tool keys (**1** to **0**) and **X** / **Y** / **Z** to flip and turn what the brush places; see
+[Tilemaps](tilemap-2d.md#tilemap-mode). Landscape mode has **Q** / **W** / **E** and its own digits; see
+[Terrain](terrain.md). Both sets can be changed in Options ▸ Studio ▸ Keyboard too.
 
 ## The dockable workspace
 
@@ -269,10 +275,11 @@ disturb your layout.
 | **Scene** | The node hierarchy. Becomes **Skeleton** while you edit an animator, a clip or a rig. |
 | **Scene Elements** | The Add catalog for scene nodes. Scene, landscape and tilemap modes, and in a template. |
 | **UI Elements** | The Add catalog for UI nodes. UI mode, and in a template. |
-| **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. |
+| **Properties** | The selected node's inspector. When an asset tab is open it edits that asset instead, and its tab is retitled to match: *Material*, *Landscape Material*, *Tileset*, *Sprite Animation*, *Brain*, *Particle System*, *Texture*, *Sound* or *Skeleton*. |
 | **Material** | Properties while a material tab is open: the material editor, on a preview sphere. |
 | **Landscape Material** | Properties while a landscape material tab is open: its ground, slots and blend rules. |
 | **Tileset** | Properties while a tileset tab is open: the atlas, tile selection, auto-tiling and variants. |
+| **Sprite Animation** | Properties while a sprite animation is open: the selected clip and frames, or the selected state and transition, and the parameters that drive its preview. |
 | **Brain** | Properties while an AI brain tab is open: the detail behind its canvas — conditions, desirability curves, fuzzy sets, and the parameters and variables the canvas does not show. |
 | **Particle System** | Properties while a particle effect is open: its emitters and their module stacks. |
 | **Texture** | Properties while a texture tab is open: how the image is sampled and imported. |
@@ -297,8 +304,8 @@ disturb your layout.
 | **Clip** | The open animation's clips, preview character and root motion (clip player). |
 | **Timeline** | The clip's transport, scrubber and Events track. It drives the preview, so it keeps running while another tab of its group is shown. |
 | **Particle Preview** | Play, pause and restart for the particle effect being edited. |
-| **Tiles** | The tile palette (tilemap mode). |
-| **Layers** | The tilemap layer stack. |
+| **Tilemap Tools** | The brush's tools, how it turns what it places, and the tile palette (tilemap mode). See [Tilemap mode](tilemap-2d.md#tilemap-mode). |
+| **Tilemap Layers** | The tilemap's layer stack and the painted layer's settings (tilemap mode). See [Layers](tilemap-2d.md#layers). |
 | **Landscape Tools** | The brush, its tools and their settings (landscape mode). |
 | **Landscape Layers** | The landscape's base and paint layer stack (landscape mode). |
 | **Foot Placement** | The skeleton's foot placement: its legs, their tuning, foot locking and how a lock blends in and out (rig tab, beside Skeleton). See [Foot placement](animation.md#foot-placement). |

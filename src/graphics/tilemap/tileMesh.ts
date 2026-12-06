@@ -1,6 +1,6 @@
-// GPU geometry for one tilemap chunk: its own interleaved buffer, 8 floats per vertex —
-// position.xy | uv.xy | colour.rgba — because per-cell tint needs a colour attribute Geometry has no
-// slot for.
+// GPU geometry for one tilemap chunk: its own interleaved buffer, 9 floats per vertex —
+// position.xy | uv.xy | colour.rgba | frame — because per-cell tint needs a colour attribute Geometry has no
+// slot for, and a lit layer's normal map needs the cell's turn (`frameCode`).
 //
 // On a Y-sorted layer the index buffer is split into BANDS of contiguous ranges sharing one sort
 // depth, so the renderer interleaves tiles with sprites at one draw per band rather than per cell.
@@ -99,7 +99,8 @@ export class TileMesh {
 
         let v = 0, vert = 0, idx = 0;
         let band: DepthBand | null = null;
-        const layerAlpha = layer.cfg.opacity;
+        // Studio dims the layers it is not painting (editorAlpha); 1 everywhere else.
+        const layerAlpha = layer.cfg.opacity * layer.editorAlpha;
 
         for (const oi of order) {
             const li = cells[oi];
@@ -156,6 +157,9 @@ export class TileMesh {
                 r *= k; g *= k; b *= k;
             }
 
+            const frame = frameCode(cellRot90(packed), cellFlipX(packed), cellFlipY(packed));
+            // How much Light Occluder 2D shadows darken it (the lit program's; the base tile's, as the tint).
+            const shadow = tileset.shadowIntensityOf(tile);
             for (const [ux, uy] of CORNERS) {
                 const [s, t] = orientUVFlags(ux, uy, cellRot90(packed), cellFlipX(packed), cellFlipY(packed));
                 scratchVerts[v++] = left + ux * (right - left);
@@ -163,6 +167,8 @@ export class TileMesh {
                 scratchVerts[v++] = uvScratch[0] + s * (uvScratch[2] - uvScratch[0]);
                 scratchVerts[v++] = uvScratch[1] + t * (uvScratch[3] - uvScratch[1]);
                 scratchVerts[v++] = r; scratchVerts[v++] = g; scratchVerts[v++] = b; scratchVerts[v++] = a;
+                scratchVerts[v++] = frame;
+                scratchVerts[v++] = shadow;
             }
             scratchIndices[idx++] = vert; scratchIndices[idx++] = vert + 1; scratchIndices[idx++] = vert + 2;
             scratchIndices[idx++] = vert; scratchIndices[idx++] = vert + 2; scratchIndices[idx++] = vert + 3;
@@ -236,9 +242,17 @@ export class TileMesh {
     }
 }
 
+/**
+ * A cell's turn as one vertex value, for the lit program's normal-map axes (tilemapLit.wgsl `tileFrame`): bit 0 the
+ * diagonal flip, bit 1 the mirror in X, bit 2 in Y, applied in {@link orientUVFlags}'s order.
+ */
+export function frameCode(rot90: boolean, flipX: boolean, flipY: boolean): number {
+    return (rot90 ? 1 : 0) | (flipX ? 2 : 0) | (flipY ? 4 : 0);
+}
+
 // Map a unit-square corner to the tile's texture space under the cell's orientation bits. Diagonal
 // first, then the two mirrors — the same order `orientShape` uses, so art and collision agree.
-function orientUVFlags(ux: number, uy: number, rot90: boolean, flipX: boolean, flipY: boolean): [number, number] {
+export function orientUVFlags(ux: number, uy: number, rot90: boolean, flipX: boolean, flipY: boolean): [number, number] {
     let s = ux, t = uy;
     if (rot90) { const tmp = s; s = t; t = tmp; }
     if (flipX) s = 1 - s;

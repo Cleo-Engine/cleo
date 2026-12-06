@@ -13,7 +13,7 @@ type NodeType =
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
   | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
-  | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'area2D'
+  | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput';
@@ -362,7 +362,15 @@ get/set castShadows: boolean
 get/set bake: boolean      // captured into the light probes (default true); off = live only
 bakeSnapshot(): LightBakeSnapshot   // what a probe's bake of it depends on (probeBakeState.ts)
 get/set index: number      // record slot; -1 once past MAX_LIGHTS (1024)
+get/set height2D: number   // in a 2D scene: how far in front of the art it hangs (its position's Z)
 ```
+
+In a 2D scene's flat frame a light lights only lit sprites and lit tilemap layers (`TilemapLayerConfig.lit`), at the
+frame's fixed light exposure (`FLAT_2D_LIGHT_SCALE`, EV100 1) over `RenderSettings.ambient2D`; baking does not
+apply, and `castShadows` casts 2D shadows: the [LightOccluder2DNode](#lightoccluder2dnode--lightoccluder2d)s block the
+light, through the frame's occluder edges (`render/occluders2D.ts`), darkening lit tiles and sprites by their
+`shadowIntensity` (`TileMeta.shadowIntensity`, `Sprite.shadowIntensity`). `POINT_LIGHT_PRESETS_2D` and `DIRECTIONAL_LIGHT_PRESETS_2D` (`lightPresetsFor(light, '2D')`) are the 2D
+presets. See [2D lighting](../studio/tilemap-2d.md#2d-lighting).
 
 `probeBakeStaleness(probes, lights)` (core/scene/probeBakeState.ts) lists the baked probes whose bake no
 longer matches the lights set to bake that reach them, and what changed (`moved`, `turned`, `colour`,
@@ -910,11 +918,35 @@ onMove2D(dt, substep): boolean | void              // a script's moves, every ph
 
 ```ts
 size: [number, number] ; kind: 'solid' | 'oneWay' ; enabled: boolean
-mass: number ; gravityScale: number        // mass > 0: it falls and lands
+shape: 'box' | 'circle' | 'capsule' | 'polygon'
+radius: number                             // a circle's
+points: number[]                           // a polygon's corners [x0, y0, x1, y1, ...], its own units (its hull is met)
+mass: number ; gravityScale: number        // mass > 0 on a box: it falls and lands
 layer: number ; mask: number               // tilemaps are on layer 1
-velocity2D: [number, number] ; grounded: boolean ; get isDynamic: boolean
+velocity2D: [number, number] ; grounded: boolean ; get isDynamic: boolean ; get isShaped: boolean
+outline(out?): number[]                    // the shape's corners in its own units, counter-clockwise
+worldOutline(): { verts, count, version }  // turned, scaled and moved with the node
 bounds(out?): [minX, minY, maxX, maxY]
 ```
+
+A box stands square to the world, sized by `size`; a circle, capsule (12-sided, flat on top) or polygon turns and
+scales with its node, and only a box falls. The shape fields and methods are `Shape2DNode`'s, which it shares with the
+Light Occluder 2D.
+
+### LightOccluder2DNode — `'lightOccluder2D'`
+
+```ts
+size, shape, radius, points               // a Shape2DNode: the Collider 2D's shapes
+insideLit: boolean                        // default true: the shadow starts at its far side, its own area is lit
+enabled: boolean
+outline(out?) ; worldOutline() ; bounds(out?)
+worldPolygon(out?): number[]              // world corners, counter-clockwise (a box: its bounds)
+```
+
+A shape that blocks 2D lights that Cast Shadows in the flat 2D frame (`scene.lightOccluders2D`): each such light
+tests the edges of the occluders within its range, per pixel. An occluder holding a light does not block it; hidden or
+not `enabled`, it blocks nothing. It draws nothing in the game. Feature `world2d`. See
+[2D shadows](../studio/tilemap-2d.md#2d-shadows).
 
 A 2D trigger is a [TriggerNode](#triggernode--trigger) in a 2D scene.
 

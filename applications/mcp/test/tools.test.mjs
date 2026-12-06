@@ -34,6 +34,7 @@ test('scene_edit takes every op Studio runs, with create taking the update field
     });
     assert.equal(parsed.ops[0].material.baseColor[0], 1);
     assert.ok(schema(tool('scene_edit')).safeParse({ ops: [{ op: 'update', node: '@selected', material: 'Red', assets: { tileset: 'Hero' } }], capture: true }).success);
+    assert.ok(schema(tool('scene_edit')).safeParse({ ops: [{ op: 'update', node: 'Map', layers: [{ layer: 'Ground', lit: true }, { add: 'Detail', tileset: 'Ruins' }] }] }).success);
 });
 
 test('an op passes unknown fields through, so Studio names them; every other input is strict', () => {

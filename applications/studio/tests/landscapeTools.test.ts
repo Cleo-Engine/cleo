@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { SCULPT_TOOLS, PAINT_TOOLS, MODES, toolForHotkey, modeForHotkey } from '../src/features/landscape/landscapeTools'
+import { SCULPT_TOOLS, PAINT_TOOLS, MODES, toolForKey, modeForKey } from '../src/features/landscape/landscapeTools'
+import { KEY_ACTIONS, keyConflicts } from '../src/features/keymap/studioKeymap'
 import {
   getBrush, setBrush, activeStrength, setActiveStrength, strengthSpec, resetBrushForTests, subscribeBrush,
 } from '../src/features/landscape/landscapeBrushStore'
@@ -13,21 +14,21 @@ describe('landscape tool catalog', () => {
       ['erode', 'flatten', 'hydro', 'lower', 'noise', 'raise', 'ramp', 'setHeight', 'smooth', 'stamp', 'terrace'])
   })
 
-  it('no two tools in a mode share a hotkey, and the modes do not collide with the tools', () => {
-    for (const list of [SCULPT_TOOLS, PAINT_TOOLS]) {
-      const keys = list.map(t => t.hotkey).filter(Boolean)
-      expect(new Set(keys).size).toBe(keys.length)
-    }
-    const modeKeys = MODES.map(m => m.hotkey.toLowerCase())
-    expect(new Set(modeKeys).size).toBe(modeKeys.length)
-    for (const t of [...SCULPT_TOOLS, ...PAINT_TOOLS]) if (t.hotkey) expect(modeKeys).not.toContain(t.hotkey.toLowerCase())
+  it('keys every mode and tool from the keymap, with no two of them clashing', () => {
+    const ids = new Set(KEY_ACTIONS.map(a => a.id))
+    for (const t of [...MODES, ...SCULPT_TOOLS, ...PAINT_TOOLS]) if (t.keyAction) expect(ids.has(t.keyAction), t.id).toBe(true)
+    for (const t of [...MODES, ...SCULPT_TOOLS, ...PAINT_TOOLS]) if (t.keyAction) expect(keyConflicts().get(t.keyAction), t.id).toBeUndefined()
   })
 
-  it('resolves hotkeys per mode', () => {
-    expect(toolForHotkey('sculpt', '3')).toBe('smooth')
-    expect(toolForHotkey('paint', '2')).toBe('erase')
-    expect(toolForHotkey('foliage', '1')).toBeUndefined()
-    expect(modeForHotkey('w')).toBe('paint')
+  it('resolves keys per mode, by where the key is', () => {
+    const press = (code: string, key = '') => ({ code, key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false })
+    expect(toolForKey('sculpt', press('Digit3', '3'))).toBe('smooth')
+    expect(toolForKey('paint', press('Digit2', '2'))).toBe('erase')
+    expect(toolForKey('foliage', press('Digit1', '1'))).toBeUndefined()
+    expect(modeForKey(press('KeyW', 'w'))).toBe('paint')
+    // AZERTY's digit row types symbols: the key is still where it sits.
+    expect(toolForKey('sculpt', press('Digit1', '&'))).toBe('raise')
+    expect(modeForKey({ ...press('KeyW', 'W'), shiftKey: true })).toBeUndefined()
   })
 })
 

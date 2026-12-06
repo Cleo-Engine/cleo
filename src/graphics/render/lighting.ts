@@ -9,6 +9,7 @@ import { spotBoundingSphere, DEFAULT_CLUSTER_GRID } from '../clusters';
 import type { ClusterLight } from '../clusters';
 import { AREA_SHAPE_DISK, AREA_SHAPE_RECT, NO_SHADOW_SLOT, POINT_CONE_SCALE, POINT_CONE_OFFSET, areaTangent } from '../lightData';
 import { LightGrid, MAX_LIGHTS } from '../lightGrid';
+import { Occluders2D } from './occluders2D';
 import { AreaLight, DirectionalLight, Spotlight, PointLight, DEFAULT_SCENE_AMBIENT_LUX, REFERENCE_ILLUMINANCE } from '../lighting';
 import { device } from '../rhi/deviceHandle';
 import type { ShaderProgram } from '../rhi/shaderProgram';
@@ -115,6 +116,13 @@ export class LightingPasses {
      */
     public readonly bakeLightGrid: LightGrid = new LightGrid();
     private _bakeLightsActive = false;
+
+    /**
+     * The flat 2D frame's occluder edges: the Light Occluder 2Ds' outlines, per light that Casts Shadows
+     * (render/frame2d.ts builds them, the lit tile and lit sprite programs read them). Indexed by light record, in
+     * `packLightRecords` order.
+     */
+    public readonly occluders2D: Occluders2D = new Occluders2D();
 
     /** The grid draws read now: the bake grid between `beginBakeLights` and `endBakeLights`, else the frame's. */
     public get activeLightGrid(): LightGrid { return this._bakeLightsActive ? this.bakeLightGrid : this.lightGrid; }

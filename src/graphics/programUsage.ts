@@ -194,7 +194,11 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
             if (node.forceField?.affectsWind === true)
                 for (const n of ['foliageBillboardInstancedWind', 'shadowMapInstancedCutoutWind']) add(n);
             break;
-        case 'tilemap': add('tilemap'); break;
+        case 'tilemap':
+            add('tilemap');
+            // A lit layer takes the 2D scene's lights through its own program (TilemapLayerConfig.lit).
+            if ((node.tilemap?.layers ?? []).some((l: any) => l?.lit === true)) add('tilemapLit');
+            break;
         // A pixel-perfect 2D camera draws its frame at art resolution and scales it up (render/frame2d.ts).
         case 'camera2D': if (node.camera2D?.pixelPerfect !== false) add('pixelUpscale'); break;
         case 'parallaxLayer': add('sprite'); break;

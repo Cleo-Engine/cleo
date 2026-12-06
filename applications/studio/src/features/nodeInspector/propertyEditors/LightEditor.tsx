@@ -12,8 +12,9 @@ import { DeclaredSection } from '../../properties/DeclaredSections'
 export { ColorInput };
 
 // The Light inspector. Its rows are the light's declared properties (src/properties/environment.ts): which of
-// them show follows the light's kind. The card adds what no type says: the presets, the bake warnings, and the
-// way back to physical units for a light converted from the old falloff.
+// them show follows the light's kind, and its scene's dimension (in 2D: Height, no shadows or baking). The card adds
+// what no type says: the presets (2D ones in a 2D scene), the bake warnings, and the way back to physical units for
+// a light converted from the old falloff.
 
 export default function LightEditor(props: {node: LightNode}) {
   const eventEmitter = useEventBus();
@@ -40,7 +41,8 @@ export default function LightEditor(props: {node: LightNode}) {
 
   // The table follows the light's type, which a preset never changes. Shadows are left alone. Real values,
   // the same in every scene: how bright they read is the exposure's job.
-  const presets = lightPresetsFor(light);
+  const flat = props.node.scene?.dimension === '2D';
+  const presets = lightPresetsFor(light, flat ? '2D' : '3D');
   const applyLightPreset = (p: LightPreset) => {
     applyPreset(props.node.light, presets, p);
     markLightDirty();
@@ -57,13 +59,14 @@ export default function LightEditor(props: {node: LightNode}) {
 
   return (
     <Collapsable title='Light' icon={<LightIcon />} persistKey='light'
-      right={<PresetMenu presets={presets} onApply={applyLightPreset} title='Real-world lights, brightened as far as this scene needs to show them' />}>
+      right={<PresetMenu presets={presets} onApply={applyLightPreset}
+        title={flat ? "Lights for a 2D scene: real lumens, at the 2D frame's light exposure" : 'Real-world lights, brightened as far as this scene needs to show them'} />}>
     <div className='w-full p-2'>
-      {probeBakeStale && <div className='flex items-center gap-2 mb-2'>
+      {!flat && probeBakeStale && <div className='flex items-center gap-2 mb-2'>
         <span className='text-warning text-ui flex-1'>{probeBakeStale}</span>
         <Button size='sm' onClick={() => { rebakeStale(staleProbes); eventEmitter.emit('SCENE_CHANGED'); }}>Re-bake probes</Button>
       </div>}
-      {cloudBakeStale && <div className='flex items-center gap-2 mb-2'>
+      {!flat && cloudBakeStale && <div className='flex items-center gap-2 mb-2'>
         <span className='text-warning text-ui flex-1'>Volumetric clouds are baked into the sky: this sun direction needs a new bake.</span>
         <Button size='sm' onClick={() => { cloudBake.clouds!.requestBake(); eventEmitter.emit('SCENE_CHANGED'); }}>Regenerate</Button>
       </div>}
@@ -78,6 +81,7 @@ export default function LightEditor(props: {node: LightNode}) {
           </Button>
         </>}
       </DeclaredSection>
+      <DeclaredSection node={props.node} title='2D' />
       <DeclaredSection node={props.node} title='Shadows' />
       <DeclaredSection node={props.node} title='Baking' />
       <DeclaredSection node={props.node} title='Cone' />

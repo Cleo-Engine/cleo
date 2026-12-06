@@ -25,3 +25,29 @@ export function releaseViewport(): void {
 }
 
 export const isViewportCaptured = (): boolean => !!document.pointerLockElement;
+
+// The mouse's pointer id, from its last press: `setPointerCapture` needs one and a mousemove does not carry it.
+let mousePointerId: number | null = null;
+let watching = false;
+function watchMousePointer(): void {
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  window.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') mousePointerId = e.pointerId; }, true);
+}
+watchMousePointer();
+
+/**
+ * Pointer capture for a 2D view's drag: the cursor stays visible and keeps its position (a grab pan needs both),
+ * and the canvas still gets every move while the cursor is outside it, which is what the lock gave a 3D orbit.
+ */
+export function capturePointer2D(instance: CleoEngine | null): void {
+  const canvas = InputSystem.instance.canvas ?? instance?.renderer?.canvas ?? null;
+  if (!canvas || mousePointerId === null) return;
+  try { canvas.setPointerCapture(mousePointerId); } catch { /* the press already ended */ }
+}
+
+export function releasePointer2D(instance: CleoEngine | null): void {
+  const canvas = InputSystem.instance.canvas ?? instance?.renderer?.canvas ?? null;
+  if (!canvas || mousePointerId === null) return;
+  try { if (canvas.hasPointerCapture(mousePointerId)) canvas.releasePointerCapture(mousePointerId); } catch { /* ignore */ }
+}

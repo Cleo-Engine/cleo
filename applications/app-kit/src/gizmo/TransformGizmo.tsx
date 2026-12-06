@@ -69,6 +69,11 @@ export interface TransformGizmoViewProps {
      * begins is simply fine.
      */
     duplicates?: boolean;
+    /**
+     * A 2D view's gizmo: the handles that edit the XY plane only (`inPlanarSet`): move and scale along X, Y and in the
+     * plane, rotate about Z. Its drags keep to the 2D grid the host sets (`setGizmoSnapGrid`).
+     */
+    planar?: boolean;
 }
 
 const plainCall = <T,>(fn: () => T): T => fn();
@@ -78,7 +83,7 @@ const GIZMO_SCREEN_SIZE = 0.18;
 
 export default function TransformGizmoView({
     instance, scene: editorScene, bus: eventEmitter, selectedNodeId, mode: gizmoMode, space: gizmoSpace,
-    disabled = false, wrap, onTransformChange, viewportRef, duplicates = false,
+    disabled = false, wrap, onTransformChange, viewportRef, duplicates = false, planar = false,
 }: TransformGizmoViewProps) {
     const isPlayMode = disabled;
     const withoutDirty = wrap ?? plainCall;
@@ -87,6 +92,7 @@ export default function TransformGizmoView({
     const selectedIdRef = useRef(selectedNodeId); selectedIdRef.current = selectedNodeId;
     const duplicatesRef = useRef(duplicates); duplicatesRef.current = duplicates;
     const modeRef = useRef(gizmoMode); modeRef.current = gizmoMode;
+    const planarRef = useRef(planar); planarRef.current = planar;
     const spaceRef = useRef(gizmoSpace); spaceRef.current = gizmoSpace;
     const playRef = useRef(isPlayMode); playRef.current = isPlayMode;
     const applyRef = useRef(onTransformChange); applyRef.current = onTransformChange;
@@ -195,7 +201,7 @@ export default function TransformGizmoView({
         if (!instance || !editorScene) return;
 
         const handles = withoutDirty(() => {
-            const built = buildHandles(gizmoMode);
+            const built = buildHandles(gizmoMode, planar);
             // addNodes puts them under the scene ROOT — see the note at the top of this file.
             editorScene.addNodes(...built.map(h => h.node));
             for (const h of built) h.node.visible = false;
@@ -208,7 +214,7 @@ export default function TransformGizmoView({
             withoutDirty(() => { for (const h of handles) editorScene.removeNode(h.node); });
             handlesRef.current = [];
         };
-    }, [instance, editorScene, gizmoMode]);
+    }, [instance, editorScene, gizmoMode, planar]);
 
     // ------------------------------------------------------------------------------------------------
     // The single per-frame loop: placement, tint and readout
@@ -304,7 +310,7 @@ export default function TransformGizmoView({
             const view = viewContext(cursor, { x: 0, y: 0 });
             if (!ray || !view) return;
 
-            const hit = pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame));
+            const hit = pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame, planarRef.current));
             if (!hit) return;
 
             event.preventDefault();
@@ -323,7 +329,7 @@ export default function TransformGizmoView({
                     parentWorldTransform: parent && parent !== editorScene.root ? parent.worldTransform : null,
                     parentWorldQuaternion: parent ? parent.worldQuaternion : IDENTITY_QUAT,
                 },
-                ray.origin, ray.direction, view,
+                ray.origin, ray.direction, view, { planar: planarRef.current },
             );
 
             // Grabbing a handle is unambiguous drag intent, so capture straight away — the drag can then
@@ -379,7 +385,7 @@ export default function TransformGizmoView({
             if (!frame) { hoverRef.current = null; return; }
 
             const ray = rayAt(cursorFromEvent(event));
-            const hit = ray ? pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame)) : null;
+            const hit = ray ? pickHandle(ray.origin, ray.direction, buildPickShapes(modeRef.current, frame, planarRef.current)) : null;
             hoverRef.current = hit?.id ?? null;
             viewport.style.cursor = hit ? 'pointer' : '';
         };

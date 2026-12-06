@@ -30,6 +30,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Reactions](reactions.md) | Reactive ragdolls: how characters take hits, stagger, fall, protect themselves and get up; the test bench |
 | [Terrain](terrain.md) | Landscapes, sculpting, painting, foliage |
 | [Tilemaps and 2D](tilemap-2d.md) | 2D scenes, tilesets, tile painting, sprites |
+| [Sprite animation](sprite-animation.md) | Clips on a frame strip with onion skin, pivots, events and hitboxes; the state machine that picks them |
 | [UI](ui.md) | Screen and world canvases, anchors, widgets, touch controls |
 | [Audio](audio.md) | Sound samples, emitters, buses, effects |
 | [Dialogue and captions](dialogue.md) | Conversations and barks, captions timed over their voices, sound captions |

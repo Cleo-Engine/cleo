@@ -27,7 +27,7 @@ describe('the Clip Player mode is fully wired', () => {
     // because `hiddenPanelIds`'s switch has no default.
     expect(dock).toContain("if (mode !== 'animation') for (const id of CLIP_PANELS) hidden.add(id)")
     // ...added to the default tree. A panel absent here exists in no layout at all.
-    expect(dock).toMatch(/'clipInspector', \.\.\.TILEMAP_PANELS/)
+    expect(dock).toMatch(/'clipInspector', 'tilemapTools'/)
     expect(dock).toContain("id: 'clipTimeline', component: 'clipTimeline'")
     // ...and resolvable to a component. An id with no entry here renders nothing, with no error.
     expect(PANELS()).toMatch(/clipInspector: ClipInspectorPanel/)

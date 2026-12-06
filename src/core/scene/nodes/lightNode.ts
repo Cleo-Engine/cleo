@@ -177,6 +177,17 @@ export class LightNode extends Node {
     public set bake(value: boolean) { this._bake = !!value; }
 
     /**
+     * In a 2D scene: how far in front of the picture the light hangs, its z (the art lies at 0, the camera looks
+     * down -z). A light at 0 grazes the plane; raised, it lights what is under it most and falls off round it, and a
+     * normal map's bumps catch it from the side. The same number as the node's position z.
+     */
+    public get height2D(): number { return this.position[2]; }
+    public set height2D(value: number) {
+        const p = this.position;
+        this.setPosition([p[0], p[1], Number.isFinite(value) ? value : 0]);
+    }
+
+    /**
      * What a bake of this light depends on, for telling a probe it is out of date (probeBakeState.ts):
      * where it is and points, its colour, its authored intensity (not the flicker, which is live), its
      * reach and cone, its shadow and whether it shows. Allocates; call at UI rate, not per frame.

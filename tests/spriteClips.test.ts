@@ -161,10 +161,33 @@ describe('AnimatedSpriteNode clips', () => {
         const { sprite } = warrior();
         expect(sprite.clip).toBe('idle');
         expect(sprite.currentTile).toBe(0);
-        expect(sprite.sprite.pivot).toEqual([0.5, 0.35]);
+        expect(sprite.sprite.drawnPivot).toEqual([0.5, 0.35]);
         sprite.play('run');
         expect(sprite.currentTile).toBe(10);
+        // A clip with no pivot of its own stands on the sprite's.
+        expect(sprite.sprite.drawnPivot).toEqual([0.5, 0.5]);
         expect(sprite.clipNames).toEqual(['idle', 'run', 'attack']);
+    });
+
+    it("draws a clip's or a frame's pivot without ever saving it over the sprite's own", () => {
+        const { scene, sprite } = warrior();
+        sprite.sprite.pivot = [0.5, 0];
+        sprite.animationSet = {
+            ...SET, clips: [{ name: 'bob', fps: 10, loop: 'loop', pivot: [0.5, 0.2], frames: [{ tile: 0, pivot: [0.5, 0.4] }, { tile: 1 }] }],
+            defaultClip: 'bob',
+        };
+        sprite.play('bob');
+        expect(sprite.sprite.drawnPivot).toEqual([0.5, 0.4]);
+        // Saved mid-animation: the sprite's own pivot, not the frame's.
+        expect(sprite.sprite.serialize().pivot).toEqual([0.5, 0]);
+        expect(sprite.sprite.pivot).toEqual([0.5, 0]);
+        // The next frame has none: its clip's.
+        run(scene, 0.11);
+        expect(sprite.currentTile).toBe(1);
+        expect(sprite.sprite.drawnPivot).toEqual([0.5, 0.2]);
+        // No set: the sprite's own again.
+        sprite.animationSet = null;
+        expect(sprite.sprite.drawnPivot).toEqual([0.5, 0]);
     });
 
     it('fires frame events on the sprite and its parent, and a once-clip finishes into its next', () => {

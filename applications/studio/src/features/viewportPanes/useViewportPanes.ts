@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CameraNode, CleoEngine, Scene } from 'cleo';
 import { stepViewCamera3D, stepViewCameraOrtho } from '@cleo/app-kit/engine/viewCamera';
+import { view2DContext } from '../viewport/view2D';
 import { viewCameraPrefs } from '../EngineContext';
 import {
   MAX_PANES, PANE_CULLING_KEYS, layoutGrid, loadPaneState, paneCount, savePaneState,
@@ -120,8 +121,11 @@ export function useViewportPanes({ instance, viewportRef, mainScene, sceneKey, a
       camera.onUpdate = (delta: number) => {
         const inst = instanceRef.current;
         if (!inst || inst.scene?.activeCamera !== camera) return;
-        if (isOrthoPreset(presetOf.current.get(camera) ?? 'perspective'))
-          stepViewCameraOrtho(camera, delta, viewCameraPrefs(), inst.renderer.editingPaneRect?.h ?? inst.renderer.canvas.height);
+        if (isOrthoPreset(presetOf.current.get(camera) ?? 'perspective')) {
+          // The wheel zooms about the cursor, as the 2D view does (view2DContext reads the editing pane's rect).
+          const view = view2DContext(inst, 0);
+          stepViewCameraOrtho(camera, delta, viewCameraPrefs(), inst.renderer.editingPaneRect?.h ?? inst.renderer.canvas.height, view.cursor);
+        }
         else stepViewCamera3D(camera, delta, viewCameraPrefs());
       };
       navInstalled.current.add(node);

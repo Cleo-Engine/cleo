@@ -4,7 +4,7 @@ import { createMoveResult, moveAndSlide, wallTouching } from './collide2d';
 import type { Body2DShape, MoveResult } from './collide2d';
 import { integrateGravity2D, stepLocomotion2D, tickLocomotion2D } from './locomotion2d';
 import type { Contacts2D, Locomotion2DEvents, Locomotion2DState, Locomotion2DTuning } from './locomotion2d';
-import type { Box2D, CollisionWorld2D } from './types';
+import type { CollisionWorld2D, Ground2D } from './types';
 
 // One frame of a 2D body, as a pure function of the collision world: substeps of at most 1/120 s, each
 // running the script's hook, the generic locomotion, gravity and move-and-slide. Pure so the 2D physics
@@ -29,8 +29,8 @@ export interface Body2DSim {
     stepHeight: number;
     /** One-way platforms hold it up; off, it passes through them (a flier). */
     oneWayPlatforms: boolean;
-    /** The 2D collider it stands on, after the step, or null. */
-    groundBox: Box2D | null;
+    /** The 2D collider (box or shape) it stands on, after the step, or null. */
+    groundBox: Ground2D | null;
 }
 
 /**

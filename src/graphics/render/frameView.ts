@@ -131,6 +131,13 @@ export interface FrameView {
      * deferred lighting pass. Lives as long as the renderer, so a material keeps its slot across frames.
      */
     readonly extrasTable: ExtrasTable;
+    /**
+     * True while a flat 2D frame lights its lit sprites and lit tilemap layers (render/frame2d.ts): the scene has
+     * one. Read by the 2D pass to draw them through their lit programs; false in every 3D frame.
+     */
+    lit2D: boolean;
+    /** The flat frame's ambient for lit 2D content, linear (RenderSettings.ambient2D): [1, 1, 1] is the art as drawn. */
+    readonly ambient2D: Float32Array;
 }
 
 /** A FrameView at its defaults. `camera` is assigned at the top of every frame, before any read. */
@@ -162,6 +169,8 @@ export function createFrameView(): FrameView {
         flat2D: false,
         weather: null,
         extrasTable: new ExtrasTable(),
+        lit2D: false,
+        ambient2D: new Float32Array([1, 1, 1]),
     };
 }
 

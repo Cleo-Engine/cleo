@@ -2,20 +2,15 @@ import React from 'react'
 import type { SculptTool } from 'cleo'
 import { Glyph as S } from '../sceneInspector/iconBase'
 import type { LandscapeMode, PaintTool } from './landscapeBrushStore'
+import { matchingAction, type KeyActionId, type KeyLike, type LandscapeKeyActionId } from '../keymap/studioKeymap'
+import type { ToolInfo } from '../../components/ToolGrid'
 
 // The landscape tools as data: what each is called, what it does in one line, which key selects it and
 // what it looks like. The tools panel, the floating toolbar and the hotkey handler all read this list, so
-// a tool added here appears everywhere with the same name and the same key.
+// a tool added here appears everywhere with the same name and the same key. The keys themselves are the
+// keymap's (keymap/studioKeymap.ts), so Options ▸ Studio ▸ Keyboard can change them.
 
-export interface LandscapeToolInfo<T extends string> {
-  id: T
-  label: string
-  /** One line, for the tooltip. Says what a stroke DOES and what the modifiers do. */
-  hint: string
-  /** Digit that selects it within its mode, or undefined. */
-  hotkey?: string
-  icon: () => React.ReactElement
-}
+export type LandscapeToolInfo<T extends string> = ToolInfo<T>
 
 // --- icons ----------------------------------------------------------------------------------------
 
@@ -44,40 +39,45 @@ export const FoliageModeIcon = ScatterIcon
 // --- catalog --------------------------------------------------------------------------------------
 
 export const SCULPT_TOOLS: LandscapeToolInfo<SculptTool>[] = [
-  { id: 'raise', label: 'Raise', hotkey: '1', icon: RaiseIcon, hint: 'Build ground up. Shift lowers, Ctrl smooths.' },
-  { id: 'lower', label: 'Lower', hotkey: '2', icon: LowerIcon, hint: 'Dig ground down. Shift raises, Ctrl smooths.' },
-  { id: 'smooth', label: 'Smooth', hotkey: '3', icon: SmoothIcon, hint: 'Average away bumps and sharp edges.' },
-  { id: 'flatten', label: 'Flatten', hotkey: '4', icon: FlattenIcon, hint: 'Level to the height under the click. Ctrl+click picks the height first.' },
-  { id: 'setHeight', label: 'Set Height', hotkey: '5', icon: SetHeightIcon, hint: 'Move ground toward an exact height.' },
-  { id: 'ramp', label: 'Ramp', hotkey: '6', icon: RampIcon, hint: 'Drag from one point to another to lay a straight slope. Brush size is its half-width. Esc cancels.' },
-  { id: 'noise', label: 'Noise', hotkey: '7', icon: NoiseIcon, hint: 'Break up the surface with fractal noise.' },
-  { id: 'terrace', label: 'Terrace', hotkey: '8', icon: TerraceIcon, hint: 'Cut slopes into flat steps.' },
-  { id: 'erode', label: 'Erode', hotkey: '9', icon: ErodeIcon, hint: 'Thermal erosion: over-steep ground slumps into scree.' },
-  { id: 'hydro', label: 'Hydro', hotkey: '0', icon: HydroIcon, hint: 'Rain erosion: water carves gullies and deposits in hollows.' },
+  { id: 'raise', label: 'Raise', keyAction: 'sculptRaise', icon: RaiseIcon, hint: 'Build ground up. Shift lowers, Ctrl smooths.' },
+  { id: 'lower', label: 'Lower', keyAction: 'sculptLower', icon: LowerIcon, hint: 'Dig ground down. Shift raises, Ctrl smooths.' },
+  { id: 'smooth', label: 'Smooth', keyAction: 'sculptSmooth', icon: SmoothIcon, hint: 'Average away bumps and sharp edges.' },
+  { id: 'flatten', label: 'Flatten', keyAction: 'sculptFlatten', icon: FlattenIcon, hint: 'Level to the height under the click. Ctrl+click picks the height first.' },
+  { id: 'setHeight', label: 'Set Height', keyAction: 'sculptSetHeight', icon: SetHeightIcon, hint: 'Move ground toward an exact height.' },
+  { id: 'ramp', label: 'Ramp', keyAction: 'sculptRamp', icon: RampIcon, hint: 'Drag from one point to another to lay a straight slope. Brush size is its half-width. Esc cancels.' },
+  { id: 'noise', label: 'Noise', keyAction: 'sculptNoise', icon: NoiseIcon, hint: 'Break up the surface with fractal noise.' },
+  { id: 'terrace', label: 'Terrace', keyAction: 'sculptTerrace', icon: TerraceIcon, hint: 'Cut slopes into flat steps.' },
+  { id: 'erode', label: 'Erode', keyAction: 'sculptErode', icon: ErodeIcon, hint: 'Thermal erosion: over-steep ground slumps into scree.' },
+  { id: 'hydro', label: 'Hydro', keyAction: 'sculptHydro', icon: HydroIcon, hint: 'Rain erosion: water carves gullies and deposits in hollows.' },
   { id: 'stamp', label: 'Stamp', icon: StampIcon, hint: 'Raise a shape from a grayscale image. Shift presses it in.' },
 ]
 
 export const PAINT_TOOLS: LandscapeToolInfo<PaintTool>[] = [
-  { id: 'paint', label: 'Paint', hotkey: '1', icon: PaintIcon, hint: 'Paint the active paint slot toward its target opacity. Shift erases.' },
-  { id: 'erase', label: 'Erase', hotkey: '2', icon: EraseIcon, hint: 'Erase the active paint slot, revealing what is under it.' },
-  { id: 'clearToBase', label: 'Clear to Ground', hotkey: '3', icon: ClearToBaseIcon, hint: 'Erase EVERY paint slot, back to the ground and the automatic slots.' },
+  { id: 'paint', label: 'Paint', keyAction: 'paintPaint', icon: PaintIcon, hint: 'Paint the active paint slot toward its target opacity. Shift erases.' },
+  { id: 'erase', label: 'Erase', keyAction: 'paintErase', icon: EraseIcon, hint: 'Erase the active paint slot, revealing what is under it.' },
+  { id: 'clearToBase', label: 'Clear to Ground', keyAction: 'paintClearToBase', icon: ClearToBaseIcon, hint: 'Erase EVERY paint slot, back to the ground and the automatic slots.' },
 ]
 
-export const MODES: { id: LandscapeMode; label: string; hotkey: string; icon: () => React.ReactElement; hint: string }[] = [
-  { id: 'sculpt', label: 'Sculpt', hotkey: 'Q', icon: SculptModeIcon, hint: 'Shape the ground (Q)' },
-  { id: 'paint', label: 'Paint', hotkey: 'W', icon: PaintModeIcon, hint: 'Paint roads and paths with the paint-only slots (W)' },
-  { id: 'foliage', label: 'Foliage', hotkey: 'E', icon: FoliageModeIcon, hint: 'Scatter or erase the foliage the materials define (E)' },
+export const MODES: (ToolInfo<LandscapeMode> & { keyAction: LandscapeKeyActionId })[] = [
+  { id: 'sculpt', label: 'Sculpt', keyAction: 'landscapeSculpt', icon: SculptModeIcon, hint: 'Shape the ground' },
+  { id: 'paint', label: 'Paint', keyAction: 'landscapePaint', icon: PaintModeIcon, hint: 'Paint roads and paths with the paint-only slots' },
+  { id: 'foliage', label: 'Foliage', keyAction: 'landscapeFoliage', icon: FoliageModeIcon, hint: 'Scatter or erase the foliage the materials define' },
 ]
 
-/** The tool a digit key selects in `mode`, or undefined. */
-export function toolForHotkey(mode: LandscapeMode, key: string): string | undefined {
-  const list: LandscapeToolInfo<string>[] = mode === 'sculpt' ? SCULPT_TOOLS : mode === 'paint' ? PAINT_TOOLS : []
-  return list.find(t => t.hotkey === key)?.id
+function keyed<T extends string>(list: readonly ToolInfo<T>[], e: KeyLike): T | undefined {
+  const ids = list.map(t => t.keyAction).filter((k): k is KeyActionId => !!k)
+  const hit = matchingAction(e, ids)
+  return hit ? list.find(t => t.keyAction === hit)?.id : undefined
 }
 
-/** The tool a mode letter selects, or undefined. */
-export function modeForHotkey(key: string): LandscapeMode | undefined {
-  return MODES.find(m => m.hotkey.toLowerCase() === key.toLowerCase())?.id
+/** The tool a key press selects in `mode`, or undefined. */
+export function toolForKey(mode: LandscapeMode, e: KeyLike): string | undefined {
+  return keyed<string>(mode === 'sculpt' ? SCULPT_TOOLS : mode === 'paint' ? PAINT_TOOLS : [], e)
+}
+
+/** The mode a key press selects, or undefined. */
+export function modeForKey(e: KeyLike): LandscapeMode | undefined {
+  return keyed(MODES, e)
 }
 
 /** Display info for any tool id. */

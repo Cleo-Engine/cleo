@@ -16,7 +16,7 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   water: ['waterVolume'],
   particles: ['particleSystem', 'forceField'],
   weather: ['weather'],
-  world2d: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer'],
+  world2d: ['tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'lightOccluder2D'],
   physics2d: ['characterBody2D', 'body2D'],
   cloth: ['cloth'],
   vehicles: ['vehicle'],
@@ -29,7 +29,7 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
 /** New asset menu entries (assets/AssetsExplorer.tsx labels) by the feature that owns them. */
 export const FEATURE_NEW_ASSETS: Readonly<Record<string, readonly string[]>> = {
   landscape: ['Landscape Material', 'Foliage Material'],
-  world2d: ['Tileset'],
+  world2d: ['Tileset', 'Sprite Animation', '2D Scene'],
   particles: ['Particle System'],
   sequencer: ['Sequence'],
 }

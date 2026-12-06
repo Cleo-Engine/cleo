@@ -6,15 +6,16 @@
 /** Every Add-catalog id a scene_edit create takes as `type`, by the catalog's own categories. */
 export const ADD_TYPES = {
     gameplay: ['empty', 'character', 'controller', 'playerSpawn', 'sequence', 'navMesh'],
-    cameras: ['perspectiveCamera', 'orthographicCamera', 'camera2D', 'cameraRig'],
+    cameras: ['perspectiveCamera', 'orthographicCamera', 'cameraRig'],
     lights: ['directionalLight', 'pointLight', 'spotlight', 'areaLight', 'skyLight'],
     audio: ['spatialSound', 'ambientSound', 'reverbZone', 'footsteps', 'music', 'dialogue'],
-    sprites: ['sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'room2D', 'parallaxLayer'],
+    // Studio's "2D" category (its value is still `sprites`).
+    sprites: ['sprite', 'animatedSprite', 'tilemap', 'camera2D', 'room2D', 'parallaxLayer', 'characterBody2D', 'body2D', 'lightOccluder2D'],
     primitives: ['cube', 'sphere', 'capsule', 'cylinder', 'cone', 'torus', 'pyramid', 'quad', 'plane', 'circle', 'triangle'],
     complex: ['ramp', 'cornerRamp', 'stairs', 'spiralStairs', 'arch', 'tube', 'hollowBox'],
     environment: ['skybox', 'skyAtmosphere', 'lightProbe', 'exposureVolume', 'giVolume', 'volumetricFog', 'occlusionVolume', 'volumetricClouds', 'landscape'],
     effects: ['decal', 'particleSystem', 'forceField'],
-    simulation: ['collider', 'body2D', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'cloth'],
+    simulation: ['collider', 'trigger', 'waterVolume', 'wind', 'weather', 'vehicle', 'cloth'],
     ui: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput'],
 };
 
@@ -24,8 +25,9 @@ export const ADD_TYPES = {
  */
 export const EXPERIMENTAL_TYPES = ['waterVolume', 'cloth'];
 
-/** The types a 2D scene is built from (its physics, camera and world). 3D meshes and lights are not drawn there. */
-export const TYPES_2D = ['camera2D', 'sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'body2D', 'room2D', 'parallaxLayer', 'trigger'];
+/** The types a 2D scene is built from (its physics, camera and world). 3D meshes are not drawn there; lights light its lit sprites and layers. */
+export const TYPES_2D = ['camera2D', 'sprite', 'animatedSprite', 'tilemap', 'characterBody2D', 'body2D', 'lightOccluder2D', 'room2D', 'parallaxLayer', 'trigger',
+    'pointLight', 'spotlight', 'directionalLight'];
 
 /** Every id, flat. */
 export const ALL_ADD_TYPES = Object.values(ADD_TYPES).flat();
@@ -33,12 +35,13 @@ export const ALL_ADD_TYPES = Object.values(ADD_TYPES).flat();
 /** The `type` field's text: grouped, so an agent finds the right kind of thing without a lookup. */
 export function addTypesText() {
     return Object.entries(ADD_TYPES).map(([cat, ids]) => `${cat}: ${ids.join(', ')}`).join('; ')
-        + `. A 2D scene uses ${TYPES_2D.join(', ')}.`
-        + ` Experimental (works, but may change between versions): ${EXPERIMENTAL_TYPES.join(', ')}.`;
+        + `. A 2D scene: the sprites types, ${TYPES_2D.filter(t => !ADD_TYPES.sprites.includes(t)).join(', ')}.`
+        + ` Experimental (they work, but may change): ${EXPERIMENTAL_TYPES.join(', ')}.`;
 }
 
 /** The asset libraries asset_list reads, by the names it takes as `kind`. */
 export const ASSET_KINDS = [
     'template', 'model', 'material', 'terrainMaterial', 'script', 'animation', 'animationField', 'animController',
     'rig', 'aiBrain', 'particleSystem', 'sequence', 'surface', 'music', 'dialogue', 'sound', 'texture', 'tileset',
+    'spriteAnim',
 ];

@@ -51,6 +51,8 @@ export interface SceneRefs {
   musicIds?: string[];
   /** Dialogue node links (`dialogueId`). Added at SCENE_REFS_VERSION 9. */
   dialogueIds?: string[];
+  /** Animated Sprite links (`animationSetId`). Added at SCENE_REFS_VERSION 10. */
+  spriteAnimIds?: string[];
   /**
    * The templates Player Spawns make (`playerSpawn.templateId`). Added at SCENE_REFS_VERSION 6. Apart from
    * `templateIds`, which lists PLACED templates: a template only a spawn names is still unplaced, so the shader

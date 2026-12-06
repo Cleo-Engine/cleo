@@ -21,7 +21,8 @@ export const OBJECT_TABLE_WIDTH_SHIFT = 10;
 /**
  * Texels per record — a power of two, so a record never straddles a row and is addressed by a shift:
  *   t0..t3  world matrix, column by column (gl-matrix order: floats 4k..4k+3 are column k)
- *   t4      (dissolve, camera-hole opt-in 0/1, bone palette texel, reserved); a SPRITE's w is its soft fade
+ *   t4      (dissolve, camera-hole opt-in 0/1, bone palette texel, reserved); a SPRITE's y is 1 minus how much 2D
+ *           shadows darken it (Sprite.shadowIntensity: 0, the default's, takes them fully) and its w its soft fade
  *   t5      Basic UV transform (scale.x, scale.y, offset.x, offset.y); (1, 1, 0, 0) for everything else
  *   t6..t7  reserved for models; a sprite's look ({@link packSpriteRecord}):
  *           t6 (tint r, g, b as authored in sRGB, opacity), t7 (intensity, lit ambient r, g, b)
@@ -70,15 +71,16 @@ export function packObjectRecord(out: Float32Array, offset: number, model: Array
  * The model matrix is read from `model[modelOffset..+16]`, so a pass can keep every sprite's matrix in one
  * pooled array. `uv` is the tile's [u0, v0, u1, v1]; t5 gets it as (scale, offset) exactly as
  * {@link packObjectRecord} is handed it. Everything that differs from one sprite to the next lives here, so
- * none of it splits a batch: the shaders read t4.w / t6 / t7 where a single draw used to read uniforms.
+ * none of it splits a batch: the shaders read t4.y / t4.w / t6 / t7 where a single draw used to read uniforms.
+ * `shadowIntensity` is how much 2D shadows darken the sprite (spriteLit), stored as 1 minus it.
  */
 export function packSpriteRecord(out: Float32Array, offset: number, model: ArrayLike<number>, modelOffset: number,
                                  dissolve: number, uv: ArrayLike<number>, softness: number,
                                  tint: ArrayLike<number>, opacity: number, intensity: number,
-                                 ambient: ArrayLike<number> | null): void {
+                                 ambient: ArrayLike<number> | null, shadowIntensity = 1): void {
     for (let i = 0; i < 16; i++) out[offset + i] = model[modelOffset + i];
     out[offset + 16] = dissolve;
-    out[offset + 17] = 0;
+    out[offset + 17] = 1 - Math.min(1, Math.max(0, shadowIntensity));
     out[offset + 18] = 0;
     out[offset + 19] = softness;
     out[offset + 20] = uv[2] - uv[0];

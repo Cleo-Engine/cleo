@@ -217,6 +217,40 @@ export interface ProjectSettings {
    * kept absent by the parse when the file does not say it.
    */
   autoloads?: string[];
+  /**
+   * How the project's 2D art is made (Options ▸ Project ▸ General ▸ 2D): what a new tileset, sprite, Camera 2D and
+   * tilemap start from, and the pixel size Studio's 2D view zooms and snaps by. Absent until one is set, and kept
+   * absent by the parse when the file does not say it: read it through {@link twoDOf}.
+   */
+  twoD?: ProjectTwoDSettings;
+}
+
+/** The project's 2D defaults (see ProjectSettings.twoD). */
+export interface ProjectTwoDSettings {
+  /** Art pixels in one world unit: a new tileset's and Camera 2D's, the 2D view's pixel zoom and pixel snap. */
+  pixelsPerUnit: number;
+  /** Pixel art: images import unfiltered with no mipmaps, and the 2D view zooms by whole-pixel steps. */
+  pixelArt: boolean;
+  /** How a new tilemap orders the sprites among its tiles: side view (a platformer) or by their Y (top-down). */
+  spriteOrder: 'side' | 'topDown';
+}
+
+export const DEFAULT_TWO_D_SETTINGS: ProjectTwoDSettings = { pixelsPerUnit: 16, pixelArt: true, spriteOrder: 'side' };
+
+/** A project's 2D defaults, Cleo's where it has none. */
+export const twoDOf = (s: { twoD?: ProjectTwoDSettings }): ProjectTwoDSettings => s.twoD ?? DEFAULT_TWO_D_SETTINGS;
+
+/** Stored 2D settings read tolerantly: anything missing or malformed is Cleo's default. */
+export function parseTwoDSettings(raw: unknown): ProjectTwoDSettings {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as any;
+  const d = DEFAULT_TWO_D_SETTINGS;
+  const ppu = typeof o.pixelsPerUnit === 'number' && Number.isFinite(o.pixelsPerUnit)
+    ? Math.min(4096, Math.max(1, Math.round(o.pixelsPerUnit))) : d.pixelsPerUnit;
+  return {
+    pixelsPerUnit: ppu,
+    pixelArt: typeof o.pixelArt === 'boolean' ? o.pixelArt : d.pixelArt,
+    spriteOrder: o.spriteOrder === 'topDown' ? 'topDown' : 'side',
+  };
 }
 
 /** One intro card: an image (a texture asset's id), a line of text, and how long it stays. */
@@ -502,6 +536,8 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
     ...(Array.isArray(o.autoloads)
       ? { autoloads: [...new Set((o.autoloads as unknown[]).filter((id): id is string => typeof id === 'string' && !!id))].slice(0, 64) }
       : {}),
+    // Only when the file has it (see ProjectSettings.twoD).
+    ...(o.twoD !== undefined ? { twoD: parseTwoDSettings(o.twoD) } : {}),
   };
 }
 

@@ -18,6 +18,7 @@ import {
     axisIndexOf,
     isAxisId,
     isPlaneId,
+    inPlanarSet,
     type HandleId,
     type GizmoFrame,
 } from './gizmoPick';
@@ -127,7 +128,13 @@ export interface HandleSpec {
  * Rotation gets three wheels and nothing else. Move and scale share the axis + plane + centre set, where
  * the centre means "drag in the screen plane" and "scale uniformly" respectively.
  */
-export function handleSpecs(mode: GizmoMode): HandleSpec[] {
+export function handleSpecs(mode: GizmoMode, planar = false): HandleSpec[] {
+    const specs = allHandleSpecs(mode);
+    // A 2D view's gizmo: the same handles, fewer of them (`inPlanarSet`, shared with the picking).
+    return planar ? specs.filter(s => inPlanarSet(mode, s.id)) : specs;
+}
+
+function allHandleSpecs(mode: GizmoMode): HandleSpec[] {
     const specs: HandleSpec[] = [];
 
     if (mode === 'rotation') {
@@ -216,8 +223,8 @@ function geometryFor(shape: HandleShape, thickness = 1): Geometry | null {
  * depth test set to `always` — that is the "gizmos are always visible" contract, and it is a flag rather
  * than a name test on purpose (see `src/core/scene/editorNodes.ts`).
  */
-export function buildHandles(mode: GizmoMode): GizmoHandle[] {
-    return handleSpecs(mode).map(spec => {
+export function buildHandles(mode: GizmoMode, planar = false): GizmoHandle[] {
+    return handleSpecs(mode, planar).map(spec => {
         const wheel = spec.shape === 'wheel';
         const material = Material.Basic(
             wheel ? { color: [...spec.color], opacity: WHEEL_BAND.rest } : { color: [...spec.color] },

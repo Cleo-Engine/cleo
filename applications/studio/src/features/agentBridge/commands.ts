@@ -27,6 +27,7 @@ import { applyTextEdits } from './textEdits'
 import { enginePack } from './engineFiles'
 import { assetFiles, assetTree } from './assetFiles'
 import { playerSpawnStatus } from '../../utils/playerSpawnStatus'
+import { describeLayer } from './tilemapLayers'
 
 // The Studio side of every MCP tool (applications/mcp/src/tools.mjs names the methods). The bigger
 // commands live beside this file (sceneEdit.ts, play.ts, workspace.ts, materials.ts, shots.ts); this is the
@@ -56,6 +57,13 @@ function flagsFor(h: BridgeHost, withs: ReadonlySet<string>) {
     else if (scripts.has(n.id)) out.push('script=(inline)')
     // A collider's type is in the outline already; whether it falls is not.
     if (n instanceof cleo.ColliderNode || n instanceof cleo.Body2DNode) out.push(n.mass > 0 ? `mass=${n.mass}` : 'static')
+    if (n instanceof cleo.Body2DNode && n.shape !== 'box') out.push(`shape=${n.shape}`)
+    // A light occluder's outline, and whether what it covers is in its shadow or off altogether.
+    if (n instanceof cleo.LightOccluder2DNode) {
+      if (n.shape !== 'box') out.push(`shape=${n.shape}`)
+      if (!n.insideLit) out.push('dark inside')
+      if (!n.enabled) out.push('off')
+    }
     const tid = n.getVariable(TEMPLATE_ID_VAR)
     if (typeof tid === 'string') out.push(`template=${templates.find(t => t.id === tid)?.name ?? '?'}`)
     const mid = n.getVariable(MODEL_ID_VAR)
@@ -114,6 +122,8 @@ function nodeAssets(h: BridgeHost, node: Node): Record<string, unknown> | null {
   const mid = node.getVariable(MODEL_ID_VAR)
   if (typeof mid === 'string') out.model = e.models.find(m => m.id === mid)?.name ?? mid
   if (node instanceof cleo.SpriteNode) out.tileset = node.tileset ? (e.tilesets.find(t => t.id === node.tileset!.id)?.name ?? node.tileset.id) : null
+  if (node instanceof cleo.AnimatedSpriteNode && node.animationSetId)
+    out.spriteAnim = e.spriteAnimAssets.find(a => a.id === node.animationSetId)?.name ?? node.animationSetId
   if (node instanceof cleo.AnimatedSpriteNode && node.clipNames.length)
     out.clips = { names: node.clipNames, playing: node.clip, state: node.state }
   if (node instanceof cleo.SequenceNode)
@@ -121,7 +131,7 @@ function nodeAssets(h: BridgeHost, node: Node): Record<string, unknown> | null {
   if (node instanceof cleo.ParticleSystemNode)
     out.particleSystem = node.particleSystemId ? (e.particleSystems.find(q => q.id === node.particleSystemId)?.name ?? node.particleSystemId) : '(embedded copy)'
   if (node instanceof cleo.TilemapNode)
-    out.layers = node.tilemap.layers.map(l => ({ name: l.cfg.name, tileset: l.cfg.tilesetId ? (e.tilesets.find(t => t.id === l.cfg.tilesetId)?.name ?? l.cfg.tilesetId) : null }))
+    out.layers = node.tilemap.layers.map(l => describeLayer(l, id => e.tilesets.find(t => t.id === id)?.name))
   return Object.keys(out).length ? out : null
 }
 
@@ -257,7 +267,7 @@ async function scriptWrite(p: any, getHost: GetHost): Promise<CommandResult> {
   const lines = [
     `${existing ? (p.edits ? `Patched (${p.edits.length} edit${p.edits.length === 1 ? '' : 's'})` : 'Updated') : 'Created'} script "${asset.name}" `
       + `(${asset.kind === 'module' ? 'module' : `class extends ${BASE_CLASS[asset.baseType] ?? asset.baseType}, attaches to ${asset.baseType === 'node' ? 'any node' : `${asset.baseType} nodes`}`}). One undo step.`,
-    fields.length ? `Public fields (per-node inspector values): ${fields.map(v => `${v.name}: ${v.type} = ${JSON.stringify(v.default)}`).join('; ')}` : 'No public fields.',
+    fields.length ? `Public fields (per-node inspector values): ${fields.map(v => `${v.name}: ${typeof v.type === 'string' ? v.type : cleo.propertyTypeLabel(v.type)} = ${JSON.stringify(v.default)}`).join('; ')}` : 'No public fields.',
     compileError ? `Runtime compile FAILED: ${compileError}` : 'Runtime compile: ok.',
     typeReport,
   ]

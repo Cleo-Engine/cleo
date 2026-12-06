@@ -303,7 +303,7 @@ describe('metering is suppressed outside the scene tab', () => {
         expect(TYPES).toMatch(/export function tabMetersExposure\(kind: TabKind, ownLighting\?: boolean\): boolean \{\s*return TAB_METERS_EXPOSURE\[kind\] \|\| \(kind === 'template' && !!ownLighting\);/);
         // ...set from what yieldPreviewLight found, when the template tab is built.
         expect(CONTEXT).toContain('ownLighting = withoutDirty(() => yieldPreviewLight(scene, templateRoot));');
-        expect(CONTEXT).toMatch(/tabRuntimeRef\.current\.set\(tabId, \{[^}]*ownLighting \}\)/);
+        expect(CONTEXT).toMatch(/tabRuntimeRef\.current\.set\(tabId, \{[^}]*\bownLighting\b[^}]*\}\)/);
     });
 });
 

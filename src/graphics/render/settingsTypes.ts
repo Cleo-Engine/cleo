@@ -448,6 +448,12 @@ export interface RenderSettings {
      * and 3D lights into its sprites. A 3D scene ignores it.
      */
     pipeline2D?: Pipeline2D;
+    /**
+     * The light a 2D scene's lit sprites and lit tilemap layers take where no light reaches them, as a colour:
+     * white (the default) shows them as drawn, a dark blue makes a night the lights cut into. Multiplies the art
+     * (in linear light, so a mid grey halves it on screen); the lights add on top. The flat 2D frame only.
+     */
+    ambient2D?: [number, number, number];
 }
 
 /** How a 2D scene is drawn. See `RenderSettings.pipeline2D`. */

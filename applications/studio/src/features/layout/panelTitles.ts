@@ -11,7 +11,7 @@ export const PANEL_TITLES: Record<string, string> = {
   animField: 'Blend Space Settings', animFieldPlot: 'Blend Space',
   clipInspector: 'Clip', clipTimeline: 'Timeline',
   particleTransport: 'Particle Preview',
-  tilePalette: 'Tiles', tilemapLayers: 'Layers',
+  tilemapTools: 'Tilemap Tools', tilemapLayers: 'Tilemap Layers',
   landscapeTools: 'Landscape Tools', landscapeLayers: 'Landscape Layers',
   rigFootPlacement: 'Foot Placement', rigRagdoll: 'Ragdoll', rigReactions: 'Reactions', rigBoneMasks: 'Bone Masks',
   optionsEngine: 'Engine', optionsEditor: 'Studio', optionsProject: 'Project',
@@ -19,7 +19,7 @@ export const PANEL_TITLES: Record<string, string> = {
 };
 
 /** Every title `panelTitle` can return beyond PANEL_TITLES, for the coverage test. */
-export const MODE_PANEL_TITLES = ['Skeleton', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music', 'Dialogue'] as const;
+export const MODE_PANEL_TITLES = ['Skeleton', 'Material', 'Landscape Material', 'Tileset', 'Brain', 'Particle System', 'Texture', 'Sound', 'Surface', 'Music', 'Dialogue', 'Sprite Animation'] as const;
 
 export function panelTitle(id: string, mode: EditorMode): string {
   if (id === 'scene' && (mode === 'stateMachine' || mode === 'rig' || mode === 'animation')) return 'Skeleton';
@@ -34,6 +34,7 @@ export function panelTitle(id: string, mode: EditorMode): string {
     if (mode === 'surface') return 'Surface';
     if (mode === 'music') return 'Music';
     if (mode === 'dialogue') return 'Dialogue';
+    if (mode === 'spriteAnim') return 'Sprite Animation';
     if (mode === 'rig') return 'Skeleton';
   }
   return PANEL_TITLES[id];
@@ -71,6 +72,7 @@ export const MODE_DOC_PAGE: Record<EditorMode, string> = {
   surface: 'studio/surfaces',
   music: 'studio/music',
   dialogue: 'studio/dialogue',
+  spriteAnim: 'studio/sprite-animation',
 };
 
 const PANEL_DOC_PAGE: Record<string, string> = {
@@ -84,7 +86,7 @@ const PANEL_DOC_PAGE: Record<string, string> = {
   animField: 'studio/animation', animFieldPlot: 'studio/animation',
   clipInspector: 'studio/animation', clipTimeline: 'studio/animation',
   particleTransport: 'studio/particles',
-  tilePalette: 'studio/tilemap-2d', tilemapLayers: 'studio/tilemap-2d',
+  tilemapTools: 'studio/tilemap-2d', tilemapLayers: 'studio/tilemap-2d',
   landscapeTools: 'studio/terrain', landscapeLayers: 'studio/terrain',
   // The ragdoll is documented with the rest of physics.
   rigFootPlacement: 'studio/animation', rigRagdoll: 'studio/physics', rigReactions: 'studio/reactions', rigBoneMasks: 'studio/animation',

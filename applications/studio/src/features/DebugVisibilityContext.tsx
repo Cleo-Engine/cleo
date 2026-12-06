@@ -18,6 +18,8 @@ export type DebugCategory =
   | 'foliageColliders'
   | 'giProbes'
   | 'windField'
+  | 'tileCollision'
+  | 'lightOccluders'
   | 'particles'
   | 'gameUi'
   | 'grid';
@@ -63,8 +65,9 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   // because Studio has no physics. Play is the only place its inputs are real.
   { key: 'animation', label: 'Animation blend', runtimeAvailable: true, only: '3D' },
   // Worth having at runtime as well as in Studio: a bake can look right standing still and be
-  // wrong the moment an agent tries to cross a seam, and the overlay is how you see which.
-  { key: 'navMesh', label: 'Navigation mesh', runtimeAvailable: true, only: '3D' },
+  // wrong the moment an agent tries to cross a seam, and the overlay is how you see which. In 2D, a 2D Nav
+  // Mesh's baked graph: its points, walks, jumps and drops (or a flier's open air).
+  { key: 'navMesh', label: 'Navigation mesh', runtimeAvailable: true },
   // The colliders foliage props get in Play, drawn on the scattered instances near the camera — the same
   // disc and cap the physics uses — so a trunk collider can be checked against the trunks it stands on.
   { key: 'foliageColliders', label: 'Foliage colliders', runtimeAvailable: true, only: '3D' },
@@ -75,6 +78,13 @@ export const DEBUG_CATEGORIES: DebugCategoryMeta[] = [
   // by it, and the Force Fields that move it. Off by default, and shown anyway while the Wind node or such a
   // field is selected, like a selected GI Volume's probes.
   { key: 'windField', label: 'Wind field', runtimeAvailable: true, only: '3D' },
+  // A 2D scene's tilemaps as the 2D physics reads them: the outline of their solid regions, one-way platforms' tops and
+  // slopes' floor lines (utils/editorHelpers.ts ensureTileCollision). Off by default: over a painted level it is a lot
+  // of lines, wanted while laying out collision rather than all the time.
+  { key: 'tileCollision', label: 'Tile collision', runtimeAvailable: true, only: '2D' },
+  // The Light Occluder 2Ds' outlines (editorHelpers ensureCollider2DOutline, lilac): they draw nothing in the game, so
+  // this is how they are seen, placed and picked. On by default, as the collision wireframes are.
+  { key: 'lightOccluders', label: 'Light occluders', runtimeAvailable: true, only: '2D' },
   // Not an overlay: whether particle systems SIMULATE while authoring, like Niagara's realtime toggle.
   // Editor only — a playing game always simulates them.
   { key: 'particles', label: 'Preview particles', runtimeAvailable: false },
@@ -111,7 +121,7 @@ export function effectiveDebugVisibility(v: DebugVisibility, dim: OverlayDimensi
 
 // These categories default to Editor-on; every other overlay defaults off and is opted into. Runtime is
 // off for all.
-const EDITOR_ON_BY_DEFAULT = new Set<DebugCategory>(['colliders', 'triggers', 'icons', 'foliageColliders', 'particles', 'grid']);
+const EDITOR_ON_BY_DEFAULT = new Set<DebugCategory>(['colliders', 'triggers', 'icons', 'foliageColliders', 'lightOccluders', 'particles', 'grid']);
 
 /**
  * The rows `icons` replaced, one per kind of marker. A blob saved before it has these instead: the one

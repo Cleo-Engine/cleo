@@ -3,6 +3,7 @@ import type { Node, Scene } from 'cleo'
 import type { ShapeDescription } from '../engineContextTypes'
 import { ADD_ITEMS, addItemTo, findAddItem } from '../sceneInspector/addCatalog'
 import { featureOfAddItem, projectFeatures } from '../projectFeatures/featureUi'
+import { twoDOf } from '../options/projectSettings'
 import { featureById } from 'cleo'
 import { buildTemplateFromNode, instantiateTemplate, isWithinTemplateInstance, TEMPLATE_ID_VAR, type Template } from '../../utils/templates'
 import { OVERRIDES_VAR, overrideTarget, writeOverrides } from '../../utils/templateOverrides'
@@ -13,6 +14,7 @@ import { instantiateModelAsset } from '../../utils/models'
 import { applyMaterialAsset } from '../../utils/materials'
 import { applyScriptAsset, getScriptIdOf, unlinkScript, upgradeScriptVar, type ScriptVarSchema } from '../../utils/scripts'
 import { toRuntimeTileset } from '../../utils/tilesets'
+import { planLayerEdits } from './tilemapLayers'
 import { meshPositions, shapeFitSource } from '../../utils/editorHelpers'
 import { fitShapeToPoints } from '../nodeInspector/physicsEditors/shapeListOps'
 import {
@@ -61,7 +63,9 @@ function fittedBox(owner: Node): ShapeDescription {
 /** An op's `shapes` checked: a list of shapes, or 'fit' for one box fitted to what is under the node. */
 function opShapes(h: BridgeHost, node: Node, value: unknown): ShapeDescription[] | 'fit' {
   const flat = h.engine.sceneDimension === '2D'
-  if (node instanceof cleo.Body2DNode) throw new Error(`"${node.name}" is a Collider 2D: its box is props size [w, h] (and offset), not shapes.`)
+  if (node instanceof cleo.Body2DNode)
+    throw new Error(`"${node.name}" is a Collider 2D: set props shape ('box', 'circle', 'capsule' or 'polygon') with size [w, h] `
+      + '(box, capsule), radius (circle) or points [x0, y0, x1, y1, ...] (a convex polygon in its own units), not shapes.')
   if (flat && node instanceof cleo.TriggerNode)
     throw new Error(`In a 2D scene "${node.name}" is a box: set props size [w, h] and offset [x, y], not shapes.`)
   if (!(node instanceof cleo.ColliderNode) && !(node instanceof cleo.TriggerNode))
@@ -150,7 +154,7 @@ export function scriptsMapStep(h: BridgeHost, nodeId: string, label: string): ()
 // --- op fields -------------------------------------------------------------------------------------------
 
 /** The fields create and update both take: what a node is and has. */
-const NODE_FIELDS = ['name', 'position', 'rotation', 'scale', 'visible', 'props', 'scriptFields', 'material', 'shapes', 'assets']
+const NODE_FIELDS = ['name', 'position', 'rotation', 'scale', 'visible', 'props', 'scriptFields', 'material', 'shapes', 'assets', 'layers']
 
 /** Which fields each op takes. The tool schema is one flat object, so the check that a field fits its op is here. */
 export const OP_FIELDS: Record<string, ReadonlySet<string>> = {
@@ -205,7 +209,7 @@ function opMaterial(ctx: EditCtx, node: Node, value: unknown, nodeName?: string)
   return () => upsertMaterial(ctx.h, ctx.getHost, name, spec, { made: ctx.made, label: ctx.label }).asset
 }
 
-interface AssetLinks { tileset?: string | null; sequence?: string | null; particleSystem?: string | null; playerTemplate?: string | null }
+interface AssetLinks { tileset?: string | null; sequence?: string | null; particleSystem?: string | null; playerTemplate?: string | null; spriteAnim?: string | null }
 
 /** The `assets` field checked against the node and the libraries; returns the change to make. */
 function opAssets(ctx: EditCtx, node: Node, links: AssetLinks): () => string[] {
@@ -234,6 +238,16 @@ function opAssets(ctx: EditCtx, node: Node, links: AssetLinks): () => string[] {
     const asset = links.particleSystem === null ? null : byName(e.particleSystems, links.particleSystem)
     if (links.particleSystem !== null && !asset) throw notFound('particle system', links.particleSystem, e.particleSystems)
     steps.push(() => { ctx.getHost().engine.linkParticleSystemToNode(node, asset?.id ?? null); return `particles=${asset?.name ?? 'none'}` })
+  }
+  if (links.spriteAnim !== undefined) {
+    if (!(node instanceof cleo.AnimatedSpriteNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a sprite animation links to an animated sprite.`)
+    const asset = links.spriteAnim === null ? null : byName(e.spriteAnimAssets, links.spriteAnim)
+    if (links.spriteAnim !== null && !asset) throw notFound('sprite animation', links.spriteAnim, e.spriteAnimAssets)
+    steps.push(() => {
+      ctx.getHost().engine.linkSpriteAnimAssetToNode(node, asset?.id ?? null)
+      e.eventEmitter.emit('TEXTURES_CHANGED')
+      return `spriteAnim=${asset?.name ?? 'none'}`
+    })
   }
   if (links.playerTemplate !== undefined) {
     if (!(node instanceof cleo.PlayerSpawnNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: a player template goes on a Player Spawn.`)
@@ -286,6 +300,11 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   const material = op.material ? opMaterial(ctx, node, op.material, op.name) : undefined
   const shapes = op.shapes !== undefined && op.shapes !== null ? opShapes(h, node, op.shapes) : undefined
   const assets = op.assets ? opAssets(ctx, node, op.assets) : undefined
+  let layers: ((map: cleo.Tilemap) => string[]) | undefined
+  if (op.layers !== undefined && op.layers !== null) {
+    if (!(node instanceof cleo.TilemapNode)) throw new Error(`"${node.name}" is a ${node.nodeType}: layers are a tilemap's.`)
+    layers = planLayerEdits(node.tilemap, op.layers, h.engine.tilesets)
+  }
 
   if (!fresh) await ctx.track(node)
   // Inside a placed copy (or its root), an exposed property's value is the copy's own: its link keeps it through every
@@ -344,6 +363,12 @@ async function applyFields(ctx: EditCtx, node: Node, op: any, fresh: boolean): P
   }
   if (assets) {
     did.push(...assets())
+    emitter.emit('SCENE_CHANGED', { kind: 'component', node })
+  }
+  if (layers) {
+    // The map's own layers, so the call's snapshot undoes them with the rest.
+    did.push(`layers(${layers((node as cleo.TilemapNode).tilemap).join('; ')})`)
+    emitter.emit('TEXTURES_CHANGED')
     emitter.emit('SCENE_CHANGED', { kind: 'component', node })
   }
   return did
@@ -420,7 +445,8 @@ async function opCreate(ctx: EditCtx, op: any): Promise<string> {
     const feature = featureOfAddItem(op.type)
     if (feature && !projectFeatures(h.engine.projectSettings.features.disabled).isOn(feature))
       throw new Error(`"${op.type}" belongs to the ${featureById(feature)?.label ?? feature} feature, which this project leaves out (Project ▸ Features).`)
-    node = await addItemTo(item, parent, { editorScene: scene, eventEmitter: h.engine.eventEmitter })
+    // Made for the scene's own dimension (a sprite flat in a 2D one), with the project's 2D defaults.
+    node = await addItemTo(item, parent, { editorScene: scene, eventEmitter: h.engine.eventEmitter, twoD: twoDOf(h.engine.projectSettings) })
     what = op.type
   } else if (op.template) {
     const t = templateNamed(ctx, op.template)

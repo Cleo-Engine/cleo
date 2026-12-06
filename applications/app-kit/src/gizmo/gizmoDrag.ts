@@ -56,6 +56,55 @@ export function setGizmoSnapSteps(steps: { translate: number; rotateDeg: number;
     if (steps.rotateDeg > 0) snapSteps.rotateDeg = steps.rotateDeg;
     if (steps.scale > 0) snapSteps.scale = steps.scale;
 }
+/**
+ * Where a PLANAR drag (a 2D view's) snaps, in world X/Y: into the cells of the map it is over (`cell`, lines from
+ * `origin`, landing `landing` into a cell) while Alt is held or grid snap is on, else onto the art pixel (`pixel`
+ * units, from `origin`) while pixel snap is on. Absolute, not by the delta: a node that starts between cells lands in
+ * one. Studio sets it as a 2D drag begins; null leaves planar drags to the 3D rule (Alt snaps the delta by
+ * `snapSteps`).
+ */
+export interface SnapGrid2D {
+    cell: [number, number];
+    origin: [number, number];
+    /**
+     * Where in a cell the moved node lands, from the cell's lower-left corner: half a cell its middle, 0 on the lines
+     * (absent: on the lines).
+     */
+    landing?: [number, number];
+    /**
+     * A grid whose cells are not rectangles (an isometric or hexagonal map): the centre of the cell under a point,
+     * where a move in the plane lands instead of on `cell` / `origin`. A drag along one axis keeps to the art pixel.
+     */
+    toCell?: (x: number, y: number) => [number, number];
+    pixel: number;
+    gridAlways: boolean;
+    pixelAlways: boolean;
+}
+export const snapGrid2D: { current: SnapGrid2D | null } = { current: null };
+export function setGizmoSnapGrid(grid: SnapGrid2D | null): void {
+    snapGrid2D.current = grid;
+}
+
+/** The absolute step a planar move keeps to now (see {@link SnapGrid2D}), or null for a free one. */
+export function planarSnapStep(snap: boolean): { step: [number, number]; origin: [number, number] } | null {
+    const g = snapGrid2D.current;
+    if (!g) return null;
+    if ((snap || g.gridAlways) && g.cell[0] > 0 && g.cell[1] > 0 && !g.toCell) {
+        return { step: g.cell, origin: [g.origin[0] + (g.landing?.[0] ?? 0), g.origin[1] + (g.landing?.[1] ?? 0)] };
+    }
+    if (g.pixelAlways && g.pixel > 0) return { step: [g.pixel, g.pixel], origin: g.origin };
+    return null;
+}
+
+/** The cell centre a planar move lands on now, on a grid whose cells are not rectangles (see {@link SnapGrid2D}). */
+export function planarCellSnap(snap: boolean): ((x: number, y: number) => [number, number]) | null {
+    const g = snapGrid2D.current;
+    return g?.toCell && (snap || g.gridAlways) ? g.toCell : null;
+}
+
+/** `v` on the grid of `step` from `origin`. */
+const onGrid = (v: number, step: number, origin: number) => origin + Math.round((v - origin) / step) * step;
+
 /** Scale never reaches zero: a zero-scale node has a singular transform and can never be recovered. */
 export const MIN_SCALE = 1e-3;
 
@@ -160,6 +209,11 @@ export interface DragSession {
     accumulatedAngle: number;
     /** Held so a frame whose solve is degenerate leaves the node where it was instead of jumping. */
     lastValid: TransformPatch;
+    /**
+     * A 2D view's drag: only the XY plane moves. The centre handle moves in that plane (so it snaps like the plane
+     * handle), and uniform scale touches X and Y only.
+     */
+    planar: boolean;
 }
 
 export interface DragResult {
@@ -223,6 +277,7 @@ export function beginDrag(
     rayOrigin: ReadonlyVec3,
     rayDir: ReadonlyVec3,
     view: DragViewContext,
+    options: { planar?: boolean } = {},
 ): DragSession {
     const origin = v3(target.worldPosition);
     const axes: [vec3, vec3, vec3] = [v3(frame.axes[0]), v3(frame.axes[1]), v3(frame.axes[2])];
@@ -246,6 +301,7 @@ export function beginDrag(
         grabScreenRadius: 0,
         accumulatedAngle: 0,
         lastValid: { kind: 'position', local: v3(target.localPosition) },
+        planar: !!options.planar,
     };
 
     if (mode === 'rotation') {
@@ -266,12 +322,14 @@ export function beginDrag(
 
     if (mode === 'scale') session.lastValid = { kind: 'scale', local: v3(target.localScale) };
 
-    if (isAxisId(handle)) {
-        const axis = axes[axisIndexOf(handle)];
+    // A planar drag's centre grabs in the XY plane, as the plane handle does: the two move alike and snap alike.
+    const grabAs = session.planar && handle === 'screen' && mode === 'position' ? 'xy' : handle;
+    if (isAxisId(grabAs)) {
+        const axis = axes[axisIndexOf(grabAs)];
         const hit = closestPointOnAxisToRay(origin, axis, rayOrigin, rayDir);
         session.grabS = hit.degenerate ? 0 : hit.s;
-    } else if (isPlaneId(handle)) {
-        const [i1, i2] = PLANE_AXES[handle];
+    } else if (isPlaneId(grabAs)) {
+        const [i1, i2] = PLANE_AXES[grabAs];
         const n = vec3.cross(vec3.create(), axes[i1], axes[i2]);
         vec3.normalize(n, n);
         const hit = intersectRayPlane(rayOrigin, rayDir, origin, n);
@@ -407,7 +465,7 @@ export function solveTyped(session: DragSession, value: number): DragResult | nu
         return accept(session, { kind: 'rotation', localQuat: localQuaternionForWorld(session.parentWorldQuat, worldQuat) }, overlay);
     }
     const touched = isAxisId(session.handle) ? [axisIndexOf(session.handle)]
-        : isPlaneId(session.handle) ? [...PLANE_AXES[session.handle]] : [0, 1, 2];
+        : isPlaneId(session.handle) ? [...PLANE_AXES[session.handle]] : session.planar ? [0, 1] : [0, 1, 2];
     const local = v3(session.startLocalScale);
     for (const i of touched) local[i] = Math.max(MIN_SCALE, session.startLocalScale[i] * value);
     const overlay = buildScaleOverlay(session, value, touched);
@@ -430,15 +488,25 @@ function solveTranslate(
     held: () => DragResult,
 ): DragResult {
     const s = session.gizmoScale;
+    // A planar drag keeps to the 2D grid (absolute), when there is one to keep to; else the 3D rule (Alt: delta).
+    const grid = session.planar ? planarSnapStep(snap) : null;
+    const deltaSnap = snap && !(session.planar && snapGrid2D.current);
+    const handle = session.planar && session.handle === 'screen' ? 'xy' : session.handle;
 
-    if (isAxisId(session.handle)) {
-        const i = axisIndexOf(session.handle);
+    if (isAxisId(handle)) {
+        const i = axisIndexOf(handle);
         const axis = session.axes[i];
         const hit = closestPointOnAxisToRay(session.origin, axis, rayOrigin, rayDir);
         if (hit.degenerate) return held();
 
-        const d = snapDelta(hit.s - session.grabS, snapSteps.translate, snap);
+        let d = snapDelta(hit.s - session.grabS, snapSteps.translate, deltaSnap);
         const world = vec3.scaleAndAdd(vec3.create(), session.origin, axis, d);
+        // Along a world axis, onto the grid; a turned node's own axis has no grid line to land on.
+        const along = grid ? [0, 1].find(c => Math.abs(axis[c]) > 0.999) : undefined;
+        if (grid && along !== undefined) {
+            world[along] = onGrid(world[along], grid.step[along], grid.origin[along]);
+            d = vec3.dot(vec3.subtract(vec3.create(), world, session.origin), axis);
+        }
 
         const guide = [
             vec3.scaleAndAdd(vec3.create(), session.origin, axis, -GUIDE_REACH * s),
@@ -447,16 +515,16 @@ function solveTranslate(
         const midpoint = vec3.lerp(vec3.create(), session.origin, world, 0.5);
         const overlay: GizmoOverlayModel = {
             lines: [
-                { points: guide, color: handleColor(session.handle), dashed: true },
-                { points: [v3(session.origin), v3(world)], color: handleColor(session.handle) },
+                { points: guide, color: handleColor(handle), dashed: true },
+                { points: [v3(session.origin), v3(world)], color: handleColor(handle) },
             ],
-            labels: [{ at: midpoint, text: `${session.handle.toUpperCase()} ${formatUnits(d)}`, color: handleColor(session.handle) }],
+            labels: [{ at: midpoint, text: `${handle.toUpperCase()} ${formatUnits(d)}`, color: handleColor(handle) }],
         };
         return accept(session, { kind: 'position', local: localPositionForWorld(session.parentWorldInverse, world) }, overlay);
     }
 
-    if (isPlaneId(session.handle)) {
-        const [i1, i2] = PLANE_AXES[session.handle];
+    if (isPlaneId(handle)) {
+        const [i1, i2] = PLANE_AXES[handle];
         const a1 = session.axes[i1];
         const a2 = session.axes[i2];
         const n = vec3.cross(vec3.create(), a1, a2);
@@ -466,16 +534,32 @@ function solveTranslate(
         if (!hit) return held();
 
         const raw = vec3.subtract(vec3.create(), hit.point, session.grabPoint);
-        const d1 = snapDelta(vec3.dot(raw, a1), snapSteps.translate, snap);
-        const d2 = snapDelta(vec3.dot(raw, a2), snapSteps.translate, snap);
+        let d1 = snapDelta(vec3.dot(raw, a1), snapSteps.translate, deltaSnap);
+        let d2 = snapDelta(vec3.dot(raw, a2), snapSteps.translate, deltaSnap);
 
         const world = v3(session.origin);
         vec3.scaleAndAdd(world, world, a1, d1);
         vec3.scaleAndAdd(world, world, a2, d2);
+        // The world XY plane (however the node is turned about Z): onto the grid in world X and Y, or the centre of the
+        // cell under it on an isometric or hexagonal map.
+        const toCell = session.planar ? planarCellSnap(snap) : null;
+        if (toCell && Math.abs(n[2]) > 0.999) {
+            const [x, y] = toCell(world[0], world[1]);
+            world[0] = x; world[1] = y;
+            const moved = vec3.subtract(vec3.create(), world, session.origin);
+            d1 = vec3.dot(moved, a1);
+            d2 = vec3.dot(moved, a2);
+        } else if (grid && Math.abs(n[2]) > 0.999) {
+            world[0] = onGrid(world[0], grid.step[0], grid.origin[0]);
+            world[1] = onGrid(world[1], grid.step[1], grid.origin[1]);
+            const moved = vec3.subtract(vec3.create(), world, session.origin);
+            d1 = vec3.dot(moved, a1);
+            d2 = vec3.dot(moved, a2);
+        }
         const corner = vec3.scaleAndAdd(vec3.create(), session.origin, a1, d1);
 
-        const c1 = handleColor(session.handle === 'xy' ? 'x' : session.handle === 'yz' ? 'y' : 'z');
-        const c2 = handleColor(session.handle === 'xy' ? 'y' : session.handle === 'yz' ? 'z' : 'x');
+        const c1 = handleColor(handle === 'xy' ? 'x' : handle === 'yz' ? 'y' : 'z');
+        const c2 = handleColor(handle === 'xy' ? 'y' : handle === 'yz' ? 'z' : 'x');
         const overlay: GizmoOverlayModel = {
             lines: [
                 { points: [v3(session.origin), corner], color: c1, dashed: true },
@@ -491,7 +575,8 @@ function solveTranslate(
     }
 
     // Centre handle: drag in the plane facing the camera. Snapping is meaningless here — the plane is not
-    // aligned to anything the user can reason about — so it is deliberately not applied.
+    // aligned to anything the user can reason about — so it is deliberately not applied. (A planar drag's centre
+    // never gets here: it is the XY plane handle above.)
     const n = vec3.negate(vec3.create(), rayDir);
     const hit = intersectRayPlane(rayOrigin, rayDir, session.origin, n);
     if (!hit) return held();
@@ -609,7 +694,8 @@ function solveScale(
         const radius = screenRadius(session, view);
         const reference = Math.max(session.grabScreenRadius, 1);
         factor = 1 + (radius - session.grabScreenRadius) / reference;
-        touched.push(0, 1, 2);
+        // A planar drag's uniform scale leaves Z (a sprite's depth, a body's thickness) where it was.
+        touched.push(...(session.planar ? [0, 1] : [0, 1, 2]));
     }
 
     if (snap) factor = snapValue(factor, snapSteps.scale);

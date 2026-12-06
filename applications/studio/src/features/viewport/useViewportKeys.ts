@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { vec3 } from 'gl-matrix'
-import { isTextEntryEvent, type CleoEngine, type Node, type Scene } from 'cleo'
+import { CameraNode, isTextEntryEvent, type CleoEngine, type Node, type Scene } from 'cleo'
 import { toast } from '@cleo/app-kit/feedback/toastStore'
+import { setPixelZoom, stepOrthoZoom } from '@cleo/app-kit/engine/viewCamera'
+import { frameAll } from './frameNode'
+import { view2DContext } from './view2D'
 import { useHistory } from '../HistoryContext'
 import { actionTargets, selectSet } from '../sceneInspector/panelSelection'
 import { COLLISION_SHAPE_DELETE, selectedCollisionShape } from '../gizmo/collisionSelection'
-import { localTrsOf, pushTransformStep, setWorldPose, worldPoseOf } from '../../utils/multiTransform'
+import { localTrsOf, pushTransformStep, setWorldPose, worldPoseOf, type LocalTrs } from '../../utils/multiTransform'
+import { nudge2D, type Snap2D } from './snap2D'
 import { planDrop } from './dropToGround'
 import { cancelViewGlide, recallView, saveView } from './cameraBookmarks'
 import { endIsolation, isIsolated, isolate } from './isolation'
@@ -20,14 +24,23 @@ import { matchesKey } from '../keymap/studioKeymap'
 // | H / Alt+H         | Hide the selection (show it when it is all hidden) / show again what H hid since the scene opened |
 // | Shift+H           | Isolate the selection (only it is drawn), or end isolation |
 // | End               | Drop the selection onto what is below it |
+// | Home              | Frame everything in the scene |
+// | = / - / Alt+0     | In an orthographic view (2D, a Top/Front pane): zoom in / out at the cursor / art pixels 1:1 |
 // | Ctrl+1..9 / 1..9  | Keep the camera's view under that digit / take the camera back to it |
+// | Arrows / Shift    | In the 2D view: nudge the selection one art pixel / one cell (a held key is one undo step) |
 //
-// All but the digits are Options ▸ Studio ▸ Keyboard's (keymap/studioKeymap.ts): these are their defaults.
+// All but the digits and the arrows are Options ▸ Studio ▸ Keyboard's (keymap/studioKeymap.ts): these are their defaults.
 //
 // Ctrl+A (select all) and the Ctrl+D / C / X / V / G edits are the node actions' own (useSceneNodeActions), which the
 // menu bar listens for; F (frame the selection) is useFrameSelected's.
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+
+/** The camera the view is edited through (a split viewport's focused pane's): a Studio camera, never the game's. */
+function editingCamera(instance: CleoEngine | null): CameraNode | null {
+  const camera = instance?.scene?.activeCamera
+  return camera instanceof CameraNode && camera.isEditorOwned ? camera : null
+}
 
 /** What H hid, per scene or template, so Alt+H shows exactly that again (never a node hidden on purpose before). */
 const hiddenByKey = new Map<string, Set<string>>()
@@ -50,6 +63,23 @@ interface Options {
   /** The open document (scene or template), for the camera bookmarks and H's memory. */
   scopeKey: string | null
   actions: Actions
+  /**
+   * The scene's art pixels per unit, for the 2D zoom keys (read when one is pressed): 1:1 shows one on a screen pixel,
+   * and with `steps` (a pixel-art project) Zoom In/Out step between whole-pixel zooms rather than smoothly.
+   */
+  pixelZoom?: () => { ppu: number; steps: boolean }
+  /**
+   * The 2D view's snap for the arrow-key nudge, given what moves (viewport/snap2D.ts): its art pixel and cells. Null
+   * outside the 2D view, where the arrows are left alone.
+   */
+  nudgeSnap?: (moving: Node[]) => Snap2D | null
+}
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
+
+function isUnder(node: Node, ancestor: Node): boolean {
+  for (let n = node.parent; n; n = n.parent) if (n === ancestor) return true
+  return false
 }
 
 export function useViewportKeys(opts: Options): void {
@@ -67,6 +97,7 @@ export function useViewportKeys(opts: Options): void {
     const onEnter = () => { over = true }
     const onLeave = () => { over = false }
     const onDown = (e: MouseEvent) => {
+      endNudge()
       buttons = e.buttons
       const v = viewport()
       lastDownInViewport = !!v && v.contains(e.target as globalThis.Node)
@@ -74,7 +105,7 @@ export function useViewportKeys(opts: Options): void {
       if (lastDownInViewport) cancelViewGlide()
     }
     const onUp = (e: MouseEvent) => { buttons = e.buttons }
-    const onBlur = () => { buttons = 0 }
+    const onBlur = () => { buttons = 0; endNudge() }
     const onDragStart = () => { dragging = true }
     const onDragEnd = () => { dragging = false }
 
@@ -143,6 +174,72 @@ export function useViewportKeys(opts: Options): void {
       history.rebaseline(plan.map(p => p.node))
     }
 
+    // Frame All (Home): the whole scene, keeping the way the camera looks.
+    const frameEverything = () => {
+      const { instance, scene } = live.current
+      const camera = editingCamera(instance)
+      if (!camera || !scene) return
+      scene.root.updateTransforms(null)
+      if (!frameAll(camera, scene.root)) toast.info('Nothing to frame')
+    }
+
+    // = / - / Alt+0 in an orthographic view (2D, or a Top/Front pane): zoom one step about the cursor, or show the
+    // art at one screen pixel per art pixel.
+    const zoomKey = (what: 'in' | 'out' | 'actual') => {
+      const { instance, pixelZoom } = live.current
+      const camera = editingCamera(instance)
+      if (!instance || !camera || camera.camera.type !== 'orthographic') return false
+      const { heightPx, cursor } = view2DContext(instance, 0)
+      const art = pixelZoom?.() ?? { ppu: 0, steps: false }
+      if (what === 'actual') {
+        if (!(art.ppu > 0)) return false
+        setPixelZoom(camera, 1, heightPx, art.ppu, cursor)
+      } else stepOrthoZoom(camera, what === 'in' ? 1 : -1, heightPx, art.steps ? art.ppu : 0, cursor)
+      return true
+    }
+
+    // Arrows in the 2D view: the selection one art pixel along (Shift: one cell), onto the grid. Presses and repeats
+    // until every arrow is up make one undo step.
+    let nudge: { nodes: Node[]; before: LocalTrs[]; snap: Snap2D; keys: Set<string> } | null = null
+    const endNudge = () => {
+      const n = nudge
+      nudge = null
+      if (!n) return
+      const { scene, history } = live.current
+      const label = n.nodes.length === 1 ? `Nudge ${n.nodes[0].name}` : `Nudge ${n.nodes.length} nodes`
+      pushTransformStep(history, scene, label, n.nodes.map((node, i) => ({ node, before: n.before[i], after: localTrsOf(node) })))
+      history.rebaseline(n.nodes)
+    }
+    const nudgeBy = (e: KeyboardEvent, dir: [number, number]): boolean => {
+      const { scene, actions, history, nudgeSnap } = live.current
+      if (!scene || !nudgeSnap) return false
+      if (!nudge) {
+        const picked = nodesOfSelection().filter(actions.movable)
+        // A node under another selected one moves with it.
+        const nodes = picked.filter(n => !picked.some(o => o !== n && isUnder(n, o)))
+        const snap = nodes.length ? nudgeSnap(nodes) : null
+        if (!snap) return false
+        nudge = { nodes, before: nodes.map(localTrsOf), snap, keys: new Set() }
+      }
+      const n = nudge
+      n.keys.add(e.code)
+      scene.root.updateTransforms(null)
+      history.silently(() => {
+        for (const node of n.nodes) {
+          const pose = worldPoseOf(node)
+          const [x, y] = nudge2D([pose.position[0], pose.position[1]], dir, n.snap, e.shiftKey)
+          setWorldPose(node, { position: vec3.fromValues(x, y, pose.position[2]), quaternion: pose.quaternion })
+          scene.root.updateTransforms(null)
+        }
+      })
+      return true
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (!nudge?.keys.has(e.code)) return
+      nudge.keys.delete(e.code)
+      if (!nudge.keys.size) endNudge()
+    }
+
     // The same as View ▸ Saved Views (cameraBookmarks.ts).
     const bookmark = (slot: number, store: boolean) => {
       const { instance, scopeKey } = live.current
@@ -151,7 +248,8 @@ export function useViewportKeys(opts: Options): void {
     }
 
     const onKey = (e: KeyboardEvent) => {
-      if (!live.current.enabled || e.repeat || isTextEntryEvent(e)) return
+      const arrow = ARROWS[e.code]
+      if (!live.current.enabled || (e.repeat && !arrow) || isTextEntryEvent(e)) return
       const v = viewport()
       const active = document.activeElement
       // A click in the view leaves the keyboard with the dock panel's own focusable wrapper round it (dockview's
@@ -162,6 +260,11 @@ export function useViewportKeys(opts: Options): void {
       if (document.querySelector('[role="menu"]')) return
       const ctrl = e.ctrlKey || e.metaKey
       const plain = !ctrl && !e.altKey && !e.shiftKey
+      if (arrow) {
+        if (!ctrl && !e.altKey && nudgeBy(e, arrow)) e.preventDefault()
+        return
+      }
+      if (nudge) endNudge()
 
       if (matchesKey(e, 'delete') || (IS_MAC && e.key === 'Backspace' && plain)) {
         // After every other listener: a water point's Delete, for one, deletes the point and prevents the default.
@@ -181,6 +284,12 @@ export function useViewportKeys(opts: Options): void {
         dropSelection()
         return
       }
+      if (matchesKey(e, 'frameAll')) { e.preventDefault(); frameEverything(); return }
+      const zoom = matchesKey(e, 'zoomIn') ? 'in' : matchesKey(e, 'zoomOut') ? 'out' : matchesKey(e, 'zoomActualPixels') ? 'actual' : null
+      if (zoom) {
+        if (zoomKey(zoom)) e.preventDefault()
+        return
+      }
       const digit = /^Digit([1-9])$/.exec(e.code)
       if (digit && !e.altKey && !e.shiftKey) {
         e.preventDefault()
@@ -197,6 +306,7 @@ export function useViewportKeys(opts: Options): void {
     window.addEventListener('mouseup', onUp, true)
     window.addEventListener('blur', onBlur)
     window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keyup', onKeyUp, true)
     const emitter = live.current.emitter
     emitter.on('GIZMO_DRAG_START', onDragStart)
     emitter.on('GIZMO_DRAG_END', onDragEnd)
@@ -208,6 +318,8 @@ export function useViewportKeys(opts: Options): void {
       window.removeEventListener('mouseup', onUp, true)
       window.removeEventListener('blur', onBlur)
       window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('keyup', onKeyUp, true)
+      endNudge()
       emitter.off('GIZMO_DRAG_START', onDragStart)
       emitter.off('GIZMO_DRAG_END', onDragEnd)
       cancelViewGlide()

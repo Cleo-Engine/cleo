@@ -72,10 +72,16 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // 30: the Mixer (the project's buses) joined the bottom strip; a tree stored at 29 has nowhere for it.
 // 31: the Script mode keeps the Scene panel, whose nodes drag into the code. Nothing else changed, so a store
 // at 30 is still read; only its Script tree is dropped (as 23 did for Options), rebuilding that one mode.
+// 32: Tilemap mode took Landscape mode's arrangement: Tilemap Tools (the tools, with the palette in it) tabbed with
+// Properties and Tilemap Layers in the group under it, where the Tiles and Layers tabs were. A tree stored at 31 names
+// a panel that no longer exists, in every mode (each tree holds every panel the mode shows), so all are dropped.
+// 33: Tilemap Layers became the tab next to Tilemap Tools rather than the group under it, so the palette has the
+// rail's whole height. Nothing else changed, so a store at 32 is still read; only its Tilemap tree is dropped (as 23
+// did for Options), rebuilding that one mode.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 31;
+const LAYOUT_VERSION = 33;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -139,8 +145,8 @@ const ANIMATION_FIELD_PANELS = ['animField', 'animFieldPlot'] as const;
  */
 const PARTICLE_PANELS = ['particleTransport'] as const;
 
-/** Tilemap-editor panels: the tile palette and the layer stack. Shown only in tilemap mode. */
-const TILEMAP_PANELS = ['tilePalette', 'tilemapLayers'] as const;
+/** Tilemap-mode panels: the tools (and the palette) and the layer stack, tabbed side by side. Shown only there. */
+const TILEMAP_PANELS = ['tilemapTools', 'tilemapLayers'] as const;
 
 /** Landscape-mode panels: the brush and its tools, and the base + paint layer stack. Shown only there. */
 const LANDSCAPE_PANELS = ['landscapeTools', 'landscapeLayers'] as const;
@@ -214,7 +220,7 @@ function buildDefaultLayout(api: DockviewApi) {
   // The animation panels share the Properties tab strip; they are hidden everywhere but the one mode that
   // owns them, where Properties itself is hidden. `clipInspector` joins them; `clipTimeline` goes below.
   // The rig panels are tabs beside Properties, which rig mode keeps (as Skeleton) and opens on.
-  for (const id of [...STATE_MACHINE_PANELS, 'animField', 'clipInspector', ...TILEMAP_PANELS, 'landscapeTools', ...RIG_PANELS]) {
+  for (const id of [...STATE_MACHINE_PANELS, 'animField', 'clipInspector', 'tilemapTools', 'landscapeTools', ...RIG_PANELS]) {
     api.addPanel({
       id, component: id, title: PANEL_TITLES[id],
       position: { referencePanel: 'properties', direction: 'within' },
@@ -227,6 +233,12 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'landscapeLayers', component: 'landscapeLayers', title: PANEL_TITLES['landscapeLayers'],
     position: { referencePanel: 'properties', direction: 'below' },
     initialHeight: Math.round(height * 0.45),
+  });
+  // Tilemap mode's layer stack is the tab next to its tools: the palette keeps the rail's whole height, and the layer
+  // being painted is named (and changed) in the toolbar over the view.
+  api.addPanel({
+    id: 'tilemapLayers', component: 'tilemapLayers', title: PANEL_TITLES['tilemapLayers'],
+    position: { referencePanel: 'tilemapTools', direction: 'within' }, inactive: true,
   });
   // Docked with Properties on the right rail. None of these is in CHROME_PANELS, so they survive into
   // the mode that owns them, where the rest of that tab strip is hidden.
@@ -406,12 +418,12 @@ function loadLayouts(): LayoutStore['layouts'] {
     if (!raw) return {};
     const saved = JSON.parse(raw) as LayoutStore;
     if (!saved?.layouts) return {};
-    // 30 differs only in the Script mode's tree (see LAYOUT_VERSION): keep every other mode's.
-    if ((saved.version as number) === 30) {
-      const { script: _script, ...rest } = saved.layouts;
+    // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped; a store at 32
+    // differs only in the Tilemap tree.
+    if ((saved.version as number) === 32) {
+      const { tilemap: _dropped, ...rest } = saved.layouts;
       return rest;
     }
-    // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped.
     if (saved.version !== LAYOUT_VERSION) return {};
     return saved.layouts;
   } catch {
@@ -546,6 +558,7 @@ export function hiddenPanelIds(
     case 'surface':
     case 'music':
     case 'dialogue':
+    case 'spriteAnim':
       hide(...ADD_PANELS, 'scene', 'scripts');
       break;
     // A particle tab previews ONE editor-owned node: there is no tree worth browsing, and Properties hosts
@@ -769,9 +782,11 @@ export default function DockLayout() {
       if (!(isPlayMode && !isSimulating && pinMixerInPlay)) restoreBottomTab(api);
       // Landscape mode opens on its tools, not on Properties: the tools and the layer stack under them
       // ARE the mode. Skipped when they are already up, because setActive also takes global focus.
-      if (editorMode === 'landscape') {
-        const tools = api.getPanel('landscapeTools');
-        if (tools && tools.group?.activePanel?.id !== 'landscapeTools') tools.api.setActive();
+      // Tilemap mode likewise, on its tools (its layers are the tab beside them).
+      const modeTabs = editorMode === 'landscape' ? ['landscapeTools'] : editorMode === 'tilemap' ? ['tilemapTools'] : [];
+      for (const id of modeTabs) {
+        const panel = api.getPanel(id);
+        if (panel && panel.group?.activePanel?.id !== id) panel.api.setActive();
       }
       // Options opens on Engine, a quarter of the width, the first time; a saved Options tree remembers the
       // tab that was up and the width it was left at.

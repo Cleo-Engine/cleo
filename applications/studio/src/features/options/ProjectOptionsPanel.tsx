@@ -12,7 +12,7 @@ import { OptionsPageBody, OptionsShell, OPTION_LABEL, useMarkOptionPageShown, us
 import {
   BUILT_IN_COLLISION_LAYERS, COLLISION_LAYER_NAME_MAX, DEFAULT_PROJECT_SETTINGS, cleanSaveFolder, resolveSaveFolder,
   type ProjectNetSyncSettings, type ProjectSaveSettings, type PublishWindowSettings, type PhysicsBackendSetting,
-  type PublishGraphicsSetting, excludedScenesOf, publishGraphicsOf,
+  type PublishGraphicsSetting, excludedScenesOf, publishGraphicsOf, twoDOf, type ProjectTwoDSettings,
 } from './projectSettings'
 import { useAssetLibrary } from '../AssetLibraryContext'
 import GameIdentityRows from './GameIdentityRows'
@@ -140,7 +140,35 @@ function GeneralOptions() {
             onBlur={() => setSaves({ folder: cleanSaveFolder(projectSettings.saves.folder) })} />
         </Field>
       </Section>
+
+      <TwoDOptions />
     </OptionsPageBody>
+  )
+}
+
+/** The project's 2D defaults: what new tilesets, sprites, cameras and tilemaps start from, and the 2D view's pixel. */
+function TwoDOptions() {
+  const { projectSettings, setProjectSettings } = useCleoEngine()
+  const twoD = twoDOf(projectSettings)
+  const set = (patch: Partial<ProjectTwoDSettings>) =>
+    setProjectSettings(prev => ({ ...prev, twoD: { ...twoDOf(prev), ...patch } }))
+  return (
+    <Section title='2D'>
+      <Field label='Pixels per unit' labelClassName={OPTION_LABEL}>
+        <NumberInput value={twoD.pixelsPerUnit} min={1} max={4096} step={1}
+          onChange={v => set({ pixelsPerUnit: clampInt(v, 1, 4096) })} />
+      </Field>
+      <Field label='Pixel art' labelClassName={OPTION_LABEL}>
+        <Toggle checked={twoD.pixelArt} onChange={v => set({ pixelArt: v })} />
+      </Field>
+      <Field label='Sprite order' labelClassName={OPTION_LABEL}>
+        <Select className='flex-1' value={twoD.spriteOrder}
+          onChange={e => set({ spriteOrder: e.target.value === 'topDown' ? 'topDown' : 'side' })}>
+          <option value='side'>Side view</option>
+          <option value='topDown'>Top-down (by Y)</option>
+        </Select>
+      </Field>
+    </Section>
   )
 }
 

@@ -37,6 +37,7 @@ After that the two halves are independent, and you can read either first:
 | [AI agents](studio/ai-agents.md) | The Controller node, perception, steering, navmesh baking |
 | [Terrain](studio/terrain.md) | Landscapes, sculpting, painting, foliage |
 | [Tilemaps and 2D](studio/tilemap-2d.md) | 2D scenes, tilesets, tile painting, sprites |
+| [Sprite animation](studio/sprite-animation.md) | A 2D character's clips and the state machine that picks them |
 | [UI](studio/ui.md) | Screen and world canvases, anchors, widgets, touch controls |
 | [Input](studio/input.md) | Action maps, bindings, processors, rebinding |
 | [Audio](studio/audio.md) | Sound samples, emitters, buses, effects |

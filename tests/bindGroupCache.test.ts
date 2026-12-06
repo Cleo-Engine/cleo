@@ -30,7 +30,7 @@ beforeEach(() => {
 function cache() {
     return new BindGroupCache({
         shadowCascades: () => cascades, spotShadows: () => spots, pointShadows: () => points, lightGrid: () => grid,
-        weatherShelter: () => shelter,
+        weatherShelter: () => shelter, occluders2D: () => shelter,
     }, {} as FrameTargets);
 }
 

@@ -3,7 +3,7 @@
 // only flagged stale from here, which keeps the model testable and worker-safe.
 
 // Aliased because `Material` is not imported here but the physics one reads better named for what it is.
-import { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE } from '../../physics2d/types';
+import { TILE_NONE, TILE_SOLID, TILE_ONE_WAY, TILE_SLOPE, TILE_SHAPE } from '../../physics2d/types';
 import { PhysicsBody } from '../../physics/physicsBody';
 import type { PhysicsSystem } from '../../physics/physicsSystem';
 import { vec3 } from 'gl-matrix';
@@ -12,11 +12,11 @@ import {
     GridSpec, cellCorners, cellToWorld, neighbours, normalizeGrid, worldToCell,
 } from './cellMath';
 import {
-    CELL_EMPTY, CHUNK_SIZE, cellFlipX, cellFlipY, cellKey, cellRot90, cellTile, chunkCoord, chunkKey,
-    packCell, type TileChunk,
+    CELL_EMPTY, CHUNK_CELLS, CHUNK_SIZE, cellFlipX, cellFlipY, cellKey, cellRot90, cellTile, chunkCoord, chunkKey,
+    packCell, withTile, type TileChunk,
 } from './chunk';
 import { TileMesh } from './tileMesh';
-import { TilemapLayer, TilemapLayerConfig } from './tilemapLayer';
+import { TilemapLayer, TilemapLayerConfig, newLayerId } from './tilemapLayer';
 import { Tileset } from './tileset';
 import { greedyMerge } from './tilemapCollision';
 import { autoTileMask, cellNoise, pickWeightedVariant, resolveAutoTile } from './autotile';
@@ -31,6 +31,23 @@ export interface TileEdit {
     /** Present only when the write also changed the cell's tint override. */
     tintBefore?: number;
     tintAfter?: number;
+}
+
+/**
+ * A map's layer stack as it stood: every layer's settings in order, which one sprites join, and (when taken with
+ * cells) every layer's cells and tints. Studio's undo for a layer edit puts one back with `restoreLayers`.
+ */
+export interface TilemapLayersSnapshot {
+    entityLayerId: string | null;
+    layers: {
+        cfg: TilemapLayerConfig;
+        /** Null when the snapshot was taken without cells: the layer keeps whatever cells it has when restored. */
+        chunks: { cx: number; cy: number; cells: Uint32Array; tint: Uint32Array | null }[] | null;
+    }[];
+}
+
+function cloneLayerConfig(cfg: TilemapLayerConfig): TilemapLayerConfig {
+    return { ...cfg, parallax: [cfg.parallax[0], cfg.parallax[1]] };
 }
 
 /** Orientation applied to a placed tile. */
@@ -130,6 +147,7 @@ export class Tilemap {
 
     public addLayer(cfg?: Partial<TilemapLayerConfig>): TilemapLayer {
         const layer = new TilemapLayer({ name: `Layer ${this._layers.length + 1}`, order: this._layers.length, ...cfg });
+        while (this._layers.some(l => l.cfg.id === layer.cfg.id)) layer.cfg.id = newLayerId();
         this._layers.push(layer);
         this._version++;
         return layer;
@@ -138,23 +156,111 @@ export class Tilemap {
     public removeLayer(index: number): void {
         const layer = this._layers[index];
         if (!layer) return;
+        this._dropChunks(layer);
+        this._layers.splice(index, 1);
+        // The entity layer is a layer, not a slot: one below the removed one moves down with it.
+        if (index < this.entityLayer) this.entityLayer--;
+        if (this.entityLayer >= this._layers.length) this.entityLayer = Math.max(0, this._layers.length - 1);
+        this._version++;
+    }
+
+    /** Move a layer to another place in the stack. The entity layer stays the same layer. */
+    public moveLayer(from: number, to: number): void {
+        if (from === to) return;
+        const layer = this._layers[from];
+        if (!layer || to < 0 || to >= this._layers.length) return;
+        const entity = this._layers[this.entityLayer];
+        this._layers.splice(from, 1);
+        this._layers.splice(to, 0, layer);
+        const e = entity ? this._layers.indexOf(entity) : -1;
+        if (e >= 0) this.entityLayer = e;
+        this._version++;
+    }
+
+    /** Index of the layer with this id, or -1. */
+    public layerIndexById(id: string | null | undefined): number {
+        if (!id) return -1;
+        return this._layers.findIndex(l => l.cfg.id === id);
+    }
+
+    public layerById(id: string | null | undefined): TilemapLayer | null {
+        const i = this.layerIndexById(id);
+        return i >= 0 ? this._layers[i] : null;
+    }
+
+    /**
+     * The layer stack as it stands, for an undo step: settings and order always, cells and tints too when `cells` is
+     * set (an edit that adds, removes or clears layers). Copies throughout: later edits never reach into it.
+     */
+    public snapshotLayers(cells = false): TilemapLayersSnapshot {
+        return {
+            entityLayerId: this._layers[this.entityLayer]?.cfg.id ?? null,
+            layers: this._layers.map(layer => ({
+                cfg: cloneLayerConfig(layer.cfg),
+                chunks: cells
+                    ? [...layer.chunks.values()].filter(c => c.count > 0)
+                        .map(c => ({ cx: c.cx, cy: c.cy, cells: c.cells.slice(), tint: c.tint ? c.tint.slice() : null }))
+                    : null,
+            })),
+        };
+    }
+
+    /**
+     * After a layer's settings were changed in place (`layer.cfg`: collision, parallax, tileset, opacity...): rebuild
+     * every mesh and collider, and let the 2D physics' cached view of the map go, so what draws and what collides
+     * follow at once.
+     */
+    public layersChanged(): void {
+        for (const layer of this._layers) layer.markAllMeshesDirty();
+        this._markAllBodiesDirty();
+        this._version++;
+    }
+
+    /**
+     * Put a snapshot back IN PLACE, matching layers by id: a layer keeps its object (and, for a snapshot without
+     * cells, its cells), takes the snapshot's settings and place; a layer the snapshot lacks is dropped, one it has
+     * that the map lacks is made. Every mesh and collider is rebuilt.
+     */
+    public restoreLayers(snapshot: TilemapLayersSnapshot): void {
+        const byId = new Map(this._layers.map(l => [l.cfg.id, l]));
+        const next: TilemapLayer[] = [];
+        for (const entry of snapshot.layers) {
+            let layer = byId.get(entry.cfg.id);
+            byId.delete(entry.cfg.id);
+            if (!layer) layer = new TilemapLayer(cloneLayerConfig(entry.cfg));
+            if (entry.chunks) {
+                this._dropChunks(layer);
+                for (const c of entry.chunks) {
+                    const chunk = layer.chunkAt(c.cx, c.cy, true);
+                    if (!chunk) continue;
+                    chunk.cells.set(c.cells);
+                    chunk.tint = c.tint ? c.tint.slice() : null;
+                    let count = 0;
+                    for (let i = 0; i < chunk.cells.length; i++) if (chunk.cells[i] !== CELL_EMPTY) count++;
+                    chunk.count = count;
+                    chunk.meshDirty = true;
+                }
+            }
+            layer.cfg = cloneLayerConfig(entry.cfg);
+            layer.markAllMeshesDirty();
+            next.push(layer);
+        }
+        for (const gone of byId.values()) this._dropChunks(gone);
+        this._layers = next;
+        const entity = this.layerIndexById(snapshot.entityLayerId);
+        this.entityLayer = entity >= 0 ? entity : Math.min(this.entityLayer, Math.max(0, next.length - 1));
+        this._markAllBodiesDirty();
+        this._version++;
+    }
+
+    /** Free a layer's chunks and their meshes, flagging their colliders for a rebuild. */
+    private _dropChunks(layer: TilemapLayer): void {
         for (const chunk of layer.chunks.values()) {
             chunk.mesh?.dispose();
             chunk.mesh = null;
             this._dirtyBodies.add(chunkKey(chunk.cx, chunk.cy));
         }
-        this._layers.splice(index, 1);
-        if (this.entityLayer >= this._layers.length) this.entityLayer = Math.max(0, this._layers.length - 1);
-        this._version++;
-    }
-
-    public moveLayer(from: number, to: number): void {
-        if (from === to) return;
-        const layer = this._layers[from];
-        if (!layer || to < 0 || to >= this._layers.length) return;
-        this._layers.splice(from, 1);
-        this._layers.splice(to, 0, layer);
-        this._version++;
+        layer.chunks.clear();
     }
 
     // --- coordinates --------------------------------------------------------------------------
@@ -249,10 +355,11 @@ export class Tilemap {
     }
 
     /**
-     * What cell (col, row) is to the 2D physics (src/physics2d): solid, a one-way platform, a slope (its
-     * floor heights at the left and right edges written into `slope`), or nothing -- across every layer that
-     * collides, solid winning over a slope over a one-way platform. A collision layer's tiles are solid; a
-     * tile is otherwise what its tileset says (TileMeta.slope, oneWay, solid). A slope flipped on X is
+     * What cell (col, row) is to the 2D physics (src/physics2d): solid, a shape (its tile's own collision outline,
+     * TileMeta.shape: see {@link collision2DShapeAt}), a one-way platform, a slope (its floor heights at the left
+     * and right edges written into `slope`), or nothing -- across every layer that collides, solid winning over a
+     * shape over a slope over a one-way platform. A collision layer's tiles are solid; a tile is otherwise what its
+     * tileset says (TileMeta.slope, oneWay, solid), within its outline when it has one. A slope flipped on X is
      * mirrored; one flipped on Y (a ceiling slope) is taken as solid.
      */
     public collision2DAt(col: number, row: number, slope: [number, number]): number {
@@ -263,20 +370,54 @@ export class Tilemap {
             const packed = layer.get(col, row);
             const index = cellTile(packed);
             if (index < 0) continue;
-            if (layer.cfg.collision) return TILE_SOLID;
             const meta = this.tilesetOf(i)?.metaOf(index);
+            // A slope is its own outline: TileMeta.slope wins over TileMeta.shape.
+            const shaped = !!meta?.shape && meta.shape.length >= 6 && !meta.slope;
+            if (layer.cfg.collision) {
+                if (!shaped) return TILE_SOLID;
+                best = TILE_SHAPE;
+                continue;
+            }
             if (!meta) continue;
             if (meta.slope && !cellFlipY(packed)) {
-                if (best !== TILE_SLOPE) {
+                if (best !== TILE_SLOPE && best !== TILE_SHAPE) {
                     const flip = cellFlipX(packed);
                     slope[0] = flip ? meta.slope[1] : meta.slope[0];
                     slope[1] = flip ? meta.slope[0] : meta.slope[1];
                     best = TILE_SLOPE;
                 }
-            } else if (meta.slope || meta.solid) return TILE_SOLID;
-            else if (meta.oneWay && best === TILE_NONE) best = TILE_ONE_WAY;
+            } else if (meta.slope) return TILE_SOLID;
+            else if (meta.solid) {
+                if (!shaped) return TILE_SOLID;
+                best = TILE_SHAPE;
+            } else if (meta.oneWay) {
+                if (shaped) best = TILE_SHAPE;
+                else if (best === TILE_NONE) best = TILE_ONE_WAY;
+            }
         }
         return best;
+    }
+
+    /**
+     * The outline of a TILE_SHAPE cell (see {@link collision2DAt}) as the 2D physics meets it: the first colliding
+     * layer's shaped tile there, its TileMeta.shape turned as the cell is (tile-local, 0..1 from the cell's
+     * bottom-left), and whether it is a one-way platform (a one-way tile; a solid one or a collision layer's is not).
+     * Null when the cell has no shaped tile.
+     */
+    public collision2DShapeAt(col: number, row: number): { points: number[]; oneWay: boolean } | null {
+        let oneWay: { points: number[]; oneWay: boolean } | null = null;
+        for (let i = 0; i < this._layers.length; i++) {
+            const layer = this._layers[i];
+            if (!this._layerCollides(layer)) continue;
+            const packed = layer.get(col, row);
+            const index = cellTile(packed);
+            if (index < 0) continue;
+            const meta = this.tilesetOf(i)?.metaOf(index);
+            if (!meta?.shape || meta.shape.length < 6 || meta.slope) continue;
+            if (layer.cfg.collision || meta.solid) return { points: orientShape(meta.shape, packed), oneWay: false };
+            if (meta.oneWay && !oneWay) oneWay = { points: orientShape(meta.shape, packed), oneWay: true };
+        }
+        return oneWay;
     }
 
     public solidAtWorld(x: number, y: number): boolean {
@@ -391,21 +532,97 @@ export class Tilemap {
         const seed = firstTileOf(set.tiles);
         if (seed < 0) return;
 
-        const belongs = (c: number, r: number): boolean => {
-            const index = cellTile(this.getPacked(layer, c, r));
-            return index >= 0 && tileset.metaOf(index)?.terrain?.id === terrainId;
-        };
-        const resolve = (c: number, r: number): void => {
-            const same = neighbours(this._grid, c, r).map(([nc, nr]) => belongs(nc, nr));
-            const tile = resolveAutoTile(set, autoTileMask(set.kind, same), () => cellNoise(c, r, terrainId));
-            if (tile >= 0) this._write(layer, c, r, packCell(tile));
-        };
-
         this.beginEdit();
         this._write(layer, col, row, packCell(seed));
-        resolve(col, row);
-        for (const [nc, nr] of neighbours(this._grid, col, row)) if (belongs(nc, nr)) resolve(nc, nr);
+        this._resolveTerrain(layer, col, row, tileset, terrainId);
+        for (const [nc, nr] of neighbours(this._grid, col, row))
+            if (this._terrainOf(layer, nc, nr, tileset) === terrainId) this._resolveTerrain(layer, nc, nr, tileset, terrainId);
         this.endEdit();
+    }
+
+    /**
+     * Re-resolve the terrain tiles around (col, row) against their sets' rules, after that cell changed by other means
+     * than a terrain brush (erased, or painted with a plain tile): the edges and corners of the terrain it left join up
+     * again. Each neighbour is resolved against its own terrain; tiles of no terrain are left alone.
+     */
+    public reresolveTerrainAround(layer: number, col: number, row: number): void {
+        const tileset = this.tilesetOf(layer);
+        if (!tileset || tileset.terrains.length === 0) return;
+        this.beginEdit();
+        for (const [nc, nr] of neighbours(this._grid, col, row)) {
+            const terrainId = this._terrainOf(layer, nc, nr, tileset);
+            if (terrainId !== null) this._resolveTerrain(layer, nc, nr, tileset, terrainId);
+        }
+        this.endEdit();
+    }
+
+    /**
+     * Paint terrain `terrainId` over many cells at once and resolve them together: every cell is laid first, then it
+     * and each terrain neighbour is resolved once against the finished shape, so a rectangle or a fast stroke joins up
+     * the same as painting it cell by cell. A no-op when the layer's tileset has no such set.
+     */
+    public paintTerrainRegion(layer: number, cells: ReadonlyArray<readonly [number, number]>, terrainId: number): void {
+        const tileset = this.tilesetOf(layer);
+        const set = tileset?.terrainSet(terrainId);
+        if (!tileset || !set || cells.length === 0) return;
+        const seed = firstTileOf(set.tiles);
+        if (seed < 0) return;
+
+        this.beginEdit();
+        const touched = new Map<number, [number, number]>();
+        const note = (c: number, r: number) => touched.set(cellKey(c, r), [c, r]);
+        for (const [c, r] of cells) {
+            this._write(layer, c, r, packCell(seed));
+            note(c, r);
+        }
+        for (const [c, r] of cells) for (const [nc, nr] of neighbours(this._grid, c, r)) note(nc, nr);
+        for (const [c, r] of touched.values()) {
+            if (this._terrainOf(layer, c, r, tileset) === terrainId) this._resolveTerrain(layer, c, r, tileset, terrainId);
+        }
+        this.endEdit();
+    }
+
+    /**
+     * Move every cell of `layer` to the tile `remap` gives its tile (a re-sliced tileset, whose tiles were renumbered):
+     * each cell keeps its turn and its tint, and a cell whose tile is gone (-1, or past the remap's end) is cleared.
+     * Recorded like any other write. Returns how many cells changed.
+     */
+    public remapLayerTiles(layer: number, remap: ArrayLike<number>): number {
+        const l = this._layers[layer];
+        if (!l) return 0;
+        // Read first, write after: clearing a cell can free the chunk being walked.
+        const writes: [number, number, number][] = [];
+        for (const chunk of l.chunks.values()) {
+            for (let i = 0; i < CHUNK_CELLS; i++) {
+                const packed = chunk.cells[i];
+                if (packed === CELL_EMPTY) continue;
+                const tile = cellTile(packed);
+                const to = tile >= 0 && tile < remap.length ? remap[tile] : -1;
+                const next = to >= 0 ? withTile(packed, to) : CELL_EMPTY;
+                if (next === packed) continue;
+                writes.push([chunk.cx * CHUNK_SIZE + (i % CHUNK_SIZE), chunk.cy * CHUNK_SIZE + Math.floor(i / CHUNK_SIZE), next]);
+            }
+        }
+        if (writes.length === 0) return 0;
+        this.beginEdit();
+        for (const [c, r, packed] of writes) this._write(layer, c, r, packed);
+        this.endEdit();
+        return writes.length;
+    }
+
+    /** The terrain the tile at (c, r) belongs to, or null. */
+    private _terrainOf(layer: number, c: number, r: number, tileset: Tileset): number | null {
+        const index = cellTile(this.getPacked(layer, c, r));
+        return index >= 0 ? (tileset.metaOf(index)?.terrain?.id ?? null) : null;
+    }
+
+    /** Write the tile of `terrainId`'s set that fits (c, r)'s neighbours of the same terrain. */
+    private _resolveTerrain(layer: number, c: number, r: number, tileset: Tileset, terrainId: number): void {
+        const set = tileset.terrainSet(terrainId);
+        if (!set) return;
+        const same = neighbours(this._grid, c, r).map(([nc, nr]) => this._terrainOf(layer, nc, nr, tileset) === terrainId);
+        const tile = resolveAutoTile(set, autoTileMask(set.kind, same), () => cellNoise(c, r, terrainId));
+        if (tile >= 0) this._write(layer, c, r, packCell(tile));
     }
 
     /** Paint a cell with a randomly chosen member of a variant set, stable for that cell. */
@@ -445,16 +662,20 @@ export class Tilemap {
         }
     }
 
-    /** Replay a diff. `undo` reverses it. Never records itself. */
-    public applyEdits(edits: TileEdit[], undo: boolean): void {
+    /**
+     * Replay a diff. `undo` reverses it. Never records itself. `layerIndex` sends every edit to that layer, whatever
+     * index it was recorded on: Studio finds a stroke's layer by id when it replays, since layers move.
+     */
+    public applyEdits(edits: TileEdit[], undo: boolean, layerIndex?: number): void {
         const outer = this._recording;
         this._recording = null;
         this.beginEdit();
         const ordered = undo ? [...edits].reverse() : edits;
         for (const e of ordered) {
-            this._write(e.layer, e.col, e.row, undo ? e.before : e.after);
+            const layer = layerIndex ?? e.layer;
+            this._write(layer, e.col, e.row, undo ? e.before : e.after);
             if (e.tintBefore !== undefined || e.tintAfter !== undefined) {
-                const l = this._layers[e.layer];
+                const l = this._layers[layer];
                 l?.setTint(e.col, e.row, (undo ? e.tintBefore : e.tintAfter) ?? 0);
             }
         }
@@ -726,7 +947,14 @@ export class Tilemap {
             const ts = Tileset.parse(tj);
             if (ts.id) tm._tilesets.set(ts.id, ts);
         }
-        for (const lj of json?.layers ?? []) tm._layers.push(TilemapLayer.parse(lj));
+        const ids = new Set<string>();
+        for (const lj of json?.layers ?? []) {
+            const layer = TilemapLayer.parse(lj);
+            // A map saved before layers had ids gets new ones; a duplicate (a hand-edited or merged file) too.
+            while (ids.has(layer.cfg.id)) layer.cfg.id = newLayerId();
+            ids.add(layer.cfg.id);
+            tm._layers.push(layer);
+        }
         if (tm._layers.length === 0) tm.addLayer();
         if (tm.entityLayer >= tm._layers.length) tm.entityLayer = tm._layers.length - 1;
         return tm;

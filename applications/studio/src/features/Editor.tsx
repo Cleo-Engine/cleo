@@ -7,6 +7,7 @@ import StaleDependencyBanner from './StaleDependencyBanner';
 import DockLayout from "./layout/DockLayout";
 import MotionPreference from "./options/MotionPreference";
 import ModelImportModal from "./models/ModelImportModal";
+import ImageImportModal from "./sprites/ImageImportModal";
 import ProgressWindow from "@cleo/app-kit/feedback/ProgressWindow";
 import BackgroundWorkReporter from "./backgroundWork/BackgroundWorkReporter";
 import AnimationImportModal from "./animation/AnimationImportModal";
@@ -21,6 +22,7 @@ import { AiEditorProvider } from './ai/AiEditorContext';
 import { SurfaceEditorProvider } from './surfaces/SurfaceEditorContext';
 import { MusicEditorProvider } from './music/MusicEditorContext';
 import { DialogueEditorProvider } from './dialogue/DialogueEditorContext';
+import { SpriteAnimProvider } from './spriteAnimation/SpriteAnimContext';
 import { RigProvider } from './rig/RigContext';
 import { ClipProvider } from './clip/ClipContext';
 import { ParticleEditorProvider } from './particles/ParticleEditorContext';
@@ -105,7 +107,7 @@ function Shell() {
             <TextureProvider>
               <SoundProvider>
                 <AiEditorProvider>
-                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider>
+                  <RigProvider><ClipProvider><ParticleEditorProvider><SequenceEditorProvider><SurfaceEditorProvider><MusicEditorProvider><DialogueEditorProvider><SpriteAnimProvider>
                   <MotionPreference />
                   <TabBar />
                   {/* A skeleton's animation editors read as one document: its part switcher and Save. */}
@@ -115,7 +117,7 @@ function Shell() {
                   <StaleDependencyBanner />
                   <DockLayout />
                   <RenderMovieHost />
-                  </DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
+                  </SpriteAnimProvider></DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>
                 </AiEditorProvider>
               </SoundProvider>
             </TextureProvider>
@@ -127,6 +129,8 @@ function Shell() {
       </div>
       {/* Global mesh-import review modal — overlays all of Studio while an import awaits the user. */}
       <ModelImportModal />
+      {/* ...and its 2D sibling: what an image becomes (texture, sprite, sheet), how it is cut and sized. */}
+      <ImageImportModal />
       {/* Studio's one progress surface — import, publish, export, save, thumbnail refresh, bakes all report
           here. A floating card stack, not a modal, so it can stay up underneath the review modal. */}
       <ProgressWindow />
