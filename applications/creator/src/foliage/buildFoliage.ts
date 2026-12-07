@@ -271,7 +271,8 @@ export interface FoliageSummary {
   kind: FoliageKind;
   name: string;
   levels: { distance: number; triangles: number; vertices: number; parts: number }[];
-  materials: MaterialSpec[];
+  /** Each material with the mesh parts (glTF node names) that draw it, so a reader can tell which part wears which. */
+  materials: (MaterialSpec & { parts: string[] })[];
   cullDistance: number;
   impostor: FoliageModel['impostor'];
   collider: FoliageModel['collider'];
@@ -283,9 +284,18 @@ export function summarize(model: FoliageModel): FoliageSummary {
   return {
     kind: model.kind, name: model.name,
     levels: model.levels.map((l, i) => ({ distance: l.distance, ...stats[i] })),
-    materials: Object.values(model.materials).filter((m): m is MaterialSpec => !!m),
+    materials: (Object.entries(model.materials) as [MaterialKey, MaterialSpec | undefined][])
+      .filter((e): e is [MaterialKey, MaterialSpec] => !!e[1])
+      .map(([key, m]) => ({ ...m, parts: partsOf(model, key) })),
     cullDistance: model.cullDistance, impostor: model.impostor, collider: model.collider, bounds: model.bounds,
   };
+}
+
+/** The names of the mesh parts drawn with material `key`, over every level, in first-seen order. */
+function partsOf(model: FoliageModel, key: MaterialKey): string[] {
+  const out: string[] = [];
+  for (const level of model.levels) for (const part of level.parts) if (part.material === key && !out.includes(part.name)) out.push(part.name);
+  return out;
 }
 
 /** Each level's triangles and vertices. */

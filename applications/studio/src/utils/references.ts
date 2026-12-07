@@ -108,6 +108,9 @@ export function collectSceneTextureIds(
       // A lit sprite's lighting maps (six-way, normal, ORM) ride on its tileset too.
       for (const map of sn.tileset?.lightingTextureIds ?? []) set.add(map)
     }
+    // A placed model's far impostor names its atlas and normals bare, on its LOD group.
+    for (const group of scene.lodGroups ?? [])
+      if (group.impostor) { set.add(group.impostor.textureId); set.add(group.impostor.normalId) }
     // UI images hold a bare texture id — no material, no tileset — so nothing above sees them either.
     for (const un of scene.uiNodes) {
       const id = (un as any).textureId
@@ -168,6 +171,9 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
                         e?.render?.sixWayPositiveTextureId, e?.render?.sixWayNegativeTextureId])
         if (typeof id === 'string' && id && !isBuiltinTextureId(id)) set.add(id)
     }
+    // A placed model's far impostor (a LOD group's `impostor`): its atlas and normals, bare ids.
+    if (n?.type === 'lodGroup' && n.impostor)
+      for (const id of [n.impostor.textureId, n.impostor.normalId]) if (typeof id === 'string' && id) set.add(id)
     // A weather volume's falling rain or snow draws its sprite sheet from a bare texture id too.
     const weatherSprite = n?.weather?.precipitationSprite?.textureId
     if (typeof weatherSprite === 'string' && weatherSprite && !isBuiltinTextureId(weatherSprite)) set.add(weatherSprite)

@@ -4,8 +4,10 @@
 // so an edit in the Creator window reaches this project's /Creator folder within a second or two. What
 // each Creator asset becomes:
 //
-//   foliage  a model with its LOD levels embedded, a material per mesh part, and -- for a tree -- the
-//            Creator's octahedral impostor, which a foliage rule made from the model starts with;
+//   foliage  a model with its LOD levels embedded, a material per mesh part (the Creator's, read-only in /Creator)
+//            and the model's own instance of each (a project asset in /Material Instances, which the model wears
+//            and the user edits: a re-sync updates the parent and keeps the instance's overrides), and -- for a
+//            tree -- the Creator's octahedral impostor, which a foliage rule made from the model starts with;
 //   fx       the flipbook atlases as textures, and a particle system drawing the flipbook; for a liquid
 //            with a floor decal, two decal materials too: the settled pool, and its animated atlases;
 //   world    the heightmap and the masks as textures. The splat and weight maps stay in the library: a
@@ -40,6 +42,8 @@ import { parseBundleToRoot } from '../../utils/modelImport'
 import { awaitSubtreeTexturesReady, impostorTextureId } from '../../utils/modelThumbnails'
 import { octahedralNormalTextureId } from '../../utils/octahedralImpostorBake'
 import { applyMaterialAsset, buildMaterialAsset, materialAssetTextureIds, type MaterialAsset } from '../../utils/materials'
+import { deterministicInstanceId, isMaterialInstance, rematerialize, type MaterialInstanceOwner } from '../../utils/materialInstances'
+import { MATERIAL_INSTANCES_FOLDER } from '../../utils/vfs'
 import { buildModelAsset, type ModelAsset, type ModelLodDef } from '../../utils/models'
 import { flattenModelAsset } from '../../utils/modelClips'
 import { buildParticleSystemAsset, type ParticleSystemAsset } from '../../utils/particleSystems'
@@ -49,7 +53,8 @@ import type { AnimationAsset, StoredClip, StoredSkin } from '../../utils/animati
 import type { RigAsset } from '../../utils/rigAssets'
 import type { PoseAsset } from '../../utils/poseAssets'
 import {
-  creatorFolder, creatorIds, isWorldImportData, keepClipEvents, planCreatorSync, REMOVED_FOLDER, type CreatorLink, type CreatorLinks,
+  creatorFolder, creatorIds, folderSafe, isLinkCurrent, isWorldImportData, keepClipEvents, planCreatorSync, REMOVED_FOLDER, syncVersionOf,
+  type CreatorLink, type CreatorLinks,
 } from './creatorLinks'
 import { pinKey, setCreatorPins } from './creatorPins'
 import { trackProjectWrite } from '../../utils/projectLifecycle'
@@ -69,6 +74,11 @@ export interface CreatorSyncHost {
   particleSystems(): ParticleSystemAsset[]
   /** Add or replace a material. */
   putMaterial(asset: MaterialAsset): void
+  /**
+   * The instance of `parent` under the fixed `id`, made (in `folder`) when it is not there yet; the existing record,
+   * overrides and all, when it is. Null when `parent` is itself an instance.
+   */
+  ensureMaterialInstance(parent: MaterialAsset, opts: { id: string; owner: MaterialInstanceOwner; name: string; folder: string }): MaterialAsset | null
   /** Add or replace a model and carry it to placed copies, foliage rules and its thumbnail (as a save does). */
   commitModel(asset: ModelAsset): void
   /** Add or replace a particle system and re-embed it in the particle nodes that use it. */
@@ -173,7 +183,7 @@ export class CreatorSync {
     const link = this.links[id]
     if (!meta || meta.deleted) { if (link && !link.removed) await this.retire(id, link); return }
     if (!meta.fileNames.length) return
-    if (link && !link.removed && link.revision >= meta.revision) return
+    if (isLinkCurrent(link, meta)) return
     const files = await getCreatorFiles(id)
     let next: CreatorLink | null
     switch (meta.kind) {
@@ -189,6 +199,7 @@ export class CreatorSync {
       default: Logger.warn(`Cleo Creator asset "${meta.name}" is of a kind this Studio does not know (${meta.kind})`, 'Creator'); return
     }
     if (!next) return
+    next = { ...next, syncVersion: syncVersionOf(meta.kind) }
     this.links = { ...this.links, [id]: next }
     await this.saveLinks()
     Logger.info(`Synced "${meta.name}" from Cleo Creator (revision ${meta.revision})`, 'Creator')
@@ -200,6 +211,7 @@ export class CreatorSync {
     const output = (meta.sidecar?.output ?? {}) as {
       lods?: { file: string; distance: number }[]; cullDistance?: number
       impostor?: { distance: number; albedo: string; normal: string; info?: unknown } | null
+      materials?: FoliageSidecarMaterial[]
     }
     const levels = (output.lods ?? []).map(l => ({ ...l, file: files.find(f => f.name === l.file) })).filter(l => l.file)
     if (!levels.length) return null
@@ -226,21 +238,40 @@ export class CreatorSync {
         if (!asset) {
           const mat = (node.model as any)?.material
           if (!mat) continue
+          withMapFallbacks(mat, sidecarMaterialOf(output.materials, part))
           asset = buildMaterialAsset(mat, `${meta.name} ${part}`, this.host.materials().find(m => m.id === creatorIds.material(meta.id, part))?.thumbnail ?? '',
                                      creatorIds.material(meta.id, part))
           materials.set(part, asset)
           for (const [slot, texId] of Object.entries(asset.material?.textures ?? {}))
             if (typeof texId === 'string' && texId) this.names.set(texId, `${meta.name} ${part} ${SLOT_LABEL[slot] ?? slot}`)
         }
-        applyMaterialAsset(node, asset)
       }
     }
     for (const m of materials.values()) this.host.putMaterial(m)
 
+    // The model wears its own instance of each part's material, not the Creator's material itself: the parent is
+    // replaced by every re-sync, the instance keeps what the user changed on it (rematerialized over the new parent).
+    const owner: MaterialInstanceOwner = { kind: 'model', id: modelId, name: meta.name }
+    const instanceFolder = `${MATERIAL_INSTANCES_FOLDER}/${folderSafe(meta.name)}`
+    const worn = new Map<string, MaterialAsset>()
+    for (const [part, parent] of materials) {
+      let inst = this.host.ensureMaterialInstance(parent, {
+        id: creatorIds.instance(meta.id, part), owner, name: `${parent.name} Instance`, folder: instanceFolder,
+      })
+      if (inst && isMaterialInstance(inst)) inst = rematerialize(inst, parent)
+      worn.set(part, inst ?? parent)
+    }
+    for (const root of roots)
+      for (const node of modelNodesOf(root)) {
+        const asset = worn.get(node.name || 'Part')
+        if (asset) applyMaterialAsset(node, asset)
+      }
+    const instanceIds = [...worn.values()].filter(m => isMaterialInstance(m)).map(m => m.id)
+
     const lods: ModelLodDef[] = []
     for (let i = 1; i < roots.length; i++) lods.push({ distance: levels[i].distance, nodeJson: await roots[i].serialize(), generated: true })
     const existing = this.host.models().find(m => m.id === modelId) ?? null
-    const asset = flattenModelAsset(await buildModelAsset(roots[0], [...materials.values()].map(m => m.id), existing?.thumbnail ?? '',
+    const asset = flattenModelAsset(await buildModelAsset(roots[0], [...worn.values()].map(m => m.id), existing?.thumbnail ?? '',
                                                           modelId, lods, output.cullDistance, existing))
     asset.name = meta.name
 
@@ -259,22 +290,28 @@ export class CreatorSync {
 
     // Textures this pass registered that nothing kept (the later levels' own copies), and the previous
     // revision's that nothing references any more.
-    const stillUsed = this.host.referencedTextures(new Set([modelId, ...[...materials.values()].map(m => m.id)]))
+    const stillUsed = this.host.referencedTextures(new Set([modelId, ...[...materials.values()].map(m => m.id), ...instanceIds]))
     const strays = [...tm.textures.keys()].filter(id => !before.has(id) && !textureIds.has(id) && !stillUsed.has(id))
     const old = (prev?.textureIds ?? []).filter(id => !textureIds.has(id) && !stillUsed.has(id))
     await this.dropTextures([...strays, ...old])
 
-    // Materials the previous revision had and this one does not (a tree that lost its leaves).
-    for (const id of prev?.materialIds ?? [])
-      if (![...materials.values()].some(m => m.id === id) && !this.host.isUsed('material', id, new Set([`model:${modelId}`]))) this.host.removeMaterial(id)
-
     const link: CreatorLink = {
       kind: 'foliage', name: meta.name, revision: meta.revision, folder, modelId,
-      materialIds: [...materials.values()].map(m => m.id), textureIds: [...textureIds],
+      materialIds: [...materials.values()].map(m => m.id), instanceIds, textureIds: [...textureIds],
     }
     this.links = { ...this.links, [meta.id]: link }
     this.publishPins()
     this.host.commitModel(asset)
+
+    // Materials the previous revision had and this one does not (a tree that lost its leaves), with the model's
+    // instance of each -- after the commit, so the placed copies rebuilt from the new model no longer hold them.
+    const model = new Set([`model:${modelId}`])
+    for (const id of prev?.materialIds ?? []) {
+      if ([...materials.values()].some(m => m.id === id)) continue
+      const inst = deterministicInstanceId('model', modelId, id)
+      if (this.host.materials().some(m => m.id === inst) && !this.host.isUsed('material', inst, model)) this.host.removeMaterial(inst)
+      if (!this.host.isUsed('material', id, new Set([...model, `material:${inst}`]))) this.host.removeMaterial(id)
+    }
     this.host.texturesChanged()
     return link
   }
@@ -504,7 +541,7 @@ export class CreatorSync {
     // The asset's own parts referring to each other (its model to its materials) are not a use.
     const own = new Set([
       ...(link.modelId ? [`model:${link.modelId}`] : []), ...(link.particleSystemId ? [`particleSystem:${link.particleSystemId}`] : []),
-      ...link.materialIds.map(m => `material:${m}`),
+      ...link.materialIds.map(m => `material:${m}`), ...(link.instanceIds ?? []).map(m => `material:${m}`),
     ])
     const used = (link.modelId && this.host.isUsed('model', link.modelId, own))
       || (link.animationId && this.host.isUsed('animation', link.animationId, own))
@@ -512,6 +549,7 @@ export class CreatorSync {
       || (link.poseAssetId && this.host.isUsed('pose', link.poseAssetId, own))
       || (link.particleSystemId && this.host.isUsed('particleSystem', link.particleSystemId, own))
       || link.materialIds.some(m => this.host.isUsed('material', m, own))
+      || (link.instanceIds ?? []).some(m => this.host.isUsed('material', m, own))
       || link.textureIds.some(t => this.host.isUsed('texture', t, own))
     if (used) {
       this.links = { ...this.links, [id]: { ...link, removed: true, folder: `${REMOVED_FOLDER}/${link.name}` } }
@@ -522,6 +560,7 @@ export class CreatorSync {
       if (link.animationId) this.host.removeAnimation(link.animationId)
       for (const a of link.animationIds ?? []) this.host.removeAnimation(a)
       if (link.poseAssetId) this.host.removePoseAsset(link.poseAssetId)
+      for (const m of link.instanceIds ?? []) this.host.removeMaterial(m)
       for (const m of link.materialIds) this.host.removeMaterial(m)
       await this.dropTextures(link.textureIds)
       const { [id]: _, ...rest } = this.links
@@ -574,6 +613,28 @@ export class CreatorSync {
     setCreatorPins({ folders, names: new Map(this.names) })
     this.host.nameTextures(this.names)
   }
+}
+
+/** A foliage sidecar's `output.materials` entry: the parts that wear the material and its own surface values. */
+interface FoliageSidecarMaterial { name?: string; parts?: string[]; roughness?: number; metallic?: number }
+
+/** The sidecar entry for mesh part `part`: the one listing it, else (older sidecars, without `parts`) by name. */
+export function sidecarMaterialOf(list: readonly FoliageSidecarMaterial[] | undefined, part: string): FoliageSidecarMaterial | undefined {
+  return list?.find(m => m.parts?.includes(part)) ?? list?.find(m => m.name === part)
+}
+
+/**
+ * A Creator material whose roughness and metallic live in its ORM map carries factors of 1 (glTF multiplies them
+ * in; the engine reads the map alone). A far LOD level drops that map (lodTextures.ts DISTANT_LOD_SLOTS) and falls
+ * back to the factors, which drew the bark as polished metal: so the factors become the surface's own values, from
+ * the sidecar -- or, for a sidecar from before it carried them, a dielectric (no Creator plant is metallic by default).
+ * The map still decides wherever it is bound.
+ */
+export function withMapFallbacks(mat: Material, entry: FoliageSidecarMaterial | undefined): void {
+  const props = (mat as any).properties as Map<string, unknown> | undefined
+  if (!props) return
+  if (props.get('hasMetallicMap')) props.set('metallic', typeof entry?.metallic === 'number' ? entry.metallic : 0)
+  if (props.get('hasRoughnessMap') && typeof entry?.roughness === 'number') props.set('roughness', entry.roughness)
 }
 
 /** Every ModelNode at or below `root`. */

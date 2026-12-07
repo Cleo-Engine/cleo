@@ -24,7 +24,7 @@ describe('planCreatorSync', () => {
       meta({ id: 'behind', revision: 5 }),
       meta({ id: 'current', revision: 3 }),
       meta({ id: 'empty', fileNames: [] }),          // saved, not built yet
-    ], { behind: link({ revision: 4 }), current: link({ revision: 3 }) });
+    ], { behind: link({ revision: 4 }), current: link({ revision: 3, syncVersion: 2 }) });
     expect(plan.upsert.map(a => a.id)).toEqual(['new', 'behind']);
     expect(plan.retire).toEqual([]);
   });

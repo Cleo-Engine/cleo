@@ -392,7 +392,24 @@ is the one the engine uses.
 
 Every texture the `.glb` files carry, at its export size. The Materials tab replaces them.
 
+## In Cleo Studio
+
+**Save as asset** puts the asset in the Creator's library, and every Studio project shows it in
+**Creator ▸ Foliage** within a second or two, ready to drop into a scene:
+
+- **The model**, its LOD levels and cull distance set from the build, and for a tree the impostor, which a
+  foliage rule made from the model starts with.
+- **One material per part** (Bark, Leaves or Needles, Blades, Clump card, Rock), read-only in the Creator folder.
+- **The model's own instance of each**, in **Material Instances**, named after the material ("Fir Bark Instance").
+  The model wears these, so a change made in Studio goes on the instance and survives the next revision from the
+  Creator. See [Material instances](../studio/models-and-materials.md#material-instances).
+
+A far LOD level draws without the bark's ARM map. It falls back to the material's own roughness and metallic,
+which the sidecar carries for each material, so the bark stays bark at a distance.
+
 ## Using the export in the Editor
+
+Without the shared library (a downloaded `.zip`, another engine):
 
 1. Import every `name_LODn.glb` as a model. Each arrives with its materials set up: cutout and
    double-siding on leaves and cards, translucency, and the wind response.

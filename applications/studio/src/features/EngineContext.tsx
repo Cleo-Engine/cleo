@@ -48,7 +48,7 @@ import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVaria
 import { writeOverrides, OVERRIDES_VAR } from "../utils/templateOverrides";
 import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
 import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
-import { migrateLibraries, migrateSceneMaterialLinks } from "../utils/materialMigration";
+import { migrateLibraries, migrateSceneMaterialLinks, relinkCreatorCopies } from "../utils/materialMigration";
 import { buildInstanceAsset, flattenInstance, instanceName, instancesOf, isMaterialInstance, plainJson, rematerialize, resolveMaterialWrite, sameValue, saveInstance, type MaterialInstanceOwner } from "../utils/materialInstances";
 import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMaterials";
 import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial } from "../utils/terrainMaterials";
@@ -2850,19 +2850,24 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * The scene half of the migration, on a scene opened in the editor and BEFORE it is resynced (the resync rebuilds
    * placed model copies, and their own links have to be marked first). Returns how many slots it relinked.
    */
+  /** How the scene migration and the Creator relink see a node: its model copy, and whether a template owns it. */
+  const sceneCopyContext = {
+    materialOf: (id: string) => materialsRef.current.find(m => m.id === id),
+    modelCopyOf: (node: Node) => {
+      const root = copyRootFor(node);
+      const modelId = root ? (root.getVariable(MODEL_ID_VAR) ?? root.getVariable('__meshId')) : undefined;
+      return root && typeof modelId === 'string' ? { root, modelId } : null;
+    },
+    inTemplateCopy: (node: Node) => isWithinTemplateInstance(node),
+  };
+
   const migrateSceneMaterials = (scene: Scene, sceneId: string): number => {
     const name = sceneListRef.current.find(m => m.id === sceneId)?.name ?? 'Scene';
     const count = migrateSceneMaterialLinks(Array.from(scene.nodes), {
+      ...sceneCopyContext,
       scene: { id: sceneId || 'scene', name },
-      materialOf: id => materialsRef.current.find(m => m.id === id),
       createInstance: (parent, opts) => createMaterialInstance(parent, opts),
-      modelCopyOf: node => {
-        const root = copyRootFor(node);
-        const modelId = root ? (root.getVariable(MODEL_ID_VAR) ?? root.getVariable('__meshId')) : undefined;
-        return root && typeof modelId === 'string' ? { root, modelId } : null;
-      },
-      inTemplateCopy: node => isWithinTemplateInstance(node),
-    });
+    }) + relinkCreatorCopies(Array.from(scene.nodes), sceneCopyContext);
     if (count) Logger.info(`"${name}": ${count} material link${count === 1 ? '' : 's'} now wear${count === 1 ? 's' : ''} a material instance. `
       + 'Save the scene to keep them.', 'Studio');
     return count;
@@ -6210,6 +6215,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // A Creator material re-synced: its instances follow (they are it plus their overrides).
         if (exists) cascadeMaterialInstances(asset);
       },
+      ensureMaterialInstance: (parent, opts) => createMaterialInstance(parent, opts),
       commitModel: asset => {
         const exists = modelsRef.current.some(m => m.id === asset.id);
         modelsRef.current = exists ? modelsRef.current.map(m => (m.id === asset.id ? asset : m)) : [...modelsRef.current, asset];
@@ -6230,6 +6236,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
               updateTerrainMaterial(tm.id, next);
             }
           }
+          // Copies a scene migration gave a scene instance of a Creator material before this model wore its own:
+          // back on the model's instance, so the rebuild below gives them the model's links.
+          let relinked = 0;
+          for (const scene of liveScenes()) relinked += relinkCreatorCopies(Array.from(scene.nodes), sceneCopyContext, asset.id);
+          if (relinked) Logger.info(`${relinked} material slot${relinked === 1 ? '' : 's'} of "${asset.name}" copies now wear the model's instance.`, 'Creator');
           syncModelInstances(asset.id, asset);
           syncFoliageRulesForModel(asset);
         });

@@ -190,8 +190,12 @@ added from another model updates when that model is edited. A skinned model has 
   full size. From LOD2 on, only the colour, normal and alpha-mask textures are kept. Regenerating
   replaces the levels a previous generate made, and keeps the ones added by hand.
 - **Add LOD level from model…** — uses another, lower-poly model asset as a level.
+- **Impostor from** — shown for a model that came with an octahedral impostor (a tree from Cleo Creator).
+  Past this distance a placed copy hides every level and draws the impostor, lit, shadowed and weathered
+  like the mesh. Copies of one model share a single draw. A game published without the Landscape
+  feature has no impostor drawing, so its copies keep their last level instead.
 
-A model with LOD levels instantiates as a LOD group node.
+A model with LOD levels, a cull distance or an impostor instantiates as a LOD group node.
 
 > LOD generation is static-only: skinned models are excluded.
 
@@ -677,7 +681,14 @@ landscape surface, water and snow still take the material itself.
 **Opening a project** converts the links it already has: each model asset and template gets one instance
 per material it uses, and each scene, as it opens, gives its loose models one instance per material. A
 model placed from a model asset wears that model's instances. A scene that changed this way opens unsaved:
-save it to keep the links. Models synced from Cleo Creator keep the Creator's materials.
+save it to keep the links.
+
+**Models from Cleo Creator** come with both. The Creator's own material for each part (Bark, Leaves, Blades...)
+stays in the asset's **Creator** folder, read-only, and each new revision from the Creator replaces it. The model wears
+its own instance of each one, named "Fir Bark Instance" and kept in **Material Instances**, under a folder named after
+the model. Change a Creator tree's look on its instance: the next revision from the Creator updates the parent and keeps
+what you changed. A placed copy that a scene gave an instance of its own before the model had one goes back to the
+model's instance, as long as you never changed it.
 
 ### In the material slot
 

@@ -6,7 +6,18 @@
 // up copies.
 
 import type { CreatorAssetKind, CreatorAssetMeta } from '@cleo/app-kit/creatorLibrary'
+import { deterministicInstanceId } from '../../utils/materialInstances'
 import { CREATOR_ROOT } from './creatorPins'
+
+/**
+ * What this Studio makes of each kind, as a number: raised when a kind's sync starts making more of an asset (foliage
+ * 2: the model wears material instances of its Creator materials). A link made by an older sync is re-applied once,
+ * so a project upgrades without the asset being edited in the Creator again. Kinds not listed are at 1.
+ */
+export const CREATOR_SYNC_VERSIONS: Partial<Record<CreatorAssetKind, number>> = { foliage: 2 }
+
+/** The sync version this Studio applies a kind at. */
+export const syncVersionOf = (kind: CreatorAssetKind): number => CREATOR_SYNC_VERSIONS[kind] ?? 1
 
 export interface CreatorLink {
   kind: CreatorAssetKind
@@ -24,8 +35,15 @@ export interface CreatorLink {
   /** A Pose asset's pose asset, or (older revisions) a Character's pose library. */
   poseAssetId?: string
   materialIds: string[]
+  /**
+   * The material instances the sync made for the asset (a foliage model's, one per part): project assets the user
+   * edits, so never pinned into /Creator; retired with the asset when nothing else uses them.
+   */
+  instanceIds?: string[]
   /** Every texture the sync registered for the asset (garbage-collected when a revision drops one). */
   textureIds: string[]
+  /** The sync version that made this link (absent = 1); see CREATOR_SYNC_VERSIONS. */
+  syncVersion?: number
   /** The asset was deleted in the Creator while this project still used it: kept, marked removed. */
   removed?: true
 }
@@ -53,10 +71,15 @@ export function planCreatorSync(assets: readonly CreatorAssetMeta[], links: Read
     }
     // An asset saved but not yet built has no files: nothing to make until its first publish.
     if (!a.fileNames.length) continue
-    if (!link || link.removed || a.revision > link.revision) upsert.push(a)
+    if (!isLinkCurrent(link, a)) upsert.push(a)
   }
   for (const id of Object.keys(links)) if (!seen.has(id) && !links[id].removed) retire.push(id)
   return { upsert, retire }
+}
+
+/** Whether `link` already holds what this Studio makes of `asset`'s revision. */
+export function isLinkCurrent(link: CreatorLink | undefined, asset: Pick<CreatorAssetMeta, 'kind' | 'revision'>): boolean {
+  return !!link && !link.removed && link.revision >= asset.revision && (link.syncVersion ?? 1) >= syncVersionOf(asset.kind)
 }
 
 const KIND_FOLDER: Record<CreatorAssetKind, string> = {
@@ -94,6 +117,11 @@ export const creatorIds = {
   poseEntry: (cid: string) => `cr_${cid}_pose`,
   /** One material per mesh part ("Bark", "Leaves"), so a level that adds or drops a part cannot shift them. */
   material: (cid: string, part: string) => `cr_${cid}_${slug(part)}`,
+  /**
+   * The foliage model's own instance of that part's material: the id the material-instance migration gives a model's
+   * instance (owner model, parent material), so a migration pass and the sync always agree on it.
+   */
+  instance: (cid: string, part: string) => deterministicInstanceId('model', `cr_${cid}`, `cr_${cid}_${slug(part)}`),
   /** A texture the sync registers from a file of the asset: `fx_flipbook.png` -> `cr_<cid>_fx_flipbook`. */
   texture: (cid: string, fileName: string) => `cr_${cid}_${slug(fileName.replace(/\.[a-z0-9]+$/i, ''))}`,
 }

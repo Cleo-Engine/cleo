@@ -7,7 +7,7 @@ import {
   buildInstanceAsset, deterministicInstanceId, instanceName, isMaterialInstance, rematerialize,
   type MaterialInstanceAsset, type MaterialInstanceOwner,
 } from './materialInstances'
-import { markOwnSlot } from './copyMaterials'
+import { clearOwnSlot, markOwnSlot, ownSlots, relinkLodLevels } from './copyMaterials'
 import type { ModelAsset } from './models'
 import type { Template } from './templates'
 
@@ -98,8 +98,17 @@ export function rewriteMaterialLinks(json: unknown, map: (id: string) => string 
   return changed
 }
 
-/** Whether a model asset is Cleo Creator's: its links are rewritten by every Creator sync, so it is left alone. */
+/**
+ * Whether an asset is Cleo Creator's. A Creator MODEL's links are written by its sync -- which gives a foliage model
+ * its own instance of each Creator material (creatorSync.ts) -- so the library pass leaves the model alone; and as the
+ * sync runs after a scene or library opens, a copy of it whose model instance is not made yet keeps its direct link
+ * (still valid: an instance with no overrides looks exactly like its parent) until the sync's rebuild relinks it.
+ */
 export const isCreatorAssetId = (id: string) => id.startsWith('cr_')
+
+/** A link on a copy of Creator model `modelId` to Creator material `parentId`, whose model instance the sync makes. */
+const awaitsCreatorSync = (modelId: string | undefined, parentId: string) =>
+  !!modelId && isCreatorAssetId(modelId) && isCreatorAssetId(parentId)
 
 export interface LibraryMigration {
   /** The materials library after the pass: instances re-materialized, new instances appended. */
@@ -179,7 +188,7 @@ export function migrateLibraries(input: { materials: readonly MaterialAsset[]; m
     // edit to that instance still reaches the template's copies.
     const modelInstanceOf = (parentId: string, modelId: string | undefined): string | null => {
       const model = modelId ? modelById.get(modelId) : undefined
-      if (!model || isCreatorAssetId(model.id)) return null
+      if (!model) return null
       const id = deterministicInstanceId('model', model.id, parentId)
       return byId.has(id) ? id : null
     }
@@ -199,7 +208,9 @@ export function migrateLibraries(input: { materials: readonly MaterialAsset[]; m
         const inherited = baseOwned(parentId)
         if (inherited) return inherited
       }
-      return modelInstanceOf(parentId, modelId) ?? instanceFor(parentId, owner)
+      const fromModel = modelInstanceOf(parentId, modelId)
+      if (fromModel) return fromModel
+      return awaitsCreatorSync(modelId, parentId) ? null : instanceFor(parentId, owner)
     })
     let variant = tpl.variant
     if (variant) {
@@ -256,11 +267,11 @@ export function migrateSceneMaterialLinks(nodes: Iterable<Node>, ctx: SceneMigra
       if (!parent || isMaterialInstance(parent)) return
       const copy = ctx.modelCopyOf(node)
       // The copy wears what its model asset gives it: the model's instance, which its rebuild gives it anyway.
-      const modelsOwn = copy && !isCreatorAssetId(copy.modelId)
-        ? ctx.materialOf(deterministicInstanceId('model', copy.modelId, id)) : undefined
+      const modelsOwn = copy ? ctx.materialOf(deterministicInstanceId('model', copy.modelId, id)) : undefined
       let target: MaterialAsset | null | undefined = modelsOwn
       let own = false
       if (!target) {
+        if (awaitsCreatorSync(copy?.modelId, id)) return
         target = ctx.createInstance(parent, { id: deterministicInstanceId('scene', ctx.scene.id, id), owner: sceneOwner })
         // Inside a copy, a material its model does not give it is the copy's own: kept through rebuilds.
         own = !!copy
@@ -269,6 +280,38 @@ export function migrateSceneMaterialLinks(nodes: Iterable<Node>, ctx: SceneMigra
       if (own) markOwnSlot(node, slot)
       count++
     })
+  }
+  return count
+}
+
+/**
+ * Copies of Creator models that a scene migration from before the sync made model instances gave a SCENE instance of
+ * the Creator material, kept as the copy's own: each such slot, when that instance changes nothing and the model's
+ * own instance now exists, wears the model's instead and is no longer the copy's own -- so it follows the model again.
+ * A scene instance the user edited is a choice and stays. `modelId` limits it to copies of one model. Returns how many
+ * slots moved.
+ */
+export function relinkCreatorCopies(nodes: Iterable<Node>, ctx: Pick<SceneMigrationContext, 'materialOf' | 'modelCopyOf' | 'inTemplateCopy'>,
+                                    modelId?: string): number {
+  let count = 0
+  for (const node of nodes) {
+    const slots = ownSlots(node)
+    if (!slots.length || ctx.inTemplateCopy(node)) continue
+    const copy = ctx.modelCopyOf(node)
+    if (!copy || !isCreatorAssetId(copy.modelId) || (modelId && copy.modelId !== modelId)) continue
+    const ids = getMaterialIdsOf(node)
+    for (const slot of slots) {
+      const current = ids[slot] ? ctx.materialOf(ids[slot]!) : undefined
+      if (!isMaterialInstance(current) || current.instance.owner?.kind !== 'scene') continue
+      if (Object.keys(current.instance.overrides ?? {}).length) continue
+      const parentId = current.instance.parentMaterialId
+      if (!isCreatorAssetId(parentId)) continue
+      const target = ctx.materialOf(deterministicInstanceId('model', copy.modelId, parentId))
+      if (!target || !applyMaterialAsset(node, target, slot)) continue
+      clearOwnSlot(node, slot)
+      relinkLodLevels(copy.root, current.id, target)
+      count++
+    }
   }
   return count
 }

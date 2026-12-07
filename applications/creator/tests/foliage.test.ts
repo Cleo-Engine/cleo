@@ -272,6 +272,21 @@ describe('Foliage export', () => {
     expect(side.output.lods.map((l: any) => l.file)).toEqual(names.slice(0, 3));
     expect(side.output.impostor.distance).toBe(d.tree.impostorDistance);
   });
+
+  it('names the mesh parts each material is worn by, with the surface values an ORM map carries', async () => {
+    const d = doc('tree');
+    d.tree.leafKind = 'needles';
+    const m = buildFoliage(d);
+    const out = exportFoliage(d, summarize(m), await encodeFoliage(m), null);
+    const side = JSON.parse(new TextDecoder().decode(out[out.length - 1].bytes));
+    const bark = side.output.materials.find((x: any) => x.name === 'Bark');
+    const needles = side.output.materials.find((x: any) => x.name === 'Needles');
+    // Studio keys its materials by mesh part, which the Needles material does not share its name with.
+    expect(bark.parts).toEqual(['Bark']);
+    expect(needles.parts).toEqual(['Leaves']);
+    expect(bark.roughness).toBe(m.materials.bark!.roughness);
+    expect(bark.metallic).toBe(m.materials.bark!.metallic ?? 0);
+  });
 });
 
 describe('Foliage materials', () => {
