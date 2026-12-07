@@ -4,14 +4,12 @@ import type { Scene } from '../../core/scene/scene';
 import { floatsToHalves } from '../../core/math';
 import { Texture } from '../texture';
 import { Mesh } from '../mesh';
-import { Framebuffer } from '../framebuffer';
 import { device } from '../rhi/deviceHandle';
 import { DirectionalLight } from '../lighting';
 import { skyAmbient } from '../particles/particleLighting';
 import { ShaderManager } from '../systems/shaderManager';
 import { WaterProgram, WaterUnderwaterProgram } from './programs';
 import type { FullscreenPasses } from './fullscreenPasses';
-import { sizedTarget } from './featureSubsystems';
 import { ViewProjection } from './viewProjection';
 import { heightQuantum, splitHeight, type WaterInfo } from '../../water/waterInfo';
 import { WATER_DETAIL_SIZE, WATER_FOAM_SIZE, waterDetailPixels, waterFoamPixels } from '../../water/waterTextures';
@@ -33,6 +31,16 @@ import type { PassEncoder } from './passEncoder';
 import type { PipelineCache } from './pipelineCache';
 import type { BindGroupCache } from './bindGroups';
 import type { RenderSubsystems } from './subsystems';
+
+/** The fog under the water with the camera in it (waterUnderwater.wgsl), as the transparents fog themselves. */
+export interface UnderwaterFog {
+    /** The water's surface height. */
+    readonly level: number;
+    /** The lit fog colour rgb (pre-exposed), and its density per metre. */
+    readonly fog: readonly number[];
+    /** Absorption per metre, rgb. */
+    readonly absorb: readonly number[];
+}
 
 /** What WaterPasses reads from the renderer that owns it. */
 export interface WaterPassesHost {
@@ -109,6 +117,11 @@ export class WaterPasses {
     private readonly _wind = createWindSample();
     /** Tiles drawn last frame, for stats and tests. */
     public tilesDrawn = 0;
+    /**
+     * The fog the last `renderWater` put over the scene with the camera under water, or null: the transparents,
+     * drawn after it, fog themselves with the same (render/transparentFog.ts).
+     */
+    public underwaterFog: UnderwaterFog | null = null;
     /** The live waves on flowing water round the camera (render/waterWaves.ts). */
     private _liveSim: WaterWaveSim | null = null;
 
@@ -124,6 +137,7 @@ export class WaterPasses {
 
     /** Draw every enabled, visible Water node's surface into the scene buffer. */
     public renderWater(scene: Scene): void {
+        this.underwaterFog = null;
         // Textures replaced or dropped last time are freed now: the passes that read them have been submitted.
         this._flushRetired();
         this._frameWater.clear();
@@ -153,8 +167,7 @@ export class WaterPasses {
 
         // The opaque scene's colour, for refraction: the transparents' copy, taken earlier here.
         const w = this._host.renderWidth, h = this._host.renderHeight;
-        const fbo = this._targets.refraction = sizedTarget(this._targets.refraction, () => new Framebuffer({
-            colorTextureOptions: { mipMap: false, precision: 'high' }, depth: false }), w, h);
+        const fbo = this._targets.refractionTarget(w, h);
         this._passes.copyColors([this._targets.scene.colors[0]], [fbo.colors[0]], w, h);
 
         const sm = this._shaderManager;
@@ -296,8 +309,11 @@ export class WaterPasses {
         const cam = this._view.camera.position;
         sm.setUniform('u_invViewProj', this._projection.uvConsuming(this._invScratch, this._view.invViewProjStable));
         sm.setUniform('u_camera', [cam[0], cam[1], cam[2], level]);
-        sm.setUniform('u_fog', [look.underwaterColor[0] * light[0], look.underwaterColor[1] * light[1], look.underwaterColor[2] * light[2], look.underwaterFog]);
-        sm.setUniform('u_absorb', [look.absorption[0] * 0.5, look.absorption[1] * 0.5, look.absorption[2] * 0.5, this._view.windTime]);
+        const fog = [look.underwaterColor[0] * light[0], look.underwaterColor[1] * light[1], look.underwaterColor[2] * light[2], look.underwaterFog];
+        const absorb = [look.absorption[0] * 0.5, look.absorption[1] * 0.5, look.absorption[2] * 0.5];
+        this.underwaterFog = { level, fog, absorb };
+        sm.setUniform('u_fog', fog);
+        sm.setUniform('u_absorb', [absorb[0], absorb[1], absorb[2], this._view.windTime]);
         sm.setUniform('u_sun', [sunDir[0], sunDir[1], sunDir[2], look.caustics]);
         sm.setUniform('u_causticScale', [look.causticsScale, Math.min(this._view.camera.far, 500), 0, 0]);
         this._passes.drawFullscreenAndEnd(pass);

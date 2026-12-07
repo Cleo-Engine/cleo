@@ -385,6 +385,12 @@ relative to `src/graphics/shaders/wgsl/`.
   normal-built basis. `chunks/materialExtras.wgsl`, `chunks/materialExtrasLit.wgsl`, `chunks/materialExtrasLighting.wgsl`,
   `deferredLighting.wgsl`. (Barré-Brisebois & Bouchard, 2011; Belcour & Barla, 2017; Burley, 2012; Duff et al., 2017;
   Green, 2004; Guy & Agopian, n.d.; Heitz, 2014; Kajiya & Kay, 1989; Kelemen & Szirmay-Kalos, 2001; Lagarde, 2013a)
+- **Transparency extras and fog on transparents**: Refraction as glTF's transmission model in screen space (the
+  surface's diffuse scaled by its coverage, the rest weighted by 1 - F, Beer-Lambert absorption over the thickness,
+  the dispersion spread of KHR_materials_dispersion); the height fog and the froxel fog baked into one atlas and read
+  per transparent fragment. `chunks/materialExtrasTransparency.wgsl`, `chunks/transparentFog.wgsl`,
+  `transparentFogBuild.wgsl`, `src/graphics/render/transparentFog.ts`. (Hillaire, 2015; The Khronos Group, n.d.;
+  Wronski, 2014)
 
 ### Shadows, culling and light assignment
 
@@ -750,6 +756,8 @@ Karis, B. (2014b, September 10). *Physically based shading on mobile*. Unreal En
 Kay, T. L., & Kajiya, J. T. (1986). Ray tracing complex scenes. *ACM SIGGRAPH Computer Graphics, 20*(4), 269–278. https://doi.org/10.1145/15886.15916
 
 Kelemen, C., & Szirmay-Kalos, L. (2001). A microfacet based coupled specular-matte BRDF model with importance sampling. In *Eurographics 2001 Short Presentations*. Eurographics Association.
+
+The Khronos Group. (n.d.). *KHR_materials_transmission, KHR_materials_volume and KHR_materials_dispersion* [glTF 2.0 extension specifications]. GitHub. https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos
 
 The Khronos Group. (2024). *Khronos PBR Neutral tone mapper* [Computer software]. GitHub. https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral
 

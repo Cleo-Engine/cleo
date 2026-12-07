@@ -621,12 +621,20 @@ export function setMaterialExtra(material: Material, id: ExtraId, on: boolean): 
     else setExtraBit(material, id, on);
 }
 
-/** Switch on each extra in `extras` with its settings (the glTF importers: graphics/materialExtras.ts `extrasOfGltfExtensions`). */
+/**
+ * Switch on each extra in `extras` with its settings (the glTF importers: graphics/materialExtras.ts
+ * `extrasOfGltfExtensions`). Refraction (glTF transmission) also makes the material transparent, its
+ * `opacity` the part of the surface that is not transmitted.
+ */
 export function applyMaterialExtras(material: Material, extras: Partial<Record<ExtraId, Record<string, unknown>>>): void {
     for (const [id, cfg] of Object.entries(extras) as [ExtraId, Record<string, unknown>][]) {
         if (id === 'foliage' || !cfg) continue;
         applyExtra(material, id, cfg);
         setExtraBit(material, id, true);
+        if (id === 'refraction') {
+            material.config.transparent = true;
+            if (typeof cfg.opacity === 'number' && Number.isFinite(cfg.opacity)) material.properties.set('opacity', cfg.opacity);
+        }
     }
 }
 

@@ -220,7 +220,7 @@ describe('the programs', () => {
                                               'waterWaveAdvect', 'waterWaveStep', 'waterFlowGround', 'waterFlowShift',
                                               'waterFlowAdvect', 'waterFlowLimit', 'waterFlowDepth', 'waterFlowAccelerate',
                                               'waterFlowWaves', 'waterFlowSurface', 'referenceBackdrop', 'panoramaCube',
-                                              'celInstanced', 'tilemapLit']);
+                                              'celInstanced', 'tilemapLit', 'transparentFogBuild']);
     });
 
     it('read every map through the flipbook cells, inset per cell so no neighbouring frame bleeds in', () => {

@@ -45,6 +45,8 @@ fn vs_main(
     var out: VertexOutput;
     out.uv = texCoord;
     out.dissolve = vec2<f32>(params.x, u_transform.u_ditherPhase);
-    out.position = u_transform.u_projection * u_transform.u_view * objectModel(objectIndex) * totalPosition;
+    let world = objectModel(objectIndex) * totalPosition;
+    out.worldPos = world.xyz;
+    out.position = u_transform.u_projection * u_transform.u_view * world;
     return out;
 }

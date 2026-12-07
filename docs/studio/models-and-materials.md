@@ -277,13 +277,16 @@ wireframe.
 
 The Extras card, under the Material card, holds optional parts of a material's shaders that you switch
 on one at a time: Foliage, Subsurface, Clearcoat, Anisotropy, Iridescence, Wetness, Cover, Rim glow and
-Dissolve.
+Dissolve, and for a transparent material Refraction, Depth fade, Fresnel opacity, Distance fade and Back
+faces first.
 
 Each category has a switch in its header. Switching one on builds that part into the material's shaders
 and opens its settings, and **Presets ▾** beside the switch fills them in with one click. A material with
 every extra off draws exactly as it did before and pays nothing for them. They work on PBR, Blinn-Phong
-and Cel materials alike. Basic (unlit), Custom (shader) and landscape materials have none. A [material instance](#material-instances) can switch extras on or off over its
-parent's, except Foliage, which stays the parent's like the shader.
+and Cel materials alike. Basic (unlit) materials take the transparency extras that need no surface
+normal: Refraction, Depth fade, Distance fade and Back faces first. Custom (shader) and landscape materials
+have none. A [material instance](#material-instances) can switch extras on or off over its parent's,
+except Foliage, which stays the parent's like the shader.
 
 **Simulation** — what moves the surface: Foliage.
 
@@ -296,6 +299,12 @@ pass (materials with identical settings share one); past that the rest shade wit
 Anisotropy and Iridescence on import, with their factors; their textures are not read.
 
 **Surface** — what lies on the surface or happens to it: Wetness, Cover, Rim glow and Dissolve.
+
+**Transparency** — how a transparent surface shows what is behind it: Refraction, Depth fade, Fresnel
+opacity, Distance fade and Back faces first. They act only while the material's **Transparent** option is
+on; switching the first one on turns it on for you. A glTF file's `KHR_materials_transmission` switches on
+Refraction on import and makes the material transparent, with `KHR_materials_volume`, `KHR_materials_ior`
+and `KHR_materials_dispersion` read into its settings; their textures are not read.
 
 #### Foliage
 
@@ -421,6 +430,78 @@ spawning in. Its shadow dissolves with it.
 
 The presets are **Burn**, **Teleport** and **Ash away**. A script sets it like any material value:
 `material.properties.set('dissolveAmount', t)`.
+
+#### Refraction
+
+Refraction bends, blurs and tints what is seen through a transparent surface: glass, water, ice, gems, and
+the shimmer of hot air. The surface's own colour covers what is behind it by its **Opacity**, and its
+highlights and reflections stay at full strength however clear it is. On a Basic material, which has no
+surface to bend light by, the ripple and the texture bend it instead.
+
+| Setting | What it does |
+|---|---|
+| **Index of refraction** | How strongly the surface bends light, as the real material's index: 1 bends nothing, water 1.33, glass 1.52, diamond 2.42. |
+| **Thickness (m)** | How far light travels inside before it comes out. 0 is a thin sheet, like a window or a bubble, which barely shifts the view; a lens or a block bends it more. |
+| **Frost** | Blurs what is seen through it, as frosted glass. A rough PBR surface blurs it too. |
+| **Dispersion** | Splits the light into colours at the edges of what is seen through it, as a prism or a diamond does. |
+| **Tint** | The colour light keeps after travelling one Tint distance through the material. White tints nothing. |
+| **Tint distance (m)** | How far light travels inside before it takes the full Tint: shorter makes a deeper colour. |
+| **Ripple** | Bends the view with moving ripples, as water or heat haze. 0 is still. |
+| **Ripple size** | How many ripples there are per metre (per texture repeat on a Basic material). |
+| **Ripple speed** | How fast the ripples move. |
+| **Texture bend** | Basic only: how far the texture's red and green channels push what is seen through it, a hand-painted distortion map. |
+
+The presets are **Window glass**, **Thick glass**, **Frosted glass**, **Water**, **Ice**, **Diamond**,
+**Crystal**, **Bottle glass** and **Heat haze**. What it sees through is the scene drawn behind it,
+including other transparent surfaces and smoke farther away; past four refracting surfaces in view at
+once, the farthest ones see each other as they were when the fourth was drawn.
+
+#### Depth fade
+
+Depth fade fades the surface out where it meets the geometry behind it, so it has no hard line where it
+cuts the ground or a wall: soft water edges, cards of mist, light beams. A glow can light the line where it
+touches instead, for shields and force fields.
+
+| Setting | What it does |
+|---|---|
+| **Fade distance (m)** | How far from what is behind it the surface fades in. 0 turns the fade off. |
+| **Glow colour** | The colour of the line where it touches something. |
+| **Glow width (m)** | How wide that line is. |
+| **Glow intensity** | How bright the line glows. 0 shows no line. |
+
+The presets are **Soft water edge**, **Fog card**, **Shield** and **Light beam**.
+
+#### Fresnel opacity
+
+Fresnel opacity makes the surface more opaque where it is seen at a grazing angle, toward its silhouette:
+bubbles, the rims of glasses, ghosts, X-ray shells. Not on Basic materials, which have no surface normal.
+
+| Setting | What it does |
+|---|---|
+| **Edge opacity** | How opaque the surface is at its silhouette. Its Opacity still applies where it faces you. |
+| **Tightness** | How close to the silhouette the change happens. Higher keeps it to a thin rim. |
+
+The presets are **Bubble**, **Glass rim**, **Ghost** and **X-ray**.
+
+#### Distance fade
+
+Distance fade fades the surface by its distance from the camera: out as the camera comes close, so the
+camera never cuts through it, or out far away, or both.
+
+| Setting | What it does |
+|---|---|
+| **Near: hidden within (m)** | Closer to the camera than this, the surface is not seen. |
+| **Near: whole from (m)** | From this far away the surface is whole. Equal to the setting above turns the near fade off. |
+| **Far: fading from (m)** | From this far away the surface starts to fade. |
+| **Far: gone at (m)** | From this far away the surface is not seen. 0 turns the far fade off. |
+
+The presets are **Camera guard**, **Far fade** and **Both**.
+
+#### Back faces first
+
+Back faces first draws a closed mesh's inside before its outside, so a glass sphere, a bottle or a bubble
+shows its far wall behind its near one instead of in front of it. It has no settings. With Refraction, the
+outside also bends the inside as it is seen through.
 
 ### Foliage materials
 

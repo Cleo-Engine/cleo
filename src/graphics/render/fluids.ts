@@ -55,24 +55,20 @@ export class FluidVolumePasses {
      *
      * After the TAA resolve, so the STABLE inverse view-projection reconstructs the rays. The first
      * volume's resolution and temporal settings apply to the whole pass (it shares one target).
+     *
+     * `volumes`: a BATCH of them, far to near, when the transparent models are drawn between batches
+     * (render/transparentPlan.ts); absent, every visible one. A batch that is not every visible volume keeps a
+     * temporal history of its own (`_batchHistory`), so the split costs no accumulation while it holds.
      */
-    public renderFluidVolumes(scene: Scene): void {
-        const volumes: FluidVolumeNode[] = [];
-        for (const node of scene.fluidVolumes)
-            if (node.enabled && node.visible && node.volume && !this._outsideFrustumBox(node)
-                && !this._sys.visibility.volumeCulled(node)) volumes.push(node);
+    public renderFluidVolumes(scene: Scene, volumes: readonly FluidVolumeNode[] = this.visibleVolumes(scene)): void {
         if (volumes.length === 0) return;
-        const camPos = this._view.camera.position;
-        const key = new Map<FluidVolumeNode, number>();
-        for (const v of volumes) key.set(v, vec3.squaredDistance(camPos, v.worldPosition));
-        volumes.sort((a, b) => key.get(b)! - key.get(a)!);
-
         const lead = volumes[0];
         const scale = Math.min(1, Math.max(0.125, lead.resolutionScale || 1));
         const temporal = lead.temporal;
         const w = Math.max(1, Math.ceil(this._host.renderWidth * scale));
         const h = Math.max(1, Math.ceil(this._host.renderHeight * scale));
-        this._ensureFluidTargets(w, h, temporal);
+        const history = this._historyFor(scene, volumes);
+        this._ensureFluidTargets(w, h, temporal, history);
         // The camera moved this frame: draw cheaply now, and let the history (if any) catch up.
         const moving = this._view.hasPrevViewProj && !FluidVolumePasses._matricesClose(this._view.viewProj, this._view.prevViewProj);
 
@@ -172,8 +168,8 @@ export class FluidVolumePasses {
         // --- 2. Resolve ---
         let image = this._fluidTraceFBO!.colors[0];
         if (temporal) {
-            const prev = this.fluidHistory.read;
-            const pass = this._passes.beginFullscreenPass(this.fluidHistory.write.renderTarget, 'fluidVolumes.resolve', false, undefined, false);
+            const prev = history.read;
+            const pass = this._passes.beginFullscreenPass(history.write.renderTarget, 'fluidVolumes.resolve', false, undefined, false);
             this._fullscreen.bind(pass, 'fluidVolumeResolve', FluidVolumeResolveProgram, [
                 this._fluidTraceFBO!.colors[0], this._fluidTraceFBO!.colors[1], prev.colors[0],
             ]);
@@ -182,11 +178,11 @@ export class FluidVolumePasses {
             sm.setUniform('u_prevViewProj', this._projection.uvProducing(this._view.prevViewProj));
             // Moving or editing: lean on the new samples so nothing smears; still: accumulate.
             sm.setUniform('u_feedback', moving || lead.interacting ? 0.6 : 0.9);
-            sm.setUniform('u_historyValid', this.fluidHistory.valid && this._view.hasPrevViewProj ? 1 : 0);
-            sm.setUniform('u_historyRescale', this.fluidHistory.rescale(this._view.preExposure));
+            sm.setUniform('u_historyValid', history.valid && this._view.hasPrevViewProj ? 1 : 0);
+            sm.setUniform('u_historyRescale', history.rescale(this._view.preExposure));
             this._passes.drawFullscreenAndEnd(pass);
-            this.fluidHistory.swap(this._view.preExposure);
-            image = this.fluidHistory.read.colors[0];
+            history.swap(this._view.preExposure);
+            image = history.read.colors[0];
         }
 
         // --- 3. Composite ---
@@ -203,12 +199,62 @@ export class FluidVolumePasses {
      * history targets, all at the trace size. A resize drops the history: `Framebuffer.resize` recreates
      * every attachment, so history that survived it would be uninitialised memory.
      */
-    private _ensureFluidTargets(w: number, h: number, temporal: boolean): void {
+    private _ensureFluidTargets(w: number, h: number, temporal: boolean, history: TemporalHistory): void {
         if (!this._fluidTraceFBO)
             this._fluidTraceFBO = new Framebuffer({ colorAttachments: 2, colorTextureOptions: { mipMap: false, precision: 'high' }, depth: false });
         if (this._fluidTraceFBO.width !== w || this._fluidTraceFBO.height !== h) this._fluidTraceFBO.resize(w, h);
-        if (!temporal) { this.fluidHistory.invalidate(); return; }
-        this.fluidHistory.ensure(w, h);
+        if (!temporal) { history.invalidate(); return; }
+        history.ensure(w, h);
+    }
+
+    /**
+     * The volumes this view draws, far to near: enabled, visible, holding a volume, and neither outside the
+     * frustum nor behind an occlusion volume.
+     */
+    public visibleVolumes(scene: Scene): FluidVolumeNode[] {
+        const volumes: FluidVolumeNode[] = [];
+        for (const node of scene.fluidVolumes)
+            if (node.enabled && node.visible && node.volume && !this._outsideFrustumBox(node)
+                && !this._sys.visibility.volumeCulled(node)) volumes.push(node);
+        const camPos = this._view.camera.position;
+        const key = new Map<FluidVolumeNode, number>();
+        for (const v of volumes) key.set(v, vec3.squaredDistance(camPos, v.worldPosition));
+        volumes.sort((a, b) => key.get(b)! - key.get(a)!);
+        return volumes;
+    }
+
+    /**
+     * The temporal history a batch accumulates in: `fluidHistory` for every visible volume at once (the
+     * usual case, and the only one before transparents could sit between them), else one of a few kept per
+     * batch, least recently used dropped. Keyed on the batch's volumes, so the same split frame after frame
+     * finds its own history.
+     */
+    private _historyFor(scene: Scene, volumes: readonly FluidVolumeNode[]): TemporalHistory {
+        let whole = 0;
+        for (const node of scene.fluidVolumes) if (node.enabled && node.visible && node.volume) whole++;
+        if (volumes.length >= whole) return this.fluidHistory;
+        const key = volumes.map(v => v.id).sort().join('|');
+        let history = this._batchHistories.get(key);
+        if (history) this._batchHistories.delete(key);
+        else {
+            if (this._batchHistories.size >= FluidVolumePasses.BATCH_HISTORIES) {
+                const oldest = this._batchHistories.keys().next().value!;
+                this._batchHistories.get(oldest)!.destroy();
+                this._batchHistories.delete(oldest);
+            }
+            history = new TemporalHistory({ colorTextureOptions: { mipMap: false, precision: 'high' }, depth: false });
+        }
+        this._batchHistories.set(key, history);   // most recently used last
+        return history;
+    }
+
+    /** Histories kept for batches that are not every volume (render/transparentPlan.ts). */
+    private static readonly BATCH_HISTORIES = 4;
+    private readonly _batchHistories = new Map<string, TemporalHistory>();
+
+    /** Forget every batch's history (a camera cut, a resize): `fluidHistory` is the caller's to invalidate. */
+    public invalidateBatches(): void {
+        for (const history of this._batchHistories.values()) history.invalidate();
     }
 
     private _fluidTraceFBO: Framebuffer | null = null;

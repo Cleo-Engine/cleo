@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FOLIAGE_STARTER, Material, applyMaterialExtras, isFoliageMaterial, setMaterialExtra } from '../src/graphics/material';
 import {
-    EXTRAS, EXTRA_BITS, LIGHTING_EXTRAS_MASK, applyExtraPreset, extraSpec, extraValues, extrasFor, extrasMaskOf,
-    extrasOfGltfExtensions, hasExtras, hasLightingExtras, isExtraOn, type ExtraId,
+    EXTRAS, EXTRA_BITS, LIGHTING_EXTRAS_MASK, TRANSPARENCY_EXTRAS_MASK, activeExtrasMask, applyExtraPreset, drawsBackFacesFirst,
+    extraFieldsFor, extraSpec, extraValues, extrasFor, extrasMaskOf, extrasOfGltfExtensions, hasExtras, hasLightingExtras,
+    isExtraOn, refractionBlurs, refracts, type ExtraId,
 } from '../src/graphics/materialExtras';
 
 describe('material extras from glTF', () => {
@@ -19,7 +20,7 @@ describe('material extras from glTF', () => {
         expect(extras.anisotropy!.anisoRotation).toBeCloseTo(90);
         // The extension's own defaults where the file leaves them out.
         expect(extras.iridescence).toEqual({ iridStrength: 1, iridIor: 1.3, iridThicknessMin: 100, iridThicknessMax: 400 });
-        expect(Object.keys(extras).sort()).toEqual(['anisotropy', 'clearcoat', 'iridescence']);
+        expect(Object.keys(extras).sort()).toEqual(['anisotropy', 'clearcoat', 'iridescence']);   // sheen is not one
         // A zero factor is the extension switched off.
         expect(extrasOfGltfExtensions({ KHR_materials_clearcoat: { clearcoatFactor: 0 } })).toEqual({});
         const m = Material.PBR({});
@@ -33,12 +34,12 @@ describe('material extras from glTF', () => {
 // keeps its exact bytes.
 
 const shadings = () => [
-    Material.PBR({}), Material.Default({}), Material.Cel({}),
+    Material.PBR({}), Material.Default({}), Material.Cel({}), Material.Basic({}),
 ];
 
 describe('material extras', () => {
     it('writes nothing for a material with none on', () => {
-        for (const m of [...shadings(), Material.Basic({})]) expect('extras' in m.serialize(), m.type).toBe(false);
+        for (const m of shadings()) expect('extras' in m.serialize(), m.type).toBe(false);
     });
 
     it('round-trips every extra a shading model takes, with all its settings', () => {
@@ -59,7 +60,9 @@ describe('material extras', () => {
     });
 
     it('offers each shading model the extras it can draw', () => {
-        expect(extrasFor('basic')).toEqual([]);
+        // Basic has no surface normal: only the transparency extras that need none.
+        expect(extrasFor('basic').map(e => e.id)).toEqual(['refraction', 'depthFade', 'distanceFade', 'backFacesFirst']);
+        expect(extrasFor('basicSkinned').map(e => e.id)).toEqual(extrasFor('basic').map(e => e.id));
         expect(extrasFor('celSkinned').map(e => e.id)).toEqual(extrasFor('cel').map(e => e.id));
         expect(extrasFor('pbr').map(e => e.id)).toContain('foliage');
         expect(extrasFor('terrain')).toEqual([]);
@@ -153,5 +156,97 @@ describe('material extras', () => {
         const source = readFileSync(join(__dirname, '../src/animation/animatedModel.ts'), 'utf-8');
         expect(source).toMatch(/parseExtras\(material, m\.extras\)/);
         expect(source).toMatch(/Object\.assign\(material, extrasJson\(mat\)\)/);
+    });
+});
+
+describe('the transparency extras', () => {
+    const glass = (type: 'PBR' | 'Default' | 'Cel' | 'Basic' = 'PBR') => {
+        const m = Material[type]({});
+        setMaterialExtra(m, 'refraction', true);
+        return m;
+    };
+
+    it('act only while the material is transparent, and come back with it', () => {
+        const m = glass();
+        setMaterialExtra(m, 'wetness', true);
+        // On, saved and shown as on, but not drawn: an opaque material has no transparent queue to refract in.
+        expect(isExtraOn(m, 'refraction')).toBe(true);
+        expect(activeExtrasMask(m)).toBe(EXTRA_BITS.wetness);
+        expect(refracts(m)).toBe(false);
+        expect(m.serialize().extras.refraction.on).toBe(true);
+        m.config.transparent = true;
+        expect(activeExtrasMask(m)).toBe(EXTRA_BITS.wetness | EXTRA_BITS.refraction);
+        expect(refracts(m)).toBe(true);
+        // A transparency extra alone picks no extras program while the material is opaque.
+        m.config.transparent = false;
+        setMaterialExtra(m, 'wetness', false);
+        expect(hasExtras(m)).toBe(false);
+    });
+
+    it('never draws one the shading model cannot', () => {
+        const json = Material.Basic({}).serialize();
+        json.config = { ...(json.config ?? {}), transparent: true };
+        json.extras = { refraction: { on: true }, fresnelOpacity: { on: true }, subsurface: { on: true } };
+        const back = Material.parse(json);
+        expect(isExtraOn(back, 'refraction')).toBe(true);
+        // Fresnel opacity needs a surface normal, Subsurface lighting: neither is read onto a Basic material.
+        expect(isExtraOn(back, 'fresnelOpacity')).toBe(false);
+        expect(isExtraOn(back, 'subsurface')).toBe(false);
+        expect(activeExtrasMask(back) & ~TRANSPARENCY_EXTRAS_MASK).toBe(0);
+    });
+
+    it('offers each model the settings that mean something on it', () => {
+        const refraction = extraSpec('refraction');
+        const basic = extraFieldsFor(refraction, 'basic').map(f => f.key);
+        const pbr = extraFieldsFor(refraction, 'pbrSkinned').map(f => f.key);
+        // Basic bends by its ripple and its texture; a lit model by Snell's law through its surface.
+        expect(basic).toContain('refractTextureBend');
+        expect(basic).not.toContain('refractIor');
+        expect(basic).not.toContain('refractThickness');
+        expect(pbr).toContain('refractIor');
+        expect(pbr).not.toContain('refractTextureBend');
+        expect(new Set([...basic, ...pbr])).toEqual(new Set(refraction.fields.map(f => f.key)));
+    });
+
+    it('blurs the snapshot for frost, or a rough PBR surface', () => {
+        const m = glass();
+        m.config.transparent = true;
+        m.properties.set('roughness', 0);
+        expect(refractionBlurs(m)).toBe(false);
+        m.properties.set('roughness', 0.4);
+        expect(refractionBlurs(m)).toBe(true);
+        const cel = glass('Cel');
+        cel.config.transparent = true;
+        expect(refractionBlurs(cel)).toBe(false);
+        applyExtraPreset(cel, 'refraction', 'frostedGlass');
+        expect(refractionBlurs(cel)).toBe(true);
+    });
+
+    it('draws back faces first only on a transparent material', () => {
+        const m = Material.Default({});
+        setMaterialExtra(m, 'backFacesFirst', true);
+        expect(drawsBackFacesFirst(m)).toBe(false);
+        m.config.transparent = true;
+        expect(drawsBackFacesFirst(m)).toBe(true);
+    });
+
+    it('reads glTF transmission as Refraction on a transparent material', () => {
+        const extras = extrasOfGltfExtensions({
+            KHR_materials_transmission: { transmissionFactor: 0.9 },
+            KHR_materials_volume: { thicknessFactor: 0.2, attenuationDistance: 0.5, attenuationColor: [0.2, 0.8, 0.4] },
+            KHR_materials_ior: { ior: 1.45 },
+            KHR_materials_dispersion: { dispersion: 0.4 },
+        });
+        expect(extras.refraction).toMatchObject({ refractIor: 1.45, refractThickness: 0.2, refractAbsorbColor: [0.2, 0.8, 0.4],
+                                                  refractAbsorbDistance: 0.5, refractDispersion: 0.4 });
+        expect(extras.refraction!.opacity).toBeCloseTo(0.1);
+        const m = Material.PBR({});
+        applyMaterialExtras(m, extras);
+        expect(m.config.transparent).toBe(true);
+        expect(m.properties.get('opacity')).toBeCloseTo(0.1);
+        expect(refracts(m)).toBe(true);
+        // A volume or an index alone makes nothing see-through; no attenuation distance tints nothing.
+        expect(extrasOfGltfExtensions({ KHR_materials_volume: { thicknessFactor: 1 }, KHR_materials_ior: { ior: 2 } })).toEqual({});
+        expect(extrasOfGltfExtensions({ KHR_materials_transmission: { transmissionFactor: 1 } }).refraction!.refractAbsorbColor).toEqual([1, 1, 1]);
     });
 });

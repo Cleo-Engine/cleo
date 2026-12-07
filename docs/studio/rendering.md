@@ -261,6 +261,13 @@ glows. **Temporal** blends each cell with the last frame's, which smooths it at 
 flickers is followed faster. The quality tier sets the grid (finer on Ultra, off on Low). Nothing runs in
 a scene with no fog volume.
 
+Transparent surfaces and particles are fogged at their own depth, by this fog, the sky's height fog and the
+water's fog when the camera is under water, so glass, smoke and sparks fade into the fog like the walls
+around them. The fogs are baked once a frame into a small grid for them, coarser than the screen, so fog
+on a transparent surface is a little softer than on the opaque one behind it. Smoke-and-fire volumes
+(Fluid Volume nodes) are drawn in depth order with the transparent surfaces: glass in front of a smoke
+volume covers it, glass behind it is seen through it.
+
 A particle system's **Fog Glow** (lumens) lights the fog only: a fire lighting its own smoke and the mist
 round it without a light that every surface pays for. It takes the colour and the flicker of the light the
 system follows (**Follow Light**).

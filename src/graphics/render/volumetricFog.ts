@@ -2,6 +2,8 @@ import { mat4, vec3 } from 'gl-matrix';
 import type { Scene } from '../../core/scene/scene';
 import type { VolumetricFogNode } from '../../core/scene/nodes/volumetricFogNode';
 import { Framebuffer } from '../framebuffer';
+import type { Texture } from '../texture';
+import { froxelNearOf } from './transparentFog';
 import { REFERENCE_ILLUMINANCE } from '../lighting';
 import { lightFlickerClock } from '../lightFlicker';
 import type { BlendState } from '../rhi/types';
@@ -21,6 +23,17 @@ export interface VolumetricFogHost {
     readonly renderWidth: number;
     readonly renderHeight: number;
     readonly thumbnailMode: boolean;
+}
+
+/** A frame's integrated volumetric fog, as the transparents' fog reads it (VolumetricFogPasses.frameFroxels). */
+export interface FrameFroxels {
+    readonly texture: Texture;
+    /** W, H, N, slices per atlas row. */
+    readonly grid: readonly [number, number, number, number];
+    readonly near: number;
+    readonly far: number;
+    /** Screen pixels per froxel column. */
+    readonly tileSize: number;
 }
 
 /** The most fog volumes and fog-glow emitters one frame draws (the shader's array sizes). */
@@ -111,6 +124,22 @@ export class VolumetricFogPasses {
 
     /** Every target, for memory accounting. */
     public get targets(): Framebuffer[] { return [...this._inject, ...(this._integrated ? [this._integrated] : [])]; }
+
+    /**
+     * This frame's integrated fog, for the transparents (render/transparentFog.ts): the atlas, its grid (W, H, N,
+     * slices per row) and its depth range, as the apply pass read them. Null in a frame the fog did not draw.
+     */
+    public get frameFroxels(): FrameFroxels | null {
+        if (!this.producedThisFrame || !this._integrated) return null;
+        const camera = this._view.camera;
+        return {
+            texture: this._integrated.colors[0],
+            grid: [this._grid[0], this._grid[1], this._grid[2], ATLAS_COLUMNS],
+            near: froxelNearOf(camera.near),
+            far: Math.max(1, this.distance),
+            tileSize: Math.max(4, Math.round(this.tileSize)),
+        };
+    }
 
     /**
      * Light, integrate and composite the fog over the scene buffer. Returns whether anything was drawn.
@@ -246,7 +275,7 @@ export class VolumetricFogPasses {
         sm.setUniform('u_prevViewProj', this._prevViewProj);
         sm.setUniform('u_prevView', this._view.prevView);
         sm.setUniform('u_camPos', cam.position);
-        sm.setUniform('u_near', Math.max(0.05, Math.min(cam.near * 2, 0.5)));
+        sm.setUniform('u_near', froxelNearOf(cam.near));
         sm.setUniform('u_camForward', this._forward);
         sm.setUniform('u_far', Math.max(1, this.distance));
         sm.setUniform('u_grid', [this._grid[0], this._grid[1], this._grid[2], ATLAS_COLUMNS]);

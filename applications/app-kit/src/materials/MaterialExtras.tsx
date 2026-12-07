@@ -11,7 +11,8 @@ import { Toggle } from '../ui/Toggle';
 
 // The material editor's Extras card: optional parts of a material's shaders (the engine's
 // graphics/materialExtras.ts), one toggleable category each — Foliage, Subsurface, Clearcoat, Anisotropy,
-// Iridescence, Wetness, Cover, Rim glow, Dissolve. Switching a category on activates that part of the
+// Iridescence, Wetness, Cover, Rim glow, Dissolve, and a transparent material's Refraction, Depth fade,
+// Fresnel opacity, Distance fade and Back faces first. Switching a category on activates that part of the
 // material's shaders and opens it; its settings and presets are inside.
 //
 // Values in, changes out, like MaterialFields: the caller owns the material. The categories are described
@@ -33,7 +34,7 @@ export interface ExtraFieldView {
 /** The part of an engine `ExtraSpec` the card draws. */
 export interface ExtraView {
   id: string;
-  group: 'simulation' | 'lighting' | 'surface';
+  group: 'simulation' | 'lighting' | 'surface' | 'transparency';
   label: string;
   fields: readonly ExtraFieldView[];
   presets: readonly { id: string; label: string; description: string }[];
@@ -57,6 +58,11 @@ export interface MaterialExtrasProps {
    * serialized `type`). Rows are always `extras.<id>.<key>`: the dotted keys of the material's JSON.
    */
   toggleMarks?: Readonly<Record<string, string>>;
+  /**
+   * Whether the material is transparent. The transparency extras act only while it is: the section says so
+   * when it is not (the caller switches it on with the first of them).
+   */
+  transparent?: boolean;
 }
 
 const DOC_PAGE = 'studio/models-and-materials';
@@ -64,6 +70,7 @@ const GROUPS: { id: ExtraView['group']; title: string }[] = [
   { id: 'simulation', title: 'Simulation' },
   { id: 'lighting', title: 'Lighting' },
   { id: 'surface', title: 'Surface' },
+  { id: 'transparency', title: 'Transparency' },
 ];
 const storageKey = (id: string) => `cleo.collapsable.material.extras.${id}`;
 
@@ -80,6 +87,9 @@ export function MaterialExtras(props: MaterialExtrasProps) {
             return (
               <Section key={group.id} title={group.title} doc={`${DOC_PAGE}#extras::${group.title}`}>
                 <div className='flex flex-col'>
+                  {group.id === 'transparency' && props.transparent === false && list.some(e => props.isOn(e.id)) && (
+                    <p className='px-1 pb-1 text-xs opacity-70'>These act while the material is Transparent (Options).</p>
+                  )}
                   {list.map(spec => <ExtraCategory key={spec.id} spec={spec} {...props} />)}
                 </div>
               </Section>
@@ -125,7 +135,7 @@ function ExtraCategory({ spec, isOn, values, onToggle, onChange, onPreset, bodie
         </MarkedValue>
       </>}
     >
-      {on && (
+      {on && (bodies?.[spec.id] || spec.fields.length > 0) && (
         <div className='w-full p-2'>
           {bodies?.[spec.id] ?? <ExtraRows spec={spec} values={values(spec.id)} onChange={(k, v) => onChange(spec.id, k, v)} />}
         </div>

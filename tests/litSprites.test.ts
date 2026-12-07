@@ -147,8 +147,9 @@ describe('2D lighting', () => {
         // The atlas and the normal map beside it, the shading block, and the frame's light grid.
         for (const n of ['u_tileset_texture', 'u_normal_texture', 'u_shade', 'u_transform', 'u_cluster', 'u_lightData_texture'])
             expect(names, n).toContain(n);
-        // The last program in the table: a new program is appended, never inserted (attribute locations).
-        expect(programTable().at(-1)![0]).toBe('tilemapLit');
+        // Appended, never inserted (attribute locations): after every program that came before it.
+        const order = programTable().map(([name]) => name);
+        expect(order.indexOf('tilemapLit')).toBe(order.indexOf('celInstanced') + 1);
         const lit = createProgramUsage();
         usageFromSceneJson({ type: 'tilemap', tilemap: { layers: [{ name: 'Ground' }, { name: 'Walls', lit: true }] } }, lit);
         expect(lit.names.has('tilemap')).toBe(true);

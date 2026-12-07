@@ -74,8 +74,9 @@ describe('the sun disc drawn per pixel', () => {
     });
 
     it('takes the fog colour from the sky without the disc', () => {
-        expect(SKY).toMatch(/const atmosphere = node\.displayCubemap \?\? node\.cubemap;/);
-        expect(SKY).toMatch(/SkyFogProgram, \[this\._targets\.sceneDepth\.depth, atmosphere\]/);
+        // The opaque scene's fog and the transparents' (render/transparentFog.ts) both read `skyFogParams`.
+        expect(SKY).toMatch(/atmosphere: node\.displayCubemap \?\? node\.cubemap,/);
+        expect(SKY).toMatch(/SkyFogProgram, \[this\._targets\.sceneDepth\.depth, fog\.atmosphere\]/);
     });
 });
 

@@ -81,13 +81,18 @@ describe('the fluid volume pass', () => {
         return RENDERER.slice(start, RENDERER.indexOf('\n    }\n', start));
     })();
 
-    it('draws after the TAA resolve and before the transparents', () => {
+    it('draws after the TAA resolve, among the transparents in depth order', () => {
         const taa = forward.indexOf('this._temporal.taaResolvePass()');
-        const volumes = forward.indexOf('this._fluids.renderFluidVolumes(scene)');
-        const transparent = forward.indexOf("this._runForwardQueue('transparent'");
+        const visible = forward.indexOf('this._fluids.visibleVolumes(scene)');
+        const transparents = forward.indexOf('this._runTransparents(scene,');
         expect(taa).toBeGreaterThan(-1);
-        expect(volumes).toBeGreaterThan(taa);
-        expect(transparent).toBeGreaterThan(volumes);
+        expect(visible).toBeGreaterThan(taa);
+        expect(transparents).toBeGreaterThan(visible);
+        // The transparent plan (render/transparentPlan.ts) puts each batch of volumes where it falls.
+        const at = RENDERER.indexOf('private _runTransparents(');
+        const run = RENDERER.slice(at, RENDERER.indexOf('\n    }\n', at));
+        expect(run).toContain('planTransparentSteps(');
+        expect(run).toContain('this._fluids.renderFluidVolumes(scene, step.volumes.map(i => volumes[i]))');
     });
 
     it('is skipped for thumbnails, whose depth snapshot is never taken', () => {
@@ -117,7 +122,8 @@ describe('the fluid volume pass', () => {
     it('drops the temporal history whenever its targets are resized', () => {
         const at = RENDERER.indexOf('private _ensureFluidTargets(');
         const body = RENDERER.slice(at, RENDERER.indexOf('\n    }\n', at));
-        expect(body).toContain('this.fluidHistory.ensure(w, h)');
+        // `fluidHistory`, or a batch's own (render/transparentPlan.ts).
+        expect(body).toContain('history.ensure(w, h)');
         // The drop itself is TemporalHistory's, shared with the TAA, cloud and SSIL histories.
         const ensureAt = RENDERER.indexOf('public ensure(width: number, height: number): boolean {');
         const ensure = RENDERER.slice(ensureAt, RENDERER.indexOf('\n    }\n', ensureAt));

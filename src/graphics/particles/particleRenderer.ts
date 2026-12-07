@@ -167,6 +167,12 @@ export interface ParticleDrawFrame {
      * same systems through another camera and must leave both as the editing view set them.
      */
     measure?: boolean;
+    /**
+     * The fog the particles are seen through (render/transparentFog.ts, chunks/transparentFog.wgsl): its atlas,
+     * and `apply`, which uploads its uniforms into the bound draw program. Absent: no fog (a 2D pass, a
+     * thumbnail), and the particles draw as they are.
+     */
+    fog?: { texture: Texture; apply: () => void };
 }
 
 /** A node's tint, its colour divided by the part of the exposure it does not take (alpha untouched). */
@@ -1322,8 +1328,9 @@ export class ParticleRenderer {
                     const normalTex = sixWay ? sixWayPos! : normalMap ?? this._whiteTexture;
                     const ormTex = sixWay ? sixWayNeg! : ormMap ?? this._whiteTexture;
                     const envTex = env?.cube ?? this._cubeFallback;
+                    const fogTex = frame.fog?.texture ?? this._whiteTexture;
                     frame.pass.setBindGroup(0, emitter.group(
-                        `d0:${pipelineId(pipeline)}:${emitter.current}:${idOf(spriteTex)}:${idOf(depth)}:${idOf(orderTex)}:${idOf(normalTex)}:${idOf(ormTex)}:${idOf(envTex)}`,
+                        `d0:${pipelineId(pipeline)}:${emitter.current}:${idOf(spriteTex)}:${idOf(depth)}:${idOf(orderTex)}:${idOf(normalTex)}:${idOf(ormTex)}:${idOf(envTex)}:${idOf(fogTex)}`,
                         () => device.createBindGroup({
                             label: 'particleDraw',
                             layout: pipeline.layoutForGroup(0)!,
@@ -1336,6 +1343,7 @@ export class ParticleRenderer {
                                 { binding: 10, textureView: normalTex.sampledView },
                                 { binding: 12, textureView: ormTex.sampledView },
                                 { binding: 14, textureView: envTex.sampledView },
+                                { binding: 16, textureView: fogTex.sampledView },
                             ],
                         })));
 
@@ -1380,6 +1388,9 @@ export class ParticleRenderer {
                     shaders.setUniform('u_surface', [roughness, metallic, render.normalStrength ?? 1, flags]);
                     shaders.setUniform('u_viewPos', [frame.cameraPosition[0], frame.cameraPosition[1], frame.cameraPosition[2],
                                                      env ? (env.linear ? 2 : 1) : 0]);
+                    // The fog in front of it, or none (chunks/transparentFog.wgsl reads w 0 as "no fog").
+                    if (frame.fog) frame.fog.apply();
+                    else shaders.setUniform('u_tfogCamera', [0, 0, 0, 0]);
                     if (mesh) {
                         frame.pass.setVertexBuffer(0, mesh.vertices);
                         frame.pass.setIndexBuffer(mesh.indices, 'uint32');

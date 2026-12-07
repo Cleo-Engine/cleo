@@ -13,6 +13,12 @@ import { definePresets, type Preset } from '../core/presets';
  *               Cover         snow, dust, moss... settled on what faces up
  *               Rim glow      an emissive Fresnel rim (ghosts, pickups, shields)
  *               Dissolve      burned away by noise, with a glowing edge (death, teleport)
+ *   transparency  (a TRANSPARENT material's; off while it is not, see `activeExtrasMask`)
+ *               Refraction    bends, blurs and tints what is seen through it (glass, water, ice, heat haze)
+ *               Depth fade    fades where it meets the geometry behind it, with an optional glow line (shields)
+ *               Fresnel opacity  more opaque at grazing angles (bubbles, glass rims, ghosts)
+ *               Distance fade fades by camera distance: out up close, and/or out far away
+ *               Back faces first  draws a closed mesh's inside before its outside (a glass sphere's far wall)
  *
  * Every extra but Foliage is one BIT of the material's `extrasMask` property, which the shaders read as
  * `u_material.extrasMask`: a model draws through its program's `extras` variant when any bit is set, and that
@@ -30,13 +36,14 @@ import { definePresets, type Preset } from '../core/presets';
  */
 
 export type ExtraId = 'foliage' | 'subsurface' | 'clearcoat' | 'anisotropy' | 'iridescence'
-    | 'wetness' | 'cover' | 'rimGlow' | 'dissolve';
-export type ExtraGroup = 'simulation' | 'lighting' | 'surface';
+    | 'wetness' | 'cover' | 'rimGlow' | 'dissolve'
+    | 'refraction' | 'depthFade' | 'fresnelOpacity' | 'distanceFade' | 'backFacesFirst';
+export type ExtraGroup = 'simulation' | 'lighting' | 'surface' | 'transparency';
 /**
- * The shading models extras are offered on. Skinned twins count as their base model. Basic (unlit) takes none:
- * its vertex layout carries no normal and its programs also draw sprites and editor helpers.
+ * The shading models extras are offered on. Skinned twins count as their base model. Basic (unlit) takes only
+ * the transparency extras that need no surface normal: its vertex layout carries none.
  */
-export type ExtrasShading = 'pbr' | 'blinn_phong' | 'cel';
+export type ExtrasShading = 'pbr' | 'blinn_phong' | 'cel' | 'basic';
 
 /** What an extra's setting is: a number, a linear RGB colour, an on/off switch, or an angle in degrees. */
 export type ExtraFieldKind = 'number' | 'color' | 'toggle' | 'angle';
@@ -51,6 +58,8 @@ export interface ExtraField {
     readonly min?: number;
     readonly max?: number;
     readonly step?: number;
+    /** The shading models it means anything on; absent, every model its extra is offered on. */
+    readonly shading?: readonly ExtrasShading[];
 }
 
 export interface ExtraSpec {
@@ -69,21 +78,30 @@ export interface ExtrasMaterial {
     type: string;
     foliage?: boolean;
     properties: Map<string, any>;
+    /** Its options: the transparency extras act only while `transparent` is on. */
+    config?: { transparent?: boolean };
 }
 
 /** The bits of `extrasMask`, and of the shaders' `EXTRA_*` constants (chunks/materialExtras.wgsl). */
 export const EXTRA_BITS = {
     subsurface: 1, clearcoat: 2, anisotropy: 4, iridescence: 8,
     wetness: 16, cover: 32, rimGlow: 64, dissolve: 128,
+    refraction: 256, depthFade: 512, fresnelOpacity: 1024, distanceFade: 2048, backFacesFirst: 4096,
 } as const;
 
 /** The extras that change how LIGHT is shaded: they need the G-buffer's extras target (render/gBufferLayout.ts). */
 export const LIGHTING_EXTRAS_MASK = EXTRA_BITS.subsurface | EXTRA_BITS.clearcoat | EXTRA_BITS.anisotropy | EXTRA_BITS.iridescence;
 
-const LIT: readonly ExtrasShading[] = ['pbr', 'blinn_phong', 'cel'];
+/** The extras of a TRANSPARENT material: drawn in the transparent queue, never in the G-buffer. */
+export const TRANSPARENCY_EXTRAS_MASK = EXTRA_BITS.refraction | EXTRA_BITS.depthFade | EXTRA_BITS.fresnelOpacity
+    | EXTRA_BITS.distanceFade | EXTRA_BITS.backFacesFirst;
 
-const num = (key: string, label: string, def: number, min: number, max: number, step = 0.01): ExtraField =>
-    ({ key, label, kind: 'number', default: def, min, max, step });
+const LIT: readonly ExtrasShading[] = ['pbr', 'blinn_phong', 'cel'];
+const ALL: readonly ExtrasShading[] = ['pbr', 'blinn_phong', 'cel', 'basic'];
+
+const num = (key: string, label: string, def: number, min: number, max: number, step = 0.01,
+             shading?: readonly ExtrasShading[]): ExtraField =>
+    ({ key, label, kind: 'number', default: def, min, max, step, ...(shading ? { shading } : {}) });
 const color = (key: string, label: string, def: number[]): ExtraField => ({ key, label, kind: 'color', default: def });
 const toggle = (key: string, label: string, def = false): ExtraField => ({ key, label, kind: 'toggle', default: def });
 const angle = (key: string, label: string, def = 0): ExtraField => ({ key, label, kind: 'angle', default: def, min: 0, max: 360, step: 1 });
@@ -145,6 +163,37 @@ const DISSOLVE_FIELDS: readonly ExtraField[] = [
     num('dissolveEdgeWidth', 'Edge width', 0.05, 0, 0.5),
     color('dissolveEdgeColor', 'Edge colour', [1, 0.45, 0.1]),
     num('dissolveEdgeIntensity', 'Edge intensity', 8, 0, 50, 0.1),
+];
+
+const REFRACTION_FIELDS: readonly ExtraField[] = [
+    // Lit models bend by their surface normal through Snell's law; Basic, which has none, by the ripple and its
+    // texture alone (`refractTextureBend`), so the index and the thickness mean nothing there.
+    num('refractIor', 'Index of refraction', 1.5, 1, 2.5, 0.01, LIT),
+    num('refractThickness', 'Thickness (m)', 0.05, 0, 2, 0.005, LIT),
+    num('refractBlur', 'Frost', 0, 0, 1),
+    num('refractDispersion', 'Dispersion', 0, 0, 1),
+    color('refractAbsorbColor', 'Tint', [1, 1, 1]),
+    num('refractAbsorbDistance', 'Tint distance (m)', 1, 0.01, 20, 0.01, LIT),
+    num('refractRipple', 'Ripple', 0, 0, 1),
+    num('refractRippleScale', 'Ripple size', 4, 0.1, 50, 0.1),
+    num('refractRippleSpeed', 'Ripple speed', 0.5, 0, 10, 0.05),
+    num('refractTextureBend', 'Texture bend', 0, 0, 1, 0.01, ['basic']),
+];
+const DEPTH_FADE_FIELDS: readonly ExtraField[] = [
+    num('depthFadeDistance', 'Fade distance (m)', 0.5, 0, 20),
+    color('depthGlowColor', 'Glow colour', [0.4, 0.8, 1]),
+    num('depthGlowWidth', 'Glow width (m)', 0.1, 0, 5),
+    num('depthGlowIntensity', 'Glow intensity', 0, 0, 50, 0.1),
+];
+const FRESNEL_OPACITY_FIELDS: readonly ExtraField[] = [
+    num('fresnelEdgeOpacity', 'Edge opacity', 1, 0, 1),
+    num('fresnelPower', 'Tightness', 3, 0.5, 10, 0.1),
+];
+const DISTANCE_FADE_FIELDS: readonly ExtraField[] = [
+    num('fadeNearStart', 'Near: hidden within (m)', 0.2, 0, 100, 0.05),
+    num('fadeNearEnd', 'Near: whole from (m)', 1, 0, 100, 0.05),
+    num('fadeFarStart', 'Far: fading from (m)', 0, 0, 10000, 1),
+    num('fadeFarEnd', 'Far: gone at (m)', 0, 0, 10000, 1),
 ];
 
 /** Every extra, in the order the editor lists them. */
@@ -253,6 +302,68 @@ export const EXTRAS: readonly ExtraSpec[] = [
                 { dissolveScale: 0.5, dissolveEdgeWidth: 0.1, dissolveEdgeColor: [0.25, 0.22, 0.2], dissolveEdgeIntensity: 0 }],
         ]),
     },
+    {
+        id: 'refraction', group: 'transparency', label: 'Refraction', bit: EXTRA_BITS.refraction, shading: ALL,
+        fields: REFRACTION_FIELDS,
+        // Indices of refraction are the materials' own (window glass 1.52, water 1.33, ice 1.31, diamond 2.42);
+        // the dispersion, tint and ripple are tuned by eye on the preview sphere.
+        presets: presetsOf(REFRACTION_FIELDS, [
+            ['windowGlass', 'Window glass', 'A thin pane: what is behind shifts a little and stays sharp.',
+                { refractIor: 1.52, refractThickness: 0 }],
+            ['thickGlass', 'Thick glass', 'A solid block or lens: the view behind bends strongly.',
+                { refractIor: 1.52, refractThickness: 0.15 }],
+            ['frostedGlass', 'Frosted glass', 'Blurred, as through a bathroom window.',
+                { refractIor: 1.5, refractThickness: 0.02, refractBlur: 0.45 }],
+            ['water', 'Water', 'Clear water: blue-green with depth, gently rippling.',
+                { refractIor: 1.33, refractThickness: 0.5, refractAbsorbColor: [0.55, 0.85, 0.9], refractAbsorbDistance: 2,
+                  refractRipple: 0.25, refractRippleScale: 2, refractRippleSpeed: 0.4 }],
+            ['ice', 'Ice', 'Pale blue and a little cloudy.',
+                { refractIor: 1.31, refractThickness: 0.2, refractBlur: 0.12, refractAbsorbColor: [0.8, 0.92, 1], refractAbsorbDistance: 1 }],
+            ['diamond', 'Diamond', 'Strongly bent, splitting the light into colours.',
+                { refractIor: 2.42, refractThickness: 0.3, refractDispersion: 0.9 }],
+            ['crystal', 'Crystal', 'Cut glass with a little fire.',
+                { refractIor: 1.55, refractThickness: 0.2, refractDispersion: 0.4 }],
+            ['bottleGlass', 'Bottle glass', 'Deep green where it is thick.',
+                { refractIor: 1.5, refractThickness: 0.05, refractAbsorbColor: [0.35, 0.7, 0.35], refractAbsorbDistance: 0.05 }],
+            ['heatHaze', 'Heat haze', 'No glass at all: the air above a fire, shimmering. Set the Opacity to 0.',
+                { refractIor: 1, refractThickness: 0, refractRipple: 0.6, refractRippleScale: 3, refractRippleSpeed: 1.5, refractTextureBend: 0 }],
+        ]),
+    },
+    {
+        id: 'depthFade', group: 'transparency', label: 'Depth fade', bit: EXTRA_BITS.depthFade, shading: ALL,
+        fields: DEPTH_FADE_FIELDS,
+        presets: presetsOf(DEPTH_FADE_FIELDS, [
+            ['softEdge', 'Soft water edge', 'Fades out where the water meets the shore.', { depthFadeDistance: 0.5 }],
+            ['fogCard', 'Fog card', 'A flat card of mist with no hard line where it cuts the ground.', { depthFadeDistance: 2 }],
+            ['shield', 'Shield', 'A bright line where the bubble touches anything.',
+                { depthFadeDistance: 0.05, depthGlowColor: [0.3, 0.7, 1], depthGlowWidth: 0.15, depthGlowIntensity: 6 }],
+            ['lightBeam', 'Light beam', 'A cone of light that fades into the floor it lands on.', { depthFadeDistance: 1.5 }],
+        ]),
+    },
+    {
+        id: 'fresnelOpacity', group: 'transparency', label: 'Fresnel opacity', bit: EXTRA_BITS.fresnelOpacity, shading: LIT,
+        fields: FRESNEL_OPACITY_FIELDS,
+        presets: presetsOf(FRESNEL_OPACITY_FIELDS, [
+            ['bubble', 'Bubble', 'Clear in the middle, solid at the rim.', { fresnelEdgeOpacity: 0.9, fresnelPower: 4 }],
+            ['glassRim', 'Glass rim', 'The edges of a glass catch the eye.', { fresnelEdgeOpacity: 0.7, fresnelPower: 5 }],
+            ['ghost', 'Ghost', 'A soft body, thickest at its outline.', { fresnelEdgeOpacity: 0.8, fresnelPower: 2 }],
+            ['xRay', 'X-ray', 'Only the silhouette shows.', { fresnelEdgeOpacity: 1, fresnelPower: 1.5 }],
+        ]),
+    },
+    {
+        id: 'distanceFade', group: 'transparency', label: 'Distance fade', bit: EXTRA_BITS.distanceFade, shading: ALL,
+        fields: DISTANCE_FADE_FIELDS,
+        presets: presetsOf(DISTANCE_FADE_FIELDS, [
+            ['cameraGuard', 'Camera guard', 'Fades out as the camera comes close, so it never cuts through.',
+                { fadeNearStart: 0.1, fadeNearEnd: 0.6, fadeFarStart: 0, fadeFarEnd: 0 }],
+            ['farFade', 'Far fade', 'Fades away in the distance.',
+                { fadeNearStart: 0, fadeNearEnd: 0, fadeFarStart: 40, fadeFarEnd: 60 }],
+            ['both', 'Both', 'Fades up close and far away.',
+                { fadeNearStart: 0.1, fadeNearEnd: 0.6, fadeFarStart: 40, fadeFarEnd: 60 }],
+        ]),
+    },
+    { id: 'backFacesFirst', group: 'transparency', label: 'Back faces first', bit: EXTRA_BITS.backFacesFirst, shading: ALL,
+      fields: [], presets: [] },
 ];
 
 const BY_ID = new Map<ExtraId, ExtraSpec>(EXTRAS.map(e => [e.id, e]));
@@ -265,7 +376,7 @@ export function extraSpec(id: ExtraId): ExtraSpec {
 /** A material type's shading model, its skinned twin counted as itself; null for one that takes no extras. */
 export function extrasShadingOf(type: string): ExtrasShading | null {
     const base = type.endsWith('Skinned') ? type.slice(0, -'Skinned'.length) : type;
-    return base === 'pbr' || base === 'blinn_phong' || base === 'cel' ? base : null;
+    return base === 'pbr' || base === 'blinn_phong' || base === 'cel' || base === 'basic' ? base : null;
 }
 
 /** The extras a material of `type` can take, in the editor's order. */
@@ -274,10 +385,39 @@ export function extrasFor(type: string): ExtraSpec[] {
     return shading ? EXTRAS.filter(e => e.shading.includes(shading)) : [];
 }
 
+/** The settings of extra `spec` that mean anything on a material of `type`. */
+export function extraFieldsFor(spec: ExtraSpec, type: string): ExtraField[] {
+    const shading = extrasShadingOf(type);
+    return spec.fields.filter(f => !f.shading || (shading !== null && f.shading.includes(shading)));
+}
+
 /** The material's `extrasMask`: the bits of the extras that are on (Foliage is not one of them). */
 export function extrasMaskOf(m: ExtrasMaterial | null | undefined): number {
     const v = m?.properties.get('extrasMask');
     return typeof v === 'number' && Number.isFinite(v) ? v | 0 : 0;
+}
+
+const _supported = new Map<ExtrasShading, number>();
+/** The bits of the extras a shading model can draw. */
+function supportedMask(shading: ExtrasShading | null): number {
+    if (!shading) return 0;
+    let mask = _supported.get(shading);
+    if (mask === undefined) {
+        mask = EXTRAS.filter(e => e.shading.includes(shading)).reduce((a, e) => a | e.bit, 0);
+        _supported.set(shading, mask);
+    }
+    return mask;
+}
+
+/**
+ * The bits that DRAW: the ones the material's shading model can draw, without the transparency extras while
+ * the material is not transparent (they stay set, and come back with it). What the shaders read as
+ * `u_material.extrasMask` (MaterialBinder.applyExtrasDraw) and what picks the programs.
+ */
+export function activeExtrasMask(m: ExtrasMaterial | null | undefined): number {
+    if (!m) return 0;
+    const mask = extrasMaskOf(m) & supportedMask(extrasShadingOf(m.type));
+    return m.config?.transparent === true ? mask : mask & ~TRANSPARENCY_EXTRAS_MASK;
 }
 
 /** Whether `id` is on. Foliage reads the material's `foliage` flag. */
@@ -286,19 +426,46 @@ export function isExtraOn(m: ExtrasMaterial, id: ExtraId): boolean {
     return (extrasMaskOf(m) & extraSpec(id).bit) !== 0;
 }
 
-/** Whether any extra but Foliage is on: the model draws through its program's `extras` variant. */
-export function hasExtras(m: ExtrasMaterial | null | undefined): boolean {
-    return extrasMaskOf(m) !== 0;
+/** Whether `id` is on and drawing (`activeExtrasMask`). */
+export function isExtraActive(m: ExtrasMaterial, id: Exclude<ExtraId, 'foliage'>): boolean {
+    return (activeExtrasMask(m) & extraSpec(id).bit) !== 0;
 }
 
-/** Whether a LIGHTING extra is on (Subsurface, Clearcoat, Anisotropy, Iridescence). */
+/** Whether any extra but Foliage draws: the model draws through its program's `extras` variant. */
+export function hasExtras(m: ExtrasMaterial | null | undefined): boolean {
+    return activeExtrasMask(m) !== 0;
+}
+
+/** Whether a LIGHTING extra draws (Subsurface, Clearcoat, Anisotropy, Iridescence). */
 export function hasLightingExtras(m: ExtrasMaterial | null | undefined): boolean {
-    return (extrasMaskOf(m) & LIGHTING_EXTRAS_MASK) !== 0;
+    return (activeExtrasMask(m) & LIGHTING_EXTRAS_MASK) !== 0;
 }
 
 /** Whether a material dissolves: it needs a program that can discard, and a shadow that does too. */
 export function dissolves(m: ExtrasMaterial | null | undefined): boolean {
-    return (extrasMaskOf(m) & EXTRA_BITS.dissolve) !== 0;
+    return (activeExtrasMask(m) & EXTRA_BITS.dissolve) !== 0;
+}
+
+/** Whether a transparent material refracts: it reads the scene-colour snapshot (render/transparentPlan.ts). */
+export function refracts(m: ExtrasMaterial | null | undefined): boolean {
+    return (activeExtrasMask(m) & EXTRA_BITS.refraction) !== 0;
+}
+
+/**
+ * Whether its refraction is blurred: the snapshot it reads needs mips. Frost, or a rough PBR surface (the blur
+ * follows the roughness, as a rough glass's does).
+ */
+export function refractionBlurs(m: ExtrasMaterial): boolean {
+    if (!refracts(m)) return false;
+    const frost = Number(m.properties.get('refractBlur'));
+    if (frost > 0) return true;
+    const rough = Number(m.properties.get('roughness'));
+    return extrasShadingOf(m.type) === 'pbr' && rough > 0.05;
+}
+
+/** Whether a transparent material draws its back faces before its front faces. */
+export function drawsBackFacesFirst(m: ExtrasMaterial | null | undefined): boolean {
+    return (activeExtrasMask(m) & EXTRA_BITS.backFacesFirst) !== 0;
 }
 
 /** One setting made safe: the field's kind and range, its default for anything unusable. */
@@ -387,8 +554,10 @@ export function extrasJson(m: ExtrasMaterial): { extras?: Record<string, Record<
 export function parseExtras(m: ExtrasMaterial, json: unknown): void {
     if (!json || typeof json !== 'object') return;
     const extras = json as Record<string, unknown>;
+    const shading = extrasShadingOf(m.type);
     for (const spec of EXTRAS) {
-        if (spec.id === 'foliage') continue;
+        // One the material's shading model cannot draw could never be switched off again in the editor.
+        if (spec.id === 'foliage' || !shading || !spec.shading.includes(shading)) continue;
         const entry = extras[spec.id] as Record<string, unknown> | undefined;
         if (!entry || typeof entry !== 'object' || entry.on !== true) continue;
         applyExtra(m, spec.id, entry);
@@ -404,8 +573,11 @@ export function foliageOf(json: unknown): boolean {
 
 /**
  * The material extras a glTF material's standard extensions describe, as `{ id: settings }` for `setMaterialExtra`
- * and `applyExtra`: KHR_materials_clearcoat, KHR_materials_anisotropy and KHR_materials_iridescence. Their textures
- * are not read (the extras take no maps); each factor becomes the setting it names, with the extension's defaults.
+ * and `applyExtra`: KHR_materials_clearcoat, KHR_materials_anisotropy and KHR_materials_iridescence, and
+ * KHR_materials_transmission (with KHR_materials_volume, _ior and _dispersion) as Refraction. Their textures are
+ * not read (the extras take no maps); each factor becomes the setting it names, with the extension's defaults.
+ * Refraction carries one more value, `opacity` (1 - the transmission): `applyMaterialExtras` makes the material
+ * transparent with it.
  */
 export function extrasOfGltfExtensions(ext: Record<string, any> | undefined): Partial<Record<ExtraId, Record<string, ExtraValue>>> {
     const out: Partial<Record<ExtraId, Record<string, ExtraValue>>> = {};
@@ -423,6 +595,24 @@ export function extrasOfGltfExtensions(ext: Record<string, any> | undefined): Pa
         out.iridescence = { iridStrength: num(irid.iridescenceFactor, 0), iridIor: num(irid.iridescenceIor, 1.3),
                             iridThicknessMin: num(irid.iridescenceThicknessMinimum, 100),
                             iridThicknessMax: num(irid.iridescenceThicknessMaximum, 400) };
+    // Transmission is what makes it see-through; the volume, the index and the dispersion only describe how.
+    const transmission = num(ext.KHR_materials_transmission?.transmissionFactor, 0);
+    if (transmission > 0) {
+        const volume = ext.KHR_materials_volume ?? {};
+        // An infinite attenuation distance (the extension's default) is no absorption: a white tint.
+        const distance = num(volume.attenuationDistance, Infinity);
+        const color = Array.isArray(volume.attenuationColor) ? volume.attenuationColor.slice(0, 3).map((c: unknown) => num(c, 1)) : [1, 1, 1];
+        const absorbs = Number.isFinite(distance) && distance > 0;
+        out.refraction = {
+            refractIor: num(ext.KHR_materials_ior?.ior, 1.5),
+            refractThickness: num(volume.thicknessFactor, 0),
+            refractAbsorbColor: absorbs ? color : [1, 1, 1],
+            refractAbsorbDistance: absorbs ? distance : 1,
+            // KHR_materials_dispersion is 20 / the Abbe number: 0 none, about 0.3-0.7 for real glass and gems.
+            refractDispersion: num(ext.KHR_materials_dispersion?.dispersion, 0),
+            opacity: 1 - Math.min(1, transmission),
+        };
+    }
     return out;
 }
 

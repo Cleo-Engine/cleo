@@ -1,5 +1,6 @@
     // --- Material extras (graphics/materialExtras.ts, chunks/materialExtras.wgsl) -----------------------
-    // Included INSIDE the material block of every lit program, base and `extras` variants alike, so the
+    // Included INSIDE the material block of every forward and G-buffer program of the shading models that take
+    // extras (Basic's too, for its transparency extras), base and `extras` variants alike, so the
     // block's layout never depends on the variant (tests/shaderVariants.test.ts). Only the `extras` variants
     // read them. Every member is a material property of the same name, written by MaterialBinder.
     /** The bits of the extras that are on (materialExtras.ts EXTRA_BITS); 0 in every material without one. */
@@ -45,3 +46,24 @@
     dissolveScale: f32,
     dissolveEdgeWidth: f32,
     dissolveEdgeIntensity: f32,
+    // The transparency extras (chunks/materialExtrasTransparency.wgsl): a transparent material's.
+    refractAbsorbColor: vec3<f32>,
+    refractIor: f32,
+    refractThickness: f32,
+    refractBlur: f32,
+    refractDispersion: f32,
+    refractAbsorbDistance: f32,
+    refractRipple: f32,
+    refractRippleScale: f32,
+    refractRippleSpeed: f32,
+    refractTextureBend: f32,
+    depthGlowColor: vec3<f32>,
+    depthFadeDistance: f32,
+    depthGlowWidth: f32,
+    depthGlowIntensity: f32,
+    fresnelEdgeOpacity: f32,
+    fresnelPower: f32,
+    fadeNearStart: f32,
+    fadeNearEnd: f32,
+    fadeFarStart: f32,
+    fadeFarEnd: f32,

@@ -15,6 +15,18 @@ export const SCENE_DEPTH_FIELD = 'u_sceneDepth';
  */
 export const WEATHER_SHELTER_FIELD = 'u_weatherShelter';
 
+/**
+ * A forward or particle program's group-0 slot for the fog its transparent draws are seen through
+ * (chunks/transparentFog.wgsl, render/transparentFog.ts): the frame's, not a material map.
+ */
+export const FOG_VOLUME_FIELD = 'u_fogVolume';
+
+/**
+ * A forward program's group-0 slot for the scene's colour snapshot a refracting transparent draw reads
+ * (chunks/materialExtrasTransparency.wgsl, render/transparentPlan.ts): the frame's, not a material map.
+ */
+export const SCENE_COLOR_FIELD = 'u_sceneColor';
+
 /** One owner's last bind group for a pipeline and group index. See `BindGroupCache._lastGroups`. */
 interface LastGroup {
     readonly pipeline: RenderPipeline;
@@ -49,6 +61,8 @@ export interface BindGroupHost {
     weatherShelter(): Texture;
     /** The flat 2D frame's occluder edges (render/occluders2D.ts): an empty row in a frame that has none. */
     occluders2D(): Texture;
+    /** The fog the transparents are seen through (render/transparentFog.ts), or its fallback. */
+    fogVolume(): Texture;
 }
 
 /**
@@ -267,6 +281,9 @@ export class BindGroupCache {
             if (field === SCENE_DEPTH_FIELD) { textures.push(this._targets.sceneDepth.depth); continue; }
             // The weather's shelter map is the frame's too.
             if (field === WEATHER_SHELTER_FIELD) { textures.push(this._host.weatherShelter()); continue; }
+            // So is the fog a transparent draw is seen through, and the scene snapshot a refracting one reads.
+            if (field === FOG_VOLUME_FIELD) { textures.push(this._host.fogVolume()); continue; }
+            if (field === SCENE_COLOR_FIELD) { textures.push(this._targets.refraction?.colors[0] ?? this.fallbackTexture); continue; }
             // A cutout's edge-padded base colour stands in for the authored one (TexturePacker
             // `_syncDilation`); until it is baked, or once it is swept, the authored map draws.
             const dilated = field === 'baseColorTexture' ? material.textures.get(DILATED_BASE_SLOT) : undefined;
@@ -293,6 +310,8 @@ export class BindGroupCache {
             bindings.push(resource.binding);
             if (resource.glslName === SCENE_DEPTH_FIELD) { textures.push(this._targets.sceneDepth.depth); continue; }
             if (resource.glslName === WEATHER_SHELTER_FIELD) { textures.push(this._host.weatherShelter()); continue; }
+            if (resource.glslName === FOG_VOLUME_FIELD) { textures.push(this._host.fogVolume()); continue; }
+            if (resource.glslName === SCENE_COLOR_FIELD) { textures.push(this._targets.refraction?.colors[0] ?? this.fallbackTexture); continue; }
             textures.push(resource.glslName === 'u_envMap' ? this.fallbackCube : this.fallbackFor(resource.type));
         }
         return this.textureGroup(pipeline, 0, textures, bindings);

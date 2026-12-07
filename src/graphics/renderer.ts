@@ -76,6 +76,7 @@ import { SceneRadianceCopy } from './render/sceneRadiance';
 import { ssrStepCount } from './ssrSettings';
 import { LightingPasses } from './render/lighting';
 import type { VolumetricFogPasses } from './render/volumetricFog';
+import { TransparentFogPasses } from './render/transparentFog';
 import { WeatherPasses } from './render/weather';
 import { snowForLandscape } from './render/weatherPack';
 import type { VolumetricFogNode } from '../core/scene/nodes/volumetricFogNode';
@@ -280,6 +281,8 @@ export class Renderer {
     private readonly _particlePasses: ParticleSubsystem;
     /** Froxel volumetric fog for VolumetricFogNode volumes (render/volumetricFog.ts). */
     private readonly _fog: FogSubsystem;
+    /** The fog the transparents and particles are seen through (render/transparentFog.ts). */
+    private readonly _transparentFog: TransparentFogPasses;
     private readonly _weather: WeatherPasses;
     /** Sprites, tilemap chunks and the Y-sorted 2D pass (render/sprites2d.ts). */
     private readonly _sprites: Sprite2DPasses;
@@ -428,6 +431,7 @@ export class Renderer {
             lightGrid: () => this._lighting.activeLightGrid.texture,
             weatherShelter: () => this._shadows.shelterFBO.texture,
             occluders2D: () => this._lighting.occluders2D.texture,
+            fogVolume: () => this._transparentFog.texture,
         }, this._targets);
         this._fullscreen = new FullscreenPasses(this._pipelines, this._bindGroups);
         this._materials = new MaterialBinder({
@@ -491,6 +495,10 @@ export class Renderer {
             get thumbnailMode() { return renderer._thumbnailMode; },
         }, this._view, this._targets, this._passes, this._bindGroups, this._fullscreen, this._projection, this._subsystems)
             ?? createNullFog();
+        this._transparentFog = new TransparentFogPasses({
+            get renderHeight() { return renderer._renderHeight; },
+            get renderWidth() { return renderer._renderWidth; },
+        }, this._view, this._passes, this._bindGroups, this._fullscreen);
         this._sprites = new Sprite2DPasses({
             get viewCssHeight() { return renderer._viewCssHeight; },
             get thumbnailMode() { return renderer._thumbnailMode; },
@@ -552,8 +560,10 @@ export class Renderer {
             meterScene: () => renderer._meterScene(),
             renderVolumetricFog: (scene: Scene) => {
                 // Not in a preview pane: the froxels ping-pong a history the editing view owns.
-                if (!renderer._view.preview && renderer._passes.beginPass('volumetricFog')) renderer._fog.render(scene);
+                if (!renderer._view.preview && renderer._passes.beginPass('volumetricFog')) return renderer._fog.render(scene);
+                return false;
             },
+            frameFroxels: () => renderer._fog.frameFroxels,
         }, this._view, this._targets, this._passes, this._pipelines, this._bindGroups, this._materials, this._projection, this._temporal, this._clouds, this._decals, this._fluids, this._particlePasses, this._sprites, this._visibility, this._radiance, this._lighting, this._sky, this._modelDraw, this._subsystems);
         this._overlays = new EditorOverlays({
             get thumbnailMode() { return renderer._thumbnailMode; },
@@ -614,6 +624,7 @@ export class Renderer {
             gi: this._gi,
             foliage: this._foliage,
             wind: this._wind,
+            transparentFog: this._transparentFog,
             water: featureFactory<(...a: ConstructorParameters<typeof WaterPasses>) => WaterPasses>(RENDER_FACTORY.water)?.({
                 get renderHeight() { return renderer._renderHeight; },
                 get renderWidth() { return renderer._renderWidth; },
@@ -1128,6 +1139,11 @@ export class Renderer {
             ['indirect light', wants('ssil'), () => this._ssil.prefetchPipelines(prefetch)],
             ['scene radiance', wants('ssr', 'ssil'), () => this._radiance.prefetchPipelines(prefetch)],
             ['volumetric fog', true, () => this._fog.prefetchPipelines(prefetch, scene)],
+            // The same fogs, baked again for the transparents seen through them.
+            ['transparent fog', true, () => {
+                if (scene.volumetricFogs.size > 0 || scene.precipitation.haze || scene.skyAtmosphere?.fogEnabled)
+                    this._transparentFog.prefetchPipelines(prefetch);
+            }],
             ['clouds', true, () => this._clouds.prefetchPipelines(prefetch, scene)],
             ['auto exposure', wants('autoExposure'), () => this._autoExposure.prefetchPipelines(prefetch)],
             ['shadow filter', wants('shadowFilter'), () => {
@@ -1681,6 +1697,7 @@ export class Renderer {
         this._clouds.cloudHistory.invalidate();
         this._temporal.taaHistory.invalidate();
         this._fluids.fluidHistory.invalidate();
+        this._fluids.invalidateBatches();
         this._ssil.ssilHistoryFrame = -1;
         this._ssr.invalidate();
         this._radiance.invalidate();
