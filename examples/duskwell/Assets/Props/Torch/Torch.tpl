@@ -2,7 +2,7 @@
   "id": "febad1653e5c2322698e3f829b4438fb",
   "name": "Torch",
   "nodeJson": {
-    "id": "6681de136a3922660925bb12544b175b",
+    "id": "9548e14ea573f1d250588229b0ff1281",
     "name": "Torch",
     "type": "animatedSprite",
     "position": [70.5, 14, 0],
@@ -10,7 +10,7 @@
     "scale": [1, 1, 1],
     "children": [
       {
-        "id": "fea86afecb1b2bc34daffcf04d75600d",
+        "id": "d3453bb3ec85ac6e0284fbdd67394570",
         "name": "Light",
         "type": "light",
         "position": [0, 1.5, 2],
@@ -32,7 +32,13 @@
         "bake": true
       }
     ],
-    "variables": {},
+    "variables": {
+      "__exposed": {
+        "type": "string",
+        "value": "[\"sprite.flipX\",\"sprite.flipY\"]",
+        "access": "private"
+      }
+    },
     "spawnOnStart": true,
     "sprite": {
       "constraints": "free",

@@ -60,6 +60,7 @@
     "poseAssetIds": [],
     "textureIds": [
       "main_lev_build.png",
+      "__editor__icon_pointLight",
       "bg_01_background_png",
       "bg_02_background_png",
       "bg_03_background_A_png",
@@ -467,7 +468,7 @@
                       "count": 453,
                       "data": {
                         "$b64": {
-                          "h": "954d44499c0c960c131b8045712925cb4b7ef71b8b2577bf9131a6e8e84b961a",
+                          "h": "a8d9659b094c6b5e8944e220176a5fdc4e050a4275ac942dfec5552df0ddb53e",
                           "l": 4096
                         }
                       }
@@ -523,10 +524,10 @@
                     {
                       "cx": 0,
                       "cy": 0,
-                      "count": 32,
+                      "count": 38,
                       "data": {
                         "$b64": {
-                          "h": "1330772f7280942c3cea485ebc02112924e4804f8b1f6c51984a6c54f6618905",
+                          "h": "01bfced5041c786ef1ef904812d6d110de4b34963ce8007434d812f52d5f46fa",
                           "l": 4096
                         }
                       }
@@ -748,7 +749,58 @@
                     }
                   },
                   "terrains": [],
-                  "variantSets": []
+                  "variantSets": [
+                    {
+                      "id": 1,
+                      "name": "Variants 1",
+                      "tiles": [
+                        {
+                          "index": 910,
+                          "weight": 1
+                        },
+                        {
+                          "index": 911,
+                          "weight": 1
+                        },
+                        {
+                          "index": 912,
+                          "weight": 2
+                        },
+                        {
+                          "index": 913,
+                          "weight": 1
+                        },
+                        {
+                          "index": 914,
+                          "weight": 1
+                        },
+                        {
+                          "index": 915,
+                          "weight": 1
+                        },
+                        {
+                          "index": 916,
+                          "weight": 1
+                        },
+                        {
+                          "index": 917,
+                          "weight": 1
+                        },
+                        {
+                          "index": 918,
+                          "weight": 2
+                        },
+                        {
+                          "index": 919,
+                          "weight": 1
+                        },
+                        {
+                          "index": 920,
+                          "weight": 2.2
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }
@@ -803,7 +855,13 @@
                 "spawnOnStart": true,
                 "room2D": {
                   "size": [36, 20],
-                  "zone": "Outskirts"
+                  "zone": "Outskirts",
+                  "camera": {
+                    "zoomEnabled": true,
+                    "zoom": 1.5,
+                    "easing": "linear",
+                    "seconds": 1.75
+                  }
                 }
               }
             ],
@@ -820,7 +878,7 @@
             "children": [
               {
                 "id": "2eef19f6840f454c5503981064f336e9",
-                "name": "Torch 1",
+                "name": "Torch",
                 "type": "node",
                 "instance": {
                   "template": "febad1653e5c2322698e3f829b4438fb",
@@ -832,7 +890,7 @@
                     "scripts": {}
                   }
                 },
-                "position": [70.5, 14, 0],
+                "position": [69.5, 13, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -846,19 +904,27 @@
               },
               {
                 "id": "136eb453e294aebc1b8e4bd3724ec37a",
-                "name": "Torch 2",
+                "name": "Torch",
                 "type": "node",
                 "instance": {
                   "template": "febad1653e5c2322698e3f829b4438fb",
                   "patch": {
                     "version": 2,
-                    "nodes": {},
+                    "nodes": {
+                      "": {
+                        "merge": {
+                          "sprite": {
+                            "flipX": true
+                          }
+                        }
+                      }
+                    },
                     "added": [],
                     "removed": [],
                     "scripts": {}
                   }
                 },
-                "position": [3.5, 5, 0],
+                "position": [1.5, 8, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -872,7 +938,7 @@
               },
               {
                 "id": "fe392ec5604d8d623441db9a801abba6",
-                "name": "Torch 3",
+                "name": "Torch",
                 "type": "node",
                 "instance": {
                   "template": "febad1653e5c2322698e3f829b4438fb",
@@ -898,19 +964,27 @@
               },
               {
                 "id": "f62e3b1b38a3970869213f905ffea699",
-                "name": "Torch 4",
+                "name": "Torch",
                 "type": "node",
                 "instance": {
                   "template": "febad1653e5c2322698e3f829b4438fb",
                   "patch": {
                     "version": 2,
-                    "nodes": {},
+                    "nodes": {
+                      "": {
+                        "merge": {
+                          "sprite": {
+                            "flipX": true
+                          }
+                        }
+                      }
+                    },
                     "added": [],
                     "removed": [],
                     "scripts": {}
                   }
                 },
-                "position": [19.5, 5, 0],
+                "position": [26.5, 8, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -924,7 +998,7 @@
               },
               {
                 "id": "7be60048baa7974a759785cfa82bd1f6",
-                "name": "Torch 5",
+                "name": "Torch",
                 "type": "node",
                 "instance": {
                   "template": "febad1653e5c2322698e3f829b4438fb",
@@ -936,7 +1010,7 @@
                     "scripts": {}
                   }
                 },
-                "position": [31.5, 5, 0],
+                "position": [34.5, 13, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -950,7 +1024,7 @@
               },
               {
                 "id": "6d9b1c99334aa515965457fcf520efd6",
-                "name": "Torch 6",
+                "name": "Torch",
                 "type": "node",
                 "instance": {
                   "template": "febad1653e5c2322698e3f829b4438fb",
@@ -962,7 +1036,7 @@
                     "scripts": {}
                   }
                 },
-                "position": [47.5, 2, 0],
+                "position": [49.5, 6, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -976,19 +1050,27 @@
               },
               {
                 "id": "7999d6942cf7fd94456802a65a506507",
-                "name": "Torch 7",
+                "name": "Torch",
                 "type": "node",
                 "instance": {
                   "template": "febad1653e5c2322698e3f829b4438fb",
                   "patch": {
                     "version": 2,
-                    "nodes": {},
+                    "nodes": {
+                      "": {
+                        "merge": {
+                          "sprite": {
+                            "flipX": true
+                          }
+                        }
+                      }
+                    },
                     "added": [],
                     "removed": [],
                     "scripts": {}
                   }
                 },
-                "position": [56.5, 2, 0],
+                "position": [55.5, 4, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -1014,7 +1096,7 @@
             "children": [
               {
                 "id": "de22d327d4c36524236f8cf6192e9e9c",
-                "name": "Diamond 1",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1041,7 +1123,7 @@
               },
               {
                 "id": "e06c8d1e50c9dc5d4f7d21cd25324b88",
-                "name": "Diamond 2",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1068,7 +1150,7 @@
               },
               {
                 "id": "4188d88ac42606b5911fc08b28c4da9d",
-                "name": "Diamond 3",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1095,7 +1177,7 @@
               },
               {
                 "id": "740d187766142501988bbe8e85044300",
-                "name": "Diamond 4",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1122,7 +1204,7 @@
               },
               {
                 "id": "087ee672fd4af5444cc5e16c75618925",
-                "name": "Diamond 5",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1149,7 +1231,7 @@
               },
               {
                 "id": "d8c42672e72df23d7a6bb76f1bab2ea9",
-                "name": "Diamond 6",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1176,7 +1258,7 @@
               },
               {
                 "id": "3386438f47ca6f24b583e6efa8e919ec",
-                "name": "Diamond 7",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1203,7 +1285,7 @@
               },
               {
                 "id": "8a0598d4fbe3bae18bf7d06e632f2460",
-                "name": "Diamond 8",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1230,7 +1312,7 @@
               },
               {
                 "id": "895f7590c5e79ce0100ce058b9076dde",
-                "name": "Diamond 9",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1257,7 +1339,7 @@
               },
               {
                 "id": "212e859aa1a7ee30a0e5cc784180f728",
-                "name": "Diamond 10",
+                "name": "Diamond",
                 "type": "node",
                 "instance": {
                   "template": "75f8b84e950a3a7a354569f95b170e4f",
@@ -1323,7 +1405,7 @@
             "children": [
               {
                 "id": "2a172a38653f165852f9f3205e3fd0d7",
-                "name": "Checkpoint 1",
+                "name": "Checkpoint",
                 "type": "node",
                 "instance": {
                   "template": "5324ec14c5e2e6c9cd89a28a9657dbb1",
@@ -1352,7 +1434,7 @@
                     "scripts": {}
                   }
                 },
-                "position": [33.5, 5.5, 0],
+                "position": [35.5, 6.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -1366,7 +1448,7 @@
               },
               {
                 "id": "f10f305bf8940dff1c138563e13568c9",
-                "name": "Checkpoint 2",
+                "name": "Checkpoint",
                 "type": "node",
                 "instance": {
                   "template": "5324ec14c5e2e6c9cd89a28a9657dbb1",
@@ -1395,7 +1477,7 @@
                     "scripts": {}
                   }
                 },
-                "position": [40.5, 3.5, 0],
+                "position": [75.5, 11.5, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -1421,7 +1503,7 @@
             "children": [
               {
                 "id": "e080d4f7f6c59c282ee66c968659b982",
-                "name": "Bat 1",
+                "name": "Bat",
                 "type": "node",
                 "instance": {
                   "template": "966572914b7d932f46ee9e35e7037666",
@@ -1447,7 +1529,7 @@
               },
               {
                 "id": "677af856755aa8adbc48bf97b438be8c",
-                "name": "Bat 2",
+                "name": "Bat",
                 "type": "node",
                 "instance": {
                   "template": "966572914b7d932f46ee9e35e7037666",
@@ -1459,7 +1541,7 @@
                     "scripts": {}
                   }
                 },
-                "position": [67.5, 11, 0],
+                "position": [72.5, 11, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -1473,7 +1555,7 @@
               },
               {
                 "id": "ffd50b3af52745db04420b6edbce3043",
-                "name": "Ruin Guard 1",
+                "name": "Ruin Guard",
                 "type": "node",
                 "instance": {
                   "template": "961dabef6de71099915c26951bb3b783",
@@ -1485,7 +1567,7 @@
                     "scripts": {}
                   }
                 },
-                "position": [45.3257942199707, 2, 0],
+                "position": [45.29994201660156, 2, 0],
                 "rotation": [0, 0, 0],
                 "scale": [1, 1, 1],
                 "spawnOnStart": true,
@@ -1686,7 +1768,7 @@
             "camera2D": {
               "pixelsPerUnit": 16,
               "referenceResolution": [480, 270],
-              "zoom": 1,
+              "zoom": 0.9090909090909091,
               "pixelPerfect": true,
               "followTarget": "Player",
               "followOffset": [0, 1.6],
@@ -1696,6 +1778,172 @@
               "confineToRooms": true,
               "roomTransitionSeconds": 0.45
             }
+          },
+          {
+            "id": "fd915d1f-765c-460b-a3e3-3fa8ed3e59dc",
+            "name": "Ground Occluders",
+            "type": "node",
+            "position": [0, 0, 0],
+            "rotation": [0, 0, 0],
+            "scale": [1, 1, 1],
+            "children": [
+              {
+                "id": "ab1c20da-f39a-4a94-b606-b215c22a73c5",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [-2.5, 0, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [83, 8]
+                }
+              },
+              {
+                "id": "b100da2f-ad6a-468c-805c-9c28590301d5",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [46, 25.5, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [92, 5]
+                }
+              },
+              {
+                "id": "a851ec70-9f56-4a57-a3b3-ad767d04f521",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [87.5, 9.5, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [9, 27]
+                }
+              },
+              {
+                "id": "34442df0-1bbe-4da8-bcff-99752c143d56",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [18.5, 21, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [37, 4]
+                }
+              },
+              {
+                "id": "bfc71ebf-17d7-4831-8655-f456863afaac",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [50.5, -1, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [23, 6]
+                }
+              },
+              {
+                "id": "0c37d0af-3b6d-45ad-9e3a-a3ea2e686837",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [75.5, -1, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [15, 6]
+                }
+              },
+              {
+                "id": "0b92ca61-ad6a-447d-b28d-ae7fa56f6f14",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [36, 13.5, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [2, 11]
+                }
+              },
+              {
+                "id": "63854f99-5396-4d61-aa1f-6fad188a9ecc",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [-35.5, 14, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [1, 20]
+                }
+              },
+              {
+                "id": "f23b429d-6c1f-46c0-975f-1c83269d21e4",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [80, 3.5, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [6, 3]
+                }
+              },
+              {
+                "id": "bf9d573c-9bf0-474a-91a7-41102edd8a34",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [8, 17.5, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [4, 3]
+                }
+              },
+              {
+                "id": "939d982a-1b50-4b2c-b9b0-c40a67286b1b",
+                "name": "Ground Occluder",
+                "type": "lightOccluder2D",
+                "position": [0.5, 13.5, 0],
+                "rotation": [0, 0, 0],
+                "scale": [1, 1, 1],
+                "children": [],
+                "variables": {},
+                "spawnOnStart": true,
+                "lightOccluder2D": {
+                  "size": [1, 11]
+                }
+              }
+            ],
+            "variables": {},
+            "spawnOnStart": true
           }
         ],
         "variables": {},
@@ -2150,6 +2398,140 @@
           "slot": "auto",
           "touchHint": "Jump  Continue   ·   Dash  New game"
         }
+      },
+      {
+        "id": "4cdff538-3878-47c9-95f7-25b4e93637cc",
+        "name": "point light",
+        "type": "light",
+        "position": [65, 0.375, 1.5],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightType": "point",
+        "light": {
+          "unit": "photometric",
+          "color": [1, 0, 0],
+          "intensity": 2100,
+          "range": 12.5,
+          "sourceRadius": 0.1,
+          "legacyFalloff": false
+        },
+        "castShadows": false,
+        "bake": true
+      },
+      {
+        "id": "682f4a9a-3065-43b5-ab63-b9c6ecaee0da",
+        "name": "light occluder 2D",
+        "type": "lightOccluder2D",
+        "position": [52.5, 5, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightOccluder2D": {
+          "size": [5, 5.899999904632568]
+        }
+      },
+      {
+        "id": "9a951874-fce8-4fee-a4c9-e5d268a809a8",
+        "name": "light occluder 2D",
+        "type": "lightOccluder2D",
+        "position": [46.03125, 4.5, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightOccluder2D": {
+          "size": [5.9375, 1]
+        }
+      },
+      {
+        "id": "3088b7ac-9ed3-451f-9764-5341f2de91e6",
+        "name": "light occluder 2D",
+        "type": "lightOccluder2D",
+        "position": [59, 10.5, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightOccluder2D": {
+          "size": [6, 0.9999997138977044]
+        }
+      },
+      {
+        "id": "c7bb9d61-5532-4458-9f89-ad37b9b94aaa",
+        "name": "light occluder 2D",
+        "type": "lightOccluder2D",
+        "position": [73, 13.5, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightOccluder2D": {
+          "size": [6, 1]
+        }
+      },
+      {
+        "id": "55449253-30c7-44a8-85e4-c17874ab506a",
+        "name": "light occluder 2D",
+        "type": "lightOccluder2D",
+        "position": [70.5, 16.5, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightOccluder2D": {
+          "size": [5, 1]
+        }
+      },
+      {
+        "id": "38793cc0-2de5-4b30-8478-b8226c6d69a2",
+        "name": "light occluder 2D",
+        "type": "lightOccluder2D",
+        "position": [30, 12.5, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightOccluder2D": {
+          "size": [6, 0.9999996185302731]
+        }
+      },
+      {
+        "id": "6fc22346-6b90-4353-b08a-a137e405c3c3",
+        "name": "light occluder 2D",
+        "type": "lightOccluder2D",
+        "position": [23, 8.5, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightOccluder2D": {
+          "size": [6, 1]
+        }
+      },
+      {
+        "id": "77fca15a-37a7-4d58-96e0-e96963b06e42",
+        "name": "light occluder 2D",
+        "type": "lightOccluder2D",
+        "position": [14.5, 5, 0],
+        "rotation": [0, 0, 0],
+        "scale": [1, 1, 1],
+        "children": [],
+        "variables": {},
+        "spawnOnStart": true,
+        "lightOccluder2D": {
+          "size": [5, 2]
+        }
       }
     ],
     "variables": {},
@@ -2305,14 +2687,14 @@
     }
   },
   "assetHashes": {
-    "template:966572914b7d932f46ee9e35e7037666": "f2004153",
-    "template:961dabef6de71099915c26951bb3b783": "a1a0def9",
-    "template:ea6e6d96f3c9483a66a43a641e8709af": "cd998711",
+    "template:966572914b7d932f46ee9e35e7037666": "64d6b62c",
+    "template:961dabef6de71099915c26951bb3b783": "d230826a",
+    "template:ea6e6d96f3c9483a66a43a641e8709af": "65b6f0de",
     "template:5324ec14c5e2e6c9cd89a28a9657dbb1": "00d55b02",
     "template:4a4434c4ed3e9dad6735ef01c2e1246f": "7278153a",
     "template:75f8b84e950a3a7a354569f95b170e4f": "b13541f6",
-    "template:febad1653e5c2322698e3f829b4438fb": "fd85a9b1",
-    "script:9df85359807001e6fb6058c9112e9792": "4a8e39c3",
+    "template:febad1653e5c2322698e3f829b4438fb": "e7740cb5",
+    "script:9df85359807001e6fb6058c9112e9792": "a8cfc9ab",
     "script:255923d251c6cb5c818802af7ebda4da": "5c202dee",
     "script:295122bc3e341caaf8810047f94917cc": "b6912ae2",
     "script:6e91a6f6260a20c04634ef9ed8af84f9": "4a966197",
@@ -2327,7 +2709,7 @@
     "tileset:562bb9f71cccc59ea612a52fa5c49301": "7500e6d6",
     "tileset:9fcb6a8df4f0b3b813094b119d7f9cd0": "ed0c8d9d",
     "tileset:c73f96e0077507e8d2b84151a857b28d": "45d452e9",
-    "tileset:4528a08b435b708d50f0f84f34a08687": "2476e203",
+    "tileset:4528a08b435b708d50f0f84f34a08687": "92d2a626",
     "tileset:7aab2b4eb719012bc6464a7b0f6a27ea": "46c5d707",
     "tileset:b2a3da3627db44801d729ee2599a91cd": "a1e760c9",
     "tileset:b91546500b8102dc9f0aa7d4dff11884": "fef0c046"

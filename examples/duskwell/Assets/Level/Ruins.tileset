@@ -212,8 +212,60 @@
     }
   },
   "terrains": [],
-  "variantSets": [],
+  "variantSets": [
+    {
+      "id": 1,
+      "name": "Variants 1",
+      "tiles": [
+        {
+          "index": 910,
+          "weight": 1
+        },
+        {
+          "index": 911,
+          "weight": 1
+        },
+        {
+          "index": 912,
+          "weight": 2
+        },
+        {
+          "index": 913,
+          "weight": 1
+        },
+        {
+          "index": 914,
+          "weight": 1
+        },
+        {
+          "index": 915,
+          "weight": 1
+        },
+        {
+          "index": 916,
+          "weight": 1
+        },
+        {
+          "index": 917,
+          "weight": 1
+        },
+        {
+          "index": 918,
+          "weight": 2
+        },
+        {
+          "index": 919,
+          "weight": 1
+        },
+        {
+          "index": 920,
+          "weight": 2.2
+        }
+      ]
+    }
+  ],
   "textureIds": [
     "main_lev_build.png"
-  ]
+  ],
+  "thumbnail": ""
 }

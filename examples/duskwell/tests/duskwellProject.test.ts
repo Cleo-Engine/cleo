@@ -42,19 +42,40 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     const nodes = () => allNodes(sceneFile().scene);
     const library = (name: string) => read('libraries', `${name}.json`) ?? [];
     const named = (name: string) => nodes().find(n => n.name === name);
+    /**
+     * A placed copy keeps its template's name (every Bat is "Bat"), so the scene's nodes are told apart by
+     * where they come in the tree: `[name, index]`, the index-th node of that name, first to last.
+     */
+    type Ref = readonly [string, number];
+    const BAT_1: Ref = ['Bat', 0], BAT_2: Ref = ['Bat', 1], GUARD: Ref = ['Ruin Guard', 0];
+    const LAMP_1: Ref = ['Checkpoint', 0], LAMP_2: Ref = ['Checkpoint', 1];
+    const DIAMOND_1: Ref = ['Diamond', 0], DIAMOND_2: Ref = ['Diamond', 1];
+    const nth = ([name, index]: Ref) => nodes().filter(n => n.name === name)[index];
+    const nthIn = (scene: Scene, [name, index]: Ref): any => {
+        const out: any[] = [];
+        const walk = (n: any) => { if (n.name === name) out.push(n); for (const c of n.children) walk(c); };
+        walk(scene.root);
+        return out[index];
+    };
+    /** Where a checkpoint sets the respawn: its foot (DuskCheckpoint `_reached`), a spot inside its trigger. */
+    const lampFoot = (scene: Scene, ref: Ref): [number, number] => {
+        const lamp = nthIn(scene, ref);
+        return [lamp.worldPosition[0], lamp.worldPosition[1] - lamp.size[1] / 2 + 0.01];
+    };
 
     /**
      * The scene, parsed and started the way the player starts it, scripts and all. The player plays it
      * through its Player Controller from scripted buttons (`input`), as a person would from the keyboard.
      */
-    const play = (without: string[] = []) => {
+    const play = (without: readonly Ref[] = []) => {
         const scene = new Scene();
         scene.parse(sceneFile(), true);
         // The navigation service the engine hands every scene it runs (CleoEngine owns it).
         scene.ai = new AISystem();
         scene.ai.setScene(scene);
         // Enemies a test does not want in its way.
-        for (const name of without) { const n = scene.findNode(name); if (n) scene.removeNode(n); }
+        // All found first: taking the first Bat out makes the second the first.
+        for (const n of without.map(ref => nthIn(scene, ref))) if (n) scene.removeNode(n);
         scene.start();
         const player = scene.findNode('Player') as CharacterBody2DNode & Record<string, any>;
         return { scene, player };
@@ -137,7 +158,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         }
         const by = (name: string) => scripted.filter(n => scripts.get(n.variables.__scriptId.value)?.name === name).map(n => n.name);
         expect(by('DuskPlayer')).toEqual(['Player']);
-        expect(by('DuskBat')).toEqual(['Bat 1', 'Bat 2']);
+        expect(by('DuskBat')).toEqual(['Bat', 'Bat']);
         expect(by('DuskHud')).toEqual(['HUD']);
         expect(by('DuskPickup')).toContain('Dash Relic');
     });
@@ -145,7 +166,10 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     it("starts the player in The Approach, open to the sky, and walks it in through The Gate's door", () => {
         const rooms = nodes().filter(n => n.type === 'room2D');
         const approach = rooms.find(r => r.name === 'The Approach');
-        expect(approach.room2D).toEqual({ size: [36, 20], zone: 'Outskirts' });
+        expect(approach.room2D).toMatchObject({ size: [36, 20], zone: 'Outskirts' });
+        // Out in the open the camera frames the player closer than it does in the ruins (the room's camera zoom).
+        expect(approach.room2D.camera).toMatchObject({ zoomEnabled: true });
+        expect(approach.room2D.camera.zoom).toBeGreaterThan(0);
         expect(approach.position).toEqual([-18, 10, 0]);
         const { scene, player } = play();
         run(scene, 0.5);
@@ -258,14 +282,15 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         for (const step of ['2>5', '5>8', '8>11']) expect(jumps, step).toContain(step);
         // The guard's patrol rides on the walker's navigation.
         expect(navs[0].routes.map((r: any) => r.name)).toEqual(['Hall Watch']);
-        expect(navs[0].agent2D.jumpHeight).toBe(named('Ruin Guard 1').characterBody2D.jumpHeight);
+        expect(navs[0].agent2D.jumpHeight).toBe(nth(GUARD).characterBody2D.jumpHeight);
     });
 
     it('gives every enemy an AI controller running a library brain', () => {
         const brains = new Map(library('aiBrains').map((b: any) => [b.id, b]));
         expect([...brains.values()].map((b: any) => b.name).sort()).toEqual(['Bat Brain', 'Guard Brain']);
-        for (const name of ['Bat 1', 'Bat 2', 'Ruin Guard 1']) {
-            const enemy = named(name);
+        for (const ref of [BAT_1, BAT_2, GUARD]) {
+            const enemy = nth(ref);
+            const name = ref.join(' ');
             const controller = enemy.children[enemy.children.length - 1];
             expect(controller.type, name).toBe('controller');
             expect(controller.controlSource, name).toBe('ai');
@@ -283,13 +308,13 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     it('is made with the editor: its characters, enemies, props and torches are templates, its sprites play animation assets', () => {
         // Placed copies of library templates, never nodes built by hand in the scene.
         const templates = new Map(library('templates').map((t: any) => [t.id, t.name]));
-        const templateOf = (name: string) => templates.get(named(name)?.variables?.__templateId?.value);
-        expect(templateOf('Player')).toBe('Player');
-        expect(templateOf('Ruin Guard 1')).toBe('Ruin Guard');
-        for (const name of ['Bat 1', 'Bat 2']) expect(templateOf(name), name).toBe('Bat');
-        for (let i = 1; i <= 7; i++) expect(templateOf(`Torch ${i}`), `Torch ${i}`).toBe('Torch');
-        for (const name of ['Checkpoint 1', 'Checkpoint 2']) expect(templateOf(name), name).toBe('Checkpoint');
-        expect(templateOf('Dash Relic')).toBe('Dash Relic');
+        const templateOf = (ref: Ref) => templates.get(nth(ref)?.variables?.__templateId?.value);
+        expect(templateOf(['Player', 0])).toBe('Player');
+        expect(templateOf(GUARD)).toBe('Ruin Guard');
+        for (const ref of [BAT_1, BAT_2]) expect(templateOf(ref), ref.join(' ')).toBe('Bat');
+        for (let i = 0; i < 7; i++) expect(templateOf(['Torch', i]), `Torch ${i}`).toBe('Torch');
+        for (const ref of [LAMP_1, LAMP_2]) expect(templateOf(ref), ref.join(' ')).toBe('Checkpoint');
+        expect(templateOf(['Dash Relic', 0])).toBe('Dash Relic');
         // Every animated sprite plays a sprite animation asset (made in the Sprite Animation editor) or its tile's own
         // animation (the Tileset editor's): no frame list typed on a node.
         const anims = new Map(library('spriteAnimAssets').map((a: any) => [a.id, a.name]));
@@ -314,9 +339,9 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     });
 
     it('walks the guard along its route until it sees the player', () => {
-        const { scene, player } = play(['Bat 1', 'Bat 2']);
+        const { scene, player } = play([BAT_1, BAT_2]);
         player.teleport(5, 4);
-        const guard = scene.findNode('Ruin Guard 1') as CharacterBody2DNode & Record<string, any>;
+        const guard = nthIn(scene, GUARD) as CharacterBody2DNode & Record<string, any>;
         const brain = guard.children.find(c => c instanceof ControllerNode) as ControllerNode;
         let minX = Infinity, maxX = -Infinity;
         run(scene, 9, () => { minX = Math.min(minX, guard.position[0]); maxX = Math.max(maxX, guard.position[0]); });
@@ -327,8 +352,8 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     });
 
     it('chases the player up the staircase by jumping, and walks home when the player is gone', () => {
-        const { scene, player } = play(['Bat 1', 'Bat 2']);
-        const guard = scene.findNode('Ruin Guard 1') as CharacterBody2DNode & Record<string, any>;
+        const { scene, player } = play([BAT_1, BAT_2]);
+        const guard = nthIn(scene, GUARD) as CharacterBody2DNode & Record<string, any>;
         const brain = guard.children.find(c => c instanceof ControllerNode) as ControllerNode;
         // The player stands on the pillar top (y 8), at its edge: in sight of the floor once the guard turns
         // its way (further in, the pillar's corner hides the player from below).
@@ -352,8 +377,8 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     });
 
     it('wakes a bat that flies over the pillar, not through it, after the player', () => {
-        const { scene, player } = play(['Ruin Guard 1', 'Bat 2']);
-        const bat = scene.findNode('Bat 1') as CharacterBody2DNode & Record<string, any>;
+        const { scene, player } = play([GUARD, BAT_2]);
+        const bat = nthIn(scene, BAT_1) as CharacterBody2DNode & Record<string, any>;
         const brain = bat.children.find(c => c instanceof ControllerNode) as ControllerNode;
         // Seen from the plank, then the player drops behind the pillar.
         player.teleport(46, 5);
@@ -376,8 +401,8 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         // The Bat art faces left: the template's DuskBat field says so (set in its inspector).
         const tpl = library('templates').find((t: any) => t.name === 'Bat');
         expect(tpl.nodeJson.scriptVars.artFacesLeft).toBe(true);
-        const { scene, player } = play(['Ruin Guard 1', 'Bat 2']);
-        const bat = scene.findNode('Bat 1') as CharacterBody2DNode & Record<string, any>;
+        const { scene, player } = play([GUARD, BAT_2]);
+        const bat = nthIn(scene, BAT_1) as CharacterBody2DNode & Record<string, any>;
         const sprite = bat.children.find(c => c.name === 'Sprite') as any;
         player.teleport(46, 5);
         run(scene, 2.5);
@@ -416,15 +441,18 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     });
 
     it('wakes a bat that swoops through the plank to bite, and that the sword combo kills', () => {
-        const { scene, player } = play(['Ruin Guard 1']);
+        const { scene, player } = play([GUARD]);
         run(scene, 0.3);
         // Under the plank Bat 1 hangs over: it has to fly through it to reach the player.
         player.teleport(43, 2);
         const p = player as any;
+        // Held on to, not looked up again: once it is gone, the other bat is the first one named Bat.
+        const bat1 = nthIn(scene, BAT_1);
+        const alive = () => !!bat1.scene && !bat1.markForRemoval;
         let bitten = false, swing = 0;
         run(scene, 9, (t) => {
             bitten ||= p.health < p.maxHealth;
-            const bat = scene.findNode('Bat 1');
+            const bat = alive() ? bat1 : null;
             if (!bitten || !bat || t - swing < 0.25) return;
             const dx = bat.worldPosition[0] - player.worldPosition[0];
             if (Math.hypot(dx, bat.worldPosition[1] - player.worldPosition[1] - 1) > 2.6) return;
@@ -433,7 +461,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             swing = t;
         });
         expect(bitten).toBe(true);
-        expect(scene.findNode('Bat 1')).toBeFalsy();
+        expect(alive()).toBe(false);
         expect(p.diamonds).toBe(1);
         expect(p.isDead).toBe(false);
         scene.stop?.();
@@ -456,16 +484,24 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             parseRuntimeScene(scene, json, sceneId, true);
             scene.ai = new AISystem();
             scene.ai.setScene(scene);
-            for (const name of ['Ruin Guard 1', 'Bat 1', 'Bat 2']) { const n = scene.findNode(name); if (n) scene.removeNode(n); }
+            for (const n of [GUARD, BAT_1, BAT_2].map(ref => nthIn(scene, ref))) if (n) scene.removeNode(n);
             engine.scene = scene;
             scene.start();
             return scene;
         };
         setGameHost({ loadScene: () => { build(); }, currentSceneName: () => 'Duskwell', sceneNames: () => ['Duskwell'] });
         const settle = () => new Promise(resolve => setTimeout(resolve, 20));
-        const take = (scene: Scene, player: any, name: string) => {
-            const at = scene.findNode(name)!.worldPosition;
-            player.teleport(at[0], at[1]);
+        // A pickup is told by where it stands: one taken is gone, and the next of its name moves up.
+        const at = (scene: Scene, ref: Ref) => [...nthIn(scene, ref).worldPosition] as number[];
+        const diamondAt = (scene: Scene, x: number, y: number) => {
+            for (let i = 0; ; i++) {
+                const d = nthIn(scene, ['Diamond', i]);
+                if (!d) return null;
+                if (Math.hypot(d.worldPosition[0] - x, d.worldPosition[1] - y) < 0.01) return d;
+            }
+        };
+        const take = (scene: Scene, player: any, where: number[]) => {
+            player.teleport(where[0], where[1]);
             run(scene, 0.2);
         };
         try {
@@ -473,16 +509,18 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             let player = scene.findNode('Player') as any;
             await settle();   // the title screen looks for a save (there is none: it lets the game start)
             run(scene, 0.3);
-            take(scene, player, 'Diamond 1');
-            take(scene, player, 'Dash Relic');
+            const first = at(scene, DIAMOND_1), second = at(scene, DIAMOND_2);
+            take(scene, player, first);
+            take(scene, player, at(scene, ['Dash Relic', 0]));
             expect([player.diamonds, player.hasDash]).toEqual([1, true]);
             // The Long Hall's lamp: lit, the respawn point, and a save.
-            player.teleport(40.5, 2);
+            const lamp = lampFoot(scene, LAMP_2);
+            player.teleport(lamp[0], lamp[1]);
             run(scene, 0.3);
             await settle();
             expect((await store.list()).map(s => s.slot)).toEqual(['auto']);
             // After the save: another diamond, which the load takes back.
-            take(scene, player, 'Diamond 2');
+            take(scene, player, second);
             expect(player.diamonds).toBe(2);
 
             await SaveGame.load('auto');
@@ -491,13 +529,13 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             run(scene, 0.1);
             expect(player.wasRestored).toBe(true);
             expect([player.diamonds, player.hasDash]).toEqual([1, true]);
-            expect(scene.findNode('Diamond 1')).toBeFalsy();
+            expect(diamondAt(scene, first[0], first[1])).toBeFalsy();
             expect(scene.findNode('Dash Relic')).toBeFalsy();
-            expect(scene.findNode('Diamond 2')).toBeTruthy();
-            expect(player.position[0]).toBeCloseTo(40.5, 1);
+            expect(diamondAt(scene, second[0], second[1])).toBeTruthy();
+            expect(player.position[0]).toBeCloseTo(lamp[0], 1);
             // The Long Hall's lamp (the second checkpoint marker) came back lit; the first was never reached.
-            expect((scene.findNode('Checkpoint 2') as any)._lit).toBe(true);
-            expect((scene.findNode('Checkpoint 1') as any)._lit).toBe(false);
+            expect(nthIn(scene, LAMP_2)._lit).toBe(true);
+            expect(nthIn(scene, LAMP_1)._lit).toBe(false);
             // Loaded from a save: the title screen stays away.
             expect((scene.findNode('Title') as any).isOpen).toBe(false);
             scene.stop?.();
@@ -510,23 +548,26 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     });
 
     it('respawns a player who fell out of the world, whole, at the last checkpoint', () => {
-        const { scene, player } = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
+        const { scene, player } = play([GUARD, BAT_1, BAT_2]);
         run(scene, 0.3);
         // Light the Long Hall's lamp, then step off the pit's edge.
-        player.teleport(40.5, 2);
+        const lamp = lampFoot(scene, LAMP_2);
+        player.teleport(lamp[0], lamp[1]);
         run(scene, 0.3);
         player.teleport(64.5, 2);
         run(scene, 4);
         expect((player as any).isDead).toBe(false);
         expect((player as any).health).toBe((player as any).maxHealth);
-        expect(player.position[0]).toBeCloseTo(40.5, 3);
-        expect(player.position[1]).toBeCloseTo(2, 2);
+        // Back at the lamp, on the ground under it or at its foot: not still falling out of the world.
+        expect(player.position[0]).toBeCloseTo(lamp[0], 3);
+        expect(player.position[1]).toBeLessThanOrEqual(lamp[1] + 0.02);
+        expect(player.position[1]).toBeGreaterThan(1.9);
         scene.stop?.();
     });
 
     it('names the buttons of what the player plays with: keys, pad, or the on-screen controls', () => {
         // The player says what it collected (dusk:Collected); the HUD words it, with the button for the device.
-        const { scene, player } = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
+        const { scene, player } = play([GUARD, BAT_1, BAT_2]);
         const p = player as any;
         const notice = () => (scene.findNode('Notice') as any).text;
         const dashPrompt = () => { p.collect('dash'); return notice(); };
@@ -548,7 +589,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             scene.stop?.();
         }
         // Nothing pressed yet, on a touch screen: the buttons on the screen.
-        const fresh = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
+        const fresh = play([GUARD, BAT_1, BAT_2]);
         vi.stubGlobal('window', { ontouchstart: null });
         try {
             (fresh.player as any).collect('dash');
@@ -560,7 +601,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
     });
 
     it('shows the player on the HUD from what the player sends: health, diamonds, a lamp lit', () => {
-        const { scene, player } = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
+        const { scene, player } = play([GUARD, BAT_1, BAT_2]);
         const p = player as any;
         const text = (name: string) => (scene.findNode(name) as any).text;
         try {
@@ -571,7 +612,8 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
             p.takeHit(1, null);
             expect(text('Health')).toBe(`HP ${p.maxHealth - 1} / ${p.maxHealth}`);
             // The Long Hall's lamp.
-            player.teleport(40.5, 2);
+            const lamp = lampFoot(scene, LAMP_2);
+            player.teleport(lamp[0], lamp[1]);
             run(scene, 0.3);
             expect(text('Notice')).toBe('Checkpoint');
             expect(text('Health')).toBe(`HP ${p.maxHealth} / ${p.maxHealth}`);
@@ -582,7 +624,7 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
 
     it('names the on-screen buttons on the title screen of a touch screen', () => {
         const hintOf = (touchScreen: boolean) => {
-            const { scene } = play(['Ruin Guard 1', 'Bat 1', 'Bat 2']);
+            const { scene } = play([GUARD, BAT_1, BAT_2]);
             if (touchScreen) vi.stubGlobal('window', { ontouchstart: null });
             try {
                 const title = scene.findNode('Title') as any;
