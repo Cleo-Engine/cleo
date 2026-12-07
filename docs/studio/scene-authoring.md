@@ -270,6 +270,8 @@ The roots and containers a UI is laid out with.
 | **Column** | Lays its children out one under another. See [Column and Row](ui.md#column-and-row). |
 | **Row** | Lays its children out side by side. See [Column and Row](ui.md#column-and-row). |
 | **Spacer** | Empty room that pushes its neighbours apart in a Column or Row. See [Spacer](ui.md#spacer). |
+| **Grid** | Lays its children out in cells of one size, row by row: an inventory. See [Grid](ui.md#grid). |
+| **Scroll** | A view of more than fits, scrolled by the wheel and the focus: a list. See [Scroll](ui.md#scroll). |
 
 ### UI — Elements
 

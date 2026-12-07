@@ -6,6 +6,7 @@ import { focusedUINode } from "../../core/scene/nodes/ui/uiFocus";
 import { screenStackIfAny, topScreen, type UIScreenOptions } from "../../core/scene/nodes/ui/uiScreens";
 import { unwrapScriptNode } from "../../core/scene/nodes/nodeScripting";
 import { clearScreens, listScreens, popScreen, pushScreen, removeScreen } from "./screens";
+import { setUIScale, uiScaleSetting } from "../../core/scene/nodes/ui/uiRoot";
 
 /**
  * Menus as a stack of screens, each a UI root (a Canvas): open one over the game with `push`, close it with `pop`.
@@ -60,4 +61,10 @@ export const UI = {
     get focused(): UINode | null {
         return focusedUINode(CleoEngine.instance?.scene);
     },
+    /**
+     * The player's UI scale: every screen Canvas is drawn this many times its own scale (0.25 to 4, default 1). A
+     * settings menu's "UI size" slider writes it; a Canvas laid out to fit its screen keeps fitting, at the new size.
+     */
+    get scale(): number { return uiScaleSetting(); },
+    set scale(value: number) { setUIScale(value); },
 };

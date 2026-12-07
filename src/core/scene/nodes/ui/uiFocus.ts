@@ -102,6 +102,15 @@ function activeScope(scene: Scene, state: FocusState | undefined): UINode | null
 }
 
 /** Move the focus to `node` (which must be able to take it), with the Blurred and Focused events. */
+/**
+ * Bring a newly focused element into view in every Scroll it is in, innermost first. Asked by type, not with
+ * `instanceof`: the Scroll class's module imports this one.
+ */
+function scrollIntoView(node: UINode): void {
+    for (let n = node.parent; n; n = n.parent)
+        if (n.nodeType === 'uiScroll') (n as unknown as { scrollIntoView(node: UINode): void }).scrollIntoView(node);
+}
+
 function setFocus(state: FocusState, node: UINode, scope: UINode, visible: boolean): void {
     const previous = state.focused;
     state.scope = scope;
@@ -109,6 +118,7 @@ function setFocus(state: FocusState, node: UINode, scope: UINode, visible: boole
     state.focused = node;
     previous?._setFocusState(false, false);
     node._setFocusState(true, visible);
+    scrollIntoView(node);
     if (previous) sendUIEvent(previous, 'Blurred');
     sendUIEvent(node, 'Focused');
 }

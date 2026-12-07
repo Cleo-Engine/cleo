@@ -33,7 +33,7 @@ pivot: [number, number]
 |---|---|
 | both `[0, 0]` | Pinned to one corner; fixed size. |
 | min `[0,0]`, max `[1,1]` | Stretches with the parent. |
-| both `[0.5, 0.5]` | Pinned to the centre; fixed size. Centred with symmetric offsets, e.g. `setRect(-50, -20, 100, 40)`: the pivot does not move it. |
+| both `[0.5, 0.5]` | Pinned to the centre; fixed size. Centred with symmetric offsets, e.g. `setRect(-50, -20, 100, 40)`. The offsets are the rect's corners; the inspector's **Pos X** is where the pivot sits. |
 | min `[0,0]`, max `[1,0]` | Full width, fixed height — a top or bottom bar. |
 
 Helpers:
@@ -53,9 +53,34 @@ Resolved values are read-only and **live objects rewritten in place**: `rect`, `
 
 ## Containers
 
-`UIStackNode` lays children out in a row or column with a `gap`, a `justify` and an `align`.
-`UISpacerNode` has a `flex` weight and pushes things apart. Between them you rarely need to
-position anything by hand.
+`UIStackNode` lays children out in a row or column with a `gap`, a `justify` and an `align`, inside its border and
+`padding`, CSS flexbox's way; with `wrap` they flow onto more lines. `UISpacerNode` has a `flex` weight and pushes
+things apart. `UIGridNode` puts them in cells (`columns`, `cellSize`, `spacing`). Between them you rarely need to
+position anything by hand. Set `sizing = 'content'` on a stack or a grid and it fits what it holds.
+
+Each child says how it sits in a stack:
+
+```ts
+item.grow = 1               // take the free space (a Spacer's flex is its grow)
+item.shrink = 1             // give some back when they do not fit (default 0: they overflow)
+item.basis = 120            // its size along the stack before growing or shrinking (-1: its own)
+item.minSize = [80, 0]      // limits, width and height (0: none)
+item.maxSize = [240, 0]
+item.margin = [8, 0, 8, 0]  // left, top, right, bottom
+item.alignSelf = 'end'      // across the stack: 'auto' follows the stack's align
+badge.ignoreLayout = true   // placed by its own anchors inside the stack, out of the flow
+```
+
+A `UIScrollNode` shows part of what it holds, clipping the rest: a list longer than the screen. The wheel scrolls it,
+and so does the focus moving onto an element out of view.
+
+```ts
+list.scroll                 // [x, y] scrolled, in reference units; set it to jump
+list.scrollBy(0, 120)       // a page down
+list.scrollIntoView(item)   // the least scroll that shows it
+list.maxScroll              // how far it goes
+list.contentSize            // how far its children reach
+```
 
 ## Colours
 
@@ -372,10 +397,22 @@ close() {
 }
 ```
 
+## Screen size and safe area
+
+A screen Canvas with **Inside safe area** (`respectSafeArea`) lays out clear of a phone's notch and home bar, or a
+TV's overscan: the published game reads the device's safe area. `UI.scale` is the player's UI size, an accessibility
+setting a settings menu writes: every screen Canvas is drawn that many times its own scale (`0.25` to `4`, default
+`1`), and a Canvas laid out to fit its screen keeps fitting.
+
+```ts
+@attribute uiSize = 1
+applySettings() { UI.scale = this.uiSize }
+```
+
 ## Layout helpers
 
 If you compute your own rectangles: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `uiProjectToScreen`,
-`worldUIScale`, `uiIntersectRect`, `uiRectOffscreen`, `uiStackLayout`.
+`worldUIScale`, `uiIntersectRect`, `uiRectOffscreen`, `uiStackLayout`, `uiFlexLayout`, `uiGridLayout`.
 
 ## See also
 

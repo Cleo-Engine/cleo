@@ -9,7 +9,7 @@ import { Texture } from '../graphics/texture';
 import { UINode } from '../core/scene/nodes/ui/uiNode';
 import { UIRootNode } from '../core/scene/nodes/ui/uiRoot';
 import { UITextNode, UIImageNode } from '../core/scene/nodes/ui/uiContent';
-import { UIStackNode, UISpacerNode } from '../core/scene/nodes/ui/uiContainers';
+import { UIStackNode, UISpacerNode, UIGridNode, UIScrollNode } from '../core/scene/nodes/ui/uiContainers';
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from '../core/scene/nodes/ui/uiWidgets';
 import { assetIdAccess, declareProperties, nodeIdAccess, type PropertyDeclaration } from './declare';
 
@@ -17,29 +17,48 @@ const DOCS = 'studio/ui';
 
 // ----- Anchor & Rect, Appearance: every element -----
 
-/** One side of the rect on one axis: an inset from that edge on a stretched axis, else a position or a size. */
+/**
+ * One side of the rect on one axis: an inset from that edge on a stretched axis, else a position or a size. On a
+ * pinned axis the position is where the PIVOT sits, from the anchor (Unity's anchored position): with the pivot at the
+ * centre, `0` centres the element on its anchor. A new size keeps the pivot where it is. The stored offsets are the
+ * rect's corners either way, so nothing saved changes meaning.
+ */
 function rectEdge(axis: 0 | 1, far: boolean): PropertyDeclaration<UINode> {
     const stretched = (n: UINode) => n.anchorMin[axis] !== n.anchorMax[axis];
     const names = axis === 0 ? (far ? ['Right', 'Width'] : ['Left', 'Pos X']) : (far ? ['Bottom', 'Height'] : ['Top', 'Pos Y']);
     const with2 = (v: [number, number], x: number): [number, number] => (axis === 0 ? [x, v[1]] : [v[0], x]);
+    const size = (n: UINode) => n.offsetMax[axis] - n.offsetMin[axis];
     return {
         key: `rect.${axis ? 'y' : 'x'}${far ? 1 : 0}`, type: Number,
         label: n => (stretched(n) ? names[0] : names[1]),
-        get: n => (!far ? n.offsetMin[axis] : stretched(n) ? n.offsetMax[axis] : n.offsetMax[axis] - n.offsetMin[axis]),
+        get: n => stretched(n) ? (far ? n.offsetMax[axis] : n.offsetMin[axis])
+            : far ? size(n) : n.offsetMin[axis] + n.pivot[axis] * size(n),
         set: (n, v) => {
             const x = Number(v);
-            if (!far) n.offsetMin = with2(n.offsetMin, x);
-            // On a pinned axis the size moves the far offset with the near one.
-            else n.offsetMax = with2(n.offsetMax, stretched(n) ? x : n.offsetMin[axis] + x);
+            if (stretched(n)) {
+                if (far) n.offsetMax = with2(n.offsetMax, x); else n.offsetMin = with2(n.offsetMin, x);
+                return;
+            }
+            const pivot = n.offsetMin[axis] + n.pivot[axis] * size(n);
+            const w = far ? Math.max(0, x) : size(n);
+            const min = far ? pivot - n.pivot[axis] * w : x - n.pivot[axis] * w;
+            n.offsetMin = with2(n.offsetMin, min);
+            n.offsetMax = with2(n.offsetMax, min + w);
         },
     };
 }
+
+/** Only shown on an element a Column, Row or Grid lays out: where it is in the flow is the container's. */
+const inFlow = (n: UINode) => (n.parent instanceof UIStackNode || n.parent instanceof UIGridNode) && !(n instanceof UIRootNode);
+const inStack = (n: UINode) => n.parent instanceof UIStackNode && !n.ignoreLayout;
 
 // Two cards' sections: the anchors' grid of presets stays the Anchor & Rect card's own.
 declareProperties(UINode, 'Appearance', [
     // A root's rect is the viewport's, or its projection's.
     { title: 'Anchors and rectangles', when: n => !(n instanceof UIRootNode), props: [
         rectEdge(0, false), rectEdge(0, true), rectEdge(1, false), rectEdge(1, true),
+        { key: 'anchorMin', label: 'Anchor min', type: Vec2, min: 0, max: 1, step: 0.05 },
+        { key: 'anchorMax', label: 'Anchor max', type: Vec2, min: 0, max: 1, step: 0.05 },
         { key: 'pivot', type: Vec2, min: 0, max: 1, step: 0.05 },
         { key: 'rotationDeg', label: 'Rotation', type: Number },
         { key: 'scale2d', label: 'Scale', type: Vec2, step: 0.1 },
@@ -59,6 +78,21 @@ declareProperties(UINode, 'Appearance', [
             key: `padding.${i}`, label: `Pad ${side}`, type: Number, min: 0,
             get: n => n.padding[i],
             set: (n, v) => { const p = [...n.padding] as [number, number, number, number]; p[i] = Math.max(0, Number(v) || 0); n.padding = p; },
+        })),
+    ] },
+    // Its own card: how it sits in the Column, Row or Grid it is in.
+    { title: 'Layout', when: inFlow, props: [
+        { key: 'ignoreLayout', label: 'Ignore layout', type: Boolean },
+        { key: 'grow', type: Number, min: 0, step: 0.5, when: inStack },
+        { key: 'shrink', type: Number, min: 0, step: 0.5, when: inStack },
+        { key: 'basis', type: Number, min: -1, step: 1, when: inStack },
+        { key: 'minSize', label: 'Min size', type: Vec2, min: 0, step: 1, when: inStack },
+        { key: 'maxSize', label: 'Max size', type: Vec2, min: 0, step: 1, when: inStack },
+        { key: 'alignSelf', label: 'Align self', type: Choice(['auto', 'start', 'center', 'end', 'stretch'], ['Auto', 'Start', 'Center', 'End', 'Stretch']), when: inStack },
+        ...(['left', 'top', 'right', 'bottom'] as const).map((side, i): PropertyDeclaration<UINode> => ({
+            key: `margin.${i}`, label: `Margin ${side}`, type: Number, when: inStack,
+            get: n => n.margin[i],
+            set: (n, v) => { const m = [...n.margin] as [number, number, number, number]; m[i] = Number(v) || 0; n.margin = m; },
         })),
     ] },
     // Its own card in the inspector. Not on a root: a menu's root holds its focus, it does not take it.
@@ -89,6 +123,7 @@ declareProperties(UIRootNode, 'Canvas', [
         { key: 'clampToScreen', label: 'Clamp to screen', type: Boolean, when: n => !screen(n) },
         { key: 'hideBehindCamera', label: 'Hide behind camera', type: Boolean, when: n => !screen(n) },
         { key: 'focusWrap', label: 'Wrap focus', type: Boolean, when: screen },
+        { key: 'respectSafeArea', label: 'Inside safe area', type: Boolean, when: screen },
     ] },
     // Its own card in the inspector: how it behaves opened as a screen (UI.screens.push).
     { title: 'Screen stack', when: screen, props: [
@@ -137,10 +172,22 @@ element(UIStackNode, 'column-and-row', [
     { key: 'justify', type: Choice(['start', 'center', 'end', 'spaceBetween', 'spaceAround'], ['Start', 'Center', 'End', 'Space between', 'Space around']) },
     { key: 'align', type: Choice(['stretch', 'start', 'center', 'end'], ['Stretch', 'Start', 'Center', 'End']) },
     { key: 'reverse', type: Boolean },
+    { key: 'wrap', type: Boolean },
 ]);
 
 element(UISpacerNode, 'spacer', [
     { key: 'flex', type: Number, min: 0, step: 0.5 },
+]);
+
+element(UIGridNode, 'grid', [
+    { key: 'columns', type: Integer, min: 0 },
+    { key: 'cellSize', label: 'Cell size', type: Vec2, min: 1, step: 1 },
+    { key: 'spacing', type: Vec2, min: 0, step: 1 },
+]);
+
+element(UIScrollNode, 'scroll', [
+    { key: 'vertical', label: 'Scroll down', type: Boolean },
+    { key: 'horizontal', label: 'Scroll across', type: Boolean },
 ]);
 
 element(UIProgressBarNode, 'progress', [

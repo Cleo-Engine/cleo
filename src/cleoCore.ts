@@ -523,7 +523,7 @@ export { programModules } from "./graphics/render/programs";
 export { installShaderLibrary, shadersAreLibraryHandles } from "./graphics/shaderLibrary";
 // The optional features' registry: a published game's player installs the ones it was built with.
 export {
-    installFeature, installFeatures, restrictFeatures, setAbsentFeatureNames, isFeatureInstalled, featureApiNames,
+    installFeature, installFeatures, restrictFeatures, setAbsentFeatureNames, isFeatureInstalled, featureApiNames, featureFactory,
     type FeatureModule, type FeatureRegistrar,
 } from "./core/features/registry";
 export type { ShaderLibrary, ShaderLibraryEntry, ShaderModuleData } from "./graphics/shaderLibrary";

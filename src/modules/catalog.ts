@@ -234,7 +234,7 @@ export const FEATURES: readonly FeatureDef[] = [
     {
         id: 'gameUi', label: 'Game UI', group: 'gameplay',
         description: 'UI nodes: menus, HUDs and their widgets.',
-        nodeTypes: ['uiRoot', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiStack', 'uiSpacer', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput'],
+        nodeTypes: ['uiRoot', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiStack', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput'],
         apiNames: ['UIRootNode', 'UINode'],
     },
 

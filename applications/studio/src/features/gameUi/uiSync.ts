@@ -1,6 +1,6 @@
 import { TextureManager } from 'cleo';
 import type { UINode, UIColor } from 'cleo';
-import { buttonOverlay, isUI, uiStackIndex } from './uiTypes';
+import { buttonOverlay, isUI, measuredByPage, uiStackIndex } from './uiTypes';
 import { clamp } from '@cleo/app-kit/utils/math';
 
 /**
@@ -123,7 +123,7 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
         style.top = '0';
         // A content-sized axis is left to the browser: the DOM owns that axis and reports back
         // (measureContent). The engine must not also dictate its size.
-        const contentSized = node.sizing === 'content';
+        const contentSized = node.sizing === 'content' && measuredByPage(node);
         const autoX = contentSized && node.anchorMin[0] === node.anchorMax[0];
         const autoY = contentSized && node.anchorMin[1] === node.anchorMax[1];
         style.width = autoX ? 'max-content' : `${rect.width}px`;
@@ -159,7 +159,7 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
  */
 function measureContent(binding: UIBinding): void {
     const { node, box } = binding;
-    if (node.sizing !== 'content') return;
+    if (node.sizing !== 'content' || !measuredByPage(node)) return;
     const w = box.offsetWidth;
     const h = box.offsetHeight;
     // Nothing laid out (an ancestor not displayed): keep the last measurement rather than collapse to 0.
@@ -427,7 +427,7 @@ const seenFontEpoch = new WeakMap<UIRegistry, number>();
  * arrived; and it is on screen, since an element that is not displayed measures 0.
  */
 export function needsMeasure(node: UINode, authored: boolean, layoutMoved: boolean, fontsMoved: boolean): boolean {
-    return node.sizing === 'content' && (authored || layoutMoved || fontsMoved)
+    return node.sizing === 'content' && measuredByPage(node) && (authored || layoutMoved || fontsMoved)
         && node.resolvedVisible && node.onScreen;
 }
 

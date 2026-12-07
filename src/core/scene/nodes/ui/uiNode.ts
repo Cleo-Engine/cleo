@@ -1,7 +1,8 @@
 import { clamp } from "../../../math";
-import { StackItem, UIRect, copyRect, intersectRect, rectsEqual, setRect, solveRect } from "../../../uiLayout";
+import { FlexItem, StackItem, UIAlign, UIAlignSelf, UIRect, copyRect, intersectRect, rectsEqual, setRect, solveRect } from "../../../uiLayout";
 import { NodeType } from "../nodeType";
 import { Node } from "../node";
+import { engineEventBus } from "../../../eventBus";
 import type { UIStackNode } from "./uiContainers";
 import type { UIRootNode } from "./uiRoot";
 import { blurUINode, focusUINode, moveUIFocus } from "./uiFocus";
@@ -29,6 +30,7 @@ export type UIFocusMode = 'auto' | 'always' | 'never';
 export type UIFocusDirection = 'up' | 'down' | 'left' | 'right' | 'next' | 'previous';
 export const UI_FOCUS_DIRECTIONS: readonly UIFocusDirection[] = ['up', 'down', 'left', 'right', 'next', 'previous'];
 const FOCUS_MODES: readonly UIFocusMode[] = ['auto', 'always', 'never'];
+const ALIGN_SELVES: readonly UIAlignSelf[] = ['auto', 'start', 'center', 'end', 'stretch'];
 
 /**
  * RGBA in 0..1, **sRGB** — deliberately not the linear convention materials use. UI is composited by
@@ -82,6 +84,16 @@ export class UINode extends Node {
     protected _focusRight: string = '';
     protected _focusNext: string = '';
     protected _focusPrevious: string = '';
+    // How it sits in a Column, Row or Grid (its `layout` block). Ignored anywhere else.
+    protected _grow: number = 0;
+    protected _shrink: number = 0;
+    /** Its main size before growing or shrinking; below 0: its own size (`auto`). */
+    protected _basis: number = -1;
+    protected _minSize: [number, number] = [0, 0];
+    protected _maxSize: [number, number] = [0, 0];
+    protected _margin: [number, number, number, number] = [0, 0, 0, 0];
+    protected _alignSelf: UIAlignSelf = 'auto';
+    protected _ignoreLayout: boolean = false;
 
     // --- Resolved by the UI pass. Derived state: assigned directly, never through _notifyChange. ---
     protected _rect: UIRect = emptyRect();        // absolute, in the root's reference units
@@ -175,6 +187,48 @@ export class UINode extends Node {
     public set borderWidth(v: number) { const p = this._borderWidth; this._borderWidth = Math.max(0, v); this._touch(); this._notifyChange('component', 'borderWidth', p, this._borderWidth); }
     public get borderColor(): UIColor { return this._borderColor; }
     public set borderColor(v: UIColor) { const p = this._borderColor; this._borderColor = numTuple(v, rgba(0, 0, 0, 1)); this._touch(); this._notifyChange('component', 'borderColor', p, this._borderColor); }
+
+    // --- In a Column, Row or Grid (its `layout` block) ---
+    /** Its share of the free space along a Column or Row. 0: it keeps its size. */
+    public get grow(): number { return this._grow; }
+    public set grow(v: number) { const p = this._grow; this._grow = Math.max(0, Number(v) || 0); this._touch(); this._notifyChange('component', 'grow', p, this._grow); }
+    /** Its share of an overflow, weighted by its size. 0 (the default): it never shrinks, and the overflow shows. */
+    public get shrink(): number { return this._shrink; }
+    public set shrink(v: number) { const p = this._shrink; this._shrink = Math.max(0, Number(v) || 0); this._touch(); this._notifyChange('component', 'shrink', p, this._shrink); }
+    /** Its size along a Column or Row before growing or shrinking; below 0, its own size. */
+    public get basis(): number { return this._basis; }
+    public set basis(v: number) { const p = this._basis; this._basis = Number.isFinite(v) && v >= 0 ? v : -1; this._touch(); this._notifyChange('component', 'basis', p, this._basis); }
+    /** The smallest it lays out at, width and height; 0 is none. */
+    public get minSize(): [number, number] { return this._minSize; }
+    public set minSize(v: [number, number]) { const p = this._minSize; this._minSize = numTuple(v, [0, 0]).map(x => Math.max(0, x)) as [number, number]; this._touch(); this._notifyChange('component', 'minSize', p, this._minSize); }
+    /** The largest it lays out at, width and height; 0 is none. */
+    public get maxSize(): [number, number] { return this._maxSize; }
+    public set maxSize(v: [number, number]) { const p = this._maxSize; this._maxSize = numTuple(v, [0, 0]).map(x => Math.max(0, x)) as [number, number]; this._touch(); this._notifyChange('component', 'maxSize', p, this._maxSize); }
+    /** Space kept round it in a Column, Row or Grid: left, top, right, bottom. */
+    public get margin(): [number, number, number, number] { return this._margin; }
+    public set margin(v: [number, number, number, number]) { const p = this._margin; this._margin = numTuple(v, [0, 0, 0, 0]); this._touch(); this._notifyChange('component', 'margin', p, this._margin); }
+    /** Where it sits across its Column or Row: `auto` follows the container's `align`. */
+    public get alignSelf(): UIAlignSelf { return this._alignSelf; }
+    public set alignSelf(v: UIAlignSelf) { const p = this._alignSelf; this._alignSelf = ALIGN_SELVES.includes(v) ? v : 'auto'; this._touch(); this._notifyChange('component', 'alignSelf', p, this._alignSelf); }
+    /** Placed by its own anchors and offsets inside a Column, Row or Grid, out of the flow (a badge over a list). */
+    public get ignoreLayout(): boolean { return this._ignoreLayout; }
+    public set ignoreLayout(v: boolean) { const p = this._ignoreLayout; this._ignoreLayout = !!v; this._touch(); this._notifyChange('component', 'ignoreLayout', p, this._ignoreLayout); }
+
+    /**
+     * Whether it is drawn, by its own flag. Unlike other nodes, a UI element's children keep theirs when it is hidden or
+     * shown: what shows is resolved down the tree each frame (`resolvedVisible`), so a tooltip hidden inside a panel
+     * stays hidden when the panel opens again.
+     */
+    public get visible(): boolean { return super.visible; }
+    public set visible(value: boolean) {
+        const changed = this._visible !== value;
+        this._visible = value;
+        this._touch();
+        // Anything not UI below it (a 3D preview under a panel) still follows, as it always has.
+        for (const child of this._children) if (!(child instanceof UINode)) child.visible = value;
+        if (!changed) return;
+        engineEventBus.emit('SCENE_CHANGED', { kind: 'visibility', node: this, get editorOwned() { return this.node!.isEditorOwned; }, scene: this._scene });
+    }
 
     // --- Focus ---
     /** Whether this element can hold the focus. See {@link UIFocusMode}. */
@@ -330,11 +384,51 @@ export class UINode extends Node {
 
     /** @internal The main-axis size this node contributes to a parent {@link UIStackNode}. */
     protected _stackItem(horizontal: boolean): StackItem {
-        const authored = horizontal
-            ? this._offsetMax[0] - this._offsetMin[0]
-            : this._offsetMax[1] - this._offsetMin[1];
-        const measured = horizontal ? this._measured[0] : this._measured[1];
-        return { size: this._sizing === 'content' && measured > 0 ? measured : Math.max(0, authored), flex: 0 };
+        const size = this.preferredSize;
+        return { size: horizontal ? size[0] : size[1], flex: 0 };
+    }
+
+    /**
+     * The size it asks for in a Column, Row or Grid, before growing or stretching: its authored width and height, or
+     * with `sizing: 'content'` what it measures (its text) or holds (a hugging Column or Grid).
+     */
+    public get preferredSize(): [number, number] {
+        const w = Math.max(0, this._offsetMax[0] - this._offsetMin[0]);
+        const h = Math.max(0, this._offsetMax[1] - this._offsetMin[1]);
+        if (this._sizing !== 'content') return [w, h];
+        return [this._measured[0] > 0 ? this._measured[0] : w, this._measured[1] > 0 ? this._measured[1] : h];
+    }
+
+    /** @internal This element as the flex solve sees it in a Column or Row (`horizontal` for a Row). */
+    public _flexItem(horizontal: boolean): FlexItem {
+        const size = this.preferredSize;
+        const main = horizontal ? 0 : 1, cross = horizontal ? 1 : 0;
+        const [ml, mt, mr, mb] = this._margin;
+        return {
+            basis: this._basis >= 0 ? this._basis : size[main],
+            grow: this._grow, shrink: this._shrink,
+            min: this._minSize[main], max: this._maxSize[main],
+            cross: size[cross], crossMin: this._minSize[cross], crossMax: this._maxSize[cross],
+            marginStart: horizontal ? ml : mt, marginEnd: horizontal ? mr : mb,
+            marginCrossStart: horizontal ? mt : ml, marginCrossEnd: horizontal ? mb : mr,
+            alignSelf: this._alignSelf,
+        };
+    }
+
+    /** @internal Its local rect again, from a container's rect: a Scroll lays its children out on a content area that moves. */
+    public _localFrom(container: UIRect): void {
+        setRect(this._localRect, this._rect.x - container.x, this._rect.y - container.y, this._rect.width, this._rect.height);
+    }
+
+    /**
+     * Its content box: its rect inside the border and the padding, where a Column, Row or Grid lays its children out.
+     * @internal
+     */
+    public _contentBox(out: UIRect): UIRect {
+        const [l, t, r, b] = this._padding;
+        const bw = this._borderWidth;
+        return setRect(out, this._rect.x + l + bw, this._rect.y + t + bw,
+            Math.max(0, this._rect.width - l - r - bw * 2), Math.max(0, this._rect.height - t - b - bw * 2));
     }
 
     /**
@@ -430,6 +524,36 @@ export class UINode extends Node {
         this._solveChildren(origin, scale);
     }
 
+    /**
+     * Resolve this node into a rect its container (a Column, Row or Grid) worked out for it, exactly: the container owns
+     * both axes. `containerRect` is the container's own rect, which the DOM nests this element in.
+     */
+    public solveUIAt(
+        rect: UIRect,
+        containerRect: UIRect,
+        parentClip: UIRect,
+        parentOpacity: number,
+        parentVisible: boolean,
+        parentOnScreen: boolean,
+        origin: { x: number, y: number },
+        scale: number,
+    ): void {
+        copyRect(this._prevRect, this._rect);
+        copyRect(this._rect, rect);
+        setRect(this._localRect,
+            this._rect.x - containerRect.x, this._rect.y - containerRect.y, this._rect.width, this._rect.height);
+        setRect(this._screenRect,
+            origin.x + this._rect.x * scale, origin.y + this._rect.y * scale,
+            this._rect.width * scale, this._rect.height * scale);
+        if (this._clip) intersectRect(this._clipRect, parentClip, this._rect);
+        else copyRect(this._clipRect, parentClip);
+        this._resolvedOpacity = parentOpacity * this._opacity;
+        this._resolvedVisible = parentVisible && this._visible;
+        this._onScreen = parentOnScreen;
+        if (!rectsEqual(this._prevRect, this._rect)) this._layoutVersion++;
+        this._solveChildren(origin, scale);
+    }
+
     /** @internal This node's own rect against its parent's: the anchor solve, then content sizing. */
     protected _solveOwnRect(parentRect: UIRect): void {
         solveRect(this._rect, parentRect, this._anchorMin, this._anchorMax, this._offsetMin, this._offsetMax);
@@ -490,7 +614,22 @@ export class UINode extends Node {
             padding: [...this._padding], borderRadius: this._borderRadius,
             borderWidth: this._borderWidth, borderColor: [...this._borderColor],
             ...this._serializeFocus(),
+            ...this._serializeLayout(),
         };
+    }
+
+    /** The `layout` block: only what differs from the defaults, so an element outside any Column carries nothing. */
+    private _serializeLayout(): { layout?: Record<string, unknown> } {
+        const layout: Record<string, unknown> = {};
+        if (this._grow !== 0) layout.grow = this._grow;
+        if (this._shrink !== 0) layout.shrink = this._shrink;
+        if (this._basis >= 0) layout.basis = this._basis;
+        if (this._minSize.some(v => v !== 0)) layout.minSize = [...this._minSize];
+        if (this._maxSize.some(v => v !== 0)) layout.maxSize = [...this._maxSize];
+        if (this._margin.some(v => v !== 0)) layout.margin = [...this._margin];
+        if (this._alignSelf !== 'auto') layout.alignSelf = this._alignSelf;
+        if (this._ignoreLayout) layout.ignore = true;
+        return Object.keys(layout).length > 0 ? { layout } : {};
     }
 
     /** The `focus` block: only what differs from the defaults, so the elements that never set it carry nothing. */
@@ -542,6 +681,15 @@ export class UINode extends Node {
         if (typeof ui.borderRadius === 'number') this._borderRadius = Math.max(0, ui.borderRadius);
         if (typeof ui.borderWidth === 'number') this._borderWidth = Math.max(0, ui.borderWidth);
         this._borderColor = numTuple(ui.borderColor, rgba(0, 0, 0, 1));
+        const layout = ui.layout && typeof ui.layout === 'object' ? ui.layout : {};
+        this._grow = typeof layout.grow === 'number' ? Math.max(0, layout.grow) : 0;
+        this._shrink = typeof layout.shrink === 'number' ? Math.max(0, layout.shrink) : 0;
+        this._basis = typeof layout.basis === 'number' && layout.basis >= 0 ? layout.basis : -1;
+        this._minSize = numTuple(layout.minSize, [0, 0]);
+        this._maxSize = numTuple(layout.maxSize, [0, 0]);
+        this._margin = numTuple(layout.margin, [0, 0, 0, 0]);
+        this._alignSelf = ALIGN_SELVES.includes(layout.alignSelf) ? layout.alignSelf : 'auto';
+        this._ignoreLayout = layout.ignore === true;
         const focus = ui.focus && typeof ui.focus === 'object' ? ui.focus : {};
         this._focusMode = FOCUS_MODES.includes(focus.mode) ? focus.mode : 'auto';
         const name = (v: unknown) => typeof v === 'string' ? v.trim() : '';

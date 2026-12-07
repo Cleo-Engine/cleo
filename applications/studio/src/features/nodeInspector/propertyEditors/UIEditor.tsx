@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { UINode, UIRootNode, declarationOf } from 'cleo';
+import { UINode, UIRootNode, UIStackNode, UIGridNode, declarationOf } from 'cleo';
+import { offsetsKeepingRect } from '../../../utils/uiWrap';
 import Collapsable from '@cleo/app-kit/ui/Collapsable';
 import { UI_ICONS, CanvasIcon } from '../../sceneInspector/uiIcons';
 import { TransformIcon, AppearanceIcon, FocusIcon, ScreenStackIcon } from '../sectionIcons';
@@ -91,30 +92,125 @@ function AnchorGlyph({ min, max }: { min: [number, number], max: [number, number
     );
 }
 
+/**
+ * Apply an anchor preset. The element stays where it is on screen (its offsets compensate, as Unity's presets do), unless
+ * `move` puts it at the new anchors: stretched axes fill the parent, pinned ones sit on the anchor. `pivot` also sets
+ * the pivot to the preset's point (the middle of a stretched axis).
+ */
+export function applyAnchorPreset(node: UINode, min: readonly [number, number], max: readonly [number, number],
+    opts: { pivot: boolean; move: boolean }): void {
+    const parent = node.parent instanceof UINode ? node.parent.rect : null;
+    const rect = { x: node.rect.x, y: node.rect.y, width: node.rect.width, height: node.rect.height };
+    const pivot: [number, number] = opts.pivot
+        ? [min[0] === max[0] ? min[0] : 0.5, min[1] === max[1] ? min[1] : 0.5]
+        : [...node.pivot] as [number, number];
+    node.anchorMin = [...min] as [number, number];
+    node.anchorMax = [...max] as [number, number];
+    if (opts.pivot) node.pivot = pivot;
+    if (opts.move) {
+        const offMin: [number, number] = [0, 0], offMax: [number, number] = [0, 0];
+        for (const a of [0, 1] as const) {
+            const size = a === 0 ? rect.width : rect.height;
+            // A stretched axis fills the parent; a pinned one puts the pivot on the anchor.
+            if (min[a] !== max[a]) { offMin[a] = 0; offMax[a] = 0; }
+            else { offMin[a] = -pivot[a] * size; offMax[a] = offMin[a] + size; }
+        }
+        node.offsetMin = offMin;
+        node.offsetMax = offMax;
+        return;
+    }
+    if (!parent) return;
+    const kept = offsetsKeepingRect(rect, min, max, parent);
+    node.offsetMin = kept.min;
+    node.offsetMax = kept.max;
+}
+
 function AnchorPicker({ node, onChange }: { node: UINode, onChange: () => void }) {
+    const [setPivot, setSetPivot] = useState(false);
+    const [move, setMove] = useState(false);
     const active = ANCHOR_PRESETS.find(p =>
         p.min[0] === node.anchorMin[0] && p.min[1] === node.anchorMin[1] &&
         p.max[0] === node.anchorMax[0] && p.max[1] === node.anchorMax[1]);
+    const toggle = (on: boolean) => `flex items-center justify-center h-6 w-6 rounded-md border transition-colors ${
+        on ? `${ACTIVE_TINT} border-transparent` : 'bg-control/60 border-transparent text-muted hover:bg-control-hover hover:text-fg'}`;
 
     return (
-        <div className='grid grid-cols-4 gap-1 p-1'>
-            {ANCHOR_PRESETS.map(preset => (
-                <button
-                    key={preset.key}
-                    type='button'
-                    title={preset.title}
-                    className={`flex items-center justify-center h-7 rounded-md border transition-colors ${
-                        active?.key === preset.key
-                            ? `${ACTIVE_TINT} border-transparent`
-                            : 'bg-control/60 border-transparent text-muted hover:bg-control-hover hover:text-fg'}`}
-                    onClick={() => {
-                        node.anchorMin = [...preset.min] as [number, number];
-                        node.anchorMax = [...preset.max] as [number, number];
-                        onChange();
-                    }}>
-                    <AnchorGlyph min={preset.min} max={preset.max} />
+        <div className='flex items-start gap-1 p-1'>
+            <div className='grid flex-1 grid-cols-4 gap-1'>
+                {ANCHOR_PRESETS.map(preset => (
+                    <button
+                        key={preset.key}
+                        type='button'
+                        title={`${preset.title}${move ? ', and move it there' : ', keeping it where it is'}${setPivot ? '; the pivot too' : ''} (Shift: the pivot too, Alt: move it there)`}
+                        className={`flex items-center justify-center h-7 rounded-md border transition-colors ${
+                            active?.key === preset.key
+                                ? `${ACTIVE_TINT} border-transparent`
+                                : 'bg-control/60 border-transparent text-muted hover:bg-control-hover hover:text-fg'}`}
+                        onClick={e => {
+                            applyAnchorPreset(node, preset.min, preset.max, { pivot: setPivot || e.shiftKey, move: move || e.altKey });
+                            onChange();
+                        }}>
+                        <AnchorGlyph min={preset.min} max={preset.max} />
+                    </button>
+                ))}
+            </div>
+            <div className='flex flex-col gap-1'>
+                <button type='button' className={toggle(setPivot)} aria-pressed={setPivot}
+                    title='A preset also sets the pivot to its point (Shift does this once)' onClick={() => setSetPivot(v => !v)}>
+                    <PivotGlyph />
                 </button>
-            ))}
+                <button type='button' className={toggle(move)} aria-pressed={move}
+                    title='A preset also moves the element to its anchors (Alt does this once); off, it stays where it is'
+                    onClick={() => setMove(v => !v)}>
+                    <MoveToAnchorGlyph />
+                </button>
+            </div>
+        </div>
+    );
+}
+
+const PivotGlyph = () => (
+    <svg viewBox='0 0 18 18' width='14' height='14' fill='none' stroke='currentColor' strokeWidth='1.4'>
+        <rect x='2.5' y='2.5' width='13' height='13' rx='1.5' opacity='0.4' /><circle cx='9' cy='9' r='2.2' fill='currentColor' />
+    </svg>
+);
+const MoveToAnchorGlyph = () => (
+    <svg viewBox='0 0 18 18' width='14' height='14' fill='none' stroke='currentColor' strokeWidth='1.4' strokeLinecap='round'>
+        <rect x='2.5' y='2.5' width='13' height='13' rx='1.5' opacity='0.4' /><path d='M12.5 12.5L6 6M6 9.5V6h3.5' />
+    </svg>
+);
+
+/** How the element is sized: its own size, its content's (Hug), or the room it is given (Fill). */
+type SizeMode = 'fixed' | 'hug' | 'fill';
+
+function sizeModeOf(node: UINode): SizeMode {
+    if (node.sizing === 'content') return 'hug';
+    const inStack = node.parent instanceof UIStackNode;
+    if (inStack ? node.grow > 0 : node.anchorMin[0] === 0 && node.anchorMax[0] === 1 && node.anchorMin[1] === 0 && node.anchorMax[1] === 1) return 'fill';
+    return 'fixed';
+}
+
+/** Set how the element is sized. Fill grows it along a Column or Row and stretches it across; elsewhere it fills the parent. */
+export function applySizeMode(node: UINode, mode: SizeMode): void {
+    const inStack = node.parent instanceof UIStackNode;
+    node.sizing = mode === 'hug' ? 'content' : 'fixed';
+    if (inStack) {
+        node.grow = mode === 'fill' ? 1 : 0;
+        if (mode === 'fill') node.alignSelf = 'stretch';
+        else if (node.alignSelf === 'stretch') node.alignSelf = 'auto';
+        return;
+    }
+    if (mode === 'fill') node.stretch(0, 0, 0, 0);
+}
+
+function SizePicker({ node, onChange }: { node: UINode, onChange: () => void }) {
+    const value = sizeModeOf(node);
+    return (
+        <div className='flex items-center gap-2 px-1 pb-1' title='Fixed: the size set below. Hug: the size of its content. Fill: the room it is given.'>
+            <span className='w-24 shrink-0 text-ui-sm text-muted'>Size</span>
+            <SegmentedControl<SizeMode> size='sm' value={value}
+                options={[{ value: 'fixed', label: 'Fixed' }, { value: 'hug', label: 'Hug' }, { value: 'fill', label: 'Fill' }]}
+                onChange={v => { applySizeMode(node, v); onChange(); }} />
         </div>
     );
 }
@@ -156,8 +252,15 @@ export default function UIEditor({ node }: { node: UINode }) {
                 <Collapsable title='Anchor & Rect' doc='studio/ui#anchors-and-rectangles' icon={<TransformIcon />} persistKey='ui-rect'>
                     <div className='w-full p-2'>
                         <AnchorPicker node={node} onChange={bump} />
+                        <SizePicker node={node} onChange={bump} />
                         <DeclaredSection node={node} of={UINode} title='Anchors and rectangles' bare />
                     </div>
+                </Collapsable>
+            )}
+
+            {!isRoot && (node.parent instanceof UIStackNode || node.parent instanceof UIGridNode) && (
+                <Collapsable title='Layout' doc='studio/ui#layout' icon={<TransformIcon />} persistKey='ui-layout'>
+                    <div className='w-full p-2'><DeclaredSection node={node} of={UINode} title='Layout' bare /></div>
                 </Collapsable>
             )}
 

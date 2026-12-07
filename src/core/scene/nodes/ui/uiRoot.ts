@@ -6,6 +6,23 @@ import { UINode, emptyRect, numTuple } from "./uiNode";
 import { SCREEN_DEFAULTS, type UIScreenOptions } from "./uiScreens";
 
 /**
+ * What the screen keeps out of a game's way, left, top, right and bottom, in CSS pixels: a phone's notch and home bar,
+ * a TV's overscan. The page hosting the game reports it (the published player reads the browser's safe-area insets;
+ * Studio's UI mode, its device frame's); a screen Canvas with `respectSafeArea` lays out inside it.
+ */
+const safeArea: [number, number, number, number] = [0, 0, 0, 0];
+export function setUISafeArea(left: number, top: number, right: number, bottom: number): void {
+    safeArea[0] = Math.max(0, left || 0); safeArea[1] = Math.max(0, top || 0);
+    safeArea[2] = Math.max(0, right || 0); safeArea[3] = Math.max(0, bottom || 0);
+}
+export function uiSafeArea(): readonly [number, number, number, number] { return safeArea; }
+
+/** The player's UI scale (an accessibility setting, `UI.scale`): every screen Canvas's scale times it. */
+let globalScale = 1;
+export function setUIScale(scale: number): void { globalScale = Number.isFinite(scale) && scale > 0 ? Math.min(4, Math.max(0.25, scale)) : 1; }
+export function uiScaleSetting(): number { return globalScale; }
+
+/**
  * The UI root: the bridge between the scene and a screen (or world) rectangle.
  */
 
@@ -25,6 +42,7 @@ export class UIRootNode extends UINode {
     private _clampToScreen: boolean = false;
     private _hideBehindCamera: boolean = true;
     private _focusWrap: boolean = false;
+    private _respectSafeArea: boolean = false;
     // How it behaves open as a screen (UI.screens.push): see UIScreenOptions.
     private _pausesGame: boolean = SCREEN_DEFAULTS.pausesGame;
     private _blocksGameInput: boolean = SCREEN_DEFAULTS.blocksGameInput;
@@ -90,6 +108,9 @@ export class UIRootNode extends UINode {
      */
     public get focusWrap(): boolean { return this._focusWrap; }
     public set focusWrap(v: boolean) { const p = this._focusWrap; this._focusWrap = !!v; this._touch(); this._notifyChange('component', 'focusWrap', p, this._focusWrap); }
+    /** A screen Canvas lays out inside the screen's safe area (a phone's notch, a TV's overscan), not under it. */
+    public get respectSafeArea(): boolean { return this._respectSafeArea; }
+    public set respectSafeArea(v: boolean) { const p = this._respectSafeArea; this._respectSafeArea = !!v; this._touch(); this._notifyChange('component', 'respectSafeArea', p, this._respectSafeArea); }
     /** Opened as a screen, it pauses the game until it closes (UI.screens.push). */
     public get pausesGame(): boolean { return this._pausesGame; }
     public set pausesGame(v: boolean) { const p = this._pausesGame; this._pausesGame = !!v; this._touch(); this._notifyChange('component', 'pausesGame', p, this._pausesGame); }
@@ -189,6 +210,20 @@ export class UIRootNode extends UINode {
         this._adoptParentSpace(scale);
     }
 
+    public solveUIAt(
+        rect: UIRect,
+        containerRect: UIRect,
+        parentClip: UIRect,
+        parentOpacity: number,
+        parentVisible: boolean,
+        parentOnScreen: boolean,
+        origin: { x: number, y: number },
+        scale: number,
+    ): void {
+        super.solveUIAt(rect, containerRect, parentClip, parentOpacity, parentVisible, parentOnScreen, origin, scale);
+        this._adoptParentSpace(scale);
+    }
+
     public solveUIInSlot(
         slot: UIRect,
         stackRect: UIRect,
@@ -265,17 +300,20 @@ export class UIRootNode extends UINode {
     }
 
     private _solveScreenRoot(viewportWidth: number, viewportHeight: number, dpr: number): void {
+        // Inside the safe area when asked: the rect is what is left of the viewport, its origin the area's corner.
+        const [l, t, r, b] = this._respectSafeArea ? safeArea : NO_INSETS;
+        const width = Math.max(0, viewportWidth - l - r), height = Math.max(0, viewportHeight - t - b);
         this._scaleFactor = rootScale(
-            this._scaleMode, viewportWidth, viewportHeight,
+            this._scaleMode, width, height,
             this._referenceResolution[0], this._referenceResolution[1],
-            this._matchWidthOrHeight, dpr, this._referenceDpr);
+            this._matchWidthOrHeight, dpr, this._referenceDpr) * globalScale;
 
         // The root's rect is the viewport expressed in reference units, so every descendant lays out in
         // those units and the DOM applies one scale at the top.
         const s = this._scaleFactor > 0 ? this._scaleFactor : 1;
-        setRect(this._rect, 0, 0, viewportWidth / s, viewportHeight / s);
-        this._origin.x = 0;
-        this._origin.y = 0;
+        setRect(this._rect, 0, 0, width / s, height / s);
+        this._origin.x = l;
+        this._origin.y = t;
         // A collapsed host (a hidden panel, a minimised window) shows nothing.
         this._onScreen = viewportWidth > 0 && viewportHeight > 0;
     }
@@ -401,6 +439,7 @@ export class UIRootNode extends UINode {
             clampToScreen: this._clampToScreen,
             hideBehindCamera: this._hideBehindCamera,
             ...(this._focusWrap ? { focusWrap: true } : {}),
+            ...(this._respectSafeArea ? { respectSafeArea: true } : {}),
             ...this._serializeScreen(),
         };
     }
@@ -430,6 +469,7 @@ export class UIRootNode extends UINode {
         if (typeof ui.clampToScreen === 'boolean') this._clampToScreen = ui.clampToScreen;
         if (typeof ui.hideBehindCamera === 'boolean') this._hideBehindCamera = ui.hideBehindCamera;
         this._focusWrap = ui.focusWrap === true;
+        this._respectSafeArea = ui.respectSafeArea === true;
         const screen = ui.screen && typeof ui.screen === 'object' ? ui.screen : {};
         const flag = (v: unknown, fallback: boolean) => typeof v === 'boolean' ? v : fallback;
         this._pausesGame = flag(screen.pausesGame, SCREEN_DEFAULTS.pausesGame);
@@ -444,6 +484,8 @@ export class UIRootNode extends UINode {
         UINode._parseUI(new UIRootNode(json.name, 'screen', json.id), parent, json);
     }
 }
+
+const NO_INSETS: readonly [number, number, number, number] = [0, 0, 0, 0];
 
 /** Whether two plane matrices place the quad identically (both absent counts as the same). */
 function samePlane(a: number[] | null, b: number[] | null): boolean {

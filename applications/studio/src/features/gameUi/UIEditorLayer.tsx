@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Node, UINode, isUINodeType } from 'cleo';
+import { Node, UINode, isUINodeType, setUISafeArea } from 'cleo';
 import { useCleoEngine } from '../EngineContext';
 import UILayer from './UILayer';
 import UIEditorTools from './UIEditorTools';
@@ -139,6 +139,14 @@ export default function UIEditorLayer() {
         observer.observe(el);
         return () => observer.disconnect();
     }, [instance, isPlayMode, frame]);
+
+    // The frame's safe area is the screen's while it is authored for it, so a Canvas inside the safe area shows where
+    // it would sit; anywhere else (Play in the viewport, no frame) the viewport has none.
+    useEffect(() => {
+        const s = frame?.safe ?? [0, 0, 0, 0];
+        setUISafeArea(s[0], s[1], s[2], s[3]);
+        return () => setUISafeArea(0, 0, 0, 0);
+    }, [frame]);
 
     const placement = frame && panel.width > 0 ? placeFrame(panel.width, panel.height, frame, view) : null;
     useEffect(() => { setDrawnFrameScale(placement?.scale ?? 1); }, [placement?.scale]);

@@ -32,6 +32,7 @@ camera:
 | **Pivot** | A world canvas: the point of it that sits over what it follows, `0` to `1` across its width and height. `0.5, 1` stands it on the point. |
 | **Reference DPR** | With **Constant physical**: the screen density (device pixels per CSS pixel) the layout is authored at. |
 | **Wrap focus** | A screen canvas: the arrow keys and pad wrap round its menu, so Down from the last button comes back to the first. Off, the focus stops at the edge. Tab always wraps. |
+| **Inside safe area** | A screen canvas: lay out inside the screen's safe area, clear of a phone's notch and home bar or a TV's overscan, rather than under them. The published game reads the safe area from the device; UI mode's device frame shows it for the screen chosen. |
 
 A UI element added or dropped outside a root goes into the first screen **Canvas** of the scene or
 template you are editing: never a World UI, a Canvas nested in other UI, or one inside a placed
@@ -82,16 +83,17 @@ from each edge. The stored data is the same either way.
 |---|---|
 | Both `[0, 0]` | Pinned to one corner, fixed size. |
 | min `[0,0]`, max `[1,1]` | Stretches with the parent. |
-| Both `[0.5, 0.5]` | Pinned to the centre, fixed size. Centred when the offsets are symmetric, e.g. `-50` and `50`: the pivot does not move it. |
+| Both `[0.5, 0.5]` | Pinned to the centre, fixed size. With the pivot at `0.5, 0.5` too, **Pos X** and **Pos Y** `0` centre it. |
 | min `[0,0]`, max `[1,0]` | Full width, fixed height — a top or bottom bar. |
 
 | Field | Meaning |
 |---|---|
-| **Pos X** / **Pos Y** | On a pinned axis: the position, from the anchor. |
-| **Width** / **Height** | On a pinned axis: the size. |
+| **Pos X** / **Pos Y** | On a pinned axis: where its pivot sits, from the anchor. With the pivot at its top left (`0, 0`, the default) that is its corner. |
+| **Width** / **Height** | On a pinned axis: the size, which grows and shrinks about the pivot. |
 | **Left** / **Right** | On a stretched horizontal axis: the insets from each edge. |
 | **Top** / **Bottom** | On a stretched vertical axis: the insets from each edge. |
-| **Pivot** | The point it rotates and scales about, `0` to `1` across its width and height. |
+| **Anchor min** / **Anchor max** | The anchors as numbers, `0` to `1` of the parent's width and height: the grid of presets sets these. |
+| **Pivot** | The point it is placed by on a pinned axis, and rotates and scales about, `0` to `1` across its width and height. |
 | **Rotation** | Degrees, about the pivot. |
 | **Scale** | Width and height multipliers, about the pivot. |
 | **Sizing** | **Fixed**: the size set here. **Fit content**: on a pinned axis, the size of its text or label, measured as drawn. |
@@ -165,7 +167,7 @@ Placed in a scene, the widget lays out under the Canvas it is dropped into.
 Each type has its own fields, shown first in its inspector under **Element**: a text's string and
 font, an image's texture, a button's label, a widget's range and value. The types:
 
-**Layout** — Canvas, World UI, Column, Row, Spacer.
+**Layout** — Canvas, World UI, Column, Row, Spacer, Grid, Scroll.
 
 **Elements** — Panel, Text, Image, Button.
 
@@ -222,6 +224,12 @@ A stack: it lays its children out one after another, down or across.
 | **Justify** | Where the children sit along the stack: **Start**, **Center**, **End**, **Space between** or **Space around**. |
 | **Align** | Where each child sits across the stack: **Stretch** to fill, **Start**, **Center** or **End**. |
 | **Reverse** | Lay the children out last first. |
+| **Wrap** | Children that do not fit start a new line, as tall (or as wide) as its tallest child: tags, icons. |
+
+Its children sit inside its border and padding. Each takes its own size (or its **Basis**) along the stack, then grows
+into what is left by its **Grow** or gives some back by its **Shrink**, within its **Min size** and **Max size**, with
+its **Margin** round it; see [Layout](#layout). With **Sizing: Fit content** the stack fits them: a menu as tall as its
+buttons.
 
 ### Spacer
 
@@ -230,6 +238,32 @@ Empty space in a stack, taking a share of what is left over.
 | Field | Meaning |
 |---|---|
 | **Flex** | Its share of the stack's free space. |
+
+### Grid
+
+A uniform grid: its children in cells of one size, row by row. An inventory, a level select.
+
+| Field | Meaning |
+|---|---|
+| **Columns** | Cells across. `0`: as many as its width takes. |
+| **Cell size** | Each cell's width and height. A child fills its cell. |
+| **Spacing** | The space between cells, across and down. |
+
+With **Sizing: Fit content** it is as tall as its rows.
+
+### Scroll
+
+A view of more than fits: its children are laid out on a content area as tall (or wide) as they reach, and it shows
+the part scrolled to, clipping the rest, which takes no clicks either. The mouse wheel scrolls it in the game, and the
+focus moving onto an element out of view scrolls it in. A script scrolls it with `scroll`, `scrollBy` and
+`scrollIntoView`.
+
+| Field | Meaning |
+|---|---|
+| **Scroll down** | It scrolls up and down (the default). |
+| **Scroll across** | It scrolls left and right. |
+
+Put a Column with **Sizing: Fit content** in it for a list.
 
 ### Progress
 
@@ -306,6 +340,20 @@ clipping of its children, corner radius, a border width and colour, and padding.
 > **Tints are sRGB `0..1` RGBA**, not linear. `[1, 0, 0, 1]` is red at full alpha.
 
 Z-order sorts siblings; the tree provides the rest of the ordering.
+
+### Layout
+
+Shown on an element a Column, Row or Grid lays out. How it sits in the flow:
+
+| Field | Meaning |
+|---|---|
+| **Ignore layout** | Placed by its own anchors and offsets inside the container, out of the flow: a badge over a list. |
+| **Grow** | Its share of the free space along a Column or Row. `0`: it keeps its size. |
+| **Shrink** | Its share of an overflow, weighted by its size. `0` (the default): it never shrinks, and what does not fit shows past the end. |
+| **Basis** | Its size along the stack before growing or shrinking. `-1`: its own width or height. |
+| **Min size** / **Max size** | The smallest and largest it lays out at, width and height. `0`: no limit. |
+| **Align self** | Where it sits across the stack: **Auto** follows the stack's **Align**. |
+| **Margin left** / **Margin top** / **Margin right** / **Margin bottom** | Space kept round it in the stack. |
 
 ### Focus
 

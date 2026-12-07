@@ -4,12 +4,13 @@
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";
-import { UIPanelNode, UIStackNode, UISpacerNode } from "../../core/scene/nodes/ui/uiContainers";
+import { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode } from "../../core/scene/nodes/ui/uiContainers";
 import { UITextNode, UIImageNode } from "../../core/scene/nodes/ui/uiContent";
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from "../../core/scene/nodes/ui/uiWidgets";
 import { UINode } from "../../core/scene/nodes/ui/uiNode";
 import { stepGameUI } from "./frame";
 import { hitTestUI } from "../../core/scene/nodes/ui/uiScreens";
+import { setUISafeArea } from "../../core/scene/nodes/ui/uiRoot";
 import * as api from "./api";
 
 export * from "./api";
@@ -25,6 +26,8 @@ const feature: FeatureModule = {
         reg.nodeType('uiButton', (parent, json) => UIButtonNode.parse(parent, json));
         reg.nodeType('uiStack', (parent, json) => UIStackNode.parse(parent, json));
         reg.nodeType('uiSpacer', (parent, json) => UISpacerNode.parse(parent, json));
+        reg.nodeType('uiGrid', (parent, json) => UIGridNode.parse(parent, json));
+        reg.nodeType('uiScroll', (parent, json) => UIScrollNode.parse(parent, json));
         reg.nodeType('uiProgressBar', (parent, json) => UIProgressBarNode.parse(parent, json));
         reg.nodeType('uiSlider', (parent, json) => UISliderNode.parse(parent, json));
         reg.nodeType('uiToggle', (parent, json) => UIToggleNode.parse(parent, json));
@@ -35,6 +38,8 @@ const feature: FeatureModule = {
         reg.factory('uiFrame', stepGameUI);
         // Input.mouse.overUI: whether the pointer is over UI that takes it.
         reg.factory('uiHitTest', hitTestUI);
+        // The page's safe area (a notch, a home bar): the published player reports it, a Canvas may lay out inside it.
+        reg.factory('uiSafeArea', setUISafeArea);
     },
 };
 

@@ -121,6 +121,17 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
         if (pointing) node.setPointerState(node.hovered, false);
     }, [node, pointing]);
 
+    // A Scroll scrolls under the wheel while the game runs: the page's pixels into the Canvas's reference units. An
+    // inner Scroll at its end lets the wheel on to the one round it.
+    const handleWheel = useCallback((e: React.WheelEvent) => {
+        if (!interactive || !isUI(node, 'uiScroll')) return;
+        let k = 1;
+        for (let n: any = node.parent; n; n = n.parent) if (isUI(n, 'uiRoot')) { k = n.scaleFactor > 0 ? n.scaleFactor : 1; break; }
+        const before = [...node.scroll];
+        node.scrollBy(e.deltaX / k, e.deltaY / k);
+        if (node.scroll[0] !== before[0] || node.scroll[1] !== before[1]) e.stopPropagation();
+    }, [node, interactive]);
+
     // Pointer capture keeps a slider drag tracking when the cursor leaves the thin track.
     const handlePointerDown = useCallback((e: React.PointerEvent) => {
         // Held only on the innermost element the press landed in: pointerdown bubbles, and the panel a button
@@ -175,6 +186,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
         onPointerUp: handlePointerUp,
         onPointerEnter: handlePointerEnter,
         onPointerLeave: handlePointerLeave,
+        onWheel: handleWheel,
     } as any;
 
     if (isUI(node, 'uiImage'))

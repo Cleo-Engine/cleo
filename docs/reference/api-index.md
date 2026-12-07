@@ -60,7 +60,7 @@ Full details: [Node types](node-types.md).
 
 ## UI
 
-Classes: `UINode`, `UIRootNode`, `UIPanelNode`, `UIStackNode`, `UISpacerNode`, `UITextNode`,
+Classes: `UINode`, `UIRootNode`, `UIPanelNode`, `UIStackNode`, `UISpacerNode`, `UIGridNode`, `UIScrollNode`, `UITextNode`,
 `UIImageNode`, `UIButtonNode`, `UIProgressBarNode`, `UISliderNode`, `UIToggleNode`,
 `UITextInputNode`. Plus `isUINodeType`.
 

@@ -1,12 +1,14 @@
 import type {
   UIRootNode, UIImageNode, UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode, UITextNode,
-  UISpacerNode, UIColor, UINode,
+  UISpacerNode, UIColor, UINode, UIScrollNode, UIGridNode,
 } from 'cleo'
 
 /** Each UI node type, by the class it parses to. */
 interface UINodeTypes {
   uiRoot: UIRootNode
   uiSpacer: UISpacerNode
+  uiScroll: UIScrollNode
+  uiGrid: UIGridNode
   uiImage: UIImageNode
   uiButton: UIButtonNode
   uiProgressBar: UIProgressBarNode
@@ -35,6 +37,14 @@ export const GAME_UI_FONT = {
  */
 export function isUI<K extends keyof UINodeTypes>(node: unknown, type: K): node is UINodeTypes[K] {
   return (node as { nodeType?: unknown } | null | undefined)?.nodeType === type
+}
+
+/**
+ * Whether the page measures a content-sized element (its text, its label, its image). A Column, Row, Grid or Panel
+ * that fits its content is sized by the engine from its children instead (UINode.preferredSize), never measured.
+ */
+export function measuredByPage(node: UINode): boolean {
+  return isUI(node, 'uiText') || isUI(node, 'uiButton') || isUI(node, 'uiToggle') || isUI(node, 'uiTextInput') || isUI(node, 'uiImage')
 }
 
 /**

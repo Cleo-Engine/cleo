@@ -7,7 +7,7 @@ import { Node } from '../src/core/scene/nodes/node';
 import { CameraNode } from '../src/core/scene/nodes/cameraNode';
 import { UINode } from '../src/core/scene/nodes/ui/uiNode';
 import { UIRootNode } from '../src/core/scene/nodes/ui/uiRoot';
-import { UIPanelNode, UIStackNode, UISpacerNode } from '../src/core/scene/nodes/ui/uiContainers';
+import { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode } from '../src/core/scene/nodes/ui/uiContainers';
 import { UITextNode, UIImageNode } from '../src/core/scene/nodes/ui/uiContent';
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from '../src/core/scene/nodes/ui/uiWidgets';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
@@ -30,8 +30,15 @@ const TYPES: { make: () => UINode, type: string, mutate?: (n: any) => void, chec
       mutate: n => { n.label = 'Start'; n.disabled = true; },
       check: n => { expect(n.label).toBe('Start'); expect(n.disabled).toBe(true); } },
     { make: () => new UIStackNode('stack'), type: 'uiStack',
-      mutate: n => { n.direction = 'row'; n.gap = 12; n.justify = 'spaceBetween'; },
-      check: n => { expect(n.direction).toBe('row'); expect(n.gap).toBe(12); expect(n.justify).toBe('spaceBetween'); } },
+      mutate: n => { n.direction = 'row'; n.gap = 12; n.justify = 'spaceBetween'; n.wrap = true; n.grow = 2; n.margin = [1, 2, 3, 4]; n.alignSelf = 'center'; },
+      check: n => { expect(n.direction).toBe('row'); expect(n.gap).toBe(12); expect(n.justify).toBe('spaceBetween'); expect(n.wrap).toBe(true);
+          expect(n.grow).toBe(2); expect(n.margin).toEqual([1, 2, 3, 4]); expect(n.alignSelf).toBe('center'); } },
+    { make: () => new UIGridNode('inventory'), type: 'uiGrid',
+      mutate: n => { n.columns = 4; n.cellSize = [64, 64]; n.spacing = [4, 6]; n.minSize = [10, 0]; },
+      check: n => { expect(n.columns).toBe(4); expect(n.cellSize).toEqual([64, 64]); expect(n.spacing).toEqual([4, 6]); expect(n.minSize).toEqual([10, 0]); } },
+    { make: () => new UIScrollNode('list'), type: 'uiScroll',
+      mutate: n => { n.horizontal = true; n.vertical = false; n.ignoreLayout = true; },
+      check: n => { expect(n.horizontal).toBe(true); expect(n.vertical).toBe(false); expect(n.ignoreLayout).toBe(true); } },
     { make: () => new UISpacerNode('gap'), type: 'uiSpacer',
       mutate: n => { n.flex = 3; }, check: n => expect(n.flex).toBe(3) },
     { make: () => new UIProgressBarNode('hp'), type: 'uiProgressBar',
