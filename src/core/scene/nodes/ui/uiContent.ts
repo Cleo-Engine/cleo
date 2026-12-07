@@ -8,6 +8,23 @@ import { PSEUDO_LOCALE, pseudoLocalize, translate, uiLocale } from "./uiStrings"
 export type UITextOverflow = 'visible' | 'clip' | 'ellipsis';
 const OVERFLOWS: readonly UITextOverflow[] = ['visible', 'clip', 'ellipsis'];
 
+/** A Text's key parameters as stored: strings and finite numbers by name, or null for none. */
+function cleanParams(v: unknown): Readonly<Record<string, string | number>> | null {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const out: Record<string, string | number> = {};
+    for (const [name, value] of Object.entries(v as Record<string, unknown>)) {
+        if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) out[name] = value;
+    }
+    return Object.keys(out).length ? out : null;
+}
+
+function sameParams(a: Readonly<Record<string, string | number>> | null, b: Readonly<Record<string, string | number>> | null): boolean {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(k => a[k] === b[k]);
+}
+
 /**
  * UI elements that display content: Text and Image.
  */
@@ -23,6 +40,7 @@ export class UITextNode extends UINode {
     private _lineHeight: number = 1.2;
     private _letterSpacing: number = 0;
     private _textKey: string = '';
+    private _textParams: Readonly<Record<string, string | number>> | null = null;
     private _richText: boolean = false;
     private _overflow: UITextOverflow = 'visible';
     private _maxLines: number = 0;
@@ -41,9 +59,23 @@ export class UITextNode extends UINode {
      */
     public get textKey(): string { return this._textKey; }
     public set textKey(v: string) { const p = this._textKey; this._textKey = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'textKey', p, this._textKey); }
+    /**
+     * The values its key's `{name}` placeholders take, as `UI.translate` would fill them: `{ count: 3 }` shows
+     * "3 diamonds", a `count` picking the plural form. It shows them in whatever language the player switches to.
+     * Assigning the same values again does nothing.
+     */
+    public get textParams(): Readonly<Record<string, string | number>> | null { return this._textParams; }
+    public set textParams(v: Readonly<Record<string, string | number>> | null) {
+        const next = cleanParams(v);
+        if (sameParams(next, this._textParams)) return;
+        const p = this._textParams;
+        this._textParams = next;
+        this._touch();
+        this._notifyChange('component', 'textParams', p, next);
+    }
     /** What it shows: its key's text in the player's language when it has a key, else its text. */
     public get displayText(): string {
-        if (this._textKey) return translate(this._textKey, undefined, this._text);
+        if (this._textKey) return translate(this._textKey, this._textParams ?? undefined, this._text);
         // The pseudo locale shows every text the way it would a translated one, to test the layout.
         return uiLocale() === PSEUDO_LOCALE && this._text ? pseudoLocalize(this._text) : this._text;
     }
@@ -123,6 +155,7 @@ export class UITextNode extends UINode {
             // Only when set: a text saved before the field, or without spacing, keeps its exact payload.
             ...(this._letterSpacing !== 0 ? { letterSpacing: this._letterSpacing } : {}),
             ...(this._textKey ? { textKey: this._textKey } : {}),
+            ...(this._textParams ? { textParams: { ...this._textParams } } : {}),
             ...(this._richText ? { richText: true } : {}),
             ...(this._overflow !== 'visible' ? { overflow: this._overflow } : {}),
             ...(this._maxLines > 0 ? { maxLines: this._maxLines } : {}),
@@ -143,6 +176,7 @@ export class UITextNode extends UINode {
         if (typeof ui.lineHeight === 'number') this._lineHeight = Math.max(0, ui.lineHeight);
         if (typeof ui.letterSpacing === 'number' && Number.isFinite(ui.letterSpacing)) this._letterSpacing = Math.min(2, Math.max(-0.5, ui.letterSpacing));
         this._textKey = typeof ui.textKey === 'string' ? ui.textKey : '';
+        this._textParams = cleanParams(ui.textParams);
         this._richText = ui.richText === true;
         this._overflow = OVERFLOWS.includes(ui.overflow) ? ui.overflow : 'visible';
         this._maxLines = typeof ui.maxLines === 'number' ? Math.max(0, Math.floor(ui.maxLines)) : 0;

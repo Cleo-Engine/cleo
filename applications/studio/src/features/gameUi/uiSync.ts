@@ -1,4 +1,4 @@
-import { InputSystem, TextureManager, sourceLabel } from 'cleo';
+import { Input, InputSystem, TextureManager } from 'cleo';
 import type { UINode, UIColor, RichRun } from 'cleo';
 import { GAME_UI_FONT, buttonOverlay, isUI, measuredByPage, uiStackIndex } from './uiTypes';
 import { uiRuntime } from './uiRuntime';
@@ -145,6 +145,15 @@ export function textureSrc(id: string | null): string {
 }
 
 /**
+ * How the page scales an image: crisp, pixel for pixel, when its texture is sampled `nearest` (pixel art, as the game's
+ * own sprites show it); smoothed otherwise.
+ */
+export function imageRendering(id: string | null): string {
+    const texture = id ? TextureManager.Instance.getTexture(id) : null;
+    return texture?.config.magFilter === 'nearest' ? 'pixelated' : '';
+}
+
+/**
  * The CSS `display` a visible node should use. Only one sync path may write `display`: layout and content
  * run on independent version counters, so a second writer would reset a flex box on a layout-only frame.
  */
@@ -153,26 +162,76 @@ function displayFor(node: UINode): string {
         ? 'flex' : 'block';
 }
 
+/**
+ * How a Text's white space reads. A new line in it (Enter, in its Text box) is always a line break: with Wrap on, long lines
+ * also wrap at the width and runs of spaces collapse (`pre-line`); with Wrap off, it stays on its lines and its spaces
+ * stay as typed (`pre`), never `nowrap`, which runs every line into one.
+ */
+export function textWhiteSpace(wrap: boolean): string {
+    return wrap ? 'pre-line' : 'pre';
+}
+
 /** A font size in pixels at the player's text size (UI.textScale). */
 function textPx(px: number): string {
     return `${px * uiRuntime().textScale()}px`;
 }
 
-/** The device an action's key cap shows: the one the player last used it with, else the keyboard. */
-export function glyphFamily(action: string): 'keyboard' | 'gamepad' {
+/** What a key cap can show: a key (or mouse button), a pad's button, an on-screen control. */
+export type GlyphFamily = 'keyboard' | 'gamepad' | 'touch';
+
+/**
+ * The device an action's key cap shows: the one the player last used it with; before that, the on-screen controls on a
+ * touch screen that has them for it, else the keyboard.
+ */
+export function glyphFamily(action: string): GlyphFamily {
     const device = InputSystem.instance.device(action);
-    return device === 'gamepad' || device === 'gamepadAxis' ? 'gamepad' : 'keyboard';
+    if (device === 'gamepad' || device === 'gamepadAxis') return 'gamepad';
+    if (device === 'virtual' || device === 'touch') return 'touch';
+    if (!device && touchScreen() && onScreenControl(action)) return 'touch';
+    return 'keyboard';
 }
 
-/** What an action's key cap reads: its binding for that device (else any), or the action's name when unbound. */
-export function glyphLabel(action: string, family: 'keyboard' | 'gamepad' = glyphFamily(action)): string {
+/** `Input.hasTouchScreen`, asked at most once a second: key caps ask it for every label, every frame. */
+let touchScreenAt = -Infinity;
+let touchScreenWas = false;
+function touchScreen(): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - touchScreenAt > 1000) { touchScreenAt = now; touchScreenWas = Input.hasTouchScreen; }
+    return touchScreenWas;
+}
+
+/** For tests: ask the device again on the next key cap. */
+export function forgetTouchScreen(): void { touchScreenAt = -Infinity; }
+
+/** The on-screen control (a stick or button of Options > Project > Input) bound to an action, or null. */
+function onScreenControl(action: string): { id: string; label?: string } | null {
     const input = InputSystem.instance;
-    const source = input.bindingFor(action, { device: family }) ?? input.bindingFor(action);
-    return source ? sourceLabel(source) : action;
+    const found = input.findAction(action);
+    if (!found) return null;
+    for (const binding of found.action.bindings) {
+        const source = binding.source;
+        if (source.device !== 'virtual') continue;
+        return input.map.virtualControls.find(c => c.id === source.control) ?? { id: source.control };
+    }
+    return null;
 }
 
-/** A key cap: the binding's name in a rounded frame, in the text's own colour. */
-const KEYCAP_CSS = 'display:inline-block;padding:0 0.35em;margin:0 0.1em;border:1px solid currentColor;'
+/**
+ * What an action's key cap reads: its binding for that device (else any), or the action's name when unbound. On a
+ * touch screen, the on-screen button's label, as the player sees it on the button.
+ */
+export function glyphLabel(action: string, family: GlyphFamily = glyphFamily(action)): string {
+    const input = InputSystem.instance;
+    if (family === 'touch') {
+        const control = onScreenControl(action);
+        if (control) return control.label?.trim() || action;
+    }
+    const source = input.bindingFor(action, { device: family === 'gamepad' ? 'gamepad' : 'keyboard' }) ?? input.bindingFor(action);
+    return source ? uiRuntime().inputLabel(source) : action;
+}
+
+/** A key cap: the binding's name in a rounded frame, in the text's own colour and font (not a <kbd>'s monospace). */
+const KEYCAP_CSS = 'display:inline-block;padding:0 0.35em;margin:0 0.1em;border:1px solid currentColor;font-family:inherit;'
     + 'border-radius:0.3em;font-size:0.85em;line-height:1.35;vertical-align:baseline;white-space:nowrap';
 
 /** One run of rich text as an element: a span with its style, a key cap for an action, a break. */
@@ -216,7 +275,7 @@ export function writeLabel(binding: UIBinding, text: string, rich: boolean): voi
     const actions = runs.filter(r => r.action).map(r => r.action as string);
     binding.glyphActions = actions.length ? actions : null;
     binding.glyphDevices = actions.map(glyphFamily).join(',');
-    const key = `r|${text}|${InputSystem.instance.bindingsVersion}|${binding.glyphDevices}|${runtime.themeVersion()}`;
+    const key = `r|${text}|${InputSystem.instance.bindingsVersion}|${binding.glyphDevices}|${runtime.themeVersion()}|${runtime.stringsVersion()}`;
     if (binding.textKey === key) return;
     binding.textKey = key;
     label.replaceChildren(...runs.map(runElement));
@@ -241,7 +300,7 @@ function applyTextOverflow(binding: UIBinding, look: Look): void {
     ls.webkitLineClamp = clamp ? String(lines) : '';
     ls.overflow = overflow === 'visible' && !node.maxLines ? '' : 'hidden';
     ls.textOverflow = overflow === 'ellipsis' && !node.wrap ? 'ellipsis' : '';
-    ls.whiteSpace = node.wrap ? '' : 'nowrap';
+    ls.whiteSpace = node.wrap ? '' : textWhiteSpace(false);
     // A line limit without an ellipsis cuts at the last line; any cut keeps to the rect.
     ls.maxHeight = !clamp && node.maxLines > 0 ? `${node.maxLines * lineHeight}em` : overflow === 'visible' ? '' : '100%';
     ls.minWidth = overflow === 'visible' ? '' : '0';
@@ -333,6 +392,10 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
         const autoY = contentSized && node.anchorMin[1] === node.anchorMax[1];
         style.width = autoX ? 'max-content' : `${rect.width}px`;
         style.height = autoY ? 'max-content' : `${rect.height}px`;
+        // Fitting its content up to its Max size: a wrapping Text that fits its words grows until that width, then
+        // wraps onto more lines (without one, it grows as wide as its longest line).
+        style.maxWidth = autoX && node.maxSize[0] > 0 ? `${node.maxSize[0]}px` : '';
+        style.maxHeight = autoY && node.maxSize[1] > 0 ? `${node.maxSize[1]}px` : '';
         let transform = `translate3d(${rect.x}px, ${rect.y}px, 0)`;
         if (node.rotationDeg) transform += ` rotate(${node.rotationDeg}deg)`;
         if (sx !== 1 || sy !== 1) transform += ` scale(${sx}, ${sy})`;
@@ -398,9 +461,8 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
         // A text's shadow is its letters', and its box has no fill of its own.
         style.textShadow = shadowCss(look, true);
         style.transition = transitionCss(node);
-        // pre-line, not normal: a `\n` in the text is a hard break (a message body, a menu blurb), while
-        // runs of spaces still collapse and long lines still wrap.
-        style.whiteSpace = node.wrap ? 'pre-line' : 'nowrap';
+        // A `\n` in the text is a hard break (a message body, a menu blurb), wrapping or not.
+        style.whiteSpace = textWhiteSpace(node.wrap);
         style.alignItems = node.vAlign === 'top' ? 'flex-start' : node.vAlign === 'bottom' ? 'flex-end' : 'center';
         style.justifyContent = node.align === 'left' ? 'flex-start' : node.align === 'right' ? 'flex-end' : 'center';
         return;
@@ -415,7 +477,10 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
         // Tiled, a region of a sheet, or nine-sliced: drawn by the box's own background (or border image), which can
         // repeat, crop and slice; otherwise by the <img>, which fits.
         const onBox = node.fit === 'tile' || region || sliced;
+        const rendering = imageRendering(node.textureId);
+        style.imageRendering = rendering;
         if (binding.image) {
+            binding.image.style.imageRendering = rendering;
             if (binding.image.getAttribute('src') !== src) binding.image.setAttribute('src', src);
             binding.image.style.display = onBox ? 'none' : '';
             binding.image.style.objectFit = node.fit === 'tile' ? 'fill' : node.fit;

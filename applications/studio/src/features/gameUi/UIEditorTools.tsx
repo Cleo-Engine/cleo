@@ -4,7 +4,7 @@ import { beginAltGuard, endAltGuard, isSnap } from '@cleo/app-kit/gizmo/gizmoKey
 import { useCleoEngine } from '../EngineContext';
 import { copyLockApplies, isLockedInCopy } from '../../utils/copyEditing';
 import { actionTargets, subscribePanelSelection } from '../sceneInspector/panelSelection';
-import { GRIPS, solveUIDrag, type Grip, type UIDrag } from './uiDragSolve';
+import { GRIPS, resizable, solveUIDrag, type Grip, type UIDrag } from './uiDragSolve';
 import { guidesOf, measureBetween, touchedGuides, unionBox, type Box, type Measure } from './uiSelectionOps';
 import { UI_ELEMENT_SELECTOR } from './uiPick';
 
@@ -59,6 +59,8 @@ export default function UIEditorTools({ viewScale = 1 }: { viewScale?: number })
     const targets = picked.filter(n => !picked.some(o => o !== n && n.isDescendantOf(o)));
     const primary = targets.find(t => t.id === selectedNode) ?? targets[targets.length - 1] ?? null;
     const single = targets.length === 1 ? targets[0] : null;
+    // Grips only on an element they can resize: one fitting its content takes its size from it.
+    const sized = single && resizable(single) ? single : null;
     const targetKey = targets.map(t => t.id).join('|');
 
     // The handles read `screenRect`, which the layout pass rewrites every frame.
@@ -90,6 +92,7 @@ export default function UIEditorTools({ viewScale = 1 }: { viewScale?: number })
         const pr = parent ? parent.rect : root ? root.rect : { x: 0, y: 0, width: 0, height: 0 };
         // One element is resized by its grips; several move as one box, the union of their rects. The guides are the
         // parent's edges and centre and those of the siblings that do not move.
+        if (grip && !sized) grip = null;
         const moving = grip && single ? [single] : targets;
         const box = unionBox(moving.map(t => boxOf(t.rect)))!;
         const still = (parent ? parent.uiChildren : []).filter(c => !moving.includes(c) && c.resolvedVisible);
@@ -128,7 +131,7 @@ export default function UIEditorTools({ viewScale = 1 }: { viewScale?: number })
         // The drag's start: HistoryContext keeps the edit open until the end, whatever pauses it.
         eventEmitter.emit('GIZMO_DRAG_START', { axis: grip?.key ?? 'move', nodeId: primary.id });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [targetKey, primary, single, eventEmitter, viewScale]);
+    }, [targetKey, primary, single, sized, eventEmitter, viewScale]);
 
     /** Apply the drag for the pointer at (x, y), snapping while Alt is held, and show what it snapped to. */
     const apply = useCallback((x: number, y: number, snap: boolean) => {
@@ -254,8 +257,8 @@ export default function UIEditorTools({ viewScale = 1 }: { viewScale?: number })
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
             />
-            {single && GRIPS.map(grip => {
-                const rect = single.screenRect;
+            {sized && GRIPS.map(grip => {
+                const rect = sized.screenRect;
                 const gx = grip.x === 'min' ? rect.x : grip.x === 'max' ? rect.x + rect.width : rect.x + rect.width / 2;
                 const gy = grip.y === 'min' ? rect.y : grip.y === 'max' ? rect.y + rect.height : rect.y + rect.height / 2;
                 return (

@@ -21,7 +21,7 @@ export type UINumberValue = number | string;
 
 /** The values a style sets. Every one is optional: what a style leaves out stays the element's own. */
 export interface UIStyleValues {
-    /** Fill (a Text's: its text colour). */
+    /** Fill: a panel's or a button's. A Text's colour is its `textColor`. */
     tint?: UIColorValue;
     /** A second colour the fill fades into, at `gradientAngle` degrees (0: downwards). Transparent: no gradient. */
     gradientColor?: UIColorValue;
@@ -41,7 +41,7 @@ export interface UIStyleValues {
     fontFamily?: string;
     fontSize?: UINumberValue;
     fontWeight?: UINumberValue;
-    /** A button's or a toggle's label colour. */
+    /** A Text's colour, and a button's or a toggle's label colour. */
     textColor?: UIColorValue;
     letterSpacing?: UINumberValue;
     lineHeight?: UINumberValue;

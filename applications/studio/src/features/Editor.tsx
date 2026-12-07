@@ -3,7 +3,6 @@ import { InputSystem, isTextEntryEvent } from "cleo";
 import MenuBar from "./MenuBar";
 import TabBar from "./TabBar";
 import WorkspaceBar from "./characterAnimation/WorkspaceBar";
-import StaleDependencyBanner from './StaleDependencyBanner';
 import DockLayout from "./layout/DockLayout";
 import MotionPreference from "./options/MotionPreference";
 import ModelImportModal from "./models/ModelImportModal";
@@ -112,9 +111,6 @@ function Shell() {
                   <TabBar />
                   {/* A skeleton's animation editors read as one document: its part switcher and Save. */}
                   <WorkspaceBar />
-                  {/* "An asset you depend on changed" — one mount for every tab kind, so a full-panel
-                      editor cannot go silently stale the way a per-view banner would let it. */}
-                  <StaleDependencyBanner />
                   <DockLayout />
                   <RenderMovieHost />
                   </SpriteAnimProvider></DialogueEditorProvider></MusicEditorProvider></SurfaceEditorProvider></SequenceEditorProvider></ParticleEditorProvider></ClipProvider></RigProvider>

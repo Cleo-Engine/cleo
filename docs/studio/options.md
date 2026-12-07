@@ -376,6 +376,8 @@ a button styled once looks the same everywhere, and changing the style changes t
   **Press sound** play a sound sample as the pointer reaches it and as it is pressed, in the game.
 - **Tokens**: named colours and sizes a style's values can use instead of their own: change the token
   and every style using it follows.
+- A Text takes its colour from a style's **Text color**, as a button's label does; **Color** is a panel's or a
+  button's fill.
 - **Fonts**: font files (`.ttf`, `.otf`, `.woff`, `.woff2`) imported into the project and loaded by the
   game, by the family a style or a Text names.
 
@@ -391,7 +393,9 @@ the player's language (see [UI → Text](ui.md#text)); a script asks with `UI.tr
   left. A published game starts in the language closest to the player's own; a script changes it with `UI.locale`.
 - **Strings**: each key's text in every language. `{name}` in a text is filled by the script that asks for it
   (`UI.translate('greeting', { name })`). Keys ending `.one`, `.few`, `.other`... are a key's plural forms, chosen
-  for `count` the language's way. A language left empty shows the default's.
+  for `count` the language's way. A language left empty shows the default's. Keys named `input.key.ShiftLeft`,
+  `input.mouse.left`, `input.gamepad.a`... name a key or a button in each language: key caps and Key Captures show
+  that name ("Mayús izq."), and the key's own ("Left Shift") where a language has none.
 - **Export** / **Import**: the strings as a CSV, a `key` column and one per language, for a translator; importing
   one adds its languages and fills each key's cells (an empty cell keeps what was there).
 

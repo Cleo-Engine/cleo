@@ -1139,6 +1139,8 @@ export const useCleoEngine = () => {
 function createEditorScene(): Scene {
   const scene = new Scene();
   scene.spawnRulesEnabled = false;
+  // Nothing is moved by the 2D physics while it is authored, whatever the editor's switches say for a frame.
+  scene.physics2DEnabled = false;
   return scene;
 }
 
@@ -2414,6 +2416,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const scene = new Scene();
     scene.animationsEnabled = false;
     scene.spawnRulesEnabled = false;
+    scene.physics2DEnabled = false;
     // Editor-owned for the same reason the node path's holder is: this tab saves the controller, never
     // the preview.
     const holder = markEditorOwned(new Node(`${asset.name} (preview)`));
@@ -3342,6 +3345,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const scene = new Scene();
     scene.animationsEnabled = false; // editing scene: skinned models hold bind pose (no playback)
     scene.spawnRulesEnabled = false; // ...and a spawnOnStart=false node still shows while it is being authored
+    scene.physics2DEnabled = false; // ...and no 2D body moves under the author
     // Shared with mesh tabs: editor camera, an __editor__ viewing light (hidden from the tree — it lights
     // the template, it is not part of it) and the cubemap background + reflections. Every node it adds
     // sits at the scene root, outside the template subtree, so Save Template never serializes any of it.
@@ -4343,24 +4347,53 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!tab) return;
 
     if (tab.kind === 'scene') {
-      // No saved hashes passed on purpose: `changedSince` then reads every asset as changed, which is
-      // exactly what an explicit Reload means. The hash gate exists to keep an AUTOMATIC pass cheap.
-      withoutDirty(() => {
-        migrateSceneMaterials(editorSceneRef.current, openSceneIdRef.current);
-        const changed = resyncScene(editorSceneRef.current, engineMaps(), currentLibs(), undefined);
-        if (changed) {
-          // A rebuilt skinned model has no pose until its animator runs, and Studio's does not tick.
-          showBindPoseForSkinnedModels(editorSceneRef.current);
-          eventEmitter.current.emit('TEXTURES_CHANGED');
-          eventEmitter.current.emit('SCENE_CHANGED');
-          // A re-instantiated subtree invalidates the selection: the node it named no longer exists.
-          eventEmitter.current.emit('SELECT_NODE', null);
-        }
-      });
-      Logger.info('Scene reloaded from the current assets', 'Studio');
+      void reloadSceneTab();
       return;
     }
+    reloadAssetTab(tab);
+  };
 
+  /**
+   * The scene rebuilt from the current assets. Its template copies first, each from its link: what it changes from
+   * its template (its name, its patch) laid over the template as it is (copyCapture.rebuildCopies); then the rest,
+   * with no saved hashes so every other asset reads as changed. A copy is never rebuilt from its template alone,
+   * which would drop its name and what it changes.
+   */
+  const reloadSceneTab = async () => {
+    const scene = editorSceneRef.current;
+    const byTemplate = new Map<string, Node[]>();
+    for (const node of Array.from(scene.nodes)) {
+      const id = node.getVariable(TEMPLATE_ID_VAR);
+      if (typeof id !== 'string' || node.storedInstance || isWithinTemplateInstance(node.parent)) continue;
+      byTemplate.set(id, [...(byTemplate.get(id) ?? []), node]);
+    }
+    const rebuiltCopies = new Set<string>();
+    for (const [id, copies] of byTemplate) {
+      const template = templatesRef.current.find(t => t.id === id);
+      if (!template) continue;
+      const rebuilt = await rebuildCopies(copies.map(inst => ({ scene, inst })), template, template, {
+        libs: currentLibs(), scripts: engineMaps().scripts, scriptAssets: scriptAssetsRef.current,
+        bracket: rebuild => withoutDirty(rebuild),
+      });
+      for (const node of rebuilt) for (const inner of collectSubtreeIds(node)) rebuiltCopies.add(inner);
+    }
+    withoutDirty(() => {
+      migrateSceneMaterials(scene, openSceneIdRef.current);
+      const changed = resyncScene(scene, engineMaps(), currentLibs(), undefined, undefined, rebuiltCopies) || rebuiltCopies.size > 0;
+      if (changed) {
+        // A rebuilt skinned model has no pose until its animator runs, and Studio's does not tick.
+        showBindPoseForSkinnedModels(scene);
+        eventEmitter.current.emit('TEXTURES_CHANGED');
+        eventEmitter.current.emit('SCENE_CHANGED');
+        // A re-instantiated subtree invalidates the selection: the node it named no longer exists.
+        eventEmitter.current.emit('SELECT_NODE', null);
+      }
+    });
+    Logger.info('Scene reloaded from the current assets', 'Studio');
+  };
+
+  /** An asset's tab (a template, a model...) rebuilt from the library as it is now. */
+  const reloadAssetTab = (tab: EditorTab) => {
     // Drop the outgoing session BEFORE rebuilding, for two reasons:
     //  - a preview terrain owns a splat texture and a cannon body nothing else frees, so replacing the
     //    runtime entry in place would leak one set per reload (mirrors removeTabById);
@@ -4388,10 +4421,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
   /**
    * Put an edited template into the library and let everything that depends on it follow: every variant
-   * descending from it is re-materialized (base before variant), and the placed copies of it and of those
-   * are rebuilt. `editingTabId` is the tab the edit came from, whose own scene is already current. A tab
-   * open on a cascaded VARIANT is left alone — it may hold unsaved edits; it reads as stale and offers a
-   * reload. Returns the variants that followed.
+   * descending from it is re-materialized (base before variant), the placed copies of it and of those are
+   * rebuilt, each keeping what it changes, and a tab open on a cascaded VARIANT is rebuilt too, keeping its
+   * unsaved edits (refreshVariantTab). `editingTabId` is the tab the edit came from, whose own scene is already
+   * current. Nothing asks first: a template edit reaches everywhere it is used. Returns the variants that followed.
    */
   const commitTemplate = (updated: Template, editingTabId?: string): Template[] => {
     // What each template was, so its copies keep what they change from it (syncTemplateInstances).
@@ -4406,9 +4439,47 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const changed = (t: Template) => { const was = previous.get(t.id); return !was || hashAsset(was) !== hashAsset(t); };
     void (async () => {
       if (changed(updated)) await syncTemplateInstances(updated.id, updated, editingTabId ?? tabEditing(updated.id), previous.get(updated.id));
-      for (const c of cascaded) if (changed(c)) await syncTemplateInstances(c.id, c, tabEditing(c.id), previous.get(c.id));
+      for (const c of cascaded) {
+        if (!changed(c)) continue;
+        await syncTemplateInstances(c.id, c, tabEditing(c.id), previous.get(c.id));
+        const tabId = tabEditing(c.id);
+        if (tabId && tabId !== editingTabId) await refreshVariantTab(tabId, c);
+      }
     })().catch(e => Logger.error(`Failed to update the copies of "${updated.name}": ${e}`, 'Studio'));
     return cascaded;
+  };
+
+  /**
+   * A tab open on a variant whose base just changed: rebuilt to show the variant over its base as it is now. With
+   * nothing unsaved it is rebuilt from the library; with unsaved edits, what the tab changed from its base as it
+   * was opened is laid over the base as it is now (as saving it would), and it stays unsaved.
+   */
+  const refreshVariantTab = async (tabId: string, variant: Template) => {
+    const tab = tabsRef.current.find(t => t.id === tabId);
+    const runtime = tabRuntimeRef.current.get(tabId);
+    const base = variant.variant ? templatesRef.current.find(t => t.id === variant.variant!.baseTemplateId) : undefined;
+    if (!tab || !runtime || !base) return;
+    if (!dirtyTabsRef.current[tabId]) { reloadTab(tabId); return; }
+    const root = runtime.scene.getNodeById(runtime.rootId);
+    const parent = root?.parent;
+    if (!root || !parent) return;
+    const edited = await buildTemplateFromNode(root, engineMaps(), scriptAssetsRef.current);
+    const merged = saveVariant(variant, { ...edited, id: variant.id }, runtime.baseAtOpen ?? base, base);
+    withoutDirty(() => {
+      const index = parent.children.indexOf(root);
+      parent.removeChild(root);
+      disposeModelSubtree(root);
+      runtime.rootId = instantiateTemplate(merged, parent, engineMaps(), materialsRef.current, { rootId: root.id });
+      const rebuilt = runtime.scene.getNodeById(runtime.rootId);
+      if (rebuilt && index >= 0) parent.moveChildTo(rebuilt, index);
+      if (rebuilt) showBindPoseForSkinnedModels(runtime.scene);
+    });
+    runtime.baseAtOpen = cloneJson(base);
+    if (tabId === activeTabIdRef.current) {
+      eventEmitter.current.emit('SCENE_CHANGED');
+      eventEmitter.current.emit('SELECT_NODE', null);
+    }
+    Logger.info(`"${tab.title}" follows "${base.name}", keeping its unsaved changes`, 'Studio');
   };
 
   /**
@@ -8207,6 +8278,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A movie session that ended early (an error before its engine took over) leaves the loop detached.
     instance?.attachLoop();
     if (!instance) return;
+    // The editor's switches back NOW, before the Studio scene is the engine's again, rather than in the effect after
+    // the next render: a frame of the Studio scene run as the game stepped its 2D bodies and AI, and the author saved
+    // a guard a little off where it was placed (as starting Play sets them before the play scene runs).
+    isPlayModeRef.current = false;
+    CleoEngine.authoringMode = true;
     // Before the play scene is released: disposing it would take the Studio camera down with it.
     if (isSimulatingRef.current) recallEditorCamera(playSceneRef.current);
     isSimulatingRef.current = false;

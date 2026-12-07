@@ -9,6 +9,8 @@
  * the UI out that way (`isRTL`).
  */
 
+import { sourceLabel, type BindingSource } from "../../../../input/inputSources";
+
 export interface UIStringTables {
     /** The locales the game has text in (`en`, `fr`, `ar`...). The first is the default. */
     locales?: string[];
@@ -138,6 +140,32 @@ export function translate(key: string, params?: Record<string, unknown>, fallbac
     if (pseudo) text = pseudoLocalize(text);
     if (params) text = text.replace(/\{(\w+)\}/g, (m, name: string) => name in params ? formatValue(params[name]) : m);
     return text;
+}
+
+/**
+ * The string table key naming a key, a button or a stick: `input.key.ShiftLeft`, `input.mouse.left`, `input.gamepad.a`,
+ * `input.gamepadAxis.leftX`, `input.touch.tap`, `input.virtual.jump`, `input.pointer.deltaX`.
+ */
+export function inputLabelKey(source: BindingSource): string {
+    switch (source.device) {
+        case 'key': return `input.key.${source.code}`;
+        case 'mouse': return `input.mouse.${source.button}`;
+        case 'pointer': return `input.pointer.${source.axis}`;
+        case 'gamepad': return `input.gamepad.${source.button}`;
+        case 'gamepadAxis': return `input.gamepadAxis.${source.axis}`;
+        case 'touch': return `input.touch.${source.gesture}`;
+        case 'virtual': return `input.virtual.${source.control}`;
+    }
+}
+
+/**
+ * How a key, a button or a stick reads to the player, in their language: the strings' text for its
+ * {@link inputLabelKey} when the game has one (`input.key.ShiftLeft`: "Mayús izq."), else its own name ("Left Shift").
+ * What key caps and Key Captures show.
+ */
+export function inputLabel(source: BindingSource): string {
+    const own = sourceLabel(source);
+    return translate(inputLabelKey(source), undefined, own);
 }
 
 function formatValue(v: unknown): string {

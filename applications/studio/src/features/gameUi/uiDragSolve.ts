@@ -14,6 +14,15 @@ import { GRIPS, SNAP_PX, edgeSnap, snapToGuides, type Grip } from '@cleo/app-kit
 // The grips and the guide snapping are app-kit's (gizmo/rectGizmoMath), shared with the 2D view's rect handles.
 export { GRIPS, SNAP_PX, edgeSnap, snapToGuides, type Grip }
 
+/**
+ * Whether an element's grips can resize it. One that fits its content (`sizing: 'content'`, a hugging Text, Column or
+ * Grid) takes its size from what it holds: its offsets would change and its size would not, so it shows no grips and is
+ * only moved.
+ */
+export function resizable(node: { sizing: string }): boolean {
+  return node.sizing !== 'content'
+}
+
 /** What a drag knows from its start: the grip (null for the body), the offsets and rect then, and the guides. */
 export interface UIDrag {
   grip: Grip | null

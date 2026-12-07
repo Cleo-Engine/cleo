@@ -15,7 +15,7 @@ import { setUITheme, uiTheme, uiThemeToken, uiThemeVersion } from "../../core/sc
 import { parseRichText } from "../../core/scene/nodes/ui/uiRichText";
 import { setUIReducedMotion } from "../../core/scene/nodes/ui/uiAnimate";
 import {
-    isRTL, matchUILocale, setUIHostLocale, setUIStrings, uiStringsVersion, uiTextScale, type UIStringTables,
+    inputLabel, isRTL, matchUILocale, setUIHostLocale, setUIStrings, uiStringsVersion, uiTextScale, type UIStringTables,
 } from "../../core/scene/nodes/ui/uiStrings";
 
 /**
@@ -24,7 +24,7 @@ import {
  */
 const runtime = {
     theme: uiTheme, themeVersion: uiThemeVersion, themeToken: uiThemeToken,
-    stringsVersion: uiStringsVersion, textScale: uiTextScale, isRTL: () => isRTL(), parseRichText,
+    stringsVersion: uiStringsVersion, textScale: uiTextScale, isRTL: () => isRTL(), parseRichText, inputLabel,
 };
 export type UIRuntime = typeof runtime;
 import * as api from "./api";
@@ -64,6 +64,8 @@ const feature: FeatureModule = {
         reg.factory('uiReducedMotion', setUIReducedMotion);
         // What the UI layer reads as it draws.
         reg.factory('uiRuntime', () => runtime);
+        // How a key reads in the player's language, for Input.bindingLabel (src/input, which does not import this).
+        reg.factory('inputLabel', inputLabel);
         // The game's string tables, and the player's languages to pick the locale from: the published player's config.
         reg.factory('uiStrings', (tables: UIStringTables | null, languages: readonly string[]) => {
             setUIStrings(tables);

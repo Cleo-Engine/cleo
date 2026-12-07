@@ -366,6 +366,7 @@ export class Scene {
     // pose). Studio sets it false on editing scenes; default true is normal playback.
     private _animationsEnabled: boolean = true;
     private _soundsEnabled: boolean = true;
+    private _physics2DEnabled: boolean = true;
     // When false, Node.spawnOnStart is ignored and every node starts spawned. Studio sets it false on
     // editing scenes: spawnOnStart is a RUNTIME rule, honoured only in Play mode and a published game.
     private _spawnRulesEnabled: boolean = true;
@@ -652,6 +653,14 @@ export class Scene {
         this._soundsEnabled = value;
         if (!value) for (const sound of this.sounds) sound.stop();
     }
+
+    /**
+     * When false, the 2D physics never moves this scene's bodies. A third of the same set: Studio's authoring scenes
+     * turn it off, so a frame run while the editor's own switches change (a Play stopping, a project opening) cannot
+     * drop a 2D character a little off where it was placed, to be saved there.
+     */
+    public get physics2DEnabled(): boolean { return this._physics2DEnabled; }
+    public set physics2DEnabled(value: boolean) { this._physics2DEnabled = value; }
 
     /**
      * When false, `Node.spawnOnStart` is ignored and every node starts spawned — set false on editing
@@ -949,7 +958,7 @@ export class Scene {
             // and 2D colliders, and 2D triggers report who came and went. Only while the game plays.
             // A game built without the 2D physics feature has no world to step (`physics2D` is null).
             const world2D = (this._bodies2D.size > 0 || this._areas2D.size > 0 || this._colliders2D.size > 0)
-                && this._hasStarted && !paused && !CleoEngine.authoringMode ? this.physics2D : null;
+                && this._hasStarted && !paused && !CleoEngine.authoringMode && this._physics2DEnabled ? this.physics2D : null;
             if (world2D) {
                 const physicsStart = performance.now();
                 authoring.derived++;

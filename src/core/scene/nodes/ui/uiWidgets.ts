@@ -7,7 +7,7 @@ import { sendUIEvent } from "./uiEvents";
 import { InputSystem, bindingFamily } from "../../../../input/inputSystem";
 import { COMPOSITE_PARTS } from "../../../../input/actionMap";
 import type { CompositePart } from "../../../../input/actionMap";
-import { sourceLabel } from "../../../../input/inputSources";
+import { inputLabel } from "./uiStrings";
 import type { BindingSource } from "../../../../input/inputSources";
 import { translate } from "./uiStrings";
 
@@ -569,7 +569,7 @@ export class UIKeyCaptureNode extends UINode {
     public get displayText(): string {
         if (this._capturing) return translate(this._prompt, undefined, this._prompt);
         const source = this.binding;
-        return source ? sourceLabel(source) : '—';
+        return source ? inputLabel(source) : '—';
     }
 
     private _slotSpec() {

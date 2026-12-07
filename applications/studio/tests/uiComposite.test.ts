@@ -4,6 +4,8 @@ import {
   compositeCaptureCount, compositeDensity, compositeRootOf, clearCompositeCaptures, setCompositeSupportedForTest,
   stepComposites,
 } from '../src/features/gameUi/uiComposite'
+import { GAME_UI_FONT } from '../src/features/gameUi/uiTypes'
+import { isUserTexture } from '../src/features/assets/VfsContext'
 
 // Round 9 in the UI layer: a world panel's elements copied into a canvas of their own, drawn there a frame later
 // (HTML-in-Canvas), and handed to the engine as the picture it shows in the frame. The page here is a fake: the test
@@ -76,6 +78,8 @@ describe('a world panel drawn into the frame', () => {
     expect(compositeCaptureCount()).toBe(1)
     expect(page.drawn.length).toBe(0)
     expect(page.canvases[0].width).toBe(200)
+    // Outside the UI layer, it carries the layer's text: a world panel reads as the HUD does.
+    expect(page.canvases[0].style.fontFamily).toBe(GAME_UI_FONT.family)
     // The next frame: last frame's copy, painted since, is drawn and sent.
     stepComposites(roots, new Set(), true)
     expect(page.drawn.length).toBe(1)
@@ -87,6 +91,12 @@ describe('a world panel drawn into the frame', () => {
     stepComposites(roots, new Set([root.id]), true)
     stepComposites(roots, new Set([root.id]), true)
     expect(page.drawn.length).toBe(2)
+  })
+
+  it('never files its picture among the textures of the project', () => {
+    // A running game makes one per world panel; the asset library mirrors the TextureManager's textures.
+    expect(isUserTexture('__uiComposite:3f2a:7')).toBe(false)
+    expect(isUserTexture('Crate.png')).toBe(true)
   })
 
   it('goes back over the frame where the page cannot draw it, or the game stops', () => {

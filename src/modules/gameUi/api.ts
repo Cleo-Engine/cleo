@@ -14,6 +14,7 @@ export {
     setUIStrings, uiStrings, uiStringsVersion, uiLocale, setUILocale, setUIHostLocale, resetUILocale, matchUILocale,
     isRTL as uiIsRTL, pseudoLocalize, translate as uiTranslate, formatNumber as uiFormatNumber,
     formatDate as uiFormatDate, formatCurrency as uiFormatCurrency, setUITextScale, uiTextScale, PSEUDO_LOCALE,
+    inputLabel as uiInputLabel, inputLabelKey as uiInputLabelKey,
 } from "../../core/scene/nodes/ui/uiStrings";
 export type { UIStringTables } from "../../core/scene/nodes/ui/uiStrings";
 export { parseRichText, richTextPlain } from "../../core/scene/nodes/ui/uiRichText";

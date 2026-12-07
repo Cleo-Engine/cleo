@@ -119,7 +119,7 @@ In UI mode:
 - **Right-click** lists every element under the cursor, the topmost first: pick a label under a button,
   or a panel under both, by name.
 - **Drag to move**, with **eight resize grips** on one element and a box round several, which moves them
-  together. Hold **Alt** to snap an edge or a centre to the parent's edges and centre and to the
+  together. An element set to **Fit content** has no grips: its content gives its size. Hold **Alt** to snap an edge or a centre to the parent's edges and centre and to the
   siblings' (the guides it lands on are drawn), as Alt snaps every other handle in Studio.
 - **Hold Alt** without dragging to **measure**: the gaps from the selected element to the one under the
   cursor, or to its parent, in reference pixels.
@@ -189,7 +189,7 @@ A line or a block of text.
 | **Weight** | The font weight, 100 (thin) to 900 (black); 400 is regular. |
 | **Align** | **Left**, **Center** or **Right**. |
 | **Vertical** | **Top**, **Middle** or **Bottom** of its rect. |
-| **Wrap** | Break lines at its rect's width. |
+| **Wrap** | Break lines at its rect's width. A new line typed into **Text** (Enter) always starts a new line, wrapping or not; off, the text keeps its spaces as typed. |
 | **Line height** | Times the font size. |
 | **Letter spacing** | Extra space between letters, in ems. |
 | **Text key** | A key of the project's strings (Options ▸ Project ▸ Text): the text shows that key's text in the player's language, and changes with it. **Text** is what shows when the strings have no such key. Empty: **Text** as written. |
@@ -205,7 +205,8 @@ behind it to read (under 4.5 to 1, or 3 to 1 for large text).
 
 ### Image
 
-A texture drawn in its rectangle.
+A texture drawn in its rectangle. A texture sampled **Nearest** (pixel art) is drawn crisp, pixel for pixel, as the
+game's own sprites show it.
 
 | Field | Meaning |
 |---|---|
@@ -473,7 +474,9 @@ Bind them like any other input source; see [Input](input.md).
 
 UI is the **only** node family that persists `visible`, so hiding a panel in Studio stays hidden
 at runtime. That makes "author the pause menu in place, hide it, spawn it on demand" work as you
-would hope.
+would hope. Each element keeps its own visibility: a tooltip hidden inside a menu stays hidden when the menu is shown.
+A menu saved before that, when hiding it hid everything in it, loads with what is in it visible again, so it shows
+whole when it is shown, as it always did.
 
 ## Pause menus
 

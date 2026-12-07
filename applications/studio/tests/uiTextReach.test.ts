@@ -1,13 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { readFileSync } from 'fs'
 import path from 'path'
-import { UIRootNode, UIPanelNode, UITextNode } from 'cleo'
+import { InputSystem, TextureManager, UIRootNode, UIPanelNode, UITextNode } from 'cleo'
 import * as runtimeEngine from '../../../src/cleoCore'
 import { stringsToCsv, mergeStringsCsv } from '../src/features/options/UIStringsOptions'
 import { lintText, contrastRatio, backdropOf } from '../src/features/gameUi/uiLint'
 import { parseProjectSettings, projectSettingsConfig, DEFAULT_PROJECT_SETTINGS } from '../src/features/options/projectSettings'
 import { parseEditorPrefs } from '../src/features/options/editorPrefs'
-import { writeLabel, type UIBinding } from '../src/features/gameUi/uiSync'
+import { forgetTouchScreen, glyphFamily, glyphLabel, imageRendering, textWhiteSpace, writeLabel, type UIBinding } from '../src/features/gameUi/uiSync'
 
 // Round 8 in Studio: the project's strings (Options ▸ Project ▸ Text) and their CSV, UI mode's preview language, the
 // readability lint on a Text's card, and the UI layer's labels. And the published player's UI layer reaching only names
@@ -96,6 +96,64 @@ describe('the UI layer\'s labels', () => {
     writeLabel(binding, 'Two', false)
     expect(content).toBe('Two')
     expect(writes).toBe(2)
+  })
+})
+
+describe('a Text\'s lines', () => {
+  it('breaks at every new line typed into it, wrapping or not', () => {
+    // Wrap on: long lines wrap too and runs of spaces collapse. Wrap off: the lines as typed, spaces and all.
+    expect(textWhiteSpace(true)).toBe('pre-line')
+    expect(textWhiteSpace(false)).toBe('pre')
+  })
+})
+
+describe('an image', () => {
+  it('is drawn crisp when its texture is sampled nearest, as pixel art is', () => {
+    const textures: Record<string, unknown> = {
+      crisp: { config: { magFilter: 'nearest' } },
+      smooth: { config: { magFilter: 'linear' } },
+    }
+    const get = vi.spyOn(TextureManager.Instance, 'getTexture').mockImplementation(id => textures[id] as never)
+    expect(imageRendering('crisp')).toBe('pixelated')
+    expect(imageRendering('smooth')).toBe('')
+    expect(imageRendering('gone')).toBe('')
+    expect(imageRendering(null)).toBe('')
+    get.mockRestore()
+  })
+})
+
+describe('a key cap', () => {
+  const input = InputSystem.instance
+  afterEach(() => { input.setMap(null); vi.unstubAllGlobals(); forgetTouchScreen() })
+
+  /** Dash on Shift, a pad's RB, and the on-screen Dash button. */
+  function dashMap() {
+    input.setMap({
+      maps: [{ name: 'Gameplay', enabled: true, actions: [{ name: 'Dash', kind: 'button', bindings: [
+        { id: 'k', source: { device: 'key', code: 'ShiftLeft' } },
+        { id: 'p', source: { device: 'gamepad', button: 'rightBumper' } },
+        { id: 'v', source: { device: 'virtual', control: 'dash' } },
+      ] }] }],
+      virtualControls: [{ id: 'dash', kind: 'button', x: 0.8, y: 0.5, radius: 0.1, label: 'Dash' }],
+    })
+  }
+
+  it('names the key on a computer, before any press', () => {
+    dashMap()
+    vi.stubGlobal('navigator', { maxTouchPoints: 0 })
+    expect(glyphFamily('Dash')).toBe('keyboard')
+    expect(glyphLabel('Dash')).toBe('Left Shift')
+    expect(glyphLabel('Dash', 'gamepad')).toBe('RB')
+  })
+
+  it('names the on-screen button on a touch screen, as the button reads', () => {
+    dashMap()
+    vi.stubGlobal('window', { ontouchstart: null, matchMedia: () => ({ matches: true }) })
+    forgetTouchScreen()
+    expect(glyphFamily('Dash')).toBe('touch')
+    expect(glyphLabel('Dash')).toBe('Dash')
+    // An action no on-screen control drives keeps its key there.
+    expect(glyphLabel('Jump', 'touch')).toBe('Jump')
   })
 })
 

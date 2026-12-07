@@ -186,6 +186,34 @@ describe('visibility', () => {
         expect(tip.visible).toBe(false);
         expect(text.resolvedVisible).toBe(true);
     });
+
+    it('saves a hidden child as hidden on its own account, and loads one hidden only with its panel visible', async () => {
+        const scene = new Scene();
+        const menu = new UIRootNode('Menu');
+        const panel = box(100, 100, 'panel');
+        const tip = box(10, 10, 'tip');
+        panel.addChild(tip);
+        menu.addChild(panel);
+        scene.addNode(menu);
+        menu.visible = false;
+        tip.visible = false;
+        const json = await menu.serialize();
+        expect(json.ui.ownVisibility).toBe(true);
+        expect(json.children[0].ui.ownVisibility).toBeUndefined();
+        expect(json.children[0].children[0].ui.ownVisibility).toBe(true);
+        // As saved now: the tip stays hidden when the menu is shown.
+        const now = new Scene();
+        now.parse({ scene: { name: 'root', type: 'node', children: [json] } }, true);
+        const tipNow = now.findNode('tip')!;
+        expect([now.findNode('Menu')!.visible, now.findNode('panel')!.visible, tipNow.visible]).toEqual([false, true, false]);
+        // As a menu was saved before each element kept its own: hiding it had hidden everything in it, so all of it
+        // is marked hidden, and showing it showed them all. It loads that way: the menu hidden, what is in it visible.
+        const strip = (j: any): any => ({ ...j, ui: { ...j.ui, ownVisibility: undefined }, visible: false, children: (j.children ?? []).map(strip) });
+        const before = new Scene();
+        before.parse({ scene: { name: 'root', type: 'node', children: [strip(json)] } }, true);
+        expect([before.findNode('Menu')!.visible, before.findNode('panel')!.visible, before.findNode('tip')!.visible]).toEqual([false, true, true]);
+        scene.dispose(); now.dispose(); before.dispose();
+    });
 });
 
 describe('the screen', () => {

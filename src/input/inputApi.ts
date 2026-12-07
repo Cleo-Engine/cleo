@@ -19,6 +19,7 @@ import type { ActionState } from "./actionMap";
 import type { BindingSlot } from "./inputSystem";
 import type { BindingSource, DeviceKind } from "./inputSources";
 import { sourceLabel } from "./inputSources";
+import { featureFactory } from "../core/features/registry";
 import { mouse } from "./mouseApi";
 import { hasTouchScreen } from "./deviceSampler";
 
@@ -160,10 +161,16 @@ export const Input = {
         return InputSystem.instance.bindingFor(action, which);
     },
 
-    /** How the binding `binding()` finds reads, `Space` or `A`; empty when nothing is bound there. */
+    /**
+     * How the binding `binding()` finds reads, `Space` or `A`, in the player's language when the game's strings name
+     * it (`input.key.Space`); empty when nothing is bound there.
+     */
     bindingLabel(action: string, which?: BindingSlot): string {
         const source = InputSystem.instance.bindingFor(action, which);
-        return source ? sourceLabel(source) : '';
+        if (!source) return '';
+        // The game's strings are the Game UI feature's: asked of it, so the runtime engine does not carry it.
+        const named = featureFactory<(source: BindingSource) => string>('inputLabel');
+        return named ? named(source) : sourceLabel(source);
     },
 
     /**

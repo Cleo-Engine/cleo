@@ -37,6 +37,21 @@ const FOCUS_MODES: readonly UIFocusMode[] = ['auto', 'always', 'never'];
 const ALIGN_SELVES: readonly UIAlignSelf[] = ['auto', 'start', 'center', 'end', 'stretch'];
 
 /**
+ * Elements loaded hidden as they were saved before UI kept each element's own visibility (player contract 71): hiding
+ * an element then hid everything under it and showing it showed them all again, so a menu saved hidden saved every
+ * element in it hidden too, none marked hidden on its own account (`ownVisibility`).
+ */
+const hiddenTheOldWay = new WeakSet<Node>();
+
+/**
+ * An element saved hidden only because an element above it was (both the old way): it loads visible, and shows with
+ * that element, as it always did.
+ */
+function hiddenWithParent(parent: Node, json: any): boolean {
+    return json?.ui?.ownVisibility !== true && hiddenTheOldWay.has(parent);
+}
+
+/**
  * RGBA in 0..1, **sRGB** — deliberately not the linear convention materials use. UI is composited by
  * the browser, outside the engine's linear pipeline, so a colour here goes straight to CSS.
  */
@@ -833,7 +848,11 @@ export class UINode extends Node {
             // Unlike every other node family, UI persists `visible`: a panel authored hidden and revealed
             // by a script is the common case here.
             visible: this._visible,
-            ui: { ...this._serializeUIBase(), ...this._serializeUIPayload() },
+            ui: {
+                ...this._serializeUIBase(), ...this._serializeUIPayload(),
+                // Hidden on its own account: an element keeps its visibility whatever its parent's (see the parse).
+                ...(this._visible ? {} : { ownVisibility: true }),
+            },
         };
     }
 
@@ -898,12 +917,16 @@ export class UINode extends Node {
         node._parsePayload(json?.ui ?? {});
         // Assigned to the field, not through the setter: the setter emits a visibility SCENE_CHANGED and
         // a scene load is not an edit.
-        if (json?.visible === false) node._visible = false;
+        if (json?.visible === false) {
+            if (json?.ui?.ownVisibility !== true) hiddenTheOldWay.add(node);
+            if (!hiddenWithParent(parent, json)) node._visible = false;
+        }
         Node.finishParse(node, parent, json);
     }
 
     /** @internal Per-type payload restore. Mirrors {@link _serializePayload}. */
     protected _parsePayload(_ui: any): void { /* no payload on the base */ }
+
 
     public static parse(parent: Node, json: any): void {
         UINode._parseUI(new UINode(json.name, json.type, json.id), parent, json);

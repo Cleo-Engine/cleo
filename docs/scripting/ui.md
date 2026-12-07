@@ -489,13 +489,25 @@ UI.formatCurrency(4.99, 'EUR')
 UI.rtl                                            // the language is written right to left
 ```
 
+A keyed Text fills its key's placeholders from `textParams`, and keeps them filled in whatever language the player
+switches to; a `count` picks the plural form. Assigning the same values again does nothing, so a HUD can write them
+every frame:
+
+```ts
+diamonds.textKey = 'hud.diamonds'                 // "{count} diamond" / "{count} diamonds"
+diamonds.textParams = { count: player.diamonds }   // "3 diamonds", "3 diamantes" once the player picks Español
+```
+
 A button's or toggle's label that is a key of the strings shows that key's text. A published game starts in the
 language closest to the player's own; Studio's Play starts in UI mode's preview language.
 
 **Rich text.** With **Rich text** on (`richText`), a Text takes a few tags, never HTML: `<b>`, `<i>`, `<u>`, `<s>`,
 `<color=#ffcc00>` or `<color=$accent>` (a theme token), `<size=24>` or `<size=150%>`, `<br>`, and `<action=Jump>`,
 which draws the key or button bound to that action as a key cap, for the device the player last used for it:
-`Press <action=Jump> to jump`. A tag it does not know is shown as written, so a player's name is always safe.
+`Press <action=Jump> to jump`. On a phone or tablet the key cap names the on-screen button that action is on, as the
+button reads (its **Label** in Options ▸ Project ▸ Input), until the player picks up a keyboard or a pad. A key's
+name follows the player's language where the strings have it (`input.key.ShiftLeft`; see
+[Options → Text](../studio/options.md#text)); `Input.bindingLabel` reads the same. A tag it does not know is shown as written, so a player's name is always safe.
 
 **Fitting.** `overflow` (`'visible'`, `'clip'`, `'ellipsis'`), `maxLines`, and `shrinkToFit` with `minFontSize`
 decide what a Text does with more than fits its rect.

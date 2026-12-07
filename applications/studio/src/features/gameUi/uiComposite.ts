@@ -1,6 +1,6 @@
 import type { UINode, UIRootNode } from 'cleo'
 import { elementCaptureSupported } from './uiElementCapture'
-import { isUI } from './uiTypes'
+import { GAME_UI_FONT, isUI } from './uiTypes'
 
 // World panels drawn INTO the game's frame (UIRootNode.depthComposite), so the world in front of them hides them: a
 // nameplate behind a wall. The page draws a copy of the panel's elements into a canvas of its own (HTML-in-Canvas, as
@@ -45,13 +45,19 @@ export function compositeDensity(scaleFactor: number, dpr: number): number {
   return Math.min(4, Math.max(1, Math.ceil(Math.max(0.01, scaleFactor) * dpr * 2) / 2))
 }
 
-/** The canvas a panel is drawn in: on the page, so its copy is laid out and painted, but clipped to nothing. */
+/**
+ * The canvas a panel is drawn in: on the page, so its copy is laid out and painted, but clipped to nothing. It sits
+ * outside the UI layer, so it carries the layer's text itself: what its elements inherit there, they inherit here.
+ */
 function makeCanvas(): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.setAttribute('layoutsubtree', '')
   canvas.setAttribute('aria-hidden', 'true')
   canvas.dataset.cleoUiComposite = ''
   canvas.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;clip-path:inset(100%);z-index:-1;'
+  canvas.style.fontFamily = GAME_UI_FONT.family
+  canvas.style.fontSize = `${GAME_UI_FONT.size}px`
+  canvas.style.lineHeight = GAME_UI_FONT.lineHeight
   document.body.appendChild(canvas)
   return canvas
 }

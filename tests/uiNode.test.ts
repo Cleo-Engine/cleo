@@ -634,6 +634,8 @@ describe('every authored setter marks the node dirty', () => {
         if (Array.isArray(current)) return current.map((v: any) => (typeof v === 'number' ? v + 0.25 : v));
         return 'x'; // null / undefined — covers uiTargetId and textureId
     };
+    /** Setters whose value is neither of those: a Text's key parameters are a record. */
+    const SAMPLES: Record<string, unknown> = { textParams: { count: 1 } };
 
     /** Accessors with a setter, declared anywhere between the concrete class and UINode (inclusive). */
     const settableProps = (node: UINode): string[] => {
@@ -654,7 +656,7 @@ describe('every authored setter marks the node dirty', () => {
                 // A fresh node per property, so one setter's clamping cannot mask the next one.
                 const node = spec.make() as any;
                 const before = node.revision;
-                node[prop] = differentFrom(node[prop]);
+                node[prop] = prop in SAMPLES ? SAMPLES[prop] : differentFrom(node[prop]);
                 if (node.revision === before) missed.push(prop);
             }
             expect(missed).toEqual([]);

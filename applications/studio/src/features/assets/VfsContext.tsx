@@ -26,9 +26,12 @@ import { externalRootsOf, landingFolderFor } from '../../utils/assetRoots'
 // Mounted above <Editor> so it keeps reconciling while the Assets tab is hidden.
 
 // Built-in textures the explorer must never show. `__packed__` ids are engine-derived channel packs,
-// rebuilt from the source maps on demand, so they are not assets and have no bytes to store.
-function isUserTexture(id: string): boolean {
-  return !(id.includes('__editor__') || id.includes('__debug__') || isDerivedTextureId(id) || isLodTextureId(id) || id === 'Null')
+// rebuilt from the source maps on demand, so they are not assets and have no bytes to store. `__uiComposite:` ids are
+// a running game's pictures of its world panels (the engine's uiComposite.ts), made and dropped as it plays: filed as
+// assets, every Play wrote a texture file per panel into the project.
+export function isUserTexture(id: string): boolean {
+  return !(id.includes('__editor__') || id.includes('__debug__') || id.startsWith('__uiComposite:')
+    || isDerivedTextureId(id) || isLodTextureId(id) || id === 'Null')
 }
 
 type VfsContextValue = {

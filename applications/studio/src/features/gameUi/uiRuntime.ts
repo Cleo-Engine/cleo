@@ -1,5 +1,6 @@
 import { featureFactory } from 'cleo'
-import type { RichRun, UIColor, UITheme } from 'cleo'
+import { sourceLabel } from 'cleo'
+import type { BindingSource, RichRun, UIColor, UITheme } from 'cleo'
 
 /**
  * What the UI layer reads of the Game UI feature as it draws: the theme, the string tables' version, the player's text
@@ -14,6 +15,8 @@ export interface UIRuntime {
   textScale(): number
   isRTL(): boolean
   parseRichText(source: string): RichRun[]
+  /** How a key or a button reads in the player's language (the strings' `input.key.Space`), else its own name. */
+  inputLabel(source: BindingSource): string
 }
 
 /** Without the feature there is no UI to draw; these keep a stray call harmless. */
@@ -25,6 +28,7 @@ const ABSENT: UIRuntime = {
   textScale: () => 1,
   isRTL: () => false,
   parseRichText: source => [{ text: source }],
+  inputLabel: sourceLabel,
 }
 
 let found: UIRuntime | null = null

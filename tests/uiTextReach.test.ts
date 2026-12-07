@@ -2,8 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import './helpers/features';
 import { parseRichText, richTextPlain } from '../src/core/scene/nodes/ui/uiRichText';
 import {
-    formatNumber, isRTL, matchUILocale, pseudoLocalize, resetUILocale, setUIHostLocale, setUILocale, setUIStrings,
-    setUITextScale, translate, uiLocale, uiStringsVersion, uiTextScale,
+    formatNumber, inputLabel, inputLabelKey, isRTL, matchUILocale, pseudoLocalize, resetUILocale, setUIHostLocale, setUILocale,
+    setUIStrings, setUITextScale, translate, uiLocale, uiStringsVersion, uiTextScale,
 } from '../src/core/scene/nodes/ui/uiStrings';
 import { UITextNode } from '../src/core/scene/nodes/ui/uiContent';
 import { UIButtonNode, UIKeyCaptureNode } from '../src/core/scene/nodes/ui/uiWidgets';
@@ -141,12 +141,35 @@ describe('a Text and a Button in the player\'s language', () => {
         expect(b.displayLabel).toBe('Reprendre');
     });
 
+    it('fills its key placeholders from its params, in whatever language is on', () => {
+        setUIStrings(TABLES);
+        const t = new UITextNode('t');
+        t.textKey = 'coins';
+        t.textParams = { count: 1 };
+        expect(t.displayText).toBe('1 coin');
+        const rev = t.revision;
+        t.textParams = { count: 1 };
+        expect(t.revision).toBe(rev);
+        t.textParams = { count: 3 };
+        expect(t.revision).toBeGreaterThan(rev);
+        expect(t.displayText).toBe('3 coins');
+        setUILocale('fr');
+        expect(t.displayText).toBe('3 pièces');
+        t.textKey = 'greeting';
+        t.textParams = { name: 'Ada', bad: {} as unknown as string };
+        expect(t.displayText).toBe('Bonjour, Ada');
+        expect(t.textParams).toEqual({ name: 'Ada' });
+        t.textParams = null;
+        expect(t.displayText).toBe('Bonjour, {name}');
+    });
+
     it('saves its text fields only when set, and reads them back', async () => {
         const t = new UITextNode('t');
         const plain = (await t.serialize()).ui;
         expect(plain.textKey).toBeUndefined();
         expect(plain.overflow).toBeUndefined();
         t.textKey = 'greeting';
+        t.textParams = { name: 'Ada', count: 2 };
         t.richText = true;
         t.overflow = 'ellipsis';
         t.maxLines = 2;
@@ -158,6 +181,8 @@ describe('a Text and a Button in the player\'s language', () => {
         (back as any)._parsePayload(json.ui);
         expect([back.textKey, back.richText, back.overflow, back.maxLines, back.shrinkToFit, back.minFontSize, back.announce])
             .toEqual(['greeting', true, 'ellipsis', 2, true, 10, true]);
+        expect(back.textParams).toEqual({ name: 'Ada', count: 2 });
+        expect(plain.textParams).toBeUndefined();
     });
 });
 
@@ -193,6 +218,27 @@ describe('rebinding', () => {
         input().rebind('Jump', { device: 'key', code: 'KeyJ' });
         resetScriptModules();
         expect(input().bindingFor('Jump', { device: 'keyboard' })).toEqual({ device: 'key', code: 'Space' });
+    });
+});
+
+describe('the name of a key', () => {
+    it('reads in the language of the player when the strings name it, and as itself otherwise', () => {
+        const shift: BindingSource = { device: 'key', code: 'ShiftLeft' };
+        const fire: BindingSource = { device: 'mouse', button: 'left' };
+        expect([inputLabelKey(shift), inputLabelKey(fire), inputLabelKey({ device: 'gamepad', button: 'a' })])
+            .toEqual(['input.key.ShiftLeft', 'input.mouse.left', 'input.gamepad.a']);
+        setUIStrings({ locales: ['en', 'es'], entries: { 'input.key.ShiftLeft': { es: 'Mayús izq.' } } });
+        setUILocale('en');
+        expect([inputLabel(shift), inputLabel(fire)]).toEqual(['Left Shift', 'Left Mouse']);
+        setUILocale('es');
+        expect([inputLabel(shift), inputLabel(fire)]).toEqual(['Mayús izq.', 'Left Mouse']);
+        // A Key Capture shows it so.
+        InputSystem.instance.setMap(undefined);
+        const key = new UIKeyCaptureNode('k');
+        key.action = 'Sprint';
+        InputSystem.instance.rebind('Sprint', shift);
+        expect(key.displayText).toBe('Mayús izq.');
+        InputSystem.instance.resetBindings();
     });
 });
 
