@@ -1,9 +1,10 @@
-import { clamp } from "../../../math";
+import { clamp, quadFromCornersInto, unprojectScreenInto } from "../../../math";
 import { UIRect, UIScaleMode, UISpace, copyRect, edgeClamp, projectToScreen, quadHomography, rectOffscreen, rectsEqual, rootScale, setRect, worldUIScale } from "../../../uiLayout";
 import { mat4, vec3 } from "gl-matrix";
 import { Node } from "../node";
 import { UINode, emptyRect, numTuple } from "./uiNode";
 import { SCREEN_DEFAULTS, type UIScreenOptions } from "./uiScreens";
+import { createComposite, disposeComposite, type UIComposite } from "./uiComposite";
 
 /**
  * What the screen keeps out of a game's way, left, top, right and bottom, in CSS pixels: a phone's notch and home bar,
@@ -41,6 +42,9 @@ export class UIRootNode extends UINode {
     private _billboard: boolean = true;
     private _clampToScreen: boolean = false;
     private _hideBehindCamera: boolean = true;
+    private _depthComposite: boolean = false;
+    /** Its picture in the frame, while the page draws it there (see {@link depthComposite}). Never saved. */
+    private _composite: UIComposite | null = null;
     private _focusWrap: boolean = false;
     private _respectSafeArea: boolean = false;
     // How it behaves open as a screen (UI.screens.push): see UIScreenOptions.
@@ -157,6 +161,42 @@ export class UIRootNode extends UINode {
     public set clampToScreen(v: boolean) { const p = this._clampToScreen; this._clampToScreen = v; this._touch(); this._notifyChange('component', 'clampToScreen', p, v); }
     public get hideBehindCamera(): boolean { return this._hideBehindCamera; }
     public set hideBehindCamera(v: boolean) { const p = this._hideBehindCamera; this._hideBehindCamera = v; this._touch(); this._notifyChange('component', 'hideBehindCamera', p, v); }
+
+    /**
+     * World UI: drawn INTO the frame while the game runs, so what stands in front of it hides it (a nameplate behind a
+     * wall), rather than over everything. Needs a page that can draw its own elements (Chromium's HTML-in-Canvas: the
+     * desktop app turns it on); elsewhere, and with Clamp to screen, it draws over the frame as before. In Studio's
+     * editor it is drawn over the view, to select and edit.
+     */
+    public get depthComposite(): boolean { return this._depthComposite; }
+    public set depthComposite(v: boolean) {
+        const p = this._depthComposite;
+        this._depthComposite = !!v;
+        if (!this.wantsComposite) this._endComposite();
+        this._touch();
+        this._notifyChange('component', 'depthComposite', p, this._depthComposite);
+    }
+    /** It asks to be drawn into the frame: world space, {@link depthComposite} on, not clamped to the screen. */
+    public get wantsComposite(): boolean { return this._space === 'world' && this._depthComposite && !this._clampToScreen; }
+    /** It is drawn into the frame now: the page drew its picture, which the frame shows in its place. */
+    public get composited(): boolean { return this._composite !== null; }
+
+    /**
+     * @internal The UI layer's picture of this panel (its elements drawn into a canvas): shown in the frame from now on,
+     * in place of the elements, which the layer keeps on the page unseen for the pointer and the focus.
+     */
+    public _uploadComposite(source: TexImageSource, width: number, height: number): void {
+        if (!this.wantsComposite || !this._scene || width <= 0 || height <= 0) return;
+        this._composite ??= createComposite(this);
+        this._composite.texture.uploadSource(source, width, height);
+    }
+
+    /** @internal Draw over the frame again: the page stopped drawing it, or the panel no longer asks to be drawn in. */
+    public _endComposite(): void {
+        if (!this._composite) return;
+        disposeComposite(this._composite);
+        this._composite = null;
+    }
 
     /** The scale the DOM layer applies to this root's element. */
     public get scaleFactor(): number { return this._scaleFactor; }
@@ -296,6 +336,7 @@ export class UIRootNode extends UINode {
         // quadHomography returns a fresh array each frame, so the comparison above is by value.
         this._prevPlaneMatrix = this._planeMatrix;
 
+        if (this._composite) this._placeComposite(viewProj, viewportWidth, viewportHeight);
         this._solveChildren(this._origin, this._scaleFactor);
     }
 
@@ -423,6 +464,42 @@ export class UIRootNode extends UINode {
         if (rectOffscreen(this._drawnBounds, this._viewportBounds)) this._onScreen = false;
     }
 
+    /**
+     * Lay the composite's quad over exactly what the panel shows: a flat panel on its own plane in the world; a
+     * billboard over its rectangle on the screen, at the depth of the point it labels, so the world in front of that
+     * point hides it.
+     */
+    private _placeComposite(viewProj: mat4 | null, viewportWidth: number, viewportHeight: number): void {
+        const composite = this._composite!;
+        const sprite = composite.sprite;
+        const show = !!viewProj && this._visible && this._onScreen && this._scaleFactor > 0 && this.wantsComposite;
+        if (show) {
+            const w = this._rect.width, h = this._rect.height;
+            if (!this._billboard) {
+                const world = this.worldTransform;
+                const s = this._referenceDistance > 0 ? 1 / this._referenceDistance : 1;
+                const corner = (cx: number, cy: number, out: vec3) =>
+                    vec3.transformMat4(out, vec3.set(out, (cx - this._pivot[0] * w) * s, -(cy - this._pivot[1] * h) * s, 0), world);
+                quadFromCornersInto(sprite.quad, corner(0, 0, _tl), corner(w, 0, _tr), corner(0, h, _bl));
+            } else {
+                const anchorNode = this._uiTargetId ? this._scene?.getNodeById(this._uiTargetId) ?? null : null;
+                const p = anchorNode ? anchorNode.worldPosition : this.worldPosition;
+                const cz = viewProj![2] * p[0] + viewProj![6] * p[1] + viewProj![10] * p[2] + viewProj![14];
+                const cw = viewProj![3] * p[0] + viewProj![7] * p[1] + viewProj![11] * p[2] + viewProj![15];
+                const ndcZ = cz / cw;
+                const sw = w * this._scaleFactor, sh = h * this._scaleFactor;
+                const ox = this._origin.x, oy = this._origin.y;
+                mat4.invert(_invViewProj, viewProj!);
+                const ok = unprojectScreenInto(_tl, _invViewProj, ox, oy, ndcZ, viewportWidth, viewportHeight)
+                    && unprojectScreenInto(_tr, _invViewProj, ox + sw, oy, ndcZ, viewportWidth, viewportHeight)
+                    && unprojectScreenInto(_bl, _invViewProj, ox, oy + sh, ndcZ, viewportWidth, viewportHeight);
+                if (ok) quadFromCornersInto(sprite.quad, _tl, _tr, _bl);
+            }
+            sprite.opacity = clamp(this._opacity, 0, 1);
+        }
+        if (sprite.visible !== show) sprite.visible = show;
+    }
+
     /** @internal */
     protected _serializeUIPayload(): any {
         return {
@@ -438,6 +515,7 @@ export class UIRootNode extends UINode {
             billboard: this._billboard,
             clampToScreen: this._clampToScreen,
             hideBehindCamera: this._hideBehindCamera,
+            ...(this._depthComposite ? { depthComposite: true } : {}),
             ...(this._focusWrap ? { focusWrap: true } : {}),
             ...(this._respectSafeArea ? { respectSafeArea: true } : {}),
             ...this._serializeScreen(),
@@ -468,6 +546,7 @@ export class UIRootNode extends UINode {
         if (typeof ui.billboard === 'boolean') this._billboard = ui.billboard;
         if (typeof ui.clampToScreen === 'boolean') this._clampToScreen = ui.clampToScreen;
         if (typeof ui.hideBehindCamera === 'boolean') this._hideBehindCamera = ui.hideBehindCamera;
+        this._depthComposite = ui.depthComposite === true;
         this._focusWrap = ui.focusWrap === true;
         this._respectSafeArea = ui.respectSafeArea === true;
         const screen = ui.screen && typeof ui.screen === 'object' ? ui.screen : {};
@@ -486,6 +565,9 @@ export class UIRootNode extends UINode {
 }
 
 const NO_INSETS: readonly [number, number, number, number] = [0, 0, 0, 0];
+/** Scratch for placing a composite: reused, so the solve allocates nothing per frame. */
+const _tl = vec3.create(), _tr = vec3.create(), _bl = vec3.create();
+const _invViewProj = mat4.create();
 
 /** Whether two plane matrices place the quad identically (both absent counts as the same). */
 function samePlane(a: number[] | null, b: number[] | null): boolean {

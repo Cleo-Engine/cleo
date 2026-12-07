@@ -2,6 +2,7 @@ import { InputSystem, TextureManager, sourceLabel } from 'cleo';
 import type { UINode, UIColor, RichRun } from 'cleo';
 import { GAME_UI_FONT, buttonOverlay, isUI, measuredByPage, uiStackIndex } from './uiTypes';
 import { uiRuntime } from './uiRuntime';
+import { compositeCaptureCount, compositeRootOf, stepComposites } from './uiComposite';
 import { clamp } from '@cleo/app-kit/utils/math';
 
 /**
@@ -39,6 +40,8 @@ export interface UIBinding {
     glyphActions?: string[] | null;
     /** The device family each key cap was drawn for, joined. */
     glyphDevices?: string;
+    /** A world root drawn into the frame at its last layout write: its own elements are kept unseen. */
+    composited?: boolean;
 }
 
 type Look = Record<string, unknown>;
@@ -338,7 +341,9 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
         style.display = node.visible && !view?.hidden.has(node.id) ? displayFor(node) : 'none';
     }
 
-    style.opacity = String(numberOf(node.look(null).opacity, node.opacity));
+    // A world panel drawn into the frame (uiComposite.ts) keeps its elements for the pointer and the focus, unseen.
+    binding.composited = interactive && isUI(node, 'uiRoot') && node.composited;
+    style.opacity = binding.composited ? '0' : String(numberOf(node.look(null).opacity, node.opacity));
     style.zIndex = String(uiStackIndex(node));
     style.overflow = node.clip ? 'hidden' : '';
     // Interactivity is opt-in per node so a HUD never swallows a click meant for the 3D scene; in
@@ -683,6 +688,9 @@ const seenTheme = new WeakMap<UIRegistry, number>();
 const seenText = new WeakMap<UIRegistry, string>();
 /** Reused across frames: the Texts to shrink to fit after the frame's writes. */
 const pendingFit: UIBinding[] = [];
+/** Reused across frames: the world roots' elements, and which of them changed, for the panels drawn into the frame. */
+const worldRoots = new Map<string, { node: any; box: HTMLElement }>();
+const changedRoots = new Set<string>();
 
 /** The TextureManager.imageRevision each registry last synced against. */
 const seenImageRevision = new WeakMap<UIRegistry, number>();
@@ -754,7 +762,16 @@ export function syncUI(
         // A key cap shows the device the player last used for its action: drawn again when they change hands.
         const glyphsMoved = !!binding.glyphActions && binding.glyphActions.map(glyphFamily).join(',') !== binding.glyphDevices;
         const authored = force || themeMoved || textMoved || glyphsMoved || revision !== binding.lastRevision;
-        const layoutMoved = layoutVersion !== binding.lastLayout;
+        const worldRoot = isUI(node, 'uiRoot') && node.space === 'world';
+        // A world panel that went into the frame, or came back out of it, shows or hides its own elements.
+        const compositeFlip = worldRoot && (interactive && node.composited) !== !!binding.composited;
+        const layoutMoved = layoutVersion !== binding.lastLayout || compositeFlip;
+        if (interactive && worldRoot) worldRoots.set(node.id, { node, box: binding.box });
+        // What a panel drawn into the frame shows changed: its picture is drawn again. Not its own moving about.
+        if (interactive && (authored || (layoutMoved && !worldRoot))) {
+            const root = compositeRootOf(node);
+            if (root) changedRoots.add(root.id);
+        }
 
         if (authored || layoutMoved) {
             syncLayout(binding, interactive, editorPick, view);
@@ -783,4 +800,8 @@ export function syncUI(
     // Then the texts that shrink to fit, each read against its box as the frame left it.
     for (const binding of pendingFit) fitText(binding);
     pendingFit.length = 0;
+    // And the world panels drawn into the frame: each one's picture, from the elements as this frame left them.
+    if (interactive || compositeCaptureCount() > 0) stepComposites(worldRoots, changedRoots, interactive);
+    worldRoots.clear();
+    changedRoots.clear();
 }

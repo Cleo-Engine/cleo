@@ -103,7 +103,8 @@ describe('the published player\'s UI layer', () => {
   // Every module the player's UI host part reaches in Studio's source (vite.player.config.ts `ui-host`).
   const FILES = [
     'src/features/gameUi/UILayer.tsx', 'src/features/gameUi/uiSync.ts', 'src/features/gameUi/uiTypes.ts',
-    'src/features/gameUi/uiChanges.ts', 'src/features/gameUi/uiRuntime.ts', 'src/player/uiHost.tsx',
+    'src/features/gameUi/uiChanges.ts', 'src/features/gameUi/uiRuntime.ts', 'src/features/gameUi/uiComposite.ts',
+    'src/features/gameUi/uiElementCapture.ts', 'src/player/uiHost.tsx',
   ]
 
   it('imports only names the runtime engine exports', () => {

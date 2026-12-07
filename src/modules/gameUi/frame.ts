@@ -6,6 +6,8 @@ import { InputSystem } from "../../input/inputSystem";
 import { stepScreens } from "./screens";
 import { stepUIAnimations } from "../../core/scene/nodes/ui/uiAnimate";
 import type { UIListNode } from "../../core/scene/nodes/ui/uiContainers";
+import { sweepComposites } from "../../core/scene/nodes/ui/uiComposite";
+import type { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";
 
 /** The UI map's actions by qualified name (`UI/Submit`); a gameplay action of the same bare name cannot drive a menu. */
 const readUIAction: UIActionReader = action => InputSystem.instance.states.get(action);
@@ -16,4 +18,6 @@ export function stepGameUI(scene: Scene, unscaledDelta: number): void {
     stepScreens(scene, unscaledDelta, readUIAction);
     // A List's selection follows the focus among its entries.
     for (const node of scene.uiNodes) if (node.nodeType === 'uiList') (node as UIListNode)._trackSelection();
+    // A world panel drawn into the frame whose root has gone: its picture goes with it.
+    sweepComposites(root => (root as UIRootNode)._endComposite());
 }

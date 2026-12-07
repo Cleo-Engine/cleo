@@ -133,6 +133,7 @@ declareProperties(UIRootNode, 'Canvas', [
         { key: 'pivot', type: Vec2, min: 0, max: 1, step: 0.05, when: n => !screen(n) },
         { key: 'clampToScreen', label: 'Clamp to screen', type: Boolean, when: n => !screen(n) },
         { key: 'hideBehindCamera', label: 'Hide behind camera', type: Boolean, when: n => !screen(n) },
+        { key: 'depthComposite', label: 'Hidden by the world', type: Boolean, when: n => !screen(n) },
         { key: 'focusWrap', label: 'Wrap focus', type: Boolean, when: screen },
         { key: 'respectSafeArea', label: 'Inside safe area', type: Boolean, when: screen },
     ] },

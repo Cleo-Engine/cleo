@@ -29,6 +29,7 @@ camera:
 | **Clamp to screen** | A world canvas: keep it inside the screen's edges when what it follows is off screen. |
 | **Hide behind camera** | A world canvas: hide it while what it follows is behind the camera. |
 | **Billboard** | A world canvas: always face the camera. Off, it lies in its node's plane and turns with it. |
+| **Hidden by the world** | A world canvas: drawn into the game's frame while it runs, so a wall or a character in front of it hides it (a nameplate behind a wall), rather than over everything. Its elements still take the pointer and the focus where they show. Needs a page that can draw its own elements: Studio's desktop app and a desktop game turn that on; in a browser that cannot, and with **Clamp to screen**, it draws over the frame as before. In the editor it is drawn over the view, to select and edit. |
 | **Pivot** | A world canvas: the point of it that sits over what it follows, `0` to `1` across its width and height. `0.5, 1` stands it on the point. |
 | **Reference DPR** | With **Constant physical**: the screen density (device pixels per CSS pixel) the layout is authored at. |
 | **Wrap focus** | A screen canvas: the arrow keys and pad wrap round its menu, so Down from the last button comes back to the first. Off, the focus stops at the edge. Tab always wraps. |

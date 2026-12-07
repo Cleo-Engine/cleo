@@ -387,10 +387,15 @@ minScale / maxScale: number
 billboard: boolean
 clampToScreen: boolean        // keep an off-screen marker at the edge
 hideBehindCamera: boolean
+depthComposite: boolean       // drawn into the frame: what stands in front of it hides it
 ```
 
 Readouts: `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`. `edgeAngleDeg` is what you point an
 off-screen arrow with.
+
+A world canvas with **Hidden by the world** (`depthComposite`) is drawn into the game's frame while it runs, so what
+stands in front of it hides it; see [UI → Canvases](../studio/ui.md#canvases). `root.composited` says whether it is
+drawn that way now (the page can draw its elements, and it is not clamped to the screen).
 
 ## Menus and pausing
 

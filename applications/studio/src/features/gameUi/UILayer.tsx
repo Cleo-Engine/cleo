@@ -3,6 +3,7 @@ import { AudioManager, CleoEngine } from 'cleo';
 import type { Scene, SceneChange, UINode } from 'cleo';
 import { UIBinding, UIRegistry, syncUI, type UIEditorView } from './uiSync';
 import { GAME_UI_FONT, isUI } from './uiTypes';
+import { clearCompositeCaptures } from './uiComposite';
 import { changeTouchesUI } from './uiChanges';
 
 /**
@@ -279,7 +280,11 @@ function useSyncLoop(registry: UIRegistry, interactive: boolean, editorPick: boo
             raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(raf);
+        return () => {
+            cancelAnimationFrame(raf);
+            // The game's layer going (Play stopping): the world panels it drew into the frame go with it.
+            if (interactive) clearCompositeCaptures();
+        };
     }, [registry, interactive, editorPick, view]);
 }
 
