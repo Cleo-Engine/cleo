@@ -423,6 +423,9 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     bringAutoloads(scene, outgoing ?? null, Array.isArray(data?.config?.autoloads) ? data.config.autoloads : []);
     // The project's UI theme, before the scene's UI first draws (the Game UI feature's; absent without it).
     if (!outgoing && data?.config?.uiTheme) featureFactory<(theme: unknown) => void>('uiTheme')?.(data.config.uiTheme);
+    // Its string tables, in the language that best fits the player's own.
+    if (!outgoing && data?.config?.strings)
+      featureFactory<(tables: unknown, languages: readonly string[]) => void>('uiStrings')?.(data.config.strings, navigator.languages ?? [navigator.language]);
     engine.setScene(scene);
     // The scene we just replaced is gone for good: release its GPU meshes, terrain bodies and its
     // permanent SCENE_CHANGED subscription. Without this a game that switches scenes leaks a full set

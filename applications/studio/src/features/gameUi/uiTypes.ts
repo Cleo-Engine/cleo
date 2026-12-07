@@ -1,5 +1,6 @@
 import type {
   UIRootNode, UIImageNode, UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode, UITextNode,
+  UIKeyCaptureNode,
   UISpacerNode, UIColor, UINode, UIScrollNode, UIGridNode, UIListNode,
 } from 'cleo'
 
@@ -16,6 +17,7 @@ interface UINodeTypes {
   uiSlider: UISliderNode
   uiToggle: UIToggleNode
   uiTextInput: UITextInputNode
+  uiKeyCapture: UIKeyCaptureNode
   uiText: UITextNode
 }
 

@@ -105,6 +105,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
         if (!interactive) return;
         if (isUI(node, 'uiButton')) { e.stopPropagation(); node.press(); }
         else if (isUI(node, 'uiToggle')) { e.stopPropagation(); node.toggle(); }
+        else if (isUI(node, 'uiKeyCapture')) { e.stopPropagation(); node.activate(); }
     }, [node, onSelect, interactive, preview]);
 
     // Where the pointer is, for a button's hover and pressed colours: reported to the node, which owns the state.
@@ -200,7 +201,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
     if (isUI(node, 'uiImage'))
         return <div {...common}><img ref={imageRef} alt='' draggable={false} />{children}</div>;
 
-    if (isUI(node, 'uiText') || isUI(node, 'uiButton'))
+    if (isUI(node, 'uiText') || isUI(node, 'uiButton') || isUI(node, 'uiKeyCapture'))
         return <div {...common}><span ref={labelRef} />{children}</div>;
 
     if (isUI(node, 'uiToggle'))

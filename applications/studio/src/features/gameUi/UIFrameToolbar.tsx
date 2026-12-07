@@ -31,7 +31,8 @@ export default function UIFrameToolbar({ frame }: { frame: UIFramePreset | null 
   const prefs = useEditorPrefs()
   const view = useUIFrameView()
   const authoring = useUIAuthoring()
-  const { editorScene, selectedNode, editorMode, editingTemplate, eventEmitter } = useCleoEngine()
+  const { editorScene, selectedNode, editorMode, editingTemplate, eventEmitter, projectSettings } = useCleoEngine()
+  const locales = projectSettings.strings?.locales ?? []
   const [, setTick] = useState(0)
   useEffect(() => subscribePanelSelection(() => setTick(t => t + 1)), [])
   const targets = arrangeTargets(editorScene, selectedNode, editorMode, editingTemplate)
@@ -58,6 +59,12 @@ export default function UIFrameToolbar({ frame }: { frame: UIFramePreset | null 
         <ToolbarIconButton active={false} title='Fit the frame in the view (middle-drag pans)' onClick={() => uiFrameStore.fit()}><FitIcon /></ToolbarIconButton>
       </>}
       <ToolbarDivider />
+      <Select className='w-24' value={prefs.uiLocale} title='The language the UI is shown in while you edit it, and Play starts in (Options, Project, Text). Pseudo: every text accented and a third longer, to see what a longer language would cut off'
+        onChange={e => editorPrefsStore.set({ uiLocale: e.target.value })}>
+        <option value=''>{locales[0] ?? 'Default'}</option>
+        {locales.slice(1).map(l => <option key={l} value={l}>{l}</option>)}
+        <option value='pseudo'>Pseudo</option>
+      </Select>
       <ToolbarIconButton active={authoring.preview}
         title='Preview the pointer: buttons light up and press as in the game, and a click selects nothing (no script runs)'
         onClick={() => uiAuthoring.setPreview(!authoring.preview)}><PreviewInteractIcon /></ToolbarIconButton>

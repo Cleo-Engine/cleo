@@ -2,6 +2,11 @@ import { Node } from "../node";
 import { UINode, numTuple } from "./uiNode";
 import type { UIImageFit, UITextAlign, UITextVAlign } from "./uiNode";
 import type { UIStyleKey } from "./uiTheme";
+import { PSEUDO_LOCALE, pseudoLocalize, translate, uiLocale } from "./uiStrings";
+
+/** What a Text does with text that does not fit its rect: overflows it, is cut at its edge, or ends in an ellipsis. */
+export type UITextOverflow = 'visible' | 'clip' | 'ellipsis';
+const OVERFLOWS: readonly UITextOverflow[] = ['visible', 'clip', 'ellipsis'];
 
 /**
  * UI elements that display content: Text and Image.
@@ -17,11 +22,48 @@ export class UITextNode extends UINode {
     private _wrap: boolean = true;
     private _lineHeight: number = 1.2;
     private _letterSpacing: number = 0;
+    private _textKey: string = '';
+    private _richText: boolean = false;
+    private _overflow: UITextOverflow = 'visible';
+    private _maxLines: number = 0;
+    private _shrinkToFit: boolean = false;
+    private _minFontSize: number = 8;
+    private _announce: boolean = false;
 
     constructor(name: string = 'text', id?: string) {
         super(name, 'uiText', id);
         this._offsetMax = [200, 24];
     }
+
+    /**
+     * A key of the game's string table: the Text shows that key's text in the player's language (Options, Project,
+     * Text), and changes with it; `text` is what shows when the table has no such key. Empty: `text` as written.
+     */
+    public get textKey(): string { return this._textKey; }
+    public set textKey(v: string) { const p = this._textKey; this._textKey = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'textKey', p, this._textKey); }
+    /** What it shows: its key's text in the player's language when it has a key, else its text. */
+    public get displayText(): string {
+        if (this._textKey) return translate(this._textKey, undefined, this._text);
+        // The pseudo locale shows every text the way it would a translated one, to test the layout.
+        return uiLocale() === PSEUDO_LOCALE && this._text ? pseudoLocalize(this._text) : this._text;
+    }
+    /** Its text takes the allow-listed tags: <b>, <i>, <u>, <s>, <color=...>, <size=...>, <action=Jump>, <br>. */
+    public get richText(): boolean { return this._richText; }
+    public set richText(v: boolean) { const p = this._richText; this._richText = !!v; this._touch(); this._notifyChange('component', 'richText', p, this._richText); }
+    /** Text that does not fit its rect: overflows it (`visible`), is cut (`clip`), or ends in `…` (`ellipsis`). */
+    public get overflow(): UITextOverflow { return this._overflow; }
+    public set overflow(v: UITextOverflow) { const p = this._overflow; this._overflow = OVERFLOWS.includes(v) ? v : 'visible'; this._touch(); this._notifyChange('component', 'overflow', p, this._overflow); }
+    /** The most lines it shows, the last ending in `…` with `overflow: 'ellipsis'`. 0: as many as fit. */
+    public get maxLines(): number { return this._maxLines; }
+    public set maxLines(v: number) { const p = this._maxLines; this._maxLines = Math.max(0, Math.floor(Number(v) || 0)); this._touch(); this._notifyChange('component', 'maxLines', p, this._maxLines); }
+    /** Its font shrinks, down to `minFontSize`, until its text fits its rect. */
+    public get shrinkToFit(): boolean { return this._shrinkToFit; }
+    public set shrinkToFit(v: boolean) { const p = this._shrinkToFit; this._shrinkToFit = !!v; this._touch(); this._notifyChange('component', 'shrinkToFit', p, this._shrinkToFit); }
+    public get minFontSize(): number { return this._minFontSize; }
+    public set minFontSize(v: number) { const p = this._minFontSize; this._minFontSize = Math.max(1, Number(v) || 1); this._touch(); this._notifyChange('component', 'minFontSize', p, this._minFontSize); }
+    /** Assistive tech reads it out whenever it changes (a live region): a score, a warning, a subtitle. */
+    public get announce(): boolean { return this._announce; }
+    public set announce(v: boolean) { const p = this._announce; this._announce = !!v; this._touch(); this._notifyChange('component', 'announce', p, this._announce); }
 
     public get text(): string { return this._text; }
     public set text(v: string) {
@@ -80,6 +122,12 @@ export class UITextNode extends UINode {
             wrap: this._wrap, lineHeight: this._lineHeight,
             // Only when set: a text saved before the field, or without spacing, keeps its exact payload.
             ...(this._letterSpacing !== 0 ? { letterSpacing: this._letterSpacing } : {}),
+            ...(this._textKey ? { textKey: this._textKey } : {}),
+            ...(this._richText ? { richText: true } : {}),
+            ...(this._overflow !== 'visible' ? { overflow: this._overflow } : {}),
+            ...(this._maxLines > 0 ? { maxLines: this._maxLines } : {}),
+            ...(this._shrinkToFit ? { shrinkToFit: true, minFontSize: this._minFontSize } : {}),
+            ...(this._announce ? { announce: true } : {}),
         };
     }
 
@@ -94,6 +142,13 @@ export class UITextNode extends UINode {
         if (typeof ui.wrap === 'boolean') this._wrap = ui.wrap;
         if (typeof ui.lineHeight === 'number') this._lineHeight = Math.max(0, ui.lineHeight);
         if (typeof ui.letterSpacing === 'number' && Number.isFinite(ui.letterSpacing)) this._letterSpacing = Math.min(2, Math.max(-0.5, ui.letterSpacing));
+        this._textKey = typeof ui.textKey === 'string' ? ui.textKey : '';
+        this._richText = ui.richText === true;
+        this._overflow = OVERFLOWS.includes(ui.overflow) ? ui.overflow : 'visible';
+        this._maxLines = typeof ui.maxLines === 'number' ? Math.max(0, Math.floor(ui.maxLines)) : 0;
+        this._shrinkToFit = ui.shrinkToFit === true;
+        if (typeof ui.minFontSize === 'number') this._minFontSize = Math.max(1, ui.minFontSize);
+        this._announce = ui.announce === true;
     }
 
     public static parse(parent: Node, json: any): void {

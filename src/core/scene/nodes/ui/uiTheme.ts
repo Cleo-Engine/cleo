@@ -128,6 +128,11 @@ export function parseUITheme(raw: unknown): UITheme {
     return { tokens, styles, fonts };
 }
 
+/** The theme's token `name` (without its `$`): a colour or a number, or undefined when the theme has none. */
+export function uiThemeToken(name: string): UIColor | number | undefined {
+    return current.tokens?.[name];
+}
+
 /** A value with its token (`$name`) replaced; a token missing from the theme leaves the value out. */
 function tokenOf(v: unknown): unknown {
     if (typeof v === 'string' && v.startsWith('$')) {

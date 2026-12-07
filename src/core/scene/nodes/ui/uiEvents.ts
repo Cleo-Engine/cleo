@@ -31,6 +31,8 @@ export const UIEvents = {
     ScreenClosed: 'ui:ScreenClosed',
     /** A List's selected item changed: the focus moved onto one, or a script chose it. (list, index, item) */
     Selected: 'ui:Selected',
+    /** A Key Capture bound the key or button the player pressed to its action. (keyCapture, action, source) */
+    Rebound: 'ui:Rebound',
 } as const;
 
 /** One of the {@link UIEvents} names. */

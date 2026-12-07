@@ -227,29 +227,40 @@ build needs. In Studio, Play has a fullscreen icon in the viewport's top-right c
 fullscreen Studio asks before the tab closes while a game plays. The desktop app binds none of
 these keys, so none of this is needed there.
 
-## The authored map
+## The map in force
 
 ```ts
-Input.map        // the InputMap, read-only at runtime
+Input.map        // the InputMap in force: the authored one, with the player's rebinds
 ```
 
-Useful for building a rebinding screen: read the map to show what is currently bound, then use the
-system's rebind capture to change it.
+## Rebinding
+
+A controls menu shows what each action is bound to and lets the player change it. The **Key Capture** UI element
+does the whole row (see [UI → Key Capture](../studio/ui.md#key-capture)); a script can do the same:
 
 ```ts
-InputSystem.beginRebind(filter?): Promise<BindingSource | null>
-InputSystem.cancelRebind(): void
-InputSystem.get isRebinding: boolean
-```
+Input.binding('Jump', { device: 'keyboard' })        // the BindingSource, or null
+Input.bindingLabel('Jump', { device: 'gamepad' })   // 'A'
+Input.bindingLabel('Move', { part: 'up' })           // 'W'
 
-`beginRebind` resolves with the next input the player produces, so a "press any key" prompt is:
-
-```ts
 async rebindJump() {
-  const source = await InputSystem.beginRebind()
-  if (source) { /* write it into your copy of the map */ }
+  const source = await Input.captureNext('keyboard')    // the next key or mouse button; null if cancelled
+  if (source) Input.rebind('Jump', source)              // in place of its keyboard binding
 }
+Input.cancelCapture()
+Input.resetBindings()                                   // every rebind undone: the map as authored
 ```
+
+The second argument picks one of an action's bindings: its composite `part` (`up`, `left`... of a Move; absent, the
+bindings without a part), its `device` family (`keyboard` takes keys and mouse buttons, `gamepad` a pad's buttons and
+sticks), and its `slot` (`0` the first, `1` the alternative). `rebind` replaces the binding of the new source's family
+unless told otherwise, and adds one when there is none. While `captureNext` waits, no action fires, so the key
+pressed to rebind Jump does not also jump.
+
+A rebind lasts until `resetBindings()` or the next play session. To keep a player's bindings, save `Input.map` and
+give it back to `InputSystem.setMap(saved)` as the game starts.
+
+`InputSystem.beginRebind(filter?)` and `cancelRebind()` are what `captureNext` uses, for a filter of your own.
 
 ## Other `InputSystem` members
 

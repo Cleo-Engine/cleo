@@ -145,6 +145,7 @@ The bar at the bottom of the view, in UI mode:
 | **Screen** | The screen the UI is laid out for while you edit it: **Viewport** (the panel itself, as a window of that size), or a preset such as Full HD, a handheld, a phone or a tablet. With a screen chosen, the UI is drawn in a frame of that size, fitted in the view; **Ctrl+wheel** zooms about the cursor and the **middle button** pans. Kept with Studio's preferences. |
 | **Safe area** | Draws what a phone's notch and home bar, or a TV's overscan, may cover. On screens that have one. |
 | **Zoom** / **Fit** | The frame's zoom, and back to fitted. |
+| **Language** | The language the UI is shown in while you edit it, and Play starts in: one of the project's (Options ▸ Project ▸ Text), or **Pseudo**, every text accented and a third longer, to see what a longer language would cut off. Kept with Studio's preferences. |
 | **Preview** | The pointer as in the game: buttons light up and press under it, and a click selects nothing. No script runs. |
 | **Align** / **Distribute** | With elements selected: line up their edges or centres (to the parent's, for one alone), or space three or more evenly. |
 
@@ -171,7 +172,7 @@ font, an image's texture, a button's label, a widget's range and value. The type
 
 **Elements** — Panel, Text, Image, Button.
 
-**Widgets** — Progress, Slider, Toggle, Text Input.
+**Widgets** — Progress, Slider, Toggle, Text Input, Key Capture.
 
 Full properties: [Node types → UI](../reference/node-types.md#ui).
 
@@ -190,6 +191,16 @@ A line or a block of text.
 | **Wrap** | Break lines at its rect's width. |
 | **Line height** | Times the font size. |
 | **Letter spacing** | Extra space between letters, in ems. |
+| **Text key** | A key of the project's strings (Options ▸ Project ▸ Text): the text shows that key's text in the player's language, and changes with it. **Text** is what shows when the strings have no such key. Empty: **Text** as written. |
+| **Rich text** | The text takes tags: `<b>`, `<i>`, `<u>`, `<s>`, `<color=#ffcc00>` (or a theme token, `<color=$accent>`), `<size=24>` or `<size=150%>`, `<br>`, and `<action=Jump>`, the key or button bound to an input action, drawn as a key cap, which follows the device the player last used for it and any rebind. Anything else is shown as written. |
+| **Overflow** | Text that does not fit its rect: **Visible** runs past it, **Clip** is cut at its edge, **Ellipsis** ends in `…`. |
+| **Max lines** | The most lines it shows; with **Ellipsis**, the last ends in `…`. `0`: as many as fit. |
+| **Shrink to fit** | The font gets smaller, down to **Min font size**, until the text fits its rect. |
+| **Min font size** | How small **Shrink to fit** may go. |
+| **Announce** | Assistive tech (a screen reader) reads it out whenever it changes: a score, a warning, a subtitle. |
+
+The card warns when a Text is under 12 pixels on the screen it is laid out for, or too close in colour to the fill
+behind it to read (under 4.5 to 1, or 3 to 1 for large text).
 
 ### Image
 
@@ -329,6 +340,25 @@ A field the player types into.
 | **Font size** | In UI units. |
 | **Password** | Show dots for what is typed. |
 | **Read only** | Shown, not edited. |
+
+### Key Capture
+
+A controls menu's "press a key" row. It shows the key or button bound to an input action; clicked, or with Submit
+while it holds the focus, it waits for the next key or button the player presses and binds it in its place, then
+sends `ui:Rebound`. **Escape** or the focus moving on stops the wait. The new binding lasts for the play session; a
+game keeps it by saving `Input.map` (see [Input](../scripting/input.md#rebinding)).
+
+| Field | Meaning |
+|---|---|
+| **Action** | The input action it rebinds, as `Jump` or `Gameplay/Jump`. |
+| **Part** | For an action with parts (a Move's **Up**, **Left**...), the part it rebinds. **Whole**: an action without parts. |
+| **Device** | **Keyboard** (keys and mouse buttons) or **Gamepad**: the binding it shows and replaces. |
+| **Slot** | Which of the action's bindings for that device: `0` the first, `1` the alternative. One that is not there yet is added. |
+| **Prompt** | What it shows while waiting. A key of the project's strings shows that key's text. |
+| **Font size** | In UI units. |
+
+A **Button**'s or **Toggle**'s label, and a **Text Input**'s placeholder, that is a key of the project's strings shows
+that key's text in the player's language.
 
 ### Containers
 

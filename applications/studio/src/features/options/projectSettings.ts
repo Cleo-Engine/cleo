@@ -4,7 +4,7 @@
 //
 // Pure data + tolerant parsing, so the player, the publish builders and the tests can share it.
 
-import type { UITheme } from 'cleo';
+import type { UITheme, UIStringTables } from 'cleo';
 
 export interface EngineRuntimeSettings {
   /** World gravity, m/s². */
@@ -225,6 +225,11 @@ export interface ProjectSettings {
    * file does not say it.
    */
   uiTheme?: UITheme;
+  /**
+   * The game's string tables (the engine's uiStrings.ts; Options ▸ Project ▸ Text): its languages, which run right to
+   * left, and each key's text in each. Absent until one is set, and kept absent by the parse when the file does not say it.
+   */
+  strings?: UIStringTables;
   /**
    * How the project's 2D art is made (Options ▸ Project ▸ General ▸ 2D): what a new tileset, sprite, Camera 2D and
    * tilemap start from, and the pixel size Studio's 2D view zooms and snaps by. Absent until one is set, and kept
@@ -548,6 +553,8 @@ export function parseProjectSettings(raw: unknown): ProjectSettings {
     ...(o.twoD !== undefined ? { twoD: parseTwoDSettings(o.twoD) } : {}),
     // Kept as written; the engine reads it tolerantly when it is applied (setUITheme).
     ...(o.uiTheme !== undefined ? { uiTheme: (o.uiTheme && typeof o.uiTheme === 'object' ? o.uiTheme : {}) as UITheme } : {}),
+    // Likewise (setUIStrings).
+    ...(o.strings !== undefined ? { strings: (o.strings && typeof o.strings === 'object' ? o.strings : {}) as UIStringTables } : {}),
   };
 }
 
@@ -587,6 +594,8 @@ export function projectSettingsConfig(s: ProjectSettings): Record<string, any> {
     ...(s.autoloads?.length ? { autoloads: [...s.autoloads] } : {}),
     // The UI theme: the player hands it to the engine before the first scene draws its UI.
     ...(s.uiTheme ? { uiTheme: s.uiTheme } : {}),
+    // The string tables: the player picks the language closest to the player's own.
+    ...(s.strings?.locales?.length ? { strings: s.strings } : {}),
     ...(s.netsync.enabled ? { netsync: {
       tickRate: s.netsync.tickRate, maxPeers: s.netsync.maxPeers, spawn: [...s.netsync.spawn], trust: s.netsync.trust,
       ...(s.netsync.playerTemplate ? { playerTemplate: s.netsync.playerTemplate } : {}),

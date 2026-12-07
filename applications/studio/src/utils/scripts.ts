@@ -25,7 +25,7 @@ export type ScriptBaseType =
   | 'sound' | 'character' | 'controller'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'collider' | 'trigger'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll' | 'uiList'
-  | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput'
+  | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiKeyCapture'
   | 'tilemap' | 'navMesh' | 'decal' | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume'
   | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps'
   | 'music' | 'dialogue' | 'sequence' | 'vehicle' | 'wheel' | 'playerSpawn'
@@ -73,6 +73,7 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
   uiSlider: 'UISliderNode',
   uiToggle: 'UIToggleNode',
   uiTextInput: 'UITextInputNode',
+  uiKeyCapture: 'UIKeyCaptureNode',
   tilemap: 'TilemapNode',
   navMesh: 'NavMeshNode',
   decal: 'DecalNode',
@@ -106,6 +107,7 @@ export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
   uiButton: 'UI Button', uiStack: 'UI Stack', uiSpacer: 'UI Spacer', uiGrid: 'UI Grid', uiScroll: 'UI Scroll', uiList: 'UI List',
   uiProgressBar: 'UI Progress Bar', uiSlider: 'UI Slider', uiToggle: 'UI Toggle',
   uiTextInput: 'UI Text Input',
+  uiKeyCapture: 'UI Key Capture',
   tilemap: 'Tilemap', navMesh: 'Nav Mesh', decal: 'Decal', particleSystem: 'Particle System', forceField: 'Force Field',
   waterVolume: 'Water', occlusionVolume: 'Occlusion Volume', exposureVolume: 'Exposure Volume',
   volumetricFog: 'Volumetric Fog', fluidVolume: 'Fluid Volume', cloth: 'Cloth', giVolume: 'GI Volume',

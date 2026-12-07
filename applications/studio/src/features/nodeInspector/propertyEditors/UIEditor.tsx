@@ -11,6 +11,27 @@ import { useCleoEngine } from '../../EngineContext';
 import { uiAuthoring, useUIAuthoring } from '../../gameUi/uiAuthoring';
 import type { UIForcedState } from '../../gameUi/uiSync';
 import { SegmentedControl, Select } from '@cleo/app-kit/ui';
+import { lintText, MIN_READABLE_PX } from '../../gameUi/uiLint';
+
+/**
+ * A Text's readability, as its card warns of it: too small on the screen it is laid out for, or too close in colour to
+ * the fill behind it. Read afresh each render, which every edit of the element brings.
+ */
+function TextLintNote({ node }: { node: UINode }) {
+    let root: UINode | null = null;
+    for (let n = node.parent; n; n = n.parent) if (n instanceof UIRootNode && n.isTopLevelRoot) { root = n; break; }
+    if (!root || (root as UIRootNode).space === 'world') return null;
+    const lint = lintText(node, (root as UIRootNode).scaleFactor || 1);
+    if (lint.smallPx === undefined && lint.lowContrast === undefined) return null;
+    return (
+        <div className='mt-1 flex flex-col gap-0.5 text-ui-xs text-warning'>
+            {lint.smallPx !== undefined && <span title={`Text under ${MIN_READABLE_PX} pixels is hard to read on a monitor, and harder on a TV across a room`}>
+                Small: {lint.smallPx} px on this screen</span>}
+            {lint.lowContrast !== undefined && <span title='Against the fill behind it. Readable text needs 4.5 to 1, large text 3 to 1 (WCAG)'>
+                Low contrast: {lint.lowContrast} to 1</span>}
+        </div>
+    );
+}
 
 /** The style value a declared row edits: a padding side is the padding, a Text's colour its text colour. */
 export function styleKeyOfRow(node: UINode, rowKey: string): string {
@@ -298,6 +319,7 @@ export default function UIEditor({ node }: { node: UINode }) {
     const mark = useStyleMark(node, bump);
     const body = <div className='w-full p-2'>
         {payload && <DeclaredSection node={node} title='' mark={mark} />}
+        {node.nodeType === 'uiText' && <TextLintNote node={node} />}
         {focusable && <PreviewState node={node} />}
     </div>;
     // A panel has no fields of its own: its look is the Appearance card's, so it shows no empty Element card.

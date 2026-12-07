@@ -20,7 +20,7 @@ import { useStableActions } from "@cleo/app-kit/utils/useStableActions";
 import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../utils/dirtyDebug";
 import { isEditorOwnedChange } from "../utils/editorOwned";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
-import { setUITheme, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
+import { setUITheme, setUIStrings, setUIHostLocale, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
 import type { SaveDocument } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
@@ -1455,6 +1455,19 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   }, [projectSettings.collisionLayers]);
   // And the UI theme (Options ▸ Project ▸ UI theme): every styled element redraws with it, in Studio and in Play.
   useEffect(() => { setUITheme(projectSettings.uiTheme ?? null); }, [projectSettings.uiTheme]);
+  // And the string tables (Options ▸ Project ▸ Text), shown in UI mode's preview language, which Play starts in too.
+  useEffect(() => {
+    setUIStrings(projectSettings.strings ?? null);
+    let shown = '';
+    const sync = () => {
+      const locale = getEditorPrefs().uiLocale;
+      if (locale === shown) return;
+      shown = locale;
+      setUIHostLocale(locale);
+    };
+    sync();
+    return editorPrefsStore.subscribe(sync);
+  }, [projectSettings.strings]);
 
   // Push edits straight into the running system, so Play picks up a rebind with no rebuild — and
   // install Studio's own camera map as an OVERLAY, which is never serialized into a build.

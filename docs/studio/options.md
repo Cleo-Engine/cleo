@@ -381,6 +381,23 @@ a button styled once looks the same everywhere, and changing the style changes t
 
 The theme is part of the project's settings and is published with the game.
 
+### Text
+
+The game's text in every language it speaks: its **string tables**. A Text with a **Text key** shows that key's text in
+the player's language (see [UI → Text](ui.md#text)); a script asks with `UI.translate(key)`.
+
+- **Languages**: the languages the game has text in, as tags (`en`, `fr`, `pt-BR`). The first is the default; the
+  star makes another the default. **Right to left** marks a language written that way, whose text runs right to
+  left. A published game starts in the language closest to the player's own; a script changes it with `UI.locale`.
+- **Strings**: each key's text in every language. `{name}` in a text is filled by the script that asks for it
+  (`UI.translate('greeting', { name })`). Keys ending `.one`, `.few`, `.other`... are a key's plural forms, chosen
+  for `count` the language's way. A language left empty shows the default's.
+- **Export** / **Import**: the strings as a CSV, a `key` column and one per language, for a translator; importing
+  one adds its languages and fills each key's cells (an empty cell keeps what was there).
+
+UI mode's bar shows the UI in any of these languages, or in **Pseudo**, to test a layout against longer text. The
+strings are part of the project's settings and are published with the game.
+
 ### Layers
 
 The names of the project's [collision layers](physics.md#layers).

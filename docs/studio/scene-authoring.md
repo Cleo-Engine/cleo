@@ -295,6 +295,7 @@ Interactive controls with a value.
 | **Slider** | A bar with a handle the player drags to pick a value. See [Slider](ui.md#slider). |
 | **Toggle** | A switch that is on or off. See [Toggle](ui.md#toggle). |
 | **Text Input** | A box the player types into. See [Text Input](ui.md#text-input). |
+| **Key Capture** | A controls menu's "press a key" row: shows an action's key and rebinds it. See [Key Capture](ui.md#key-capture). |
 
 ### UI — Presets
 

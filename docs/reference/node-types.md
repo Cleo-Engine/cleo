@@ -1193,7 +1193,7 @@ and `splashTemplate`, when set, is instantiated at the surface where something e
 
 ## UI
 
-Fourteen types. Screen-space UI **ignores `Node.position` / `rotation` / `scale` entirely** — layout
+Fifteen types. Screen-space UI **ignores `Node.position` / `rotation` / `scale` entirely** — layout
 is an anchor pair plus two offsets, as in Unity's `RectTransform`. Only a world-space `UIRootNode`
 uses the node transform. UI is also the only node family that persists `visible`.
 
@@ -1235,12 +1235,13 @@ reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `
 | `UIGridNode` | `uiGrid` | `columns` (`0`: as many as fit), `cellSize`, `spacing` |
 | `UIListNode` | `uiList` | a Scroll: `itemTemplate`, `direction`, `gap`; `setItems(items, bind?)`, `items`, `entries`, `entryAt(i)`, `selectedIndex`, `select(i)`; sends `ui:Selected` |
 | `UIScrollNode` | `uiScroll` | `vertical`, `horizontal`; `scroll` (runtime), `scrollBy(dx, dy)`, `scrollIntoView(node)`, readouts `maxScroll`, `contentSize` |
-| `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em) |
+| `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em); `textKey` (a key of the project's strings) and `displayText` (what shows); `richText`; `overflow` (`'visible'`, `'clip'`, `'ellipsis'`), `maxLines`, `shrinkToFit`, `minFontSize`; `announce` (a live region) |
 | `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'`, `uvRect` (the region shown), `slice` (nine-slice borders) |
 | `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (laid over `tint` while hovered or held); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
 | `UIProgressBarNode` | `uiProgressBar` | `min`, `max`, `value`, `fillTint`, `direction: 'ltr' \| 'rtl' \| 'btt' \| 'ttb'`, `smoothing`, `get fraction` |
 | `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`, `nudge(steps)` (what Navigate left/right does while it holds the focus); sends `ui:ValueChanged` |
 | `UIToggleNode` | `uiToggle` | `checked`, `label`, `onTint`, `offTint`; handler **`onValueChanged(checked)`**; `toggle()`; sends `ui:ValueChanged` |
+| `UIKeyCaptureNode` | `uiKeyCapture` | `action`, `part`, `device` (`'keyboard'`, `'gamepad'`), `slot`, `prompt`, `fontSize`; `binding`, `displayText`, `capturing`; `capture()` (resolves whether it bound), `cancel()`; sends `ui:Rebound` |
 | `UITextInputNode` | `uiTextInput` | `value`, `placeholder`, `maxLength`, `password`, `readOnly`, `fontSize`; handlers **`onValueChanged(value)`**, **`onSubmit(value)`**; `setValueFromInput(next)`, `submit()`; `editing`, `setEditing(on)` (while editing, the keys type rather than navigate); sends `ui:ValueChanged`, `ui:Submitted` |
 
 > Assigning `value` on a slider or toggle **does not** fire `onValueChanged` — only user input

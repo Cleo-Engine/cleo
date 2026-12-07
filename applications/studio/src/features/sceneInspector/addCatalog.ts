@@ -53,6 +53,7 @@ import {
   UISliderNode,
   UIToggleNode,
   UITextInputNode,
+  UIKeyCaptureNode,
   CharacterNode,
   ControllerNode,
   NavMeshNode,
@@ -79,7 +80,7 @@ import {
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
   CanvasIcon, WorldUIIcon, PanelIcon, StackIcon, SpacerIcon, GridIcon, ScrollIcon, ListIcon, TextIcon, ImageIcon,
-  ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon,
+  ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon, KeyCaptureIcon,
 } from './uiIcons'
 import {
   CubeIcon, SphereIcon, CylinderIcon, CapsuleIcon, ConeIcon, TorusIcon, PyramidIcon,
@@ -786,6 +787,10 @@ export const ADD_ITEMS: AddItem[] = [
   {
     id: 'uiTextInput', label: 'Text Input', icon: TextInputIcon, category: 'uiWidgets', placeable: false,
     create: async () => new UITextInputNode('text input'),
+  },
+  {
+    id: 'uiKeyCapture', label: 'Key Capture', icon: KeyCaptureIcon, category: 'uiWidgets', placeable: false,
+    create: async () => new UIKeyCaptureNode('key capture'),
   },
 
   // Presets: small trees of the pieces above, laid out and named, to start from rather than build.

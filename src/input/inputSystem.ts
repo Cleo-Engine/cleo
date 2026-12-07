@@ -18,7 +18,7 @@
 import {
     DEFAULT_INPUT_MAP, IDLE_STATE, cloneInputMap, idleState, parseInputMap,
 } from "./actionMap";
-import type { ActionState, InputActionMap, InputMap } from "./actionMap";
+import type { ActionState, CompositePart, InputAction, InputActionMap, InputBinding, InputMap } from "./actionMap";
 import { GAMEPAD_AXES, GAMEPAD_BUTTONS, sourceKey } from "./inputSources";
 import type { BindingSource, DeviceKind, MouseButton } from "./inputSources";
 import { DeviceSampler } from "./deviceSampler";
@@ -34,6 +34,27 @@ export type ActionListener = (state: ActionState, action: string, map: string) =
 
 /** Cancels a subscription. Returned by `onAction` so a caller never has to keep the function around. */
 export type Unsubscribe = () => void;
+
+/**
+ * Which of an action's bindings a rebind or a binding label means: those of one composite part (`up`, `left`...;
+ * absent: the bindings without one, or every binding of an action that has no parts), of one device family
+ * (`keyboard` takes keys and mouse buttons, `gamepad` a pad's buttons and sticks; absent: any), and the `slot`-th of
+ * those (0, the first).
+ */
+export interface BindingSlot {
+    part?: CompositePart;
+    device?: 'keyboard' | 'gamepad';
+    slot?: number;
+}
+
+/** The family a source is rebound within: a keyboard key never replaces a pad's button. */
+export function bindingFamily(source: BindingSource): 'keyboard' | 'gamepad' | 'other' {
+    switch (source.device) {
+        case 'key': case 'mouse': return 'keyboard';
+        case 'gamepad': case 'gamepadAxis': return 'gamepad';
+        default: return 'other';
+    }
+}
 
 /** What a rebind capture accepts. Return false to keep listening — how a device filter is expressed. */
 export type RebindFilter = (source: BindingSource) => boolean;
@@ -113,6 +134,8 @@ export class InputSystem {
      */
     public setMap(raw: unknown): void {
         this._map = parseInputMap(raw);
+        this._authored = null;
+        this._bindingsVersion++;
         // A project load starts from the authored enable state, not from whatever the last project's
         // play session left behind.
         this._known.clear();
@@ -122,6 +145,83 @@ export class InputSystem {
     }
 
     public get map(): InputMap { return this._map; }
+
+    /** The map {@link setMap} installed, before any {@link rebind}: what {@link resetBindings} returns to. */
+    private _authored: InputMap | null = null;
+    private _bindingsVersion = 1;
+
+    /** Moves whenever a binding may have changed (a map installed, a rebind, a reset): what a key prompt redraws on. */
+    public get bindingsVersion(): number { return this._bindingsVersion; }
+
+    /** The action `name` (bare, or `Map/Action`): in the first enabled map that has it, else in any. */
+    public findAction(name: string, map: InputMap = this._map): { map: InputActionMap; action: InputAction } | null {
+        const slash = name.indexOf('/');
+        const mapName = slash >= 0 ? name.slice(0, slash) : null;
+        const actionName = slash >= 0 ? name.slice(slash + 1) : name;
+        let fallback: { map: InputActionMap; action: InputAction } | null = null;
+        for (const m of map.maps) {
+            if (mapName !== null && m.name !== mapName) continue;
+            const action = m.actions.find(a => a.name === actionName);
+            if (!action) continue;
+            if (this._enabled.has(m.name)) return { map: m, action };
+            fallback ??= { map: m, action };
+        }
+        return fallback;
+    }
+
+    /** The bindings of `action` a {@link BindingSlot} picks, in order. */
+    private static _slotBindings(action: InputAction, which: BindingSlot): InputBinding[] {
+        const hasParts = action.bindings.some(b => b.part);
+        return action.bindings.filter(b =>
+            (which.part ? b.part === which.part : !hasParts || !b.part)
+            && (!which.device || bindingFamily(b.source) === which.device));
+    }
+
+    /** The source bound to action `name` in the slot `which` picks, or null: what a controls menu shows. */
+    public bindingFor(name: string, which: BindingSlot = {}): BindingSource | null {
+        const found = this.findAction(name);
+        if (!found) return null;
+        return InputSystem._slotBindings(found.action, which)[which.slot ?? 0]?.source ?? null;
+    }
+
+    /**
+     * Bind `source` to action `name` in place of the binding `which` picks (one of the same device family as
+     * `source` unless `which.device` says), or as a new binding when there is none: the game's "press a key" row.
+     * Every map keeps its enabled state and every held input is kept, unlike {@link setMap}. Returns false when no
+     * action has that name. A rebind lasts until the map is installed again or {@link resetBindings}; a game that keeps
+     * its player's bindings saves `Input.map` and gives it back.
+     */
+    public rebind(name: string, source: BindingSource, which: BindingSlot = {}): boolean {
+        const next = cloneInputMap(this._map);
+        const found = this.findAction(name, next);
+        if (!found) return false;
+        const family = bindingFamily(source);
+        const slot = { ...which, device: which.device ?? (family === 'other' ? undefined : family) };
+        const target = InputSystem._slotBindings(found.action, slot)[slot.slot ?? 0];
+        if (target) target.source = source;
+        else {
+            const ids = new Set(found.action.bindings.map(b => b.id));
+            let n = found.action.bindings.length;
+            while (ids.has(`${found.action.name}-${n}`)) n++;
+            found.action.bindings.push({ id: `${found.action.name}-${n}`, source, ...(which.part ? { part: which.part } : {}) });
+        }
+        this._authored ??= this._map;
+        this._map = next;
+        this._bindingsVersion++;
+        this._mapsChanged();
+        engineEventBus.emit('INPUT_MAP_CHANGED');
+        return true;
+    }
+
+    /** Undo every {@link rebind} since the map was installed: a controls menu's "Reset to defaults". */
+    public resetBindings(): void {
+        if (!this._authored) return;
+        this._map = this._authored;
+        this._authored = null;
+        this._bindingsVersion++;
+        this._mapsChanged();
+        engineEventBus.emit('INPUT_MAP_CHANGED');
+    }
 
     /**
      * Install host-owned maps that sit alongside the project's — Studio's camera controls. Replaces

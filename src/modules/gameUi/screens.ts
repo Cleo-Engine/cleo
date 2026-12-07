@@ -7,6 +7,7 @@ import { Logger } from "../../core/logger";
 import type { Scene } from "../../core/scene/scene";
 import { UIRootNode, setUIScale } from "../../core/scene/nodes/ui/uiRoot";
 import { clearUIAnimations } from "../../core/scene/nodes/ui/uiAnimate";
+import { resetUILocale, setUITextScale } from "../../core/scene/nodes/ui/uiStrings";
 import type { UINode } from "../../core/scene/nodes/ui/uiNode";
 import { sendUIEvent } from "../../core/scene/nodes/ui/uiEvents";
 import { blurUINode, focusUINode, focusedUINode, stepUIFocus, type UIActionReader } from "../../core/scene/nodes/ui/uiFocus";
@@ -39,9 +40,13 @@ onScriptModulesReset(() => {
     applied.cursorFreed = false;
     applied.wasLocked = false;
     InputSystem.instance.setVirtualControlsHidden(false);
-    // The UI scale is the running game's setting: a new play session starts at 1, with no animations left over.
+    // The UI scale is the running game's setting: a new play session starts at 1, with no animations left over,
+    // the text at its size, in the host's language, and the bindings as authored.
     setUIScale(1);
     clearUIAnimations();
+    setUITextScale(1);
+    resetUILocale();
+    InputSystem.instance.resetBindings();
 });
 
 function currentScene(): Scene | null {

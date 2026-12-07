@@ -199,6 +199,7 @@ export default class PauseMenuNode extends UIRootNode {
 | `ui:ScreenOpened` | A root, when `UI.screens.push` opens it | the root |
 | `ui:ScreenClosed` | A root, when it closes as a screen | the root |
 | `ui:Selected` | A List, when the focus moves onto another entry or a script selects one | the list, the index, the item |
+| `ui:Rebound` | A Key Capture, when it bound the key the player pressed | the key capture, the action, the source |
 
 - **`where` matches the first argument**, the widget, so `{ name: 'Resume' }` picks one button. Without
   it, the listener hears every widget under the node; `Events.current.target` is the widget too.
@@ -467,6 +468,35 @@ list.setItems(slots, (entry, slot, i) => {
 
 `selectedIndex`, `select(i)`, `entryAt(i)`, `entries`, `items`. Without a binder, a text or number item is written
 into the entry's first Text.
+
+## Text and languages
+
+A Text with a **Text key** (`textKey`) shows that key's text in the player's language, from the project's strings
+(Options ▸ Project ▸ Text), and changes with the language. A script asks for text, numbers and dates the same way:
+
+```ts
+UI.locale = 'fr'                                  // one of UI.locales; 'pseudo' to test a layout
+UI.translate('greeting', { name: 'Ada' })         // "Bonjour, {name}" -> "Bonjour, Ada"
+UI.translate('coins', { count: 3 })               // picks coins.one / coins.other for 3, the language's way
+UI.formatNumber(1234.5)                           // "1 234,5" in French
+UI.formatDate(new Date(), { dateStyle: 'long' })
+UI.formatCurrency(4.99, 'EUR')
+UI.rtl                                            // the language is written right to left
+```
+
+A button's or toggle's label that is a key of the strings shows that key's text. A published game starts in the
+language closest to the player's own; Studio's Play starts in UI mode's preview language.
+
+**Rich text.** With **Rich text** on (`richText`), a Text takes a few tags, never HTML: `<b>`, `<i>`, `<u>`, `<s>`,
+`<color=#ffcc00>` or `<color=$accent>` (a theme token), `<size=24>` or `<size=150%>`, `<br>`, and `<action=Jump>`,
+which draws the key or button bound to that action as a key cap, for the device the player last used for it:
+`Press <action=Jump> to jump`. A tag it does not know is shown as written, so a player's name is always safe.
+
+**Fitting.** `overflow` (`'visible'`, `'clip'`, `'ellipsis'`), `maxLines`, and `shrinkToFit` with `minFontSize`
+decide what a Text does with more than fits its rect.
+
+**Reach.** `UI.textScale` (0.5 to 3) sizes every UI font for the player: a settings menu's text size slider. A Text
+with `announce` on is read out by a screen reader whenever it changes.
 
 ## Screen size and safe area
 

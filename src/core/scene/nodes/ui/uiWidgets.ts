@@ -4,9 +4,15 @@ import { UINode, numTuple, rgba } from "./uiNode";
 import type { UIColor, UIFillDirection } from "./uiNode";
 import { logScriptError } from "../../../scripting/scriptErrors";
 import { sendUIEvent } from "./uiEvents";
+import { InputSystem, bindingFamily } from "../../../../input/inputSystem";
+import { COMPOSITE_PARTS } from "../../../../input/actionMap";
+import type { CompositePart } from "../../../../input/actionMap";
+import { sourceLabel } from "../../../../input/inputSources";
+import type { BindingSource } from "../../../../input/inputSources";
+import { translate } from "./uiStrings";
 
 /**
- * Interactive UI elements: Button, ProgressBar, Slider, Toggle, TextInput.
+ * Interactive UI elements: Button, ProgressBar, Slider, Toggle, TextInput, KeyCapture.
  */
 
 /**
@@ -41,6 +47,8 @@ export class UIButtonNode extends UINode {
 
     public get label(): string { return this._label; }
     public set label(v: string) { const p = this._label; this._label = String(v ?? ''); this._touch(); this._notifyChange('component', 'label', p, this._label); }
+    /** What it shows: its label, or that key's text in the player's language when the string table has the label as a key. */
+    public get displayLabel(): string { return translate(this._label, undefined, this._label); }
     public get disabled(): boolean { return this._disabled; }
     public set disabled(v: boolean) { const p = this._disabled; this._disabled = v; this._touch(); this._notifyChange('component', 'disabled', p, v); }
     public get hoverTint(): UIColor { return this._hoverTint; }
@@ -328,6 +336,8 @@ export class UIToggleNode extends UINode {
     }
     public get label(): string { return this._label; }
     public set label(v: string) { const p = this._label; this._label = String(v ?? ''); this._touch(); this._notifyChange('component', 'label', p, this._label); }
+    /** What it shows: its label, or that key's text in the player's language when the string table has the label as a key. */
+    public get displayLabel(): string { return translate(this._label, undefined, this._label); }
     public get onTint(): UIColor { return this._onTint; }
     public set onTint(v: UIColor) { const p = this._onTint; this._onTint = numTuple(v, rgba(0.2, 0.7, 0.4, 1)); this._touch(); this._notifyChange('component', 'onTint', p, this._onTint); }
     public get offTint(): UIColor { return this._offTint; }
@@ -403,6 +413,8 @@ export class UITextInputNode extends UINode {
         this._notifyChange('component', 'value', p, this._value);
     }
     public get placeholder(): string { return this._placeholder; }
+    /** Its placeholder, or that key's text in the player's language when the string table has it as a key. */
+    public get displayPlaceholder(): string { return this._placeholder ? translate(this._placeholder, undefined, this._placeholder) : ''; }
     public set placeholder(v: string) { const p = this._placeholder; this._placeholder = String(v ?? ''); this._touch(); this._notifyChange('component', 'placeholder', p, this._placeholder); }
     public get maxLength(): number { return this._maxLength; }
     public set maxLength(v: number) { const p = this._maxLength; this._maxLength = Math.max(0, Math.floor(v)); this._touch(); this._notifyChange('component', 'maxLength', p, this._maxLength); }
@@ -496,5 +508,141 @@ export class UITextInputNode extends UINode {
 
     public static parse(parent: Node, json: any): void {
         UINode._parseUI(new UITextInputNode(json.name, json.id), parent, json);
+    }
+}
+
+/** Which device a Key Capture rebinds: the keyboard and mouse, or a pad. */
+export type UIKeyCaptureDevice = 'keyboard' | 'gamepad';
+
+/**
+ * A controls menu's "press a key" row: shows the key or button bound to an input action, and when activated (a click,
+ * Submit) waits for the next one the player presses and binds it in its place. Escape, or the focus leaving, cancels
+ * the wait. Sends `ui:Rebound` when it binds.
+ */
+export class UIKeyCaptureNode extends UINode {
+    private _action: string = '';
+    private _part: CompositePart | '' = '';
+    private _device: UIKeyCaptureDevice = 'keyboard';
+    private _slot: number = 0;
+    private _fontSize: number = 14;
+    private _prompt: string = 'Press a key';
+    /** Waiting for the player's key. Runtime state; never saved. */
+    private _capturing: boolean = false;
+
+    constructor(name: string = 'key capture', id?: string) {
+        super(name, 'uiKeyCapture', id);
+        this._offsetMax = [140, 32];
+        this._tint = rgba(0.15, 0.15, 0.18, 0.9);
+        this._interactive = true;
+        this._borderRadius = 4;
+        this._borderWidth = 1;
+        this._borderColor = rgba(1, 1, 1, 0.3);
+    }
+
+    /** The input action it rebinds, bare (`Jump`) or with its map (`Gameplay/Jump`). */
+    public get action(): string { return this._action; }
+    public set action(v: string) { const p = this._action; this._action = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'action', p, this._action); }
+    /** The composite part it rebinds (`up`, `left`... of a Move), or empty for an action without parts. */
+    public get part(): CompositePart | '' { return this._part; }
+    public set part(v: CompositePart | '') { const p = this._part; this._part = (COMPOSITE_PARTS as readonly string[]).includes(v) ? v : ''; this._touch(); this._notifyChange('component', 'part', p, this._part); }
+    /** Which device's binding it shows and rebinds. */
+    public get device(): UIKeyCaptureDevice { return this._device; }
+    public set device(v: UIKeyCaptureDevice) { const p = this._device; this._device = v === 'gamepad' ? 'gamepad' : 'keyboard'; this._touch(); this._notifyChange('component', 'device', p, this._device); }
+    /** Which of the action's bindings of that device (0, the first; 1, the alternative...). */
+    public get slot(): number { return this._slot; }
+    public set slot(v: number) { const p = this._slot; this._slot = Math.max(0, Math.floor(Number(v) || 0)); this._touch(); this._notifyChange('component', 'slot', p, this._slot); }
+    public get fontSize(): number { return this._fontSize; }
+    public set fontSize(v: number) { const p = this._fontSize; this._fontSize = Math.max(1, v); this._touch(); this._notifyChange('component', 'fontSize', p, this._fontSize); }
+    /** What it shows while waiting for the key (a string table key works, as a Text's does). */
+    public get prompt(): string { return this._prompt; }
+    public set prompt(v: string) { const p = this._prompt; this._prompt = String(v ?? ''); this._touch(); this._notifyChange('component', 'prompt', p, this._prompt); }
+
+    /** Waiting for the player to press the key to bind. */
+    public get capturing(): boolean { return this._capturing; }
+
+    /** The source bound now in its slot, or null. */
+    public get binding(): BindingSource | null {
+        return this._action ? InputSystem.instance.bindingFor(this._action, this._slotSpec()) : null;
+    }
+
+    /** What it shows: the prompt while waiting, else its binding's name (`Space`, `A`), or a dash when none. */
+    public get displayText(): string {
+        if (this._capturing) return translate(this._prompt, undefined, this._prompt);
+        const source = this.binding;
+        return source ? sourceLabel(source) : '—';
+    }
+
+    private _slotSpec() {
+        return { device: this._device, slot: this._slot, ...(this._part ? { part: this._part } : {}) };
+    }
+
+    /**
+     * Wait for the player's next key or button (of its device), and bind it to its action. Resolves true when it
+     * bound, false when cancelled (Escape, `cancel()`, the focus leaving) or when it has no action.
+     */
+    public async capture(): Promise<boolean> {
+        if (this._capturing || !this._action) return false;
+        const input = InputSystem.instance;
+        this._capturing = true;
+        this._touch();
+        const source = await input.beginRebind(s =>
+            (s.device === 'key' && s.code === 'Escape') || bindingFamily(s) === this._device);
+        if (!this._capturing) return false;
+        this._capturing = false;
+        this._touch();
+        if (!source || (source.device === 'key' && source.code === 'Escape')) return false;
+        if (!input.rebind(this._action, source, this._slotSpec())) return false;
+        sendUIEvent(this, 'Rebound', this._action, source);
+        return true;
+    }
+
+    /** Stop waiting for a key, binding nothing. */
+    public cancel(): void {
+        if (!this._capturing) return;
+        this._capturing = false;
+        this._touch();
+        InputSystem.instance.cancelRebind();
+    }
+
+    /** Submit, or a click, starts the wait. */
+    public activate(): void { void this.capture(); }
+
+    /** @internal Cancel while waiting stops the wait, and goes no further. */
+    public _cancelByFocus(): boolean {
+        if (!this._capturing) return false;
+        this.cancel();
+        return true;
+    }
+
+    /** @internal The focus moving on stops the wait. */
+    public _setFocusState(focused: boolean, visible: boolean): void {
+        if (!focused && this.focused) this.cancel();
+        super._setFocusState(focused, visible);
+    }
+
+    /** @internal */
+    protected _autoFocusable(): boolean { return this._interactive; }
+
+    /** @internal */
+    protected _serializeUIPayload(): any {
+        return {
+            action: this._action, device: this._device, fontSize: this._fontSize, prompt: this._prompt,
+            ...(this._part ? { part: this._part } : {}),
+            ...(this._slot ? { slot: this._slot } : {}),
+        };
+    }
+
+    /** @internal */
+    protected _parsePayload(ui: any): void {
+        if (typeof ui.action === 'string') this._action = ui.action;
+        if ((COMPOSITE_PARTS as readonly string[]).includes(ui.part)) this._part = ui.part;
+        this._device = ui.device === 'gamepad' ? 'gamepad' : 'keyboard';
+        if (typeof ui.slot === 'number') this._slot = Math.max(0, Math.floor(ui.slot));
+        if (typeof ui.fontSize === 'number') this._fontSize = Math.max(1, ui.fontSize);
+        if (typeof ui.prompt === 'string') this._prompt = ui.prompt;
+    }
+
+    public static parse(parent: Node, json: any): void {
+        UINode._parseUI(new UIKeyCaptureNode(json.name, json.id), parent, json);
     }
 }

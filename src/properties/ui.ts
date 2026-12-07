@@ -2,7 +2,7 @@
 // element's Anchor & Rect and Appearance, and each type's own fields, which its Element card shows (a root's:
 // Canvas). UI colours are sRGB 0..1 RGBA, which is what a colour's editor reads and writes as they are.
 
-import { ColorAlpha, NodeName, Vec2, Vec4 } from '../core/scripting/fieldTypes';
+import { ActionName, ColorAlpha, NodeName, Vec2, Vec4 } from '../core/scripting/fieldTypes';
 import { Choice, Integer } from '../core/properties/types';
 import { Node } from '../core/scene/nodes/node';
 import { Texture } from '../graphics/texture';
@@ -10,7 +10,7 @@ import { UINode } from '../core/scene/nodes/ui/uiNode';
 import { UIRootNode } from '../core/scene/nodes/ui/uiRoot';
 import { UITextNode, UIImageNode } from '../core/scene/nodes/ui/uiContent';
 import { UIStackNode, UISpacerNode, UIGridNode, UIScrollNode, UIListNode } from '../core/scene/nodes/ui/uiContainers';
-import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from '../core/scene/nodes/ui/uiWidgets';
+import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode, UIKeyCaptureNode } from '../core/scene/nodes/ui/uiWidgets';
 import { assetIdAccess, declareProperties, nodeIdAccess, type PropertyDeclaration } from './declare';
 
 const DOCS = 'studio/ui';
@@ -162,6 +162,13 @@ element(UITextNode, 'text', [
     { key: 'wrap', type: Boolean },
     { key: 'lineHeight', label: 'Line height', type: Number, min: 0, step: 0.1 },
     { key: 'letterSpacing', label: 'Letter spacing', type: Number, min: -0.5, max: 2, step: 0.05 },
+    { key: 'textKey', label: 'Text key', type: String },
+    { key: 'richText', label: 'Rich text', type: Boolean },
+    { key: 'overflow', type: Choice(['visible', 'clip', 'ellipsis'], ['Visible', 'Clip', 'Ellipsis']) },
+    { key: 'maxLines', label: 'Max lines', type: Integer, min: 0 },
+    { key: 'shrinkToFit', label: 'Shrink to fit', type: Boolean },
+    { key: 'minFontSize', label: 'Min font size', type: Number, min: 1, when: (n: UITextNode) => n.shrinkToFit },
+    { key: 'announce', type: Boolean },
 ]);
 
 element(UIImageNode, 'image', [
@@ -244,4 +251,14 @@ element(UITextInputNode, 'text-input', [
     { key: 'fontSize', label: 'Font size', type: Number, min: 1 },
     { key: 'password', type: Boolean },
     { key: 'readOnly', label: 'Read only', type: Boolean },
+]);
+
+element(UIKeyCaptureNode, 'key-capture', [
+    { key: 'action', type: ActionName },
+    { key: 'part', type: Choice(['', 'up', 'down', 'left', 'right', 'positive', 'negative', 'x', 'y'],
+        ['Whole', 'Up', 'Down', 'Left', 'Right', 'Positive', 'Negative', 'X', 'Y']) },
+    { key: 'device', type: Choice(['keyboard', 'gamepad'], ['Keyboard', 'Gamepad']) },
+    { key: 'slot', type: Integer, min: 0 },
+    { key: 'prompt', type: String },
+    { key: 'fontSize', label: 'Font size', type: Number, min: 1 },
 ]);

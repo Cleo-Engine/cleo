@@ -14,12 +14,12 @@ export type NodeType = 'node' | 'model' | 'light' | 'lightProbe' | 'skybox' | 'c
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll' | 'uiList'
-  | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput';
+  | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput' | 'uiKeyCapture';
 
 /** The UI node family — every type whose layout is resolved by the scene's UI pass. */
 const UI_NODE_TYPES: ReadonlySet<string> = new Set<NodeType>([
   'uiRoot', 'uiPanel', 'uiText', 'uiImage', 'uiButton', 'uiStack', 'uiSpacer', 'uiGrid', 'uiScroll', 'uiList',
-  'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput',
+  'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput', 'uiKeyCapture',
 ]);
 
 /** Whether a serialized `type` string belongs to the UI family. */

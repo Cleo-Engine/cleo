@@ -6,13 +6,27 @@ import { K } from "../../core/scene/sceneKinds";
 import { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";
 import { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode, UIListNode } from "../../core/scene/nodes/ui/uiContainers";
 import { UITextNode, UIImageNode } from "../../core/scene/nodes/ui/uiContent";
-import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from "../../core/scene/nodes/ui/uiWidgets";
+import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode, UIKeyCaptureNode } from "../../core/scene/nodes/ui/uiWidgets";
 import { UINode } from "../../core/scene/nodes/ui/uiNode";
 import { stepGameUI } from "./frame";
 import { hitTestUI } from "../../core/scene/nodes/ui/uiScreens";
 import { setUISafeArea } from "../../core/scene/nodes/ui/uiRoot";
-import { setUITheme } from "../../core/scene/nodes/ui/uiTheme";
+import { setUITheme, uiTheme, uiThemeToken, uiThemeVersion } from "../../core/scene/nodes/ui/uiTheme";
+import { parseRichText } from "../../core/scene/nodes/ui/uiRichText";
 import { setUIReducedMotion } from "../../core/scene/nodes/ui/uiAnimate";
+import {
+    isRTL, matchUILocale, setUIHostLocale, setUIStrings, uiStringsVersion, uiTextScale, type UIStringTables,
+} from "../../core/scene/nodes/ui/uiStrings";
+
+/**
+ * What the UI layer reads of this feature as it draws (the theme, the strings, the text size, rich text), handed over
+ * as one factory: the published player's UI layer imports only the runtime engine, which leaves this feature out.
+ */
+const runtime = {
+    theme: uiTheme, themeVersion: uiThemeVersion, themeToken: uiThemeToken,
+    stringsVersion: uiStringsVersion, textScale: uiTextScale, isRTL: () => isRTL(), parseRichText,
+};
+export type UIRuntime = typeof runtime;
 import * as api from "./api";
 
 export * from "./api";
@@ -35,6 +49,7 @@ const feature: FeatureModule = {
         reg.nodeType('uiSlider', (parent, json) => UISliderNode.parse(parent, json));
         reg.nodeType('uiToggle', (parent, json) => UIToggleNode.parse(parent, json));
         reg.nodeType('uiTextInput', (parent, json) => UITextInputNode.parse(parent, json));
+        reg.nodeType('uiKeyCapture', (parent, json) => UIKeyCaptureNode.parse(parent, json));
         reg.nodeKind(UINode, K.UI_NODE);
         reg.nodeKind(UIRootNode, K.UI_ROOT);
         // The scene's per-frame step after its layout pass: focus, navigation, Submit and Cancel.
@@ -47,6 +62,13 @@ const feature: FeatureModule = {
         reg.factory('uiTheme', setUITheme);
         // The device's reduced motion preference, which the published player reads.
         reg.factory('uiReducedMotion', setUIReducedMotion);
+        // What the UI layer reads as it draws.
+        reg.factory('uiRuntime', () => runtime);
+        // The game's string tables, and the player's languages to pick the locale from: the published player's config.
+        reg.factory('uiStrings', (tables: UIStringTables | null, languages: readonly string[]) => {
+            setUIStrings(tables);
+            setUIHostLocale(matchUILocale(languages));
+        });
     },
 };
 

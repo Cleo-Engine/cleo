@@ -55,11 +55,15 @@ export const ToggleIcon = () => (
 export const TextInputIcon = () => (
   <S><rect x="3" y="7" width="18" height="10" rx="1.5" /><path d="M6.5 10v4" /></S>
 );
+/** A key cap with a pointer waiting over it: a "press a key" row. */
+export const KeyCaptureIcon = () => (
+  <S><rect x="4" y="6" width="16" height="12" rx="2.5" /><path d="M8 10h1M11.5 10h1M15 10h1M9 14h6" /></S>
+);
 
 /** Glyph per UI node type. Shared by the scene tree and the inspector cards. */
 export const UI_ICONS: Record<string, () => JSX.Element> = {
   uiRoot: CanvasIcon, uiPanel: PanelIcon, uiText: TextIcon, uiImage: ImageIcon,
   uiButton: ButtonIcon, uiStack: StackIcon, uiSpacer: SpacerIcon, uiGrid: GridIcon, uiScroll: ScrollIcon, uiList: ListIcon,
   uiProgressBar: ProgressIcon, uiSlider: SliderIcon, uiToggle: ToggleIcon,
-  uiTextInput: TextInputIcon,
+  uiTextInput: TextInputIcon, uiKeyCapture: KeyCaptureIcon,
 };

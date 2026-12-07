@@ -350,8 +350,8 @@ export { createDeviceSnapshot, createResolveState, resolveFrame } from "./input/
 export { DeviceSampler, hasTouchScreen } from "./input/deviceSampler";
 export { isTextEntryEvent, isTextEntryTarget } from "./input/textEntry";
 export { GamepadSampler } from "./input/gamepadSampler";
-export { InputSystem } from "./input/inputSystem";
-export type { ActionListener, RebindFilter, Unsubscribe } from "./input/inputSystem";
+export { InputSystem, bindingFamily } from "./input/inputSystem";
+export type { ActionListener, BindingSlot, RebindFilter, Unsubscribe } from "./input/inputSystem";
 export { Input } from "./input/inputApi";
 export type { MouseApi, MousePickOptions, MousePhysicsPickOptions } from "./input/mouseApi";
 export type {
