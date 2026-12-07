@@ -396,27 +396,15 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
 /* @child / @find / @node                                                      */
 /* -------------------------------------------------------------------------- */
 
-/** The node named `name` nearest under `root`, breadth-first (so a direct child wins), not `root` itself. */
-function nearestNamed(root: Node, name: string): Node | undefined {
-    const queue: Node[] = root.children.slice();
-    for (let i = 0; i < queue.length; i++) {
-        const node = queue[i];
-        if (node.name === name) return node;
-        for (const child of node.children) queue.push(child);
-    }
-    return undefined;
+/**
+ * `@child`'s lookup, `Node.find`: each `/`-separated name nearest under the one before, breadth first. Called on the
+ * prototype's own method, so a script that declares a `find` of its own does not change what its fields get.
+ */
+function descendantAt(root: Node, path: string, type?: NodeClassLike): Node | undefined {
+    return Node.prototype.find.call(root, path, type);
 }
 
-/** `@child`'s lookup: each `/`-separated name is the nearest one under the previous match. */
-function descendantAt(root: Node, path: string): Node | undefined {
-    let at: Node | undefined = root;
-    for (const part of path.split('/')) {
-        if (!part) continue;
-        at = nearestNamed(at, part);
-        if (!at) return undefined;
-    }
-    return at === root ? undefined : at;
-}
+type NodeClassLike = abstract new (...args: any[]) => Node;
 
 /** `kind:field:name` of each reference already reported missing: one warning per field per session. */
 const reportedMissing = new Set<string>();
@@ -438,14 +426,23 @@ export function fillScriptRefs(node: Node, final: boolean): void {
     for (const m of members) {
         if (m.kind !== 'child' && m.kind !== 'find' && m.kind !== 'path') continue;
         if (n[m.field] != null) continue;
-        const found = m.kind === 'child' ? descendantAt(node, m.name)
-            : m.kind === 'path' ? nodeAtRelativePath(node, m.name)
-            : node.scene?.findNode(m.name);
-        if (found) { n[m.field] = found; continue; }
+        const type = m.type;
+        const found = m.kind === 'child' ? descendantAt(node, m.name, type)
+            : m.kind === 'path' ? nodeAtRelativePath(node, m.name) ?? undefined
+            : type ? node.scene?.getNodesByName(m.name).find(c => c instanceof type) : node.scene?.findNode(m.name);
+        if (found && (!type || found instanceof type)) { n[m.field] = found; continue; }
         if (!final || m.optional) continue;
         const key = `${m.kind}:${m.field}:${m.name}`;
         if (reportedMissing.has(key)) continue;
         reportedMissing.add(key);
+        // A node with the name, but not of the class asked for: say what it is, not that nothing is there.
+        const other = type ? (m.kind === 'child' ? descendantAt(node, m.name) : m.kind === 'path' ? found : node.scene?.findNode(m.name)) : undefined;
+        if (other && type) {
+            const label = m.kind === 'child' ? '@child' : m.kind === 'path' ? '@node' : '@find';
+            Logger.warn(`'${node.name}': ${label}('${m.name}', ${type.name}) found '${other.name}', a ${other.constructor.name}, not a ${type.name}, `
+                + `so '${m.field}' stays empty.`, 'Script');
+            continue;
+        }
         Logger.warn(m.kind === 'child'
             ? `'${node.name}': @child('${m.name}') found no '${m.name}' under it, so '${m.field}' stays empty. Declare it '${m.field}?:' if it may be missing.`
             : m.kind === 'path'

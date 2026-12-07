@@ -219,7 +219,7 @@ export class UINode extends Node {
         return this._autoFocusable();
     }
 
-    /** What `focusMode: 'auto'` means for this type: a widget the player can use now. Plain elements never are. */
+    /** @internal What `focusMode: 'auto'` means for this type: a widget the player can use now. Plain elements never are. */
     protected _autoFocusable(): boolean { return false; }
 
     /** This element holds the focus: Submit acts on it, the arrow keys and pad move on from it. */
@@ -293,7 +293,7 @@ export class UINode extends Node {
     /** Bumped by every authored setter — the DOM layer's other skip check. */
     public get revision(): number { return this._revision; }
 
-    /** Mark this node's authored state changed. EVERY setter must call it. */
+    /** @internal Mark this node's authored state changed. EVERY setter must call it. */
     protected _touch(): void { this._revision++; }
 
     /**
@@ -328,7 +328,7 @@ export class UINode extends Node {
         if (pressed && this.acceptsFocus) focusUINode(this, false, true);
     }
 
-    /** The main-axis size this node contributes to a parent {@link UIStackNode}. */
+    /** @internal The main-axis size this node contributes to a parent {@link UIStackNode}. */
     protected _stackItem(horizontal: boolean): StackItem {
         const authored = horizontal
             ? this._offsetMax[0] - this._offsetMin[0]
@@ -430,7 +430,7 @@ export class UINode extends Node {
         this._solveChildren(origin, scale);
     }
 
-    /** This node's own rect against its parent's: the anchor solve, then content sizing. */
+    /** @internal This node's own rect against its parent's: the anchor solve, then content sizing. */
     protected _solveOwnRect(parentRect: UIRect): void {
         solveRect(this._rect, parentRect, this._anchorMin, this._anchorMax, this._offsetMin, this._offsetMax);
         this._applyContentSize();
@@ -446,6 +446,7 @@ export class UINode extends Node {
      * Replace the solved extent with the measured content size, on any PINNED axis, when `sizing` asks.
      * Pinned axes only: a stretched axis is sized by the distance between its anchors. The measurement
      * comes from the DOM one frame earlier (see `setMeasuredContentSize`).
+     * @internal
      */
     protected _applyContentSize(): void {
         if (this._sizing !== 'content') return;
@@ -456,6 +457,7 @@ export class UINode extends Node {
     /**
      * Solve every live UI child against this node's rect. {@link UIStackNode} overrides it. A top-level
      * root below this node (a world-space one) is left to the scene's pass, which solves it once.
+     * @internal
      */
     protected _solveChildren(origin: { x: number, y: number }, scale: number): void {
         for (const child of this._children)
@@ -477,6 +479,7 @@ export class UINode extends Node {
         return kids.sort((a, b) => a._zOrder - b._zOrder);
     }
 
+    /** @internal */
     protected _serializeUIBase(): any {
         return {
             anchorMin: [...this._anchorMin], anchorMax: [...this._anchorMax],
@@ -504,9 +507,11 @@ export class UINode extends Node {
     /**
      * Per-UI-type payload, merged into the `ui` block. Distinct from {@link _serializePayload}, which
      * contributes to the node's top level — the two names must not be confused when overriding.
+     * @internal
      */
     protected _serializeUIPayload(): any { return {}; }
 
+    /** @internal */
     protected _serializePayload(): any {
         return {
             // Unlike every other node family, UI persists `visible`: a panel authored hidden and revealed
@@ -516,7 +521,7 @@ export class UINode extends Node {
         };
     }
 
-    /** Restore the shared UI block. Subclasses read their payload from the same `json.ui` object. */
+    /** @internal Restore the shared UI block. Subclasses read their payload from the same `json.ui` object. */
     protected _parseUIBase(ui: any): void {
         if (!ui) return;
         this._anchorMin = numTuple(ui.anchorMin, [0, 0]);
@@ -551,6 +556,7 @@ export class UINode extends Node {
     /**
      * The shared parse tail for every UI type. Ends at `Node.finishParse`, which already calls
      * `parent.addChild(node)`; a second `addChild` would fire a spurious reparent SCENE_CHANGED per node.
+     * @internal
      */
     protected static _parseUI(node: UINode, parent: Node, json: any): void {
         node._parseUIBase(json?.ui);
@@ -561,7 +567,7 @@ export class UINode extends Node {
         Node.finishParse(node, parent, json);
     }
 
-    /** Per-type payload restore. Mirrors {@link _serializePayload}. */
+    /** @internal Per-type payload restore. Mirrors {@link _serializePayload}. */
     protected _parsePayload(_ui: any): void { /* no payload on the base */ }
 
     public static parse(parent: Node, json: any): void {

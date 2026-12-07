@@ -62,6 +62,7 @@ export class UIStackNode extends UINode {
      *
      * A child is placed in the slot it was given, across the stack by `align`; its own anchors and offsets
      * contribute only its size.
+     * @internal
      */
     protected _solveChildren(origin: { x: number, y: number }, scale: number): void {
         const kids: UINode[] = [];
@@ -98,6 +99,7 @@ export class UIStackNode extends UINode {
         }
     }
 
+    /** @internal */
     protected _serializeUIPayload(): any {
         return {
             direction: this._direction, gap: this._gap, justify: this._justify,
@@ -105,6 +107,7 @@ export class UIStackNode extends UINode {
         };
     }
 
+    /** @internal */
     protected _parsePayload(ui: any): void {
         if (ui.direction === 'row' || ui.direction === 'column') this._direction = ui.direction;
         if (typeof ui.gap === 'number') this._gap = ui.gap;
@@ -130,7 +133,9 @@ export class UISpacerNode extends UINode {
     public get flex(): number { return this._flex; }
     public set flex(v: number) { const p = this._flex; this._flex = Math.max(0, v); this._touch(); this._notifyChange('component', 'flex', p, this._flex); }
 
+    /** @internal */
     protected _serializeUIPayload(): any { return { flex: this._flex }; }
+    /** @internal */
     protected _parsePayload(ui: any): void { if (typeof ui.flex === 'number') this._flex = Math.max(0, ui.flex); }
 
     public static parse(parent: Node, json: any): void {

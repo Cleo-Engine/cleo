@@ -34,6 +34,7 @@ a decorator shows its documentation, and inside its parentheses Studio shows wha
 | `@child('Bar/Fill')` | A path: the nearest `Bar` under this node, then the nearest `Fill` under that. |
 | `@find('Name')` | The node called `Name` anywhere in the scene (`findNode`). |
 | `@node('../Gate/Lamp')` | The node an exact path leads to from this one (`getNode`): `..` is the parent, `Torch#1` the second child named Torch. |
+| `@child('Lamp', LightNode)` | With a node class as the second argument, of any of the three: only a node of that class is taken (`@child` and `@find` skip a `Lamp` that is not a light and go on looking), and the field must be typed with it. |
 
 `@node` is what the Script editor writes when you **drag** a node from the Scene panel into a script:
 the field, typed with the node's class, after the class's other fields, and `this.<field>` where you
@@ -46,6 +47,8 @@ so a node spawned by another script's `onConstruct` is found too. By `onStart` (
 - A field that already holds a node is left alone: a value you assigned, or one a save restored.
 - A node that is not there leaves the field empty and logs one warning naming the field. Declare it
   `muzzle?: Node` when its absence is fine, and the warning is not raised.
+- With a class, a node that has the name but is of another class leaves the field empty too, and the
+  warning says what it found: `found 'Lamp', a ModelNode, not a LightNode`.
 - These fields are not inspector values: the Behaviors panel shows them as `Finds: muzzle → Muzzle`.
 
 Use plain fields for state you compute, and `@child` / `@find` / `@node` only for a **literal name**. A name that

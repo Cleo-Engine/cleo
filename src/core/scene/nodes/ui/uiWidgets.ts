@@ -74,8 +74,10 @@ export class UIButtonNode extends UINode {
     /** Submit on a focused button presses it. */
     public activate(): void { this.press(); }
 
+    /** @internal */
     protected _autoFocusable(): boolean { return this._interactive && !this._disabled; }
 
+    /** @internal */
     protected _serializeUIPayload(): any {
         return {
             label: this._label, disabled: this._disabled,
@@ -84,6 +86,7 @@ export class UIButtonNode extends UINode {
         };
     }
 
+    /** @internal */
     protected _parsePayload(ui: any): void {
         if (typeof ui.label === 'string') this._label = ui.label;
         if (typeof ui.disabled === 'boolean') this._disabled = ui.disabled;
@@ -158,6 +161,7 @@ export class UIProgressBarNode extends UINode {
         }
     }
 
+    /** @internal */
     protected _serializeUIPayload(): any {
         return {
             min: this._min, max: this._max, value: this._value,
@@ -165,6 +169,7 @@ export class UIProgressBarNode extends UINode {
         };
     }
 
+    /** @internal */
     protected _parsePayload(ui: any): void {
         if (typeof ui.min === 'number') this._min = ui.min;
         if (typeof ui.max === 'number') this._max = ui.max;
@@ -266,6 +271,7 @@ export class UISliderNode extends UINode {
         sendUIEvent(this, 'ValueChanged', this._value);
     }
 
+    /** @internal */
     protected _autoFocusable(): boolean { return this._interactive; }
 
     /** @internal Left and right move a focused slider's value (up and down, when it stands upright); the rest move on. */
@@ -275,6 +281,7 @@ export class UISliderNode extends UINode {
         return true;
     }
 
+    /** @internal */
     protected _serializeUIPayload(): any {
         return {
             min: this._min, max: this._max, step: this._step, value: this._value,
@@ -282,6 +289,7 @@ export class UISliderNode extends UINode {
         };
     }
 
+    /** @internal */
     protected _parsePayload(ui: any): void {
         if (typeof ui.min === 'number') this._min = ui.min;
         if (typeof ui.max === 'number') this._max = ui.max;
@@ -344,12 +352,15 @@ export class UIToggleNode extends UINode {
     /** Submit on a focused toggle flips it. */
     public activate(): void { this.toggle(); }
 
+    /** @internal */
     protected _autoFocusable(): boolean { return this._interactive; }
 
+    /** @internal */
     protected _serializeUIPayload(): any {
         return { checked: this._checked, label: this._label, onTint: [...this._onTint], offTint: [...this._offTint] };
     }
 
+    /** @internal */
     protected _parsePayload(ui: any): void {
         if (typeof ui.checked === 'boolean') this._checked = ui.checked;
         if (typeof ui.label === 'string') this._label = ui.label;
@@ -462,8 +473,10 @@ export class UITextInputNode extends UINode {
         super._setFocusState(focused, visible);
     }
 
+    /** @internal */
     protected _autoFocusable(): boolean { return this._interactive; }
 
+    /** @internal */
     protected _serializeUIPayload(): any {
         return {
             value: this._value, placeholder: this._placeholder, maxLength: this._maxLength,
@@ -471,6 +484,7 @@ export class UITextInputNode extends UINode {
         };
     }
 
+    /** @internal */
     protected _parsePayload(ui: any): void {
         if (typeof ui.value === 'string') this._value = ui.value;
         if (typeof ui.placeholder === 'string') this._placeholder = ui.placeholder;

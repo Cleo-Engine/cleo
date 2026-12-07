@@ -171,7 +171,7 @@ export class UIRootNode extends UINode {
         return true;
     }
 
-    /** A nested screen root fills its parent; it has no anchors of its own to solve. */
+    /** @internal A nested screen root fills its parent; it has no anchors of its own to solve. */
     protected _solveOwnRect(parentRect: UIRect): void {
         copyRect(this._rect, parentRect);
     }
@@ -385,6 +385,7 @@ export class UIRootNode extends UINode {
         if (rectOffscreen(this._drawnBounds, this._viewportBounds)) this._onScreen = false;
     }
 
+    /** @internal */
     protected _serializeUIPayload(): any {
         return {
             space: this._space,
@@ -413,6 +414,7 @@ export class UIRootNode extends UINode {
         return Object.keys(screen).length > 0 ? { screen: screen as UIScreenOptions } : {};
     }
 
+    /** @internal */
     protected _parsePayload(ui: any): void {
         if (ui.space === 'world' || ui.space === 'screen') this._space = ui.space;
         this._referenceResolution = numTuple(ui.referenceResolution, this._referenceResolution);

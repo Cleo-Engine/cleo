@@ -54,6 +54,7 @@ export class UITextNode extends UINode {
         this._notifyChange('component', 'letterSpacing', p, this._letterSpacing);
     }
 
+    /** @internal */
     protected _serializeUIPayload(): any {
         return {
             text: this._text, fontSize: this._fontSize, fontFamily: this._fontFamily,
@@ -64,6 +65,7 @@ export class UITextNode extends UINode {
         };
     }
 
+    /** @internal */
     protected _parsePayload(ui: any): void {
         if (typeof ui.text === 'string') this._text = ui.text;
         if (typeof ui.fontSize === 'number') this._fontSize = Math.max(1, ui.fontSize);
@@ -104,10 +106,12 @@ export class UIImageNode extends UINode {
     public get uvRect(): [number, number, number, number] { return this._uvRect; }
     public set uvRect(v: [number, number, number, number]) { const p = this._uvRect; this._uvRect = numTuple(v, [0, 0, 1, 1]); this._touch(); this._notifyChange('component', 'uvRect', p, this._uvRect); }
 
+    /** @internal */
     protected _serializeUIPayload(): any {
         return { textureId: this._textureId, fit: this._fit, uvRect: [...this._uvRect] };
     }
 
+    /** @internal */
     protected _parsePayload(ui: any): void {
         this._textureId = typeof ui.textureId === 'string' ? ui.textureId : null;
         if (ui.fit === 'fill' || ui.fit === 'contain' || ui.fit === 'cover' || ui.fit === 'tile') this._fit = ui.fit;
