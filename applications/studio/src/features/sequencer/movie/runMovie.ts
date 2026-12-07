@@ -6,8 +6,8 @@
 //      host carrying the working copy (no director script then). Game.movieRender names it before the scene
 //      starts, so a game that starts its cinematic from a menu (the Valley) plays it at once.
 //   3. The movie's render settings (the project's look, cinematic quality), the engine handed to the driver
-//      (cleo's renderMovie + beginMovieEngine), and every frame read back, the game UI painted over it
-//      (gameUi/uiPaint.ts) and written: MP4 through WebCodecs, or numbered PNGs.
+//      (cleo's renderMovie + beginMovieEngine), and every frame read back, the game UI drawn over it by the page
+//      itself (gameUi/uiElementCapture.ts) and written: MP4 through WebCodecs, or numbered PNGs.
 //   4. The sound, mixed offline window by window as the frames pass each window's end, so the MP4 muxes the
 //      two side by side and nothing waits for the end.
 //   5. Whatever happens, the session stopped and Studio given back.
@@ -16,9 +16,8 @@ import {
   SequenceNode, setMovieRender, renderMovie, beginMovieEngine, movieRenderSettings, shutterFromAngle, AudioMixdown,
   Logger,
 } from 'cleo'
-import type { CleoEngine, Scene, SequenceData, MovieProgress, MovieResult, UIRootNode } from 'cleo'
-import { paintUI } from '../../gameUi/uiPaint'
-import { GAME_UI_FONT } from '../../gameUi/uiTypes'
+import type { CleoEngine, Scene, SequenceData, MovieProgress, MovieResult } from 'cleo'
+import { UI_LAYER_SELECTOR, drawUILayerOver, elementCaptureSupported } from '../../gameUi/uiElementCapture'
 import { createMp4Writer, createPngWriter, type MovieSettings, type MovieWriter } from './movieOutput'
 import { setBackgroundThrottling, type MovieFile, type MovieFolder } from './movieFiles'
 
@@ -93,10 +92,8 @@ export async function runMovieJob(deps: MovieJobDeps, ref: MovieSequenceRef, set
     instance.renderer.applyRenderSettings(movieRenderSettings(instance.renderer.getRenderSettings(), {
       samples: settings.samples, shutter, cinematic: settings.cinematic,
     }))
-    // Text must not be measured in a fallback face and drawn in the real one a frame later.
+    // Text must not be drawn in a fallback face and in the real one a frame later.
     await document.fonts?.ready
-    // What a UI node without a family inherits in the game: the UI layer's own font.
-    const font = { family: GAME_UI_FONT.family, size: GAME_UI_FONT.size }
 
     writer = target.kind === 'file'
       ? await createMp4Writer(target.file, settings, settings.audio)
@@ -123,16 +120,18 @@ export async function runMovieJob(deps: MovieJobDeps, ref: MovieSequenceRef, set
     }, {
       async frame(f) {
         ctx.putImageData(new ImageData(new Uint8ClampedArray(f.rgba.buffer as ArrayBuffer, f.rgba.byteOffset, f.rgba.byteLength), f.width, f.height), 0, 0)
-        // The scene playing now: a game can load another mid-movie.
+        // The game UI as the page draws it, laid out for the movie's size (the movie engine set the UI viewport to it).
         const live = instance.scene
-        paintUI(ctx, (live?.uiRoots ?? []) as Iterable<UIRootNode>, {
-          defaultFamily: font.family, defaultFontSize: font.size,
-          onSkipped: (root, why) => {
-            if (skipped.has(root.id)) return
-            skipped.add(root.id)
-            Logger.warn(`"${root.name}" is not in the movie: ${why}.`, 'Studio')
-          },
-        })
+        if ((live?.uiRoots.size ?? 0) > 0) {
+          const layer = document.querySelector(UI_LAYER_SELECTOR)
+          const drew = await drawUILayerOver(ctx, layer, settings.width, settings.height)
+          if (!drew && !skipped.has('ui')) {
+            skipped.add('ui')
+            Logger.warn(elementCaptureSupported()
+              ? 'The game UI is not in the movie: the page could not draw it into the frame.'
+              : 'The game UI is not in the movie: this browser cannot draw page elements into a canvas (the desktop Studio can).', 'Studio')
+          }
+        }
         await out.addFrame(canvas, f.timestampUs, f.durationUs, f.index)
         framesWritten++
         // The sound up to where the frames have reached, a window at a time.

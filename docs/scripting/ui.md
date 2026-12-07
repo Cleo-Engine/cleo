@@ -33,7 +33,7 @@ pivot: [number, number]
 |---|---|
 | both `[0, 0]` | Pinned to one corner; fixed size. |
 | min `[0,0]`, max `[1,1]` | Stretches with the parent. |
-| both `[0.5, 0.5]` | Pinned to the centre; fixed size. Centred with symmetric offsets, e.g. `setRect(-50, -20, 100, 40)`: the pivot does not move it. |
+| both `[0.5, 0.5]` | Pinned to the centre; fixed size. Centred with symmetric offsets, e.g. `setRect(-50, -20, 100, 40)`. The offsets are the rect's corners; the inspector's **Pos X** is where the pivot sits. |
 | min `[0,0]`, max `[1,0]` | Full width, fixed height — a top or bottom bar. |
 
 Helpers:
@@ -53,14 +53,63 @@ Resolved values are read-only and **live objects rewritten in place**: `rect`, `
 
 ## Containers
 
-`UIStackNode` lays children out in a row or column with a `gap`, a `justify` and an `align`.
-`UISpacerNode` has a `flex` weight and pushes things apart. Between them you rarely need to
-position anything by hand.
+`UIStackNode` lays children out in a row or column with a `gap`, a `justify` and an `align`, inside its border and
+`padding`, CSS flexbox's way; with `wrap` they flow onto more lines. `UISpacerNode` has a `flex` weight and pushes
+things apart. `UIGridNode` puts them in cells (`columns`, `cellSize`, `spacing`). Between them you rarely need to
+position anything by hand. Set `sizing = 'content'` on a stack or a grid and it fits what it holds.
+
+Each child says how it sits in a stack:
+
+```ts
+item.grow = 1               // take the free space (a Spacer's flex is its grow)
+item.shrink = 1             // give some back when they do not fit (default 0: they overflow)
+item.basis = 120            // its size along the stack before growing or shrinking (-1: its own)
+item.minSize = [80, 0]      // limits, width and height (0: none)
+item.maxSize = [240, 0]
+item.margin = [8, 0, 8, 0]  // left, top, right, bottom
+item.alignSelf = 'end'      // across the stack: 'auto' follows the stack's align
+badge.ignoreLayout = true   // placed by its own anchors inside the stack, out of the flow
+```
+
+A `UIScrollNode` shows part of what it holds, clipping the rest: a list longer than the screen. The wheel scrolls it,
+and so does the focus moving onto an element out of view.
+
+```ts
+list.scroll                 // [x, y] scrolled, in reference units; set it to jump
+list.scrollBy(0, 120)       // a page down
+list.scrollIntoView(item)   // the least scroll that shows it
+list.maxScroll              // how far it goes
+list.contentSize            // how far its children reach
+```
 
 ## Colours
 
 `tint` and the other colour fields are **sRGB `0..1` RGBA**, not linear. `[1, 0, 0, 1]` is red at
-full alpha.
+full alpha. Beyond a flat fill, an element has a `gradientColor` it fades into (at `gradientAngle`
+degrees), per-corner `cornerRadii`, and a drop shadow (`shadowColor`, `shadowOffset`, `shadowBlur`,
+`shadowSpread`; a Text's is its letters' shadow). An image shows a region of its texture with `uvRect`,
+repeats with `fit = 'tile'`, and nine-slices with `slice` (left, top, right, bottom, in the image's pixels).
+
+## Styles
+
+The project's UI theme (Options ▸ Project ▸ UI theme) holds named styles. An element pointing at one with
+`style` shows every value the style sets, unless it sets that value itself; its getters read what shows.
+
+```ts
+button.style = 'Primary'
+button.tint                      // the style's colour, as drawn
+button.tint = [1, 0, 0, 1]       // set here: kept over the style ('tint' is in button.styleOverrides)
+button.resetStyleOverride('tint') // the style's again
+button.look()                    // every styled value as it shows now, its state's (hover, pressed...) included
+```
+
+A game can switch the whole theme, a high-contrast one from its settings menu, say:
+
+```ts
+import { setUITheme, uiTheme } from 'cleo'
+const normal = uiTheme()
+setUITheme({ ...normal, tokens: { ...normal.tokens, text: [1, 1, 0, 1] } })
+```
 
 ## Writing a HUD
 
@@ -149,6 +198,8 @@ export default class PauseMenuNode extends UIRootNode {
 | `ui:Cancel` | The focused element, on the UI map's Cancel (Escape, pad B) | the element |
 | `ui:ScreenOpened` | A root, when `UI.screens.push` opens it | the root |
 | `ui:ScreenClosed` | A root, when it closes as a screen | the root |
+| `ui:Selected` | A List, when the focus moves onto another entry or a script selects one | the list, the index, the item |
+| `ui:Rebound` | A Key Capture, when it bound the key the player pressed | the key capture, the action, the source |
 
 - **`where` matches the first argument**, the widget, so `{ name: 'Resume' }` picks one button. Without
   it, the listener hears every widget under the node; `Events.current.target` is the widget too.
@@ -336,10 +387,15 @@ minScale / maxScale: number
 billboard: boolean
 clampToScreen: boolean        // keep an off-screen marker at the edge
 hideBehindCamera: boolean
+depthComposite: boolean       // drawn into the frame: what stands in front of it hides it
 ```
 
 Readouts: `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`. `edgeAngleDeg` is what you point an
 off-screen arrow with.
+
+A world canvas with **Hidden by the world** (`depthComposite`) is drawn into the game's frame while it runs, so what
+stands in front of it hides it; see [UI → Canvases](../studio/ui.md#canvases). `root.composited` says whether it is
+drawn that way now (the page can draw its elements, and it is not clamped to the screen).
 
 ## Menus and pausing
 
@@ -372,10 +428,97 @@ close() {
 }
 ```
 
+## Animation
+
+`animate` eases an element's look or place over the game's real clock, while it runs and while it is paused (a menu
+fading in over a paused game): `opacity`, `tint`, `position` (a slide), the offsets, `scale2d`, `rotationDeg`, a
+border or gradient colour. It resolves when it lands; another animation of the same value takes over.
+
+```ts
+panel.opacity = 0
+await panel.animate({ opacity: 1, position: [0, 0] }, 0.3, 'easeOutBack')
+button.animate({ scale2d: [1.1, 1.1] }, { seconds: 0.15, easing: 'easeOut', delay: 0.05 })
+panel.stopAnimations(true)        // where they were going
+```
+
+Easings: `linear`, `easeIn`, `easeOut`, `easeInOut`, `easeOutCubic`, `easeInOutCubic`, `easeOutBack`,
+`easeOutElastic`, `instant`. `UI.reducedMotion` (the device's preference in a published game, and a setting a menu
+may offer) makes every animation land at once.
+
+## Binding to a script's fields
+
+`@bind` writes a field's value into a UI element whenever the field changes, and once as the node spawns:
+
+```ts
+import { bind } from 'cleo/decorators'
+export default class HudNode extends UIRootNode {
+  @bind('Health', 'value') hp = 1
+  @bind('Score', 'text', 'Score: {}') score = 0
+  @bind('Warning', 'visible') danger = false
+}
+```
+
+## Lists
+
+A `UIListNode` shows one entry per item, each a copy of its **Item template**, reused as the items change:
+
+```ts
+const list = this.find('Saves', UIListNode)!
+list.setItems(slots, (entry, slot, i) => {
+  entry.find('Name', UITextNode)!.text = slot.name
+  entry.find('Time', UITextNode)!.text = slot.time
+})
+@eventListener('ui:Selected') picked(list: UIListNode, index: number) { this.load(index) }
+```
+
+`selectedIndex`, `select(i)`, `entryAt(i)`, `entries`, `items`. Without a binder, a text or number item is written
+into the entry's first Text.
+
+## Text and languages
+
+A Text with a **Text key** (`textKey`) shows that key's text in the player's language, from the project's strings
+(Options ▸ Project ▸ Text), and changes with the language. A script asks for text, numbers and dates the same way:
+
+```ts
+UI.locale = 'fr'                                  // one of UI.locales; 'pseudo' to test a layout
+UI.translate('greeting', { name: 'Ada' })         // "Bonjour, {name}" -> "Bonjour, Ada"
+UI.translate('coins', { count: 3 })               // picks coins.one / coins.other for 3, the language's way
+UI.formatNumber(1234.5)                           // "1 234,5" in French
+UI.formatDate(new Date(), { dateStyle: 'long' })
+UI.formatCurrency(4.99, 'EUR')
+UI.rtl                                            // the language is written right to left
+```
+
+A button's or toggle's label that is a key of the strings shows that key's text. A published game starts in the
+language closest to the player's own; Studio's Play starts in UI mode's preview language.
+
+**Rich text.** With **Rich text** on (`richText`), a Text takes a few tags, never HTML: `<b>`, `<i>`, `<u>`, `<s>`,
+`<color=#ffcc00>` or `<color=$accent>` (a theme token), `<size=24>` or `<size=150%>`, `<br>`, and `<action=Jump>`,
+which draws the key or button bound to that action as a key cap, for the device the player last used for it:
+`Press <action=Jump> to jump`. A tag it does not know is shown as written, so a player's name is always safe.
+
+**Fitting.** `overflow` (`'visible'`, `'clip'`, `'ellipsis'`), `maxLines`, and `shrinkToFit` with `minFontSize`
+decide what a Text does with more than fits its rect.
+
+**Reach.** `UI.textScale` (0.5 to 3) sizes every UI font for the player: a settings menu's text size slider. A Text
+with `announce` on is read out by a screen reader whenever it changes.
+
+## Screen size and safe area
+
+A screen Canvas with **Inside safe area** (`respectSafeArea`) lays out clear of a phone's notch and home bar, or a
+TV's overscan: the published game reads the device's safe area. `UI.scale` is the player's UI size, an accessibility
+setting a settings menu writes: every screen Canvas is drawn that many times its own scale (`0.25` to `4`, default
+`1`), and a Canvas laid out to fit its screen keeps fitting.
+
+```ts
+@attribute uiSize = 1
+applySettings() { UI.scale = this.uiSize }
+```
+
 ## Layout helpers
 
 If you compute your own rectangles: `uiSetRect`, `uiSolveRect`, `uiRootScale`, `uiProjectToScreen`,
-`worldUIScale`, `uiIntersectRect`, `uiRectOffscreen`, `uiStackLayout`.
+`worldUIScale`, `uiIntersectRect`, `uiRectOffscreen`, `uiStackLayout`, `uiFlexLayout`, `uiGridLayout`.
 
 ## See also
 

@@ -5,7 +5,10 @@
 import { CleoEngine } from "../../core/engine";
 import { Logger } from "../../core/logger";
 import type { Scene } from "../../core/scene/scene";
-import { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";
+import { UIRootNode, setUIScale } from "../../core/scene/nodes/ui/uiRoot";
+import { clearUIAnimations } from "../../core/scene/nodes/ui/uiAnimate";
+import { resetUILocale, setUITextScale } from "../../core/scene/nodes/ui/uiStrings";
+import { clearComposites } from "../../core/scene/nodes/ui/uiComposite";
 import type { UINode } from "../../core/scene/nodes/ui/uiNode";
 import { sendUIEvent } from "../../core/scene/nodes/ui/uiEvents";
 import { blurUINode, focusUINode, focusedUINode, stepUIFocus, type UIActionReader } from "../../core/scene/nodes/ui/uiFocus";
@@ -38,6 +41,15 @@ onScriptModulesReset(() => {
     applied.cursorFreed = false;
     applied.wasLocked = false;
     InputSystem.instance.setVirtualControlsHidden(false);
+    // The UI scale is the running game's setting: a new play session starts at 1, with no animations left over,
+    // the text at its size, in the host's language, and the bindings as authored.
+    setUIScale(1);
+    clearUIAnimations();
+    setUITextScale(1);
+    resetUILocale();
+    InputSystem.instance.resetBindings();
+    // World panels drawn into the last session's frame: their pictures go.
+    clearComposites(root => (root as UIRootNode)._endComposite());
 });
 
 function currentScene(): Scene | null {

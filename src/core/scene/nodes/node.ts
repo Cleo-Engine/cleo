@@ -1521,6 +1521,40 @@ export class Node {
     return (nodeAtRelativePath(this, path) ?? undefined) as T | undefined;
   }
 
+  /**
+   * The nearest node called `name` under this one, or `undefined`: breadth first, so a direct child wins over
+   * a deeper one. A path of names joined by `/` finds each one nearest under the one before
+   * (`'HealthBar/Fill'`). With `type`, only a node of that class is taken for the last name, and the result is
+   * typed by it. It is the lookup `@child` makes; for the whole scene use {@link findNode}, for an exact path
+   * {@link getNode}.
+   *
+   *   this.find('Muzzle')
+   *   this.find('Health', UIProgressBarNode)        // a UIProgressBarNode, or undefined
+   *
+   * Searches on every call: for a node used every frame, keep it in a field (`@child('Health', UIProgressBarNode)`).
+   *
+   * @param name A name, or names joined by `/`.
+   * @param type A node class the found node must be.
+   */
+  public find<T extends Node = Node>(name: string, type?: abstract new (...args: any[]) => T): T | undefined {
+    const parts = name.split('/').filter(Boolean);
+    let at: Node | undefined = this;
+    for (let i = 0; i < parts.length && at; i++)
+      at = Node._nearestNamed(at, parts[i], i === parts.length - 1 ? type : undefined);
+    return at === this ? undefined : at as T | undefined;
+  }
+
+  /** The nearest node under `root` called `name` (and of `type`, when given), breadth first. */
+  private static _nearestNamed(root: Node, name: string, type?: abstract new (...args: any[]) => Node): Node | undefined {
+    const queue: Node[] = root._children.slice();
+    for (let i = 0; i < queue.length; i++) {
+      const node = queue[i];
+      if (node._name === name && (!type || node instanceof type)) return node;
+      for (const child of node._children) queue.push(child);
+    }
+    return undefined;
+  }
+
   /** True if this node is somewhere beneath `ancestor` in the hierarchy (any depth). */
   public isDescendantOf(ancestor: Node): boolean {
     let n: Node | null = this._parent;
@@ -2304,7 +2338,7 @@ export class Node {
   public get net(): NodeNet { return this._net ??= new NodeNet(this); }
   private _net?: NodeNet;
 
-  /** @internal The body this node itself owns ({@link setBody}, or a Collider node's), never a parent's. */
+  /** The body this node itself owns ({@link setBody}, or a Collider node's), never a parent's. Studio reads it, so not stripped. */
   public get ownBody(): RigidBody | null { return this._body; }
 
   /**

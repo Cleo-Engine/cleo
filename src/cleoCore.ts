@@ -350,8 +350,8 @@ export { createDeviceSnapshot, createResolveState, resolveFrame } from "./input/
 export { DeviceSampler, hasTouchScreen } from "./input/deviceSampler";
 export { isTextEntryEvent, isTextEntryTarget } from "./input/textEntry";
 export { GamepadSampler } from "./input/gamepadSampler";
-export { InputSystem } from "./input/inputSystem";
-export type { ActionListener, RebindFilter, Unsubscribe } from "./input/inputSystem";
+export { InputSystem, bindingFamily } from "./input/inputSystem";
+export type { ActionListener, BindingSlot, RebindFilter, Unsubscribe } from "./input/inputSystem";
 export { Input } from "./input/inputApi";
 export type { MouseApi, MousePickOptions, MousePhysicsPickOptions } from "./input/mouseApi";
 export type {
@@ -523,7 +523,7 @@ export { programModules } from "./graphics/render/programs";
 export { installShaderLibrary, shadersAreLibraryHandles } from "./graphics/shaderLibrary";
 // The optional features' registry: a published game's player installs the ones it was built with.
 export {
-    installFeature, installFeatures, restrictFeatures, setAbsentFeatureNames, isFeatureInstalled, featureApiNames,
+    installFeature, installFeatures, restrictFeatures, setAbsentFeatureNames, isFeatureInstalled, featureApiNames, featureFactory,
     type FeatureModule, type FeatureRegistrar,
 } from "./core/features/registry";
 export type { ShaderLibrary, ShaderLibraryEntry, ShaderModuleData } from "./graphics/shaderLibrary";

@@ -396,27 +396,15 @@ function attachClassScript(node: Node, Ctor: new (...args: any[]) => any): void 
 /* @child / @find / @node                                                      */
 /* -------------------------------------------------------------------------- */
 
-/** The node named `name` nearest under `root`, breadth-first (so a direct child wins), not `root` itself. */
-function nearestNamed(root: Node, name: string): Node | undefined {
-    const queue: Node[] = root.children.slice();
-    for (let i = 0; i < queue.length; i++) {
-        const node = queue[i];
-        if (node.name === name) return node;
-        for (const child of node.children) queue.push(child);
-    }
-    return undefined;
+/**
+ * `@child`'s lookup, `Node.find`: each `/`-separated name nearest under the one before, breadth first. Called on the
+ * prototype's own method, so a script that declares a `find` of its own does not change what its fields get.
+ */
+function descendantAt(root: Node, path: string, type?: NodeClassLike): Node | undefined {
+    return Node.prototype.find.call(root, path, type);
 }
 
-/** `@child`'s lookup: each `/`-separated name is the nearest one under the previous match. */
-function descendantAt(root: Node, path: string): Node | undefined {
-    let at: Node | undefined = root;
-    for (const part of path.split('/')) {
-        if (!part) continue;
-        at = nearestNamed(at, part);
-        if (!at) return undefined;
-    }
-    return at === root ? undefined : at;
-}
+type NodeClassLike = abstract new (...args: any[]) => Node;
 
 /** `kind:field:name` of each reference already reported missing: one warning per field per session. */
 const reportedMissing = new Set<string>();
@@ -438,14 +426,23 @@ export function fillScriptRefs(node: Node, final: boolean): void {
     for (const m of members) {
         if (m.kind !== 'child' && m.kind !== 'find' && m.kind !== 'path') continue;
         if (n[m.field] != null) continue;
-        const found = m.kind === 'child' ? descendantAt(node, m.name)
-            : m.kind === 'path' ? nodeAtRelativePath(node, m.name)
-            : node.scene?.findNode(m.name);
-        if (found) { n[m.field] = found; continue; }
+        const type = m.type;
+        const found = m.kind === 'child' ? descendantAt(node, m.name, type)
+            : m.kind === 'path' ? nodeAtRelativePath(node, m.name) ?? undefined
+            : type ? node.scene?.getNodesByName(m.name).find(c => c instanceof type) : node.scene?.findNode(m.name);
+        if (found && (!type || found instanceof type)) { n[m.field] = found; continue; }
         if (!final || m.optional) continue;
         const key = `${m.kind}:${m.field}:${m.name}`;
         if (reportedMissing.has(key)) continue;
         reportedMissing.add(key);
+        // A node with the name, but not of the class asked for: say what it is, not that nothing is there.
+        const other = type ? (m.kind === 'child' ? descendantAt(node, m.name) : m.kind === 'path' ? found : node.scene?.findNode(m.name)) : undefined;
+        if (other && type) {
+            const label = m.kind === 'child' ? '@child' : m.kind === 'path' ? '@node' : '@find';
+            Logger.warn(`'${node.name}': ${label}('${m.name}', ${type.name}) found '${other.name}', a ${other.constructor.name}, not a ${type.name}, `
+                + `so '${m.field}' stays empty.`, 'Script');
+            continue;
+        }
         Logger.warn(m.kind === 'child'
             ? `'${node.name}': @child('${m.name}') found no '${m.name}' under it, so '${m.field}' stays empty. Declare it '${m.field}?:' if it may be missing.`
             : m.kind === 'path'
@@ -572,6 +569,7 @@ function bindMembers(node: Node, members: readonly ScriptMember[]): void {
     if (!members.length) return;
     installObservables(node);
     sendAnimParams(node, members);
+    writeBinds(node, members);
     const subs: (() => void)[] = [];
     let timedInput = false;
     for (const m of members) {
@@ -653,8 +651,8 @@ function subjectOf(node: Node, field: string): ValueSubject<unknown> {
 export function installObservables(node: Node): void {
     let seen: Set<string> | undefined;
     for (const m of membersOfNode(node)) {
-        if (m.kind !== 'observable' && m.kind !== 'animParam') continue;
-        const key = `${m.kind}:${m.field}`;
+        if (m.kind !== 'observable' && m.kind !== 'animParam' && m.kind !== 'bind') continue;
+        const key = m.kind === 'bind' ? `bind:${m.field}:${m.path}:${m.prop}` : `${m.kind}:${m.field}`;
         seen ??= watching.get(node);
         if (seen?.has(key)) continue;
         if (!seen) { seen = new Set(); watching.set(node, seen); }
@@ -665,11 +663,40 @@ export function installObservables(node: Node): void {
             const name = m.name;
             // Asked on every set: when nobody listens to this event anywhere, a set costs the comparison and no more.
             subject.subscribe((value, previous) => { if (channel.hasListeners(name)) channel.fire(name, [value, previous], node); }, false);
+        } else if (m.kind === 'bind') {
+            const bound = m;
+            subject.subscribe((value) => { writeBound(node, bound, value); }, false);
         } else {
             const param = m.param;
             subject.subscribe((value) => { sendAnimParam(node, param, value); }, false);
         }
     }
+}
+
+/** `@bind` fields reported missing their node, once each per session. */
+const reportedUnbound = new Set<string>();
+
+/** Write a `@bind` field's value into the property of the node its path leads to, formatted for a text. */
+function writeBound(node: Node, m: { field: string; path: string; prop: string; format: string }, value: unknown): void {
+    const target = nodeAtRelativePath(node, m.path);
+    if (!target) {
+        const key = `${node.name}:${m.field}:${m.path}`;
+        if (!reportedUnbound.has(key)) {
+            reportedUnbound.add(key);
+            Logger.warn(`'${node.name}': @bind('${m.path}') leads to no node from it, so '${m.field}' shows nowhere.`, 'Script');
+        }
+        return;
+    }
+    const written = m.format ? m.format.split('{}').join(String(value)) : value;
+    const t = target as unknown as Record<string, unknown>;
+    // A text property takes the value as text; anything else as it is.
+    t[m.prop] = typeof t[m.prop] === 'string' && typeof written !== 'string' ? String(written) : written;
+}
+
+/** Every `@bind` field's value written once: what a node does when it spawns, so its UI starts in step. */
+function writeBinds(node: Node, members: readonly { kind: string }[]): void {
+    for (const m of members as readonly import('../../scripting/decorators').ScriptMember[])
+        if (m.kind === 'bind') writeBound(node, m, (node as any)[m.field]);
 }
 
 /** The animator channel, looked up once. */

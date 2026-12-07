@@ -2103,6 +2103,44 @@ export function spriteQuadInto(m: { [i: number]: number }, width: number, height
     m[14] += m[2] * ox + m[6] * oy;
 }
 
+/**
+ * The matrix that lays a unit quad (corners at +-0.5, y up) over a world rectangle given by three of its corners: its
+ * top-left, top-right and bottom-left. Its third axis is the rectangle's normal, one unit long. What a world UI panel
+ * drawn into the frame draws with.
+ */
+export function quadFromCornersInto(out: mat4, topLeft: vec3, topRight: vec3, bottomLeft: vec3): mat4 {
+    const xx = topRight[0] - topLeft[0], xy = topRight[1] - topLeft[1], xz = topRight[2] - topLeft[2];
+    const yx = topLeft[0] - bottomLeft[0], yy = topLeft[1] - bottomLeft[1], yz = topLeft[2] - bottomLeft[2];
+    let nx = xy * yz - xz * yy, ny = xz * yx - xx * yz, nz = xx * yy - xy * yx;
+    const n = Math.hypot(nx, ny, nz) || 1;
+    nx /= n; ny /= n; nz /= n;
+    out[0] = xx; out[1] = xy; out[2] = xz; out[3] = 0;
+    out[4] = yx; out[5] = yy; out[6] = yz; out[7] = 0;
+    out[8] = nx; out[9] = ny; out[10] = nz; out[11] = 0;
+    out[12] = (topRight[0] + bottomLeft[0]) / 2;
+    out[13] = (topRight[1] + bottomLeft[1]) / 2;
+    out[14] = (topRight[2] + bottomLeft[2]) / 2;
+    out[15] = 1;
+    return out;
+}
+
+/**
+ * A point of the screen (`x`, `y` in CSS pixels, top-down) at the normalized depth `ndcZ`, back in the world through
+ * `invViewProj` (the inverse of the camera's projection times view). Null when it has no image (w of zero).
+ */
+export function unprojectScreenInto(out: vec3, invViewProj: mat4, x: number, y: number, ndcZ: number,
+                                    viewportWidth: number, viewportHeight: number): vec3 | null {
+    const nx = (x / viewportWidth) * 2 - 1;
+    const ny = 1 - (y / viewportHeight) * 2;
+    const m = invViewProj;
+    const w = m[3] * nx + m[7] * ny + m[11] * ndcZ + m[15];
+    if (Math.abs(w) < 1e-12) return null;
+    out[0] = (m[0] * nx + m[4] * ny + m[8] * ndcZ + m[12]) / w;
+    out[1] = (m[1] * nx + m[5] * ny + m[9] * ndcZ + m[13]) / w;
+    out[2] = (m[2] * nx + m[6] * ny + m[10] * ndcZ + m[14]) / w;
+    return out;
+}
+
 /** What a 2D camera shows: its pixel scale and the size of its view in virtual (art) pixels. */
 export interface Camera2DLayout {
     /** Screen pixels per art pixel. A whole number when pixel-perfect. */
@@ -2190,6 +2228,26 @@ export function easeTransition(easing: TransitionEasing, t: number): number {
         case 'easeOut': return 1 - (1 - x) * (1 - x);
         case 'easeInOut': return x * x * (3 - 2 * x);
         default: return x;
+    }
+}
+
+/**
+ * The easings a UI animation (`node.animate`) takes: the transition easings, plus a stronger ease out (`easeOutCubic`)
+ * and in-out (`easeInOutCubic`), one that overshoots a little and settles (`easeOutBack`, a button popping in) and one
+ * that springs (`easeOutElastic`).
+ */
+export type UIEasing = TransitionEasing | 'easeOutCubic' | 'easeInOutCubic' | 'easeOutBack' | 'easeOutElastic';
+export const UI_EASINGS: readonly UIEasing[] = [...TRANSITION_EASINGS, 'easeOutCubic', 'easeInOutCubic', 'easeOutBack', 'easeOutElastic'];
+
+/** How far through a UI animation of `easing` its progress `t` (0..1, clamped) has gone: 0 at the start, 1 at the end. */
+export function easeUI(easing: UIEasing, t: number): number {
+    const x = t < 0 ? 0 : t > 1 ? 1 : t;
+    switch (easing) {
+        case 'easeOutCubic': return 1 - (1 - x) ** 3;
+        case 'easeInOutCubic': return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+        case 'easeOutBack': { const c = 1.70158; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; }
+        case 'easeOutElastic': return x === 0 || x === 1 ? x : 2 ** (-10 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI) / 3) + 1;
+        default: return easeTransition(easing, x);
     }
 }
 

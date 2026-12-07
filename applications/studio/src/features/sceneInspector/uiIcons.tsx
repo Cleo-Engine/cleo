@@ -22,6 +22,18 @@ export const StackIcon = () => (
 export const SpacerIcon = () => (
   <S><path d="M4 5h16M4 19h16" /><path d="M12 8.5v7M9.5 11 12 8.5 14.5 11M9.5 13 12 15.5 14.5 13" /></S>
 );
+/** Four cells: a uniform grid. */
+export const GridIcon = () => (
+  <S><rect x="4" y="4" width="7" height="7" rx="1" /><rect x="13" y="4" width="7" height="7" rx="1" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></S>
+);
+/** Rows of entries, each a dot and a line: a data list. */
+export const ListIcon = () => (
+  <S><circle cx='6' cy='7' r='1.2' fill='currentColor' stroke='none' /><circle cx='6' cy='12' r='1.2' fill='currentColor' stroke='none' /><circle cx='6' cy='17' r='1.2' fill='currentColor' stroke='none' /><path d='M10 7h9M10 12h9M10 17h9' /></S>
+);
+/** A view with a scroll bar beside its rows. */
+export const ScrollIcon = () => (
+  <S><rect x="3.5" y="3.5" width="17" height="17" rx="1.5" /><path d="M7 8h7M7 12h7M7 16h7" /><path d="M17.5 6.5v5" strokeWidth="2.4" /></S>
+);
 export const TextIcon = () => (
   <S><path d="M5 6.5h14M12 6.5v11M9 17.5h6" /></S>
 );
@@ -43,11 +55,15 @@ export const ToggleIcon = () => (
 export const TextInputIcon = () => (
   <S><rect x="3" y="7" width="18" height="10" rx="1.5" /><path d="M6.5 10v4" /></S>
 );
+/** A key cap with a pointer waiting over it: a "press a key" row. */
+export const KeyCaptureIcon = () => (
+  <S><rect x="4" y="6" width="16" height="12" rx="2.5" /><path d="M8 10h1M11.5 10h1M15 10h1M9 14h6" /></S>
+);
 
 /** Glyph per UI node type. Shared by the scene tree and the inspector cards. */
 export const UI_ICONS: Record<string, () => JSX.Element> = {
   uiRoot: CanvasIcon, uiPanel: PanelIcon, uiText: TextIcon, uiImage: ImageIcon,
-  uiButton: ButtonIcon, uiStack: StackIcon, uiSpacer: SpacerIcon,
+  uiButton: ButtonIcon, uiStack: StackIcon, uiSpacer: SpacerIcon, uiGrid: GridIcon, uiScroll: ScrollIcon, uiList: ListIcon,
   uiProgressBar: ProgressIcon, uiSlider: SliderIcon, uiToggle: ToggleIcon,
-  uiTextInput: TextInputIcon,
+  uiTextInput: TextInputIcon, uiKeyCapture: KeyCaptureIcon,
 };

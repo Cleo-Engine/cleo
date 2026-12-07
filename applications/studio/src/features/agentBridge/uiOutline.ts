@@ -27,12 +27,13 @@ const num = (v: number) => String(Math.round(v * 1000) / 1000)
 export function uiValueText(node: UINode): string {
   const n = node as any
   switch (node.nodeType) {
-    case 'uiText': return quote(n.text ?? '')
+    case 'uiText': return quote(n.displayText ?? n.text ?? '')
     case 'uiButton': return n.label ? quote(n.label) : ''
     case 'uiToggle': return `${n.checked ? 'on' : 'off'}${n.label ? ` ${quote(n.label)}` : ''}`
     case 'uiSlider': return `value=${num(n.value)} (${num(n.min)}..${num(n.max)}${n.step > 0 ? ` step ${num(n.step)}` : ''})`
     case 'uiProgressBar': return `value=${num(n.value)} (${num(n.min)}..${num(n.max)})`
     case 'uiTextInput': return `value=${n.password ? '"***"' : quote(n.value ?? '')}${n.editing ? ' editing' : ''}`
+    case 'uiKeyCapture': return `action=${quote(n.action ?? '')}${n.capturing ? ' capturing' : ''}`
     case 'uiImage': return n.textureId ? 'image' : ''
     default: return ''
   }

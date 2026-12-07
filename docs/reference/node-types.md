@@ -1193,7 +1193,7 @@ and `splashTemplate`, when set, is instantiated at the surface where something e
 
 ## UI
 
-Eleven types. Screen-space UI **ignores `Node.position` / `rotation` / `scale` entirely** — layout
+Fifteen types. Screen-space UI **ignores `Node.position` / `rotation` / `scale` entirely** — layout
 is an anchor pair plus two offsets, as in Unity's `RectTransform`. Only a world-space `UIRootNode`
 uses the node transform. UI is also the only node family that persists `visible`.
 
@@ -1213,20 +1213,35 @@ Focus, on every UI node: `focusMode: 'auto' | 'always' | 'never'` and the named 
 focused element: a button presses, a toggle flips, a text field starts editing). Sends `ui:Focused`,
 `ui:Blurred` and `ui:Cancel`. The screen stack itself is `UI.screens` (`push`, `pop`, `remove`, `clear`, `has`,
 `top`, `list`), and `UI.focused` is the element holding the focus: see
-[UI → Screens](../scripting/ui.md#screens).
+[UI → Screens](../scripting/ui.md#screens). `UI.scale` is the player's UI size.
+
+In a Column, Row or Grid, on every UI node: `grow`, `shrink`, `basis` (`-1`: its own size), `minSize`, `maxSize`,
+`margin`, `alignSelf: 'auto' | 'start' | 'center' | 'end' | 'stretch'`, `ignoreLayout`; `preferredSize` (read-only)
+is the size it asks for. `visible` is the element's own flag: hiding a panel leaves its children's flags as they were,
+and `resolvedVisible` says what shows.
+
+Looks, on every UI node: `gradientColor`, `gradientAngle`, `cornerRadii`, `shadowColor`, `shadowOffset`, `shadowBlur`,
+`shadowSpread`; `style` (a theme style's name), `styleOverrides`, `isStyleOverridden(key)`, `resetStyleOverride(key?)`,
+`look(state?)`, `lookState`, `effectivePadding`, `effectiveBorderWidth`, `styleBehaviour`; `animate(target, seconds?,
+easing?)`, `stopAnimations(land?)`, `animating`. A styled value's getter
+reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `uiStyleNames`.
 
 | Type | `nodeType` | Own API |
 |---|---|---|
-| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`; readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix`; focus: `focusWrap`; screen stack: `pausesGame`, `blocksGameInput`, `freesCursor`, `blocksBelow`, `closeOnCancel`, `initialFocus`, readouts `screenOptions`, `screenOrder` (0 when not open), `blocksPointer`; sends `ui:ScreenOpened`, `ui:ScreenClosed` |
+| `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`, `depthComposite` (drawn into the frame, hidden by what is in front; readouts `wantsComposite`, `composited`); readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix`; focus: `focusWrap`; `respectSafeArea`; screen stack: `pausesGame`, `blocksGameInput`, `freesCursor`, `blocksBelow`, `closeOnCancel`, `initialFocus`, readouts `screenOptions`, `screenOrder` (0 when not open), `blocksPointer`; sends `ui:ScreenOpened`, `ui:ScreenClosed` |
 | `UIPanelNode` | `uiPanel` | A rectangle. Container and background. |
-| `UIStackNode` | `uiStack` | `direction: 'row' \| 'column'`, `gap`, `justify`, `align: 'start' \| 'center' \| 'end' \| 'stretch'`, `reverse` |
+| `UIStackNode` | `uiStack` | `direction: 'row' \| 'column'`, `gap`, `justify`, `align: 'start' \| 'center' \| 'end' \| 'stretch'`, `reverse`, `wrap` |
 | `UISpacerNode` | `uiSpacer` | `flex` |
-| `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em) |
-| `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'` (`'tile'` is drawn as `'fill'` for now), `uvRect` (stored, not drawn yet) |
+| `UIGridNode` | `uiGrid` | `columns` (`0`: as many as fit), `cellSize`, `spacing` |
+| `UIListNode` | `uiList` | a Scroll: `itemTemplate`, `direction`, `gap`; `setItems(items, bind?)`, `items`, `entries`, `entryAt(i)`, `selectedIndex`, `select(i)`; sends `ui:Selected` |
+| `UIScrollNode` | `uiScroll` | `vertical`, `horizontal`; `scroll` (runtime), `scrollBy(dx, dy)`, `scrollIntoView(node)`, readouts `maxScroll`, `contentSize` |
+| `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em); `textKey` (a key of the project's strings) and `displayText` (what shows); `richText`; `overflow` (`'visible'`, `'clip'`, `'ellipsis'`), `maxLines`, `shrinkToFit`, `minFontSize`; `announce` (a live region) |
+| `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'`, `uvRect` (the region shown), `slice` (nine-slice borders) |
 | `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (laid over `tint` while hovered or held); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
 | `UIProgressBarNode` | `uiProgressBar` | `min`, `max`, `value`, `fillTint`, `direction: 'ltr' \| 'rtl' \| 'btt' \| 'ttb'`, `smoothing`, `get fraction` |
 | `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`, `nudge(steps)` (what Navigate left/right does while it holds the focus); sends `ui:ValueChanged` |
 | `UIToggleNode` | `uiToggle` | `checked`, `label`, `onTint`, `offTint`; handler **`onValueChanged(checked)`**; `toggle()`; sends `ui:ValueChanged` |
+| `UIKeyCaptureNode` | `uiKeyCapture` | `action`, `part`, `device` (`'keyboard'`, `'gamepad'`), `slot`, `prompt`, `fontSize`; `binding`, `displayText`, `capturing`; `capture()` (resolves whether it bound), `cancel()`; sends `ui:Rebound` |
 | `UITextInputNode` | `uiTextInput` | `value`, `placeholder`, `maxLength`, `password`, `readOnly`, `fontSize`; handlers **`onValueChanged(value)`**, **`onSubmit(value)`**; `setValueFromInput(next)`, `submit()`; `editing`, `setEditing(on)` (while editing, the keys type rather than navigate); sends `ui:ValueChanged`, `ui:Submitted` |
 
 > Assigning `value` on a slider or toggle **does not** fire `onValueChanged` — only user input

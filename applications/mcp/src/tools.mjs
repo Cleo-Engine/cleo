@@ -363,7 +363,7 @@ export function toolDefinitions(bridge, opts = {}) {
 
     relay('view_capture', 'view.capture', {
         title: 'Capture viewport',
-        description: 'A screenshot of the Studio viewport as rendered (during Play: the game view). A split viewport gives its '
+        description: 'A screenshot of the Studio viewport as rendered (during Play: the game view, its UI included). A split viewport gives its '
             + 'editing pane (pane:"all" for every pane). Optionally frame a node first (moves the EDITOR camera, not the game '
             + 'camera; in an orthographic pane it keeps its axis), from up to four angles in one image. Changing tools take '
             + '`capture` too, which saves this call.',

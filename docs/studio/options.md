@@ -365,6 +365,39 @@ How much of the frame the 3D sounds may spend.
 - **Occlusion rays** — how many rays a frame may cast to test which sounds are behind walls, shared by every
   occluding emitter. 8 by default; 0 turns occlusion off.
 
+### UI theme
+
+The project's styles for its game UI: a style is a look a UI element points at with its **Style** row, so
+a button styled once looks the same everywhere, and changing the style changes them all.
+
+- **Styles**: each has a name, a style it **builds on** (its values first, this one's over them), the values
+  it sets (tick a value to set it), and the same for each **state**: **Hover**, **Pressed**, **Focused**,
+  **Disabled**. **Transition** blends a change of state over that many seconds; **Hover sound** and
+  **Press sound** play a sound sample as the pointer reaches it and as it is pressed, in the game.
+- **Tokens**: named colours and sizes a style's values can use instead of their own: change the token
+  and every style using it follows.
+- **Fonts**: font files (`.ttf`, `.otf`, `.woff`, `.woff2`) imported into the project and loaded by the
+  game, by the family a style or a Text names.
+
+The theme is part of the project's settings and is published with the game.
+
+### Text
+
+The game's text in every language it speaks: its **string tables**. A Text with a **Text key** shows that key's text in
+the player's language (see [UI → Text](ui.md#text)); a script asks with `UI.translate(key)`.
+
+- **Languages**: the languages the game has text in, as tags (`en`, `fr`, `pt-BR`). The first is the default; the
+  star makes another the default. **Right to left** marks a language written that way, whose text runs right to
+  left. A published game starts in the language closest to the player's own; a script changes it with `UI.locale`.
+- **Strings**: each key's text in every language. `{name}` in a text is filled by the script that asks for it
+  (`UI.translate('greeting', { name })`). Keys ending `.one`, `.few`, `.other`... are a key's plural forms, chosen
+  for `count` the language's way. A language left empty shows the default's.
+- **Export** / **Import**: the strings as a CSV, a `key` column and one per language, for a translator; importing
+  one adds its languages and fills each key's cells (an empty cell keeps what was there).
+
+UI mode's bar shows the UI in any of these languages, or in **Pseudo**, to test a layout against longer text. The
+strings are part of the project's settings and are published with the game.
+
 ### Layers
 
 The names of the project's [collision layers](physics.md#layers).

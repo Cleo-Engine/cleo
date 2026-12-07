@@ -68,6 +68,18 @@ export interface EditorPrefs {
    * (app-kit ui/motion.ts). Studio's own switch, on by default whatever the OS's reduce-motion setting says.
    */
   animateInterface: boolean;
+  /**
+   * UI mode's device frame (gameUi/uiFrame.ts): the screen a game's UI is laid out for while it is authored, by preset
+   * id, or `'viewport'` for the viewport panel itself.
+   */
+  uiFrame: string;
+  /** UI mode draws the frame's safe area (a phone's notch and home bar, a TV's overscan) over it. */
+  uiSafeArea: boolean;
+  /**
+   * The language game UI is shown in while it is authored, and Play starts in (Options ▸ Project ▸ Text): one of the
+   * project's, `pseudo` to test a layout against longer text, or empty for the default.
+   */
+  uiLocale: string;
 }
 
 export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
@@ -92,6 +104,9 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   vscodeDebugPort: DEFAULT_VSCODE_DEBUG_PORT,
   releaseMouseKey: 'Escape',
   animateInterface: true,
+  uiFrame: 'viewport',
+  uiSafeArea: true,
+  uiLocale: '',
 };
 
 const KEY = 'cleo_studio_prefs_v1';
@@ -140,6 +155,9 @@ export function parseEditorPrefs(raw: unknown): EditorPrefs {
       ? o.vscodeDebugPort : d.vscodeDebugPort,
     releaseMouseKey: typeof o.releaseMouseKey === 'string' && KEY_CODE.test(o.releaseMouseKey) ? o.releaseMouseKey : d.releaseMouseKey,
     animateInterface: o.animateInterface !== false,
+    uiFrame: typeof o.uiFrame === 'string' && /^[A-Za-z0-9]{1,32}$/.test(o.uiFrame) ? o.uiFrame : d.uiFrame,
+    uiSafeArea: o.uiSafeArea !== false,
+    uiLocale: typeof o.uiLocale === 'string' && /^[A-Za-z0-9_-]{0,35}$/.test(o.uiLocale) ? o.uiLocale : d.uiLocale,
   };
 }
 

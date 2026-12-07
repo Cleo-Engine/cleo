@@ -28,6 +28,7 @@ export const DECORATORS: readonly DecoratorEntry[] = [
   { name: 'options', target: 'field', snippet: "options('${1:list}')" },
   { name: 'synced', target: 'field', snippet: 'synced' },
   { name: 'observable', target: 'field', snippet: 'observable' },
+  { name: 'bind', target: 'field', snippet: "bind('$1', '${2:text}')", suggestInside: true },
   { name: 'animParam', target: 'field', snippet: "animParam('${1:Param}')" },
   { name: 'onAction', target: 'method', snippet: "onAction('$1')", suggestInside: true },
   { name: 'onTap', target: 'method', snippet: "onTap('$1')", suggestInside: true },

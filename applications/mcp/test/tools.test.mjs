@@ -19,8 +19,9 @@ test('every tool loads up front, and execute_js asks for no per-call approval', 
 
 test('the whole catalog stays within budget', () => {
     const total = defs.reduce((n, d) => n + size(d), 0);
-    assert.ok(total < 27_000, `catalog: ${total} characters`);
-    assert.ok(size(tool('scene_edit')) < 7_500, `scene_edit: ${size(tool('scene_edit'))} characters`);
+    // Raised with the game UI tools: game_ui (27,000) and the UI presets and nodes in scene_edit's type list (28,000).
+    assert.ok(total < 28_000, `catalog: ${total} characters`);
+    assert.ok(size(tool('scene_edit')) < 7_700, `scene_edit: ${size(tool('scene_edit'))} characters`);
     // Claude Code cuts up-front descriptions at 4,096 characters.
     for (const d of defs) assert.ok(d.config.description.length < 4096, d.name);
 });

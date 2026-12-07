@@ -7,7 +7,7 @@ import { buildFactoryBody, compileScript, listScriptImports, resolveScriptModule
 import { lowerScriptDecorators } from '../src/core/scripting/scriptDecoratorLowering';
 import { child, find, onAction, save, options, attribute, scriptMembersOf, membersOfNode } from '../src/core/scripting/decorators';
 import { Logger } from '../src/core/logger';
-import '../src/cleo';   // registers the 'cleo' module a script's `import ... from 'cleo'` resolves to
+import { UITextNode } from '../src/cleo';   // also registers the 'cleo' module a script's `import ... from 'cleo'` resolves to
 import { InputSystem } from '../src/input/inputSystem';
 import { idleState } from '../src/input/actionMap';
 import type { ActionState } from '../src/input/actionMap';
@@ -125,6 +125,19 @@ export default class A extends Node {
     });
 });
 
+describe('node.find', () => {
+    it('finds the nearest by name, follows a path, and with a class skips what is not one', () => {
+        const near = tree('Lamp');
+        const light = new UITextNode('Lamp');
+        const root = tree('Room', tree('Shelf', light), near);
+        expect(root.find('Lamp')).toBe(near);
+        expect(root.find('Lamp', UITextNode)).toBe(light);
+        expect(root.find('Shelf/Lamp')).toBe(light);
+        expect(root.find('Nothing')).toBeUndefined();
+        expect(root.find('')).toBeUndefined();
+    });
+});
+
 describe('@child and @find through the script runtime', () => {
     it('fills a direct child before onConstruct', () => {
         const node = scripted(`
@@ -196,6 +209,35 @@ describe('@child and @find through the script runtime', () => {
             }`));
         scene.start();
         expect((node as any).atStart).toBe('Late');
+    });
+
+    it('takes only a node of the class named, and says what it found instead', () => {
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+        const lamp = new UITextNode('Lamp');
+        const decoy = tree('Lamp');
+        const node = scripted(`
+            import { Node, UITextNode } from 'cleo'
+            import { child, find, node } from 'cleo/decorators'
+            export default class A extends Node {
+              @child('Lamp', UITextNode) lamp!: UITextNode
+              @child('Decoy', UITextNode) decoy!: UITextNode
+              @find('Lamp', UITextNode) anywhere?: UITextNode
+              @node('Shelf/Lamp', UITextNode) exact?: UITextNode
+            }`, tree('Room', decoy, tree('Shelf', lamp), tree('Decoy')));
+        // The nearest Lamp is a plain node: the nearest that is a text wins.
+        expect(node.lamp).toBe(lamp);
+        expect(node.anywhere).toBe(lamp);
+        expect(node.exact).toBe(lamp);
+        expect(node.decoy).toBeUndefined();
+        const said = warn.mock.calls.map(c => String(c[0]));
+        expect(said.some(s => s.includes(`@child('Decoy', UITextNode) found 'Decoy', a Node, not a UITextNode`))).toBe(true);
+    });
+
+    it('refuses a second argument that is not a class', () => {
+        expect(() => scripted(`
+            import { Node } from 'cleo'
+            import { child } from 'cleo/decorators'
+            export default class A extends Node { @child('X', 'LightNode' as any) x?: Node }`)).toThrow(/node class/);
     });
 
     it('reports a missing reference once, unless the field is declared optional', () => {
@@ -580,7 +622,7 @@ describe('@attribute', () => {
 });
 
 describe("the 'cleo/decorators' module", () => {
-    const NAMES = ['animAction', 'animParam', 'animTrigger', 'attribute', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'node', 'observable', 'onAction', 'onClipEvent', 'onDialogueEvent', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onMusicEvent', 'onTap', 'options', 'save', 'synced'];
+    const NAMES = ['animAction', 'animParam', 'animTrigger', 'attribute', 'bind', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'node', 'observable', 'onAction', 'onClipEvent', 'onDialogueEvent', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onMusicEvent', 'onTap', 'options', 'save', 'synced'];
 
     it('is what scripts import the decorators from', () => {
         expect(Object.keys(resolveScriptModule('cleo/decorators')).sort()).toEqual(NAMES);

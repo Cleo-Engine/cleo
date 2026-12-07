@@ -57,12 +57,13 @@ export type ActionWhen = 'started' | 'released' | 'performed' | 'changed';
 
 /** One decorated member, as the engine reads it back (see {@link membersOfNode}). */
 export type ScriptMember =
-    | { kind: 'child' | 'find' | 'path'; field: string; name: string; optional: boolean }
+    | { kind: 'child' | 'find' | 'path'; field: string; name: string; optional: boolean; type?: NodeClass }
     | { kind: 'action'; method: string; action: string; when: ActionWhen }
     | { kind: 'event'; method: string; name: string; channel: string; once: boolean; priority: number; where?: EventWhereLiteral }
     | { kind: 'targetEvent'; method: string; name: string; channel: string; capture: boolean; once: boolean; priority: number; where?: EventWhereLiteral }
     | { kind: 'dispatch'; method: string; name: string; channel: string }
     | { kind: 'observable'; field: string; name: string; channel: string }
+    | { kind: 'bind'; field: string; path: string; prop: string; format: string }
     | { kind: 'animTrigger'; method: string; trigger: string }
     | { kind: 'animAction'; method: string; clip: string }
     | { kind: 'animParam'; field: string; param: string }
@@ -111,6 +112,15 @@ function record(label: string, context: DecoratorContextLike, entry: Recorded): 
     ownList<Recorded>(context.metadata, MEMBERS).push(entry);
 }
 
+/** A node class, as `@child('Lamp', LightNode)` names one: the found node must be one. */
+export type NodeClass<T extends Node = Node> = abstract new (...args: any[]) => T;
+
+function needType(label: string, value: unknown): NodeClass | undefined {
+    if (value === undefined) return undefined;
+    if (typeof value !== 'function') throw new TypeError(`${label}: the second argument is a node class, such as LightNode`);
+    return value as NodeClass;
+}
+
 function needName(label: string, value: unknown): string {
     if (typeof value !== 'string' || !value) throw new TypeError(`${label} needs a name`);
     return value;
@@ -145,10 +155,22 @@ export type MethodDecorator<Args extends unknown[] = []> =
  *
  * @param name The node's name, or a path of names separated by `/`. Written out, not a variable.
  */
-export function child(name: string): FieldDecorator<Node | null | undefined> {
+export function child(name: string): FieldDecorator<Node | null | undefined>;
+/**
+ * Fills the field with the nearest node called `name` under this one that is a `type`, as `@child('Name')` does, and
+ * types the field by the class: a node with the name but of another class is skipped, and reported if no other is.
+ *
+ * - `@child('Lamp', LightNode) lamp: LightNode` — the nearest Lamp that is a light
+ *
+ * @param name The node's name, or a path of names separated by `/` (the class applies to the last). Written out.
+ * @param type The node class the found node must be, such as `LightNode` or `UIButtonNode`.
+ */
+export function child<T extends Node>(name: string, type: NodeClass<T>): FieldDecorator<T | null | undefined>;
+export function child(name: string, type?: NodeClass): FieldDecorator<Node | null | undefined> {
     const target = needName('@child', name);
+    const cls = needType('@child', type);
     return function <This, V extends Node | null | undefined>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
-        record('@child', context, { kind: 'child', field: memberName('@child', context, 'field'), name: target });
+        record('@child', context, { kind: 'child', field: memberName('@child', context, 'field'), name: target, ...(cls ? { type: cls } : {}) });
     };
 }
 
@@ -160,10 +182,22 @@ export function child(name: string): FieldDecorator<Node | null | undefined> {
  *
  * @param name The node's name. Written out, not a variable.
  */
-export function find(name: string): FieldDecorator<Node | null | undefined> {
+export function find(name: string): FieldDecorator<Node | null | undefined>;
+/**
+ * Fills the field with the first node called `name` anywhere in the scene that is a `type`, and types the field by
+ * the class; a node with the name but of another class is skipped, and reported if no other is.
+ *
+ * - `@find('Pause Menu', UIRootNode) menu: UIRootNode` — the first Pause Menu that is a Canvas
+ *
+ * @param name The node's name. Written out, not a variable.
+ * @param type The node class the found node must be.
+ */
+export function find<T extends Node>(name: string, type: NodeClass<T>): FieldDecorator<T | null | undefined>;
+export function find(name: string, type?: NodeClass): FieldDecorator<Node | null | undefined> {
     const target = needName('@find', name);
+    const cls = needType('@find', type);
     return function <This, V extends Node | null | undefined>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
-        record('@find', context, { kind: 'find', field: memberName('@find', context, 'field'), name: target });
+        record('@find', context, { kind: 'find', field: memberName('@find', context, 'field'), name: target, ...(cls ? { type: cls } : {}) });
     };
 }
 
@@ -178,10 +212,22 @@ export function find(name: string): FieldDecorator<Node | null | undefined> {
  *
  * @param path Node names joined by `/`, relative to this node. Written out, not a variable.
  */
-export function node(path: string): FieldDecorator<Node | null | undefined> {
+export function node(path: string): FieldDecorator<Node | null | undefined>;
+/**
+ * Fills the field with the node `path` leads to from this one, as `@node(path)` does, when it is a `type`, and types
+ * the field by the class; a node of another class there is reported and left out.
+ *
+ * - `@node('../Gate/Lamp', LightNode) lamp: LightNode` — the Lamp under the parent's Gate, a light
+ *
+ * @param path Node names joined by `/`, relative to this node. Written out, not a variable.
+ * @param type The node class the node there must be.
+ */
+export function node<T extends Node>(path: string, type: NodeClass<T>): FieldDecorator<T | null | undefined>;
+export function node(path: string, type?: NodeClass): FieldDecorator<Node | null | undefined> {
     const target = needName('@node', path);
+    const cls = needType('@node', type);
     return function <This, V extends Node | null | undefined>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
-        record('@node', context, { kind: 'path', field: memberName('@node', context, 'field'), name: target });
+        record('@node', context, { kind: 'path', field: memberName('@node', context, 'field'), name: target, ...(cls ? { type: cls } : {}) });
     };
 }
 
@@ -507,6 +553,28 @@ export const observable: ObservableDecorator = function observable(event?: unkno
     if (event !== undefined && typeof event !== 'string') throw new TypeError(`@observable takes the event's name, or nothing`);
     return apply(event as string | undefined);
 } as ObservableDecorator;
+
+/**
+ * Writes the field's value into a property of the node `path` leads to (a UI element) whenever the field is set to a
+ * different value, and once as the node spawns: a HUD that shows a script's state without a line of update code.
+ *
+ * - `@bind('HUD/Health', 'value') hp = 100` — a progress bar's value
+ * - `@bind('HUD/Score', 'text', 'Score: {}') score = 0` — a text, `{}` standing for the value
+ * - `@bind('HUD/Warning', 'visible') danger = false`
+ *
+ * An array or object changed in place is not a new value: assign a new one, as with `@observable`.
+ *
+ * @param path Node names joined by `/`, relative to this node (as `@node` takes them). Written out, not a variable.
+ * @param property The property written: `'text'` (the default), `'value'`, `'visible'`, `'label'`, `'checked'`...
+ * @param format For a text: what is written, `{}` standing for the value (`'{} / 100'`).
+ */
+export function bind(path: string, property?: string, format?: string): FieldDecorator {
+    const target = needName('@bind', path);
+    if (property !== undefined && (typeof property !== 'string' || !property)) throw new TypeError('@bind: the property is a name, such as text or value');
+    return function <This, V>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
+        record('@bind', context, { kind: 'bind', field: memberName('@bind', context, 'field'), path: target, prop: property ?? 'text', format: format ?? '' });
+    };
+}
 
 /** How the animator decorators send their commands: down from the script's node, to every animator beneath it. */
 const DOWN = { down: true } as const;
@@ -972,6 +1040,7 @@ function overrideKey(m: ScriptMember): string {
     return m.kind === 'action' ? `action:${m.method}:${m.action}:${m.when}`
         : m.kind === 'event' || m.kind === 'targetEvent' || m.kind === 'dispatch' ? `${m.kind}:${m.method}:${m.channel}:${m.name}`
         : m.kind === 'observable' ? `observable:${m.field}`
+        : m.kind === 'bind' ? `bind:${m.field}:${m.path}:${m.prop}`
         : m.kind === 'animParam' ? `animParam:${m.field}`
         : m.kind === 'animTrigger' || m.kind === 'animAction' ? `${m.kind}:${m.method}`
         : 'method' in m ? `${m.kind}:${m.method}:${'name' in m ? m.name : 'action' in m ? m.action : 'filter' in m ? m.filter : ''}`

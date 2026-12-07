@@ -60,14 +60,14 @@ describe('button states', () => {
     const button = new UIButtonNode('Play')
     const { binding, style } = bind(button)
     sync(binding)
-    expect(style.backgroundImage).toBe('')
+    expect(style.background).toBe('rgba(51, 102, 204, 1)')
     button.setPointerState(true, false)
     sync(binding)
-    expect(style.backgroundImage).toBe('linear-gradient(rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.15))')
-    expect(style.background).toBe('rgba(51, 102, 204, 1)')
+    // The hover colour laid over the fill: a one-colour gradient layer above the button's own background.
+    expect(style.background).toBe('linear-gradient(rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.15)), rgba(51, 102, 204, 1)')
     button.setPointerState(false, false)
     sync(binding)
-    expect(style.backgroundImage).toBe('')
+    expect(style.background).toBe('rgba(51, 102, 204, 1)')
   })
 
   it('the UI layer reports enter, leave, press and release while the game runs', () => {

@@ -30,7 +30,8 @@ describe('a click on the viewport, by mode', () => {
     expect(layer).toContain("pointerEvents: 'none',")
     expect(layer).not.toContain('onSelect!(null)')
     const sync = src('src/features/gameUi/uiSync.ts')
-    expect(sync).toContain("(editorPick && !isUI(node, 'uiRoot'))")
+    // A root never takes an authoring click (nor a locked element: uiAuthoringTools.test.ts).
+    expect(sync).toContain("editorPick && !isUI(node, 'uiRoot') && !view?.locked.has(node.id)")
   })
 })
 
