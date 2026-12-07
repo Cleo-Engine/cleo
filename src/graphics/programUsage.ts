@@ -72,6 +72,16 @@ function hasExtrasJson(m: any): boolean {
     return Object.keys(extras).some(id => id !== 'foliage' && extras[id]?.on === true);
 }
 
+/** The transparency extras (graphics/materialExtras.ts): forward only, never in the G-buffer. */
+const TRANSPARENCY_EXTRAS = new Set(['refraction', 'depthFade', 'fresnelOpacity', 'distanceFade', 'backFacesFirst']);
+
+/** Whether a serialized material has an extra its G-buffer program draws: any but Foliage and the transparency ones. */
+function geometryExtrasJson(m: any): boolean {
+    const extras = m?.extras;
+    if (!extras || typeof extras !== 'object') return false;
+    return Object.keys(extras).some(id => id !== 'foliage' && !TRANSPARENCY_EXTRAS.has(id) && extras[id]?.on === true);
+}
+
 /** Whether a serialized material has a LIGHTING extra: the deferred lighting pass then draws its extras variant. */
 function litExtrasJson(m: any): boolean {
     const extras = m?.extras;
@@ -90,6 +100,7 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
     const pom = mats.some(marches) ? 'Pom' : '';
     // One submesh with an extra puts the whole model on the extras variants, as usesExtras does at draw time.
     const extras = mats.some(hasExtrasJson) ? 'Extras' : '';
+    const geometryExtras = mats.some(geometryExtrasJson) ? 'Extras' : '';
     const add = (n: string) => use.names.add(n);
     for (const m of mats) {
         const type: string = typeof m?.type === 'string' ? m.type : 'pbr';
@@ -106,9 +117,10 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
         // which one a material takes depends on runtime state the JSON does not pin down.
         add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : ''));
         // The extras variants, beside the plain ones: Studio and a running game switch extras on and off.
-        if (extras && base !== 'basic') {
+        // Basic's are forward only (its transparency extras); a lit model's G-buffer twin only for the others.
+        if (extras) {
             add(base + (skinned ? 'Skinned' : '') + (base === 'pbr' ? pom : '') + extras);
-            if (base === 'pbr') add(`pbrGeometry${skinned ? 'Skinned' : ''}${pom}${extras}`);
+            if (base === 'pbr' && geometryExtras) add(`pbrGeometry${skinned ? 'Skinned' : ''}${pom}${geometryExtras}`);
             if (base === 'pbr' && litExtrasJson(m)) add('deferredLightingExtras');
         }
         if (base === 'pbr' || base === 'blinn_phong' || base === 'basic') {
@@ -209,14 +221,16 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
             for (const look of SPRAY_LOOKS) addParticles({ system: sprayLookSystem(look) }, use);
             break;
         case 'fluidVolume': add('fluidVolume'); add('fluidVolumeResolve'); add('fluidVolumeComposite'); break;
-        case 'volumetricFog': add('volumetricFogInject'); add('volumetricFogIntegrate'); add('volumetricFogApply'); break;
+        case 'volumetricFog': add('volumetricFogInject'); add('volumetricFogIntegrate'); add('volumetricFogApply');
+            // Baked again for the transparents and particles seen through it (render/transparentFog.ts).
+            add('transparentFogBuild'); break;
         case 'volumetricClouds':
             for (const n of ['volumetricClouds', 'cloudNoiseBake', 'cloudTemporalResolve', 'cloudUpsample']) add(n);
             break;
         case 'skyAtmosphere': {
             add('skyAtmosphere'); add('skyProject');
             const a = node.atmosphere ?? {};
-            if (a.fogEnabled !== false) add('skyFog');
+            if (a.fogEnabled !== false) { add('skyFog'); add('transparentFogBuild'); }
             if (a.godRaysEnabled !== false) add('godRays');
             break;
         }
@@ -236,7 +250,9 @@ export function usageFromSceneJson(node: any, use: ProgramUsage, shadows = true)
                 addParticles({ system: precipitationSystem(kind, style, { wind: [0, 0], density: 1, prewarm: true }) }, use);
             }
             // Rain thickens the air into sheets: the rig's haze is a fog volume (PrecipitationRig.haze).
-            if (kinds.includes('rain')) { add('volumetricFogInject'); add('volumetricFogIntegrate'); add('volumetricFogApply'); }
+            if (kinds.includes('rain')) {
+                add('volumetricFogInject'); add('volumetricFogIntegrate'); add('volumetricFogApply'); add('transparentFogBuild');
+            }
             break;
         }
     }

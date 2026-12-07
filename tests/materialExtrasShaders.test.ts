@@ -26,17 +26,23 @@ describe('material extras in the shaders', () => {
         for (const m of declared) expect(keys.has(m) || renderer.has(m), m).toBe(true);
     });
 
-    it('is in the material block of every lit forward and G-buffer chunk', () => {
-        for (const chunk of ['pbrForward', 'pbrGBuffer', 'blinnPhongForward', 'celForward'])
+    it('is in the material block of every forward and G-buffer chunk that takes extras', () => {
+        // Basic's forward chunk too, for its transparency extras.
+        for (const chunk of ['pbrForward', 'pbrGBuffer', 'blinnPhongForward', 'celForward', 'basicForward'])
             expect(read(`chunks/${chunk}.wgsl`), chunk).toMatch(/\n#include "\.\/materialExtrasMembers\.wgsl"\n\};/);
     });
 
     it('compiles the extras code into the extras variants only', () => {
-        // The G-buffer chunk takes the surface extras; the forward ones the per-light shading too.
+        // The G-buffer chunk takes the surface extras; the forward ones the per-light shading and the
+        // transparency extras too; Basic's forward chunk the transparency extras alone.
         expect(read('chunks/pbrGBuffer.wgsl')).toMatch(/#if CLEO_EXTRAS\n#include "\.\/materialExtras\.wgsl"\n#endif/);
         for (const chunk of ['pbrForward', 'blinnPhongForward', 'celForward'])
             expect(read(`chunks/${chunk}.wgsl`), chunk)
-                .toMatch(/#if CLEO_EXTRAS\n#include "\.\/materialExtras\.wgsl"\n#include "\.\/materialExtrasLighting\.wgsl"\n#endif/);
+                .toMatch(/#if CLEO_EXTRAS\n#include "\.\/materialExtras\.wgsl"\n#include "\.\/materialExtrasLighting\.wgsl"\n#include "\.\/materialExtrasTransparency\.wgsl"\n#endif/);
+        expect(read('chunks/basicForward.wgsl'))
+            .toMatch(/#if CLEO_EXTRAS\n(\/\/[^\n]*\n)*#include "\.\/materialExtras\.wgsl"\n#include "\.\/materialExtrasTransparency\.wgsl"\n#endif/);
+        expect(read('basic.wgsl')).toMatch(/\/\/ @variant extras CLEO_EXTRAS=1/);
+        expect(read('basicSkinned.wgsl')).toMatch(/\/\/ @variant extras CLEO_EXTRAS=1/);
         // The deferred pass rebuilds the same per-fragment inputs from its table and the G-buffer.
         expect(read('deferredLighting.wgsl'))
             .toMatch(/#if CLEO_EXTRAS\n#include "\.\/chunks\/materialExtrasLit\.wgsl"\n#include "\.\/chunks\/materialExtrasLighting\.wgsl"\n#endif/);
@@ -73,5 +79,25 @@ describe('material extras in the shaders', () => {
         expect(gated('extrasCover', 'cover')).toBe(true);
         expect(gated('extrasEmission', 'rimGlow')).toBe(true);
         expect(gated('extrasEmission', 'dissolve')).toBe(true);
+    });
+
+    it('spells the transparency bits the way the registry does', () => {
+        const chunk = read('chunks/materialExtrasTransparency.wgsl');
+        const bit = (id: string) => EXTRAS.find(e => e.id === id)!.bit;
+        const body = (fn: string) => {
+            const at = chunk.slice(chunk.indexOf(`fn ${fn}(`));
+            return at.slice(0, at.indexOf('\n}\n'));
+        };
+        expect(body('extrasRefracts')).toContain(`extraOn(${bit('refraction')})`);
+        expect(body('extrasCoverage')).toContain(`extraOn(${bit('fresnelOpacity')})`);
+        expect(body('extrasTransparentFade')).toContain(`extraOn(${bit('depthFade')})`);
+        expect(body('extrasTransparentFade')).toContain(`extraOn(${bit('distanceFade')})`);
+        // Every forward chunk of every model that takes them draws them, and sees the scene snapshot and depth copy.
+        for (const chunk of ['pbrForward', 'blinnPhongForward', 'celForward', 'basicForward']) {
+            const src = read(`chunks/${chunk}.wgsl`);
+            expect(src, chunk).toMatch(/extrasTransparentOut\(/);
+            expect(src, chunk).toMatch(/var u_sceneColor_texture: texture_2d<f32>;/);
+            expect(src, chunk).toMatch(/var u_sceneDepth_texture: texture_depth_2d;/);
+        }
     });
 });

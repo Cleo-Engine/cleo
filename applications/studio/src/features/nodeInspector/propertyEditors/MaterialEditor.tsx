@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useReducer } from 'react';
 import { ModelNode, Material, CustomMaterial, TERRAIN_RELIEF_ENABLED, emissiveExposureWeightOf, setEmissiveExposureWeight,
          FOLIAGE_STARTER, applyFoliageSurface, applyInteraction, applyWind, foliageSurfaceOf, isFoliageMaterial,
-         EXTRAS, extrasFor, extraValues, isExtraOn, applyExtra, applyExtraPreset, setMaterialExtra, type ExtraId } from 'cleo';
+         EXTRAS, extrasFor, extraFieldsFor, extraValues, isExtraOn, applyExtra, applyExtraPreset, setMaterialExtra, type ExtraId } from 'cleo';
 import { useEventBus } from '../../EventBusContext';
 import { vec3ToHex } from '../../../utils/UtilFunctions';
 import { newCustomMaterial } from '../../../utils/customMaterials';
@@ -12,7 +12,8 @@ import UvMappingSection from './UvMappingSection';
 import { PropertyTable, PropertyRow, Field, Select, NumberInput, Slider, Toggle, ColorInput, Section, DocScope, MarkedValue } from '@cleo/app-kit/ui';
 import { CutoutSection, FoliageSections, PbrPropertiesSection, type MaterialFieldValues, type MaterialPatch } from '@cleo/app-kit/materials/MaterialFields';
 import { MaterialIcon, ExtrasIcon, FoliageIcon, SubsurfaceIcon, ClearcoatIcon, AnisotropyIcon, IridescenceIcon, WetnessIcon,
-         CoverIcon, RimGlowIcon, DissolveIcon } from '../sectionIcons';
+         CoverIcon, RimGlowIcon, DissolveIcon, RefractionIcon, DepthFadeIcon, FresnelOpacityIcon, DistanceFadeIcon,
+         BackFacesIcon } from '../sectionIcons';
 import { MaterialExtras, type ExtraValue } from '@cleo/app-kit/materials/MaterialExtras';
 import { PBR_TEXTURE_SLOTS, TextureSlotFrame } from '@cleo/app-kit/materials/TextureSlots';
 
@@ -287,6 +288,8 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
       applyFoliageSurface(m, FOLIAGE_STARTER);
     }
     setMaterialExtra(m, id as ExtraId, on);
+    // A transparency extra acts only on a transparent material: the first one switched on makes it so.
+    if (on && !options.transparent && EXTRAS.find(e => e.id === id)?.group === 'transparency') updateOption({ transparent: true });
     bumpShared();
     markMaterialDirty();
   };
@@ -303,6 +306,8 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
   const extraIcons = {
     foliage: <FoliageIcon />, subsurface: <SubsurfaceIcon />, clearcoat: <ClearcoatIcon />, anisotropy: <AnisotropyIcon />,
     iridescence: <IridescenceIcon />, wetness: <WetnessIcon />, cover: <CoverIcon />, rimGlow: <RimGlowIcon />, dissolve: <DissolveIcon />,
+    refraction: <RefractionIcon />, depthFade: <DepthFadeIcon />, fresnelOpacity: <FresnelOpacityIcon />,
+    distanceFade: <DistanceFadeIcon />, backFacesFirst: <BackFacesIcon />,
   };
 
   // The shared sections' values, read live; and their patches, written back as the material's own keys.
@@ -680,7 +685,9 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
         (deferred-only, drawn by the landscape's own program) or a custom shader (which is the author's). */}
     {!isTerrain && shaderType !== 'custom' && (
       <MaterialExtras
-        extras={extrasFor(shaderType)}
+        // Each with the settings that mean anything on this shading model (Basic bends by its ripple and texture).
+        extras={extrasFor(shaderType).map(spec => ({ ...spec, fields: extraFieldsFor(spec, shaderType) }))}
+        transparent={options.transparent}
         isOn={(id) => isExtraOn(mat(), id as ExtraId)}
         values={(id) => extraValues(mat(), id as ExtraId)}
         onToggle={toggleExtra}

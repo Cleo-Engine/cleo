@@ -98,14 +98,18 @@ describe('the light functions stay uniformity-safe', () => {
 });
 
 describe('group 0 matches the renderer texture-unit table', () => {
-    it('is a contiguous run of texture/sampler pairs', () => {
-        // `BindGroupCache.textureGroup` places the Nth texture at binding 2N, so a gap or a reordering puts a
-        // sampler where the backend expects a texture. WebGPU rejects the draw; WebGL2 does not.
-        const bindings = findResources(compose('cel.wgsl'))
-            .filter((r: any) => r.group === 0)
-            .map((r: any) => r.binding)
-            .sort((a: number, b: number) => a - b);
-        expect(bindings).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    it('is a run of texture/sampler pairs, each texture with its sampler right after it', () => {
+        // `BindGroupCache.materialGroup` places each texture at the binding the shader declares it at, so a
+        // texture must be at an even binding with its sampler next: a sampler where the backend expects a
+        // texture is a draw WebGPU rejects and WebGL2 does not.
+        const resources = findResources(compose('cel.wgsl')).filter((r: any) => r.group === 0);
+        const bindings = resources.map((r: any) => r.binding).sort((a: number, b: number) => a - b);
+        // The maps, then the fog a transparent draw is seen through (chunks/transparentFog.wgsl) at 10 and 11;
+        // 12 and 13 are celInstanced's shelter map; then the scene snapshot and depth copy the transparency
+        // extras read (chunks/materialExtrasTransparency.wgsl).
+        expect(bindings).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17]);
+        for (const r of resources as any[])
+            expect(r.binding % 2, `${r.name} at ${r.binding}`).toBe(r.kind === 'texture' ? 0 : 1);
     });
 
     it('puts the ramp second, right after the base colour', () => {

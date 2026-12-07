@@ -1,4 +1,11 @@
 #include "./alphaCutout.wgsl"
+#include "./transparentFog.wgsl"
+#if CLEO_EXTRAS
+// Basic's transparency extras: Refraction (by its ripple and texture, it has no normal), Depth fade and Distance
+// fade (chunks/materialExtrasTransparency.wgsl, which reads chunks/materialExtras.wgsl's bit test and noise).
+#include "./materialExtras.wgsl"
+#include "./materialExtrasTransparency.wgsl"
+#endif
 // Unlit forward shading. The GLSL twin is materials/basic.fs.
 //
 // Uses VertexOutput from whichever basic vertex chunk the program included.
@@ -10,6 +17,12 @@
 // The opaque scene's depth snapshot (Renderer._copySceneDepth): a soft sprite fades into what is behind it.
 @group(0) @binding(4) var u_sceneDepth_texture: texture_depth_2d;
 @group(0) @binding(5) var u_sceneDepth_sampler: sampler;
+// The fog a transparent draw is seen through (chunks/transparentFog.wgsl, render/transparentFog.ts): the frame's.
+@group(0) @binding(6) var u_fogVolume_texture: texture_2d<f32>;
+@group(0) @binding(7) var u_fogVolume_sampler: sampler;
+// The scene's colour snapshot a refracting draw sees through itself (render/transparentPlan.ts): the frame's.
+@group(0) @binding(8) var u_sceneColor_texture: texture_2d<f32>;
+@group(0) @binding(9) var u_sceneColor_sampler: sampler;
 
 struct BasicMaterial {
     color: vec3<f32>,
@@ -51,6 +64,8 @@ struct BasicMaterial {
      * display-referred editor overlay. 0 — never written — reads as 1.
      */
     preExposure: f32,
+    // Basic takes the transparency extras that need no surface normal (graphics/materialExtras.ts).
+#include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: BasicMaterial;
 
@@ -73,22 +88,46 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var color = toLinear(u_material.color);
     var alpha = u_material.opacity;
 
+    // Raw, for the Refraction extra's Texture bend (its red and green push what is seen through it).
+    var texel = vec4<f32>(0.5, 0.5, 1.0, 1.0);
     if (u_material.hasTexture != 0) {
-        let texColor = textureSample(u_material_texture_texture, u_material_texture_sampler, in.uv);
-        color *= toLinear(texColor.rgb);
-        alpha *= texColor.a;
+        texel = textureSample(u_material_texture_texture, u_material_texture_sampler, in.uv);
+        color *= toLinear(texel.rgb);
+        alpha *= texel.a;
     }
 
     // Soft fade: the view depths of the scene behind and of this fragment, from the same window depth.
     let softness = u_material.softness;
+    var soft = 1.0;
     if (softness > 0.0 && u_material.depthParams.w > 0.5) {
         let uv = in.position.xy / vec2<f32>(textureDimensions(u_sceneDepth_texture, 0));
         let scene = basicViewDepth(textureSampleLevel(u_sceneDepth_texture, u_sceneDepth_sampler, uv, 0));
-        alpha *= clamp((scene - basicViewDepth(in.position.z)) / softness, 0.0, 1.0);
+        soft = clamp((scene - basicViewDepth(in.position.z)) / softness, 0.0, 1.0);
     }
 
     let preExposure = select(1.0, u_material.preExposure, u_material.preExposure > 0.0);
-    return vec4<f32>(min(color * (u_material.intensity * preExposure), vec3<f32>(32768.0)), alpha);
+    var lit = min(color * (u_material.intensity * preExposure), vec3<f32>(32768.0));
+    // A transparent draw fogs itself at its own depth: the fog passes ran before it (chunks/transparentFog.wgsl).
+    let fogHere = transparentFogAt(in.worldPos);
+#if CLEO_EXTRAS
+    // The transparency extras: the fades and their glow, and what a refracting surface lets through. Its own
+    // colour covers what is behind by its alpha; no normal, so no Fresnel: what it does not cover shows through.
+    let xFade = extrasTransparentFade(in.worldPos, in.position.z);
+    var xSeen = vec3<f32>(0.0);
+    if (extrasRefracts()) {
+        xSeen = extrasRefractionBasic(in.worldPos, in.uv, texel, in.position.z);
+        lit *= alpha;
+    }
+    lit += xFade.rgb * preExposure;
+    return extrasTransparentOut(lit, alpha, xSeen, 0.0, xFade.a * soft, fogHere);
+#else
+    // The scene snapshot the extras variant reads, read here behind a test no material passes: the two
+    // programs share one bind group, which WebGPU lays out from what the shader actually reads.
+    if (u_material.refractIor < -1e30) {
+        lit += textureSampleLevel(u_sceneColor_texture, u_sceneColor_sampler, vec2<f32>(0.5), 0.0).rgb;
+    }
+    return vec4<f32>(transparentFogApply(lit, fogHere), alpha * soft);
+#endif
 }
 
 /** A window depth's distance along the camera axis (as particleDraw.wgsl `linearSceneDepth`). */

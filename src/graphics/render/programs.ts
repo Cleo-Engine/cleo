@@ -132,6 +132,8 @@ import LocalExposureDownProgram from '../shaders/wgsl/localExposureDown.wgsl';
 import VolumetricFogInjectProgram from '../shaders/wgsl/volumetricFogInject.wgsl';
 import VolumetricFogIntegrateProgram from '../shaders/wgsl/volumetricFogIntegrate.wgsl';
 import VolumetricFogApplyProgram from '../shaders/wgsl/volumetricFogApply.wgsl';
+// The fog the transparents are seen through: the height fog and the volumetric fog in one atlas (render/transparentFog.ts).
+import TransparentFogBuildProgram from '../shaders/wgsl/transparentFogBuild.wgsl';
 // GI Volumes (render/gi/): capture reduce, visibility, relight radiance and integrate, apply.
 import GiReduceProgram from '../shaders/wgsl/giReduce.wgsl';
 import GiVisibilityProgram from '../shaders/wgsl/giVisibility.wgsl';
@@ -187,6 +189,7 @@ export {
     WaterWaveFieldProgram, WaterWaveAdvectProgram, WaterWaveStepProgram,
     WaterFlowGroundProgram, WaterFlowShiftProgram, WaterFlowAdvectProgram, WaterFlowLimitProgram, WaterFlowDepthProgram,
     WaterFlowAccelerateProgram, WaterFlowWavesProgram, WaterFlowSurfaceProgram, ReferenceBackdropProgram,
+    TransparentFogBuildProgram,
 };
 
 // Every program the renderer registers, by the name `ShaderManager` knows it as. Built through
@@ -390,6 +393,8 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['celInstanced',                 CelInstancedProgram],
         // A lit tilemap layer in the flat 2D frame: its tiles take the scene's lights (render/sprites2d.ts). APPENDED.
         ['tilemapLit',                   TilemapLitProgram],
+        // The fog the transparents and particles are seen through, baked per frame (render/transparentFog.ts). APPENDED.
+        ['transparentFogBuild',          TransparentFogBuildProgram],
     ];
 }
 
@@ -444,6 +449,9 @@ export const FORWARD_PROGRAMS: Record<string, { resources: readonly ShaderResour
     blinn_phongSkinnedExtras: BlinnPhongSkinnedProgram,
     celExtras: CelProgram,
     celSkinnedExtras: CelSkinnedProgram,
+    // Basic's transparency extras.
+    basicExtras: BasicProgram,
+    basicSkinnedExtras: BasicSkinnedProgram,
     // A landscape's Cel foliage meshes (render/foliage.ts forwardFoliagePass), and their foliage variant.
     celInstanced: CelInstancedProgram,
     celInstancedFoliage: CelInstancedProgram,

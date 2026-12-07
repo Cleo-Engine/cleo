@@ -47,6 +47,17 @@ Sections written before that are generated commit lists.
   A material with none switched on draws exactly as before; a deferred material keeps SSAO, decals and screen-space
   reflections through a fourth G-buffer target, shown by the new Extras debug channel. glTF clearcoat, anisotropy and
   iridescence import into them.
+- **Transparency extras:** the Extras card gains a Transparency section for transparent materials, on PBR,
+  Blinn-Phong, Cel and now Basic materials. **Refraction** bends, blurs, splits and tints what is seen through the
+  surface (Window glass, Thick glass, Frosted glass, Water, Ice, Diamond, Crystal, Bottle glass, Heat haze), with its
+  highlights and reflections kept whole however clear it is; a Basic material bends the view by an animated ripple and
+  its texture. **Depth fade** softens where a surface meets the geometry behind it, with a glow line for shields;
+  **Fresnel opacity** makes it more opaque toward its silhouette; **Distance fade** fades it near the camera or far
+  away; **Back faces first** draws a closed mesh's far side before its near one. Switching one on makes the material
+  transparent. glTF transmission (with volume, ior and dispersion) imports as Refraction.
+- **Transparents in fog:** transparent surfaces and particles are fogged at their own depth by the sky's height fog,
+  the volumetric fog and the fog under water, instead of standing out of it crisp; smoke-and-fire volumes draw in
+  depth order with the transparents, so glass behind smoke is seen through it.
 - **Docking guides:** while a panel is on the move, in Studio and in Cleo Creator, drop targets appear: four at the
   middle of the workspace's edges, which dock it along that whole side, and a compass on the group under the
   pointer, which puts it beside that group or in it as a tab. Hovering one previews the area it takes; letting go

@@ -91,3 +91,10 @@ export const CoverIcon = () => (<S><path d='M3 19.5c2.5-6 5.5-9 9-9s6.5 3 9 9Z' 
 export const RimGlowIcon = () => (<S><circle cx='12' cy='12' r='6.5' strokeOpacity='0.45' /><path d='M5.2 7.5A9 9 0 0 1 18.8 7.5M4 14a8.5 8.5 0 0 0 3 4.8' strokeWidth='2.4' /></S>);
 /** Dissolve: a square crumbling into pieces. */
 export const DissolveIcon = () => (<S><path d='M4 4h9v6l-3 3H4Z' /><path d='M15 6.5h2M17.5 10h1.5M13.5 14.5h2M17 17h2M9.5 17.5h2M5 17h1.5' strokeWidth='2.2' /></S>);
+// The transparency extras: a ray bent through a pane; a surface fading into the ground line; a ring solid at its
+// rim; a shape fading with distance; a sphere's far wall drawn first.
+export const RefractionIcon = () => (<S><path d='M9 3.5h6v17H9Z' fill='currentColor' fillOpacity='0.18' /><path d='M2.5 7.5 9 10l6 3 6.5 3.5' /><path d='M9 10l6 3' strokeWidth='2.4' /></S>);
+export const DepthFadeIcon = () => (<S><path d='M3 19.5h18' /><path d='M6 5h12v9.5' /><path d='M6 5v9.5' strokeOpacity='0.6' /><path d='M6 16.5v1M18 16.5v1' strokeOpacity='0.3' /></S>);
+export const FresnelOpacityIcon = () => (<S><circle cx='12' cy='12' r='8' strokeWidth='2.4' /><circle cx='12' cy='12' r='4.5' strokeOpacity='0.3' /></S>);
+export const DistanceFadeIcon = () => (<S><rect x='2.5' y='8' width='6' height='8' rx='1' /><rect x='10.5' y='9.5' width='4.5' height='5' rx='1' strokeOpacity='0.55' /><rect x='17' y='10.75' width='3' height='2.5' rx='0.5' strokeOpacity='0.25' /></S>);
+export const BackFacesIcon = () => (<S><circle cx='12' cy='12' r='8' /><path d='M4 12c0 2.5 3.6 4 8 4s8-1.5 8-4' /><path d='M4 12c0-2.5 3.6-4 8-4s8 1.5 8 4' strokeDasharray='2 2' strokeOpacity='0.6' /></S>);

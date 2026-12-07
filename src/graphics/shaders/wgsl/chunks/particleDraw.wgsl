@@ -19,6 +19,7 @@
 
 #include "./particleCommon.wgsl"
 #include "./particleLut.wgsl"
+#include "./transparentFog.wgsl"
 
 const DRAW_COLOR_LIFE: u32  = 1u;
 const DRAW_SIZE_LIFE: u32   = 2u;
@@ -102,6 +103,9 @@ const PARTICLE_REFLECTION_LOD: f32 = 4.0;
 @group(0) @binding(13) var u_ormMap_sampler: sampler;
 @group(0) @binding(14) var u_particleEnv_texture: texture_cube<f32>;
 @group(0) @binding(15) var u_particleEnv_sampler: sampler;
+// The fog the particle is seen through (chunks/transparentFog.wgsl, render/transparentFog.ts): the frame's.
+@group(0) @binding(16) var u_fogVolume_texture: texture_2d<f32>;
+@group(0) @binding(17) var u_fogVolume_sampler: sampler;
 
 struct ParticleVaryings {
     @builtin(position) position: vec4<f32>,
@@ -579,7 +583,13 @@ fn shadeParticle(in: ParticleVaryings) -> vec4<f32> {
     // Premultiplied out. Alpha blends `one, one-minus-src-alpha`; additive drops the alpha term; cutout
     // is opaque. The scene buffer's own alpha is the bloom mask and the pipelines leave it alone. Occlusion
     // below 1 adds the particle's light (premultiplied by its full alpha) while hiding less of what is behind it.
-    if (blend == 1) { return vec4<f32>(rgb * color.a, 0.0); }
-    if (blend == 2) { return vec4<f32>(rgb, 1.0); }
-    return vec4<f32>(rgb * color.a, color.a * u_frag.u_lightParams.x);
+    //
+    // Seen through the fog in front of it (chunks/transparentFog.wgsl): the fog passes ran before the
+    // particles. Additive light is only dimmed by it (the in-scatter is already in what it adds onto); a
+    // blended particle adds the in-scatter as far as it hides what is behind it.
+    let fog = transparentFogAt(in.worldPos);
+    if (blend == 1) { return vec4<f32>(rgb * fog.t * color.a, 0.0); }
+    if (blend == 2) { return vec4<f32>(transparentFogApply(rgb, fog), 1.0); }
+    let coverage = color.a * u_frag.u_lightParams.x;
+    return vec4<f32>(rgb * fog.t * color.a + fog.s * coverage, coverage);
 }

@@ -17,6 +17,8 @@
 // costs early-Z for every draw of the program. So the `Pom` names below mean their `pom` variant
 // everywhere, Studio included (see ProgramRegistry.physicalOf).
 
+import { hasExtras, type ExtrasMaterial } from './materialExtras';
+
 /** The shadow filter a variant compiles in: 0 = 3x3 PCF, 1 = rotated Poisson. */
 export type ShadowFilter = 0 | 1;
 
@@ -89,6 +91,9 @@ const RULES: Readonly<Record<string, Rule>> = {
     pbrGeometryPomExtras: fixed('pbrGeometry', 'pom.extras'),
     pbrGeometrySkinnedExtras: fixed('pbrGeometrySkinned', 'extras'),
     pbrGeometrySkinnedPomExtras: fixed('pbrGeometrySkinned', 'pom.extras'),
+    // Basic takes the transparency extras alone (forward only: a transparent material is never in the G-buffer).
+    basicExtras: fixed('basic', 'extras'),
+    basicSkinnedExtras: fixed('basicSkinned', 'extras'),
 };
 
 /**
@@ -134,6 +139,8 @@ export const EXTRA_LOGICAL_NAMES: Readonly<Record<string, string>> = {
     pbrGeometryPomExtras: 'pbrGeometry',
     pbrGeometrySkinnedExtras: 'pbrGeometrySkinned',
     pbrGeometrySkinnedPomExtras: 'pbrGeometrySkinned',
+    basicExtras: 'basic',
+    basicSkinnedExtras: 'basicSkinned',
 };
 
 /** The material-extras program names (above): an opt-in feature, built only when something draws with one. */
@@ -141,7 +148,7 @@ export const EXTRAS_LOGICAL_NAMES: readonly string[] = [
     'pbrExtras', 'pbrPomExtras', 'pbrSkinnedExtras', 'pbrSkinnedPomExtras',
     'blinn_phongExtras', 'blinn_phongSkinnedExtras', 'celExtras', 'celSkinnedExtras',
     'pbrGeometryExtras', 'pbrGeometryPomExtras', 'pbrGeometrySkinnedExtras', 'pbrGeometrySkinnedPomExtras',
-    'deferredLightingExtras',
+    'deferredLightingExtras', 'basicExtras', 'basicSkinnedExtras',
 ];
 
 /**
@@ -202,12 +209,13 @@ export function usesParallax(materials: readonly { properties: Map<string, unkno
 }
 
 /**
- * Whether any of `materials` has a material EXTRA switched on (graphics/materialExtras.ts `extrasMask`): the
- * model draws through its program's `extras` variant, which keeps every extra behind its own runtime bit, so
- * one submesh with an extra is enough to choose it. Foliage is not counted: it has variants of its own.
+ * Whether any of `materials` has a material EXTRA that draws (graphics/materialExtras.ts `activeExtrasMask`: on,
+ * drawable by its shading model, and a transparency extra only while the material is transparent): the model
+ * draws through its program's `extras` variant, which keeps every extra behind its own runtime bit, so one
+ * submesh with an extra is enough to choose it. Foliage is not counted: it has variants of its own.
  */
-export function usesExtras(materials: readonly { properties: Map<string, unknown> }[]): boolean {
-    return materials.some(m => ((m.properties.get('extrasMask') as number) | 0) !== 0);
+export function usesExtras(materials: readonly ExtrasMaterial[]): boolean {
+    return materials.some(hasExtras);
 }
 
 // --- Particle simulation ----------------------------------------------------------------------------

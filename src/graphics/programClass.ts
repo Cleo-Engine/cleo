@@ -33,6 +33,8 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     lensFlare: 'feature', lensFlareComposite: 'feature', vignette: 'feature', filmGrain: 'feature',
     localExposureLum: 'feature', localExposureDown: 'feature',
     volumetricFogInject: 'feature', volumetricFogIntegrate: 'feature', volumetricFogApply: 'feature',
+    // The fog the transparents are seen through: with either fog (render/transparentFog.ts).
+    transparentFogBuild: 'feature',
     giReduce: 'feature', giVisibility: 'feature', giRadiance: 'feature', giIntegrate: 'feature', giResolve: 'feature',
     giAmbientCube: 'feature',
     giRescale: 'feature',

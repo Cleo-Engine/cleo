@@ -369,7 +369,7 @@ describe('the shader and the renderer agree on the window', () => {
         const overlay = forward.slice(forward.indexOf('this._radiance.capture();'));
         const meter = overlay.indexOf('this._host.meterScene();');
         expect(meter).toBeGreaterThan(-1);
-        expect(meter).toBeLessThan(overlay.indexOf("beginPass('transparent')"));
+        expect(meter).toBeLessThan(overlay.indexOf('this._runTransparents('));
         expect(meter).toBeLessThan(overlay.indexOf("beginPass('particles')"));
         expect(meter).toBeLessThan(overlay.indexOf("beginPass('2d')"));
     });

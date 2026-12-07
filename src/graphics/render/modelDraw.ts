@@ -17,6 +17,7 @@ import { ShaderManager } from '../systems/shaderManager';
 import type { ObjectTable } from '../objectTable';
 import { dissolveOf } from '../objectData';
 import { GBUFFER_SURFACE_TARGETS } from './gBufferLayout';
+import { drawsBackFacesFirst } from '../materialExtras';
 
 /**
  * Which of `beginModel`'s per-draw names a program declares. A program that reads the per-object table
@@ -61,6 +62,12 @@ export interface MaterialDrawState {
     /** The reflection cube group 0 carries (forward only), or null. */
     envCube: Texture | null;
     readonly memo: PipelineMemo;
+    /**
+     * Which faces of a Back-faces-first material (graphics/materialExtras.ts) this draw takes: `back`, its far
+     * side alone (and nothing of the node's other materials), `front` its near side, `both` as it is. Absent:
+     * `both`. A material without the extra draws as it is in `front` and `both`, not at all in `back`.
+     */
+    faces?: 'both' | 'back' | 'front';
 }
 
 /**
@@ -349,11 +356,18 @@ export class ModelDraw {
             return true;
         }
         if (!reflection) return false;
+        // Back faces first: the far side in one draw, the near side in the next (render/forwardPass.ts).
+        let cullMode = ModelDraw.cullFor(mat.config.side);
+        const faces = state.faces ?? 'both';
+        if (faces !== 'both') {
+            if (drawsBackFacesFirst(mat)) cullMode = ModelDraw.cullFor(faces === 'back' ? 'back' : 'front');
+            else if (faces === 'back') return false;
+        }
         // A material's first pipeline on WebGPU is built off the main thread (PipelineCache.getOrDefer): its
         // shader compiles as the pipeline is made, which for the big PBR programs takes seconds. Until then
         // this range is not drawn: the object shows up a moment late instead of the window freezing.
         const pipeline = this._pipelines.memoizedOrDefer(state.memo, mat, shaderType, reflection, {
-            cullMode: ModelDraw.cullFor(mat.config.side),
+            cullMode,
             // Depth writes follow the CALLER's state, not the material's, and come in rather than from
             // GLState — the descriptor must be a pure function of its arguments or the cache key is wrong.
             depthStencil: state.depthStencil,

@@ -37,6 +37,39 @@ import type { RenderSubsystems } from './subsystems';
 import { DEG2RAD } from '../../core/math';
 import { renderNow } from './renderClock';
 
+/** The SkyAtmosphere node's height fog, as its shaders take it (skyFog.wgsl, transparentFogBuild.wgsl). */
+export interface SkyFogParams {
+    /** The clean atmosphere cube its colour is read from. */
+    readonly atmosphere: Texture;
+    readonly density: number;
+    readonly start: number;
+    readonly height: number;
+    readonly heightFalloff: number;
+    readonly maxOpacity: number;
+    readonly color: readonly number[];
+    readonly colorBlend: number;
+    /** The atmosphere's mip the colour is read at. */
+    readonly skyLod: number;
+}
+
+/** The node's height fog, or null when it draws none (off, no atmosphere baked yet, or nothing to see). */
+export function skyFogParams(node: SkyAtmosphereNode | null | undefined): SkyFogParams | null {
+    if (!node || !node.fogEnabled || !node.cubemap || node.fogMaxOpacity <= 0 || node.fogDensity <= 0) return null;
+    // Sample the atmosphere well up the mip chain so fog is a smooth colour haze (no crisp sun disk
+    // or sky detail in it). ~8px-per-face target regardless of the baked cubemap resolution.
+    const res = node.cubemapResolution || node.resolution;
+    return {
+        // The CLEAN atmosphere, never the cloud-baked sky: fog is the colour of the air at the horizon, and
+        // sampling clouds into it painted them onto every fogged hillside. And the copy WITHOUT the sun disc:
+        // with the sun on the horizon, the blurred horizon sample in its heading took in the disc's radiance and
+        // the fog over the sky drew it as a pillar of white light standing on the sun.
+        atmosphere: node.displayCubemap ?? node.cubemap,
+        density: node.fogDensity, start: node.fogStart, height: node.fogHeight, heightFalloff: node.fogHeightFalloff,
+        maxOpacity: node.fogMaxOpacity, color: node.fogColor, colorBlend: node.fogColorBlend,
+        skyLod: Math.max(0, Math.log2(res) - 3),
+    };
+}
+
 /** What SkyPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface SkyPassesHost {
     readonly renderHeight: number;
@@ -801,34 +834,27 @@ export class SkyPasses {
     // ray and tints toward the atmosphere's horizon colour (see skyFog.wgsl), over the opaque scene and
     // the sky's horizon band. Reads the scene-depth snapshot, not the G-buffer, so forward Blinn-Phong
     // opaques fog at their own depth too.
-    public renderSkyFog(scene: Scene): void {
-        const node = scene.skyAtmosphere;
-        if (!node || !node.fogEnabled || !node.cubemap || node.fogMaxOpacity <= 0 || node.fogDensity <= 0) return;
-
-        // The CLEAN atmosphere, never the cloud-baked sky: fog is the colour of the air at the horizon, and
-        // sampling clouds into it painted them onto every fogged hillside. And the copy WITHOUT the sun disc:
-        // with the sun on the horizon, the blurred horizon sample in its heading took in the disc's radiance and
-        // the fog over the sky drew it as a pillar of white light standing on the sun.
-        const atmosphere = node.displayCubemap ?? node.cubemap;
+    // Returns the fog it drew, which the transparents then fog themselves with (render/transparentFog.ts), or null.
+    public renderSkyFog(scene: Scene): SkyFogParams | null {
+        const fog = skyFogParams(scene.skyAtmosphere);
+        if (!fog) return null;
         const pass = this._passes.beginFullscreenPass(this._targets.scene.renderTarget, 'skyFog', false);
-        this._fullscreen.bind(pass, 'skyFog', SkyFogProgram, [this._targets.sceneDepth.depth, atmosphere], DEFAULT_BLEND);
+        this._fullscreen.bind(pass, 'skyFog', SkyFogProgram, [this._targets.sceneDepth.depth, fog.atmosphere], DEFAULT_BLEND);
 
         this._shaderManager.bind('skyFog');
         this._shaderManager.setUniform('u_invViewProj', this._view.invViewProj);
         this._shaderManager.setUniform('u_viewPos', this._view.camera.position);
-        this._shaderManager.setUniform('u_fogDensity', node.fogDensity);
-        this._shaderManager.setUniform('u_fogStart', node.fogStart);
-        this._shaderManager.setUniform('u_fogHeight', node.fogHeight);
-        this._shaderManager.setUniform('u_fogHeightFalloff', node.fogHeightFalloff);
-        this._shaderManager.setUniform('u_fogMaxOpacity', node.fogMaxOpacity);
+        this._shaderManager.setUniform('u_fogDensity', fog.density);
+        this._shaderManager.setUniform('u_fogStart', fog.start);
+        this._shaderManager.setUniform('u_fogHeight', fog.height);
+        this._shaderManager.setUniform('u_fogHeightFalloff', fog.heightFalloff);
+        this._shaderManager.setUniform('u_fogMaxOpacity', fog.maxOpacity);
         this._shaderManager.setUniform('u_preExposure', this._view.preExposure);
-        this._shaderManager.setUniform('u_fogColor', node.fogColor);
-        this._shaderManager.setUniform('u_fogColorBlend', node.fogColorBlend);
-        // Sample the atmosphere well up the mip chain so fog is a smooth colour haze (no crisp sun disk
-        // or sky detail in it). ~8px-per-face target regardless of the baked cubemap resolution.
-        const res = node.cubemapResolution || node.resolution;
-        this._shaderManager.setUniform('u_fogSkyLod', Math.max(0, Math.log2(res) - 3));
+        this._shaderManager.setUniform('u_fogColor', fog.color);
+        this._shaderManager.setUniform('u_fogColorBlend', fog.colorBlend);
+        this._shaderManager.setUniform('u_fogSkyLod', fog.skyLod);
         this._passes.drawFullscreenAndEnd(pass);
+        return fog;
     }
 
     /**

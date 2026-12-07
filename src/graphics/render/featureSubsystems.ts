@@ -50,11 +50,11 @@ export function createNullDecals(): DecalSubsystem {
 
 // --- Smoke-and-fire volumes (feature `fluids`) ---------------------------------------------------------------------
 
-export type FluidSubsystem = Pick<FluidVolumePasses, 'renderFluidVolumes' | 'traceFBO' | 'fluidHistory'>;
+export type FluidSubsystem = Pick<FluidVolumePasses, 'renderFluidVolumes' | 'traceFBO' | 'fluidHistory' | 'visibleVolumes' | 'invalidateBatches'>;
 
 export function createNullFluids(): FluidSubsystem {
     return {
-        renderFluidVolumes() {}, traceFBO: null,
+        renderFluidVolumes() {}, traceFBO: null, visibleVolumes: () => [], invalidateBatches() {},
         // Allocates nothing until first used, which a stand-in never is.
         fluidHistory: new TemporalHistory({ depth: false }),
     };
@@ -62,10 +62,10 @@ export function createNullFluids(): FluidSubsystem {
 
 // --- Water surfaces (feature `water`) ------------------------------------------------------------------------------
 
-export type WaterSubsystem = Pick<WaterPasses, 'renderWater' | 'tilesDrawn'>;
+export type WaterSubsystem = Pick<WaterPasses, 'renderWater' | 'tilesDrawn' | 'underwaterFog'>;
 
 export function createNullWater(): WaterSubsystem {
-    return { renderWater() {}, tilesDrawn: 0 };
+    return { renderWater() {}, tilesDrawn: 0, underwaterFog: null };
 }
 
 // --- Volumetric clouds (feature `volumetricClouds`) ---------------------------------------------------------------
@@ -113,13 +113,13 @@ export function createNullGi(): GiSubsystem {
 
 export type FogSubsystem = Pick<VolumetricFogPasses,
     'enabled' | 'tileSize' | 'slices' | 'distance' | 'temporal' | 'localLights' | 'localShadows' | 'frameVolumes' |
-    'render' | 'invalidate' | 'prefetchPipelines'>;
+    'render' | 'invalidate' | 'prefetchPipelines' | 'frameFroxels'>;
 
 /** With VolumetricFogPasses' defaults, so the settings read the same either way. */
 export function createNullFog(): FogSubsystem {
     return {
         enabled: true, tileSize: 16, slices: 64, distance: 128, temporal: true, localLights: true, localShadows: true,
-        frameVolumes: [], render: () => false, invalidate() {}, prefetchPipelines() {},
+        frameVolumes: [], render: () => false, invalidate() {}, prefetchPipelines() {}, frameFroxels: null,
     };
 }
 

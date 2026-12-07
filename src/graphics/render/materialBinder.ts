@@ -1,5 +1,5 @@
 import { mat4, type vec3 } from 'gl-matrix';
-import { EXTRA_BITS, LIGHTING_EXTRAS_MASK } from '../materialExtras';
+import { EXTRA_BITS, LIGHTING_EXTRAS_MASK, activeExtrasMask } from '../materialExtras';
 import { resolveWeatherAt } from './weatherPack';
 import { ShaderManager } from '../systems/shaderManager';
 import { MaterialSync, MATERIAL_VIEW_SIZE } from '../shaderOptimizer';
@@ -144,8 +144,12 @@ export class MaterialBinder {
      * A no-op for a material with no extra that follows the weather.
      */
     public applyExtrasDraw(material: Material, node: { readonly worldPosition: ArrayLike<number> }): void {
-        const mask = Number(material.properties.get('extrasMask')) | 0;
-        if (!mask) return;
+        const raw = Number(material.properties.get('extrasMask')) | 0;
+        if (!raw) return;
+        // The bits that DRAW (materialExtras.ts activeExtrasMask): a transparency extra on an opaque material is
+        // switched on and saved, but its shader part must not run (it has no transparent queue to read from).
+        const mask = activeExtrasMask(material);
+        if (mask !== raw) this._shaderManager.setUniform('u_material.extrasMask', mask);
         // Its slot in the frame's extras table, which a G-buffer draw writes into the extras target for the
         // deferred lighting pass (render/extrasTable.ts). A no-op on the forward programs, which read the
         // material block directly.

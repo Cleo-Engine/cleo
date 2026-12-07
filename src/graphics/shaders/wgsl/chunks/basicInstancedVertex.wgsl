@@ -24,6 +24,8 @@ fn vs_main(
     let model = mat4x4<f32>(instanceModel0, instanceModel1, instanceModel2, instanceModel3);
     var out: VertexOutput;
     out.uv = vec2<f32>(0.0);
-    out.position = u_transform.u_projection * u_transform.u_view * model * vec4<f32>(position, 1.0);
+    let world = model * vec4<f32>(position, 1.0);
+    out.worldPos = world.xyz;
+    out.position = u_transform.u_projection * u_transform.u_view * world;
     return out;
 }
