@@ -167,7 +167,7 @@ Placed in a scene, the widget lays out under the Canvas it is dropped into.
 Each type has its own fields, shown first in its inspector under **Element**: a text's string and
 font, an image's texture, a button's label, a widget's range and value. The types:
 
-**Layout** — Canvas, World UI, Column, Row, Spacer, Grid, Scroll.
+**Layout** — Canvas, World UI, Column, Row, Spacer, Grid, Scroll, List.
 
 **Elements** — Panel, Text, Image, Button.
 
@@ -266,6 +266,20 @@ focus moving onto an element out of view scrolls it in. A script scrolls it with
 | **Scroll across** | It scrolls left and right. |
 
 Put a Column with **Sizing: Fit content** in it for a list.
+
+### List
+
+A list of entries a script fills from its data (`list.setItems(items, bind)`), each entry a copy of a template: an
+inventory, a save slot list, a shop. It scrolls as a Scroll does; the entries are focusable, so the arrow keys and pad
+walk them, and the one holding the focus is the list's selected item (`ui:Selected`). Entries are made only while the
+game runs, and are never saved.
+
+| Field | Meaning |
+|---|---|
+| **Item template** | The template each entry is a copy of, by name. |
+| **Direction** | **Column** lists down, **Row** across. |
+| **Gap** | The space between entries. |
+| **Scroll down** / **Scroll across** | As a Scroll. |
 
 ### Progress
 

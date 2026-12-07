@@ -1193,7 +1193,7 @@ and `splashTemplate`, when set, is instantiated at the surface where something e
 
 ## UI
 
-Thirteen types. Screen-space UI **ignores `Node.position` / `rotation` / `scale` entirely** — layout
+Fourteen types. Screen-space UI **ignores `Node.position` / `rotation` / `scale` entirely** — layout
 is an anchor pair plus two offsets, as in Unity's `RectTransform`. Only a world-space `UIRootNode`
 uses the node transform. UI is also the only node family that persists `visible`.
 
@@ -1222,7 +1222,8 @@ and `resolvedVisible` says what shows.
 
 Looks, on every UI node: `gradientColor`, `gradientAngle`, `cornerRadii`, `shadowColor`, `shadowOffset`, `shadowBlur`,
 `shadowSpread`; `style` (a theme style's name), `styleOverrides`, `isStyleOverridden(key)`, `resetStyleOverride(key?)`,
-`look(state?)`, `lookState`, `effectivePadding`, `effectiveBorderWidth`, `styleBehaviour`. A styled value's getter
+`look(state?)`, `lookState`, `effectivePadding`, `effectiveBorderWidth`, `styleBehaviour`; `animate(target, seconds?,
+easing?)`, `stopAnimations(land?)`, `animating`. A styled value's getter
 reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `uiStyleNames`.
 
 | Type | `nodeType` | Own API |
@@ -1232,6 +1233,7 @@ reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `
 | `UIStackNode` | `uiStack` | `direction: 'row' \| 'column'`, `gap`, `justify`, `align: 'start' \| 'center' \| 'end' \| 'stretch'`, `reverse`, `wrap` |
 | `UISpacerNode` | `uiSpacer` | `flex` |
 | `UIGridNode` | `uiGrid` | `columns` (`0`: as many as fit), `cellSize`, `spacing` |
+| `UIListNode` | `uiList` | a Scroll: `itemTemplate`, `direction`, `gap`; `setItems(items, bind?)`, `items`, `entries`, `entryAt(i)`, `selectedIndex`, `select(i)`; sends `ui:Selected` |
 | `UIScrollNode` | `uiScroll` | `vertical`, `horizontal`; `scroll` (runtime), `scrollBy(dx, dy)`, `scrollIntoView(node)`, readouts `maxScroll`, `contentSize` |
 | `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em) |
 | `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'`, `uvRect` (the region shown), `slice` (nine-slice borders) |

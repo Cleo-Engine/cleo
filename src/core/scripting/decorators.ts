@@ -63,6 +63,7 @@ export type ScriptMember =
     | { kind: 'targetEvent'; method: string; name: string; channel: string; capture: boolean; once: boolean; priority: number; where?: EventWhereLiteral }
     | { kind: 'dispatch'; method: string; name: string; channel: string }
     | { kind: 'observable'; field: string; name: string; channel: string }
+    | { kind: 'bind'; field: string; path: string; prop: string; format: string }
     | { kind: 'animTrigger'; method: string; trigger: string }
     | { kind: 'animAction'; method: string; clip: string }
     | { kind: 'animParam'; field: string; param: string }
@@ -553,6 +554,28 @@ export const observable: ObservableDecorator = function observable(event?: unkno
     return apply(event as string | undefined);
 } as ObservableDecorator;
 
+/**
+ * Writes the field's value into a property of the node `path` leads to (a UI element) whenever the field is set to a
+ * different value, and once as the node spawns: a HUD that shows a script's state without a line of update code.
+ *
+ * - `@bind('HUD/Health', 'value') hp = 100` — a progress bar's value
+ * - `@bind('HUD/Score', 'text', 'Score: {}') score = 0` — a text, `{}` standing for the value
+ * - `@bind('HUD/Warning', 'visible') danger = false`
+ *
+ * An array or object changed in place is not a new value: assign a new one, as with `@observable`.
+ *
+ * @param path Node names joined by `/`, relative to this node (as `@node` takes them). Written out, not a variable.
+ * @param property The property written: `'text'` (the default), `'value'`, `'visible'`, `'label'`, `'checked'`...
+ * @param format For a text: what is written, `{}` standing for the value (`'{} / 100'`).
+ */
+export function bind(path: string, property?: string, format?: string): FieldDecorator {
+    const target = needName('@bind', path);
+    if (property !== undefined && (typeof property !== 'string' || !property)) throw new TypeError('@bind: the property is a name, such as text or value');
+    return function <This, V>(_value: undefined, context: ClassFieldDecoratorContext<This, V>): void {
+        record('@bind', context, { kind: 'bind', field: memberName('@bind', context, 'field'), path: target, prop: property ?? 'text', format: format ?? '' });
+    };
+}
+
 /** How the animator decorators send their commands: down from the script's node, to every animator beneath it. */
 const DOWN = { down: true } as const;
 
@@ -1017,6 +1040,7 @@ function overrideKey(m: ScriptMember): string {
     return m.kind === 'action' ? `action:${m.method}:${m.action}:${m.when}`
         : m.kind === 'event' || m.kind === 'targetEvent' || m.kind === 'dispatch' ? `${m.kind}:${m.method}:${m.channel}:${m.name}`
         : m.kind === 'observable' ? `observable:${m.field}`
+        : m.kind === 'bind' ? `bind:${m.field}:${m.path}:${m.prop}`
         : m.kind === 'animParam' ? `animParam:${m.field}`
         : m.kind === 'animTrigger' || m.kind === 'animAction' ? `${m.kind}:${m.method}`
         : 'method' in m ? `${m.kind}:${m.method}:${'name' in m ? m.name : 'action' in m ? m.action : 'filter' in m ? m.filter : ''}`

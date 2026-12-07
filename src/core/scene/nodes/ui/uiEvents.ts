@@ -29,6 +29,8 @@ export const UIEvents = {
     ScreenOpened: 'ui:ScreenOpened',
     /** A screen closed (`UI.screens.pop` or `remove`, Cancel, or its root went), sent at the root. (root) */
     ScreenClosed: 'ui:ScreenClosed',
+    /** A List's selected item changed: the focus moved onto one, or a script chose it. (list, index, item) */
+    Selected: 'ui:Selected',
 } as const;
 
 /** One of the {@link UIEvents} names. */

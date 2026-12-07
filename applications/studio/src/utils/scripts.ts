@@ -24,7 +24,7 @@ export type ScriptBaseType =
   | 'sprite' | 'animatedSprite' | 'landscape' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'sound' | 'character' | 'controller'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'characterBody2D' | 'body2D' | 'collider' | 'trigger'
-  | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll'
+  | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer' | 'uiGrid' | 'uiScroll' | 'uiList'
   | 'uiProgressBar' | 'uiSlider' | 'uiToggle' | 'uiTextInput'
   | 'tilemap' | 'navMesh' | 'decal' | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume'
   | 'exposureVolume' | 'volumetricFog' | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps'
@@ -68,6 +68,7 @@ export const BASE_CLASS: Record<ScriptBaseType, string> = {
   uiSpacer: 'UISpacerNode',
   uiGrid: 'UIGridNode',
   uiScroll: 'UIScrollNode',
+  uiList: 'UIListNode',
   uiProgressBar: 'UIProgressBarNode',
   uiSlider: 'UISliderNode',
   uiToggle: 'UIToggleNode',
@@ -102,7 +103,7 @@ export const BASE_TYPE_LABEL: Record<ScriptBaseType, string> = {
   camera2D: 'Camera 2D', room2D: 'Room', parallaxLayer: 'Parallax Layer',
   characterBody2D: 'Character Body 2D', body2D: 'Collider 2D', collider: 'Collider', trigger: 'Trigger',
   uiRoot: 'UI Canvas', uiPanel: 'UI Panel', uiText: 'UI Text', uiImage: 'UI Image',
-  uiButton: 'UI Button', uiStack: 'UI Stack', uiSpacer: 'UI Spacer', uiGrid: 'UI Grid', uiScroll: 'UI Scroll',
+  uiButton: 'UI Button', uiStack: 'UI Stack', uiSpacer: 'UI Spacer', uiGrid: 'UI Grid', uiScroll: 'UI Scroll', uiList: 'UI List',
   uiProgressBar: 'UI Progress Bar', uiSlider: 'UI Slider', uiToggle: 'UI Toggle',
   uiTextInput: 'UI Text Input',
   tilemap: 'Tilemap', navMesh: 'Nav Mesh', decal: 'Decal', particleSystem: 'Particle System', forceField: 'Force Field',

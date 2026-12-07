@@ -9,7 +9,7 @@ import { Texture } from '../graphics/texture';
 import { UINode } from '../core/scene/nodes/ui/uiNode';
 import { UIRootNode } from '../core/scene/nodes/ui/uiRoot';
 import { UITextNode, UIImageNode } from '../core/scene/nodes/ui/uiContent';
-import { UIStackNode, UISpacerNode, UIGridNode, UIScrollNode } from '../core/scene/nodes/ui/uiContainers';
+import { UIStackNode, UISpacerNode, UIGridNode, UIScrollNode, UIListNode } from '../core/scene/nodes/ui/uiContainers';
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from '../core/scene/nodes/ui/uiWidgets';
 import { assetIdAccess, declareProperties, nodeIdAccess, type PropertyDeclaration } from './declare';
 
@@ -196,6 +196,14 @@ element(UIGridNode, 'grid', [
     { key: 'columns', type: Integer, min: 0 },
     { key: 'cellSize', label: 'Cell size', type: Vec2, min: 1, step: 1 },
     { key: 'spacing', type: Vec2, min: 0, step: 1 },
+]);
+
+element(UIListNode, 'list', [
+    { key: 'itemTemplate', label: 'Item template', type: String },
+    { key: 'direction', type: Choice(['column', 'row'], ['Column', 'Row']) },
+    { key: 'gap', type: Number, min: 0 },
+    { key: 'vertical', label: 'Scroll down', type: Boolean },
+    { key: 'horizontal', label: 'Scroll across', type: Boolean },
 ]);
 
 element(UIScrollNode, 'scroll', [

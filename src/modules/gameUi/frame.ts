@@ -4,10 +4,16 @@ import type { Scene } from "../../core/scene/scene";
 import type { UIActionReader } from "../../core/scene/nodes/ui/uiFocus";
 import { InputSystem } from "../../input/inputSystem";
 import { stepScreens } from "./screens";
+import { stepUIAnimations } from "../../core/scene/nodes/ui/uiAnimate";
+import type { UIListNode } from "../../core/scene/nodes/ui/uiContainers";
 
 /** The UI map's actions by qualified name (`UI/Submit`); a gameplay action of the same bare name cannot drive a menu. */
 const readUIAction: UIActionReader = action => InputSystem.instance.states.get(action);
 
 export function stepGameUI(scene: Scene, unscaledDelta: number): void {
+    // UI animations on the real clock: a menu still eases in over a paused game.
+    stepUIAnimations(scene, unscaledDelta);
     stepScreens(scene, unscaledDelta, readUIAction);
+    // A List's selection follows the focus among its entries.
+    for (const node of scene.uiNodes) if (node.nodeType === 'uiList') (node as UIListNode)._trackSelection();
 }

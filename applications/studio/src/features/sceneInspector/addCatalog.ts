@@ -48,6 +48,7 @@ import {
   UISpacerNode,
   UIGridNode,
   UIScrollNode,
+  UIListNode,
   UIProgressBarNode,
   UISliderNode,
   UIToggleNode,
@@ -77,7 +78,7 @@ import {
 } from 'cleo'
 import type EventEmitter from '@cleo/app-kit/utils/eventEmitter'
 import {
-  CanvasIcon, WorldUIIcon, PanelIcon, StackIcon, SpacerIcon, GridIcon, ScrollIcon, TextIcon, ImageIcon,
+  CanvasIcon, WorldUIIcon, PanelIcon, StackIcon, SpacerIcon, GridIcon, ScrollIcon, ListIcon, TextIcon, ImageIcon,
   ButtonIcon, ProgressIcon, SliderIcon, ToggleIcon, TextInputIcon,
 } from './uiIcons'
 import {
@@ -746,6 +747,10 @@ export const ADD_ITEMS: AddItem[] = [
   {
     id: 'uiScroll', label: 'Scroll', icon: ScrollIcon, category: 'uiLayout', placeable: false,
     create: async () => new UIScrollNode('scroll'),
+  },
+  {
+    id: 'uiList', label: 'List', icon: ListIcon, category: 'uiLayout', placeable: false,
+    create: async () => new UIListNode('list'),
   },
 
   {

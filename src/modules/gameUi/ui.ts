@@ -7,6 +7,7 @@ import { screenStackIfAny, topScreen, type UIScreenOptions } from "../../core/sc
 import { unwrapScriptNode } from "../../core/scene/nodes/nodeScripting";
 import { clearScreens, listScreens, popScreen, pushScreen, removeScreen } from "./screens";
 import { setUIScale, uiScaleSetting } from "../../core/scene/nodes/ui/uiRoot";
+import { setUIReducedMotion, uiReducedMotion } from "../../core/scene/nodes/ui/uiAnimate";
 
 /**
  * Menus as a stack of screens, each a UI root (a Canvas): open one over the game with `push`, close it with `pop`.
@@ -67,4 +68,10 @@ export const UI = {
      */
     get scale(): number { return uiScaleSetting(); },
     set scale(value: number) { setUIScale(value); },
+    /**
+     * The player's reduced motion setting: every UI animation (`node.animate`) lands at once. A published game starts
+     * with the device's own preference; a settings menu may change it.
+     */
+    get reducedMotion(): boolean { return uiReducedMotion(); },
+    set reducedMotion(on: boolean) { setUIReducedMotion(on); },
 };

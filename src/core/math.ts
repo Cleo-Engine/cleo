@@ -2194,6 +2194,26 @@ export function easeTransition(easing: TransitionEasing, t: number): number {
 }
 
 /**
+ * The easings a UI animation (`node.animate`) takes: the transition easings, plus a stronger ease out (`easeOutCubic`)
+ * and in-out (`easeInOutCubic`), one that overshoots a little and settles (`easeOutBack`, a button popping in) and one
+ * that springs (`easeOutElastic`).
+ */
+export type UIEasing = TransitionEasing | 'easeOutCubic' | 'easeInOutCubic' | 'easeOutBack' | 'easeOutElastic';
+export const UI_EASINGS: readonly UIEasing[] = [...TRANSITION_EASINGS, 'easeOutCubic', 'easeInOutCubic', 'easeOutBack', 'easeOutElastic'];
+
+/** How far through a UI animation of `easing` its progress `t` (0..1, clamped) has gone: 0 at the start, 1 at the end. */
+export function easeUI(easing: UIEasing, t: number): number {
+    const x = t < 0 ? 0 : t > 1 ? 1 : t;
+    switch (easing) {
+        case 'easeOutCubic': return 1 - (1 - x) ** 3;
+        case 'easeInOutCubic': return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+        case 'easeOutBack': { const c = 1.70158; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; }
+        case 'easeOutElastic': return x === 0 || x === 1 ? x : 2 ** (-10 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI) / 3) + 1;
+        default: return easeTransition(easing, x);
+    }
+}
+
+/**
  * A zoom `k` (0..1) of the way from `from` to `to`, geometrically: each step scales the view by the same factor, so
  * 1 to 4 passes 2 halfway and the change looks even. A zoom that is not positive is met linearly.
  */

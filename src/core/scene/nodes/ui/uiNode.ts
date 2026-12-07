@@ -7,6 +7,8 @@ import type { UIStackNode } from "./uiContainers";
 import type { UIRootNode } from "./uiRoot";
 import { blurUINode, focusUINode, moveUIFocus } from "./uiFocus";
 import { UI_STYLE_KEYS, resolveUIStyle, uiThemeVersion, type UIStateName, type UIStyleKey } from "./uiTheme";
+import { animateUI, isUIAnimating, stopUIAnimations, type UIAnimateOptions, type UIAnimateTarget } from "./uiAnimate";
+import type { UIEasing } from "../../../math";
 import type { ChangeKind } from "../../../eventBus";
 
 /**
@@ -325,6 +327,28 @@ export class UINode extends Node {
         const style = this._style ? resolveUIStyle(this._style) : null;
         return { transition: style?.transition ?? 0, sounds: style?.sounds ?? {} };
     }
+
+    // --- Animation ---
+    /**
+     * Ease its look or place to `target` while the game runs (and while it is paused): `opacity`, `tint`, `position` (a
+     * slide), the offsets, `scale2d`, `rotationDeg`, a border or gradient colour. Resolves true when it lands, false
+     * when another animation of the same value takes over or it is stopped. With the player's reduced motion on, it
+     * lands at once.
+     *
+     *   await this.animate({ opacity: 1, position: [0, 0] }, 0.3, 'easeOutBack')
+     *
+     * @param target The values to end at.
+     * @param seconds How long it takes (default 0.25), or the options: `{ seconds, easing, delay }`.
+     * @param easing How it eases (default `easeOut`).
+     */
+    public animate(target: UIAnimateTarget, seconds?: number | UIAnimateOptions, easing?: UIEasing): Promise<boolean> {
+        const options: UIAnimateOptions = typeof seconds === 'object' ? seconds : { seconds, easing };
+        return animateUI(this, target, options);
+    }
+    /** Stop its animations where they are, or with `land` where they were going. */
+    public stopAnimations(land: boolean = false): void { stopUIAnimations(this, land); }
+    /** Whether it is animating. */
+    public get animating(): boolean { return isUIAnimating(this); }
 
     // --- In a Column, Row or Grid (its `layout` block) ---
     /** Its share of the free space along a Column or Row. 0: it keeps its size. */

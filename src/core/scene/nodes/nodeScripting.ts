@@ -569,6 +569,7 @@ function bindMembers(node: Node, members: readonly ScriptMember[]): void {
     if (!members.length) return;
     installObservables(node);
     sendAnimParams(node, members);
+    writeBinds(node, members);
     const subs: (() => void)[] = [];
     let timedInput = false;
     for (const m of members) {
@@ -650,8 +651,8 @@ function subjectOf(node: Node, field: string): ValueSubject<unknown> {
 export function installObservables(node: Node): void {
     let seen: Set<string> | undefined;
     for (const m of membersOfNode(node)) {
-        if (m.kind !== 'observable' && m.kind !== 'animParam') continue;
-        const key = `${m.kind}:${m.field}`;
+        if (m.kind !== 'observable' && m.kind !== 'animParam' && m.kind !== 'bind') continue;
+        const key = m.kind === 'bind' ? `bind:${m.field}:${m.path}:${m.prop}` : `${m.kind}:${m.field}`;
         seen ??= watching.get(node);
         if (seen?.has(key)) continue;
         if (!seen) { seen = new Set(); watching.set(node, seen); }
@@ -662,11 +663,40 @@ export function installObservables(node: Node): void {
             const name = m.name;
             // Asked on every set: when nobody listens to this event anywhere, a set costs the comparison and no more.
             subject.subscribe((value, previous) => { if (channel.hasListeners(name)) channel.fire(name, [value, previous], node); }, false);
+        } else if (m.kind === 'bind') {
+            const bound = m;
+            subject.subscribe((value) => { writeBound(node, bound, value); }, false);
         } else {
             const param = m.param;
             subject.subscribe((value) => { sendAnimParam(node, param, value); }, false);
         }
     }
+}
+
+/** `@bind` fields reported missing their node, once each per session. */
+const reportedUnbound = new Set<string>();
+
+/** Write a `@bind` field's value into the property of the node its path leads to, formatted for a text. */
+function writeBound(node: Node, m: { field: string; path: string; prop: string; format: string }, value: unknown): void {
+    const target = nodeAtRelativePath(node, m.path);
+    if (!target) {
+        const key = `${node.name}:${m.field}:${m.path}`;
+        if (!reportedUnbound.has(key)) {
+            reportedUnbound.add(key);
+            Logger.warn(`'${node.name}': @bind('${m.path}') leads to no node from it, so '${m.field}' shows nowhere.`, 'Script');
+        }
+        return;
+    }
+    const written = m.format ? m.format.split('{}').join(String(value)) : value;
+    const t = target as unknown as Record<string, unknown>;
+    // A text property takes the value as text; anything else as it is.
+    t[m.prop] = typeof t[m.prop] === 'string' && typeof written !== 'string' ? String(written) : written;
+}
+
+/** Every `@bind` field's value written once: what a node does when it spawns, so its UI starts in step. */
+function writeBinds(node: Node, members: readonly { kind: string }[]): void {
+    for (const m of members as readonly import('../../scripting/decorators').ScriptMember[])
+        if (m.kind === 'bind') writeBound(node, m, (node as any)[m.field]);
 }
 
 /** The animator channel, looked up once. */

@@ -4,7 +4,8 @@
 // and Studio's script library matches the same names.
 export { UINode } from "../../core/scene/nodes/ui/uiNode";
 export { UIRootNode, setUISafeArea, uiSafeArea } from "../../core/scene/nodes/ui/uiRoot";
-export { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode } from "../../core/scene/nodes/ui/uiContainers";
+export { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode, UIListNode } from "../../core/scene/nodes/ui/uiContainers";
+export type { UIListBinder } from "../../core/scene/nodes/ui/uiContainers";
 export { UITextNode, UIImageNode } from "../../core/scene/nodes/ui/uiContent";
 export { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from "../../core/scene/nodes/ui/uiWidgets";
 export type { UIImageFit, UIFillDirection, UITextAlign, UITextVAlign, UISizing, UIColor, UIFocusMode, UIFocusDirection } from "../../core/scene/nodes/ui/uiNode";
@@ -12,6 +13,9 @@ export { UIEvents } from "../../core/scene/nodes/ui/uiEvents";
 export { UI } from "./ui";
 export type { UIScreenOptions } from "../../core/scene/nodes/ui/uiScreens";
 export { setUITheme, uiTheme, uiThemeVersion, parseUITheme, resolveUIStyle, uiStyleNames, UI_STYLE_KEYS, UI_STATES } from "../../core/scene/nodes/ui/uiTheme";
+export { animateUI, stopUIAnimations } from "../../core/scene/nodes/ui/uiAnimate";
+export type { UIAnimateTarget, UIAnimateOptions } from "../../core/scene/nodes/ui/uiAnimate";
+export type { UIEasing } from "../../core/math";
 export type { UITheme, UIStyle, UIStyleValues, UIStyleKey, UIStateName, UIFontFace, UIResolvedStyle } from "../../core/scene/nodes/ui/uiTheme";
 export type { UIEventName } from "../../core/scene/nodes/ui/uiEvents";
 export {

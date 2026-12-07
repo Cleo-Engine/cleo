@@ -7,7 +7,7 @@ import { Node } from '../src/core/scene/nodes/node';
 import { CameraNode } from '../src/core/scene/nodes/cameraNode';
 import { UINode } from '../src/core/scene/nodes/ui/uiNode';
 import { UIRootNode } from '../src/core/scene/nodes/ui/uiRoot';
-import { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode } from '../src/core/scene/nodes/ui/uiContainers';
+import { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode, UIListNode } from '../src/core/scene/nodes/ui/uiContainers';
 import { UITextNode, UIImageNode } from '../src/core/scene/nodes/ui/uiContent';
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from '../src/core/scene/nodes/ui/uiWidgets';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
@@ -36,6 +36,9 @@ const TYPES: { make: () => UINode, type: string, mutate?: (n: any) => void, chec
     { make: () => new UIGridNode('inventory'), type: 'uiGrid',
       mutate: n => { n.columns = 4; n.cellSize = [64, 64]; n.spacing = [4, 6]; n.minSize = [10, 0]; },
       check: n => { expect(n.columns).toBe(4); expect(n.cellSize).toEqual([64, 64]); expect(n.spacing).toEqual([4, 6]); expect(n.minSize).toEqual([10, 0]); } },
+    { make: () => new UIListNode('saves'), type: 'uiList',
+      mutate: n => { n.itemTemplate = 'Save Slot'; n.gap = 6; n.direction = 'row'; },
+      check: n => { expect(n.itemTemplate).toBe('Save Slot'); expect(n.gap).toBe(6); expect(n.direction).toBe('row'); } },
     { make: () => new UIScrollNode('list'), type: 'uiScroll',
       mutate: n => { n.horizontal = true; n.vertical = false; n.ignoreLayout = true; },
       check: n => { expect(n.horizontal).toBe(true); expect(n.vertical).toBe(false); expect(n.ignoreLayout).toBe(true); } },

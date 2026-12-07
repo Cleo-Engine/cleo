@@ -4,7 +4,7 @@
 import type { FeatureModule } from "../../core/features/registry";
 import { K } from "../../core/scene/sceneKinds";
 import { UIRootNode } from "../../core/scene/nodes/ui/uiRoot";
-import { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode } from "../../core/scene/nodes/ui/uiContainers";
+import { UIPanelNode, UIStackNode, UISpacerNode, UIGridNode, UIScrollNode, UIListNode } from "../../core/scene/nodes/ui/uiContainers";
 import { UITextNode, UIImageNode } from "../../core/scene/nodes/ui/uiContent";
 import { UIButtonNode, UIProgressBarNode, UISliderNode, UIToggleNode, UITextInputNode } from "../../core/scene/nodes/ui/uiWidgets";
 import { UINode } from "../../core/scene/nodes/ui/uiNode";
@@ -12,6 +12,7 @@ import { stepGameUI } from "./frame";
 import { hitTestUI } from "../../core/scene/nodes/ui/uiScreens";
 import { setUISafeArea } from "../../core/scene/nodes/ui/uiRoot";
 import { setUITheme } from "../../core/scene/nodes/ui/uiTheme";
+import { setUIReducedMotion } from "../../core/scene/nodes/ui/uiAnimate";
 import * as api from "./api";
 
 export * from "./api";
@@ -29,6 +30,7 @@ const feature: FeatureModule = {
         reg.nodeType('uiSpacer', (parent, json) => UISpacerNode.parse(parent, json));
         reg.nodeType('uiGrid', (parent, json) => UIGridNode.parse(parent, json));
         reg.nodeType('uiScroll', (parent, json) => UIScrollNode.parse(parent, json));
+        reg.nodeType('uiList', (parent, json) => UIListNode.parse(parent, json));
         reg.nodeType('uiProgressBar', (parent, json) => UIProgressBarNode.parse(parent, json));
         reg.nodeType('uiSlider', (parent, json) => UISliderNode.parse(parent, json));
         reg.nodeType('uiToggle', (parent, json) => UIToggleNode.parse(parent, json));
@@ -43,6 +45,8 @@ const feature: FeatureModule = {
         reg.factory('uiSafeArea', setUISafeArea);
         // The project's UI theme (its styles, tokens and fonts): the published player hands it over from the game's config.
         reg.factory('uiTheme', setUITheme);
+        // The device's reduced motion preference, which the published player reads.
+        reg.factory('uiReducedMotion', setUIReducedMotion);
     },
 };
 

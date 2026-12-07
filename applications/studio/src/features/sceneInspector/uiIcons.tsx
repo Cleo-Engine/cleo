@@ -26,6 +26,10 @@ export const SpacerIcon = () => (
 export const GridIcon = () => (
   <S><rect x="4" y="4" width="7" height="7" rx="1" /><rect x="13" y="4" width="7" height="7" rx="1" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></S>
 );
+/** Rows of entries, each a dot and a line: a data list. */
+export const ListIcon = () => (
+  <S><circle cx='6' cy='7' r='1.2' fill='currentColor' stroke='none' /><circle cx='6' cy='12' r='1.2' fill='currentColor' stroke='none' /><circle cx='6' cy='17' r='1.2' fill='currentColor' stroke='none' /><path d='M10 7h9M10 12h9M10 17h9' /></S>
+);
 /** A view with a scroll bar beside its rows. */
 export const ScrollIcon = () => (
   <S><rect x="3.5" y="3.5" width="17" height="17" rx="1.5" /><path d="M7 8h7M7 12h7M7 16h7" /><path d="M17.5 6.5v5" strokeWidth="2.4" /></S>
@@ -55,7 +59,7 @@ export const TextInputIcon = () => (
 /** Glyph per UI node type. Shared by the scene tree and the inspector cards. */
 export const UI_ICONS: Record<string, () => JSX.Element> = {
   uiRoot: CanvasIcon, uiPanel: PanelIcon, uiText: TextIcon, uiImage: ImageIcon,
-  uiButton: ButtonIcon, uiStack: StackIcon, uiSpacer: SpacerIcon, uiGrid: GridIcon, uiScroll: ScrollIcon,
+  uiButton: ButtonIcon, uiStack: StackIcon, uiSpacer: SpacerIcon, uiGrid: GridIcon, uiScroll: ScrollIcon, uiList: ListIcon,
   uiProgressBar: ProgressIcon, uiSlider: SliderIcon, uiToggle: ToggleIcon,
   uiTextInput: TextInputIcon,
 };

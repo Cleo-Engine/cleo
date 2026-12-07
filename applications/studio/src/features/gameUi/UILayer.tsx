@@ -130,7 +130,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
     // A Scroll scrolls under the wheel while the game runs: the page's pixels into the Canvas's reference units. An
     // inner Scroll at its end lets the wheel on to the one round it.
     const handleWheel = useCallback((e: React.WheelEvent) => {
-        if (!interactive || !isUI(node, 'uiScroll')) return;
+        if (!interactive || !(isUI(node, 'uiScroll') || isUI(node, 'uiList'))) return;
         let k = 1;
         for (let n: any = node.parent; n; n = n.parent) if (isUI(n, 'uiRoot')) { k = n.scaleFactor > 0 ? n.scaleFactor : 1; break; }
         const before = [...node.scroll];

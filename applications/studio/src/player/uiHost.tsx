@@ -14,6 +14,9 @@ export function mountUILayer(root: HTMLElement, getScene: () => Scene | null): v
   root.appendChild(host);
   ReactDOM.createRoot(host).render(<UILayer getScene={getScene} interactive />);
   watchSafeArea(root);
+  // A device that asks for less motion gets UI animations that land at once (a game's settings may change it).
+  const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  if (reduce?.matches) featureFactory<(on: boolean) => void>('uiReducedMotion')?.(true);
 }
 
 /**

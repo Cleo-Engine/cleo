@@ -272,6 +272,7 @@ The roots and containers a UI is laid out with.
 | **Spacer** | Empty room that pushes its neighbours apart in a Column or Row. See [Spacer](ui.md#spacer). |
 | **Grid** | Lays its children out in cells of one size, row by row: an inventory. See [Grid](ui.md#grid). |
 | **Scroll** | A view of more than fits, scrolled by the wheel and the focus: a list. See [Scroll](ui.md#scroll). |
+| **List** | A scrolling list of entries a script fills from data, each a copy of a template: an inventory, saves, a shop. See [List](ui.md#list). |
 
 ### UI — Elements
 

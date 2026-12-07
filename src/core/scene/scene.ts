@@ -873,11 +873,17 @@ export class Scene {
             if (this._sequences.size > 0 || this._dirty) {
                 const sequences = this.sequences;
                 if (sequences.size > 0) {
-                    const running = this._hasStarted && !paused;
                     const editing = CleoEngine.authoringMode;
                     authoring.derived++;
                     try {
                         for (const sequence of sequences) {
+                            // A sequence plays by its process mode as any node does: one under a pause menu set to
+                            // Always (its intro, a looping background) keeps playing while the game is paused.
+                            let running = this._hasStarted && !paused;
+                            if (this._hasStarted && this._hasProcessModes) {
+                                const mode = sequence.effectiveProcessMode;
+                                running = mode === 'always' || (mode === 'pausable' ? !paused : mode === 'whenPaused' ? paused : false);
+                            }
                             try { sequence.advanceSequence(delta, unscaledDelta, running, editing); }
                             catch (error) { logScriptError(`Error in sequence ${sequence.name}`, error, 'Script'); }
                         }

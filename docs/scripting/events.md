@@ -36,7 +36,7 @@ An event belongs to a **channel**, and only that channel's listeners hear it. Wr
 | `animation` | What animators fire: clip markers, `StateEnter`, `StateExit`, `ActionFinished`, `ClipFinished`, `TriggerStarted`, `TriggerEnded`. |
 | `animator` | Commands to animators, sent down from a node: `SetTrigger`, `SetParam`, `PlayAction` and the rest (see [Commanding the animator](#commanding-the-animator)). |
 | `engine` | The engine's own traffic: `SCENE_CHANGED`, `LOG`, `NODE_DIRTY` and the rest. `engineEventBus` is this channel. |
-| `ui` | What game UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted`, `Focused`, `Blurred`, `Cancel`, `ScreenOpened`, `ScreenClosed` (see [UI → Widget events](ui.md#widget-events)). Delivered while the game is paused too. |
+| `ui` | What game UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted`, `Focused`, `Blurred`, `Cancel`, `ScreenOpened`, `ScreenClosed`, `Selected` (see [UI → Widget events](ui.md#widget-events)). Delivered while the game is paused too. |
 | any other name | Made the first time it is used: `'combat:Hit'`, `'quest:Started'`. |
 
 ```ts

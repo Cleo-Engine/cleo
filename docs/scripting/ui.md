@@ -198,6 +198,7 @@ export default class PauseMenuNode extends UIRootNode {
 | `ui:Cancel` | The focused element, on the UI map's Cancel (Escape, pad B) | the element |
 | `ui:ScreenOpened` | A root, when `UI.screens.push` opens it | the root |
 | `ui:ScreenClosed` | A root, when it closes as a screen | the root |
+| `ui:Selected` | A List, when the focus moves onto another entry or a script selects one | the list, the index, the item |
 
 - **`where` matches the first argument**, the widget, so `{ name: 'Resume' }` picks one button. Without
   it, the listener hears every widget under the node; `Events.current.target` is the widget too.
@@ -420,6 +421,52 @@ close() {
   Game.resume()
 }
 ```
+
+## Animation
+
+`animate` eases an element's look or place over the game's real clock, while it runs and while it is paused (a menu
+fading in over a paused game): `opacity`, `tint`, `position` (a slide), the offsets, `scale2d`, `rotationDeg`, a
+border or gradient colour. It resolves when it lands; another animation of the same value takes over.
+
+```ts
+panel.opacity = 0
+await panel.animate({ opacity: 1, position: [0, 0] }, 0.3, 'easeOutBack')
+button.animate({ scale2d: [1.1, 1.1] }, { seconds: 0.15, easing: 'easeOut', delay: 0.05 })
+panel.stopAnimations(true)        // where they were going
+```
+
+Easings: `linear`, `easeIn`, `easeOut`, `easeInOut`, `easeOutCubic`, `easeInOutCubic`, `easeOutBack`,
+`easeOutElastic`, `instant`. `UI.reducedMotion` (the device's preference in a published game, and a setting a menu
+may offer) makes every animation land at once.
+
+## Binding to a script's fields
+
+`@bind` writes a field's value into a UI element whenever the field changes, and once as the node spawns:
+
+```ts
+import { bind } from 'cleo/decorators'
+export default class HudNode extends UIRootNode {
+  @bind('Health', 'value') hp = 1
+  @bind('Score', 'text', 'Score: {}') score = 0
+  @bind('Warning', 'visible') danger = false
+}
+```
+
+## Lists
+
+A `UIListNode` shows one entry per item, each a copy of its **Item template**, reused as the items change:
+
+```ts
+const list = this.find('Saves', UIListNode)!
+list.setItems(slots, (entry, slot, i) => {
+  entry.find('Name', UITextNode)!.text = slot.name
+  entry.find('Time', UITextNode)!.text = slot.time
+})
+@eventListener('ui:Selected') picked(list: UIListNode, index: number) { this.load(index) }
+```
+
+`selectedIndex`, `select(i)`, `entryAt(i)`, `entries`, `items`. Without a binder, a text or number item is written
+into the entry's first Text.
 
 ## Screen size and safe area
 

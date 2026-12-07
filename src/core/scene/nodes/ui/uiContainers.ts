@@ -1,6 +1,7 @@
 import { FlexItem, FlexSlot, StackJustify, UIAlign, UIRect, flexLayout, gridLayout, setRect } from "../../../uiLayout";
 import { Node } from "../node";
 import { UINode, numTuple, rgba } from "./uiNode";
+import { sendUIEvent } from "./uiEvents";
 
 /**
  * UI elements that arrange other elements: Panel, Column and Row (a stack), Spacer, Grid and Scroll.
@@ -282,8 +283,8 @@ export class UIScrollNode extends UINode {
     private readonly _box: UIRect = { x: 0, y: 0, width: 0, height: 0 };
     private readonly _content: UIRect = { x: 0, y: 0, width: 0, height: 0 };
 
-    constructor(name: string = 'scroll', id?: string) {
-        super(name, 'uiScroll', id);
+    constructor(name: string = 'scroll', id?: string, type: 'uiScroll' | 'uiList' = 'uiScroll') {
+        super(name, type, id);
         this._offsetMax = [400, 300];
         this._tint = rgba(0, 0, 0, 0);
         this._clip = true;
@@ -322,6 +323,14 @@ export class UIScrollNode extends UINode {
 
     /** The content's size as last laid out: how far its children reach. */
     public get contentSize(): readonly [number, number] { return this._contentSize; }
+
+    /** @internal A subclass that lays its own content out (a List) reports its size, and a scroll past its end comes back. */
+    protected _setContentSize(size: [number, number]): void {
+        this._contentSize = size;
+        const max = this.maxScroll;
+        const x = Math.min(max[0], this._scroll[0]), y = Math.min(max[1], this._scroll[1]);
+        if (x !== this._scroll[0] || y !== this._scroll[1]) this._scroll = [x, y];
+    }
 
     /** Scroll the least that brings `node` (inside it) wholly into view, as last laid out. */
     public scrollIntoView(node: UINode): void {
@@ -389,4 +398,161 @@ export class UIScrollNode extends UINode {
     public static parse(parent: Node, json: any): void {
         UINode._parseUI(new UIScrollNode(json.name, json.id), parent, json);
     }
+}
+
+/** What a List calls to fill one entry from its item: the entry (a copy of the template), the item, its index. */
+export type UIListBinder<T> = (entry: UINode, item: T, index: number) => void;
+
+/**
+ * A data list: a scrolling Column (or Row) of entries, one per item a script hands it (`setItems`), each a copy of
+ * `itemTemplate`. Entries are reused as the items change (only the extra ones are made or dropped), filled by the
+ * binder (or, without one, a text item written into the entry's first Text), focusable so the arrow keys and pad walk
+ * them, and kept in view as the focus moves. They exist only while the game runs: a list's entries are never saved.
+ */
+export class UIListNode extends UIScrollNode {
+    private _itemTemplate: string = '';
+    private _gap: number = 4;
+    private _direction: 'row' | 'column' = 'column';
+    private _items: unknown[] = [];
+    private _entries: UINode[] = [];
+    private _binder: UIListBinder<any> | null = null;
+    private _selectedIndex: number = -1;
+
+    private readonly _slots: FlexSlot[] = [];
+    private readonly _flexItems: FlexItem[] = [];
+    private readonly _listBox: UIRect = { x: 0, y: 0, width: 0, height: 0 };
+    private readonly _entryRect: UIRect = { x: 0, y: 0, width: 0, height: 0 };
+
+    constructor(name: string = 'list', id?: string) {
+        super(name, id, 'uiList');
+    }
+
+    /** The template each entry is a copy of, by name. */
+    public get itemTemplate(): string { return this._itemTemplate; }
+    public set itemTemplate(v: string) { const p = this._itemTemplate; this._itemTemplate = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'itemTemplate', p, this._itemTemplate); }
+    /** The space between entries. */
+    public get gap(): number { return this._gap; }
+    public set gap(v: number) { const p = this._gap; this._gap = Math.max(0, Number(v) || 0); this._touch(); this._notifyChange('component', 'gap', p, this._gap); }
+    /** `column` lists down, `row` across. */
+    public get direction(): 'row' | 'column' { return this._direction; }
+    public set direction(v: 'row' | 'column') { const p = this._direction; this._direction = v === 'row' ? 'row' : 'column'; this._touch(); this._notifyChange('component', 'direction', p, this._direction); }
+
+    /** The items shown, in order (a copy). */
+    public get items(): readonly unknown[] { return [...this._items]; }
+    /** The entries made for them, in order. */
+    public get entries(): readonly UINode[] { return this._entries; }
+    /** The entry showing item `index`, or null. */
+    public entryAt(index: number): UINode | null { return this._entries[index] ?? null; }
+
+    /**
+     * Show `items`, one entry each. Entries already made are filled again rather than made anew; extra ones are
+     * removed, missing ones copied from `itemTemplate`. `bind` fills an entry from its item; without one a string or
+     * number item is written into the entry's first Text.
+     */
+    public setItems<T>(items: readonly T[], bind?: UIListBinder<T>): void {
+        this._items = [...items];
+        if (bind) this._binder = bind;
+        const scene = this.scene;
+        while (this._entries.length > items.length) this._entries.pop()!.remove({ immediate: true });
+        while (this._entries.length < items.length) {
+            if (!scene || !this._itemTemplate) break;
+            const made = scene.instantiate(this._itemTemplate, { parent: this });
+            if (!(made instanceof UINode)) { made?.remove({ immediate: true }); break; }
+            if (made.focusMode === 'auto') made.focusMode = 'always';
+            this._entries.push(made);
+        }
+        this._entries.forEach((entry, i) => this._fill(entry, this._items[i], i));
+        if (this._selectedIndex >= this._items.length) this._selectedIndex = this._items.length - 1;
+        this._touch();
+    }
+
+    private _fill(entry: UINode, item: unknown, index: number): void {
+        if (this._binder) { this._binder(entry, item, index); return; }
+        if (typeof item !== 'string' && typeof item !== 'number') return;
+        const text = entry.nodeType === 'uiText' ? entry : entry.find('Text') ?? firstOfType(entry, 'uiText');
+        if (text) (text as unknown as { text: string }).text = String(item);
+    }
+
+    /** The item chosen: the one the focus is on, or a script's choice. -1: none. */
+    public get selectedIndex(): number { return this._selectedIndex; }
+    public set selectedIndex(i: number) { this.select(i); this._touch(); }
+
+    /** Choose item `index`: it is focused when the list's menu is being navigated, scrolled into view, and `ui:Selected` is sent. */
+    public select(index: number): void {
+        const i = Math.floor(index);
+        if (i < -1 || i >= this._items.length || i === this._selectedIndex) return;
+        this._selectedIndex = i;
+        this._touch();
+        const entry = this._entries[i];
+        if (entry) { entry.focus(); this.scrollIntoView(entry); }
+        sendUIEvent(this, 'Selected', i, this._items[i]);
+    }
+
+    /** @internal The Game UI feature's step: the entry holding the focus is the selected one. */
+    public _trackSelection(): void {
+        for (let i = 0; i < this._entries.length; i++) {
+            const e = this._entries[i];
+            if (e.focused || hasFocusInside(e)) {
+                if (i !== this._selectedIndex) {
+                    this._selectedIndex = i;
+                    this._touch();
+                    sendUIEvent(this, 'Selected', i, this._items[i]);
+                }
+                return;
+            }
+        }
+    }
+
+    /** @internal The entries in flow, as a Column or Row does, inside the scrolled content. */
+    protected _solveChildren(origin: { x: number, y: number }, scale: number): void {
+        const box = this._contentBox(this._listBox);
+        const horizontal = this._direction === 'row';
+        const kids: UINode[] = [];
+        for (const child of this._children)
+            if (child instanceof UINode && child.spawned && !child.isTopLevelRoot) kids.push(child);
+        this._flexItems.length = kids.length;
+        for (let i = 0; i < kids.length; i++) this._flexItems[i] = kids[i]._flexItem(horizontal);
+        const extent = flexLayout(this._slots, this._flexItems, Infinity, horizontal ? box.height : box.width,
+            this._gap, 'start', 'stretch', false, false);
+        const content: [number, number] = horizontal ? [Math.max(box.width, extent.main), box.height] : [box.width, Math.max(box.height, extent.main)];
+        this._setContentSize(content);
+        const [sx, sy] = this.scroll;
+        for (let i = 0; i < kids.length; i++) {
+            const s = this._slots[i];
+            if (horizontal) setRect(this._entryRect, box.x - sx + s.main, box.y + s.cross, s.mainSize, s.crossSize);
+            else setRect(this._entryRect, box.x + s.cross, box.y - sy + s.main, s.crossSize, s.mainSize);
+            kids[i].solveUIAt(this._entryRect, this._rect, this._clipRect, this._resolvedOpacity, this._resolvedVisible, this._onScreen, origin, scale);
+        }
+    }
+
+    /** @internal */
+    protected _serializeUIPayload(): any {
+        return { ...super._serializeUIPayload(), itemTemplate: this._itemTemplate, gap: this._gap, direction: this._direction };
+    }
+
+    /** @internal */
+    protected _parsePayload(ui: any): void {
+        super._parsePayload(ui);
+        if (typeof ui.itemTemplate === 'string') this._itemTemplate = ui.itemTemplate;
+        if (typeof ui.gap === 'number') this._gap = Math.max(0, ui.gap);
+        if (ui.direction === 'row' || ui.direction === 'column') this._direction = ui.direction;
+    }
+
+    public static parse(parent: Node, json: any): void {
+        UINode._parseUI(new UIListNode(json.name, json.id), parent, json);
+    }
+}
+
+function firstOfType(root: UINode, type: string): UINode | null {
+    for (const c of root.uiChildren) {
+        if (c.nodeType === type) return c;
+        const deeper = firstOfType(c, type);
+        if (deeper) return deeper;
+    }
+    return null;
+}
+
+function hasFocusInside(root: UINode): boolean {
+    for (const c of root.uiChildren) if (c.focused || hasFocusInside(c)) return true;
+    return false;
 }

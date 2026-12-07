@@ -54,6 +54,13 @@ so a node spawned by another script's `onConstruct` is found too. By `onStart` (
 Use plain fields for state you compute, and `@child` / `@find` / `@node` only for a **literal name**. A name that
 comes from a field (`this.findNode(this.targetName)`), or a lookup repeated every call, stays code.
 
+## Showing a field in the UI: `@bind`
+
+`@bind(path, property?, format?)` writes the field's value into a property of the node `path` leads to (as `@node`
+takes it) whenever the field is set to a different value, and once as the node spawns: `@bind('HUD/Score', 'text',
+'Score: {}') score = 0`. The property is `text` unless named (`value`, `visible`, `label`...). See
+[UI → Binding](ui.md#binding-to-a-scripts-fields).
+
 ## Input: `@onAction`
 
 ```ts
