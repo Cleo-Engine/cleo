@@ -293,6 +293,18 @@ Interactive controls with a value.
 | **Toggle** | A switch that is on or off. See [Toggle](ui.md#toggle). |
 | **Text Input** | A box the player types into. See [Text Input](ui.md#text-input). |
 
+### UI — Presets
+
+Small trees of the pieces above, laid out and named, to start a screen from.
+
+| Entry | What you get |
+|---|---|
+| **Menu Screen** | A Canvas set up as a [screen](ui.md#screen-stack) that pauses the game and closes on Cancel, hidden until a script opens it with `UI.screens.push`: a dimmed backdrop and a centred panel with a title and Resume, Options and Quit buttons in a Column. |
+| **Dialog** | A centred panel with a message and Cancel and OK buttons in a Row. |
+| **Labelled Slider** | A Row with a label and a slider filling the rest: a settings line. |
+| **Labelled Toggle** | A Row with a label and a toggle. |
+| **Labelled Bar** | A progress bar with its label over it: health, stamina, loading. |
+
 A UI element added from the palette, a menu or a drop outside any UI root goes into the first screen
 Canvas of the scene or template being edited (never a World UI, a nested Canvas or one inside a locked
 placed copy), or a new Canvas made at the top of the document. Add child under a UI element offers only

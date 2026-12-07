@@ -29,6 +29,9 @@ import { matchesKey } from '../keymap/studioKeymap'
 // | Ctrl+1..9 / 1..9  | Keep the camera's view under that digit / take the camera back to it |
 // | Arrows / Shift    | In the 2D view: nudge the selection one art pixel / one cell (a held key is one undo step) |
 //
+// In UI mode (`ui`) the arrows nudge the selected UI elements one reference pixel (Shift: ten), and H / Alt+H hide and
+// show them in the editor only, keeping the visibility the game shows.
+//
 // All but the digits and the arrows are Options ▸ Studio ▸ Keyboard's (keymap/studioKeymap.ts): these are their defaults.
 //
 // Ctrl+A (select all) and the Ctrl+D / C / X / V / G edits are the node actions' own (useSceneNodeActions), which the
@@ -73,6 +76,13 @@ interface Options {
    * outside the 2D view, where the arrows are left alone.
    */
   nudgeSnap?: (moving: Node[]) => Snap2D | null
+  /** UI mode's own arrows and H (gameUi/uiArrange.ts, uiAuthoring.ts). Each returns whether it handled the key. */
+  ui?: {
+    nudge: (dir: [number, number], big: boolean) => boolean
+    endNudge: () => void
+    hide: () => boolean
+    showHidden: () => boolean
+  }
 }
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
@@ -98,14 +108,16 @@ export function useViewportKeys(opts: Options): void {
     const onLeave = () => { over = false }
     const onDown = (e: MouseEvent) => {
       endNudge()
+      live.current.ui?.endNudge()
       buttons = e.buttons
       const v = viewport()
-      lastDownInViewport = !!v && v.contains(e.target as globalThis.Node)
+      // The game UI drawn over the view (UI mode's elements, its grips) is the view too, though it is not inside it.
+      lastDownInViewport = !!v && (v.contains(e.target as globalThis.Node) || !!(e.target as Element | null)?.closest?.('[data-ui-editor-layer]'))
       // A press in the view stops a glide toward a bookmark: the user has taken the camera.
       if (lastDownInViewport) cancelViewGlide()
     }
     const onUp = (e: MouseEvent) => { buttons = e.buttons }
-    const onBlur = () => { buttons = 0; endNudge() }
+    const onBlur = () => { buttons = 0; endNudge(); live.current.ui?.endNudge() }
     const onDragStart = () => { dragging = true }
     const onDragEnd = () => { dragging = false }
 
@@ -235,6 +247,7 @@ export function useViewportKeys(opts: Options): void {
       return true
     }
     const onKeyUp = (e: KeyboardEvent) => {
+      if (ARROWS[e.code]) live.current.ui?.endNudge()
       if (!nudge?.keys.has(e.code)) return
       nudge.keys.delete(e.code)
       if (!nudge.keys.size) endNudge()
@@ -261,7 +274,8 @@ export function useViewportKeys(opts: Options): void {
       const ctrl = e.ctrlKey || e.metaKey
       const plain = !ctrl && !e.altKey && !e.shiftKey
       if (arrow) {
-        if (!ctrl && !e.altKey && nudgeBy(e, arrow)) e.preventDefault()
+        if (ctrl || e.altKey) return
+        if (live.current.ui ? live.current.ui.nudge(arrow, e.shiftKey) : nudgeBy(e, arrow)) e.preventDefault()
         return
       }
       if (nudge) endNudge()
@@ -276,8 +290,8 @@ export function useViewportKeys(opts: Options): void {
         if (actionTargets(live.current.selectedNode).length) selectSet(live.current.emitter, [], null)
         return
       }
-      if (matchesKey(e, 'hide')) { e.preventDefault(); toggleHidden(); return }
-      if (matchesKey(e, 'showHidden')) { e.preventDefault(); showHidden(); return }
+      if (matchesKey(e, 'hide')) { e.preventDefault(); if (!live.current.ui?.hide()) toggleHidden(); return }
+      if (matchesKey(e, 'showHidden')) { e.preventDefault(); if (!live.current.ui?.showHidden()) showHidden(); return }
       if (matchesKey(e, 'isolate')) { e.preventDefault(); toggleIsolation(); return }
       if (matchesKey(e, 'drop')) {
         e.preventDefault()

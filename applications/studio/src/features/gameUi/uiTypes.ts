@@ -51,7 +51,9 @@ const SCREEN_STACK_BASE = 100000
  * while the pointer is over it or while it holds the focus with the ring showing, else none. A disabled button shows its disabled colour instead, and none of these.
  * Drawn over the button's own colour, so the shipped translucent defaults lighten and darken whatever colour it is.
  */
-export function buttonOverlay(node: UIButtonNode): UIColor | null {
+export function buttonOverlay(node: UIButtonNode, forced?: 'normal' | 'hover' | 'pressed' | 'focused' | 'disabled'): UIColor | null {
+  // A look forced while authoring (the inspector's Preview state) stands for the pointer and the focus.
+  if (forced) return forced === 'pressed' ? node.pressedTint : forced === 'hover' || forced === 'focused' ? node.hoverTint : null
   if (node.disabled) return null
   if (node.held) return node.pressedTint
   // The focus ring's element is lit as if hovered, so a pad player sees which button Submit presses.

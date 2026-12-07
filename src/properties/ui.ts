@@ -2,7 +2,7 @@
 // element's Anchor & Rect and Appearance, and each type's own fields, which its Element card shows (a root's:
 // Canvas). UI colours are sRGB 0..1 RGBA, which is what a colour's editor reads and writes as they are.
 
-import { ColorAlpha, NodeName, Vec2, Vec4 } from '../core/scripting/fieldTypes';
+import { ColorAlpha, NodeName, Vec2 } from '../core/scripting/fieldTypes';
 import { Choice, Integer } from '../core/properties/types';
 import { Node } from '../core/scene/nodes/node';
 import { Texture } from '../graphics/texture';
@@ -43,6 +43,7 @@ declareProperties(UINode, 'Appearance', [
         { key: 'pivot', type: Vec2, min: 0, max: 1, step: 0.05 },
         { key: 'rotationDeg', label: 'Rotation', type: Number },
         { key: 'scale2d', label: 'Scale', type: Vec2, step: 0.1 },
+        { key: 'sizing', type: Choice(['fixed', 'content'], ['Fixed', 'Fit content']) },
     ] },
     { title: '', props: [
         { key: 'tint', label: 'Color', type: ColorAlpha },
@@ -53,7 +54,12 @@ declareProperties(UINode, 'Appearance', [
         { key: 'borderRadius', label: 'Corner radius', type: Number, min: 0 },
         { key: 'borderWidth', label: 'Border width', type: Number, min: 0 },
         { key: 'borderColor', label: 'Border color', type: ColorAlpha },
-        { key: 'padding', type: Vec4 },
+        // One row per side, named, rather than a Vec4's X Y Z W.
+        ...(['left', 'top', 'right', 'bottom'] as const).map((side, i): PropertyDeclaration<UINode> => ({
+            key: `padding.${i}`, label: `Pad ${side}`, type: Number, min: 0,
+            get: n => n.padding[i],
+            set: (n, v) => { const p = [...n.padding] as [number, number, number, number]; p[i] = Math.max(0, Number(v) || 0); n.padding = p; },
+        })),
     ] },
     // Its own card in the inspector. Not on a root: a menu's root holds its focus, it does not take it.
     { title: 'Focus', when: n => !(n instanceof UIRootNode), props: [
@@ -77,6 +83,9 @@ declareProperties(UIRootNode, 'Canvas', [
         { key: 'referenceDistance', label: 'Reference distance', type: Number, min: 0.01, step: 0.5, when: n => !screen(n) },
         { key: 'minScale', label: 'Min scale', type: Number, min: 0, step: 0.05, when: n => !screen(n) },
         { key: 'maxScale', label: 'Max scale', type: Number, min: 0, step: 0.5, when: n => !screen(n) },
+        { key: 'referenceDpr', label: 'Reference DPR', type: Number, min: 0.5, step: 0.25, when: n => screen(n) && n.scaleMode === 'constantPhysical' },
+        { key: 'billboard', type: Boolean, when: n => !screen(n) },
+        { key: 'pivot', type: Vec2, min: 0, max: 1, step: 0.05, when: n => !screen(n) },
         { key: 'clampToScreen', label: 'Clamp to screen', type: Boolean, when: n => !screen(n) },
         { key: 'hideBehindCamera', label: 'Hide behind camera', type: Boolean, when: n => !screen(n) },
         { key: 'focusWrap', label: 'Wrap focus', type: Boolean, when: screen },

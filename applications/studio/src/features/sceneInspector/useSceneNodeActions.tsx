@@ -1,6 +1,12 @@
 import { addChildRefusal, hasEditableChildren, isLockedInCopy, restructureRefusal } from '../../utils/copyEditing'
 import { useCallback, useMemo, useRef } from 'react'
-import { Logger, Node, UINode, isTextEntryEvent, type ColliderNode } from 'cleo'
+import { Logger, Node, UINode, UIRootNode, isTextEntryEvent, type ColliderNode } from 'cleo'
+import { wrapInPanel, wrapRefusal } from '../../utils/uiWrap'
+import { DUPLICATE_OFFSET, shiftUIElements } from '../gameUi/uiArrange'
+
+/** UI elements are grouped in a Panel round them (uiWrap.ts), never under a plain node, which would end their layout. */
+const isUIElement = (n: Node) => n instanceof UINode && !(n instanceof UIRootNode)
+const wrapsUI = (nodes: readonly Node[]) => nodes.length > 0 && nodes.every(isUIElement)
 import type { MenuEntry } from '@cleo/app-kit/ui'
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
 import { useCleoEngine } from '../EngineContext'
@@ -141,9 +147,10 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
 
   const group = useCallback((nodes: Node[]) => {
     if (!editable || !ctx) return
-    const why = groupRefusal(nodes, ctx)
+    const ui = wrapsUI(nodes)
+    const why = ui ? wrapRefusal(nodes, ctx) : groupRefusal(nodes, ctx)
     if (why) { Logger.warn(why, 'Studio'); return }
-    const made = groupUnderNewNode(nodes, history)
+    const made = ui ? wrapInPanel(nodes, history) : groupUnderNewNode(nodes, history)
     if (!made) return
     reselect(made.id)
     window.setTimeout(() => host.startRename?.(made.id), 50)
@@ -282,7 +289,16 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
     if (!editable || !ctx) return
     const top = topLevelOf(nodes).filter(n => !moveRefusal(n, ctx))
     if (!top.length) return
-    const made = await duplicateNodes(top, maps, scriptAssets, history)
+    // A UI element's copy sits a little down and right of it, in the same step, so the two are told apart.
+    history.beginBatch('Duplicate')
+    let made: Node[] = []
+    try {
+      made = await duplicateNodes(top, maps, scriptAssets, history)
+      const ui = made.filter(isUIElement) as UINode[]
+      if (ui.length) shiftUIElements(ui, DUPLICATE_OFFSET, DUPLICATE_OFFSET, history, 'Duplicate')
+    } finally {
+      history.endBatch()
+    }
     if (made.length) reselect(made[made.length - 1].id, made.map(n => n.id))
   }, [editable, ctx, maps, scriptAssets, history, host, reselect])
 
@@ -503,7 +519,10 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
       item('Swap with parent', <SwapIcon />, () => swap(node),
         off(one ? swapRefusal(node, ctx) : 'One node at a time'),
         { title: one && node.parent ? `"${node.name}" takes the place of "${node.parent.name}", which goes under it` : undefined }),
-      item('Group under new node', <GroupIcon />, () => group(nodes), off(groupRefusal(nodes, ctx)), { shortcut: chordLabel('group') }),
+      wrapsUI(nodes)
+        ? item('Wrap in panel', <GroupIcon />, () => group(nodes), off(wrapRefusal(nodes, ctx)),
+          { shortcut: chordLabel('group'), title: 'A transparent Panel round them, each staying where it is' })
+        : item('Group under new node', <GroupIcon />, () => group(nodes), off(groupRefusal(nodes, ctx)), { shortcut: chordLabel('group') }),
     ]
 
     // Models only: a convex hull of them, into the Collider they are under, or a new Collider grouping them.
@@ -670,8 +689,11 @@ export function useSceneNodeActions(host: SceneActionHost = {}) {
         onSelect: () => { if (node && ctx) paste(node === ctx.treeRoot ? { parent: node } : { beside: node }); else if (ctx) paste({ parent: ctx.treeRoot }) },
         disabled: !ctx || !editable || !hasCopiedNodes(), title: !hasCopiedNodes() ? 'Nothing copied' : undefined },
       { kind: 'separator' },
-      { kind: 'item', label: 'Group under new node', icon: <GroupIcon />, shortcut: chordLabel('group'), onSelect: () => group(nodes),
-        disabled: !!why(ctx ? groupRefusal(nodes, ctx) : null), title: why(ctx ? groupRefusal(nodes, ctx) : null) ?? undefined },
+      wrapsUI(nodes)
+        ? { kind: 'item', label: 'Wrap in panel', icon: <GroupIcon />, shortcut: chordLabel('group'), onSelect: () => group(nodes),
+          disabled: !!why(ctx ? wrapRefusal(nodes, ctx) : null), title: why(ctx ? wrapRefusal(nodes, ctx) : null) ?? undefined }
+        : { kind: 'item', label: 'Group under new node', icon: <GroupIcon />, shortcut: chordLabel('group'), onSelect: () => group(nodes),
+          disabled: !!why(ctx ? groupRefusal(nodes, ctx) : null), title: why(ctx ? groupRefusal(nodes, ctx) : null) ?? undefined },
       { kind: 'item', label: 'Swap with parent', icon: <SwapIcon />, onSelect: () => node && swap(node),
         disabled: !!why(node && ctx ? (nodes.length === 1 ? swapRefusal(node, ctx) : 'One node at a time') : null),
         title: why(node && ctx ? (nodes.length === 1 ? swapRefusal(node, ctx) : 'One node at a time') : null) ?? undefined },

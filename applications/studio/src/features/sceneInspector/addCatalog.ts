@@ -102,7 +102,7 @@ import { DEFAULT_TWO_D_SETTINGS, type ProjectTwoDSettings } from '../options/pro
 export const NEW_NODE_MIME = 'text/cleo-new-node';
 
 export type AddCategory = 'gameplay' | 'cameras' | 'lights' | 'audio' | 'sprites' | 'primitives' | 'complex'
-  | 'environment' | 'effects' | 'simulation' | 'uiLayout' | 'uiCore' | 'uiWidgets';
+  | 'environment' | 'effects' | 'simulation' | 'uiLayout' | 'uiCore' | 'uiWidgets' | 'uiPresets';
 
 // `doc` is the category's heading in the Add catalog docs, which is what its hover card shows. Literal
 // keys, so the docs coverage test can check each one resolves.
@@ -123,10 +123,11 @@ export const ADD_CATEGORIES: { value: AddCategory, label: string, doc: string }[
   { value: 'uiLayout', label: 'Layout', doc: 'studio/scene-authoring#ui--layout' },
   { value: 'uiCore', label: 'Elements', doc: 'studio/scene-authoring#ui--elements' },
   { value: 'uiWidgets', label: 'Widgets', doc: 'studio/scene-authoring#ui--widgets' },
+  { value: 'uiPresets', label: 'Presets', doc: 'studio/scene-authoring#ui--presets' },
 ];
 
-/** The three UI-only categories, hidden outside `ui` mode. */
-export const UI_CATEGORIES: readonly AddCategory[] = ['uiLayout', 'uiCore', 'uiWidgets'];
+/** The UI-only categories, hidden outside `ui` mode. */
+export const UI_CATEGORIES: readonly AddCategory[] = ['uiLayout', 'uiCore', 'uiWidgets', 'uiPresets'];
 
 export interface AddContext {
   editorScene: Scene;
@@ -771,7 +772,131 @@ export const ADD_ITEMS: AddItem[] = [
     id: 'uiTextInput', label: 'Text Input', icon: TextInputIcon, category: 'uiWidgets', placeable: false,
     create: async () => new UITextInputNode('text input'),
   },
+
+  // Presets: small trees of the pieces above, laid out and named, to start from rather than build.
+  {
+    id: 'uiMenu', label: 'Menu Screen', icon: CanvasIcon, category: 'uiPresets', placeable: false,
+    create: async () => menuScreenPreset(),
+  },
+  {
+    id: 'uiDialog', label: 'Dialog', icon: PanelIcon, category: 'uiPresets', placeable: false,
+    create: async () => dialogPreset(),
+  },
+  {
+    id: 'uiLabelSlider', label: 'Labelled Slider', icon: SliderIcon, category: 'uiPresets', placeable: false,
+    create: async () => labelledPreset('volume', 'Volume', new UISliderNode('slider')),
+  },
+  {
+    id: 'uiLabelToggle', label: 'Labelled Toggle', icon: ToggleIcon, category: 'uiPresets', placeable: false,
+    create: async () => labelledPreset('option', 'Option', new UIToggleNode('toggle')),
+  },
+  {
+    id: 'uiLabelBar', label: 'Labelled Bar', icon: ProgressIcon, category: 'uiPresets', placeable: false,
+    create: async () => labelledBarPreset(),
+  },
 ];
+
+const textOf = (name: string, text: string, size = 20): UITextNode => {
+  const t = new UITextNode(name)
+  t.text = text
+  t.fontSize = size
+  return t
+}
+
+const buttonOf = (name: string, label: string): UIButtonNode => {
+  const b = new UIButtonNode(name)
+  b.label = label
+  b.setRect(0, 0, 240, 48)
+  return b
+}
+
+/**
+ * A menu to open with `UI.screens.push`: a Canvas set up as a screen that pauses the game and closes on Cancel,
+ * hidden until pushed, holding a dimmed backdrop and a centred panel with a title and three buttons in a Column.
+ */
+export function menuScreenPreset(): UIRootNode {
+  const root = new UIRootNode('Menu', 'screen')
+  root.pausesGame = true
+  root.closeOnCancel = true
+  root.initialFocus = 'Resume'
+  root.visible = false
+  const backdrop = new UIPanelNode('Backdrop')
+  backdrop.stretch()
+  backdrop.tint = [0, 0, 0, 0.55]
+  const panel = new UIPanelNode('Panel')
+  panel.setAnchor(0.5, 0.5)
+  panel.setRect(-180, -170, 360, 340)
+  panel.borderRadius = 12
+  const column = new UIStackNode('Items', 'column')
+  column.stretch(24, 24, 24, 24)
+  column.gap = 16
+  column.align = 'stretch'
+  const title = textOf('Title', 'Paused', 32)
+  title.setRect(0, 0, 312, 48)
+  column.addChild(title)
+  for (const [name, label] of [['Resume', 'Resume'], ['Options', 'Options'], ['Quit', 'Quit']] as const) column.addChild(buttonOf(name, label))
+  panel.addChild(column)
+  root.addChild(backdrop)
+  root.addChild(panel)
+  return root
+}
+
+/** A centred panel with a message and an OK and a Cancel button in a Row. */
+export function dialogPreset(): UIPanelNode {
+  const panel = new UIPanelNode('Dialog')
+  panel.setAnchor(0.5, 0.5)
+  panel.setRect(-240, -110, 480, 220)
+  panel.borderRadius = 12
+  const message = textOf('Message', 'Are you sure?', 22)
+  message.anchorMin = [0, 0]
+  message.anchorMax = [1, 0]
+  message.offsetMin = [24, 24]
+  message.offsetMax = [-24, 120]
+  message.wrap = true
+  const row = new UIStackNode('Buttons', 'row')
+  row.anchorMin = [0, 1]
+  row.anchorMax = [1, 1]
+  row.offsetMin = [24, -72]
+  row.offsetMax = [-24, -24]
+  row.gap = 16
+  row.justify = 'end'
+  const ok = buttonOf('OK', 'OK')
+  ok.setRect(0, 0, 140, 48)
+  const cancel = buttonOf('Cancel', 'Cancel')
+  cancel.setRect(0, 0, 140, 48)
+  row.addChild(cancel)
+  row.addChild(ok)
+  panel.addChild(message)
+  panel.addChild(row)
+  return panel
+}
+
+/** A Row with a label on the left and a control filling the rest. */
+export function labelledPreset(name: string, label: string, control: UINode): UIStackNode {
+  const row = new UIStackNode(name, 'row')
+  row.setRect(0, 0, 420, 40)
+  row.gap = 12
+  row.align = 'center'
+  const text = textOf('Label', label, 18)
+  text.align = 'left'
+  text.setRect(0, 0, 140, 40)
+  control.setRect(0, 0, 268, 24)
+  row.addChild(text)
+  row.addChild(control)
+  return row
+}
+
+/** A progress bar with its label over it: health, stamina, a loading bar. */
+export function labelledBarPreset(): UIProgressBarNode {
+  const bar = new UIProgressBarNode('health')
+  bar.setRect(0, 0, 300, 28)
+  bar.value = 0.75
+  bar.borderRadius = 6
+  const label = textOf('Label', 'Health', 16)
+  label.stretch()
+  bar.addChild(label)
+  return bar
+}
 
 /**
  * The docs entry an Add button's hover card shows: its label's row in its category's table under "The Add catalog"

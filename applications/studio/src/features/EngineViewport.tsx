@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEngineViewport } from '@cleo/app-kit/engine/useEngineViewport';
 import { useCleoEngine } from "./EngineContext";
-import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey } from "cleo";
+import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode } from "cleo";
+import { arrangeTargets, clientToUI, endUINudge, nudgeUI, placeUIAt } from "./gameUi/uiArrange";
+import { uiAuthoring } from "./gameUi/uiAuthoring";
 import FoliageRulePopover, { type PlantTarget } from "./terrainMaterials/FoliageRulePopover";
 import { stackMaterials } from "../utils/terrainAccess";
 import { pickedByIcon } from "../utils/viewportPick";
@@ -674,13 +676,27 @@ export default function EngineViewport() {
         if (viewDimension !== '2D' || !editorScene) return {};
         return transformCaps2DOf(actionTargets(selectedNode).map(id => editorScene.getNodeById(id)), editorScene.dimension === '2D');
     }, [viewDimension, editorScene, selectedNode, selectionTick]);
+    // UI mode's arrows and H: the selected UI elements, offsets and editor-only hiding (gameUi/uiArrange.ts).
+    const uiKeys = useMemo(() => editorMode !== 'ui' ? undefined : {
+        nudge: (dir: [number, number], big: boolean) =>
+            nudgeUI(eventEmitter, arrangeTargets(editorScene, selectedNode, editorMode, editingTemplate), dir, big),
+        endNudge: () => endUINudge(eventEmitter),
+        hide: () => {
+            const ids = actionTargets(selectedNode).filter(id => editorScene?.getNodeById(id) instanceof UINode);
+            if (!ids.length) return false;
+            uiAuthoring.toggleHidden(ids);
+            return true;
+        },
+        showHidden: () => { uiAuthoring.showAll(); return true; },
+    }, [editorMode, eventEmitter, editorScene, selectedNode, editingTemplate]);
     useViewportKeys({
         instance, scene: editorScene, emitter: eventEmitter, viewportRef, selectedNode, quietly,
-        enabled: (editorMode === 'scene' || editorMode === 'template') && !isPlayMode,
+        enabled: (editorMode === 'scene' || editorMode === 'template' || editorMode === 'ui') && !isPlayMode,
         scopeKey: viewportScope,
         actions: nodeActions,
         pixelZoom: pixelZoomOfView,
         nudgeSnap: snap2DFor,
+        ui: uiKeys,
     });
     // Tab between Scene and Tilemap / Landscape mode, and the painting mode painting the selected map.
     useEditModes(viewportRef);
@@ -977,9 +993,16 @@ export default function EngineViewport() {
             e.preventDefault();
             const item = findAddItem(newNodeId);
             if (!item) return;
+            const dropX = e.clientX, dropY = e.clientY;
             addItemTo(item, dropParent, { editorScene, eventEmitter, treeRoot: dropParent, copiesLock: copyLockApplies(editorMode, editingTemplate),
                                           dimension: viewDimension, twoD: twoDOf(projectSettings) })
                 .then(node => {
+                    // A screen element dropped in UI mode lands at the cursor, in the UI it went into.
+                    if (editorMode === 'ui' && node instanceof UINode) {
+                        const at = clientToUI(dropX, dropY);
+                        if (at) placeUIAt(node, at.x, at.y);
+                        return;
+                    }
                     // Sky/clouds fill the scene — a world position is meaningless for them.
                     if (point && item.placeable !== false) placeNewAt(node, point, dropParent);
                 })

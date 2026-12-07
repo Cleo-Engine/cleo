@@ -34,6 +34,23 @@ export interface UIBinding {
 
 export type UIRegistry = Map<string, UIBinding>;
 
+/** A look a button is shown in while authoring, whatever the pointer is doing (the inspector's Preview state). */
+export type UIForcedState = 'normal' | 'hover' | 'pressed' | 'focused' | 'disabled';
+
+/**
+ * Studio's authoring view of the UI, never the game's: elements hidden in the editor only (not their saved
+ * visibility), elements locked against picking (clicks go through them), and looks forced for a preview. Absent in
+ * Play and in the published player. `version` moves on every change, so the layer re-writes what it shows.
+ */
+export interface UIEditorView {
+    hidden: ReadonlySet<string>;
+    locked: ReadonlySet<string>;
+    forced: ReadonlyMap<string, UIForcedState>;
+    /** The pointer is previewed: interactive elements hear it as in the game (UILayer's `preview`). */
+    preview?: boolean;
+    version: number;
+}
+
 /** `[r,g,b,a]` in 0..1 sRGB to a CSS colour. */
 export function cssColor(c: UIColor | undefined): string {
     if (!c) return 'transparent';
@@ -74,7 +91,7 @@ function applyBorder(style: CSSStyleDeclaration, node: UINode): void {
  * `left`/`top`, so the browser composites without a layout pass. `opacity` and `display` come from the
  * node's own values, never the resolved ones — the nested DOM already applies the ancestor chain.
  */
-function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolean): void {
+function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolean, view: UIEditorView | null): void {
     const { node, box } = binding;
     const style = box.style;
 
@@ -116,7 +133,7 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
         if (sx !== 1 || sy !== 1) transform += ` scale(${sx}, ${sy})`;
         style.transform = transform;
         style.transformOrigin = `${node.pivot[0] * 100}% ${node.pivot[1] * 100}%`;
-        style.display = node.visible ? displayFor(node) : 'none';
+        style.display = node.visible && !view?.hidden.has(node.id) ? displayFor(node) : 'none';
     }
 
     style.opacity = String(node.opacity);
@@ -127,7 +144,9 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
     // a screen root covers the whole viewport, and the camera must still get the empty space. Roots are
     // selected from the tree. A root open as a screen that blocks what is below takes every click over it.
     const blocks = interactive && isUI(node, 'uiRoot') && node.blocksPointer;
-    style.pointerEvents = (editorPick && !isUI(node, 'uiRoot')) || (interactive && node.interactive) || blocks ? 'auto' : 'none';
+    // A locked element lets an authoring click through to what is behind it, as a locked node does in the 3D view.
+    const pickable = editorPick && !isUI(node, 'uiRoot') && !view?.locked.has(node.id);
+    style.pointerEvents = pickable || ((interactive || !!view?.preview) && node.interactive) || blocks ? 'auto' : 'none';
     style.padding = node.padding.some(v => v !== 0)
         ? `${node.padding[1]}px ${node.padding[2]}px ${node.padding[3]}px ${node.padding[0]}px`
         : '';
@@ -152,7 +171,7 @@ function measureContent(binding: UIBinding): void {
 }
 
 /** Write one node's type-specific content. Only runs when `revision` moved. */
-function syncContent(binding: UIBinding): void {
+function syncContent(binding: UIBinding, view: UIEditorView | null): void {
     const { node, box } = binding;
     const style = box.style;
 
@@ -192,10 +211,12 @@ function syncContent(binding: UIBinding): void {
 
     if (isUI(node, 'uiButton')) {
         if (binding.label && binding.label.textContent !== node.label) binding.label.textContent = node.label;
-        style.background = cssColor(node.disabled ? node.disabledTint : node.tint);
+        const forced = view?.forced.get(node.id);
+        const disabled = forced ? forced === 'disabled' : node.disabled;
+        style.background = cssColor(disabled ? node.disabledTint : node.tint);
         // The hover or pressed colour over the button's own, as a one-colour gradient: an image layer sits on top
         // of the background colour, which is the composite wanted.
-        const overlay = buttonOverlay(node);
+        const overlay = buttonOverlay(node, forced);
         style.backgroundImage = overlay ? `linear-gradient(${cssColor(overlay)}, ${cssColor(overlay)})` : '';
         style.cursor = node.disabled ? 'not-allowed' : 'pointer';
         style.alignItems = 'center';
@@ -346,10 +367,14 @@ function syncRole(binding: UIBinding): void {
  * page, out of its Tab order, which the focus model keeps instead. The page's focus moves only when the node's does,
  * never every frame, so a click in another panel keeps what it took.
  */
-function syncFocus(binding: UIBinding, interactive: boolean): void {
+function syncFocus(binding: UIBinding, interactive: boolean, view: UIEditorView | null = null): void {
     const { node, box } = binding;
     syncRole(binding);
-    if (!interactive) return;
+    if (!interactive) {
+        // Authoring: a look forced to Focused shows the ring's halo; the outline is the selection's, so it is left alone.
+        if (view) box.style.boxShadow = view.forced.get(node.id) === 'focused' ? FOCUS_RING.halo : '';
+        return;
+    }
     const style = box.style;
     const focusable = node.acceptsFocus;
     setAttr(box, 'tabindex', focusable ? '-1' : null);
@@ -417,6 +442,7 @@ export function syncUI(
     interactive: boolean,
     force: boolean = false,
     editorPick: boolean = false,
+    view: UIEditorView | null = null,
 ): void {
     // An image that arrived since the last frame: content re-syncs for the bindings that were waiting on one.
     // Nothing else moves their revision, so without this a texture that loads late would never show.
@@ -439,15 +465,15 @@ export function syncUI(
         const layoutMoved = layoutVersion !== binding.lastLayout;
 
         if (authored || layoutMoved) {
-            syncLayout(binding, interactive, editorPick);
+            syncLayout(binding, interactive, editorPick, view);
             binding.lastLayout = layoutVersion;
         }
         if (authored) {
-            syncContent(binding);
-            syncFocus(binding, interactive);
+            syncContent(binding, view);
+            syncFocus(binding, interactive, view);
             binding.lastRevision = revision;
         } else if (imagesMoved && binding.waitingImage) {
-            syncContent(binding);
+            syncContent(binding, view);
         }
 
         if (needsMeasure(node, authored, layoutMoved, fontsMoved)) pendingMeasure.push(binding);

@@ -6,6 +6,35 @@ import { TransformIcon, AppearanceIcon, FocusIcon, ScreenStackIcon } from '../se
 import { ACTIVE_TINT, DocScope } from '@cleo/app-kit/ui';
 import { useEventBus } from '../../EventBusContext';
 import { DeclaredSection } from '../../properties/DeclaredSections';
+import { useCleoEngine } from '../../EngineContext';
+import { uiAuthoring, useUIAuthoring } from '../../gameUi/uiAuthoring';
+import type { UIForcedState } from '../../gameUi/uiSync';
+import { SegmentedControl } from '@cleo/app-kit/ui';
+
+/** The looks the inspector can force on an element while it is authored: what it shows, never what it saves. */
+const LOOKS: { value: UIForcedState | 'none'; label: string }[] = [
+    { value: 'none', label: 'Live' },
+    { value: 'hover', label: 'Hover' },
+    { value: 'pressed', label: 'Pressed' },
+    { value: 'focused', label: 'Focused' },
+    { value: 'disabled', label: 'Disabled' },
+];
+
+/** Preview state: a button shown hovered, pressed, focused or disabled in UI mode, to tune its colours. Never saved. */
+function PreviewState({ node }: { node: UINode }) {
+    const { editorMode, isPlayMode } = useCleoEngine();
+    const authoring = useUIAuthoring();
+    if (isPlayMode || editorMode !== 'ui') return null;
+    const looks = node.nodeType === 'uiButton' ? LOOKS : LOOKS.filter(l => l.value === 'none' || l.value === 'focused');
+    const value = authoring.forced.get(node.id) ?? 'none';
+    return (
+        <div className='flex items-center gap-2 px-1 pt-2' title='How it is shown in UI mode only: what the game shows is unchanged'>
+            <span className='w-24 shrink-0 text-ui-sm text-muted'>Preview state</span>
+            <SegmentedControl<UIForcedState | 'none'> size='sm' value={value} options={looks}
+                onChange={v => uiAuthoring.setForced(node.id, v === 'none' ? null : v)} />
+        </div>
+    );
+}
 
 /**
  * The inspector for every UI element type: each type's own fields (its Element card, a root's Canvas), and the
@@ -101,7 +130,13 @@ export default function UIEditor({ node }: { node: UINode }) {
     const own = declarationOf(node);
     const payload = own && own.title !== 'Appearance' ? own : null;
     const payloadDoc = payload ? `${payload.docs}#${payload.docsSection}` : 'studio/ui#element-types';
-    const body = <div className='w-full p-2'>{payload && <DeclaredSection node={node} title='' />}</div>;
+    const focusable = node.nodeType === 'uiButton' || node.acceptsFocus;
+    const body = <div className='w-full p-2'>
+        {payload && <DeclaredSection node={node} title='' />}
+        {focusable && <PreviewState node={node} />}
+    </div>;
+    // A panel has no fields of its own: its look is the Appearance card's, so it shows no empty Element card.
+    const showPayload = isRoot || !!payload || focusable;
 
     // Documented on the UI page. The payload card is two literal titles rather than one chosen by type, so
     // each names its own docs entry.
@@ -109,7 +144,7 @@ export default function UIEditor({ node }: { node: UINode }) {
         <DocScope page='studio/ui'>
             {isRoot
                 ? <Collapsable title='Canvas' doc='studio/ui#canvases' icon={<TypeIcon />} persistKey='ui-payload'>{body}</Collapsable>
-                : <Collapsable title='Element' doc={payloadDoc} icon={<TypeIcon />} persistKey='ui-payload'>{body}</Collapsable>}
+                : showPayload && <Collapsable title='Element' doc={payloadDoc} icon={<TypeIcon />} persistKey='ui-payload'>{body}</Collapsable>}
 
             {isRoot && node.space !== 'world' && (
                 <Collapsable title='Screen stack' doc='studio/ui#screen-stack' icon={<ScreenStackIcon />} persistKey='ui-screen'>

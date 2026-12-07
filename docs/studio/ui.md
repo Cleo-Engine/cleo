@@ -28,6 +28,9 @@ camera:
 | **Min scale** / **Max scale** | A world canvas: the limits of its scale with distance. |
 | **Clamp to screen** | A world canvas: keep it inside the screen's edges when what it follows is off screen. |
 | **Hide behind camera** | A world canvas: hide it while what it follows is behind the camera. |
+| **Billboard** | A world canvas: always face the camera. Off, it lies in its node's plane and turns with it. |
+| **Pivot** | A world canvas: the point of it that sits over what it follows, `0` to `1` across its width and height. `0.5, 1` stands it on the point. |
+| **Reference DPR** | With **Constant physical**: the screen density (device pixels per CSS pixel) the layout is authored at. |
 | **Wrap focus** | A screen canvas: the arrow keys and pad wrap round its menu, so Down from the last button comes back to the first. Off, the focus stops at the edge. Tab always wraps. |
 
 A UI element added or dropped outside a root goes into the first screen **Canvas** of the scene or
@@ -91,9 +94,10 @@ from each edge. The stored data is the same either way.
 | **Pivot** | The point it rotates and scales about, `0` to `1` across its width and height. |
 | **Rotation** | Degrees, about the pivot. |
 | **Scale** | Width and height multipliers, about the pivot. |
+| **Sizing** | **Fixed**: the size set here. **Fit content**: on a pinned axis, the size of its text or label, measured as drawn. |
 
-**Sizing: content** makes an element size itself to what it contains. It is set from a script for now
-(`node.sizing = 'content'`); the inspector does not show it yet.
+**Fit content** suits a label or a button whose text changes: its size follows the text as drawn, one frame
+behind. A script sets it with `node.sizing = 'content'`.
 
 > Screen-space UI **ignores `Node.position`, `rotation` and `scale`**. Dragging a screen element in
 > the viewport writes offsets, not a transform. Only a world-space root uses the node transform.
@@ -107,16 +111,43 @@ there too. Play always draws it.
 In UI mode:
 
 - **Click selects** an element instead of activating it, so you can select a button without
-  pressing it. A Canvas is selected from the Scene panel; a click on empty space clears the selection.
-- **Drag to move**, with **eight resize grips**. Hold **Alt** to snap an edge to the parent's edges or
-  centre, as Alt snaps every other handle in Studio.
-- Everything is expressed as offset deltas, and a drag undoes in one step.
+  pressing it. **Ctrl**+click adds or removes one, **Shift**+click adds one. A Canvas is selected from the
+  Scene panel; a click on empty space clears the selection.
+- **Right-click** lists every element under the cursor, the topmost first: pick a label under a button,
+  or a panel under both, by name.
+- **Drag to move**, with **eight resize grips** on one element and a box round several, which moves them
+  together. Hold **Alt** to snap an edge or a centre to the parent's edges and centre and to the
+  siblings' (the guides it lands on are drawn), as Alt snaps every other handle in Studio.
+- **Hold Alt** without dragging to **measure**: the gaps from the selected element to the one under the
+  cursor, or to its parent, in reference pixels.
+- The **arrow keys** nudge the selection one reference pixel, ten with **Shift**. **Ctrl+G** wraps the
+  selection in a transparent **Panel** round it, each element staying where it is. **Ctrl+D** puts the
+  copy a little down and right of the original.
+- **H** hides the selection **in the editor only**, to get at what is behind it; the game still shows
+  it, and the bar's **hidden** chip (or **Alt+H**) shows it again. An element whose **Lock in viewport**
+  is on (or is under one) lets clicks through, as a locked node does in Scene mode.
+- Everything is expressed as offset deltas, and a drag, a nudge or an align undoes in one step.
 - The camera still moves over empty space, and nodes, templates and models dragged in land on the
   scene underneath.
 - Inside a placed template copy the UI is read-only, as in Scene mode: edit it in the template, or
   turn on the copy's Editable Children.
 - A selected element and its ancestors are **force-visible**, so you can edit something you have
   hidden.
+
+### The UI mode bar
+
+The bar at the bottom of the view, in UI mode:
+
+| Control | What it does |
+|---|---|
+| **Screen** | The screen the UI is laid out for while you edit it: **Viewport** (the panel itself, as a window of that size), or a preset such as Full HD, a handheld, a phone or a tablet. With a screen chosen, the UI is drawn in a frame of that size, fitted in the view; **Ctrl+wheel** zooms about the cursor and the **middle button** pans. Kept with Studio's preferences. |
+| **Safe area** | Draws what a phone's notch and home bar, or a TV's overscan, may cover. On screens that have one. |
+| **Zoom** / **Fit** | The frame's zoom, and back to fitted. |
+| **Preview** | The pointer as in the game: buttons light up and press under it, and a click selects nothing. No script runs. |
+| **Align** / **Distribute** | With elements selected: line up their edges or centres (to the parent's, for one alone), or space three or more evenly. |
+
+The **Element** card of a button (and of any element that can take the focus) has a **Preview state**:
+show it hovered, pressed, focused or disabled in UI mode, to tune its colours. Nothing of it is saved.
 
 ### In a template
 
@@ -270,7 +301,7 @@ clipping of its children, corner radius, a border width and colour, and padding.
 | **Corner radius** | Rounds its corners, in UI units. |
 | **Border width** | Its outline's thickness. `0`: none. |
 | **Border color** | Its outline's colour, with alpha. |
-| **Padding** | The space kept inside its edges, left, top, right and bottom: a stack's children, and the element's own text or label, sit inside it. Other children are still placed from its edges. |
+| **Pad left** / **Pad top** / **Pad right** / **Pad bottom** | The space kept inside each edge: a stack's children, and the element's own text or label, sit inside it. Other children are still placed from its edges. |
 
 > **Tints are sRGB `0..1` RGBA**, not linear. `[1, 0, 0, 1]` is red at full alpha.
 

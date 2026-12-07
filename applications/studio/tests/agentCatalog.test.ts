@@ -12,7 +12,7 @@ import { experimentalFeatureOfAddItem } from '../src/features/projectFeatures/fe
 // These tests are what keep that description true: a new add item or library fails here until the
 // server's catalog names it too.
 
-const UI = new Set(['uiLayout', 'uiCore', 'uiWidgets'])
+const UI = new Set(['uiLayout', 'uiCore', 'uiWidgets', 'uiPresets'])
 
 describe('the MCP catalog matches Studio', () => {
   it('names every Add-catalog id, and nothing else', () => {

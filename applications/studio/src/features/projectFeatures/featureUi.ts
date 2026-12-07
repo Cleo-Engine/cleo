@@ -22,7 +22,8 @@ export const FEATURE_ADD_ITEMS: Readonly<Record<string, readonly string[]>> = {
   vehicles: ['vehicle'],
   ai: ['navMesh'],
   gameUi: ['uiCanvas', 'uiWorldRoot', 'uiStackColumn', 'uiStackRow', 'uiSpacer', 'uiPanel', 'uiText', 'uiImage', 'uiButton',
-           'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput'],
+           'uiProgressBar', 'uiSlider', 'uiToggle', 'uiTextInput',
+           'uiMenu', 'uiDialog', 'uiLabelSlider', 'uiLabelToggle', 'uiLabelBar'],
   sequencer: ['sequence'],
 }
 
