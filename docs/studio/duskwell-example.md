@@ -15,11 +15,15 @@ It is edited in desktop Studio, as the project folder `examples/duskwell`
 | Jump (hold for higher) | Space or K | A | Jump |
 | Attack (again during a swing, or just after it, for the next of three) | J or left mouse | X | Attack |
 | Dash (once found) | Left Shift or L | RB or B | Dash |
+| Pause menu | Escape | Start | Pause, top right |
 | Drop through a platform | Down + Jump | Down + A | stick pulled down + Jump |
 
 On a phone or tablet a stick and three buttons are drawn over the game (Options ▸ Project ▸ Input ▸ On-screen
 controls), and only there. The stick reads Down only when it is pulled down on purpose, so a thumb that drifts low
-while running still jumps. The title screen and the dash pickup name the buttons of whatever you play with.
+while running still jumps. The title screen and the pickups' messages show the buttons of whatever you play with,
+as key caps. The **pause menu** has Resume, the language (English or Español: every word of the game changes at
+once), the text size, Reduce motion, and Jump, Attack and Dash, each rebound by pressing its key and then the new
+one.
 
 You wake in **The Approach**, outside the ruins at dusk, with the hills and woods of the backdrop in full view and a
 few broken columns on the way. Walk east through the door in the ruins' wall into **The Gate**: a step to hop, stone
@@ -91,21 +95,31 @@ you can select and change:
   a lamp plays its tile's animation from the **Lamp** tileset. The pickups are **Saved** nodes, so one taken before a save
   stays gone; a checkpoint saves to the `auto` slot, and its `_lit` is a `@save` field. The player's diamonds,
   moves and respawn point are `@save` fields of `DuskPlayer`. See [Saving and loading](../scripting/save-game.md).
-- **HUD** — a UI root with three texts, Health, Diamonds and Notice. `DuskHud` is the only script that writes
-  them, and it reads no other node: it hears the game's events. `DuskPlayer` sends `dusk:PlayerReady` as it
-  starts, `dusk:HealthChanged` and `dusk:DiamondsChanged` from its `@observable` fields, and `dusk:Collected`
-  from `collect` (an `@eventDispatch` method); `DuskCheckpoint` sends `dusk:CheckpointLit`. The HUD words each
-  message, picks the button a prompt names by the last device the player pressed with (`@onAction`), and takes
-  the message down with `this.after`.
+- **HUD** — a UI root inside the safe area: a **Status** Column at the top left, with **Health** (a
+  [List](ui.md#list) of **Health Pip** template copies, lit or spent) and **Diamonds** (a Row of the diamond's first
+  frame, an Image with a **UV rect**, and a count), then a **Notice** line and, on a touch screen only, a **Pause**
+  button. `DuskHud` is the only script that writes them, and it reads no other node: it hears the game's events.
+  `DuskPlayer` sends `dusk:PlayerReady` as it starts, `dusk:HealthChanged` and `dusk:DiamondsChanged` from its
+  `@observable` fields, and `dusk:Collected` from `collect` (an `@eventDispatch` method); `DuskCheckpoint` sends
+  `dusk:CheckpointLit`. The count is the key `hud.diamonds` with the count as its `textParams`, so "1 diamond" and "3
+  diamantes" follow the language; a message is a key whose text names its button with `<action=Dash>`, drawn as the
+  key, the pad's button or the on-screen button the player plays with. It fades messages in and out with `animate`.
 - **Title** — a UI root, hidden, that `DuskTitle` opens as a [screen](../scripting/ui.md#screens) pausing the game
-  when there is a save to continue. Its buttons are heard with `@eventListener('ui:Pressed')`, and Jump and Dash
-  pick them too (`@onAction`, heard while paused because a screen's script runs then).
+  when there is a save to continue: a Card holding a Column of the heading, **Continue**, **New Game** and a hint of
+  key caps. Its buttons are heard with `@eventListener('ui:Pressed')`, and Jump and Dash pick them too (`@onAction`,
+  heard while paused because a screen's script runs then).
+- **Pause Menu** — made from Studio's **Menu Screen** preset: a screen that pauses the game, frees the cursor and
+  closes on Cancel. `DuskPause` opens it on the UI map's Pause and fills its **Languages** List with a **Language
+  Option** template copy per language; the text size slider is `UI.textScale`, the toggle `UI.reducedMotion`, and
+  each control row is a [Key Capture](ui.md#key-capture).
 
 The scripts find their own children with `@child`; the nodes they meet elsewhere (the player, the camera, the
 player's weapon) are `NodeName` fields picked in the inspector ([Field types](../scripting/attribute-types.md)).
 They hear touches with `@onEnter` and read Dash and Attack with `@onAction`: see
-[Decorators](../scripting/decorators.md). Their timings, shakes and messages are inspector fields too: the HUD's
-words (`{health}`, `{count}` and `{button}` filled in) and the title's touch-screen hint included.
+[Decorators](../scripting/decorators.md). Their timings and shakes are inspector fields too. Every word on screen is the
+project's strings (Options ▸ Project ▸ Text, in English and Spanish), and every colour and size of its UI a style of the
+project's UI theme (Options ▸ Project ▸ UI theme): **Card**, **Heading**, **Button** (with its hover, pressed and
+focused looks), **HUD Text**, **Pip** and the rest.
 
 The 2D scene draws through the flat 2D frame: no 3D passes, a fixed exposure, bloom only from the torches and
 diamonds the tilesets' **overdrive** pushes past white.

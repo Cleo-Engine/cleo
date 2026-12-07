@@ -1,116 +1,110 @@
 import { Input, UIRootNode } from 'cleo'
-import type { ActionState, UITextNode } from 'cleo'
-import { attribute, child, onAction, onEvent } from 'cleo/decorators'
+import type { UIListNode, UINode, UITextNode } from 'cleo'
+import { attribute, child, eventListener, onEvent } from 'cleo/decorators'
+import type DuskPause from '@/UI/Scripts/DuskPause'
 
 /**
- * Duskwell -- the HUD. Attach to the `HUD` screen-space UI Root. Everything the player reads on screen is
- * this script's: it hears the game's events and writes its widgets, and no other script touches them.
+ * Duskwell -- the HUD. Attach to the `HUD` screen-space UI Root (laid out inside the safe area, clear of a phone's
+ * notch). Everything the player reads on screen is this script's: it hears the game's events and writes its widgets,
+ * and no other script touches them.
  *
- *   Health     uiText   "HP 4 / 5"             dusk:PlayerReady, dusk:HealthChanged (DuskPlayer)
- *   Diamonds   uiText   "Diamonds 3"           dusk:PlayerReady, dusk:DiamondsChanged (DuskPlayer)
- *   Notice     uiText   a one-line message     dusk:Collected (DuskPlayer), dusk:CheckpointLit (DuskCheckpoint)
+ *   Status            a Column, top left
+ *     Health          a List: one Health Pip (a template) per point the player can have, lit or spent
+ *     Diamonds        a Row: the diamond's Icon and its Count, "3 diamonds"
+ *   Notice            a one-line message that fades in and out
+ *   Pause             on a touch screen, which has no Escape: opens the Pause Menu
  *
- * A message that names a button names it for what the player plays with: the keys, the pad, or the
- * on-screen controls, judged by the last of the game's buttons they pressed (before any, by whether the
- * screen is a touch screen).
+ * Its words are the project's strings (Options > Project > Text), in the player's language: the Count is the key
+ * `hud.diamonds` with the count as its parameter, a message is a key such as `notice.dash`. A message that names a
+ * button names it with a key cap (`<action=Dash>`), which shows what the player plays with: a key, a pad's button, or
+ * the on-screen button on a touch screen. Its colours and sizes are the theme's styles (Options > Project > UI theme).
  *
- * Every word on screen is a field, written in the inspector: `{health}`, `{max}`, `{count}` and `{button}` are
- * filled in.
+ * It hears `dusk:PlayerReady`, `dusk:HealthChanged`, `dusk:DiamondsChanged` and `dusk:Collected` (DuskPlayer), and
+ * `dusk:CheckpointLit` (DuskCheckpoint).
  */
 export default class DuskHud extends UIRootNode {
   /** Seconds a message stays on screen; the next one replaces it sooner. */
   @attribute
   public noticeSeconds: number = 3
+  /** Seconds a message takes to fade in, and out. */
+  @attribute
+  public noticeFadeSeconds: number = 0.25
+  /** The menu the Pause button opens. */
+  @attribute
+  public pauseMenu: DuskPause | null = null
 
-  // --- the words --------------------------------------------------------------------------------------------
-  @attribute('Text')
-  public healthText: string = 'HP {health} / {max}'
-  @attribute('Text')
-  public diamondsText: string = 'Diamonds {count}'
-  @attribute('Text')
-  public healedText: string = 'Health restored'
-  @attribute('Text')
-  public dashText: string = 'Dash: {button}'
-  /** What `{button}` says for the dash: on the keyboard, on a pad, on the on-screen controls. */
-  @attribute('Text')
-  public dashKeys: string = 'Shift or L'
-  @attribute('Text')
-  public dashPad: string = 'RB or B'
-  @attribute('Text')
-  public dashTouch: string = 'the Dash button'
-  @attribute('Text')
-  public doubleJumpText: string = 'Double jump: jump again in the air'
-  @attribute('Text')
-  public wallJumpText: string = 'Wall jump: hold toward a wall, then jump'
-  @attribute('Text')
-  public checkpointText: string = 'Checkpoint'
-
-  @child('Health')
-  private _health?: UITextNode
-  @child('Diamonds')
-  private _diamonds?: UITextNode
+  @child('Status/Health')
+  private _health?: UIListNode
+  @child('Status/Diamonds/Count')
+  private _count?: UITextNode
+  @child('Status/Diamonds')
+  private _diamonds?: UINode
   @child('Notice')
   private _notice?: UITextNode
+  @child('Pause')
+  private _pause?: UINode
   private _maxHealth: number = 0
-  /** The device the player last pressed one of the game's buttons with, '' before any. */
-  private _device: string = ''
   /** Takes the message down, or null while none is up. */
-  private _clearNotice: (() => void) | null = null
+  private _hideNotice: (() => void) | null = null
+
+  onStart() {
+    // A computer has Escape and a pad has Start; a touch screen has only this.
+    if (this._pause) this._pause.visible = Input.hasTouchScreen
+  }
 
   /** The player as the game starts. */
   @onEvent('dusk:PlayerReady')
   private _playerReady(player: { health: number, maxHealth: number, diamonds: number }) {
     this._maxHealth = player.maxHealth
     this._showHealth(player.health)
-    this._showDiamonds(player.diamonds)
+    this._showDiamonds(player.diamonds, false)
   }
 
+  /** A pip per point the player can have: lit up to the health left (the Pip style blends each change in). */
   @onEvent('dusk:HealthChanged')
   private _showHealth(health: number) {
-    if (this._health) this._health.text = this.healthText
-      .replace('{health}', String(Math.max(0, Math.ceil(health)))).replace('{max}', String(this._maxHealth))
+    const left = Math.max(0, Math.ceil(health))
+    const pips = Array.from({ length: this._maxHealth }, (_, i) => i < left)
+    this._health?.setItems(pips, (pip, lit) => { pip.style = lit ? 'Pip' : 'Pip Empty' })
   }
 
   @onEvent('dusk:DiamondsChanged')
-  private _showDiamonds(diamonds: number) {
-    if (this._diamonds) this._diamonds.text = this.diamondsText.replace('{count}', String(diamonds))
+  private _showDiamonds(count: number, pop: boolean = true) {
+    if (this._count) this._count.textParams = { count }
+    // A diamond more: the count jumps a little.
+    const row = this._diamonds
+    if (pop && row) {
+      row.scale2d = [1.2, 1.2]
+      row.animate({ scale2d: [1, 1] }, 0.25, 'easeOutBack')
+    }
   }
 
   /** A pickup: a word on what it gave, but for a diamond, which the count already shows. */
   @onEvent('dusk:Collected')
   private _collected(item: { kind: string }) {
-    if (item.kind === 'heart') this.say(this.healedText)
-    else if (item.kind === 'dash') this.say(this.dashText.replace('{button}', this._buttonFor(this.dashKeys, this.dashPad, this.dashTouch)))
-    else if (item.kind === 'doubleJump') this.say(this.doubleJumpText)
-    else if (item.kind === 'wallJump') this.say(this.wallJumpText)
+    if (item.kind === 'heart') this.say('notice.healed')
+    else if (item.kind === 'dash') this.say('notice.dash')
+    else if (item.kind === 'doubleJump') this.say('notice.doubleJump')
+    else if (item.kind === 'wallJump') this.say('notice.wallJump')
   }
 
   @onEvent('dusk:CheckpointLit')
-  private _checkpointLit() { this.say(this.checkpointText) }
+  private _checkpointLit() { this.say('notice.checkpoint') }
 
-  /** Show `text` for `noticeSeconds`. */
-  public say(text: string) {
-    if (!this._notice) return
-    this._notice.text = text
-    this._clearNotice?.()
-    this._clearNotice = this.after(this.noticeSeconds, () => {
-      this._clearNotice = null
-      if (this._notice) this._notice.text = ''
+  /** Show the text of the strings' `key` for `noticeSeconds`, fading in and out. */
+  public say(key: string) {
+    const notice = this._notice
+    if (!notice) return
+    notice.textKey = key
+    notice.opacity = 0
+    notice.animate({ opacity: 1 }, this.noticeFadeSeconds, 'easeOut')
+    this._hideNotice?.()
+    this._hideNotice = this.after(this.noticeSeconds, () => {
+      this._hideNotice = null
+      notice.animate({ opacity: 0 }, this.noticeFadeSeconds, 'easeIn')
     })
   }
 
-  /** The game's buttons: what the player presses them with picks the prompts. */
-  @onAction('Jump')
-  @onAction('Attack')
-  @onAction('Dash')
-  private _pressed(state: ActionState) {
-    if (state.device) this._device = state.device
-  }
-
-  private _buttonFor(keys: string, pad: string, touch: string): string {
-    const device = this._device || (Input.hasTouchScreen ? 'virtual' : 'key')
-    if (device === 'virtual' || device === 'touch') return touch
-    if (device === 'gamepad' || device === 'gamepadAxis') return pad
-    return keys
-  }
+  @eventListener('ui:Pressed', { where: { name: 'Pause' } })
+  private _pausePressed() { this.pauseMenu?.open() }
 }

@@ -1,0 +1,67 @@
+{
+  "cleo": 1,
+  "guid": "e00e10acd26bd049c0bb8652acc0fcab",
+  "kind": "script",
+  "created": 1796675444691,
+  "record": {
+    "id": "e00e10acd26bd049c0bb8652acc0fcab",
+    "name": "SandboxHelp",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "fadeSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.15,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds the panel takes to fade in, and out."
+        }
+      },
+      {
+        "name": "_controls",
+        "type": {
+          "kind": "node",
+          "className": "UINode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Controls"
+        }
+      },
+      {
+        "name": "_hint",
+        "type": {
+          "kind": "node",
+          "className": "UINode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Help Hint"
+        }
+      },
+      {
+        "name": "isOpen",
+        "type": {
+          "kind": "boolean"
+        },
+        "access": "public",
+        "default": false,
+        "hidden": true
+      }
+    ],
+    "reflect": 3
+  }
+}

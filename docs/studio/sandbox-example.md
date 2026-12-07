@@ -41,10 +41,12 @@ up, 20 by 20 (captured when the scene opens).
 dusk, **3** night (the d-pad's left, up and right on a pad). A setup is where the sun is; the sky, the clouds, the
 moon, the Sky Light and the GI Volume follow it, and the eye adapts. How dark the dusk and the
 night look is the project's exposure compensation curve, set once in the render settings rather than by the
-script. The scene's **HUD** (its Controls panel, top left) says which setup is on and lists the keys. The Game Manager
+script. The scene's **HUD** has a help panel, its Controls Column (top left), that says which setup is on and lists the
+keys, as key caps that follow the bindings and the device you play with: **H** (Select on a pad) opens and closes it,
+and its own script, SandboxHelp, fades it in and out. The Game Manager
 never writes to it: its `applySetup` is an `@eventDispatch('sandbox:LightSetup')`, which sends the setup it applied
 (its index, name and sun elevation), and the HUD's **Light Setup** line has its own script, SandboxLightLabel, that
-hears it with `@onEvent('sandbox:LightSetup')`. Another script can follow the light the same way (see
+hears it with `@onEvent('sandbox:LightSetup')` and shows that setup's string (`hud.light.day`...). Another script can follow the light the same way (see
 [Events](../scripting/events.md)).
 
 Its feet stay planted and locked on ramps, stairs and bumps. To try it, open **Sandbox** from the example gallery
@@ -67,7 +69,12 @@ stands idle. The player is its variant **Player** (`/Characters/Player/Player.tp
 **HUD** (a screen canvas: the crosshair, the ammunition, the reload and the weapon wheel, so every copy of the Player
 brings and drives its own). The HUD has its own script, SandboxHud: SandboxPlayer, its parent, tells it each frame
 what there is to show (`show`, plain facts: how far the weapon is out and aimed, the spread, the gun's rounds) and asks
-it to open, point and close the wheel, and the HUD alone lays out its widgets. An edit to the base (a weapon's grip, the Mannequin's machine) reaches the Player and every
+it to open, point and close the wheel, and the HUD alone lays out its widgets. The wheel's looks are the project's UI
+theme: a slot is styled **Wheel Slot**, the one pointed at **Wheel Slot Lit**, which blends in over the style's
+transition; it fades in and out with `animate`, on the game's real clock while the game is slowed under it. Every word
+of the UI is the project's strings (Options ▸ Project ▸ Text, in English and Spanish). The scene's **Pause Menu**,
+made from Studio's Menu Screen preset and scripted by SandboxPause, picks the language, the interface size
+(`UI.scale`) and Reduce motion, and rebinds the keys in a [Scroll](ui.md#scroll) of [Key Captures](ui.md#key-capture). An edit to the base (a weapon's grip, the Mannequin's machine) reaches the Player and every
 NPC. The level is two more:
 **Environment** (`/Level/Environment.tpl`: the sun, the sky atmosphere, the sky light, the clouds, the ocean and the GI
 Volume) and **Course**
@@ -99,6 +106,8 @@ Pack** armed; *Crouch To Stand* and *Shooting* on their own.
 | Crouch, or stand up | C | right stick click |
 | First person, or third | V | d-pad down |
 | Trip over, or be shoved back off balance (see [Reactions](#reactions)) | T, G | |
+| Help: which light setup is on, and every key | H | Select |
+| Pause menu (the language, the interface size, Reduce motion, and rebinding the keys) | Escape | Start |
 
 In the car, the **Drive** action drives and steers: W forward, S brakes, then reverses, A and D steer; on a gamepad
 the right trigger drives on and the left one brakes, then reverses (both analog), and the left stick steers (its up
@@ -671,7 +680,8 @@ mannequin as the flinches above were (in `/Creator/Motion`); their documents are
 The people share the player's body: each is a variant of **Sandbox Character** (`/Characters/NPCs/Civilian` and `/Characters/NPCs/Enemy`, each variant's folder holding its template, its brain, its script and its material), with the same
 Mannequin, machine, clips and reactions, its own material, and an **AI Controller** under its Character for a brain.
 They are placed under the scene's **NPCs** node: six **Civilian**s over the map and four **Enemy**s, two by the
-pillars and two by the crates.
+pillars and two by the crates. Each carries a **Nameplate**, a world Canvas over its head with **Hidden by the world**
+on: drawn into the frame, so a crate or a wall in front of the NPC hides its name too.
 
 **The brains.** What an NPC is doing, and when it changes, is its AI Controller's **AI Brain**: **Civilian Brain** and
 **Enemy Brain** in their variants' folders, behaviour machines you open and edit in their AI Brain tab like any other.

@@ -1,0 +1,86 @@
+{
+  "cleo": 1,
+  "guid": "f36df151b74bbb3397492ef5835197e5",
+  "kind": "script",
+  "created": 1796657810275,
+  "record": {
+    "id": "f36df151b74bbb3397492ef5835197e5",
+    "name": "DuskPause",
+    "baseType": "uiRoot",
+    "source": {
+      "$file": 1
+    },
+    "kind": "class",
+    "variables": [
+      {
+        "name": "openSeconds",
+        "type": {
+          "kind": "number"
+        },
+        "access": "public",
+        "default": 0.18,
+        "hidden": false,
+        "attribute": {
+          "tooltip": "Seconds the card takes to come in."
+        }
+      },
+      {
+        "name": "_card",
+        "type": {
+          "kind": "node",
+          "className": "UINode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card"
+        }
+      },
+      {
+        "name": "_languages",
+        "type": {
+          "kind": "node",
+          "className": "UIListNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card/Items/Languages"
+        }
+      },
+      {
+        "name": "_textSize",
+        "type": {
+          "kind": "node",
+          "className": "UISliderNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card/Items/Text Size/Slider"
+        }
+      },
+      {
+        "name": "_reduceMotion",
+        "type": {
+          "kind": "node",
+          "className": "UIToggleNode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Card/Items/Reduce Motion/Toggle"
+        }
+      }
+    ],
+    "reflect": 3
+  }
+}

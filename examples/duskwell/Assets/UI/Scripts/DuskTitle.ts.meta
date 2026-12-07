@@ -25,29 +25,29 @@
         }
       },
       {
-        "name": "touchHint",
+        "name": "openSeconds",
         "type": {
-          "kind": "string"
+          "kind": "number"
         },
         "access": "public",
-        "default": "Jump  Continue   ·   Dash  New game",
+        "default": 0.35,
         "hidden": false,
         "attribute": {
-          "tooltip": "The Hint's words on a touch screen, which has no Space or Shift: the on-screen buttons, by their actions."
+          "tooltip": "Seconds the card takes to come in."
         }
       },
       {
-        "name": "_hint",
+        "name": "_card",
         "type": {
           "kind": "node",
-          "className": "UITextNode"
+          "className": "UINode"
         },
         "access": "private",
         "default": null,
         "hidden": true,
         "ref": {
           "kind": "child",
-          "name": "Hint"
+          "name": "Backdrop/Card"
         }
       }
     ],

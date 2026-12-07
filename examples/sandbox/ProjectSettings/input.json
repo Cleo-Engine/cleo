@@ -665,6 +665,26 @@
               }
             }
           ]
+        },
+        {
+          "name": "Help",
+          "kind": "button",
+          "bindings": [
+            {
+              "id": "help:h",
+              "source": {
+                "device": "key",
+                "code": "KeyH"
+              }
+            },
+            {
+              "id": "help:pad",
+              "source": {
+                "device": "gamepad",
+                "button": "select"
+              }
+            }
+          ]
         }
       ]
     },

@@ -25,6 +25,7 @@ import { warmCopyJson } from '@engine/core/scene/spawnWarmup';
 import { spawnableSubtrees, unplacedTemplates } from '@studio/features/publish/spawnables';
 import { Events } from '@engine/core/events';
 import { useProjectScripts } from 'cleo/testing';
+import { setUIStrings, setUILocale, resetUILocale } from '@engine/core/scene/nodes/ui/uiStrings';
 
 /** A controller JSON's controlled node: `controlledId`, or `possessedId` in files saved before the rename. */
 const controlledIdOf = (j: any): string | null => j?.controlledId ?? j?.possessedId ?? null;
@@ -68,6 +69,8 @@ beforeEach(() => { authoring = CleoEngine.authoringMode; CleoEngine.authoringMod
 afterEach(() => {
     CleoEngine.authoringMode = authoring; input.restore();
     for (const p of played.splice(0)) p.dispose();
+    setUIStrings(null);
+    resetUILocale();
 });
 
 /** Every node of a running scene, depth first. */
@@ -1591,14 +1594,16 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         expect(base.variant).toBeUndefined();
         for (const name of ['Player', 'Civilian', 'Enemy']) expect(templates.get(name).variant?.baseTemplateId, name).toBe(base.id);
         // The body: the capsule, the Character, the Mannequin, the weapons and their sounds, and the footsteps. A
-        // civilian carries no weapons; an enemy all of them; each NPC has its AI Controller; everyone has footsteps.
+        // civilian carries no weapons; an enemy all of them; each NPC has its AI Controller and a Nameplate (a world
+        // Canvas over its head, its name a Text); everyone has footsteps.
         const types = (t: any) => allNodes(t.nodeJson).map((n: any) => n.type);
         const weapon = ['node', 'node', 'model', 'node'];
         const footsteps = ['footsteps'];
         const armed =['collider', 'character', 'model', 'node', ...weapon, ...weapon, ...weapon, 'node', 'sound', 'sound', 'sound'];
         expect(types(base)).toEqual([...armed, ...footsteps]);
-        expect(types(templates.get('Civilian'))).toEqual(['collider', 'character', 'model', 'controller', ...footsteps]);
-        expect(types(templates.get('Enemy'))).toEqual([...armed, 'controller', ...footsteps]);
+        const nameplate = ['uiRoot', 'uiText'];
+        expect(types(templates.get('Civilian'))).toEqual(['collider', 'character', 'model', 'controller', ...footsteps, ...nameplate]);
+        expect(types(templates.get('Enemy'))).toEqual([...armed, 'controller', ...footsteps, ...nameplate]);
         // SandboxCharacter on the base's Character, each variant's a class of its own built on it.
         const characterOf = (t: any) => allNodes(t.nodeJson).find((n: any) => n.type === 'character');
         const scriptOf = (t: any) => library('scripts').find(s => s.id === characterOf(t).variables.__scriptId.value)?.name;
@@ -1755,7 +1760,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         // course, the NPCs (the people, what they look at and hide behind, and the nav mesh they walk), where the
         // player starts, and the GI Volume.
         expect(sceneFile().scene.children.map((c: any) => c.type === 'playerSpawn' ? 'Player Spawn' : c.name))
-            .toEqual(['Environment', 'Game Manager', 'HUD', 'Car', 'Props', 'Static Collision', 'NPCs', 'NPC Points', 'NavMesh', 'Player Spawn', 'GI Volume']);
+            .toEqual(['Environment', 'Game Manager', 'HUD', 'Car', 'Props', 'Static Collision', 'NPCs', 'NPC Points', 'NavMesh', 'Player Spawn', 'GI Volume', 'Pause Menu']);
         // And the running scene still finds its sun, sky and sky light inside the Environment.
         const scene = new Scene();
         scene.parse({ ...sceneFile(), scene: withoutModels(sceneFile().scene) }, true);
@@ -1803,6 +1808,9 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
     });
 
     it('switches its three light setups from the Game Manager on 1, 2 and 3, and says which on the HUD', () => {
+        // The HUD's words are the project's strings (Options > Project > Text), as the published game loads them.
+        setUIStrings(read('libraries', 'projectSettings.json').strings);
+        setUILocale('en');
         const p = play();
         p.run(0.2);
         const sun = p.scene.findNode('Sun') as Node;
@@ -1810,15 +1818,37 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
         const manager = p.scene.findNode('Game Manager') as any;
         const sunAt = () => [...sun.rotation].map(v => +v.toFixed(3));
         // As authored: the dusk.
-        expect([manager.setup, sunAt(), line.text]).toEqual([2, [-9, 35, 0], 'Light: Sunset']);
+        expect([manager.setup, sunAt(), line.displayText]).toEqual([2, [-9, 35, 0], 'Light: Sunset']);
         for (const [action, setup, elevation, name] of [['Day', 1, 52, 'Day'], ['Night', 3, -40, 'Night'], ['Sunset', 2, -9, 'Sunset']] as const) {
             input.tap(action);
             p.run(0.1);
-            expect([manager.setup, sunAt(), line.text], action).toEqual([setup, [elevation, 35, 0], `Light: ${name}`]);
+            expect([manager.setup, sunAt(), line.displayText], action).toEqual([setup, [elevation, 35, 0], `Light: ${name}`]);
         }
-        // The HUD lists the keys.
-        expect((p.scene.findNode('Light Keys') as any).text).toContain('1 Day');
+        // In the player's language.
+        setUILocale('es');
+        expect(line.displayText).toBe('Luz: atardecer');
+        // The HUD lists the keys, as key caps the UI layer draws for the bindings and the device played with.
+        const keys = p.scene.findNode('Light Keys') as any;
+        expect([keys.richText, keys.textKey]).toEqual([true, 'hud.lightKeys']);
+        expect(keys.displayText).toContain('<action=Day> Día');
         expect((p.scene.findNode('HUD') as any).nodeType).toBe('uiRoot');
+    });
+
+    it('opens and closes its help, the keys and the light setup, on H', () => {
+        setUIStrings(read('libraries', 'projectSettings.json').strings);
+        setUILocale('en');
+        const p = play();
+        p.run(0.2);
+        const help = p.scene.findNode('Controls') as any;
+        const hint = p.scene.findNode('Help Hint') as any;
+        // Closed to start with: only what opens it shows, as a key cap.
+        expect([help.visible, hint.visible, hint.displayText]).toEqual([false, true, '<action=Help> Help']);
+        input.tap('Help');
+        p.run(0.3);
+        expect([help.visible, help.opacity, hint.visible]).toEqual([true, 1, false]);
+        input.tap('Help');
+        p.run(0.3);
+        expect([help.visible, hint.visible]).toEqual([false, true]);
     });
 
     it('rolls out of a far fall while it is still running, and runs on at speed', () => {
@@ -2880,7 +2910,7 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             .toEqual(['Crosshair', 'Crosshair Dot', 'Crosshair Top', 'Crosshair Bottom', 'Crosshair Left', 'Crosshair Right']);
         const template = allNodes(templates.get('Player').nodeJson);
         expect(template.filter((n: any) => n.type === 'uiRoot').map((n: any) => n.name)).toEqual(['HUD']);
-        expect(named('HUD').children.map((c: any) => c.name)).toEqual(['Controls']);
+        expect(named('HUD').children.map((c: any) => c.name)).toEqual(['Controls', 'Help Hint']);
     });
 
     it('shoots where the crosshair looks, the bullet pushing the crate it hits', () => {
@@ -3318,7 +3348,8 @@ describe.skipIf(!present)('the Sandbox example project', { timeout: 300_000 }, (
             expect(pr.variables?.__templateId, `${pr.name} is a template instance`).toBeDefined();
         }
         const effects = ['Muzzle Flash', 'Bullet Impact', 'Bullet Hole', 'Tracer'];
-        const made = ['Player', 'Sandbox Character', 'Civilian', 'Enemy', 'Environment', 'Course', 'Car'];
+        // And the pause menu's language buttons, copies of Language Option.
+        const made = ['Player', 'Sandbox Character', 'Civilian', 'Enemy', 'Environment', 'Course', 'Car', 'Language Option'];
         const kinds = library('templates').map((t: any) => t.name).filter((n: string) => !effects.includes(n) && !made.includes(n)).sort();
         expect(kinds).toEqual(['Ball', 'Barrel', 'Big Ball', 'Crate', 'Large Crate', 'Plank', 'Small Crate']);
         // Placed at rest: two seconds with nobody near them moves nothing more than a barrel lying on its side rolling

@@ -7,6 +7,10 @@ import type { CharacterBody2DNode } from 'cleo';
 import { fakeInput } from '@engine-tests/helpers/fakeInput';
 import { injectSaveFields } from '@studio/features/publish/buildGameData';
 import type { FakeInput } from '@engine-tests/helpers/fakeInput';
+import { registerTemplates, clearTemplates } from '@engine/core/scene/templates';
+import { setUIStrings, setUILocale, resetUILocale, setUITextScale } from '@engine/core/scene/nodes/ui/uiStrings';
+import { UI } from 'cleo';
+import type { UIButtonNode, UIListNode, UISliderNode, UITextNode } from 'cleo';
 
 /** A controller JSON's controlled node: `controlledId`, or `possessedId` in files saved before the rename. */
 const controlledIdOf = (j: any): string | null => j?.controlledId ?? j?.possessedId ?? null;
@@ -34,7 +38,14 @@ const allNodes = (root: any): any[] => {
 let authoring = false;
 let input: FakeInput;
 beforeEach(() => { authoring = CleoEngine.authoringMode; CleoEngine.authoringMode = false; input = fakeInput(); });
-afterEach(() => { CleoEngine.authoringMode = authoring; input.restore(); });
+afterEach(() => {
+    CleoEngine.authoringMode = authoring;
+    input.restore();
+    clearTemplates();
+    setUIStrings(null);
+    resetUILocale();
+    setUITextScale(1);
+});
 
 describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, () => {
     const manifest = () => read('manifest.json');
@@ -68,6 +79,11 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
      * through its Player Controller from scripted buttons (`input`), as a person would from the keyboard.
      */
     const play = (without: readonly Ref[] = []) => {
+        // What the published game loads before its scene: the templates (a List's entries are copies of one) and the
+        // project's strings (Options > Project > Text), in English.
+        registerTemplates(library('templates').map((t: any) => ({ id: t.id, name: t.name, node: t.nodeJson })));
+        setUIStrings(read('libraries', 'projectSettings.json').strings);
+        setUILocale('en');
         const scene = new Scene();
         scene.parse(sceneFile(), true);
         // The navigation service the engine hands every scene it runs (CleoEngine owns it).
@@ -205,8 +221,11 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         const bay = new Set<number>();
         for (let r = 15; r <= 22; r++) for (let c = 68; c <= 76; c++) bay.add(r * 128 + c);
         expect(bay.has(tile(back, 39, 3))).toBe(true);
-        // Nothing behind The Approach: the backdrop's parallax shows there, and through the door.
-        for (let col = -35; col <= 0; col++) for (let row = 0; row <= 19; row++) expect(tile(back, col, row), `${col},${row}`).toBe(-1);
+        // Next to nothing behind The Approach: the backdrop's parallax shows there, and through the door. Only the
+        // broken columns (columns -28 and -19) and the door's frame (column 0) have bricks behind them, low down.
+        const backed = new Set([-28, -19, 0]);
+        for (let col = -35; col <= 0; col++) for (let row = 0; row <= 19; row++)
+            if (row < 16 || !backed.has(col)) expect(tile(back, col, row), `${col},${row}`).toBe(-1);
         for (let row = 16; row <= 19; row++) expect(tile(ground, 0, row), `door ${row}`).toBe(-1);
         scene.stop?.();
     });
@@ -565,80 +584,102 @@ describe.skipIf(!present)('the Duskwell example project', { timeout: 60_000 }, (
         scene.stop?.();
     });
 
-    it('names the buttons of what the player plays with: keys, pad, or the on-screen controls', () => {
-        // The player says what it collected (dusk:Collected); the HUD words it, with the button for the device.
+    it('words a pickup in the player\'s language, its button a key cap the UI draws for what they play with', () => {
+        // The player says what it collected (dusk:Collected); the HUD shows the strings' message for it, fading in and
+        // out. `<action=Dash>` is drawn by the UI layer as the key, the pad's button or the on-screen button.
         const { scene, player } = play([GUARD, BAT_1, BAT_2]);
         const p = player as any;
-        const notice = () => (scene.findNode('Notice') as any).text;
-        const dashPrompt = () => { p.collect('dash'); return notice(); };
+        const notice = scene.findNode('Notice') as UITextNode;
         try {
             run(scene, 0.1);
-            // Nothing pressed yet, on a desktop: the keys.
-            expect(dashPrompt()).toBe('Dash: Shift or L');
-            // A jump from the on-screen button: from then on, the buttons on the screen.
-            input.tap('Jump', 'virtual');
-            run(scene, 0.1);
-            expect(dashPrompt()).toBe('Dash: the Dash button');
-            input.tap('Attack', 'gamepad');
-            run(scene, FRAME);
-            expect(dashPrompt()).toBe('Dash: RB or B');
+            p.collect('dash');
+            expect([notice.textKey, notice.richText, notice.displayText]).toEqual(['notice.dash', true, 'Dash: <action=Dash>']);
+            run(scene, 0.5);
+            expect(notice.opacity).toBe(1);
+            setUILocale('es');
+            expect(notice.displayText).toBe('Embestida: <action=Dash>');
             // The message goes after its seconds.
-            run(scene, 3.1);
-            expect(notice()).toBe('');
+            run(scene, 3);
+            expect(notice.opacity).toBe(0);
         } finally {
             scene.stop?.();
-        }
-        // Nothing pressed yet, on a touch screen: the buttons on the screen.
-        const fresh = play([GUARD, BAT_1, BAT_2]);
-        vi.stubGlobal('window', { ontouchstart: null });
-        try {
-            (fresh.player as any).collect('dash');
-            expect((fresh.scene.findNode('Notice') as any).text).toBe('Dash: the Dash button');
-        } finally {
-            vi.unstubAllGlobals();
-            fresh.scene.stop?.();
         }
     });
 
     it('shows the player on the HUD from what the player sends: health, diamonds, a lamp lit', () => {
         const { scene, player } = play([GUARD, BAT_1, BAT_2]);
         const p = player as any;
-        const text = (name: string) => (scene.findNode(name) as any).text;
+        // Health: a List of Health Pips, lit up to the health left. Diamonds: a keyed count, its plural the language's.
+        const pips = () => (scene.findNode('Health') as UIListNode).entries.map(e => e.style);
+        const count = () => (scene.findNode('Count') as UITextNode).displayText;
+        const full = (lit: number) => Array.from({ length: p.maxHealth }, (_, i) => i < lit ? 'Pip' : 'Pip Empty');
         try {
             run(scene, FRAME);
-            expect([text('Health'), text('Diamonds')]).toEqual([`HP ${p.maxHealth} / ${p.maxHealth}`, 'Diamonds 0']);
-            p.collect('diamond', 2);
-            expect(text('Diamonds')).toBe('Diamonds 2');
+            expect(pips()).toEqual(full(p.maxHealth));
+            expect(count()).toBe('0 diamonds');
+            p.collect('diamond', 1);
+            expect(count()).toBe('1 diamond');
+            p.collect('diamond', 1);
+            expect(count()).toBe('2 diamonds');
+            setUILocale('es');
+            expect(count()).toBe('2 diamantes');
+            setUILocale('en');
             p.takeHit(1, null);
-            expect(text('Health')).toBe(`HP ${p.maxHealth - 1} / ${p.maxHealth}`);
+            expect(pips()).toEqual(full(p.maxHealth - 1));
             // The Long Hall's lamp.
             const lamp = lampFoot(scene, LAMP_2);
             player.teleport(lamp[0], lamp[1]);
             run(scene, 0.3);
-            expect(text('Notice')).toBe('Checkpoint');
-            expect(text('Health')).toBe(`HP ${p.maxHealth} / ${p.maxHealth}`);
+            expect((scene.findNode('Notice') as UITextNode).displayText).toBe('Checkpoint');
+            expect(pips()).toEqual(full(p.maxHealth));
         } finally {
             scene.stop?.();
         }
     });
 
-    it('names the on-screen buttons on the title screen of a touch screen', () => {
-        const hintOf = (touchScreen: boolean) => {
-            const { scene } = play([GUARD, BAT_1, BAT_2]);
-            if (touchScreen) vi.stubGlobal('window', { ontouchstart: null });
-            try {
-                const title = scene.findNode('Title') as any;
-                title.open();
-                const hint = (scene.findNode('Hint') as any).text;
-                expect(title.isOpen).toBe(true);
-                title.close();
-                return hint;
-            } finally {
-                vi.unstubAllGlobals();
-                scene.stop?.();
-            }
-        };
-        expect(hintOf(false)).toBe('Space  Continue   ·   Shift  New game');
-        expect(hintOf(true)).toBe('Jump  Continue   ·   Dash  New game');
+    it('names the title\'s shortcuts as key caps, in the player\'s language', () => {
+        const { scene } = play([GUARD, BAT_1, BAT_2]);
+        try {
+            const title = scene.findNode('Title') as any;
+            title.open();
+            expect(title.isOpen).toBe(true);
+            const hint = scene.findNode('Title')!.find('Hint') as UITextNode;
+            expect([hint.richText, hint.displayText]).toEqual([true, '<action=Jump> Continue   ·   <action=Dash> New game']);
+            const buttons = ['Continue', 'New Game'].map(n => scene.findNode('Title')!.find(n) as UIButtonNode);
+            expect(buttons.map(b => b.displayLabel)).toEqual(['Continue', 'New game']);
+            setUILocale('es');
+            expect(buttons.map(b => b.displayLabel)).toEqual(['Continuar', 'Partida nueva']);
+            title.close();
+        } finally {
+            scene.stop?.();
+        }
+    });
+
+    it('pauses on Escape, and its menu picks the language and the text size', () => {
+        const { scene } = play([GUARD, BAT_1, BAT_2]);
+        const menu = scene.findNode('Pause Menu') as any;
+        try {
+            run(scene, FRAME);
+            // The UI map's Pause (Escape, a pad's Start).
+            input.tap('Pause');
+            run(scene, FRAME);
+            expect(menu.isOpen).toBe(true);
+            // A Language Option per language, the one on now Chosen.
+            const languages = menu.find('Languages') as UIListNode;
+            const options = languages.entries as UIButtonNode[];
+            expect(options.map(o => [o.displayLabel, o.style])).toEqual([['English', 'Chosen'], ['Español', 'Small Button']]);
+            options[1].press();
+            expect(UI.locale).toBe('es');
+            expect(options.map(o => o.style)).toEqual(['Small Button', 'Chosen']);
+            expect((menu.find('Resume') as UIButtonNode).displayLabel).toBe('Seguir');
+            // The text size slider is the player's text size.
+            (menu.find('Slider') as UISliderNode).setValueFromFraction(1);
+            expect(UI.textScale).toBe(1.5);
+            menu.close();
+            expect(menu.isOpen).toBe(false);
+        } finally {
+            if (menu.isOpen) menu.close();
+            scene.stop?.();
+        }
     });
 });

@@ -71,7 +71,309 @@
     "mode": ""
   },
   "uiTheme": {
-    "tokens": {},
-    "styles": {}
+    "tokens": {
+      "panel": [0, 0, 0, 0.45],
+      "text": [1, 1, 1, 1],
+      "muted": [1, 1, 1, 0.72],
+      "amber": [0.96, 0.66, 0.2, 0.9],
+      "amberLine": [1, 0.86, 0.55, 1],
+      "slot": [0.04, 0.05, 0.06, 0.62],
+      "slotLine": [1, 1, 1, 0.14],
+      "slotText": [0.86, 0.88, 0.9, 1],
+      "ink": [0.06, 0.05, 0.04, 1],
+      "backdrop": [0, 0, 0, 0.55],
+      "card": [0.06, 0.07, 0.09, 0.94],
+      "button": [0.14, 0.16, 0.2, 1],
+      "buttonHover": [0.2, 0.23, 0.29, 1],
+      "buttonPressed": [0.09, 0.1, 0.13, 1],
+      "shade": [0, 0, 0, 0.65]
+    },
+    "styles": {
+      "HUD Panel": {
+        "tint": "$panel",
+        "borderRadius": 10
+      },
+      "HUD Text": {
+        "textColor": "$text",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "shadowColor": "$shade",
+        "shadowOffset": [1, 1],
+        "shadowBlur": 2
+      },
+      "HUD Hint": {
+        "extends": "HUD Text",
+        "textColor": "$muted",
+        "fontSize": 20,
+        "fontWeight": 400
+      },
+      "Wheel Slot": {
+        "tint": "$slot",
+        "borderRadius": 16,
+        "borderWidth": 2,
+        "borderColor": "$slotLine",
+        "transition": 0.1
+      },
+      "Wheel Slot Lit": {
+        "extends": "Wheel Slot",
+        "tint": "$amber",
+        "borderColor": "$amberLine"
+      },
+      "Wheel Label": {
+        "textColor": "$slotText",
+        "fontWeight": 700
+      },
+      "Wheel Label Lit": {
+        "extends": "Wheel Label",
+        "textColor": "$ink"
+      },
+      "Wheel Ammo": {
+        "textColor": [0.86, 0.88, 0.9, 0.75],
+        "fontWeight": 500
+      },
+      "Wheel Ammo Lit": {
+        "extends": "Wheel Ammo",
+        "textColor": [0.06, 0.05, 0.04, 0.75]
+      },
+      "Backdrop": {
+        "tint": "$backdrop"
+      },
+      "Card": {
+        "tint": "$card",
+        "borderRadius": 14,
+        "borderWidth": 1,
+        "borderColor": [1, 1, 1, 0.12],
+        "shadowColor": [0, 0, 0, 0.5],
+        "shadowOffset": [0, 12],
+        "shadowBlur": 32
+      },
+      "Heading": {
+        "textColor": "$text",
+        "fontSize": 48,
+        "fontWeight": 700
+      },
+      "Section": {
+        "textColor": "$amberLine",
+        "fontSize": 20,
+        "fontWeight": 700,
+        "letterSpacing": 0.08
+      },
+      "Body": {
+        "textColor": "$text",
+        "fontSize": 22
+      },
+      "Hint": {
+        "textColor": "$muted",
+        "fontSize": 18
+      },
+      "Button": {
+        "tint": "$button",
+        "textColor": "$text",
+        "borderRadius": 8,
+        "borderWidth": 2,
+        "borderColor": [0, 0, 0, 0],
+        "fontSize": 24,
+        "fontWeight": 600,
+        "transition": 0.12,
+        "states": {
+          "hover": {
+            "tint": "$buttonHover"
+          },
+          "pressed": {
+            "tint": "$buttonPressed"
+          },
+          "focused": {
+            "borderColor": "$amberLine"
+          },
+          "disabled": {
+            "opacity": 0.45
+          }
+        }
+      },
+      "Small Button": {
+        "extends": "Button",
+        "fontSize": 18
+      },
+      "Chosen": {
+        "extends": "Small Button",
+        "tint": "$amber",
+        "textColor": "$ink",
+        "states": {
+          "hover": {
+            "tint": [1, 0.74, 0.3, 1]
+          },
+          "pressed": {
+            "tint": [0.8, 0.55, 0.16, 1]
+          }
+        }
+      },
+      "Nameplate": {
+        "textColor": "$text",
+        "fontSize": 30,
+        "fontWeight": 700,
+        "shadowColor": [0, 0, 0, 0.85],
+        "shadowOffset": [0, 2],
+        "shadowBlur": 4
+      },
+      "Nameplate Civilian": {
+        "extends": "Nameplate",
+        "textColor": [0.62, 0.82, 1, 1]
+      },
+      "Nameplate Enemy": {
+        "extends": "Nameplate",
+        "textColor": [1, 0.48, 0.42, 1]
+      }
+    }
+  },
+  "strings": {
+    "locales": [
+      "en",
+      "es"
+    ],
+    "entries": {
+      "hud.light.day": {
+        "en": "Light: Day",
+        "es": "Luz: día"
+      },
+      "hud.light.sunset": {
+        "en": "Light: Sunset",
+        "es": "Luz: atardecer"
+      },
+      "hud.light.night": {
+        "en": "Light: Night",
+        "es": "Luz: noche"
+      },
+      "hud.lightKeys": {
+        "en": "<action=Day> Day   <action=Sunset> Sunset   <action=Night> Night",
+        "es": "<action=Day> Día   <action=Sunset> Atardecer   <action=Night> Noche"
+      },
+      "hud.moves": {
+        "en": "WASD move · <action=Sprint> sprint · <action=Walk> walk · <action=Crouch> crouch · <action=Jump> jump · <action=Interact> car",
+        "es": "WASD moverse · <action=Sprint> correr · <action=Walk> caminar · <action=Crouch> agacharse · <action=Jump> saltar · <action=Interact> coche"
+      },
+      "hud.weaponKeys": {
+        "en": "<action=Equip> weapon · <action=Reload> reload · <action=Aim> aim · <action=Fire> fire · <action=View> first / third person · <action=Pause> menu",
+        "es": "<action=Equip> arma · <action=Reload> recargar · <action=Aim> apuntar · <action=Fire> disparar · <action=View> primera / tercera persona · <action=Pause> menú"
+      },
+      "hud.reloading": {
+        "en": "Reloading",
+        "es": "Recargando"
+      },
+      "wheel.unarmed": {
+        "en": "Unarmed",
+        "es": "Desarmado"
+      },
+      "wheel.holster": {
+        "en": "Holster",
+        "es": "Enfundar"
+      },
+      "wheel.inHand": {
+        "en": "In hand",
+        "es": "En la mano"
+      },
+      "npc.civilian": {
+        "en": "Civilian",
+        "es": "Civil"
+      },
+      "npc.enemy": {
+        "en": "Enemy",
+        "es": "Enemigo"
+      },
+      "pause.title": {
+        "en": "Paused",
+        "es": "En pausa"
+      },
+      "pause.resume": {
+        "en": "Resume",
+        "es": "Seguir"
+      },
+      "pause.language": {
+        "en": "Language",
+        "es": "Idioma"
+      },
+      "pause.uiSize": {
+        "en": "Interface size",
+        "es": "Tamaño de la interfaz"
+      },
+      "pause.reduceMotion": {
+        "en": "Reduce motion",
+        "es": "Reducir movimiento"
+      },
+      "pause.controls": {
+        "en": "Controls",
+        "es": "Controles"
+      },
+      "pause.resetControls": {
+        "en": "Reset controls",
+        "es": "Restablecer controles"
+      },
+      "pause.pressKey": {
+        "en": "Press a key",
+        "es": "Pulsa una tecla"
+      },
+      "pause.hint": {
+        "en": "<action=Cancel> Resume",
+        "es": "<action=Cancel> Seguir"
+      },
+      "action.jump": {
+        "en": "Jump",
+        "es": "Saltar"
+      },
+      "action.sprint": {
+        "en": "Sprint",
+        "es": "Correr"
+      },
+      "action.crouch": {
+        "en": "Crouch",
+        "es": "Agacharse"
+      },
+      "action.interact": {
+        "en": "Car",
+        "es": "Coche"
+      },
+      "action.reload": {
+        "en": "Reload",
+        "es": "Recargar"
+      },
+      "action.equip": {
+        "en": "Weapon wheel",
+        "es": "Rueda de armas"
+      },
+      "action.view": {
+        "en": "First / third person",
+        "es": "Primera / tercera persona"
+      },
+      "language.en": {
+        "en": "English"
+      },
+      "language.es": {
+        "en": "Español"
+      },
+      "hud.help": {
+        "en": "<action=Help> Help",
+        "es": "<action=Help> Ayuda"
+      },
+      "input.key.Space": {
+        "es": "Espacio"
+      },
+      "input.key.ShiftLeft": {
+        "es": "Mayús izq."
+      },
+      "input.key.ControlLeft": {
+        "es": "Ctrl izq."
+      },
+      "input.key.Escape": {
+        "es": "Esc"
+      },
+      "input.key.Enter": {
+        "es": "Intro"
+      },
+      "input.mouse.left": {
+        "es": "Clic izq."
+      },
+      "input.mouse.right": {
+        "es": "Clic der."
+      }
+    }
   }
 }

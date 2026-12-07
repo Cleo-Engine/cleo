@@ -25,142 +25,47 @@
         }
       },
       {
-        "name": "healthText",
+        "name": "noticeFadeSeconds",
         "type": {
-          "kind": "string"
+          "kind": "number"
         },
         "access": "public",
-        "default": "HP {health} / {max}",
+        "default": 0.25,
         "hidden": false,
         "attribute": {
-          "group": "Text"
+          "tooltip": "Seconds a message takes to fade in, and out."
         }
       },
       {
-        "name": "diamondsText",
+        "name": "pauseMenu",
         "type": {
-          "kind": "string"
+          "kind": "node",
+          "className": "DuskPause",
+          "script": true
         },
         "access": "public",
-        "default": "Diamonds {count}",
+        "default": null,
         "hidden": false,
         "attribute": {
-          "group": "Text"
-        }
-      },
-      {
-        "name": "healedText",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "Health restored",
-        "hidden": false,
-        "attribute": {
-          "group": "Text"
-        }
-      },
-      {
-        "name": "dashText",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "Dash: {button}",
-        "hidden": false,
-        "attribute": {
-          "group": "Text"
-        }
-      },
-      {
-        "name": "dashKeys",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "Shift or L",
-        "hidden": false,
-        "attribute": {
-          "group": "Text",
-          "tooltip": "What `{button}` says for the dash: on the keyboard, on a pad, on the on-screen controls."
-        }
-      },
-      {
-        "name": "dashPad",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "RB or B",
-        "hidden": false,
-        "attribute": {
-          "group": "Text"
-        }
-      },
-      {
-        "name": "dashTouch",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "the Dash button",
-        "hidden": false,
-        "attribute": {
-          "group": "Text"
-        }
-      },
-      {
-        "name": "doubleJumpText",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "Double jump: jump again in the air",
-        "hidden": false,
-        "attribute": {
-          "group": "Text"
-        }
-      },
-      {
-        "name": "wallJumpText",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "Wall jump: hold toward a wall, then jump",
-        "hidden": false,
-        "attribute": {
-          "group": "Text"
-        }
-      },
-      {
-        "name": "checkpointText",
-        "type": {
-          "kind": "string"
-        },
-        "access": "public",
-        "default": "Checkpoint",
-        "hidden": false,
-        "attribute": {
-          "group": "Text"
+          "tooltip": "The menu the Pause button opens."
         }
       },
       {
         "name": "_health",
         "type": {
           "kind": "node",
-          "className": "UITextNode"
+          "className": "UIListNode"
         },
         "access": "private",
         "default": null,
         "hidden": true,
         "ref": {
           "kind": "child",
-          "name": "Health"
+          "name": "Status/Health"
         }
       },
       {
-        "name": "_diamonds",
+        "name": "_count",
         "type": {
           "kind": "node",
           "className": "UITextNode"
@@ -170,7 +75,21 @@
         "hidden": true,
         "ref": {
           "kind": "child",
-          "name": "Diamonds"
+          "name": "Status/Diamonds/Count"
+        }
+      },
+      {
+        "name": "_diamonds",
+        "type": {
+          "kind": "node",
+          "className": "UINode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Status/Diamonds"
         }
       },
       {
@@ -188,21 +107,26 @@
         }
       },
       {
+        "name": "_pause",
+        "type": {
+          "kind": "node",
+          "className": "UINode"
+        },
+        "access": "private",
+        "default": null,
+        "hidden": true,
+        "ref": {
+          "kind": "child",
+          "name": "Pause"
+        }
+      },
+      {
         "name": "_maxHealth",
         "type": {
           "kind": "number"
         },
         "access": "private",
         "default": 0,
-        "hidden": true
-      },
-      {
-        "name": "_device",
-        "type": {
-          "kind": "string"
-        },
-        "access": "private",
-        "default": "",
         "hidden": true
       }
     ],

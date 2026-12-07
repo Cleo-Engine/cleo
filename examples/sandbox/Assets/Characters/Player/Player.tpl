@@ -26475,6 +26475,11 @@
                       "borderRadius": 0,
                       "borderWidth": 0,
                       "borderColor": [0, 0, 0, 1],
+                      "style": "HUD Text",
+                      "styleOverrides": [
+                        "fontSize",
+                        "fontWeight"
+                      ],
                       "text": "0",
                       "fontSize": 56,
                       "fontFamily": "",
@@ -26514,6 +26519,11 @@
                       "borderRadius": 0,
                       "borderWidth": 0,
                       "borderColor": [0, 0, 0, 1],
+                      "style": "HUD Text",
+                      "styleOverrides": [
+                        "fontSize",
+                        "fontWeight"
+                      ],
                       "text": "/ 0",
                       "fontSize": 28,
                       "fontFamily": "",
@@ -26553,6 +26563,10 @@
                       "borderRadius": 0,
                       "borderWidth": 0,
                       "borderColor": [0, 0, 0, 1],
+                      "style": "HUD Hint",
+                      "styleOverrides": [
+                        "fontSize"
+                      ],
                       "text": "",
                       "fontSize": 22,
                       "fontFamily": "",
@@ -26585,7 +26599,9 @@
                   "padding": [0, 0, 0, 0],
                   "borderRadius": 10,
                   "borderWidth": 0,
-                  "borderColor": [0, 0, 0, 1]
+                  "borderColor": [0, 0, 0, 1],
+                  "style": "HUD Panel",
+                  "ownVisibility": true
                 },
                 "id": "6682bb573843620c8af6fb4d4795b7fa"
               },
@@ -26617,6 +26633,7 @@
                   "borderRadius": 0,
                   "borderWidth": 0,
                   "borderColor": [0, 0, 0, 1],
+                  "style": "HUD Text",
                   "text": "Reloading",
                   "fontSize": 26,
                   "fontFamily": "",
@@ -26624,7 +26641,9 @@
                   "align": "center",
                   "vAlign": "top",
                   "wrap": false,
-                  "lineHeight": 1.2
+                  "lineHeight": 1.2,
+                  "textKey": "hud.reloading",
+                  "ownVisibility": true
                 },
                 "id": "d9b005ff452fe9ae9d47f5d559dfe7fc"
               },
@@ -26644,7 +26663,7 @@
                     "children": [],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0, 0],
                       "anchorMax": [1, 1],
@@ -26682,7 +26701,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -26701,6 +26720,11 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "HUD Text",
+                          "styleOverrides": [
+                            "fontSize",
+                            "fontWeight"
+                          ],
                           "text": "AK-47",
                           "fontSize": 26,
                           "fontFamily": "",
@@ -26721,7 +26745,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -26740,6 +26764,10 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "HUD Hint",
+                          "styleOverrides": [
+                            "fontSize"
+                          ],
                           "text": "30 / 90",
                           "fontSize": 17,
                           "fontFamily": "",
@@ -26754,7 +26782,7 @@
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -26785,7 +26813,7 @@
                     "children": [],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -26823,7 +26851,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -26842,6 +26870,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Label",
                           "text": "Unarmed",
                           "fontSize": 24,
                           "fontFamily": "",
@@ -26849,7 +26878,8 @@
                           "align": "center",
                           "vAlign": "middle",
                           "wrap": true,
-                          "lineHeight": 1.2
+                          "lineHeight": 1.2,
+                          "textKey": "wheel.unarmed"
                         },
                         "id": "6aad1a236bf09106cebf4265b2ba3e08"
                       },
@@ -26862,7 +26892,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -26881,6 +26911,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Ammo",
                           "text": "Holster",
                           "fontSize": 16,
                           "fontFamily": "",
@@ -26888,14 +26919,15 @@
                           "align": "center",
                           "vAlign": "middle",
                           "wrap": true,
-                          "lineHeight": 1.2
+                          "lineHeight": 1.2,
+                          "textKey": "wheel.holster"
                         },
                         "id": "669a657924ba9956553b0dd71d53c394"
                       }
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -26913,7 +26945,8 @@
                       "padding": [0, 0, 0, 0],
                       "borderRadius": 16,
                       "borderWidth": 2,
-                      "borderColor": [1, 1, 1, 0.14]
+                      "borderColor": [1, 1, 1, 0.14],
+                      "style": "Wheel Slot"
                     },
                     "id": "441f97268de913a7a36e75404cd33d09"
                   },
@@ -26933,7 +26966,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -26952,6 +26985,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Label",
                           "text": "Pistol",
                           "fontSize": 19,
                           "fontFamily": "",
@@ -26972,7 +27006,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -26991,6 +27025,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Ammo",
                           "text": "12 / 48",
                           "fontSize": 15,
                           "fontFamily": "",
@@ -27011,7 +27046,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -27039,7 +27074,7 @@
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -27057,7 +27092,8 @@
                       "padding": [0, 0, 0, 0],
                       "borderRadius": 16,
                       "borderWidth": 2,
-                      "borderColor": [1, 1, 1, 0.14]
+                      "borderColor": [1, 1, 1, 0.14],
+                      "style": "Wheel Slot"
                     },
                     "id": "c70a39e30a35d3b4997d26d1d0a7d0da"
                   },
@@ -27077,7 +27113,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -27096,6 +27132,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Label",
                           "text": "AK-47",
                           "fontSize": 19,
                           "fontFamily": "",
@@ -27116,7 +27153,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -27135,6 +27172,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Ammo",
                           "text": "30 / 90",
                           "fontSize": 15,
                           "fontFamily": "",
@@ -27155,7 +27193,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -27183,7 +27221,7 @@
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -27201,7 +27239,8 @@
                       "padding": [0, 0, 0, 0],
                       "borderRadius": 16,
                       "borderWidth": 2,
-                      "borderColor": [1, 0.86, 0.55, 1]
+                      "borderColor": [1, 0.86, 0.55, 1],
+                      "style": "Wheel Slot"
                     },
                     "id": "85269a9adbb8aec37d241404d91cf8bd"
                   },
@@ -27221,7 +27260,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -27240,6 +27279,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Label",
                           "text": "SAPS-12",
                           "fontSize": 19,
                           "fontFamily": "",
@@ -27260,7 +27300,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -27279,6 +27319,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Ammo",
                           "text": "8 / 32",
                           "fontSize": 15,
                           "fontFamily": "",
@@ -27299,7 +27340,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -27327,7 +27368,7 @@
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -27345,7 +27386,8 @@
                       "padding": [0, 0, 0, 0],
                       "borderRadius": 16,
                       "borderWidth": 2,
-                      "borderColor": [1, 1, 1, 0.14]
+                      "borderColor": [1, 1, 1, 0.14],
+                      "style": "Wheel Slot"
                     },
                     "id": "dca2acbe2871301726007490d5284ee1"
                   }
@@ -27376,14 +27418,16 @@
                   "padding": [0, 0, 0, 0],
                   "borderRadius": 0,
                   "borderWidth": 0,
-                  "borderColor": [0, 0, 0, 1]
+                  "borderColor": [0, 0, 0, 1],
+                  "ownVisibility": true
                 },
                 "scriptVars": {
                   "fadeSeconds": 0.12,
                   "mouseRange": 140,
                   "deadZone": 0.35,
                   "stickRange": 8,
-                  "pointerRadius": 98
+                  "pointerRadius": 98,
+                  "litScale": 1.1
                 },
                 "id": "6e48b76f00950540793dc591fabc1762"
               }
@@ -27426,7 +27470,8 @@
               "maxScale": 4,
               "billboard": true,
               "clampToScreen": false,
-              "hideBehindCamera": true
+              "hideBehindCamera": true,
+              "respectSafeArea": true
             },
             "id": "8c5155fbbeced7663c646515d4cf2778"
           },
@@ -39767,6 +39812,11 @@
                       "borderRadius": 0,
                       "borderWidth": 0,
                       "borderColor": [0, 0, 0, 1],
+                      "style": "HUD Text",
+                      "styleOverrides": [
+                        "fontSize",
+                        "fontWeight"
+                      ],
                       "text": "0",
                       "fontSize": 56,
                       "fontFamily": "",
@@ -39805,6 +39855,11 @@
                       "borderRadius": 0,
                       "borderWidth": 0,
                       "borderColor": [0, 0, 0, 1],
+                      "style": "HUD Text",
+                      "styleOverrides": [
+                        "fontSize",
+                        "fontWeight"
+                      ],
                       "text": "/ 0",
                       "fontSize": 28,
                       "fontFamily": "",
@@ -39843,6 +39898,10 @@
                       "borderRadius": 0,
                       "borderWidth": 0,
                       "borderColor": [0, 0, 0, 1],
+                      "style": "HUD Hint",
+                      "styleOverrides": [
+                        "fontSize"
+                      ],
                       "text": "",
                       "fontSize": 22,
                       "fontFamily": "",
@@ -39874,7 +39933,9 @@
                   "padding": [0, 0, 0, 0],
                   "borderRadius": 10,
                   "borderWidth": 0,
-                  "borderColor": [0, 0, 0, 1]
+                  "borderColor": [0, 0, 0, 1],
+                  "style": "HUD Panel",
+                  "ownVisibility": true
                 }
               },
               {
@@ -39905,6 +39966,7 @@
                   "borderRadius": 0,
                   "borderWidth": 0,
                   "borderColor": [0, 0, 0, 1],
+                  "style": "HUD Text",
                   "text": "Reloading",
                   "fontSize": 26,
                   "fontFamily": "",
@@ -39912,7 +39974,9 @@
                   "align": "center",
                   "vAlign": "top",
                   "wrap": false,
-                  "lineHeight": 1.2
+                  "lineHeight": 1.2,
+                  "textKey": "hud.reloading",
+                  "ownVisibility": true
                 }
               },
               {
@@ -39931,7 +39995,7 @@
                     "children": [],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0, 0],
                       "anchorMax": [1, 1],
@@ -39968,7 +40032,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -39987,6 +40051,11 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "HUD Text",
+                          "styleOverrides": [
+                            "fontSize",
+                            "fontWeight"
+                          ],
                           "text": "AK-47",
                           "fontSize": 26,
                           "fontFamily": "",
@@ -40006,7 +40075,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40025,6 +40094,10 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "HUD Hint",
+                          "styleOverrides": [
+                            "fontSize"
+                          ],
                           "text": "30 / 90",
                           "fontSize": 17,
                           "fontFamily": "",
@@ -40038,7 +40111,7 @@
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -40068,7 +40141,7 @@
                     "children": [],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -40105,7 +40178,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40124,6 +40197,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Label",
                           "text": "Unarmed",
                           "fontSize": 24,
                           "fontFamily": "",
@@ -40131,7 +40205,8 @@
                           "align": "center",
                           "vAlign": "middle",
                           "wrap": true,
-                          "lineHeight": 1.2
+                          "lineHeight": 1.2,
+                          "textKey": "wheel.unarmed"
                         }
                       },
                       {
@@ -40143,7 +40218,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40162,6 +40237,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Ammo",
                           "text": "Holster",
                           "fontSize": 16,
                           "fontFamily": "",
@@ -40169,13 +40245,14 @@
                           "align": "center",
                           "vAlign": "middle",
                           "wrap": true,
-                          "lineHeight": 1.2
+                          "lineHeight": 1.2,
+                          "textKey": "wheel.holster"
                         }
                       }
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -40193,7 +40270,8 @@
                       "padding": [0, 0, 0, 0],
                       "borderRadius": 16,
                       "borderWidth": 2,
-                      "borderColor": [1, 1, 1, 0.14]
+                      "borderColor": [1, 1, 1, 0.14],
+                      "style": "Wheel Slot"
                     }
                   },
                   {
@@ -40212,7 +40290,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40231,6 +40309,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Label",
                           "text": "Pistol",
                           "fontSize": 19,
                           "fontFamily": "",
@@ -40250,7 +40329,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40269,6 +40348,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Ammo",
                           "text": "12 / 48",
                           "fontSize": 15,
                           "fontFamily": "",
@@ -40288,7 +40368,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40315,7 +40395,7 @@
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -40333,7 +40413,8 @@
                       "padding": [0, 0, 0, 0],
                       "borderRadius": 16,
                       "borderWidth": 2,
-                      "borderColor": [1, 1, 1, 0.14]
+                      "borderColor": [1, 1, 1, 0.14],
+                      "style": "Wheel Slot"
                     }
                   },
                   {
@@ -40352,7 +40433,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40371,6 +40452,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Label",
                           "text": "AK-47",
                           "fontSize": 19,
                           "fontFamily": "",
@@ -40390,7 +40472,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40409,6 +40491,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Ammo",
                           "text": "30 / 90",
                           "fontSize": 15,
                           "fontFamily": "",
@@ -40428,7 +40511,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40455,7 +40538,7 @@
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -40473,7 +40556,8 @@
                       "padding": [0, 0, 0, 0],
                       "borderRadius": 16,
                       "borderWidth": 2,
-                      "borderColor": [1, 0.86, 0.55, 1]
+                      "borderColor": [1, 0.86, 0.55, 1],
+                      "style": "Wheel Slot"
                     }
                   },
                   {
@@ -40492,7 +40576,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40511,6 +40595,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Label",
                           "text": "SAPS-12",
                           "fontSize": 19,
                           "fontFamily": "",
@@ -40530,7 +40615,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40549,6 +40634,7 @@
                           "borderRadius": 0,
                           "borderWidth": 0,
                           "borderColor": [0, 0, 0, 1],
+                          "style": "Wheel Ammo",
                           "text": "8 / 32",
                           "fontSize": 15,
                           "fontFamily": "",
@@ -40568,7 +40654,7 @@
                         "children": [],
                         "variables": {},
                         "spawnOnStart": true,
-                        "visible": false,
+                        "visible": true,
                         "ui": {
                           "anchorMin": [0, 0.5],
                           "anchorMax": [1, 0.5],
@@ -40595,7 +40681,7 @@
                     ],
                     "variables": {},
                     "spawnOnStart": true,
-                    "visible": false,
+                    "visible": true,
                     "ui": {
                       "anchorMin": [0.5, 0.5],
                       "anchorMax": [0.5, 0.5],
@@ -40613,7 +40699,8 @@
                       "padding": [0, 0, 0, 0],
                       "borderRadius": 16,
                       "borderWidth": 2,
-                      "borderColor": [1, 1, 1, 0.14]
+                      "borderColor": [1, 1, 1, 0.14],
+                      "style": "Wheel Slot"
                     }
                   }
                 ],
@@ -40643,14 +40730,16 @@
                   "padding": [0, 0, 0, 0],
                   "borderRadius": 0,
                   "borderWidth": 0,
-                  "borderColor": [0, 0, 0, 1]
+                  "borderColor": [0, 0, 0, 1],
+                  "ownVisibility": true
                 },
                 "scriptVars": {
                   "fadeSeconds": 0.12,
                   "mouseRange": 140,
                   "deadZone": 0.35,
                   "stickRange": 8,
-                  "pointerRadius": 98
+                  "pointerRadius": 98,
+                  "litScale": 1.1
                 }
               }
             ],
@@ -40692,7 +40781,8 @@
               "maxScale": 4,
               "billboard": true,
               "clampToScreen": false,
-              "hideBehindCamera": true
+              "hideBehindCamera": true,
+              "respectSafeArea": true
             }
           }
         },
