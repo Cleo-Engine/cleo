@@ -54,11 +54,50 @@
     "1283": {
       "solid": true
     },
+    "1548": {
+      "oneWay": true
+    },
+    "1549": {
+      "oneWay": true
+    },
+    "1550": {
+      "oneWay": true
+    },
+    "1552": {
+      "oneWay": true
+    },
+    "1553": {
+      "oneWay": true
+    },
+    "1555": {
+      "oneWay": true
+    },
+    "1557": {
+      "oneWay": true
+    },
+    "1558": {
+      "oneWay": true
+    },
+    "1559": {
+      "oneWay": true
+    },
     "1567": {
       "solid": true
     },
     "1674": {
       "solid": true
+    },
+    "1676": {
+      "oneWay": true
+    },
+    "1677": {
+      "oneWay": true
+    },
+    "1686": {
+      "oneWay": true
+    },
+    "1687": {
+      "oneWay": true
     },
     "1695": {
       "solid": true

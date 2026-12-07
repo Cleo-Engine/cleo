@@ -20,7 +20,7 @@
   },
   "identity": {
     "version": "1.0.0",
-    "appId": "",
+    "appId": "com.cleo.game.duskwell",
     "icon": "",
     "cover": "cover-bc785ee5.jpg"
   },
@@ -65,5 +65,24 @@
     "trust": "coop",
     "allocator": "",
     "mode": ""
+  },
+  "splash": {
+    "title": "",
+    "subtitle": "",
+    "background": "",
+    "textColor": "",
+    "accent": "",
+    "backgroundImage": "",
+    "logo": "cleo",
+    "logoImage": "",
+    "cards": [],
+    "madeWithCleo": true,
+    "startupScript": ""
+  },
+  "autoloads": [],
+  "twoD": {
+    "pixelsPerUnit": 16,
+    "pixelArt": true,
+    "spriteOrder": "side"
   }
 }

@@ -69,5 +69,9 @@
     "trust": "coop",
     "allocator": "",
     "mode": ""
+  },
+  "uiTheme": {
+    "tokens": {},
+    "styles": {}
   }
 }
