@@ -1,4 +1,4 @@
-import { TextureManager } from 'cleo';
+import { TextureManager, uiTheme, uiThemeVersion } from 'cleo';
 import type { UINode, UIColor } from 'cleo';
 import { buttonOverlay, isUI, measuredByPage, uiStackIndex } from './uiTypes';
 import { clamp } from '@cleo/app-kit/utils/math';
@@ -30,6 +30,68 @@ export interface UIBinding {
     /** The node held the focus (or a text field the keyboard) at the last sync: the page's focus moves on a change only. */
     hadFocus?: boolean;
     hadEditing?: boolean;
+    /** The drop shadow its look asks for, which the focus ring's halo joins while it holds the focus. */
+    shadow?: string;
+}
+
+type Look = Record<string, unknown>;
+
+/** Its look now: in the state Studio forces on it while authoring, else the state the pointer and the focus put it in. */
+function lookOf(node: UINode, view: UIEditorView | null): Look {
+    const forced = view?.forced.get(node.id);
+    const state = forced ? (forced === 'normal' ? null : forced) : node.lookState;
+    return node.look(state) as Look;
+}
+
+const colorOf = (v: unknown): UIColor | undefined => Array.isArray(v) && v.length === 4 ? v as UIColor : undefined;
+const numberOf = (v: unknown, d: number): number => typeof v === 'number' && Number.isFinite(v) ? v : d;
+
+/** The CSS background for a fill colour and, when it has one, the gradient it fades into. */
+export function fillCss(look: Look): string {
+    const tint = colorOf(look.tint) ?? colorOf(look.textColor);
+    const to = colorOf(look.gradientColor);
+    if (to && to[3] > 0)
+        return `linear-gradient(${numberOf(look.gradientAngle, 180)}deg, ${cssColor(tint ?? [0, 0, 0, 0])}, ${cssColor(to)})`;
+    return cssColor(tint);
+}
+
+/** The CSS shadow its look asks for (`text` for a text's own shadow, which has no spread), or ''. */
+export function shadowCss(look: Look, text = false): string {
+    const color = colorOf(look.shadowColor);
+    if (!color || color[3] <= 0) return '';
+    const [x, y] = Array.isArray(look.shadowOffset) ? look.shadowOffset as number[] : [0, 4];
+    const blur = numberOf(look.shadowBlur, 8);
+    return text ? `${x}px ${y}px ${blur}px ${cssColor(color)}` : `${x}px ${y}px ${blur}px ${numberOf(look.shadowSpread, 0)}px ${cssColor(color)}`;
+}
+
+/** The CSS border radius: per corner when any is set, else the one radius. */
+export function radiusCss(look: Look): string {
+    const corners = Array.isArray(look.cornerRadii) ? look.cornerRadii as number[] : null;
+    if (corners && corners.some(v => v > 0)) return corners.map(v => `${v}px`).join(' ');
+    const r = numberOf(look.borderRadius, 0);
+    return r ? `${r}px` : '';
+}
+
+/** A style's transition between looks, as CSS. */
+function transitionCss(node: UINode): string {
+    const s = node.styleBehaviour.transition;
+    return s > 0 ? ['background', 'color', 'box-shadow', 'border-color', 'opacity'].map(p => `${p} ${s}s ease`).join(', ') : '';
+}
+
+/** Fonts the theme names, each loaded into the page once (a `data:` file imported into the project, or a URL). */
+const loadedFonts = new Set<string>();
+export function loadThemeFonts(): void {
+    if (typeof document === 'undefined' || typeof FontFace === 'undefined') return;
+    for (const f of uiTheme().fonts ?? []) {
+        const key = `${f.family}|${f.weight ?? ''}|${f.style ?? ''}|${f.src.length}|${f.src.slice(0, 64)}`;
+        if (loadedFonts.has(key)) continue;
+        loadedFonts.add(key);
+        try {
+            const face = new FontFace(f.family, `url(${JSON.stringify(f.src)})`, { weight: f.weight ?? 'normal', style: f.style ?? 'normal' });
+            (document.fonts as unknown as { add(face: FontFace): void }).add(face);
+            void face.load().catch(() => loadedFonts.delete(key));
+        } catch { loadedFonts.delete(key); }
+    }
 }
 
 export type UIRegistry = Map<string, UIBinding>;
@@ -81,9 +143,21 @@ function displayFor(node: UINode): string {
         ? 'flex' : 'block';
 }
 
-function applyBorder(style: CSSStyleDeclaration, node: UINode): void {
-    style.borderRadius = node.borderRadius ? `${node.borderRadius}px` : '';
-    style.border = node.borderWidth > 0 ? `${node.borderWidth}px solid ${cssColor(node.borderColor)}` : '';
+function applyBorder(style: CSSStyleDeclaration, node: UINode, look: Look = node.look(null) as Look): void {
+    style.borderRadius = radiusCss(look);
+    const w = numberOf(look.borderWidth, 0);
+    style.border = w > 0 ? `${w}px solid ${cssColor(colorOf(look.borderColor) ?? node.borderColor)}` : '';
+}
+
+/** The box's own look: fill (and gradient), border, drop shadow, the transition between looks. */
+function applyBox(binding: UIBinding, look: Look, fill = true): void {
+    const { node, box } = binding;
+    const style = box.style;
+    if (fill) style.background = fillCss(look);
+    applyBorder(style, node, look);
+    binding.shadow = shadowCss(look);
+    style.boxShadow = binding.shadow;
+    style.transition = transitionCss(node);
 }
 
 /**
@@ -136,7 +210,7 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
         style.display = node.visible && !view?.hidden.has(node.id) ? displayFor(node) : 'none';
     }
 
-    style.opacity = String(node.opacity);
+    style.opacity = String(numberOf(node.look(null).opacity, node.opacity));
     style.zIndex = String(uiStackIndex(node));
     style.overflow = node.clip ? 'hidden' : '';
     // Interactivity is opt-in per node so a HUD never swallows a click meant for the 3D scene; in
@@ -147,9 +221,8 @@ function syncLayout(binding: UIBinding, interactive: boolean, editorPick: boolea
     // A locked element lets an authoring click through to what is behind it, as a locked node does in the 3D view.
     const pickable = editorPick && !isUI(node, 'uiRoot') && !view?.locked.has(node.id);
     style.pointerEvents = pickable || ((interactive || !!view?.preview) && node.interactive) || blocks ? 'auto' : 'none';
-    style.padding = node.padding.some(v => v !== 0)
-        ? `${node.padding[1]}px ${node.padding[2]}px ${node.padding[3]}px ${node.padding[0]}px`
-        : '';
+    const pad = node.effectivePadding;
+    style.padding = pad.some(v => v !== 0) ? `${pad[1]}px ${pad[2]}px ${pad[3]}px ${pad[0]}px` : '';
 }
 
 /**
@@ -176,16 +249,21 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
     const style = box.style;
 
     if (isUI(node, 'uiRoot')) return;
+    const look = lookOf(node, view);
 
     if (isUI(node, 'uiText')) {
         if (binding.label && binding.label.textContent !== node.text) binding.label.textContent = node.text;
-        style.color = cssColor(node.tint);
-        style.fontSize = `${node.fontSize}px`;
-        style.fontFamily = node.fontFamily || '';
-        style.fontWeight = String(node.fontWeight);
+        style.color = cssColor(colorOf(look.textColor) ?? node.tint);
+        style.fontSize = `${numberOf(look.fontSize, node.fontSize)}px`;
+        style.fontFamily = typeof look.fontFamily === 'string' ? look.fontFamily : node.fontFamily || '';
+        style.fontWeight = String(numberOf(look.fontWeight, node.fontWeight));
         style.textAlign = node.align;
-        style.lineHeight = String(node.lineHeight);
-        style.letterSpacing = node.letterSpacing ? `${node.letterSpacing}em` : '';
+        style.lineHeight = String(numberOf(look.lineHeight, node.lineHeight));
+        const spacing = numberOf(look.letterSpacing, node.letterSpacing);
+        style.letterSpacing = spacing ? `${spacing}em` : '';
+        // A text's shadow is its letters', and its box has no fill of its own.
+        style.textShadow = shadowCss(look, true);
+        style.transition = transitionCss(node);
         // pre-line, not normal: a `\n` in the text is a hard break (a message body, a menu blurb), while
         // runs of spaces still collapse and long lines still wrap.
         style.whiteSpace = node.wrap ? 'pre-line' : 'nowrap';
@@ -195,17 +273,43 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
     }
 
     if (isUI(node, 'uiImage')) {
+        const src = textureSrc(node.textureId);
+        binding.waitingImage = !!node.textureId && src === '';
+        const [u, v, uw, vh] = node.uvRect;
+        const region = u !== 0 || v !== 0 || uw !== 1 || vh !== 1;
+        const sliced = node.slice.some(s => s > 0);
+        // Tiled, a region of a sheet, or nine-sliced: drawn by the box's own background (or border image), which can
+        // repeat, crop and slice; otherwise by the <img>, which fits.
+        const onBox = node.fit === 'tile' || region || sliced;
         if (binding.image) {
-            const src = textureSrc(node.textureId);
             if (binding.image.getAttribute('src') !== src) binding.image.setAttribute('src', src);
-            binding.waitingImage = !!node.textureId && src === '';
+            binding.image.style.display = onBox ? 'none' : '';
             binding.image.style.objectFit = node.fit === 'tile' ? 'fill' : node.fit;
             binding.image.style.width = '100%';
             binding.image.style.height = '100%';
             // An image's tint contributes its alpha only; CSS cannot multiply by an arbitrary colour.
             binding.image.style.opacity = String(node.tint[3]);
         }
-        applyBorder(style, node);
+        const url = src ? `url(${JSON.stringify(src)})` : '';
+        if (sliced) {
+            const [l, t, r, b] = node.slice;
+            style.background = '';
+            style.borderStyle = 'solid';
+            style.borderColor = 'transparent';
+            style.borderWidth = `${t}px ${r}px ${b}px ${l}px`;
+            style.borderImage = url ? `${url} ${t} ${r} ${b} ${l} fill / ${t}px ${r}px ${b}px ${l}px ${node.fit === 'tile' ? 'round' : 'stretch'}` : '';
+            style.borderRadius = '';
+        } else {
+            style.borderImage = '';
+            applyBorder(style, node, look);
+            style.backgroundImage = onBox ? url : '';
+            style.backgroundRepeat = node.fit === 'tile' && !region ? 'repeat' : 'no-repeat';
+            // A region: the sheet scaled so the region fills the box, and moved to it.
+            style.backgroundSize = region ? `${100 / Math.max(1e-6, uw)}% ${100 / Math.max(1e-6, vh)}%` : node.fit === 'tile' ? '' : '100% 100%';
+            style.backgroundPosition = region
+                ? `${uw < 1 ? (u / (1 - uw)) * 100 : 0}% ${vh < 1 ? (v / (1 - vh)) * 100 : 0}%` : '';
+        }
+        style.opacity = String(node.tint[3] * numberOf(look.opacity, node.opacity));
         return;
     }
 
@@ -213,22 +317,26 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
         if (binding.label && binding.label.textContent !== node.label) binding.label.textContent = node.label;
         const forced = view?.forced.get(node.id);
         const disabled = forced ? forced === 'disabled' : node.disabled;
-        style.background = cssColor(disabled ? node.disabledTint : node.tint);
-        // The hover or pressed colour over the button's own, as a one-colour gradient: an image layer sits on top
-        // of the background colour, which is the composite wanted.
-        const overlay = buttonOverlay(node, forced);
-        style.backgroundImage = overlay ? `linear-gradient(${cssColor(overlay)}, ${cssColor(overlay)})` : '';
+        // A style with a block for the state it is in draws that state itself; else the button's own state colours.
+        const state = forced ? (forced === 'normal' ? null : forced) : node.lookState;
+        const styled = !!state && styleHasState(node, state);
+        applyBox(binding, look, false);
+        if (styled) style.background = fillCss(look);
+        else {
+            style.background = disabled ? cssColor(node.disabledTint) : fillCss(look);
+            // The hover or pressed colour over the button's own, as a one-colour gradient laid over its fill.
+            const overlay = buttonOverlay(node, forced);
+            if (overlay) style.background = `linear-gradient(${cssColor(overlay)}, ${cssColor(overlay)}), ${style.background || 'transparent'}`;
+        }
         style.cursor = node.disabled ? 'not-allowed' : 'pointer';
         style.alignItems = 'center';
         style.justifyContent = 'center';
-        style.color = '#fff';
-        applyBorder(style, node);
+        applyLabelLook(style, look);
         return;
     }
 
     if (isUI(node, 'uiProgressBar')) {
-        style.background = cssColor(node.tint);
-        applyBorder(style, node);
+        applyBox(binding, look);
         if (binding.fill) {
             const f = node.fraction;
             const fs = binding.fill.style;
@@ -248,8 +356,7 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
     }
 
     if (isUI(node, 'uiSlider')) {
-        style.background = cssColor(node.tint);
-        applyBorder(style, node);
+        applyBox(binding, look);
         const f = node.fraction;
         if (binding.fill) {
             const fs = binding.fill.style;
@@ -276,12 +383,12 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
     }
 
     if (isUI(node, 'uiToggle')) {
+        applyBox(binding, look, false);
         style.background = cssColor(node.checked ? node.onTint : node.offTint);
         style.alignItems = 'center';
         style.gap = '6px';
-        style.color = '#fff';
+        applyLabelLook(style, look);
         style.cursor = 'pointer';
-        applyBorder(style, node);
         if (binding.label && binding.label.textContent !== node.label) binding.label.textContent = node.label;
         if (binding.knob) {
             const ks = binding.knob.style;
@@ -294,8 +401,7 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
     }
 
     if (isUI(node, 'uiTextInput')) {
-        style.background = cssColor(node.tint);
-        applyBorder(style, node);
+        applyBox(binding, look);
         if (binding.input) {
             // Never write the field while it is focused: that moves the caret to the end on every
             // keystroke.
@@ -326,8 +432,23 @@ function syncContent(binding: UIBinding, view: UIEditorView | null): void {
     // A spacer is empty room in a stack: it draws nothing, whatever an older scene stored as its tint.
     if (isUI(node, 'uiSpacer')) { style.background = ''; return; }
 
-    style.background = cssColor(node.tint);
-    applyBorder(style, node);
+    applyBox(binding, look);
+}
+
+/** Whether the element's style has a block of its own for `state`. */
+function styleHasState(node: UINode, state: string): boolean {
+    if (!node.style) return false;
+    const look = node.look(state as never) as Look, base = node.look(null) as Look;
+    return Object.keys(look).some(k => look[k] !== base[k]);
+}
+
+/** A label's colour and face (a button's, a toggle's): its style's, or white in the page's font. */
+function applyLabelLook(style: CSSStyleDeclaration, look: Look): void {
+    style.color = cssColor(colorOf(look.textColor) ?? [1, 1, 1, 1]);
+    style.fontFamily = typeof look.fontFamily === 'string' ? look.fontFamily : '';
+    style.fontSize = typeof look.fontSize === 'number' ? `${look.fontSize}px` : '';
+    style.fontWeight = typeof look.fontWeight === 'number' ? String(look.fontWeight) : '';
+    style.letterSpacing = typeof look.letterSpacing === 'number' && look.letterSpacing ? `${look.letterSpacing}em` : '';
 }
 
 /** The ring round the element holding the focus, drawn while the game runs: light, with a dark edge for any background. */
@@ -372,7 +493,7 @@ function syncFocus(binding: UIBinding, interactive: boolean, view: UIEditorView 
     syncRole(binding);
     if (!interactive) {
         // Authoring: a look forced to Focused shows the ring's halo; the outline is the selection's, so it is left alone.
-        if (view) box.style.boxShadow = view.forced.get(node.id) === 'focused' ? FOCUS_RING.halo : '';
+        if (view) box.style.boxShadow = [view.forced.get(node.id) === 'focused' ? FOCUS_RING.halo : '', binding.shadow ?? ''].filter(Boolean).join(', ');
         return;
     }
     const style = box.style;
@@ -381,7 +502,8 @@ function syncFocus(binding: UIBinding, interactive: boolean, view: UIEditorView 
     const ring = node.focused && node.focusVisible;
     style.outline = ring ? FOCUS_RING.outline : focusable ? 'none' : '';
     style.outlineOffset = ring ? FOCUS_RING.offset : '';
-    style.boxShadow = ring ? FOCUS_RING.halo : '';
+    // The ring's halo joins the element's own shadow, never replaces it.
+    style.boxShadow = [ring ? FOCUS_RING.halo : '', binding.shadow ?? ''].filter(Boolean).join(', ');
 
     const doc = typeof document !== 'undefined' ? document : null;
     const editing = isUI(node, 'uiTextInput') && node.editing;
@@ -403,6 +525,9 @@ function syncFocus(binding: UIBinding, interactive: boolean, view: UIEditorView 
 
 /** Reused across frames so the batched measure pass allocates nothing. */
 const pendingMeasure: UIBinding[] = [];
+
+/** The theme each registry last drew with. */
+const seenTheme = new WeakMap<UIRegistry, number>();
 
 /** The TextureManager.imageRevision each registry last synced against. */
 const seenImageRevision = new WeakMap<UIRegistry, number>();
@@ -452,6 +577,11 @@ export function syncUI(
     const fonts = currentFontEpoch();
     const fontsMoved = seenFontEpoch.get(registry) !== fonts;
     seenFontEpoch.set(registry, fonts);
+    // A new theme redraws every element (any may have a style), and loads the fonts it names.
+    const theme = uiThemeVersion();
+    const themeMoved = seenTheme.get(registry) !== theme;
+    seenTheme.set(registry, theme);
+    if (themeMoved) loadThemeFonts();
     for (const binding of registry.values()) {
         const { node } = binding;
         // A node removed from the scene between the last React commit and this frame still has a binding.
@@ -461,7 +591,7 @@ export function syncUI(
         // solve produced different geometry and drives the layout path only.
         const revision = node.revision;
         const layoutVersion = node.layoutVersion;
-        const authored = force || revision !== binding.lastRevision;
+        const authored = force || themeMoved || revision !== binding.lastRevision;
         const layoutMoved = layoutVersion !== binding.lastLayout;
 
         if (authored || layoutMoved) {

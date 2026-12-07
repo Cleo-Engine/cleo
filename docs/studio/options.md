@@ -365,6 +365,22 @@ How much of the frame the 3D sounds may spend.
 - **Occlusion rays** — how many rays a frame may cast to test which sounds are behind walls, shared by every
   occluding emitter. 8 by default; 0 turns occlusion off.
 
+### UI theme
+
+The project's styles for its game UI: a style is a look a UI element points at with its **Style** row, so
+a button styled once looks the same everywhere, and changing the style changes them all.
+
+- **Styles**: each has a name, a style it **builds on** (its values first, this one's over them), the values
+  it sets (tick a value to set it), and the same for each **state**: **Hover**, **Pressed**, **Focused**,
+  **Disabled**. **Transition** blends a change of state over that many seconds; **Hover sound** and
+  **Press sound** play a sound sample as the pointer reaches it and as it is pressed, in the game.
+- **Tokens**: named colours and sizes a style's values can use instead of their own: change the token
+  and every style using it follows.
+- **Fonts**: font files (`.ttf`, `.otf`, `.woff`, `.woff2`) imported into the project and loaded by the
+  game, by the family a style or a Text names.
+
+The theme is part of the project's settings and is published with the game.
+
 ### Layers
 
 The names of the project's [collision layers](physics.md#layers).

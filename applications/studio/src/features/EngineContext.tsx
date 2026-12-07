@@ -20,7 +20,7 @@ import { useStableActions } from "@cleo/app-kit/utils/useStableActions";
 import { describeChange, logDirtyMark, logDirtyClear, logDirtySkip } from "../utils/dirtyDebug";
 import { isEditorOwnedChange } from "../utils/editorOwned";
 import { ensureTranslatorFor, prepareSceneShaders, engineShaderProgress, ensureScenePrograms, sceneProgramSource, type CountedShaders, type SpawnableSource, type EffectSource } from "../utils/sceneShaders";
-import { resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
+import { setUITheme, resetScriptModules, addScriptModuleSources, nextFrame, ForceFieldNode, setMovieRender, engineEventBus, parseRuntimeScene, setSaveStore, resetSaveSession, beginSaveSessionFrom, particleCopiesOf, precompileTemplateScripts, effectsNamedIn } from "cleo";
 import type { SaveDocument } from "cleo";
 import { playSaveStore, type PlaySavesConfig } from "./saves/playSaves";
 import { dimensionLookPatch, overlayDimensionOf } from "../utils/sceneDimension";
@@ -1453,6 +1453,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     const engine = instanceRef.current;
     if (engine) applyCollisionLayers(engine as any, projectSettings.collisionLayers);
   }, [projectSettings.collisionLayers]);
+  // And the UI theme (Options ▸ Project ▸ UI theme): every styled element redraws with it, in Studio and in Play.
+  useEffect(() => { setUITheme(projectSettings.uiTheme ?? null); }, [projectSettings.uiTheme]);
 
   // Push edits straight into the running system, so Play picks up a rebind with no rebuild — and
   // install Studio's own camera map as an OVERLAY, which is never serialized into a build.

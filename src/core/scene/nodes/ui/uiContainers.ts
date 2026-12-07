@@ -98,8 +98,8 @@ export class UIStackNode extends UINode {
         const kids = flowChildren(this, this._kids);
         const extent = flexLayout(this._slots, this._itemsOf(kids, horizontal), Infinity, Infinity,
             this._gap, this._justify, this._align, false, this._reverse);
-        const [l, t, r, b] = this._padding;
-        const bw = this._borderWidth * 2;
+        const [l, t, r, b] = this.effectivePadding;
+        const bw = this.effectiveBorderWidth * 2;
         return horizontal
             ? [extent.main + l + r + bw, extent.cross + t + b + bw]
             : [extent.cross + l + r + bw, extent.main + t + b + bw];
@@ -221,8 +221,8 @@ export class UIGridNode extends UINode {
         if (this._sizing !== 'content') return super.preferredSize;
         const kids = flowChildren(this, this._kids);
         const width = super.preferredSize[0];
-        const [l, t, r, b] = this._padding;
-        const bw = this._borderWidth * 2;
+        const [l, t, r, b] = this.effectivePadding;
+        const bw = this.effectiveBorderWidth * 2;
         const g = gridLayout(this._cells, kids.length, this._columns > 0 ? Infinity : width - l - r - bw, this._columns,
             this._cellSize[0], this._cellSize[1], this._spacing[0], this._spacing[1]);
         return [this._columns > 0 ? g.width + l + r + bw : width, g.height + t + b + bw];

@@ -6,6 +6,8 @@ import { engineEventBus } from "../../../eventBus";
 import type { UIStackNode } from "./uiContainers";
 import type { UIRootNode } from "./uiRoot";
 import { blurUINode, focusUINode, moveUIFocus } from "./uiFocus";
+import { UI_STYLE_KEYS, resolveUIStyle, uiThemeVersion, type UIStateName, type UIStyleKey } from "./uiTheme";
+import type { ChangeKind } from "../../../eventBus";
 
 /**
  * The UI element base class and the types every UI node shares.
@@ -94,6 +96,17 @@ export class UINode extends Node {
     protected _margin: [number, number, number, number] = [0, 0, 0, 0];
     protected _alignSelf: UIAlignSelf = 'auto';
     protected _ignoreLayout: boolean = false;
+    // Style: a named style of the project's theme (uiTheme.ts), and the values this element sets over it.
+    protected _style: string = '';
+    protected _styleOverrides: Set<string> = new Set();
+    // Box looks beyond a flat fill.
+    protected _gradientColor: UIColor = rgba(0, 0, 0, 0);
+    protected _gradientAngle: number = 180;
+    protected _cornerRadii: [number, number, number, number] = [0, 0, 0, 0];
+    protected _shadowColor: UIColor = rgba(0, 0, 0, 0);
+    protected _shadowOffset: [number, number] = [0, 4];
+    protected _shadowBlur: number = 8;
+    protected _shadowSpread: number = 0;
 
     // --- Resolved by the UI pass. Derived state: assigned directly, never through _notifyChange. ---
     protected _rect: UIRect = emptyRect();        // absolute, in the root's reference units
@@ -167,9 +180,9 @@ export class UINode extends Node {
     }
 
     // --- Appearance ---
-    public get opacity(): number { return this._opacity; }
+    public get opacity(): number { return this._styled('opacity', this._opacity); }
     public set opacity(v: number) { const p = this._opacity; this._opacity = clamp(v, 0, 1); this._touch(); this._notifyChange('component', 'opacity', p, this._opacity); }
-    public get tint(): UIColor { return this._tint; }
+    public get tint(): UIColor { return this._styled(this._styleKeyOf('tint') as UIStyleKey, this._tint); }
     public set tint(v: UIColor) { const p = this._tint; this._tint = numTuple(v, rgba(1, 1, 1, 1)); this._touch(); this._notifyChange('component', 'tint', p, this._tint); }
     public get zOrder(): number { return this._zOrder; }
     public set zOrder(v: number) { const p = this._zOrder; this._zOrder = v; this._touch(); this._notifyChange('component', 'zOrder', p, v); }
@@ -179,14 +192,139 @@ export class UINode extends Node {
     public set clip(v: boolean) { const p = this._clip; this._clip = v; this._touch(); this._notifyChange('component', 'clip', p, v); }
     public get sizing(): UISizing { return this._sizing; }
     public set sizing(v: UISizing) { const p = this._sizing; this._sizing = v; this._touch(); this._notifyChange('component', 'sizing', p, v); }
-    public get padding(): [number, number, number, number] { return this._padding; }
+    public get padding(): [number, number, number, number] { return this._styled('padding', this._padding); }
     public set padding(v: [number, number, number, number]) { const p = this._padding; this._padding = numTuple(v, [0, 0, 0, 0]); this._touch(); this._notifyChange('component', 'padding', p, this._padding); }
-    public get borderRadius(): number { return this._borderRadius; }
+    public get borderRadius(): number { return this._styled('borderRadius', this._borderRadius); }
     public set borderRadius(v: number) { const p = this._borderRadius; this._borderRadius = Math.max(0, v); this._touch(); this._notifyChange('component', 'borderRadius', p, this._borderRadius); }
-    public get borderWidth(): number { return this._borderWidth; }
+    public get borderWidth(): number { return this._styled('borderWidth', this._borderWidth); }
     public set borderWidth(v: number) { const p = this._borderWidth; this._borderWidth = Math.max(0, v); this._touch(); this._notifyChange('component', 'borderWidth', p, this._borderWidth); }
-    public get borderColor(): UIColor { return this._borderColor; }
+    public get borderColor(): UIColor { return this._styled('borderColor', this._borderColor); }
     public set borderColor(v: UIColor) { const p = this._borderColor; this._borderColor = numTuple(v, rgba(0, 0, 0, 1)); this._touch(); this._notifyChange('component', 'borderColor', p, this._borderColor); }
+
+    // --- Style and box looks ---
+    /** The theme style it takes its look from (`''`: none). Its own values override the style's, one by one. */
+    public get style(): string { return this._style; }
+    public set style(v: string) { const p = this._style; this._style = String(v ?? '').trim(); this._touch(); this._notifyChange('component', 'style', p, this._style); }
+    /** The style values this element sets itself, over its style's. */
+    public get styleOverrides(): readonly string[] { return [...this._styleOverrides]; }
+    /** Whether it sets `key` itself rather than taking it from its style. */
+    public isStyleOverridden(key: string): boolean { return this._styleOverrides.has(key); }
+    /** Give `key` back to the style (every value, with no key): the style's value shows again. */
+    public resetStyleOverride(key?: string): void {
+        if (key) this._styleOverrides.delete(key); else this._styleOverrides.clear();
+        this._touch();
+        this._notifyChange('component', 'styleOverrides', undefined, this.styleOverrides);
+    }
+    /** A second colour the fill fades into; transparent (the default) is none. */
+    public get gradientColor(): UIColor { return this._styled('gradientColor', this._gradientColor); }
+    public set gradientColor(v: UIColor) { const p = this._gradientColor; this._gradientColor = numTuple(v, rgba(0, 0, 0, 0)); this._touch(); this._notifyChange('component', 'gradientColor', p, this._gradientColor); }
+    /** The gradient's direction in degrees, as CSS: 180 runs top to bottom, 90 left to right. */
+    public get gradientAngle(): number { return this._styled('gradientAngle', this._gradientAngle); }
+    public set gradientAngle(v: number) { const p = this._gradientAngle; this._gradientAngle = Number(v) || 0; this._touch(); this._notifyChange('component', 'gradientAngle', p, this._gradientAngle); }
+    /** Each corner's radius, top left, top right, bottom right, bottom left; any above 0 replaces the corner radius. */
+    public get cornerRadii(): [number, number, number, number] { return this._styled('cornerRadii', this._cornerRadii); }
+    public set cornerRadii(v: [number, number, number, number]) { const p = this._cornerRadii; this._cornerRadii = numTuple(v, [0, 0, 0, 0]).map(x => Math.max(0, x)) as [number, number, number, number]; this._touch(); this._notifyChange('component', 'cornerRadii', p, this._cornerRadii); }
+    /** A drop shadow's colour (a Text's text shadow); transparent (the default) is none. */
+    public get shadowColor(): UIColor { return this._styled('shadowColor', this._shadowColor); }
+    public set shadowColor(v: UIColor) { const p = this._shadowColor; this._shadowColor = numTuple(v, rgba(0, 0, 0, 0)); this._touch(); this._notifyChange('component', 'shadowColor', p, this._shadowColor); }
+    public get shadowOffset(): [number, number] { return this._styled('shadowOffset', this._shadowOffset); }
+    public set shadowOffset(v: [number, number]) { const p = this._shadowOffset; this._shadowOffset = numTuple(v, [0, 4]); this._touch(); this._notifyChange('component', 'shadowOffset', p, this._shadowOffset); }
+    public get shadowBlur(): number { return this._styled('shadowBlur', this._shadowBlur); }
+    public set shadowBlur(v: number) { const p = this._shadowBlur; this._shadowBlur = Math.max(0, Number(v) || 0); this._touch(); this._notifyChange('component', 'shadowBlur', p, this._shadowBlur); }
+    public get shadowSpread(): number { return this._styled('shadowSpread', this._shadowSpread); }
+    public set shadowSpread(v: number) { const p = this._shadowSpread; this._shadowSpread = Number(v) || 0; this._touch(); this._notifyChange('component', 'shadowSpread', p, this._shadowSpread); }
+
+    /**
+     * @internal A styled value as it shows: the style's (for the element at rest), unless the element sets it itself or the
+     * style leaves it out, else its own. What its getter reads, so the inspector and a script see what is drawn.
+     */
+    protected _styled<T>(key: UIStyleKey, own: T): T {
+        if (!this._style || this._styleOverrides.has(key)) return own;
+        const v = resolveUIStyle(this._style)?.base[key];
+        return v === undefined ? own : v as T;
+    }
+
+    /** @internal Which style value a changed property is: a Text's colour is its `textColor`. */
+    protected _styleKeyOf(prop: string): string { return prop; }
+
+    /** @internal This element's own value for a style key, or undefined when it has no such value of its own. */
+    protected _ownStyleValue(key: UIStyleKey): unknown {
+        switch (key) {
+            case 'tint': return this._tint;
+            case 'gradientColor': return this._gradientColor;
+            case 'gradientAngle': return this._gradientAngle;
+            case 'opacity': return this._opacity;
+            case 'borderWidth': return this._borderWidth;
+            case 'borderColor': return this._borderColor;
+            case 'borderRadius': return this._borderRadius;
+            case 'cornerRadii': return this._cornerRadii;
+            case 'padding': return this._padding;
+            case 'shadowColor': return this._shadowColor;
+            case 'shadowOffset': return this._shadowOffset;
+            case 'shadowBlur': return this._shadowBlur;
+            case 'shadowSpread': return this._shadowSpread;
+            default: return undefined;
+        }
+    }
+
+    /** @internal Setting a styled value on an element with a style keeps it over the style's (an override). */
+    protected _notifyChange(kind: ChangeKind, prop?: string, prev?: unknown, next?: unknown): void {
+        if (this._style && kind === 'component' && prop) {
+            const key = this._styleKeyOf(prop);
+            if ((UI_STYLE_KEYS as readonly string[]).includes(key)) this._styleOverrides.add(key);
+        }
+        super._notifyChange(kind, prop, prev, next);
+    }
+
+    /** The state its look is in now: disabled, pressed, hovered, focused (with the ring), or none. */
+    public get lookState(): UIStateName | null {
+        if ((this as { disabled?: boolean }).disabled) return 'disabled';
+        if (this._held) return 'pressed';
+        if (this._hovered) return 'hover';
+        if (this._focused && this._focusVisible) return 'focused';
+        return null;
+    }
+
+    private _lookCache: { key: string; look: Partial<Record<UIStyleKey, unknown>> } | null = null;
+
+    /**
+     * What it looks like: each style value, from its style (and the style's block for `state`) unless it sets that value
+     * itself, else its own. A value neither has is left out (the page's default).
+     */
+    public look(state: UIStateName | null = this.lookState): Partial<Record<UIStyleKey, unknown>> {
+        const key = `${uiThemeVersion()}:${this._revision}:${state ?? ''}`;
+        if (this._lookCache?.key === key) return this._lookCache.look;
+        const style = this._style ? resolveUIStyle(this._style) : null;
+        const out: Partial<Record<UIStyleKey, unknown>> = {};
+        for (const k of UI_STYLE_KEYS) {
+            const own = this._ownStyleValue(k);
+            const fromStyle = style && !this._styleOverrides.has(k)
+                ? (state && style.states[state]?.[k] !== undefined ? style.states[state]![k] : style.base[k])
+                : undefined;
+            const v = fromStyle !== undefined ? fromStyle : own;
+            if (v !== undefined) out[k] = v;
+        }
+        this._lookCache = { key, look: out };
+        return out;
+    }
+
+    /** The padding it lays its content out inside: its own, or its style's. */
+    public get effectivePadding(): [number, number, number, number] {
+        const p = this.look(null).padding;
+        return Array.isArray(p) && p.length === 4 ? p as [number, number, number, number] : this._padding;
+    }
+
+    /** Its border's width as drawn: its own, or its style's. */
+    public get effectiveBorderWidth(): number {
+        const w = this.look(null).borderWidth;
+        return typeof w === 'number' ? Math.max(0, w) : this._borderWidth;
+    }
+
+    /** The transition between its looks and the sounds it makes, from its style. */
+    public get styleBehaviour(): { transition: number; sounds: { hover?: string; press?: string } } {
+        const style = this._style ? resolveUIStyle(this._style) : null;
+        return { transition: style?.transition ?? 0, sounds: style?.sounds ?? {} };
+    }
 
     // --- In a Column, Row or Grid (its `layout` block) ---
     /** Its share of the free space along a Column or Row. 0: it keeps its size. */
@@ -425,8 +563,8 @@ export class UINode extends Node {
      * @internal
      */
     public _contentBox(out: UIRect): UIRect {
-        const [l, t, r, b] = this._padding;
-        const bw = this._borderWidth;
+        const [l, t, r, b] = this.effectivePadding;
+        const bw = this.effectiveBorderWidth;
         return setRect(out, this._rect.x + l + bw, this._rect.y + t + bw,
             Math.max(0, this._rect.width - l - r - bw * 2), Math.max(0, this._rect.height - t - b - bw * 2));
     }
@@ -615,7 +753,22 @@ export class UINode extends Node {
             borderWidth: this._borderWidth, borderColor: [...this._borderColor],
             ...this._serializeFocus(),
             ...this._serializeLayout(),
+            ...this._serializeLook(),
         };
+    }
+
+    /** The style, its overrides and the box looks: only what differs from the defaults. */
+    private _serializeLook(): Record<string, unknown> {
+        const out: Record<string, unknown> = {};
+        if (this._style) out.style = this._style;
+        if (this._styleOverrides.size > 0) out.styleOverrides = [...this._styleOverrides];
+        const box: Record<string, unknown> = {};
+        if (this._gradientColor[3] > 0) { box.gradientColor = [...this._gradientColor]; box.gradientAngle = this._gradientAngle; }
+        if (this._cornerRadii.some(v => v > 0)) box.cornerRadii = [...this._cornerRadii];
+        if (this._shadowColor[3] > 0)
+            Object.assign(box, { shadowColor: [...this._shadowColor], shadowOffset: [...this._shadowOffset], shadowBlur: this._shadowBlur, shadowSpread: this._shadowSpread });
+        if (Object.keys(box).length > 0) out.box = box;
+        return out;
     }
 
     /** The `layout` block: only what differs from the defaults, so an element outside any Column carries nothing. */
@@ -690,6 +843,16 @@ export class UINode extends Node {
         this._margin = numTuple(layout.margin, [0, 0, 0, 0]);
         this._alignSelf = ALIGN_SELVES.includes(layout.alignSelf) ? layout.alignSelf : 'auto';
         this._ignoreLayout = layout.ignore === true;
+        this._style = typeof ui.style === 'string' ? ui.style.trim() : '';
+        this._styleOverrides = new Set(Array.isArray(ui.styleOverrides) ? ui.styleOverrides.filter((k: unknown): k is string => typeof k === 'string') : []);
+        const box = ui.box && typeof ui.box === 'object' ? ui.box : {};
+        this._gradientColor = numTuple(box.gradientColor, rgba(0, 0, 0, 0));
+        this._gradientAngle = typeof box.gradientAngle === 'number' ? box.gradientAngle : 180;
+        this._cornerRadii = numTuple(box.cornerRadii, [0, 0, 0, 0]);
+        this._shadowColor = numTuple(box.shadowColor, rgba(0, 0, 0, 0));
+        this._shadowOffset = numTuple(box.shadowOffset, [0, 4]);
+        this._shadowBlur = typeof box.shadowBlur === 'number' ? Math.max(0, box.shadowBlur) : 8;
+        this._shadowSpread = typeof box.shadowSpread === 'number' ? box.shadowSpread : 0;
         const focus = ui.focus && typeof ui.focus === 'object' ? ui.focus : {};
         this._focusMode = FOCUS_MODES.includes(focus.mode) ? focus.mode : 'auto';
         const name = (v: unknown) => typeof v === 'string' ? v.trim() : '';

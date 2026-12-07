@@ -2,7 +2,7 @@
 // element's Anchor & Rect and Appearance, and each type's own fields, which its Element card shows (a root's:
 // Canvas). UI colours are sRGB 0..1 RGBA, which is what a colour's editor reads and writes as they are.
 
-import { ColorAlpha, NodeName, Vec2 } from '../core/scripting/fieldTypes';
+import { ColorAlpha, NodeName, Vec2, Vec4 } from '../core/scripting/fieldTypes';
 import { Choice, Integer } from '../core/properties/types';
 import { Node } from '../core/scene/nodes/node';
 import { Texture } from '../graphics/texture';
@@ -73,6 +73,17 @@ declareProperties(UINode, 'Appearance', [
         { key: 'borderRadius', label: 'Corner radius', type: Number, min: 0 },
         { key: 'borderWidth', label: 'Border width', type: Number, min: 0 },
         { key: 'borderColor', label: 'Border color', type: ColorAlpha },
+        ...(['top left', 'top right', 'bottom right', 'bottom left'] as const).map((corner, i): PropertyDeclaration<UINode> => ({
+            key: `cornerRadii.${i}`, label: `Corner ${corner}`, type: Number, min: 0,
+            get: n => n.cornerRadii[i],
+            set: (n, v) => { const c = [...n.cornerRadii] as [number, number, number, number]; c[i] = Math.max(0, Number(v) || 0); n.cornerRadii = c; },
+        })),
+        { key: 'gradientColor', label: 'Gradient color', type: ColorAlpha },
+        { key: 'gradientAngle', label: 'Gradient angle', type: Number, step: 15, when: n => n.gradientColor[3] > 0 },
+        { key: 'shadowColor', label: 'Shadow color', type: ColorAlpha },
+        { key: 'shadowOffset', label: 'Shadow offset', type: Vec2, step: 1, when: n => n.shadowColor[3] > 0 },
+        { key: 'shadowBlur', label: 'Shadow blur', type: Number, min: 0, when: n => n.shadowColor[3] > 0 },
+        { key: 'shadowSpread', label: 'Shadow spread', type: Number, when: n => n.shadowColor[3] > 0 },
         // One row per side, named, rather than a Vec4's X Y Z W.
         ...(['left', 'top', 'right', 'bottom'] as const).map((side, i): PropertyDeclaration<UINode> => ({
             key: `padding.${i}`, label: `Pad ${side}`, type: Number, min: 0,
@@ -156,6 +167,8 @@ element(UITextNode, 'text', [
 element(UIImageNode, 'image', [
     { key: 'textureId', label: 'Texture', type: Texture, ...assetIdAccess('texture', 'textureId') },
     { key: 'fit', type: Choice(['fill', 'contain', 'cover', 'tile'], ['Fill', 'Contain', 'Cover', 'Tile']) },
+    { key: 'uvRect', label: 'UV rect', type: Vec4, min: 0, max: 1, step: 0.01 },
+    { key: 'slice', type: Vec4, min: 0, step: 1 },
 ]);
 
 element(UIButtonNode, 'button', [

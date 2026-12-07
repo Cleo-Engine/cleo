@@ -1,4 +1,4 @@
-import { bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions } from 'cleo';
+import { featureFactory, bringAutoloads, CleoEngine, PhysicsSystem, TextureManager, AudioManager, parseSoundSettings, setGameHost, setScriptProvider, setScriptModuleProvider, Logger, InputSystem, shaderStats, nextFrame, GiBakeRegistry, installShaderLibrary, shadersAreLibraryHandles, restrictFeatures, setAbsentFeatureNames, setSaveStore, beginSaveSessionFrom, createBridgeSaveStore, createIndexedDbSaveStore, registeredTemplates, precompileTemplateScripts, mountSpawnWarmup, particleCopiesOf, openScreen, setGameIdentity, setBaseScreenStyle, setScreenAssets, setImageResolver, setBaseStartCards, startCards, Splash, resolveScriptModule, addScriptModuleSources, loadPlayerPrefs, mountCaptions } from 'cleo';
 import type { BackendKind, LoadProgressListener, SaveStore, SaveDocument, Scene, LoadingScreenStyle, SplashCard } from 'cleo';
 import { CLEO_BRAND_FONT, CLEO_LOGO_FILES, type GamePageInfo } from 'cleo/core/screens/cleoPage';
 import { mountVirtualControls } from './virtualControls';
@@ -421,6 +421,8 @@ export async function bootPlayer(options: PlayerBootOptions): Promise<PlayerHand
     const outgoing = engine.scene;
     // The game's autoloads: made in its first scene, carried alive into every one after (before the one left goes).
     bringAutoloads(scene, outgoing ?? null, Array.isArray(data?.config?.autoloads) ? data.config.autoloads : []);
+    // The project's UI theme, before the scene's UI first draws (the Game UI feature's; absent without it).
+    if (!outgoing && data?.config?.uiTheme) featureFactory<(theme: unknown) => void>('uiTheme')?.(data.config.uiTheme);
     engine.setScene(scene);
     // The scene we just replaced is gone for good: release its GPU meshes, terrain bodies and its
     // permanent SCENE_CHANGED subscription. Without this a game that switches scenes leaks a full set

@@ -11,6 +11,8 @@ export type { UIImageFit, UIFillDirection, UITextAlign, UITextVAlign, UISizing, 
 export { UIEvents } from "../../core/scene/nodes/ui/uiEvents";
 export { UI } from "./ui";
 export type { UIScreenOptions } from "../../core/scene/nodes/ui/uiScreens";
+export { setUITheme, uiTheme, uiThemeVersion, parseUITheme, resolveUIStyle, uiStyleNames, UI_STYLE_KEYS, UI_STATES } from "../../core/scene/nodes/ui/uiTheme";
+export type { UITheme, UIStyle, UIStyleValues, UIStyleKey, UIStateName, UIFontFace, UIResolvedStyle } from "../../core/scene/nodes/ui/uiTheme";
 export type { UIEventName } from "../../core/scene/nodes/ui/uiEvents";
 export {
     setRect as uiSetRect, solveRect as uiSolveRect, rootScale as uiRootScale,

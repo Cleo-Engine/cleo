@@ -198,7 +198,9 @@ A texture drawn in its rectangle.
 | Field | Meaning |
 |---|---|
 | **Texture** | The image it shows, from the Assets panel. |
-| **Fit** | How the image fills its rect: **Fill** stretches, **Contain** fits inside, **Cover** fills and crops. **Tile** is drawn as Fill for now. |
+| **Fit** | How the image fills its rect: **Fill** stretches, **Contain** fits inside, **Cover** fills and crops, **Tile** repeats it at its own size. |
+| **UV rect** | The part of the image it shows, `x`, `y`, `width`, `height` from `0` to `1`: one frame of a sheet. `0, 0, 1, 1` is all of it. |
+| **Slice** | Nine-slice borders in the image's pixels, left, top, right, bottom: the corners keep their size and the edges and middle stretch (or repeat, with **Tile**), so one small frame image makes a panel of any size. All `0`: none. |
 
 ### Button
 
@@ -323,7 +325,13 @@ moves nothing; only its size counts. A stack lays out on one line, and only spac
 ## Appearance
 
 Every UI node has a colour (its tint, with alpha), opacity, z-order, whether it is interactive,
-clipping of its children, corner radius, a border width and colour, and padding.
+clipping of its children, corner radius, a border width and colour, padding, a gradient and a drop shadow.
+
+**Style** points the element at a style of the project's UI theme (Options ▸ Project ▸ UI theme): every
+value the style sets shows unless the element sets it itself. Setting one here keeps it over the style,
+and the row shows a dot; click the dot to take the style's again, or the number beside **Style** to take
+the style's for all of them. **Extract** makes a new style of how the element looks now, and points it
+there: style one button, extract, and point the others at it.
 
 | Field | Meaning |
 |---|---|
@@ -335,6 +343,13 @@ clipping of its children, corner radius, a border width and colour, and padding.
 | **Corner radius** | Rounds its corners, in UI units. |
 | **Border width** | Its outline's thickness. `0`: none. |
 | **Border color** | Its outline's colour, with alpha. |
+| **Corner top left** / **Corner top right** / **Corner bottom right** / **Corner bottom left** | Each corner's radius; any above `0` replaces **Corner radius** for all four. |
+| **Gradient color** | A second colour its fill fades into. Transparent (the default): a flat fill. |
+| **Gradient angle** | Which way it fades, in degrees: `180` top to bottom, `90` left to right. |
+| **Shadow color** | A drop shadow's colour; a Text's is its letters' shadow. Transparent (the default): none. |
+| **Shadow offset** | How far the shadow falls, across and down. |
+| **Shadow blur** | How soft it is. |
+| **Shadow spread** | How much bigger than the element it is (not on a Text). |
 | **Pad left** / **Pad top** / **Pad right** / **Pad bottom** | The space kept inside each edge: a stack's children, and the element's own text or label, sit inside it. Other children are still placed from its edges. |
 
 > **Tints are sRGB `0..1` RGBA**, not linear. `[1, 0, 0, 1]` is red at full alpha.

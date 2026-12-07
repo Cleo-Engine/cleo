@@ -96,8 +96,9 @@ describe('the game in game.bin', () => {
     // mixer; 61 reverb zones and occlusion; 62 sound surfaces, footsteps and impacts; 63 music; 64 dialogue and captions; 65 node paths for scripts;
     // 66 Collider 2D shapes and custom-shape tiles; 67 2D lighting (lit layers, the 2D ambient); 68 2D shadows (Light
     // Occluder 2Ds, shadow intensity); 69 room camera zoom; 70 typed node lookups (node.find, a class on @child, @find,
-    // @node); 71 UI flex layout (Grid, Scroll, the layout block). The game's identity itself bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(71);
+    // @node); 71 UI flex layout (Grid, Scroll, the layout block); 72 UI styles and the theme. The game's identity itself
+    // bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(72);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {

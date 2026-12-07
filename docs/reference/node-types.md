@@ -1220,6 +1220,11 @@ In a Column, Row or Grid, on every UI node: `grow`, `shrink`, `basis` (`-1`: its
 is the size it asks for. `visible` is the element's own flag: hiding a panel leaves its children's flags as they were,
 and `resolvedVisible` says what shows.
 
+Looks, on every UI node: `gradientColor`, `gradientAngle`, `cornerRadii`, `shadowColor`, `shadowOffset`, `shadowBlur`,
+`shadowSpread`; `style` (a theme style's name), `styleOverrides`, `isStyleOverridden(key)`, `resetStyleOverride(key?)`,
+`look(state?)`, `lookState`, `effectivePadding`, `effectiveBorderWidth`, `styleBehaviour`. A styled value's getter
+reads what shows. The theme itself: `setUITheme`, `uiTheme`, `resolveUIStyle`, `uiStyleNames`.
+
 | Type | `nodeType` | Own API |
 |---|---|---|
 | `UIRootNode` | `uiRoot` | `space: 'screen' \| 'world'`, `referenceResolution = [1920, 1080]`, `scaleMode: 'constantPixel' \| 'scaleWithScreen' \| 'constantPhysical'`, `matchWidthOrHeight`, `referenceDpr`; world-space: `uiTargetId`, `referenceDistance`, `minScale`, `maxScale`, `billboard`, `clampToScreen`, `hideBehindCamera`; readouts `scaleFactor`, `origin`, `offscreen`, `edgeAngleDeg`, `planeMatrix`; focus: `focusWrap`; `respectSafeArea`; screen stack: `pausesGame`, `blocksGameInput`, `freesCursor`, `blocksBelow`, `closeOnCancel`, `initialFocus`, readouts `screenOptions`, `screenOrder` (0 when not open), `blocksPointer`; sends `ui:ScreenOpened`, `ui:ScreenClosed` |
@@ -1229,7 +1234,7 @@ and `resolvedVisible` says what shows.
 | `UIGridNode` | `uiGrid` | `columns` (`0`: as many as fit), `cellSize`, `spacing` |
 | `UIScrollNode` | `uiScroll` | `vertical`, `horizontal`; `scroll` (runtime), `scrollBy(dx, dy)`, `scrollIntoView(node)`, readouts `maxScroll`, `contentSize` |
 | `UITextNode` | `uiText` | `text`, `fontSize`, `fontFamily`, `fontWeight`, `align`, `vAlign`, `wrap`, `lineHeight`, `letterSpacing` (em) |
-| `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'` (`'tile'` is drawn as `'fill'` for now), `uvRect` (stored, not drawn yet) |
+| `UIImageNode` | `uiImage` | `textureId`, `fit: 'fill' \| 'contain' \| 'cover' \| 'tile'`, `uvRect` (the region shown), `slice` (nine-slice borders) |
 | `UIButtonNode` | `uiButton` | `label`, `disabled`, `disabledTint`, `hoverTint` and `pressedTint` (laid over `tint` while hovered or held); handler **`onPress()`**; `press()`; sends `ui:Pressed` |
 | `UIProgressBarNode` | `uiProgressBar` | `min`, `max`, `value`, `fillTint`, `direction: 'ltr' \| 'rtl' \| 'btt' \| 'ttb'`, `smoothing`, `get fraction` |
 | `UISliderNode` | `uiSlider` | `min`, `max`, `step`, `value`, `fillTint`, `handleTint`, `vertical`, `get fraction`; handler **`onValueChanged(value)`**; `setValueFromFraction(f)`, `nudge(steps)` (what Navigate left/right does while it holds the focus); sends `ui:ValueChanged` |

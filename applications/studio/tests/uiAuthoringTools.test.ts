@@ -100,7 +100,7 @@ describe('the authoring view', () => {
     // The saved visibility is untouched.
     expect(button.visible).toBe(true)
     expect(sync(button, { ...plain, locked: new Set([button.id]) }).pointerEvents).toBe('none')
-    expect(sync(button, { ...plain, forced: new Map([[button.id, 'pressed']]) }).backgroundImage).toContain('linear-gradient')
+    expect(sync(button, { ...plain, forced: new Map([[button.id, 'pressed']]) }).background).toContain('linear-gradient')
     expect(buttonOverlay(button, 'hover')).toBe(button.hoverTint)
     expect(buttonOverlay(button, 'disabled')).toBeNull()
   })

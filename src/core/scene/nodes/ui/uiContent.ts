@@ -1,6 +1,7 @@
 import { Node } from "../node";
 import { UINode, numTuple } from "./uiNode";
 import type { UIImageFit, UITextAlign, UITextVAlign } from "./uiNode";
+import type { UIStyleKey } from "./uiTheme";
 
 /**
  * UI elements that display content: Text and Image.
@@ -31,11 +32,11 @@ export class UITextNode extends UINode {
         this._touch();
         this._notifyChange('component', 'text', p, next);
     }
-    public get fontSize(): number { return this._fontSize; }
+    public get fontSize(): number { return this._styled('fontSize', this._fontSize); }
     public set fontSize(v: number) { const p = this._fontSize; this._fontSize = Math.max(1, v); this._touch(); this._notifyChange('component', 'fontSize', p, this._fontSize); }
-    public get fontFamily(): string { return this._fontFamily; }
+    public get fontFamily(): string { return this._styled('fontFamily', this._fontFamily); }
     public set fontFamily(v: string) { const p = this._fontFamily; this._fontFamily = v ?? ''; this._touch(); this._notifyChange('component', 'fontFamily', p, this._fontFamily); }
-    public get fontWeight(): number { return this._fontWeight; }
+    public get fontWeight(): number { return this._styled('fontWeight', this._fontWeight); }
     public set fontWeight(v: number) { const p = this._fontWeight; this._fontWeight = v; this._touch(); this._notifyChange('component', 'fontWeight', p, v); }
     public get align(): UITextAlign { return this._align; }
     public set align(v: UITextAlign) { const p = this._align; this._align = v; this._touch(); this._notifyChange('component', 'align', p, v); }
@@ -43,15 +44,32 @@ export class UITextNode extends UINode {
     public set vAlign(v: UITextVAlign) { const p = this._vAlign; this._vAlign = v; this._touch(); this._notifyChange('component', 'vAlign', p, v); }
     public get wrap(): boolean { return this._wrap; }
     public set wrap(v: boolean) { const p = this._wrap; this._wrap = v; this._touch(); this._notifyChange('component', 'wrap', p, v); }
-    public get lineHeight(): number { return this._lineHeight; }
+    public get lineHeight(): number { return this._styled('lineHeight', this._lineHeight); }
     public set lineHeight(v: number) { const p = this._lineHeight; this._lineHeight = Math.max(0, v); this._touch(); this._notifyChange('component', 'lineHeight', p, this._lineHeight); }
     /** Extra space between letters, in em (0.3 spreads a wordmark); negative tightens. */
-    public get letterSpacing(): number { return this._letterSpacing; }
+    public get letterSpacing(): number { return this._styled('letterSpacing', this._letterSpacing); }
     public set letterSpacing(v: number) {
         const p = this._letterSpacing;
         this._letterSpacing = Number.isFinite(+v) ? Math.min(2, Math.max(-0.5, +v)) : 0;
         this._touch();
         this._notifyChange('component', 'letterSpacing', p, this._letterSpacing);
+    }
+
+    /** @internal A Text's colour is its text's: a style's `textColor`, and its own font values. */
+    protected _styleKeyOf(prop: string): string { return prop === 'tint' ? 'textColor' : prop; }
+
+    /** @internal */
+    protected _ownStyleValue(key: UIStyleKey): unknown {
+        switch (key) {
+            case 'textColor': return this._tint;
+            case 'tint': return undefined;
+            case 'fontFamily': return this._fontFamily;
+            case 'fontSize': return this._fontSize;
+            case 'fontWeight': return this._fontWeight;
+            case 'letterSpacing': return this._letterSpacing;
+            case 'lineHeight': return this._lineHeight;
+            default: return super._ownStyleValue(key);
+        }
     }
 
     /** @internal */
@@ -93,6 +111,7 @@ export class UIImageNode extends UINode {
     private _textureId: string | null = null;
     private _fit: UIImageFit = 'fill';
     private _uvRect: [number, number, number, number] = [0, 0, 1, 1];
+    private _slice: [number, number, number, number] = [0, 0, 0, 0];
 
     constructor(name: string = 'image', id?: string) {
         super(name, 'uiImage', id);
@@ -105,10 +124,16 @@ export class UIImageNode extends UINode {
     public set fit(v: UIImageFit) { const p = this._fit; this._fit = v; this._touch(); this._notifyChange('component', 'fit', p, v); }
     public get uvRect(): [number, number, number, number] { return this._uvRect; }
     public set uvRect(v: [number, number, number, number]) { const p = this._uvRect; this._uvRect = numTuple(v, [0, 0, 1, 1]); this._touch(); this._notifyChange('component', 'uvRect', p, this._uvRect); }
+    /**
+     * Nine-slice borders, left, top, right, bottom, in the image's pixels: the corners keep their size, the edges and
+     * the middle stretch (or repeat, with `fit: 'tile'`). All 0: the whole image is drawn as `fit` says.
+     */
+    public get slice(): [number, number, number, number] { return this._slice; }
+    public set slice(v: [number, number, number, number]) { const p = this._slice; this._slice = numTuple(v, [0, 0, 0, 0]).map(x => Math.max(0, x)) as [number, number, number, number]; this._touch(); this._notifyChange('component', 'slice', p, this._slice); }
 
     /** @internal */
     protected _serializeUIPayload(): any {
-        return { textureId: this._textureId, fit: this._fit, uvRect: [...this._uvRect] };
+        return { textureId: this._textureId, fit: this._fit, uvRect: [...this._uvRect], ...(this._slice.some(v => v > 0) ? { slice: [...this._slice] } : {}) };
     }
 
     /** @internal */
@@ -116,6 +141,7 @@ export class UIImageNode extends UINode {
         this._textureId = typeof ui.textureId === 'string' ? ui.textureId : null;
         if (ui.fit === 'fill' || ui.fit === 'contain' || ui.fit === 'cover' || ui.fit === 'tile') this._fit = ui.fit;
         this._uvRect = numTuple(ui.uvRect, [0, 0, 1, 1]);
+        this._slice = numTuple(ui.slice, [0, 0, 0, 0]);
     }
 
     public static parse(parent: Node, json: any): void {

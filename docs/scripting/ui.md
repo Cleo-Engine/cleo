@@ -85,7 +85,31 @@ list.contentSize            // how far its children reach
 ## Colours
 
 `tint` and the other colour fields are **sRGB `0..1` RGBA**, not linear. `[1, 0, 0, 1]` is red at
-full alpha.
+full alpha. Beyond a flat fill, an element has a `gradientColor` it fades into (at `gradientAngle`
+degrees), per-corner `cornerRadii`, and a drop shadow (`shadowColor`, `shadowOffset`, `shadowBlur`,
+`shadowSpread`; a Text's is its letters' shadow). An image shows a region of its texture with `uvRect`,
+repeats with `fit = 'tile'`, and nine-slices with `slice` (left, top, right, bottom, in the image's pixels).
+
+## Styles
+
+The project's UI theme (Options ▸ Project ▸ UI theme) holds named styles. An element pointing at one with
+`style` shows every value the style sets, unless it sets that value itself; its getters read what shows.
+
+```ts
+button.style = 'Primary'
+button.tint                      // the style's colour, as drawn
+button.tint = [1, 0, 0, 1]       // set here: kept over the style ('tint' is in button.styleOverrides)
+button.resetStyleOverride('tint') // the style's again
+button.look()                    // every styled value as it shows now, its state's (hover, pressed...) included
+```
+
+A game can switch the whole theme, a high-contrast one from its settings menu, say:
+
+```ts
+import { setUITheme, uiTheme } from 'cleo'
+const normal = uiTheme()
+setUITheme({ ...normal, tokens: { ...normal.tokens, text: [1, 1, 0, 1] } })
+```
 
 ## Writing a HUD
 

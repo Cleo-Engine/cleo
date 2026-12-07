@@ -9,6 +9,7 @@ import { AlertIcon } from '../topbarIcons'
 import { CloseIcon, Glyph } from '@cleo/app-kit/ui/icons'
 import { activeProjectId } from '../../utils/projectScope'
 import { OptionsPageBody, OptionsShell, OPTION_LABEL, useMarkOptionPageShown, useOptionsPage } from '@cleo/app-kit/ui/OptionsShell'
+import UIThemeOptions from './UIThemeOptions'
 import {
   BUILT_IN_COLLISION_LAYERS, COLLISION_LAYER_NAME_MAX, DEFAULT_PROJECT_SETTINGS, cleanSaveFolder, resolveSaveFolder,
   type ProjectNetSyncSettings, type ProjectSaveSettings, type PublishWindowSettings, type PhysicsBackendSetting,
@@ -23,7 +24,7 @@ import AudioOptions from './AudioOptions'
 // scene it starts in and the scenes it carries, what it runs on, how it presents itself), online play, the input map
 // and the collision layers' names. Carried in project bundles.
 
-type Page = 'general' | 'publish' | 'netsync' | 'input' | 'layers' | 'audio'
+type Page = 'general' | 'publish' | 'netsync' | 'input' | 'layers' | 'audio' | 'uiTheme'
 
 /** The id the viewport watches to preview on-screen touch controls while the input map is open. */
 export const INPUT_PAGE_ID = 'project.input'
@@ -41,6 +42,7 @@ export default function ProjectOptionsPanel() {
         { value: 'input', label: 'Input', doc: 'studio/options#input' },
         { value: 'layers', label: 'Layers', doc: 'studio/options#layers' },
         { value: 'audio', label: 'Audio', doc: 'studio/options#audio' },
+        { value: 'uiTheme', label: 'UI theme', doc: 'studio/options#ui-theme' },
       ]}
     >
       {page === 'general' && <GeneralOptions />}
@@ -49,6 +51,7 @@ export default function ProjectOptionsPanel() {
       {page === 'input' && <InputPage />}
       {page === 'layers' && <CollisionLayersPage />}
       {page === 'audio' && <AudioOptions />}
+      {page === 'uiTheme' && <UIThemeOptions />}
     </OptionsShell>
   )
 }

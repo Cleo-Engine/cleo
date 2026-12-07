@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CleoEngine } from 'cleo';
+import { AudioManager, CleoEngine } from 'cleo';
 import type { Scene, SceneChange, UINode } from 'cleo';
 import { UIBinding, UIRegistry, syncUI, type UIEditorView } from './uiSync';
 import { GAME_UI_FONT, isUI } from './uiTypes';
@@ -111,9 +111,15 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
     // While the game runs, and in Studio's preview of the pointer; otherwise a click selects. Enter and leave do not
     // bubble, so each element hears its own.
     const pointing = interactive || (!!preview && node.interactive);
+    /** Its style's sound for a moment (the pointer reaching it, a press), in the game only. */
+    const sound = useCallback((moment: 'hover' | 'press') => {
+        if (!interactive || !node.interactive || (node as { disabled?: boolean }).disabled) return;
+        const id = node.styleBehaviour.sounds[moment];
+        if (id) AudioManager.Instance.playAt(id, null);
+    }, [node, interactive]);
     const handlePointerEnter = useCallback(() => {
-        if (pointing) node.setPointerState(true, node.held);
-    }, [node, pointing]);
+        if (pointing) { node.setPointerState(true, node.held); sound('hover'); }
+    }, [node, pointing, sound]);
     const handlePointerLeave = useCallback(() => {
         if (pointing) node.setPointerState(false, false);
     }, [node, pointing]);
@@ -136,8 +142,10 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
     const handlePointerDown = useCallback((e: React.PointerEvent) => {
         // Held only on the innermost element the press landed in: pointerdown bubbles, and the panel a button
         // sits in is not being pressed.
-        if (pointing && e.button === 0 && (e.target as Element).closest?.('[data-ui-id]') === e.currentTarget)
+        if (pointing && e.button === 0 && (e.target as Element).closest?.('[data-ui-id]') === e.currentTarget) {
             node.setPointerState(true, true);
+            sound('press');
+        }
         if (!interactive || !(isUI(node, 'uiSlider'))) return;
         e.stopPropagation();
         const el = e.currentTarget as HTMLElement;
@@ -158,7 +166,7 @@ function UIElementView({ node, registry, onSelect, interactive, selectedId, forc
         };
         el.addEventListener('pointermove', move);
         el.addEventListener('pointerup', up);
-    }, [node, interactive, pointing]);
+    }, [node, interactive, pointing, sound]);
 
     const editorOutline: React.CSSProperties = selected
         ? { outline: '1px solid #fff', outlineOffset: 0 }

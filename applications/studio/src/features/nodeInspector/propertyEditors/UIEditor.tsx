@@ -10,7 +10,75 @@ import { DeclaredSection } from '../../properties/DeclaredSections';
 import { useCleoEngine } from '../../EngineContext';
 import { uiAuthoring, useUIAuthoring } from '../../gameUi/uiAuthoring';
 import type { UIForcedState } from '../../gameUi/uiSync';
-import { SegmentedControl } from '@cleo/app-kit/ui';
+import { SegmentedControl, Select } from '@cleo/app-kit/ui';
+
+/** The style value a declared row edits: a padding side is the padding, a Text's colour its text colour. */
+export function styleKeyOfRow(node: UINode, rowKey: string): string {
+    if (rowKey.startsWith('padding.')) return 'padding';
+    if (rowKey.startsWith('cornerRadii.')) return 'cornerRadii';
+    if (rowKey === 'tint' && node.nodeType === 'uiText') return 'textColor';
+    return rowKey;
+}
+
+/** A row's mark while the element has a style: set here, over the style (a click hands it back to the style). */
+function useStyleMark(node: UINode, bump: () => void): ((key: string) => React.ReactNode) | undefined {
+    if (!node.style) return undefined;
+    return (rowKey: string) => {
+        const key = styleKeyOfRow(node, rowKey);
+        if (!node.isStyleOverridden(key)) return null;
+        return (
+            <button type='button' className='inline-flex h-4 w-4 shrink-0 items-center justify-center text-accent-fg hover:text-fg'
+                title={`Set here, over the style ${node.style}. Click to take the style's.`}
+                onClick={() => { node.resetStyleOverride(key); bump(); }}>
+                <svg viewBox='0 0 12 12' width='8' height='8'><circle cx='6' cy='6' r='4' fill='currentColor' /></svg>
+            </button>
+        );
+    };
+}
+
+/**
+ * The Style row: the theme style the element takes its look from (Options ▸ Project ▸ UI theme), how many values it
+ * sets over it (a click hands them all back), and Extract, which makes a new style of its look and points it there.
+ */
+function StyleRow({ node, onChange }: { node: UINode; onChange: () => void }) {
+    const { projectSettings, setProjectSettings } = useCleoEngine();
+    const styles = projectSettings.uiTheme?.styles ?? {};
+    const names = Object.keys(styles).sort((a, b) => a.localeCompare(b));
+    const overrides = node.style ? node.styleOverrides.length : 0;
+    const extract = () => {
+        // Its look as it shows now, the style's and its own together, becomes a style of its own name.
+        const look = node.look(null) as Record<string, unknown>;
+        let name = node.name || 'Style';
+        for (let k = 2; name in styles; k++) name = `${node.name || 'Style'} ${k}`;
+        const theme = projectSettings.uiTheme ?? {};
+        setProjectSettings(prev => ({ ...prev, uiTheme: { ...theme, styles: { ...styles, [name]: JSON.parse(JSON.stringify(look)) } } }));
+        node.style = name;
+        node.resetStyleOverride();
+        onChange();
+    };
+    return (
+        <div className='flex items-center gap-2 px-1 pb-2' title='A style from the project theme (Options, Project, UI theme): its values show unless the element sets them itself'>
+            <span className='w-24 shrink-0 text-ui-sm text-muted'>Style</span>
+            <Select className='min-w-0 flex-1' value={node.style}
+                onChange={e => { node.style = e.target.value; onChange(); }}>
+                <option value=''>None</option>
+                {node.style && !(node.style in styles) && <option value={node.style}>{node.style} (not in the theme)</option>}
+                {names.map(n => <option key={n} value={n}>{n}</option>)}
+            </Select>
+            {overrides > 0 && (
+                <button type='button' className='shrink-0 rounded border border-accent/40 px-1 text-ui-xs text-accent-fg hover:bg-accent/10'
+                    title={`${overrides} value${overrides === 1 ? '' : 's'} set here over the style. Click to take the style's for all.`}
+                    onClick={() => { node.resetStyleOverride(); onChange(); }}>{overrides}</button>
+            )}
+            <button type='button' className='inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-control-hover hover:text-fg'
+                title='Extract: a new style from how it looks now, which it then takes its look from' onClick={extract}>
+                <svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round'>
+                    <rect x='4' y='4' width='10' height='10' rx='2' /><path d='M14 10h6v10H10v-6' />
+                </svg>
+            </button>
+        </div>
+    );
+}
 
 /** The looks the inspector can force on an element while it is authored: what it shows, never what it saves. */
 const LOOKS: { value: UIForcedState | 'none'; label: string }[] = [
@@ -227,8 +295,9 @@ export default function UIEditor({ node }: { node: UINode }) {
     const payload = own && own.title !== 'Appearance' ? own : null;
     const payloadDoc = payload ? `${payload.docs}#${payload.docsSection}` : 'studio/ui#element-types';
     const focusable = node.nodeType === 'uiButton' || node.acceptsFocus;
+    const mark = useStyleMark(node, bump);
     const body = <div className='w-full p-2'>
-        {payload && <DeclaredSection node={node} title='' />}
+        {payload && <DeclaredSection node={node} title='' mark={mark} />}
         {focusable && <PreviewState node={node} />}
     </div>;
     // A panel has no fields of its own: its look is the Appearance card's, so it shows no empty Element card.
@@ -264,8 +333,11 @@ export default function UIEditor({ node }: { node: UINode }) {
                 </Collapsable>
             )}
 
-            <Collapsable title='Appearance' icon={<AppearanceIcon />} persistKey='ui-appearance'>
-                <div className='w-full p-2'><DeclaredSection node={node} of={UINode} title='' /></div>
+            <Collapsable title='Appearance' doc='studio/ui#appearance' icon={<AppearanceIcon />} persistKey='ui-appearance'>
+                <div className='w-full p-2'>
+                    {!isRoot && <StyleRow node={node} onChange={bump} />}
+                    <DeclaredSection node={node} of={UINode} title='' mark={mark} />
+                </div>
             </Collapsable>
 
             {!isRoot && (

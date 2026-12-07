@@ -11,6 +11,7 @@ import { UINode } from "../../core/scene/nodes/ui/uiNode";
 import { stepGameUI } from "./frame";
 import { hitTestUI } from "../../core/scene/nodes/ui/uiScreens";
 import { setUISafeArea } from "../../core/scene/nodes/ui/uiRoot";
+import { setUITheme } from "../../core/scene/nodes/ui/uiTheme";
 import * as api from "./api";
 
 export * from "./api";
@@ -40,6 +41,8 @@ const feature: FeatureModule = {
         reg.factory('uiHitTest', hitTestUI);
         // The page's safe area (a notch, a home bar): the published player reports it, a Canvas may lay out inside it.
         reg.factory('uiSafeArea', setUISafeArea);
+        // The project's UI theme (its styles, tokens and fonts): the published player hands it over from the game's config.
+        reg.factory('uiTheme', setUITheme);
     },
 };
 
