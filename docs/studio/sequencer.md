@@ -302,8 +302,9 @@ stutters, whatever the machine.
 
 Before the first frame the light is settled (GI, light probes and the sky converged, the exposure metered),
 and before every frame each program it needs is built and each texture loaded: nothing pops in. The game UI
-is drawn into the frames at the movie's resolution; a world-space panel seen in perspective is the one thing
-left out. While the render runs Studio is busy: the dialog shows the latest frame, how far it has got and
+is drawn into the frames at the movie's resolution by the page itself, exactly as it shows, every style and
+world-space panel included. The desktop Studio can do this; Studio in a browser that cannot draw page elements
+into a canvas films the scene without its UI, and says so in the console. While the render runs Studio is busy: the dialog shows the latest frame, how far it has got and
 how long is left. **Cancel** keeps the frames rendered so far as a shorter, valid movie.
 
 A game that starts its cinematic from a menu of its own can see what is being filmed in `Game.movieRender`

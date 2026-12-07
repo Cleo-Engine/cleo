@@ -22,6 +22,11 @@ const { ensureDxcompiler } = require('./dxcompiler');
 
 const isDev = process.env.CLEO_DEV === '1';
 
+// HTML-in-Canvas (`<canvas layoutsubtree>`, `drawElementImage`): a movie's frames and an agent's screenshots draw the
+// game UI the page shows into the captured frame (studio gameUi/uiElementCapture.ts). Chromium ships it behind this
+// switch until Electron 46; it only adds the API, so nothing else on the page changes.
+app.commandLine.appendSwitch('enable-blink-features', 'CanvasDrawElement');
+
 // --- The data folder ----------------------------------------------------------------------------
 //
 // Where the Windows installer was told to keep Studio's data (cleo-studio.ini beside the executable): userData

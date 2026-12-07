@@ -329,6 +329,7 @@ export default function UILayer({ getScene, interactive, onSelect, forceVisibleI
     return (
         <div
             data-cleo-overlay
+            data-cleo-ui-layer
             onKeyDown={handleKeyDown}
             style={{
                 position: 'absolute', inset: 0, overflow: 'hidden',

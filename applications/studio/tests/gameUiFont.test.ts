@@ -22,9 +22,10 @@ describe('game UI default font', () => {
     expect(layer).toContain('fontSize: `${GAME_UI_FONT.size}px`')
   })
 
-  it('is what a movie paints a family-less label in, not a looked-up overlay font', () => {
+  it('is what a movie films a family-less label in: the page draws its own UI layer, whose root carries the font', () => {
     const movie = src('src/features/sequencer/movie/runMovie.ts')
-    expect(movie).toContain('GAME_UI_FONT.family')
+    expect(movie).toContain('drawUILayerOver(ctx, layer')
     expect(movie).not.toContain("querySelector('[data-cleo-overlay]')")
+    expect(src('src/features/gameUi/UILayer.tsx')).toContain('data-cleo-ui-layer')
   })
 })
