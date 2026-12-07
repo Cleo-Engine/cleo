@@ -296,7 +296,7 @@ export function FxWorkspace() {
       setOutput(out);
       outputFrom.current = from;
       void publishBake(out, from);
-      if (!quiet) toast.success(`Baked ${out.frames.length} frames from ${out.dims.nx}x${out.dims.ny}x${out.dims.nz} voxels on the ${out.backend.toUpperCase()}.`);
+      if (!quiet) toast.success(`Baked ${out.views ? `${out.views.framesPerView} frames from ${out.views.count} views` : `${out.frames.length} frames`} from ${out.dims.nx}x${out.dims.ny}x${out.dims.nz} voxels on the ${out.backend.toUpperCase()}.`);
     }
   };
   // Saving (or opening) an asset publishes the bake on screen when it is of these parameters.

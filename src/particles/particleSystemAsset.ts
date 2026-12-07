@@ -5,6 +5,7 @@
 // unknown modules are dropped, missing params take their defaults, and nothing in an old or hand-edited
 // file can make an emitter the GPU cannot run.
 
+import { hasViews, type ParticleViews } from './particleViews';
 import { v4 as uuidv4 } from 'uuid';
 import { moduleDefinition, defaultRenderSettings, type ParticleStage, type RenderSettings } from './particleModules';
 import { parseParticleMesh } from './particleMesh';
@@ -152,6 +153,17 @@ function parseStretchRange(raw: unknown): [number, number] {
     return [Math.min(a, b), Math.max(a, b)];
 }
 
+/** A multi-view flipbook's views, or null for one view (absent, or nothing past a single eye-level view). */
+export function parseViews(raw: any): ParticleViews | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const ring = [1, 4, 8].includes(Math.round(Number(raw.ring))) ? Math.round(Number(raw.ring)) : 1;
+    const views: ParticleViews = {
+        ring, ring45: raw.ring45 === true, top: raw.top === true,
+        yaw: finiteOr(raw.yaw, 0), randomYaw: Math.min(180, Math.max(0, finiteOr(raw.randomYaw, 0))),
+    };
+    return hasViews(views) ? views : null;
+}
+
 function parseRender(raw: any): RenderSettings {
     const base = defaultRenderSettings();
     if (!raw || typeof raw !== 'object') return base;
@@ -198,6 +210,7 @@ function parseRender(raw: any): RenderSettings {
         ...(typeof raw.sixWayPositiveTextureId === 'string' && raw.sixWayPositiveTextureId ? { sixWayPositiveTextureId: raw.sixWayPositiveTextureId } : {}),
         ...(typeof raw.sixWayNegativeTextureId === 'string' && raw.sixWayNegativeTextureId ? { sixWayNegativeTextureId: raw.sixWayNegativeTextureId } : {}),
         ...(Number(raw.occlusion) >= 0 && Number(raw.occlusion) < 1 && raw.occlusion !== null && raw.occlusion !== '' ? { occlusion: Number(raw.occlusion) } : {}),
+        ...(parseViews(raw.views) ? { views: parseViews(raw.views)! } : {}),
     };
 }
 

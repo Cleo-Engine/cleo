@@ -42,6 +42,10 @@ struct ParticleDrawVertex {
     u_speedRange: vec4<f32>,      // colour-by-speed min, max, size-by-speed min, max
     u_stretchRange: vec4<f32>,    // velocity stretch multiplier: min, max (random per particle), shutter (s), min width (px)
     u_viewport: vec4<f32>,        // the target's width, height (px), 0, 0
+    // A flipbook baked from several directions (particles/particleViews.ts): x = eye-level views (0: one view, the
+    // plain flipbook), y = bits (1 a ring at 45°, 2 a view from the top), z = view 0's yaw (rad, about the effect's
+    // +Y), w = each particle's random turn of them, ± (rad).
+    u_views: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> u_draw: ParticleDrawVertex;
 
@@ -121,6 +125,15 @@ struct ParticleVaryings {
     // (the nearest a light is taken to be, below), and its texture's up. Zero on a mesh, which has neither.
     @location(7) @interpolate(flat) axisU: vec4<f32>,
     @location(8) @interpolate(flat) axisV: vec4<f32>,
+    // A multi-view flipbook (u_views): this point of the quad in each of up to four baked views (0..1 inside a
+    // view's tile), those views' atlas cells at the current frame, their weights (summing to 1), and the atlas
+    // grid: columns, rows, the next frame's cell less this one's, and w = 1 when views are drawn at all. All zero
+    // otherwise (a mesh, a plain flipbook), which the fragment stage reads as "the plain flipbook".
+    @location(9) viewUv01: vec4<f32>,
+    @location(10) viewUv23: vec4<f32>,
+    @location(11) @interpolate(flat) viewCells: vec4<f32>,
+    @location(12) @interpolate(flat) viewWeights: vec4<f32>,
+    @location(13) @interpolate(flat) viewGrid: vec4<f32>,
 };
 
 /** A particle, as the renderers see it: world space, with every over-life and by-speed module applied. */
@@ -207,8 +220,8 @@ fn flipbookUv(frame: f32, uv: vec2<f32>) -> vec2<f32> {
     return vec2<f32>((column + uv.x) / columns, (rows - row - 1.0 + uv.y) / rows);
 }
 
-/** Flipbook frame uvs for `uv` (0..1 over the sprite or mesh chart), written into `out`. */
-fn applyFlipbook(out: ptr<function, ParticleVaryings>, look: ParticleLook, uv: vec2<f32>) {
+/** The particle's flipbook frame now: x = the frame, y = the next one, z = how far toward it (0 without blending). */
+fn particleFrame(look: ParticleLook) -> vec3<f32> {
     let frames = max(1.0, u_draw.u_flipbook.z);
     var f = select(look.life * frames * max(u_draw.u_flipbook2.y, 1e-3), look.age * u_draw.u_flipbook2.x,
                    u_draw.u_flipbook.w > 0.5);
@@ -216,9 +229,131 @@ fn applyFlipbook(out: ptr<function, ParticleVaryings>, look: ParticleLook, uv: v
     let frame0 = f - floor(f / frames) * frames;
     let whole = floor(frame0);
     let next = select(whole + 1.0, 0.0, whole + 1.0 >= frames);
-    (*out).uv = flipbookUv(whole, uv);
-    (*out).uvNext = flipbookUv(next, uv);
-    (*out).frameBlend = select(0.0, frame0 - whole, u_draw.u_flipbook2.w > 0.5);
+    return vec3<f32>(whole, next, select(0.0, frame0 - whole, u_draw.u_flipbook2.w > 0.5));
+}
+
+/** Flipbook frame uvs for `uv` (0..1 over the sprite or mesh chart), written into `out`. */
+fn applyFlipbook(out: ptr<function, ParticleVaryings>, look: ParticleLook, uv: vec2<f32>) {
+    let frame = particleFrame(look);
+    (*out).uv = flipbookUv(frame.x, uv);
+    (*out).uvNext = flipbookUv(frame.y, uv);
+    (*out).frameBlend = frame.z;
+}
+
+// --- Multi-view flipbooks (particles/particleViews.ts is the TypeScript twin; change both or neither) ---------
+
+/** The views a camera in direction `toEye` (unit, the effect's frame) is nearest to, and their weights. */
+struct ParticleViewPick {
+    ids: vec4<f32>,
+    weights: vec4<f32>,
+};
+
+/** View `index`'s camera: yaw and pitch, radians (the eye-level ring, the 45° ring, the top). */
+fn particleViewOf(index: f32) -> vec2<f32> {
+    let ring = max(1.0, u_draw.u_views.x);
+    let flags = u32(u_draw.u_views.y + 0.5);
+    let ringViews = ring * select(1.0, 2.0, (flags & 1u) != 0u);
+    if ((flags & 2u) != 0u && index > ringViews - 0.5) { return vec2<f32>(u_draw.u_views.z, 1.570796327); }
+    let tier = floor(index / ring);
+    let j = index - tier * ring;
+    return vec2<f32>(u_draw.u_views.z + j * 6.283185307 / ring, select(0.0, 0.785398163, tier > 0.5));
+}
+
+/** One tier's two nearest yaws (a ring) or its one view (the top), into slots `slot` and `slot + 1`. */
+fn particleViewTier(pick: ptr<function, ParticleViewPick>, slot: i32, tier: i32, yaw: f32, weight: f32) {
+    let ring = max(1.0, u_draw.u_views.x);
+    let flags = u32(u_draw.u_views.y + 0.5);
+    let has45 = (flags & 1u) != 0u;
+    let hasTop = (flags & 2u) != 0u;
+    let tiers = 1 + select(0, 1, has45) + select(0, 1, hasTop);
+    if (hasTop && tier == tiers - 1) {
+        (*pick).ids[slot] = ring * select(1.0, 2.0, has45);
+        (*pick).weights[slot] = weight;
+        return;
+    }
+    var u = (yaw - u_draw.u_views.z) / (6.283185307 / ring);
+    u = u - floor(u / ring) * ring;
+    let j = floor(u);
+    let g = u - j;
+    let next = select(j + 1.0, 0.0, j + 1.0 >= ring);
+    (*pick).ids[slot] = f32(tier) * ring + j;
+    (*pick).weights[slot] = weight * (1.0 - g);
+    (*pick).ids[slot + 1] = f32(tier) * ring + next;
+    (*pick).weights[slot + 1] = weight * g;
+}
+
+fn particleViewsPick(toEye: vec3<f32>) -> ParticleViewPick {
+    var pick: ParticleViewPick;
+    let flags = u32(u_draw.u_views.y + 0.5);
+    let has45 = (flags & 1u) != 0u;
+    let hasTop = (flags & 2u) != 0u;
+    let tiers = 1 + select(0, 1, has45) + select(0, 1, hasTop);
+    let elevation = asin(clamp(toEye.y, 0.0, 1.0));
+    let yaw = atan2(-toEye.x, -toEye.z);
+    // The tiers' elevations: 0, then 45° where there is a ring there, then 90° where there is a top.
+    let e1 = select(1.570796327, 0.785398163, has45);
+    var lo = tiers - 1;
+    var f = 0.0;
+    if (tiers > 1 && elevation < e1) { lo = 0; f = elevation / e1; }
+    else if (tiers > 2 && elevation < 1.570796327) { lo = 1; f = (elevation - e1) / (1.570796327 - e1); }
+    particleViewTier(&pick, 0, lo, yaw, 1.0 - f);
+    if (f > 0.0) { particleViewTier(&pick, 2, lo + 1, yaw, f); }
+    return pick;
+}
+
+/**
+ * Where the quad point `q` (the effect's frame, from the particle's centre) lands in view `index`'s tile: the view
+ * ray through it (along -toEye) meets that view's image plane through the centre, which projects into its image.
+ * As geometryFoliageImpostor.wgsl's `frameUvOf`: affine in `q`, so exact per corner. `half` is the tile's half-size.
+ */
+fn particleViewUv(index: f32, q: vec3<f32>, toEye: vec3<f32>, half: f32) -> vec2<f32> {
+    let yp = particleViewOf(index);
+    let ca = cos(yp.x);
+    let sa = sin(yp.x);
+    let cp = cos(yp.y);
+    let sp = sin(yp.y);
+    let dir = vec3<f32>(cp * sa, -sp, cp * ca);
+    let right = vec3<f32>(-ca, 0.0, sa);
+    let up = cross(right, dir);
+    let along = max(dot(toEye, -dir), 0.05);
+    let p = q - toEye * (dot(q, -dir) / along);
+    return vec2<f32>(dot(p, right), dot(p, up)) / (2.0 * max(half, 1e-6)) + 0.5;
+}
+
+/** Atlas uv of `uv` (0..1 in a tile) in cell `cell` of a `grid.x` x `grid.y` atlas (row 0 the image's top). */
+fn particleViewCellUv(cell: f32, uv: vec2<f32>, grid: vec4<f32>) -> vec2<f32> {
+    let columns = max(1.0, grid.x);
+    let rows = max(1.0, grid.y);
+    let column = cell - floor(cell / columns) * columns;
+    let row = floor(cell / columns);
+    let c = clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0));
+    return vec2<f32>((column + c.x) / columns, (rows - row - 1.0 + c.y) / rows);
+}
+
+/**
+ * A map of a multi-view flipbook at this pixel: each view's frame and the next blended, the views blended by weight
+ * -- premultiplied by their own alpha (a colour or coverage map: a view that shows nothing here takes nothing from
+ * the others), or as plain values. Sampled with explicit gradients, so it is valid in any control flow.
+ */
+fn particleViewsBlend(tex: texture_2d<f32>, smp: sampler, in: ParticleVaryings, ddx: vec2<f32>, ddy: vec2<f32>,
+                      premultiplied: bool) -> vec4<f32> {
+    var uvs = array<vec2<f32>, 4>(in.viewUv01.xy, in.viewUv01.zw, in.viewUv23.xy, in.viewUv23.zw);
+    var acc = vec4<f32>(0.0);
+    var wsum = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let w = in.viewWeights[i];
+        if (w <= 0.004) { continue; }
+        let uv = uvs[i];
+        let inside = select(0.0, 1.0, all(uv >= vec2<f32>(0.0)) && all(uv <= vec2<f32>(1.0)));
+        let cell = in.viewCells[i];
+        let a = textureSampleGrad(tex, smp, particleViewCellUv(cell, uv, in.viewGrid), ddx, ddy);
+        let b = textureSampleGrad(tex, smp, particleViewCellUv(cell + in.viewGrid.z, uv, in.viewGrid), ddx, ddy);
+        let tap = mix(a, b, in.frameBlend) * inside;
+        if (premultiplied) { acc += vec4<f32>(tap.rgb * tap.a, tap.a) * w; } else { acc += tap * w; }
+        wsum += w;
+    }
+    if (premultiplied) { return vec4<f32>(acc.rgb / max(acc.a, 1e-5), acc.a); }
+    return acc / max(wsum, 1e-5);
 }
 
 // View depth from a depth-buffer value: the distance along the camera axis the vertex stage measured.
@@ -435,10 +570,21 @@ fn shadeParticle(in: ParticleVaryings) -> vec4<f32> {
     let dpy = dpdy(in.worldPos);
     let duvx = dpdx(in.uv);
     let duvy = dpdy(in.uv);
-    let normalTexel = mix(textureSample(u_normalMap_texture, u_normalMap_sampler, in.uv),
+    var normalTexel = mix(textureSample(u_normalMap_texture, u_normalMap_sampler, in.uv),
                           textureSample(u_normalMap_texture, u_normalMap_sampler, in.uvNext), in.frameBlend);
-    let ormTexel = mix(textureSample(u_ormMap_texture, u_ormMap_sampler, in.uv),
+    var ormTexel = mix(textureSample(u_ormMap_texture, u_ormMap_sampler, in.uv),
                        textureSample(u_ormMap_texture, u_ormMap_sampler, in.uvNext), in.frameBlend);
+    var spriteTexel = mix(textureSample(u_sprite_texture, u_sprite_sampler, in.uv),
+                          textureSample(u_sprite_texture, u_sprite_sampler, in.uvNext), in.frameBlend);
+    // A multi-view flipbook: the views round the camera, blended (the plain samples above are then unused).
+    let viewDdx = dpdx(in.viewUv01.xy) / max(in.viewGrid.xy, vec2<f32>(1.0));
+    let viewDdy = dpdy(in.viewUv01.xy) / max(in.viewGrid.xy, vec2<f32>(1.0));
+    if (in.viewGrid.w > 0.5) {
+        spriteTexel = particleViewsBlend(u_sprite_texture, u_sprite_sampler, in, viewDdx, viewDdy, true);
+        // Six-way: the positive map's alpha is coverage (blended as one); the negative map's is emission.
+        normalTexel = particleViewsBlend(u_normalMap_texture, u_normalMap_sampler, in, viewDdx, viewDdy, true);
+        ormTexel = particleViewsBlend(u_ormMap_texture, u_ormMap_sampler, in, viewDdx, viewDdy, false);
+    }
     let lit = u_frag.u_fragMask.y > 0.5;
     let surface = u_frag.u_surface;
     let flags = u32(surface.w + 0.5);
@@ -448,9 +594,7 @@ fn shadeParticle(in: ParticleVaryings) -> vec4<f32> {
     // Six-way: the colour atlas where the negative map says it emits (a fire inside its smoke).
     var emission = vec3<f32>(0.0);
     if (u_frag.u_fragMask.x > 0.5) {
-        let a = textureSample(u_sprite_texture, u_sprite_sampler, in.uv);
-        let b = textureSample(u_sprite_texture, u_sprite_sampler, in.uvNext);
-        let sprite = mix(a, b, in.frameBlend);
+        let sprite = spriteTexel;
         if (sixWay) { emission = sprite.rgb * ormTexel.a * u_frag.u_fragParams.w; } else { color = color * sprite; }
     } else if (!sixWay && u_frag.u_ambient.w < 0.5) {
         // A billboard with no texture: a soft round puff, so a fresh emitter reads as particles rather

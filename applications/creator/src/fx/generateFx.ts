@@ -5,8 +5,9 @@ import type { Texture } from 'cleo/graphics/texture';
 import { encodePngRgba8 } from '../core/png';
 import { SILENT_CONTEXT, sidecar, yieldToUi, GenerationCancelled, type ExportFile, type GenerateContext } from '../core/generator';
 import { FluidCpu, fluidDims, type FluidDims, type SceneWind } from './fluidCpu';
-import { atlasLayout, blitTile, fadeEdges, loopBlend, particleFlipbook, tilesetJson, type AtlasLayout } from './flipbook';
-import { liquidVoxelSize, MAX_VOXELS, normaliseFx, tileDims, type FxParams } from './fxParams';
+import { atlasLayout, blitTile, fadeEdges, loopBlend, particleFlipbook, planViewAtlas, tilesetJson, VIEW_ATLAS_MAX, type AtlasLayout } from './flipbook';
+import { isMultiView, liquidVoxelSize, MAX_VOXELS, normaliseFx, tileDims, type FxParams } from './fxParams';
+import { viewCount, viewDirection, type ParticleViews } from 'cleo/particles/particleViews';
 import { bakeFireLut, cropTile, renderTile, tileAspectOf, viewBasis, type RenderMode } from './volumeRender';
 import { LiquidCpu } from './liquidCpu';
 import {
@@ -120,6 +121,28 @@ export interface FxOutput extends FxAtlas {
   fps: number;
   /** A liquid's floor decal, when the bake made one. */
   decal?: FxDecalOutput;
+  /**
+   * A multi-view bake: the views (particles/particleViews.ts), how many frames each holds, and whether the tile
+   * size was lowered to fit them in one atlas. Every atlas -- and `frames` -- is view-major: view k's frame f is
+   * cell `k * framesPerView + f`.
+   */
+  views?: FxViewsInfo;
+}
+
+export interface FxViewsInfo {
+  set: Omit<ParticleViews, 'randomYaw'>;
+  count: number;
+  framesPerView: number;
+  /** The tile size the bake used, when it had to be lower than asked for. */
+  reducedTile?: number;
+}
+
+/** The views a multi-view bake of `p` renders: its eye-level ring from `view` (and `yaw`) round, the 45° ring, the top. */
+export function fxViewSet(p: Pick<FxParams, 'view' | 'yaw' | 'viewRing' | 'viewRing45' | 'viewTop'>): Omit<ParticleViews, 'randomYaw'> {
+  return {
+    ring: p.viewRing === 4 || p.viewRing === 8 ? p.viewRing : 1, ring45: !!p.viewRing45, top: !!p.viewTop,
+    yaw: p.view === 'side' ? 90 : p.view === 'angle' ? p.yaw : 0,
+  };
 }
 
 export interface GenerateFxOptions {
@@ -132,6 +155,7 @@ export interface GenerateFxOptions {
 export async function generateFx(raw: FxParams, ctx: GenerateContext = SILENT_CONTEXT, opts: GenerateFxOptions = {}): Promise<FxOutput> {
   const p = normaliseFx(raw);
   if (p.medium === 'liquid') return generateLiquid(p, ctx, opts);
+  if (isMultiView(p)) return generateViews(p, ctx, opts);
   const dims = fluidDims(p);
   const sim = (opts.backend ?? cpuBackend)(dims);
   try {
@@ -167,6 +191,72 @@ export async function generateFx(raw: FxParams, ctx: GenerateContext = SILENT_CO
     const outputs = packAtlases(captures, layout, p.frames, tail);
     const color = outputs.color!;
     return { layout, atlas: color.atlas, frames: color.frames, outputs, backend: sim.kind, dims, fps: Math.round(1 / p.frameTime) };
+  } finally {
+    sim.dispose();
+  }
+}
+
+/**
+ * A gas bake from several views (particles/particleViews.ts): ONE simulation, every captured frame rendered from
+ * each view -- the same state, so the views agree frame for frame -- with one framing shared by all of them, the
+ * widest view's, so the plume keeps its size as a particle turns from one view to the next. The outputs per view
+ * (six-way lit from each view's own sides), looped per view, packed view-major in one atlas.
+ */
+async function generateViews(p0: FxParams, ctx: GenerateContext, opts: GenerateFxOptions): Promise<FxOutput> {
+  const set = fxViewSet(p0);
+  const count = viewCount(set);
+  const plan = planViewAtlas(count, p0.frames, p0.tileSize);
+  if (!plan) {
+    throw new Error(`${count} views of ${p0.frames} frames do not fit one ${VIEW_ATLAS_MAX} px atlas, even at 64 px tiles: bake fewer frames or views.`);
+  }
+  const p: FxParams = { ...p0, tileSize: plan.tile, tileAspect: 'square' };
+  const dims = fluidDims(p);
+  const sim = (opts.backend ?? cpuBackend)(dims);
+  try {
+    const lut = bakeFireLut(p);
+    const tail = Math.min(p.loopBlend, p.frames);
+    const captured = p.frames + tail;
+    const total = p.warmup + captured;
+    const dt = p.frameTime / Math.max(1, p.substeps);
+    const kinds = bakeKinds(p);
+    const tile = plan.tile;
+    const directions = Array.from({ length: count }, (_, k) => viewDirection(set, k));
+    const half = Math.max(...directions.map(d => viewBasis(dims, 'angle', d.yaw, 1, d.pitch).half));
+    const cameras: FxParams[] = directions.map(d => ({ ...p, view: 'angle', yaw: d.yaw, viewPitch: d.pitch, viewHalf: half }));
+    const captures = new Map<FxOutputKind, Uint8Array[][]>(kinds.map(k => [k, directions.map(() => [])]));
+    const render = async (q: FxParams, mode?: RenderMode) => {
+      const t = await sim.render(q, tile, lut, mode);
+      return mode === 'motion' ? t : fadeEdges(t, tile, tile, p.edgeFade);
+    };
+    for (let f = 0; f < total; f++) {
+      for (let s = 0; s < p.substeps; s++) await sim.step(p, dt);
+      if (f >= p.warmup) {
+        for (let k = 0; k < count; k++) {
+          const q = cameras[k];
+          const colour = await render(q);
+          captures.get('color')![k].push(colour);
+          if (k === 0) opts.onFrame?.(captures.get('color')![0].length - 1, colour, tile, tile);
+          await captureExtras(sim, q, render, new Map([...captures].map(([kind, views]) => [kind, views[k]])));
+        }
+      }
+      ctx.progress((f + 1) / total, f < p.warmup ? 'Warming up' : `Frame ${f - p.warmup + 1} / ${captured} (${count} views)`);
+      await yieldToUi();
+      if (ctx.cancelled) throw new GenerationCancelled();
+    }
+    const outputs: Partial<Record<FxOutputKind, FxAtlas>> = {};
+    const perView = directions.map((_, k) => packAtlases(new Map([...captures].map(([kind, views]) => [kind, views[k]])),
+                                                         atlasLayout(p.frames, tile), p.frames, tail));
+    for (const kind of kinds) {
+      const atlas = new Uint8Array(plan.layout.width * plan.layout.height * 4);
+      const frames: Uint8Array[] = [];
+      perView.forEach((o, k) => o[kind]!.frames.forEach((t, i) => { blitTile(atlas, plan.layout, k * p.frames + i, t); frames.push(t); }));
+      outputs[kind] = { atlas, frames };
+    }
+    const color = outputs.color!;
+    return {
+      layout: plan.layout, atlas: color.atlas, frames: color.frames, outputs, backend: sim.kind, dims, fps: Math.round(1 / p.frameTime),
+      views: { set, count, framesPerView: p.frames, ...(plan.reduced ? { reducedTile: plan.tile } : {}) },
+    };
   } finally {
     sim.dispose();
   }
@@ -319,8 +409,9 @@ async function captureExtras(sim: FluidBackend, p: FxParams, render: (q: FxParam
   if (emission && captures.has('emission')) captures.get('emission')!.push(emission);
   if (captures.has('motion')) captures.get('motion')!.push(await render(p, 'motion'));
   if (captures.has('sixWayPos')) {
-    // The six directions in the tile's own frame: right, top, back (away from the camera); and opposite.
-    const b = viewBasis(sim.dims, p.view, p.yaw);
+    // The six directions in the tile's own frame: right, top, back (away from the camera); and opposite. A view of
+    // a multi-view bake lights from ITS sides.
+    const b = viewBasis(sim.dims, p.view, p.yaw, 1, p.viewPitch ?? 0);
     const neg = (v: readonly number[]) => [-v[0], -v[1], -v[2]];
     const dirs = [b.right, b.up, b.dir, neg(b.right), neg(b.up), neg(b.dir)];
     const lit: Uint8Array[] = [];
@@ -349,6 +440,8 @@ export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Pr
   const png = `${name}_flipbook.png`;
   const glows = params.medium !== 'liquid' && params.emission > 0;
   const tileset = tilesetJson(out.layout, `${name}-flipbook`, png, `${name} flipbook`, out.frames.length, glows ? 2 : 1);
+  // A multi-view bake plays its frames per view: the flipbook block counts a view's frames, not the atlas's cells.
+  const framesPerView = out.views?.framesPerView ?? out.frames.length;
   const files: ExportFile[] = [
     { name: png, mime: 'image/png', bytes: await encodePngRgba8(out.layout.width, out.layout.height, out.atlas) },
     { name: `${name}_flipbook.tileset`, mime: 'application/json', bytes: new TextEncoder().encode(JSON.stringify(tileset, null, 2)) },
@@ -410,7 +503,7 @@ export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Pr
   const meta = sidecar('fx', params, params.seed, {
     columns: out.layout.columns,
     rows: out.layout.rows,
-    frames: out.frames.length,
+    frames: framesPerView,
     tileSize: out.layout.tile,
     tileWidth: out.layout.tileWidth,
     tileHeight: out.layout.tileHeight,
@@ -419,8 +512,13 @@ export async function exportFx(out: FxOutput, params: FxParams, name = 'fx'): Pr
     voxels: out.dims,
     solver: out.backend,
     // Paste into a particle system's Render module (`flipbook`), with `textureId` set to the tileset.
-    particleFlipbook: particleFlipbook(out.layout, out.frames.length, out.fps, params.loopBlend > 0),
+    particleFlipbook: particleFlipbook(out.layout, framesPerView, out.fps, params.loopBlend > 0),
     ...(Object.keys(extras).length ? { outputs: extras } : {}),
+    ...(out.views ? { views: {
+      convention: 'View-major blocks of `frames` cells: the eye-level ring (`ring` yaws from `yaw` round, degrees about +Y, 0 looking along +Z), then a ring at 45° when `ring45`, then one view straight down when `top`; every atlas (six-way included, each view lit from its own sides) in the same cells. A camera-facing particle draws the views nearest its camera, blended (Cleo engine particles/particleViews.ts).',
+      ring: out.views.set.ring, ring45: out.views.set.ring45, top: out.views.set.top, yaw: out.views.set.yaw,
+      count: out.views.count, framesPerView: out.views.framesPerView, order: 'view-major',
+    } } : {}),
   });
   meta.name = `${name}.json`;
   files.push(meta);

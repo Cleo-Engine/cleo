@@ -33,6 +33,18 @@ const FLIPBOOK_PARAMS: ParamSpec[] = [
   { key: 'blend', label: 'Blend frames', kind: 'bool', hint: 'Cross-fade neighbouring frames for smooth motion at low frame counts.' },
 ]
 
+// A flipbook baked from several views (Cleo Creator's FX bake): the set is the bake's (it lays out the atlas), the
+// random turn is this effect's.
+const VIEWS_PARAMS: ParamSpec[] = [
+  { key: 'randomYaw', label: 'Random turn', kind: 'float', min: 0, max: 180, step: 1, unit: '°',
+    hint: 'Each particle turns the baked views by a random angle within this, so a cloud of plumes is not one plume repeated.' },
+]
+
+/** "4 around, 45°, top": a multi-view flipbook's views, as the bake made them. */
+function viewsLabel(v: NonNullable<EmitterDef['render']['views']>): string {
+  return [v.ring > 1 ? `${v.ring} around` : 'one around', ...(v.ring45 ? ['45°'] : []), ...(v.top ? ['top'] : [])].join(', ')
+}
+
 const clone = (s: ParticleSystemDef): ParticleSystemDef => JSON.parse(JSON.stringify(s))
 
 export default function ParticleStackPanel() {
@@ -358,7 +370,22 @@ function RenderSection({ emitter, editEmitter }: {
                           }, c ? `flipbook.${spec.key}` : undefined)} />
             </PropertyRow>
           ))}
+          {textured && emitter.render.views && VIEWS_PARAMS.map(spec => (
+            <PropertyRow key={`views.${spec.key}`} label={`Views · ${spec.label}`} hint={'hint' in spec ? spec.hint : undefined} divider>
+              <ParamField spec={spec} value={(emitter.render.views as unknown as Record<string, unknown>)[spec.key]}
+                          onChange={(v, c) => editEmitter('Edit views', e => {
+                            if (e.render.views) (e.render.views as unknown as Record<string, unknown>)[spec.key] = v
+                          }, c ? `views.${spec.key}` : undefined)} />
+            </PropertyRow>
+          ))}
         </PropertyTable>
+        {emitter.render.views && (
+          <Hint>
+            {emitter.render.alignment === 'camera' && emitter.render.mode === 'billboard'
+              ? `Baked from ${viewsLabel(emitter.render.views)}: each particle shows the views nearest the camera.`
+              : `Baked from ${viewsLabel(emitter.render.views)}, drawn only by a Face camera billboard: this one shows the flipbook's first view.`}
+          </Hint>
+        )}
         {sixWay && !(emitter.render.sixWayPositiveTextureId && emitter.render.sixWayNegativeTextureId) && (
           <Hint>Set both Six-way maps: until then the effect draws with Standard shading.</Hint>
         )}

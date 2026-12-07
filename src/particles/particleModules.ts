@@ -7,6 +7,7 @@
 // That is the Unity "module" model rather than Niagara's scriptable stack, and it is what lets ONE
 // pre-compiled program serve every emitter on both backends with no shader permutations.
 
+import type { ParticleViews } from './particleViews';
 import { constantCurve, linearCurve, fadeGradient, whiteGradient, type Curve, type Gradient } from './curves';
 import type { ParticleMeshData, ParticleMeshKind } from './particleMesh';
 import { formatNits, particleLuminanceNits } from '../graphics/particles/particleLighting';
@@ -454,6 +455,13 @@ export interface RenderSettings {
      * light without hiding as much, for a haze that should glow rather than veil. Absent: 1.
      */
     occlusion?: number;
+    /**
+     * The flipbook was baked from several directions (Cleo Creator's FX bake): view-major blocks of `flipbook.frames`
+     * cells each, eye-level views round the effect, optionally a ring at 45° and one from the top. A `camera`-facing
+     * billboard then shows the views nearest the camera, blended, so a plume seen from above is not its side
+     * turned flat (particles/particleViews.ts). Absent: one view, the flipbook as drawn.
+     */
+    views?: ParticleViews;
 }
 
 export function defaultRenderSettings(): RenderSettings {

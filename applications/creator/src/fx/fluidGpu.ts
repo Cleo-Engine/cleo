@@ -85,7 +85,7 @@ function packUniforms(params: FxParams, dims: FluidDims, dt: number, time: numbe
   set(8, p.smokeColor[0], p.smokeColor[1], p.smokeColor[2], p.ambient);
   const L = lightVector(p);
   set(9, L[0], L[1], L[2], p.fireOpacity ?? FIRE_OPACITY);
-  const b = viewBasis(dims, p.view, p.yaw, tileAspectOf(p));
+  const b = viewBasis(dims, p.view, p.yaw, tileAspectOf(p), p.viewPitch ?? 0, p.viewHalf);
   set(10, b.dir[0], b.dir[1], b.dir[2], b.half);
   set(11, b.right[0], b.right[1], b.right[2], Math.hypot(dims.nx - 1, dims.ny - 1, dims.nz - 1));
   set(12, b.up[0], b.up[1], b.up[2], tile);

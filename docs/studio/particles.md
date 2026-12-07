@@ -142,6 +142,7 @@ so one effect can mix additive sparks with alpha-blended smoke.
 | **ORM map** | Lit only. Occlusion (R), roughness (G) and metallic (B), cut like the **Texture**, as a PBR material's ORM map; they multiply **Roughness** and **Metallic** (set those to 1 to take the map as it is). |
 | **Roughness** | Lit only. 0 is a mirror with a tight highlight, 1 matte. Below 1, or with an ORM map or any **Metallic**, the emitter shades as a PBR surface: GGX highlights from the sun and the lights, and the reflection of the light probe containing the effect, or the sky. At the defaults (roughness 1, metallic 0, no ORM map) it shades without a highlight. |
 | **Metallic** | Lit only. 0 for a dielectric, 1 for a metal: no diffuse, and its colour tints what it reflects -- mercury, molten metal, metal shavings. |
+| **Views · Random turn** | A flipbook baked from several views (Cleo Creator's FX bake, **Views around**, **Views from 45°**, **View from the top**). A Face camera billboard shows the views nearest the camera, blended, so a plume seen from above shows its top, not its side lying flat. Each particle turns the views by a random angle within this many degrees, so a cloud of plumes is not one plume repeated. Other alignments show the first view. |
 | **Sort particles** | Back to front on the GPU every frame, which fixes dark fringes where alpha puffs overlap and costs a few passes. Alpha blending only; up to 65,536 particles. |
 | **Sorting order** | Draw order between emitters — higher draws later, on top — and the sorting band in 2D scenes. |
 

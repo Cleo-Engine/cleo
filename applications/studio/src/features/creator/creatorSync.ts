@@ -8,8 +8,9 @@
 //            and the model's own instance of each (a project asset in /Material Instances, which the model wears
 //            and the user edits: a re-sync updates the parent and keeps the instance's overrides), and -- for a
 //            tree -- the Creator's octahedral impostor, which a foliage rule made from the model starts with;
-//   fx       the flipbook atlases as textures, and a particle system drawing the flipbook; for a liquid
-//            with a floor decal, two decal materials too: the settled pool, and its animated atlases;
+//   fx       the flipbook atlases as textures, and a particle system drawing the flipbook -- lit by its six-way
+//            lightmaps when the bake made them, and from the views nearest the camera when it baked several; for
+//            a liquid with a floor decal, two decal materials too: the settled pool, and its animated atlases;
 //   world    the heightmap and the masks as textures. The splat and weight maps stay in the library: a
 //            landscape reads them, with the heightmap at full precision, through Import world (the
 //            Landscape inspector's From Creator ▾).
@@ -47,6 +48,7 @@ import { MATERIAL_INSTANCES_FOLDER } from '../../utils/vfs'
 import { buildModelAsset, type ModelAsset, type ModelLodDef } from '../../utils/models'
 import { flattenModelAsset } from '../../utils/modelClips'
 import { buildParticleSystemAsset, type ParticleSystemAsset } from '../../utils/particleSystems'
+import { parseViews } from 'cleo/particles/particleSystemAsset'
 import { deleteTextures } from '../../utils/textureStore'
 import type { AssetKind } from '../../utils/vfs'
 import type { AnimationAsset, StoredClip, StoredSkin } from '../../utils/animationAssets'
@@ -341,7 +343,10 @@ export class CreatorSync {
   }
 
   private async upsertFx(meta: CreatorAssetMeta, files: CreatorFile[], prev: CreatorLink | undefined): Promise<CreatorLink | null> {
-    const output = (meta.sidecar?.output ?? {}) as { particleFlipbook?: Record<string, unknown>; outputs?: Record<string, unknown>; medium?: string }
+    const output = (meta.sidecar?.output ?? {}) as {
+      particleFlipbook?: Record<string, unknown>; outputs?: Record<string, unknown>; medium?: string
+      views?: { ring?: number; ring45?: boolean; top?: boolean; yaw?: number }
+    }
     // The colour atlas: `<name>_flipbook.png`, not one of the other atlases that share the suffix.
     const atlas = files.find(f => /_flipbook\.png$/i.test(f.name) && !/_(albedo|normal|orm|decal|decal_normal|decal_orm)_flipbook\.png$/i.test(f.name))
     if (!atlas || !output.particleFlipbook) return null
@@ -366,7 +371,13 @@ export class CreatorSync {
     const mapId = (file?: string) => (file ? creatorIds.texture(meta.id, file) : null)
     const albedoId = mapId(surface?.albedo), normalId = mapId(surface?.normal), ormId = mapId(surface?.orm)
     const surfaced = !!(albedoId && normalId && ormId)
-    const draw = (render: ParticleSystemAsset['system']['emitters'][number]['render']) => {
+    // Six-way lightmaps: the emitter is lit by them (smoke that glows on the side facing the light).
+    const sixWay = output.outputs?.sixWay as { positive?: string; negative?: string } | undefined
+    const posId = mapId(sixWay?.positive), negId = mapId(sixWay?.negative)
+    // Several views baked (a plume from the side and from above): the camera-facing billboard draws the nearest.
+    const views = parseViews({ ...(output.views ?? {}), randomYaw: 0 })
+    const ours = new Set([flipId, ...textureIds, ...(prev?.textureIds ?? [])])
+    const draw = (render: ParticleSystemAsset['system']['emitters'][number]['render'], fresh: boolean) => {
       const wasSurfaced = !!render.ormTextureId && render.textureId !== flipId
       render.textureId = surfaced ? albedoId : flipId
       render.normalTextureId = surfaced ? normalId : null
@@ -374,6 +385,21 @@ export class CreatorSync {
       if (surfaced) { render.lit = true; render.roughness = 1; render.metallic = 1 }
       else if (wasSurfaced) { render.roughness = 1; render.metallic = 0 }
       render.flipbook = { ...render.flipbook, ...flipbook }
+      // The lightmaps the sync set last time (its own textures), so a bake without them can take them back.
+      const hadSixWay = !!render.sixWayPositiveTextureId && ours.has(render.sixWayPositiveTextureId)
+      if (posId && negId) {
+        render.sixWayPositiveTextureId = posId
+        render.sixWayNegativeTextureId = negId
+        // Lit by them on the first bake that has them; a later one keeps what was chosen in Studio since.
+        if (fresh || !hadSixWay) { render.lit = true; render.shading = 'sixWay' }
+      } else if (hadSixWay) {
+        delete render.sixWayPositiveTextureId
+        delete render.sixWayNegativeTextureId
+        if (render.shading === 'sixWay') delete render.shading
+      }
+      // Each particle turns the views by a random yaw, so a cloud of plumes is not one plume repeated: kept as set.
+      if (views) render.views = { ...views, randomYaw: render.views?.randomYaw ?? DEFAULT_VIEW_RANDOM_YAW }
+      else delete render.views
     }
     let asset: ParticleSystemAsset
     if (existing) {
@@ -381,15 +407,14 @@ export class CreatorSync {
       // Anything set here (spawn rate, colour over life, more emitters) survives the next bake.
       asset = structuredClone(existing)
       asset.name = meta.name
-      const ours = new Set([flipId, ...textureIds, ...(prev?.textureIds ?? [])])
-      for (const e of asset.system.emitters) if (e.render.textureId && ours.has(e.render.textureId)) draw(e.render)
+      for (const e of asset.system.emitters) if (e.render.textureId && ours.has(e.render.textureId)) draw(e.render, false)
     } else {
       asset = { ...buildParticleSystemAsset(meta.name), id: psId }
       const render = asset.system.emitters[0].render
       render.blend = 'alpha'
       // A liquid's tiles are its body colour, lit by the bake's neutral light: the scene lights them.
       if (output.medium === 'liquid') render.lit = true
-      draw(render)
+      draw(render, true)
     }
 
     const materialIds = this.putDecalMaterials(meta, output.outputs?.decal as DecalSidecar | undefined)
@@ -614,6 +639,9 @@ export class CreatorSync {
     this.host.nameTextures(this.names)
   }
 }
+
+/** The random yaw (± degrees) a multi-view Creator effect's particles start with: every way round. */
+export const DEFAULT_VIEW_RANDOM_YAW = 180
 
 /** A foliage sidecar's `output.materials` entry: the parts that wear the material and its own surface values. */
 interface FoliageSidecarMaterial { name?: string; parts?: string[]; roughness?: number; metallic?: number }

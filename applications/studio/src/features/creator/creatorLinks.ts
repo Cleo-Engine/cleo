@@ -11,10 +11,11 @@ import { CREATOR_ROOT } from './creatorPins'
 
 /**
  * What this Studio makes of each kind, as a number: raised when a kind's sync starts making more of an asset (foliage
- * 2: the model wears material instances of its Creator materials). A link made by an older sync is re-applied once,
+ * 2: the model wears material instances of its Creator materials; fx 2: the emitter is lit by its six-way lightmaps
+ * and draws its baked views). A link made by an older sync is re-applied once,
  * so a project upgrades without the asset being edited in the Creator again. Kinds not listed are at 1.
  */
-export const CREATOR_SYNC_VERSIONS: Partial<Record<CreatorAssetKind, number>> = { foliage: 2 }
+export const CREATOR_SYNC_VERSIONS: Partial<Record<CreatorAssetKind, number>> = { foliage: 2, fx: 2 }
 
 /** The sync version this Studio applies a kind at. */
 export const syncVersionOf = (kind: CreatorAssetKind): number => CREATOR_SYNC_VERSIONS[kind] ?? 1
