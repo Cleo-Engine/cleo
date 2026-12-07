@@ -2121,12 +2121,30 @@ export interface Camera2DLayout {
 export function camera2DLayout(viewWidth: number, viewHeight: number, refWidth: number, refHeight: number,
                                zoom: number, pixelPerfect: boolean, out: Camera2DLayout): Camera2DLayout {
     const vw = Math.max(1, viewWidth), vh = Math.max(1, viewHeight);
-    const fit = Math.min(vw / Math.max(1, refWidth), vh / Math.max(1, refHeight));
+    const fit = camera2DFit(viewWidth, viewHeight, refWidth, refHeight);
     const z = zoom > 0 && Number.isFinite(zoom) ? zoom : 1;
     out.scale = pixelPerfect ? Math.max(1, Math.floor(fit * z + 1e-6)) : Math.max(1e-6, fit * z);
     out.virtualWidth = vw / out.scale;
     out.virtualHeight = vh / out.scale;
     return out;
+}
+
+/** The scale at which a `refWidth` x `refHeight` reference resolution just fits a `viewWidth` x `viewHeight` screen. */
+export function camera2DFit(viewWidth: number, viewHeight: number, refWidth: number, refHeight: number): number {
+    return Math.min(Math.max(1, viewWidth) / Math.max(1, refWidth), Math.max(1, viewHeight) / Math.max(1, refHeight));
+}
+
+/**
+ * The zoom a 2D camera at `zoom` is actually seen at: pixel-perfect, the one its whole-number scale works out to
+ * ({@link camera2DLayout} rounds the scale down), so a change of zoom can glide from and to what is on screen rather
+ * than jump at either end. Not pixel-perfect: `zoom` itself.
+ */
+export function shownZoom2D(viewWidth: number, viewHeight: number, refWidth: number, refHeight: number,
+                            zoom: number, pixelPerfect: boolean): number {
+    const z = zoom > 0 && Number.isFinite(zoom) ? zoom : 1;
+    if (!pixelPerfect) return z;
+    const fit = camera2DFit(viewWidth, viewHeight, refWidth, refHeight);
+    return Math.max(1, Math.floor(fit * z + 1e-6)) / fit;
 }
 
 /**

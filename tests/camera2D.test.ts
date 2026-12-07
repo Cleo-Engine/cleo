@@ -3,7 +3,7 @@ import { mat4, vec3 } from 'gl-matrix';
 import './helpers/features';
 import { CleoEngine } from '../src/core/engine';
 import { Camera } from '../src/core/camera';
-import { camera2DLayout, confineAxis, deadzoneAxis, easeTransition, parallaxSpan, pixelPerfectTargetSize, smoothDamp, zoomBetween } from '../src/core/math';
+import { camera2DFit, camera2DLayout, confineAxis, deadzoneAxis, easeTransition, parallaxSpan, pixelPerfectTargetSize, shownZoom2D, smoothDamp, zoomBetween } from '../src/core/math';
 import type { Camera2DLayout, ParallaxSpan } from '../src/core/math';
 import { Scene } from '../src/core/scene/scene';
 import { Node } from '../src/core/scene/nodes/node';
@@ -238,6 +238,31 @@ describe('room camera zoom', () => {
         expect(camera.camera.top).toBeCloseTo(270 / 16 / 4, 6);
     });
 
+    it('glides a pixel-perfect camera through the scales between, from the one on screen to the one it lands on', () => {
+        const w = world();
+        // At 1920 x 1080 a 480 x 270 reference fits 4 times: zoom 0.9 shows scale 3 (3.6 rounded down), 1.5 shows 6.
+        w.camera.zoom = 0.9;
+        w.camera.fitView(1920, 1080);
+        w.right.cameraZoomEnabled = true; w.right.cameraZoom = 1.5; w.right.cameraZoomEasing = 'linear'; w.right.cameraZoomSeconds = 0.5;
+        w.player.setPosition([2, 0, 0]);
+        const scales: number[] = [];
+        const frame = () => { w.scene.update(FRAME, 0, false); w.camera.fitView(1920, 1080); scales.push(w.camera.layout.scale); };
+        for (let i = 0; i < 6; i++) frame();
+        expect(w.camera.layout.scale).toBe(3);
+        scales.length = 0;
+        w.player.setPosition([31, 0, 0]);
+        for (let i = 0; i < 45; i++) frame();
+        // No step at the start, none on the way and none at the end: a few hundredths of a scale a frame at most.
+        let jump = Math.abs(scales[0] - 3);
+        for (let i = 1; i < scales.length; i++) jump = Math.max(jump, Math.abs(scales[i] - scales[i - 1]));
+        expect(jump).toBeLessThan(0.15);
+        expect(scales.some(x => Math.abs(x - Math.round(x)) > 0.1)).toBe(true);
+        // Landed: pixel-perfect again, on the whole-number scale.
+        expect(w.camera.inZoomTransition).toBe(false);
+        expect(w.camera.layout.scale).toBe(6);
+        expect(w.camera.viewZoom).toBe(1.5);
+    });
+
     it('confines the zoomed view to the room as it changes', () => {
         const { scene, camera, player, right } = zoomWorld('linear');
         player.setPosition([31, 0, 0]);
@@ -293,6 +318,10 @@ describe('room camera zoom', () => {
         expect(easeTransition('linear', 2)).toBe(1);
         expect(zoomBetween(1, 4, 0.5)).toBeCloseTo(2, 9);
         expect(zoomBetween(2, 2, 0.3)).toBe(2);
+        // What a zoom is seen at: pixel-perfect, its scale rounded down to a whole number (here 3 of a fit of 4).
+        expect(shownZoom2D(1920, 1080, 480, 270, 0.9, true)).toBeCloseTo(0.75, 9);
+        expect(shownZoom2D(1920, 1080, 480, 270, 0.9, false)).toBe(0.9);
+        expect(camera2DFit(1920, 1080, 480, 270)).toBe(4);
     });
 });
 

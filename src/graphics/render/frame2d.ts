@@ -186,7 +186,9 @@ export class Frame2DPasses {
      */
     private _renderPixelPerfect(scene: Scene, camera2D: Camera2DNode, bg: [number, number, number, number]): void {
         const logical = this._view.camera;
-        const scale = Math.max(1, Math.round(camera2D.layout.scale));
+        // Rounded DOWN: mid zoom change the scale is fractional (Camera2DNode ROOM ZOOM), and the art-resolution target
+        // must hold at least the view; the upscale below maps it by the real scale, whole or not.
+        const scale = Math.max(1, Math.floor(camera2D.layout.scale + 1e-6));
         // Even sides, so the snapped camera's edges are whole art pixels (core/math pixelPerfectTargetSize).
         const [w, h] = pixelPerfectTargetSize(this._targets.scene.width, this._targets.scene.height, scale, PIXEL_MARGIN);
         const target = this._lowResTarget(w, h);

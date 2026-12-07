@@ -12,9 +12,10 @@ Sections written before that are generated commit lists.
 
 - **Room camera zoom:** a 2D Room can set the Camera 2D's zoom while the followed node is in it (Set camera zoom,
   Camera zoom), changing Instant, Linear (even in scale), Ease in, Ease out or Ease in and out over Zoom time, and
-  back the same way into a room that sets none. The view stays confined to the room through the change; the
-  camera's own Zoom is untouched (`viewZoom` is the zoom on screen). Studio draws the view a room's zoom covers
-  inside it. Player contract 69. An unlit sprite in a scene with Light Occluder 2Ds says in its Appearance that
+  back the same way into a room that sets none. A pixel-perfect camera glides through the fractional scales between its
+  whole-number ones on the way, from the scale on screen to the one it lands on, rather than stepping a whole pixel
+  scale at a time. The view stays confined to the room through the change; the camera's own Zoom is untouched
+  (`viewZoom` is the zoom on screen). Studio draws the view a room's zoom covers inside it. Player contract 69. An unlit sprite in a scene with Light Occluder 2Ds says in its Appearance that
   lights and their shadows pass it by until it is Lit.
 - **Landscape and Tilemap mode layout:** in Landscape mode the middle button turns the view (the left one paints),
   the viewport splits as in Scene mode, and Landscape Layers is the tab next to Landscape Tools, whose Shortcuts

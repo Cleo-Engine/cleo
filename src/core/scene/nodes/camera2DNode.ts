@@ -1,7 +1,7 @@
 import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Camera } from "../../camera";
-import { camera2DLayout, confineAxis, deadzoneAxis, easeTransition, smoothDamp, zoomBetween } from "../../math";
+import { camera2DFit, camera2DLayout, confineAxis, deadzoneAxis, easeTransition, shownZoom2D, smoothDamp, zoomBetween } from "../../math";
 import type { Camera2DLayout, SmoothDampState, TransitionEasing } from "../../math";
 import { CameraNode } from "./cameraNode";
 import { Node } from "./node";
@@ -32,6 +32,9 @@ export interface Camera2DSceneView {
  * ROOM ZOOM. A room that sets a camera zoom (Room2DNode.cameraZoomEnabled) takes the view to it while the target is
  * in it, and a room that sets none gives the camera's own `zoom` back, each change made as the room that sets the
  * zoom says (its easing and seconds). `zoom` itself is never written: `viewZoom` is the zoom the view is drawn at.
+ * A pixel-perfect camera glides through the scales between its whole-number ones while the zoom changes (the
+ * renderer upscales its art-resolution frame by the fractional scale meanwhile), starting from the scale on screen
+ * and landing on the whole-number scale the new zoom rounds to: no step at either end, none on the way.
  */
 export class Camera2DNode extends CameraNode {
     /** Art pixels per world unit. A 16 px tile at 16 is one unit. */
@@ -120,8 +123,9 @@ export class Camera2DNode extends CameraNode {
      */
     public fitView(width: number, height: number): Camera2DLayout {
         this._fitWidth = width; this._fitHeight = height;
+        // Mid zoom change, the scale is not rounded to a whole number: it glides (see ROOM ZOOM).
         camera2DLayout(width, height, this.referenceResolution[0], this.referenceResolution[1],
-                       this.viewZoom, this.pixelPerfect, this.layout);
+                       this.viewZoom, this.pixelPerfect && this._zoomChange === null, this.layout);
         const half = this.layout.virtualHeight / (2 * Math.max(1e-6, this.pixelsPerUnit));
         const cam = this.camera;
         cam.type = 'orthographic';
@@ -243,13 +247,27 @@ export class Camera2DNode extends CameraNode {
      */
     private _startZoomChange(from: Room2DNode | null, to: Room2DNode | null): void {
         const rule = to?.cameraZoomEnabled ? to : from?.cameraZoomEnabled ? from : null;
-        const now = this._viewZoom;
+        // From the zoom ON SCREEN: a pixel-perfect camera shows its whole-number scale, which a zoom rounds down to.
+        const now = this._onScreenZoom();
         if (!rule || !this._centered || !Number.isFinite(now) || rule.cameraZoomEasing === 'instant'
-            || !(rule.cameraZoomSeconds > 0) || Math.abs(this._zoomIn(to) - now) < 1e-6) {
+            || !(rule.cameraZoomSeconds > 0) || Math.abs(this._shownZoom(this._zoomIn(to)) - now) < 1e-6) {
             this._zoomChange = null;
             return;
         }
         this._zoomChange = { from: now, t: 0, seconds: rule.cameraZoomSeconds, easing: rule.cameraZoomEasing };
+    }
+
+    /** The zoom the last frame was seen at: its scale over the fit, once fitted; else the zoom it was asked for. */
+    private _onScreenZoom(): number {
+        if (!Number.isFinite(this._viewZoom) || !(this._fitWidth > 0)) return this._viewZoom;
+        return this.layout.scale / camera2DFit(this._fitWidth, this._fitHeight, this.referenceResolution[0], this.referenceResolution[1]);
+    }
+
+    /** The zoom `zoom` is seen at: pixel-perfect, the one its whole-number scale works out to (core/math shownZoom2D). */
+    private _shownZoom(zoom: number): number {
+        if (!(this._fitWidth > 0)) return zoom;
+        return shownZoom2D(this._fitWidth, this._fitHeight, this.referenceResolution[0], this.referenceResolution[1],
+            zoom, this.pixelPerfect);
     }
 
     /** Move the view's zoom toward the room's for this frame. True when it changed. */
@@ -260,8 +278,9 @@ export class Camera2DNode extends CameraNode {
         if (change) {
             // On the unscaled clock, as the room slide is: a hit-stop does not hold the zoom.
             change.t += Math.max(0, unscaledDelta) / Math.max(1e-6, change.seconds);
+            // Toward the zoom the room's is SEEN at, so the last frame of the change is the first of the rounded one.
             if (change.t >= 1) { this._zoomChange = null; this._viewZoom = want; }
-            else this._viewZoom = zoomBetween(change.from, want, easeTransition(change.easing, change.t));
+            else this._viewZoom = zoomBetween(change.from, this._shownZoom(want), easeTransition(change.easing, change.t));
         } else this._viewZoom = want;
         return this._viewZoom !== before;
     }

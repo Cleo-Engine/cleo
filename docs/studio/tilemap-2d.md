@@ -778,8 +778,10 @@ in a room that sets none. **Zoom change** says how it gets there: **Instant** cu
 pace (even in scale: from 1 to 4 it passes 2 halfway), **Ease in** starts slow, **Ease out** ends slow and **Ease in
 and out** does both, over **Zoom time** seconds. Leaving the room for one that sets no zoom changes back the same
 way; between two rooms that both set one, the room entered decides. The change runs beside the slide into the room,
-and the view stays inside the room at every step of it. A pixel-perfect camera steps between whole pixel scales on
-the way. The camera's own **Zoom** is left as it is (scripts read the zoom on screen as `viewZoom`), and rooms need
+and the view stays inside the room at every step of it. A pixel-perfect camera glides too: while the zoom changes,
+its art is scaled by the fractions between whole pixel scales (an art pixel a screen pixel wider or narrower here and
+there), from the scale on screen to the whole pixel scale the new zoom rounds to, where it is pixel-perfect again.
+The camera's own **Zoom** is left as it is (scripts read the zoom on screen as `viewZoom`), and rooms need
 **Confine to rooms** on the camera.
 
 In the 2D view each room's name (and zone) sits at its top-left corner, where a click selects it, while the Studio
