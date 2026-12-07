@@ -1,8 +1,8 @@
 import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Camera } from "../../camera";
-import { camera2DLayout, confineAxis, deadzoneAxis, smoothDamp } from "../../math";
-import type { Camera2DLayout, SmoothDampState } from "../../math";
+import { camera2DLayout, confineAxis, deadzoneAxis, easeTransition, smoothDamp, zoomBetween } from "../../math";
+import type { Camera2DLayout, SmoothDampState, TransitionEasing } from "../../math";
 import { CameraNode } from "./cameraNode";
 import { Node } from "./node";
 import type { Room2DNode } from "./room2DNode";
@@ -28,6 +28,10 @@ export interface Camera2DSceneView {
  *
  * MOTION runs in the scene's late pass, after every script has moved what it moves, and only while the
  * game plays: in Studio the camera stays where it is placed, drawn as its reference frame.
+ *
+ * ROOM ZOOM. A room that sets a camera zoom (Room2DNode.cameraZoomEnabled) takes the view to it while the target is
+ * in it, and a room that sets none gives the camera's own `zoom` back, each change made as the room that sets the
+ * zoom says (its easing and seconds). `zoom` itself is never written: `viewZoom` is the zoom the view is drawn at.
  */
 export class Camera2DNode extends CameraNode {
     /** Art pixels per world unit. A 16 px tile at 16 is one unit. */
@@ -66,6 +70,12 @@ export class Camera2DNode extends CameraNode {
     private _targetName = '';
     private _room: Room2DNode | null = null;
     private _transition: { fromX: number; fromY: number; t: number } | null = null;
+    /** The zoom the view is drawn at; NaN until the game's first frame (then `zoom`). */
+    private _viewZoom = NaN;
+    private _zoomChange: { from: number; t: number; seconds: number; easing: TransitionEasing } | null = null;
+    /** The screen the view was last fitted to, so a zoom change refits it before the room confines it. */
+    private _fitWidth = 0;
+    private _fitHeight = 0;
     private _shake: { amplitude: number; seconds: number; left: number; frequency: number; seed: number } | null = null;
 
     constructor(name: string, camera?: Camera, id: string = uuidv4()) {
@@ -80,6 +90,10 @@ export class Camera2DNode extends CameraNode {
     public get room(): Room2DNode | null { return this._room; }
     /** Whether the camera is sliding from one room into the next. */
     public get inRoomTransition(): boolean { return this._transition !== null; }
+    /** The zoom the view is drawn at: `zoom`, or the room's while in a room that sets one, or between the two. */
+    public get viewZoom(): number { return Number.isFinite(this._viewZoom) ? this._viewZoom : this.zoom; }
+    /** Whether the zoom is changing on the way into or out of a room that sets one. */
+    public get inZoomTransition(): boolean { return this._zoomChange !== null; }
 
     /**
      * Shake the view: `amplitude` world units at the start, easing out over `seconds`, `frequency` times a
@@ -96,6 +110,8 @@ export class Camera2DNode extends CameraNode {
     public snapToTarget(): void {
         this._centered = false;
         this._transition = null;
+        this._zoomChange = null;
+        this._viewZoom = NaN;
     }
 
     /**
@@ -103,8 +119,9 @@ export class Camera2DNode extends CameraNode {
      * pixels and the orthographic extents. Called by the renderer every frame before it draws.
      */
     public fitView(width: number, height: number): Camera2DLayout {
+        this._fitWidth = width; this._fitHeight = height;
         camera2DLayout(width, height, this.referenceResolution[0], this.referenceResolution[1],
-                       this.zoom, this.pixelPerfect, this.layout);
+                       this.viewZoom, this.pixelPerfect, this.layout);
         const half = this.layout.virtualHeight / (2 * Math.max(1e-6, this.pixelsPerUnit));
         const cam = this.camera;
         cam.type = 'orthographic';
@@ -129,7 +146,7 @@ export class Camera2DNode extends CameraNode {
         const target = this._resolveTarget(scene);
         const p = this.position;
         if (!this._centered) { this._center[0] = p[0]; this._center[1] = p[1]; }
-        const [hw, hh] = this._halfView();
+        let [hw, hh] = this._halfView();
 
         let tx = this._center[0], ty = this._center[1];
         if (target) {
@@ -152,10 +169,16 @@ export class Camera2DNode extends CameraNode {
             this._room = room;
             if (from && room && this._centered && this.roomTransitionSeconds > 0)
                 this._transition = { fromX: this._center[0], fromY: this._center[1], t: 0 };
+            this._startZoomChange(from, room);
             if (target) {
                 if (from) { target.onRoomExit(from); from.onRoomExit(target); }
                 if (room) { target.onRoomEnter(room); room.onRoomEnter(target); }
             }
+        }
+        // The zoom, then the view refitted to it, so the room confines the view it will draw.
+        if (this._stepZoom(room, unscaledDelta) && this._fitWidth > 0) {
+            this.fitView(this._fitWidth, this._fitHeight);
+            [hw, hh] = this._halfView();
         }
 
         let cx: number, cy: number;
@@ -207,6 +230,40 @@ export class Camera2DNode extends CameraNode {
         this.updateTransforms(this.parent ? this.parent.worldTransform : null);
         this.camera.position = this.worldPosition;
         this.camera.eye = vec3.add(vec3.create(), this.worldPosition, this.worldForward);
+    }
+
+    /** The zoom `room` asks for: its own when it sets one, else the camera's. */
+    private _zoomIn(room: Room2DNode | null): number {
+        return room && room.cameraZoomEnabled ? room.cameraZoom : this.zoom;
+    }
+
+    /**
+     * The target crossed from `from` into `to`: change the zoom as the room that sets it says -- the one entered, or
+     * else the one left (giving the camera's zoom back). Cut on the game's first frame, and where neither sets one.
+     */
+    private _startZoomChange(from: Room2DNode | null, to: Room2DNode | null): void {
+        const rule = to?.cameraZoomEnabled ? to : from?.cameraZoomEnabled ? from : null;
+        const now = this._viewZoom;
+        if (!rule || !this._centered || !Number.isFinite(now) || rule.cameraZoomEasing === 'instant'
+            || !(rule.cameraZoomSeconds > 0) || Math.abs(this._zoomIn(to) - now) < 1e-6) {
+            this._zoomChange = null;
+            return;
+        }
+        this._zoomChange = { from: now, t: 0, seconds: rule.cameraZoomSeconds, easing: rule.cameraZoomEasing };
+    }
+
+    /** Move the view's zoom toward the room's for this frame. True when it changed. */
+    private _stepZoom(room: Room2DNode | null, unscaledDelta: number): boolean {
+        const want = this._zoomIn(room);
+        const before = this._viewZoom;
+        const change = this._zoomChange;
+        if (change) {
+            // On the unscaled clock, as the room slide is: a hit-stop does not hold the zoom.
+            change.t += Math.max(0, unscaledDelta) / Math.max(1e-6, change.seconds);
+            if (change.t >= 1) { this._zoomChange = null; this._viewZoom = want; }
+            else this._viewZoom = zoomBetween(change.from, want, easeTransition(change.easing, change.t));
+        } else this._viewZoom = want;
+        return this._viewZoom !== before;
     }
 
     private _resolveTarget(scene: Camera2DSceneView): Node | null {

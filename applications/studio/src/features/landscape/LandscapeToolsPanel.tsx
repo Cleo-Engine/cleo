@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import type { SculptTool, FalloffCurve, BrushShape } from 'cleo'
 import { Button, DiceIcon, FileButton, Hint, NumberInput, SegmentedControl, Select, Slider, Toggle, labelClass } from '@cleo/app-kit/ui'
 import Collapsable from '@cleo/app-kit/ui/Collapsable'
@@ -8,7 +8,7 @@ import {
 } from './landscapeBrushStore'
 import { MODES, SCULPT_TOOLS, PAINT_TOOLS } from './landscapeTools'
 import { ToolGrid, toolTitle } from '../../components/ToolGrid'
-import { chordLabel, useKeyBindings } from '../keymap/studioKeymap'
+import { useKeyBindings } from '../keymap/studioKeymap'
 import { useStamp, setStamp, loadStampFile } from './stampStore'
 import { Logger } from 'cleo'
 import { useCleoEngine } from '../EngineContext'
@@ -114,25 +114,6 @@ export default function LandscapeToolsPanel() {
           {!stamp && <Hint>A grayscale image: white raises, black leaves the ground alone.</Hint>}
         </div>
       )}
-
-      <Collapsable title='Shortcuts' persistKey='landscape.shortcuts'>
-        <div className='p-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-ui-sm'>
-          {[
-            [MODES.map(m => chordLabel(m.keyAction) || '—').join(' / '), 'Sculpt / Paint / Foliage'],
-            [`${chordLabel('sculptRaise') || '—'} … ${chordLabel('sculptHydro') || '—'}`, 'Pick a tool'],
-            ['[ and ]', 'Brush size'],
-            ['Shift + [ and ]', 'Strength'],
-            ['Ctrl + wheel', 'Brush size'],
-            ['Shift + drag', 'Invert: lower, or erase'],
-            ['Ctrl + drag', 'Smooth'],
-            ['Ctrl + click', 'Flatten: pick the height'],
-            ['Esc', 'Cancel a ramp'],
-            [chordLabel('toggleEditMode') || '—', 'Back to Scene mode'],
-          ].map(([k, v]) => (
-            <React.Fragment key={k}><span className='text-muted whitespace-nowrap'>{k}</span><span>{v}</span></React.Fragment>
-          ))}
-        </div>
-      </Collapsable>
     </div>
   )
 }

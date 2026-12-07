@@ -95,7 +95,7 @@ import { renderTilesetThumbnail } from "./tileset/tilesetThumbnail";
 import { isLocked } from "../utils/nodeLock";
 import { subtreeBounds } from "./viewport/frameNode";
 import { PaneFrames, PaneLayoutSelect } from "./viewportPanes/ViewportPanes";
-import { panesAllowed } from "./viewportPanes/paneState";
+import { PANE_MODES, panesAllowed } from "./viewportPanes/paneState";
 import { GIZMO_HIDDEN_MODES, viewportClickAction } from "./viewport/viewportClick";
 
 /** The 2D world's boxes box select takes by their middle, as it takes a model or a sprite (a 3D trigger goes by its icon). */
@@ -184,7 +184,7 @@ export default function EngineViewport() {
     useEngineViewport(viewportRef, instance);
 
     // The split viewport (features/viewportPanes): an editing pane and preview panes over the open scene, in
-    // the scene tab's scene mode, viewed in 3D, outside Play. The pane pointed at becomes the editing pane
+    // the scene tab's Scene and Landscape modes, viewed in 3D, outside Play. The pane pointed at becomes the editing pane
     // before any handler below sees the event, so they all work through it as they always have.
     const panes = useViewportPanes({
         instance, viewportRef, mainScene, sceneKey: openSceneId, eventEmitter,
@@ -1081,8 +1081,8 @@ export default function EngineViewport() {
                     <GizmoModeControls mode={gizmoMode} space={gizmoSpace} onMode={setGizmoMode} onSpace={setGizmoSpace} blocked={blocked2D} />
                     {(editorMode === 'scene' || editorMode === 'template') && <PivotSnapControls twoD={viewDimension === '2D'} />}
                 </>}
-                {/* Splitting is a scene-mode, 3D-view thing; elsewhere the saved layout waits. */}
-                {editorMode === 'scene' && !isPlayMode && viewDimension === '3D' && <PaneLayoutSelect panes={panes} />}
+                {/* Splitting is a Scene and Landscape mode, 3D-view thing; elsewhere the saved layout waits. */}
+                {PANE_MODES.includes(editorMode) && !isPlayMode && viewDimension === '3D' && <PaneLayoutSelect panes={panes} />}
                 {!editingTemplate && editorMode !== 'material' && editorMode !== 'terrainMaterial' && editorMode !== 'options' && !isPlayMode && (
                     <Select
                         data-cleo-overlay
@@ -1112,7 +1112,8 @@ export default function EngineViewport() {
                 enabled={viewAxesShown} />
             {/* The 2D view's zoom (100% = art pixels 1:1) and the point under the cursor, bottom-right; click for 1:1. */}
             <ZoomReadout instance={instance} scene={editorScene} ppu={artPpuOfView} selectedNode={selectedNode}
-                enabled={overRender && !isPlayMode && viewDimension === '2D' && (editorMode === 'scene' || editorMode === 'template' || editorMode === 'tilemap')} />
+                enabled={overRender && !isPlayMode && viewDimension === '2D' && (editorMode === 'scene' || editorMode === 'template' || editorMode === 'tilemap')}
+                raised={editorMode === 'tilemap'} />
             {/* Each 2D room's name at its top-left corner, where a click selects it; with the Studio icons. */}
             <RoomLabels2D instance={instance} scene={editorScene} viewportRef={viewportRef}
                 enabled={!!overRender && !isPlayMode && viewDimension === '2D' && visibility.icons.editor

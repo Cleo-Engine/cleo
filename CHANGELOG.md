@@ -10,6 +10,18 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Room camera zoom:** a 2D Room can set the Camera 2D's zoom while the followed node is in it (Set camera zoom,
+  Camera zoom), changing Instant, Linear (even in scale), Ease in, Ease out or Ease in and out over Zoom time, and
+  back the same way into a room that sets none. The view stays confined to the room through the change; the
+  camera's own Zoom is untouched (`viewZoom` is the zoom on screen). Studio draws the view a room's zoom covers
+  inside it. Player contract 69. An unlit sprite in a scene with Light Occluder 2Ds says in its Appearance that
+  lights and their shadows pass it by until it is Lit.
+- **Landscape and Tilemap mode layout:** in Landscape mode the middle button turns the view (the left one paints),
+  the viewport splits as in Scene mode, and Landscape Layers is the tab next to Landscape Tools, whose Shortcuts
+  section is gone (the keys are in Options ▸ Studio ▸ Keyboard and the docs). Both modes' toolbars sit at the bottom
+  of the view, clear of the pane headers. **Saves** moved out of the bottom strip to the tab after Scene Elements,
+  stacking its list over the selected save's document when narrow; arrangements saved by an earlier Studio keep
+  everything else.
 - **2D Studio:** the 2D view pans and zooms under the cursor on its map's grid, which takes the tilemap's cell shape
   (squares, isometric diamonds or hexagons), and moves land in its cells. Images turn into sprites and tilesets as
   they enter a 2D scene, and Tilemap mode works like Landscape mode: gap-free strokes, stamps that turn as a block,

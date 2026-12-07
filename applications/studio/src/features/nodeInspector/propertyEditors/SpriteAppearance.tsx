@@ -42,6 +42,10 @@ export default function SpriteAppearance(props: { node: SpriteNode }) {
           // How it is lit is the tileset's (Tileset editor > Lighting maps), so every sprite from it agrees.
           <Hint>{LIGHTING_HINT[props.node.tileset?.lighting ?? 'flat']}</Hint>
         )}
+        {!sprite.lit && (props.node.scene?.lightOccluders2D.size ?? 0) > 0 && (
+          // The question an unlit character under a Light Occluder 2D raises: why does the shadow pass it by?
+          <Hint>Unlit: drawn as painted, so the scene's lights and the Light Occluder 2Ds' shadows pass it by. Turn on Lit for both.</Hint>
+        )}
         {(props.node.tileset?.overdrive ?? 1) !== 1 && (
           // Read-only: overdrive belongs to the tileset (Tileset editor > Atlas), so every sprite from it agrees.
           <Hint>Overdrive ×{props.node.tileset!.overdrive} from the tileset: this sprite glows through bloom.</Hint>

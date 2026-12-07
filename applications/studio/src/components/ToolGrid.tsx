@@ -79,6 +79,11 @@ export function ToolbarIconButton({ active, title, onClick, disabled, children }
 
 export const ToolbarDivider = () => <span className='mx-0.5 h-5 w-px bg-fg/15' />
 
-/** The frame of a mode's toolbar floating over the viewport's top left (Landscape's, Tilemap's). */
-export const FLOATING_TOOLBAR_CLASS = 'absolute top-2 left-2 right-2 z-20 flex flex-wrap items-center gap-1 rounded-md border border-control'
-  + ' bg-surface-raised/95 px-1.5 py-1 text-fg shadow-lg select-none w-fit max-w-[calc(100%-1rem)]'
+/**
+ * The frame of a mode's toolbar floating at the bottom middle of the viewport (Landscape's, Tilemap's): clear of the
+ * split view's pane headers and the top-right chrome. Both insets with auto margins centre it at its own width, up to
+ * the viewport's, before it wraps. Neither mode shows the view axes, and Tilemap mode lifts the 2D zoom readout over
+ * it (ZoomReadout `raised`).
+ */
+export const FLOATING_TOOLBAR_CLASS = 'absolute bottom-2 inset-x-0 mx-auto z-20 flex flex-wrap items-center justify-center gap-1'
+  + ' rounded-md border border-control bg-surface-raised/95 px-1.5 py-1 text-fg shadow-lg select-none w-fit max-w-[calc(100%-1rem)]'

@@ -1,6 +1,7 @@
 import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { Node } from "./node";
+import { TRANSITION_EASINGS, type TransitionEasing } from "../../math";
 
 /**
  * A room of a 2D world: a rectangle on the XY plane, centred on the node, that a 2D camera
@@ -11,6 +12,10 @@ import { Node } from "./node";
  * Rooms may touch and may overlap; where they overlap, the one the target entered first keeps it until
  * the target leaves it. Scripts hear the change as `onRoomEnter(room)` / `onRoomExit(room)` -- on the
  * followed node and on the room itself (with the followed node).
+ *
+ * CAMERA ZOOM. A room may set the camera's zoom while the followed node is in it (`cameraZoomEnabled`): a
+ * cramped corridor zoomed in, a great hall zoomed out. The camera goes to `cameraZoom` on entering, and back to
+ * its own zoom on leaving for a room that sets none, changing as `cameraZoomEasing` says over `cameraZoomSeconds`.
  */
 export class Room2DNode extends Node {
     private _size: [number, number];
@@ -19,6 +24,12 @@ export class Room2DNode extends Node {
      * a script to switch on. Not used by the engine.
      */
     public zone: string = '';
+    /** The camera takes `cameraZoom` while the followed node is in this room (see the class comment). */
+    public cameraZoomEnabled: boolean = false;
+    private _cameraZoom = 1;
+    /** How the camera's zoom changes into this room, and back out of it into a room that sets none. */
+    private _cameraZoomEasing: TransitionEasing = 'easeInOut';
+    private _cameraZoomSeconds = 0.5;
 
     constructor(name: string, size: [number, number] = [30, 17], id: string = uuidv4()) {
         super(name, 'room2D', id);
@@ -28,6 +39,18 @@ export class Room2DNode extends Node {
     /** The rectangle's width and height, world units. */
     public get size(): [number, number] { return this._size; }
     public set size(v: [number, number]) { this._size = sizeOf(v); }
+
+    /** The camera's zoom in this room, as a Camera 2D's `zoom`: 2 shows half as much, twice as big. */
+    public get cameraZoom(): number { return this._cameraZoom; }
+    public set cameraZoom(v: number) { this._cameraZoom = Number.isFinite(v) ? Math.max(MIN_CAMERA_ZOOM, v) : 1; }
+
+    /** How the zoom changes: `instant`, at an even pace (`linear`), or eased (`easeIn`, `easeOut`, `easeInOut`). */
+    public get cameraZoomEasing(): TransitionEasing { return this._cameraZoomEasing; }
+    public set cameraZoomEasing(v: TransitionEasing) { this._cameraZoomEasing = TRANSITION_EASINGS.includes(v) ? v : 'easeInOut'; }
+
+    /** How long the zoom takes to change, seconds (an `instant` change takes none). */
+    public get cameraZoomSeconds(): number { return this._cameraZoomSeconds; }
+    public set cameraZoomSeconds(v: number) { this._cameraZoomSeconds = Number.isFinite(v) ? Math.max(0, v) : 0.5; }
 
     /** The rectangle's world bounds: [minX, minY, maxX, maxY]. */
     public bounds(out: [number, number, number, number] = [0, 0, 0, 0]): [number, number, number, number] {
@@ -63,16 +86,34 @@ export class Room2DNode extends Node {
     public static readonly PICK_HALF_EXTENT = 0.5;
 
     protected _serializePayload(): any {
-        return { room2D: { size: [this._size[0], this._size[1]], ...(this.zone ? { zone: this.zone } : {}) } };
+        // The camera block only once something in it was set, so a room that never touched it writes what it always did.
+        const camera = this.cameraZoomEnabled || this._cameraZoom !== 1 || this._cameraZoomEasing !== 'easeInOut'
+            || this._cameraZoomSeconds !== 0.5;
+        return { room2D: {
+            size: [this._size[0], this._size[1]],
+            ...(this.zone ? { zone: this.zone } : {}),
+            ...(camera ? { camera: {
+                zoomEnabled: this.cameraZoomEnabled, zoom: this._cameraZoom,
+                easing: this._cameraZoomEasing, seconds: this._cameraZoomSeconds,
+            } } : {}),
+        } };
     }
 
     public static parse(parent: Node, json: any) {
         const r = json.room2D ?? {};
         const node = new Room2DNode(json.name, r.size, json.id);
         node.zone = typeof r.zone === 'string' ? r.zone : '';
+        const c = r.camera ?? {};
+        node.cameraZoomEnabled = c.zoomEnabled === true;
+        if (typeof c.zoom === 'number') node.cameraZoom = c.zoom;
+        if (typeof c.easing === 'string') node.cameraZoomEasing = c.easing as TransitionEasing;
+        if (typeof c.seconds === 'number') node.cameraZoomSeconds = c.seconds;
         Node.finishParse(node, parent, json);
     }
 }
+
+/** The smallest zoom a room may set: a Camera 2D's own floor. */
+const MIN_CAMERA_ZOOM = 0.05;
 
 function sizeOf(v: unknown): [number, number] {
     const a = Array.isArray(v) ? v : [];

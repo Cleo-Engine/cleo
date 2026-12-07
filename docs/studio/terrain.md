@@ -26,11 +26,17 @@ A new landscape defaults to `size 200`, `resolution 129`, `chunkQuads 32`.
 
 Landscape mode brings up two panels plus a slim toolbar:
 
-- **Landscape Tools** — the mode, the tool, the brush, and whatever that tool needs.
-- **Landscape Layers** — the landscape material and its slots: which one the brush paints, and how
-  the viewport shows them.
-- A **toolbar** floating over the viewport with the mode, the tools and the two settings that
-  change mid-stroke: size and strength.
+- **Landscape Tools** — the mode, the tool, the brush, and whatever that tool needs. The mode opens on it.
+- **Landscape Layers** — the tab next to Landscape Tools: the landscape material and its slots, which one the
+  brush paints, and how the viewport shows them.
+- A **toolbar** along the bottom of the viewport with the mode, the tools and the two settings that
+  change mid-stroke: size and strength. In Paint mode it also names the slot being painted, with a list to
+  change it, so the Layers tab need not be up while you paint.
+
+The left button paints, so the **middle button turns the view** here (it pans everywhere else); right-drag
+pans and the wheel zooms, as in Scene mode. The viewport can be [split](scene-authoring.md#split-viewport) in
+Landscape mode too: the brush paints through the pane being edited, and the others show the landscape from
+their own cameras as it changes.
 
 ### Brush
 
@@ -51,8 +57,7 @@ coloured per tool and as opaque as the strength.
 
 ### Shortcuts
 
-The keys of Landscape mode, also listed in the **Shortcuts** section of Landscape Tools. They work
-whenever no text field has the focus. The mode and tool keys wait while a mouse button is held,
+The keys of Landscape mode. They work whenever no text field has the focus. The mode and tool keys wait while a mouse button is held,
 because the Studio camera flies on WASD and Q / E with the left button down.
 
 | Key | Action |
@@ -62,6 +67,7 @@ because the Studio camera flies on WASD and Q / E with the left button down.
 | **`[` / `]`** | Brush size; Ctrl+wheel does the same |
 | **Shift + `[` / `]`** | Strength |
 | **Shift + drag** | Invert: Lower instead of Raise, erase instead of paint |
+| **Middle-drag** | Turn the view |
 | **Ctrl + drag** | Smooth, whatever the tool |
 | **Ctrl + click** | Flatten and Set Height: pick the height under the cursor |
 | **Esc** | Cancel a ramp |

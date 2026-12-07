@@ -263,9 +263,9 @@ disturb your layout.
 | Region | Contents |
 |---|---|
 | Centre | **Viewport** (locked) |
-| Left rail (20%) | The *Scene Elements* or *UI Elements* palette (both in a template) above the *Scene* tree |
+| Left rail (20%) | The *Scene Elements* or *UI Elements* palette (both in a template), with *Saves* the tab after it, above the *Scene* tree |
 | Right rail (25%) | *Properties*, *Behaviors*, plus any mode-specific panels |
-| Bottom strip (30%) | *Logger*, *Assets*, the *Debugger* (while a game plays in a window or a script is open), *Saves*, the *Sequencer* (Sequencer mode), and in animation-field mode the *Blend Space* plot |
+| Bottom strip (30%) | *Logger*, *Assets*, the *Debugger* (while a game plays in a window or a script is open), the *Mixer*, the *Sequencer* (Sequencer mode), and in animation-field mode the *Blend Space* plot |
 
 ### Every panel
 
@@ -292,7 +292,7 @@ disturb your layout.
 | **Logger** | The console. |
 | **Assets** | The asset explorer. |
 | **Debugger** | Stop, step and continue a game playing in a window; its call stack, variables and every breakpoint. Shown while a game plays in a window or a script is open in a tab. Desktop app. See [Debugging scripts](debugging.md). |
-| **Saves** | The saves the game wrote while it played in Studio, newest first: inspect one, play from it, export, import or delete. See [Saves](saves.md). |
+| **Saves** | The saves the game wrote while it played in Studio, newest first: inspect one, play from it, export, import or delete. The tab after the Add palettes, and shown where they are. See [Saves](saves.md). |
 | **Mixer** | The project's buses as channel strips: inserts, sends, output, mute, solo, fader and a live meter each, Master on the right. See [Audio](audio.md#mixer). |
 | **Poly Haven** | Poly Haven's free models, materials and HDRI skies, to drag onto the viewport or the Assets explorer. Shown while the project has the Poly Haven addon on. See [Poly Haven](poly-haven.md). |
 | **Sequencer** | The timeline of the sequence asset the tab edits: tracks, sections and keys, a scrubbable preview over the open scene. Sequencer mode only. See [Sequencer](sequencer.md). |

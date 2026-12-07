@@ -14,10 +14,17 @@ const TOOLBAR = read('features', 'landscape', 'LandscapeToolbar.tsx')
 const PANEL = read('features', 'landscape', 'LandscapeLayersPanel.tsx')
 
 describe('the landscape layer stack is on screen', () => {
-  it('sits in a group of its own, not tabbed behind the tools', () => {
-    expect(DOCK).toMatch(/id: 'landscapeLayers', component: 'landscapeLayers'[\s\S]{0,200}direction: 'below'/)
-    // …and the tools keep sharing the Properties tab strip, so only one group was added.
+  it("is the tab next to the tools, as Tilemap mode's is, with the painted slot named in the toolbar", () => {
+    expect(DOCK).toMatch(/id: 'landscapeLayers', component: 'landscapeLayers'[\s\S]{0,120}referencePanel: 'landscapeTools', direction: 'within'/)
+    // …and the tools keep sharing the Properties tab strip, so no group was added.
     expect(DOCK).toMatch(/'clipInspector', 'tilemapTools', 'landscapeTools'/)
+    expect(Number(/const LAYOUT_VERSION = (\d+)/.exec(DOCK)?.[1])).toBeGreaterThanOrEqual(34)
+    // A store at 33 is still read, without its Landscape tree.
+    expect(DOCK).toMatch(/version === 32 \|\| version === 33\)[\s\S]{0,120}landscape: _landscape/)
+  })
+
+  it('has no Shortcuts section in the tools panel (the keys are in the keymap and the docs)', () => {
+    expect(read('features', 'landscape', 'LandscapeToolsPanel.tsx')).not.toMatch(/title='Shortcuts'/)
   })
 
   it('opens on the tools rather than Properties, every time the mode is entered', () => {
@@ -32,7 +39,7 @@ describe('the landscape layer stack is on screen', () => {
     expect(DOCK).toMatch(/editorMode === 'tilemap' \? \['tilemapTools'\]/)
     expect(Number(/const LAYOUT_VERSION = (\d+)/.exec(DOCK)?.[1])).toBeGreaterThanOrEqual(33)
     // A store at 32 is still read, without its Tilemap tree.
-    expect(DOCK).toMatch(/saved\.version as number\) === 32\)[\s\S]{0,80}tilemap: _dropped/)
+    expect(DOCK).toMatch(/version === 32 \? rest : \{ \.\.\.rest, tilemap \}/)
   })
 
   it('bumped the layout version, or every existing user keeps the old arrangement', () => {

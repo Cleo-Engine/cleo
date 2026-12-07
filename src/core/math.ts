@@ -2156,6 +2156,34 @@ export function deadzoneAxis(camera: number, target: number, half: number): numb
     return camera;
 }
 
+/** How a value goes from where it is to where it is going: at once, at an even pace, or eased at one end or both. */
+export type TransitionEasing = 'instant' | 'linear' | 'easeIn' | 'easeOut' | 'easeInOut';
+export const TRANSITION_EASINGS: readonly TransitionEasing[] = ['instant', 'linear', 'easeIn', 'easeOut', 'easeInOut'];
+
+/**
+ * How far through a change of `easing` its progress `t` (0..1, clamped) has gone, 0..1: `instant` is all the way at
+ * once, `easeIn` (t^2) starts slow, `easeOut` (1 - (1 - t)^2) ends slow, `easeInOut` (smoothstep) does both.
+ */
+export function easeTransition(easing: TransitionEasing, t: number): number {
+    const x = t < 0 ? 0 : t > 1 ? 1 : t;
+    switch (easing) {
+        case 'instant': return 1;
+        case 'easeIn': return x * x;
+        case 'easeOut': return 1 - (1 - x) * (1 - x);
+        case 'easeInOut': return x * x * (3 - 2 * x);
+        default: return x;
+    }
+}
+
+/**
+ * A zoom `k` (0..1) of the way from `from` to `to`, geometrically: each step scales the view by the same factor, so
+ * 1 to 4 passes 2 halfway and the change looks even. A zoom that is not positive is met linearly.
+ */
+export function zoomBetween(from: number, to: number, k: number): number {
+    if (!(from > 0) || !(to > 0)) return from + (to - from) * k;
+    return from * Math.pow(to / from, k);
+}
+
 /**
  * One axis of a camera confined to [min, max]: the centre that keeps a view of half-width `halfView`
  * inside it, or the middle of the range when the range is narrower than the view.

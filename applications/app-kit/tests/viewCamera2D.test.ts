@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { CameraNode } from 'cleo';
 import {
-  PIXEL_ZOOM_LEVELS, nextPixelZoom, orthoPointAt, panOrthoByPixels, pixelZoomOf, setPixelZoom, spanForPixelZoom,
-  stepOrthoZoom, wheelZoomFactor, zoomOrthoAt,
+  DEFAULT_VIEW_CAMERA_PREFS, PIXEL_ZOOM_LEVELS, nextPixelZoom, orthoPointAt, panOrthoByPixels, pixelZoomOf, setPixelZoom,
+  spanForPixelZoom, stepOrthoZoom, wheelZoomFactor, withMiddleDrag, zoomOrthoAt,
 } from '../src/engine/viewCamera';
 import { EDITOR_CAMERA_MAP } from '../src/engine/viewCameraMap';
 
@@ -138,11 +138,24 @@ describe('EditorCamera map', () => {
 
   it('pans with the middle button in 2D and in 3D', () => {
     expect(buttons('Pan2D')).toEqual(new Set(['left', 'right', 'middle']));
-    expect(buttons('Pan')).toEqual(new Set(['right', 'middle']));
+    expect(buttons('Pan')).toEqual(new Set(['right']));
+    // The middle button's 3D drag is its own action, which pans unless the view asks it to look.
+    expect(buttons('MiddleDrag')).toEqual(new Set(['middle']));
+    expect(withMiddleDrag([0, 0], [1, 0], [3, 4], DEFAULT_VIEW_CAMERA_PREFS)).toEqual({ look: [0, 0], pan: [4, 4] });
+  });
+
+  it('turns the 3D view with the middle button where the left one paints (middleLooks)', () => {
+    const prefs = { ...DEFAULT_VIEW_CAMERA_PREFS, middleLooks: true };
+    expect(withMiddleDrag([1, 0], [0, 0], [3, 4], prefs)).toEqual({ look: [4, 4], pan: [0, 0] });
+    // Untouched readings come back as they were.
+    const look: [number, number] = [2, 2], pan: [number, number] = [5, 5];
+    const same = withMiddleDrag(look, pan, [0, 0], prefs);
+    expect(same.look).toBe(look);
+    expect(same.pan).toBe(pan);
   });
 
   it('pairs an X and a Y binding for every button', () => {
-    for (const name of ['Pan', 'Pan2D']) {
+    for (const name of ['Pan', 'Pan2D', 'MiddleDrag']) {
       const parts = bindingsOf(name).map(b => `${(b.modifiers?.[0] as { button?: string }).button}:${b.part}`);
       for (const button of buttons(name)) expect(parts).toEqual(expect.arrayContaining([`${button}:x`, `${button}:y`]));
     }

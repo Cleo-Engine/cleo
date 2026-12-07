@@ -57,9 +57,17 @@ export const EDITOR_CAMERA_MAP: InputActionMap = {
       bindings: [
         { id: 'pan:x', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'right' }] },
         { id: 'pan:y', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'right' }] },
-        // Middle-drag pans too, as in most 3D tools.
-        { id: 'pan:mx', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'middle' }] },
-        { id: 'pan:my', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'middle' }] },
+      ],
+    },
+    // Middle-drag: an action of its own, because what it does depends on the view. It pans, as in most 3D tools,
+    // except where the left button is taken by a brush (Landscape mode), where it turns the view instead
+    // (ViewCameraPrefs.middleLooks).
+    {
+      name: 'MiddleDrag',
+      kind: 'vector',
+      bindings: [
+        { id: 'middle:x', source: { device: 'pointer', axis: 'deltaX' }, part: 'x', modifiers: [{ device: 'mouse', button: 'middle' }] },
+        { id: 'middle:y', source: { device: 'pointer', axis: 'deltaY' }, part: 'y', modifiers: [{ device: 'mouse', button: 'middle' }] },
       ],
     },
     // 2D pans with EITHER button, so the ortho view needs no separate chord. Two bindings per axis

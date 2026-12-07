@@ -23,6 +23,7 @@ import {
   ADDON_DOCK_ANCHOR, ADDON_PANEL_COMPONENT, addonPanelPlan, isAddonPanelId, parseAddonPanelId, wantedAddonPanels,
   type WantedAddonPanel,
 } from './addonPanels';
+import { moveSavesInLayouts } from './layoutMigrations';
 
 // Per-project. Both live keys resolve through lsScope, so deleting a project takes them with it.
 const dockLayoutKey = () => lsKey(LS_KEYS.dockLayout);
@@ -78,10 +79,14 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // 33: Tilemap Layers became the tab next to Tilemap Tools rather than the group under it, so the palette has the
 // rail's whole height. Nothing else changed, so a store at 32 is still read; only its Tilemap tree is dropped (as 23
 // did for Options), rebuilding that one mode.
+// 34: Landscape mode took Tilemap mode's arrangement (Landscape Layers the tab next to Landscape Tools; the toolbar
+// over the view names the slot being painted), and Saves left the bottom strip for the tab after the Add palettes. A
+// store at 32 or 33 is still read: its Landscape tree is dropped, and every other tree has its Saves tab moved
+// (layoutMigrations.ts), so an arrangement the user made is kept.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 33;
+const LAYOUT_VERSION = 34;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -94,7 +99,7 @@ type LayoutStore = { version: typeof LAYOUT_VERSION; layouts: Partial<Record<Edi
  * survives a restricted mode's discarded arrangement, the buildDefaultLayout fallback, and a reload.
  */
 const bottomTabKey = () => lsKey(LS_KEYS.dockBottomTab);
-const BOTTOM_PANELS = ['logger', 'assets', 'sequencer', 'debugger', 'saves', 'mixer'] as const;
+const BOTTOM_PANELS = ['logger', 'assets', 'sequencer', 'debugger', 'mixer'] as const;
 /** A bottom tab: one of Studio's, or an addon's dock tab (`addon:<addon>:<panel>`) wherever it sits. */
 type BottomPanel = (typeof BOTTOM_PANELS)[number] | `addon:${string}`;
 
@@ -148,7 +153,7 @@ const PARTICLE_PANELS = ['particleTransport'] as const;
 /** Tilemap-mode panels: the tools (and the palette) and the layer stack, tabbed side by side. Shown only there. */
 const TILEMAP_PANELS = ['tilemapTools', 'tilemapLayers'] as const;
 
-/** Landscape-mode panels: the brush and its tools, and the base + paint layer stack. Shown only there. */
+/** Landscape-mode panels: the brush and its tools, and the layer stack, tabbed side by side. Shown only there. */
 const LANDSCAPE_PANELS = ['landscapeTools', 'landscapeLayers'] as const;
 
 /**
@@ -160,6 +165,12 @@ const RIG_PANELS = ['rigFootPlacement', 'rigRagdoll', 'rigReactions', 'rigBoneMa
 
 /** The two Add palettes, stacked as tabs above the Scene tree. Ordinary chrome, shown wherever the tree is. */
 const ADD_PANELS = ['sceneAdd', 'uiAdd'] as const;
+
+/**
+ * The project's Play saves, the tab after the Add palettes: a mode with neither palette (an asset tab, a script, a
+ * model) hides it too, so their group never stands alone with Saves in it.
+ */
+const SAVES_PANEL = 'saves';
 
 /**
  * Options-mode panels: engine (renderer, performance, runtime), editor (preferences) and project (general,
@@ -208,6 +219,12 @@ function buildDefaultLayout(api: DockviewApi) {
     id: 'uiAdd', component: 'uiAdd', title: PANEL_TITLES['uiAdd'],
     position: { referencePanel: 'sceneAdd', direction: 'within' },
   });
+  // The project's Play saves (what a game saved while it played, to inspect, export or play from), the tab after the
+  // palettes: up beside the tree in Scene mode, where a scene is played from.
+  api.addPanel({
+    id: SAVES_PANEL, component: 'saves', title: PANEL_TITLES['saves'],
+    position: { referencePanel: 'sceneAdd', direction: 'within' }, inactive: true,
+  });
   const properties = api.addPanel({
     id: 'properties', component: 'properties', title: 'Properties',
     position: { referencePanel: 'viewport', direction: 'right' },
@@ -226,16 +243,12 @@ function buildDefaultLayout(api: DockviewApi) {
       position: { referencePanel: 'properties', direction: 'within' },
     });
   }
-  // The landscape layer stack gets a group of its OWN under the right rail rather than a tab beside the
-  // tools: painting is a two-handed job — the brush in one panel, the layer it paints into (and that
-  // layer's material) in the other — and behind a tab the material slots simply were not found.
+  // Each brush mode's layer stack is the tab next to its tools: the tools keep the rail's whole height, and what is
+  // being painted (the landscape slot, the tilemap layer) is named, and changed, in the toolbar over the view.
   api.addPanel({
     id: 'landscapeLayers', component: 'landscapeLayers', title: PANEL_TITLES['landscapeLayers'],
-    position: { referencePanel: 'properties', direction: 'below' },
-    initialHeight: Math.round(height * 0.45),
+    position: { referencePanel: 'landscapeTools', direction: 'within' }, inactive: true,
   });
-  // Tilemap mode's layer stack is the tab next to its tools: the palette keeps the rail's whole height, and the layer
-  // being painted is named (and changed) in the toolbar over the view.
   api.addPanel({
     id: 'tilemapLayers', component: 'tilemapLayers', title: PANEL_TITLES['tilemapLayers'],
     position: { referencePanel: 'tilemapTools', direction: 'within' }, inactive: true,
@@ -264,11 +277,6 @@ function buildDefaultLayout(api: DockviewApi) {
   // The script debugger: where a game playing in a window is stopped, its stack and variables.
   const debuggerPanel = api.addPanel({
     id: 'debugger', component: 'debugger', title: PANEL_TITLES['debugger'],
-    position: { referencePanel: 'logger', direction: 'within' },
-  });
-  // The project's Play saves: what a game saved while it played, to inspect, export or play from.
-  const savesPanel = api.addPanel({
-    id: 'saves', component: 'saves', title: PANEL_TITLES['saves'],
     position: { referencePanel: 'logger', direction: 'within' },
   });
   // The project's mixer: its buses as channel strips. Not `renderer: 'always'`: nothing in it must survive being
@@ -304,7 +312,7 @@ function buildDefaultLayout(api: DockviewApi) {
   // animationField mode overrides this in restoreBottomTab, which runs after every layout build.
   const remembered = loadBottomTab();
   (remembered === 'assets' ? assets : remembered === 'sequencer' ? sequencer : remembered === 'debugger' ? debuggerPanel
-    : remembered === 'saves' ? savesPanel : remembered === 'mixer' ? mixerPanel : logger).api.setActive();
+    : remembered === 'mixer' ? mixerPanel : logger).api.setActive();
   assertViewportLock(api);
 }
 
@@ -418,13 +426,14 @@ function loadLayouts(): LayoutStore['layouts'] {
     if (!raw) return {};
     const saved = JSON.parse(raw) as LayoutStore;
     if (!saved?.layouts) return {};
-    // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped; a store at 32
-    // differs only in the Tilemap tree.
-    if ((saved.version as number) === 32) {
-      const { tilemap: _dropped, ...rest } = saved.layouts;
-      return rest;
+    // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped. A store at 32
+    // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two.
+    const version = saved.version as number;
+    if (version === 32 || version === 33) {
+      const { tilemap, landscape: _landscape, ...rest } = saved.layouts;
+      return moveSavesInLayouts<EditorMode>(version === 32 ? rest : { ...rest, tilemap });
     }
-    if (saved.version !== LAYOUT_VERSION) return {};
+    if (version !== LAYOUT_VERSION) return {};
     return saved.layouts;
   } catch {
     return {};
@@ -437,6 +446,16 @@ function saveLayoutFor(api: DockviewApi, mode: EditorMode) {
     const store: LayoutStore = { version: LAYOUT_VERSION, layouts: { ...loadLayouts(), [mode]: api.toJSON() } };
     localStorage.setItem(dockLayoutKey(), JSON.stringify(store));
   } catch { /* quota or a serialization failure — a lost arrangement is not worth breaking Studio */ }
+}
+
+/**
+ * A freshly built tree opens its Add palettes' group on the mode's palette, not on Saves: closing the palette a mode
+ * hides (UI Elements in Scene mode) hands the group to whichever tab dockview picks, which can be Saves. A restored
+ * tree keeps the tab its user left up.
+ */
+function openOnPalette(api: DockviewApi) {
+  const palette = api.getPanel('sceneAdd') ?? api.getPanel('uiAdd');
+  if (palette && palette.group?.activePanel?.id === SAVES_PANEL) palette.api.setActive();
 }
 
 /**
@@ -573,6 +592,9 @@ export function hiddenPanelIds(
       break;
   }
 
+  // Saves goes where the Add palettes go (SAVES_PANEL). Decided before Simulate hides the palettes below: Simulate
+  // keeps Saves, and the scene it plays is one that can be played from a save.
+  if (ADD_PANELS.every(id => hidden.has(id))) hide(SAVES_PANEL);
   // The Debugger is for scripts: it is up while a game plays in a window (where a breakpoint stops it) or a
   // script is open in a tab, and out of the way otherwise. See `syncDebugger`.
   if (!showDebugger) hide('debugger');
@@ -747,6 +769,7 @@ export default function DockLayout() {
 
       assertRenderers(api);
       applyRestriction(api);
+      if (!restored) openOnPalette(api);
       // A scene tree never carries the Engine options panel (scene mode closes it), so Simulate docks it
       // beside Properties itself: Performance is the reason to keep Studio open while simulating.
       // Inactive, so Properties stays the visible tab; the tree is never saved (playingRef mutes it).
@@ -780,9 +803,8 @@ export default function DockLayout() {
       }
       // fromJSON restores the tab selected when the tree was saved; put the user's choice back.
       if (!(isPlayMode && !isSimulating && pinMixerInPlay)) restoreBottomTab(api);
-      // Landscape mode opens on its tools, not on Properties: the tools and the layer stack under them
-      // ARE the mode. Skipped when they are already up, because setActive also takes global focus.
-      // Tilemap mode likewise, on its tools (its layers are the tab beside them).
+      // Landscape mode opens on its tools, not on Properties: the tools ARE the mode (its layers are the tab beside
+      // them). Skipped when they are already up, because setActive also takes global focus. Tilemap mode likewise.
       const modeTabs = editorMode === 'landscape' ? ['landscapeTools'] : editorMode === 'tilemap' ? ['tilemapTools'] : [];
       for (const id of modeTabs) {
         const panel = api.getPanel(id);
@@ -827,7 +849,7 @@ export default function DockLayout() {
       // A programmatic focus is still the tab the user ends up on, so it becomes the remembered one.
       // An addon's tab is asked for by its dock id (layout/addonPanels.ts addonPanelId).
       const id: BottomPanel = typeof tab === 'string' && isAddonPanelId(tab) ? tab as BottomPanel
-        : tab === 'Logger' ? 'logger' : tab === 'Sequencer' ? 'sequencer' : tab === 'Debugger' ? 'debugger' : tab === 'Saves' ? 'saves'
+        : tab === 'Logger' ? 'logger' : tab === 'Sequencer' ? 'sequencer' : tab === 'Debugger' ? 'debugger'
         : tab === 'Mixer' ? 'mixer' : 'assets';
       bottomTabRef.current = id;
       try { localStorage.setItem(bottomTabKey(), id); } catch { /* ignore */ }
@@ -879,6 +901,7 @@ export default function DockLayout() {
         // fire: reset must re-apply the restriction itself.
         assertRenderers(api);
         applyRestriction(api);
+        openOnPalette(api);
         if (editorMode === 'options') sizeOptionsRail(api);
         restoreBottomTab(api);
         relayout(api);

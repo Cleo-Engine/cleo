@@ -91,7 +91,9 @@ export function installOrbitCamera(camera: CameraNode, initial: Orbit): { frame(
       o.yaw -= look[0] * dt * 10;
       o.pitch = Math.max(-85, Math.min(85, o.pitch + look[1] * dt * 10));
     }
-    const pan = input.vector('EditorCamera/Pan');
+    // Right- or middle-drag (the middle button's drag is an action of its own: viewCameraMap's MiddleDrag).
+    const right = input.vector('EditorCamera/Pan'), middle = input.vector('EditorCamera/MiddleDrag');
+    const pan = [right[0] + middle[0], right[1] + middle[1]];
     if (pan[0] !== 0 || pan[1] !== 0) {
       const y = o.yaw * Math.PI / 180;
       const k = o.distance * dt * 0.6;

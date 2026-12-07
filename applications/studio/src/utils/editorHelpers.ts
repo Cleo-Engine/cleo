@@ -143,7 +143,11 @@ const EFFECT_ICON = '__editor__EffectIcon';
 const EFFECTSHAPE_PREFIX = '__debug__effectshape_';
 /** A 2D room's outline, and a 2D camera's reference frame: always drawn, like the light icons. */
 const ROOM_FRAME = '__editor__RoomFrame';
+/** Inside a room that sets a camera zoom: the view the Camera 2D shows there (a child of the room's outline). */
+const ROOM_ZOOM_FRAME = '__editor__RoomZoomFrame';
 const CAMERA2D_FRAME = '__editor__Camera2DFrame';
+/** A 2D game camera's frame colour, and the colour of the view a room's camera zoom shows. */
+const CAMERA2D_FRAME_COLOR: [number, number, number] = [0.95, 0.85, 0.35];
 /** A 2D body's, collider's or area's box, or a light occluder's outline: drawn by their eye-menu rows, coloured by kind. */
 const BOX2D_FRAME = '__editor__Box2DFrame';
 /** A Light Occluder 2D's outline colour (rect2DTargets RECT_COLORS.occluder). */
@@ -751,6 +755,40 @@ function ensureRoomFrame(room: Room2DNode) {
   };
   frame.onUpdate(0, 0);
   room.addChild(frame);
+  ensureRoomZoomFrame(room, frame);
+}
+
+/** The Camera 2D a room's zoom is for: the scene's active one, else its first. */
+function roomCamera(room: Room2DNode): Camera2DNode | null {
+  const cams = room.scene?.cameras2D;
+  if (!cams || cams.size === 0) return null;
+  let first: Camera2DNode | null = null;
+  for (const cam of cams) {
+    if (cam.markForRemoval) continue;
+    if (cam.active) return cam;
+    first ??= cam;
+  }
+  return first;
+}
+
+// The view a room that sets a camera zoom shows (Room2DNode.cameraZoom): the Camera 2D's reference frame at that zoom,
+// in the camera's colour, centred in the room. A child of the outline (which is scaled to the room's size), so the
+// reconciler's removal of the outline takes it too; its scale divides the outline's back out.
+function ensureRoomZoomFrame(room: Room2DNode, outline: ModelNode) {
+  const frame = wireModel(ROOM_ZOOM_FRAME, unitRectLines(), CAMERA2D_FRAME_COLOR);
+  frame.onUpdate = () => {
+    const cam = room.cameraZoomEnabled ? roomCamera(room) : null;
+    if (frame.visible !== !!cam) frame.visible = !!cam;
+    if (!cam) return;
+    const ppu = Math.max(1e-6, cam.pixelsPerUnit), z = Math.max(0.05, room.cameraZoom);
+    const ws = room.worldScale;
+    const ox = Math.abs(outline.scale[0]) || 1, oy = Math.abs(outline.scale[1]) || 1;
+    const sx = cam.referenceResolution[0] / ppu / z / (Math.abs(ws[0]) || 1) / ox;
+    const sy = cam.referenceResolution[1] / ppu / z / (Math.abs(ws[1]) || 1) / oy;
+    if (Math.abs(frame.scale[0] - sx) > 1e-7 || Math.abs(frame.scale[1] - sy) > 1e-7) frame.setScale([sx, sy, 1]);
+  };
+  frame.onUpdate(0, 0);
+  outline.addChild(frame);
 }
 
 // A 2D game camera's reference frame: the view it shows at zoom 1, its reference resolution in world units,
@@ -758,7 +796,7 @@ function ensureRoomFrame(room: Room2DNode) {
 // so its local +Z is the world's -Z). Followed per frame, like the room's.
 function ensureCamera2DFrame(cam: Camera2DNode) {
   if (cam.getChildByName(CAMERA2D_FRAME).length) return;
-  const frame = wireModel(CAMERA2D_FRAME, unitRectLines(), [0.95, 0.85, 0.35]);
+  const frame = wireModel(CAMERA2D_FRAME, unitRectLines(), CAMERA2D_FRAME_COLOR);
   frame.onUpdate = () => {
     const ppu = Math.max(1e-6, cam.pixelsPerUnit), z = Math.max(0.05, cam.zoom);
     const sx = cam.referenceResolution[0] / ppu / z, sy = cam.referenceResolution[1] / ppu / z;

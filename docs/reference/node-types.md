@@ -886,6 +886,7 @@ followOffset: [number, number] ; deadzone: [number, number]
 damping: number ; lookAhead: number
 confineToRooms: boolean ; roomTransitionSeconds: number
 get room: Room2DNode | null ; get inRoomTransition: boolean
+get viewZoom: number ; get inZoomTransition: boolean   // the zoom on screen: `zoom`, or a room's (never written to `zoom`)
 get layout: { scale, virtualWidth, virtualHeight }   // the last frame's fit
 shake(amplitude: number, seconds?: number, frequency?: number): void
 snapToTarget(): void                        // jump to the target, no damping or slide (after a respawn)
@@ -955,6 +956,10 @@ A 2D trigger is a [TriggerNode](#triggernode--trigger) in a 2D scene.
 ```ts
 size: [number, number]          // the whole rectangle, world units, centred on the node
 zone: string                    // a free label
+cameraZoomEnabled: boolean      // the camera takes cameraZoom while the followed node is in the room
+cameraZoom: number              // as Camera2DNode.zoom (at least 0.05)
+cameraZoomEasing: 'instant' | 'linear' | 'easeIn' | 'easeOut' | 'easeInOut'   // how the zoom changes, in and out
+cameraZoomSeconds: number       // how long it takes
 bounds(out?): [minX, minY, maxX, maxY]
 contains(x: number, y: number): boolean
 ```

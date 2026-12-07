@@ -16,6 +16,11 @@ export interface ViewCameraPrefs {
   lookSensitivity: number;
   /** Multiplier on every translation (fly, pan, nudge, wheel) while Shift is held. 1 (no boost) when not given. */
   boost?: number;
+  /**
+   * A middle-button drag turns the view instead of panning it: for a view whose left button paints (Landscape
+   * mode), so the view can still be turned without leaving the brush. Off (it pans) when not given.
+   */
+  middleLooks?: boolean;
 }
 
 /** The speed factor this frame: `prefs.boost` while the Boost action (Shift) is held, else 1. Look is never boosted. */
@@ -26,7 +31,19 @@ export function boostFactor(prefs: ViewCameraPrefs): number {
 
 export const DEFAULT_VIEW_CAMERA_PREFS: ViewCameraPrefs = { flySpeed: 1, lookSensitivity: 1 };
 
-/** One frame of 3D navigation: left-drag look, WASD/QE fly while a button is held, right-drag pan, wheel dolly. */
+/** Adds a middle-button drag to the look or the pan reading, whichever `prefs` gives it (ViewCameraPrefs.middleLooks). */
+export function withMiddleDrag(look: [number, number], pan: [number, number], middle: readonly [number, number],
+                               prefs: ViewCameraPrefs): { look: [number, number]; pan: [number, number] } {
+  if (middle[0] === 0 && middle[1] === 0) return { look, pan };
+  return prefs.middleLooks
+    ? { look: [look[0] + middle[0], look[1] + middle[1]], pan }
+    : { look, pan: [pan[0] + middle[0], pan[1] + middle[1]] };
+}
+
+/**
+ * One frame of 3D navigation: left-drag look, WASD/QE fly while a button is held, right-drag pan, middle-drag pan
+ * (or look, with `prefs.middleLooks`), wheel dolly.
+ */
 export function stepViewCamera3D(node: CameraNode, delta: number, prefs: ViewCameraPrefs): void {
   const input = InputSystem.instance;
   const boost = boostFactor(prefs);
@@ -34,7 +51,8 @@ export function stepViewCamera3D(node: CameraNode, delta: number, prefs: ViewCam
   const lookRate = delta * 2 * prefs.lookSensitivity;
   // Every chord below is a BINDING (see viewCameraMap): the button each one needs held is a modifier
   // on the binding rather than an `if` here, and the whole map goes off during a gizmo drag and Play.
-  const look = input.vector('EditorCamera/Look');
+  const { look, pan } = withMiddleDrag(input.vector('EditorCamera/Look'), input.vector('EditorCamera/Pan'),
+    input.vector('EditorCamera/MiddleDrag'), prefs);
   if (look[0] !== 0 || look[1] !== 0)
     node.rotateX(look[1] * lookRate * 5).rotateY(-look[0] * lookRate * 5);
   const fly = input.vector('EditorCamera/Fly');
@@ -42,7 +60,6 @@ export function stepViewCamera3D(node: CameraNode, delta: number, prefs: ViewCam
   if (fly[1] !== 0) node.addForward(fly[1] * movement);
   if (fly[0] !== 0) node.addRight(fly[0] * movement);
   if (lift !== 0) node.addY(lift * movement);
-  const pan = input.vector('EditorCamera/Pan');
   if (pan[0] !== 0 || pan[1] !== 0) {
     node.addRight(-pan[0] * movement);
     node.addUp(pan[1] * movement);

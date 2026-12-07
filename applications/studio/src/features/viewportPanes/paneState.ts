@@ -179,10 +179,13 @@ export function savePaneState(state: PaneState): void {
   } catch { /* quota, or no project open: a lost layout is not worth breaking Studio */ }
 }
 
+/** The modes whose viewport may split: the scene tab's Scene mode, and Landscape mode, which brushes that same scene. */
+export const PANE_MODES: readonly string[] = ['scene', 'landscape'];
+
 /**
- * Whether the viewport may split right now: the scene tab, in its scene mode, viewed in 3D, outside Play
- * and Simulate, with the scene loaded. Everywhere else it is one view, and the saved layout waits.
+ * Whether the viewport may split right now: the scene tab, in its Scene or Landscape mode, viewed in 3D, outside
+ * Play and Simulate, with the scene loaded. Everywhere else it is one view, and the saved layout waits.
  */
 export function panesAllowed(opts: { editorMode: string; isPlayMode: boolean; viewDimension: '2D' | '3D'; isSceneReady: boolean }): boolean {
-  return opts.editorMode === 'scene' && !opts.isPlayMode && opts.viewDimension === '3D' && opts.isSceneReady;
+  return PANE_MODES.includes(opts.editorMode) && !opts.isPlayMode && opts.viewDimension === '3D' && opts.isSceneReady;
 }

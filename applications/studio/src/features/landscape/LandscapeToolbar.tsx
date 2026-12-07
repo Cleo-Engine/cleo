@@ -8,7 +8,7 @@ import { useCleoEngine } from '../EngineContext'
 import { layerStackOf } from '../../utils/terrainAccess'
 import { slotDisplayName } from '../../utils/landscapeSlots'
 
-// The slim toolbar landscape mode floats over the viewport: the mode, the tools as icons, and the two
+// The slim toolbar landscape mode floats at the bottom of the viewport: the mode, the tools as icons, and the two
 // settings that change mid-stroke — size and strength. Everything else (curve, shape, tool options, the
 // layer stack) lives in the Landscape Tools and Landscape Layers panels; this bar only saves a trip there.
 

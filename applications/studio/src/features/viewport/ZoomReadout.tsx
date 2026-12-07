@@ -32,7 +32,7 @@ function editingOrthoCamera(instance: CleoEngine | null): CameraNode | null {
   return camera instanceof CameraNode && camera.isEditorOwned && camera.camera.type === 'orthographic' ? camera : null
 }
 
-export default function ZoomReadout({ instance, scene, ppu, selectedNode, enabled }: {
+export default function ZoomReadout({ instance, scene, ppu, selectedNode, enabled, raised = false }: {
   instance: CleoEngine | null
   /** The scene being edited, whose tilemap the cell is read from. */
   scene: Scene | null
@@ -40,6 +40,8 @@ export default function ZoomReadout({ instance, scene, ppu, selectedNode, enable
   ppu: () => number
   selectedNode: string | null
   enabled: boolean
+  /** Sit above a mode's toolbar along the bottom of the view (Tilemap mode's) rather than beside it. */
+  raised?: boolean
 }) {
   const [reading, setReading] = useState<Reading | null>(null)
 
@@ -82,7 +84,7 @@ export default function ZoomReadout({ instance, scene, ppu, selectedNode, enable
   return (
     <button type='button' data-cleo-overlay onMouseDown={e => e.stopPropagation()} onClick={actual}
       title={`Zoom: screen pixels per art pixel (100% is 1:1), and the point under the cursor. Click to show the art 1:1${keys ? ` (${keys})` : ''}`}
-      className='absolute bottom-2 right-2 z-20 inline-flex h-6 items-center gap-2 rounded-md border border-border-subtle bg-surface-raised/80 px-2 text-ui-xs tabular-nums text-muted shadow hover:bg-surface-raised hover:text-fg'>
+      className={`absolute ${raised ? 'bottom-12' : 'bottom-2'} right-2 z-20 inline-flex h-6 items-center gap-2 rounded-md border border-border-subtle bg-surface-raised/80 px-2 text-ui-xs tabular-nums text-muted shadow hover:bg-surface-raised hover:text-fg`}>
       <span className='text-fg'>{formatZoom(reading.zoom)}</span>
       {reading.world && <span>{fmt(reading.world[0])}, {fmt(reading.world[1])}</span>}
       {reading.pixel && <span>px {reading.pixel[0]}, {reading.pixel[1]}</span>}

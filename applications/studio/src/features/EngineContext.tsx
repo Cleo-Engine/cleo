@@ -1142,10 +1142,19 @@ function createEditorScene(): Scene {
   return scene;
 }
 
+/**
+ * Whether a middle-button drag turns the view rather than panning it: in Landscape mode, where the left button
+ * paints, so the view can be turned without leaving the brush. Kept in step with the mode by EngineProvider.
+ */
+let middleDragLooks = false;
+
 /** Studio's camera preferences, as the shared view camera reads them. Read per frame, so a change applies at once. */
 export function viewCameraPrefs(): ViewCameraPrefs {
   const prefs = getEditorPrefs();
-  return { flySpeed: prefs.cameraFlySpeed, lookSensitivity: prefs.cameraLookSensitivity, boost: prefs.cameraBoost };
+  return {
+    flySpeed: prefs.cameraFlySpeed, lookSensitivity: prefs.cameraLookSensitivity, boost: prefs.cameraBoost,
+    middleLooks: middleDragLooks,
+  };
 }
 
 export function EngineProvider(props: { children: React.ReactNode }) {
@@ -3162,6 +3171,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   // Single mode value, derived from the active tab kind, for `editorMode === ...` consumers. The map is
   // exhaustive over TabKind, so a new kind cannot fall through to some other mode's panels.
   const editorMode: EditorMode = editorModeOf(activeTab, mainMode);
+  // Landscape mode's middle button turns the view (viewCameraPrefs): its left button paints.
+  useEffect(() => {
+    middleDragLooks = editorMode === 'landscape';
+    return () => { middleDragLooks = false; };
+  }, [editorMode]);
   const editingTemplate = activeTab.kind === 'template';
   // Set wherever a template's tree is on screen: its own tab, and a script tab opened from it.
   const templateRootId = shownTab.kind === 'template' && activeRuntime ? activeRuntime.rootId : null;

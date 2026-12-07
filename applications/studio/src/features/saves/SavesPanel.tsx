@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logger, SAVES_CHANNEL, type SaveDocument, type SaveSlotInfo, type SavesChangedMessage } from 'cleo'
 import { Button, JOINED_GROUP_CLASS, cn } from '@cleo/app-kit/ui'
+import { useElementSize } from '@cleo/app-kit/utils/useElementSize'
 import { confirmDialog } from '@cleo/app-kit/feedback/dialogStore'
 import { useCleoEngine } from '../EngineContext'
 import { activeProjectId } from '../../utils/projectScope'
@@ -11,8 +12,12 @@ import { PLAY_SAVES_DB, playSaveStore } from './playSaves'
 import { exportFileName, formatPlayTime, formatSavedAt, formatSize, importSlot, parseImportedSave, previewJson } from './savesModel'
 
 // The Saves panel: this project's Play saves (what SaveGame wrote while the game played here, in Studio
-// or in a window), newest first, with the selected one's document beside them. From here a save can be
-// played from, exported as a .cleosave file, imported, or deleted. Documented in docs/studio/saves.md.
+// or in a window), newest first, with the selected one's document beside them (under them, in a narrow panel: the
+// tab after the Add palettes on the left rail). From here a save can be played from, exported as a .cleosave file,
+// imported, or deleted. Documented in docs/studio/saves.md.
+
+/** Narrower than this, the selected save's document goes under the list rather than beside it. */
+const SIDE_BY_SIDE_MIN_WIDTH = 560
 
 const S = (props: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' {...props} />
@@ -124,9 +129,11 @@ export default function SavesPanel() {
   }
 
   const preview = useMemo(() => (doc ? previewJson(doc) : null), [doc])
+  const { ref: panelRef, size } = useElementSize()
+  const stacked = size.width > 0 && size.width < SIDE_BY_SIDE_MIN_WIDTH
 
   return (
-    <div className='flex h-full w-full flex-col overflow-hidden'>
+    <div ref={panelRef} className='flex h-full w-full flex-col overflow-hidden'>
       <div className='flex items-center gap-2 border-b border-border px-2 py-1'>
         <div className={JOINED_GROUP_CLASS}>
           <Action title={inWindow ? 'Play from this save, in a window' : 'Play from this save, in Studio'}
@@ -145,8 +152,8 @@ export default function SavesPanel() {
 
       {rows.length === 0
         ? <div className='p-3 text-ui-sm text-dim'>No saves yet. A game saves with <code>SaveGame.save()</code> while it plays, and its saves appear here.</div>
-        : <div className='flex min-h-0 flex-1'>
-            <div className='min-w-0 flex-1 overflow-auto'>
+        : <div className={cn('flex min-h-0 flex-1', stacked && 'flex-col')}>
+            <div className='min-h-0 min-w-0 flex-1 overflow-auto'>
               <table className='w-full border-collapse text-ui'>
                 <thead className='sticky top-0 bg-surface text-left text-ui-sm text-dim'>
                   <tr>
@@ -169,7 +176,7 @@ export default function SavesPanel() {
                 </tbody>
               </table>
             </div>
-            <div className='min-w-0 flex-1 overflow-auto border-l border-border'>
+            <div className={cn('min-h-0 min-w-0 flex-1 overflow-auto border-border', stacked ? 'border-t' : 'border-l')}>
               {preview
                 ? <pre className='m-0 whitespace-pre p-2 font-mono text-ui-sm text-muted'>{preview.text}{preview.truncated ? '\n…' : ''}</pre>
                 : <div className='p-2 text-ui-sm text-dim'>{selected ? 'Reading…' : ''}</div>}

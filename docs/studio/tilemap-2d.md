@@ -242,7 +242,7 @@ The Tilemap node's own section: its grid, how its sprites sort, and the collider
 
 Switch to **Tilemap mode** (2D scenes only) from the mode switch, or press **Tab** with the pointer over the
 view; **Tab** again goes back to Scene mode. **Tilemap Tools** opens beside Properties with **Tilemap Layers**
-the tab next to it, and a toolbar runs along the top of the view. It paints the
+the tab next to it, and a toolbar runs along the bottom of the view. It paints the
 selected tilemap, or the one the selected node is under; otherwise the one it painted last, and
 selecting another tilemap while in the mode paints that one.
 
@@ -772,13 +772,29 @@ slides the camera into the next, and scripts on the followed node and on the roo
 last one; only a jump far away (a teleport) frees it. **Zone** is a free label (an area of the world) for a
 map or a script.
 
+A room can also size the view: with **Set camera zoom** on, the camera takes the room's **Camera zoom** while the
+followed node is in it (a cramped corridor zoomed in, a great hall zoomed out) and gives the camera's own zoom back
+in a room that sets none. **Zoom change** says how it gets there: **Instant** cuts, **Linear** changes at an even
+pace (even in scale: from 1 to 4 it passes 2 halfway), **Ease in** starts slow, **Ease out** ends slow and **Ease in
+and out** does both, over **Zoom time** seconds. Leaving the room for one that sets no zoom changes back the same
+way; between two rooms that both set one, the room entered decides. The change runs beside the slide into the room,
+and the view stays inside the room at every step of it. A pixel-perfect camera steps between whole pixel scales on
+the way. The camera's own **Zoom** is left as it is (scripts read the zoom on screen as `viewZoom`), and rooms need
+**Confine to rooms** on the camera.
+
 In the 2D view each room's name (and zone) sits at its top-left corner, where a click selects it, while the Studio
-icons are shown; a room too small on screen to hold it goes unlabelled. Selected, its grips size it.
+icons are shown; a room too small on screen to hold it goes unlabelled. Selected, its grips size it. A room that sets
+a camera zoom also shows, in the camera's colour, the view the Camera 2D's reference resolution covers at that zoom,
+centred in the room.
 
 | Field | Meaning |
 |---|---|
 | **Size** | Width and height, in world units, centred on the node. |
 | **Zone** | A free label for the area the room belongs to: for a map, an ambience or a script. |
+| **Set camera zoom** | The camera takes this room's zoom while the followed node is in it. |
+| **Camera zoom** | The camera's zoom in this room, as the Camera 2D's **Zoom**: 2 shows half as much, twice as big. |
+| **Zoom change** | How the zoom changes into this room, and back out of it: Instant, Linear, Ease in, Ease out, or Ease in and out. |
+| **Zoom time** | How long the zoom takes to change, in seconds. |
 
 ### Parallax Layer
 
@@ -857,7 +873,9 @@ pillars round it across the floor, and a character walking behind a wall goes da
   of pixel art. It has no softness and no height: it is the shape of the occluder, however high the light hangs.
 - **What takes them** — lit tiles and lit sprites, each by its own **Shadow intensity**: a tile's in the tileset's
   [Selected tiles](#selected-tiles) card, a sprite's in [Appearance](#appearance). At 1 (the default) a spot no light
-  reaches shows exactly the scene's 2D ambient; at 0 the tile or sprite ignores shadows. Unlit art never darkens.
+  reaches shows exactly the scene's 2D ambient; at 0 the tile or sprite ignores shadows. Unlit art never darkens:
+  a character, an enemy or a prop takes shadows only with **Lit** on in its Appearance (which also lights it by the
+  scene's lights and 2D ambient), and its Appearance says so while the scene has occluders.
 - **The occluder's own area** — with **Lit inside** on (the default), the shadow starts at the occluder's far side,
   so the wall it covers takes the light along its face. Off, the occluder's own area is in its shadow too. An
   occluder that holds a light does not block it: a torch hung in a wall still lights.

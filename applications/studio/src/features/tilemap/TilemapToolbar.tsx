@@ -6,7 +6,7 @@ import { setTilemapBrush, useTilemapBrush } from './tilemapBrushStore'
 import { useActiveTilemap } from './useActiveTilemap'
 import { paintRefusal } from './layerState'
 
-// The slim toolbar Tilemap mode floats over the viewport, as Landscape mode's does: the tools as icons, how the brush
+// The slim toolbar Tilemap mode floats at the bottom of the viewport, as Landscape mode's does: the tools as icons, how the brush
 // turns what it places, and the layer it paints into, with why it cannot when it cannot. Everything else is in the
 // Tilemap Tools and Tilemap Layers panels; this bar only saves a trip there.
 

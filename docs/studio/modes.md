@@ -48,8 +48,8 @@ Landscape and Tilemap share one slot, chosen by the scene's authored dimension â
 |---|---|---|
 | `scene` | 3D/2D scene | Everything: tree, **Scene Elements**, Properties, Behaviors, Physics, Logger, Assets |
 | `template` | The template's own scene | Same as Scene, with the tree rooted at the template root, and **both** Add palettes. A template tab in its UI mode shows what `ui` shows, on the template's own UI |
-| `landscape` | Scene + brush | Tree, Properties, **Scene Elements**, **Landscape Tools** (opened on entry), **Landscape Layers**, plus a toolbar over the view. **No Behaviors** |
-| `tilemap` | Scene + tools | Tree, Properties, **Tilemap Tools** (opened on entry), **Tilemap Layers**, plus a toolbar over the view. No Behaviors |
+| `landscape` | Scene + brush | Tree, Properties, **Scene Elements**, **Landscape Tools** (opened on entry) with **Landscape Layers** the tab beside it, plus a toolbar along the bottom of the view. **No Behaviors** |
+| `tilemap` | Scene + tools | Tree, Properties, **Tilemap Tools** (opened on entry) with **Tilemap Layers** the tab beside it, plus a toolbar along the bottom of the view. No Behaviors |
 | `ui` | Scene + DOM overlay | Everything, with **UI Elements** in place of Scene Elements |
 | `options` | Live render | **Only** the Engine, Editor and Project panels |
 | `material` | Preview sphere | Properties, titled *Material*. No tree, no Add palettes |

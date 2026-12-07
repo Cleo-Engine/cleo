@@ -301,7 +301,8 @@ not UI, where it does not lay out.
 
 ## Selecting and moving
 
-**Camera:** left-drag orbits, right-drag pans, wheel zooms. The pointer is only captured past a
+**Camera:** left-drag orbits, right-drag and middle-drag pan, wheel zooms (in Landscape mode, where the left
+button paints, middle-drag orbits instead). The pointer is only captured past a
 small threshold, so a click still selects. Hold **Shift** to fly, pan and zoom faster (Options ▸ Studio ▸
 Viewport ▸ Shift speed-up).
 
@@ -459,8 +460,8 @@ the same size. The split viewport's buttons are icons: hover one for its name.
   culling in that pane; see below.
 
 The layout, the editing pane, each pane's camera, its switches and where it was left are kept per project.
-The viewport goes back to one view in Play and Simulate, in the 2D view, and in every mode but Scene, and
-splits again when you return.
+The viewport goes back to one view in Play and Simulate, in the 2D view, and in every mode but Scene and
+[Landscape](terrain.md#the-layout), and splits again when you return.
 
 #### Culling view
 
