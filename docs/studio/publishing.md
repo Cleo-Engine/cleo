@@ -34,8 +34,9 @@ After the publish window, two reported phases:
 1. **Serializing scene** — the open scene is taken from the **live** editor, so unsaved edits are
    included, and every other scene is re-resolved against the current libraries. Textures are
    embedded once and shared.
-2. **Building and writing files** — scripts are extracted and obfuscated, assets are packed, and the
-   output is written or zipped.
+2. **Building and writing files** — scripts are extracted and obfuscated, assets are packed and
+   compressed (see [Compression](#compression)), and the output is written or zipped. The Console then says how
+   big `game.bin` is and how much compression saved.
 
 Every scene's render settings and the project's input map are written into the build. The open scene's
 are taken live from the renderer, the others as last saved.
@@ -47,7 +48,7 @@ are taken live from the renderer, the others as last saved.
 | Every scene the project ships (Options ▸ Project ▸ Published game ▸ **Scenes**), with the **start scene** as the entry point | Editor-only nodes: the grid, gizmos, light icons, collision wireframes, the navmesh preview; the scenes left out, and what only they used |
 | Textures that something references | Textures nothing references |
 | Audio sources and sound samples, with their loop points, fades, buses and effects | The AI brain library — brains are embedded on their controllers |
-| Terrain data, DEFLATE-compressed | The authoring data for the **unused dimension** |
+| Terrain data, DEFLATE-compressed; meshes, clips and opaque PNGs compressed losslessly ([Compression](#compression)) | The authoring data for the **unused dimension** |
 | Scripts, obfuscated | |
 | The engine, as the player's modules the game needs | The physics backends the game does not run on |
 | Every shader's general version, and the variants the game uses (with **Only used shaders**) | The other shader variants; the WebGL 2 shaders when **WebGL 2 fallback** is off |
@@ -56,6 +57,28 @@ are taken live from the renderer, the others as last saved.
 
 Editor-only nodes are **structurally absent**, not merely hidden — there is no flag left to turn
 back on.
+
+### Compression
+
+A publish compresses `game.bin` **losslessly**: the game reads back exactly the bytes it would read from an
+uncompressed build, so nothing looks or plays different. Each part is compressed on its own, so a game still reads
+only the parts it needs, from any host.
+
+| What | How it ships |
+|---|---|
+| Meshes | Indices and vertex attributes through meshoptimizer's index and vertex codecs, then DEFLATE |
+| Animation clips, skins, the scene data and the rest of the manifest | DEFLATE |
+| PNG textures with no transparency, 8 bits a channel and no colour profile | Lossless WebP, when that is at least 3% smaller and decodes to exactly the same pixels |
+| Other textures (JPEG, WebP, PNG with alpha, 16-bit), sounds, GI bakes, landscape and tilemap data | As they are: they are compressed already |
+
+A part that compression would not make at least 5% smaller ships as it is. Converting a texture to WebP takes a
+moment, so the result is remembered in the browser's storage and the next publish reuses it; a texture no publish
+has used for 60 days is forgotten.
+
+The browser's `.zip` DEFLATEs the page and the scripts, and stores `game.bin` and the images as they are.
+
+**Play in window** packs the game uncompressed: it reads it once from local storage, so compressing it would only
+make it start later.
 
 > **The unused dimension is discarded.** A 2D build drops 3D authoring data and a 3D build drops the
 > 2D data. That is also why changing a scene's dimension warns first: the loss is real.

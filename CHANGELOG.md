@@ -121,6 +121,14 @@ Sections written before that are generated commit lists.
   material assets take the file's material names. Transparents sort by where they are drawn, not their origin.
   Material editor: **Use texture alpha**, **Write depth**, the Mask's **Cutout / Opacity** use, **Sliders scale
   maps**, the **Specular** slot, and Refraction's **Tint by base colour**; materials made before keep their look.
+  Player contract 80.
+- **Smaller published games, losslessly:** a publish compresses `game.bin` part by part, so the game still reads only
+  the parts it needs: meshes through meshoptimizer's index and vertex codecs, animation clips, skins and the rest of
+  the manifest with DEFLATE, and opaque PNG textures re-encoded as lossless WebP when that is smaller and decodes to
+  the same pixels (remembered between publishes, so each texture is encoded once). Images, sounds and GI bakes ship
+  as they are. Every byte the game reads back is the one it would have read before; the Console says how much was
+  saved. The browser's .zip compresses the page and the scripts. Play in window is unchanged. Player contract 80:
+  republish games built before.
 - **Docking guides:** while a panel is on the move, in Studio and in Cleo Creator, drop targets appear: four at the
   middle of the workspace's edges, which dock it along that whole side, and a compass on the group under the
   pointer, which puts it beside that group or in it as a tab. Hovering one previews the area it takes; letting go

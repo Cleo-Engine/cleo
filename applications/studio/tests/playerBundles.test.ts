@@ -84,8 +84,10 @@ describe.skipIf(!built)('the published player build', () => {
     const all = Object.values(report).flatMap(c => c.modules);
     for (const tool of [
       'src/cleo.ts', 'src/graphics/loader.ts', 'src/graphics/utils/assimpjs.js', 'src/graphics/utils/gltfLoader.ts',
-      'src/sequencer/movie/', 'src/core/scripting/sucraseTranspiler.ts', 'node_modules/sucrase/', 'node_modules/meshoptimizer/',
+      'src/sequencer/movie/', 'src/core/scripting/sucraseTranspiler.ts', 'node_modules/sucrase/',
     ]) expect(all.filter(m => m.includes(tool)), tool).toEqual([]);
+    // Of meshoptimizer, only the decoder a compressed game.bin's meshes need (player/chunkDecode.ts).
+    expect(all.filter(m => m.includes('node_modules/meshoptimizer/') && !m.endsWith('meshopt_decoder.mjs'))).toEqual([]);
     // Nor the inspector's declarations of the engine's nodes (src/properties): only their registry, which the
     // Sequencer's keyable list reads, and which a game leaves empty.
     expect(all.filter(m => m.includes('src/properties/') && !m.endsWith('src/properties/declare.ts'))).toEqual([]);

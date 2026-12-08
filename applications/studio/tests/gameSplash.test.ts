@@ -108,7 +108,7 @@ describe('what a build carries', () => {
     expect(client).toContain('fillGamePage(withGameHead(')
     expect(client).toContain('images: splash.images')
     const jobs = read('src', 'workers', 'projectJobs.ts')
-    expect(jobs).toMatch(/for \(const \[file, bytes\] of Object\.entries\(job\.images \?\? \{\}\)\) archive\.file\(file, bytes\)/)
+    expect(jobs).toMatch(/for \(const \[file, bytes\] of Object\.entries\(job\.images \?\? \{\}\)\) archive\.file\(file, bytes, zipOptionsFor\(file\)\)/)
     const menu = read('src', 'features', 'MenuBar.tsx')
     expect(menu).toContain('await splashFiles(projectSettings, game, textures)')
     const shell = read('..', 'app-kit', 'desktop', 'main.js')

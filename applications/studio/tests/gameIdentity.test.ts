@@ -99,9 +99,9 @@ describe('the game in game.bin', () => {
     // @node); 71 UI flex layout (Grid, Scroll, the layout block); 72 UI styles and the theme; 73 UI motion and data
     // (List, animate, @bind); 74 UI text and reach (strings, rich text, Key Capture); 75 world UI
     // drawn into the frame (depthComposite); 76 keyed Text with values (textParams); 77 a LOD group's impostor; 78 a
-    // particle flipbook baked from several views (render.views); 79 a billboard's aspect. The game's identity itself
-    // bumped nothing.
-    expect(PLAYER_CONTRACT).toBe(79);
+    // particle flipbook baked from several views (render.views); 79 a billboard's aspect; 80 a compressed game.bin
+    // (layout version 2) and the imported-material switches. The game's identity itself bumped nothing.
+    expect(PLAYER_CONTRACT).toBe(80);
   });
 
   it('is absent from a pack built without it (Play in window), and changes the content hash', () => {
