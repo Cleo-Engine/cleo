@@ -7,7 +7,7 @@ import { computeMasks, type WorldMasks } from './masks';
 import type { ErosionHistory } from './fields';
 import { evaluateGraph, GraphCache, type GraphRun } from './graph/evaluate';
 import type { PaintPixels } from './paint';
-import type { WorldDoc } from './worldDoc';
+import { evaluatedGraph, type WorldDoc } from './worldDoc';
 
 export interface WorldOutput {
   frame: WorldFrame;
@@ -44,7 +44,7 @@ export async function generateWorldRun(doc: WorldDoc, ctx: GenerateContext = SIL
   const resolution = opts.resolution ?? doc.settings.resolution;
   const frame: WorldFrame = { resolution, size: doc.settings.size, heightScale: doc.settings.heightScale };
   const graphCtx: GenerateContext = { progress: (f, l) => ctx.progress(f * 0.95, l), get cancelled() { return ctx.cancelled; } };
-  const run = await evaluateGraph(doc.graph, {
+  const run = await evaluateGraph(evaluatedGraph(doc), {
     frame, seed: doc.settings.seed, seaLevel: doc.settings.seaLevel, paint: opts.paint ?? {}, paintMeta: doc.paint, ctx: graphCtx, pipeGpu: opts.pipeGpu ?? null,
   }, opts.cache ?? new GraphCache(), { targets: opts.targets });
   ctx.progress(0.95, 'Masks');

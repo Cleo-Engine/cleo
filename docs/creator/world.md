@@ -78,6 +78,44 @@ et al. 2014).
 Lake levels and the sea level travel in the manifest as plain numbers. The water itself is
 [preview only](#water-preview).
 
+## Layers
+
+The terrain as a stack of layers, the way an image editor shows one: the base at the bottom and, above
+it, each step that changes the height, in order. It is the graph read another way, not a copy: every
+change here rewires the graph, and the Graph tab shows it. Double-click a layer to show it there.
+
+A node that changes the height wired into it (a landform, an erosion pass) is a layer of its own. A
+**Combine** is a layer that blends what is wired into its **Layer** input onto the stack below. A node
+with no height input (a shape) is the base. Anything else (a node fed by several heights) shows as a
+group that is edited on the graph.
+
+**+ Add** puts a layer above the selected one, or at the top: a landform or an erosion pass as it is,
+a shape blended onto the stack by a new Combine. The arrows move a layer up or down, the switch turns
+it off (the stack below shows through), and the cross removes it, with what a blend blends in.
+
+### World shape
+
+Four sliders over the whole graph, at 1 by default. Each scales the matching parameter of every node
+that has one; the nodes keep their own values, so 1 is always the world as built, and at 1 nothing
+about the world, its export or its hash changes.
+
+| Slider | What it scales |
+|---|---|
+| **Relief** | Every landform's height and depth, every noise's amplitude, a continent's highlands. |
+| **Roughness** | Every noise's roughness, a mountain's ridges, a volcano's gullies, the irregularity of mesas, dunes and islands. |
+| **Feature size** | Every radius and width, every noise's scale (larger features, fewer of them), the erosion filter's gully spacing. |
+| **Erosion** | The erosion filter's depth, the rivers' age, thermal erosion's rate, the droplets' erosion and deposition. |
+
+### Layer
+
+The selected layer's own settings, then its node's parameters.
+
+| Field | Meaning |
+|---|---|
+| **Blend** | How the layer meets the stack below: *Add*, *Subtract*, *Max*, *Min*, *Multiply* or *Replace* (a blend, or a noise blend). |
+| **Opacity** | The layer's **Strength**: 0 off, 1 full. |
+| **Mask** | A mask output the layer is kept to: it applies where the mask is 1 and fades with it. **None** applies it everywhere. |
+
 ## Graph
 
 The terrain is a graph of nodes wired output to input; the **Output** node's height is the world.
@@ -110,7 +148,8 @@ Base terrains made from nothing. Each carries its exact slope, which the erosion
 ### Landforms
 
 Hand-placed features, each changing the height wired into it. Their **Change** output is a mask of
-where they changed the ground. **Strength** fades any of them from off (0) to full (1).
+where they changed the ground. **Strength** fades any of them from off (0) to full (1), and a mask wired
+into their **Mask** input keeps them to where it is 1 (unwired, they apply everywhere).
 
 | Node | What it does |
 |---|---|
@@ -124,6 +163,11 @@ where they changed the ground. **Strength** fades any of them from off (0) to fu
 | **Terraces** | Steps the heights inside a band, like strata. |
 | **Crater / lake** | A bowl with a raised rim. |
 | **Coast / beach** | Sinks the land beyond a shoreline to a shelf under the sea, with a flattened beach just above sea level. |
+| **Volcano** | A cone around a centre you drag on the map: **Flank curve** above 1 makes concave flanks, below 1 a broad shield; a **Caldera** sunk **Caldera depth** below the rim; radial **Gullies** down the flanks. |
+| **Mesa** | A flat-topped table: a cliff where **Slope** is small, the slope broken into **Ledges**, the edge wandering by **Irregularity**. |
+| **Canyon** | A gorge along a spline: a flat **Floor**, walls stepped into **Ledges**, **Depth** below the ground. |
+| **Dunes** | A field of sand dunes across the map: long windward slopes and short steep lees facing **Wind toward**, crests **Spacing** apart, bent into arcs by **Irregularity**. |
+| **Island** | Keeps the land inside an irregular coastline of **Radius** around a centre you drag on the map, lifts it by **Height**, and sinks the rest to the **Sea floor**. |
 
 Splines and centres are edited on the **Map**: select the node, drag its handles, double-click to add a
 spline point, Alt+click to remove one.

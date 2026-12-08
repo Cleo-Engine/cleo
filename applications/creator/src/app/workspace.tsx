@@ -83,6 +83,8 @@ export interface CreatorWorkspaceProps {
   layoutVersion?: number;
   /** The mode's undo history: Edit ▸ Undo / Redo and Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y. */
   undo?: UndoSource;
+  /** Filled with a function that brings one of the mode's panels (by id) to the front. */
+  focusPanelRef?: { current: ((id: string) => void) | null };
 }
 
 /** Bumped when the default layout changes, so stored layouts are rebuilt. */
@@ -137,7 +139,11 @@ export function CreatorWorkspace(props: CreatorWorkspaceProps) {
 
   // View ▸ Reset Layout: the default arrangement again (the change saves itself, like any other).
   const dockApi = useRef<DockviewApi | null>(null);
-  const onDockReady = useCallback((api: DockviewApi) => { dockApi.current = api; }, []);
+  const focusPanelRef = props.focusPanelRef;
+  const onDockReady = useCallback((api: DockviewApi) => {
+    dockApi.current = api;
+    if (focusPanelRef) focusPanelRef.current = (pid: string) => api.getPanel(pid)?.api.setActive();
+  }, [focusPanelRef]);
   const resetLayout = useCallback(() => {
     const api = dockApi.current;
     if (!api) return;
