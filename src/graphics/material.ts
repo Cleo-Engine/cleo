@@ -15,6 +15,13 @@ interface MaterialConfig {
      * See `DecalPasses.decalReceiverPass`.
      */
     receiveDecals?: boolean;
+    /**
+     * Opt-in: the surface's shadow from the sun and spot lights lets light through instead of being black: lighter by
+     * its opacity, coloured by its translucency, tinted (and, for a solid, focused into caustics) by its Refraction.
+     * Point lights and the far cascade still take the plain depth shadow. Off (absent) by default and serialized only
+     * when on, so older materials keep their bytes. See graphics/translucentShadow.ts.
+     */
+    translucentShadow?: boolean;
     wireframe?: boolean;
     /**
      * Pull this surface toward the camera in CLIP space, for geometry that is coplanar with what it
@@ -738,6 +745,7 @@ export class Material {
             wireframe: config?.wireframe || false,
             depthNudge: config?.depthNudge || 0,
             ...(config?.receiveDecals === false ? { receiveDecals: false } : {}),
+            ...(config?.translucentShadow ? { translucentShadow: true } : {}),
             ...(config?.overlayDepthWrite ? { overlayDepthWrite: true } : {}),
         };
     }
@@ -1007,6 +1015,7 @@ export class Material {
             castShadow: this.config.castShadow,
             probeable: this.config.probeable,
             ...(this.config.receiveDecals === false ? { receiveDecals: false } : {}),
+            ...(this.config.translucentShadow ? { translucentShadow: true } : {}),
         };
         const normalizeType = (t: string) => t === 'basicSkinned' ? 'basic'
             : t === 'blinn_phongSkinned' ? 'blinn_phong'
@@ -1178,6 +1187,7 @@ export class Material {
             castShadow: m.config?.castShadow,
             probeable: m.config?.probeable,
             receiveDecals: m.config?.receiveDecals,
+            translucentShadow: m.config?.translucentShadow === true,
         };
         const type: string = m.type || 'blinn_phong';
         if (type === 'basic') {

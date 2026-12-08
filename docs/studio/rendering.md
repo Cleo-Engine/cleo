@@ -452,6 +452,20 @@ these off too.
 
 A two-sided area light takes a cube from its centre, against the same cap.
 
+#### Translucent shadows
+
+How materials with **Translucent shadow** cast: light gets through their shadow from the sun and spot
+lights, lighter by their opacity, coloured by their translucency and refraction tint, and focused into
+caustics by a refracting solid (see [Translucent shadows](models-and-materials.md#translucent-shadows)).
+Each sun cascade or spot light that sees such a material takes a layer of the tint atlas, up to 8; a
+scene without one allocates nothing.
+
+| Setting | Note |
+|---|---|
+| **Enabled** | Off, those materials cast the plain black shadow, and the atlas is let go. |
+| **Resolution** | One tint layer, 512 to 2K: 12 MB at 1K, 48 MB at 2K (its colour and the depth the caustics land on). Sharper caustics and coloured edges at the higher ones. |
+| **Caustics** | Whether a refracting solid focuses the light it lets through. Off, it tints the light straight through. |
+
 ### Ambient occlusion and indirect light
 
 One screen-space pass (deferred path only) gives both. Nearby geometry darkens the ambient light it

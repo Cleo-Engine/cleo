@@ -248,6 +248,9 @@ screen-space reflections, which reflect the same copy of last frame's image SSIL
 | `pointShadowResolution` | `number` | `512` | **Per cube face.** 256 / 512 / 1024. |
 | `pointShadowDistance` | `number` | `50` | |
 | `pointShadowBias` | `number` | `0` | An extra bias in depth units, as for spot shadows. |
+| `translucentShadowsEnabled` | `boolean` | `true` | Materials with **Translucent shadow** let light through their shadow from the sun and spot lights (see [Translucent shadows](../studio/models-and-materials.md#translucent-shadows)). Off, they cast the plain shadow. |
+| `translucentShadowResolution` | `number` | `1024` | 512 / 1024 / 2048, texels on a side of one tint-atlas layer. A layer is taken per sun cascade or spot light that sees such a material, up to 8: 12 MB each at 1024, 48 MB at 2048 (colour and depth). None while no material has the option. |
+| `translucentShadowCaustics` | `boolean` | `true` | A refracting solid focuses the light it lets through into caustics. Off, it tints straight through. |
 
 > `shadowStagger` spreads cascade updates across frames. This makes the frame-time graph
 > deliberately uneven — a periodic spike there is the feature working, not a leak. A cascade whose

@@ -59,10 +59,14 @@ fn extrasCoverage(xOpacity: f32, xN: vec3<f32>, xV: vec3<f32>) -> f32 {
     return clamp(mix(xOpacity, u_material.fresnelEdgeOpacity, xF), 0.0, 1.0);
 }
 
-/** The ripple's slope at `xP` (a 3D gradient of animated noise, roughly -1..1 a component). */
+/**
+ * The ripple's slope at `xP` (a 3D gradient of noise, roughly -1..1 a component), drifting with the clock unless
+ * Static ripple holds it where it starts.
+ */
 fn extrasRippleSlope(xP: vec3<f32>) -> vec3<f32> {
+    let xClock = select(u_tfog.u_tfogScreen.x, 0.0, u_material.refractRippleStatic != 0);
     let xQ = xP * max(u_material.refractRippleScale, 0.01)
-           + vec3<f32>(0.37, 0.61, 0.23) * (u_tfog.u_tfogScreen.x * u_material.refractRippleSpeed);
+           + vec3<f32>(0.37, 0.61, 0.23) * (xClock * u_material.refractRippleSpeed);
     let xE = 0.35;
     return vec3<f32>(
         extrasValueNoise3(xQ + vec3<f32>(xE, 0.0, 0.0)) - extrasValueNoise3(xQ - vec3<f32>(xE, 0.0, 0.0)),

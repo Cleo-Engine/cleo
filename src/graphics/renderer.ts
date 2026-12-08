@@ -69,6 +69,7 @@ import { Sprite2DPasses } from './render/sprites2d';
 import type { FoliagePasses } from './render/foliage';
 import { WindClock } from './render/windClock';
 import { ShadowPasses } from './render/shadows';
+import { tintResolutionOf } from './render/translucentShadows';
 import { Visibility } from './render/visibility';
 import { SsilPasses } from './render/ssil';
 import { SsrPasses } from './render/ssr';
@@ -432,6 +433,8 @@ export class Renderer {
             weatherShelter: () => this._shadows.shelterFBO.texture,
             occluders2D: () => this._lighting.occluders2D.texture,
             fogVolume: () => this._transparentFog.texture,
+            // Translucent Shadow's tint atlas (render/translucentShadows.ts), or its 1x1 white stand-in.
+            shadowTint: () => this._shadows.tint.bindable(),
         }, this._targets);
         this._fullscreen = new FullscreenPasses(this._pipelines, this._bindGroups);
         this._materials = new MaterialBinder({
@@ -1293,6 +1296,10 @@ export class Renderer {
         // Re-bake the sky atmosphere cubemap when the sun moves (before IBL, so probes capture the sky).
         // The key light first: the cloud-sky bake below lights its clouds with it.
         this._lighting.updateKeyLight(scene);
+        // The Translucent Shadow atlas sized for this frame from the last one's demand -- before anything binds
+        // the frame's lighting (the IBL and GI below do), since a reallocation destroys the texture those hold.
+        // A fresh atlas holds nothing: every cascade redraws, so the staggered ones draw their tint layers too.
+        if (this._shadows.tint.prepare()) this._shadows.requestFullUpdate();
         this._passes.scope('sky.bake');
         this._sky.updateSkyAtmosphere(scene);
         this._sky.updateCloudSky(scene);
@@ -3581,6 +3588,25 @@ export class Renderer {
     /** How many spot lights can cast at once; extra casters go unshadowed rather than stealing a map. */
     public get maxSpotShadows(): number { return ShadowPasses.MAX_SPOT_SHADOWS; }
 
+    /**
+     * Translucent Shadow (graphics/translucentShadow.ts): materials with that option let light through their
+     * shadow from the sun and spot lights. Off, they cast the plain shadow and the tint atlas is let go.
+     */
+    public get translucentShadowsEnabled(): boolean { return this._shadows.tint.enabled; }
+    public set translucentShadowsEnabled(v: boolean) {
+        if (this._shadows.tint.enabled === v) return;
+        this._shadows.tint.enabled = v;
+        this._shadows.requestFullUpdate();
+    }
+
+    /** Texels on a side of one tint-atlas layer: 512, 1024 or 2048. Applied from the next frame. */
+    public get translucentShadowResolution(): number { return this._shadows.tint.resolution; }
+    public set translucentShadowResolution(size: number) { this._shadows.tint.resolution = tintResolutionOf(size); }
+
+    /** Whether a refracting solid's translucent shadow focuses its light into caustics. */
+    public get translucentShadowCaustics(): boolean { return this._shadows.tint.caustics; }
+    public set translucentShadowCaustics(v: boolean) { this._shadows.tint.caustics = v; }
+
     public get pointShadowsEnabled(): boolean { return this._shadows.pointShadowsEnabled; }
     public set pointShadowsEnabled(v: boolean) {
         if (this._shadows.pointShadowsEnabled === v) return;
@@ -3689,6 +3715,9 @@ export class Renderer {
             pointShadowResolution: this._shadows.pointShadowResolution,
             pointShadowDistance: this._shadows.pointShadowDistance,
             pointShadowBias: this._shadows.pointShadowBias,
+            translucentShadowsEnabled: this._shadows.tint.enabled,
+            translucentShadowResolution: this._shadows.tint.resolution,
+            translucentShadowCaustics: this._shadows.tint.caustics,
             bloomEnabled: this._post.bloomIntensity > 0,
             clearColor: this.clearColor,
             // The AUTHORED value. Serializing `_view.exposure` saved whatever the meter was at when the
@@ -3844,6 +3873,9 @@ export class Renderer {
         if (s.pointShadowResolution !== undefined) this.pointShadowResolution = s.pointShadowResolution;
         if (s.pointShadowDistance !== undefined) this.pointShadowDistance = s.pointShadowDistance;
         if (s.pointShadowBias !== undefined) this.pointShadowBias = s.pointShadowBias;
+        if (s.translucentShadowsEnabled !== undefined) this.translucentShadowsEnabled = s.translucentShadowsEnabled;
+        if (s.translucentShadowResolution !== undefined) this.translucentShadowResolution = s.translucentShadowResolution;
+        if (s.translucentShadowCaustics !== undefined) this.translucentShadowCaustics = s.translucentShadowCaustics;
         if (s.ssaoSamples !== undefined) this.ssaoSamples = s.ssaoSamples;
         if (s.ssaoResolutionScale !== undefined) this.ssaoResolutionScale = s.ssaoResolutionScale;
         if (s.clearColor) this.clearColor = s.clearColor;

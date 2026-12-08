@@ -117,7 +117,7 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     material.properties.get('opacity') ?? 1
   );
 
-  const [options, setOptions] = useState<{ wireframe: boolean; transparent: boolean; side: 'front' | 'back' | 'double'; castShadow: boolean; probeable: boolean; receiveDecals: boolean }>(
+  const [options, setOptions] = useState<{ wireframe: boolean; transparent: boolean; side: 'front' | 'back' | 'double'; castShadow: boolean; probeable: boolean; receiveDecals: boolean; translucentShadow: boolean }>(
   {
     wireframe: material.config.wireframe ?? false,
     transparent: material.config.transparent ?? false,
@@ -125,6 +125,7 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     castShadow: material.config.castShadow ?? false,
     probeable: material.config.probeable ?? true,
     receiveDecals: material.config.receiveDecals !== false,
+    translucentShadow: material.config.translucentShadow === true,
   });
 
   useEffect(() => {
@@ -148,6 +149,7 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
       castShadow: material.config.castShadow ?? false,
       probeable: material.config.probeable ?? true,
       receiveDecals: material.config.receiveDecals !== false,
+      translucentShadow: material.config.translucentShadow === true,
     });
 
   }, [props.node])
@@ -232,6 +234,9 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     // Stored only when off, as the engine serializes it: a material that receives decals keeps its bytes.
     if (options.receiveDecals) delete material.config.receiveDecals;
     else material.config.receiveDecals = false;
+    // Stored only when on, as the engine serializes it (graphics/translucentShadow.ts).
+    if (options.translucentShadow) material.config.translucentShadow = true;
+    else delete material.config.translucentShadow;
   }, [options, material])
 
   const eventEmitter = useEventBus();
@@ -666,6 +671,12 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
             <MarkedValue marks='config.wireframe'><Toggle label='Wireframe' checked={options.wireframe} onChange={(c) => updateOption({ wireframe: c })} /></MarkedValue>
             <MarkedValue marks='config.transparent'><Toggle label='Transparent' checked={options.transparent} onChange={(c) => updateOption({ transparent: c })} /></MarkedValue>
             <MarkedValue marks='config.castShadow'><Toggle label='Cast Shadow' checked={options.castShadow} onChange={(c) => updateOption({ castShadow: c })} /></MarkedValue>
+            {/* A shadow that lets light through: offered where there is something to let it through -- a transparent
+                surface, or a PBR one with Translucency. Not on a custom shader or a terrain layer. */}
+            {options.castShadow && !isTerrain && shaderType !== 'custom'
+              && (options.transparent || (shaderType === 'pbr' && (pbrValues.translucency ?? 0) > 0)) && (
+              <MarkedValue marks='config.translucentShadow'><Toggle label='Translucent shadow' checked={options.translucentShadow} onChange={(c) => updateOption({ translucentShadow: c })} /></MarkedValue>
+            )}
             <MarkedValue marks='config.probeable'><Toggle label='Probeable' checked={options.probeable} onChange={(c) => updateOption({ probeable: c })} /></MarkedValue>
             <MarkedValue marks='config.receiveDecals'><Toggle label='Receive decals' checked={options.receiveDecals} onChange={(c) => updateOption({ receiveDecals: c })} /></MarkedValue>
             <Field label='Side'>

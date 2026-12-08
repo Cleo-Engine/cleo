@@ -56,6 +56,7 @@
     refractRipple: f32,
     refractRippleScale: f32,
     refractRippleSpeed: f32,
+    refractRippleStatic: i32,
     refractTextureBend: f32,
     depthGlowColor: vec3<f32>,
     depthFadeDistance: f32,

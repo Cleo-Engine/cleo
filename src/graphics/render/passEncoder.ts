@@ -267,6 +267,24 @@ export class PassEncoder {
         });
     }
 
+    /**
+     * Open a colour pass into one layer of a colour array cleared to `clear`, with no depth: a Translucent Shadow
+     * layer of the tint atlas (render/translucentShadows.ts). Counted, and closed, as a shadow layer
+     * ({@link endDepthPass}).
+     */
+    public beginColorLayerPass(target: RenderTarget, label: string,
+                               clear: [number, number, number, number]): RenderPassEncoder {
+        frameStats.shadowLayers++;
+        this._shadowDrawMark = frameStats.drawCalls;
+        this._shadowTriangleMark = frameStats.triangles;
+        this.encoder = this.acquireEncoder(label);
+        this.target = target;
+        return this.encoder.beginRenderPass(target, {
+            label,
+            colorAttachments: [{ target: 0, loadOp: 'clear', storeOp: 'store', clearValue: clear }],
+        });
+    }
+
     /** Close a pass opened by {@link beginDepthPass}, charging what it drew to the shadow counters. */
     public endDepthPass(pass: RenderPassEncoder): void {
         frameStats.shadowDraws += frameStats.drawCalls - this._shadowDrawMark;

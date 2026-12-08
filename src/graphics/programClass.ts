@@ -27,6 +27,8 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     shadowMapSkinned: 'feature', shadowMapInstanced: 'feature', shadowMapInstancedCutout: 'feature',
     shadowMapCutout: 'feature', shadowMapSkinnedCutout: 'feature', shadowMapBasicCutout: 'feature',
     shadowMapBasicSkinnedCutout: 'feature',
+    translucentShadow: 'feature', translucentShadowSkinned: 'feature', translucentShadowBasic: 'feature',
+    translucentShadowBasicSkinned: 'feature', shadowCaustic: 'feature', shadowCausticSkinned: 'feature',
     volumetricClouds: 'feature', cloudNoiseBake: 'feature', cloudTemporalResolve: 'feature', cloudUpsample: 'feature',
     skyAtmosphere: 'feature', skyProject: 'feature', skyFog: 'feature', godRays: 'feature',
     chromaticAberration: 'feature', dofCoc: 'feature', dofGather: 'feature', dofComposite: 'feature',

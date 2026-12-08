@@ -26,6 +26,13 @@ import ShadowMapCutoutProgram from '../shaders/wgsl/shadowMapCutout.wgsl';
 import ShadowMapSkinnedCutoutProgram from '../shaders/wgsl/shadowMapSkinnedCutout.wgsl';
 import ShadowMapBasicCutoutProgram from '../shaders/wgsl/shadowMapBasicCutout.wgsl';
 import ShadowMapBasicSkinnedCutoutProgram from '../shaders/wgsl/shadowMapBasicSkinnedCutout.wgsl';
+// Translucent Shadow: a see-through caster's layer of the tint atlas, and a refracting solid's caustics.
+import TranslucentShadowProgram from '../shaders/wgsl/translucentShadow.wgsl';
+import TranslucentShadowSkinnedProgram from '../shaders/wgsl/translucentShadowSkinned.wgsl';
+import TranslucentShadowBasicProgram from '../shaders/wgsl/translucentShadowBasic.wgsl';
+import TranslucentShadowBasicSkinnedProgram from '../shaders/wgsl/translucentShadowBasicSkinned.wgsl';
+import ShadowCausticProgram from '../shaders/wgsl/shadowCaustic.wgsl';
+import ShadowCausticSkinnedProgram from '../shaders/wgsl/shadowCausticSkinned.wgsl';
 import ShadowDebugProgram from '../shaders/wgsl/shadowDebug.wgsl';
 import SkyboxProgram from '../shaders/wgsl/skybox.wgsl';
 import VolumetricCloudsProgram from '../shaders/wgsl/volumetricClouds.wgsl';
@@ -252,6 +259,13 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['shadowMapSkinnedCutout',       ShadowMapSkinnedCutoutProgram],
         ['shadowMapBasicCutout',         ShadowMapBasicCutoutProgram],
         ['shadowMapBasicSkinnedCutout',  ShadowMapBasicSkinnedCutoutProgram],
+        // Translucent Shadow (render/translucentShadows.ts): the same four vertex families, into the tint atlas.
+        ['translucentShadow',            TranslucentShadowProgram],
+        ['translucentShadowSkinned',     TranslucentShadowSkinnedProgram],
+        ['translucentShadowBasic',       TranslucentShadowBasicProgram],
+        ['translucentShadowBasicSkinned', TranslucentShadowBasicSkinnedProgram],
+        ['shadowCaustic',                ShadowCausticProgram],
+        ['shadowCausticSkinned',         ShadowCausticSkinnedProgram],
         ['skybox',                       SkyboxProgram],
         // Volumetric clouds (fullscreen raymarch, on the screen vertex shader).
         ['volumetricClouds',             VolumetricCloudsProgram],
@@ -420,6 +434,16 @@ export const SHADOW_PROGRAMS: Record<string, { resources: readonly ShaderResourc
     shadowMapSkinnedCutout: ShadowMapSkinnedCutoutProgram,
     shadowMapBasicCutout: ShadowMapBasicCutoutProgram,
     shadowMapBasicSkinnedCutout: ShadowMapBasicSkinnedCutoutProgram,
+};
+
+/** WGSL reflection for the Translucent Shadow programs (render/translucentShadows.ts), by the name the pass picks. */
+export const TINT_PROGRAMS: Record<string, { resources: readonly ShaderResource[] }> = {
+    translucentShadow: TranslucentShadowProgram,
+    translucentShadowSkinned: TranslucentShadowSkinnedProgram,
+    translucentShadowBasic: TranslucentShadowBasicProgram,
+    translucentShadowBasicSkinned: TranslucentShadowBasicSkinnedProgram,
+    shadowCaustic: ShadowCausticProgram,
+    shadowCausticSkinned: ShadowCausticSkinnedProgram,
 };
 
 /** WGSL reflection for the per-object velocity programs, by the name `_velocityShaderFor` picks. */

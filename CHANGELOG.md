@@ -67,13 +67,20 @@ Sections written before that are generated commit lists.
   Blinn-Phong, Cel and now Basic materials. **Refraction** bends, blurs, splits and tints what is seen through the
   surface (Window glass, Thick glass, Frosted glass, Water, Ice, Diamond, Crystal, Bottle glass, Heat haze), with its
   highlights and reflections kept whole however clear it is; a Basic material bends the view by an animated ripple and
-  its texture. **Depth fade** softens where a surface meets the geometry behind it, with a glow line for shields;
+  its texture. **Static ripple** holds the ripple still, for rippled glass or a frozen pond. **Depth fade** softens where a surface meets the geometry behind it, with a glow line for shields;
   **Fresnel opacity** makes it more opaque toward its silhouette; **Distance fade** fades it near the camera or far
   away; **Back faces first** draws a closed mesh's far side before its near one. Switching one on makes the material
   transparent. glTF transmission (with volume, ior and dispersion) imports as Refraction.
 - **Transparents in fog:** transparent surfaces and particles are fogged at their own depth by the sky's height fog,
   the volumetric fog and the fog under water, instead of standing out of it crisp; smoke-and-fire volumes draw in
   depth order with the transparents, so glass behind smoke is seen through it.
+- **Translucent shadows:** a material's new **Translucent shadow** option (off by default) lets light through its
+  shadow from the sun and spot lights instead of casting it black: lighter by its opacity, coloured by its
+  translucency (stained glass, back-lit leaves), tinted by its Refraction, and focused into caustics by a refracting
+  solid: a glass ball throws a bright spot inside its shadow, a rippling one a moving net of light, and Dispersion
+  splits it into colours. The light it lets through also colours the volumetric fog. Renderer settings switch it off,
+  set its resolution and turn the caustics off; a scene with no such material allocates nothing. Point lights still
+  take the plain shadow.
 - **Docking guides:** while a panel is on the move, in Studio and in Cleo Creator, drop targets appear: four at the
   middle of the workspace's edges, which dock it along that whole side, and a compass on the group under the
   pointer, which puts it beside that group or in it as a tab. Hovering one previews the area it takes; letting go

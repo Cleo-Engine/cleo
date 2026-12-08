@@ -93,6 +93,17 @@ function dissolvesJson(m: any): boolean {
     return m?.extras?.dissolve?.on === true;
 }
 
+/**
+ * Whether a serialized material casts a Translucent Shadow (graphics/translucentShadow.ts), and whether a
+ * refracting solid's caustics come with it: lit, Transparent, Refraction on with a Thickness above 0.
+ */
+function translucentShadowJson(m: any): { casts: boolean; lens: boolean } {
+    const casts = m?.config?.translucentShadow === true && m?.config?.castShadow !== false;
+    const r = m?.extras?.refraction;
+    const lens = casts && m?.config?.transparent === true && r?.on === true && (r.refractThickness ?? 0.05) > 0;
+    return { casts, lens };
+}
+
 /** Add the programs one serialized model can draw with: forward and G-buffer, static or skinned. */
 function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
     const skinned = !!model?.skin;
@@ -137,6 +148,12 @@ function addModel(model: any, use: ProgramUsage, shadows: boolean): void {
             if (base === 'basic') add(cutout ? (skinned ? 'shadowMapBasicSkinnedCutout' : 'shadowMapBasicCutout') : skinned ? 'shadowMapSkinned' : 'shadowMap');
             else add(cutout ? (skinned ? 'shadowMapSkinnedCutout' : 'shadowMapCutout') : skinned ? 'shadowMapSkinned' : 'shadowMap');
             if (!skinned) add(cutout ? 'shadowMapInstancedCutout' : 'shadowMapInstanced');
+            const tint = translucentShadowJson(m);
+            if (tint.casts) {
+                add(base === 'basic' ? (skinned ? 'translucentShadowBasicSkinned' : 'translucentShadowBasic')
+                    : skinned ? 'translucentShadowSkinned' : 'translucentShadow');
+                if (tint.lens && base !== 'basic') add(skinned ? 'shadowCausticSkinned' : 'shadowCaustic');
+            }
         }
         add(skinned ? (base === 'basic' ? 'objectVelocityBasicSkinned' : 'objectVelocitySkinned') : 'objectVelocity');
     }

@@ -48,6 +48,8 @@ interface LightingFacts {
     readonly weather: boolean;
     /** The flat 2D frame's occluder edges (chunks/shadow2D.wgsl), binding 10. */
     readonly occluders2D: boolean;
+    /** The Translucent Shadow tint atlas (chunks/shadowTint.wgsl), binding 7. */
+    readonly shadowTint: boolean;
     readonly bindings: ReadonlySet<number>;
 }
 
@@ -63,6 +65,8 @@ export interface BindGroupHost {
     occluders2D(): Texture;
     /** The fog the transparents are seen through (render/transparentFog.ts), or its fallback. */
     fogVolume(): Texture;
+    /** The Translucent Shadow tint atlas (render/translucentShadows.ts), or its 1x1 white fallback. */
+    shadowTint(): Texture;
 }
 
 /**
@@ -433,7 +437,8 @@ export class BindGroupCache {
     /** Does this program declare group 3 at all, in any part? */
     public declaresFrameLighting(pipeline: RenderPipeline): boolean {
         const facts = this._factsOf(pipeline);
-        return facts.shadows || facts.spotShadows || facts.pointShadows || facts.lightGrid || facts.weather || facts.occluders2D;
+        return facts.shadows || facts.spotShadows || facts.pointShadows || facts.lightGrid || facts.weather || facts.occluders2D
+            || facts.shadowTint;
     }
 
     /**
@@ -455,6 +460,7 @@ export class BindGroupCache {
                 lightGrid: group3.some(r => r.glslName === 'u_lightData'),
                 weather: group3.some(r => r.glslName === 'u_weatherShelter'),
                 occluders2D: group3.some(r => r.glslName === 'u_occluders2D'),
+                shadowTint: group3.some(r => r.glslName === 'u_shadowTintAtlas'),
                 bindings: new Set(group3.map(r => r.binding)),
             };
             this._lightingFacts.set(pipeline, facts);
@@ -498,6 +504,9 @@ export class BindGroupCache {
         }
         // One texture and no sampler beside it — the light data is only ever `textureLoad`ed.
         if (facts.lightGrid && declared.has(6)) { textures.push(this._host.lightGrid()); bindings.push(6); }
+        // The Translucent Shadow tint atlas, also only `textureLoad`ed (chunks/shadowTint.wgsl). With the
+        // cascades or without the punctual maps alike: its table says which layers it holds.
+        if (facts.shadowTint && declared.has(7)) { textures.push(this._host.shadowTint()); bindings.push(7); }
         // The weather's shelter map, after the light grid (chunks/terrainWeather.wgsl).
         if (facts.weather && declared.has(8)) { textures.push(this._host.weatherShelter()); bindings.push(8); }
         // The 2D occluder edges, last (chunks/shadow2D.wgsl): the lit tile and lit sprite programs, 3D frames included.

@@ -1,6 +1,8 @@
 #include "./alphaCutout.wgsl"
 #include "./shIrradiance.wgsl"
 #include "./transparentFog.wgsl"
+// Translucent Shadow: the colour the sun and spot lights take on through see-through casters.
+#include "./shadowTint.wgsl"
 #if CLEO_EXTRAS
 #include "./materialExtras.wgsl"
 #include "./materialExtrasLighting.wgsl"
@@ -140,14 +142,16 @@ fn computeDirectionalLight(fragPos: vec3<f32>, normal: vec3<f32>, viewDir: vec3<
                            light: DirectionalLight,
                            materialDiffuse: vec3<f32>, materialSpecular: vec3<f32>) -> vec3<f32> {
     if (dot(light.direction, light.direction) <= 1e-6) { return vec3<f32>(0.0); }
-    let radiance = light.color * light.intensity;
+    let viewDepth = -(u_lighting.u_view * vec4<f32>(fragPos, 1.0)).z;
+    let shadowN = cleoShadowNormal(normal, -light.direction);
+    // Coloured by the see-through casters it came through (chunks/shadowTint.wgsl); 1 with none.
+    let radiance = light.color * light.intensity * cleoSunTint(fragPos, shadowN, viewDepth);
 
     let diff = max(dot(normal, -light.direction), 0.0);
     let halfwayDir = normalize(-light.direction + viewDir);
     let spec = pow(max(dot(normal, halfwayDir), 0.0), u_material.shininess * cleoShininessScale);
 
-    let viewDepth = -(u_lighting.u_view * vec4<f32>(fragPos, 1.0)).z;
-    let shadow = directionalShadow(fragPos, cleoShadowNormal(normal, -light.direction), viewDepth);
+    let shadow = directionalShadow(fragPos, shadowN, viewDepth);
 
 #if CLEO_EXTRAS
     // The lighting extras (chunks/materialExtrasLighting.wgsl): Subsurface's wrap and back-light, a strand
@@ -312,10 +316,13 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     for (var i = 0; i < count; i++) {
         let cl = cleoLight(cleoClusterLight(first + i));
         if (cleoLightReaches(cl.light, fragPos)) {
-            result += computePunctualLight(fragPos, normal, viewDir, cl.light,
+            // Its colour through see-through casters, when it has a spot shadow layer (chunks/shadowTint.wgsl).
+            let stSpotN = cleoShadowNormal(normal, cl.light.position - fragPos);
+            var stLight = cl.light;
+            stLight.color *= cleoSpotTint(cl.spotShadowLayer, fragPos, stSpotN, cl.light.position);
+            result += computePunctualLight(fragPos, normal, viewDir, stLight,
                                            cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
-                                                                  fragPos, cleoShadowNormal(normal, cl.light.position - fragPos),
-                                                                  cl.light.position),
+                                                                  fragPos, stSpotN, cl.light.position),
                                            matDiffuse, matSpecular);
         }
     }

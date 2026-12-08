@@ -177,6 +177,8 @@ const REFRACTION_FIELDS: readonly ExtraField[] = [
     num('refractRipple', 'Ripple', 0, 0, 1),
     num('refractRippleScale', 'Ripple size', 4, 0.1, 50, 0.1),
     num('refractRippleSpeed', 'Ripple speed', 0.5, 0, 10, 0.05),
+    // Holds the ripple where it is (rippled glass, a frozen pond) while keeping its speed for when it is let go.
+    toggle('refractRippleStatic', 'Static ripple'),
     num('refractTextureBend', 'Texture bend', 0, 0, 1, 0.01, ['basic']),
 ];
 const DEPTH_FADE_FIELDS: readonly ExtraField[] = [

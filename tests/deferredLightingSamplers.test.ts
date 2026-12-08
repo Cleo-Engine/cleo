@@ -13,7 +13,8 @@ import { findResources } from '../tools/wgslLayout.mjs';
  *
  * The deferred lighting pass: the G-buffer (four targets and depth), SSIL, SSR and the GI Volumes' result in
  * group 0, the reflection atlas with the BRDF LUT and the environment in group 2, the three shadow atlases and
- * the light grid in group 3 — 15 of the 16. Anything it needs past 16 has to make room first.
+ * the light grid and the Translucent Shadow tint atlas in group 3 — all 16 of the 16. Anything more it needs
+ * has to make room first.
  */
 
 const WGSL = join(__dirname, '..', 'src', 'graphics', 'shaders', 'wgsl');
@@ -47,9 +48,10 @@ describe('the WebGL2 texture-unit budget', () => {
         // fails first. 14 once the light probes' LIGHTING moved into the uniform block as spherical
         // harmonics (the two irradiance cubes retired), 13 once their REFLECTIONS moved into one atlas
         // array (the two prefiltered cubes retired), 14 again with the GI Volumes' result, 15 with the
-        // G-buffer's extras target (render/gBufferLayout.ts).
+        // G-buffer's extras target (render/gBufferLayout.ts), 16 with the Translucent Shadow tint atlas
+        // (chunks/shadowTint.wgsl): no headroom left.
         const source = modules().find(m => m.name === 'deferredLighting.wgsl')!.source;
-        expect(textureCount(source)).toBe(15);
+        expect(textureCount(source)).toBe(16);
     });
 
     it('lets the GI Volumes claim the indirect diffuse first', () => {

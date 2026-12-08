@@ -397,6 +397,10 @@ relative to `src/graphics/shaders/wgsl/`.
 - **Cascaded shadow maps** with the practical split scheme and stable, texel-snapped cascades. `chunks/shadows.wgsl`,
   `src/graphics/shadowMath.ts`. (Valient, 2008; Zhang et al., 2006)
 - **Normal-offset shadow bias**. `chunks/shadows.wgsl`. (Holbert, 2011)
+- **Caustics under refracting solids** (Translucent Shadow): the lit faces drawn from the light with each vertex
+  moved to where its refracted light lands, found against the light's own depth map, as caustics mapping does;
+  each landed triangle brightened by how much it shrank, the ratio of its areas before and after taken from
+  screen-space derivatives. `chunks/translucentShadowCaster.wgsl`. (Shah et al., 2007; Wallace, 2016)
 - **Clustered light assignment** with exponential depth slices. `src/graphics/clusters.ts`. (Olsson et al., 2012)
 - **Frustum planes** from the view-projection matrix. `src/core/frustum.ts`. (Gribb & Hartmann, 2001)
 - **Software occlusion culling** with a conservative depth buffer. `src/graphics/occlusion/occlusionBuffer.ts`.
@@ -883,6 +887,8 @@ Schüler, C. (2013, January 20). *Followup: Normal mapping without precomputed t
 
 Selle, A., Fedkiw, R., Kim, B., Liu, Y., & Rossignac, J. (2008). An unconditionally stable MacCormack method. *Journal of Scientific Computing, 35*(2–3), 350–371. https://doi.org/10.1007/s10915-007-9166-4
 
+Shah, M. A., Konttinen, J., & Pattanaik, S. (2007). Caustics mapping: An image-space technique for real-time caustics. *IEEE Transactions on Visualization and Computer Graphics, 13*(2), 272–280. https://doi.org/10.1109/TVCG.2007.32
+
 Shoemake, K. (1992). Uniform random rotations. In D. Kirk (Ed.), *Graphics gems III* (pp. 124–132). Academic Press. https://doi.org/10.1016/B978-0-08-050755-2.50036-1
 
 Sigg, C., & Hadwiger, M. (2005). Fast third-order texture filtering. In M. Pharr (Ed.), *GPU gems 2: Programming techniques for high-performance graphics and general-purpose computation* (Chapter 20). Addison-Wesley. https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-20-fast-third-order-texture-filtering
@@ -926,6 +932,8 @@ Valient, M. (2011). Practical occlusion culling in Killzone 3. In *ACM SIGGRAPH 
 Vlachos, A. (2010). *Water flow in Portal 2* [Conference session]. Advances in Real-Time Rendering in 3D Graphics and Games, SIGGRAPH 2010, Los Angeles, CA, United States. https://advances.realtimerendering.com/s2010/Vlachos-Waterflow(SIGGRAPH%202010%20Advanced%20RealTime%20Rendering%20Course).pdf
 
 Vogel, H. (1979). A better way to construct the sunflower head. *Mathematical Biosciences, 44*(3–4), 179–189. https://doi.org/10.1016/0025-5564(79)90080-4
+
+Wallace, E. (2016, January 7). *Rendering realtime caustics in WebGL*. Medium. https://medium.com/@evanwallace/rendering-realtime-caustics-in-webgl-2a99a29a0b2c
 
 Walter, B., Marschner, S. R., Li, H., & Torrance, K. E. (2007). Microfacet models for refraction through rough surfaces. In J. Kautz & S. Pattanaik (Eds.), *Rendering Techniques: Eurographics Symposium on Rendering 2007* (pp. 195–206). The Eurographics Association. https://doi.org/10.2312/EGWR/EGSR07/195-206
 

@@ -21,6 +21,8 @@
 #include "./chunks/areaLights.wgsl"
 #include "./chunks/terrainStack.wgsl"
 #include "./chunks/terrainWeather.wgsl"
+// Translucent Shadow: the colour the sun and spot lights take on through see-through casters.
+#include "./chunks/shadowTint.wgsl"
 
 struct TerrainLightingUniforms {
     u_dirLight: DirectionalLight,
@@ -60,7 +62,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // conservative rather than silently wrong.
     let depth = distance(u_terrain.u_viewPos, in.fragPos);
     let sun = 1.0 - directionalShadow(in.fragPos, surface.normal, depth);
-    lo += evaluateDirectionalLight(u_lighting.u_dirLight, surface.normal, v, surface.albedo,
+    // The sun's colour as it arrives through see-through casters (chunks/shadowTint.wgsl); 1 with none.
+    var stSun = u_lighting.u_dirLight;
+    stSun.color *= cleoSunTint(in.fragPos, surface.normal, depth);
+    lo += evaluateDirectionalLight(stSun, surface.normal, v, surface.albedo,
                                    surface.metallic, roughness, sun);
 
     let cluster = cleoClusterOf(in.position.xy, depth);
@@ -70,15 +75,20 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let cl = cleoLight(cleoClusterLight(first + i));
         if (cleoLightReaches(cl.light, in.fragPos)) {
             let ext = cleoAreaIndex(cl);
+            // Its colour through see-through casters, when it has a spot shadow layer (chunks/shadowTint.wgsl).
+            let stSpot = cleoSpotTint(cl.spotShadowLayer, in.fragPos, surface.normal, cl.light.position);
             if (ext >= 0) {
-                let area = cleoAreaLight(cl, ext);
+                var area = cleoAreaLight(cl, ext);
+                area.radiance *= stSpot;
                 let visibility = cleoAreaVisibility(cl, area, in.fragPos, surface.normal);
                 lo += evaluateAreaLight(area, in.fragPos, surface.normal, v,
                                         surface.albedo, surface.metallic, roughness, visibility);
             } else {
                 let visibility = cleoPunctualVisibility(cl.spotShadowLayer, cl.pointShadowSlot,
                                                         in.fragPos, surface.normal, cl.light.position);
-                lo += evaluateSpotLight(cl.light, in.fragPos, surface.normal, v,
+                var stLight = cl.light;
+                stLight.color *= stSpot;
+                lo += evaluateSpotLight(stLight, in.fragPos, surface.normal, v,
                                         surface.albedo, surface.metallic, roughness, visibility);
             }
         }

@@ -92,6 +92,10 @@ describe('material extras in the shaders', () => {
         expect(body('extrasCoverage')).toContain(`extraOn(${bit('fresnelOpacity')})`);
         expect(body('extrasTransparentFade')).toContain(`extraOn(${bit('depthFade')})`);
         expect(body('extrasTransparentFade')).toContain(`extraOn(${bit('distanceFade')})`);
+        // Static ripple stops the ripple's clock, and the ripple reads the clock nowhere else.
+        const ripple = body('extrasRippleSlope');
+        expect(ripple).toMatch(/let xClock = select\(u_tfog\.u_tfogScreen\.x, 0\.0, u_material\.refractRippleStatic != 0\);/);
+        expect(ripple.match(/u_tfogScreen\.x/g)).toHaveLength(1);
         // Every forward chunk of every model that takes them draws them, and sees the scene snapshot and depth copy.
         for (const chunk of ['pbrForward', 'blinnPhongForward', 'celForward', 'basicForward']) {
             const src = read(`chunks/${chunk}.wgsl`);

@@ -441,6 +441,15 @@ export interface RenderSettings {
     pointShadowDistance: number;
     pointShadowBias: number;
     /**
+     * Translucent Shadow (graphics/translucentShadow.ts): whether materials with that option cast light through
+     * from the sun and spot lights. Off, they cast the plain shadow. Absent = on.
+     */
+    translucentShadowsEnabled?: boolean;
+    /** Texels on a side of one tint-atlas layer: 512, 1024 (absent) or 2048. */
+    translucentShadowResolution?: number;
+    /** Whether a refracting solid focuses the light it lets through into caustics. Absent = on. */
+    translucentShadowCaustics?: boolean;
+    /**
      * How a 2D scene (`Scene.dimension`) is drawn. 'flat' (the default; absent = flat): the dedicated 2D
      * frame -- tiles, sprites, particles and 2D lights in one sorted pass, then the post chain at a fixed
      * exposure of 1 -- with none of the 3D passes (shadows, G-buffer, deferred lighting, sky, TAA, motion

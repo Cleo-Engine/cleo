@@ -136,8 +136,9 @@ describe('the whole shader tree reflects cleanly', () => {
         // Declaring one beside it would be worse than redundant: an unreferenced binding is dropped
         // from the WebGPU auto-layout, so the engine would hand the pipeline one entry more than the
         // layout has and invalidate the whole command buffer. cloudUpsample.wgsl documents that trap
-        // at length; chunks/clusteredLights.wgsl is the case this list exists for.
-        const LOAD_ONLY = new Set(['u_lightData']);
+        // at length; chunks/clusteredLights.wgsl is the case this list exists for, and chunks/shadowTint.wgsl
+        // (Translucent Shadow's tint atlas, filtered by hand) the second.
+        const LOAD_ONLY = new Set(['u_lightData', 'u_shadowTintAtlas']);
         for (const program of programs) {
             const byName = new Map<string, Set<string>>();
             for (const r of findResources(compose(program))) {

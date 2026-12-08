@@ -245,7 +245,8 @@ foliage layer glows untinted.
 **Cutout** — **Alpha cutoff**, with the **Mask** texture beside it (Blinn-Phong and Cel keep the mask
 with their other textures). **`0` disables cutout entirely**; above zero it tests the mask texture's
 red channel (PBR also falls back to base-colour alpha). Cutout casts correct shadows, which blended
-transparency does not — so prefer it for foliage, fences and grates.
+transparency does not on its own — so prefer it for foliage, fences and grates, or give a see-through
+surface a [Translucent shadow](#translucent-shadows).
 
 **Toon** — Cel only: the number of bands (or a **Ramp** texture in their place), edge softness, the
 highlight's shininess and cut, and the rim's power and strength.
@@ -269,9 +270,34 @@ wireframe.
 | **Wireframe** | Draws the surface as its triangles' edges. |
 | **Transparent** | Blends the surface over what is behind it instead of drawing it opaque. For glass and water-like surfaces; prefer an alpha cutout for leaves and fences. |
 | **Cast Shadow** | The surface casts shadows. |
+| **Translucent shadow** | The shadow lets light through instead of going black: lighter by the Opacity, coloured by the Translucency, tinted by Refraction, and focused into caustics by a refracting solid. From the sun and spot lights. Offered on a Transparent material, or a PBR one with Translucency. See [Translucent shadows](#translucent-shadows). |
 | **Probeable** | Light probes and GI volumes see the surface when they capture the scene. Turn it off for something that moves or should not tint the light around it. |
 | **Receive decals** | Decals land on the surface. Off, no decal does, on any route: bullet holes, blood and the like stay on the ground and walls around it. A character's skin is the usual case (the Sandbox's Mannequins). It costs one depth pass over the surfaces with it off that a visible decal's box reaches; a frame with none pays nothing. |
 | **Side** | Which faces draw: the front, the back, or both. |
+
+### Translucent shadows
+
+A see-through surface casts a black shadow like anything else unless its material has **Translucent
+shadow** on. Then light gets through its shadow from the sun and from spot lights:
+
+- **Opacity** sets how dark it is. A Transparent material at Opacity 0.3 lets 70% of the light through, in
+  a grey shadow. Fresnel opacity darkens it where the surface turns edge-on to the light.
+- **Translucency** (PBR) colours it: the covered part of the surface lets that much light through in its
+  own colour, blended toward the Translucency colour. Stained glass, a sail, leaves with the sun behind them.
+  A material that is not Transparent but has Translucency casts only that coloured light.
+- **Refraction** tints what gets through by the base colour and the Refraction Tint over its Thickness, as
+  the view through it is tinted, less the light the surface reflects. A refracting **solid** (Thickness
+  above 0) also focuses that light: a glass ball throws a dark shadow with a bright spot where it brings the
+  light together, a lens a ring, a ripple a moving net of light (still with Static ripple), and Dispersion
+  splits it into colours. A thin sheet (Thickness 0, a window) bends nothing and tints straight through.
+
+Point lights, and the far cascade past the sun's shadow distance, still take the plain black shadow. Light
+through these shadows tints surfaces and the volumetric fog; the water surface, lit particles, lit
+sprites, god rays, light probes and GI see such a caster as not there. The focusing follows the mesh: a
+smooth, well-divided ball focuses cleanly, a low-poly one in facets. The focused light lands on surfaces
+that cast shadows themselves; a floor with Cast Shadow off catches none of it. Each light view that sees a
+caster with the option costs a layer of the tint atlas, 12 MB at the default resolution (see
+[render settings](../reference/render-settings.md)); a scene without one pays nothing.
 
 ### Extras
 
@@ -446,9 +472,10 @@ surface to bend light by, the ripple and the texture bend it instead.
 | **Dispersion** | Splits the light into colours at the edges of what is seen through it, as a prism or a diamond does. |
 | **Tint** | The colour light keeps after travelling one Tint distance through the material. White tints nothing. |
 | **Tint distance (m)** | How far light travels inside before it takes the full Tint: shorter makes a deeper colour. |
-| **Ripple** | Bends the view with moving ripples, as water or heat haze. 0 is still. |
+| **Ripple** | Bends the view with ripples, as water or heat haze. 0 is none. |
 | **Ripple size** | How many ripples there are per metre (per texture repeat on a Basic material). |
 | **Ripple speed** | How fast the ripples move. |
+| **Static ripple** | Holds the ripples still, as in rippled glass or a frozen pond: the view stays bent in the same pattern, and Ripple speed waits until it is off again. |
 | **Texture bend** | Basic only: how far the texture's red and green channels push what is seen through it, a hand-painted distortion map. |
 
 The presets are **Window glass**, **Thick glass**, **Frosted glass**, **Water**, **Ice**, **Diamond**,

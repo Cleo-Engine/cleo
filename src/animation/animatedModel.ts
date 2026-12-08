@@ -208,6 +208,7 @@ export class AnimatedModel {
             castShadow: m.config?.castShadow,
             probeable: m.config?.probeable,
             receiveDecals: m.config?.receiveDecals,
+            translucentShadow: m.config?.translucentShadow === true,
         };
 
         let material: Material;
@@ -392,6 +393,7 @@ export class AnimatedModel {
             castShadow: mat.config.castShadow,
             probeable: mat.config.probeable,
             ...(mat.config.receiveDecals === false ? { receiveDecals: false } : {}),
+            ...(mat.config.translucentShadow ? { translucentShadow: true } : {}),
         };
         const normalizeType = (t: string) => t === 'basicSkinned' ? 'basic'
             : t === 'blinn_phongSkinned' ? 'blinn_phong'

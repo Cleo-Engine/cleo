@@ -137,6 +137,7 @@ describe('the camera projection reaches every pass through one wrapper', () => {
             'rasterProjection',       // the wrapper's own two returns
             '_renderAtmosphereFaces', // _captureProj (the sky bake and the cloud-sky bake)
             '_renderShadowCasters',   // lightSpace
+            '_drawTintLayer',         // lightSpace (Translucent Shadow's tint layers)
         ].sort());
     });
 

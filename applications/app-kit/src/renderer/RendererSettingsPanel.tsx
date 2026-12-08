@@ -84,6 +84,13 @@ const POINT_RES: { label: string; size: number }[] = [
   { label: '1K', size: 1024 },
 ];
 
+// Translucent Shadow's tint atlas: one layer per sun cascade or spot light that sees a see-through caster.
+const TINT_RES: { label: string; size: number }[] = [
+  { label: '512', size: 512 },
+  { label: '1K', size: 1024 },
+  { label: '2K', size: 2048 },
+];
+
 // The display transform. AgX is the default; ACES is what every scene authored before this control
 // existed was graded under, which is why it stays on the list rather than being replaced.
 const TONE_MAPPERS: { value: string; label: string; title: string }[] = [
@@ -285,6 +292,9 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
   const [spotShadowDist, setSpotShadowDist] = useState<number>(() => renderer?.spotShadowDistance ?? 100);
   const [spotShadowBias, setSpotShadowBias] = useState<number>(() => renderer?.spotShadowBias ?? 0);
   const [pointShadows, setPointShadows] = useState<boolean>(() => renderer?.pointShadowsEnabled ?? true);
+  const [tintShadows, setTintShadows] = useState<boolean>(() => renderer?.translucentShadowsEnabled ?? true);
+  const [tintShadowRes, setTintShadowRes] = useState<number>(() => renderer?.translucentShadowResolution ?? 1024);
+  const [tintCaustics, setTintCaustics] = useState<boolean>(() => renderer?.translucentShadowCaustics ?? true);
   const [pointShadowRes, setPointShadowRes] = useState<number>(() => renderer?.pointShadowResolution ?? 512);
   const [pointShadowDist, setPointShadowDist] = useState<number>(() => renderer?.pointShadowDistance ?? 50);
   const [pointShadowBias, setPointShadowBias] = useState<number>(() => renderer?.pointShadowBias ?? 0);
@@ -431,6 +441,9 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
     setSpotShadowDist(renderer.spotShadowDistance);
     setSpotShadowBias(renderer.spotShadowBias);
     setPointShadows(renderer.pointShadowsEnabled);
+    setTintShadows(renderer.translucentShadowsEnabled);
+    setTintShadowRes(renderer.translucentShadowResolution);
+    setTintCaustics(renderer.translucentShadowCaustics);
     setPointShadowRes(renderer.pointShadowResolution);
     setPointShadowDist(renderer.pointShadowDistance);
     setPointShadowBias(renderer.pointShadowBias);
@@ -984,7 +997,7 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
           onChange={(v) => { renderer.spotShadowBias = v; setSpotShadowBias(v); touch(); }} />
       </Section>
 
-      <Section title='Point Shadows' className='mb-0'>
+      <Section title='Point Shadows'>
         <Toggle label='Enabled' checked={pointShadows} className='my-1'
           onChange={(c) => { renderer.pointShadowsEnabled = c; setPointShadows(c); touch(); }} />
         <div className='flex items-center gap-1 my-1 text-ui'>
@@ -1002,6 +1015,21 @@ export default function RendererSettingsPanel({ leftOut = {} }: { leftOut?: Left
         <Slider label='Bias' value={pointShadowBias} min={0} max={0.02} step={0.0005}
           readout={(v) => v.toFixed(4)}
           onChange={(v) => { renderer.pointShadowBias = v; setPointShadowBias(v); touch(); }} />
+      </Section>
+
+      <Section title='Translucent Shadows' className='mb-0'>
+        <Toggle label='Enabled' checked={tintShadows} className='my-1'
+          onChange={(c) => { renderer.translucentShadowsEnabled = c; setTintShadows(c); touch(); }} />
+        <div className='flex items-center gap-1 my-1 text-ui'>
+          <span className={cn(labelClass, LABEL_W, 'shrink-0')}>Resolution</span>
+          <SegmentedControl
+            value={tintShadowRes}
+            onChange={(size) => { renderer.translucentShadowResolution = size; setTintShadowRes(renderer.translucentShadowResolution); touch(); }}
+            options={TINT_RES.map((r) => ({ value: r.size, label: r.label }))}
+          />
+        </div>
+        <Toggle label='Caustics' checked={tintCaustics} className='my-1'
+          onChange={(c) => { renderer.translucentShadowCaustics = c; setTintCaustics(c); touch(); }} />
       </Section>
       </div></Collapsable>
 

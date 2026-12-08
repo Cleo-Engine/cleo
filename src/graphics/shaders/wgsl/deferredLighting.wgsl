@@ -21,6 +21,8 @@
 #include "./chunks/areaLights.wgsl"
 #include "./chunks/octNormal.wgsl"
 #include "./chunks/translucencyTint.wgsl"
+// Translucent Shadow: the colour the sun and spot lights take on through see-through casters.
+#include "./chunks/shadowTint.wgsl"
 #if CLEO_EXTRAS
 #include "./chunks/materialExtrasLit.wgsl"
 #include "./chunks/materialExtrasLighting.wgsl"
@@ -733,17 +735,20 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 #endif
     let sunShadowN = select(N, -N, backLit && dot(N, sunL) < 0.0);
     let sunShadow = directionalShadow(worldPos, sunShadowN, viewDepth);
+    // The sun's colour as it arrives through see-through casters (chunks/shadowTint.wgsl); 1 with none.
+    var stSun = u_lighting.u_dirLight;
+    stSun.color *= cleoSunTint(worldPos, sunShadowN, viewDepth);
 #if CLEO_EXTRAS
     if (extrasLighting) {
-        Lo += extrasDirectionalLight(u_lighting.u_dirLight, N, V, albedo, metallic, roughness, 1.0 - sunShadow, extrasLit);
+        Lo += extrasDirectionalLight(stSun, N, V, albedo, metallic, roughness, 1.0 - sunShadow, extrasLit);
     } else {
-        Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, albedo, metallic, roughness, 1.0 - sunShadow);
+        Lo += evaluateDirectionalLight(stSun, N, V, albedo, metallic, roughness, 1.0 - sunShadow);
     }
 #else
-    Lo += evaluateDirectionalLight(u_lighting.u_dirLight, N, V, albedo, metallic, roughness, 1.0 - sunShadow);
+    Lo += evaluateDirectionalLight(stSun, N, V, albedo, metallic, roughness, 1.0 - sunShadow);
 #endif
     if (translucency > 0.0) {
-        Lo += evaluateDirectionalTransmission(u_lighting.u_dirLight, N, V, surfaceAlbedo, translucency,
+        Lo += evaluateDirectionalTransmission(stSun, N, V, surfaceAlbedo, translucency,
                                               1.0 - sunShadow);
     }
 
@@ -758,11 +763,16 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             // Same normal turn as the sun's, for the same reason.
             let shadowN = select(N, -N, backLit && dot(N, cl.light.position - worldPos) < 0.0);
             let ext = cleoAreaIndex(cl);
+            // Its colour through see-through casters, when it has a spot shadow layer (chunks/shadowTint.wgsl).
+            let stSpot = cleoSpotTint(cl.spotShadowLayer, worldPos, shadowN, cl.light.position);
+            var stLight = cl.light;
+            stLight.color *= stSpot;
             var visibility = 0.0;
             if (ext >= 0) {
                 // An area light: the panel's own integral (chunks/areaLights.wgsl). Its transmission
                 // below stays the spot's its record also is.
-                let area = cleoAreaLight(cl, ext);
+                var area = cleoAreaLight(cl, ext);
+                area.radiance *= stSpot;
                 visibility = cleoAreaVisibility(cl, area, worldPos, shadowN);
                 Lo += evaluateAreaLight(area, worldPos, N, V, albedo, metallic, roughness, visibility);
             } else {
@@ -770,16 +780,16 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                                                     worldPos, shadowN, cl.light.position);
 #if CLEO_EXTRAS
                 if (extrasLighting) {
-                    Lo += extrasSpotLight(cl.light, worldPos, N, V, albedo, metallic, roughness, visibility, extrasLit);
+                    Lo += extrasSpotLight(stLight, worldPos, N, V, albedo, metallic, roughness, visibility, extrasLit);
                 } else {
-                    Lo += evaluateSpotLight(cl.light, worldPos, N, V, albedo, metallic, roughness, visibility);
+                    Lo += evaluateSpotLight(stLight, worldPos, N, V, albedo, metallic, roughness, visibility);
                 }
 #else
-                Lo += evaluateSpotLight(cl.light, worldPos, N, V, albedo, metallic, roughness, visibility);
+                Lo += evaluateSpotLight(stLight, worldPos, N, V, albedo, metallic, roughness, visibility);
 #endif
             }
             if (translucency > 0.0) {
-                Lo += evaluateSpotTransmission(cl.light, worldPos, N, V, surfaceAlbedo, translucency, visibility);
+                Lo += evaluateSpotTransmission(stLight, worldPos, N, V, surfaceAlbedo, translucency, visibility);
             }
         }
     }
