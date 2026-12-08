@@ -58,6 +58,18 @@ export function barkTextures(seed: number, size: number, pattern: BarkPattern, c
         tint[i] = scar;
         break;
       }
+      case 'ringed': {
+        // Palm: rings of old leaf scars around the trunk, a little wavy, with fibrous bark between them.
+        const rings = 6;
+        const wave = (fbm2(s + 37, u, v, 4, 2, 3) - 0.5) * 0.18 + (fbm2(s + 41, u, v, 8, 1, 2) - 0.5) * 0.12;
+        const ph = (((v * rings + wave) % 1) + 1) % 1;
+        const scar = smoothstep(0.0, 0.07, ph) * smoothstep(1.0, 0.82, ph);
+        const fiber = fbm2(s + 43, u, v, 64, 6, 3);
+        h = 0.2 + 0.6 * scar * (0.75 + 0.25 * fiber) + 0.08 * broad;
+        shade = (0.5 + 0.55 * scar) * (0.85 + 0.3 * fiber);
+        tint[i] = fiber;
+        break;
+      }
       default: {
         // Oak: long vertical plates between deep furrows, broken across into blocks, wandering a little.
         const warp = (fbm2(s + 23, u, v, 3, 2, 3) - 0.5) * 0.12;

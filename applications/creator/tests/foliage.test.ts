@@ -194,7 +194,7 @@ describe('Foliage textures', () => {
     expect(blackClear / clear).toBeLessThan(0.01);
   });
 
-  for (const kind of ['broadleaf', 'needles'] as const) {
+  for (const kind of ['broadleaf', 'needles', 'palm'] as const) {
     it(`gives ${kind} cards a normal map: relief under the leaves, flat around them`, async () => {
       const d = doc('tree'); d.tree = { ...d.tree, leafKind: kind };
       const m = buildFoliage(d);
@@ -213,10 +213,72 @@ describe('Foliage textures', () => {
       expect(m.materials.leaves!.normalTexture).toBe('leavesNormal');
       const files = await encodeFoliage(m);
       const parsed = await new GLTFLoader().parseDescriptorsFromFiles([new File([files.glbs[0] as BlobPart], 'tree_LOD0.glb')], false);
-      const leaves = parsed.materials.find(mt => mt.name === (kind === 'needles' ? 'Needles' : 'Leaves'))!;
+      const leaves = parsed.materials.find(mt => mt.name === (kind === 'needles' ? 'Needles' : kind === 'palm' ? 'Fronds' : 'Leaves'))!;
       expect(leaves.textures.normalMap).toBeDefined();
     });
   }
+});
+
+describe('Palm trees', () => {
+  const palm = (id: string) => {
+    const preset = FOLIAGE_PRESETS.find(p => p.id === id)!;
+    const d = doc('tree');
+    d.tree = { ...d.tree, ...(preset.params as object) };
+    return d;
+  };
+
+  it('grow a bare trunk, leaning and barely tapering, crowned by a rosette of fronds and the spear', () => {
+    const d = palm('coconutPalm');
+    const sk = buildSkeleton(d.seed, d.tree);
+    expect(sk.stems).toHaveLength(1);
+    const trunk = sk.stems[0];
+    const top = trunk.points.at(-1)!;
+    // Leaning: the top has moved off the base sideways, a fair share of the height.
+    expect(Math.hypot(top[0], top[2])).toBeGreaterThan(d.tree.height * 0.15);
+    expect(trunk.radii.at(-1)! / trunk.radii[1]).toBeGreaterThan(0.55);
+    expect(sk.leaves).toHaveLength(d.tree.leavesPerBranch + 1);
+    // Every frond springs from the top of the trunk.
+    for (const card of sk.leaves) expect(Math.hypot(card.anchor[0] - top[0], card.anchor[1] - top[1], card.anchor[2] - top[2])).toBeLessThan(1.2);
+    // Old fronds hang below level, young ones stand above it.
+    const rises = sk.leaves.slice(0, -1).map(c => c.up[1]);
+    expect(Math.min(...rises)).toBeLessThan(-0.3);
+    expect(Math.max(...rises)).toBeGreaterThan(0.7);
+  });
+
+  it('leave every other tree as it was: no lean and the old taper by default', () => {
+    const d = doc('tree');
+    const { trunkLean: _l, trunkTaper: _t, ...older } = d.tree;
+    expect(buildSkeleton(d.seed, older as typeof d.tree).stems.map(s => s.points)).toEqual(buildSkeleton(d.seed, d.tree).stems.map(s => s.points));
+  });
+
+  for (const id of ['coconutPalm', 'fanPalm']) {
+    it(`draw ${id} fronds over most of each atlas cell, the cell's bottom middle where the frond's stalk meets the card`, () => {
+      const m = buildFoliage(palm(id));
+      const leaves = m.textures.leaves!;
+      const w = leaves.width, half = w / 2;
+      for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        let opaque = 0;
+        for (let y = 0; y < half; y++) for (let x = 0; x < half; x++) if (leaves.data[((cy * half + y) * w + cx * half + x) * 4 + 3] >= 128) opaque++;
+        expect(opaque / (half * half), `${id} cell ${cx},${cy}`).toBeGreaterThan(0.12);
+        // The stalk at the bottom middle.
+        const y = cy * half + half - 3, x = cx * half + half / 2;
+        expect(leaves.data[(y * w + x) * 4 + 3], `${id} stalk`).toBeGreaterThan(100);
+      }
+      expect(m.materials.leaves!.name).toBe('Fronds');
+    });
+  }
+
+  it('ring the bark, tiling across its seams', () => {
+    const { albedo, height } = barkTextures(3, 64, 'ringed', [0.4, 0.34, 0.27, 1]);
+    const at = (x: number, y: number) => albedo.data[(y * 64 + x) * 4 + 1];
+    let edge = 0, inner = 0;
+    for (let x = 0; x < 64; x++) { edge += Math.abs(at(x, 63) - at(x, 0)); inner += Math.abs(at(x, 31) - at(x, 32)); }
+    expect(edge).toBeLessThan(inner * 3 + 64 * 4);
+    // Rings: the relief varies down a column far more than across a row.
+    let down = 0, across = 0;
+    for (let i = 1; i < 64; i++) { down += Math.abs(height[i * 64 + 10] - height[(i - 1) * 64 + 10]); across += Math.abs(height[20 * 64 + i] - height[20 * 64 + i - 1]); }
+    expect(down).toBeGreaterThan(across);
+  });
 });
 
 describe('Foliage export', () => {

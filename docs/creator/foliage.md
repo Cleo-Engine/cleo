@@ -212,6 +212,8 @@ culled before an impostor would pay.
 | **Bumps** | Burls, knots and vertical flutes on the trunk (each branch level has its own), pushed out of the bark surface in proportion to its radius. The same relief at every level of detail, and the bark's shading follows it. |
 | **Bump size** | The size of one bump, in metres. |
 | **Trunk split** | Where the trunk forks into two leaders, as a fraction of the height; 0 never forks. |
+| **Lean** | How far the trunk leans from its base, in degrees; it curves back up toward the sky as it rises, the sweep of a palm on a beach. 0 stands straight. |
+| **Taper** | The trunk's radius at its top, as a share of its base: about 0.1 for a broadleaf narrowing into its crown, 0.6 to 0.8 for a palm's column. |
 
 ## Crown
 
@@ -251,13 +253,19 @@ Third-level branches. Fields as in [Branches](#branches).
 
 ## Leaves
 
-Leaves are cards, each carrying a sprig of several leaves (or a brush of needles) from a generated
-atlas: ten to twenty leaves for two triangles. Where they grow is here; how they look is the **Leaf
+Leaves are cards, each carrying a sprig of several leaves (or a brush of needles, or a whole palm frond) from
+a generated atlas: ten to twenty leaves for two triangles. Where they grow is here; how they look is the **Leaf
 texture** in the Materials tab.
+
+Palm fronds grow differently: a rosette at the top of each end branch, or of the trunk when there are no
+branches (a palm has none: one branch level with no branches). The oldest, lowest fronds hang below level, the
+youngest stand up, the spear (the unopened frond) at the very top, each turned by the golden angle; **Curl**
+arches them over twice as far as it curls a leaf card. **Cards per branch** is then the number of fronds and
+**Card size** a frond's length.
 
 | Field | Meaning |
 |---|---|
-| **Leaf kind** | Broadleaf sprigs, needle brushes, or none. |
+| **Leaf kind** | Broadleaf sprigs, needle brushes, palm fronds, or none. |
 | **Cards per branch** | Cards on each end branch, plus one at its tip. |
 | **Card size** | One card's size. |
 | **Size variance** | How much card sizes vary. |
@@ -265,7 +273,7 @@ texture** in the Materials tab.
 | **Normal bend** | How far card normals lean outward from the crown's centre, so the canopy shades as one volume instead of a scatter of flat cards. |
 | **Fold** | Each card folds along its midline into a shallow V, each half shaded on its own, so leaves catch the light instead of reading as flat sheets. LOD 0 and 1; LOD 2 stays flat (2 triangles a card more on LOD 1). |
 | **Curl** | Each card's tip curls back along its length. |
-| **Segments** | Rows along each card (1–4). Every row folds, twists and ripples on its own, so a card bends instead of hinging once. LOD 0 uses them all, LOD 1 half, LOD 2 keeps flat cards; a card costs 2 triangles per row and column. |
+| **Segments** | Rows along each card (1–8; long palm fronds arch more smoothly with 5 or 6). Every row folds, twists and ripples on its own, so a card bends instead of hinging once. LOD 0 uses them all, LOD 1 half, LOD 2 keeps flat cards; a card costs 2 triangles per row and column. |
 | **Fold shape** | V crease along the midrib (2 columns), or cupped across the blade (4 columns). |
 | **Twist** | The card's cross-section turns about its length, up to about 40° at the tip. |
 | **Wave** | A ripple along the card. |
@@ -275,12 +283,13 @@ texture** in the Materials tab.
 
 Trees and bushes: the leaf (or needle) atlas, generated from these settings, and its normal map, drawn
 with it: each leaf a gentle dome with its midrib and veins sunk in, each needle and twig a rounded ridge.
-Edited in the **Materials** tab, under Leaves or Needles, where either texture can be replaced by an
+Edited in the **Materials** tab, under Leaves, Needles or Fronds, where either texture can be replaced by an
 image (or a whole texture set).
 
 | Field | Meaning |
 |---|---|
 | **Leaf shape** | The broadleaf outline. |
+| **Frond style** | Palm fronds: **Feather** (pinnate, a coconut's: a rachis between two rows of narrow leaflets, a few torn or broken) or **Fan** (palmate, a Washingtonia's: segments radiating from the top of a long stalk, joined near the middle and parting toward their tips). |
 | **Leaf colour** | The leaves' base colour. |
 | **Colour variation** | Variation in hue and value between leaves. |
 | **Autumn** | Blend toward autumn reds, oranges and yellows. |
@@ -292,13 +301,13 @@ stems. Edited in the **Materials** tab, under Bark.
 
 | Field | Meaning |
 |---|---|
-| **Pattern** | Furrowed (oak), plated (pine), smooth (beech) or papery (birch). |
+| **Pattern** | Furrowed (oak), plated (pine), smooth (beech), papery (birch) or ringed (palm: the scars of old fronds in rings, fibrous between). |
 | **Bark colour** | The bark's base colour. |
 | **Bark scale** | Metres of circumference one texture repeat covers. |
 
 ## Materials
 
-Every material the asset carries -- Bark and Leaves (or Needles) on a tree or bush, Blades and Clump card
+Every material the asset carries -- Bark and Leaves (or Needles, or Fronds) on a tree or bush, Blades and Clump card
 on grass, Rock on a rock -- edited with the Editor's own material sections: **Properties**,
 **Textures**, **Cutout**, and -- every plant material is a [Foliage material](../studio/models-and-materials.md#foliage-materials)
 -- **Wind**, **Interaction**, **Variation**, **Weather** and **Gusts**. A rock's material is plain PBR.
@@ -399,7 +408,7 @@ Every texture the `.glb` files carry, at its export size. The Materials tab repl
 
 - **The model**, its LOD levels and cull distance set from the build, and for a tree the impostor, which a
   foliage rule made from the model starts with.
-- **One material per part** (Bark, Leaves or Needles, Blades, Clump card, Rock), read-only in the Creator folder.
+- **One material per part** (Bark, Leaves, Needles or Fronds, Blades, Clump card, Rock), read-only in the Creator folder.
 - **The model's own instance of each**, in **Material Instances**, named after the material ("Fir Bark Instance").
   The model wears these, so a change made in Studio goes on the instance and survives the next revision from the
   Creator. See [Material instances](../studio/models-and-materials.md#material-instances).
