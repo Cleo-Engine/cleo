@@ -451,6 +451,21 @@ describe('FX Creator smoke', () => {
     const r = render();
     expect([r.sixWayPositiveTextureId, r.sixWayNegativeTextureId, r.shading, r.views]).toEqual([undefined, undefined, undefined, undefined]);
   });
+
+  it('draws a tall or wide bake as a tall or wide card, and a square one square', async () => {
+    const { sync, render } = await setup();
+    const output = (extra: object) => ({ output: { medium: 'gas', particleFlipbook: flipbook, ...extra } } as any);
+    const first = await sync.upsertFx(meta({ id: 'fx_t', kind: 'fx', name: 'Flame', revision: 1,
+      sidecar: output({ tileWidth: 128, tileHeight: 256 }) }), [png('flame_flipbook.png')], undefined);
+    expect(render().aspect).toBe(0.5);
+    const second = await sync.upsertFx(meta({ id: 'fx_t', kind: 'fx', name: 'Flame', revision: 2,
+      sidecar: output({ tileWidth: 256, tileHeight: 256 }) }), [png('flame_flipbook.png')], first);
+    expect(render().aspect).toBeUndefined();
+    // Several views are baked square, whatever the tile: no aspect.
+    await sync.upsertFx(meta({ id: 'fx_t', kind: 'fx', name: 'Flame', revision: 3,
+      sidecar: output({ tileWidth: 128, tileHeight: 256, views: { ring: 4, top: true, yaw: 0 } }) }), [png('flame_flipbook.png')], second);
+    expect(render().aspect).toBeUndefined();
+  });
 });
 
 describe('Creator worlds', () => {

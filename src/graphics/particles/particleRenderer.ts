@@ -1370,7 +1370,7 @@ export class ParticleRenderer {
                     shaders.setUniform('u_flipbook2', packed.draw.u_flipbook2);
                     shaders.setUniform('u_speedRange', packed.draw.u_speedRange);
                     shaders.setUniform('u_stretchRange', packed.draw.u_stretchRange);
-                    shaders.setUniform('u_viewport', [frame.width, frame.height, 0, 0]);
+                    shaders.setUniform('u_viewport', [frame.width, frame.height, packed.draw.aspect?.[0] ?? 1, 0]);
                     shaders.setUniform('u_views', packed.draw.u_views ?? NO_VIEWS);
                     shaders.setUniform('u_fragParams', packed.frag.u_fragParams);
                     shaders.setUniform('u_depthParams', [frame.near, frame.far, frame.orthographic ? 1 : 0, frame.depth ? 1 : 0]);

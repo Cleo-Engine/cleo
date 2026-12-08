@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hasViews, viewBasisOf, viewCount, viewDirection, viewTiers, viewWeights, type ParticleViews } from '../src/particles/particleViews';
-import { parseViews } from '../src/particles/particleSystemAsset';
+import { parseEmitter, parseViews } from '../src/particles/particleSystemAsset';
+import { billboardAspect } from '../src/particles/particleModules';
 import { packEmitter } from '../src/particles/particlePack';
 import { defaultEmitter } from '../src/particles/particleSystemAsset';
 
@@ -102,5 +103,27 @@ describe('a particle emitter\'s views', () => {
         close(packed.draw.u_views, [8, 3, Math.PI / 2, Math.PI / 4]);
         e.render.alignment = 'velocity';
         expect(packEmitter(e).draw.u_views).toEqual([0, 0, 0, 0]);
+    });
+});
+
+describe("a billboard's aspect", () => {
+    it('is kept only when it is not square, clamped, and reaches the shader only on a single-view billboard', () => {
+        expect(billboardAspect({})).toBe(1);
+        expect(billboardAspect({ aspect: 0.5 })).toBe(0.5);
+        expect(billboardAspect({ aspect: 900 })).toBe(20);
+        expect(billboardAspect({ aspect: -2 })).toBe(1);
+        expect(parseEmitter({ render: { aspect: 0.5 } }).render.aspect).toBe(0.5);
+        expect('aspect' in parseEmitter({ render: { aspect: 1 } }).render).toBe(false);
+        expect('aspect' in parseEmitter({ render: {} }).render).toBe(false);
+        const e = defaultEmitter();
+        expect(packEmitter(e).draw.aspect).toEqual([1]);
+        e.render.aspect = 0.5;
+        expect(packEmitter(e).draw.aspect).toEqual([0.5]);
+        // Several views are baked square: the quad stays square.
+        e.render.views = { ring: 4, ring45: false, top: true, yaw: 0, randomYaw: 0 };
+        expect(packEmitter(e).draw.aspect).toEqual([1]);
+        e.render.views = undefined;
+        e.render.mode = 'mesh';
+        expect(packEmitter(e).draw.aspect).toEqual([1]);
     });
 });

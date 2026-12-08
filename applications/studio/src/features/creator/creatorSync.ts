@@ -390,6 +390,8 @@ export class CreatorSync {
     const posId = mapId(sixWay?.positive), negId = mapId(sixWay?.negative)
     // Several views baked (a plume from the side and from above): the camera-facing billboard draws the nearest.
     const views = parseViews({ ...(output.views ?? {}), randomYaw: 0 })
+    const tw = Number((output as { tileWidth?: unknown }).tileWidth), th = Number((output as { tileHeight?: unknown }).tileHeight)
+    const tileAspect = tw > 0 && th > 0 ? Math.round((tw / th) * 1e4) / 1e4 : 1
     const ours = new Set([flipId, ...textureIds, ...(prev?.textureIds ?? [])])
     const draw = (render: ParticleSystemAsset['system']['emitters'][number]['render'], fresh: boolean) => {
       const wasSurfaced = !!render.ormTextureId && render.textureId !== flipId
@@ -414,6 +416,9 @@ export class CreatorSync {
       // Each particle turns the views by a random yaw, so a cloud of plumes is not one plume repeated: kept as set.
       if (views) render.views = { ...views, randomYaw: render.views?.randomYaw ?? DEFAULT_VIEW_RANDOM_YAW }
       else delete render.views
+      // A tall or wide tile draws as a tall or wide card (the size its longer side), not squashed square.
+      if (tileAspect !== 1 && !views) render.aspect = tileAspect
+      else delete render.aspect
     }
     let asset: ParticleSystemAsset
     if (existing) {

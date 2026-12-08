@@ -7,7 +7,7 @@
 
 import { hasViews, type ParticleViews } from './particleViews';
 import { v4 as uuidv4 } from 'uuid';
-import { moduleDefinition, defaultRenderSettings, type ParticleStage, type RenderSettings } from './particleModules';
+import { billboardAspect, moduleDefinition, defaultRenderSettings, type ParticleStage, type RenderSettings } from './particleModules';
 import { parseParticleMesh } from './particleMesh';
 import { isBuiltinTextureId } from './precipitationSprites';
 import { finiteOr } from '../core/math';
@@ -211,6 +211,7 @@ function parseRender(raw: any): RenderSettings {
         ...(typeof raw.sixWayNegativeTextureId === 'string' && raw.sixWayNegativeTextureId ? { sixWayNegativeTextureId: raw.sixWayNegativeTextureId } : {}),
         ...(Number(raw.occlusion) >= 0 && Number(raw.occlusion) < 1 && raw.occlusion !== null && raw.occlusion !== '' ? { occlusion: Number(raw.occlusion) } : {}),
         ...(parseViews(raw.views) ? { views: parseViews(raw.views)! } : {}),
+        ...(Number(raw.aspect) > 0 && Number(raw.aspect) !== 1 ? { aspect: billboardAspect(raw) } : {}),
     };
 }
 

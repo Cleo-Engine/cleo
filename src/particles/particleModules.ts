@@ -462,6 +462,21 @@ export interface RenderSettings {
      * turned flat (particles/particleViews.ts). Absent: one view, the flipbook as drawn.
      */
     views?: ParticleViews;
+    /**
+     * A billboard's width over its height: the shape of its texture's tiles (Cleo Creator bakes a tall plume as 0.5,
+     * a wide one as 2), so they draw unsquashed. The particle's size is its longer side. Absent: 1, square. A
+     * velocity streak and a multi-view flipbook (always square) ignore it.
+     */
+    aspect?: number;
+}
+
+/** The narrowest and widest a billboard's aspect may be. */
+export const PARTICLE_ASPECT_RANGE = { min: 0.05, max: 20 } as const;
+
+/** A billboard's aspect as drawn: 1 when it has none (or a bad one). */
+export function billboardAspect(r: Pick<RenderSettings, 'aspect'>): number {
+    const a = Number(r.aspect);
+    return Number.isFinite(a) && a > 0 ? Math.min(PARTICLE_ASPECT_RANGE.max, Math.max(PARTICLE_ASPECT_RANGE.min, a)) : 1;
 }
 
 export function defaultRenderSettings(): RenderSettings {
@@ -484,6 +499,9 @@ export const RENDER_PARAMS: ParamSpec[] = [
     { key: 'alignment', label: 'Alignment', kind: 'enum', hint: 'Meshes: Face camera tumbles them; Stretch points their +Y along the motion.', options: [
         { value: 'camera', label: 'Face camera' }, { value: 'velocity', label: 'Stretch along velocity' },
         { value: 'vertical', label: 'Vertical (about Y)' }, { value: 'horizontal', label: 'Horizontal' }] },
+    { key: 'aspect', label: 'Aspect', kind: 'float', min: PARTICLE_ASPECT_RANGE.min, max: PARTICLE_ASPECT_RANGE.max, step: 0.05,
+      when: p => p.mode === 'billboard' && p.alignment !== 'velocity',
+      hint: 'Width over height: 0.5 a tall card, 2 a wide one, so a tall flipbook tile is not squashed square. The size is its longer side.' },
     { key: 'stretch', label: 'Stretch', kind: 'float', min: 0, step: 0.01, when: p => p.alignment === 'velocity' },
     { key: 'stretchRange', label: 'Stretch variation', kind: 'range', min: 0, max: 8, step: 0.05, when: p => p.alignment === 'velocity',
       hint: 'Each particle draws its stretch as a random multiplier between these two: 1 and 1 keep every streak the same length.' },

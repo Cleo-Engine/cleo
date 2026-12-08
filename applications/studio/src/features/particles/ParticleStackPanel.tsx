@@ -335,7 +335,8 @@ function RenderSection({ emitter, editEmitter }: {
   emitter: EmitterDef
   editEmitter: (label: string, mutate: (e: EmitterDef) => void, coalesceKey?: string) => void
 }) {
-  const render = emitter.render as unknown as Record<string, unknown>
+  // A square billboard has no aspect saved: shown as 1.
+  const render = { aspect: 1, ...emitter.render } as unknown as Record<string, unknown>
   const flipbook = emitter.render.flipbook as unknown as Record<string, unknown>
   const visible = RENDER_PARAMS.filter(p => !p.when || p.when(render))
   const sixWay = !!emitter.render.lit && emitter.render.shading === 'sixWay'
@@ -354,6 +355,8 @@ function RenderSection({ emitter, editEmitter }: {
                             (e.render as unknown as Record<string, unknown>)[spec.key] = v
                             // Standard is the absence of the key, so an effect saved before shading existed stays as it was.
                             if (spec.key === 'shading' && v === 'standard') delete (e.render as unknown as Record<string, unknown>).shading
+                            // Square is the absence of the key, so an effect saved before it keeps its exact payload.
+                            if (spec.key === 'aspect' && v === 1) delete e.render.aspect
                             // Picking a model CAPTURES its geometry into the effect; see particleMesh.ts.
                             if (spec.key === 'modelId') {
                               const model = models.find(m => m.id === v)

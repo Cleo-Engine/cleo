@@ -126,6 +126,7 @@ so one effect can mix additive sparks with alpha-blended smoke.
 |---|---|
 | **Renderer** | Billboard, or Mesh (cube, sphere, shard, cylinder, or a model asset — its geometry is copied into the effect). |
 | **Alignment** | Face camera, stretch along velocity, vertical, or horizontal. Meshes tumble, or point +Y along velocity. |
+| **Aspect** | A billboard's width over its height: 0.5 a tall card, 2 a wide one, so a tall flipbook tile (a plume baked **Tall** in the FX Creator, which sets this) is not squashed square. The particle's size is its longer side. Stretched particles and a flipbook baked from several views draw square. |
 | **Blend** | Alpha, additive, or cutout. |
 | **Texture** | A texture asset; with no texture a billboard is a soft round puff. Flipbook settings appear once one is set. |
 | **Soft fade** | Fades particles out where they meet opaque geometry instead of clipping. |

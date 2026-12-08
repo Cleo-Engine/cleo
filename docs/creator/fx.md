@@ -483,7 +483,7 @@ set up the whole tab: Game-ready (8 × 8 frames of 128 px), Hero (8 × 8 of 256 
 | **Warm-up frames** | Frames simulated before the first captured one, so the fire is established. |
 | **Frames** | Frames in the flipbook. The atlas is the squarest grid that holds them. |
 | **Tile size** | Pixels per frame (along the short side of a tall or wide tile). |
-| **Tile shape** | Square, tall (twice as tall as wide: a flame) or wide. The atlas packs them into the squarest image: 32 tall frames are 8 × 4. |
+| **Tile shape** | Square, tall (twice as tall as wide: a flame) or wide. The atlas packs them into the squarest image: 32 tall frames are 8 × 4. Synced into Studio, the emitter's **Aspect** follows it, so a tall flame draws as a tall card. |
 | **View** | The camera: front, side, top, or an angle around the vertical axis (**Yaw**). Orthographic, framing the whole domain. |
 | **Views around** | Gas only. One: the **View** alone, as always. 4 or 8: that many eye-level views evenly round the effect, starting from the **View**. With several views, or either option below, the bake renders every captured frame from each view (one simulation, so the views agree frame for frame), all framed alike, and packs them in one atlas, view after view. A particle drawing it shows the views nearest its camera, so a plume seen from above is its top, not its side lying flat. Tiles are square; the tile size drops (down to 64 px) until the atlas fits 4096 px. |
 | **Views from 45°** | Gas only. A second ring at the same yaws, 45° above the horizon, for a smoother turn from the side to the top. |

@@ -41,7 +41,7 @@ struct ParticleDrawVertex {
     u_flipbook2: vec4<f32>,       // fps, cycles, random start, frame blend
     u_speedRange: vec4<f32>,      // colour-by-speed min, max, size-by-speed min, max
     u_stretchRange: vec4<f32>,    // velocity stretch multiplier: min, max (random per particle), shutter (s), min width (px)
-    u_viewport: vec4<f32>,        // the target's width, height (px), 0, 0
+    u_viewport: vec4<f32>,        // the target's width, height (px), a billboard's width over height (0 or 1 square), 0
     // A flipbook baked from several directions (particles/particleViews.ts): x = eye-level views (0: one view, the
     // plain flipbook), y = bits (1 a ring at 45°, 2 a view from the top), z = view 0's yaw (rad, about the effect's
     // +Y), w = each particle's random turn of them, ± (rad).
