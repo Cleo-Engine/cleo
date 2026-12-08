@@ -11,6 +11,7 @@ import { requestSurface } from '../../surfaces/surfaceClient';
 import type { SurfaceKind } from '../../surfaces/kinds';
 import type { WorldDoc } from '../worldDoc';
 import type { SurfaceLayer } from './surfaceDoc';
+import { publishedRule, seaMetresOf } from './liveRule';
 
 /** The size the generated kinds are made at, for the preview and for a publish alike. */
 export const SURFACE_MAP_SIZE = 512;
@@ -25,13 +26,17 @@ export function surfaceAllowsFoliage(s: SurfaceLayer): boolean {
   return s.preview.allowFoliage ?? (s.preview.kind === 'grass' || s.preview.kind === 'forest');
 }
 
-/** A surface for the landscape-material builder, with the texture ids its maps are drawn from. */
-export function surfaceDesc(s: SurfaceLayer, textures: Partial<Record<LandscapeMapKey, string | null>>): LandscapeSurfaceDesc {
+/**
+ * A surface for the landscape-material builder, with the texture ids its maps are drawn from. `index` is its place in
+ * the document's stack (0 the base): a live surface above the base carries its rule (`seaMetres` the world's sea level).
+ */
+export function surfaceDesc(s: SurfaceLayer, textures: Partial<Record<LandscapeMapKey, string | null>>, index: number, seaMetres = 0): LandscapeSurfaceDesc {
+  const rule = publishedRule(s, index, seaMetres);
   return {
     id: s.id, name: s.name, tint: [...s.preview.tint], tiling: s.preview.tiling, heightBlend: s.preview.heightBlend,
     normalStrength: s.preview.normalStrength ?? LANDSCAPE_SURFACE_DEFAULTS.normalStrength,
     antiTiling: s.preview.antiTiling ?? LANDSCAPE_SURFACE_DEFAULTS.antiTiling,
-    allowFoliage: surfaceAllowsFoliage(s), textures,
+    allowFoliage: surfaceAllowsFoliage(s), textures, ...(rule ? { rule } : {}),
   };
 }
 
@@ -49,9 +54,12 @@ export function parseSurfaceMapFileName(name: string): { surfaceId: string; key:
 
 const mime = (name: string) => (/\.jpe?g$/i.test(name) ? 'image/jpeg' : /\.webp$/i.test(name) ? 'image/webp' : 'image/png');
 
-/** What decides the published material: every enabled surface's name and look. Not the terrain. */
-export function materialKey(doc: Pick<WorldDoc, 'surfaces'>): string {
-  return JSON.stringify(materialSurfaces(doc).map(s => [s.id, s.name, s.preview]));
+type MaterialDoc = Pick<WorldDoc, 'surfaces'> & Partial<Pick<WorldDoc, 'settings'>>;
+
+/** What decides the published material: every enabled surface's name, look and live rule. Not the terrain. */
+export function materialKey(doc: MaterialDoc): string {
+  const sea = seaMetresOf(doc);
+  return JSON.stringify(materialSurfaces(doc).map(s => [s.id, s.name, s.preview, publishedRule(s, doc.surfaces.indexOf(s), sea)]));
 }
 
 /**
@@ -59,7 +67,7 @@ export function materialKey(doc: Pick<WorldDoc, 'surfaces'>): string {
  * (`world_surf_<kind>_<map>.png`), each user map (`world_surfmap_<surfaceId>_<map>.<ext>`), and `world_material.json`
  * naming them per surface. `userMaps` holds the private files' bytes by name.
  */
-export async function materialFiles(doc: Pick<WorldDoc, 'surfaces'>, userMaps: ReadonlyMap<string, Uint8Array>): Promise<ExportFile[]> {
+export async function materialFiles(doc: MaterialDoc, userMaps: ReadonlyMap<string, Uint8Array>): Promise<ExportFile[]> {
   const surfaces = materialSurfaces(doc);
   const files: ExportFile[] = [];
   const kinds = new Map<SurfaceKind, Partial<Record<LandscapeMapKey, string>>>();
@@ -87,7 +95,7 @@ export async function materialFiles(doc: Pick<WorldDoc, 'surfaces'>, userMaps: R
         maps[k] = name;
       } else maps[k] = kinds.get(s.preview.kind)?.[k];
     }
-    const { textures: _none, ...desc } = surfaceDesc(s, {});
+    const { textures: _none, ...desc } = surfaceDesc(s, {}, doc.surfaces.indexOf(s), seaMetresOf(doc));
     entries.push({ ...desc, kind: s.preview.kind, maps });
   }
   const json: LandscapeMaterialFile = { format: 'cleo-landscape-material', version: 1, surfaces: entries };

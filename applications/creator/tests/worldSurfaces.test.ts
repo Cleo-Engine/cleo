@@ -24,6 +24,9 @@ import {
   materialFiles, materialKey, materialSurfaces, parseSurfaceMapFileName, surfaceAllowsFoliage, surfaceDesc, surfaceMapFileName,
 } from '../src/world/surfaces/surfaceMaterial';
 import { buildLandscapeMaterial, LANDSCAPE_MAP_KEYS, readLandscapeMaterialFile } from '@cleo/app-kit/landscape/landscapeMaterial';
+import { liveRuleOf, oneFalloff, publishedRule } from '../src/world/surfaces/liveRule';
+import { rangePass } from '../src/world/surfaces/evaluate';
+import { surfaceAlpha } from 'cleo/terrain/terrainLayers';
 
 const small = (doc: WorldDoc, resolution = 65): WorldDoc => ({ ...doc, settings: { ...doc.settings, resolution } });
 const flatMasks = (N: number): WorldMasks => ({ slope: new Float32Array(N), curvature: new Float32Array(N).fill(0.5), flow: new Float32Array(N), wetness: new Float32Array(N) });
@@ -321,7 +324,7 @@ describe('surface materials (the landscape material a World publishes)', () => {
     const old = normaliseSurfaces([{ id: 'g', name: 'Grass', preview: { kind: 'grass', tint: [1, 1, 1], tiling: 5, heightBlend: 0.3 } }], () => []);
     expect(old[0].preview.normalStrength).toBeUndefined();
     expect(old[0].preview.maps).toBeUndefined();
-    expect(surfaceDesc(old[0], {})).toMatchObject({ normalStrength: 1, antiTiling: 0.5, allowFoliage: true, tiling: 5, heightBlend: 0.3 });
+    expect(surfaceDesc(old[0], {}, 1)).toMatchObject({ normalStrength: 1, antiTiling: 0.5, allowFoliage: true, tiling: 5, heightBlend: 0.3 });
     const set = normaliseSurfaces([{ id: 'r', name: 'Rock', preview: {
       kind: 'rock', tint: [1, 1, 1], tiling: 8, heightBlend: 0.5, normalStrength: 9, antiTiling: 2, allowFoliage: true,
       maps: { albedo: 'surfmap_r_albedo.png', bogus: 'x.png', normal: 7 },
@@ -372,10 +375,88 @@ describe('surface materials (the landscape material a World publishes)', () => {
 
     // The Creator's preview and Studio build with one builder: the same surfaces give the same landscape material.
     const tex = (file: string) => `tex:${file}`;
-    const creator = buildLandscapeMaterial(1000, [surfaceDesc(one.surfaces[0], Object.fromEntries(LANDSCAPE_MAP_KEYS.map(k => [k, tex(`world_${maps[k]}`)])))]);
+    const creator = buildLandscapeMaterial(1000, [surfaceDesc(one.surfaces[0], Object.fromEntries(LANDSCAPE_MAP_KEYS.map(k => [k, tex(`world_${maps[k]}`)])), 0)]);
     const { kind: _kind, maps: files2, ...desc } = entry;
     const studio = buildLandscapeMaterial(1000, [{ ...desc, textures: Object.fromEntries(Object.entries(files2).map(([k, f]) => [k, tex(f!)])) }]);
     expect(studio.serialize()).toEqual(creator.serialize());
     expect(creator.normalStrength).toBe(1.5);
+  });
+});
+
+describe('live rules (a surface Studio places by an engine rule)', () => {
+  const snow = () => newSurface('Snow', { kind: 'snow' }, [newCondition('height', { min: 1800, max: 99999, falloffLow: 120, falloffHigh: 0 })]);
+  const rock = () => newSurface('Rock', { kind: 'rock' }, [newCondition('slope', { min: 35, max: 90, falloffLow: 6, falloffHigh: 0 }),
+    newCondition('height', { min: 0, max: 900, falloffLow: 0, falloffHigh: 40 })]);
+
+  it('states Height and Slope conditions as the engine rule\'s bands, the fade of the edge that matters', () => {
+    const r = liveRuleOf(rock(), 2);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.rule.slope).toEqual({ enabled: true, min: 35, max: 90, falloff: 6 });
+    // Both of its edges matter: one fade, the mean of the two.
+    expect(r.rule.elevation).toEqual({ enabled: true, min: 0, max: 900, falloff: 20 });
+    expect(r.rule.noise).toEqual({ amount: rock().breakup.amount, scale: rock().breakup.scale, seed: rock().breakup.seed });
+    expect(oneFalloff({ input: 'height', min: 100, max: 200, falloffLow: 10, falloffHigh: 30 })).toBe(20);
+  });
+
+  it('covers where the World\'s conditions do, by the engine\'s own arithmetic', () => {
+    const s = snow();
+    s.breakup.amount = 0;
+    const r = liveRuleOf(s, 1);
+    if (!r.ok) throw new Error(r.reasons.join());
+    const c = s.conditions[0];
+    for (const h of [1500, 1680, 1700, 1740, 1790, 1800, 2500]) {
+      const world = rangePass(h, c.min, c.max, c.falloffLow, c.falloffHigh);
+      expect(surfaceAlpha(r.rule, 1, h, 10, 0.5), `${h} m`).toBeCloseTo(world, 3);
+    }
+  });
+
+  it('reads Height above water as height above the sea', () => {
+    const beach = newSurface('Beach', { kind: 'sand' }, [newCondition('heightAboveWater', { min: 0, max: 4, falloffLow: 0.5, falloffHigh: 2 })]);
+    const r = liveRuleOf(beach, 1, 60);
+    expect(r.ok && r.rule.elevation).toEqual({ enabled: true, min: 60, max: 64, falloff: 1.25 });
+  });
+
+  it('says what keeps a surface baked', () => {
+    const beach = newSurface('Beach', { kind: 'sand' }, [newCondition('wetness'), newCondition('slope', { combine: 'max' })]);
+    const r = liveRuleOf(beach, 1);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.reasons.join(' | ')).toContain('Wetness');
+    expect(r.reasons.join(' | ')).toContain('"or" joining Slope');
+    const both = newSurface('Both', { kind: 'sand' }, [newCondition('height'), newCondition('heightAboveWater')]);
+    expect(liveRuleOf(both, 1)).toEqual({ ok: false, reasons: ['a second height condition'] });
+    const blurred = snow();
+    blurred.post.blur = 5;
+    expect(liveRuleOf(blurred, 1)).toEqual({ ok: false, reasons: ['Post Blur'] });
+    expect(liveRuleOf(snow(), 0).ok).toBe(false);
+    const twice = snow();
+    twice.conditions.push(newCondition('height'));
+    expect(liveRuleOf(twice, 1).ok).toBe(false);
+  });
+
+  it('publishes only when set live, and Studio builds it as a rule slot rather than a paint-only one', async () => {
+    const s = snow();
+    expect(publishedRule(s, 1)).toBeNull();
+    s.preview.live = true;
+    const rule = publishedRule(s, 1)!;
+    expect(rule.elevation.min).toBe(1800);
+    const base = newSurface('Grass', { kind: 'grass' });
+    const doc = { surfaces: [base, s] };
+    const before = materialKey({ surfaces: [base, { ...s, preview: { ...s.preview, live: undefined } }] });
+    expect(materialKey(doc)).not.toBe(before);
+    // A rule edit is a material edit (it republishes the material, not the terrain).
+    const moved = { surfaces: [base, { ...s, conditions: [{ ...s.conditions[0], min: 1900 }] }] };
+    expect(materialKey(moved)).not.toBe(materialKey(doc));
+    const maps = Object.fromEntries(LANDSCAPE_MAP_KEYS.map(k => [k, surfaceMapFileName(base.id, k, 'm.png')]));
+    const userMaps = new Map(Object.values(maps).map(n => [n, new Uint8Array([1])]));
+    const files = await materialFiles({ surfaces: [{ ...base, preview: { ...base.preview, maps } }, { ...s, preview: { ...s.preview, maps: Object.fromEntries(LANDSCAPE_MAP_KEYS.map(k => [k, maps[k]])) } }] }, userMaps);
+    const json = readLandscapeMaterialFile(JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'world_material.json')!.bytes)))!;
+    expect(json.surfaces[1].rule?.elevation).toEqual(rule.elevation);
+    const { kind: _k, maps: _m, ...desc } = json.surfaces[1];
+    const tm = buildLandscapeMaterial(1000, [{ ...json.surfaces[0], textures: {} }, { ...desc, textures: {} }]);
+    expect(tm.slots[0].manual).toBe(false);
+    expect(tm.slots[0].rule.elevation).toEqual(rule.elevation);
+    expect(tm.slots[0].rule.heightBlend).toBe(s.preview.heightBlend);
   });
 });

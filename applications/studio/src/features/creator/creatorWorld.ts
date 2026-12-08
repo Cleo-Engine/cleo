@@ -71,8 +71,11 @@ export function worldSurfaces(layers: readonly WorldManifestLayer[], look: Lands
   })
 }
 
-/** The world's shape: heights at its own resolution, and each surface above the base as an over-alpha mask. */
-export function worldShape(world: LoadedWorld): TerrainShape {
+/**
+ * The world's shape: heights at its own resolution, and each surface above the base as an over-alpha mask (but the
+ * `live` ones, which a rule places instead).
+ */
+export function worldShape(world: LoadedWorld, live: ReadonlySet<string> = new Set()): TerrainShape {
   const m = world.manifest
   const heights = heightsFromImage(world.height, m.resolution, { min: m.minHeight, max: m.maxHeight })
   const masks = new Map<string, Uint8Array>()
@@ -86,7 +89,7 @@ export function worldShape(world: LoadedWorld): TerrainShape {
     const plan = planWorldImport({
       layers, planes: world.weights.planes, size: world.weights.size, slots, mapping, orientation: DEFAULT_ORIENTATION, maskResolution: maskRes,
     })
-    for (const c of plan.channels) masks.set(c.slotId, c.alpha)
+    for (const c of plan.channels) if (!live.has(c.slotId)) masks.set(c.slotId, c.alpha)
   }
   return { size: m.size, resolution: m.resolution, heights, maskRes: masks.size ? maskRes : 0, masks }
 }
@@ -110,7 +113,7 @@ export function worldProducts(meta: { id: string; name: string; revision: number
   const tm = buildLandscapeMaterial(size, surfaces, { materials: own, materialIds })
   const terrainMaterial = buildTerrainMaterialAsset(tm, `${meta.name} landscape`, existing.terrainMaterial?.thumbnail ?? '', tmId)
 
-  const shape = worldShape(world)
+  const shape = worldShape(world, new Set(surfaces.filter(s => s.rule).map(s => s.id)))
   const geometry = buildLandscapeGeometryAsset({
     shape, name: meta.name, id: creatorIds.landscapeGeometry(meta.id), previous: existing.geometry ?? null,
     defaultMaterialId: tmId,

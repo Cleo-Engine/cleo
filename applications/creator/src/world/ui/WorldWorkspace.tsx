@@ -40,6 +40,7 @@ import { LayersPanel } from './LayersPanel';
 import { layersOf } from '../graph/layers';
 import { DEFAULT_MACROS, macrosAreIdentity } from '../graph/macros';
 import { materialFiles, materialKey, parseSurfaceMapFileName } from '../surfaces/surfaceMaterial';
+import { seaMetresOf } from '../surfaces/liveRule';
 import { WorldHistory } from './worldHistory';
 import { WorldInspector, type PaintTools } from './WorldInspector';
 import { HAS_CENTER, HAS_POINTS, SETTINGS_SCHEMA } from './worldSchemas';
@@ -739,7 +740,7 @@ function SurfacesTab() {
                        selected={selectedSurface} select={selectSurface} coverage={coverage} />
       {surface && (
         <SurfaceEditor surface={surface} index={index} surfaces={doc.surfaces} fields={preview?.fields ?? null} alphas={preview?.surfaces ?? null}
-                       userMaps={userMaps} setUserMap={setUserMap}
+                       userMaps={userMaps} setUserMap={setUserMap} seaMetres={seaMetresOf(doc)}
                        onChange={patch => commit({ ...doc, surfaces: doc.surfaces.map(s => (s.id === surface.id ? { ...s, ...patch } : s)) }, `Edit ${surface.name}`, `surface:${surface.id}:${Object.keys(patch).join(',')}`)} />
       )}
     </PanelBody>

@@ -190,6 +190,24 @@ describe('a Cleo Creator world', () => {
     expect(p.terrainMaterial.material).toEqual(buildTerrainMaterialAsset(same, 'x', '', 'x').material)
   })
 
+  it('makes a live surface a rule slot, with no mask of its own in the geometry', () => {
+    const rule = { elevation: { enabled: true, min: 20, max: 1000, falloff: 4 }, slope: { enabled: false, min: 0, max: 90, falloff: 5 },
+                   noise: { amount: 0.3, scale: 12, seed: 2 }, heightBlend: 0.6, opacity: 1 }
+    const material: LandscapeMaterialFile = {
+      format: 'cleo-landscape-material', version: 1,
+      surfaces: [
+        { id: 'surf_grass', name: 'Grass', tint: [1, 1, 1], tiling: 5, heightBlend: 0, normalStrength: 1, antiTiling: 0.5, allowFoliage: true, maps: {} },
+        { id: 'surf_sand', name: 'Sand', tint: [1, 1, 1], tiling: 10, heightBlend: 0.6, normalStrength: 1, antiTiling: 0.5, allowFoliage: false, maps: {}, rule },
+      ],
+    }
+    const p = worldProducts({ id: 'world_i', name: 'Island', revision: 5 }, world(), {}, { material, textureOf: () => null })
+    const slot = TerrainMaterial.parse(p.terrainMaterial.material).slots[0]
+    expect([slot.id, slot.manual]).toEqual(['surf_sand', false])
+    expect(slot.rule.elevation).toEqual(rule.elevation)
+    expect(slot.rule.noise).toEqual(rule.noise)
+    expect(shapeOf(p.geometry).masks.has('surf_sand')).toBe(false)
+  })
+
   it("falls back to its surfaces' colour hints when it brings no material file", () => {
     const surfaces = worldSurfaces(world().manifest.layers, null, () => null)
     expect(surfaces.map(s => [s.id, s.tint, s.allowFoliage])).toEqual([['surf_grass', [0.1, 0.3, 0.05], true], ['surf_sand', [0.6, 0.5, 0.3], false]])

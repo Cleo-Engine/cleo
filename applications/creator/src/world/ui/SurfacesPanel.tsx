@@ -12,6 +12,7 @@ import {
   type FieldScale, type SurfaceCondition, type SurfaceInput, type SurfaceLayer, type SurfaceMapKey,
 } from '../surfaces/surfaceDoc';
 import { surfaceAllowsFoliage, surfaceMapFileName } from '../surfaces/surfaceMaterial';
+import { liveRuleOf, seaMetresOf } from '../surfaces/liveRule';
 import { BIOME_SETS, SURFACE_PRESETS, surfacePreset, type SurfacePresetId } from '../surfaces/presets';
 import type { PreviewFields } from '../worldWorker';
 import type { SurfaceAlphas } from '../surfaces/evaluate';
@@ -226,7 +227,7 @@ function ConditionCard({ c, first, surfaces, index, fields, alphas, onChange, on
 const compass = (deg: number) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
 /** The selected surface's editor (the Parameters tab). */
-export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alphas, userMaps, setUserMap }: {
+export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alphas, userMaps, setUserMap, seaMetres = 0 }: {
   surface: SurfaceLayer; index: number; surfaces: SurfaceLayer[];
   onChange: (patch: Partial<SurfaceLayer>) => void;
   fields: PreviewFields | null; alphas: SurfaceAlphas | null;
@@ -234,6 +235,8 @@ export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alph
   userMaps: ReadonlyMap<string, Uint8Array>;
   /** Keep (or, with null bytes, drop) a user map under `name`. */
   setUserMap: (name: string, bytes: Uint8Array | null) => void;
+  /** The world's sea level, m above its origin (a live rule's Height above water band is offset by it). */
+  seaMetres?: number;
 }) {
   const base = index === 0;
   const setCondition = (id: string, patch: Partial<SurfaceCondition>) =>
@@ -261,6 +264,7 @@ export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alph
                            onRemove={() => onChange({ conditions: surface.conditions.filter(x => x.id !== c.id) })} />
           ))}
         </div>
+        <LiveRuleRow surface={surface} index={index} onChange={onChange} seaMetres={seaMetres} />
       </Collapsable>
     )}
     {!base && (
@@ -277,6 +281,28 @@ export function SurfaceEditor({ surface, index, surfaces, onChange, fields, alph
     )}
     <MaterialSection surface={surface} onChange={onChange} userMaps={userMaps} setUserMap={setUserMap} />
   </>);
+}
+
+/**
+ * Live rule: whether Studio places the surface by an engine rule (it follows the landscape as it is sculpted there)
+ * or by the mask the World bakes. Only Height and Slope conditions joined by "and" can be a rule; otherwise the row
+ * says what keeps it baked.
+ */
+function LiveRuleRow({ surface, index, onChange, seaMetres }: {
+  surface: SurfaceLayer; index: number; onChange: (patch: Partial<SurfaceLayer>) => void; seaMetres: number;
+}) {
+  const r = liveRuleOf(surface, index, seaMetres);
+  const on = !!surface.preview.live;
+  return (
+    <div className='mt-1.5'>
+      <Toggle label='Live rule' checked={on} disabled={!r.ok && !on}
+              title={r.ok ? 'Studio places it by a rule that follows the landscape as it is sculpted, not by the baked mask' : `Cannot be a rule: ${r.reasons.join(', ')}`}
+              onChange={v => onChange({ preview: { ...surface.preview, ...(v ? { live: true } : { live: undefined }) } })} />
+      {!r.ok && index > 0 && (
+        <div className={`text-ui-xs mt-0.5 ${on ? 'text-warning-fg' : 'text-dim'}`}>Baked: {r.reasons.join(', ')} cannot be a rule.</div>
+      )}
+    </div>
+  );
 }
 
 const MAP_SLOTS: { key: SurfaceMapKey; label: string; tip: string }[] = [

@@ -104,6 +104,11 @@ export interface SurfacePreview {
   allowFoliage?: boolean;
   /** The user's own maps in place of the kind's, by role: the names of the asset's private files that hold them. */
   maps?: Partial<Record<SurfaceMapKey, string>>;
+  /**
+   * Placed in Studio by a live rule (its Height and Slope conditions, surfaces/liveRule.ts) rather than the mask the
+   * World bakes, so it follows the landscape as it is sculpted. Absent: baked.
+   */
+  live?: boolean;
 }
 
 export interface SurfaceLayer {
@@ -223,6 +228,7 @@ export function normaliseSurfaces(raw: unknown, fallback: () => SurfaceLayer[]):
         ...(preview.normalStrength !== undefined ? { normalStrength: Math.min(4, Math.max(0, num(preview.normalStrength, 1))) } : {}),
         ...(preview.antiTiling !== undefined ? { antiTiling: Math.min(1, Math.max(0, num(preview.antiTiling, 0.5))) } : {}),
         ...(typeof preview.allowFoliage === 'boolean' ? { allowFoliage: preview.allowFoliage } : {}),
+        ...(preview.live === true ? { live: true } : {}),
         ...(preview.maps && typeof preview.maps === 'object' ? { maps: Object.fromEntries(Object.entries(preview.maps)
           .filter(([k, v]) => ['albedo', 'normal', 'orm', 'height'].includes(k) && typeof v === 'string' && v)) } : {}),
       },

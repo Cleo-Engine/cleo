@@ -23,6 +23,7 @@ import type { PreviewResult } from '../worldWorker';
 import { PREVIEW_QUALITY, type PreviewQuality, type WorldDoc } from '../worldDoc';
 import { buildLandscapeMaterial, LANDSCAPE_MAP_KEYS, type LandscapeMapKey } from '@cleo/app-kit/landscape/landscapeMaterial';
 import { materialSurfaces, surfaceDesc } from '../surfaces/surfaceMaterial';
+import { publishedRule, seaMetresOf } from '../surfaces/liveRule';
 import type { WaterLook } from '../water/waterLook';
 import { buildWaterMesh } from '../water/waterMesh';
 import { waterNormalMap } from '../water/waterNormals';
@@ -205,7 +206,8 @@ export class WorldStage {
     const gen = ++this.generation;
     const size = result.out.frame.size;
     const enabled = materialSurfaces(doc).map(s => ({ s, i: doc.surfaces.indexOf(s) }));
-    const key = JSON.stringify([size, enabled.map(({ s }) => [s.id, s.name, s.preview])]);
+    const sea = seaMetresOf(doc);
+    const key = JSON.stringify([size, enabled.map(({ s, i }) => [s.id, s.name, s.preview, publishedRule(s, i, sea)])]);
     if (key !== this.materialKey) {
       const textures = await Promise.all(enabled.map(({ s }) => this.texturesFor(s.preview.kind)));
       if (gen !== this.generation || this.disposed || terrain !== this.landscape?.terrain) return;
@@ -213,7 +215,7 @@ export class WorldStage {
       const descs = enabled.map(({ s }, k) => {
         const own = s.preview.maps ?? {};
         const pick = (m: LandscapeMapKey) => (own[m] && this.userMaps.get(own[m]!)?.textureId) || textures[k][m];
-        return surfaceDesc(s, Object.fromEntries(LANDSCAPE_MAP_KEYS.map(m => [m, pick(m)])));
+        return surfaceDesc(s, Object.fromEntries(LANDSCAPE_MAP_KEYS.map(m => [m, pick(m)])), enabled[k].i, sea);
       });
       // The builder Studio builds a World's landscape material with (the slot id IS the surface id, so a re-assigned
       // material keeps every mask channel): what the preview shows is what Studio paints.
@@ -222,7 +224,7 @@ export class WorldStage {
       this.materialKey = key;
     }
     if (gen !== this.generation) return;
-    // The masks: each surface's alpha plane into its slot's channel.
+    // The masks: each surface's alpha plane into its slot's channel (a live surface has none: its rule places it).
     const { alphas, size: M } = result.surfaces;
     for (const { s, i } of enabled) {
       if (i === 0) continue;

@@ -4,7 +4,7 @@
 // so the masks a World bakes (by surface id) land on it.
 
 import { Material, TerrainMaterial, setTerrainSurfaceFrom, type TerrainMaterialSlot } from 'cleo'
-import { defaultBlendRule } from 'cleo/terrain/terrainLayers'
+import { cloneBlendRule, defaultBlendRule, parseBlendRule, type TerrainBlendRule } from 'cleo/terrain/terrainLayers'
 
 export type LandscapeMapKey = 'albedo' | 'normal' | 'orm' | 'height'
 export const LANDSCAPE_MAP_KEYS: readonly LandscapeMapKey[] = ['albedo', 'normal', 'orm', 'height']
@@ -27,6 +27,11 @@ export interface LandscapeSurfaceDesc {
   allowFoliage: boolean
   /** Texture ids by map; a missing map is left out. */
   textures: Partial<Record<LandscapeMapKey, string | null>>
+  /**
+   * Placed by this live rule (elevation, slope, edge noise, opacity) instead of a paint mask: its slot follows the
+   * landscape as it is sculpted. Absent or null: a paint-only slot, its mask the World's. Ignored on the ground.
+   */
+  rule?: TerrainBlendRule | null
 }
 
 /** Defaults for the fields a document saved before them lacks. */
@@ -64,8 +69,8 @@ export function buildLandscapeMaterial(size: number, surfaces: readonly Landscap
   }
   tm.slots = surfaces.slice(1).map((s, k): TerrainMaterialSlot => ({
     id: s.id, name: s.name, material: materials[k + 1], surfaceMaterialId: opts.materialIds?.[k + 1] ?? null,
-    tiling: repeats(s), rule: { ...defaultBlendRule(), heightBlend: s.heightBlend },
-    allowFoliage: s.allowFoliage, manual: true, antiTiling: s.antiTiling, normalStrength: s.normalStrength,
+    tiling: repeats(s), rule: { ...(s.rule ? cloneBlendRule(s.rule) : defaultBlendRule()), heightBlend: s.heightBlend },
+    allowFoliage: s.allowFoliage, manual: !s.rule, antiTiling: s.antiTiling, normalStrength: s.normalStrength,
   }))
   return tm
 }
@@ -92,6 +97,7 @@ export function readLandscapeMaterialFile(raw: unknown): LandscapeMaterialFile |
       normalStrength: Math.max(0, num(s.normalStrength, LANDSCAPE_SURFACE_DEFAULTS.normalStrength)),
       antiTiling: Math.min(1, Math.max(0, num(s.antiTiling, LANDSCAPE_SURFACE_DEFAULTS.antiTiling))),
       allowFoliage: s.allowFoliage === true,
+      ...(s.rule && typeof s.rule === 'object' ? { rule: parseBlendRule(s.rule) } : {}),
       maps: Object.fromEntries(Object.entries(s.maps ?? {}).filter(([k, v]) => LANDSCAPE_MAP_KEYS.includes(k as LandscapeMapKey) && typeof v === 'string' && v)),
     })),
   }

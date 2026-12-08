@@ -367,6 +367,8 @@ each value. The first condition starts the mask; each next one joins it by its m
 
 A surface with no conditions covers the whole map.
 
+**Live rule** — Studio places the surface by a rule of the landscape material rather than by the mask the World bakes, so it follows the landscape as it is sculpted there: snow stays above its height and rock on the slopes. Only **Height**, **Height above water** (read as height above the sea: a rule cannot see lakes) and **Slope** conditions joined by *and* can be a rule; the **Breakup** becomes the rule's edge noise and the **Opacity** its opacity, and one fade serves both edges of a band (the edge that matters, else the mean of the two). Any other input, *Not*, another joining mode, or **Expand**, **Blur** or **Contrast** keeps the surface baked, and the row under the switch says which. The preview shows the rule too. The export's maps still bake every surface.
+
 ### Breakup
 
 Noise that moves a surface's soft edges, so transitions wander instead of following contour lines.

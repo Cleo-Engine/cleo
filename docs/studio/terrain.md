@@ -398,6 +398,9 @@ Surfaces, **Material**): they sit in the world's **Creator** folder and follow e
 Studio are read-only, with **Duplicate to edit**, which makes a project copy you can change and opens it. A copied
 landscape material keeps the slots' ids, so the geometry's paint still lands on the same slots.
 
+A surface the World Creator marks **Live rule** arrives as a rule slot, not a paint-only one: it covers what its
+elevation and slope bands say on the landscape as it is now, so sculpting moves it.
+
 ## Import world
 
 A World export — the heightmap, the splatmaps or weightmaps that say where each surface is, and the
