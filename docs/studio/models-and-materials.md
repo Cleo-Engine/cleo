@@ -684,7 +684,8 @@ model placed from a model asset wears that model's instances. A scene that chang
 save it to keep the links.
 
 **Models from Cleo Creator** come with both. The Creator's own material for each part (Bark, Leaves, Blades...)
-stays in the asset's **Creator** folder, read-only, and each new revision from the Creator replaces it. The model wears
+stays in the asset's **Creator** folder, read-only (its editor offers **Duplicate to edit**, a project copy you can
+change), and each new revision from the Creator replaces it. The model wears
 its own instance of each one, named "Fir Bark Instance" and kept in **Material Instances**, under a folder named after
 the model. Change a Creator tree's look on its instance: the next revision from the Creator updates the parent and keeps
 what you changed. A placed copy that a scene gave an instance of its own before the model had one goes back to the

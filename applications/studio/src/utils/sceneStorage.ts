@@ -51,6 +51,8 @@ export interface SceneRefs {
   musicIds?: string[];
   /** Dialogue node links (`dialogueId`). Added at SCENE_REFS_VERSION 9. */
   dialogueIds?: string[];
+  /** Landscape links to Landscape Geometry assets (`terrain.link.landscapeGeometryId`). Added at SCENE_REFS_VERSION 11. */
+  landscapeGeometryIds?: string[];
   /** Animated Sprite links (`animationSetId`). Added at SCENE_REFS_VERSION 10. */
   spriteAnimIds?: string[];
   /**

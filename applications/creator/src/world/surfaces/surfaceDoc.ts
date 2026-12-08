@@ -80,15 +80,30 @@ export interface SurfacePost {
   opacity: number;
 }
 
-/** How the Creator shows the surface. Never exported. */
+/** A surface's own maps, by role. */
+export type SurfaceMapKey = 'albedo' | 'normal' | 'orm' | 'height';
+
+/**
+ * The surface's MATERIAL: what it looks like in the Creator and in the landscape material it is published with
+ * (app-kit landscape/landscapeMaterial.ts) -- a generated kind, or the user's own maps, tinted and repeated. (Named
+ * `preview` from when it was only the Creator's look; the field stays so older documents read unchanged.)
+ */
 export interface SurfacePreview {
   kind: SurfaceKind;
-  /** Linear RGB multiplier over the generated albedo. */
+  /** Linear RGB multiplier over the albedo. */
   tint: [number, number, number];
   /** Metres one texture repeat covers. */
   tiling: number;
   /** 0..1: transitions follow the material's height (pebbles poke through sand). */
   heightBlend: number;
+  /** How far the normal map bends the surface; 1 as authored. Absent: 1. */
+  normalStrength?: number;
+  /** 0..1: how much the texture is broken up so its repeats do not show. Absent: 0.5. */
+  antiTiling?: number;
+  /** Foliage grows on it in Studio (the landscape material slot's Allow foliage). Absent: grass and forest only. */
+  allowFoliage?: boolean;
+  /** The user's own maps in place of the kind's, by role: the names of the asset's private files that hold them. */
+  maps?: Partial<Record<SurfaceMapKey, string>>;
 }
 
 export interface SurfaceLayer {
@@ -205,13 +220,18 @@ export function normaliseSurfaces(raw: unknown, fallback: () => SurfaceLayer[]):
         tint: Array.isArray(preview.tint) && preview.tint.length === 3 ? preview.tint as [number, number, number] : [1, 1, 1],
         tiling: Math.max(0.25, num(preview.tiling, 6)),
         heightBlend: Math.min(1, Math.max(0, num(preview.heightBlend, 0.4))),
+        ...(preview.normalStrength !== undefined ? { normalStrength: Math.min(4, Math.max(0, num(preview.normalStrength, 1))) } : {}),
+        ...(preview.antiTiling !== undefined ? { antiTiling: Math.min(1, Math.max(0, num(preview.antiTiling, 0.5))) } : {}),
+        ...(typeof preview.allowFoliage === 'boolean' ? { allowFoliage: preview.allowFoliage } : {}),
+        ...(preview.maps && typeof preview.maps === 'object' ? { maps: Object.fromEntries(Object.entries(preview.maps)
+          .filter(([k, v]) => ['albedo', 'normal', 'orm', 'height'].includes(k) && typeof v === 'string' && v)) } : {}),
       },
     });
   }
   return out.length ? out : fallback();
 }
 
-/** The parts of a surface that change the exported maps (everything but `preview`). */
+/** The parts of a surface that change the exported maps (everything but `preview`, its material, published apart). */
 export function surfaceExportKey(s: SurfaceLayer): unknown {
   const { preview: _preview, ...rest } = s;
   return rest;

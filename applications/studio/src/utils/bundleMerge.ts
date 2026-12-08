@@ -20,6 +20,7 @@ import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { MusicAsset } from './musicAssets'
 import type { DialogueAsset } from './dialogueAssets'
+import type { LandscapeGeometryAsset } from './landscapeGeometry'
 import type { SpriteAnimAsset } from './spriteAnimAssets'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
@@ -51,6 +52,8 @@ export interface LocalState {
   dialogueIds: Set<string>
   /** Optional: a caller from before sprite animations has none, and nothing re-mints. */
   spriteAnimIds?: Set<string>
+  /** Optional: a caller from before Landscape Geometry has none, and nothing re-mints. */
+  landscapeGeometryIds?: Set<string>
   animControllerIds: Set<string>
   boneMaskIds: Set<string>
   poseAssetIds: Set<string>
@@ -82,6 +85,7 @@ export interface MergeResult {
   surfaces: SurfaceAsset[]
   musicAssets: MusicAsset[]
   dialogueAssets: DialogueAsset[]
+  landscapeGeometries: LandscapeGeometryAsset[]
   spriteAnimAssets: SpriteAnimAsset[]
   animControllers: AnimControllerAsset[]
   boneMasks: BoneMaskAsset[]
@@ -116,6 +120,7 @@ export type Remaps = {
   surface: Map<string, string>
   music: Map<string, string>
   dialogue: Map<string, string>
+  landscapeGeometry: Map<string, string>
   spriteAnim: Map<string, string>
   ctrl: Map<string, string>
   mask: Map<string, string>
@@ -185,6 +190,9 @@ export function remapDeep(obj: any, r: Remaps): void {
     if (key === 'musicId') { obj[key] = sub(r.music, val); continue }
     // A Dialogue node's link to the `.dialogue` asset it copied; its lines' voices are walked on beside it.
     if (key === 'dialogueId') { obj[key] = sub(r.dialogue, val); continue }
+    // A landscape's link to its Landscape Geometry asset (terrain.link), and a geometry's default landscape material.
+    if (key === 'landscapeGeometryId') { obj[key] = sub(r.landscapeGeometry, val); continue }
+    if (key === 'defaultMaterialId') { obj[key] = sub(r.tmat, val); continue }
     // An Animated Sprite's link to the `.spriteanim` asset it copied, and that copy's own id (the asset's).
     if (key === 'animationSetId') { obj[key] = sub(r.spriteAnim, val); continue }
     if (key === 'animationSet' && val && typeof val === 'object' && typeof (val as any).id === 'string') {
@@ -320,7 +328,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     manifest: bundle.manifest, scenes: bundle.scenes, libraries: bundle.libraries, vfs: bundle.vfs,
   }) as Omit<BundleData, 'textures'>
   // Textures are deliberately left out of that clone; keep the originals and remap their ids apart.
-  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), seq: new Map(), surface: new Map(), music: new Map(), dialogue: new Map(), spriteAnim: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
+  const r: Remaps = { tex: new Map(), mat: new Map(), tmat: new Map(), tpl: new Map(), model: new Map(), script: new Map(), afield: new Map(), anim: new Map(), rig: new Map(), tileset: new Map(), brain: new Map(), vfx: new Map(), seq: new Map(), surface: new Map(), music: new Map(), dialogue: new Map(), landscapeGeometry: new Map(), spriteAnim: new Map(), ctrl: new Map(), mask: new Map(), pose: new Map(), audio: new Map(), sound: new Map() }
 
   // 1) Textures first, so their remaps are known before rewriting references.
   const textures: BundleTexture[] = []
@@ -357,6 +365,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   for (const s of data.libraries.surfaces ?? []) if (local.surfaceIds.has(s.id)) r.surface.set(s.id, cryptoRandomId())
   for (const m of data.libraries.musicAssets ?? []) if (local.musicIds?.has(m.id)) r.music.set(m.id, cryptoRandomId())
   for (const d of data.libraries.dialogueAssets ?? []) if (local.dialogueIds?.has(d.id)) r.dialogue.set(d.id, cryptoRandomId())
+  for (const g of data.libraries.landscapeGeometries ?? []) if (local.landscapeGeometryIds?.has(g.id)) r.landscapeGeometry.set(g.id, cryptoRandomId())
   for (const a of data.libraries.spriteAnimAssets ?? []) if (local.spriteAnimIds?.has(a.id)) r.spriteAnim.set(a.id, cryptoRandomId())
   for (const c of data.libraries.animControllers ?? []) if (local.animControllerIds.has(c.id)) r.ctrl.set(c.id, cryptoRandomId())
   for (const m of data.libraries.boneMasks ?? []) if (local.boneMaskIds.has(m.id)) r.mask.set(m.id, cryptoRandomId())
@@ -392,6 +401,9 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
   // A dialogue's line voices follow their samples' re-mints through the `sampleId` branch.
   const dialogueAssets = (data.libraries.dialogueAssets ?? []).map(d => ({ ...d, id: sub(r.dialogue, d.id) }))
   for (const d of dialogueAssets) remapDeep(d, r)
+  // A geometry names its default landscape material, which follows that material's re-mint.
+  const landscapeGeometries = (data.libraries.landscapeGeometries ?? []).map(g => ({ ...g, id: sub(r.landscapeGeometry, g.id) }))
+  for (const g of landscapeGeometries) remapDeep(g, r)
   // A sprite animation's set carries its id too, and its tileset link follows through the `tilesetId` branch.
   const spriteAnimAssets = (data.libraries.spriteAnimAssets ?? []).map(a => {
     const id = sub(r.spriteAnim, a.id)
@@ -480,6 +492,7 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
       : e.kind === 'surface' ? r.surface
       : e.kind === 'music' ? r.music
       : e.kind === 'dialogue' ? r.dialogue
+      : e.kind === 'landscapeGeometry' ? r.landscapeGeometry
       : e.kind === 'spriteAnim' ? r.spriteAnim
       : e.kind === 'animController' ? r.ctrl
       : e.kind === 'boneMask' ? r.mask
@@ -498,5 +511,5 @@ export function planMerge(bundle: BundleData, local: LocalState): MergeResult {
     vfsEntries.push({ ...e, path, assetId })
   }
 
-  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
+  return { materials, terrainMaterials, templates, models, scripts, animationFields, animations, rigs, tilesets, aiBrains, particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets, scenes, textures, audio, audioSources, soundSamples, vfsFolders, vfsEntries }
 }

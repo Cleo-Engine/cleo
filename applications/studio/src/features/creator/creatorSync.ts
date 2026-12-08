@@ -11,9 +11,9 @@
 //   fx       the flipbook atlases as textures, and a particle system drawing the flipbook -- lit by its six-way
 //            lightmaps when the bake made them, and from the views nearest the camera when it baked several; for
 //            a liquid with a floor decal, two decal materials too: the settled pool, and its animated atlases;
-//   world    the heightmap and the masks as textures. The splat and weight maps stay in the library: a
-//            landscape reads them, with the heightmap at full precision, through Import world (the
-//            Landscape inspector's From Creator ▾).
+//   world    a Landscape Geometry (its heights and each surface's paint mask) painted with a landscape material of
+//            its surfaces (creatorWorld.ts), so it drops into a scene as a landscape; and the heightmap and the masks
+//            as textures. Import world still reads the splat and weight maps from the library.
 //   character  a rigged model uploaded to the Creator: one `.anim` per clip it keeps (renamed there), on
 //            its skeleton's rig. The model itself is not imported -- Studio imports models with + Add --
 //            but any model on the same skeleton plays the clips.
@@ -55,10 +55,16 @@ import type { AnimationAsset, StoredClip, StoredSkin } from '../../utils/animati
 import type { RigAsset } from '../../utils/rigAssets'
 import type { PoseAsset } from '../../utils/poseAssets'
 import {
-  creatorFolder, creatorIds, folderSafe, isLinkCurrent, isWorldImportData, keepClipEvents, planCreatorSync, REMOVED_FOLDER, syncVersionOf,
+  creatorFolder, creatorIds, folderSafe, isLinkCurrent, isWorldImportData, isWorldSurfaceMap, keepClipEvents, planCreatorSync, REMOVED_FOLDER,
+  syncVersionOf, WORLD_MATERIAL_FILE,
   type CreatorLink, type CreatorLinks,
 } from './creatorLinks'
 import { pinKey, setCreatorPins } from './creatorPins'
+import { worldProducts } from './creatorWorld'
+import { readLandscapeMaterialFile } from '@cleo/app-kit/landscape/landscapeMaterial'
+import { entriesFromBlobs, loadWorld } from '../landscape/worldSources'
+import type { LandscapeGeometryAsset } from '../../utils/landscapeGeometry'
+import type { TerrainMaterialAsset } from '../../utils/terrainMaterials'
 import { trackProjectWrite } from '../../utils/projectLifecycle'
 
 const LINKS_KEY = 'cleo_creator_links'
@@ -99,6 +105,14 @@ export interface CreatorSyncHost {
   /** Add or replace a pose asset. */
   putPoseAsset(asset: PoseAsset): void
   removePoseAsset(id: string): void
+  landscapeGeometries(): LandscapeGeometryAsset[]
+  /** Add or replace a Landscape Geometry and rebase the landscapes that follow it. */
+  commitLandscapeGeometry(asset: LandscapeGeometryAsset): void
+  removeLandscapeGeometry(id: string): void
+  terrainMaterials(): TerrainMaterialAsset[]
+  /** Add or replace a landscape material and re-apply it to every live landscape painted with it. */
+  putTerrainMaterial(asset: TerrainMaterialAsset): void
+  removeTerrainMaterial(id: string): void
   /** Whether a scene or another asset uses this one; `ignore` names referrers that do not count (`kind:id`). */
   isUsed(kind: AssetKind, id: string, ignore?: ReadonlySet<string>): boolean
   /** Every texture the libraries reference, leaving out the assets named (the ones being replaced). */
@@ -435,18 +449,49 @@ export class CreatorSync {
     // The splat and weight maps are not textures anyone draws with: Import world reads them straight
     // from the library into a landscape's paint masks. Registered, they would be 4-16 more large images
     // in every project, each re-uploaded on every re-sync.
-    const pngs = files.filter(f => f.mime === 'image/png' && !isWorldImportData(f.name))
-    if (!pngs.length) return null
+    const images = files.filter(f => /^image\/(png|jpeg|webp)$/.test(f.mime) && !isWorldImportData(f.name))
+    if (!images.length) return null
     const folder = creatorFolder('world', meta.name)
     const textureIds: string[] = []
-    for (const f of pngs) {
+    for (const f of images) {
       const id = creatorIds.texture(meta.id, f.name)
-      const label = f.name.replace(/^.*?_/, '').replace(/\.png$/i, '').replace(/_/g, ' ')
-      await this.putTexture(id, f, { mipMap: true, wrapping: 'clamp' }, `${meta.name} ${label}`)
+      const label = f.name.replace(/^.*?_/, '').replace(/\.(png|jpe?g|webp)$/i, '').replace(/_/g, ' ')
+      // A surface's maps repeat over the ground; the heightmap and the data masks cover it once.
+      const wrapping = isWorldSurfaceMap(f.name) ? 'repeat' : 'clamp'
+      await this.putTexture(id, f, { mipMap: true, wrapping }, `${meta.name} ${label}`)
       textureIds.push(id)
     }
     await this.dropTextures((prev?.textureIds ?? []).filter(id => !textureIds.includes(id) && !this.host.isUsed('texture', id)))
-    const link: CreatorLink = { kind: 'world', name: meta.name, revision: meta.revision, folder, materialIds: [], textureIds }
+
+    // The world as a landscape: its shape, the landscape material of its surfaces, a material per surface.
+    let made: { landscapeGeometryId?: string; terrainMaterialId?: string; materialIds: string[] } = { materialIds: [] }
+    try {
+      const world = await loadWorld(entriesFromBlobs(files), { name: meta.name, sidecar: meta.sidecar })
+      const exportHash = (meta.sidecar?.output as { exportHash?: unknown } | undefined)?.exportHash
+      const lookFile = files.find(f => f.name === WORLD_MATERIAL_FILE)
+      const material = lookFile ? readLandscapeMaterialFile(JSON.parse(await lookFile.blob.text())) : null
+      const synced = new Set(images.map(f => f.name))
+      const products = worldProducts(meta, world, {
+        geometry: this.host.landscapeGeometries().find(g => g.id === creatorIds.landscapeGeometry(meta.id)),
+        terrainMaterial: this.host.terrainMaterials().find(t => t.id === creatorIds.terrainMaterial(meta.id)),
+        materials: this.host.materials(), exportHash: typeof exportHash === 'string' ? exportHash : undefined,
+      }, { material, textureOf: file => (synced.has(file) ? creatorIds.texture(meta.id, file) : null) })
+      // Surfaces first, the landscape material over them, then the shape, which rebases the landscapes following it.
+      for (const m of products.materials) this.host.putMaterial(m)
+      this.host.putTerrainMaterial(products.terrainMaterial)
+      this.host.commitLandscapeGeometry(products.geometry)
+      made = { landscapeGeometryId: products.geometry.id, terrainMaterialId: products.terrainMaterial.id, materialIds: products.materials.map(m => m.id) }
+    } catch (e) {
+      Logger.warn(`"${meta.name}": its heights could not be read as a landscape (${e instanceof Error ? e.message : e})`, 'Creator')
+    }
+    // Surfaces the previous revision had and this one does not.
+    for (const id of prev?.materialIds ?? [])
+      if (!made.materialIds.includes(id) && !this.host.isUsed('material', id, new Set(made.terrainMaterialId ? [`terrainMaterial:${made.terrainMaterialId}`] : []))) this.host.removeMaterial(id)
+    const link: CreatorLink = {
+      kind: 'world', name: meta.name, revision: meta.revision, folder, materialIds: made.materialIds, textureIds,
+      ...(made.landscapeGeometryId ? { landscapeGeometryId: made.landscapeGeometryId } : {}),
+      ...(made.terrainMaterialId ? { terrainMaterialId: made.terrainMaterialId } : {}),
+    }
     this.links = { ...this.links, [meta.id]: link }
     this.publishPins()
     this.host.texturesChanged()
@@ -567,6 +612,8 @@ export class CreatorSync {
     const own = new Set([
       ...(link.modelId ? [`model:${link.modelId}`] : []), ...(link.particleSystemId ? [`particleSystem:${link.particleSystemId}`] : []),
       ...link.materialIds.map(m => `material:${m}`), ...(link.instanceIds ?? []).map(m => `material:${m}`),
+      ...(link.landscapeGeometryId ? [`landscapeGeometry:${link.landscapeGeometryId}`] : []),
+      ...(link.terrainMaterialId ? [`terrainMaterial:${link.terrainMaterialId}`] : []),
     ])
     const used = (link.modelId && this.host.isUsed('model', link.modelId, own))
       || (link.animationId && this.host.isUsed('animation', link.animationId, own))
@@ -575,6 +622,8 @@ export class CreatorSync {
       || (link.particleSystemId && this.host.isUsed('particleSystem', link.particleSystemId, own))
       || link.materialIds.some(m => this.host.isUsed('material', m, own))
       || (link.instanceIds ?? []).some(m => this.host.isUsed('material', m, own))
+      || (link.landscapeGeometryId && this.host.isUsed('landscapeGeometry', link.landscapeGeometryId, own))
+      || (link.terrainMaterialId && this.host.isUsed('terrainMaterial', link.terrainMaterialId, own))
       || link.textureIds.some(t => this.host.isUsed('texture', t, own))
     if (used) {
       this.links = { ...this.links, [id]: { ...link, removed: true, folder: `${REMOVED_FOLDER}/${link.name}` } }
@@ -585,6 +634,8 @@ export class CreatorSync {
       if (link.animationId) this.host.removeAnimation(link.animationId)
       for (const a of link.animationIds ?? []) this.host.removeAnimation(a)
       if (link.poseAssetId) this.host.removePoseAsset(link.poseAssetId)
+      if (link.landscapeGeometryId) this.host.removeLandscapeGeometry(link.landscapeGeometryId)
+      if (link.terrainMaterialId) this.host.removeTerrainMaterial(link.terrainMaterialId)
       for (const m of link.instanceIds ?? []) this.host.removeMaterial(m)
       for (const m of link.materialIds) this.host.removeMaterial(m)
       await this.dropTextures(link.textureIds)
@@ -632,6 +683,8 @@ export class CreatorSync {
       put('animation', link.animationId)
       for (const a of link.animationIds ?? []) put('animation', a)
       put('pose', link.poseAssetId)
+      put('landscapeGeometry', link.landscapeGeometryId)
+      put('terrainMaterial', link.terrainMaterialId)
       for (const m of link.materialIds) put('material', m)
       for (const t of link.textureIds) { put('texture', t); put('image', t) }
     }

@@ -121,6 +121,9 @@ export function walkRefs(obj: any, out: EdgeSpec[]): void {
     if (key === 'dialogueId') { push(out, 'dialogue', val, key); continue }
     // An Animated Sprite's link to the `.spriteanim` asset its clips came from; the set beside it is the embedded copy.
     if (key === 'animationSetId') { push(out, 'spriteAnim', val, key); continue }
+    // A landscape's link to the Landscape Geometry it follows (terrain.link), and a geometry's default landscape material.
+    if (key === 'landscapeGeometryId') { push(out, 'landscapeGeometry', val, key); continue }
+    if (key === 'defaultMaterialId') { push(out, 'terrainMaterial', val, key); continue }
     // What a collider, water, a landscape surface or a Footsteps node is made of: a sound surface, by id. Only a
     // string: a water column's `surface` is its height.
     if ((key === 'surface' || key === 'soundSurface' || key === 'groundSoundSurface' || key === 'fallbackSurface') && typeof val === 'string') {
@@ -342,6 +345,10 @@ export function edgesOfAsset(kind: AssetKind, asset: any): EdgeSpec[] {
     // Its serialized material carries the base surface's `textures`, the terrain-only `displacementMap`,
     // and the foliage include list — whose rules each name a source model plus billboard/impostor
     // textures. walkRefs reaches all of it.
+    // A landscape's shape names the landscape material it starts with; its heights and masks are data.
+    case 'landscapeGeometry':
+      push(out, 'terrainMaterial', asset.defaultMaterialId, 'defaultMaterialId')
+      break
     case 'terrainMaterial':
       walkRefs(asset.material, out)
       for (const t of asset.textures ?? []) push(out, 'texture', t?.id, 'textures[].id')
@@ -425,6 +432,7 @@ export function edgesOfScene(refs: SceneRefs | null | undefined): EdgeSpec[] {
   each(refs.musicIds, 'music', SCENE_LINK_FIELD.music)
   each(refs.dialogueIds, 'dialogue', SCENE_LINK_FIELD.dialogue)
   each(refs.spriteAnimIds, 'spriteAnim', SCENE_LINK_FIELD.spriteAnim)
+  each(refs.landscapeGeometryIds, 'landscapeGeometry', SCENE_LINK_FIELD.landscapeGeometry)
   each(refs.textureIds, 'texture', SCENE_LINK_FIELD.texture)
   each(refs.scriptIds, 'script', SCENE_LINK_FIELD.script)
   each(refs.animationFieldIds, 'animationField', SCENE_LINK_FIELD.animationField)
@@ -464,6 +472,7 @@ const SCENE_LINK_FIELD: Record<AssetKind, string> = {
   music: 'musicId',
   dialogue: 'dialogueId',
   spriteAnim: 'animationSetId',
+  landscapeGeometry: 'terrain.link.landscapeGeometryId',
   animationField: 'state.fieldId',
   animController: 'stateMachine.controllerId',
   boneMask: 'layer.maskId',

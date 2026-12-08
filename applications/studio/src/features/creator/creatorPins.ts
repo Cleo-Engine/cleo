@@ -49,6 +49,9 @@ export function isCreatorLinked(kind: AssetKind, assetId: string): boolean {
   return pins.folders.has(pinKey(kind, assetId))
 }
 
+/** Why a save of a Creator-linked material or landscape material is refused (after the asset's name). */
+export const CREATOR_READ_ONLY_SAVE = 'is Cleo Creator’s: edit it in the Creator, or duplicate it to edit it here'
+
 /** True for /Creator and anything inside it. */
 export function isCreatorPath(path: string): boolean {
   return path === CREATOR_ROOT || path.startsWith(`${CREATOR_ROOT}/`)

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEngineViewport } from '@cleo/app-kit/engine/useEngineViewport';
 import { useCleoEngine } from "./EngineContext";
-import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode } from "cleo";
+import { Raycaster, Node, Vec, Logger, SequenceNode, ModelNode, LandscapeNode, SpriteNode, InputSystem, isEditorOnlyNode, isUINodeType, allTerrainFoliageRules, foliageRuleKey, UINode, Terrain } from "cleo";
+import { LANDSCAPE_GEOMETRY_DRAG_MIME, landscapeConfigFor, linkLandscape } from "../utils/landscapeGeometry";
+import { assignLandscapeMaterial } from "../utils/terrainMaterials";
 import { arrangeTargets, clientToUI, endUINudge, nudgeUI, placeUIAt } from "./gameUi/uiArrange";
 import { uiAuthoring } from "./gameUi/uiAuthoring";
 import FoliageRulePopover, { type PlantTarget } from "./terrainMaterials/FoliageRulePopover";
@@ -118,7 +120,8 @@ export default function EngineViewport() {
     const { instance, editorScene, eventEmitter, editorMode, editingTemplate, viewDimension, setViewDimension, isSceneReady,
             templateRootId, modelEditTargetId, templates, models, materials, animations, scripts,
             animationFieldTargetId, adoptRigController, inspectedScene, sequences, linkSequenceToNode,
-            mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset } = useCleoEngine();
+            mainScene, openSceneId, activeTabId, linkMaterialToNode, withoutDirty, projectSettings, tilesets, addTileset,
+            terrainMaterials, landscapeGeometries } = useCleoEngine();
     // Images dropped on the 2D view are asked about (texture, sprite, sheet) on their way in, as in Assets.
     const importImages = useImageImport();
     // An asset-source card dropped here is downloaded and imported first (features/assetSources), then placed.
@@ -736,7 +739,7 @@ export default function EngineViewport() {
 
     // dropPointAt, and the scene node under the cursor when the point is on one (with the triangle hit, for a
     // material dropped on one submesh of a model).
-    const dropHitAt = (clientX: number, clientY: number): { point: Vec.vec3; node?: Node; triangle?: number } | null => {
+    const dropHitAt = (clientX: number, clientY: number): { point: Vec.vec3; node?: Node; triangle?: number; landscape?: LandscapeNode } | null => {
         const cam = instance?.scene?.activeCamera?.camera;
         if (!cam || !viewportRef.current) return null;
         const rect = viewRectOf(instance, viewportRef.current)!;
@@ -744,7 +747,7 @@ export default function EngineViewport() {
 
         for (const landscape of Array.from(editorScene.landscapes) as any[]) {
             const p = landscape.terrain?.raycast(ray.origin, ray.direction);
-            if (p) return { point: p as Vec.vec3 };
+            if (p) return { point: p as Vec.vec3, landscape };
         }
 
         // The 2D view: on a model under the pointer (a material dropped on it), else on the plane of the tilemap the
@@ -893,6 +896,7 @@ export default function EngineViewport() {
         const twoD = viewDimension === '2D' && (types.includes('Files') || types.includes('text/cleo-asset'));
         if (types.includes('text/cleo-template') || types.includes('text/cleo-model') || types.includes(NEW_NODE_MIME)
             || types.includes('text/cleo-sequence') || types.includes('text/cleo-material') || types.includes(SOURCE_ASSET_MIME)
+            || types.includes(LANDSCAPE_GEOMETRY_DRAG_MIME) || types.includes('text/cleo-terrain-material')
             || types.includes('text/cleo-tileset') || twoD) {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
@@ -985,6 +989,40 @@ export default function EngineViewport() {
             if (!asset) return;
             if (!target) { Logger.info('Drop a material on a model to apply it', 'Studio'); return; }
             applyDroppedMaterial(target, asset, eventEmitter, linkMaterialToNode);
+            return;
+        }
+
+        // A landscape material dropped on a landscape: the landscape is painted with it, as its Layers panel would.
+        const terrainMaterialId = e.dataTransfer.getData('text/cleo-terrain-material');
+        if (terrainMaterialId) {
+            e.preventDefault();
+            const asset = terrainMaterials.find(m => m.id === terrainMaterialId);
+            if (!asset) return;
+            if (!hit?.landscape) { Logger.info('Drop a landscape material on a landscape to paint it with it', 'Studio'); return; }
+            if (assignLandscapeMaterial(hit.landscape.terrain, 'base', asset)) {
+                eventEmitter.emit('TERRAIN_EDITED', hit.landscape.id);
+                eventEmitter.emit('SCENE_CHANGED');
+            }
+            return;
+        }
+
+        // A Landscape Geometry dropped in the scene: a landscape of its shape, following it, under the cursor, painted
+        // with its landscape material (utils/landscapeGeometry.ts).
+        const geometryId = e.dataTransfer.getData(LANDSCAPE_GEOMETRY_DRAG_MIME);
+        if (geometryId) {
+            e.preventDefault();
+            const asset = landscapeGeometries.find(g => g.id === geometryId);
+            if (!asset) return;
+            const node = new LandscapeNode(asset.name, new Terrain(landscapeConfigFor(asset)));
+            const material = asset.defaultMaterialId ? terrainMaterials.find(m => m.id === asset.defaultMaterialId) : undefined;
+            // The material first: its paint-only slots are what the shape's masks are written into, by slot id.
+            if (material) assignLandscapeMaterial(node.terrain, 'base', material, { skipAutoGenerate: true });
+            linkLandscape(node.terrain, asset);
+            if (material && allTerrainFoliageRules(node.terrain.layerStack.base.material).length) node.terrain.generateFoliageEverywhere();
+            dropParent.addChild(node);
+            if (point) node.setPosition([point[0], 0, point[2]]);
+            eventEmitter.emit('SCENE_CHANGED');
+            eventEmitter.emit('SELECT_NODE', node.id);
             return;
         }
 

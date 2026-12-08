@@ -36,6 +36,7 @@ import { dab, DEFAULT_BRUSH, readRegion, unionRegion, type Brush, type MaskRegio
 import { useViewportPaint } from './paint/useViewportPaint';
 import { RealtimePreview, type RealtimeState } from './realtimePreview';
 import { SurfaceEditor, SurfacesSection } from './SurfacesPanel';
+import { materialFiles, materialKey, parseSurfaceMapFileName } from '../surfaces/surfaceMaterial';
 import { WorldHistory } from './worldHistory';
 import { WorldInspector, type PaintTools } from './WorldInspector';
 import { HAS_CENTER, HAS_POINTS, SETTINGS_SCHEMA } from './worldSchemas';
@@ -97,6 +98,10 @@ interface WorldState {
   /** The brush is on and the selected node has a mask to paint. */
   painting: boolean;
   info: (id: string) => string | undefined;
+  /** The user's own surface maps, by the private file name that holds each. */
+  userMaps: ReadonlyMap<string, Uint8Array>;
+  /** Keep (or, with null bytes, drop) a user map under `name`. */
+  setUserMap: (name: string, bytes: Uint8Array | null) => void;
 }
 
 const WorldContext = createContext<WorldState | null>(null);
@@ -224,8 +229,22 @@ export function WorldWorkspace() {
     });
     if (changed) setDoc({ ...d, paint: metas });
   };
+  // The user's own surface maps (Surfaces ▸ Material ▸ My maps): private files of the asset, shown on the preview and
+  // published as files of the landscape material.
+  const [userMaps, setUserMaps] = useState<ReadonlyMap<string, Uint8Array>>(() => new Map());
+  const userMapsRef = useRef(userMaps);
+  userMapsRef.current = userMaps;
+  const setUserMap = (name: string, bytes: Uint8Array | null) => setUserMaps(prev => {
+    const next = new Map(prev);
+    if (bytes) next.set(name, bytes); else next.delete(name);
+    return next;
+  });
+  useEffect(() => { stage.current?.setUserMaps(userMaps); }, [userMaps]);
   const restorePaint = (files: CreatorFile[]) => {
     void (async () => {
+      const maps = new Map<string, Uint8Array>();
+      for (const f of files) if (parseSurfaceMapFileName(f.name)) maps.set(f.name, new Uint8Array(await f.blob.arrayBuffer()));
+      setUserMaps(maps);
       for (const f of files) {
         const parsed = parsePaintFileName(f.name);
         if (!parsed) continue;
@@ -421,10 +440,32 @@ export function WorldWorkspace() {
     const terrain = gpu ? await generateWorld(d, span(ctx, 0, 0.5), { pipeGpu: pipeErosionGpu, paint: paint.current }) : undefined;
     return exportOnWorker(d, paint.current, name, gpu ? span(ctx, 0.5, 1) : ctx, terrain);
   };
-  /** The painted masks, as the asset stores them. */
-  const maskFiles = async (d: WorldDoc): Promise<ExportFile[]> => Promise.all(d.paint.filter(m => paint.current[m.id]).map(async m => ({
-    name: paintFileName(m.id, m.signed), mime: 'image/png', bytes: await encodeMask(paint.current[m.id], m.resolution, m.signed),
-  })));
+  /** The painted masks, as the asset stores them, and the user's surface maps the document still names. */
+  const maskFiles = async (d: WorldDoc): Promise<ExportFile[]> => {
+    const masks = await Promise.all(d.paint.filter(m => paint.current[m.id]).map(async m => ({
+      name: paintFileName(m.id, m.signed), mime: 'image/png', bytes: await encodeMask(paint.current[m.id], m.resolution, m.signed),
+    })));
+    const named = new Set(d.surfaces.flatMap(s => Object.values(s.preview.maps ?? {})));
+    const maps = [...userMapsRef.current].filter(([name]) => named.has(name))
+      .map(([name, bytes]) => ({ name, mime: /\.jpe?g$/i.test(name) ? 'image/jpeg' : /\.webp$/i.test(name) ? 'image/webp' : 'image/png', bytes }));
+    return [...masks, ...maps];
+  };
+  /** The landscape material's files, made again only when the surfaces' looks or their maps change. */
+  const publishedMaterial = useRef<{ key: string; files: ExportFile[] } | null>(null);
+  // A serial per map's bytes, so a map replaced under the same file name still changes the key.
+  const mapSerials = useRef({ next: 0, of: new WeakMap<Uint8Array, number>() });
+  const serialOf = (bytes: Uint8Array) => {
+    const s = mapSerials.current;
+    let n = s.of.get(bytes);
+    if (n === undefined) { n = ++s.next; s.of.set(bytes, n); }
+    return n;
+  };
+  const withMaterial = async (d: WorldDoc, terrainFiles: ExportFile[]): Promise<ExportFile[]> => {
+    const key = `${materialKey(d)}|${[...userMapsRef.current].map(([name, bytes]) => `${name}:${serialOf(bytes)}`).join(',')}`;
+    if (publishedMaterial.current?.key !== key)
+      publishedMaterial.current = { key, files: await materialFiles(d, userMapsRef.current) };
+    return [...terrainFiles, ...publishedMaterial.current.files];
+  };
 
   const generateAndExport = async () => {
     const name = asset.name;
@@ -450,20 +491,21 @@ export function WorldWorkspace() {
     const hash = worldExportHash(from);
     const t = setTimeout(async () => {
       const privateFiles = await maskFiles(from);
+      // A look edit (a surface's material) publishes at once with the terrain it has: no terrain is generated.
       if (published.current?.asset === id && published.current.hash === hash) {
         publishedFrom.current = from;
-        asset.publish({ from, files: published.current.files, privateFiles });
+        asset.publish({ from, files: await withMaterial(from, published.current.files), privateFiles });
         return;
       }
       const res = await full.run(ctx => buildFiles(from, 'world', ctx));
       if (!res) return;
       published.current = { asset: id, hash, files: res.files };
       publishedFrom.current = from;
-      asset.publish({ from, files: res.files, privateFiles });
+      asset.publish({ from, files: await withMaterial(from, res.files), privateFiles });
     }, published.current?.asset === id && published.current.hash === hash ? 0 : WORLD_PUBLISH_IDLE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, asset.active?.id, paintReady]);
+  }, [doc, asset.active?.id, paintReady, userMaps]);
 
   // Each surface's share of the map, from the preview (what the Surfaces list captions).
   const coverage = useMemo(() => {
@@ -506,7 +548,7 @@ export function WorldWorkspace() {
 
   const value: WorldState = {
     doc, commit, selectedNode, selectNode, selectedSurface, selectSurface, preview: preview?.result ?? null, coverage,
-    mapView, setMapView, presetId, applyPreset, badges, paintTools, onStroke, painting, info,
+    mapView, setMapView, presetId, applyPreset, badges, paintTools, onStroke, painting, info, userMaps, setUserMap,
   };
   const status = full.status.running ? full.status : live.status;
   const filters = doc.graph.nodes.filter(n => n.type === 'erosionFilter' && n.enabled && reach.has(n.id)).length;
@@ -649,7 +691,7 @@ function SettingsPanel() {
 }
 
 function SurfacesTab() {
-  const { doc, commit, selectedSurface, selectSurface, coverage, preview } = useWorld();
+  const { doc, commit, selectedSurface, selectSurface, coverage, preview, userMaps, setUserMap } = useWorld();
   const index = doc.surfaces.findIndex(s => s.id === selectedSurface);
   const surface = index >= 0 ? doc.surfaces[index] : null;
   return (
@@ -658,6 +700,7 @@ function SurfacesTab() {
                        selected={selectedSurface} select={selectSurface} coverage={coverage} />
       {surface && (
         <SurfaceEditor surface={surface} index={index} surfaces={doc.surfaces} fields={preview?.fields ?? null} alphas={preview?.surfaces ?? null}
+                       userMaps={userMaps} setUserMap={setUserMap}
                        onChange={patch => commit({ ...doc, surfaces: doc.surfaces.map(s => (s.id === surface.id ? { ...s, ...patch } : s)) }, `Edit ${surface.name}`, `surface:${surface.id}:${Object.keys(patch).join(',')}`)} />
       )}
     </PanelBody>

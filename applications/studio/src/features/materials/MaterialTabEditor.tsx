@@ -6,6 +6,7 @@ import { useEventBus } from '../EventBusContext'
 import MaterialEditor from '../nodeInspector/propertyEditors/MaterialEditor'
 import { isMaterialInstance, revertKeys } from '../../utils/materialInstances'
 import { MaterialInstanceMarks, MaterialLockMarks } from './MaterialInstanceMarks'
+import { CreatorReadOnlyBar, useCreatorReadOnly } from '../creator/CreatorReadOnlyBar'
 
 // The material tab's editor (Material mode), on its preview sphere: a parent material with a lock per property, or a
 // material instance measured against its parent (utils/materialInstances.ts).
@@ -36,6 +37,7 @@ export default function MaterialTabEditor({ sphere }: { sphere: ModelNode }) {
   useSceneChangeVersion()
   const record = activeTab.materialId ? materials.find(m => m.id === activeTab.materialId) : undefined
   const parent = isMaterialInstance(record) ? materials.find(m => m.id === record.instance.parentMaterialId) : undefined
+  const fromCreator = useCreatorReadOnly('material', record?.id)
 
   // A parent's working locks: the tab's copy, written on save.
   const [locked, setLocked] = useState<string[]>(() => getMaterialTabLocks(activeTab.id) ?? [])
@@ -74,5 +76,9 @@ export default function MaterialTabEditor({ sphere }: { sphere: ModelNode }) {
       </MaterialInstanceMarks>
     </>)
   }
+  if (fromCreator && record) return (<>
+    <CreatorReadOnlyBar kind='material' id={record.id} />
+    {editor}
+  </>)
   return <MaterialLockMarks locked={locked} onChange={changeLocks}>{editor}</MaterialLockMarks>
 }

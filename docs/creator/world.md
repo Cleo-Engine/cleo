@@ -264,10 +264,12 @@ What the ground is made of, and where: Sand, Grass, Rock, Scree, Snow. An ordere
 first with the base pinned at the bottom, the way Studio's landscape Layers panel lists slots. The
 base covers the whole map; each surface above covers what its rules select, over whatever is below it.
 
-The export says only **where** each surface is (splat and weight maps, normalised weights). The
-material that represents it is chosen wherever the maps are used: in Studio, each surface maps onto
-a slot of the landscape's material ([Import world](../studio/terrain.md#import-world)). The materials the
-Creator shows are generated for the preview and never exported.
+The export says **where** each surface is (splat and weight maps, normalised weights). What each surface
+looks like is its [Material](#material): a saved World sends it to Studio as the World's landscape
+material, one slot per surface, so the landscape a scene gets from it looks as the preview does
+([Landscape Geometry](../studio/terrain.md#landscape-geometry)). A file export leaves the look to whatever
+reads the maps: in Studio's [Import world](../studio/terrain.md#import-world), each surface maps onto a
+slot of a landscape material you choose.
 
 **+ Add** offers ready-made surfaces, and, under *Replace all with a biome*, whole stacks:
 
@@ -345,19 +347,29 @@ Applied after the conditions and the breakup, in this order.
 | **Contrast** | Sharpens soft edges toward a hard line. |
 | **Opacity** | The surface's overall strength. |
 
-### Preview only
+### Material
 
-How the Creator shows the surface. None of this is exported.
+What the surface looks like: the preview paints it, and a saved World sends it to Studio as a slot of
+its landscape material (the ground's own surface for the base). Edit it here and Studio's landscape
+follows on the next publish; Studio shows it read-only. None of it changes the export hash.
 
 | Field | Meaning |
 |---|---|
-| **Material** | The generated PBR material shown: grass, forest floor, dirt, mud, sand, gravel, pebbles, rock, cliff or snow. Tileable, made in the Creator from noise; its colour is only a hint in the manifest. |
-| **Tint** | Multiplies the material's colour. |
+| **Kind** | The generated PBR material it starts from: grass, forest floor, dirt, mud, sand, gravel, pebbles, rock, cliff or snow. Tileable, made in the Creator from noise. Picking one also sets its usual tiling and height blend. |
+| **Albedo** | Your own colour map in place of the kind's: click to choose a PNG, JPEG or WebP, the cross to use the kind's again. Kept with the asset. |
+| **Normal** | Your own tangent-space normal map (OpenGL, +Y up) in place of the kind's. |
+| **ORM** | Your own occlusion (R), roughness (G) and metallic (B) map in place of the kind's. |
+| **Height** | Your own relief map in place of the kind's: the height blend follows it. |
+| **Tint** | Multiplies the colour map. |
 | **Tiling (m)** | Metres one texture repeat covers. |
 | **Height blend** | How much the material's relief decides the transition: pebbles poke through sand, snow fills hollows first. |
+| **Normal strength** | How far the normal map bends the light: 0 flat, 1 as authored. |
+| **Anti-tiling** | How much the texture is broken up so its repeats do not show. |
+| **Allow foliage** | Whether the landscape material's foliage rules grow on it in Studio. On by default for grass and forest floor. |
 
-The preview landscape uses the engine's own terrain stack, exactly as an imported one does: one
-landscape material with a paint-only slot per surface, the masks written from the rules.
+The preview landscape uses the engine's own terrain stack, exactly as a scene's does: one landscape
+material with a paint-only slot per surface, the masks written from the rules, built by the same code
+Studio builds the World's landscape material with.
 
 ## Water preview
 
@@ -449,7 +461,9 @@ Splat and weight maps are texel-centred over the map square; row 0 is the -Z edg
 | **One zip** | Download a single `<name>.zip` rather than separate files. |
 
 `<name>` is the asset's name (`untitled` on Scratch). Saved assets sync to Studio with fixed
-`world_*` names.
+`world_*` names, and with their surfaces' materials: `world_material.json` (each surface's look and
+map files), `world_surf_<kind>_<map>.png` (a generated kind's maps, once per kind) and
+`world_surfmap_<surface>_<map>.<ext>` (your own maps).
 
 ### Manifest
 

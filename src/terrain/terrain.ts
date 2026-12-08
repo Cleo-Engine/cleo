@@ -18,6 +18,7 @@ import { applySculpt, readRegion, writeRegion, type BrushSpec, type SculptParams
 import type { MaskRegion } from './terrainMasks';
 import { DEFAULT_FOLIAGE_DENSITY } from '../graphics/material';
 import { FoliageColliderField, FoliageColliderSettings, DEFAULT_FOLIAGE_COLLIDERS } from './foliageColliders';
+import { decodeSparseDelta, encodeSparseDelta, gridDifference, maskPlusDelta, type SparseDelta, type TerrainGeometryLink } from './terrainLink';
 
 /** Ceiling on candidate points a single brush application may try, so a wide brush at grass density
  *  can't stall the pointer handler. Whole-terrain generation is not capped (it is an explicit action). */
@@ -230,6 +231,10 @@ export class Terrain {
     // Runtime foliage layers created on demand for material-driven scatter, keyed by the rule's STABLE
     // key (see foliageRuleKey) — not its name, which the user can change at any time.
     private _foliageByKey: Map<string, FoliageLayer> = new Map();
+    /** The Landscape Geometry asset this landscape follows, and the shape its own edits are measured from (terrainLink.ts). */
+    private _link: TerrainGeometryLink | null = null;
+    /** The link as `serialize` last wrote it, by what it was computed from. */
+    private _linkJson: { key: string; json: any } | null = null;
 
     constructor(config: TerrainConfig = {}, material?: Material) {
         this._cfg = resolveConfig(config);
@@ -645,6 +650,100 @@ export class Terrain {
         for (const ch of this._chunks) this._refreshChunkGeometry(ch);
         this._bodyDirty = true;
         this._heightsVersion++;
+    }
+
+    // --- Landscape Geometry link (terrainLink.ts) -----------------------------------------------------------
+
+    /** The asset this landscape follows, or null for a landscape of its own. */
+    public get geometryLink(): Readonly<TerrainGeometryLink> | null { return this._link; }
+
+    /**
+     * Follow an asset, or stop (null). The heights and masks are left as they are: they become this landscape's
+     * edits measured from `link.base` / `link.baseMasks` (which must be at this landscape's resolution and mask
+     * resolution), so a link made over the asset's own shape starts with no edits.
+     */
+    public setGeometryLink(link: TerrainGeometryLink | null): void {
+        this._link = link;
+        this._linkJson = null;
+    }
+
+    /** This landscape's own edits to its asset's heights (current less base), or null when it follows none. */
+    public geometryHeightDelta(): Float32Array | null {
+        return this._link ? gridDifference(this._heights, this._link.base) : null;
+    }
+
+    /**
+     * The asset changed: take its new shape and keep this landscape's own edits on top of it -- every height is the
+     * new base plus (current - old base), every linked mask likewise, clamped. `base` and `baseMasks` are at this
+     * landscape's resolution and mask resolution.
+     */
+    public rebaseGeometry(next: { revision: number; base: Float32Array; baseMasks: Map<string, Uint8Array> }): void {
+        const link = this._link;
+        if (!link) return;
+        const n = this._heights.length;
+        const heights = new Float32Array(n);
+        for (let i = 0; i < n; i++) heights[i] = (next.base[i] ?? 0) + (this._heights[i] - (link.base[i] ?? 0));
+        this.setHeights(heights);
+        const masks = this._stack.masks, full = masks.fullRegion(), M = masks.resolution;
+        for (const [id, base] of next.baseMasks) {
+            const channel = this._stack.channelOf(id);
+            if (channel === undefined) continue;
+            const current = masks.readPatch(channel, full).data;
+            const old = link.baseMasks.get(id);
+            const own = new Float32Array(current.length);
+            for (let i = 0; i < own.length; i++) own[i] = current[i] - (old ? old[i] : 0);
+            this._stack.writeChannel(id, maskPlusDelta(base, own), M);
+        }
+        this._link = { geometryId: link.geometryId, revision: next.revision, base: next.base, baseMasks: next.baseMasks };
+        this._linkJson = null;
+    }
+
+    /** The link as a save stores it: the asset, its revision, and this landscape's edits as sparse differences. */
+    private _serializeLink(): any {
+        const link = this._link!;
+        const key = `${link.geometryId}:${link.revision}:${this._heightsVersion}:${this._stack.version}`;
+        if (this._linkJson?.key === key) return this._linkJson.json;
+        // A height within one 16-bit step of the base is rounding (the save's and the asset's), not an edit.
+        let lo = Infinity, hi = -Infinity;
+        for (const h of this._heights) { if (h < lo) lo = h; if (h > hi) hi = h; }
+        for (const h of link.base) { if (h < lo) lo = h; if (h > hi) hi = h; }
+        const epsilon = isFinite(lo) ? (hi - lo) / 65535 + 1e-6 : 1e-6;
+        const heightDelta = encodeSparseDelta(gridDifference(this._heights, link.base), this._R, epsilon);
+        const masks = this._stack.masks, full = masks.fullRegion();
+        const maskDelta: Record<string, SparseDelta> = {};
+        for (const [id, base] of link.baseMasks) {
+            const channel = this._stack.channelOf(id);
+            if (channel === undefined) continue;
+            const d = encodeSparseDelta(gridDifference(masks.readPatch(channel, full).data, base), masks.resolution, 0.5);
+            if (d) maskDelta[id] = d;
+        }
+        const json = {
+            landscapeGeometryId: link.geometryId, revision: link.revision, maskRes: masks.resolution,
+            maskSlots: [...link.baseMasks.keys()],
+            ...(heightDelta ? { heightDelta } : {}),
+            ...(Object.keys(maskDelta).length ? { maskDelta } : {}),
+        };
+        this._linkJson = { key, json };
+        return json;
+    }
+
+    /** Read a saved link back: the base is what the saved heights and masks are less their edits. */
+    private _loadLink(json: any): void {
+        if (!json || typeof json.landscapeGeometryId !== 'string' || !json.landscapeGeometryId) return;
+        const base = gridDifference(this._heights, decodeSparseDelta(json.heightDelta, this._R));
+        const masks = this._stack.masks, full = masks.fullRegion(), M = masks.resolution;
+        const baseMasks = new Map<string, Uint8Array>();
+        for (const id of Array.isArray(json.maskSlots) ? json.maskSlots : []) {
+            const channel = this._stack.channelOf(id);
+            if (typeof id !== 'string' || channel === undefined) continue;
+            const current = masks.readPatch(channel, full).data;
+            const delta = decodeSparseDelta(json.maskDelta?.[id], M);
+            const negated = new Float32Array(delta.length);
+            for (let i = 0; i < delta.length; i++) negated[i] = -delta[i];
+            baseMasks.set(id, maskPlusDelta(current, negated));
+        }
+        this._link = { geometryId: json.landscapeGeometryId, revision: Number(json.revision) || 0, base, baseMasks };
+        this._linkJson = null;
     }
 
     /** Lowest and highest sculpted height, terrain-local. */
@@ -1618,6 +1717,8 @@ export class Terrain {
             layerStack: this._stack.serialize(),
             foliage: this._foliage.map(f => f.serialize()),
             foliageColliders: { ...this.foliageColliders },
+            // Only when linked, so a landscape of its own saves exactly as before.
+            ...(this._link ? { link: this._serializeLink() } : {}),
         };
     }
 
@@ -1695,6 +1796,8 @@ export class Terrain {
             // NOT rescatterOnDensityChange: opening a file must never re-roll a user's placement.
             if (authoring.enabled) terrain.refreshFoliagePrototypes();
         }
+        // After the heights and the masks: the link's base is what they are less this landscape's own edits.
+        if (json.link) terrain._loadLink(json.link);
         return terrain;
     }
 }

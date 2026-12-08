@@ -159,7 +159,7 @@ export const anyCase = (ext: string) => '*.' + [...ext].map(c => (/[a-z]/i.test(
 export const LFS_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tga', 'tiff', 'ktx2', 'hdr', 'exr', 'avif',
   'wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'opus', 'webm']
 export const TEXT_EXTS = ['cleo', 'json', 'meta', 'ts', 'mat', 'mati', 'tmat', 'tpl', 'model', 'scene', 'blendspace', 'anim', 'rig',
-  'tileset', 'brain', 'animator', 'mask', 'pose', 'vfx', 'sequence', 'surface', 'music', 'dialogue', 'spriteanim', 'tex', 'sound']
+  'tileset', 'brain', 'animator', 'mask', 'pose', 'vfx', 'sequence', 'surface', 'music', 'dialogue', 'spriteanim', 'landscape', 'tex', 'sound']
 
 export const GITATTRIBUTES = [
   '# Cleo: text stays LF everywhere; binaries go through Git LFS (git lfs install, once per machine).',

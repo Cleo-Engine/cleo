@@ -12,10 +12,10 @@ import { CREATOR_ROOT } from './creatorPins'
 /**
  * What this Studio makes of each kind, as a number: raised when a kind's sync starts making more of an asset (foliage
  * 2: the model wears material instances of its Creator materials; fx 2: the emitter is lit by its six-way lightmaps
- * and draws its baked views). A link made by an older sync is re-applied once,
+ * and draws its baked views; world 2: a Landscape Geometry and its landscape material). A link made by an older sync is re-applied once,
  * so a project upgrades without the asset being edited in the Creator again. Kinds not listed are at 1.
  */
-export const CREATOR_SYNC_VERSIONS: Partial<Record<CreatorAssetKind, number>> = { foliage: 2, fx: 2 }
+export const CREATOR_SYNC_VERSIONS: Partial<Record<CreatorAssetKind, number>> = { foliage: 2, fx: 2, world: 2 }
 
 /** The sync version this Studio applies a kind at. */
 export const syncVersionOf = (kind: CreatorAssetKind): number => CREATOR_SYNC_VERSIONS[kind] ?? 1
@@ -35,6 +35,9 @@ export interface CreatorLink {
   animationIds?: string[]
   /** A Pose asset's pose asset, or (older revisions) a Character's pose library. */
   poseAssetId?: string
+  /** A world's Landscape Geometry and the landscape material it is painted with. */
+  landscapeGeometryId?: string
+  terrainMaterialId?: string
   materialIds: string[]
   /**
    * The material instances the sync made for the asset (a foliage model's, one per part): project assets the user
@@ -123,6 +126,10 @@ export const creatorIds = {
    * instance (owner model, parent material), so a migration pass and the sync always agree on it.
    */
   instance: (cid: string, part: string) => deterministicInstanceId('model', `cr_${cid}`, `cr_${cid}_${slug(part)}`),
+  /** A world's Landscape Geometry, and its landscape material with one material per surface (by surface id). */
+  landscapeGeometry: (cid: string) => `cr_${cid}`,
+  terrainMaterial: (cid: string) => `cr_${cid}_tmat`,
+  surface: (cid: string, surfaceId: string) => `cr_${cid}_surf_${slug(surfaceId)}`,
   /** A texture the sync registers from a file of the asset: `fx_flipbook.png` -> `cr_<cid>_fx_flipbook`. */
   texture: (cid: string, fileName: string) => `cr_${cid}_${slug(fileName.replace(/\.[a-z0-9]+$/i, ''))}`,
 }
@@ -134,6 +141,14 @@ export const creatorIds = {
  */
 export function isWorldImportData(fileName: string): boolean {
   return /_splat_\d+\.png$/i.test(fileName) || /_weight_\d+_.*\.png$/i.test(fileName)
+}
+
+/** The file a World export describes its surfaces' looks in (app-kit landscape/landscapeMaterial.ts). */
+export const WORLD_MATERIAL_FILE = 'world_material.json'
+
+/** A map one of a World's surfaces repeats over the ground: a generated kind's or the user's own. */
+export function isWorldSurfaceMap(fileName: string): boolean {
+  return /^world_surf(map)?_/i.test(fileName)
 }
 
 type StoredClipEvents ={ name: string; events?: { time: number; name: string }[]; footLocks?: Record<string, [number, number][]> }

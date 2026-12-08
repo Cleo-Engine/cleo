@@ -16,6 +16,7 @@ import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { MusicAsset } from './musicAssets'
 import type { DialogueAsset } from './dialogueAssets'
+import type { LandscapeGeometryAsset } from './landscapeGeometry'
 import type { SpriteAnimAsset } from './spriteAnimAssets'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
@@ -80,6 +81,8 @@ export interface BundleLibraries {
   musicAssets?: MusicAsset[]
   /** Optional, so a bundle written before dialogue assets existed still reads. */
   dialogueAssets?: DialogueAsset[]
+  /** Optional, so a bundle written before Landscape Geometry existed still reads. */
+  landscapeGeometries?: LandscapeGeometryAsset[]
   spriteAnimAssets?: SpriteAnimAsset[]
   /** Optional, so a bundle written before controllers, bone masks and pose assets existed still reads. */
   animControllers?: AnimControllerAsset[]

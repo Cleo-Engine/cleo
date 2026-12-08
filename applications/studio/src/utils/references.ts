@@ -348,6 +348,16 @@ export function collectReferencedSpriteAnimIds(scene: Scene | null | undefined):
   return set
 }
 
+/** LANDSCAPE GEOMETRY asset ids a scene's landscapes follow (each keeps its own heights; this is about the links). */
+export function collectReferencedLandscapeGeometryIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.landscapes ?? []) {
+    const id = (node as any).terrain?.geometryLink?.geometryId
+    if (typeof id === 'string' && id) set.add(id)
+  }
+  return set
+}
+
 /** DIALOGUE asset ids a scene's Dialogue nodes link (each embeds a copy; this is about the links). */
 export function collectReferencedDialogueIds(scene: Scene | null | undefined): Set<string> {
   const set = new Set<string>()
@@ -640,7 +650,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 8: music links (`musicIds`).
 // 9: dialogue links (`dialogueIds`).
 // 10: sprite animation links (`spriteAnimIds`).
-export const SCENE_REFS_VERSION = 10
+// 11: landscape links to Landscape Geometry (`landscapeGeometryIds`).
+export const SCENE_REFS_VERSION = 11
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -679,6 +690,7 @@ export function buildSceneRefs(
     musicIds: [...collectReferencedMusicIds(scene)],
     dialogueIds: [...collectReferencedDialogueIds(scene)],
     spriteAnimIds: [...collectReferencedSpriteAnimIds(scene)],
+    landscapeGeometryIds: [...collectReferencedLandscapeGeometryIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -715,6 +727,7 @@ export type SceneRefsShape = {
   musicIds: string[]
   dialogueIds: string[]
   spriteAnimIds: string[]
+  landscapeGeometryIds: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]

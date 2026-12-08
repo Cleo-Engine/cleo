@@ -19,6 +19,11 @@ import { nodeType } from '../src/world/graph/nodeRegistry';
 import { LEGACY_SIM_DEFAULTS } from '../src/world/graph/migrate';
 import { normaliseWorld, type WorldDoc } from '../src/world/worldDoc';
 import type { WorldMasks } from '../src/world/masks';
+import { normaliseSurfaces } from '../src/world/surfaces/surfaceDoc';
+import {
+  materialFiles, materialKey, materialSurfaces, parseSurfaceMapFileName, surfaceAllowsFoliage, surfaceDesc, surfaceMapFileName,
+} from '../src/world/surfaces/surfaceMaterial';
+import { buildLandscapeMaterial, LANDSCAPE_MAP_KEYS, readLandscapeMaterialFile } from '@cleo/app-kit/landscape/landscapeMaterial';
 
 const small = (doc: WorldDoc, resolution = 65): WorldDoc => ({ ...doc, settings: { ...doc.settings, resolution } });
 const flatMasks = (N: number): WorldMasks => ({ slope: new Float32Array(N), curvature: new Float32Array(N).fill(0.5), flow: new Float32Array(N), wetness: new Float32Array(N) });
@@ -308,5 +313,69 @@ describe('world export v2', () => {
     expect(doc.surfaces.length).toBeGreaterThan(3);
     expect(doc.settings.size).toBe(1000);
     expect(doc.preview.quality).toBe('draft');
+  });
+});
+
+describe('surface materials (the landscape material a World publishes)', () => {
+  it('reads a surface saved before the material fields with their defaults, and keeps the new ones', () => {
+    const old = normaliseSurfaces([{ id: 'g', name: 'Grass', preview: { kind: 'grass', tint: [1, 1, 1], tiling: 5, heightBlend: 0.3 } }], () => []);
+    expect(old[0].preview.normalStrength).toBeUndefined();
+    expect(old[0].preview.maps).toBeUndefined();
+    expect(surfaceDesc(old[0], {})).toMatchObject({ normalStrength: 1, antiTiling: 0.5, allowFoliage: true, tiling: 5, heightBlend: 0.3 });
+    const set = normaliseSurfaces([{ id: 'r', name: 'Rock', preview: {
+      kind: 'rock', tint: [1, 1, 1], tiling: 8, heightBlend: 0.5, normalStrength: 9, antiTiling: 2, allowFoliage: true,
+      maps: { albedo: 'surfmap_r_albedo.png', bogus: 'x.png', normal: 7 },
+    } }], () => []);
+    expect(set[0].preview.normalStrength).toBe(4);
+    expect(set[0].preview.antiTiling).toBe(1);
+    expect(surfaceAllowsFoliage(set[0])).toBe(true);
+    expect(set[0].preview.maps).toEqual({ albedo: 'surfmap_r_albedo.png' });
+  });
+
+  it('names a user map by surface and role, whatever the source file was called', () => {
+    expect(surfaceMapFileName('s_1', 'normal', 'My Rock_NRM.JPG')).toBe('surfmap_s_1_normal.jpg');
+    expect(surfaceMapFileName('s_1', 'orm', 'x')).toBe('surfmap_s_1_orm.png');
+    expect(parseSurfaceMapFileName('surfmap_s_1_normal.jpg')).toEqual({ surfaceId: 's_1', key: 'normal' });
+    expect(parseSurfaceMapFileName('paint_s_1.png')).toBeNull();
+  });
+
+  it('changes the material key on a look edit, never the export hash', () => {
+    const doc = normaliseWorld(coastalRange());
+    const looked = structuredClone(doc);
+    looked.surfaces[1].preview.normalStrength = 2;
+    looked.surfaces[1].preview.maps = { albedo: surfaceMapFileName(looked.surfaces[1].id, 'albedo', 'a.png') };
+    expect(materialKey(looked)).not.toBe(materialKey(doc));
+    expect(worldExportHash(looked)).toBe(worldExportHash(doc));
+    // A disabled surface is in neither the material nor its key.
+    const off = structuredClone(doc);
+    off.surfaces[2].enabled = false;
+    expect(materialSurfaces(off).length).toBe(materialSurfaces(doc).length - 1);
+    const offLooked = structuredClone(off);
+    offLooked.surfaces[2].preview.tiling = 33;
+    expect(materialKey(offLooked)).toBe(materialKey(off));
+  });
+
+  it('publishes a material file Studio reads back into the same landscape material', async () => {
+    const doc = normaliseWorld(coastalRange());
+    const base = doc.surfaces[0];
+    const bytes = new Uint8Array([1, 2, 3]);
+    const maps = Object.fromEntries(LANDSCAPE_MAP_KEYS.map(k => [k, surfaceMapFileName(base.id, k, 'm.png')]));
+    // One surface, every map the user's own: no generated kind is needed.
+    const one = { surfaces: [{ ...base, preview: { ...base.preview, tint: [0.5, 0.6, 0.7] as [number, number, number], normalStrength: 1.5, maps } }] };
+    const userMaps = new Map(Object.values(maps).map(n => [n, bytes]));
+    const files = await materialFiles(one, userMaps);
+    expect(files.map(f => f.name).sort()).toEqual([...Object.values(maps).map(n => `world_${n}`), 'world_material.json'].sort());
+    const json = readLandscapeMaterialFile(JSON.parse(new TextDecoder().decode(files.find(f => f.name === 'world_material.json')!.bytes)));
+    expect(json?.surfaces.length).toBe(1);
+    const entry = json!.surfaces[0];
+    expect(entry.maps).toEqual(Object.fromEntries(Object.entries(maps).map(([k, n]) => [k, `world_${n}`])));
+
+    // The Creator's preview and Studio build with one builder: the same surfaces give the same landscape material.
+    const tex = (file: string) => `tex:${file}`;
+    const creator = buildLandscapeMaterial(1000, [surfaceDesc(one.surfaces[0], Object.fromEntries(LANDSCAPE_MAP_KEYS.map(k => [k, tex(`world_${maps[k]}`)])))]);
+    const { kind: _kind, maps: files2, ...desc } = entry;
+    const studio = buildLandscapeMaterial(1000, [{ ...desc, textures: Object.fromEntries(Object.entries(files2).map(([k, f]) => [k, tex(f!)])) }]);
+    expect(studio.serialize()).toEqual(creator.serialize());
+    expect(creator.normalStrength).toBe(1.5);
   });
 });
