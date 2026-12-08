@@ -13,6 +13,7 @@ import { LayeredDepthFramebuffer } from '../layeredDepthFramebuffer';
 import { AreaLight, DirectionalLight, DEFAULT_ANGULAR_RADIUS, Spotlight, PointLight } from '../lighting';
 import { Material, isFoliageMaterial } from '../material';
 import { dissolves } from '../materialExtras';
+import { masksCutout } from '../materialCoverage';
 import { Mesh } from '../mesh';
 import { Model } from '../model';
 import { frameStats } from '../renderStats';
@@ -560,7 +561,8 @@ export class ShadowPasses {
      *
      * Mirrors the surface shaders' precedence exactly — a dedicated mask first, then a PBR base
      * colour's alpha — because a shadow that disagreed with the surface about which texels exist is
-     * worse than no cutout at all. `useRed` says which channel the chosen texture carries it in.
+     * worse than no cutout at all. `useRed` says which channel the chosen texture carries it in. A mask
+     * that is a transparent material's opacity map does not cut (graphics/materialCoverage.ts).
      *
      * Returning null is the common case and is what keeps this free: the caster pass then takes its
      * original path, one draw for a whole merged model with no material bound at all.
@@ -569,7 +571,7 @@ export class ShadowPasses {
         const cutoff = material.properties.get('alphaCutoff');
         if (!cutoff || cutoff <= 0) return null;
 
-        if (material.properties.get('hasMaskMap')) {
+        if (masksCutout(material)) {
             const id = material.textures.get('maskMap');
             const texture = id ? TextureManager.Instance.getTexture(id) : null;
             if (texture) return { texture, cutoff, useRed: true };
@@ -599,6 +601,12 @@ export class ShadowPasses {
                    : { texture: this._bindGroups.fallbackTexture, cutoff: 0, useRed: false, dissolve };
     }
     private static readonly _NO_DISSOLVE = new Float32Array(4);
+    /**
+     * The translucent casters' texture bindings (chunks/translucentShadowCaster.wgsl): colour, cutout, then the opacity
+     * map and the ORM at 6 and 8. The caustic programs also bind the view's depth at 4; the multiply ones leave a hole.
+     */
+    private static readonly _TINT_BINDINGS: readonly number[] = [0, 2, 6, 8];
+    private static readonly _TINT_CAUSTIC_BINDINGS: readonly number[] = [0, 2, 4, 6, 8];
 
     /**
      * How much wider this scene's sun makes the shadow filter, relative to the real sun.
@@ -1912,10 +1920,16 @@ export class ShadowPasses {
                     }
                     const cut = this._shadowCutoutCached(m);
                     const color = t.colorTexture ? TextureManager.Instance.getTexture(t.colorTexture) : null;
+                    // The opacity map and the packed ORM (for a mapped metallic): white when unused, which
+                    // the shader reads as "nothing to scale" either way.
+                    const opacity = t.opacityMap ? TextureManager.Instance.getTexture(t.opacityMap) : null;
+                    const ormId = t.metallicFromMap !== 'none' ? m.textures.get('ormTexture') : undefined;
+                    const orm = ormId ? TextureManager.Instance.getTexture(ormId) : null;
                     const textures = phase === 1
-                        ? [color ?? fallback, cut ? cut.texture : fallback, receiverDepth!.texture]
-                        : [color ?? fallback, cut ? cut.texture : fallback];
-                    pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, textures));
+                        ? [color ?? fallback, cut ? cut.texture : fallback, receiverDepth!.texture, opacity ?? fallback, orm ?? fallback]
+                        : [color ?? fallback, cut ? cut.texture : fallback, opacity ?? fallback, orm ?? fallback];
+                    pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, textures,
+                        phase === 1 ? ShadowPasses._TINT_CAUSTIC_BINDINGS : ShadowPasses._TINT_BINDINGS));
                     this._uploadTintCaster(t, cut, color !== null, r.sphere, phase === 1 && caustics);
 
                     const start = submeshes ? submeshes[i].start : 0;
@@ -1955,8 +1969,15 @@ export class ShadowPasses {
         params[0] = t.translucency; params[1] = t.metallic; params[2] = cut ? cut.cutoff : 0; params[3] = cut?.useRed ? 1 : 0;
         sm.setUniform('u_tintParams', params);
         const flags = this._tintFlags;
-        flags[0] = hasColor ? 1 : 0; flags[1] = t.textureAlpha ? 1 : 0; flags[2] = t.fresnel ? 1 : 0; flags[3] = r ? 1 : 0;
+        // y: which textures scale the coverage, as the surface's `coverageMaps` bits (graphics/materialCoverage.ts).
+        flags[0] = hasColor ? 1 : 0; flags[1] = (t.textureAlpha ? 1 : 0) + (t.opacityMap ? 2 : 0);
+        flags[2] = t.fresnel ? 1 : 0; flags[3] = r ? 1 : 0;
         sm.setUniform('u_tintFlags', flags);
+        // y: where metallic comes from (0 the scalar, 1 the map, 2 the map times the scalar); z: the base-colour tint.
+        const target = this._tintTarget;
+        target[1] = t.metallicFromMap === 'scale' ? 2 : t.metallicFromMap === 'replace' ? 1 : 0;
+        target[2] = r ? r.baseTint : 1;
+        sm.setUniform('u_tintTarget', target);
         const fr = this._tintFresnel;
         fr[0] = t.fresnel?.edge ?? 1; fr[1] = t.fresnel?.power ?? 1; fr[2] = r ? r.ior : 1;
         fr[3] = r && r.lens && this.tint.caustics ? 1 : 0;

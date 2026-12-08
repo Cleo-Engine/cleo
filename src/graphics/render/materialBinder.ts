@@ -1,5 +1,6 @@
 import { mat4, type vec3 } from 'gl-matrix';
 import { EXTRA_BITS, LIGHTING_EXTRAS_MASK, activeExtrasMask } from '../materialExtras';
+import { coverageMapsOf } from '../materialCoverage';
 import { resolveWeatherAt } from './weatherPack';
 import { ShaderManager } from '../systems/shaderManager';
 import { MaterialSync, MATERIAL_VIEW_SIZE } from '../shaderOptimizer';
@@ -84,6 +85,10 @@ export class MaterialBinder {
 
         for (const [name, value] of material.properties)
             this._shaderManager.setUniform(this.sync.uniformName(name), value);
+        // Which textures join a transparent surface's coverage (graphics/materialCoverage.ts): derived from its
+        // config and maps, never stored, and 0 on every draw that is not transparent. Written for every material,
+        // so none inherits the last one's. A no-op on the programs that do not declare it.
+        this._shaderManager.setUniform(this.sync.uniformName('coverageMaps'), coverageMapsOf(material));
         // An emissive that takes less than the whole exposure (Material emissiveExposureWeight) is divided
         // by the rest of it here, as a sprite's overdrive is; the tonemapper multiplies by all of it. Safe
         // against the per-frame memo above: the exposure does not change within a frame.
@@ -123,6 +128,12 @@ export class MaterialBinder {
         // Same for its tint: a leaf's would otherwise recolour the next hand-built material's glow.
         if (material.type === 'pbr' && !material.properties.has('translucencyTint'))
             this._shaderManager.setUniform('u_material.translucencyTint', [1, 1, 1, 0]);
+        // And for the glTF map rule and the specular map (Material.PBR writes both): a hand-built PBR material
+        // keeps the map-replaces rule and has no specular map, whatever the previous draw had.
+        if (material.type === 'pbr' && !material.properties.has('factorsScaleMaps'))
+            this._shaderManager.setUniform('u_material.factorsScaleMaps', 0);
+        if (material.type === 'pbr' && !material.properties.has('hasSpecularMap'))
+            this._shaderManager.setUniform('u_material.hasSpecularMap', 0);
         this._shaderManager.setUniform('u_material.viewPos', this._view.camera.position);
         this._shaderManager.setUniform('u_material.sunDirection', this._view.sunDirection);
         // The parallax hit's pixel depth offset (`parallaxDepth`). Built from the camera being drawn

@@ -15,13 +15,15 @@
 // namer is module-wide, and its constants land in the vertex stage too.
 //
 // REFRACTION, the KHR_materials_transmission model in screen space. The surface's own colour covers what is
-// behind it by its coverage (Opacity, raised at grazing angles by Fresnel opacity): its diffuse is scaled by
+// behind it by its coverage (Opacity, times the textures graphics/materialCoverage.ts names, raised at grazing
+// angles by Fresnel opacity): its diffuse is scaled by
 // it before lighting, so its highlights and reflections stay whole. The rest -- weighted by 1 - F, the light
 // the surface reflects instead -- is the snapshot of the scene behind, read where the refracted ray lands:
 // `refract(-V, N, 1/ior)` followed `thickness` metres into the material, projected to the screen. A sample
 // that lands on something nearer than the surface (a hand reaching past the glass) is not behind it, and the
-// ray looks straight through instead. Tinted by the base colour (transmission's own tint) and by Beer-Lambert
-// absorption over the thickness. The snapshot is fogged to the background already, so the surface's fog in
+// ray looks straight through instead. Tinted by the base colour (transmission's own tint, as much as
+// `refractBaseTint` says: 0 for a glass whose colour is its own Tint) and by Beer-Lambert absorption over the
+// thickness. The snapshot is fogged to the background already, so the surface's fog in
 // front of it is added only for the part the surface itself covers (chunks/transparentFog.wgsl).
 
 /** Whether refraction runs on this draw: its bit, and a snapshot to read (none in a thumbnail). */

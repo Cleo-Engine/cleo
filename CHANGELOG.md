@@ -81,6 +81,21 @@ Sections written before that are generated commit lists.
   splits it into colours. The light it lets through also colours the volumetric fog. Renderer settings switch it off,
   set its resolution and turn the caustics off; a scene with no such material allocates nothing. Point lights still
   take the plain shadow.
+- **Consistent model imports, glass first:** glTF, FBX and OBJ materials all come in as PBR through the same import
+  rules, read as each format's standard reads them. glTF: a BLEND material's texture alpha is its coverage, the
+  metallic and roughness factors scale their maps, transmission refracts tinted by the base colour (a metal's is
+  dropped, a transmission map is baked into an opacity map, and a solid one writes depth), `KHR_materials_specular`
+  and `_ior` set the Reflectance (their maps baked into a new **Specular** map), spec/gloss materials are converted to
+  metal/roughness texel by texel, and unlit ones come in Basic. FBX: opacity by Blender's rule, the opacity map, 3ds
+  Max / Maya / Arnold transmission as glass in its own colour, and a specular map as a specular level. OBJ: `d`/`Tr`,
+  `map_d`, the PBR keys and the glass `illum` models with `Ni` and `Tf`. Files that lost their transparency are
+  repaired: an opacity map beside a texture whose alpha a JPEG dropped (Poly Haven's glTFs, which now also download
+  their opacity maps), a base colour texture that is really an opacity map, glass named as glass imported as clear
+  refracting glass, BLEND that hides nothing imported opaque or as a cutout. Every see-through import gets a
+  Translucent shadow and, two-sided, Back faces first; the import review lists each change under **Materials**, and
+  material assets take the file's material names. Transparents sort by where they are drawn, not their origin.
+  Material editor: **Use texture alpha**, **Write depth**, the Mask's **Cutout / Opacity** use, **Sliders scale
+  maps**, the **Specular** slot, and Refraction's **Tint by base colour**; materials made before keep their look.
 - **Docking guides:** while a panel is on the move, in Studio and in Cleo Creator, drop targets appear: four at the
   middle of the workspace's edges, which dock it along that whole side, and a compass on the group under the
   pointer, which puts it beside that group or in it as a tab. Hovering one previews the area it takes; letting go

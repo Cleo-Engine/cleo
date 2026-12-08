@@ -59,6 +59,8 @@ struct DecalMaterial {
     hasNormalMap: i32,
     hasEmissiveMap: i32,
     hasMaskMap: i32,
+    /** glTF's rule for the scalars and their maps, as chunks/pbrGBuffer.wgsl (Material.PBR `factorsScaleMaps`). */
+    factorsScaleMaps: i32,
 };
 @group(1) @binding(1) var<uniform> u_material: DecalMaterial;
 

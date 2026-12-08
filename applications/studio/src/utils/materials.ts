@@ -176,6 +176,18 @@ function collectMaterialTextureIds(serialized: any): Set<string> {
 }
 
 /**
+ * An imported material asset's name, from the name its file gives the material: kept as written, as every engine's
+ * importer keeps it, except a tool's bare default ("Material.001", "lambert2", "DefaultMaterial"), which says nothing
+ * on its own and gets the model's name in front.
+ */
+export function materialAssetName(modelName: string, sourceName: string): string {
+  const s = sourceName.trim()
+  if (!s) return modelName
+  const generic = /^(material|mat|default|defaultmaterial|default_material|lambert|phong|blinn|standardsurface|standard_surface|aistandardsurface|physical_material|no_name)([ ._#-]?\d+)?$/i
+  return generic.test(s) ? `${modelName} ${s}` : s
+}
+
+/**
  * Snapshot a live Material into a saveable asset.
  * Records only the texture IDS it uses; the payloads live once in the texture store.
  */

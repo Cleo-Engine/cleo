@@ -51,8 +51,9 @@ export function materialKind(json: any): string {
 
 function freshJson(kind: MaterialKind): any {
   switch (kind) {
-    case 'pbr': return Material.PBR().serialize()
-    case 'foliage': return Material.Foliage().serialize()
+    // New materials follow glTF's rule: the Metallic and Roughness sliders scale their maps (Material.PBR).
+    case 'pbr': return Material.PBR({ factorsScaleMaps: true }).serialize()
+    case 'foliage': return Material.Foliage({ factorsScaleMaps: true }).serialize()
     case 'cel': return Material.Cel().serialize()
     case 'unlit': return Material.Basic({}).serialize()
   }

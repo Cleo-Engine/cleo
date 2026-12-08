@@ -235,9 +235,9 @@ export function fromTextureConfig(config: unknown): TextureSettings {
     // The inversion, read back. `flipY: false` (or absent) meant flipped.
     flipY: !c.flipY,
     precision: c.precision === 'high' ? 'high' : 'low',
-    // Never stored by any config the engine writes — it is a Studio concept. Colour is the safe guess:
-    // it is what the shaders already assume for every map they decode.
-    colorSpace: 'srgb',
+    // Colour unless the importer said otherwise (a map it wired into a data slot: TextureConfig.colorSpace). Colour
+    // is the safe guess: it is what the shaders already assume for every map they decode.
+    colorSpace: c.colorSpace === 'linear' ? 'linear' : 'srgb',
   }
 }
 

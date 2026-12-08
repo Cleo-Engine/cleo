@@ -117,7 +117,8 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     material.properties.get('opacity') ?? 1
   );
 
-  const [options, setOptions] = useState<{ wireframe: boolean; transparent: boolean; side: 'front' | 'back' | 'double'; castShadow: boolean; probeable: boolean; receiveDecals: boolean; translucentShadow: boolean }>(
+  const [options, setOptions] = useState<{ wireframe: boolean; transparent: boolean; side: 'front' | 'back' | 'double'; castShadow: boolean; probeable: boolean; receiveDecals: boolean; translucentShadow: boolean;
+                                          alphaFromTexture: boolean; opacityFromMask: boolean; depthWrite: boolean }>(
   {
     wireframe: material.config.wireframe ?? false,
     transparent: material.config.transparent ?? false,
@@ -126,6 +127,9 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     probeable: material.config.probeable ?? true,
     receiveDecals: material.config.receiveDecals !== false,
     translucentShadow: material.config.translucentShadow === true,
+    alphaFromTexture: material.config.alphaFromTexture === true,
+    opacityFromMask: material.config.opacityFromMask === true,
+    depthWrite: material.config.depthWrite === true,
   });
 
   useEffect(() => {
@@ -150,6 +154,9 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
       probeable: material.config.probeable ?? true,
       receiveDecals: material.config.receiveDecals !== false,
       translucentShadow: material.config.translucentShadow === true,
+      alphaFromTexture: material.config.alphaFromTexture === true,
+      opacityFromMask: material.config.opacityFromMask === true,
+      depthWrite: material.config.depthWrite === true,
     });
 
   }, [props.node])
@@ -190,6 +197,9 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
       if (material.properties.get('metallic') === undefined) material.properties.set('metallic', 0.0);
       if (material.properties.get('roughness') === undefined) material.properties.set('roughness', 1.0);
       if (material.properties.get('reflectance') === undefined) material.properties.set('reflectance', 0.5);
+      // A material that BECOMES PBR here is a new one: glTF's rule, the sliders scaling their maps.
+      if (material.properties.get('factorsScaleMaps') === undefined) material.properties.set('factorsScaleMaps', true);
+      if (material.properties.get('hasSpecularMap') === undefined) material.properties.set('hasSpecularMap', false);
       if (material.properties.get('translucency') === undefined) material.properties.set('translucency', 0);
       if (material.properties.get('opacity') === undefined) material.properties.set('opacity', 1.0);
       if (!material.properties.get('emissiveFactor')) material.properties.set('emissiveFactor', material.properties.get('emissive') || [0,0,0]);
@@ -234,9 +244,11 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     // Stored only when off, as the engine serializes it: a material that receives decals keeps its bytes.
     if (options.receiveDecals) delete material.config.receiveDecals;
     else material.config.receiveDecals = false;
-    // Stored only when on, as the engine serializes it (graphics/translucentShadow.ts).
-    if (options.translucentShadow) material.config.translucentShadow = true;
-    else delete material.config.translucentShadow;
+    // Stored only when on, as the engine serializes them (graphics/material.ts OPT_IN_CONFIG_KEYS).
+    for (const key of ['translucentShadow', 'alphaFromTexture', 'opacityFromMask', 'depthWrite'] as const) {
+      if (options[key]) material.config[key] = true;
+      else delete material.config[key];
+    }
   }, [options, material])
 
   const eventEmitter = useEventBus();
@@ -259,7 +271,7 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
       setMat(newCustomMaterial('pbr', 'forward', cfg));
     } else if (cur === 'custom') {
       setMat(next === 'basic' ? Material.Basic({}, cfg)
-        : next === 'pbr' ? Material.PBR({}, cfg)
+        : next === 'pbr' ? Material.PBR({ factorsScaleMaps: true }, cfg)
         : next === 'cel' ? Material.Cel({}, cfg)
         : Material.Default({}, cfg));
     }
@@ -317,6 +329,12 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
 
   // The shared sections' values, read live; and their patches, written back as the material's own keys.
   const live = mat().properties;
+  // Which PBR scalars a bound map drives (their rows then read as multipliers while the sliders scale the maps).
+  const pbrMapped = {
+    metallic: !!mat().textures.get('metallicMap'),
+    roughness: !!mat().textures.get('roughnessMap'),
+    reflectance: !!mat().textures.get('specularMap'),
+  };
   const pbrValues: MaterialFieldValues = {
     baseColor: live.get('baseColor') ?? [1, 1, 1],
     metallic: live.get('metallic') ?? 0,
@@ -330,7 +348,20 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
     emissiveIntensity: live.get('emissiveIntensity') ?? 1,
     emissiveWeight: emissiveExposureWeightOf(mat()),
     alphaCutoff,
+    // Offered where it means something: a material with a metallic, roughness or specular map.
+    ...(pbrMapped.metallic || pbrMapped.roughness || pbrMapped.reflectance ? { factorsScaleMaps: live.get('factorsScaleMaps') === true } : {}),
+    // A mask is an opacity map only on a transparent material.
+    ...(options.transparent ? { opacityFromMask: options.opacityFromMask } : {}),
   };
+  // The Blinn-Phong and Cel cutouts' twin of CutoutSection's Mask use row (their Mask slot sits with the textures).
+  const maskUseRow = (
+    <PropertyRow label='Mask use' marks='config.opacityFromMask' divider={false}>
+      <Select value={options.opacityFromMask ? 'opacity' : 'cutout'} onChange={(e) => updateOption({ opacityFromMask: e.target.value === 'opacity' })}>
+        <option value='cutout'>Cutout</option>
+        <option value='opacity'>Opacity</option>
+      </Select>
+    </PropertyRow>
+  );
   const windValues: MaterialFieldValues = {
     windStrength: live.get('windStrength') ?? 0,
     windStiffness: live.get('windStiffness') ?? 1,
@@ -350,6 +381,8 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
       if (key === 'emissiveWeight') setEmissiveExposureWeight(mat(), value as number);
       else if (key === 'emissive') live.set('emissiveFactor', value);
       else if (key === 'alphaCutoff') { live.set('alphaCutoff', value); setAlphaCutoff(value as number); }
+      // Config, not a property: what the mask is for on a transparent material (graphics/materialCoverage.ts).
+      else if (key === 'opacityFromMask') { updateOption({ opacityFromMask: value === true }); continue; }
       // One engine property, [r, g, b, blend], behind the two rows.
       else if (key === 'translucencyColor' || key === 'translucencyBlend') {
         const t = [...(live.get('translucencyTint') ?? [1, 1, 1, 0])];
@@ -542,9 +575,10 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
               <PropertyTable columns={['40%', '60%']}>
                 {/* The Mask slot lives with the other textures above; this is just its threshold. It
                     replaces a hardcoded 0.5, and defaults to 0.5 for any material that predates it. */}
-                <PropertyRow label='Alpha cutoff' marks='alphaCutoff' divider={false}>
+                <PropertyRow label='Alpha cutoff' marks='alphaCutoff' divider={options.transparent}>
                   <Slider min={0} max={1} step={0.01} value={alphaCutoff} onChange={setNum('alphaCutoff', setAlphaCutoff)} />
                 </PropertyRow>
+                {options.transparent && maskUseRow}
               </PropertyTable>
             </Section>
           </>
@@ -610,9 +644,10 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
             {heightSection}
             <Section title='Cutout'>
               <PropertyTable columns={['40%', '60%']}>
-                <PropertyRow label='Alpha cutoff' marks='alphaCutoff' divider={false}>
+                <PropertyRow label='Alpha cutoff' marks='alphaCutoff' divider={options.transparent}>
                   <Slider min={0} max={1} step={0.01} value={alphaCutoff} onChange={setNum('alphaCutoff', setAlphaCutoff)} />
                 </PropertyRow>
+                {options.transparent && maskUseRow}
               </PropertyTable>
             </Section>
           </>
@@ -636,7 +671,7 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
               </div>
             </Section>
             {heightSection}
-            <CutoutSection value={{ alphaCutoff }} onChange={applyShared} mask={<TextureInspector tex='maskMap' material={mat()} />} />
+            <CutoutSection value={{ alphaCutoff, ...(options.transparent ? { opacityFromMask: options.opacityFromMask } : {}) }} onChange={applyShared} mask={<TextureInspector tex='maskMap' material={mat()} />} />
           </>
         )}
 
@@ -650,7 +685,7 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
 
         {isPbrLike(shaderType) && (
           <>
-            <PbrPropertiesSection value={pbrValues} onChange={applyShared} tintsTexture={!!material.textures.get('baseColorTexture')} />
+            <PbrPropertiesSection value={pbrValues} onChange={applyShared} tintsTexture={!!material.textures.get('baseColorTexture')} mapped={pbrMapped} />
             <Section title='Textures'>
               <div className='flex flex-wrap gap-3'>
                 {/* Metallic/Roughness/Occlusion are authored separately and combined into one packed
@@ -676,6 +711,15 @@ export default function MaterialEditor(props: {node: ModelNode; submesh?: number
             {options.castShadow && !isTerrain && shaderType !== 'custom'
               && (options.transparent || (shaderType === 'pbr' && (pbrValues.translucency ?? 0) > 0)) && (
               <MarkedValue marks='config.translucentShadow'><Toggle label='Translucent shadow' checked={options.translucentShadow} onChange={(c) => updateOption({ translucentShadow: c })} /></MarkedValue>
+            )}
+            {/* How a transparent surface is covered and sorted: its texture's alpha as coverage (glTF's BLEND), and
+                whether it writes depth (a refracting surface that occludes like an opaque one). Not on a custom shader
+                or a terrain layer. */}
+            {options.transparent && !isTerrain && shaderType !== 'custom' && shaderType !== 'basic' && (
+              <MarkedValue marks='config.alphaFromTexture'><Toggle label='Use texture alpha' checked={options.alphaFromTexture} onChange={(c) => updateOption({ alphaFromTexture: c })} /></MarkedValue>
+            )}
+            {options.transparent && !isTerrain && shaderType !== 'custom' && (
+              <MarkedValue marks='config.depthWrite'><Toggle label='Write depth' checked={options.depthWrite} onChange={(c) => updateOption({ depthWrite: c })} /></MarkedValue>
             )}
             <MarkedValue marks='config.probeable'><Toggle label='Probeable' checked={options.probeable} onChange={(c) => updateOption({ probeable: c })} /></MarkedValue>
             <MarkedValue marks='config.receiveDecals'><Toggle label='Receive decals' checked={options.receiveDecals} onChange={(c) => updateOption({ receiveDecals: c })} /></MarkedValue>

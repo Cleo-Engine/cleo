@@ -5,6 +5,7 @@ import { Select } from '../ui/inputs';
 import { Section } from '../ui/Panel';
 import { PropertyRow, PropertyTable } from '../ui/PropertyTable';
 import { Slider } from '../ui/Slider';
+import { Toggle } from '../ui/Toggle';
 
 // The PBR material's fields, shared by the Editor's material inspector and the Creators' material panels.
 //
@@ -23,6 +24,11 @@ export interface MaterialFieldValues {
   roughness?: number;
   /** Dielectric specular level, 0.5 neutral. */
   reflectance?: number;
+  /**
+   * glTF's rule: the Metallic, Roughness and Reflectance sliders MULTIPLY their maps, instead of a bound map replacing
+   * its slider (Material.PBR `factorsScaleMaps`). Drawn only when the caller passes it: a material with such a map.
+   */
+  factorsScaleMaps?: boolean;
   translucency?: number;
   /** The colour light comes through in (back-lit leaves go yellow-green), and how far it blends toward it. */
   translucencyColor?: Rgb;
@@ -33,6 +39,11 @@ export interface MaterialFieldValues {
   /** How much the camera's exposure dims the emission (Editor only). */
   emissiveWeight?: number;
   alphaCutoff?: number;
+  /**
+   * A transparent material's mask is an OPACITY map (its red scales the coverage) rather than a cutout. Drawn only
+   * when the caller passes it: while the material is transparent.
+   */
+  opacityFromMask?: boolean;
   windStrength?: number;
   windStiffness?: number;
   windRole?: WindRole;
@@ -74,9 +85,14 @@ function rows(entries: [boolean, (divider: boolean) => ReactNode][]): ReactNode[
 
 /**
  * PBR Properties: base colour, metallic, roughness, reflectance, translucency, opacity and emission.
- * `tintsTexture` warns that a non-white base colour multiplies the base colour texture.
+ * `tintsTexture` warns that a non-white base colour multiplies the base colour texture. `mapped` names the scalars a
+ * bound map drives, so their rows can say "x map" while the sliders scale them.
  */
-export function PbrPropertiesSection({ value: v, onChange, tintsTexture = false }: SectionProps & { tintsTexture?: boolean }) {
+export function PbrPropertiesSection({ value: v, onChange, tintsTexture = false, mapped }: SectionProps & {
+  tintsTexture?: boolean; mapped?: { metallic?: boolean; roughness?: boolean; reflectance?: boolean };
+}) {
+  // While the sliders scale their maps, a mapped one says so: it is a multiplier, 1 showing the map as painted.
+  const scaled = (channel: 'metallic' | 'roughness' | 'reflectance') => v.factorsScaleMaps === true && mapped?.[channel] === true;
   return (
     <DocScope page={DOC_PAGE}>
       <Section title='Properties'>
@@ -94,11 +110,14 @@ export function PbrPropertiesSection({ value: v, onChange, tintsTexture = false 
                 </span>
               </PropertyRow>
             )],
-            [has(v.metallic), d => <PropertyRow key='metallic' marks='metallic' label='Metallic' divider={d}><Slider min={0} max={1} step={0.01} value={v.metallic!} onChange={x => onChange({ metallic: x })} /></PropertyRow>],
-            [has(v.roughness), d => <PropertyRow key='roughness' marks='roughness' label='Roughness' divider={d}><Slider min={0} max={1} step={0.01} value={v.roughness!} onChange={x => onChange({ roughness: x })} /></PropertyRow>],
+            [has(v.metallic), d => <PropertyRow key='metallic' marks='metallic' label={scaled('metallic') ? 'Metallic × map' : 'Metallic'} doc='Metallic' divider={d}><Slider min={0} max={1} step={0.01} value={v.metallic!} onChange={x => onChange({ metallic: x })} /></PropertyRow>],
+            [has(v.roughness), d => <PropertyRow key='roughness' marks='roughness' label={scaled('roughness') ? 'Roughness × map' : 'Roughness'} doc='Roughness' divider={d}><Slider min={0} max={1} step={0.01} value={v.roughness!} onChange={x => onChange({ roughness: x })} /></PropertyRow>],
             // Dielectric specular level. 0.5 reproduces the fixed 4% reflectance every non-metal used to
             // have; water sits near 0.35, skin near 0.42, gemstones 0.55-0.7. No effect at metallic 1.
-            [has(v.reflectance), d => <PropertyRow key='reflectance' marks='reflectance' label='Reflectance' divider={d}><Slider min={0} max={1} step={0.01} value={v.reflectance!} onChange={x => onChange({ reflectance: x })} /></PropertyRow>],
+            [has(v.reflectance), d => <PropertyRow key='reflectance' marks='reflectance' label={mapped?.reflectance ? 'Reflectance × map' : 'Reflectance'} doc='Reflectance' divider={d}><Slider min={0} max={1} step={0.01} value={v.reflectance!} onChange={x => onChange({ reflectance: x })} /></PropertyRow>],
+            // glTF's rule for the sliders and their maps; older materials were made with a bound map replacing its
+            // slider, and keep that until this is switched on.
+            [has(v.factorsScaleMaps), d => <PropertyRow key='factorsScaleMaps' marks='factorsScaleMaps' label='Sliders scale maps' divider={d}><Toggle checked={v.factorsScaleMaps === true} onChange={c => onChange({ factorsScaleMaps: c })} doc={false} /></PropertyRow>],
             // Thin-surface light transmission (leaves, grass, paper). Stored in the G-buffer as a negative
             // metallic, so a translucent surface is always shaded as a dielectric.
             [has(v.translucency), d => <PropertyRow key='translucency' marks='translucency' label='Translucency' divider={d}><Slider min={0} max={1} step={0.01} value={v.translucency!} onChange={x => onChange({ translucency: x })} /></PropertyRow>],
@@ -119,9 +138,13 @@ export function PbrPropertiesSection({ value: v, onChange, tintsTexture = false 
   );
 }
 
-/** Cutout: the alpha threshold, with an optional mask slot beside it. */
+/**
+ * Cutout: the alpha threshold, with an optional mask slot beside it. On a transparent material (`opacityFromMask`
+ * passed), the mask can be its opacity map instead of a cutout.
+ */
 export function CutoutSection({ value: v, onChange, mask }: SectionProps & { mask?: ReactNode }) {
   if (!has(v.alphaCutoff)) return null;
+  const modeRow = !!mask && has(v.opacityFromMask);
   return (
     <DocScope page={DOC_PAGE}>
       <Section title='Cutout'>
@@ -131,7 +154,17 @@ export function CutoutSection({ value: v, onChange, mask }: SectionProps & { mas
           <PropertyRow label='Alpha cutoff' marks='alphaCutoff' divider={!!mask}>
             <Slider min={0} max={1} step={0.01} value={v.alphaCutoff!} onChange={x => onChange({ alphaCutoff: x })} />
           </PropertyRow>
-          {mask && <PropertyRow label='Mask' marks='textures.mask' divider={false}>{mask}</PropertyRow>}
+          {mask && <PropertyRow label='Mask' marks='textures.mask' divider={modeRow}>{mask}</PropertyRow>}
+          {/* Cut where it is dark, or (transparent only) see through where it is dark: an opacity map. A cutout then
+              reads the base colour's alpha. */}
+          {modeRow && (
+            <PropertyRow label='Mask use' marks='config.opacityFromMask' divider={false}>
+              <Select value={v.opacityFromMask ? 'opacity' : 'cutout'} onChange={e => onChange({ opacityFromMask: e.target.value === 'opacity' })}>
+                <option value='cutout'>Cutout</option>
+                <option value='opacity'>Opacity</option>
+              </Select>
+            </PropertyRow>
+          )}
         </PropertyTable>
       </Section>
     </DocScope>

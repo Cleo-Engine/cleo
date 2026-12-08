@@ -95,9 +95,11 @@ fn fs_main(in: VertexOutput) -> DBuffer {
                                               decalCellUv(s.uv, u_decal.u_flipB, textureDimensions(u_material_ormTexture_texture, 0)),
                                               s.ddx * u_decal.u_flipB.zw, s.ddy * u_decal.u_flipB.zw).rgb,
                              u_decal.u_flipBlend);
+        // glTF: a factor scales its map (factorsScaleMaps); without it the map replaces the factor.
+        let scaled = u_material.factorsScaleMaps != 0;
         if (u_material.hasOcclusionMap != 0) { ao = orm.r; }
-        if (u_material.hasRoughnessMap != 0) { roughness = orm.g; }
-        if (u_material.hasMetallicMap != 0) { metallic = orm.b; }
+        if (u_material.hasRoughnessMap != 0) { roughness = select(orm.g, roughness * orm.g, scaled); }
+        if (u_material.hasMetallicMap != 0) { metallic = select(orm.b, metallic * orm.b, scaled); }
     }
 
     // The decal's normal map, decoded in a frame laid on the RECEIVING surface: tangent = the decal's

@@ -41,6 +41,15 @@ export { readFbxTextures, isBinaryFbx, fbxBaseName } from "./graphics/utils/fbxE
 export type { FbxTextureInfo, FbxEmbeddedImage, FbxMaterialTextures } from "./graphics/utils/fbxEmbedded";
 export { GLTFLoader } from "./graphics/utils/gltfLoader";
 export type { GltfParseResult, GltfMeshDescriptor, GltfMaterialDescriptor, GltfImageSource } from "./graphics/utils/gltfLoader";
+// The import rules every model route runs (graphics/utils/importMaterialRules.ts), and the pieces they are made of.
+export { applyImportRules, factsWanted, bakesWanted, headerFacts, isGlassName, findOpacitySidecar } from "./graphics/utils/importMaterialRules";
+export type { ImportNote, ImportRule, ImportRoute, MaterialSource, ImportFacts, BakeRequest, BakeResult } from "./graphics/utils/importMaterialRules";
+export { refineImportedMaterials, browserImageCodec } from "./graphics/utils/importMaterials";
+export type { ImageCodec } from "./graphics/utils/importMaterials";
+export { readMtl } from "./graphics/utils/mtlReader";
+export type { MtlLibrary, MtlMaterial } from "./graphics/utils/mtlReader";
+export { materialFromDescriptor } from "./graphics/utils/materialFromDescriptor";
+export { coverageMapsOf, masksOpacity, masksCutout, COVERAGE_BITS } from "./graphics/materialCoverage";
 // Which shader programs a game draws with, read off its scenes at publish (features/publish/collectProgramUsage.ts).
 export { createProgramUsage, usageFromSceneJson, usageFromRenderSettings, usageFromScriptSources, castsShadows, programsFor, PROGRAM_CLASS } from "./graphics/programUsage";
 export type { ProgramUsage } from "./graphics/programUsage";

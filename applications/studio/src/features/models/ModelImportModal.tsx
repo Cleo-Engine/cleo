@@ -161,6 +161,23 @@ export default function ModelImportModal() {
               )}
             </div>
 
+            {/* What the import rules made of the materials (graphics/utils/importMaterialRules.ts): every change to
+                what the file said -- glass recognised, a lost opacity map restored, a see-through flag that hid
+                nothing dropped -- with the reason, so nothing about the import's look is a silent guess. */}
+            {(info.materialNotes?.length ?? 0) > 0 && (
+              <div>
+                <SectionTitle title='Materials' className='mb-1' />
+                <div className='space-y-1'>
+                  {info.materialNotes!.map((n, k) => (
+                    <div key={`${n.material}:${n.rule}:${k}`} className='bg-surface-raised border border-control rounded px-2 py-1'>
+                      <div className='text-ui truncate' title={n.material}>{n.material}</div>
+                      <div className='text-ui-xs text-dim'>{n.message}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Separation — only worth asking about when the file actually holds more than one piece. */}
             {info.subMeshCount > 1 && (
               <div>

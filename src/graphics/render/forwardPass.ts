@@ -464,7 +464,10 @@ export class ForwardPass {
     private _runTransparents(scene: Scene, queue: ModelNode[], volumes: readonly FluidVolumeNode[]): void {
         const camPos = this._view.camera.position;
         const depthKey = new Map<ModelNode, number>();
-        for (const node of queue) depthKey.set(node, vec3.squaredDistance(camPos, node.worldPosition));
+        // By the centre of what each one draws, as the opaque G-buffer sorts (GeometryPass), not by its origin: an
+        // imported model's parts routinely share one origin far from their geometry (every part of a glTF scene
+        // exported with its transforms applied sits at 0,0,0), and then sort in no particular order.
+        for (const node of queue) depthKey.set(node, vec3.squaredDistance(camPos, node.getBoundingSphere().center));
         queue.sort((a, b) => depthKey.get(b)! - depthKey.get(a)!);
         const items: PlanItem[] = queue.map(node => {
             const materials = node.model?.materials ?? [];

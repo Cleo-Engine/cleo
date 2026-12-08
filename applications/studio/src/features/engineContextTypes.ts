@@ -1,5 +1,5 @@
 import type { AnimationCompatibility, BoneMapping, HullQuality, Skin } from "cleo";
-import type { UnresolvedTexture } from "../utils/modelImport";
+import type { MaterialImportNote, UnresolvedTexture } from "../utils/modelImport";
 import type { PartInfo, PartGroup } from "../utils/submeshGroups";
 import type { ModelLodDef } from "../utils/models";
 import type { AssetKind } from "../utils/vfs";
@@ -29,6 +29,8 @@ export type PendingModelImportView = {
   normalizeByDefault?: boolean;
   /** Where the files were downloaded from, when an asset source sent them (features/assetSources). */
   provenance?: AssetProvenance;
+  /** What the import rules made of each material, and why (graphics/utils/importMaterialRules.ts). */
+  materialNotes?: MaterialImportNote[];
 };
 
 /** What an import is told about the files beyond the files themselves (an asset source's download). */

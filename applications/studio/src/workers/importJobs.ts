@@ -7,13 +7,16 @@
 // Studio for two minutes with no error anywhere. importWorkerSafety.test.ts loads this file with no
 // DOM to keep it that way.
 
-import { parseAssimpFiles, parseResultTransferables, convertToGltf2FromFiles, readAssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader'
+import { parseAssimpFiles, parseResultTransferables, convertToGltf2FromFiles, readAssimpMaterials } from 'cleo/graphics/utils/assimpLoader'
 import { GLTFLoader } from 'cleo/graphics/utils/gltfLoader'
 import type { AssimpParseResult, AssimpTextureSlots } from 'cleo/graphics/utils/assimpLoader'
 import type { GltfParseResult } from 'cleo/graphics/utils/gltfLoader'
 import type { Animation, Skin } from 'cleo/animation/animatedModel'
 import { Geometry } from 'cleo/core/geometry'
-import { readFbxSource, bindEmbeddedImages, slotsFromFbx, decodeDataUriImages } from 'cleo/graphics/utils/fbxEmbedded'
+import { readFbxSource, bindEmbeddedImages, slotsFromFbx, decodeDataUriImages, applyFbxMaterials } from 'cleo/graphics/utils/fbxEmbedded'
+import { refineImportedMaterials } from 'cleo/graphics/utils/importMaterials'
+import { readMtl, type MtlLibrary } from 'cleo/graphics/utils/mtlReader'
+import { objPbrOf, objAsParseResult } from 'cleo/graphics/utils/objMaterials'
 import { decodeRadianceHdr } from '../utils/hdri/rgbe'
 import { equirectToCubeFaces } from '../utils/hdri/equirectToCube'
 
@@ -130,12 +133,23 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
     case 'parseModel': {
       onProgress(0.05, 'Reading model')
       const parsed = await parseAssimpFiles(job.files)
+      // PBR, as every other route imports: assimp's reading plus the .mtl's own text for what it loses (the glass
+      // models, Tf, the PBR extension), through the import rules (graphics/utils/objMaterials.ts).
+      onProgress(0.8, 'Reading materials')
+      const pbr = objPbrOf(parsed, await readMtlFiles(job.files), job.files.map(f => f.name))
+      const asGltf = objAsParseResult(parsed, pbr)
+      await refineImportedMaterials(asGltf, job.files, 'obj')
+      pbr.notes = asGltf.notes
+      parsed.pbr = pbr
       onProgress(0.95, 'Parsed')
       return { result: { kind: 'parseModel', parsed }, transfer: parseResultTransferables(parsed) }
     }
     case 'parseGltf': {
       onProgress(0.05, 'Reading glTF')
       const parsed = await new GLTFLoader().parseDescriptorsFromFiles(job.files, job.animated)
+      // The import rules (graphics/utils/importMaterials.ts): measured, baked and refined while the bytes are here.
+      onProgress(0.8, 'Reading materials')
+      await refineImportedMaterials(parsed, job.files, 'gltf')
       onProgress(0.95, 'Parsed')
       return { result: { kind: 'parseGltf', parsed }, transfer: GLTFLoader.parseResultTransferables(parsed) }
     }
@@ -160,6 +174,7 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
       // its output at all — so the other maps are recovered from the SOURCE.
       onProgress(0.8, 'Recovering material maps')
       let recovered: AssimpTextureSlots[]
+      const isFbx = job.files.some(f => f.name.toLowerCase().endsWith('.fbx'))
       if (fbx) {
         // A binary .fbx: its own node records name every slot and carry every embedded image, read in
         // milliseconds. The assimp route below costs a second full conversion (~45 s on a 120 MB
@@ -167,12 +182,19 @@ export async function runImportJob(job: ImportJob, onProgress: ProgressSink = ()
         recovered = slotsFromFbx(fbx.info, parsed)
         parsed.embedded = fbx.info.embedded
         bindEmbeddedImages(parsed, fbx.info)
+        // Its transparency, transmission and opacity maps, as the file has them (the conversion reads its own way).
+        applyFbxMaterials(parsed, fbx.info, job.files)
       } else {
-        recovered = await readAssimpTextureSlots(job.files)
+        const read = await readAssimpMaterials(job.files)
+        recovered = read.slots
+        // An ASCII .fbx: the same reading, from assimp's own (it is the one that could see the records).
+        if (isFbx) applyFbxMaterials(parsed, { embedded: [], materials: read.materials }, job.files)
       }
       // Base64 data URIs decoded HERE, off the main thread. The glTF2 export embeds every image that
       // way, and decoding a 20 MB string on the main thread was part of what froze Studio.
       decodeDataUriImages(parsed)
+      onProgress(0.85, 'Reading materials')
+      await refineImportedMaterials(parsed, job.files, isFbx ? 'fbx' : 'gltf')
       if (job.weldCreaseDeg && job.weldCreaseDeg > 0) {
         onProgress(0.9, 'Welding meshes')
         weldDescriptors(parsed, job.weldCreaseDeg)
@@ -215,4 +237,11 @@ export function weldDescriptors(parsed: GltfParseResult, creaseDeg: number): voi
     }
     if (skinned) [mesh.jointIndices, mesh.jointWeights] = attributes
   }
+}
+
+/** Every uploaded .mtl, read and merged (an OBJ may name several libraries). Null when there is none. */
+async function readMtlFiles(files: File[]): Promise<MtlLibrary | null> {
+  const libraries = await Promise.all(files.filter(f => f.name.toLowerCase().endsWith('.mtl')).map(async f => readMtl(await f.text())))
+  if (!libraries.length) return null
+  return { materials: libraries.flatMap(l => l.materials), ...(libraries.find(l => l.exporter)?.exporter ? { exporter: libraries.find(l => l.exporter)!.exporter } : {}) }
 }

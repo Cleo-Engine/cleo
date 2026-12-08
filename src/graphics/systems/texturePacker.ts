@@ -11,6 +11,7 @@ import { TextureManager } from "./textureManager";
 import { setViewportSize } from "../renderStats";
 import { Logger } from "../../core/logger";
 import { cyrb53 } from "../material";
+import { masksCutout } from "../materialCoverage";
 import ChannelPackProgram from '../shaders/wgsl/channelPack.wgsl';
 import ColorDilateProgram from '../shaders/wgsl/colorDilate.wgsl';
 import type { Material } from "../material";
@@ -159,36 +160,40 @@ export class TexturePacker {
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * PBR: metallicMap + roughnessMap + occlusionMap -> one ORM texture. A source's channel is INFERRED:
-     * a texture in several slots is pre-packed and takes its ORM channel, one in a single slot reads red.
+     * PBR: metallicMap + roughnessMap + occlusionMap (+ specularMap, in the alpha) -> one ORM texture. A source's
+     * channel is INFERRED: a texture in several slots is pre-packed and takes its ORM channel (alpha for the
+     * specular level), one in a single slot reads red.
      */
     private _syncPBR(material: Material, frame: number): void {
         const occlusion = material.textures.get('occlusionMap');
         const roughness = material.textures.get('roughnessMap');
         const metallic = material.textures.get('metallicMap');
+        const specular = material.textures.get('specularMap');
 
         const flags = {
             hasOcclusionMap: !!occlusion,
             hasRoughnessMap: !!roughness,
-            hasMetallicMap: !!metallic
+            hasMetallicMap: !!metallic,
+            hasSpecularMap: !!specular
         };
 
-        if (!occlusion && !roughness && !metallic) {
+        if (!occlusion && !roughness && !metallic && !specular) {
             this._clear(material, 'ormTexture', flags);
             return;
         }
 
         const uses = new Map<string, number>();
-        for (const id of [occlusion, roughness, metallic])
+        for (const id of [occlusion, roughness, metallic, specular])
             if (id) uses.set(id, (uses.get(id) || 0) + 1);
-        const channelOf = (id: string, orm: 0 | 1 | 2): 0 | 1 | 2 => (uses.get(id) || 0) > 1 ? orm : 0;
+        const channelOf = (id: string, orm: 0 | 1 | 2 | 3): 0 | 1 | 2 | 3 => (uses.get(id) || 0) > 1 ? orm : 0;
 
         this._bind(material, 'ormTexture', {
             r: occlusion ? { textureId: occlusion, channel: channelOf(occlusion, 0) } : { constant: 1, ignored: true },
             g: roughness ? { textureId: roughness, channel: channelOf(roughness, 1) } : { constant: 1, ignored: true },
             b: metallic ? { textureId: metallic, channel: channelOf(metallic, 2) } : { constant: 1, ignored: true },
-            // Nothing reads the ORM alpha; leaving it free keeps a channel available for later.
-            a: { constant: 1, ignored: true }
+            // The dielectric specular level (Material.PBR `specularMap`), which multiplies `reflectance`. Ignored
+            // without one, so an ORM-only material keeps the identity fast path.
+            a: specular ? { textureId: specular, channel: channelOf(specular, 3) } : { constant: 1, ignored: true }
         }, flags, frame);
     }
 
@@ -199,11 +204,12 @@ export class TexturePacker {
     /**
      * A cutout material (alphaCutoff > 0) gets its base colour edge-padded under what the cutout hides.
      * See colorDilate.wgsl for why a black-backed grass map otherwise turns black at a distance and keeps
-     * a dark fringe up close. Coverage is the mask map's red when there is one, else base alpha.
+     * a dark fringe up close. Coverage is the mask map's red when it cuts, else base alpha (a mask that is a
+     * transparent material's OPACITY map does not cut: graphics/materialCoverage.ts).
      */
     private _syncDilation(material: Material, frame: number): void {
         const base = material.textures.get('baseColorTexture');
-        const mask = material.textures.get('maskMap');
+        const mask = masksCutout(material) ? material.textures.get('maskMap') : undefined;
         const cutoff = Number(material.properties.get('alphaCutoff') ?? 0);
         if (!base || !(cutoff > 0) || isDerivedTextureId(base)) {
             if (this._dilations.has(material) || material.textures.has(DILATED_BASE_SLOT)) {

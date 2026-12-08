@@ -11,7 +11,9 @@ A multi-file model — a `.gltf` beside its `.bin` and a `textures/` folder — 
 **together**, and is grouped by relative path. Dropping a folder works.
 
 `.fbx` and `.glb` are converted to glTF2 first and then read by the same reader as a `.gltf`, so all
-three routes end up in the same place.
+three routes end up in the same place. Every format's materials come in as **PBR**, and through the same
+import rules, so a model looks the same whichever format it came in: see
+[How materials are imported](#how-materials-are-imported).
 
 ### The review modal
 
@@ -23,6 +25,7 @@ that model.
 |---|---|
 | **Missing textures** | Textures the model references that were not in the drop, listed under **Textures** with **Select missing textures…** to pick replacements. A picked file is aliased to the expected name and the model re-parsed. |
 | **Unloadable references** | Textures embedded in the model in a format the browser cannot read. There is no file to pick: re-export the model with its textures as separate `.png` / `.jpg` files and import them together. |
+| **Materials** | What the import made of each material that it read differently from the file, and why: glass recognised, a lost opacity map restored, a see-through setting that hid nothing dropped, a map baked. Nothing about how an import looks is a silent guess. See [How materials are imported](#how-materials-are-imported). |
 | **Contents** | Shown when the file holds more than one part: whether they become one asset or several, merged into one mesh or kept as separate nodes. |
 | **Separate** | One asset per sub-model, each centred on its own origin. |
 | **Merge** | Collapse sub-meshes into one mesh with one submesh per material. Parts that use different material types, or mix opaque and transparent, stay separate, and the log says why. |
@@ -32,7 +35,46 @@ that model.
 Progress runs queued → parsing → **review** → reparsing → scaling → textures → materials → saving.
 The review step shows as *paused*, which is how you tell "waiting on you" from "still working".
 
-Import creates **material assets** automatically, one per material the file declares.
+Import creates **material assets** automatically, one per material the file declares, named as the file names
+them (a tool's bare default, like `Material.001`, gets the model's name in front).
+
+### How materials are imported
+
+Each format's materials are read the way the format's own standard, and the importers of other engines,
+read them, into the same PBR material:
+
+| From | Becomes |
+|---|---|
+| **glTF base colour** | Base colour; its texture's alpha is the coverage of an `alphaMode: BLEND` material (**Use texture alpha**), a cutout for `MASK`, ignored for `OPAQUE`. |
+| **glTF metallic / roughness** | Their factors **multiply** their map (**Sliders scale maps**), as glTF defines them. |
+| **`KHR_materials_transmission`** | [Refraction](#refraction), tinted by the base colour as glTF tints transmission. Its texture is baked into an opacity map: clear where it transmits, solid where it does not. With `_volume`, `_ior` and `_dispersion`: thickness (a thickness map averaged), index and dispersion. A metal does not transmit: transmission on one is dropped. Not BLEND, it writes depth (**Write depth**). |
+| **`KHR_materials_specular`** / **`_ior`** | **Reflectance**; their maps are baked into a **Specular** map. |
+| **`KHR_materials_pbrSpecularGlossiness`** | Converted to metal / roughness texel by texel, its maps baked into a base colour and a metallic / roughness map. |
+| **`KHR_materials_unlit`** | A Basic material. |
+| **FBX transparency** | Opacity = 1 − `TransparencyFactor`; where that says fully clear or fully opaque, the `Opacity` property, else 1 − `TransparentColor`. Its `TransparentColor` map is the opacity map. A specular map is a **Specular** map. |
+| **FBX transmission** | From 3ds Max Physical, Maya Standard Surface and Arnold materials: refracting glass in its own transmission colour. |
+| **OBJ / `.mtl`** | `Kd` base colour, `Ns` roughness (1 − √(Ns ⁄ 1000)), or `Pr` / `Pm` and their maps; `d` opacity (else 1 − `Tr`), `map_d` the opacity map, `Ke` emission. `illum` 4, 6, 7 or 9 is glass, at the `Ni` index, in its own `Tf` colour. |
+
+Then, for what files get wrong:
+
+- **Lost transparency.** A see-through material whose texture lost its alpha (Poly Haven converts its
+  glTF textures to JPEG, say) gets its opacity map back from a file beside it: the alpha half of a
+  Blender-merged image's name (`…_diff-…_opacity`), or the colour texture's name with `diff` / `albedo`
+  / `basecolor` turned into `opacity` or `alpha`. A base colour texture named like an opacity map is used as one.
+- **Glass by name.** A see-through material named like glass (glass, window, windshield, lens, crystal,
+  bottle, jar, vial, pane; not frame, wood, metal, handle, label…) becomes thin refracting glass with its
+  highlights kept, clear rather than tinted by its texture. With nothing left to say how clear, Opacity 0.1.
+- **See-through that is not.** `BLEND` with nothing see-through in it imports opaque; with an
+  all-or-nothing alpha, as a cutout. Both are depth-tested and cast proper shadows.
+- **Glass finishing.** Every see-through material gets a [Translucent shadow](#translucent-shadows), and
+  a two-sided one draws its [back faces first](#back-faces-first).
+
+The **Materials** list of the review says which of these applied. A model imported before these rules
+keeps its materials; import it again to have them.
+
+The import reads only what the file's images show where each material uses them (an atlas shared by glass
+and metal is judged per material). A dielectric specular colour is kept as its strength alone, as in a
+scalar specular input; clearcoat, iridescence and anisotropy textures and `KHR_materials_sheen` are not read.
 
 ### Merge or separate?
 
@@ -240,7 +282,13 @@ intensity. Blend 0 (the default) glows in the surface's own colour. glTF carries
 `diffuseTransmissionColorFactor`, and Cleo's own exports carry the exact value. The far impostor of a
 foliage layer glows untinted.
 
-**Textures** — one slot per map. Drop a texture on a slot, or pick one.
+**Textures** — one slot per map. Drop a texture on a slot, or pick one. PBR's **Specular** slot is a
+specular level map (red): it multiplies Reflectance where it is painted.
+
+| Field | What it does |
+|---|---|
+| **Sliders scale maps** | PBR, with a metallic, roughness or specular map: the **Metallic** and **Roughness** sliders multiply their maps (1 shows a map as painted), as glTF defines them, and their rows read "× map". Off, a bound map replaces its slider, the rule materials made before it keep. New materials and imports have it on. |
+| **Mask use** | On a Transparent material with a Mask: **Cutout** cuts where the mask is dark; **Opacity** reads it as an opacity map instead, see-through where it is dark. With Opacity, a cutout reads the base colour's alpha. |
 
 **Cutout** — **Alpha cutoff**, with the **Mask** texture beside it (Blinn-Phong and Cel keep the mask
 with their other textures). **`0` disables cutout entirely**; above zero it tests the mask texture's
@@ -271,6 +319,8 @@ wireframe.
 | **Transparent** | Blends the surface over what is behind it instead of drawing it opaque. For glass and water-like surfaces; prefer an alpha cutout for leaves and fences. |
 | **Cast Shadow** | The surface casts shadows. |
 | **Translucent shadow** | The shadow lets light through instead of going black: lighter by the Opacity, coloured by the Translucency, tinted by Refraction, and focused into caustics by a refracting solid. From the sun and spot lights. Offered on a Transparent material, or a PBR one with Translucency. See [Translucent shadows](#translucent-shadows). |
+| **Use texture alpha** | Transparent only: the base colour texture's alpha joins the Opacity, as glTF's `alphaMode: BLEND` reads it. Off, the surface is see-through by its Opacity alone, whatever its texture's alpha holds. |
+| **Write depth** | Transparent only: the surface writes depth, so its own parts hide each other the way an opaque surface's do. For a refracting surface that replaces what is behind it (glTF transmission that is not BLEND); particles and transparent surfaces behind it are then hidden by it. |
 | **Probeable** | Light probes and GI volumes see the surface when they capture the scene. Turn it off for something that moves or should not tint the light around it. |
 | **Receive decals** | Decals land on the surface. Off, no decal does, on any route: bullet holes, blood and the like stay on the ground and walls around it. A character's skin is the usual case (the Sandbox's Mannequins). It costs one depth pass over the surfaces with it off that a visible decal's box reaches; a frame with none pays nothing. |
 | **Side** | Which faces draw: the front, the back, or both. |
@@ -468,7 +518,7 @@ surface to bend light by, the ripple and the texture bend it instead.
 |---|---|
 | **Index of refraction** | How strongly the surface bends light, as the real material's index: 1 bends nothing, water 1.33, glass 1.52, diamond 2.42. |
 | **Thickness (m)** | How far light travels inside before it comes out. 0 is a thin sheet, like a window or a bubble, which barely shifts the view; a lens or a block bends it more. |
-| **Frost** | Blurs what is seen through it, as frosted glass. A rough PBR surface blurs it too. |
+| **Frost** | Blurs what is seen through it, as frosted glass. A rough PBR surface blurs it too, by its Roughness value: a roughness map shades the surface texel by texel but does not vary the blur. |
 | **Dispersion** | Splits the light into colours at the edges of what is seen through it, as a prism or a diamond does. |
 | **Tint** | The colour light keeps after travelling one Tint distance through the material. White tints nothing. |
 | **Tint distance (m)** | How far light travels inside before it takes the full Tint: shorter makes a deeper colour. |
@@ -477,6 +527,7 @@ surface to bend light by, the ripple and the texture bend it instead.
 | **Ripple speed** | How fast the ripples move. |
 | **Static ripple** | Holds the ripples still, as in rippled glass or a frozen pond: the view stays bent in the same pattern, and Ripple speed waits until it is off again. |
 | **Texture bend** | Basic only: how far the texture's red and green channels push what is seen through it, a hand-painted distortion map. |
+| **Tint by base colour** | How much the base colour tints what is seen through it. 1 (the default) is glTF's transmission, where the base colour is the glass's colour; 0 leaves the glass its own colour, the Tint, and the base colour only the surface's, as OpenPBR and an OBJ's `Tf` have it. Imported glass whose colour is its own comes in at 0. |
 
 The presets are **Window glass**, **Thick glass**, **Frosted glass**, **Water**, **Ice**, **Diamond**,
 **Crystal**, **Bottle glass** and **Heat haze**. What it sees through is the scene drawn behind it,

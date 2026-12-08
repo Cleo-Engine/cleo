@@ -64,6 +64,11 @@ struct BasicMaterial {
      * display-referred editor overlay. 0 — never written — reads as 1.
      */
     preExposure: f32,
+    /**
+     * Which textures join a TRANSPARENT surface's coverage (graphics/materialCoverage.ts). Basic always multiplies
+     * its texture's alpha; bit 2 adds the mask's red as an opacity map. Written by MaterialBinder, 0 when opaque.
+     */
+    coverageMaps: i32,
     // Basic takes the transparency extras that need no surface normal (graphics/materialExtras.ts).
 #include "./materialExtrasMembers.wgsl"
 };
@@ -77,7 +82,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // gradients are taken here, in uniform control flow, for the mip-aware alpha (chunks/alphaCutout).
     let cutDx = dpdx(in.uv);
     let cutDy = dpdy(in.uv);
-    if (u_material.hasMaskMap != 0 && u_material.alphaCutoff > 0.0) {
+    // Not while the mask is a transparent surface's opacity map (coverageMaps bit 2).
+    if (u_material.hasMaskMap != 0 && u_material.alphaCutoff > 0.0 && (u_material.coverageMaps & 2) == 0) {
         let mask = cutoutAlpha(textureSample(u_material_maskMap_texture, u_material_maskMap_sampler, in.uv).r,
                                cutDx, cutDy, textureDimensions(u_material_maskMap_texture, 0));
         if (mask < u_material.alphaCutoff) { discard; }
@@ -94,6 +100,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         texel = textureSample(u_material_texture_texture, u_material_texture_sampler, in.uv);
         color *= toLinear(texel.rgb);
         alpha *= texel.a;
+    }
+    // A transparent surface's opacity map (graphics/materialCoverage.ts).
+    if ((u_material.coverageMaps & 2) != 0) {
+        alpha *= textureSampleGrad(u_material_maskMap_texture, u_material_maskMap_sampler, in.uv, cutDx, cutDy).r;
     }
 
     // Soft fade: the view depths of the scene behind and of this fragment, from the same window depth.

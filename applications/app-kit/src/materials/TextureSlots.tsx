@@ -8,7 +8,7 @@ import { useRowMarks } from '../ui/rowMarks';
 // in the same tiles. What fills a slot stays each app's own (Studio's texture library, the Creator's
 // generated or uploaded images).
 
-export type PbrTextureSlot = 'baseColor' | 'metallic' | 'roughness' | 'normal' | 'occlusion' | 'emissive' | 'height';
+export type PbrTextureSlot = 'baseColor' | 'metallic' | 'roughness' | 'normal' | 'occlusion' | 'specular' | 'emissive' | 'height';
 
 /**
  * The slots in inspector order. `key` is the engine Material.PBR texture name. Metallic, Roughness and
@@ -21,6 +21,8 @@ export const PBR_TEXTURE_SLOTS: { id: PbrTextureSlot; label: string; key: string
   { id: 'roughness', label: 'Roughness', key: 'roughnessMap' },
   { id: 'normal', label: 'Normal', key: 'normalMap' },
   { id: 'occlusion', label: 'Occlusion', key: 'occlusionMap' },
+  // The dielectric specular level (red): packed with the three above, it multiplies Reflectance.
+  { id: 'specular', label: 'Specular', key: 'specularMap' },
   { id: 'emissive', label: 'Emissive', key: 'emissiveMap' },
   { id: 'height', label: 'Height', key: 'displacementMap' },
 ];

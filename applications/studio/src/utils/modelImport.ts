@@ -1,4 +1,4 @@
-import { Logger, Node, ModelNode, Model, AnimatedModel, Loader } from 'cleo'
+import { Logger, Node, ModelNode, Model, AnimatedModel, Loader, type ImportNote } from 'cleo'
 import { parseModelFiles, parseGltfFiles, parseModelAsGltfFiles, ImportCancelled } from '../workers/importClient'
 import { yieldToPaint as nextPaint } from '@cleo/app-kit/feedback/loadingStore'
 import { clamp } from '@cleo/app-kit/utils/math';
@@ -15,7 +15,9 @@ export type ImportProgress = (fraction: number, stage: string) => void
  *  - `from` names the material and slot that asked, so a bare filename can be explained.
  */
 export type UnresolvedTexture = { name: string; from: string }
-export type TextureLoadReport = { missingFiles: UnresolvedTexture[]; unloadable: UnresolvedTexture[] }
+/** One change the engine's import rules made to a material, and why (graphics/utils/importMaterialRules.ts). */
+export type MaterialImportNote = ImportNote
+export type TextureLoadReport = { missingFiles: UnresolvedTexture[]; unloadable: UnresolvedTexture[]; materials?: MaterialImportNote[] }
 
 // World TRS of the glTF scene node an entry came from. Mirrors the engine's ImportTransform shape,
 // declared locally so this file does not depend on a freshly rebuilt dist d.ts.
@@ -25,7 +27,7 @@ type ImportedTransform = {
   scale: [number, number, number]
 }
 
-type ParsedEntry = { name: string; model: Model | AnimatedModel; transform?: ImportedTransform }
+type ParsedEntry = { name: string; model: Model | AnimatedModel; transform?: ImportedTransform; materialName?: string }
 
 // Quaternion → euler DEGREES, inverting gl-matrix's quat.fromEuler composition (q = qz⊗qy⊗qx).
 // Rotations must be applied via setRotation: Node.serialize saves only the eulers, and setQuaternion
@@ -60,7 +62,9 @@ export async function parseBundleToRoot(
   files: File[],
   name: string,
   onProgress: ImportProgress = () => {}
-): Promise<{ root: Node; children: ModelNode[]; textures: TextureLoadReport }> {
+): Promise<{ root: Node; children: ModelNode[]; textures: TextureLoadReport;
+            /** The source's name for each part's material, where the file names it. */
+            materialNames: Map<ModelNode, string> }> {
   const extOf = (f: File) => f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
   const isGltf = files.some(f => extOf(f) === '.gltf' || extOf(f) === '.glb')
   const convertible = !files.some(f => extOf(f) === '.gltf') && files.some(f => extOf(f) === '.fbx' || extOf(f) === '.glb')
@@ -68,7 +72,7 @@ export async function parseBundleToRoot(
   const textures: TextureLoadReport = { missingFiles: [], unloadable: [] }
   // A discarded route must not leave its findings behind, or the review reports missing textures for a
   // parse that no longer counts.
-  const forget = () => { textures.missingFiles.length = 0; textures.unloadable.length = 0 }
+  const forget = () => { textures.missingFiles.length = 0; textures.unloadable.length = 0; delete textures.materials }
 
   // The renderer picks the skinned shader for ANY AnimatedModel, and a jointless mesh drawn with it
   // throws GL_INVALID_OPERATION — so the gate is joint BINDINGS, not clips. A skin with zero clips is fine.
@@ -93,6 +97,7 @@ export async function parseBundleToRoot(
       name: p.name,
       model: p.model,
       transform: p.transform as ImportedTransform | undefined,
+      materialName: (p as { materialName?: string }).materialName,
     }))
 
   let parsed: ParsedEntry[] = []
@@ -132,7 +137,8 @@ export async function parseBundleToRoot(
     const descriptors = await parseModelFiles(files, onProgress)
     onProgress(0.95, 'Building meshes')
     const assembled = await Loader.assembleAssimpModels(descriptors, files, textures)
-    parsed = assembled.map(a => ({ name: a.name, model: new Model(a.geometry, a.material) }))
+    parsed = assembled.map(a => ({ name: a.name, model: new Model(a.geometry, a.material),
+                                   materialName: (a as { materialName?: string }).materialName }))
   }
   if (!parsed.length) throw new Error(`No models parsed from "${name}"`)
 
@@ -153,8 +159,10 @@ export async function parseBundleToRoot(
 
   const root = new Node(name)
   const children: ModelNode[] = []
+  const materialNames = new Map<ModelNode, string>()
   for (const p of parsed) {
     const modelNode = new ModelNode(p.name || name, p.model)
+    if (p.materialName) materialNames.set(modelNode, p.materialName)
     // Place the sub-mesh where its glTF scene node put it; an entry with no transform stays at the origin.
     const t = (p as any).transform as ImportedTransform | undefined
     if (t) {
@@ -165,5 +173,5 @@ export async function parseBundleToRoot(
     root.addChild(modelNode)
     children.push(modelNode)
   }
-  return { root, children, textures }
+  return { root, children, textures, materialNames }
 }

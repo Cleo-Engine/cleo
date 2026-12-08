@@ -22,6 +22,26 @@ interface MaterialConfig {
      * when on, so older materials keep their bytes. See graphics/translucentShadow.ts.
      */
     translucentShadow?: boolean;
+    /**
+     * Opt-in, and meaningful only while `transparent`: the base colour texture's ALPHA joins the coverage, as glTF's
+     * `alphaMode: BLEND` means (alpha = baseColorFactor.a x baseColorTexture.a). Off (absent) by default, so an older
+     * material whose texture happens to carry an alpha channel keeps the uniform opacity it was authored with. The
+     * importers switch it on. See graphics/materialCoverage.ts.
+     */
+    alphaFromTexture?: boolean;
+    /**
+     * Opt-in, and meaningful only while `transparent`: the mask map is an OPACITY map (its red multiplies the
+     * coverage) instead of a cutout. A cutout still works beside it, read from the base colour's alpha. Off (absent)
+     * by default; serialized only when on. See graphics/materialCoverage.ts.
+     */
+    opacityFromMask?: boolean;
+    /**
+     * Opt-in, and meaningful only while `transparent`: the surface writes depth in the transparent queue, so its own
+     * faces hide each other the way an opaque surface's do. What three.js does for a glTF transmission material that
+     * is not `alphaMode: BLEND`: a refracting surface replaces what is behind it (it shows the scene through itself),
+     * so it occludes like an opaque one. Particles behind it are then hidden. Serialized only when on.
+     */
+    depthWrite?: boolean;
     wireframe?: boolean;
     /**
      * Pull this surface toward the camera in CLIP space, for geometry that is coplanar with what it
@@ -45,6 +65,22 @@ interface MaterialConfig {
      * layer, where depth writes follow the queue a model is drawn in. See `EditorOverlays.renderEditorOverlay`.
      */
     overlayDepthWrite?: boolean;
+}
+
+/**
+ * The config switches that are OFF (absent) by default and serialized only when on, so a material that never used
+ * one keeps its exact bytes. One list, read by every copy site: Material's constructor, `serialize` and `parse`, and
+ * AnimatedModel's own material JSON (animation/animatedModel.ts).
+ */
+export const OPT_IN_CONFIG_KEYS = ['translucentShadow', 'alphaFromTexture', 'opacityFromMask', 'depthWrite'] as const;
+export type OptInConfigKey = typeof OPT_IN_CONFIG_KEYS[number];
+
+/** The opt-in switches `config` has on, as `{ key: true }`; nothing for the ones it does not. */
+export function optInConfig(config: unknown): Partial<Record<OptInConfigKey, true>> {
+    const out: Partial<Record<OptInConfigKey, true>> = {};
+    if (!config || typeof config !== 'object') return out;
+    for (const key of OPT_IN_CONFIG_KEYS) if ((config as Record<string, unknown>)[key] === true) out[key] = true;
+    return out;
 }
 
 interface BasicProperties extends HeightConfig {
@@ -190,6 +226,14 @@ interface PBRProperties extends UvConfig {
      */
     reflectance?: number;
     /**
+     * The glTF rule for the scalars and their maps: with a metallic/roughness map (or a specular map) bound, the
+     * `metallic`, `roughness` and `reflectance` scalars MULTIPLY it (glTF 2.0: metallic = metallicFactor x B,
+     * roughness = roughnessFactor x G), as three.js, Godot and Blender's importer do. Off (absent), a bound map
+     * REPLACES its scalar, the rule every material authored before this existed was made under, so it keeps its look.
+     * The importers and Studio's new materials switch it on. Serialized only when on.
+     */
+    factorsScaleMaps?: boolean;
+    /**
      * Thin-surface diffuse transmission, 0..1. Default 0.
      *
      * The share of diffuse light that passes THROUGH the surface instead of bouncing off its lit side:
@@ -262,10 +306,18 @@ interface PBRProperties extends UvConfig {
         metallicMap?: string;
         roughnessMap?: string;
         occlusionMap?: string;
+        /**
+         * The dielectric specular LEVEL per texel, read from RED: it multiplies `reflectance` (0.5 neutral, F0 = 0.16
+         * r^2), as Unreal's and Filament's specular input does. An authored source like the three above: the packer
+         * puts it in the derived ORM texture's alpha, so it costs no texture unit. Where glTF's KHR_materials_specular
+         * maps land on import, baked into one level (graphics/utils/textureBake.ts).
+         */
+        specularMap?: string;
         normalMap?: string;
         emissiveMap?: string;
         /**
-         * Opacity/cutout mask, read from RED. Assign a grayscale map; `alphaCutoff` decides where it cuts.
+         * Opacity/cutout mask, read from RED. Assign a grayscale map; `alphaCutoff` decides where it cuts. On a
+         * transparent material with `config.opacityFromMask` it is an opacity map instead (graphics/materialCoverage.ts).
          *
          * This is where an FBX/OBJ opacity map (aiTextureType_OPACITY) lands on import.
          */
@@ -745,7 +797,7 @@ export class Material {
             wireframe: config?.wireframe || false,
             depthNudge: config?.depthNudge || 0,
             ...(config?.receiveDecals === false ? { receiveDecals: false } : {}),
-            ...(config?.translucentShadow ? { translucentShadow: true } : {}),
+            ...optInConfig(config),
             ...(config?.overlayDepthWrite ? { overlayDepthWrite: true } : {}),
         };
     }
@@ -952,6 +1004,12 @@ export class Material {
         material.properties.set('hasOcclusionMap', tex.occlusionMap ? true : false);
         if (tex.occlusionMap) material.textures.set('occlusionMap', tex.occlusionMap);
 
+        material.properties.set('hasSpecularMap', tex.specularMap ? true : false);
+        if (tex.specularMap) material.textures.set('specularMap', tex.specularMap);
+        // Always written, true or false: uniforms stick to their program, so a material that left it out would read
+        // the previous draw's.
+        material.properties.set('factorsScaleMaps', properties.factorsScaleMaps === true);
+
         material.properties.set('hasEmissiveMap', tex.emissiveMap ? true : false);
         if (tex.emissiveMap) material.textures.set('emissiveMap', tex.emissiveMap);
 
@@ -1015,7 +1073,7 @@ export class Material {
             castShadow: this.config.castShadow,
             probeable: this.config.probeable,
             ...(this.config.receiveDecals === false ? { receiveDecals: false } : {}),
-            ...(this.config.translucentShadow ? { translucentShadow: true } : {}),
+            ...optInConfig(this.config),
         };
         const normalizeType = (t: string) => t === 'basicSkinned' ? 'basic'
             : t === 'blinn_phongSkinned' ? 'blinn_phong'
@@ -1050,6 +1108,8 @@ export class Material {
                 metallic: this.properties.get('metallic'),
                 roughness: this.properties.get('roughness'),
                 reflectance: this.properties.get('reflectance'),
+                // Only when on: a material made under the map-replaces rule keeps its bytes.
+                ...(this.properties.get('factorsScaleMaps') === true ? { factorsScaleMaps: true } : {}),
                 // Omitted at 0, so a material that never used it serialises exactly as it did before.
                 ...(this.properties.get('translucency') ? { translucency: this.properties.get('translucency') } : {}),
                 // Omitted while it blends nothing, for the same reason.
@@ -1080,7 +1140,9 @@ export class Material {
                     occlusionMap: this.textures.get('occlusionMap'),
                     emissiveMap: this.textures.get('emissiveMap'),
                     displacementMap: this.textures.get('displacementMap'),
-                    mask: this.textures.get('maskMap')
+                    mask: this.textures.get('maskMap'),
+                    // Undefined (so absent from the JSON) on every material without one.
+                    specularMap: this.textures.get('specularMap')
                 },
                 config: cfg
             };
@@ -1187,7 +1249,7 @@ export class Material {
             castShadow: m.config?.castShadow,
             probeable: m.config?.probeable,
             receiveDecals: m.config?.receiveDecals,
-            translucentShadow: m.config?.translucentShadow === true,
+            ...optInConfig(m.config),
         };
         const type: string = m.type || 'blinn_phong';
         if (type === 'basic') {
@@ -1213,6 +1275,7 @@ export class Material {
                 // `??`, so a project saved before reflectance existed reloads at the neutral 0.5
                 // rather than at 0, which would strip the specular off every dielectric in it.
                 reflectance: m.reflectance ?? 0.5,
+                factorsScaleMaps: m.factorsScaleMaps === true,
                 translucency: m.translucency ?? 0,
                 translucencyTint: m.translucencyTint,
                 opacity: m.opacity ?? 1.0,
@@ -1242,7 +1305,8 @@ export class Material {
                     occlusionMap: m.textures?.occlusionMap,
                     emissiveMap: m.textures?.emissiveMap,
                     displacementMap: m.textures?.displacementMap,
-                    mask: m.textures?.mask
+                    mask: m.textures?.mask,
+                    specularMap: m.textures?.specularMap
                 }
             }, config);
             // Foliage shades as PBR; the type is what routes it to the foliage variants. Its foliage
