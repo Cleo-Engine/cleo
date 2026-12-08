@@ -24,9 +24,12 @@ export const OBJECT_TABLE_WIDTH_SHIFT = 10;
  *   t4      (dissolve, camera-hole opt-in 0/1, bone palette texel, reserved); a SPRITE's y is 1 minus how much 2D
  *           shadows darken it (Sprite.shadowIntensity: 0, the default's, takes them fully) and its w its soft fade
  *   t5      Basic UV transform (scale.x, scale.y, offset.x, offset.y); (1, 1, 0, 0) for everything else
- *   t6..t7  a MODEL's baked occlusion map: t6 its lightmap uvs' (scale.x, scale.y, offset.x, offset.y) in the atlas,
- *           t7.x its atlas layer + 1 (0: no map; chunks/bakedOcclusion.wgsl); a SPRITE's look ({@link packSpriteRecord}):
- *           t6 (tint r, g, b as authored in sRGB, opacity), t7 (intensity, lit ambient r, g, b)
+ *   t6..t7  a MODEL's baked maps (graphics/bake/occlusionAssignments.ts): t6 its lightmap uvs' (scale.x, scale.y,
+ *           offset.x, offset.y) in the occlusion atlas, t7.x its occlusion layer + 1 (0: no map; chunks/bakedOcclusion.wgsl),
+ *           t7.yz its offset in the LIGHTING atlas (same scale), t7.w its lighting layer + 1 (0: none), and t4.w the
+ *           baked light's multiplier, the volume's intensity (chunks/bakedLighting.wgsl);
+ *           a SPRITE's look ({@link packSpriteRecord}): t6 (tint r, g, b as authored in sRGB, opacity), t7 (intensity,
+ *           lit ambient r, g, b)
  */
 export const OBJECT_RECORD_TEXELS = 8;
 /** log2 of {@link OBJECT_RECORD_TEXELS}. */
@@ -66,8 +69,12 @@ export function packObjectRecord(out: Float32Array, offset: number, model: Array
     out[offset + 22] = uvOffsetX;
     out[offset + 23] = uvOffsetY;
     for (let i = 24; i < OBJECT_RECORD_FLOATS; i++) out[offset + i] = 0;
-    // The baked occlusion map (graphics/bake/occlusionAssignments.ts): (scale.xy, offset.xy, layer + 1).
-    if (lightmap) for (let i = 0; i < 5; i++) out[offset + 24 + i] = lightmap[i];
+    // The baked maps (graphics/bake/occlusionAssignments.ts): occlusion (scale.xy, offset.xy, layer + 1), then the
+    // lighting's offset.xy and layer + 1 into t7.yzw, and its multiplier into t4.w.
+    if (lightmap) {
+        for (let i = 0; i < Math.min(8, lightmap.length); i++) out[offset + 24 + i] = lightmap[i];
+        if (lightmap.length > 8) out[offset + 19] = lightmap[8];
+    }
 }
 
 /**

@@ -29,6 +29,7 @@
 @group(0) @binding(11) var u_material_maskMap_sampler: sampler;
 #if CLEO_LIGHTMAP_UV
 #include "./bakedOcclusion.wgsl"
+#include "./bakedLighting.wgsl"
 #endif
 
 struct PBRMaterial {
@@ -215,6 +216,11 @@ struct PBRMaterial {
     foliageSnow: vec4<f32>,
     /** glTF's rule for the scalars and their maps (Material.PBR `factorsScaleMaps`). Must match the forward twin. */
     factorsScaleMaps: i32,
+    /**
+     * Whether a GI Volume's baked LIGHT is taken (chunks/bakedLighting.wgsl): renderer state, 0 while a capture
+     * draws (a probe must not see baked light and give it back as emission). Written beside `viewPos`.
+     */
+    bakedLighting: i32,
 #include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
@@ -566,6 +572,15 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
         }
         out.gExtras = vec4<f32>(u_material.extrasSlot, clamp(u_material.sssThickness, 0.0, 1.0), exAngle,
                                 clamp(u_material.coatAmount, 0.0, 1.0) * select(0.0, 1.0, (u_material.extrasMask & 2) != 0));
+    }
+#endif
+#if CLEO_LIGHTMAP_UV
+    // The object's baked light (a GI Volume's lighting bake), where the material glows nothing: in the emissive
+    // channel, flagged by bit 7 of the extras slot, for the deferred pass to take as the volumes' claim.
+    if (u_material.bakedLighting != 0 && in.bakedLightUv.z > 0.5 && dot(emissive, emissive) <= 0.0) {
+        let bakedLight = bakedLightAt(in.bakedLightUv);
+        out.gEmissiveAO = vec4<f32>(bakedLight.rgb, ao);
+        out.gExtras.r = out.gExtras.r + 128.0 / 255.0;
     }
 #endif
 #if CLEO_POM

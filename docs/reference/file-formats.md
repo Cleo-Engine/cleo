@@ -192,6 +192,12 @@ chunks beside its probe bake:
 - The pages follow, one byte a texel, and each unwrap's vertex map, indices and lightmap uvs, deflated together.
 - A receiver whose signature no longer matches (its world matrix, its vertex and index counts, its lightmap uvs)
   is outdated and wears no map. Player contract 81.
+- Version 2 adds baked LIGHTING (a volume's `occlusion.indirect`): the header's `lighting` (page size, the
+  occlusion page size over 4; page count; rays; the light it was baked with: sun direction and intensity, sky L0
+  and a signature of the baked lights; whether the volume was additive, for reference) and each lit entry's `light` (its page and
+  position; its size is the occlusion rectangle's over 4). The lighting pages follow the occlusion pages, three
+  binary16 values a texel (E/pi, linear, absolute). The light applies only while the scene's still matches what it
+  was baked with. A bake without lighting is written as version 1. Player contract 82.
 
 ### Player contract
 

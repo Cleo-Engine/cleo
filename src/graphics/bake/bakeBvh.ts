@@ -1,5 +1,5 @@
-// A bounding volume hierarchy over a scene's static triangles in WORLD space, for baking: millions of short rays
-// from the texels of an occlusion map (bake/occlusionBake.ts). Pure and allocation-free while tracing -- flat
+// A bounding volume hierarchy over a scene's static triangles in WORLD space, for baking: millions of rays from the
+// texels of an occlusion map (bake/occlusionBake.ts) and of a lighting map (bake/lightmapGather.ts). Pure and allocation-free while tracing -- flat
 // typed arrays, an explicit stack -- so it runs the same in a worker, in Studio and under Node tests.
 //
 // Unlike core/bvh.ts (one mesh, object space, picking), this one holds every occluder of a bake at once and
@@ -15,6 +15,8 @@ export interface BakeTriangles {
     groups: Int32Array;
     /** LOD level of each triangle within its group (0 when not in one). */
     levels: Int32Array;
+    /** Optional: each triangle's entry in a bake's material palette (bake/lightmapGather.ts). */
+    materials?: Uint16Array;
 }
 
 /** The built tree, transferable to a worker as it is. */
@@ -28,6 +30,10 @@ export interface BakeBvhData {
     tris: Float32Array;
     groups: Int32Array;
     levels: Int32Array;
+    /** Per triangle, in tree order: its index in the input. */
+    ids: Uint32Array;
+    /** Per triangle, in tree order: its material (the input's `materials`), or empty when the input had none. */
+    materials: Uint16Array;
 }
 
 /** Whose rays these are, for the LOD rule. A receiver not in a LOD group is group -1. */
@@ -156,6 +162,8 @@ export function buildBakeBvh(input: BakeTriangles): BakeBvhData {
     // Triangles in tree order, as v0 and two edges (what the intersection test reads).
     const tris = new Float32Array(n * 9);
     const groups = new Int32Array(n), levels = new Int32Array(n);
+    const ids = new Uint32Array(n);
+    const materials = new Uint16Array(input.materials ? n : 0);
     for (let i = 0; i < n; i++) {
         const t = order[i], o = t * 9, w = i * 9;
         tris[w] = P[o]; tris[w + 1] = P[o + 1]; tris[w + 2] = P[o + 2];
@@ -163,8 +171,10 @@ export function buildBakeBvh(input: BakeTriangles): BakeBvhData {
         tris[w + 6] = P[o + 6] - P[o]; tris[w + 7] = P[o + 7] - P[o + 1]; tris[w + 8] = P[o + 8] - P[o + 2];
         groups[i] = input.groups[t] ?? -1;
         levels[i] = input.levels[t] ?? 0;
+        ids[i] = t;
+        if (input.materials) materials[i] = input.materials[t];
     }
-    return { bounds: bounds.slice(0, nodeCount * 6), meta: meta.slice(0, nodeCount * 2), tris, groups, levels };
+    return { bounds: bounds.slice(0, nodeCount * 6), meta: meta.slice(0, nodeCount * 2), tris, groups, levels, ids, materials };
 }
 
 function surfaceArea(x: number, y: number, z: number): number {
@@ -184,8 +194,10 @@ export class BakeTracer {
     private readonly stack = new Int32Array(128);
     /** The last {@link nearest} call's result: whether the hit was a back face. */
     public back = false;
+    /** The last {@link nearest} call's hit triangle, by its TREE position (`bvh.ids[tri]` is its input index); -1 on a miss. */
+    public tri = -1;
 
-    constructor(private readonly bvh: BakeBvhData) {}
+    constructor(public readonly bvh: BakeBvhData) {}
 
     /** Whether the triangle at tree position `i` can shadow `owner` (see the file comment). */
     private counts(i: number, owner: RayOwner): boolean {
@@ -200,9 +212,9 @@ export class BakeTracer {
      */
     public nearest(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, tMax: number, owner: RayOwner): number {
         const { bounds, meta, tris } = this.bvh;
-        if (tris.length === 0) { this.back = false; return Infinity; }
+        if (tris.length === 0) { this.back = false; this.tri = -1; return Infinity; }
         const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz;
-        let best = tMax, hit = false, back = false;
+        let best = tMax, hit = false, back = false, which = -1;
         const stack = this.stack;
         let sp = 0;
         stack[sp++] = 0;
@@ -243,10 +255,11 @@ export class BakeTracer {
                 if (v < 0 || u + v > 1) continue;
                 const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
                 if (t <= 0 || t >= best) continue;
-                best = t; hit = true; back = det < 0;
+                best = t; hit = true; back = det < 0; which = i;
             }
         }
         this.back = hit && back;
+        this.tri = hit ? which : -1;
         return hit ? best : Infinity;
     }
 }

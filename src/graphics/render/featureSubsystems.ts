@@ -94,7 +94,8 @@ export type GiSubsystem = Pick<GiSystem,
     'producedThisFrame' | 'enabled' | 'resolutionScale' | 'raysPerFrame' | 'sunThreshold' | 'shadowTexel' |
     'shadowMaxSize' | 'fillDrawsPerFrame' | 'multiBounce' | 'texture' | 'targetWidth' | 'targetHeight' | 'supported' |
     'settled' | 'staleBakes' | 'outdatedBakes' | 'update' | 'resolve' | 'drawProbeOverlay' | 'lightingAt' | 'ambientAt' |
-    'isCaptured' | 'exportBake' | 'describe' | 'releaseAll' | 'occlusionTexture' | 'occlusionStatus'>;
+    'isCaptured' | 'exportBake' | 'describe' | 'releaseAll' | 'occlusionTexture' | 'occlusionStatus'
+    | 'bakedLightingTexture' | 'lightInputs' | 'gatherLightmap' | 'cancelLightmapGathers'>;
 
 export function createNullGi(): GiSubsystem {
     const t = GI_TIERS.high;
@@ -106,7 +107,9 @@ export function createNullGi(): GiSubsystem {
         staleBakes: new Set(), outdatedBakes: new Set(),
         update() {}, resolve: () => false, drawProbeOverlay() {}, lightingAt: () => 0, ambientAt: () => 0,
         isCaptured: () => false, exportBake: async () => null, describe: () => [], releaseAll() {},
-        occlusionTexture: null, occlusionStatus: () => null,
+        occlusionTexture: null, occlusionStatus: () => null, bakedLightingTexture: null,
+        lightInputs: () => ({ sunDir: null, sunIntensity: 0, skyL0: 0, lightSignature: 0 }),
+        gatherLightmap: () => Promise.reject(new Error('GI is not part of this build')), cancelLightmapGathers: () => {},
     };
 }
 

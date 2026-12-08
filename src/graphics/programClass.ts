@@ -42,6 +42,8 @@ export const PROGRAM_CLASS: Readonly<Record<string, 'core' | 'feature' | 'editor
     giRescale: 'feature',
     giStateStamp: 'feature',
     giProbeOverlay: 'editor',
+    // A GI Volume's baked lighting maps: only Studio bakes them (render/gi/giSystem.ts gatherLightmap).
+    lightmapRadiance: 'editor', lightmapReduce: 'editor',
     // A custom material's cubemap uniform, wrapped from its panorama (render/panoramaCubes.ts).
     panoramaCube: 'feature',
     taaResolve: 'feature', taaSharpen: 'feature', fxaa: 'feature',

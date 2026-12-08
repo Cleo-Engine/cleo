@@ -38,7 +38,7 @@ Blit one internal buffer instead of the final composite. This is the fastest way
 this look wrong":
 
 **Final, Lit Scene, Albedo, Metallic, Normal, Roughness, Emissive, AO, Extras, Depth, SSAO, Indirect,
-Reflections, Refl. Share, GI, GI Share, Shadow, Cascades, Bloom, Bloom Mask, Velocity, TAA History,
+Reflections, Refl. Share, GI, GI Share, Baked Light, Shadow, Cascades, Bloom, Bloom Mask, Velocity, TAA History,
 Overdraw.**
 
 ![Final, Albedo, Normal and Cascades on the same view of the Valley](../media/debug-views.jpg)
@@ -52,7 +52,7 @@ it is multiplied by each surface's colour.
 | Something too shiny or too flat | **Metallic**, **Roughness** |
 | A material whose Subsurface, Clearcoat, Anisotropy or Iridescence does not show | **Extras** — black means the surface carries no lighting extras; each material with some gets a colour of its own. |
 | A reflection that is missing or in the wrong place | **Reflections**, **Refl. Share** |
-| A room too bright or too dark, or light leaking through a wall | **GI**, **GI Share** |
+| A room too bright or too dark, or light leaking through a wall | **GI**, **GI Share**, **Baked Light** |
 | Shadows in the wrong place | **Shadow**, **Cascades** |
 | Bloom on the wrong things | **Bloom Mask** |
 | Ghosting or smearing | **Velocity**, **TAA History** |
@@ -515,7 +515,7 @@ still load; the volume's inspector marks them outdated, and capturing and saving
 #### Baked occlusion maps
 
 A GI Volume can also bake **occlusion maps**: ambient occlusion per texel for the static models in its box
-([GI Volume ▸ Occlusion maps](node-inspector.md#gi-volume)). Each map is traced against every static triangle
+([GI Volume ▸ Baked maps](node-inspector.md#gi-volume)). Each map is traced against every static triangle
 round it, the landscape included, so it sees what is off screen and what the probes' metre-wide grid misses:
 the floor under a table, the foot of a wall, the seams of a stone floor. It multiplies the surface's own
 ambient occlusion, so it darkens the probes' light, the ambient, the sky and the screen-space bounce, and never
@@ -524,6 +524,40 @@ direct light or emission. Nothing in it depends on the light, so it stays right 
 The **AO** debug channel shows it. It applies to opaque PBR models drawn in the G-buffer. Forward-only
 materials (Blinn-Phong, cel, custom, transparent), skinned models, instanced foliage and grass take none in this
 version. A model straddling two volumes takes the first volume's map.
+
+#### Baked indirect lighting
+
+For a scene whose lighting stays as it is (an interior lit by lamps, a level at a fixed time of day), a GI
+Volume can also bake each static model's **indirect light**: turn on **Bake indirect lighting**
+([GI Volume ▸ Baked maps](node-inspector.md#gi-volume)) and bake. Every texel of a lighting map casts rays into
+the scene, and what they meet is lit exactly as the volume's probes light what their own rays meet (the sun with
+its shadow, the probes' bounce, the sky, the area lights), so a baked surface and a moving character beside it are
+lit by the same light. The light the lamps throw off the walls beside them comes as **photons** instead: shot from
+each baked point and spot light, lit where they strike by the same lamp code, bounced once and gathered where they
+land. A lamp's bounce comes mostly off the small patch of wall right beside it, which rays from far away seldom
+strike, so photons keep it even where rays alone would speckle. Where the probes' metre-wide grid blurs, the baked
+light does not: no light leaking through a thin wall, darker corners, a red carpet tinting the wall beside it.
+Direct light stays real-time.
+
+A lighting map's texel is four occlusion texels on a side (2.5 texels a metre at the default density): indirect
+light changes slowly, and the occlusion maps carry the fine contact shading. It is kept in a G-buffer channel and
+used in the place of the volume's probes, with the surface's albedo, occlusion and the screen-space shading
+applied to it as to the probes' light; an **Additive** volume's goes on top of the ambient and the sky as its
+probes' does. The **Baked Light** debug channel shows it (before each surface's colour, on the same grey card as
+**GI**, so the two compare); a model without baked light shows black there, or its own glow.
+
+Glowing (emissive) materials light the bake only with **Glowing surfaces light** on. Off by default, as a glow is
+usually drawn to look lit (a candle, a screen) with the scene's lamps doing the lighting: at face value a
+candle's flame lights its table brighter than the lamp beside it. On, they send photons too.
+
+Baked light is right only for the light it was baked with. When a baked lamp moves, changes or goes out, or the
+sun turns or dims, those models drop it at once and the probes light them, and the volume's line in the
+inspector says so; bake again (the occlusion is kept when nothing it covers changed) or put the light back.
+It applies to opaque PBR models drawn in the G-buffer, like the occlusion; a material that glows or has lighting
+extras (subsurface, clearcoat, anisotropy, iridescence) keeps the probes' light, as does a model too small for a
+4 x 4 lighting map. The rays see each material's mean colour rather than the texel they strike. A model's own
+lightmap uvs whose charts lie closer than a lighting texel can bleed light between them; uvs Cleo makes are
+spaced for it.
 
 The **GI** debug channel shows the volumes' light as it falls on a mid-grey surface, and
 **GI Share** how much of each pixel they lit (white) rather than the light probes and the sky (black). A

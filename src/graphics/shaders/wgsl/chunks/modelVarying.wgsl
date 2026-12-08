@@ -53,6 +53,9 @@ struct VertexOutput {
     // Where this point is in the object's baked occlusion map (chunks/bakedOcclusion.wgsl): xy the atlas uv, z
     // its layer + 1 (0: the object has no map). Constant across a draw, so it interpolates exactly.
     @location(12) lightmapUv: vec3<f32>,
+    // Where it is in its baked LIGHTING map (chunks/bakedLighting.wgsl): xy the atlas uv, z its layer + 1 (0: none),
+    // w the light's multiplier.
+    @location(13) bakedLightUv: vec4<f32>,
 #endif
 };
 

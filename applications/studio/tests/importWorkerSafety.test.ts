@@ -34,9 +34,25 @@ describe('the occlusion bake worker', () => {
         const floor = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1]), normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
             lightmapUVs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), indices: new Uint32Array([0, 2, 1, 0, 3, 2]) };
         const tracer = jobs.tracerFor(buildBakeBvh({ positions: new Float32Array(0), groups: new Int32Array(0), levels: new Int32Array(0) }));
-        const map = jobs.runOcclusionJob(tracer, { id: 1, ...floor, size: 8, owner: { group: -1, level: 0 } }, { samples: 16, distance: 1 });
+        const map = jobs.runOcclusionJob(tracer, { id: 1, ...floor, size: 8, owner: { group: -1, level: 0 } }, { samples: 16, distance: 1 }) as Uint8Array;
         expect(map.length).toBe(64);
         expect(Math.min(...map)).toBe(255);
+        // A lighting gather: the same receiver's rays, every one a miss under an open sky, transferable as they are.
+        const hits = jobs.runOcclusionJob(tracer, { id: 1, ...floor, size: 2, owner: { group: -1, level: 0 }, kind: 'gather' },
+                                          { samples: 16, distance: 1, rays: 16, gatherDistance: 10 }) as any;
+        expect(hits.texels.length).toBe(4);
+        expect(hits.position.length).toBe(4 * 16 * 4);
+        expect(jobs.transferablesOf(hits).length).toBe(8);
+        // Photons: a lamp's (none meet anything in an empty scene) and the glowing surfaces' (none glow).
+        const empty = { positions: new Float32Array(0), normals: new Float32Array(0), lightmapUVs: new Float32Array(0), indices: new Uint32Array(0) };
+        const lamp = jobs.runOcclusionJob(tracer, { id: 0, ...empty, size: 0, owner: { group: -1, level: 0 }, kind: 'photons',
+            photons: { light: { index: 0, position: [0, 1, 0], direction: [0, -1, 0], cone: -1, range: 5 }, count: 64 } },
+            { samples: 16, distance: 1, gatherDistance: 10 }) as any;
+        expect(lamp.count).toBe(0);
+        expect(jobs.transferablesOf(lamp).length).toBe(6);
+        const glows = jobs.runOcclusionJob(tracer, { id: 0, ...empty, size: 0, owner: { group: -1, level: 0 }, kind: 'emitters', emitters: 64 },
+            { samples: 16, distance: 1, gatherDistance: 10 }) as any;
+        expect(glows.count).toBe(0);
     });
 
     it('never imports the `cleo` barrel', async () => {

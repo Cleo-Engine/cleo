@@ -137,6 +137,18 @@ export function needsRelight(lit: GiLightInputs | null, now: GiLightInputs, o: G
     return Math.abs(now.skyL0 - lit.skyL0) > o.skyChange * base;
 }
 
+/**
+ * Whether a baked lighting map made under `baked` (bake/occlusionBakeFormat.ts `lighting.light`) still holds for
+ * the light the scene has `now`: the same baked lights, the sun and sky within the relight's tolerances, and the
+ * sun turned no further than `sunThresholdDeg` -- what would relight the probes makes the map wrong.
+ */
+export function bakedLightMatches(baked: GiLightInputs, now: GiLightInputs, sunThresholdDeg: number,
+                                  o: GiTriggerOptions = GI_TRIGGERS): boolean {
+    if (needsRelight(baked, now, o)) return false;
+    if (!!baked.sunDir !== !!now.sunDir) return false;
+    return !(baked.sunDir && now.sunDir && angleBetween(baked.sunDir, now.sunDir) > sunThresholdDeg);
+}
+
 /** Whether a volume's sun shadow map, drawn with the sun at `drawnDir`, must be drawn again for `sunDir`. */
 export function needsShadowRender(drawnDir: ArrayLike<number> | null, sunDir: ArrayLike<number> | null, thresholdDeg: number): boolean {
     if (!sunDir) return false;

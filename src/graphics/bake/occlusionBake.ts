@@ -85,47 +85,63 @@ export function bakeOcclusion(tracer: BakeTracer, raster: UvRaster, owner: RayOw
         state[texel] = 1;
     }
 
-    fillInside(ao, state, width, height);
-    const smoothed = smooth(ao, state, normal, width, height);
-    return { width, height, data: toBytes(smoothed, state, width, height) };
+    fillInside(ao, 1, state, width, height, 1);
+    const smoothed = smoothTexels(ao, 1, state, normal, width, height);
+    const filled = dilateTexels(smoothed, 1, state, width, height, GUTTER);
+    const data = new Uint8Array(texels);
+    for (let k = 0; k < texels; k++)
+        data[k] = filled[k] ? Math.round(Math.min(1, Math.max(0, smoothed[k])) * 255) : 255;
+    return { width, height, data };
 }
 
-/** Texels inside geometry take the mean of their baked neighbours, growing in until none is left. */
-function fillInside(ao: Float32Array, state: Uint8Array, width: number, height: number): void {
+/**
+ * Texels inside geometry (`state` 2) take the mean of their baked neighbours (`state` 1), growing in until none
+ * is left; `channels` values a texel. Shared by the occlusion and the lighting maps (bake/lightmapGather.ts).
+ * A receiver wholly inside something has nothing to grow from: its texels take `open`.
+ */
+export function fillInside(values: Float32Array, channels: number, state: Uint8Array, width: number, height: number, open: number): void {
     for (let pass = 0; pass < 64; pass++) {
         let left = 0;
-        const fills: [number, number][] = [];
+        const fills: { k: number; v: number[] }[] = [];
         for (let y = 0; y < height; y++)
             for (let x = 0; x < width; x++) {
                 const k = y * width + x;
                 if (state[k] !== 2) continue;
-                let sum = 0, n = 0;
+                const sum = new Array<number>(channels).fill(0);
+                let n = 0;
                 for (let dy = -1; dy <= 1; dy++)
                     for (let dx = -1; dx <= 1; dx++) {
                         const xx = x + dx, yy = y + dy;
                         if (xx < 0 || yy < 0 || xx >= width || yy >= height) continue;
                         const j = yy * width + xx;
-                        if (state[j] === 1) { sum += ao[j]; n++; }
+                        if (state[j] !== 1) continue;
+                        for (let c = 0; c < channels; c++) sum[c] += values[j * channels + c];
+                        n++;
                     }
-                if (n) fills.push([k, sum / n]); else left++;
+                if (n) fills.push({ k, v: sum.map(v => v / n) }); else left++;
             }
-        for (const [k, value] of fills) { ao[k] = value; state[k] = 1; }
+        for (const { k, v } of fills) { for (let c = 0; c < channels; c++) values[k * channels + c] = v[c]; state[k] = 1; }
         if (!fills.length || !left) {
-            // Nothing baked round what is left (a receiver wholly inside something): call it open.
-            if (left) for (let k = 0; k < state.length; k++) if (state[k] === 2) { ao[k] = 1; state[k] = 1; }
+            if (left) for (let k = 0; k < state.length; k++) if (state[k] === 2) {
+                for (let c = 0; c < channels; c++) values[k * channels + c] = open;
+                state[k] = 1;
+            }
             return;
         }
     }
 }
 
 /** A 3x3 blur over baked texels facing the same way: noise down, chart edges and creases kept. */
-function smooth(ao: Float32Array, state: Uint8Array, normal: Float32Array, width: number, height: number): Float32Array {
-    const out = new Float32Array(ao);
+export function smoothTexels(values: Float32Array, channels: number, state: Uint8Array, normal: Float32Array,
+                             width: number, height: number): Float32Array {
+    const out = new Float32Array(values);
+    const sum = new Float64Array(channels);
     for (let y = 0; y < height; y++)
         for (let x = 0; x < width; x++) {
             const k = y * width + x;
             if (state[k] !== 1) continue;
-            let sum = 0, weight = 0;
+            sum.fill(0);
+            let weight = 0;
             for (let dy = -1; dy <= 1; dy++)
                 for (let dx = -1; dx <= 1; dx++) {
                     const xx = x + dx, yy = y + dy;
@@ -135,45 +151,49 @@ function smooth(ao: Float32Array, state: Uint8Array, normal: Float32Array, width
                     const facing = normal[k * 3] * normal[j * 3] + normal[k * 3 + 1] * normal[j * 3 + 1] + normal[k * 3 + 2] * normal[j * 3 + 2];
                     if (facing < 0.9) continue;
                     const w = dx === 0 && dy === 0 ? 4 : dx === 0 || dy === 0 ? 2 : 1;
-                    sum += ao[j] * w; weight += w;
+                    for (let c = 0; c < channels; c++) sum[c] += values[j * channels + c] * w;
+                    weight += w;
                 }
-            out[k] = weight ? sum / weight : ao[k];
+            if (weight) for (let c = 0; c < channels; c++) out[k * channels + c] = sum[c] / weight;
         }
     return out;
 }
 
-/** Bytes, with the baked texels pushed {@link GUTTER} texels out into the empty ones; the rest open (255). */
-function toBytes(ao: Float32Array, state: Uint8Array, width: number, height: number): Uint8Array {
+/**
+ * Push the baked texels (`state` 1) `rings` texels out into the empty ones, in place, so filtering at a chart's
+ * edge never pulls in the empty space between charts. Returns which texels hold a value.
+ */
+export function dilateTexels(values: Float32Array, channels: number, state: Uint8Array, width: number, height: number,
+                             rings: number): Uint8Array {
     const texels = width * height;
-    const value = new Float32Array(ao);
     const filled = new Uint8Array(texels);
     for (let k = 0; k < texels; k++) filled[k] = state[k] === 1 ? 1 : 0;
-    for (let ring = 0; ring < GUTTER; ring++) {
-        const add: [number, number][] = [];
+    for (let ring = 0; ring < rings; ring++) {
+        const add: { k: number; v: number[] }[] = [];
         for (let y = 0; y < height; y++)
             for (let x = 0; x < width; x++) {
                 const k = y * width + x;
                 if (filled[k]) continue;
-                let sum = 0, n = 0;
+                const sum = new Array<number>(channels).fill(0);
+                let n = 0;
                 for (let dy = -1; dy <= 1; dy++)
                     for (let dx = -1; dx <= 1; dx++) {
                         const xx = x + dx, yy = y + dy;
                         if (xx < 0 || yy < 0 || xx >= width || yy >= height) continue;
                         const j = yy * width + xx;
-                        if (filled[j]) { sum += value[j]; n++; }
+                        if (!filled[j]) continue;
+                        for (let c = 0; c < channels; c++) sum[c] += values[j * channels + c];
+                        n++;
                     }
-                if (n) add.push([k, sum / n]);
+                if (n) add.push({ k, v: sum.map(v => v / n) });
             }
-        for (const [k, v] of add) { value[k] = v; filled[k] = 1; }
+        for (const { k, v } of add) { for (let c = 0; c < channels; c++) values[k * channels + c] = v[c]; filled[k] = 1; }
     }
-    const out = new Uint8Array(texels);
-    for (let k = 0; k < texels; k++)
-        out[k] = filled[k] ? Math.round(Math.min(1, Math.max(0, value[k])) * 255) : 255;
-    return out;
+    return filled;
 }
 
 /** A hash of (texel, seed, salt) to [0, 1). */
-function hash01(texel: number, seed: number, salt: number): number {
+export function hash01(texel: number, seed: number, salt: number): number {
     let h = Math.imul(texel ^ salt, 0x27d4eb2d) ^ Math.imul(seed + 0x165667b1, 0x9e3779b1);
     h ^= h >>> 15; h = Math.imul(h, 0x85ebca77);
     h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae3d);

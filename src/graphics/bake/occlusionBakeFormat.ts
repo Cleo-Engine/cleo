@@ -7,10 +7,12 @@
 //   4   u32 version     OCCLUSION_BAKE_VERSION
 //   8   u32 flags       bit 0: the pages are deflated (zlib)
 //   12  u32 jsonLength  the header JSON's UTF-8 length
-//   16  header JSON     { pageSize, pages, distance, samples, entries: [{ node, signature, page, x, y, w, h, unwrap? }],
-//                         unwraps: [{ key, vertices, indices }] }
+//   16  header JSON     { pageSize, pages, distance, samples, entries: [{ node, signature, page, x, y, w, h, unwrap?,
+//                         light? }], unwraps: [{ key, vertices, indices }], lighting? }
 //   ..  zero padding to 4 bytes
 //   ..  body (deflated) the pages, `pages` x pageSize x pageSize bytes, one byte a texel (255 open), row 0 = v 0;
+//                       then (version 2, a bake with lighting) the LIGHTING pages, `lighting.pages` x
+//                       lighting.pageSize^2 texels of three binary16 values (E/pi, rgb, absolute);
 //                       then each unwrap's vertex map (u32 a vertex), indices (u32) and lightmap uvs (f32, 2 a vertex)
 //
 // An entry names a receiver by node id; its signature (occlusionSignature) says what that node was when baked,
@@ -20,9 +22,16 @@
 // seams split vertices). The bake carries that unwrap, keyed by the mesh's content (geometryKey), instead of
 // rewriting the model asset: whoever loads the bake re-indexes the same mesh the same way (applyLightmapUnwrap)
 // before the receiver's signature is checked.
+//
+// LIGHTING (version 2, bake/lightmapGather.ts): the indirect light a texel receives, baked from the volume's relit
+// probes for the light the scene had then (`lighting.light`). A receiver's lighting map is its occlusion map's size
+// over LIGHTING_RATIO, on pages LIGHTING_RATIO times smaller, so the two share one uv scale and differ only in
+// where they sit (`entry.light`). A bake without lighting is written as version 1, which every reader reads.
 
 export const OCCLUSION_BAKE_MAGIC = 0x4f414743; // 'CGAO' read little-endian
-export const OCCLUSION_BAKE_VERSION = 1;
+export const OCCLUSION_BAKE_VERSION = 2;
+/** A lighting map's texel is this many occlusion texels on a side; its pages are this many times smaller. */
+export const LIGHTING_RATIO = 4;
 const DEFLATED = 1;
 const HEADER = 16;
 
@@ -39,6 +48,34 @@ export interface OcclusionEntry {
     h: number;
     /** The unwrap (index into {@link OcclusionBake.unwraps}) the receiver's mesh was given, if it had no lightmap uvs. */
     unwrap?: number;
+    /** Where its LIGHTING map sits (`w / LIGHTING_RATIO` texels square), when it has one. */
+    light?: { page: number; x: number; y: number };
+}
+
+/**
+ * The light a lighting bake was made with (render/gi/giJobs.ts `GiLightInputs`): the baked sun's direction and
+ * intensity, the sky's L0 and a hash of every other baked light. Another light makes the bake wrong.
+ */
+export interface BakedLightInputs {
+    sunDir: number[] | null;
+    sunIntensity: number;
+    skyL0: number;
+    lightSignature: number;
+}
+
+/** A bake's indirect lighting maps. */
+export interface OcclusionLighting {
+    /** The occlusion pageSize / LIGHTING_RATIO. */
+    pageSize: number;
+    pages: number;
+    /** Rays a texel gathered. */
+    rays: number;
+    /** The light it was baked with. */
+    light: BakedLightInputs;
+    /** The volume was additive: its light goes on top of the fill, not in its place. */
+    additive: boolean;
+    /** `pages * pageSize * pageSize * 3` binary16 values: E/pi, absolute. */
+    data: Uint16Array;
 }
 
 /** A mesh's lightmap unwrap: its re-indexed vertices (`vertexMap`: each new vertex's old one), triangles and uvs. */
@@ -61,6 +98,9 @@ export interface OcclusionBake {
     /** `pages * pageSize * pageSize` bytes. */
     data: Uint8Array;
     unwraps: OcclusionUnwrap[];
+    lighting?: OcclusionLighting | null;
+    /** A key of every occluder the bake traced against (Studio's): an unchanged scene keeps the occlusion on a re-bake. */
+    sceneKey?: string;
 }
 
 export class OcclusionBakeFormatError extends Error {}
@@ -73,15 +113,21 @@ async function throughStream(bytes: Uint8Array, stream: CompressionStream | Deco
 /** Encode a bake, its pages deflated. */
 export async function encodeOcclusionBake(bake: OcclusionBake): Promise<Uint8Array> {
     const unwraps = bake.unwraps ?? [];
+    const lighting = bake.lighting ?? null;
     const json = new TextEncoder().encode(JSON.stringify({
         pageSize: bake.pageSize, pages: bake.pages, distance: bake.distance, samples: bake.samples, entries: bake.entries,
         unwraps: unwraps.map(u => ({ key: u.key, vertices: u.vertexMap.length, indices: u.indices.length })),
+        ...(lighting ? { lighting: { pageSize: lighting.pageSize, pages: lighting.pages, rays: lighting.rays,
+                                     light: lighting.light, additive: lighting.additive } } : {}),
+        ...(bake.sceneKey ? { sceneKey: bake.sceneKey } : {}),
     }));
-    let rawLength = bake.data.byteLength;
+    const lightBytes = lighting ? new Uint8Array(lighting.data.buffer, lighting.data.byteOffset, lighting.data.byteLength) : null;
+    let rawLength = bake.data.byteLength + (lightBytes?.byteLength ?? 0);
     for (const u of unwraps) rawLength += u.vertexMap.byteLength + u.indices.byteLength + u.lightmapUVs.byteLength;
     const raw = new Uint8Array(rawLength);
     raw.set(bake.data, 0);
     let at = bake.data.byteLength;
+    if (lightBytes) { raw.set(lightBytes, at); at += lightBytes.byteLength; }
     for (const u of unwraps)
         for (const a of [u.vertexMap, u.indices, u.lightmapUVs]) {
             raw.set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), at);
@@ -93,7 +139,7 @@ export async function encodeOcclusionBake(bake: OcclusionBake): Promise<Uint8Arr
     const out = new Uint8Array(bodyStart + body.byteLength);
     const view = new DataView(out.buffer);
     view.setUint32(0, OCCLUSION_BAKE_MAGIC, true);
-    view.setUint32(4, OCCLUSION_BAKE_VERSION, true);
+    view.setUint32(4, lighting ? OCCLUSION_BAKE_VERSION : 1, true);
     view.setUint32(8, DEFLATED, true);
     view.setUint32(12, json.byteLength, true);
     out.set(json, HEADER);
@@ -130,7 +176,11 @@ export async function decodeOcclusionBake(bytes: Uint8Array): Promise<OcclusionB
     const pageSize = header?.pageSize | 0, pages = header?.pages | 0;
     const pageBytes = pages * pageSize * pageSize;
     const unwrapList: any[] = Array.isArray(header.unwraps) ? header.unwraps : [];
-    let expected = pageBytes;
+    const lit = version >= 2 && header.lighting && typeof header.lighting === 'object' ? header.lighting : null;
+    const litPageSize = lit ? lit.pageSize | 0 : 0, litPages = lit ? lit.pages | 0 : 0;
+    const litBytes = litPages * litPageSize * litPageSize * 6;
+    if (lit && (!(litPageSize > 0) || litPages < 0)) throw new OcclusionBakeFormatError('the lighting header is malformed');
+    let expected = pageBytes + litBytes;
     for (const u of unwrapList) expected += ((u?.vertices | 0) * 12) + ((u?.indices | 0) * 4);
     if (!(pageSize > 0) || pages < 0 || data.byteLength !== expected)
         throw new OcclusionBakeFormatError('the body does not match the header');
@@ -138,6 +188,14 @@ export async function decodeOcclusionBake(bytes: Uint8Array): Promise<OcclusionB
     const unwraps: OcclusionUnwrap[] = [];
     let at = pageBytes;
     const take = (bytes: number) => { const out = data.slice(at, at + bytes); at += bytes; return out.buffer; };
+    const lighting: OcclusionLighting | null = lit ? {
+        pageSize: litPageSize, pages: litPages, rays: lit.rays | 0, additive: !!lit.additive,
+        light: {
+            sunDir: Array.isArray(lit.light?.sunDir) ? lit.light.sunDir.map(Number) : null,
+            sunIntensity: +lit.light?.sunIntensity || 0, skyL0: +lit.light?.skyL0 || 0, lightSignature: +lit.light?.lightSignature || 0,
+        },
+        data: new Uint16Array(take(litBytes)),
+    } : null;
     for (const u of unwrapList) {
         const vertices = u.vertices | 0, indices = u.indices | 0;
         unwraps.push({
@@ -151,7 +209,10 @@ export async function decodeOcclusionBake(bytes: Uint8Array): Promise<OcclusionB
         ? header.entries.filter((e: any) => e && typeof e.node === 'string' && e.page >= 0 && e.page < pages
             && (e.unwrap === undefined || (e.unwrap >= 0 && e.unwrap < unwraps.length)))
         : [];
-    return { pageSize, pages, distance: +header.distance || 0, samples: header.samples | 0, entries, data: data.subarray(0, pageBytes), unwraps };
+    // A lighting rectangle on a page the bake does not have is dropped, the occlusion kept.
+    for (const e of entries) if (e.light && !(lighting && e.light.page >= 0 && e.light.page < lighting.pages)) delete e.light;
+    return { pageSize, pages, distance: +header.distance || 0, samples: header.samples | 0, entries, data: data.subarray(0, pageBytes), unwraps,
+             lighting, ...(typeof header.sceneKey === 'string' ? { sceneKey: header.sceneKey } : {}) };
 }
 
 /** A mesh's content as a short key: every position and index (what an unwrap was made from). */

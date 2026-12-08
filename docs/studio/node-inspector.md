@@ -377,23 +377,31 @@ capturing again, and a published game carries it. A bake taken for another grid,
 round the volume changed, is refused and the volume captures again; save a new one. **Capture again**
 drops the saved bake and captures every probe again, after the static geometry inside the volume changed.
 
-**Occlusion maps** bake ambient occlusion, texel by texel, for the static models inside the box: the foot of
+**Baked maps** bake ambient occlusion, texel by texel, for the static models inside the box: the foot of
 a wall, the floor under a crate, the joints between stones, the probes' grid is too coarse for. They darken
 only the light that comes from round about (the probes, the ambient, the sky, the screen-space bounce), never
 the sun or a lamp's own light, and they hold as the sun moves. See [Baked occlusion maps](rendering.md#baked-occlusion-maps).
+Opted into, they also bake each model's **indirect light**, for scenes whose lighting stays as it is: see
+[Baked indirect lighting](rendering.md#baked-indirect-lighting).
 
 | Field | Meaning |
 |---|---|
-| **Apply** | Off keeps the baked maps but shows none of them. |
+| **Apply occlusion** | Off keeps the baked occlusion but shows none of it. |
 | **Texel density** | Map texels per metre of surface. 10 by default: a 4 m wall gets a 40-texel map. More is sharper and slower to bake. |
 | **Occlusion distance** | How far, in metres, an occluder still darkens a surface. 1.5 by default: contact and room-scale shading; a much larger value darkens whole interiors. |
 | **Rays per texel** | 64, 128 or 256. More is smoother and slower to bake. |
+| **Bake indirect lighting** | Off by default. On, a bake also bakes the light that reaches each model from round about, from the volume's probes as they are lit now. It holds only while the scene's lights stay as they were baked: move a lamp or turn the sun and the probes light those models again until you bake again. |
+| **Apply indirect lighting** | Off keeps the baked light but uses none of it: the probes light the models, as without a bake. |
+| **Indirect rays per texel** | 64, 144 or 256. More is smoother and slower to bake. |
+| **Glowing surfaces light** | Off by default. On, emissive materials light the baked texels too, as bright as they glow: a candle lights its table. Off, their glow lights nothing but the probes. |
 
-**Bake occlusion** bakes the maps (it can be cancelled), against every static model and the landscape round
-the box; **Clear** removes them. A model with no second uv set of its own is given one ([lightmap
-uvs](models-and-materials.md#lightmap-uvs)), carried in the bake. The line above the buttons says how many
-models wear their maps, and how many are outdated: a model moved or edited since the bake keeps no map until
-you bake again.
+**Bake maps** bakes them (it can be cancelled), against every static model and the landscape round the box;
+**Clear** removes them. A model with no second uv set of its own is given one ([lightmap
+uvs](models-and-materials.md#lightmap-uvs)), carried in the bake. Baking the indirect light needs GI on and the
+volume settled, and keeps the previous bake's occlusion when nothing it covers changed, so baking again after
+moving a lamp is quick. The line above the buttons says how many models wear their maps and their baked light,
+how many are outdated (a model moved or edited since the bake keeps no map until you bake again), and when the
+lights no longer match the bake.
 
 #### Exposure Volume
 

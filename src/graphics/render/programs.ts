@@ -151,6 +151,8 @@ import GiAmbientCubeProgram from '../shaders/wgsl/giAmbientCube.wgsl';
 import GiRescaleProgram from '../shaders/wgsl/giRescale.wgsl';
 import GiProbeOverlayProgram from '../shaders/wgsl/giProbeOverlay.wgsl';
 import GiStateStampProgram from '../shaders/wgsl/giStateStamp.wgsl';
+import LightmapRadianceProgram from '../shaders/wgsl/lightmapRadiance.wgsl';
+import LightmapReduceProgram from '../shaders/wgsl/lightmapReduce.wgsl';
 
 // IBL (image-based lighting) precompute shaders
 import IrradianceProgram from '../shaders/wgsl/irradiance.wgsl';
@@ -196,7 +198,7 @@ export {
     WaterWaveFieldProgram, WaterWaveAdvectProgram, WaterWaveStepProgram,
     WaterFlowGroundProgram, WaterFlowShiftProgram, WaterFlowAdvectProgram, WaterFlowLimitProgram, WaterFlowDepthProgram,
     WaterFlowAccelerateProgram, WaterFlowWavesProgram, WaterFlowSurfaceProgram, ReferenceBackdropProgram,
-    TransparentFogBuildProgram,
+    TransparentFogBuildProgram, LightmapRadianceProgram, LightmapReduceProgram,
 };
 
 // Every program the renderer registers, by the name `ShaderManager` knows it as. Built through
@@ -409,6 +411,9 @@ export function programTable(): ReadonlyArray<readonly [string, Omit<ShaderProgr
         ['tilemapLit',                   TilemapLitProgram],
         // The fog the transparents and particles are seen through, baked per frame (render/transparentFog.ts). APPENDED.
         ['transparentFogBuild',          TransparentFogBuildProgram],
+        // A GI Volume's baked lighting maps, lit and averaged on the GPU while Studio bakes them (render/gi/giSystem.ts). APPENDED.
+        ['lightmapRadiance',             LightmapRadianceProgram],
+        ['lightmapReduce',               LightmapReduceProgram],
     ];
 }
 

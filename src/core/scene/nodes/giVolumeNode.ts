@@ -53,9 +53,10 @@ export const DEFAULT_NEW_GI_PROBE_INSET = 0.5;
 export const MAX_GI_RAY_DISTANCE = 2000;
 
 /**
- * A GI Volume's baked occlusion maps (graphics/bake/, render/gi/occlusionMaps.ts): ambient occlusion baked per
- * texel for the static models in its box, in their lightmap uvs, multiplied into what the deferred pass shades
- * indirect light with. Independent of the light, so it holds as the sun moves.
+ * A GI Volume's baked maps (graphics/bake/, render/gi/occlusionMaps.ts), for the static models in its box, in their
+ * lightmap uvs: ambient occlusion per texel, multiplied into what the deferred pass shades indirect light with --
+ * independent of the light, so it holds as the sun moves -- and, opted into, the INDIRECT LIGHT per texel, baked
+ * from the volume's relit probes for the light the scene had then and used in their place while that light holds.
  */
 export interface OcclusionMapSettings {
     /** Off keeps the bake but applies none of it. */
@@ -68,10 +69,28 @@ export interface OcclusionMapSettings {
     samples: number;
     /** The saved bake (a `.cgao` in the bake store), or null: none baked. */
     bakeId: string | null;
+    /** A bake also bakes the indirect light (opt-in: it holds only while the scene's light stays as baked). */
+    indirect: boolean;
+    /** Off keeps the baked light but applies none of it: the probes light as before. */
+    indirectEnabled: boolean;
+    /** Rays per lighting texel: 64, 144 or 256. */
+    indirectRays: number;
+    /**
+     * Glowing (emissive) surfaces light the baked texels too. Off by default: a glowing material is usually drawn to
+     * look lit -- a candle, a screen -- with the scene's lamps doing the lighting, and the probes take in little of a
+     * small one; on, a candle lights the table it stands on as bright as it glows.
+     */
+    indirectEmissive: boolean;
 }
 
+/** What a lighting texel's rays can be (squares: they are stratified on a grid). */
+export const INDIRECT_RAY_CHOICES = [64, 144, 256] as const;
+
 /** A new volume's occlusion settings: what a volume saved without any reads as. */
-export const DEFAULT_OCCLUSION_MAPS: Readonly<OcclusionMapSettings> = { enabled: true, density: 10, distance: 1.5, samples: 128, bakeId: null };
+export const DEFAULT_OCCLUSION_MAPS: Readonly<OcclusionMapSettings> = {
+    enabled: true, density: 10, distance: 1.5, samples: 128, bakeId: null, indirect: false, indirectEnabled: true, indirectRays: 64,
+    indirectEmissive: false,
+};
 
 /** `json` read as occlusion settings, every field checked and defaulted. */
 export function parseOcclusionMaps(json: any): OcclusionMapSettings {
@@ -84,6 +103,10 @@ export function parseOcclusionMaps(json: any): OcclusionMapSettings {
         distance: num(json?.distance, d.distance, 0.05, 20),
         samples: [64, 128, 256].includes(json?.samples) ? json.samples : d.samples,
         bakeId: typeof json?.bakeId === 'string' && json.bakeId.length > 0 ? json.bakeId : null,
+        indirect: typeof json?.indirect === 'boolean' ? json.indirect : d.indirect,
+        indirectEnabled: typeof json?.indirectEnabled === 'boolean' ? json.indirectEnabled : d.indirectEnabled,
+        indirectRays: (INDIRECT_RAY_CHOICES as readonly number[]).includes(json?.indirectRays) ? json.indirectRays : d.indirectRays,
+        indirectEmissive: typeof json?.indirectEmissive === 'boolean' ? json.indirectEmissive : d.indirectEmissive,
     };
 }
 
@@ -361,5 +384,7 @@ export class GIVolumeNode extends Node {
 }
 
 function sameOcclusion(a: OcclusionMapSettings, b: Readonly<OcclusionMapSettings>): boolean {
-    return a.enabled === b.enabled && a.density === b.density && a.distance === b.distance && a.samples === b.samples && a.bakeId === b.bakeId;
+    return a.enabled === b.enabled && a.density === b.density && a.distance === b.distance && a.samples === b.samples && a.bakeId === b.bakeId
+        && a.indirect === b.indirect && a.indirectEnabled === b.indirectEnabled && a.indirectRays === b.indirectRays
+        && a.indirectEmissive === b.indirectEmissive;
 }

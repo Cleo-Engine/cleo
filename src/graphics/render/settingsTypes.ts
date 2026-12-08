@@ -9,7 +9,7 @@ export { clampFinite } from '../../core/math';
 /** Editor-only debug channels: which internal buffer the renderer blits to the screen. */
 export type DebugView =
     'final' | 'scene' | 'albedo' | 'metallic' | 'normal' | 'roughness' |
-    'emissive' | 'ao' | 'extras' | 'depth' | 'ssao' | 'ssil' | 'ssr' | 'ssrConfidence' | 'gi' | 'giCoverage' | 'shadow' |
+    'emissive' | 'ao' | 'extras' | 'depth' | 'ssao' | 'ssil' | 'ssr' | 'ssrConfidence' | 'gi' | 'giCoverage' | 'bakedLight' | 'shadow' |
     'cascades' | 'bloom' | 'bloomMask' | 'mask' | 'velocity' | 'taaHistory' | 'overdraw';
 
 /** How much occlusion culling does: nothing, the landscape, or the landscape and occlusion volumes. */
