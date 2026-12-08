@@ -70,8 +70,8 @@ export const PLAYER_CONTRACT: number = playerContract.contract;
 /** Where a chunk sits in the blob region: byte offset and byte length. */
 export type { ChunkRef };
 
-/** The five float attributes, in the order Model.serialize emits them. */
-export const ATTRS = ['positions', 'normals', 'tangents', 'bitangents', 'texCoords'] as const;
+/** The float attributes, in the order Model.serialize emits them (the lightmap uv set only on a mesh that has one). */
+export const ATTRS = ['positions', 'normals', 'tangents', 'bitangents', 'texCoords', 'lightmapUVs'] as const;
 export type AttrName = typeof ATTRS[number];
 
 export interface PackedGeometry extends Partial<Record<AttrName, ChunkRef>> {
@@ -241,7 +241,7 @@ function toIndexArray(indices: ArrayLike<number>): Uint16Array | Uint32Array {
 
 /** Components per element, so a nested `[[x,y,z], ...]` attribute can be flattened. */
 const ATTR_STRIDE: Record<AttrName, number> = {
-  positions: 3, normals: 3, tangents: 3, bitangents: 3, texCoords: 2,
+  positions: 3, normals: 3, tangents: 3, bitangents: 3, texCoords: 2, lightmapUVs: 2,
 };
 
 /**

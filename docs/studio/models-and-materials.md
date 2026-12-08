@@ -76,6 +76,16 @@ The import reads only what the file's images show where each material uses them 
 and metal is judged per material). A dielectric specular colour is kept as its strength alone, as in a
 scalar specular input; clearcoat, iridescence and anisotropy textures and `KHR_materials_sheen` are not read.
 
+### Lightmap uvs
+
+A model's second uv set (glTF's `TEXCOORD_1`, an FBX or OBJ's second UV channel) is read as its **lightmap
+uvs**: a layout where every triangle has its own place in the texture and none overlap, which a GI Volume's
+[occlusion maps](rendering.md#baked-occlusion-maps) are baked in. A model without one, or with one that overlaps
+or leaves the texture, is given one by [xatlas](https://github.com/jpcy/xatlas) when a bake needs it. That
+splits its vertices along the new seams, and the bake carries the result, so the model asset is not rewritten.
+xatlas unwraps meshes of up to 65,535 vertices; a bigger one is skipped and listed when you bake. Lightmap uvs
+are kept through LOD generation, splitting and merging.
+
 ### Merge or separate?
 
 **Merge** when the parts are one object and share a transform — a chair, a rifle. One node, one

@@ -380,7 +380,7 @@ export class Loader {
             // `TANGENT` — and the handedness `gltfLoader` decodes out of its `w` — on every mesh that
             // came through this path, which is the exact failure that decode exists to prevent. The
             // worker's transferable list already carries them.
-            const raw = new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices);
+            const raw = new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices).setLightmapUVs(g.lightmapUVs);
             // WELD, because this route unwelds. Assimp's glTF2 exporter runs `MakeVerboseFormat`, so
             // every triangle arrives owning its own three vertices — measured on a scanned branch, 1963
             // authored positions became 11823 vertices under an identity index buffer. Nothing shared
@@ -497,7 +497,8 @@ export class Loader {
             });
             if (report && pbr.notes?.length) report.materials = [...(report.materials ?? []), ...pbr.notes];
             for (const mesh of parsed.meshes) {
-                const geometry = new Geometry(mesh.positions, mesh.normals, mesh.uvs, mesh.tangents, mesh.bitangents, mesh.indices);
+                const geometry = new Geometry(mesh.positions, mesh.normals, mesh.uvs, mesh.tangents, mesh.bitangents, mesh.indices)
+                    .setLightmapUVs(mesh.lightmapUVs);
                 const materialName = pbr.materials[mesh.materialIndex]?.name;
                 models.push({ name: mesh.name, geometry, material: materials[mesh.materialIndex] ?? Material.PBR({}),
                               ...(materialName ? { materialName } : {}) });
@@ -508,7 +509,7 @@ export class Loader {
             // Adopts the typed arrays directly; they may have been transferred from a worker.
             const geometry = new Geometry(
                 mesh.positions, mesh.normals, mesh.uvs,
-                mesh.tangents, mesh.bitangents, mesh.indices);
+                mesh.tangents, mesh.bitangents, mesh.indices).setLightmapUVs(mesh.lightmapUVs);
 
             const description = parsed.materials[mesh.materialIndex]?.material;
             if (!description) {

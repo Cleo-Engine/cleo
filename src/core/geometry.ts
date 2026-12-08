@@ -46,6 +46,12 @@ export class Geometry {
     private _tangents!: Float32Array;
     private _bitangents!: Float32Array;
     private readonly _indices: Uint32Array;
+    /**
+     * The LIGHTMAP uv set (a second uv set): every triangle its own place in [0, 1], no two overlapping, what a
+     * baked occlusion map is laid out in (graphics/bake/). Empty when the mesh has none. Not a constructor
+     * argument: set it with {@link setLightmapUVs}.
+     */
+    private _lightmapUVs: Float32Array = EMPTY_F32;
     private _bvh?: BVH;
     private _boundingSphere?: { center: vec3; radius: number };
     private _boundingBox?: { min: vec3; max: vec3 };
@@ -93,6 +99,10 @@ export class Geometry {
         const totalIndices = parts.reduce((n, p) => n + p.indices.length, 0);
 
         // An attribute is carried only if at least one part has it; parts missing it are zero-filled.
+        // Lightmap uvs are the exception: they are kept only when EVERY part has them (a zero-filled part would
+        // overlap the others' charts), each part's charts moved into a cell of their own.
+        const lightmap = parts.every(p => p.hasLightmapUVs) ? new Float32Array(totalVertices * 2) : null;
+        const cells = Math.ceil(Math.sqrt(parts.length));
         const wants = {
             normals: parts.some(p => p.normals.length > 0),
             uvs: parts.some(p => p.uvs.length > 0),
@@ -115,6 +125,15 @@ export class Geometry {
             if (wants.uvs && part.uvs.length) uvs.set(part.uvs, vertexBase * 2);
             if (wants.tangents && part.tangents.length) tangents.set(part.tangents, vertexBase * 3);
             if (wants.bitangents && part.bitangents.length) bitangents.set(part.bitangents, vertexBase * 3);
+            if (lightmap) {
+                const k = ranges.length, scale = 1 / cells;
+                const ox = (k % cells) * scale, oy = Math.floor(k / cells) * scale;
+                const L = part.lightmapUVs;
+                for (let i = 0; i < part.vertexCount; i++) {
+                    lightmap[(vertexBase + i) * 2] = ox + L[i * 2] * scale;
+                    lightmap[(vertexBase + i) * 2 + 1] = oy + L[i * 2 + 1] * scale;
+                }
+            }
 
             const src = part.indices;
             for (let i = 0; i < src.length; i++) indices[indexBase + i] = src[i] + vertexBase;
@@ -126,10 +145,9 @@ export class Geometry {
 
         // Only recompute tangents when some part lacks them; the recompute runs over the whole buffer.
         const haveAll = tangents.length > 0 && bitangents.length > 0;
-        return {
-            geometry: new Geometry(positions, normals, uvs, tangents, bitangents, indices, !haveAll),
-            ranges,
-        };
+        const geometry = new Geometry(positions, normals, uvs, tangents, bitangents, indices, !haveAll);
+        if (lightmap) geometry.setLightmapUVs(lightmap);
+        return { geometry, ranges };
     }
 
     // Flat: component `c` of vertex `i` is `positions[i * 3 + c]` (stride 2 for uvs).
@@ -139,6 +157,19 @@ export class Geometry {
     public get indices(): Uint32Array { return this._indices; }
     public get tangents(): Float32Array { return this._tangents; }
     public get bitangents(): Float32Array { return this._bitangents; }
+    /** The lightmap uv set, flat (`[u0, v0, u1, v1, ...]`), or empty. See {@link setLightmapUVs}. */
+    public get lightmapUVs(): Float32Array { return this._lightmapUVs; }
+    /** Whether the mesh has a lightmap uv set, one pair per vertex. */
+    public get hasLightmapUVs(): boolean { return this._lightmapUVs.length > 0 && this._lightmapUVs.length === this.vertexCount * 2; }
+    /**
+     * Give the mesh its lightmap uv set (one pair per vertex), or take it away (`null`). A set of the wrong length
+     * is refused (left empty): a second uv set that does not line up with the vertices would read garbage.
+     */
+    public setLightmapUVs(uvs: AttributeInput | null | undefined): this {
+        const flat = uvs ? toFlat(uvs, 2) : EMPTY_F32;
+        this._lightmapUVs = flat.length === this.vertexCount * 2 ? flat : EMPTY_F32;
+        return this;
+    }
     /** Number of vertices, not the float count. Feeds `Mesh.create`'s unindexed `drawArrays` count. */
     public get vertexCount(): number { return this._positions.length / 3; }
     /**
@@ -248,9 +279,10 @@ export class Geometry {
         const wantUv = this._uvs.length > 0 && attributes.includes('uv');
         const wantTangent = this._tangents.length > 0 && attributes.includes('tangent');
         const wantBitangent = this._bitangents.length > 0 && attributes.includes('bitangent');
+        const wantUv2 = this.hasLightmapUVs && attributes.includes('uv2');
 
         const stride = (wantPosition ? 3 : 0) + (wantNormal ? 3 : 0) + (wantUv ? 2 : 0)
-                     + (wantTangent ? 3 : 0) + (wantBitangent ? 3 : 0);
+                     + (wantTangent ? 3 : 0) + (wantBitangent ? 3 : 0) + (wantUv2 ? 2 : 0);
         if (stride === 0) return EMPTY_F32;
 
         const out = new Float32Array(count * stride);
@@ -271,6 +303,9 @@ export class Geometry {
             }
             if (wantBitangent) {
                 out[o++] = this._bitangents[i3]; out[o++] = this._bitangents[i3 + 1]; out[o++] = this._bitangents[i3 + 2];
+            }
+            if (wantUv2) {
+                out[o++] = this._lightmapUVs[i2]; out[o++] = this._lightmapUVs[i2 + 1];
             }
         }
         return out;
@@ -321,6 +356,10 @@ export class Geometry {
         const triCount = Math.floor(I.length / 3);
         if (triCount === 0 || P.length < 9)
             return { geometry: this, attributes: attributes.map(a => Float32Array.from(a.data as ArrayLike<number>)) };
+        // The lightmap uvs ride along as one more carried attribute: in the key, so a lightmap seam stays split.
+        const lightmap = this.hasLightmapUVs;
+        const carriedIn: readonly { data: ArrayLike<number>; components: number }[] =
+            lightmap ? [...attributes, { data: this._lightmapUVs, components: 2 }] : attributes;
 
         const cosCrease = Math.cos(Math.max(0, Math.min(180, creaseDeg)) * Math.PI / 180);
         const hasUvs = U.length >= this.vertexCount * 2;
@@ -379,7 +418,7 @@ export class Geometry {
         // positions are uv seams, and averaging a tangent across one would be wrong.
         const remap = new Map<string, number>();
         const positions: number[] = [], normals: number[] = [], uvs: number[] = [];
-        const carried: number[][] = attributes.map(() => []);
+        const carried: number[][] = carriedIn.map(() => []);
         const indices = new Uint32Array(triCount * 3);
         for (let corner = 0; corner < triCount * 3; corner++) {
             const vertex = I[corner];
@@ -389,7 +428,7 @@ export class Geometry {
             const nz = Math.round(cn[o3 + 2] * 1e4) / 1e4;
             const u = hasUvs ? U[v2] : 0, w = hasUvs ? U[v2 + 1] : 0;
             let key = `${P[v]},${P[v + 1]},${P[v + 2]}|${u},${w}|${nx},${ny},${nz}`;
-            for (const a of attributes) {
+            for (const a of carriedIn) {
                 const base = vertex * a.components;
                 for (let c = 0; c < a.components; c++) key += (c ? ',' : '|') + a.data[base + c];
             }
@@ -400,8 +439,8 @@ export class Geometry {
                 positions.push(P[v], P[v + 1], P[v + 2]);
                 normals.push(cn[o3], cn[o3 + 1], cn[o3 + 2]);
                 if (hasUvs) uvs.push(u, w);
-                for (let k = 0; k < attributes.length; k++) {
-                    const a = attributes[k], base = vertex * a.components;
+                for (let k = 0; k < carriedIn.length; k++) {
+                    const a = carriedIn[k], base = vertex * a.components;
                     for (let c = 0; c < a.components; c++) carried[k].push(a.data[base + c]);
                 }
             }
@@ -413,6 +452,7 @@ export class Geometry {
         // no longer exists.
         const geometry = new Geometry(new Float32Array(positions), new Float32Array(normals),
                                       new Float32Array(uvs), EMPTY_F32, EMPTY_F32, indices);
+        if (lightmap) geometry.setLightmapUVs(new Float32Array(carried.pop()!));
         return { geometry, attributes: carried.map(values => new Float32Array(values)) };
     }
     /**

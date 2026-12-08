@@ -112,6 +112,8 @@ export class ModelNode extends Node {
         const geometry = this._model.geometry;
         this._vertexAttributes = attributes;
         this._model.mesh.create(geometry.getData(attributes), geometry.vertexCount, geometry.indices);
+        // The lightmap uvs in a buffer of their own (Mesh.lightmapBuffer): read by the static G-buffer only.
+        this._model.mesh.setLightmapUVs(geometry.hasLightmapUVs ? geometry.lightmapUVs : null);
         this._initialized = true;
         this._initializedType = this._model.material.type;
         this._initializedGeometry = this._model.geometryVersion;

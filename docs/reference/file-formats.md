@@ -183,6 +183,16 @@ keep loading.
   them by range straight into a `Blob`.
 - A texture may be `image/webp`: a PNG re-encoded losslessly, and only when it decodes to the same pixels.
 
+A mesh's geometry may carry `lightmapUVs`, its lightmap uv set (2 floats a vertex), packed like the other
+attributes. A GI Volume's `occlusion` names its baked occlusion maps by `bakeId`, a `.cgao` in the `giBakes`
+chunks beside its probe bake:
+
+- `'CGAO'`, a version, flags, and a JSON header: page size and count, the settings, an entry per receiver
+  (node id, signature, page and rectangle, the unwrap it needs) and the unwraps.
+- The pages follow, one byte a texel, and each unwrap's vertex map, indices and lightmap uvs, deflated together.
+- A receiver whose signature no longer matches (its world matrix, its vertex and index counts, its lightmap uvs)
+  is outdated and wears no map. Player contract 81.
+
 ### Player contract
 
 A **second, orthogonal** version number: `PLAYER_CONTRACT`. It governs whether the player

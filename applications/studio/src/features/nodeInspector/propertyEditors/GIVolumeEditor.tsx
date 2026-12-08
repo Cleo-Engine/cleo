@@ -5,8 +5,9 @@ import { Button, Hint } from '@cleo/app-kit/ui'
 import { startTask } from '@cleo/app-kit/feedback/progressStore'
 import { useCleoEngine } from '../../EngineContext'
 import { GiVolumeIcon } from '../sectionIcons'
-import { saveGiBake } from '../../../utils/giBakeStore'
+import { saveGiBake, retireGiBake } from '../../../utils/giBakeStore'
 import DeclaredSections, { useNodeTick } from '../../properties/DeclaredSections'
+import { bakeVolumeOcclusion } from '../../gi/occlusionBake'
 
 // The GI Volume inspector. The volume is an oriented box (the node's full transform) filled corner to
 // corner with a grid of irradiance probes; the renderer captures what each probe's rays hit and relights
@@ -69,6 +70,61 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
     }
   }
 
+  // The occlusion maps: what the renderer applied of this volume's bake, polled like the capture.
+  const [occlusion, setOcclusion] = useState<{ applied: number, outdated: number, pages: number } | null>(null)
+  const [baking, setBaking] = useState(false)
+  useEffect(() => {
+    if (!renderer) return
+    const poll = () => setOcclusion(renderer.gi.occlusionStatus(props.node))
+    poll()
+    const id = window.setInterval(poll, 500)
+    return () => window.clearInterval(id)
+  }, [renderer, props.node])
+
+  const bakeOcclusion = async () => {
+    const scene = instance?.scene
+    if (!scene || baking) return
+    setBaking(true)
+    let handle: ReturnType<typeof bakeVolumeOcclusion> | null = null
+    const task = startTask({
+      title: `Baking occlusion maps — ${props.node.name}`,
+      steps: [{ name: props.node.name, status: 'running', detail: 'Starting', progress: 0 }],
+      cancellable: true,
+      onCancel: () => handle?.cancel(),
+    })
+    try {
+      handle = bakeVolumeOcclusion(props.node, scene, (detail, progress) => task.setStep(0, { detail, ...(progress !== undefined ? { progress } : {}) }))
+      const report = await handle.result
+      if (!report) { task.setStep(0, { status: 'skipped', detail: 'Cancelled: the volume keeps the maps it had' }); return }
+      eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node: props.node })
+      const size = `${(report.bytes / 1048576).toFixed(1)} MB`
+      const parts = [`${report.receivers} models`, `${report.pages} page${report.pages === 1 ? '' : 's'}`, size, `${report.seconds.toFixed(1)} s`]
+      if (report.unwrapped) parts.push(`lightmap uvs made for ${report.unwrapped}`)
+      Logger.info(`Baked the occlusion maps of ${props.node.name}: ${parts.join(', ')}`, 'Studio')
+      for (const line of report.skipped) Logger.warn(`Occlusion maps of ${props.node.name}: ${line}`, 'Studio')
+      task.setStep(0, { status: 'done', progress: 1, detail: parts.join(' · ') })
+    } catch (e) {
+      task.setStep(0, { status: 'failed', error: String((e as Error)?.message ?? e) })
+    } finally {
+      task.finish()
+      setBaking(false)
+    }
+  }
+
+  const clearOcclusion = () => {
+    const id = props.node.occlusion.bakeId
+    if (!id) return
+    retireGiBake(id)
+    props.node.occlusion.bakeId = null
+    eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node: props.node })
+  }
+
+  const occlusionText = !props.node.occlusion.bakeId
+    ? 'No occlusion maps baked.'
+    : !occlusion
+      ? 'Occlusion maps baked.'
+      : `Occlusion maps: ${occlusion.applied} models wear them` + (occlusion.outdated ? ` · ${occlusion.outdated} outdated (moved or changed since the bake): bake again` : '')
+
   const spacing = props.node.worldSpacing
   const statusText = !status
     ? 'Not captured yet.'
@@ -101,6 +157,18 @@ export default function GIVolumeEditor(props: { node: GIVolumeNode }) {
               eventEmitter.emit('SCENE_CHANGED', { kind: 'environment', node: props.node })
             }}>
             Capture again
+          </Button>
+        </div>
+        <Hint>{occlusionText}</Hint>
+        <div className='flex gap-2'>
+          <Button size='sm' disabled={baking}
+            title='Bake ambient occlusion maps for the static models in the volume, against everything static round them'
+            onClick={() => { void bakeOcclusion() }}>
+            {baking ? 'Baking…' : 'Bake occlusion'}
+          </Button>
+          <Button size='sm' disabled={baking || !props.node.occlusion.bakeId} title='Remove the occlusion maps from this volume'
+            onClick={clearOcclusion}>
+            Clear
           </Button>
         </div>
       </div>

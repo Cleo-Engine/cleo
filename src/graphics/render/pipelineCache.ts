@@ -5,7 +5,7 @@ import type { ShaderResource, BlendState, DepthStencilState, CullMode, Primitive
 import type { RenderPipeline, RenderTarget, ShaderModule } from '../rhi/resources';
 import type { RenderPipelineDescriptor } from '../rhi/device';
 import type { ShaderProgramDescriptor } from '../rhi/shaderProgram';
-import { modelVertexLayout, instanceMatrixLayout, boneLayouts, screenQuadLayout, TILE_VERTEX_LAYOUT } from '../rhi/vertexLayouts';
+import { modelVertexLayout, instanceMatrixLayout, boneLayouts, lightmapUvLayout, screenQuadLayout, TILE_VERTEX_LAYOUT } from '../rhi/vertexLayouts';
 import { ShaderManager } from '../systems/shaderManager';
 import { EXTRA_LOGICAL_NAMES, type ShadowFilter } from '../programVariants';
 import { serializeRecipe, recordStall, shaderOptimizerStats } from '../shaderOptimizer';
@@ -607,7 +607,10 @@ export class PipelineCache {
             const bones = boneLayouts(attributes);
             return bones ? [model, bones[0], bones[1]] : [model];
         }
-        return shape === 'model+instance' ? [model, instanceMatrixLayout(5)] : [model];
+        if (shape === 'model+instance') return [model, instanceMatrixLayout(5)];
+        // The static G-buffer's lightmap uvs ride in slot 1 (ModelDraw binds the mesh's, or zeros).
+        const lightmap = lightmapUvLayout(attributes);
+        return lightmap ? [model, lightmap] : [model];
     }
 
     /**

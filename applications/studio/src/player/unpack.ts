@@ -21,6 +21,8 @@ export interface GeometryArrays {
   tangents?: Float32Array;
   bitangents?: Float32Array;
   texCoords?: Float32Array;
+  /** The lightmap uv set, on a mesh that has one (Geometry.lightmapUVs). */
+  lightmapUVs?: Float32Array;
   indices?: Uint16Array | Uint32Array;
 }
 
@@ -381,6 +383,9 @@ export function collectSceneRefs(node: any, manifest: PackManifest, options: { d
     // A Water node's flow bake rides the GI bake chain (same registry, same game data).
     const bakeId = n.giVolume?.bakeId ?? n.waterVolume?.bakeId;
     if (typeof bakeId === 'string' && bakeId) refs.giBakeIds.push(bakeId);
+    // A GI Volume's baked occlusion maps ride the same chain.
+    const occlusionId = n.giVolume?.occlusion?.bakeId;
+    if (typeof occlusionId === 'string' && occlusionId) refs.giBakeIds.push(occlusionId);
     for (const child of (n.children ?? [])) walk(child);
   };
   walk(node);

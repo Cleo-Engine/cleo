@@ -122,6 +122,15 @@ Sections written before that are generated commit lists.
   Material editor: **Use texture alpha**, **Write depth**, the Mask's **Cutout / Opacity** use, **Sliders scale
   maps**, the **Specular** slot, and Refraction's **Tint by base colour**; materials made before keep their look.
   Player contract 80.
+- **Baked occlusion maps:** a GI Volume bakes ambient occlusion per texel for the static PBR models in its box
+  (**Bake occlusion**, cancellable), traced against every static model and the landscape round it on a pool of
+  workers. The foot of a wall, the floor under a crate and the joints between stones darken; direct light and
+  emission do not, and it holds as the sun moves. It is applied in the G-buffer's AO, so the probes, the ambient,
+  the sky and the screen-space bounce all take it, and the AO debug channel shows it. A model's second uv set is
+  read as its lightmap uvs (glTF `TEXCOORD_1`, FBX/OBJ channel 2) and kept by LOD generation, splitting and
+  merging; one without is given one by xatlas, carried in the bake. Saved and published like the volume's probe
+  bake; a moved or edited model reads as outdated. Saving a new GI, water or occlusion bake no longer deletes the
+  one it replaces before the scene is saved. Player contract 81.
 - **Smaller published games, losslessly:** a publish compresses `game.bin` part by part, so the game still reads only
   the parts it needs: meshes through meshoptimizer's index and vertex codecs, animation clips, skins and the rest of
   the manifest with DEFLATE, and opaque PNG textures re-encoded as lossless WebP when that is smaller and decodes to

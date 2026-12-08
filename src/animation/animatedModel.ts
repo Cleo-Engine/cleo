@@ -1,7 +1,7 @@
 import { Mesh } from '../graphics/mesh';
 import { Material, optInConfig } from '../graphics/material';
 import { extrasJson, parseExtras } from '../graphics/materialExtras';
-import { serializeGeometry, type Submesh } from '../graphics/model';
+import { parseGeometry, serializeGeometry, type Submesh } from '../graphics/model';
 import { Geometry } from '../core/geometry';
 import { Logger } from '../core/logger';
 import { mat4 } from 'gl-matrix';
@@ -189,14 +189,7 @@ export class AnimatedModel {
     
     /** Reconstruct an animated model from {@link serialize} output. */
     public static parse(data: any): AnimatedModel {
-        const geometry = new Geometry(
-            data.geometry.positions,
-            data.geometry.normals,
-            data.geometry.texCoords,
-            data.geometry.tangents,
-            data.geometry.bitangents,
-            data.geometry.indices
-        );
+        const geometry = parseGeometry(data.geometry);
         
         // Both shapes must read: `materials` is the multi-material form, `material` the single one.
         const parseMaterial = (m: any): Material => {

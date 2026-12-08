@@ -27,6 +27,9 @@
 @group(0) @binding(9) var u_material_displacementMap_sampler: sampler;
 @group(0) @binding(10) var u_material_maskMap_texture: texture_2d<f32>;
 @group(0) @binding(11) var u_material_maskMap_sampler: sampler;
+#if CLEO_LIGHTMAP_UV
+#include "./bakedOcclusion.wgsl"
+#endif
 
 struct PBRMaterial {
     baseColor: vec3<f32>,
@@ -459,6 +462,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
         if (u_material.hasMetallicMap != 0) { metallic = select(orm.b, metallic * orm.b, scaled); }
         if (u_material.hasSpecularMap != 0) { specularLevel = orm.a; }
     }
+#if CLEO_LIGHTMAP_UV
+    // The object's baked occlusion (a GI Volume's bake), on top of the material's own.
+    ao *= bakedOcclusionAt(in.lightmapUv);
+#endif
 
     var emissive = u_material.emissiveFactor * u_material.emissiveIntensity;
     if (u_material.hasEmissiveMap != 0) {

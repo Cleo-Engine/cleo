@@ -41,6 +41,23 @@ const BY_NAME: ReadonlyMap<string, ModelAttribute> = (() => {
 export function isModelAttribute(name: string): boolean { return BY_NAME.has(name); }
 
 /**
+ * The lightmap uv set (Geometry.lightmapUVs) as the static G-buffer program declares it: in a vertex buffer of
+ * its own (Mesh.lightmapBuffer), never part of the interleaved vertex, so no program's stride depends on it.
+ */
+export const LIGHTMAP_UV_ATTRIBUTE = 'a_texCoord1';
+
+/** The lightmap uv buffer's layout at the location a program declares it, or null for a program that does not. */
+export function lightmapUvLayout(attributes: readonly ReflectedAttribute[]): VertexBufferLayout | null {
+    const declared = attributes.find(a => a.name === LIGHTMAP_UV_ATTRIBUTE);
+    if (!declared) return null;
+    return {
+        arrayStride: 8,
+        stepMode: 'vertex',
+        attributes: [{ name: LIGHTMAP_UV_ATTRIBUTE, shaderLocation: declared.location, offset: 0, format: 'float32x2' }],
+    };
+}
+
+/**
  * The `Geometry.getData()` attribute names a program's reflected attributes ask for, in canonical order.
  *
  * `ModelNode.initializeModel` uses it to pack the upload. It lives here rather than inline there so
@@ -55,6 +72,8 @@ export function geometryAttributesFor(shaderAttributes: readonly { name: string 
     };
     const out: string[] = [];
     for (const attribute of shaderAttributes) {
+        // Its own buffer, never packed (see LIGHTMAP_UV_ATTRIBUTE).
+        if (attribute.name === LIGHTMAP_UV_ATTRIBUTE) continue;
         const canonical = BY_NAME.get(attribute.name);
         if (!canonical) throw new Error(`Attribute ${attribute.name} not supported`);
         out.push(GEOMETRY_NAME[canonical.name]);

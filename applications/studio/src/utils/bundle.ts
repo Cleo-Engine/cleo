@@ -180,13 +180,13 @@ export interface BundleTextureIndexRow {
   file: string
 }
 
-/** The five float vertex attributes, in the order Model.serialize emits them. */
-export const GEOMETRY_ATTRS = ['positions', 'normals', 'tangents', 'bitangents', 'texCoords'] as const
+/** The float vertex attributes, in the order Model.serialize emits them (the lightmap uv set last, when a mesh has one). */
+export const GEOMETRY_ATTRS = ['positions', 'normals', 'tangents', 'bitangents', 'texCoords', 'lightmapUVs'] as const
 export type GeometryAttr = typeof GEOMETRY_ATTRS[number]
 
 /** Components per element, so a nested `[[x,y,z], …]` attribute can be flattened and rebuilt. */
 export const ATTR_STRIDE: Record<GeometryAttr, number> = {
-  positions: 3, normals: 3, tangents: 3, bitangents: 3, texCoords: 2,
+  positions: 3, normals: 3, tangents: 3, bitangents: 3, texCoords: 2, lightmapUVs: 2,
 }
 
 export interface BundleGeometry extends Partial<Record<GeometryAttr, ChunkRef & { f64?: 1 }>> {

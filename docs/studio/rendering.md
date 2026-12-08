@@ -512,6 +512,19 @@ what glows across the patch (a lamp's fixture, a screen) and its colour, so a sm
 the share of the view it fills instead of all of one ray or none. Bakes saved before this (format version 1)
 still load; the volume's inspector marks them outdated, and capturing and saving again brings them up to date.
 
+#### Baked occlusion maps
+
+A GI Volume can also bake **occlusion maps**: ambient occlusion per texel for the static models in its box
+([GI Volume ▸ Occlusion maps](node-inspector.md#gi-volume)). Each map is traced against every static triangle
+round it, the landscape included, so it sees what is off screen and what the probes' metre-wide grid misses:
+the floor under a table, the foot of a wall, the seams of a stone floor. It multiplies the surface's own
+ambient occlusion, so it darkens the probes' light, the ambient, the sky and the screen-space bounce, and never
+direct light or emission. Nothing in it depends on the light, so it stays right as the sun moves.
+
+The **AO** debug channel shows it. It applies to opaque PBR models drawn in the G-buffer. Forward-only
+materials (Blinn-Phong, cel, custom, transparent), skinned models, instanced foliage and grass take none in this
+version. A model straddling two volumes takes the first volume's map.
+
 The **GI** debug channel shows the volumes' light as it falls on a mid-grey surface, and
 **GI Share** how much of each pixel they lit (white) rather than the light probes and the sky (black). A
 volume whose probes are still being captured shows grey in GI Share, filling in as they arrive. An

@@ -35,6 +35,12 @@ export class Mesh {
     // Index format per LOD level, parallel to _lodCounts and aliasing level 0 like _lodBuffers does.
     private _lodFormats: IndexFormat[] = [];
     private _lod: number = 0;
+    /**
+     * The geometry's lightmap uv set (Geometry.lightmapUVs) in a vertex buffer of its own, for the one program
+     * that reads it (the static G-buffer, `a_texCoord1`); null when the geometry has none. Its own buffer, not
+     * part of the interleaved vertex, so no other program's stride moves.
+     */
+    private _lightmapBuffer: GpuBuffer | null = null;
 
     constructor() {
         // COPY_DST because terrain sculpting rewrites the geometry in place through updateVertexData.
@@ -164,7 +170,22 @@ export class Mesh {
      * Release every GPU object this mesh owns — vertex, index, bone and LOD buffers. Idempotent, and
      * required: dropping the last JS reference frees nothing.
      */
+    /** Upload (or drop, with null) the lightmap uv buffer: two floats a vertex. See {@link lightmapBuffer}. */
+    public setLightmapUVs(uvs: Float32Array | null): void {
+        if (!uvs || uvs.length === 0) {
+            this._lightmapBuffer?.destroy();
+            this._lightmapBuffer = null;
+            return;
+        }
+        this._lightmapBuffer ??= device.createBuffer({ label: 'mesh.lightmapUVs', size: 0, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
+        this._lightmapBuffer = device.reallocateBuffer(this._lightmapBuffer, uvs);
+    }
+
+    /** The lightmap uv buffer, or null when the geometry has no lightmap uv set. */
+    public get lightmapBuffer(): GpuBuffer | null { return this._lightmapBuffer; }
+
     public dispose(): void {
+        if (this._lightmapBuffer) { this._lightmapBuffer.destroy(); this._lightmapBuffer = null; }
         // Start at 1: `_lodBuffers[0] === _indexBuffer`, an aliasing other code relies on.
         for (let i = 1; i < this._lodBuffers.length; i++) this._lodBuffers[i].destroy();
         this._lodBuffers = [];

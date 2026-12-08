@@ -555,9 +555,12 @@ export function collectPublishedSoundIds(node: any, set: Set<string>): void {
  */
 export function collectGiBakeIds(node: any, set: Set<string>): void {
   if (!node || typeof node !== 'object') return
-  // Water nodes' flow bakes live in the same registry and travel the same way.
+  // Water nodes' flow bakes live in the same registry and travel the same way, and so does a GI Volume's
+  // baked occlusion maps (a `.cgao` of their own).
   const id = node.giVolume?.bakeId ?? node.waterVolume?.bakeId
   if (typeof id === 'string' && id) set.add(id)
+  const occlusion = node.giVolume?.occlusion?.bakeId
+  if (typeof occlusion === 'string' && occlusion) set.add(occlusion)
   for (const child of (node.children ?? [])) collectGiBakeIds(child, set)
 }
 

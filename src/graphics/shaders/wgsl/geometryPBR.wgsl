@@ -11,5 +11,10 @@
 // @variant extras CLEO_POM=0 CLEO_EXTRAS=1
 // @variant pom.extras CLEO_POM=1 CLEO_EXTRAS=1
 
+// The baked occlusion maps (graphics/bake/, a GI Volume's): the lightmap uvs in, and the map's AO multiplied into
+// the G-buffer's. This program only: the static models a bake is for. A runtime branch on the object's record,
+// not a variant: a model with no map reads nothing.
+#define CLEO_LIGHTMAP_UV 1
+
 #include "./chunks/modelVertex.wgsl"
 #include "./chunks/pbrGBuffer.wgsl"

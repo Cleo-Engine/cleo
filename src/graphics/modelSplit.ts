@@ -21,6 +21,8 @@ export interface CompactedRanges {
     uvs: Float32Array;
     tangents: Float32Array;
     bitangents: Float32Array;
+    /** The lightmap uv set, empty when the source has none. */
+    lightmapUVs: Float32Array;
     indices: Uint32Array;
     jointIndices: Float32Array | null;
     jointWeights: Float32Array | null;
@@ -65,6 +67,7 @@ export function compactRanges(geometry: Geometry, ranges: Submesh[],
         uvs: gather(geometry.uvs, 2),
         tangents: gather(geometry.tangents, 3),
         bitangents: gather(geometry.bitangents, 3),
+        lightmapUVs: geometry.hasLightmapUVs ? gather(geometry.lightmapUVs, 2) : EMPTY,
         indices,
         jointIndices: jointIndices ? gather(jointIndices, 4) : null,
         jointWeights: jointWeights ? gather(jointWeights, 4) : null,
@@ -82,6 +85,7 @@ function rebuild(source: Model | AnimatedModel, keep: number[]): Model | Animate
     // Tangents were carried, not recomputed: the source's are already right for these vertices.
     const haveTangents = c.tangents.length > 0 && c.bitangents.length > 0;
     const geometry = new Geometry(c.positions, c.normals, c.uvs, c.tangents, c.bitangents, c.indices, !haveTangents);
+    if (c.lightmapUVs.length) geometry.setLightmapUVs(c.lightmapUVs);
     const materials = keep.map(i => source.materials[i] ?? source.materials[0]);
     // One range is a whole-buffer draw: no submesh list, exactly as an unmerged model has.
     const submeshes = keep.length > 1 ? c.submeshes : [];

@@ -89,10 +89,10 @@ export class ObjectTable {
      * {@link rowFor}.
      */
     public ensure(owner: object, model: ArrayLike<number>, dissolve: number, holeOptIn: boolean, palette = 0,
-                  uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0): number {
+                  uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0, lightmap: ArrayLike<number> | null = null): number {
         this._sync();
         const scratch = this._scratch;
-        packObjectRecord(scratch, 0, model, dissolve, holeOptIn, palette, uvScaleX, uvScaleY, uvOffsetX, uvOffsetY);
+        packObjectRecord(scratch, 0, model, dissolve, holeOptIn, palette, uvScaleX, uvScaleY, uvOffsetX, uvOffsetY, lightmap);
         const known = this._owners.get(owner);
         if (known && known.epoch === this._epoch && this._matches(known.record)) return known.record;
         let record: number;
@@ -157,8 +157,8 @@ export class ObjectTable {
 
     /** {@link ensure}, then upload what is pending: what a draw path that prepared nothing calls. */
     public rowFor(owner: object, model: ArrayLike<number>, dissolve: number, holeOptIn: boolean, palette = 0,
-                  uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0): number {
-        const record = this.ensure(owner, model, dissolve, holeOptIn, palette, uvScaleX, uvScaleY, uvOffsetX, uvOffsetY);
+                  uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0, lightmap: ArrayLike<number> | null = null): number {
+        const record = this.ensure(owner, model, dissolve, holeOptIn, palette, uvScaleX, uvScaleY, uvOffsetX, uvOffsetY, lightmap);
         if (this._uploaded < this._count) this.flush();
         return record;
     }

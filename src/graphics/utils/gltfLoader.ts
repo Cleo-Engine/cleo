@@ -184,6 +184,8 @@ interface GLTFMesh {
             POSITION?: number;
             NORMAL?: number;
             TEXCOORD_0?: number;
+            /** A second uv set: by convention a lightmap's (Blender's and the glTF exporters' second UV map). */
+            TEXCOORD_1?: number;
             TANGENT?: number;
             JOINTS_0?: number;
             WEIGHTS_0?: number;
@@ -359,6 +361,8 @@ export interface GltfGeometryDescriptor {
     /** Built from `TANGENT.w`, the authored handedness. Empty when the file supplies no tangents. */
     bitangents: Float32Array;
     indices: Uint32Array;
+    /** `TEXCOORD_1`, the file's lightmap uv set (V flipped like the uvs). Absent when the file has none. */
+    lightmapUVs?: Float32Array;
 }
 
 export interface GltfMeshDescriptor {
@@ -949,7 +953,18 @@ export class GLTFLoader {
             for (let i = 0; i < count; i++) indices[i] = i;
         }
 
-        return { positions, normals, uvs, tangents, bitangents, indices };
+        // A second uv set, read as the lightmap's (Geometry.lightmapUVs): V flipped like the first, no texture
+        // transform (that belongs to a material's textures, not to a lightmap).
+        let lightmapUVs: Float32Array | undefined;
+        if (primitive.attributes.TEXCOORD_1 !== undefined) {
+            const src = this.getFloatAccessor(primitive.attributes.TEXCOORD_1);
+            if (src.length === (positions.length / 3) * 2) {
+                lightmapUVs = new Float32Array(src.length);
+                for (let i = 0; i < src.length; i += 2) { lightmapUVs[i] = src[i]; lightmapUVs[i + 1] = 1.0 - src[i + 1]; }
+            }
+        }
+
+        return { positions, normals, uvs, tangents, bitangents, indices, ...(lightmapUVs ? { lightmapUVs } : {}) };
     }
 
     /**
@@ -1057,6 +1072,7 @@ export class GLTFLoader {
         for (const m of result.meshes) {
             add(m.geometry.positions); add(m.geometry.normals); add(m.geometry.uvs);
             add(m.geometry.tangents); add(m.geometry.bitangents); add(m.geometry.indices);
+            add(m.geometry.lightmapUVs);
             add(m.jointIndices); add(m.jointWeights);
         }
         for (const img of result.images) if (img.kind === 'bytes') add(img.bytes);
@@ -1203,7 +1219,7 @@ export class GLTFLoader {
     // Eager-path geometry, delegating to `describeGeometry` so attribute decoding has one implementation.
     private async createGeometry(primitive: GLTFMesh['primitives'][0]): Promise<Geometry> {
         const g = this.describeGeometry(primitive);
-        return new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices);
+        return new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices).setLightmapUVs(g.lightmapUVs);
     }
 
     private async createMaterial(materialIndex?: number): Promise<Material> {

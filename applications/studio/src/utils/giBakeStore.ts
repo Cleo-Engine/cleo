@@ -90,13 +90,59 @@ export async function preloadGiBakes(): Promise<number> {
 }
 
 /**
- * Save `bytes` as the bake `id` — in the store and the engine — and drop the bake it replaces, if any.
+ * Bakes a new bake replaced, kept until a saved scene no longer names them: the scene on disk names the old bake
+ * until it is saved, so deleting it at once left a scene that was never saved -- or Studio closing first -- with a
+ * volume whose bake was gone, captured (or baked) again at every open.
+ */
+const retired = new Set<string>()
+
+/**
+ * Save `bytes` as the bake `id` — in the store and the engine. The bake it replaces, if any, is retired: deleted
+ * once a scene is saved that no longer names it ({@link dropRetiredGiBakes}).
  */
 export async function saveGiBake(id: string, bytes: Uint8Array, replaces?: string | null): Promise<void> {
   await putGiBake(id, bytes)
   GiBakeRegistry.set(id, bytes)
-  if (replaces && replaces !== id) {
-    GiBakeRegistry.delete(replaces)
-    await deleteGiBakes([replaces])
+  if (replaces && replaces !== id) retired.add(replaces)
+}
+
+/** Retire bake `id` (a volume dropped it): deleted once a saved scene no longer names it. */
+export function retireGiBake(id: string): void {
+  retired.add(id)
+}
+
+/** The bakes waiting for a save to be deleted (see {@link saveGiBake}). */
+export function retiredGiBakes(): ReadonlySet<string> {
+  return retired
+}
+
+/**
+ * After a scene is saved (`sceneJson`, the saved data): delete every retired bake it does not name. One a saved
+ * scene still names stays retired (a copy of the volume may be using it).
+ */
+export async function dropRetiredGiBakes(sceneJson: unknown): Promise<string[]> {
+  if (!retired.size) return []
+  const named = new Set<string>()
+  collectBakeIdsDeep(sceneJson, named)
+  const drop = [...retired].filter(id => !named.has(id))
+  if (!drop.length) return []
+  for (const id of drop) {
+    retired.delete(id)
+    GiBakeRegistry.delete(id)
+  }
+  await deleteGiBakes(drop)
+  return drop
+}
+
+/** Every bake id anywhere in a scene's saved data (GI Volume probe and occlusion bakes, Water flow bakes). */
+function collectBakeIdsDeep(value: unknown, out: Set<string>, depth = 0): void {
+  if (!value || typeof value !== 'object' || depth > 256) return
+  if (Array.isArray(value)) { for (const v of value) collectBakeIdsDeep(v, out, depth + 1); return }
+  const o = value as any
+  for (const id of [o.giVolume?.bakeId, o.giVolume?.occlusion?.bakeId, o.waterVolume?.bakeId])
+    if (typeof id === 'string' && id) out.add(id)
+  for (const key of Object.keys(o)) {
+    const child = o[key]
+    if (child && typeof child === 'object' && !ArrayBuffer.isView(child)) collectBakeIdsDeep(child, out, depth + 1)
   }
 }

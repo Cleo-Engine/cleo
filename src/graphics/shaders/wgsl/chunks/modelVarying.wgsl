@@ -49,6 +49,11 @@ struct VertexOutput {
     // The weather on this plant (chunks/instancedVertex.wgsl `instanceWeather`): x = wet, y = snow.
     @location(11) foliageWeather: vec2<f32>,
 #endif
+#if CLEO_LIGHTMAP_UV
+    // Where this point is in the object's baked occlusion map (chunks/bakedOcclusion.wgsl): xy the atlas uv, z
+    // its layer + 1 (0: the object has no map). Constant across a draw, so it interpolates exactly.
+    @location(12) lightmapUv: vec3<f32>,
+#endif
 };
 
 #include "./cameraHole.wgsl"
