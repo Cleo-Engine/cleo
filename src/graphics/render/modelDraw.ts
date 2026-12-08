@@ -18,6 +18,11 @@ import type { ObjectTable } from '../objectTable';
 import { dissolveOf } from '../objectData';
 import { GBUFFER_SURFACE_TARGETS } from './gBufferLayout';
 import { drawsBackFacesFirst } from '../materialExtras';
+import { LIGHTMAP_UV_ATTRIBUTE } from '../rhi/vertexLayouts';
+import { BakedOcclusion } from '../bake/occlusionAssignments';
+import { device } from '../rhi/deviceHandle';
+import { BufferUsage } from '../rhi/types';
+import type { Buffer as GpuBuffer } from '../rhi/resources';
 
 /**
  * Which of `beginModel`'s per-draw names a program declares. A program that reads the per-object table
@@ -92,7 +97,8 @@ export class ModelDraw {
      */
     public rowForNode(node: ModelNode): number {
         const palette = this._paletteOf(node);
-        return this._objects.rowFor(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette);
+        return this._objects.rowFor(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette,
+                                    1, 1, 0, 0, BakedOcclusion.get(node));
     }
 
     /** A skinned node's bone palette in the table (its first texel), 0 for a static one. */
@@ -124,7 +130,8 @@ export class ModelDraw {
     /** `node`'s record, appended if needed but NOT uploaded — see {@link flushRows}. */
     public ensureRow(node: ModelNode): number {
         const palette = this._paletteOf(node);
-        return this._objects.ensure(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette);
+        return this._objects.ensure(node, node.worldTransform, dissolveOf(node.effectiveFade), this._materials.holeOptIn(node), palette,
+                                    1, 1, 0, 0, BakedOcclusion.get(node));
     }
 
     /** Upload the records {@link ensureRow} appended. */
@@ -141,9 +148,44 @@ export class ModelDraw {
      * that declares the table. The record first: appending one may replace the table texture.
      */
     private _bindObjectData(pass: RenderPassEncoder, pipeline: RenderPipeline, node: ModelNode): void {
+        this._bindLightmapUvs(pass, pipeline, node);
         if (!this._bindGroups.declaresObjectData(pipeline)) return;
         this._firstInstance = this.rowForNode(node);
         pass.setBindGroup(2, this._bindGroups.objectDataGroup(pipeline, this._objects.texture));
+    }
+
+    /**
+     * Slot 1 of a pipeline that reads lightmap uvs (the static G-buffer, rhi/vertexLayouts.ts LIGHTMAP_UV_ATTRIBUTE):
+     * the mesh's own, or a buffer of zeros for a mesh with none (its record says it has no map, so they are never
+     * read for anything). Every draw through such a pipeline must have the slot filled.
+     */
+    private _bindLightmapUvs(pass: RenderPassEncoder, pipeline: RenderPipeline, node: ModelNode): void {
+        const layout = pipeline.vertexLayouts[1];
+        if (!layout || layout.attributes[0]?.name !== LIGHTMAP_UV_ATTRIBUTE) return;
+        const mesh = node.model.mesh;
+        pass.setVertexBuffer(1, mesh.lightmapBuffer ?? this._zeroLightmapUvs(mesh.vertexCount));
+    }
+
+    private _zeroUvs: GpuBuffer | null = null;
+    private _zeroUvVertices = 0;
+    /** Outgrown zero buffers, kept a while: draws recorded earlier this frame still read them until it submits. */
+    private readonly _retiredZeroUvs: GpuBuffer[] = [];
+
+    /** One buffer of zeros, at least `vertices` lightmap uvs long, shared by every mesh without its own. */
+    private _zeroLightmapUvs(vertices: number): GpuBuffer {
+        if (!this._zeroUvs || vertices > this._zeroUvVertices) {
+            // A NEW buffer, never the old one reallocated: a reallocation destroys the old buffer at once, and the
+            // draws this frame recorded with it would then submit a destroyed buffer.
+            const count = Math.max(65536, vertices, this._zeroUvVertices * 2);
+            const fresh = device.reallocateBuffer(
+                device.createBuffer({ label: 'zeroLightmapUVs', size: 0, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }),
+                new Float32Array(count * 2));
+            if (this._zeroUvs) this._retiredZeroUvs.push(this._zeroUvs);
+            while (this._retiredZeroUvs.length > 3) this._retiredZeroUvs.shift()!.destroy();
+            this._zeroUvs = fresh;
+            this._zeroUvVertices = count;
+        }
+        return this._zeroUvs;
     }
 
     // The draw `_bindMaterial` serves, set by `drawMaterials` around its submesh loop: one callback bound

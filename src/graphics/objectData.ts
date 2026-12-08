@@ -24,7 +24,8 @@ export const OBJECT_TABLE_WIDTH_SHIFT = 10;
  *   t4      (dissolve, camera-hole opt-in 0/1, bone palette texel, reserved); a SPRITE's y is 1 minus how much 2D
  *           shadows darken it (Sprite.shadowIntensity: 0, the default's, takes them fully) and its w its soft fade
  *   t5      Basic UV transform (scale.x, scale.y, offset.x, offset.y); (1, 1, 0, 0) for everything else
- *   t6..t7  reserved for models; a sprite's look ({@link packSpriteRecord}):
+ *   t6..t7  a MODEL's baked occlusion map: t6 its lightmap uvs' (scale.x, scale.y, offset.x, offset.y) in the atlas,
+ *           t7.x its atlas layer + 1 (0: no map; chunks/bakedOcclusion.wgsl); a SPRITE's look ({@link packSpriteRecord}):
  *           t6 (tint r, g, b as authored in sRGB, opacity), t7 (intensity, lit ambient r, g, b)
  */
 export const OBJECT_RECORD_TEXELS = 8;
@@ -53,7 +54,8 @@ export function dissolveOf(fade: number): number {
  */
 export function packObjectRecord(out: Float32Array, offset: number, model: ArrayLike<number>, dissolve: number,
                                  holeOptIn: boolean, palette: number,
-                                 uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0): void {
+                                 uvScaleX = 1, uvScaleY = 1, uvOffsetX = 0, uvOffsetY = 0,
+                                 lightmap: ArrayLike<number> | null = null): void {
     for (let i = 0; i < 16; i++) out[offset + i] = model[i];
     out[offset + 16] = dissolve;
     out[offset + 17] = holeOptIn ? 1 : 0;
@@ -64,6 +66,8 @@ export function packObjectRecord(out: Float32Array, offset: number, model: Array
     out[offset + 22] = uvOffsetX;
     out[offset + 23] = uvOffsetY;
     for (let i = 24; i < OBJECT_RECORD_FLOATS; i++) out[offset + i] = 0;
+    // The baked occlusion map (graphics/bake/occlusionAssignments.ts): (scale.xy, offset.xy, layer + 1).
+    if (lightmap) for (let i = 0; i < 5; i++) out[offset + 24 + i] = lightmap[i];
 }
 
 /**

@@ -6,6 +6,7 @@ import { loadProject, ProjectPrefs } from './projectStorage';
 import { cryptoRandomId } from './ids';
 import { folderStoreListener } from './folderStoreEvents';
 import { metaKey, sceneKey, scenePrefix } from './storageKeys';
+import { dropRetiredGiBakes } from './giBakeStore';
 
 // Multi-scene project storage: a small meta record (scene list, which scene is main, which was last open)
 // plus one kv blob per scene. One key per scene, never a single array — a scene blob embeds full vertex
@@ -132,6 +133,8 @@ export async function saveSceneData(id: string, data: SceneAssetData): Promise<v
   // writes is caught at the next open (features/projectFolder/folderSink.ts).
   folderStoreListener()?.sceneSaved?.(id, data);
   await saveToStorage(sceneKey(id), data);
+  // The bakes a re-bake replaced, now that the scene on disk names the new ones (utils/giBakeStore.ts).
+  await dropRetiredGiBakes(data).catch(() => {});
 }
 
 export async function deleteSceneData(id: string): Promise<void> {

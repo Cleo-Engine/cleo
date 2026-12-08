@@ -227,13 +227,14 @@ export function weldDescriptors(parsed: GltfParseResult, creaseDeg: number): voi
   for (const mesh of parsed.meshes) {
     const g = mesh.geometry
     const skinned = !!(mesh.jointIndices && mesh.jointWeights)
-    const raw = new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices)
+    const raw = new Geometry(g.positions, g.normals, g.uvs, g.tangents, g.bitangents, g.indices).setLightmapUVs(g.lightmapUVs)
     const { geometry, attributes } = raw.weldSmoothWith(creaseDeg, skinned
       ? [{ data: mesh.jointIndices!, components: 4 }, { data: mesh.jointWeights!, components: 4 }]
       : [])
     mesh.geometry = {
       positions: geometry.positions, normals: geometry.normals, uvs: geometry.uvs,
       tangents: geometry.tangents, bitangents: geometry.bitangents, indices: geometry.indices,
+      ...(geometry.hasLightmapUVs ? { lightmapUVs: geometry.lightmapUVs } : {}),
     }
     if (skinned) [mesh.jointIndices, mesh.jointWeights] = attributes
   }

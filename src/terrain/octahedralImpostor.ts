@@ -91,22 +91,6 @@ export function frameBlend(view: V3, frames: number): { cells: [number, number][
 }
 
 /** An octahedral impostor's description, as a foliage rule and layer carry it. */
-export interface OctahedralImpostorInfo {
-    /** Frames per side of the atlas. */
-    frames: number;
-    /** Radius of the captured sphere, model units. */
-    radius: number;
-    /** Centre of the captured sphere, model space. */
-    center: V3;
-}
-
-/** Read one tolerantly, or null. */
-export function parseOctahedralInfo(raw: unknown): OctahedralImpostorInfo | null {
-    if (!raw || typeof raw !== 'object') return null;
-    const o = raw as Record<string, unknown>;
-    const frames = Math.round(Number(o.frames));
-    const radius = Number(o.radius);
-    const c = Array.isArray(o.center) ? o.center.map(Number) : null;
-    if (!(frames >= 2 && frames <= 32) || !(radius > 0) || !c || c.length < 3 || c.some(v => !Number.isFinite(v))) return null;
-    return { frames, radius, center: [c[0], c[1], c[2]] };
-}
+// The atlas' description and its parser live in graphics/octahedralInfo.ts: a placed model's LOD group reads them
+// too, and the runtime core must reach none of the landscape feature's modules.
+export { parseOctahedralInfo, type OctahedralImpostorInfo } from '../graphics/octahedralInfo';

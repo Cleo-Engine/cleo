@@ -2,7 +2,7 @@ import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { ModelNode } from "./modelNode";
 import { Node } from "./node";
-import { parseOctahedralInfo, type OctahedralImpostorInfo } from "../../../terrain/octahedralImpostor";
+import { parseOctahedralInfo, type OctahedralImpostorInfo } from "../../../graphics/octahedralInfo";
 
 /**
  * A LOD group's far stand-in: an octahedral impostor (terrain/octahedralImpostor.ts) of its level-0 model, drawn

@@ -27,6 +27,8 @@ import type { LightingPasses } from './lighting';
 import { ShaderManager } from '../systems/shaderManager';
 import { FOLIAGE_LOD_OFF, type FoliageSubsystem } from './featureSubsystems';
 import { GBUFFER_CLEARS, GBUFFER_TARGETS } from './gBufferLayout';
+// A model wearing a baked occlusion map draws on its own: the instanced program has no lightmap uvs.
+import { BakedOcclusion } from '../bake/occlusionAssignments';
 
 /** One node in the opaque sort: its key, and the program chosen for it. */
 interface SortRecord {
@@ -188,7 +190,8 @@ export class GeometryPass {
             // Only non-animated pbr/blinn_phong materials (14-float layout) can be instanced.
             // Multi-material models never instance: the key is one mesh + one material, and an
             // instanced draw covers the whole index buffer rather than a range.
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)) {
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)
+                && !BakedOcclusion.get(node)) {
                 // Two object ids packed into one exact integer, not a string built per node per frame.
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
@@ -276,7 +279,8 @@ export class GeometryPass {
             if (!node.initialized) node.initializeModel();
             const mat = node.model.material;
             const animated = node.model instanceof AnimatedModel;
-            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)) {
+            if (!animated && !node.model.hasSubmeshes && (mat.type === 'pbr' || mat.type === 'blinn_phong') && !hasExtras(mat)
+                && !BakedOcclusion.get(node)) {
                 const key = this._modelDraw.objectId(node.model.mesh) * INSTANCE_KEY_SPAN + this._modelDraw.objectId(mat);
                 let group = groups.get(key);
                 if (!group) { group = []; groups.set(key, group); }

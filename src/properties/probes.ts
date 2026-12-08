@@ -39,4 +39,15 @@ declareProperties(GIVolumeNode, 'GI Volume', [
         { key: 'additive', type: Boolean, divider: true },
         { key: 'includeGrass', label: 'Include grass', type: Boolean },
     ] },
+    // The baked occlusion maps of the static models in the box (graphics/bake/; the bake itself is Studio's).
+    { title: 'Occlusion maps', props: [
+        { key: 'occlusionEnabled', label: 'Apply', type: Boolean, divider: true,
+          get: (n: GIVolumeNode) => n.occlusion.enabled, set: (n: GIVolumeNode, v: unknown) => { n.occlusion.enabled = !!v; } },
+        { key: 'occlusionDensity', label: 'Texel density', type: Number, min: 1, max: 64, step: 1, divider: true,
+          get: (n: GIVolumeNode) => n.occlusion.density, set: (n: GIVolumeNode, v: unknown) => { n.occlusion.density = Math.min(64, Math.max(1, Number(v) || 10)); } },
+        { key: 'occlusionDistance', label: 'Occlusion distance', type: Number, min: 0.05, max: 20, step: 0.05, divider: true,
+          get: (n: GIVolumeNode) => n.occlusion.distance, set: (n: GIVolumeNode, v: unknown) => { n.occlusion.distance = Math.min(20, Math.max(0.05, Number(v) || 1.5)); } },
+        { key: 'occlusionSamples', label: 'Rays per texel', type: Choice(['64', '128', '256']),
+          get: (n: GIVolumeNode) => String(n.occlusion.samples), set: (n: GIVolumeNode, v: unknown) => { n.occlusion.samples = [64, 128, 256].includes(Number(v)) ? Number(v) : 128; } },
+    ] },
 ], 'environment');

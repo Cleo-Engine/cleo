@@ -75,7 +75,16 @@ export function serializeGeometry(geometry: Geometry): any {
         bitangents: new Float32Array(geometry.bitangents),
         texCoords: new Float32Array(geometry.uvs),
         indices: new Uint32Array(geometry.indices),
+        // Written only when the mesh has one, so every mesh saved before keeps its bytes.
+        ...(geometry.hasLightmapUVs ? { lightmapUVs: new Float32Array(geometry.lightmapUVs) } : {}),
     };
+}
+
+/** A {@link Geometry} from {@link serializeGeometry}'s shape (and the lightmap uv set when it has one). */
+export function parseGeometry(g: any): Geometry {
+    const geometry = new Geometry(g.positions, g.normals, g.texCoords, g.tangents, g.bitangents, g.indices);
+    if (g.lightmapUVs && g.lightmapUVs.length) geometry.setLightmapUVs(g.lightmapUVs);
+    return geometry;
 }
 
 export class Model {
@@ -136,14 +145,7 @@ export class Model {
     }
 
     public static parse(data: any): Model {
-        const geometry = new Geometry(
-            data.geometry.positions,
-            data.geometry.normals,
-            data.geometry.texCoords,
-            data.geometry.tangents,
-            data.geometry.bitangents,
-            data.geometry.indices
-        );
+        const geometry = parseGeometry(data.geometry);
 
         // Both shapes must read: `materials`/`submeshes` is the multi-material form, `material` the single one.
         const materials = Array.isArray(data.materials) && data.materials.length

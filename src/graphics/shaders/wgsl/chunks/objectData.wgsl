@@ -32,6 +32,12 @@ fn objectUvTransform(i: u32) -> vec4<f32> { return objectTexel((i << OBJECT_RECO
 /** A sprite's (tint r, g, b as authored in sRGB, opacity): objectData.ts `packSpriteRecord`. Zero for a model. */
 fn objectSpriteLook(i: u32) -> vec4<f32> { return objectTexel((i << OBJECT_RECORD_SHIFT) + 6u); }
 
+/** A MODEL's baked occlusion map rectangle: its lightmap uv's (scale.xy, offset.xy) in the atlas (t6). */
+fn objectLightmap(i: u32) -> vec4<f32> { return objectTexel((i << OBJECT_RECORD_SHIFT) + 6u); }
+
+/** A MODEL's baked occlusion atlas layer + 1 (t7.x): 0 when it has no map. */
+fn objectLightmapLayer(i: u32) -> f32 { return objectTexel((i << OBJECT_RECORD_SHIFT) + 7u).x; }
+
 /** A sprite's (intensity, lit ambient r, g, b). Its soft fade is objectParams().w. Zero for a model. */
 fn objectSpriteExtra(i: u32) -> vec4<f32> { return objectTexel((i << OBJECT_RECORD_SHIFT) + 7u); }
 

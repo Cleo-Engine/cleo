@@ -27,6 +27,12 @@ export const FOG_VOLUME_FIELD = 'u_fogVolume';
  */
 export const SCENE_COLOR_FIELD = 'u_sceneColor';
 
+/**
+ * The static G-buffer's group-0 slot for the scene's baked occlusion maps (chunks/bakedOcclusion.wgsl, a GI
+ * Volume's bake): the frame's texture array, not a material map.
+ */
+export const BAKED_OCCLUSION_FIELD = 'u_bakedOcclusion';
+
 /** One owner's last bind group for a pipeline and group index. See `BindGroupCache._lastGroups`. */
 interface LastGroup {
     readonly pipeline: RenderPipeline;
@@ -67,6 +73,8 @@ export interface BindGroupHost {
     fogVolume(): Texture;
     /** The Translucent Shadow tint atlas (render/translucentShadows.ts), or its 1x1 white fallback. */
     shadowTint(): Texture;
+    /** The baked occlusion maps' texture array (render/gi/occlusionMaps.ts), or null for the 1-layer fallback. */
+    bakedOcclusion(): Texture | null;
 }
 
 /**
@@ -288,6 +296,7 @@ export class BindGroupCache {
             // So is the fog a transparent draw is seen through, and the scene snapshot a refracting one reads.
             if (field === FOG_VOLUME_FIELD) { textures.push(this._host.fogVolume()); continue; }
             if (field === SCENE_COLOR_FIELD) { textures.push(this._targets.refraction?.colors[0] ?? this.fallbackTexture); continue; }
+            if (field === BAKED_OCCLUSION_FIELD) { textures.push(this._host.bakedOcclusion() ?? this.fallbackFor('texture_2d_array')); continue; }
             // A cutout's edge-padded base colour stands in for the authored one (TexturePacker
             // `_syncDilation`); until it is baked, or once it is swept, the authored map draws.
             const dilated = field === 'baseColorTexture' ? material.textures.get(DILATED_BASE_SLOT) : undefined;
@@ -316,6 +325,7 @@ export class BindGroupCache {
             if (resource.glslName === WEATHER_SHELTER_FIELD) { textures.push(this._host.weatherShelter()); continue; }
             if (resource.glslName === FOG_VOLUME_FIELD) { textures.push(this._host.fogVolume()); continue; }
             if (resource.glslName === SCENE_COLOR_FIELD) { textures.push(this._targets.refraction?.colors[0] ?? this.fallbackTexture); continue; }
+            if (resource.glslName === BAKED_OCCLUSION_FIELD) { textures.push(this._host.bakedOcclusion() ?? this.fallbackFor(resource.type)); continue; }
             textures.push(resource.glslName === 'u_envMap' ? this.fallbackCube : this.fallbackFor(resource.type));
         }
         return this.textureGroup(pipeline, 0, textures, bindings);

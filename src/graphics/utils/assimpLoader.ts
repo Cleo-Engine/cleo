@@ -416,6 +416,8 @@ export interface ParsedMesh {
     bitangents: Float32Array;
     indices: Uint32Array;
     materialIndex: number;
+    /** The file's second uv channel, read as the lightmap uv set. Absent when it has none. */
+    lightmapUVs?: Float32Array;
 }
 
 /**
@@ -446,6 +448,9 @@ async function parseAssimpFiles(files: File[]): Promise<AssimpParseResult> {
         if (!m.normals) throw new Error(`Mesh ${name} has no normals`);
         const uvs: number[] = m.texturecoords?.[0];
         if (!uvs) throw new Error(`Mesh ${name} has no UVs`);
+        // A second uv channel (FBX's second UV set, a lightmap channel): the lightmap uv set.
+        const uv2: number[] | undefined = m.texturecoords?.[1];
+        const lightmapUVs = uv2 && uv2.length === (m.vertices.length / 3) * 2 ? new Float32Array(uv2) : undefined;
 
         // assimp hands these over already flat, so this is a straight typed-array wrap.
         meshes.push({
@@ -457,6 +462,7 @@ async function parseAssimpFiles(files: File[]): Promise<AssimpParseResult> {
             bitangents: m.bitangents ? new Float32Array(m.bitangents) : new Float32Array(0),
             indices: Uint32Array.from(m.faces.flat()),
             materialIndex: m.materialindex,
+            ...(lightmapUVs ? { lightmapUVs } : {}),
         });
     }
 
@@ -468,7 +474,7 @@ async function parseAssimpFiles(files: File[]): Promise<AssimpParseResult> {
 function parseResultTransferables(result: AssimpParseResult): ArrayBuffer[] {
     const out = new Set<ArrayBuffer>();
     for (const m of result.meshes)
-        for (const a of [m.positions, m.normals, m.uvs, m.tangents, m.bitangents, m.indices])
+        for (const a of [m.positions, m.normals, m.uvs, m.tangents, m.bitangents, m.indices, ...(m.lightmapUVs ? [m.lightmapUVs] : [])])
             if (a.byteLength > 0) out.add(a.buffer as ArrayBuffer);
     for (const image of result.pbr?.images ?? [])
         if (image.kind === 'bytes' && image.bytes.byteLength > 0) out.add(image.bytes.buffer as ArrayBuffer);

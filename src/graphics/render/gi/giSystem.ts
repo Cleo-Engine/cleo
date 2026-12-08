@@ -47,6 +47,7 @@ import {
     unpackGiBake, type GiBake, GI_BAKE_VERSION,
 } from './giBakeFormat';
 import { GiBakeRegistry } from './giBakeRegistry';
+import { OcclusionMaps, type OcclusionStatus } from './occlusionMaps';
 import { renderNow } from '../renderClock';
 import {
     GiSweepState, hashNumbers, isLightJump, nearestUncaptured, needsRelight, needsShadowRender,
@@ -233,6 +234,15 @@ export class GiSystem {
 
     /** The apply's result: rgb the claimed irradiance (E/pi, the frame's scale), a the share claimed. */
     public get texture(): Texture | null { return this.producedThisFrame && this._target ? this._target.colors[0] : null; }
+
+    /** The volumes' baked occlusion maps (render/gi/occlusionMaps.ts). */
+    private readonly _occlusion = new OcclusionMaps();
+
+    /** The baked occlusion maps' texture array, or null when no volume has a bake loaded. */
+    public get occlusionTexture(): Texture | null { return this._occlusion?.texture ?? null; }
+
+    /** What `volume`'s occlusion bake did (receivers wearing it, outdated ones, pages), or null with none loaded. */
+    public occlusionStatus(volume: GIVolumeNode): OcclusionStatus | null { return this._occlusion?.status.get(volume) ?? null; }
     public get targetWidth(): number { return this._target?.width ?? 0; }
     public get targetHeight(): number { return this._target?.height ?? 0; }
 
@@ -257,6 +267,8 @@ export class GiSystem {
 
     /** Capture and relight: called once a frame, at its start (before any pass), as the probe bakes are. */
     public update(scene: Scene): void {
+        // The occlusion maps hold whether or not the volumes' light is on: they are the surfaces' own.
+        if (!this._view.capturing && device.capabilities) this._occlusion.update(scene);
         if (!this.enabled || this._view.capturing || !device.capabilities || !this.supported) return;
         this._sync(scene);
         if (this._volumes.size === 0) return;
@@ -366,6 +378,7 @@ export class GiSystem {
      * released (another project opened). The next scene's volumes are set up from scratch on its first frame.
      */
     public releaseAll(): void {
+        this._occlusion?.releaseAll();
         for (const v of this._volumes.values()) this._release(v);
         this._volumes.clear();
         this._batch = null;

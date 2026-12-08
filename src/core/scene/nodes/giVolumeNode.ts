@@ -52,6 +52,41 @@ export const MAX_GI_PROBE_INSET = 0.5;
 export const DEFAULT_NEW_GI_PROBE_INSET = 0.5;
 export const MAX_GI_RAY_DISTANCE = 2000;
 
+/**
+ * A GI Volume's baked occlusion maps (graphics/bake/, render/gi/occlusionMaps.ts): ambient occlusion baked per
+ * texel for the static models in its box, in their lightmap uvs, multiplied into what the deferred pass shades
+ * indirect light with. Independent of the light, so it holds as the sun moves.
+ */
+export interface OcclusionMapSettings {
+    /** Off keeps the bake but applies none of it. */
+    enabled: boolean;
+    /** Texels a metre of surface. */
+    density: number;
+    /** How far, in metres, an occluder still darkens. */
+    distance: number;
+    /** Rays per texel: 64, 128 or 256. */
+    samples: number;
+    /** The saved bake (a `.cgao` in the bake store), or null: none baked. */
+    bakeId: string | null;
+}
+
+/** A new volume's occlusion settings: what a volume saved without any reads as. */
+export const DEFAULT_OCCLUSION_MAPS: Readonly<OcclusionMapSettings> = { enabled: true, density: 10, distance: 1.5, samples: 128, bakeId: null };
+
+/** `json` read as occlusion settings, every field checked and defaulted. */
+export function parseOcclusionMaps(json: any): OcclusionMapSettings {
+    const d = DEFAULT_OCCLUSION_MAPS;
+    const num = (v: unknown, fallback: number, min: number, max: number) =>
+        typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
+    return {
+        enabled: typeof json?.enabled === 'boolean' ? json.enabled : d.enabled,
+        density: num(json?.density, d.density, 1, 64),
+        distance: num(json?.distance, d.distance, 0.05, 20),
+        samples: [64, 128, 256].includes(json?.samples) ? json.samples : d.samples,
+        bakeId: typeof json?.bakeId === 'string' && json.bakeId.length > 0 ? json.bakeId : null,
+    };
+}
+
 export interface GiVolumeOptions {
     size?: [number, number, number];
     probeCounts?: [number, number, number];
@@ -68,6 +103,7 @@ export interface GiVolumeOptions {
     additive?: boolean;
     enabled?: boolean;
     bakeId?: string | null;
+    occlusion?: Partial<OcclusionMapSettings>;
 }
 
 export class GIVolumeNode extends Node {
@@ -95,6 +131,8 @@ export class GIVolumeNode extends Node {
     public enabled: boolean;
     /** The saved capture this volume loads (a node-owned bake asset), or null: captured at runtime. */
     public bakeId: string | null;
+    /** The baked occlusion maps of the static models in the box (see {@link OcclusionMapSettings}). */
+    public occlusion: OcclusionMapSettings;
     /** True once the static geometry the capture saw has changed (or nothing was captured yet). */
     private _captureRequested = true;
     private readonly _invScratch = mat4.create();
@@ -123,6 +161,7 @@ export class GIVolumeNode extends Node {
         this.additive = options.additive ?? false;
         this.enabled = options.enabled ?? true;
         this.bakeId = typeof options.bakeId === 'string' && options.bakeId.length > 0 ? options.bakeId : null;
+        this.occlusion = parseOcclusionMaps(options.occlusion);
     }
 
     // --- The grid (changing it invalidates the capture) ---
@@ -309,6 +348,8 @@ export class GIVolumeNode extends Node {
                 includeGrass: this.includeGrass, blendDistance: this._blendDistance, intensity: this._intensity,
                 normalBias: this._normalBias, viewBias: this._viewBias, multiBounce: this.multiBounce, additive: this.additive,
                 enabled: this.enabled, bakeId: this.bakeId,
+                // Only when it differs from a new volume's, so a volume saved before keeps its bytes.
+                ...(sameOcclusion(this.occlusion, DEFAULT_OCCLUSION_MAPS) ? {} : { occlusion: { ...this.occlusion } }),
             },
         };
     }
@@ -317,4 +358,8 @@ export class GIVolumeNode extends Node {
         const node = new GIVolumeNode(json.name, json.giVolume ?? {}, json.id);
         Node.finishParse(node, parent, json);
     }
+}
+
+function sameOcclusion(a: OcclusionMapSettings, b: Readonly<OcclusionMapSettings>): boolean {
+    return a.enabled === b.enabled && a.density === b.density && a.distance === b.distance && a.samples === b.samples && a.bakeId === b.bakeId;
 }

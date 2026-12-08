@@ -391,7 +391,7 @@ export {
 export type {
     RagdollProfile, RagdollPart, RagdollJoint, RagdollShape, RagdollJointType, RagdollLayout, RagdollLayoutPart,
 } from "./physics/ragdollProfile";
-export { Model, serializeGeometry } from "./graphics/model";
+export { Model, serializeGeometry, parseGeometry } from "./graphics/model";
 export type { Submesh } from "./graphics/model";
 export { AnimatedModel } from "./animation/animatedModel";
 export type { Skin, SkinSocket, Joint, Animation, AnimationSampler, AnimationChannel } from "./animation/animatedModel";

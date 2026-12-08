@@ -62,12 +62,20 @@ fn vs_main(
     @location(2) texCoord: vec2<f32>,
     @location(3) tangent: vec3<f32>,
     @location(4) bitangent: vec3<f32>,
+#if CLEO_LIGHTMAP_UV
+    // In a vertex buffer of its own (Mesh.lightmapBuffer); zeros for a mesh with no lightmap uv set.
+    @location(5) texCoord1: vec2<f32>,
+#endif
     @builtin(instance_index) objectIndex: u32,
 ) -> VertexOutput {
     let model = objectModel(objectIndex);
     let params = objectParams(objectIndex);
     var out: VertexOutput;
     fillVarying(&out, model, position, texCoord, normal, tangent, bitangent);
+#if CLEO_LIGHTMAP_UV
+    let lightmap = objectLightmap(objectIndex);
+    out.lightmapUv = vec3<f32>(texCoord1 * lightmap.xy + lightmap.zw, objectLightmapLayer(objectIndex));
+#endif
     out.lodFade = dissolveLodFade(vec2<f32>(params.x, u_transform.u_ditherPhase));
     cameraHoleVarying(&out, u_transform.u_camHole,
                       vec4<f32>(u_transform.u_camHolePass.xyz, u_transform.u_camHolePass.w * params.y),
