@@ -115,6 +115,16 @@ describe('the default layout and the mode rules', () => {
     expect(DOCK).not.toMatch(/id: 'saves'[\s\S]{0,120}referencePanel: 'logger'/)
   })
 
+  it('opens a script tab with a narrow Scene panel, fresh and after Reset Layout, and rebuilds stored Script trees', () => {
+    expect(DOCK).toMatch(/function sizeScriptScene\(api: DockviewApi\) \{[\s\S]{0,200}Math\.min\(280, Math\.max\(200, width \* 0\.15\)\)/)
+    expect(DOCK).toMatch(/if \(editorMode === 'script' && !restored\) sizeScriptScene\(api\);/)
+    expect(DOCK).toMatch(/if \(editorMode === 'options'\) sizeOptionsRail\(api\);\s+if \(editorMode === 'script'\) sizeScriptScene\(api\);/)
+    expect(Number(/const LAYOUT_VERSION = (\d+)/.exec(DOCK)?.[1])).toBeGreaterThanOrEqual(35)
+    // A store at 32, 33 or 34 is still read, without its Script tree, so only that mode rebuilds narrow.
+    expect(DOCK).toMatch(/version === 32 \|\| version === 33\)[\s\S]{0,120}script: _script, \.\.\.rest/)
+    expect(DOCK).toMatch(/if \(version === 34\) \{\s+const \{ script: _script, \.\.\.rest \} = saved\.layouts;\s+return rest;/)
+  })
+
   it('hides Saves where both palettes are hidden, decided before Simulate hides them', () => {
     const rule = DOCK.indexOf('if (ADD_PANELS.every(id => hidden.has(id))) hide(SAVES_PANEL);')
     expect(rule).toBeGreaterThan(0)

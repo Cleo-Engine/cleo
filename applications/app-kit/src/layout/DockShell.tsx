@@ -7,10 +7,12 @@ import {
   IDockviewPanelHeaderProps,
   IDockviewPanelProps,
   SerializedDockview,
+  type DockviewOptions,
 } from 'dockview-react';
 import '../styles/dockview.css';
 import { attachDockMotion } from './dockMotion';
 import { DockGuides } from './DockGuides';
+import { isOwnDrop } from './dockDrops';
 
 /**
  * The dockview skin every Cleo application uses (see styles/dockview.css). Tabs slide apart while one is dragged over
@@ -67,18 +69,28 @@ export interface DockShellProps {
   /** Panel kept as the locked centre (see lockAnchorPanel); null for none. */
   anchorPanel?: string | null;
   onReady?: (api: DockviewApi) => void;
+  /** Classes for the dock's own element, beside the Cleo skin's. */
+  className?: string;
+  /** Where a floating group may go: 'boundedWithinViewport' keeps it wholly inside the dock. */
+  floatingGroupBounds?: DockviewOptions['floatingGroupBounds'];
 }
 
 /**
  * A dockview workspace with the Cleo skin and a versioned, persisted arrangement: restore the saved
  * layout if it is current and complete, otherwise build the default, and save on every change.
  */
-export function DockShell({ components, tabComponent, storageKey, version, buildDefault, anchorPanel = 'viewport', onReady }: DockShellProps) {
+export function DockShell({
+  components, tabComponent, storageKey, version, buildDefault, anchorPanel = 'viewport', onReady, className, floatingGroupBounds,
+}: DockShellProps) {
   const apiRef = useRef<DockviewApi | null>(null);
   const motionRef = useRef<{ dispose(): void } | null>(null);
+  const dropGuardRef = useRef<{ dispose(): void } | null>(null);
   // The docking guides need a render once the api exists; the ref above serves everything else.
   const [guidesApi, setGuidesApi] = useState<DockviewApi | null>(null);
-  useEffect(() => () => { motionRef.current?.dispose(); motionRef.current = null; }, []);
+  useEffect(() => () => {
+    motionRef.current?.dispose(); motionRef.current = null;
+    dropGuardRef.current?.dispose(); dropGuardRef.current = null;
+  }, []);
 
   const handleReady = useCallback((event: DockviewReadyEvent) => {
     const api = event.api;
@@ -86,6 +98,8 @@ export function DockShell({ components, tabComponent, storageKey, version, build
     setGuidesApi(api);
     motionRef.current?.dispose();
     motionRef.current = attachDockMotion(api);
+    dropGuardRef.current?.dispose();
+    dropGuardRef.current = api.onWillDrop(e => { if (!isOwnDrop(api, e.getData())) e.preventDefault(); });
     const stored = loadDockLayout(storageKey, version);
     let restored = false;
     if (stored) {
@@ -105,7 +119,11 @@ export function DockShell({ components, tabComponent, storageKey, version, build
   useEffect(() => {
     const api = apiRef.current;
     if (!api) return;
-    const sub = api.onDidLayoutChange(() => saveDockLayout(storageKey, version, api.toJSON()));
+    // A dock with no size is out of sight (a hidden tab's content is detached): its arrangement at 0×0 is not one
+    // to keep, and restoring it would squeeze every group to nothing.
+    const sub = api.onDidLayoutChange(() => {
+      if (api.width > 0 && api.height > 0) saveDockLayout(storageKey, version, api.toJSON());
+    });
     return () => sub.dispose();
   });
 
@@ -116,6 +134,8 @@ export function DockShell({ components, tabComponent, storageKey, version, build
         defaultTabComponent={tabComponent}
         theme={cleoDockTheme}
         onReady={handleReady}
+        className={className}
+        floatingGroupBounds={floatingGroupBounds}
       />
       <DockGuides api={guidesApi} />
     </>

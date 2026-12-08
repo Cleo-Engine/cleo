@@ -121,6 +121,39 @@
   background-color: var(--cleo-dv-indicator);
 }
 
+/* The tabs that do not fit a group's strip (dockview's overflow list): the handle counts them, and its list is a raised
+   menu in the application's colours, its rows as tall as the strip's tabs. */
+.dockview-theme-cleo .dv-tabs-overflow-dropdown-default {
+  color: rgb(var(--text-muted));
+  font-size: var(--dv-tab-font-size);
+}
+.dockview-theme-cleo .dv-tabs-overflow-dropdown-default:hover {
+  color: rgb(var(--text));
+  background-color: rgb(var(--control-hover));
+}
+.dockview-theme-cleo .dv-tabs-overflow-container {
+  background-color: rgb(var(--surface-raised));
+  border-color: rgb(var(--border));
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  min-width: 140px;
+}
+.dockview-theme-cleo .dv-tabs-overflow-container .dv-tab {
+  min-height: var(--dv-tabs-and-actions-container-height);
+}
+.dockview-theme-cleo .dv-tabs-overflow-container .dv-tab:hover {
+  color: rgb(var(--text));
+  background-color: rgb(var(--control) / 0.5);
+}
+
+/* An Options panel's sections (layout/OptionsDock.tsx): a dock inside the panel, its strip a little slimmer than the
+   panel's own, so the section tabs read as the panel's, under its tab. */
+.dockview-theme-cleo.cleo-options-dock {
+  --dv-tabs-and-actions-container-height: 26px;
+  --dv-tabs-and-actions-container-font-size: 11px;
+  --dv-tab-font-size: 11px;
+}
+
 /* Sequencer mode: light orange panel headers, so the mode is never mistaken for Scene mode, which it otherwise
    looks just like. DockLayout puts the Studio mode on the dock's wrapper as data-editor-mode. */
 [data-editor-mode="sequence"] .dockview-theme-cleo {

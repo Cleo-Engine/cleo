@@ -10,32 +10,22 @@ import { desktopDebugPort } from '../playWindow/desktopPlay'
 import { useVsCodeDebug } from '../scriptDebugger/vscodeAttach'
 import { launchConfiguration } from '../projectFolder/scaffold'
 import { showProjectFolder } from '../projectFolder/folderActions'
-import { OptionsPageBody, OptionsShell, OPTION_LABEL, useOptionsPage } from '@cleo/app-kit/ui/OptionsShell'
+import { OptionsPageBody, OPTION_LABEL } from '@cleo/app-kit/ui/OptionsShell'
+import { OptionsDock } from '@cleo/app-kit/layout/OptionsDock'
 import KeyboardOptions from './KeyboardOptions'
 
 // Options ▸ Studio: how Studio behaves for YOU, on this machine, in every project. Nothing here
 // travels with a project or reaches a published game.
 
-type Page = 'scripts' | 'viewport' | 'keyboard' | 'interface'
-
-export default function EditorOptionsPanel() {
-  const [page, setPage] = useOptionsPage<Page>('editor', 'scripts')
+/** `active`: whether the panel is on screen (its dock tab selected). Its sections are docked inside it (OptionsDock). */
+export default function EditorOptionsPanel({ active = true }: { active?: boolean } = {}) {
   return (
-    <OptionsShell
-      page={page}
-      onPage={setPage}
-      pages={[
-        { value: 'scripts', label: 'Scripts', doc: 'studio/options#scripts' },
-        { value: 'viewport', label: 'Viewport', doc: 'studio/options#viewport' },
-        { value: 'keyboard', label: 'Keyboard', doc: 'studio/options#keyboard' },
-        { value: 'interface', label: 'Interface', doc: 'studio/options#interface' },
-      ]}
-    >
-      {page === 'scripts' && <ScriptOptions />}
-      {page === 'viewport' && <ViewportOptions />}
-      {page === 'keyboard' && <KeyboardOptions />}
-      {page === 'interface' && <InterfaceOptions />}
-    </OptionsShell>
+    <OptionsDock panel='editor' visible={active} sections={[
+      { value: 'scripts', label: 'Scripts', doc: 'studio/options#scripts', render: () => <ScriptOptions /> },
+      { value: 'viewport', label: 'Viewport', doc: 'studio/options#viewport', render: () => <ViewportOptions /> },
+      { value: 'keyboard', label: 'Keyboard', doc: 'studio/options#keyboard', render: () => <KeyboardOptions /> },
+      { value: 'interface', label: 'Interface', doc: 'studio/options#interface', render: () => <InterfaceOptions /> },
+    ]} />
   )
 }
 

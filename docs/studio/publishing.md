@@ -10,9 +10,26 @@
 | **Desktop (Electron)** | A runnable game folder | Desktop app only. |
 | **Desktop installer** | A native installer | Desktop app only. |
 
+## Checking the settings
+
+Every publish, whatever its target, first opens the **publish window**: the project's Published game options,
+the same page as Options ▸ Project ▸ [Published game](options.md#published-game), with what the game will be
+made of checked above them. Change anything there and **Publish** builds with it; **Cancel** (or Esc) publishes
+nothing.
+
+The checks say what the build will do, not only what is wrong:
+
+- **Errors** stop the publish until they are fixed: a project with no scene open.
+- **Warnings** are worth a look first: no start scene (the game starts in the first scene), a script that loads a
+  scene left out by name (`Game.loadScene('Crypt')`), an autoload whose template is gone, a web game on WebGPU with
+  no WebGL 2 fallback, a desktop version that is not one (the game ships as 1.0.0), an icon image that is gone, not
+  square or under 256 px, and online play naming a player template that is gone.
+- **Notes** say what a publish fills in: the name the game takes when it has no title, the app id a first desktop
+  publish fixes, the default icon, and an online game with no allocator.
+
 ## What happens
 
-Two reported phases:
+After the publish window, two reported phases:
 
 1. **Serializing scene** — the open scene is taken from the **live** editor, so unsaved edits are
    included, and every other scene is re-resolved against the current libraries. Textures are

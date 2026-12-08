@@ -9,7 +9,14 @@ node or an asset. It shows three panels over a live viewport, so a change can be
 | **Studio** | How Studio behaves for you | This machine, every project |
 | **Project** | What belongs to this game and travels with it | The project (exported in bundles) |
 
-Each panel has its own pages along its top. The page you were on is remembered while Studio is open.
+## Sections
+
+Each panel's settings come in sections (Engine's Renderer, Performance and Runtime; Project's General, Published
+game, NetSync and the rest), tabbed along the panel's top. The sections are docked inside their panel: drag a tab
+to stack it with others, put two side by side or one above the other, or Shift-drag it to float, and it stays
+within its panel, which keeps the arrangement on this machine. Tabs that do not fit the panel's width are listed
+under the arrow at the end of the strip. **View ▸ Reset Layout** puts every panel's sections back in one row of
+tabs. The section you were on is remembered while Studio is open.
 
 ## Engine
 
@@ -215,7 +222,8 @@ the 2D view zooms and snaps by them (see [Tilemaps and 2D](tilemap-2d.md)).
 Everything a publish (Project ▸ Publish: web, desktop or desktop installer) makes the game from that is not
 its content: the scene it starts in and the scenes it carries, what it runs on, and how it presents itself.
 **Reset publish options** sets the page back to its defaults (the start scene and the physics backend are
-the project's own settings and stay).
+the project's own settings and stay). Every publish opens this page in the publish window first, with its settings
+checked (see [Checking the settings](publishing.md#checking-the-settings)).
 
 **Start**
 

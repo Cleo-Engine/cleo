@@ -12,6 +12,7 @@ import { LS_KEYS, lsKey } from '../../utils/lsScope';
 import { cleoDockTheme as cleoTheme, lockAnchorPanel } from '@cleo/app-kit/layout/DockShell';
 import { attachDockMotion } from '@cleo/app-kit/layout/dockMotion';
 import { DockGuides } from '@cleo/app-kit/layout/DockGuides';
+import { resetOptionsDocks } from '@cleo/app-kit/layout/OptionsDock';
 import { setOptionsPage } from '@cleo/app-kit/ui/OptionsShell';
 import { useEditorPrefs } from '../options/editorPrefs';
 import { scriptDebugger } from '../scriptDebugger/debugSession';
@@ -83,10 +84,13 @@ const OLD_DOCK_LAYOUT_KEYS = [
 // over the view names the slot being painted), and Saves left the bottom strip for the tab after the Add palettes. A
 // store at 32 or 33 is still read: its Landscape tree is dropped, and every other tree has its Saves tab moved
 // (layoutMigrations.ts), so an arrangement the user made is kept.
+// 35: Script mode opens with a narrower Scene panel (sizeScriptScene), so the code has the width. Nothing else
+// changed, so a store at 32, 33 or 34 is still read; only its Script tree is dropped (as 23 did for Options),
+// rebuilding that one mode at the new size.
 // Addon dock tabs (layout/addonPanels.ts) do NOT move it: they are added and closed at runtime, the way the
 // Debugger is (syncAddonPanels), and every one of them is the one `addonPanel` component, so a stored tree
 // holding one still resolves whether or not its addon is on.
-const LAYOUT_VERSION = 34;
+const LAYOUT_VERSION = 35;
 
 /**
  * One saved arrangement per editor mode. There is deliberately no key for play: play is a restriction
@@ -427,11 +431,16 @@ function loadLayouts(): LayoutStore['layouts'] {
     const saved = JSON.parse(raw) as LayoutStore;
     if (!saved?.layouts) return {};
     // See LAYOUT_VERSION: a stored tree cannot gain or lose a panel, so older arrangements are dropped. A store at 32
-    // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two.
+    // differs in the Tilemap and Landscape trees and where Saves is; one at 33 in the last two; each of them, and one
+    // at 34, in the Script tree's width.
     const version = saved.version as number;
     if (version === 32 || version === 33) {
-      const { tilemap, landscape: _landscape, ...rest } = saved.layouts;
+      const { tilemap, landscape: _landscape, script: _script, ...rest } = saved.layouts;
       return moveSavesInLayouts<EditorMode>(version === 32 ? rest : { ...rest, tilemap });
+    }
+    if (version === 34) {
+      const { script: _script, ...rest } = saved.layouts;
+      return rest;
     }
     if (version !== LAYOUT_VERSION) return {};
     return saved.layouts;
@@ -466,6 +475,17 @@ function openOnPalette(api: DockviewApi) {
 function sizeOptionsRail(api: DockviewApi) {
   const group = api.getPanel('optionsEngine')?.group;
   if (group) group.api.setSize({ width: Math.round((api.width || window.innerWidth) * 0.25) });
+}
+
+/**
+ * Script mode's Scene panel narrower than the 20% every mode's default tree gives it: the mode closes the right rail,
+ * whose width dockview hands to the code, but the Scene column keeps Scene mode's width. 15% of the dock, kept between
+ * 200 and 280 px: room for node names, which is what drags into the code.
+ */
+function sizeScriptScene(api: DockviewApi) {
+  const group = api.getPanel('scene')?.group;
+  const width = api.width || window.innerWidth;
+  if (group) group.api.setSize({ width: Math.round(Math.min(280, Math.max(200, width * 0.15))) });
 }
 
 function clearLayouts() {
@@ -816,6 +836,8 @@ export default function DockLayout() {
         sizeOptionsRail(api);
         api.getPanel('optionsEngine')?.api.setActive();
       }
+      // A script tab opens with a narrow Scene panel the first time; a saved Script tree keeps the width it was left at.
+      if (editorMode === 'script' && !restored) sizeScriptScene(api);
       // A mask or pose double-clicked from another mode: open on the tab that edits it.
       const rigTab = pendingRigTabRef.current;
       pendingRigTabRef.current = null;
@@ -893,8 +915,10 @@ export default function DockLayout() {
   useEffect(() => {
     if (!api) return;
     const onReset = () => {
-      // Every mode, not just this one: reset is also the escape hatch for a corrupt stored arrangement.
+      // Every mode, not just this one: reset is also the escape hatch for a corrupt stored arrangement. The Options
+      // panels' sections, docked inside them, go back to their tabs too.
       clearLayouts();
+      resetOptionsDocks();
       withProgrammaticLayout(() => {
         buildDefaultLayout(api);
         // buildDefaultLayout adds EVERY panel and the mode has not changed, so the effect above will not
@@ -903,6 +927,7 @@ export default function DockLayout() {
         applyRestriction(api);
         openOnPalette(api);
         if (editorMode === 'options') sizeOptionsRail(api);
+        if (editorMode === 'script') sizeScriptScene(api);
         restoreBottomTab(api);
         relayout(api);
       });

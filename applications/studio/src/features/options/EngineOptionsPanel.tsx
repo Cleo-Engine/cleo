@@ -4,7 +4,8 @@ import { useCleoEngine } from '../EngineContext'
 import RendererSettingsPanel from '@cleo/app-kit/renderer/RendererSettingsPanel'
 import PerformancePanel from '@cleo/app-kit/renderer/PerformancePanel'
 import { Button, Field, NumberInput, Section, Select, Slider, VectorInput } from '@cleo/app-kit/ui'
-import { OptionsPageBody, OptionsShell, OPTION_LABEL, useOptionsPage } from '@cleo/app-kit/ui/OptionsShell'
+import { OptionsPageBody, OPTION_LABEL, useOptionSectionVisible } from '@cleo/app-kit/ui/OptionsShell'
+import { OptionsDock } from '@cleo/app-kit/layout/OptionsDock'
 import {
   DEFAULT_PROJECT_SETTINGS, DEFAULT_REACTING_BODIES, physicsWorkerOverrideSource, storePhysicsWorkerOverride,
   type EngineRuntimeSettings, type PhysicsBackendSetting, type PhysicsWorkerSetting,
@@ -14,40 +15,38 @@ import { editorPrefsStore, useEditorPrefs } from './editorPrefs'
 // Options ▸ Engine: how the engine renders and runs THIS game. Renderer settings are saved with the open
 // scene (each scene keeps its own look); the runtime settings are project-wide and ship in the build.
 
-type Page = 'renderer' | 'performance' | 'runtime'
-
-/** `active`: whether the panel is on screen (its dock tab selected). The Performance page samples only then. */
+/**
+ * `active`: whether the panel is on screen (its dock tab selected). Its sections are docked inside it (OptionsDock);
+ * the Performance section samples only while it is on screen too.
+ */
 export default function EngineOptionsPanel({ active = true }: { active?: boolean } = {}) {
-  const [page, setPage] = useOptionsPage<Page>('engine', 'renderer')
-  const { projectSettings } = useCleoEngine()
-  const { pinPerformanceInPlay } = useEditorPrefs()
-  // The render features the project leaves out of its games (Project ▸ Features), for the Renderer page to say so.
+  // The render features the project leaves out of its games (Project ▸ Features), for the Renderer section to say so.
   const features = useProjectFeatures()
   const off = (id: string) => (features.isOn(id) ? undefined : featureById(id)?.label)
   const leftOut = { volumetricFog: off('volumetricFog'), ssil: off('ssil'), ssr: off('ssr'), gi: off('gi') }
   return (
-    <OptionsShell
-      page={page}
-      onPage={setPage}
-      pages={[
-        { value: 'renderer', label: 'Renderer', doc: 'studio/options#renderer' },
-        { value: 'performance', label: 'Performance', doc: 'studio/options#performance' },
-        { value: 'runtime', label: 'Runtime', doc: 'studio/options#runtime' },
-      ]}
-    >
-      {page === 'renderer' && <RendererSettingsPanel leftOut={leftOut} />}
-      {page === 'performance' && (
-        <PerformancePanel active={active} physicsThread={{
-          project: projectSettings.engine.physicsWorker,
-          read: physicsWorkerOverrideSource,
-          write: storePhysicsWorkerOverride,
-        }} playPin={{
-          pinned: pinPerformanceInPlay,
-          onChange: pinned => editorPrefsStore.set({ pinPerformanceInPlay: pinned }),
-        }} />
-      )}
-      {page === 'runtime' && <RuntimeOptions />}
-    </OptionsShell>
+    <OptionsDock panel='engine' visible={active} sections={[
+      { value: 'renderer', label: 'Renderer', doc: 'studio/options#renderer', render: () => <RendererSettingsPanel leftOut={leftOut} /> },
+      { value: 'performance', label: 'Performance', doc: 'studio/options#performance', render: () => <PerformanceSection /> },
+      { value: 'runtime', label: 'Runtime', doc: 'studio/options#runtime', render: () => <RuntimeOptions /> },
+    ]} />
+  )
+}
+
+/** The Performance section: it samples and profiles only while it is on screen (behind another tab it stays mounted). */
+function PerformanceSection() {
+  const active = useOptionSectionVisible()
+  const { projectSettings } = useCleoEngine()
+  const { pinPerformanceInPlay } = useEditorPrefs()
+  return (
+    <PerformancePanel active={active} physicsThread={{
+      project: projectSettings.engine.physicsWorker,
+      read: physicsWorkerOverrideSource,
+      write: storePhysicsWorkerOverride,
+    }} playPin={{
+      pinned: pinPerformanceInPlay,
+      onChange: pinned => editorPrefsStore.set({ pinPerformanceInPlay: pinned }),
+    }} />
   )
 }
 

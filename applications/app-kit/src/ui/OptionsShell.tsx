@@ -1,8 +1,9 @@
-import React, { useSyncExternalStore } from 'react'
-import { SegmentedControl, cn } from './'
+import React, { createContext, useContext, useSyncExternalStore } from 'react'
+import { cn } from './'
 
-// The frame every Options panel shares: a page switcher across the top, the page below. One store
-// remembers each panel's page for the session, so switching modes and back lands where you were.
+// What every Options panel shares. Its sections are docked inside it (layout/OptionsDock.tsx); one store remembers
+// each panel's current section for the session, which is also how something outside a panel brings a section up
+// (setOptionsPage). A section page fills its dock panel with OptionsPageBody.
 
 type Nav = Record<string, string>
 let nav: Nav = {}
@@ -20,31 +21,20 @@ const navStore = {
 /** Turn a given Options panel to a page from outside it (Studio's Play layout opening Performance). */
 export function setOptionsPage(panel: string, page: string): void { navStore.set(panel, page) }
 
+/** The page a given Options panel is on, outside React. */
+export function optionsPageOf(panel: string): string | undefined { return navStore.get()[panel] }
+
+/** Hear every change of any panel's page (OptionsDock brings the asked-for section up). */
+export function subscribeOptionsPages(listener: () => void): () => void { return navStore.subscribe(listener) }
+
 /** The page a given Options panel shows. */
 export function useOptionsPage<T extends string>(panel: string, fallback: T): [T, (page: T) => void] {
   const current = useSyncExternalStore(navStore.subscribe, navStore.get)
   return [(current[panel] as T) ?? fallback, (page: T) => navStore.set(panel, page)]
 }
 
-/** One page tab. `doc` names its entry in docs/studio/options.md, which is the tab's hover card. */
+/** One page (a section tab). `doc` names its entry in docs/studio/options.md, which is the tab's hover card. */
 export interface OptionsPage<T extends string> { value: T; label: string; title?: string; doc?: string }
-
-/** A panel's page switcher + the page body. The body scrolls; the switcher stays put. */
-export function OptionsShell<T extends string>({ pages, page, onPage, children }: {
-  pages: OptionsPage<T>[]
-  page: T
-  onPage: (page: T) => void
-  children: React.ReactNode
-}) {
-  return (
-    <div className='flex h-full flex-col'>
-      <div className='shrink-0 border-b border-border-subtle p-2'>
-        <SegmentedControl options={pages} value={page} onChange={onPage} grow />
-      </div>
-      <div className='min-h-0 flex-1'>{children}</div>
-    </div>
-  )
-}
 
 /** A scrolling page of option sections, filling the panel's width like the project's Input page. */
 export function OptionsPageBody({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -58,9 +48,19 @@ export function OptionsPageBody({ children, className }: { children: React.React
 /** Label column wide enough for option names ("Max physics substeps") at the ui size. */
 export const OPTION_LABEL = 'w-[150px]'
 
-// Which option pages are on screen right now: a page marks itself while mounted, so something outside
-// the panel (the viewport's touch-control preview) can follow it. Dockview unmounts a hidden tab, so a
-// page in a background tab correctly reads as not shown.
+/**
+ * Whether the section around a component is on screen: its tab is the one up in its group, and its Options panel is
+ * the one up in Studio's dock. A section behind another tab stays MOUNTED (dockview detaches a hidden tab's DOM, not
+ * its React tree), so anything that costs while shown (Performance's sampling) or that something else follows (the
+ * Input page's touch-control preview) reads this. Outside an OptionsDock (the publish window) it is true.
+ */
+export const OptionSectionVisibleContext = createContext(true)
+
+/** True while the calling component's Options section is on screen (OptionSectionVisibleContext). */
+export function useOptionSectionVisible(): boolean { return useContext(OptionSectionVisibleContext) }
+
+// Which option pages are on screen right now: a page marks itself while its section is on screen, so something
+// outside the panel (the viewport's touch-control preview) can follow it.
 let shown: ReadonlySet<string> = new Set()
 const shownListeners = new Set<() => void>()
 const shownStore = {
@@ -75,12 +75,14 @@ const shownStore = {
   },
 }
 
-/** Mark an option page as on screen while the calling component is mounted. */
+/** Mark an option page as on screen while the calling component is mounted and its section is on screen. */
 export function useMarkOptionPageShown(id: string): void {
+  const visible = useOptionSectionVisible()
   React.useEffect(() => {
+    if (!visible) return
     shownStore.set(id, true)
     return () => shownStore.set(id, false)
-  }, [id])
+  }, [id, visible])
 }
 
 /** True while the given option page is on screen. */

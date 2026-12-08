@@ -10,6 +10,22 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Publish window:** every publish (Web, Desktop or Desktop installer) opens first on the project's Published game
+  options, the same page as Options ▸ Project ▸ Published game, with what the game will be made of checked above them:
+  an error (no scene open) keeps Publish off; warnings say what to look at (no start scene, a script loading a scene
+  left out, an autoload's template gone, WebGPU with no WebGL 2 fallback on the web, a desktop version that is not one,
+  an icon image gone, not square or too small, online play's player template gone); notes say what a publish fills in.
+  Publish builds with the settings as the window leaves them; Cancel or Esc publishes nothing.
+- **Options sections dock inside their panel:** each Options panel's sections (Engine's Renderer, Performance and
+  Runtime; Studio's four; Project's General, Published game, NetSync, Input, Layers, Audio, UI theme and Text) are tabs
+  of a dock of their own inside the panel instead of a switcher row the panel's width cut off: stack them, split them
+  side by side or one above the other, or float one, always within its panel, which keeps the arrangement on this
+  machine. Tabs that do not fit are listed under the arrow at the end of the strip. Reset Layout puts them back.
+  Performance samples, and the Input section's touch-control preview shows, only while their section is on screen.
+- **Narrower Scene panel for scripts:** a script tab opens with the Scene panel at 15% of the width (200 to 280 px)
+  instead of Scene mode's 20%, so the code has the room; a width you drag is kept. Layout 35: only Script mode's stored
+  arrangement is rebuilt.
+
 - **Room camera zoom:** a 2D Room can set the Camera 2D's zoom while the followed node is in it (Set camera zoom,
   Camera zoom), changing Instant, Linear (even in scale), Ease in, Ease out or Ease in and out over Zoom time, and
   back the same way into a room that sets none. A pixel-perfect camera glides through the fractional scales between its

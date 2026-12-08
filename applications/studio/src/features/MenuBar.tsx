@@ -59,6 +59,8 @@ import ProjectFeaturesModal from "./projectFeatures/ProjectFeaturesModal";
 import { featureOfAddItem, featureOfMode, useProjectFeatures } from "./projectFeatures/featureUi";
 import { copyLockApplies } from "../utils/copyEditing";
 import FeatureCheckModal from "./projectFeatures/FeatureCheckModal";
+import PublishSettingsModal from "./publish/PublishSettingsModal";
+import type { PublishTarget } from "./publish/publishChecks";
 import MultiplayerModal from "./playWindow/MultiplayerModal";
 import type { FeatureUsage } from "./publish/featureUsage";
 import { iconFor } from "./assets/assetKinds";
@@ -407,16 +409,28 @@ export default function MenuBar() {
   // The game's name: Options ▸ Project ▸ Published game ▸ Title, else the project name. A native publish
   // saves into a folder of this name; the browser download is a slug of it.
   const gameName = projectSettings.publish.title.trim() || projectName.trim();
-  const onPublishWeb = () => runPublish('Publishing web build',
-    (data, icons, splash) => publishWeb(data, gameName || undefined, { icons, splash }));
-
-  const onPublishDesktop = (installer: boolean) =>
-    runPublish(installer ? 'Publishing desktop installer' : 'Publishing desktop build',
+  const publishTo = (target: PublishTarget) => target === 'web'
+    ? runPublish('Publishing web build',
+      (data, icons, splash) => publishWeb(data, gameName || undefined, { icons, splash }))
+    : runPublish(target === 'installer' ? 'Publishing desktop installer' : 'Publishing desktop build',
       (data, icons, splash) => publishDesktop(data, {
-        installer, name: gameName || undefined, window: projectSettings.publish,
+        installer: target === 'installer', name: gameName || undefined, window: projectSettings.publish,
         savesFolder: resolveSaveFolder(projectSettings, projectName),
         appId: data.game?.appId, version: data.game?.version,
       }, { icons, splash }));
+
+  // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Published game options, checked,
+  // for the developer to accept or stop. Accepting builds from the NEXT render (publishGo), so the build reads the
+  // settings as the window left them (a title typed there names the game), not as they were when the menu was clicked.
+  const [publishAsk, setPublishAsk] = useState<PublishTarget | null>(null);
+  const [publishGo, setPublishGo] = useState<PublishTarget | null>(null);
+  useEffect(() => {
+    if (!publishGo) return;
+    setPublishGo(null);
+    void publishTo(publishGo);
+  }, [publishGo]); // eslint-disable-line react-hooks/exhaustive-deps -- this render's publishTo is the point
+  const onPublishWeb = () => setPublishAsk('web');
+  const onPublishDesktop = (installer: boolean) => setPublishAsk(installer ? 'installer' : 'desktop');
 
   // Play in window. The window opens inside this click (a web popup needs its user activation) and the
   // build follows; pressed while a window game runs, Play resumes it or brings its window forward.
@@ -742,6 +756,8 @@ export default function MenuBar() {
         )}
         {showFeatures && <ProjectFeaturesModal onClose={() => setShowFeatures(false)} />}
         {showAddons && <AddonsModal onClose={() => setShowAddons(false)} />}
+        {publishAsk && <PublishSettingsModal target={publishAsk}
+          onAnswer={ok => { const target = publishAsk; setPublishAsk(null); if (ok) setPublishGo(target); }} />}
         {featureCheck && <FeatureCheckModal uses={featureCheck.uses} onAnswer={featureCheck.answer} />}
         {showMultiplayer && <MultiplayerModal onClose={() => setShowMultiplayer(false)} build={buildWindowPlayData} size={windowSize} />}
         {helpDialog === 'shortcuts' && (

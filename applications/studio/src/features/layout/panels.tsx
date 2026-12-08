@@ -380,18 +380,26 @@ function RigFootPlacementPanel(_: IDockviewPanelProps) { return <SidePanel><Foot
 function RigRagdollPanel(_: IDockviewPanelProps) { return <SidePanel><div className='p-2'><RagdollPanel /></div></SidePanel>; }
 function RigReactionsPanel(_: IDockviewPanelProps) { return <SidePanel><div className='p-2'><ReactionsPanel /></div></SidePanel>; }
 function RigBoneMasksPanel(_: IDockviewPanelProps) { return <SidePanel><div className='p-2'><BoneMasksPanel /></div></SidePanel>; }
-// The three Options-mode panels. Each owns its page switcher and scrolling, so none takes a SidePanel.
+// The three Options-mode panels. Each docks its sections inside it (app-kit layout/OptionsDock.tsx), which scroll on
+// their own, so none takes a SidePanel.
 function OptionsDockFrame({ children }: { children: ReactNode }) {
   return <div className="flex flex-col h-full w-full bg-surface-raised overflow-hidden">{children}</div>;
 }
-// The Engine panel tells its Performance page whether it is on screen: a dock tab behind another stays mounted,
-// and the page would otherwise keep sampling and profiling every frame for nobody.
+// Each panel tells its sections whether it is on screen: a dock tab behind another stays mounted, so the Performance
+// section would otherwise keep sampling and profiling every frame for nobody, and the Input section's touch-control
+// preview would stay up behind the Engine tab.
 function EngineOptionsDockPanel(props: IDockviewPanelProps) {
   const active = useIsSelectedTab(props.api);
   return <OptionsDockFrame><EngineOptionsPanel active={active} /></OptionsDockFrame>;
 }
-function EditorOptionsDockPanel(_: IDockviewPanelProps) { return <OptionsDockFrame><EditorOptionsPanel /></OptionsDockFrame>; }
-function ProjectOptionsDockPanel(_: IDockviewPanelProps) { return <OptionsDockFrame><ProjectOptionsPanel /></OptionsDockFrame>; }
+function EditorOptionsDockPanel(props: IDockviewPanelProps) {
+  const active = useIsSelectedTab(props.api);
+  return <OptionsDockFrame><EditorOptionsPanel active={active} /></OptionsDockFrame>;
+}
+function ProjectOptionsDockPanel(props: IDockviewPanelProps) {
+  const active = useIsSelectedTab(props.api);
+  return <OptionsDockFrame><ProjectOptionsPanel active={active} /></OptionsDockFrame>;
+}
 
 /**
  * An addon's dock panel (AddonManifest.panels, layout/addonPanels.ts): whatever the running addon renders for it,
