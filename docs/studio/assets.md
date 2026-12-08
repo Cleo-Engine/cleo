@@ -47,7 +47,7 @@ Downloads in **Poly Haven** can still be renamed and deleted where they are.
 In **Split** view, or when the panel is too narrow for the folder tree, a root picker in the toolbar switches
 between them. Search covers the root you are browsing.
 
-## The 20 kinds
+## The kinds
 
 | Kind | Ext | Created by | Edited in | Used by |
 |---|---|---|---|---|
@@ -56,6 +56,7 @@ between them. Search covers the root you are browsing.
 | **Material** | `.mat` | **+ Add**, or model import | [Material mode](models-and-materials.md#the-material-editor) | model nodes, through their instances |
 | **Material Instance** | `.mati` | Linking a material to a model, **Create Instance** on a material, or model import | [Material mode](models-and-materials.md#material-instances), or **Edit here** in the model's material slot | model nodes |
 | **Landscape Material** | `.tmat` | **+ Add** | Landscape Material mode | a landscape — each has exactly one, and its slots are the surfaces you paint |
+| **Landscape Geometry** | `.landscape` | **Save geometry as asset** on a landscape, or [Cleo Creator ▸ World](../creator/world.md) | *no editor*: sculpt and paint a landscape that follows it, then **Save edits to asset** | dropped in a scene as a landscape, which follows it ([Landscape Geometry](terrain.md#landscape-geometry)) |
 | **Template** | `.tpl` | **+ Add**, or dragging a scene node onto this panel | Template mode | placed instances, runtime spawning |
 | **Model** | `.model` | Model import, or adopting a node subtree | Model mode | placed in scenes |
 | **Scene** | `.scene` | **+ Add ▸ 3D Scene** or **2D Scene** | The scene tab | one is the main scene |
@@ -207,9 +208,10 @@ this script attached to".
 
 Assets saved in [Cleo Creator](../creator/index.md#saved-assets) appear in every project under
 `/Creator/<Foliage|FX|World>/<name>`: a Foliage asset as a model with its LOD levels, materials,
-textures and impostor; an FX asset as a particle system and its flipbook textures; a World as its
-heightmap and mask textures (apply the heightmap with **Import heightmap ▸ From Creator** on a
-landscape). They follow every change made in the Creator, live.
+textures and impostor, wearing its own [instance](models-and-materials.md#material-instances) of each material; an
+FX asset as a particle system and its flipbook textures, lit by its six-way maps and drawing its baked views; a World
+as a [Landscape Geometry](terrain.md#landscape-geometry) and the landscape material of its surfaces, with its heightmap
+and mask textures. Drag any of them into a scene. They follow every change made in the Creator, live.
 
 Motion assets, Characters and Poses arrive the same way: as animations on their skeleton's rig in
 `/Creator/Motion` and `/Creator/Characters`, and as pose assets in `/Creator/Poses`.

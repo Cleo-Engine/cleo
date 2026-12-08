@@ -108,6 +108,9 @@ export function collectSceneTextureIds(
       // A lit sprite's lighting maps (six-way, normal, ORM) ride on its tileset too.
       for (const map of sn.tileset?.lightingTextureIds ?? []) set.add(map)
     }
+    // A placed model's far impostor names its atlas and normals bare, on its LOD group.
+    for (const group of scene.lodGroups ?? [])
+      if (group.impostor) { set.add(group.impostor.textureId); set.add(group.impostor.normalId) }
     // UI images hold a bare texture id — no material, no tileset — so nothing above sees them either.
     for (const un of scene.uiNodes) {
       const id = (un as any).textureId
@@ -168,6 +171,9 @@ export function collectPublishedTextureIds(node: any, set: Set<string>): void {
                         e?.render?.sixWayPositiveTextureId, e?.render?.sixWayNegativeTextureId])
         if (typeof id === 'string' && id && !isBuiltinTextureId(id)) set.add(id)
     }
+    // A placed model's far impostor (a LOD group's `impostor`): its atlas and normals, bare ids.
+    if (n?.type === 'lodGroup' && n.impostor)
+      for (const id of [n.impostor.textureId, n.impostor.normalId]) if (typeof id === 'string' && id) set.add(id)
     // A weather volume's falling rain or snow draws its sprite sheet from a bare texture id too.
     const weatherSprite = n?.weather?.precipitationSprite?.textureId
     if (typeof weatherSprite === 'string' && weatherSprite && !isBuiltinTextureId(weatherSprite)) set.add(weatherSprite)
@@ -337,6 +343,16 @@ export function collectReferencedSpriteAnimIds(scene: Scene | null | undefined):
   const set = new Set<string>()
   for (const node of scene?.sprites ?? []) {
     const id = (node as { animationSetId?: string | null }).animationSetId
+    if (typeof id === 'string' && id) set.add(id)
+  }
+  return set
+}
+
+/** LANDSCAPE GEOMETRY asset ids a scene's landscapes follow (each keeps its own heights; this is about the links). */
+export function collectReferencedLandscapeGeometryIds(scene: Scene | null | undefined): Set<string> {
+  const set = new Set<string>()
+  for (const node of scene?.landscapes ?? []) {
+    const id = (node as any).terrain?.geometryLink?.geometryId
     if (typeof id === 'string' && id) set.add(id)
   }
   return set
@@ -634,7 +650,8 @@ export function collectFieldAssetIds(scene: Scene | null | undefined, kind: Asse
 // 8: music links (`musicIds`).
 // 9: dialogue links (`dialogueIds`).
 // 10: sprite animation links (`spriteAnimIds`).
-export const SCENE_REFS_VERSION = 10
+// 11: landscape links to Landscape Geometry (`landscapeGeometryIds`).
+export const SCENE_REFS_VERSION = 11
 
 /**
  * Everything a scene DIRECTLY references: what its placed nodes, terrain layers, tilemaps, sounds and
@@ -673,6 +690,7 @@ export function buildSceneRefs(
     musicIds: [...collectReferencedMusicIds(scene)],
     dialogueIds: [...collectReferencedDialogueIds(scene)],
     spriteAnimIds: [...collectReferencedSpriteAnimIds(scene)],
+    landscapeGeometryIds: [...collectReferencedLandscapeGeometryIds(scene)],
     scriptIds: [...collectReferencedScriptIds(scene)],
     animationFieldIds: [...collectReferencedAnimationFieldIds(scene)],
     animControllerIds: [...collectReferencedAnimControllerIds(scene)],
@@ -709,6 +727,7 @@ export type SceneRefsShape = {
   musicIds: string[]
   dialogueIds: string[]
   spriteAnimIds: string[]
+  landscapeGeometryIds: string[]
   textureIds: string[]
   scriptIds: string[]
   animationFieldIds: string[]

@@ -17,6 +17,7 @@ import type { SequenceAsset } from '../../utils/sequenceAssets'
 import type { SurfaceAsset } from '../../utils/surfaces'
 import type { MusicAsset } from '../../utils/musicAssets'
 import type { DialogueAsset } from '../../utils/dialogueAssets'
+import { LANDSCAPE_GEOMETRY_DRAG_MIME, type LandscapeGeometryAsset } from '../../utils/landscapeGeometry'
 import { SPRITE_ANIM_DRAG_MIME, type SpriteAnimAsset } from '../../utils/spriteAnimAssets'
 import { renderParticleSystemThumbnail } from '../../utils/particleThumbnails'
 import type { SceneMeta } from '../../utils/sceneStorage'
@@ -66,6 +67,7 @@ export type AssetDeps = {
   musicAssets: MusicAsset[]
   dialogueAssets: DialogueAsset[]
   spriteAnimAssets: SpriteAnimAsset[]
+  landscapeGeometries: LandscapeGeometryAsset[]
   scenes: SceneMeta[]
 
   addMaterial: (m: MaterialAsset) => void
@@ -137,6 +139,9 @@ export type AssetDeps = {
   addSpriteAnimAsset: (a: SpriteAnimAsset) => void
   updateSpriteAnimAsset: (id: string, a: SpriteAnimAsset) => void
   removeSpriteAnimAsset: (id: string) => void
+  addLandscapeGeometry: (g: LandscapeGeometryAsset) => void
+  updateLandscapeGeometry: (id: string, g: LandscapeGeometryAsset) => void
+  removeLandscapeGeometry: (id: string) => void
   createScene: (name?: string) => Promise<string>
   renameScene: (sceneId: string, name: string) => void
   deleteScene: (sceneId: string) => Promise<string | null>
@@ -168,7 +173,7 @@ export type AssetDeps = {
   emit: (event: string, payload?: any) => void
 }
 
-type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset
+type AnyAsset = MaterialAsset | TerrainMaterialAsset | Template | ModelAsset | ScriptAsset | AnimationFieldAsset | AnimationAsset | RigAsset | TilesetAsset | AiBrainAsset | AnimControllerAsset | BoneMaskAsset | PoseAsset | SceneMeta | ImageAsset | TextureAsset | AudioSourceAsset | SoundSampleAsset | ParticleSystemAsset | SequenceAsset | SurfaceAsset | MusicAsset | DialogueAsset | SpriteAnimAsset | LandscapeGeometryAsset
 
 /** The asset record behind an entry, or undefined. Every kind has one now, textures included. */
 export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsset | undefined {
@@ -197,6 +202,7 @@ export function findAsset(kind: AssetKind, id: string, deps: AssetDeps): AnyAsse
     case 'music': return deps.musicAssets.find(m => m.id === id)
     case 'dialogue': return deps.dialogueAssets.find(d => d.id === id)
     case 'spriteAnim': return deps.spriteAnimAssets.find(a => a.id === id)
+    case 'landscapeGeometry': return deps.landscapeGeometries.find(g => g.id === id)
   }
 }
 
@@ -376,6 +382,11 @@ export function renameAsset(kind: AssetKind, id: string, stem: string, deps: Ass
       if (a) deps.updateDialogueAsset(id, { ...a, name: stem })
       break
     }
+    case 'landscapeGeometry': {
+      const a = deps.landscapeGeometries.find(g => g.id === id)
+      if (a) deps.updateLandscapeGeometry(id, { ...a, name: stem })
+      break
+    }
     // The set keeps its own name too (what a sprite's embedded copy shows): both follow.
     case 'spriteAnim': {
       const a = deps.spriteAnimAssets.find(x => x.id === id)
@@ -417,6 +428,7 @@ export function deleteAsset(kind: AssetKind, id: string, deps: AssetDeps): void 
     case 'music': deps.removeMusicAsset(id); break
     case 'dialogue': deps.removeDialogueAsset(id); break
     case 'spriteAnim': deps.removeSpriteAnimAsset(id); break
+    case 'landscapeGeometry': deps.removeLandscapeGeometry(id); break
     case 'scene': {
       void deps.deleteScene(id)
       break
@@ -600,6 +612,14 @@ export function duplicateAsset(kind: AssetKind, id: string, stem: string, deps: 
       deps.addDialogueAsset({ ...deepClone(a), id: newId, name: stem })
       return newId
     }
+    // A copy is the project's own: a Creator world's copy no longer follows the Creator.
+    case 'landscapeGeometry': {
+      const a = deps.landscapeGeometries.find(g => g.id === id)
+      if (!a) return null
+      const { provenance: _from, ...rest } = deepClone(a)
+      deps.addLandscapeGeometry({ ...rest, id: newId, name: stem, revision: 1 })
+      return newId
+    }
     case 'spriteAnim': {
       const a = deps.spriteAnimAssets.find(x => x.id === id)
       if (!a) return null
@@ -771,6 +791,8 @@ export async function regenerateThumbnail(
     case 'dialogue':
     // A sprite animation is clips over a tileset: its card shows the kind glyph.
     case 'spriteAnim':
+    // A landscape's shape carries its own shaded relief, drawn from its heights when it is made.
+    case 'landscapeGeometry':
       return false
   }
 }
@@ -798,6 +820,8 @@ export function openAsset(kind: AssetKind, id: string, deps: AssetDeps): boolean
     case 'music': deps.enterMusicEditor(id); return true
     case 'dialogue': deps.enterDialogueEditor(id); return true
     case 'spriteAnim': deps.enterSpriteAnimEditor(id); return true
+    // No editor of its own: it is placed by dragging it into a scene, and edited there (Save edits to asset).
+    case 'landscapeGeometry': return false
     // Raw bytes have nothing to author, so an image opens the preview pane instead. What makes an image
     // usable — wrap, filters, mipmaps — belongs to a texture, and that is what has an editor.
     case 'image': return false
@@ -854,6 +878,7 @@ export function deleteConsequence(kind: AssetKind): string {
     case 'music': return 'music nodes keep the song they copied, but stop tracking this asset'
     case 'dialogue': return 'dialogue nodes keep the lines they copied, but stop tracking this asset'
     case 'spriteAnim': return 'animated sprites keep the clips they copied, but stop tracking this asset'
+    case 'landscapeGeometry': return 'landscapes made from it keep their shape, but stop tracking this asset'
     case 'scene': return 'the project switches to another scene'
     case 'texture': return 'materials and tilesets using it show no texture'
     case 'image': return 'textures sourcing it lose their pixels'
@@ -884,6 +909,7 @@ export function dragPayload(kind: AssetKind, assetId: string): [string, string][
     case 'music': return [['text/cleo-music', assetId]]
     case 'dialogue': return [['text/cleo-dialogue', assetId]]
     case 'spriteAnim': return [[SPRITE_ANIM_DRAG_MIME, assetId]]
+    case 'landscapeGeometry': return [[LANDSCAPE_GEOMETRY_DRAG_MIME, assetId]]
     case 'scene': return [['text/cleo-scene', assetId], ['text/plain', assetId]]
     // Deliberately NOT the texture payload: dropping raw bytes into a material slot must not appear to
     // work, because a slot needs a texture's sampling, not just an image.
@@ -958,6 +984,8 @@ const GLYPHS: Record<AssetKind | 'folder', Glyph> = {
   // A song: two notes on a stave, its sections laid along it.
   // A sprite animation: three frames of a strip, the figure in them stepping forward.
   spriteAnim: { stroke: '#9fd36a', body: `<rect x="2.5" y="5.5" width="6" height="13" rx="1" fill="#4f7a26" fill-opacity=".25"/><rect x="9" y="5.5" width="6" height="13" rx="1" fill="#4f7a26" fill-opacity=".25"/><rect x="15.5" y="5.5" width="6" height="13" rx="1" fill="#4f7a26" fill-opacity=".25"/><path d="M5.5 9v6M12 9l-1 6M12 12l1.5 3M18.5 9l-1.5 6M18.5 12l2 3" stroke-opacity=".85"/>` },
+  // A landscape's shape: ridges over a grid of ground, the mesh a landscape material is laid on.
+  landscapeGeometry: { stroke: '#8cc76f', body: `<path d="M2 17.5 7.5 9l3.5 4.5L14.5 7 22 17.5z" fill="#4a7a2f" fill-opacity=".25"/><path d="M2 20.5h20M5 17.5l-1 3M9.5 17.5l-.5 3M14.5 17.5l.5 3M19 17.5l1 3" stroke-opacity=".55"/>` },
   // A dialogue: two speech bubbles, one answering the other.
   dialogue: { stroke: '#8fd0b0', body: `<path d="M3.5 5.5h10a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.5v-2.5H3.5A1.5 1.5 0 0 1 2 12V7a1.5 1.5 0 0 1 1.5-1.5z" fill="#3f7a5f" fill-opacity=".3"/><path d="M17 9.5h3a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1v2.5l-3-2.5h-4.5a1.5 1.5 0 0 1-1.5-1.5v-1" stroke-opacity=".8"/><path d="M5.5 9.5h6" stroke-opacity=".7"/>` },
   music: { stroke: '#e08bc7', body: `<rect x="3" y="15.5" width="18" height="4" rx="1" fill="#8a3f73" fill-opacity=".3"/><path d="M10 13.5V5l8-1.5V12"/><circle cx="8.2" cy="13.6" r="1.9" fill="#e08bc7" fill-opacity=".45"/><circle cx="16.2" cy="12.1" r="1.9" fill="#e08bc7" fill-opacity=".45"/><path d="M9 15.5v4M15 15.5v4" stroke-opacity=".6"/>` },

@@ -16,6 +16,7 @@ import { CREATOR_WORLD_VAR, DEFAULT_ORIENTATION, parseCreatorWorldLink, reapplyM
 import { setTerrainHeights } from '../../../utils/terrainAccess'
 import { clamp } from '@cleo/app-kit/utils/math';
 import { creatorChannel, getCreatorFiles, listCreatorAssets, type CreatorAssetMeta } from '@cleo/app-kit/creatorLibrary'
+import LandscapeGeometrySection from '../../landscape/LandscapeGeometrySection'
 
 /** A Creator world's `exportHash` (its sidecar's `output.exportHash`): it changes only when the exported files do. */
 function exportHashOf(world: CreatorAssetMeta): string | undefined {
@@ -284,9 +285,12 @@ export default function LandscapeEditor(props: { node: LandscapeNode }) {
           {busy ? 'Rebuilding…' : pending ? 'Rebuild terrain' : 'Rebuild terrain (re-bake relief)'}
         </Button>
 
+        <LandscapeGeometrySection node={props.node} onChanged={() => setRevision(r => r + 1)} />
+
         <div className='pt-2 border-t border-control space-y-2'>
-          {/* Never applied by itself: a re-import replaces the sculpted shape, so it waits to be asked. */}
-          {newerWorld && (
+          {/* Never applied by itself: a re-import replaces the sculpted shape, so it waits to be asked. A landscape that
+              follows a Landscape Geometry takes a Creator world's new revisions through it instead. */}
+          {newerWorld && !terrain.geometryLink && (
             <div className='flex items-center gap-2 rounded border border-warning/50 bg-warning/10 px-2 py-1 text-ui'>
               <span className='flex-1'>“{newerWorld.name}” changed in Cleo Creator.</span>
               <Button size='sm' disabled={importing} onClick={() => void reapplyWorld(newerWorld)}

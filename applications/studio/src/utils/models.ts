@@ -513,6 +513,16 @@ export const LOD_CULL_MARGIN = 1.6
  */
 export const DEFAULT_IMPOSTOR_DISTANCE = 60
 
+/**
+ * A model asset's impostor as a placed LOD group carries it (core LodGroupNode `impostor`), or null when it has none
+ * or it is incomplete. The atlas was captured in the model's own space, which is the group's level-0 subtree.
+ */
+export function lodImpostorOf(asset: Pick<ModelAsset, 'impostor'>): { distance: number; textureId: string; normalId: string; info: unknown } | null {
+  const imp = asset.impostor
+  if (!imp?.textureId || !imp.normalId || !imp.octahedral || !(imp.distance > 0)) return null
+  return { distance: imp.distance, textureId: imp.textureId, normalId: imp.normalId, info: imp.octahedral }
+}
+
 /** Every texture id a model asset references, whichever format it was saved in. */
 export function modelAssetTextureIds(asset: ModelAsset): string[] {
   if (asset.textureIds?.length) return asset.textureIds
@@ -881,13 +891,18 @@ export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials
   // LOD levels are references, so the library is needed to resolve them. `resolvedLods` drops a dangling
   // level together with its distance so the two arrays stay aligned.
   const lods = resolvedLods(asset, models)
-  const clone = (lods.length || (asset.cullDistance ?? 0) > 0)
+  const impostor = lodImpostorOf(asset)
+  const wrapped = !!(lods.length || (asset.cullDistance ?? 0) > 0 || impostor)
+  const clone = wrapped
     ? {
         id: cryptoRandomId(),
         name: asset.name,
         type: 'lodGroup',
         distances: [0, ...lods.map(l => l.distance)],
         cullDistance: asset.cullDistance ?? 0,
+        // The model's own impostor (Cleo Creator bakes one for its trees): past its distance the copy draws it
+        // instead of any level, as a foliage rule's plants do.
+        ...(impostor ? { impostor } : {}),
         children: [
           deepClone(asset.nodeJson),
           ...lods.map(l => deepClone(l.nodeJson)),
@@ -905,7 +920,7 @@ export function instantiateModelAsset(asset: ModelAsset, parent: Node, materials
   // Record the asset's own root transform so a later edit to it applies as a delta (applyModelTransformDelta).
   // A LOD-wrapped instance must NOT get a baseline: the asset root sits inside the identity wrapper as
   // child 0, so a transform edit already arrives through the child and recording one here would double it.
-  if (!(lods.length || (asset.cullDistance ?? 0) > 0))
+  if (!wrapped)
     clone.variables[MODEL_BASE_TRS_VAR] = { type: 'string', value: JSON.stringify(nodeJsonTrs(asset.nodeJson)) }
 
   // Restore any embedded textures not already present.

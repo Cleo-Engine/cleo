@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { Material, Node, Model, ModelNode, Geometry, setGLContext, setDevice, WebGL2Device } from 'cleo'
-import { linkedMaterialIds, migrateLibraries, migrateSceneMaterialLinks, rewriteMaterialLinks } from '../src/utils/materialMigration'
+import { linkedMaterialIds, migrateLibraries, migrateSceneMaterialLinks, relinkCreatorCopies, rewriteMaterialLinks } from '../src/utils/materialMigration'
 import { buildInstanceAsset, deterministicInstanceId, isMaterialInstance } from '../src/utils/materialInstances'
 import { applyMaterialAsset, getMaterialIdsOf, type MaterialAsset } from '../src/utils/materials'
-import { ownSlots } from '../src/utils/copyMaterials'
+import { markOwnSlot, ownSlots } from '../src/utils/copyMaterials'
 import type { ModelAsset } from '../src/utils/models'
 import type { Template } from '../src/utils/templates'
 
@@ -47,6 +47,20 @@ describe('libraries', () => {
     expect(second.made).toBe(0)
     expect(second.models[0]).toBe(first.models[0])
     expect(second.materials.length).toBe(first.materials.length)
+  })
+
+  it('points a template copy of a Creator model at the instance its sync made, and leaves it direct before that', () => {
+    const bark = mat('cr_tree_bark', 'Tree Bark')
+    const tree: ModelAsset = { id: 'cr_tree', name: 'Tree', thumbnail: '', materialIds: ['cr_tree_bark'],
+      nodeJson: node('Tree', { __modelId: v('cr_tree') }, [node('Bark', { __materialId: v('cr_tree_bark') })]) }
+    const tpl: Template = { id: 'grove', name: 'Grove', nodeJson: node('Grove', {}, [tree.nodeJson]) } as any
+    const before = migrateLibraries({ materials: [bark], models: [tree], templates: [tpl] })
+    expect(before.made).toBe(0)
+    expect([...linkedMaterialIds(before.templates[0].nodeJson)]).toEqual(['cr_tree_bark'])
+    const inst = buildInstanceAsset(bark, { id: deterministicInstanceId('model', 'cr_tree', 'cr_tree_bark'), name: 'Tree Bark Instance', owner: { kind: 'model', id: 'cr_tree', name: 'Tree' } })
+    const after = migrateLibraries({ materials: [bark, inst], models: [tree], templates: [tpl] })
+    expect(after.made).toBe(0)
+    expect([...linkedMaterialIds(after.templates[0].nodeJson)]).toEqual([inst.id])
   })
 
   it('leaves Cleo Creator models alone', () => {
@@ -154,5 +168,62 @@ describe('scenes', () => {
     expect(ownSlots(body)).toEqual([])
     expect(getMaterialIdsOf(lid)[0]).toBe(deterministicInstanceId('scene', 's1', 'wood'))
     expect(ownSlots(lid)).toEqual([0])
+  })
+  it("leaves a Creator model copy's Creator material direct until its sync has made the model's instance", () => {
+    const bark = mat('cr_tree_bark', 'Tree Bark')
+    const materials: MaterialAsset[] = [bark]
+    const root = new Node('Tree')
+    root.setVariable('__modelId', 'cr_tree', 'string')
+    const part = model('Bark', bark)
+    root.addChild(part)
+    const ctx = {
+      scene: { id: 's1', name: 'Yard' },
+      materialOf: (id: string) => materials.find(m => m.id === id),
+      createInstance: (parent: MaterialAsset, opts: any) => { const made = buildInstanceAsset(parent, { id: opts.id, name: 'x', owner: opts.owner }); materials.push(made); return made },
+      modelCopyOf: (n: any) => (n === part ? { root, modelId: 'cr_tree' } : null),
+      inTemplateCopy: () => false,
+    }
+    // Before the sync: nothing made, the link stays on the parent and is not marked the copy's own.
+    expect(migrateSceneMaterialLinks([part], ctx)).toBe(0)
+    expect(getMaterialIdsOf(part)[0]).toBe('cr_tree_bark')
+    expect(materials).toHaveLength(1)
+    // After it: the model's instance.
+    const inst = buildInstanceAsset(bark, { id: deterministicInstanceId('model', 'cr_tree', 'cr_tree_bark'), name: 'Tree Bark Instance', owner: { kind: 'model', id: 'cr_tree', name: 'Tree' } })
+    materials.push(inst)
+    expect(migrateSceneMaterialLinks([part], ctx)).toBe(1)
+    expect(getMaterialIdsOf(part)[0]).toBe(inst.id)
+    expect(ownSlots(part)).toEqual([])
+  })
+
+  it("moves a Creator copy off an unedited scene instance onto the model's, and keeps an edited one", () => {
+    const bark = mat('cr_tree_bark', 'Tree Bark')
+    const leaves = mat('cr_tree_leaves', 'Tree Leaves')
+    const scene = { kind: 'scene' as const, id: 's1', name: 'Yard' }
+    const sceneBark = buildInstanceAsset(bark, { id: deterministicInstanceId('scene', 's1', bark.id), name: 'Tree Bark · Yard', owner: scene })
+    const sceneLeaves = buildInstanceAsset(leaves, { id: deterministicInstanceId('scene', 's1', leaves.id), name: 'Tree Leaves · Yard', owner: scene, overrides: { roughness: 0.2 } })
+    const modelOwner = { kind: 'model' as const, id: 'cr_tree', name: 'Tree' }
+    const modelBark = buildInstanceAsset(bark, { id: deterministicInstanceId('model', 'cr_tree', bark.id), name: 'Tree Bark Instance', owner: modelOwner })
+    const modelLeaves = buildInstanceAsset(leaves, { id: deterministicInstanceId('model', 'cr_tree', leaves.id), name: 'Tree Leaves Instance', owner: modelOwner })
+    const materials = [bark, leaves, sceneBark, sceneLeaves, modelBark, modelLeaves]
+    const root = new Node('Tree')
+    root.setVariable('__modelId', 'cr_tree', 'string')
+    const barkNode = model('Bark', sceneBark)
+    const leafNode = model('Leaves', sceneLeaves)
+    markOwnSlot(barkNode, 0)
+    markOwnSlot(leafNode, 0)
+    root.addChild(barkNode)
+    root.addChild(leafNode)
+    const ctx = {
+      materialOf: (id: string) => materials.find(m => m.id === id),
+      modelCopyOf: (n: any) => (n === barkNode || n === leafNode ? { root, modelId: 'cr_tree' } : null),
+      inTemplateCopy: () => false,
+    }
+    expect(relinkCreatorCopies([barkNode, leafNode], ctx, 'other_model')).toBe(0)
+    expect(relinkCreatorCopies([barkNode, leafNode], ctx)).toBe(1)
+    expect(getMaterialIdsOf(barkNode)[0]).toBe(modelBark.id)
+    expect(ownSlots(barkNode)).toEqual([])
+    // The leaves' scene instance changes something: the user's choice, kept.
+    expect(getMaterialIdsOf(leafNode)[0]).toBe(sceneLeaves.id)
+    expect(ownSlots(leafNode)).toEqual([0])
   })
 })

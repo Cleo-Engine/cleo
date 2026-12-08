@@ -10,6 +10,31 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Creator foliage arrives ready:** a Cleo Creator tree, bush or grass reaches Studio as a model wearing its own
+  material instance of each Creator material (the parents read-only in /Creator, the instances in Material Instances,
+  kept with what was changed on them across re-publishes); projects synced before upgrade on their own. Far levels
+  keep the bark's roughness and metallic, and a placed model that came with an octahedral impostor draws it past the
+  impostor distance, batched, lit and shadowed. Player contract 77.
+- **FX from more than one side:** the FX Creator bakes a gas effect from 4 or 8 views round it, a ring at 45° and a
+  view from the top, and a camera-facing particle blends the views nearest its camera, so a plume seen from above
+  shows its top. Synced effects are lit by their six-way lightmaps, and a flipbook baked with tall or wide tiles draws
+  as a tall or wide card (Render ▸ **Aspect**). Player contracts 78 and 79.
+- **Landscape Geometry:** a Creator world arrives as a `.landscape` asset with a landscape material made from its own
+  surfaces. Dropped in a scene it makes a landscape that follows it, keeping its own sculpting and paint across every
+  re-publish (Save edits to asset, Save as new geometry, Follow, Unlink); a published game carries only the final
+  heights. A landscape material dropped on a landscape paints it.
+- **Landscape materials from the World Creator:** each World surface has a **Material** (a generated kind or your own
+  albedo, normal, ORM and height maps, tint, tiling and blending), the same in the Creator's preview and in Studio; a
+  look edit reaches Studio without regenerating the terrain. A surface placed by Height, Height above water and Slope
+  can be a **Live rule** that follows the landscape as it is sculpted in Studio. Creator materials open read-only in
+  Studio, with **Duplicate to edit**.
+- **World layers, landforms and world shape:** the World Creator's **Layers** tab reads the graph as a stack and edits
+  it by rewiring (add, move, switch off, remove, blend, opacity, mask; landforms take a mask); **World shape** sliders
+  scale relief, roughness, feature size and erosion across every node, changing nothing at 1; new landforms: volcano,
+  mesa, canyon, dunes and island.
+- **Palm trees:** the Foliage Creator grows **Palm fronds**, feather (coconut) or fan (Washingtonia), in a crown of
+  arching fronds; trunks take a **Lean** and a **Taper**, bark a **Ringed** pattern; **Coconut palm** and **Fan palm**
+  presets.
 - **Publish window:** every publish (Web, Desktop or Desktop installer) opens first on the project's Published game
   options, the same page as Options ▸ Project ▸ Published game, with what the game will be made of checked above them:
   an error (no scene open) keeps Publish off; warnings say what to look at (no start scene, a script loading a scene

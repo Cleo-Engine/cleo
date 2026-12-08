@@ -1,5 +1,7 @@
 import { Terrain, LandscapeNode } from 'cleo'
 import type { TerrainConfig } from 'cleo'
+import { resampleGrid } from 'cleo/terrain/terrainLink'
+import { resamplePlane } from 'cleo/terrain/splatmapIO'
 
 // Re-create a landscape's terrain at a different size / resolution / chunk size / mask resolution,
 // carrying everything the author made across onto it. The order of the carry-over steps is load-bearing.
@@ -23,6 +25,14 @@ export function rebuildTerrain(node: LandscapeNode, cfg: Required<TerrainConfig>
   next.resampleLayersFrom(old)
   next.foliageColliders = { ...old.foliageColliders }
   next.resampleFoliageFrom(old)
+  // A landscape following a Landscape Geometry asset keeps following it, its base resampled as its shape was, so its
+  // own edits are measured from the same ground.
+  const link = old.geometryLink
+  if (link) {
+    const baseMasks = new Map<string, Uint8Array>()
+    for (const [id, plane] of link.baseMasks) baseMasks.set(id, resamplePlane(plane, old.layerStack.maskResolution, next.layerStack.maskResolution))
+    next.setGeometryLink({ geometryId: link.geometryId, revision: link.revision, base: resampleGrid(link.base, old.resolution, next.resolution), baseMasks })
+  }
 
   node.setTerrain(next)
 }

@@ -160,6 +160,19 @@ export interface FxParams {
   view: FxView;
   /** Camera yaw for the `angle` view, degrees around the vertical axis. */
   yaw: number;
+  /**
+   * Views baked round the effect at eye level: 1 (the `view` alone, as always), 4 or 8. With more than one, or with a
+   * 45° ring or a top view, the flipbook holds every view (particles/particleViews.ts) and a camera-facing particle
+   * draws the ones nearest its camera, so the plume seen from above is not its side turned flat. Gas only.
+   */
+  viewRing: number;
+  /** Also a ring of views 45° above the horizon, at the eye-level ring's yaws. */
+  viewRing45: boolean;
+  /** Also a view straight down. */
+  viewTop: boolean;
+  /** Internal to a multi-view bake: the render camera's pitch (degrees down) and its shared framing (voxels). */
+  viewPitch?: number;
+  viewHalf?: number;
   /** Frames at the end cross-faded into the start so the cycle loops; 0 for no loop. */
   loopBlend: number;
   /**
@@ -364,7 +377,7 @@ export const DEFAULT_FX: FxParams = {
   disturbance: 0, disturbanceScale: 0.09941, disturbanceInterval: 0.1439, shredding: 0, settling: 0, groundDrag: 0, cooling: 1.911,
   smokeDissipation: 0.4343, velocityDamping: 0.08686, coolingT4: 0, diffusion: 0, condensation: 0, dewPoint: 0.35, frameTime: 0.02399, substeps: 2,
   pressureIterations: 30, warmup: 24, advection: 'semi-lagrangian', pressureSolver: 'jacobi', boundaries: 'closed', frames: 32, tileSize: 128,
-  tileAspect: 'square', view: 'front', yaw: 30, loopBlend: 8, edgeFade: 0, smokeColor: [0.32, 0.31, 0.3, 1], absorption: 2.2, emission: 2.2,
+  tileAspect: 'square', view: 'front', yaw: 30, viewRing: 1, viewRing45: false, viewTop: false, loopBlend: 8, edgeFade: 0, smokeColor: [0.32, 0.31, 0.3, 1], absorption: 2.2, emission: 2.2,
   emissionRange: 1.2, fireGradient: FIRE_GRADIENT, fireColorMode: 'gradient', blackbodyMin: 900, blackbodyMax: 2200, lightYaw: 35, lightElevation: 50, ambient: 0.35, anisotropy: 0,
   scatterOctaves: 1, fireGlow: 0, detailStrength: 0, detailScale: 6, albedo: 1, powder: 0, skyOcclusion: 0, fireIntensity: 1, fireOpacity: 0.6,
   blueCore: 0, blueCoreColor: [0.3, 0.45, 1, 1], absorptionColor: [1, 1, 1, 1], fireSootMask: 0, glowThreshold: 0, smoothSampling: false, sharpen: 0,
@@ -530,6 +543,11 @@ export const FX_SCHEMA: readonly FxSchemaGroup[] = [
       ] },
       { key: 'view', label: 'View', kind: 'enum', options: views },
       { key: 'yaw', label: 'Yaw', kind: 'float', min: -180, max: 180, step: 1, unit: '°', when: p => p.view === 'angle' },
+      { key: 'viewRing', label: 'Views around', kind: 'enum', when: isGas, options: [
+        { value: '1', label: 'One (this view)' }, { value: '4', label: '4 around' }, { value: '8', label: '8 around' },
+      ] },
+      { key: 'viewRing45', label: 'Views from 45°', kind: 'bool', when: isGas },
+      { key: 'viewTop', label: 'View from the top', kind: 'bool', when: isGas },
       { key: 'loopBlend', label: 'Loop blend', kind: 'int', min: 0, max: 64, hint: 'Frames cross-faded into the start so the flipbook loops seamlessly. 0 plays once.' },
       { key: 'edgeFade', label: 'Edge fade', kind: 'float', min: 0, max: 0.25, step: 0.01 },
     ],
@@ -624,6 +642,16 @@ export function normaliseFx(raw: FxParams): FxParams {
   p.medium = raw.medium === 'liquid' ? 'liquid' : 'gas';
   p.tileAspect = raw.tileAspect === 'tall' || raw.tileAspect === 'wide' ? raw.tileAspect : 'square';
   p.decalTileSize = Number(raw.decalTileSize) || LIQUID_DEFAULTS.decalTileSize;
+  // Views: a gas effect's (a liquid's splashes are drawn from their bake view). Several views share one square
+  // tile; the top cannot be the first of them -- it is a view of its own.
+  const ring = Math.round(Number(raw.viewRing));
+  p.viewRing = p.medium === 'gas' && (ring === 4 || ring === 8) ? ring : 1;
+  p.viewRing45 = p.medium === 'gas' && raw.viewRing45 === true;
+  p.viewTop = p.medium === 'gas' && raw.viewTop === true;
+  if (isMultiView(p)) {
+    p.tileAspect = 'square';
+    if (p.view === 'top') p.view = 'front';
+  }
   if (!Array.isArray(p.sourceSpeed) || p.sourceSpeed.length < 2) p.sourceSpeed = [...LIQUID_DEFAULTS.sourceSpeed];
   if (raw.resolution !== undefined || raw.heightRatio !== undefined) {
     const n = Math.max(8, Math.round(raw.resolution ?? 48));
@@ -672,6 +700,11 @@ function toMetres(p: FxParams, raw: FxParams): void {
 /** A liquid's voxels, metres: from its droplets, so its detail follows them rather than the region. */
 export function liquidVoxelSize(p: Pick<FxParams, 'dropletSize'>): number {
   return p.dropletSize * 0.75;
+}
+
+/** Whether a bake of `p` holds several views (particles/particleViews.ts) rather than the one `view`. */
+export function isMultiView(p: Pick<FxParams, 'viewRing' | 'viewRing45' | 'viewTop'>): boolean {
+  return (Number(p.viewRing) || 1) > 1 || !!p.viewRing45 || !!p.viewTop;
 }
 
 /** A tile's pixel width and height: `tileSize` on the short side, doubled on the long one for a tall or wide tile. */

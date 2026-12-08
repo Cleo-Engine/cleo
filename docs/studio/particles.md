@@ -126,6 +126,7 @@ so one effect can mix additive sparks with alpha-blended smoke.
 |---|---|
 | **Renderer** | Billboard, or Mesh (cube, sphere, shard, cylinder, or a model asset — its geometry is copied into the effect). |
 | **Alignment** | Face camera, stretch along velocity, vertical, or horizontal. Meshes tumble, or point +Y along velocity. |
+| **Aspect** | A billboard's width over its height: 0.5 a tall card, 2 a wide one, so a tall flipbook tile (a plume baked **Tall** in the FX Creator, which sets this) is not squashed square. The particle's size is its longer side. Stretched particles and a flipbook baked from several views draw square. |
 | **Blend** | Alpha, additive, or cutout. |
 | **Texture** | A texture asset; with no texture a billboard is a soft round puff. Flipbook settings appear once one is set. |
 | **Soft fade** | Fades particles out where they meet opaque geometry instead of clipping. |
@@ -142,6 +143,7 @@ so one effect can mix additive sparks with alpha-blended smoke.
 | **ORM map** | Lit only. Occlusion (R), roughness (G) and metallic (B), cut like the **Texture**, as a PBR material's ORM map; they multiply **Roughness** and **Metallic** (set those to 1 to take the map as it is). |
 | **Roughness** | Lit only. 0 is a mirror with a tight highlight, 1 matte. Below 1, or with an ORM map or any **Metallic**, the emitter shades as a PBR surface: GGX highlights from the sun and the lights, and the reflection of the light probe containing the effect, or the sky. At the defaults (roughness 1, metallic 0, no ORM map) it shades without a highlight. |
 | **Metallic** | Lit only. 0 for a dielectric, 1 for a metal: no diffuse, and its colour tints what it reflects -- mercury, molten metal, metal shavings. |
+| **Views · Random turn** | A flipbook baked from several views (Cleo Creator's FX bake, **Views around**, **Views from 45°**, **View from the top**). A Face camera billboard shows the views nearest the camera, blended, so a plume seen from above shows its top, not its side lying flat. Each particle turns the views by a random angle within this many degrees, so a cloud of plumes is not one plume repeated. Other alignments show the first view. |
 | **Sort particles** | Back to front on the GPU every frame, which fixes dark fringes where alpha puffs overlap and costs a few passes. Alpha blending only; up to 65,536 particles. |
 | **Sorting order** | Draw order between emitters — higher draws later, on top — and the sorting band in 2D scenes. |
 

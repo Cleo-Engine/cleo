@@ -1,6 +1,9 @@
 import { vec3, mat4 } from 'gl-matrix';
 import type { Frustum } from '../../core/frustum';
 import { Scene } from '../../core/scene/scene';
+import { octahedralQuadGeometry } from '../../terrain/foliage';
+import { lodImpostorKey, lodImpostorLook, packLodImpostors, sameMatrices, type LodImpostorLook, type LodImpostorInstance } from './lodImpostors';
+import { LodGroupNode, type LodImpostor } from '../../core/scene/nodes/lodGroupNode';
 import { FOLIAGE_DENSITY_FALLOFF, collectOrphanedFoliageBuffers, collectOrphanedFoliageMeshes, foliageEffectiveCull, foliageLodBands, foliageCullLimitSq, foliageAdmitCount, FOLIAGE_SORT_REFRESH, sortFoliageFrontToBack, foliageKeepFraction, foliageDensityScale, createFoliageBatch, foliageBatchStale, foliageBatchInstances, rememberFoliageBatch, foliageChunkBounds, foliageChunkLimit, packFoliageInstances } from '../../terrain/foliage';
 import type { FoliageCell, FoliageLayer, FoliageBand, FoliageBatch } from '../../terrain/foliage';
 import { FoliageGpuCuller } from '../foliageGpuCulling';
@@ -79,7 +82,10 @@ export class FoliagePasses {
                 private readonly _bindGroups: BindGroupCache,
                 private readonly _materials: MaterialBinder,
                 private readonly _projection: ViewProjection,
-                private readonly _sys: RenderSubsystems) {}
+                private readonly _sys: RenderSubsystems) {
+        // These passes draw a placed LOD group's impostor (`_drawLodImpostors`), so a group may hand over to it.
+        LodGroupNode.impostorsDrawn = true;
+    }
 
     /** See RenderSettings.foliageShadowDistance. */
     public foliageShadowDistance = 0;
@@ -169,6 +175,147 @@ export class FoliagePasses {
         }
 
         this._prepareFoliage(scene);
+        this._prepareLodImpostors(scene);
+    }
+
+    // --- LOD groups drawn as their impostor ---------------------------------------------------------------
+
+    /**
+     * Each impostor batch of the placed LOD groups past their impostor distance (render/lodImpostors.ts): the quad
+     * model, and two instance buffers -- the groups the camera sees, and every such group for the shadow cascades
+     * (a tree just outside the view still shades the ground in it).
+     */
+    private readonly _lodImpostors = new Map<string, {
+        impostor: LodImpostor; model: Model; look: LodImpostorLook
+        colour: RhiBuffer | null; colourCount: number; colourUploaded: Float32Array | null
+        shadow: RhiBuffer | null; shadowCount: number; shadowUploaded: Float32Array | null
+        version: number
+    }>();
+
+    /** Pack and upload the impostor batches, BEFORE any pass opens (see `_prepareFoliage`). */
+    private _prepareLodImpostors(scene: Scene): void {
+        const all: LodImpostorInstance[] = [], seen: LodImpostorInstance[] = [];
+        const live = new Set<string>();
+        const looks = new Map<string, LodGroupNode>();
+        const vis = this._sys.visibility;
+        for (const group of scene.lodGroups) {
+            if (!group.impostor) continue;
+            const key = lodImpostorKey(group.impostor);
+            live.add(key);
+            const level0 = group.children[0];
+            if (!group.impostorActive || !group.visible || !level0) continue;
+            if (!looks.has(key)) looks.set(key, group);
+            const inst = { impostor: group.impostor, matrix: level0.worldTransform };
+            all.push(inst);
+            const s = group.getBoundingSphere();
+            if (!vis.frustumCulling || vis.frustum.intersectsSphere(s.center[0], s.center[1], s.center[2], s.radius)) seen.push(inst);
+        }
+        // A batch no group draws with any more (its models removed, or re-baked into another atlas).
+        for (const [key, b] of this._lodImpostors) {
+            if (live.has(key)) continue;
+            b.colour?.destroy(); b.shadow?.destroy(); b.model.mesh.dispose();
+            this._lodImpostors.delete(key);
+        }
+        const colour = packLodImpostors(seen), shadow = packLodImpostors(all);
+        for (const [key, b] of this._lodImpostors) if (!shadow.has(key)) { b.colourCount = 0; b.shadowCount = 0; }
+        for (const [key, packed] of shadow) {
+            let b = this._lodImpostors.get(key);
+            if (!b) {
+                const model = new Model(octahedralQuadGeometry(packed.impostor.info),
+                    Material.Basic({ color: [1, 1, 1], texture: packed.impostor.textureId }, { side: 'double', castShadow: false }));
+                const g = model.geometry;
+                model.mesh.create(g.getData(['position', 'normal', 'uv', 'tangent', 'bitangent']), g.vertexCount, g.indices);
+                b = { impostor: packed.impostor, model, look: lodImpostorLook(looks.get(key)!), colour: null, colourCount: 0,
+                      colourUploaded: null, shadow: null, shadowCount: 0, shadowUploaded: null, version: 0 };
+                this._lodImpostors.set(key, b);
+            }
+            const seenHere = colour.get(key);
+            b.colourCount = seenHere?.count ?? 0;
+            if (seenHere && !sameMatrices(b.colourUploaded, seenHere.matrices)) {
+                b.colour = device.reallocateBuffer(b.colour ?? device.createBuffer({ label: 'foliage.lodImpostors', size: 0,
+                    usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }), seenHere.matrices);
+                b.colourUploaded = seenHere.matrices;
+            }
+            b.shadowCount = packed.count;
+            if (!sameMatrices(b.shadowUploaded, packed.matrices)) {
+                b.shadow = device.reallocateBuffer(b.shadow ?? device.createBuffer({ label: 'foliage.lodImpostorShadows', size: 0,
+                    usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }), packed.matrices);
+                b.shadowUploaded = packed.matrices;
+                b.version++;
+            }
+        }
+    }
+
+    /** The impostor batches' share of a cascade's hash: what they cast, so a still layer is kept. */
+    private _lodImpostorShadowHash(hash: number): number {
+        for (const b of this._lodImpostors.values()) {
+            if (!b.shadowCount) continue;
+            hash = mixNumber(mixNumber(mixNumber(hash, this._sys.modelDraw.objectId(b.model.mesh)), b.version), b.shadowCount);
+        }
+        return hash;
+    }
+
+    /** The placed LOD groups past their impostor distance, into the G-buffer (see `_drawOctahedralImpostors`). */
+    private _drawLodImpostors(pass: RenderPassEncoder): void {
+        for (const b of this._lodImpostors.values()) {
+            if (!b.colourCount || !b.colour) continue;
+            const albedo = TextureManager.Instance.getTexture(b.impostor.textureId);
+            const normal = TextureManager.Instance.getTexture(b.impostor.normalId);
+            if (!albedo || !normal) continue;
+            this._shaderManager.bind('foliageImpostorInstanced');
+            this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
+            this._shaderManager.setUniform('u_projection', this._projection.rasterProjection(this._view.camera.projectionMatrix));
+            const [band, cam, frame] = this._lodVec;
+            band[0] = band[1] = band[2] = band[3] = 0;
+            const eye = this._view.lodEye;
+            // w 0: no crossfade band -- the group switches at its distance, as its mesh levels do.
+            cam[0] = eye[0]; cam[1] = eye[1]; cam[2] = eye[2]; cam[3] = 0;
+            frame[0] = ((this._view.frameIndex * 7) % 16) / 16;
+            frame[1] = b.look.translucency; frame[2] = b.look.wet; frame[3] = b.look.snow;
+            this._shaderManager.setUniform('u_lodBand', band);
+            this._shaderManager.setUniform('u_lodCamera', cam);
+            this._shaderManager.setUniform('u_lodFrame', frame);
+            this._materials.setCameraHole(false);
+            const v = this._impostorVec, info = b.impostor.info;
+            v[0][0] = info.frames; v[0][1] = info.radius; v[0][2] = albedo.config.flipY ? 1 : 0; v[0][3] = b.look.crown;
+            v[1][0] = info.center[0]; v[1][1] = info.center[1]; v[1][2] = info.center[2];
+            this._shaderManager.setUniform('u_impostor', v[0]);
+            this._shaderManager.setUniform('u_impostorCenter', v[1]);
+            const pipeline = this._pipelines.get('foliageImpostorInstanced', GeometryFoliageImpostorProgram, {
+                cullMode: 'none', depthStencil: DEPTH_WRITE, targets: GBUFFER_TARGETS, vertex: 'model+instance',
+                builtFor: 'blinn_phongGeometry',
+            });
+            pass.setPipeline(pipeline);
+            pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [albedo, normal]));
+            this._passes.recordInstancedDraw(pass, b.model.mesh, b.colour, b.colourCount);
+            frameStats.foliageDraws++;
+        }
+    }
+
+    /** Their shadows, into a cascade: light-facing quads as a foliage layer's impostors cast (`_drawImpostorShadows`). */
+    private _drawLodImpostorShadows(lightSpace: mat4, pass: RenderPassEncoder): void {
+        for (const b of this._lodImpostors.values()) {
+            if (!b.shadowCount || !b.shadow) continue;
+            const albedo = TextureManager.Instance.getTexture(b.impostor.textureId);
+            if (!albedo) continue;
+            const pipeline = this._pipelines.get('shadowMapImpostorInstanced', ShadowMapImpostorProgram, {
+                cullMode: 'none', depthStencil: DEPTH_WRITE, targets: 0, vertex: 'model+instance', builtFor: 'blinn_phongGeometry',
+            });
+            pass.setPipeline(pipeline);
+            const clip = this._projection.clipProjection(lightSpace);
+            this._shaderManager.setUniform('u_lightSpace', clip);
+            const d = this._sys.shadows.shadowLightUnit, v = this._impostorShadowVec, info = b.impostor.info;
+            v[0][0] = d[0]; v[0][1] = d[1]; v[0][2] = d[2];
+            v[0][3] = (clip[2] * d[0] + clip[6] * d[1] + clip[10] * d[2]) * (device.capabilities.conventions.clipDepthZeroToOne ? 1 : 0.5);
+            v[1][0] = info.frames; v[1][1] = info.radius; v[1][2] = albedo.config.flipY ? 1 : 0; v[1][3] = b.look.crown;
+            v[2][0] = info.center[0]; v[2][1] = info.center[1]; v[2][2] = info.center[2];
+            this._shaderManager.setUniform('u_lightDir', v[0]);
+            this._shaderManager.setUniform('u_impostor', v[1]);
+            this._shaderManager.setUniform('u_impostorCenter', v[2]);
+            pass.setBindGroup(0, this._bindGroups.textureGroup(pipeline, 0, [albedo]));
+            this._passes.recordInstancedDraw(pass, b.model.mesh, b.shadow, b.shadowCount);
+            frameStats.foliageShadowDraws++;
+        }
     }
 
     /** Create a layer's prototype meshes (every level and its billboard) the first time it is drawn. */
@@ -549,7 +696,7 @@ export class FoliagePasses {
             }
         }
         this._impostorModels[0] = undefined!;
-        return hash;
+        return this._lodImpostorShadowHash(hash);
     }
 
     /** The one-model list an impostor-cast bucket is chunked by. Never holds a model past the call. */
@@ -780,6 +927,7 @@ export class FoliagePasses {
      */
     public foliageShadowPass(scene: Scene, lightSpace: mat4, cascade: number,
                                pass: RenderPassEncoder): void {
+        this._drawLodImpostorShadows(lightSpace, pass);
         for (const landscape of scene.landscapes) {
             if (!landscape.visible) continue;
             for (const layer of landscape.terrain.foliage) {
@@ -1250,6 +1398,7 @@ export class FoliagePasses {
     }
 
     public foliagePass(scene: Scene, pass: RenderPassEncoder): void {
+        this._drawLodImpostors(pass);
         for (const landscape of scene.landscapes) {
             if (!landscape.visible) continue;
             for (const layer of landscape.terrain.foliage) {

@@ -7,6 +7,8 @@
 import type { WorldLayer } from './features';
 import { graphKey, type WorldGraph } from './graph/graphDoc';
 import { graphFromStack, normaliseGraph, simulationsInMetres, type LegacyErosionPass } from './graph/migrate';
+import { effectiveGraph, macrosAreIdentity, normaliseMacros, type WorldMacros } from './graph/macros';
+import { nodeType } from './graph/nodeRegistry';
 import { DEFAULT_LAKES, type LakeSettings } from './lakes';
 import type { PaintMaskMeta } from './paint';
 import { normaliseSurfaces, surfaceExportKey, type SurfaceLayer } from './surfaces/surfaceDoc';
@@ -72,6 +74,8 @@ export interface WorldDoc {
   paint: PaintMaskMeta[];
   /** Bottom to top; index 0 is the base and covers everything. */
   surfaces: SurfaceLayer[];
+  /** The macro sliders over the whole graph (graph/macros.ts); absent when they are all 1. */
+  macros?: WorldMacros;
   water: { lakes: LakeSettings };
   output: WorldOutputSettings;
   preview: WorldPreview;
@@ -114,12 +118,14 @@ export function normaliseWorld(raw: unknown): WorldDoc {
   if (version < 4) graph = simulationsInMetres(graph, settings.resolution, settings.size);
   const paint = (Array.isArray(r.paint) ? r.paint : []).filter(m => m && typeof m.id === 'string' && Number.isFinite(m.resolution))
     .map(m => ({ id: m.id, name: typeof m.name === 'string' ? m.name : 'Mask', resolution: m.resolution, signed: !!m.signed, hash: typeof m.hash === 'string' ? m.hash : '' }));
+  const macros = normaliseMacros(r.macros);
   return {
     version: 4,
     settings,
     graph,
     paint,
     surfaces: normaliseSurfaces(r.surfaces, defaultSurfaces),
+    ...(macrosAreIdentity(macros) ? {} : { macros }),
     water: { lakes },
     output,
     preview: { quality: preview.quality === 'fine' ? 'fine' : 'draft', water: normaliseWaterLook(preview.water) },
@@ -128,9 +134,23 @@ export function normaliseWorld(raw: unknown): WorldDoc {
 
 const paintKey = (doc: WorldDoc) => doc.paint.map(m => [m.id, m.resolution, m.signed, m.hash]);
 
+/**
+ * The graph a document evaluates: its own, with the macro sliders applied (graph/macros.ts). The document's graph
+ * itself when they are all 1.
+ */
+export function evaluatedGraph(doc: Pick<WorldDoc, 'graph' | 'macros'>): WorldGraph {
+  return effectiveGraph(doc.graph, doc.macros, t => nodeType(t)?.defaults() ?? {});
+}
+
+/** The document as it evaluates: its graph with the macros applied (the same document when they are all 1). */
+export function evaluatedDoc<D extends Pick<WorldDoc, 'graph' | 'macros'>>(doc: D): D {
+  const graph = evaluatedGraph(doc);
+  return graph === doc.graph ? doc : { ...doc, graph };
+}
+
 /** The parts of a document that decide the terrain (heights, erosion): what the terrain stage caches on. */
 export function terrainKey(doc: WorldDoc, resolution: number): string {
-  return JSON.stringify([resolution, doc.settings.size, doc.settings.heightScale, doc.settings.seed, doc.settings.seaLevel, graphKey(doc.graph), paintKey(doc)]);
+  return JSON.stringify([resolution, doc.settings.size, doc.settings.heightScale, doc.settings.seed, doc.settings.seaLevel, graphKey(evaluatedGraph(doc)), paintKey(doc)]);
 }
 
 /**
@@ -138,5 +158,5 @@ export function terrainKey(doc: WorldDoc, resolution: number): string {
  * Node positions and names are layout, so moving a node on the canvas never changes the export.
  */
 export function exportKey(doc: WorldDoc): string {
-  return JSON.stringify([doc.settings, graphKey(doc.graph), paintKey(doc), doc.water, doc.output, doc.surfaces.map(surfaceExportKey)]);
+  return JSON.stringify([doc.settings, graphKey(evaluatedGraph(doc)), paintKey(doc), doc.water, doc.output, doc.surfaces.map(surfaceExportKey)]);
 }

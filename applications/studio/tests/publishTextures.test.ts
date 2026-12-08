@@ -22,6 +22,12 @@ describe('published texture references', () => {
     })).toEqual(['a', 'b']);
   });
 
+  it('finds a placed model’s far impostor, which its LOD group names bare', () => {
+    expect(ids({
+      children: [{ type: 'lodGroup', impostor: { distance: 60, textureId: 'cr_pine__impostor', normalId: 'cr_pine__impostor_n', info: {} }, children: [] }],
+    })).toEqual(['cr_pine__impostor', 'cr_pine__impostor_n']);
+  });
+
   it('finds a UI image’s texture, which hangs off its `ui` payload', () => {
     // A uiImage holds a bare texture id on `ui.textureId` — no material, no tileset — so the generic
     // walk cannot see it. Missing it publishes a game whose HUD images are blank.

@@ -7,7 +7,7 @@ import { Button, Field, NumberInput, Select, Slider, TextInput, cn, labelClass, 
 import ModelPartsSection from './ModelPartsSection'
 import ClothPaintSection from './ClothPaintSection'
 import GenerateLodsModal, { defaultSpecs, type GenerateLodsSpec } from './GenerateLodsModal'
-import { modelAssetTextureIds, modelAssetDiameter } from '../../utils/models'
+import { lodImpostorOf, modelAssetTextureIds, modelAssetDiameter } from '../../utils/models'
 
 /** Triangles in a serialized model subtree, for the generate dialog's before/after figures. */
 function countTriangles(nodeJson: any): number {
@@ -33,6 +33,9 @@ export default function ModelInspector() {
   // Fields belong to the RIG this model is built on, so they are shared with every other character
   // using the same skeleton.
   const modelRigId = models.find(m => m.id === activeTab.modelId)?.rigId
+  // The impostor the model came with (Cleo Creator's trees): placed copies draw it past its distance.
+  const impostor = lodImpostorOf(models.find(m => m.id === activeTab.modelId) ?? {})
+  const impostorDistance = impostor ? impostor.distance : null
   const fields = modelRigId ? animationFields.filter(f => f.rigId === modelRigId) : []
 
   // A model may not be its own LOD level, nor appear twice. Nor may a level of another model (old-scheme
@@ -220,6 +223,11 @@ export default function ModelInspector() {
                 value={modelSession.cullDistance}
                 onChange={setModelCullDistance} />
             </Field>
+          )}
+          {!modelSession.skinned && impostorDistance !== null && (
+            <p className={hintClass}>
+              Impostor from {Math.round(impostorDistance)} m: placed copies draw the baked impostor past it instead of any level.
+            </p>
           )}
         </div>
       </Collapsable>

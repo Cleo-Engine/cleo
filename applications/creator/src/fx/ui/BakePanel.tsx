@@ -5,6 +5,7 @@ import { schemaGroupsFor, tileDims, type FxParams } from '../fxParams';
 import { BAKE_PRESETS, type SectionPreset } from '../fxPresets';
 import { sectionPresets } from './sectionPresets';
 import { bakeKinds, DECAL_KINDS, OUTPUT_LABELS, type FxOutput, type FxOutputKind } from '../generateFx';
+import { viewDirection } from 'cleo/particles/particleViews';
 
 // The Bake tab, beside Parameters in the right dock: everything about turning the effect into textures.
 // The bake-side sections (Flipbook, Outputs), the Bake button, and a player and atlas view for whichever
@@ -33,10 +34,17 @@ export function BakePanel({ params, setParams, output, liveFrames, running, onBa
   const tile = tileDims(params);
   const width = layout?.tileWidth ?? tile.width, height = layout?.tileHeight ?? tile.height;
   const fps = decal ? decal.fps : output?.fps ?? Math.round(1 / params.frameTime);
+  // A multi-view bake: the player plays one view's block of frames, picked below the output.
+  const views = decal ? undefined : output?.views;
+  const [view, setView] = useState(0);
+  const shownView = views ? Math.min(view, views.count - 1) : 0;
+  const played = views && frames.length >= views.count * views.framesPerView
+    ? frames.slice(shownView * views.framesPerView, (shownView + 1) * views.framesPerView) : frames;
+  const bakedName = output ? (output.views ? `${output.views.framesPerView} frames x ${output.views.count} views` : `${output.frames.length} frames`) : 'not baked';
   return (
     <div className='flex flex-col h-full min-h-0'>
       <div className='p-2 overflow-auto shrink-0' style={{ maxHeight: '55%' }}>
-        <PanelHeader kind='Bake' name={output ? `${output.frames.length} frames` : 'not baked'} presetLabel='Bake presets'
+        <PanelHeader kind='Bake' name={bakedName} presetLabel='Bake presets'
                      presets={BAKE_PRESETS} onPreset={(p: SectionPreset<Partial<FxParams>>) => setParams({ ...params, ...p.values })} />
         <SchemaSections groups={schemaGroupsFor(params.medium, 'bake')} values={values} persist='cleo_creator_fx'
                         onChange={patch => setParams({ ...params, ...(patch as Partial<FxParams>), tileSize: Number(patch.tileSize ?? params.tileSize),
@@ -51,9 +59,30 @@ export function BakePanel({ params, setParams, output, liveFrames, running, onBa
         <Select value={shown} onChange={e => setKind(e.target.value as FxOutputKind)}>
           {kinds.map(k => <option key={k} value={k}>{OUTPUT_LABELS[k]}</option>)}
         </Select>
+        {output?.views?.reducedTile && (
+          <span className='text-ui-xs text-muted' title='The views did not fit one 4096 px atlas at the tile size asked for'>
+            {output.views.reducedTile} px tiles
+          </span>
+        )}
       </div>
+      {views && (
+        <div className='flex flex-wrap items-center gap-1 px-2 py-1 border-b border-border bg-surface-sunken'>
+          <span className='text-ui-xs text-muted pr-1'>View</span>
+          {Array.from({ length: views.count }, (_, k) => {
+            const d = viewDirection(views.set, k);
+            const label = d.pitch >= 90 ? 'Top' : `${d.pitch ? '45° ' : ''}${Math.round(((d.yaw % 360) + 360) % 360)}°`;
+            return (
+              <button key={k} onClick={() => setView(k)}
+                      title={d.pitch >= 90 ? 'Seen from straight above' : `Seen from ${d.pitch ? '45° up, ' : 'eye level, '}${Math.round(d.yaw)}° round`}
+                      className={`h-[22px] px-1.5 rounded text-ui-xs tabular-nums cursor-pointer ${k === shownView ? 'bg-primary/25 text-fg' : 'text-muted hover:bg-surface-raised hover:text-fg'}`}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className='flex-1 min-h-0 flex flex-col'>
-        <Player frames={frames} width={width} height={height} fps={fps} loop={!decal} />
+        <Player frames={played} width={width} height={height} fps={fps} loop={!decal} />
         {output && atlas && layout && <AtlasView pixels={atlas.atlas} width={layout.width} height={layout.height} />}
       </div>
     </div>

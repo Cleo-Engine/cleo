@@ -10,7 +10,8 @@
 //   - tropism (`attractionUp`) bending every stem toward the sky or the ground as it grows;
 //   - radii by a pipe-model rule: a child is `ratio` of its parent at the fork, scaled by its length.
 //
-// Leaf cards sit on the terminal stems, at the golden angle along them.
+// Leaf cards sit on the terminal stems, at the golden angle along them. Palm fronds instead radiate from the
+// crown in a rosette, the youngest standing up and the oldest hanging, each arching under its own length.
 
 import type { CrownShape, TreeParams } from '../foliageParams';
 import { add, cross, dot, length, normalize, perpendicular, rotateAxis, scale, sub, type V3 } from '../mesh';
@@ -176,6 +177,32 @@ function taper(points: V3[], r0: number, tip: number, flare = 0): number[] {
 
 const LEVEL_SEGMENTS = [14, 7, 5, 3];
 
+/**
+ * Lean: tilt a (near-vertical) trunk `leanDeg` from its base toward `az`, curving back up toward the sky as it rises
+ * (at its top it leans 40% of that): a coconut palm's sweep. In place; what wobble and gnarliness gave it is kept as
+ * an offset from the straight line.
+ */
+function leanTrunk(points: V3[], leanDeg: number, az: number): void {
+  if (leanDeg <= 0 || points.length < 2) return;
+  const n = points.length - 1;
+  const total = arcLength(points);
+  const step = total / n;
+  const out: V3 = [Math.cos(az), 0, Math.sin(az)];
+  const bent: V3[] = [[0, 0, 0]];
+  for (let i = 1; i <= n; i++) {
+    // The direction at this step's middle: leaning most at the base, righting itself toward the top.
+    const t = (i - 0.5) / n;
+    const a = leanDeg * DEG * (1 - 0.6 * t);
+    const d: V3 = [out[0] * Math.sin(a), Math.cos(a), out[2] * Math.sin(a)];
+    bent.push(add(bent[i - 1], scale(d, step)));
+  }
+  const base = points[0];
+  for (let i = 0; i <= n; i++) {
+    const straight: V3 = [base[0], base[1] + step * i, base[2]];
+    points[i] = add(add(base, bent[i]), sub(points[i], straight));
+  }
+}
+
 /** A branch level's imperfections (the trunk's are the Trunk section's own). */
 export function levelImperfections(p: TreeParams, level: number): { gnarl: number; wobble: number; bumps: number; kinks: number } {
   if (level <= 0) return { gnarl: 1, wobble: p.branchWobble ?? 0, bumps: p.barkBumps ?? 0, kinks: 0 };
@@ -195,7 +222,9 @@ export function buildSkeleton(seed: number, p: TreeParams): Skeleton {
   const segs0 = Math.max(4, Math.round(LEVEL_SEGMENTS[0] * split));
   const trunkPts = grow(rt, [0, 0, 0], UP, trunkLen, segs0, 0, 0, p.gnarliness * 0.6);
   wobble(trunkPts, seed, 0, (p.branchWobble ?? 0) * 0.5);
-  const trunk = push({ level: 0, points: trunkPts, radii: taper(trunkPts, p.trunkRadius, split < 1 ? 1 - 0.35 * split : 0.08, p.flare), parent: -1 });
+  // Its own stream, so a lean never moves what the trunk's stream decides next (the fork).
+  leanTrunk(trunkPts, p.trunkLean ?? 0, stream(seed, 'lean').next() * Math.PI * 2);
+  const trunk = push({ level: 0, points: trunkPts, radii: taper(trunkPts, p.trunkRadius, split < 1 ? 1 - 0.35 * split : p.trunkTaper ?? 0.08, p.flare), parent: -1 });
   /** Level-0 stems and the global height fraction each one spans. */
   const leaders: { stem: number; h0: number; h1: number }[] = [{ stem: trunk, h0: 0, h1: split }];
   if (split < 1) {
@@ -289,6 +318,11 @@ function placeLeaves(seed: number, p: TreeParams, stems: Stem[]): LeafCard[] {
   const meanLen = bearers.reduce((n, b) => n + b.s.length, 0) / bearers.length || 1;
   const cards: LeafCard[] = [];
   const needles = p.leafKind === 'needles';
+  if (p.leafKind === 'palm') {
+    for (const { s, i } of bearers) palmCrown(cards, seed, p, s, i);
+    bendLeafNormals(cards, p.leafNormalBend);
+    return cards;
+  }
   for (const { s, i } of bearers) {
     const r = stream(seed, 'leaves', i);
     const n = Math.max(1, Math.round(p.leavesPerBranch * Math.min(1.8, Math.max(0.35, s.length / meanLen))));
@@ -323,6 +357,41 @@ function placeLeaves(seed: number, p: TreeParams, stems: Stem[]): LeafCard[] {
 
   bendLeafNormals(cards, p.leafNormalBend);
   return cards;
+}
+
+/**
+ * A palm's crown on one stem: `leavesPerBranch` fronds round its last stretch (from Leaf start), turned by the golden
+ * angle, the oldest (lowest) hanging 35° below level and the youngest standing 60° above it, each lying flat to the
+ * sky so its Curl arches it over; and the spear, the unopened frond, at the very top.
+ */
+function palmCrown(cards: LeafCard[], seed: number, p: TreeParams, s: Stem, i: number): void {
+  const r = stream(seed, 'fronds', i);
+  const n = Math.max(1, Math.round(p.leavesPerBranch));
+  for (let k = 0; k < n; k++) {
+    const f = (k + 0.5) / n;                                  // 0 the oldest, 1 the youngest
+    const at = sampleStem(s, Math.min(1, p.leafStart + (1 - p.leafStart) * f));
+    const az = (k * 137.5 + r.signed() * 14) * DEG + i;
+    const ring = normalize(rotateAxis(perpendicular(at.d), at.d, az));
+    let flat: V3 = [ring[0], 0, ring[2]];
+    if (length(flat) < 1e-3) flat = [1, 0, 0];
+    flat = normalize(flat);
+    const el = (-35 + 95 * f + r.signed() * 9) * DEG;
+    const up = normalize(add(scale(flat, Math.cos(el)), scale(UP, Math.sin(el))));
+    let side = normalize(cross(up, UP));
+    if (!Number.isFinite(side[0]) || length(side) < 1e-3) side = perpendicular(up);
+    side = normalize(rotateAxis(side, up, r.signed() * 0.25));
+    let normal = normalize(cross(side, up));
+    if (normal[1] < 0) normal = scale(normal, -1);
+    // The young fronds at the top are still growing: shorter.
+    const size = p.leafSize * r.vary(1, p.leafSizeVariance) * (1 - 0.3 * f * f);
+    cards.push({ anchor: at.p, up, side, normal, size, cell: r.int(0, 3), key: r.next() });
+  }
+  const tip = sampleStem(s, 1);
+  const up = normalize(add(tip.d, scale(UP, 0.5)));
+  const side = perpendicular(up);
+  let normal = normalize(cross(side, up));
+  if (normal[1] < 0) normal = scale(normal, -1);
+  cards.push({ anchor: tip.p, up, side, normal, size: p.leafSize * 0.45, cell: r.int(0, 3), key: r.next() });
 }
 
 /**

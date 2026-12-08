@@ -2,6 +2,7 @@ import { Scene, Node, CameraNode, AnimatedSpriteNode, isInlineTilesetId, rewrite
 import { parseMusic } from 'cleo'
 import { linkMusicToNode } from './musicAssets'
 import { linkDialogueToNode } from './dialogueAssets'
+import { rebaseLinkedLandscapes } from './landscapeGeometry'
 import { parseDialogue } from 'cleo'
 import { getMaterialIdsOf, applyMaterialAsset, unlinkMaterialAt, MaterialAsset } from './materials'
 import { getScreenMaterialIds, setScreenMaterialIds, applyScreenMaterials } from './screenMaterials'
@@ -416,6 +417,10 @@ export function resyncScene(
       changed = true
     }
   }
+
+  // --- Landscapes following a Landscape Geometry asset: onto its current revision, their own edits on top, or let go
+  //     of it when it is gone (they keep their shape) ---
+  if (libs.landscapeGeometries && rebaseLinkedLandscapes([scene], libs.landscapeGeometries).length) changed = true
 
   // --- Tilemap layers: refresh the embedded tileset copy each layer draws from ---
   // The cells are the user's work: they only move when the tileset was re-sliced since the copy was embedded, each to

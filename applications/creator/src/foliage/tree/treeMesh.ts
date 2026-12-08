@@ -149,6 +149,9 @@ function stemMesh(mb: MeshBuilder, stem: Stem, key: number, sides: number, strid
 /** How a card bends: the Leaves section's shape fields. */
 export interface LeafShapeParams { fold: number; curl: number; twist: number; wave: number; jitter: number; cupped: boolean }
 
+/** How far a card's tip curls back at Curl 1, as a share of its length: a palm frond arches over twice as far. */
+const CURL_REACH = { card: 0.3, frond: 0.6 } as const;
+
 /**
  * One leaf card. Flat (one quad) when `rows` is 0. Otherwise a grid, `rows` along the card and 2 (V) or 4
  * (cupped) across, every vertex placed by the card's shape: folded across its midline, curled back along
@@ -156,7 +159,7 @@ export interface LeafShapeParams { fold: number; curl: number; twist: number; wa
  * from its stable key). Normals come from the bent grid, half-blended with the crown-bent card normal so
  * the canopy still shades as one volume.
  */
-function leafMesh(mb: MeshBuilder, card: LeafCard, grow: number, rows: number, shape: LeafShapeParams): void {
+function leafMesh(mb: MeshBuilder, card: LeafCard, grow: number, rows: number, shape: LeafShapeParams, curlReach: number = CURL_REACH.card): void {
   const s = card.size * grow;
   const w = s * 0.5;
   const [u0, v0, u1, v1] = atlasCell(card.cell);
@@ -187,7 +190,7 @@ function leafMesh(mb: MeshBuilder, card: LeafCard, grow: number, rows: number, s
     const t = r / rows;
     // The spine: up the card, the tip curling back behind it, rippling along its length.
     const ripple = Math.sin(t * Math.PI * 2 + phase) * wave * w * 0.15 * t;
-    const spine = add(add(card.anchor, scale(card.up, s * t)), scale(front, -shape.curl * s * 0.3 * t * t + ripple));
+    const spine = add(add(card.anchor, scale(card.up, s * t)), scale(front, -shape.curl * s * curlReach * t * t + ripple));
     // The cross-section turns about the card's length as it goes.
     const angle = twist * 0.7 * t;
     const side = add(scale(card.side, Math.cos(angle)), scale(front, Math.sin(angle)));
@@ -250,7 +253,7 @@ export function treeLevels(skeleton: Skeleton, p: LevelParams, specs: LodSpec[] 
       // Grow survivors so the crown's leaf area holds: area scales with the square of size.
       const grow = 1 / Math.sqrt(spec.leafShare);
       for (const card of skeleton.leaves)
-        if (card.key < spec.leafShare) leafMesh(leaves, card, Math.min(2.6, grow), rows, shape);
+        if (card.key < spec.leafShare) leafMesh(leaves, card, Math.min(2.6, grow), rows, shape, p.leafKind === 'palm' ? CURL_REACH.frond : CURL_REACH.card);
       if (leaves.vertexCount) parts.push({ name: 'Leaves', material: 'leaves', buffers: leaves.build() });
     }
     return { parts, distance: distances[li] };

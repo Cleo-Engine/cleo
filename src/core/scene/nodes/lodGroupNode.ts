@@ -2,17 +2,50 @@ import { vec3 } from "gl-matrix";
 import { v4 as uuidv4 } from 'uuid';
 import { ModelNode } from "./modelNode";
 import { Node } from "./node";
+import { parseOctahedralInfo, type OctahedralImpostorInfo } from "../../../terrain/octahedralImpostor";
 
 /**
- * Distance-based level-of-detail switching over its own children.
+ * A LOD group's far stand-in: an octahedral impostor (terrain/octahedralImpostor.ts) of its level-0 model, drawn
+ * past `distance` in place of every level -- what a foliage layer draws its far plants with, for one placed model.
+ * The atlas and its normals are captured in the level-0 subtree's own space (`info`).
+ */
+export interface LodImpostor {
+    /** Metres from the camera to the group's bounding sphere, past which the impostor replaces the levels. */
+    distance: number;
+    textureId: string;
+    normalId: string;
+    info: OctahedralImpostorInfo;
+}
+
+/** A serialized impostor, or null when it is missing a field the draw needs. */
+export function parseLodImpostor(json: any): LodImpostor | null {
+    if (!json || typeof json !== 'object') return null;
+    const info = parseOctahedralInfo(json.info);
+    const distance = Number(json.distance);
+    if (!info || !(distance > 0) || typeof json.textureId !== 'string' || !json.textureId
+        || typeof json.normalId !== 'string' || !json.normalId) return null;
+    return { distance, textureId: json.textureId, normalId: json.normalId, info };
+}
+
+/**
+ * Distance-based level-of-detail switching over its own children, and past the last level an octahedral
+ * impostor when it has one (render/foliage.ts draws those, batched by atlas).
  */
 
 export class LodGroupNode extends Node {
     public distances: number[] = [0];
     public cullDistance: number = 0;
+    /** The far stand-in drawn past its distance instead of any level; null for none. */
+    public impostor: LodImpostor | null = null;
+    /**
+     * Whether this engine draws LOD impostors: the Landscape feature's foliage passes do (render/foliage.ts sets
+     * it). A game built without that feature keeps a group's last mesh level instead of hiding it for nothing.
+     */
+    public static impostorsDrawn = false;
 
     private _activeLod: number = 0;
     private _distanceCulled: boolean = false;
+    private _impostorActive: boolean = false;
 
     constructor(name: string, id: string = uuidv4()) {
         super(name, 'lodGroup', id);
@@ -20,11 +53,14 @@ export class LodGroupNode extends Node {
 
     public get activeLod(): number { return this._activeLod; }
     public get distanceCulled(): boolean { return this._distanceCulled; }
+    /** Whether the impostor stands in for the levels this frame (they are all hidden then). */
+    public get impostorActive(): boolean { return this._impostorActive && !this._distanceCulled && !!this.impostor; }
 
-    // Show exactly the active level, or nothing while distance-culled.
+    // Show exactly the active level, or nothing while distance-culled or drawn as the impostor.
     private _applyActiveLod(): void {
+        const none = this._distanceCulled || (this._impostorActive && !!this.impostor);
         for (let i = 0; i < this._children.length; i++)
-            this._children[i].setLodVisible(!this._distanceCulled && i === this._activeLod);
+            this._children[i].setLodVisible(!none && i === this._activeLod);
     }
 
     /**
@@ -54,6 +90,16 @@ export class LodGroupNode extends Node {
             this._applyActiveLod();
         }
         if (culled) return;
+
+        // Past the impostor's distance every level hides and the impostor draws: coarsen at once, refine
+        // only once inside 0.9 of it, as the levels do.
+        const imp = LodGroupNode.impostorsDrawn ? this.impostor : null;
+        const far = !!imp && (this._impostorActive ? d > imp.distance * 0.9 : d > imp.distance);
+        if (far !== this._impostorActive) {
+            this._impostorActive = far;
+            this._applyActiveLod();
+        }
+        if (far) return;
 
         let target = 0;
         for (let i = Math.min(this._children.length, this.distances.length) - 1; i > 0; i--) {
@@ -104,6 +150,11 @@ export class LodGroupNode extends Node {
         return {
                     distances: [...this.distances],
                     cullDistance: this.cullDistance,
+                    // Omitted without one, so a group that never had one serializes exactly as before.
+                    ...(this.impostor ? { impostor: {
+                        distance: this.impostor.distance, textureId: this.impostor.textureId, normalId: this.impostor.normalId,
+                        info: { frames: this.impostor.info.frames, radius: this.impostor.info.radius, center: [...this.impostor.info.center] },
+                    } } : {}),
         };
     }
 
@@ -111,6 +162,7 @@ export class LodGroupNode extends Node {
         const node = new LodGroupNode(json.name, json.id);
         node.distances = Array.isArray(json.distances) && json.distances.length ? json.distances.map(Number) : [0];
         node.cullDistance = typeof json.cullDistance === 'number' ? json.cullDistance : 0;
+        node.impostor = parseLodImpostor(json.impostor);
         Node.finishParse(node, parent, json);
     }
 

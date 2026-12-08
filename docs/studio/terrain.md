@@ -366,6 +366,41 @@ and records none.
 > A 16-bit import is worth insisting on for large landscapes: 8 bits over a 300 m range quantizes
 > to about 1.2 m, which reads as terracing on any gentle slope.
 
+## Landscape Geometry
+
+A landscape's shape as an asset (`.landscape`): its heights, and the paint of its landscape material's paint-only
+slots. Drag one from Assets into the viewport and it becomes a landscape of that shape under the cursor, painted with
+the landscape material the geometry names, which is how a [Cleo Creator](../creator/world.md) world arrives. Drop a
+landscape material on a landscape in the viewport to paint it with that material instead.
+
+A landscape made this way **follows** its geometry. What you sculpt and paint on it is kept as its own edits, a
+difference from the geometry. When the geometry changes, every landscape following it takes the new shape with its own
+edits on top. The geometry changes when the Creator saves the world again, or when another scene uses **Save edits to
+asset**. The scene still saves the landscape's full shape, so it opens even without the geometry, and a published game
+never needs it.
+
+In the Landscape node's inspector:
+
+- **Follows** — the geometry it follows, and whether it has edits of its own. **Unlink** stops following: the landscape
+  keeps its shape as it is.
+- **Save edits to asset** — writes this landscape's sculpting and paint into the geometry. Every other landscape
+  following it takes the new shape, keeping its own edits. Not offered for a geometry from Cleo Creator, which the
+  Creator owns.
+- **Save as new geometry** / **Save geometry as asset** — a new geometry of this landscape's shape, which it then follows.
+- **Follow ▾** — replace this landscape's shape with a geometry's, and follow it.
+- **Link** — on a landscape imported from a Creator world before worlds arrived as geometry: follow the world's
+  geometry, keeping the landscape as it is (its differences become its own edits).
+
+**Rebuild terrain** keeps the link: the geometry's shape is resampled with the landscape's.
+
+A Creator world's landscape material, and the material of each of its surfaces, are made in the Creator (the World's
+Surfaces, **Material**): they sit in the world's **Creator** folder and follow every publish there. Their editors in
+Studio are read-only, with **Duplicate to edit**, which makes a project copy you can change and opens it. A copied
+landscape material keeps the slots' ids, so the geometry's paint still lands on the same slots.
+
+A surface the World Creator marks **Live rule** arrives as a rule slot, not a paint-only one: it covers what its
+elevation and slope bands say on the landscape as it is now, so sculpting moves it.
+
 ## Import world
 
 A World export — the heightmap, the splatmaps or weightmaps that say where each surface is, and the
@@ -374,7 +409,8 @@ A World export — the heightmap, the splatmaps or weightmaps that say where eac
 sand or rock is, and the landscape material's slots say what sand and rock look like.
 
 **From Creator ▾** — beside Import heightmap in the node inspector, when Cleo Creator has saved worlds:
-opens the dialog on that world, read at full precision straight from the Creator library.
+opens the dialog on that world, read at full precision straight from the Creator library. A Creator world also arrives
+as a [Landscape Geometry](#landscape-geometry), which is the simpler way to use it: drag it into the scene.
 
 **Import world files** — the same dialog on files from disk: pick the heightmap, the splat or weight
 maps and the `.json` together, or the zip the Creator downloads. Any tool writing the same files and

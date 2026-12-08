@@ -24,7 +24,7 @@ describe('planCreatorSync', () => {
       meta({ id: 'behind', revision: 5 }),
       meta({ id: 'current', revision: 3 }),
       meta({ id: 'empty', fileNames: [] }),          // saved, not built yet
-    ], { behind: link({ revision: 4 }), current: link({ revision: 3 }) });
+    ], { behind: link({ revision: 4 }), current: link({ revision: 3, syncVersion: 2 }) });
     expect(plan.upsert.map(a => a.id)).toEqual(['new', 'behind']);
     expect(plan.retire).toEqual([]);
   });
@@ -399,6 +399,72 @@ describe('FX Creator liquids', () => {
     const after = systems[0].system.emitters[0].render;
     expect(after.textureId).toBe(creatorIds.texture('fx_hg', 'flipbook'));
     expect([after.normalTextureId, after.ormTextureId, after.metallic]).toEqual([null, null, 0]);
+  });
+});
+
+describe('FX Creator smoke', () => {
+  const setup = async () => {
+    const { CreatorSync } = await import('../src/features/creator/creatorSync');
+    let systems: any[] = [];
+    const host: any = {
+      particleSystems: () => systems,
+      commitParticleSystem: (s: any) => { systems = [s]; },
+      materials: () => [], putMaterial: () => {}, removeMaterial: () => {},
+      isUsed: () => false, texturesChanged: () => {},
+    };
+    const sync = new CreatorSync(host) as any;
+    sync.putTexture = async () => {};
+    sync.dropTextures = async () => {};
+    sync.publishPins = () => {};
+    return { sync, render: () => systems[0].system.emitters[0].render, set: (fn: (r: any) => void) => fn(systems[0].system.emitters[0].render) };
+  };
+  const png = (name: string) => ({ name, mime: 'image/png', blob: new Blob() });
+  const flipbook = { columns: 4, rows: 3, frames: 2, mode: 'fps', fps: 30, cycles: 1, randomStart: true, blend: true };
+  const sixWay = { positive: 'plume_6way_pos.png', negative: 'plume_6way_neg.png' };
+  const files = [png('plume_flipbook.png'), png(sixWay.positive), png(sixWay.negative)];
+
+  it('is lit by its six-way lightmaps and draws the views it was baked from', async () => {
+    const { sync, render } = await setup();
+    const m = meta({ id: 'fx_p', kind: 'fx', name: 'Plume', revision: 1, sidecar: { output: {
+      medium: 'gas', particleFlipbook: flipbook, outputs: { sixWay }, views: { ring: 4, ring45: false, top: true, yaw: 90 } } } as any });
+    await sync.upsertFx(m, files, undefined);
+    const r = render();
+    expect([r.lit, r.shading]).toEqual([true, 'sixWay']);
+    expect(r.sixWayPositiveTextureId).toBe(creatorIds.texture('fx_p', sixWay.positive));
+    expect(r.sixWayNegativeTextureId).toBe(creatorIds.texture('fx_p', sixWay.negative));
+    expect(r.views).toEqual({ ring: 4, ring45: false, top: true, yaw: 90, randomYaw: 180 });
+  });
+
+  it('keeps the shading and the random turn chosen in Studio, and drops what a later bake no longer makes', async () => {
+    const { sync, render, set } = await setup();
+    const output = (extra: object) => ({ output: { medium: 'gas', particleFlipbook: flipbook, ...extra } } as any);
+    const first = await sync.upsertFx(meta({ id: 'fx_p', kind: 'fx', name: 'Plume', revision: 1,
+      sidecar: output({ outputs: { sixWay }, views: { ring: 1, top: true, yaw: 0 } }) }), files, undefined);
+    set(r => { r.shading = undefined; r.views.randomYaw = 30; });
+    const second = await sync.upsertFx(meta({ id: 'fx_p', kind: 'fx', name: 'Plume', revision: 2,
+      sidecar: output({ outputs: { sixWay }, views: { ring: 1, top: true, yaw: 0 } }) }), files, first);
+    expect(render().shading).toBeUndefined();
+    expect(render().views.randomYaw).toBe(30);
+    // A bake with neither: the lightmaps and the views go, as they were the bake's.
+    set(r => { r.shading = 'sixWay'; });
+    await sync.upsertFx(meta({ id: 'fx_p', kind: 'fx', name: 'Plume', revision: 3, sidecar: output({}) }), [png('plume_flipbook.png')], second);
+    const r = render();
+    expect([r.sixWayPositiveTextureId, r.sixWayNegativeTextureId, r.shading, r.views]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('draws a tall or wide bake as a tall or wide card, and a square one square', async () => {
+    const { sync, render } = await setup();
+    const output = (extra: object) => ({ output: { medium: 'gas', particleFlipbook: flipbook, ...extra } } as any);
+    const first = await sync.upsertFx(meta({ id: 'fx_t', kind: 'fx', name: 'Flame', revision: 1,
+      sidecar: output({ tileWidth: 128, tileHeight: 256 }) }), [png('flame_flipbook.png')], undefined);
+    expect(render().aspect).toBe(0.5);
+    const second = await sync.upsertFx(meta({ id: 'fx_t', kind: 'fx', name: 'Flame', revision: 2,
+      sidecar: output({ tileWidth: 256, tileHeight: 256 }) }), [png('flame_flipbook.png')], first);
+    expect(render().aspect).toBeUndefined();
+    // Several views are baked square, whatever the tile: no aspect.
+    await sync.upsertFx(meta({ id: 'fx_t', kind: 'fx', name: 'Flame', revision: 3,
+      sidecar: output({ tileWidth: 128, tileHeight: 256, views: { ring: 4, top: true, yaw: 0 } }) }), [png('flame_flipbook.png')], second);
+    expect(render().aspect).toBeUndefined();
   });
 });
 

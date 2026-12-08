@@ -1,4 +1,5 @@
-// The leaf atlas: a 2 x 2 grid of sprig cards -- a twig carrying several leaves, or a brush of needles --
+// The leaf atlas: a 2 x 2 grid of sprig cards -- a twig carrying several leaves, a brush of needles, or a palm
+// frond (a feather frond's rachis between two rows of leaflets, or a fan's segments radiating from its stalk) --
 // drawn as signed-distance shapes, with an alpha cutout and colour dilated under it, and a normal map read
 // off a height field drawn alongside: each leaf a gentle dome with a sunken midrib and veins, each needle
 // and twig a rounded ridge.
@@ -7,7 +8,7 @@
 // to twenty leaves for two triangles. Every card is anchored at the MIDDLE OF ITS BOTTOM EDGE, where the
 // twig meets the branch, which is how tree/treeMesh.ts places them.
 
-import type { LeafShape, Rgba } from '../foliageParams';
+import type { FrondStyle, LeafShape, Rgba } from '../foliageParams';
 import { stream } from '../../core/texture/rng';
 import { createImage, dilateColor, mixRgb, normalFromHeight, putLinear, rgb, scaleRgb, shiftHue, type Image, type Rgb } from '../../core/texture/image';
 
@@ -15,10 +16,17 @@ export const ATLAS_CELLS = 2;
 
 const smoothstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** A blade drawn by the palm fronds: a feather frond's leaflet, or one segment of a fan. */
+type BladeShape = LeafShape | 'leaflet' | 'segment';
+
 /** Half-width of a leaf at `s` along it (0 base, 1 tip), as a fraction of its length. */
-function halfWidth(shape: LeafShape, s: number): number {
+function halfWidth(shape: BladeShape, s: number): number {
   if (s <= 0 || s >= 1) return 0;
   switch (shape) {
+    // Long and narrow, widest a third of the way out, drawn to a point.
+    case 'leaflet': return Math.sin(Math.PI * Math.pow(s, 0.6)) * 0.055;
+    // Wide where the fan's segments join near its middle, splitting apart toward their tips.
+    case 'segment': return 0.05 * (1 - Math.pow(s, 1.5)) + 0.004;
     case 'elliptic': return Math.sin(Math.PI * s) * 0.24;
     case 'lanceolate': return Math.sin(Math.PI * Math.pow(s, 0.7)) * 0.13;
     case 'round': return Math.sqrt(Math.max(0, 1 - (2 * s - 1) ** 2)) * 0.42;
@@ -30,8 +38,10 @@ function halfWidth(shape: LeafShape, s: number): number {
 export interface LeafAtlasOptions {
   seed: number;
   size: number;
-  kind: 'broadleaf' | 'needles';
+  kind: 'broadleaf' | 'needles' | 'palm';
   shape: LeafShape;
+  /** Palm fronds: feather or fan (absent: feather). */
+  frond?: FrondStyle;
   color: Rgba;
   variation: number;
   autumn: number;
@@ -82,7 +92,7 @@ function stroke(acc: Float32Array, w: number, h: number, x0: number, y0: number,
  * midrib, pinnate veins and a darker rim.
  */
 function leaf(acc: Float32Array, w: number, h: number, bx: number, by: number, dx: number, dy: number, len: number,
-              shape: LeafShape, color: Rgb, clip: [number, number, number, number]): void {
+              shape: BladeShape, color: Rgb, clip: [number, number, number, number]): void {
   const nx = -dy, ny = dx;
   const reach = len * 0.5;
   const minX = Math.max(clip[0], Math.floor(Math.min(bx, bx + dx * len) - reach)), maxX = Math.min(clip[2] - 1, Math.ceil(Math.max(bx, bx + dx * len) + reach));
@@ -140,7 +150,7 @@ export function leafTextures(o: LeafAtlasOptions): LeafTextures {
 function drawAtlas(o: LeafAtlasOptions, size: number, cell: number, acc: Float32Array): Image {
   const base = rgb(o.color);
   const autumnA: Rgb = [0.62, 0.22, 0.02], autumnB: Rgb = [0.48, 0.06, 0.03], autumnC: Rgb = [0.7, 0.5, 0.05];
-  const stemColor: Rgb = o.kind === 'needles' ? [0.12, 0.08, 0.05] : [0.16, 0.13, 0.06];
+  const stemColor: Rgb = o.kind === 'needles' ? [0.12, 0.08, 0.05] : o.kind === 'palm' ? mixRgb(base, [0.5, 0.46, 0.22], 0.6) : [0.16, 0.13, 0.06];
 
   for (let cy = 0; cy < ATLAS_CELLS; cy++) for (let cx = 0; cx < ATLAS_CELLS; cx++) {
     const r = stream(o.seed, 'atlas', cx, cy);
@@ -163,7 +173,10 @@ function drawAtlas(o: LeafAtlasOptions, size: number, cell: number, acc: Float32
       return c;
     };
 
-    if (o.kind === 'needles') {
+    if (o.kind === 'palm') {
+      if (o.frond === 'fan') fanFrond(acc, size, cell, ox, oy, r, stemColor, leafColor, clip);
+      else featherFrond(acc, size, cell, bx, by, oy, r, stemColor, leafColor, clip);
+    } else if (o.kind === 'needles') {
       // A conifer sprig: a twig with alternating side shoots, every shoot a dense bottlebrush of needles
       // splayed forward on both sides (and some foreshortened, standing out of the card), lighter at the
       // fresh tips. Dense enough that the card still reads as a tuft at a distance, after mipmapping.
@@ -228,6 +241,68 @@ function drawAtlas(o: LeafAtlasOptions, size: number, cell: number, acc: Float32
   }
   dilateColor(img, i => img.data[i * 4 + 3] >= 128);
   return img;
+}
+
+type Clip = [number, number, number, number];
+type Draw = { next(): number; signed(): number; int(a: number, b: number): number };
+
+/**
+ * A feather (pinnate) palm frond filling the cell: a rachis from the middle of the bottom edge to the top, bending a
+ * little, with a leaflet on each side every step, angled toward the tip -- longest a third of the way up, short at the
+ * base and the tip -- a few torn out or broken short, as real fronds are.
+ */
+function featherFrond(acc: Float32Array, size: number, cell: number, bx: number, by: number, oy: number, r: Draw,
+                      stemColor: Rgb, leafColor: (k: number) => Rgb, clip: Clip): void {
+  const top = oy + cell * 0.03;
+  const sway = r.signed() * cell * 0.05;
+  const at = (s: number): [number, number] => [bx + sway * s * s, by + (top - by) * s];
+  const steps = 32 + r.int(0, 6);
+  for (let k = 0; k < steps; k++) {
+    const s = 0.08 + 0.92 * (k + 0.5) / steps;
+    const [px, py] = at(s);
+    const [qx, qy] = at(Math.min(1, s + 0.01));
+    const dl = Math.hypot(qx - px, qy - py) || 1;
+    const ux = (qx - px) / dl, uy = (qy - py) / dl;
+    for (const side of [-1, 1]) {
+      if (r.next() < 0.05) continue;                       // torn out
+      const ang = (62 - 34 * s + r.signed() * 6) * Math.PI / 180 * side;
+      const c = Math.cos(ang), sn = Math.sin(ang);
+      const lx = ux * c - uy * sn, ly = ux * sn + uy * c;
+      const broken = r.next() < 0.08 ? 0.55 : 1;
+      const len = cell * 0.46 * Math.pow(Math.sin(Math.PI * Math.pow(s, 0.75)), 0.8) * (0.88 + 0.12 * r.signed()) * broken;
+      if (len < 2) continue;
+      leaf(acc, size, size, px, py, lx, ly, len, 'leaflet', leafColor(k * 2 + (side > 0 ? 1 : 0)), clip);
+    }
+  }
+  // The rachis over the leaflets' bases: thick at the stalk, fine at the tip.
+  const segs = 12;
+  for (let j = 0; j < segs; j++) {
+    const [x0, y0] = at(j / segs), [x1, y1] = at((j + 1) / segs);
+    const w0 = cell * (0.032 - 0.027 * (j / segs)), w1 = cell * (0.032 - 0.027 * ((j + 1) / segs));
+    stroke(acc, size, size, x0, y0, x1, y1, Math.max(1.4, w0), Math.max(1, w1), stemColor, clip);
+  }
+}
+
+/**
+ * A fan (palmate) palm frond: a stalk from the middle of the bottom edge to the cell's centre, and from there the
+ * blade's segments radiating over the upper half-circle and a little below it, joined near the middle and parting
+ * toward their tips; the middle ones longest.
+ */
+function fanFrond(acc: Float32Array, size: number, cell: number, ox: number, oy: number, r: Draw,
+                  stemColor: Rgb, leafColor: (k: number) => Rgb, clip: Clip): void {
+  const bx = ox + cell * 0.5, by = oy + cell * 0.985;
+  const cx = bx + r.signed() * cell * 0.02, cy = oy + cell * 0.52;
+  const segs = 36 + r.int(0, 6);
+  for (let k = 0; k < segs; k++) {
+    const a = (-100 + 200 * (k + 0.5) / segs + r.signed() * 1.5) * Math.PI / 180;
+    const dx = Math.sin(a), dy = -Math.cos(a);
+    const fall = Math.abs(a) / (100 * Math.PI / 180);
+    const len = cell * (0.47 - 0.1 * fall * fall) * (0.92 + 0.08 * r.signed()) * (r.next() < 0.06 ? 0.7 : 1);
+    leaf(acc, size, size, cx + dx * cell * 0.015, cy + dy * cell * 0.015, dx, dy, len, 'segment', leafColor(k), clip);
+  }
+  // The stalk, and the hastula where it meets the blade.
+  stroke(acc, size, size, bx, by, cx, cy, Math.max(2, cell * 0.035), Math.max(1.6, cell * 0.024), stemColor, clip);
+  stroke(acc, size, size, cx - cell * 0.02, cy, cx + cell * 0.02, cy, cell * 0.03, cell * 0.03, scaleRgb(stemColor, 0.9), clip);
 }
 
 /** Atlas cell `index` (0..3) as a uv rectangle [u0, v0, u1, v1], v0 at the top. */

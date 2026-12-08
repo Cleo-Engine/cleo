@@ -48,10 +48,10 @@ import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVaria
 import { writeOverrides, OVERRIDES_VAR } from "../utils/templateOverrides";
 import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
 import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
-import { migrateLibraries, migrateSceneMaterialLinks } from "../utils/materialMigration";
+import { migrateLibraries, migrateSceneMaterialLinks, relinkCreatorCopies } from "../utils/materialMigration";
 import { buildInstanceAsset, flattenInstance, instanceName, instancesOf, isMaterialInstance, plainJson, rematerialize, resolveMaterialWrite, sameValue, saveInstance, type MaterialInstanceOwner } from "../utils/materialInstances";
 import { getScreenMaterialIds, applyScreenMaterials } from "../utils/screenMaterials";
-import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial } from "../utils/terrainMaterials";
+import { TerrainMaterialAsset, buildTerrainMaterialAsset, parseTerrainMaterialAsset, applyTerrainMaterialToLayer, collectTerrainMaterialTextureIds, syncSlotMaterialInTerrain, withSyncedSlotMaterial, syncLandscapeMaterialLayers } from "../utils/terrainMaterials";
 import { buildFoliageRuleFromModelAsset } from "../utils/foliageRules";
 import { runtimeReactionSets, reactionsUsePose } from '../utils/reactionSets';
 import { ModelAsset, ModelLodDef, MODEL_ID_VAR, buildModelAsset, instantiateModelAsset, separateSubModels, mergeSubModels, groupSubModels, recenterIfOffOrigin, rescaleLodDistances, nodeJsonHasSkinnedModel, lodLevelJson, nodeJsonHasModel, modelIdOf, refreshModelClips, assetWithClipAdded, assetWithClipRenamed, assetWithClipRemoved, assetWithClipRootMotion, assetWithBoneNames, assetWithIkRig, assetWithSockets, assetWithRagdollProfile, assetWithReactionSets, flattenModelAsset, skinnedModelJsonOf, skinnedModelJsonsOf, assetWithoutEmbeddedClips, modelAssetHasLodBehavior, modelInstanceShape, applyModelTransformDelta, readModelBaseTrs, modelNodeOf, LOD_CULL_MARGIN, DEFAULT_IMPOSTOR_DISTANCE, buildPartAsset, submeshNodeJson, uniqueModelName, lodLevelMaterialLinks, withLevelLinks, type ModelPart } from "../utils/models";
@@ -72,6 +72,7 @@ import type { SurfaceAsset } from "../utils/surfaces";
 import { detachMusic, type MusicAsset } from "../utils/musicAssets";
 import { detachDialogue, type DialogueAsset } from "../utils/dialogueAssets";
 import { detachSpriteAnim, readSpriteAnimAsset, type SpriteAnimAsset } from "../utils/spriteAnimAssets";
+import { rebaseLinkedLandscapes, type LandscapeGeometryAsset } from "../utils/landscapeGeometry";
 import { applySequenceWorkingCopies, applySequenceWorkingCopiesToJson } from "./sequencer/workingCopies";
 import { buildMultiSceneGameData } from "./publish/buildMultiSceneGameData";
 import { isWindowPlayActive, windowPlay } from "./playWindow/windowPlay";
@@ -131,9 +132,11 @@ import {
   collectReferencedTilesetIds,
   collectReferencedAiBrainIds,
   collectReferencedAnimationFieldIds, collectReferencedSoundIds, collectReferencedAudioIds,
-  collectReferencedAnimationIds, buildSceneRefs, collectReferencedParticleSystemIds, collectReferencedPoseAssetIds,
+  collectReferencedAnimationIds, buildSceneRefs, collectReferencedParticleSystemIds, collectReferencedPoseAssetIds, collectReferencedLandscapeGeometryIds,
 } from "../utils/references";
 import { CreatorSync } from "./creator/creatorSync";
+import { CREATOR_READ_ONLY_SAVE, isCreatorLinked } from "./creator/creatorPins";
+import { toast } from "@cleo/app-kit/feedback/toastStore";
 import { impostorBillboardOf, withFoliageRulePatched } from "../utils/foliageRules";
 import { stackMaterials } from "../utils/terrainAccess";
 import { idbGet, idbSet } from "@cleo/app-kit/utils/idb";
@@ -648,6 +651,14 @@ const EngineContext = createContext<{
   linkSpriteAnimAssetToNode: (node: import('cleo').AnimatedSpriteNode, id: string | null) => void;
   /** SpriteAnimProvider hands its Apply back here, so Ctrl+S and Save All reach a sprite animation tab. */
   registerSpriteAnimApply: (reg: { tabId: string; apply: () => void } | null) => void;
+  // Landscape Geometry (`.landscape`: a landscape's shape, which scenes' landscapes link and keep their own edits on)
+  landscapeGeometries: LandscapeGeometryAsset[];
+  addLandscapeGeometry: (g: LandscapeGeometryAsset) => void;
+  updateLandscapeGeometry: (id: string, g: LandscapeGeometryAsset) => void;
+  /** Drops the library entry; every landscape following it keeps its shape and stops following. */
+  removeLandscapeGeometry: (id: string) => void;
+  /** Add or replace a geometry and rebase every live landscape that follows it (its own edits kept on top). */
+  commitLandscapeGeometry: (g: LandscapeGeometryAsset) => void;
   // Animation controller assets (a shared state machine: parameters, layers, slots)
   animControllers: AnimControllerAsset[];
   addAnimController: (c: AnimControllerAsset) => void;
@@ -1037,6 +1048,11 @@ const EngineContext = createContext<{
     saveSpriteAnimAsset: () => {},
     linkSpriteAnimAssetToNode: () => {},
     registerSpriteAnimApply: () => {},
+    landscapeGeometries: [],
+    addLandscapeGeometry: () => {},
+    updateLandscapeGeometry: () => {},
+    removeLandscapeGeometry: () => {},
+    commitLandscapeGeometry: () => {},
     animControllers: [],
     addAnimController: () => {},
     removeAnimController: () => {},
@@ -2234,6 +2250,57 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     for (const open of tabsRef.current.filter(t => t.kind === 'spriteAnim' && t.spriteAnimId === id)) removeTabById(open.id);
   };
 
+  // LANDSCAPE GEOMETRY. A landscape's shape as an asset: a scene's landscape LINKS one (terrain.geometryLink) and keeps
+  // its own sculpting and paint as a difference, so a new revision -- the World Creator publishing again -- is taken
+  // in with those edits on top (utils/landscapeGeometry.ts). Few and large: the whole list is one key.
+  const [landscapeGeometries, setLandscapeGeometries] = useState<LandscapeGeometryAsset[]>([]);
+  const landscapeGeometriesLoadedRef = useRef(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await idbGet<LandscapeGeometryAsset[]>(libKey('landscapeGeometries'));
+        if (list && list.length) setLandscapeGeometries(prev => prev.length ? prev : list);
+      } catch (e) { console.warn('Failed to load landscape geometry:', e); }
+      finally { landscapeGeometriesLoadedRef.current = true; }
+    })();
+  }, []);
+  usePersistedLibrary(libKey('landscapeGeometries'), landscapeGeometries, landscapeGeometriesLoadedRef);
+
+  const landscapeGeometriesRef = useRef<LandscapeGeometryAsset[]>([]);
+  landscapeGeometriesRef.current = landscapeGeometries;
+
+  const addLandscapeGeometry = (g: LandscapeGeometryAsset) => {
+    landscapeGeometriesRef.current = [...landscapeGeometriesRef.current, g];
+    setLandscapeGeometries(prev => [...prev, g]);
+  };
+  const updateLandscapeGeometry = (id: string, g: LandscapeGeometryAsset) => {
+    landscapeGeometriesRef.current = landscapeGeometriesRef.current.map(x => x.id === id ? g : x);
+    setLandscapeGeometries(prev => prev.map(x => x.id === id ? g : x));
+  };
+  /** Every live landscape following one of these geometries, brought up to its revision; true when any moved. */
+  const rebaseLiveLandscapes = (): boolean => {
+    let changed = false;
+    withoutDirty(() => {
+      for (const node of rebaseLinkedLandscapes(liveScenes(), landscapeGeometriesRef.current)) {
+        changed = true;
+        eventEmitter.current.emit('TERRAIN_EDITED', node.id);
+      }
+    });
+    if (changed) eventEmitter.current.emit('SCENE_CHANGED');
+    return changed;
+  };
+  const commitLandscapeGeometry = (g: LandscapeGeometryAsset) => {
+    if (landscapeGeometriesRef.current.some(x => x.id === g.id)) updateLandscapeGeometry(g.id, g);
+    else addLandscapeGeometry(g);
+    rebaseLiveLandscapes();
+  };
+  const removeLandscapeGeometry = (id: string) => {
+    landscapeGeometriesRef.current = landscapeGeometriesRef.current.filter(x => x.id !== id);
+    setLandscapeGeometries(prev => prev.filter(x => x.id !== id));
+    // A landscape whose geometry is gone keeps its shape and stops following it.
+    rebaseLiveLandscapes();
+  };
+
   // Animation controllers, bone masks and pose assets: plain JSON records, persisted like the brains. A
   // ModelNode embeds a resolved copy of what it uses (controllerId / maskId / poseRef record the source),
   // so deleting a library entry leaves every character playing what it already copied.
@@ -2808,7 +2875,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (assetsLoaded || librariesRead) return;
     const flags = [templatesLoadedRef, materialsLoadedRef, terrainMaterialsLoadedRef, modelsLoadedRef, scriptAssetsLoadedRef,
       animationFieldsLoadedRef, animationsLoadedRef, rigsLoadedRef, scenesLoadedRef, imagesLoadedRef, texturesLoadedRef,
-      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, animControllersLoadedRef,
+      audioSourcesLoadedRef, soundSamplesLoadedRef, aiBrainsLoadedRef, particleSystemsLoadedRef, sequencesLoadedRef, surfacesLoadedRef, musicAssetsLoadedRef, dialogueAssetsLoadedRef, spriteAnimAssetsLoadedRef, landscapeGeometriesLoadedRef, animControllersLoadedRef,
       boneMasksLoadedRef, poseAssetsLoadedRef];
     const step = bootLoadRef.current.step('libraries').start();
     const timer = window.setInterval(() => {
@@ -2850,19 +2917,24 @@ export function EngineProvider(props: { children: React.ReactNode }) {
    * The scene half of the migration, on a scene opened in the editor and BEFORE it is resynced (the resync rebuilds
    * placed model copies, and their own links have to be marked first). Returns how many slots it relinked.
    */
+  /** How the scene migration and the Creator relink see a node: its model copy, and whether a template owns it. */
+  const sceneCopyContext = {
+    materialOf: (id: string) => materialsRef.current.find(m => m.id === id),
+    modelCopyOf: (node: Node) => {
+      const root = copyRootFor(node);
+      const modelId = root ? (root.getVariable(MODEL_ID_VAR) ?? root.getVariable('__meshId')) : undefined;
+      return root && typeof modelId === 'string' ? { root, modelId } : null;
+    },
+    inTemplateCopy: (node: Node) => isWithinTemplateInstance(node),
+  };
+
   const migrateSceneMaterials = (scene: Scene, sceneId: string): number => {
     const name = sceneListRef.current.find(m => m.id === sceneId)?.name ?? 'Scene';
     const count = migrateSceneMaterialLinks(Array.from(scene.nodes), {
+      ...sceneCopyContext,
       scene: { id: sceneId || 'scene', name },
-      materialOf: id => materialsRef.current.find(m => m.id === id),
       createInstance: (parent, opts) => createMaterialInstance(parent, opts),
-      modelCopyOf: node => {
-        const root = copyRootFor(node);
-        const modelId = root ? (root.getVariable(MODEL_ID_VAR) ?? root.getVariable('__meshId')) : undefined;
-        return root && typeof modelId === 'string' ? { root, modelId } : null;
-      },
-      inTemplateCopy: node => isWithinTemplateInstance(node),
-    });
+    }) + relinkCreatorCopies(Array.from(scene.nodes), sceneCopyContext);
     if (count) Logger.info(`"${name}": ${count} material link${count === 1 ? '' : 's'} now wear${count === 1 ? 's' : ''} a material instance. `
       + 'Save the scene to keep them.', 'Studio');
     return count;
@@ -3321,6 +3393,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     musicAssets: musicAssetsRef.current,
     dialogueAssets: dialogueAssetsRef.current,
     spriteAnimAssets: spriteAnimAssetsRef.current,
+    landscapeGeometries: landscapeGeometriesRef.current,
     rigs: rigsRef.current,
     animControllers: animControllersRef.current, boneMasks: boneMasksRef.current, poseAssets: poseAssetsRef.current,
     animationFields: animationFieldsRef.current,
@@ -6210,6 +6283,25 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // A Creator material re-synced: its instances follow (they are it plus their overrides).
         if (exists) cascadeMaterialInstances(asset);
       },
+      ensureMaterialInstance: (parent, opts) => createMaterialInstance(parent, opts),
+      landscapeGeometries: () => landscapeGeometriesRef.current,
+      commitLandscapeGeometry: asset => commitLandscapeGeometry(asset),
+      removeLandscapeGeometry: id => removeLandscapeGeometry(id),
+      terrainMaterials: () => terrainMaterialsRef.current,
+      putTerrainMaterial: asset => {
+        const exists = terrainMaterialsRef.current.some(t => t.id === asset.id);
+        terrainMaterialsRef.current = exists ? terrainMaterialsRef.current.map(t => (t.id === asset.id ? asset : t)) : [...terrainMaterialsRef.current, asset];
+        if (exists) updateTerrainMaterial(asset.id, asset); else addTerrainMaterial(asset);
+        if (!exists) return;
+        // A Creator landscape material re-synced: every live landscape painted with it takes the new one.
+        let changed = false;
+        withoutDirty(() => {
+          for (const scene of liveScenes()) for (const ln of scene.landscapes)
+            if (syncLandscapeMaterialLayers(ln.terrain, asset)) { changed = true; eventEmitter.current.emit('TERRAIN_EDITED', ln.id); }
+        });
+        if (changed) { eventEmitter.current.emit('TEXTURES_CHANGED'); eventEmitter.current.emit('SCENE_CHANGED'); }
+      },
+      removeTerrainMaterial: id => { terrainMaterialsRef.current = terrainMaterialsRef.current.filter(t => t.id !== id); removeTerrainMaterial(id); },
       commitModel: asset => {
         const exists = modelsRef.current.some(m => m.id === asset.id);
         modelsRef.current = exists ? modelsRef.current.map(m => (m.id === asset.id ? asset : m)) : [...modelsRef.current, asset];
@@ -6230,6 +6322,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
               updateTerrainMaterial(tm.id, next);
             }
           }
+          // Copies a scene migration gave a scene instance of a Creator material before this model wore its own:
+          // back on the model's instance, so the rebuild below gives them the model's links.
+          let relinked = 0;
+          for (const scene of liveScenes()) relinked += relinkCreatorCopies(Array.from(scene.nodes), sceneCopyContext, asset.id);
+          if (relinked) Logger.info(`${relinked} material slot${relinked === 1 ? '' : 's'} of "${asset.name}" copies now wear the model's instance.`, 'Creator');
           syncModelInstances(asset.id, asset);
           syncFoliageRulesForModel(asset);
         });
@@ -6280,6 +6377,8 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           case 'particleSystem': return scenes.some(s => collectReferencedParticleSystemIds(s).has(id));
           // A state holding one of its poses (`poseRef`), in a scene not saved since — the graph has the rest.
           case 'pose': return scenes.some(s => collectReferencedPoseAssetIds(s).has(id));
+          case 'landscapeGeometry': return scenes.some(s => collectReferencedLandscapeGeometryIds(s).has(id));
+          case 'terrainMaterial': return scenes.some(s => collectReferencedTerrainMaterialIds(s).has(id));
           case 'texture': return scenes.some(s => collectReferencedTextureIds(s, materialsRef.current.filter(m => !m.id.startsWith('cr_')),
             modelsRef.current.filter(m => !m.id.startsWith('cr_')), templatesRef.current, terrainMaterialsRef.current).has(id));
           default: return false;
@@ -6347,6 +6446,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!runtime) return;
     const sphere = runtime.scene.getNodeById(runtime.rootId) as ModelNode | null;
     if (!sphere || !sphere.model) return;
+    // Cleo Creator's own materials follow its publishes: a save here would be undone by the next one.
+    if (tab.materialId && isCreatorLinked('material', tab.materialId)) {
+      toast.info(`"${tab.title}" ${CREATOR_READ_ONLY_SAVE}.`);
+      return;
+    }
     try {
       const thumbnail = await captureMaterialSphere(instance, runtime.scene);
       const record = tab.materialId ? materialsRef.current.find(m => m.id === tab.materialId) : undefined;
@@ -6697,6 +6801,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     if (!runtime) return;
     const material = runtime.tm; // the edited TerrainMaterial (the preview node carries the composite)
     if (!material) return;
+    if (tab.terrainMaterialId && isCreatorLinked('terrainMaterial', tab.terrainMaterialId)) {
+      toast.info(`"${tab.title}" ${CREATOR_READ_ONLY_SAVE}.`);
+      return;
+    }
     try {
       const thumbnail = await captureMaterialSphere(instance, runtime.scene);
       if (tab.terrainMaterialId) {
@@ -8475,6 +8583,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     addMusicAsset, removeMusicAsset, updateMusicAsset,
     addDialogueAsset, removeDialogueAsset, updateDialogueAsset,
     addSpriteAnimAsset, removeSpriteAnimAsset, updateSpriteAnimAsset,
+    addLandscapeGeometry, removeLandscapeGeometry, updateLandscapeGeometry, commitLandscapeGeometry,
     addAnimController, removeAnimController, updateAnimController,
     addBoneMask, removeBoneMask, updateBoneMask,
     addPoseAsset, removePoseAsset, updatePoseAsset,
@@ -8485,10 +8594,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
   });
   const assetLibraryValue = useMemo<AssetLibraryContextValue>(() => ({
     templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets,
+    particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
     images, textures, audioSources, soundSamples, assetsLoaded, ...libraryActions,
   }), [templates, materials, terrainMaterials, models, scriptAssets, animationFields, animations, rigs, tilesets, aiBrains,
-       particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, animControllers, boneMasks, poseAssets,
+       particleSystems, sequences, surfaces, musicAssets, dialogueAssets, spriteAnimAssets, landscapeGeometries, animControllers, boneMasks, poseAssets,
        images, textures, audioSources, soundSamples, assetsLoaded, libraryActions]);
 
   const documentActions = useStableActions({
@@ -8811,6 +8920,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       saveSpriteAnimAsset,
       linkSpriteAnimAssetToNode,
       registerSpriteAnimApply,
+      landscapeGeometries,
+      addLandscapeGeometry,
+      updateLandscapeGeometry,
+      removeLandscapeGeometry,
+      commitLandscapeGeometry,
       animControllers,
       addAnimController,
       removeAnimController,

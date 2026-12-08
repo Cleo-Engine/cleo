@@ -341,6 +341,9 @@ function pipelineId(p: RenderPipeline | ComputePipeline): number {
     return id;
 }
 
+
+/** `u_views` of an emitter drawn as one view (particles/particleViews.ts). */
+const NO_VIEWS = [0, 0, 0, 0];
 export class ParticleRenderer {
     private readonly _systems = new Map<ParticleSystemNode, SystemGpu>();
     private readonly _meshes = new Map<string, MeshGpu>();
@@ -1367,7 +1370,8 @@ export class ParticleRenderer {
                     shaders.setUniform('u_flipbook2', packed.draw.u_flipbook2);
                     shaders.setUniform('u_speedRange', packed.draw.u_speedRange);
                     shaders.setUniform('u_stretchRange', packed.draw.u_stretchRange);
-                    shaders.setUniform('u_viewport', [frame.width, frame.height, 0, 0]);
+                    shaders.setUniform('u_viewport', [frame.width, frame.height, packed.draw.aspect?.[0] ?? 1, 0]);
+                    shaders.setUniform('u_views', packed.draw.u_views ?? NO_VIEWS);
                     shaders.setUniform('u_fragParams', packed.frag.u_fragParams);
                     shaders.setUniform('u_depthParams', [frame.near, frame.far, frame.orthographic ? 1 : 0, frame.depth ? 1 : 0]);
                     shaders.setUniform('u_fragMask', [sprite ? 1 : 0, render.lit ? 1 : 0, 1 / frame.width, 1 / frame.height]);

@@ -78,6 +78,44 @@ et al. 2014).
 Lake levels and the sea level travel in the manifest as plain numbers. The water itself is
 [preview only](#water-preview).
 
+## Layers
+
+The terrain as a stack of layers, the way an image editor shows one: the base at the bottom and, above
+it, each step that changes the height, in order. It is the graph read another way, not a copy: every
+change here rewires the graph, and the Graph tab shows it. Double-click a layer to show it there.
+
+A node that changes the height wired into it (a landform, an erosion pass) is a layer of its own. A
+**Combine** is a layer that blends what is wired into its **Layer** input onto the stack below. A node
+with no height input (a shape) is the base. Anything else (a node fed by several heights) shows as a
+group that is edited on the graph.
+
+**+ Add** puts a layer above the selected one, or at the top: a landform or an erosion pass as it is,
+a shape blended onto the stack by a new Combine. The arrows move a layer up or down, the switch turns
+it off (the stack below shows through), and the cross removes it, with what a blend blends in.
+
+### World shape
+
+Four sliders over the whole graph, at 1 by default. Each scales the matching parameter of every node
+that has one; the nodes keep their own values, so 1 is always the world as built, and at 1 nothing
+about the world, its export or its hash changes.
+
+| Slider | What it scales |
+|---|---|
+| **Relief** | Every landform's height and depth, every noise's amplitude, a continent's highlands. |
+| **Roughness** | Every noise's roughness, a mountain's ridges, a volcano's gullies, the irregularity of mesas, dunes and islands. |
+| **Feature size** | Every radius and width, every noise's scale (larger features, fewer of them), the erosion filter's gully spacing. |
+| **Erosion** | The erosion filter's depth, the rivers' age, thermal erosion's rate, the droplets' erosion and deposition. |
+
+### Layer
+
+The selected layer's own settings, then its node's parameters.
+
+| Field | Meaning |
+|---|---|
+| **Blend** | How the layer meets the stack below: *Add*, *Subtract*, *Max*, *Min*, *Multiply* or *Replace* (a blend, or a noise blend). |
+| **Opacity** | The layer's **Strength**: 0 off, 1 full. |
+| **Mask** | A mask output the layer is kept to: it applies where the mask is 1 and fades with it. **None** applies it everywhere. |
+
 ## Graph
 
 The terrain is a graph of nodes wired output to input; the **Output** node's height is the world.
@@ -110,7 +148,8 @@ Base terrains made from nothing. Each carries its exact slope, which the erosion
 ### Landforms
 
 Hand-placed features, each changing the height wired into it. Their **Change** output is a mask of
-where they changed the ground. **Strength** fades any of them from off (0) to full (1).
+where they changed the ground. **Strength** fades any of them from off (0) to full (1), and a mask wired
+into their **Mask** input keeps them to where it is 1 (unwired, they apply everywhere).
 
 | Node | What it does |
 |---|---|
@@ -124,6 +163,11 @@ where they changed the ground. **Strength** fades any of them from off (0) to fu
 | **Terraces** | Steps the heights inside a band, like strata. |
 | **Crater / lake** | A bowl with a raised rim. |
 | **Coast / beach** | Sinks the land beyond a shoreline to a shelf under the sea, with a flattened beach just above sea level. |
+| **Volcano** | A cone around a centre you drag on the map: **Flank curve** above 1 makes concave flanks, below 1 a broad shield; a **Caldera** sunk **Caldera depth** below the rim; radial **Gullies** down the flanks. |
+| **Mesa** | A flat-topped table: a cliff where **Slope** is small, the slope broken into **Ledges**, the edge wandering by **Irregularity**. |
+| **Canyon** | A gorge along a spline: a flat **Floor**, walls stepped into **Ledges**, **Depth** below the ground. |
+| **Dunes** | A field of sand dunes across the map: long windward slopes and short steep lees facing **Wind toward**, crests **Spacing** apart, bent into arcs by **Irregularity**. |
+| **Island** | Keeps the land inside an irregular coastline of **Radius** around a centre you drag on the map, lifts it by **Height**, and sinks the rest to the **Sea floor**. |
 
 Splines and centres are edited on the **Map**: select the node, drag its handles, double-click to add a
 spline point, Alt+click to remove one.
@@ -264,10 +308,12 @@ What the ground is made of, and where: Sand, Grass, Rock, Scree, Snow. An ordere
 first with the base pinned at the bottom, the way Studio's landscape Layers panel lists slots. The
 base covers the whole map; each surface above covers what its rules select, over whatever is below it.
 
-The export says only **where** each surface is (splat and weight maps, normalised weights). The
-material that represents it is chosen wherever the maps are used: in Studio, each surface maps onto
-a slot of the landscape's material ([Import world](../studio/terrain.md#import-world)). The materials the
-Creator shows are generated for the preview and never exported.
+The export says **where** each surface is (splat and weight maps, normalised weights). What each surface
+looks like is its [Material](#material): a saved World sends it to Studio as the World's landscape
+material, one slot per surface, so the landscape a scene gets from it looks as the preview does
+([Landscape Geometry](../studio/terrain.md#landscape-geometry)). A file export leaves the look to whatever
+reads the maps: in Studio's [Import world](../studio/terrain.md#import-world), each surface maps onto a
+slot of a landscape material you choose.
 
 **+ Add** offers ready-made surfaces, and, under *Replace all with a biome*, whole stacks:
 
@@ -321,6 +367,8 @@ each value. The first condition starts the mask; each next one joins it by its m
 
 A surface with no conditions covers the whole map.
 
+**Live rule** — Studio places the surface by a rule of the landscape material rather than by the mask the World bakes, so it follows the landscape as it is sculpted there: snow stays above its height and rock on the slopes. Only **Height**, **Height above water** (read as height above the sea: a rule cannot see lakes) and **Slope** conditions joined by *and* can be a rule; the **Breakup** becomes the rule's edge noise and the **Opacity** its opacity, and one fade serves both edges of a band (the edge that matters, else the mean of the two). Any other input, *Not*, another joining mode, or **Expand**, **Blur** or **Contrast** keeps the surface baked, and the row under the switch says which. The preview shows the rule too. The export's maps still bake every surface.
+
 ### Breakup
 
 Noise that moves a surface's soft edges, so transitions wander instead of following contour lines.
@@ -345,19 +393,29 @@ Applied after the conditions and the breakup, in this order.
 | **Contrast** | Sharpens soft edges toward a hard line. |
 | **Opacity** | The surface's overall strength. |
 
-### Preview only
+### Material
 
-How the Creator shows the surface. None of this is exported.
+What the surface looks like: the preview paints it, and a saved World sends it to Studio as a slot of
+its landscape material (the ground's own surface for the base). Edit it here and Studio's landscape
+follows on the next publish; Studio shows it read-only. None of it changes the export hash.
 
 | Field | Meaning |
 |---|---|
-| **Material** | The generated PBR material shown: grass, forest floor, dirt, mud, sand, gravel, pebbles, rock, cliff or snow. Tileable, made in the Creator from noise; its colour is only a hint in the manifest. |
-| **Tint** | Multiplies the material's colour. |
+| **Kind** | The generated PBR material it starts from: grass, forest floor, dirt, mud, sand, gravel, pebbles, rock, cliff or snow. Tileable, made in the Creator from noise. Picking one also sets its usual tiling and height blend. |
+| **Albedo** | Your own colour map in place of the kind's: click to choose a PNG, JPEG or WebP, the cross to use the kind's again. Kept with the asset. |
+| **Normal** | Your own tangent-space normal map (OpenGL, +Y up) in place of the kind's. |
+| **ORM** | Your own occlusion (R), roughness (G) and metallic (B) map in place of the kind's. |
+| **Height** | Your own relief map in place of the kind's: the height blend follows it. |
+| **Tint** | Multiplies the colour map. |
 | **Tiling (m)** | Metres one texture repeat covers. |
 | **Height blend** | How much the material's relief decides the transition: pebbles poke through sand, snow fills hollows first. |
+| **Normal strength** | How far the normal map bends the light: 0 flat, 1 as authored. |
+| **Anti-tiling** | How much the texture is broken up so its repeats do not show. |
+| **Allow foliage** | Whether the landscape material's foliage rules grow on it in Studio. On by default for grass and forest floor. |
 
-The preview landscape uses the engine's own terrain stack, exactly as an imported one does: one
-landscape material with a paint-only slot per surface, the masks written from the rules.
+The preview landscape uses the engine's own terrain stack, exactly as a scene's does: one landscape
+material with a paint-only slot per surface, the masks written from the rules, built by the same code
+Studio builds the World's landscape material with.
 
 ## Water preview
 
@@ -449,7 +507,9 @@ Splat and weight maps are texel-centred over the map square; row 0 is the -Z edg
 | **One zip** | Download a single `<name>.zip` rather than separate files. |
 
 `<name>` is the asset's name (`untitled` on Scratch). Saved assets sync to Studio with fixed
-`world_*` names.
+`world_*` names, and with their surfaces' materials: `world_material.json` (each surface's look and
+map files), `world_surf_<kind>_<map>.png` (a generated kind's maps, once per kind) and
+`world_surfmap_<surface>_<map>.<ext>` (your own maps).
 
 ### Manifest
 

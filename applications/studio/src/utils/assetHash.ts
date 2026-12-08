@@ -12,6 +12,7 @@ import type { SequenceAsset } from './sequenceAssets'
 import type { SurfaceAsset } from './surfaces'
 import type { MusicAsset } from './musicAssets'
 import type { DialogueAsset } from './dialogueAssets'
+import type { LandscapeGeometryAsset } from './landscapeGeometry'
 import type { SpriteAnimAsset } from './spriteAnimAssets'
 import type { AnimControllerAsset } from './animationControllers'
 import type { BoneMaskAsset } from './boneMasks'
@@ -192,6 +193,8 @@ export interface AssetLibs {
   musicAssets?: MusicAsset[]
   /** Dialogue: embedded into Dialogue nodes (re-embedded on save and on resync). Carried and not hashed. */
   dialogueAssets?: DialogueAsset[]
+  /** Landscape Geometry: linked landscapes rebase by its revision (sceneResync), not by a hash. Carried and not hashed. */
+  landscapeGeometries?: LandscapeGeometryAsset[]
   /** Sprite animations: embedded into Animated Sprites (re-embedded on save and on resync). Carried and not hashed. */
   spriteAnimAssets?: SpriteAnimAsset[]
 }
