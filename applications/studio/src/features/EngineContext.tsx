@@ -46,7 +46,7 @@ import { cryptoRandomId } from "../utils/ids";
 import { Template, buildTemplateFromNode, instantiateTemplate, TEMPLATE_ID_VAR, templateInstanceRootOf, isWithinTemplateInstance } from "../utils/templates";
 import { cascadeFrom, cloneJson, createVariant, flattenVariant, materializeVariant, rebaseVariant, revertInDiff, saveVariant, variantFromContent, type TemplateDiff } from "../utils/templateVariants";
 import { writeOverrides, OVERRIDES_VAR } from "../utils/templateOverrides";
-import { MaterialAsset, buildMaterialAsset, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
+import { MaterialAsset, buildMaterialAsset, materialAssetName, carryMaterialAssetFields, applyMaterialAsset, getMaterialIdOf, getMaterialIdsOf, getNodeMaterial, unlinkToFallback, unlinkMaterialAt, materialSlotsReferencing, resolveMaterialRefs, serializedVar, canLinkMaterial, takesMaterialInstances, MATERIAL_ID_VAR, MATERIAL_IDS_VAR } from "../utils/materials";
 import { captureCopyMaterials, replayCopyMaterials, markOwnSlot, clearOwnSlot, copyRootFor, relinkLodLevels } from "../utils/copyMaterials";
 import { migrateLibraries, migrateSceneMaterialLinks, relinkCreatorCopies } from "../utils/materialMigration";
 import { buildInstanceAsset, flattenInstance, instanceName, instancesOf, isMaterialInstance, plainJson, rematerialize, resolveMaterialWrite, sameValue, saveInstance, type MaterialInstanceOwner } from "../utils/materialInstances";
@@ -4822,8 +4822,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     }
     // A new material is PBR, or a foliage material seeded with the starter values (sways, gives way, varies).
     const material: Material = asset ? Material.parse(asset.material)
-      : seed === 'foliage' ? Material.Foliage({ roughness: 0.75, translucency: 0.4 }, { side: 'double' }, FOLIAGE_STARTER)
-      : Material.PBR({});
+      : seed === 'foliage' ? Material.Foliage({ roughness: 0.75, translucency: 0.4, factorsScaleMaps: true }, { side: 'double' }, FOLIAGE_STARTER)
+      // glTF's rule for a new material: the Metallic and Roughness sliders scale their maps (Material.PBR).
+      : Material.PBR({ factorsScaleMaps: true });
     // An instance's save measures the edit against its parent as it was when the tab opened (saveInstance's 3-way);
     // a parent's tab edits its locks as a working copy, written on save.
     const parentAtOpen = isMaterialInstance(asset)
@@ -6091,7 +6092,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           setStage(i, 'failed', undefined, `${e}`);
           continue;
         }
-        let { root, children } = parsedResult;
+        let { root, children, materialNames } = parsedResult;
 
         // Two sources, because neither is complete on its own: detectMissingTextures reads the source files
         // and can name an image that never reached the loader, but only for text formats; the loader's own
@@ -6139,6 +6140,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
             parts,
             normalizeByDefault: options?.normalizeByDefault,
             provenance,
+            materialNotes: parsedResult.textures.materials,
           });
         });
         if (!decision) {
@@ -6150,7 +6152,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // The user uploaded previously-missing textures → re-parse so they wire into the materials.
         if (decision.extraFiles.length) {
           setStage(i, 'reparsing', `Linking ${decision.extraFiles.length} texture${decision.extraFiles.length === 1 ? '' : 's'}`);
-          ({ root, children } = await parseBundleToRoot([...bundle.files, ...decision.extraFiles], bundle.name));
+          ({ root, children, materialNames } = await parseBundleToRoot([...bundle.files, ...decision.extraFiles], bundle.name));
         }
         if (decision.normalize) {
           setStage(i, 'scaling', `Fitting to ${decision.targetSize} units`);
@@ -6177,7 +6179,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           const key = JSON.stringify(mat.serialize());
           let asset = assetByKey.get(key);
           if (!asset) {
-            asset = buildMaterialAsset(mat, `${bundle.name} ${mat.type}`, '');
+            // Named as the file names it, as every engine's importer does; the bundle and type when it names none.
+            const sourceName = materialNames.get(child);
+            asset = buildMaterialAsset(mat, sourceName ? materialAssetName(bundle.name, sourceName) : `${bundle.name} ${mat.type}`, '');
             if (provenance) asset = { ...asset, provenance };
             if (folder) placeAssetsIn(folder, 'material', [asset.id]);
             placeTextures(asset.textureIds);

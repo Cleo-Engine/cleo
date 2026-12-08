@@ -81,6 +81,8 @@ struct PBRMaterial {
     hasMetallicMap: i32,
     hasRoughnessMap: i32,
     hasOcclusionMap: i32,
+    /** A specular level map, packed into the ORM texture's ALPHA: it multiplies `reflectance`. */
+    hasSpecularMap: i32,
     hasNormalMap: i32,
     hasEmissiveMap: i32,
     /**
@@ -173,6 +175,17 @@ struct PBRMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+    /**
+     * glTF's rule for the scalars and their maps: 1, a bound map is MULTIPLIED by its scalar (metallic x B,
+     * roughness x G); 0, it replaces it, the rule older materials were made under (Material.PBR `factorsScaleMaps`).
+     * Must match the G-buffer twin.
+     */
+    factorsScaleMaps: i32,
+    /**
+     * Which textures join a TRANSPARENT surface's coverage: 1 the base colour's alpha, 2 the mask's red as an
+     * opacity map (graphics/materialCoverage.ts). Written by MaterialBinder, 0 on every opaque draw.
+     */
+    coverageMaps: i32,
 #include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
@@ -370,10 +383,15 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     // the maps come apart.
     // The mask cutout, before the base-colour fetch: a discarded fragment writes no G-buffer at all.
     // Explicit gradients from the UN-offset uv, like every other fetch below.
-    if (u_material.hasMaskMap != 0 && u_material.alphaCutoff > 0.0) {
-        let mask = cutoutAlpha(sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, uv).r,
-                               su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
-        if (mask < u_material.alphaCutoff) { discard; }
+    // One mask fetch for both of its uses: a cutout, or a transparent surface's opacity map (coverageMaps bit 2), which
+    // does not cut -- the base alpha cuts then. One fetch, not two: the program is big enough that a second inlined
+    // sampleSurface costs Direct3D's compiler seconds under WebGL2.
+    var maskValue = 1.0;
+    let maskIsOpacity = (u_material.coverageMaps & 2) != 0;
+    if (u_material.hasMaskMap != 0 && (u_material.alphaCutoff > 0.0 || maskIsOpacity)) {
+        maskValue = sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, uv).r;
+        if (!maskIsOpacity && u_material.alphaCutoff > 0.0
+            && cutoutAlpha(maskValue, su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0)) < u_material.alphaCutoff) { discard; }
     }
 #if CLEO_EXTRAS
     // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
@@ -381,26 +399,38 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
 #endif
 
     var albedo = u_material.baseColor;
+    var baseAlpha = 1.0;
     if (u_material.hasBaseColorTexture != 0) {
         let texel = sampleSurface(u_material_baseColorTexture_texture, u_material_baseColorTexture_sampler, su, uv);
         // See chunks/pbrGBuffer.wgsl — the same cutout, applied before the lighting work below.
-        // Only when there is no mask texture — that one has already been tested above.
-        if (u_material.hasMaskMap == 0 && u_material.alphaCutoff > 0.0
+        // Only when no mask cuts — that one has already been tested above.
+        if ((u_material.hasMaskMap == 0 || maskIsOpacity) && u_material.alphaCutoff > 0.0
             && cutoutAlpha(texel.a, su.dx0, su.dy0, textureDimensions(u_material_baseColorTexture_texture, 0))
                < u_material.alphaCutoff) { discard; }
         albedo *= toLinear(texel.rgb);
+        baseAlpha = texel.a;
     }
+    // How much of a TRANSPARENT surface is there (graphics/materialCoverage.ts): its opacity, times its base colour's
+    // alpha and its opacity map where the material says so. `coverageMaps` is 0 on every opaque draw.
+    var surfCoverage = u_material.opacity;
+    if ((u_material.coverageMaps & 1) != 0) { surfCoverage *= baseAlpha; }
+    if (maskIsOpacity) { surfCoverage *= maskValue; }
 
-    // One fetch for all three surface scalars. This used to be two — a metallic/roughness sample and an
+    // One fetch for all the surface scalars. This used to be two — a metallic/roughness sample and an
     // occlusion sample further down — on textures that are now the same texture.
     var metallic = u_material.metallic;
     var roughness = u_material.roughness;
     var ao = 1.0;
-    if (u_material.hasMetallicMap != 0 || u_material.hasRoughnessMap != 0 || u_material.hasOcclusionMap != 0) {
-        let orm = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv).rgb;
+    var specularLevel = 1.0;
+    if (u_material.hasMetallicMap != 0 || u_material.hasRoughnessMap != 0 || u_material.hasOcclusionMap != 0
+        || u_material.hasSpecularMap != 0) {
+        let orm = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv);
+        // glTF: a factor scales its map (factorsScaleMaps); without it the map replaces the factor.
+        let scaled = u_material.factorsScaleMaps != 0;
         if (u_material.hasOcclusionMap != 0) { ao = orm.r; }
-        if (u_material.hasRoughnessMap != 0) { roughness = orm.g; }
-        if (u_material.hasMetallicMap != 0) { metallic = orm.b; }
+        if (u_material.hasRoughnessMap != 0) { roughness = select(orm.g, roughness * orm.g, scaled); }
+        if (u_material.hasMetallicMap != 0) { metallic = select(orm.b, metallic * orm.b, scaled); }
+        if (u_material.hasSpecularMap != 0) { specularLevel = orm.a; }
     }
 
     let N = getNormal(in, front, su, uv);
@@ -409,7 +439,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     roughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, u_material.specularAA);
     roughness = filterSpecularRoughness(roughness, N, u_material.specularAA);
     let V = normalize(u_lighting.u_viewPos - fragPos);
-    var reflectance = u_material.reflectance;
+    var reflectance = u_material.reflectance * specularLevel;
 #if CLEO_EXTRAS
     // The SURFACE extras (chunks/materialExtras.wgsl), before the surface is written: wet, then covered,
     // then the extras' own light.
@@ -431,8 +461,10 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     // The TRANSPARENCY extras (chunks/materialExtrasTransparency.wgsl): the share of the surface its own colour
     // covers; and a refracting surface's diffuse scaled by it before any light sees it, so what is behind
     // shows through the rest while the highlights and reflections stay whole.
-    let xCoverage = extrasCoverage(u_material.opacity, N, V);
-    let xTint = albedo;
+    let xCoverage = extrasCoverage(surfCoverage, N, V);
+    // What the scene seen through it is tinted by: its base colour, as glTF's transmission is, or less of it
+    // (Refraction's `refractBaseTint`; 0 where the glass's colour is its own, an OBJ's Tf or alpha-blended glass).
+    let xTint = mix(vec3<f32>(1.0), albedo, clamp(u_material.refractBaseTint, 0.0, 1.0));
     if (extrasRefracts()) { albedo *= mix(xCoverage, 1.0, metallic); }
 #endif
 
@@ -626,8 +658,11 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
         let xIor = max(u_material.refractIor, 1.0);
         let xF0 = pow((xIor - 1.0) / (xIor + 1.0), 2.0);
         xF = xF0 + (1.0 - xF0) * pow(1.0 - NoV, 5.0);
-        // A metal lets nothing through. The blur follows the material's roughness, not its map's (the
-        // snapshot's mips are built for what the renderer can see: materialExtras.ts refractionBlurs).
+        // A metal lets nothing through. The blur follows the material's roughness, not its map's: the snapshot's
+        // mips are built for what the renderer can see (materialExtras.ts refractionBlurs), and a per-texel blur
+        // level made this program seconds slower for Direct3D's compiler under WebGL2 (an uncertain branch in every
+        // snapshot tap). The importer sets the scalar to what the map holds where it matters
+        // (graphics/utils/importMaterialRules.ts).
         xSeen = extrasRefraction(fragPos, N, V, in.position.z, u_material.roughness, xTint) * (1.0 - metallic);
     }
     if (u_lighting.u_isTransparent != 0) {
@@ -639,7 +674,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     }
 #else
     color = transparentFogApply(color, fogHere);
-    if (u_lighting.u_isTransparent != 0) { alpha = u_material.opacity; }
+    if (u_lighting.u_isTransparent != 0) { alpha = surfCoverage; }
     // The scene snapshot and depth copy the extras variant reads, read here behind a test no material passes:
     // the two programs share one bind group, which WebGPU lays out from what the shader actually reads.
     if (u_material.refractIor < -1e30) {

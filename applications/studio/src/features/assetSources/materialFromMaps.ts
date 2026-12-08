@@ -28,6 +28,8 @@ export function materialFromMaps(maps: MaterialMapIds, sizeMetres?: readonly [nu
     // The maps decide: a factor of 1 passes the metalness map through, and with none a surface is not metal.
     metallic: orm || maps.metallic ? 1 : 0,
     roughness: 1,
+    // glTF's rule, as every import: the factors (1 here) scale the maps.
+    factorsScaleMaps: true,
     textures: {
       baseColorTexture: maps.baseColor,
       normalMap: maps.normal,

@@ -391,6 +391,13 @@ relative to `src/graphics/shaders/wgsl/`.
   per transparent fragment. `chunks/materialExtrasTransparency.wgsl`, `chunks/transparentFog.wgsl`,
   `transparentFogBuild.wgsl`, `src/graphics/render/transparentFog.ts`. (Hillaire, 2015; The Khronos Group, n.d.;
   Wronski, 2014)
+- **Import material rules**: glTF 2.0's metal/rough rules (alpha modes, factors that scale their maps) and its
+  transmission, volume, index, specular and unlit extensions read as their specifications define them; spec/gloss
+  converted to metal/rough by the `solveMetallic` method of the spec/gloss extension's conversion example; FBX opacity
+  and OBJ roughness by the conventions of Blender's importers; the MTL keys by the format's description and its PBR
+  extension. Implemented from the published descriptions, no code copied. `src/graphics/utils/importMaterialRules.ts`,
+  `src/graphics/utils/textureBake.ts`, `src/graphics/utils/mtlReader.ts`, `src/graphics/utils/fbxEmbedded.ts`.
+  (Blender Foundation, n.d.; Bourke, n.d.; The Khronos Group, n.d.)
 
 ### Shadows, culling and light assignment
 
@@ -593,9 +600,13 @@ Belcour, L., & Barla, P. (2017). A practical extension to microfacet theory for 
 
 Beyer, H. T. (2015). *Implementation of a method for hydraulic erosion* [Bachelor's thesis, Technische Universität München].
 
+Blender Foundation. (n.d.). *Blender's FBX importer (io_scene_fbx) and Wavefront OBJ importer* [Computer software; conventions only]. https://projects.blender.org/blender/blender
+
 Blinn, J. F. (1977). Models of light reflection for computer synthesized pictures. *ACM SIGGRAPH Computer Graphics, 11*(2), 192–198. https://doi.org/10.1145/965141.563893
 
 Bouguet, J.-Y. (2000). *Pyramidal implementation of the Lucas Kanade feature tracker: Description of the algorithm*. Intel Corporation, Microprocessor Research Labs.
+
+Bourke, P. (n.d.). *MTL material format (Lightwave, OBJ)*. https://paulbourke.net/dataformats/mtl/
 
 Box, G. E. P., & Muller, M. E. (1958). A note on the generation of random normal deviates. *The Annals of Mathematical Statistics, 29*(2), 610–611. https://doi.org/10.1214/aoms/1177706645
 
@@ -761,7 +772,7 @@ Kay, T. L., & Kajiya, J. T. (1986). Ray tracing complex scenes. *ACM SIGGRAPH Co
 
 Kelemen, C., & Szirmay-Kalos, L. (2001). A microfacet based coupled specular-matte BRDF model with importance sampling. In *Eurographics 2001 Short Presentations*. Eurographics Association.
 
-The Khronos Group. (n.d.). *KHR_materials_transmission, KHR_materials_volume and KHR_materials_dispersion* [glTF 2.0 extension specifications]. GitHub. https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos
+The Khronos Group. (n.d.). *glTF 2.0, and its KHR_materials_transmission, KHR_materials_volume, KHR_materials_dispersion, KHR_materials_ior, KHR_materials_specular, KHR_materials_unlit and KHR_materials_pbrSpecularGlossiness extensions (with the latter's spec/gloss to metal/rough conversion example)* [Specifications]. GitHub. https://github.com/KhronosGroup/glTF
 
 The Khronos Group. (2024). *Khronos PBR Neutral tone mapper* [Computer software]. GitHub. https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral
 

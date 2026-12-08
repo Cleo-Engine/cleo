@@ -82,6 +82,8 @@ struct PBRMaterial {
     hasMetallicMap: i32,
     hasRoughnessMap: i32,
     hasOcclusionMap: i32,
+    /** A specular level map, packed into the ORM texture's ALPHA: it multiplies `reflectance`. */
+    hasSpecularMap: i32,
     hasNormalMap: i32,
     hasEmissiveMap: i32,
     /**
@@ -208,6 +210,8 @@ struct PBRMaterial {
      * foliage draw.
      */
     foliageSnow: vec4<f32>,
+    /** glTF's rule for the scalars and their maps (Material.PBR `factorsScaleMaps`). Must match the forward twin. */
+    factorsScaleMaps: i32,
 #include "./materialExtrasMembers.wgsl"
 };
 @group(1) @binding(1) var<uniform> u_material: PBRMaterial;
@@ -444,11 +448,16 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     var metallic = u_material.metallic;
     var roughness = u_material.roughness;
     var ao = 1.0;
-    if (u_material.hasMetallicMap != 0 || u_material.hasRoughnessMap != 0 || u_material.hasOcclusionMap != 0) {
-        let orm = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv).rgb;
+    var specularLevel = 1.0;
+    if (u_material.hasMetallicMap != 0 || u_material.hasRoughnessMap != 0 || u_material.hasOcclusionMap != 0
+        || u_material.hasSpecularMap != 0) {
+        let orm = sampleSurface(u_material_ormTexture_texture, u_material_ormTexture_sampler, su, uv);
+        // glTF: a factor scales its map (factorsScaleMaps); without it the map replaces the factor.
+        let scaled = u_material.factorsScaleMaps != 0;
         if (u_material.hasOcclusionMap != 0) { ao = orm.r; }
-        if (u_material.hasRoughnessMap != 0) { roughness = orm.g; }
-        if (u_material.hasMetallicMap != 0) { metallic = orm.b; }
+        if (u_material.hasRoughnessMap != 0) { roughness = select(orm.g, roughness * orm.g, scaled); }
+        if (u_material.hasMetallicMap != 0) { metallic = select(orm.b, metallic * orm.b, scaled); }
+        if (u_material.hasSpecularMap != 0) { specularLevel = orm.a; }
     }
 
     var emissive = u_material.emissiveFactor * u_material.emissiveIntensity;
@@ -463,7 +472,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     var foliageTranslucency = saturate(u_material.translucency);
     foliageShade(&albedo, &roughness, &foliageTranslucency, N, in.fragPos, in.foliage, in.foliageWeather);
 #endif
-    var reflectance = u_material.reflectance;
+    var reflectance = u_material.reflectance * specularLevel;
 #if CLEO_EXTRAS
     // The SURFACE extras (chunks/materialExtras.wgsl), before the surface is written: wet, then covered,
     // then the extras' own light.

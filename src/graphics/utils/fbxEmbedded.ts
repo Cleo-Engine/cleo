@@ -21,6 +21,7 @@
 
 import type { GltfParseResult } from './gltfLoader';
 import type { AssimpTextureSlots } from './assimpLoader';
+import type { MaterialSource } from './importMaterialRules';
 
 export interface FbxEmbeddedImage {
     /** Basename of the image as the authoring tool named it (`Ch05_1001_Normal.png`). */
@@ -34,11 +35,18 @@ export interface FbxMaterialTextures {
     name: string;
     /** FBX property name (`DiffuseColor`, `NormalMap`, `Bump`, `SpecularColor`, ...) -> image basename. */
     slots: Record<string, string>;
+    /**
+     * Its `Properties70`, by property name: the numbers (a colour is three). Where the transparency lives
+     * (`TransparencyFactor`, `TransparentColor`, `Opacity`) and, from 3ds Max / Maya / Arnold, the transmission.
+     */
+    props?: Record<string, number | number[]>;
 }
 
 export interface FbxTextureInfo {
     embedded: FbxEmbeddedImage[];
     materials: FbxMaterialTextures[];
+    /** The application that wrote it (`SceneInfo` `Original|ApplicationName`): Maya's opacity maps run inverted. */
+    application?: string;
 }
 
 interface FbxNode {
@@ -72,11 +80,16 @@ export function readFbxTextures(bytes: Uint8Array): FbxTextureInfo | null {
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         const version = view.getUint32(23, true);
         const wide = version >= 7500;
-        const top = readChildren(bytes, view, 27, bytes.length, wide, name => name === 'Objects' || name === 'Connections');
+        const top = readChildren(bytes, view, 27, bytes.length, wide,
+                                 name => name === 'Objects' || name === 'Connections' || name === 'FBXHeaderExtension');
         const objects = top.find(n => n.name === 'Objects');
         const connections = top.find(n => n.name === 'Connections');
         if (!objects) return null;
-        return assemble(objects, connections);
+        const info = assemble(objects, connections);
+        const sceneInfo = top.find(n => n.name === 'FBXHeaderExtension')?.children.find(c => c.name === 'SceneInfo');
+        const application = sceneInfo ? propertiesOf(sceneInfo)['Original|ApplicationName'] : undefined;
+        if (typeof application === 'string' && application) info.application = application;
+        return info;
     } catch {
         return null;
     }
@@ -178,6 +191,23 @@ const stringChild = (node: FbxNode, ...names: string[]) => {
     return '';
 };
 
+/**
+ * A node's `Properties70`: each `P` record's value by its name -- one number, a colour's three, or a string. The
+ * record is `P: name, type, label, flags, value...`.
+ */
+function propertiesOf(node: FbxNode): Record<string, number | number[] | string> {
+    const out: Record<string, number | number[] | string> = {};
+    const p70 = child(node, 'Properties70');
+    for (const p of p70?.children ?? []) {
+        if (p.name !== 'P' || typeof p.props[0] !== 'string') continue;
+        const values = p.props.slice(4).map(v => typeof v === 'bigint' ? Number(v) : v);
+        const numbers = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+        if (numbers.length === values.length && numbers.length > 0) out[p.props[0]] = numbers.length === 1 ? numbers[0] : numbers;
+        else if (values.length === 1 && typeof values[0] === 'string') out[p.props[0]] = values[0];
+    }
+    return out;
+}
+
 function mimeOf(bytes: Uint8Array, name: string): string | null {
     if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
     if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'image/jpeg';
@@ -204,7 +234,10 @@ function assemble(objects: FbxNode, connections: FbxNode | undefined): FbxTextur
             const file = stringChild(o, 'RelativeFilename', 'FileName', 'Filename');
             if (file) textures.set(id, fbxBaseName(file));
         } else if (o.name === 'Material') {
-            materials.set(id, { name: objectName(o.props[1]), slots: {} });
+            const props: Record<string, number | number[]> = {};
+            for (const [key, value] of Object.entries(propertiesOf(o)))
+                if (typeof value === 'number' || Array.isArray(value)) props[key] = value;
+            materials.set(id, { name: objectName(o.props[1]), slots: {}, props });
             materialOrder.push(id);
         }
     }
@@ -377,8 +410,108 @@ export function slotsFromFbx(fbx: FbxTextureInfo, parsed: GltfParseResult): Assi
       baseColorTexture: s.DiffuseColor,
       normalMap: s.NormalMap ?? s.Bump,
       occlusionMap: s.AmbientColor,
-      metallicRoughnessTexture: s.SpecularColor ?? s.SpecularFactor,
+      // A Phong specular map is a specular LEVEL (Material.PBR `specularMap`), as Unreal's FBX import reads it --
+      // not a metallic/roughness map, which made a bright specular read as metal.
+      specularMap: s.SpecularColor ?? s.SpecularFactor,
     }
+  })
+}
+
+/**
+ * The opacity of an FBX material, by Blender's importer's rule (which follows Unity's): 1 - TransparencyFactor; when
+ * that says fully opaque or fully clear -- what most exporters write whatever the truth -- the `Opacity` property,
+ * else 1 - TransparentColor's red. `source` names the property it came from.
+ */
+export function fbxOpacityOf(props: { transparencyFactor?: number; opacity?: number; transparentColor?: number[] }):
+        { alpha: number; source: 'TransparencyFactor' | 'Opacity' | 'TransparentColor' | 'none' } {
+  const clamp = (v: number) => Math.min(1, Math.max(0, v))
+  if (typeof props.transparencyFactor === 'number' && Number.isFinite(props.transparencyFactor)) {
+    const alpha = clamp(1 - props.transparencyFactor)
+    if (alpha > 0 && alpha < 1) return { alpha, source: 'TransparencyFactor' }
+  }
+  if (typeof props.opacity === 'number' && Number.isFinite(props.opacity)) return { alpha: clamp(props.opacity), source: 'Opacity' }
+  const red = props.transparentColor?.[0]
+  if (typeof red === 'number' && Number.isFinite(red) && props.transparencyFactor !== undefined) {
+    // TransparentColor scales the factor: an exporter that writes factor 1 with a black colour means opaque.
+    const alpha = clamp(1 - red * props.transparencyFactor)
+    return { alpha, source: 'TransparentColor' }
+  }
+  return { alpha: 1, source: 'none' }
+}
+
+/** The transmission an FBX material's 3ds Max Physical / Maya Standard Surface / Arnold properties describe. */
+export function fbxTransmissionOf(props: Record<string, number | number[]>): { weight: number; color?: [number, number, number]; ior?: number } | null {
+  let weight: number | undefined, color: [number, number, number] | undefined, ior: number | undefined
+  for (const [name, value] of Object.entries(props)) {
+    const key = name.toLowerCase()
+    if (/(^|\|)(transmission|trans_weight|transmission_weight|transmissionweight)$/.test(key) && typeof value === 'number') weight = value
+    else if (/(transmission_?color|trans_color|transmissioncolor)$/.test(key) && Array.isArray(value) && value.length >= 3)
+      color = [value[0], value[1], value[2]]
+    else if (/(^|\|)(trans_ior|specular_?ior|specularior|ior)$/.test(key) && typeof value === 'number' && value >= 1) ior = value
+  }
+  // 3ds Max's Physical material calls its transmission weight `transparency`.
+  if (weight === undefined) {
+    const max = Object.entries(props).find(([name]) => /3dsmax\|parameters\|transparency$/i.test(name))?.[1]
+    if (typeof max === 'number') weight = max
+  }
+  if (weight === undefined || !(weight > 0)) return null
+  return { weight: Math.min(1, weight), ...(color ? { color } : {}), ...(ior !== undefined ? { ior } : {}) }
+}
+
+/**
+ * Read an FBX's own material properties into the converted glTF's material descriptions (by name, as
+ * `slotsFromFbx`): the transparency assimp's conversion reads its own way, the transmission it does not read at all,
+ * and the opacity map it drops -- added to `parsed.images` from the embedded images or the uploaded `files`. The
+ * import rules (utils/importMaterialRules.ts) then decide from it.
+ */
+export function applyFbxMaterials(parsed: GltfParseResult, fbx: FbxTextureInfo, files: readonly File[]): void {
+  const byName = new Map(fbx.materials.map(m => [m.name, m]))
+  const named = parsed.materials.some(d => d.name && byName.has(d.name))
+  const embedded = new Map(fbx.embedded.map(e => [e.name.toLowerCase(), e]))
+  const maya = /maya/i.test(fbx.application ?? '')
+  parsed.materials.forEach((d, i) => {
+    const m = named ? (d.name ? byName.get(d.name) : undefined) : fbx.materials[i]
+    if (!m || !d.source) return
+    const src: MaterialSource = d.source
+    const props = m.props ?? {}
+    const num = (k: string) => typeof props[k] === 'number' ? props[k] as number : undefined
+    const opacity = fbxOpacityOf({ transparencyFactor: num('TransparencyFactor'), opacity: num('Opacity'),
+                                   transparentColor: Array.isArray(props.TransparentColor) ? props.TransparentColor : undefined })
+    const notes: NonNullable<MaterialSource['notes']> = src.notes ?? []
+    if (opacity.alpha < 0.999) {
+      src.alphaMode = 'BLEND'
+      src.opacityFactor = opacity.alpha
+      d.transparent = true
+      d.opacity = opacity.alpha
+      notes.push({ rule: 'transparency', message: `Opacity ${opacity.alpha.toFixed(2)}, from its ${opacity.source}.` })
+    } else if (src.alphaMode === 'BLEND' && src.opacityFactor < 0.999) {
+      // The conversion read it see-through where the file says opaque.
+      src.alphaMode = 'OPAQUE'
+      src.opacityFactor = 1
+      d.transparent = false
+      d.opacity = 1
+    }
+    const transmission = fbxTransmissionOf(props)
+    if (transmission) {
+      src.glass = true
+      src.opacityFactor = src.opacityFactor * (1 - transmission.weight)
+      if (transmission.color) src.transmissionColor = transmission.color
+      if (transmission.ior !== undefined) src.ior = transmission.ior
+    }
+    const opacityMap = m.slots.TransparentColor ?? m.slots.TransparencyFactor ?? m.slots.Opacity
+    if (opacityMap && d.textures.mask === undefined) {
+      const inside = embedded.get(opacityMap.toLowerCase())
+      const file = inside ? undefined : files.find(f => f.name.toLowerCase() === opacityMap.toLowerCase())
+      if (inside || file) {
+        d.textures.mask = parsed.images.length
+        parsed.images.push(inside ? { kind: 'bytes', bytes: inside.bytes, mime: inside.mime } : { kind: 'file', fileName: file!.name })
+        if (parsed.imageNames) parsed.imageNames.push(opacityMap)
+        src.opacityMap = true
+        if (src.alphaMode === 'OPAQUE') { src.alphaMode = 'BLEND'; d.transparent = true }
+        if (maya) notes.push({ rule: 'opacity-map', message: `Its opacity map "${opacityMap}" comes from Maya, which may paint it white-is-clear: if it looks inverted, invert the map.` })
+      }
+    }
+    if (notes.length) src.notes = notes
   })
 }
 

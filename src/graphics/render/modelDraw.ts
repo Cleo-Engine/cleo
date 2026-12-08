@@ -9,7 +9,7 @@ import { customPipelineReflection, customShaderReady } from '../systems/customSh
 import type { Texture } from '../texture';
 import type { FrameView } from './frameView';
 import type { PassEncoder } from './passEncoder';
-import type { PipelineCache, PipelineMemo, PipelineReflection } from './pipelineCache';
+import { DEPTH_TEST, DEPTH_WRITE, type PipelineCache, type PipelineMemo, type PipelineReflection } from './pipelineCache';
 import type { BindGroupCache } from './bindGroups';
 import type { MaterialBinder } from './materialBinder';
 import type { ViewProjection } from './viewProjection';
@@ -370,7 +370,10 @@ export class ModelDraw {
             cullMode,
             // Depth writes follow the CALLER's state, not the material's, and come in rather than from
             // GLState — the descriptor must be a pure function of its arguments or the cache key is wrong.
-            depthStencil: state.depthStencil,
+            // The one exception is the material's own `depthWrite` (graphics/material.ts): a transparent surface
+            // that occludes like an opaque one in the transparent queue. Shared constants, so the memo's
+            // identity compare still holds.
+            depthStencil: ModelDraw.depthFor(state.depthStencil, mat),
             blend: state.blend,
             targets: state.targets,
             topology,
@@ -385,6 +388,14 @@ export class ModelDraw {
         this._bindFrameLighting(pass, pipeline, state);
         this._bindObjectData(pass, pipeline, node);
         return true;
+    }
+
+    /**
+     * The depth state `mat` draws with under the caller's `depth`: the transparent queue's test-only state becomes a
+     * writing one for a transparent material with `config.depthWrite`. Everything else is the caller's.
+     */
+    public static depthFor(depth: DepthStencilState | undefined, mat: Material): DepthStencilState | undefined {
+        return depth === DEPTH_TEST && mat.config.transparent === true && mat.config.depthWrite === true ? DEPTH_WRITE : depth;
     }
 
     /**

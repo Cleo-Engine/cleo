@@ -1,5 +1,5 @@
 import { Geometry } from "../../core/geometry";
-import { Material, applyFoliageSurface, applyInteraction, applyMaterialExtras, applyWind, setFoliage, type FoliageSurfaceConfig, type InteractionConfig, type WindConfig } from "../material";
+import { Material, type FoliageSurfaceConfig, type InteractionConfig, type WindConfig } from "../material";
 import { extrasOfGltfExtensions, type ExtraId, type ExtraValue } from "../materialExtras";
 import { TextureManager } from "../systems/textureManager";
 import { AnimatedModel, Skin, Animation, AnimationSampler, AnimationChannel } from "../../animation/animatedModel";
@@ -8,6 +8,8 @@ import { Logger } from "../../core/logger";
 import { mat4, quat, vec3 } from "gl-matrix";
 import { collapseFbxPivots } from "./fbxPivots";
 import { MeshoptDecoder } from "meshoptimizer/decoder";
+import { applyImportRules, headerFacts, type ImportNote, type MaterialSource } from "./importMaterialRules";
+import { materialFromDescriptor } from "./materialFromDescriptor";
 
 // GLTF Types based on the specification
 interface GLTFAsset {
@@ -98,6 +100,18 @@ interface GLTFMaterial {
         KHR_materials_anisotropy?: { anisotropyStrength?: number; anisotropyRotation?: number };
         KHR_materials_iridescence?: { iridescenceFactor?: number; iridescenceIor?: number;
                                       iridescenceThicknessMinimum?: number; iridescenceThicknessMaximum?: number };
+        /** Read into Refraction (`extrasOfGltfExtensions`); the textures by utils/importMaterialRules.ts. */
+        KHR_materials_transmission?: { transmissionFactor?: number; transmissionTexture?: GLTFTextureInfo };
+        KHR_materials_volume?: { thicknessFactor?: number; thicknessTexture?: GLTFTextureInfo;
+                                 attenuationDistance?: number; attenuationColor?: number[] };
+        KHR_materials_ior?: { ior?: number };
+        KHR_materials_dispersion?: { dispersion?: number };
+        KHR_materials_specular?: { specularFactor?: number; specularTexture?: GLTFTextureInfo;
+                                   specularColorFactor?: number[]; specularColorTexture?: GLTFTextureInfo };
+        KHR_materials_unlit?: Record<string, never>;
+        KHR_materials_pbrSpecularGlossiness?: { diffuseFactor?: number[]; diffuseTexture?: GLTFTextureInfo;
+                                                specularFactor?: number[]; glossinessFactor?: number;
+                                                specularGlossinessTexture?: GLTFTextureInfo };
     };
     /**
      * Engine settings glTF has no field for, written by Cleo's own exporters (the Creator's Foliage
@@ -159,6 +173,8 @@ interface GLTFImage {
     uri?: string;
     mimeType?: string;
     bufferView?: number;
+    /** The authoring tool's name for it: Blender's exporter writes `<colour>-<alpha>` for an image it merged. */
+    name?: string;
 }
 
 interface GLTFMesh {
@@ -267,7 +283,8 @@ export type ImportTransform = {
  * references the main thread resolves against `TextureManager`.
  */
 export type GltfImageSource =
-    | { kind: 'bytes'; bytes: Uint8Array; mime: string }
+    /** `name`: a texture id to register it under (a map baked at import, utils/importMaterials.ts). */
+    | { kind: 'bytes'; bytes: Uint8Array; mime: string; name?: string }
     | { kind: 'dataUri'; uri: string }
     | { kind: 'file'; fileName: string }
     | { kind: 'path'; uri: string }
@@ -300,12 +317,37 @@ export interface GltfMaterialDescriptor {
     foliage?: FoliageSurfaceConfig;
     /** The material extras its standard extensions describe (clearcoat, anisotropy, iridescence), by extra. */
     materialExtras?: Partial<Record<ExtraId, Record<string, ExtraValue>>>;
+    /**
+     * What the source file said, raw, for the import rules (utils/importMaterialRules.ts), which refine the fields
+     * above from it: the alpha mode, the transmission, specular, spec/gloss and unlit extensions and their textures.
+     * Absent on a descriptor no rules will see.
+     */
+    source?: MaterialSource;
+    // ---- Set by the import rules; absent (off, or the factory's default) otherwise. ----
+    /** The shading model: Basic for KHR_materials_unlit. PBR when absent. */
+    shading?: 'pbr' | 'basic';
+    /** Dielectric specular level (Material.PBR `reflectance`); 0.5 when absent. */
+    reflectance?: number;
+    /** glTF's rule: the metallic/roughness factors scale their map (Material.PBR `factorsScaleMaps`). */
+    factorsScaleMaps?: boolean;
+    /** Config switches (graphics/material.ts `MaterialConfig`). */
+    alphaFromTexture?: boolean;
+    opacityFromMask?: boolean;
+    depthWrite?: boolean;
+    translucentShadow?: boolean;
     textures: {
         baseColorTexture?: number;
         metallicRoughnessTexture?: number;
         normalMap?: number;
         occlusionMap?: number;
         emissiveMap?: number;
+        /** A cutout or opacity map (red): recovered, or baked from a transmission texture. */
+        mask?: number;
+        /** A specular level map (red), baked from KHR_materials_specular. */
+        specularMap?: number;
+        /** Separate metallic / roughness maps (red), from an OBJ's map_Pm / map_Pr. */
+        metallicMap?: number;
+        roughnessMap?: number;
     };
 }
 
@@ -341,6 +383,10 @@ export interface GltfParseResult {
     meshes: GltfMeshDescriptor[];
     materials: GltfMaterialDescriptor[];
     images: GltfImageSource[];
+    /** Each image's authored name (`images[i].name` in the file), where it has one. Parallel to `images`. */
+    imageNames?: (string | undefined)[];
+    /** What the import rules changed, material by material, and why (utils/importMaterialRules.ts). */
+    notes?: ImportNote[];
     skins: (Skin | undefined)[];
     animations: Animation[];
     /**
@@ -367,6 +413,9 @@ export class GLTFLoader {
     private textureIdCache = new Map<string, string | undefined>();
     // Descriptor-mode state: images described once each, keyed the same way textureIdCache is.
     private imageSources: GltfImageSource[] = [];
+    private imageNames: (string | undefined)[] = [];
+    /** The glTF image behind each entry of `imageSources`, for the eager path to load it by. */
+    private imageRefs: GLTFImage[] = [];
     private imageIndexCache = new Map<string, number>();
 
     async loadFromPath(filePath: string): Promise<{name: string, geometry: Geometry, material: Material, transform?: ImportTransform}[]> {
@@ -742,6 +791,8 @@ export class GLTFLoader {
 
         const index = this.imageSources.length;
         this.imageSources.push(this.describeImage(image));
+        this.imageNames.push(image.name);
+        this.imageRefs.push(image);
         this.imageIndexCache.set(cacheKey, index);
         return index;
     }
@@ -785,7 +836,40 @@ export class GLTFLoader {
             materialExtras: extrasOfGltfExtensions(gltfMaterial.extensions),
             textures,
             name: gltfMaterial.name,
+            source: this.describeMaterialSource(gltfMaterial),
         };
+    }
+
+    /** The raw inputs the import rules read (utils/importMaterialRules.ts `MaterialSource`), texture refs as image indices. */
+    private describeMaterialSource(m: GLTFMaterial): MaterialSource {
+        const ext = m.extensions ?? {};
+        const num = (v: unknown, d: number) => typeof v === 'number' && Number.isFinite(v) ? v : d;
+        const rgb = (v: unknown, d: number[]): [number, number, number] =>
+            Array.isArray(v) && v.length >= 3 ? [num(v[0], d[0]), num(v[1], d[1]), num(v[2], d[2])] : [d[0], d[1], d[2]];
+        const image = (info?: GLTFTextureInfo) => info ? this.imageIndexFor(info.index) : undefined;
+        const alphaMode = m.alphaMode === 'BLEND' || m.alphaMode === 'MASK' ? m.alphaMode : 'OPAQUE';
+        const out: MaterialSource = {
+            alphaMode,
+            opacityFactor: num(m.pbrMetallicRoughness?.baseColorFactor?.[3], 1),
+            metallicFactor: num(m.pbrMetallicRoughness?.metallicFactor, 1),
+        };
+        const t = ext.KHR_materials_transmission;
+        if (t) out.transmission = { factor: num(t.transmissionFactor, 0), texture: image(t.transmissionTexture) };
+        const vol = ext.KHR_materials_volume;
+        if (vol) out.volume = { thickness: num(vol.thicknessFactor, 0), thicknessTexture: image(vol.thicknessTexture) };
+        if (ext.KHR_materials_ior) out.ior = num(ext.KHR_materials_ior.ior, 1.5);
+        const sp = ext.KHR_materials_specular;
+        if (sp) out.specular = { factor: num(sp.specularFactor, 1), texture: image(sp.specularTexture),
+                                 color: rgb(sp.specularColorFactor, [1, 1, 1]), colorTexture: image(sp.specularColorTexture) };
+        if (ext.KHR_materials_unlit) out.unlit = true;
+        const sg = ext.KHR_materials_pbrSpecularGlossiness;
+        if (sg) {
+            const df = Array.isArray(sg.diffuseFactor) && sg.diffuseFactor.length >= 4 ? sg.diffuseFactor.map(v => num(v, 1)) : [1, 1, 1, 1];
+            out.specGloss = { diffuse: [df[0], df[1], df[2], df[3]], diffuseTexture: image(sg.diffuseTexture),
+                              specular: rgb(sg.specularFactor, [1, 1, 1]), glossiness: num(sg.glossinessFactor, 1),
+                              specularGlossinessTexture: image(sg.specularGlossinessTexture) };
+        }
+        return out;
     }
 
     /** Vertex attributes as flat typed arrays — the shape `Geometry` adopts without copying. */
@@ -879,6 +963,8 @@ export class GLTFLoader {
 
     private buildDescriptors(animated: boolean): GltfParseResult {
         this.imageSources = [];
+        this.imageNames = [];
+        this.imageRefs = [];
         this.imageIndexCache = new Map();
 
         const materials: GltfMaterialDescriptor[] = [];
@@ -935,7 +1021,8 @@ export class GLTFLoader {
             }
         }
 
-        return { meshes, materials, images: this.imageSources, skins: skins.map(s => s ?? undefined), animations };
+        return { meshes, materials, images: this.imageSources, imageNames: this.imageNames,
+                 skins: skins.map(s => s ?? undefined), animations };
     }
 
     // Fold assimp's FBX pivots away across every skin and clip at once — the node graph is one shared
@@ -1127,51 +1214,29 @@ export class GLTFLoader {
         const cached = this.materialCache.get(materialIndex);
         if (cached) return cached;
 
-        const gltfMaterial = this.gltf.materials[materialIndex];
-        const pbr = gltfMaterial.pbrMetallicRoughness;
-
-        const baseColor: [number, number, number] = pbr?.baseColorFactor ?
-            [pbr.baseColorFactor[0], pbr.baseColorFactor[1], pbr.baseColorFactor[2]] :
-            [1, 1, 1];
-
-        const emissiveFactor: [number, number, number] = gltfMaterial.emissiveFactor ?
-            [gltfMaterial.emissiveFactor[0], gltfMaterial.emissiveFactor[1], gltfMaterial.emissiveFactor[2]] :
-            [0, 0, 0];
-
-        // glTF is a PBR format, so load the whole metallic-roughness set rather than a Blinn-Phong subset.
-        const textures: any = {};
-        if (pbr?.baseColorTexture) textures.baseColorTexture = this.loadTexture(pbr.baseColorTexture.index);
-        if (pbr?.metallicRoughnessTexture) textures.metallicRoughnessTexture = this.loadTexture(pbr.metallicRoughnessTexture.index);
-        if (gltfMaterial.normalTexture) textures.normalMap = this.loadTexture(gltfMaterial.normalTexture.index);
-        if (gltfMaterial.occlusionTexture) textures.occlusionMap = this.loadTexture(gltfMaterial.occlusionTexture.index);
-        if (gltfMaterial.emissiveTexture) textures.emissiveMap = this.loadTexture(gltfMaterial.emissiveTexture.index);
-
-        const material = Material.PBR({
-            baseColor,
-            metallic: pbr?.metallicFactor === undefined ? 1.0 : pbr.metallicFactor,
-            roughness: pbr?.roughnessFactor === undefined ? 1.0 : pbr.roughnessFactor,
-            opacity: pbr?.baseColorFactor ? pbr.baseColorFactor[3] : 1.0,
-            // See describeMaterial: MASK is a cutout, not transparency.
-            alphaCutoff: gltfMaterial.alphaMode === 'MASK' ? (gltfMaterial.alphaCutoff ?? 0.5) : 0,
-            translucency: translucencyOf(gltfMaterial),
-            translucencyTint: translucencyTintOf(gltfMaterial),
-            emissiveFactor,
-            emissiveIntensity:
-                gltfMaterial.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1,
-            textures
-        }, {
-            side: gltfMaterial.doubleSided ? 'double' : 'front',
-            transparent: gltfMaterial.alphaMode === 'BLEND',
-        });
-        const wind = windOf(gltfMaterial);
-        if (wind) applyWind(material, wind);
-        const interaction = interactionOf(gltfMaterial);
-        if (interaction) applyInteraction(material, interaction);
-        const foliage = foliageOf(gltfMaterial);
-        if (foliage) { setFoliage(material, true); applyFoliageSurface(material, foliage); }
-        applyMaterialExtras(material, extrasOfGltfExtensions(gltfMaterial.extensions));
+        // The descriptor path's material, through the same import rules (on what the images' headers say: nothing
+        // decodes here) and the same builder, so a model loaded at runtime matches one imported in Studio.
+        const d = this.describeMaterial(materialIndex);
+        const parsed: GltfParseResult = { meshes: [], materials: [d], images: this.imageSources, imageNames: this.imageNames,
+                                          skins: [], animations: [] };
+        applyImportRules(parsed, headerFacts(parsed), { route: 'gltf' });
+        const textures: Record<string, string | undefined> = {};
+        for (const [slot, index] of Object.entries(d.textures) as [string, number | undefined][])
+            if (index !== undefined) textures[slot] = this.textureForImage(index);
+        const material = materialFromDescriptor(d, textures);
         this.materialCache.set(materialIndex, material);
         return material;
+    }
+
+    /** The texture id of `imageSources[index]`, loaded once per underlying image (as `loadTexture`). */
+    private textureForImage(index: number): string | undefined {
+        const image = this.imageRefs[index];
+        if (!image) return undefined;
+        const cacheKey = image.uri !== undefined ? `uri:${image.uri}` : `bv:${image.bufferView}`;
+        if (this.textureIdCache.has(cacheKey)) return this.textureIdCache.get(cacheKey);
+        const id = this.resolveTexture(image);
+        this.textureIdCache.set(cacheKey, id);
+        return id;
     }
 
     // Parse meshes with their animation and skinning data.

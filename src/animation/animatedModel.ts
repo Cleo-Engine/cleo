@@ -1,5 +1,5 @@
 import { Mesh } from '../graphics/mesh';
-import { Material } from '../graphics/material';
+import { Material, optInConfig } from '../graphics/material';
 import { extrasJson, parseExtras } from '../graphics/materialExtras';
 import { serializeGeometry, type Submesh } from '../graphics/model';
 import { Geometry } from '../core/geometry';
@@ -208,7 +208,7 @@ export class AnimatedModel {
             castShadow: m.config?.castShadow,
             probeable: m.config?.probeable,
             receiveDecals: m.config?.receiveDecals,
-            translucentShadow: m.config?.translucentShadow === true,
+            ...optInConfig(m.config),
         };
 
         let material: Material;
@@ -224,7 +224,12 @@ export class AnimatedModel {
                 baseColor: m.baseColor || [1,1,1],
                 metallic: m.metallic ?? 0.0,
                 roughness: m.roughness ?? 1.0,
+                // Absent on everything written before these were (0.5, off): see Material.PBR.
+                reflectance: m.reflectance ?? 0.5,
+                factorsScaleMaps: m.factorsScaleMaps === true,
                 opacity: m.opacity ?? 1.0,
+                // Undefined when absent, never 0, exactly as Material.parse: a mask with no stated threshold is 0.5.
+                alphaCutoff: m.alphaCutoff,
                 emissiveFactor: m.emissiveFactor || [0,0,0],
                 // `metallicRoughnessTexture` is the pre-split key; Material.PBR fans it out to both slots.
                 textures: {
@@ -234,7 +239,11 @@ export class AnimatedModel {
                     metallicRoughnessTexture: m.textures?.metallicRoughnessTexture,
                     normalMap: m.textures?.normalMap,
                     occlusionMap: m.textures?.occlusionMap,
-                    emissiveMap: m.textures?.emissiveMap
+                    emissiveMap: m.textures?.emissiveMap,
+                    // Serialize below writes both; reading them back keeps a skinned cutout (and a
+                    // skinned opacity or specular map) on reload.
+                    mask: m.textures?.mask,
+                    specularMap: m.textures?.specularMap
                 }
             }, config);
         } else if (type === 'cel') {
@@ -393,7 +402,7 @@ export class AnimatedModel {
             castShadow: mat.config.castShadow,
             probeable: mat.config.probeable,
             ...(mat.config.receiveDecals === false ? { receiveDecals: false } : {}),
-            ...(mat.config.translucentShadow ? { translucentShadow: true } : {}),
+            ...optInConfig(mat.config),
         };
         const normalizeType = (t: string) => t === 'basicSkinned' ? 'basic'
             : t === 'blinn_phongSkinned' ? 'blinn_phong'
@@ -417,6 +426,11 @@ export class AnimatedModel {
                 baseColor: mat.properties.get('baseColor'),
                 metallic: mat.properties.get('metallic'),
                 roughness: mat.properties.get('roughness'),
+                // Each only when it differs from what a material without it reads (0.5, off), so older skinned
+                // models keep their bytes.
+                ...(mat.properties.get('reflectance') !== undefined && mat.properties.get('reflectance') !== 0.5
+                    ? { reflectance: mat.properties.get('reflectance') } : {}),
+                ...(mat.properties.get('factorsScaleMaps') === true ? { factorsScaleMaps: true } : {}),
                 opacity: mat.properties.get('opacity'),
                 emissiveFactor: mat.properties.get('emissiveFactor'),
                 // Source maps only — the engine's derived (channel-packed) slots are never serialized.
@@ -433,7 +447,8 @@ export class AnimatedModel {
                     occlusionMap: mat.textures.get('occlusionMap'),
                     emissiveMap: mat.textures.get('emissiveMap'),
                     displacementMap: mat.textures.get('displacementMap'),
-                    mask: mat.textures.get('maskMap')
+                    mask: mat.textures.get('maskMap'),
+                    specularMap: mat.textures.get('specularMap')
                 },
                 config: cfg
             };

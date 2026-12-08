@@ -1,4 +1,5 @@
 import { EXTRA_BITS, activeExtrasMask } from './materialExtras';
+import { COVERAGE_BITS, coverageMapsOf, masksOpacity } from './materialCoverage';
 import { HASH_SEED, mixNumber, mixString } from './shadowMath';
 
 /**
@@ -13,13 +14,15 @@ import { HASH_SEED, mixNumber, mixString } from './shadowMath';
  *
  *     T = direct + a * t * Ct
  *
- * - `a`, its coverage: the Opacity it blends with (times its texture's alpha on Basic) while it is Transparent,
- *   1 while it is not, and raised toward its rim by the Fresnel opacity extra (seen from the light).
+ * - `a`, its coverage: the Opacity it blends with (times its texture's alpha on Basic, and times the textures
+ *   graphics/materialCoverage.ts names) while it is Transparent, 1 while it is not, and raised toward its rim by the
+ *   Fresnel opacity extra (seen from the light).
  * - `t`, its Translucency (PBR; 0 elsewhere), and `Ct` its base colour blended toward the translucency tint as
  *   the shaders do (chunks/translucencyTint.wgsl `transmissionAlbedo`): what the covered part lets through, in
  *   its own colour. Without Translucency a see-through surface casts a lighter GREY shadow; with it, a coloured one.
  * - `direct`, the uncovered part: `1 - a`, white -- or, with the Refraction extra, `(1 - a)(1 - F)(1 - metallic)`
- *   tinted by its base colour and the Refraction Tint over its thickness, as the view through it is.
+ *   tinted by its base colour (as much as `refractBaseTint` says) and the Refraction Tint over its thickness, as the
+ *   view through it is. A mapped metallic is read per texel, as the surface reads it.
  *
  * LENSING. A refracting SOLID (Thickness above 0, lit models) does not let its direct part straight through: the
  * caustic pass moves it to where it lands, refracted at each vertex with the deviation DOUBLED about the caster's
@@ -50,8 +53,18 @@ export interface ShadowTintInputs {
     baseColor: [number, number, number];
     /** The colour texture whose rgb (sRGB) multiplies it, or null. */
     colorTexture: string | null;
-    /** Whether that texture's alpha scales the coverage (a transparent Basic material's, as its surface blends). */
+    /**
+     * Whether that texture's alpha scales the coverage: a transparent Basic material's, as its surface blends, or a
+     * lit one's with `alphaFromTexture` (graphics/materialCoverage.ts).
+     */
     textureAlpha: boolean;
+    /** The opacity map whose red scales the coverage (a transparent material's with `opacityFromMask`), or null. */
+    opacityMap: string | null;
+    /**
+     * Where its metallic comes from: the scalar alone, the packed ORM map's blue instead, or the map times the scalar
+     * (Material.PBR `factorsScaleMaps`). PBR only.
+     */
+    metallicFromMap: 'none' | 'replace' | 'scale';
     /** Opacity while Transparent, else 1. */
     coverage: number;
     translucency: number;
@@ -68,6 +81,8 @@ export interface ShadowTintInputs {
         lens: boolean;
         /** How far apart red and blue's indices sit (Dispersion), as the surface spreads them. */
         spread: number;
+        /** How much the base colour tints what passes (Refraction's `refractBaseTint`); Basic's is always 1. */
+        baseTint: number;
         ripple: number;
         rippleScale: number;
         rippleSpeed: number;
@@ -132,6 +147,12 @@ export function shadowTintOf(m: TintMaterial): ShadowTintInputs | null {
         ? [clamp01(num(tintRaw[0], 1)), clamp01(num(tintRaw[1], 1)), clamp01(num(tintRaw[2], 1)), clamp01(num(tintRaw[3], 0))]
         : [1, 1, 1, 0];
     const metallic = model === 'pbr' ? clamp01(num(p.get('metallic'), 0)) : 0;
+    const metallicFromMap: ShadowTintInputs['metallicFromMap'] = model !== 'pbr' || !p.get('hasMetallicMap') ? 'none'
+        : p.get('factorsScaleMaps') === true ? 'scale' : 'replace';
+    const coverageBits = coverageMapsOf(m);
+    const opacityMap = masksOpacity(m) ? m.textures.get('maskMap') ?? null : null;
+    const textureAlpha = colorTexture !== null && transparent
+        && (model === 'basic' || (coverageBits & COVERAGE_BITS.textureAlpha) !== 0);
 
     // The transparency extras act only while the material is Transparent (`activeExtrasMask`), and only those
     // its model can draw.
@@ -150,6 +171,7 @@ export function shadowTintOf(m: TintMaterial): ShadowTintInputs | null {
             absorb: family === 'lit' ? color.map(c => Math.pow(c, thickness / distance)) as [number, number, number] : color,
             lens: family === 'lit' && thickness > 0,
             spread: family === 'lit' ? (ior - 1) * 0.25 * clamp01(num(p.get('refractDispersion'), 0)) : 0,
+            baseTint: family === 'lit' ? clamp01(num(p.get('refractBaseTint'), 1)) : 1,
             ripple: clamp01(num(p.get('refractRipple'), 0)),
             rippleScale: Math.max(0.01, num(p.get('refractRippleScale'), 4)),
             rippleSpeed: Math.max(0, num(p.get('refractRippleSpeed'), 0.5)),
@@ -161,16 +183,18 @@ export function shadowTintOf(m: TintMaterial): ShadowTintInputs | null {
     for (const v of baseColor) key = mixNumber(key, v);
     key = mixString(key, colorTexture ?? '');
     key = mixNumber(mixNumber(mixNumber(key, coverage), translucency), metallic);
+    key = mixString(mixNumber(mixString(key, metallicFromMap), textureAlpha ? 1 : 0), opacityMap ?? '');
     for (const v of translucencyTint) key = mixNumber(key, v);
     if (fresnel) key = mixNumber(mixNumber(key, fresnel.edge), fresnel.power);
     if (refraction) {
         key = mixNumber(mixNumber(mixNumber(key, refraction.ior), refraction.spread), refraction.lens ? 1 : 0);
+        key = mixNumber(key, refraction.baseTint);
         for (const v of refraction.absorb) key = mixNumber(key, v);
         key = mixNumber(mixNumber(mixNumber(mixNumber(key, refraction.ripple), refraction.rippleScale),
                                   refraction.rippleSpeed), refraction.rippleStatic ? 1 : 0);
     }
     return {
-        model, family, baseColor, colorTexture, textureAlpha: model === 'basic' && transparent && colorTexture !== null,
+        model, family, baseColor, colorTexture, textureAlpha, opacityMap, metallicFromMap,
         coverage, translucency, translucencyTint, metallic, fresnel, refraction, key,
     };
 }
@@ -212,7 +236,7 @@ export function transmitted(t: ShadowTintInputs, cos: number = 1, caustics: bool
     if (r) {
         if (!(r.lens && caustics)) {
             const k = (1 - a) * (1 - schlickFresnel(r.ior, cos)) * (1 - t.metallic);
-            for (let i = 0; i < 3; i++) out[i] += r.absorb[i] * t.baseColor[i] * k;
+            for (let i = 0; i < 3; i++) out[i] += r.absorb[i] * (1 + (t.baseColor[i] - 1) * r.baseTint) * k;
         }
     } else {
         for (let i = 0; i < 3; i++) out[i] += 1 - a;

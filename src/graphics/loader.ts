@@ -1,7 +1,10 @@
 import { Geometry } from "../core/geometry";
-import { Material, applyFoliageSurface, applyInteraction, applyMaterialExtras, applyWind, setFoliage } from "./material";
+import { Material } from "./material";
 import { OutputMaterial, AssimpParseResult, AssimpTextureSlots, loadAssimpModel, parseMaterial, convertToGltf2FromFiles, parseAssimpFiles } from "./utils/assimpLoader";
-import { GLTFLoader, ImportTransform, GltfParseResult } from "./utils/gltfLoader";
+import { GLTFLoader, ImportTransform, GltfParseResult, type GltfImageSource } from "./utils/gltfLoader";
+import type { ImportNote } from "./utils/importMaterialRules";
+import { materialFromDescriptor } from "./utils/materialFromDescriptor";
+export { materialFromDescriptor };
 // A cycle (model.ts imports Loader), but benign: Model is only referenced inside method bodies.
 import { Model } from "./model";
 import { AnimatedModel, Animation, Skin } from "../animation/animatedModel";
@@ -23,14 +26,19 @@ export type UnresolvedTexture = {
  * Texture references a model made that did not become a texture. `missingFiles` are images absent from
  * the upload, which the user can supply; `unloadable` are references no file can repair.
  */
-export type TextureLoadReport = { missingFiles: UnresolvedTexture[], unloadable: UnresolvedTexture[] };
+export type TextureLoadReport = {
+    missingFiles: UnresolvedTexture[], unloadable: UnresolvedTexture[],
+    /** What the import rules changed in the model's materials, and why (graphics/utils/importMaterialRules.ts). */
+    materials?: ImportNote[],
+};
+
 
 /** Human-readable name for a texture slot, for the "where did this come from" line. */
 const SLOT_LABELS: Record<string, string> = {
     base: 'base colour', baseColorTexture: 'base colour',
     specular: 'specular', normal: 'normal map', normalMap: 'normal map',
     emissive: 'emissive', emissiveMap: 'emissive',
-    mask: 'opacity mask', reflectivity: 'reflectivity',
+    mask: 'opacity mask', reflectivity: 'reflectivity', specularMap: 'specular',
     metallicRoughnessTexture: 'metallic/roughness', occlusionMap: 'occlusion',
 };
 
@@ -47,6 +55,57 @@ export function uniqueTextureId(base: string): string {
         const candidate = `${base} (${n})`;
         if (!taken.has(candidate)) return candidate;
     }
+}
+
+/**
+ * Register a parsed model's images as textures, in order: the ids (undefined where an image could not be had), with
+ * what could not be reported. `fromOf` names where an image was referenced from, for the report.
+ */
+function registerImages(images: readonly GltfImageSource[], files: File[], report: TextureLoadReport | undefined,
+                        fromOf: (index: number) => string, linear: ReadonlySet<number> = new Set()): (string | undefined)[] {
+    return images.map((image, i): string | undefined => {
+        const from = fromOf(i);
+        // A map only ever read as data is tagged linear (authoring intent: TextureConfig.colorSpace).
+        const cfg = { wrapping: 'repeat' as const, ...(linear.has(i) ? { colorSpace: 'linear' as const } : {}) };
+        try {
+            switch (image.kind) {
+                // A map baked at import carries its own name (graphics/utils/importMaterials.ts): registered under it.
+                case 'bytes': return TextureManager.Instance.addTextureFromBytes(image.bytes, image.mime, { ...cfg, mipMap: false },
+                                                                                   image.name ? uniqueTextureId(image.name) : undefined);
+                case 'dataUri': return TextureManager.Instance.addTextureFromBase64(image.uri, { ...cfg, mipMap: false });
+                case 'file': {
+                    const file = files.find(f => f.name === image.fileName)
+                        ?? files.find(f => f.name.toLowerCase() === image.fileName.toLowerCase());
+                    if (!file) { report?.missingFiles.push({ name: image.fileName, from }); return undefined; }
+                    return TextureManager.Instance.addTextureFromFile(file, cfg, uniqueTextureId(file.name));
+                }
+                case 'path': return TextureManager.Instance.addTextureFromPath(image.uri, cfg);
+                default:
+                    // A named URI is an absent file the user can supply, so it is missingFiles (which
+                    // drives the review modal's picker) rather than unloadable, which reads as unfixable.
+                    if (image.uri) report?.missingFiles.push({ name: textureBaseName(image.uri), from });
+                    else report?.unloadable.push({ name: `image #${i}`, from });
+                    return undefined;
+            }
+        } catch (error) {
+            Logger.print('warn', ['Failed to load texture:', error], 'Loader');
+            report?.unloadable.push({ name: `image #${i}`, from });
+            return undefined;
+        }
+    });
+}
+
+/** The slots whose maps hold data, not colour. */
+const DATA_SLOTS = new Set(['metallicRoughnessTexture', 'normalMap', 'occlusionMap', 'mask', 'specularMap', 'metallicMap', 'roughnessMap']);
+
+/** The images every material reads only through data slots: the ones to tag linear. */
+function dataOnlyImages(materials: readonly { textures: Record<string, number | undefined> }[]): Set<number> {
+    const data = new Set<number>(), colour = new Set<number>();
+    for (const m of materials)
+        for (const [slot, index] of Object.entries(m.textures))
+            if (index !== undefined) (DATA_SLOTS.has(slot) ? data : colour).add(index);
+    for (const index of colour) data.delete(index);
+    return data;
 }
 
 export class Loader {
@@ -242,7 +301,9 @@ export class Loader {
          * hard. A uv seam always splits regardless — averaging a tangent across one is wrong.
          */
         weldCreaseDeg: number = 0
-    ): { name: string, model: Model | AnimatedModel, transform?: ImportTransform, bone?: { node: number; name?: string; offset: number[] } }[] {
+    ): { name: string, model: Model | AnimatedModel, transform?: ImportTransform, bone?: { node: number; name?: string; offset: number[] };
+         /** The source's name for the mesh's material, when it has one. */
+         materialName?: string }[] {
         const cfg = { wrapping: 'repeat' as const };
 
         // Which material/slot first referenced each image, so an unresolved one can name its origin.
@@ -253,31 +314,8 @@ export class Loader {
                     referencedBy.set(index, `material ${mi} · ${SLOT_LABELS[slot] ?? slot}`);
         });
 
-        const textureIds: (string | undefined)[] = parsed.images.map((image, i): string | undefined => {
-            const from = referencedBy.get(i) ?? `image #${i}`;
-            try {
-                switch (image.kind) {
-                    case 'bytes': return TextureManager.Instance.addTextureFromBytes(image.bytes, image.mime, { ...cfg, mipMap: false });
-                    case 'dataUri': return TextureManager.Instance.addTextureFromBase64(image.uri, { ...cfg, mipMap: false });
-                    case 'file': {
-                        const file = files.find(f => f.name === image.fileName);
-                        if (!file) { report?.missingFiles.push({ name: image.fileName, from }); return undefined; }
-                        return TextureManager.Instance.addTextureFromFile(file, cfg, uniqueTextureId(file.name));
-                    }
-                    case 'path': return TextureManager.Instance.addTextureFromPath(image.uri, cfg);
-                    default:
-                        // A named URI is an absent file the user can supply, so it is missingFiles (which
-                        // drives the review modal's picker) rather than unloadable, which reads as unfixable.
-                        if (image.uri) report?.missingFiles.push({ name: textureBaseName(image.uri), from });
-                        else report?.unloadable.push({ name: `image #${i}`, from });
-                        return undefined;
-                }
-            } catch (error) {
-                Logger.print('warn', ['Failed to load texture:', error], 'Loader');
-                report?.unloadable.push({ name: `image #${i}`, from });
-                return undefined;
-            }
-        });
+        const textureIds = registerImages(parsed.images, files, report, i => referencedBy.get(i) ?? `image #${i}`,
+                                          dataOnlyImages(parsed.materials));
 
         // A recovered slot names a file by whatever path the authoring tool wrote
         // (`..\..\ScanForge\foo_Normal.jpg`), so it is matched on BASENAME against the upload — the same
@@ -329,27 +367,9 @@ export class Loader {
                 }
             }
 
-            const material = Material.PBR({
-                baseColor: d.baseColor,
-                metallic: d.metallic,
-                roughness: d.roughness,
-                opacity: d.opacity,
-                alphaCutoff: d.alphaCutoff ?? 0,
-                translucency: d.translucency ?? 0,
-                translucencyTint: d.translucencyTint,
-                emissiveFactor: d.emissiveFactor,
-                emissiveIntensity: d.emissiveIntensity ?? 1,
-                textures
-            }, {
-                side: d.doubleSided ? 'double' : 'front',
-                transparent: d.transparent,
-            });
-            if (d.wind) applyWind(material, d.wind);
-            if (d.interaction) applyInteraction(material, d.interaction);
-            if (d.foliage) { setFoliage(material, true); applyFoliageSurface(material, d.foliage); }
-            if (d.materialExtras) applyMaterialExtras(material, d.materialExtras);
-            return material;
+            return materialFromDescriptor(d, textures);
         });
+        if (report && parsed.notes?.length) report.materials = [...(report.materials ?? []), ...parsed.notes];
 
         return parsed.meshes.map(mesh => {
             const g = mesh.geometry;
@@ -392,7 +412,9 @@ export class Loader {
                     jointIndices, jointWeights, parsed.animations)
                 : new Model(geometry, material);
 
-            return { name: mesh.name, model, transform: mesh.transform, ...(mesh.bone ? { bone: mesh.bone } : {}) };
+            const materialName = parsed.materials[mesh.materialIndex]?.name;
+            return { name: mesh.name, model, transform: mesh.transform, ...(mesh.bone ? { bone: mesh.bone } : {}),
+                     ...(materialName ? { materialName } : {}) };
         });
     }
 
@@ -404,7 +426,7 @@ export class Loader {
         parsed: AssimpParseResult,
         files: File[],
         report?: TextureLoadReport
-    ): Promise<{ name: string, geometry: Geometry, material: Material }[]> {
+    ): Promise<{ name: string, geometry: Geometry, material: Material, materialName?: string }[]> {
         const validateBase64Image = async (base64: string): Promise<boolean> => {
             return new Promise((resolve) => {
                 const img = new Image();
@@ -460,7 +482,28 @@ export class Loader {
                 textureFile, { wrapping: 'repeat' }, uniqueTextureId(textureFile.name));
         };
 
-        const models: { name: string, geometry: Geometry, material: Material }[] = [];
+        const models: { name: string, geometry: Geometry, material: Material, materialName?: string }[] = [];
+        // PBR, through the import rules (graphics/utils/objMaterials.ts): the route every import takes now. The
+        // Blinn-Phong build below stays for a result parsed without them.
+        if (parsed.pbr) {
+            const pbr = parsed.pbr;
+            const ids = registerImages(pbr.images, files, report, i => `${pbr.imageNames[i] ?? `image #${i}`}`,
+                                       dataOnlyImages(pbr.materials));
+            const materials = pbr.materials.map(d => {
+                const textures: Record<string, string | undefined> = {};
+                for (const [slot, index] of Object.entries(d.textures) as [string, number | undefined][])
+                    if (index !== undefined) textures[slot] = ids[index];
+                return materialFromDescriptor(d, textures);
+            });
+            if (report && pbr.notes?.length) report.materials = [...(report.materials ?? []), ...pbr.notes];
+            for (const mesh of parsed.meshes) {
+                const geometry = new Geometry(mesh.positions, mesh.normals, mesh.uvs, mesh.tangents, mesh.bitangents, mesh.indices);
+                const materialName = pbr.materials[mesh.materialIndex]?.name;
+                models.push({ name: mesh.name, geometry, material: materials[mesh.materialIndex] ?? Material.PBR({}),
+                              ...(materialName ? { materialName } : {}) });
+            }
+            return models;
+        }
         for (const mesh of parsed.meshes) {
             // Adopts the typed arrays directly; they may have been transferred from a worker.
             const geometry = new Geometry(

@@ -6,7 +6,9 @@ import type { PhFile, PhFiles } from './api'
 //  - A model is its glTF at that resolution and every file the glTF lists in `include` (its .bin and textures),
 //    each kept at its relative path under a folder named for the asset, so the model importer bundles them and
 //    finds each texture by name. An include's URL is used exactly as given: the .bin of a 1k glTF lives in the 8k
-//    folder.
+//    folder. And its OPACITY maps (top-level `opacity` / `<part>_opacity`), which its glTF loses: Poly Haven's
+//    glTFs ship JPEG textures, so a glass's alpha is gone from them, and the importer's rules restore it from these
+//    (graphics/utils/importMaterialRules.ts `findOpacitySidecar`).
 //  - A material (a Poly Haven texture) is one image per map: Diffuse, the OpenGL normal map (nor_gl: +Y up, which
 //    is the engine's and glTF's convention), the packed `arm` map (ambient occlusion, roughness, metalness in R, G,
 //    B, which the engine reads as its ORM) or, without one, the separate Rough, AO and Metal maps, and the
@@ -100,6 +102,16 @@ export function planDownload(kind: SourceAssetKind, slug: string, files: PhFiles
       if (!isFile(file)) continue
       const clean = rel.replace(/\\/g, '/').replace(/^\/+/, '')
       out.push({ url: file.url, path: `${slug}/${clean}`, name: baseName(clean), size: file.size })
+    }
+    const stem = (name: string) => name.replace(/\.[a-z0-9]+$/i, '').toLowerCase()
+    for (const key of Object.keys(files).filter(k => /(^|_)opacity$/i.test(k))) {
+      const formats = byResolution(files, key)?.[res]
+      const file = formats && (isFile(formats.png) ? formats.png : pickFormat(formats))
+      if (!file) continue
+      const name = baseName(new URL(file.url).pathname)
+      // Already among the glTF's own files (in any format): nothing to add.
+      if (out.some(f => stem(f.name) === stem(name))) continue
+      out.push({ url: file.url, path: `${slug}/textures/${name}`, name, size: file.size })
     }
   } else if (kind === 'hdri') {
     const hdr = byResolution(files, 'hdri')?.[res]?.hdr

@@ -140,6 +140,12 @@ struct CelMaterial {
     uvSpace: i32,
     uvWorldSize: f32,
     uvBlend: f32,
+    /**
+     * Which textures join a TRANSPARENT surface's coverage: 1 the base texture's alpha, 2 the mask's red as an
+     * opacity map (graphics/materialCoverage.ts). Written by MaterialBinder (not Material.Cel), 0 on every opaque
+     * draw, whose alpha is the bloom mask.
+     */
+    coverageMaps: i32,
 #include "./foliageSurfaceMembers.wgsl"
 #include "./materialExtrasMembers.wgsl"
 };
@@ -337,10 +343,14 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     // `alphaCutoff`, the per-material threshold shared with Basic, Blinn-Phong and PBR. Material.Cel
     // defaults it to 0.5 whenever a mask is present and to 0 when there is none, and `parse` applies the
     // same rule, so a cutout behaves identically across every shading model.
-    if (u_material.hasMaskMap != 0 && u_material.alphaCutoff > 0.0) {
-        let mask = cutoutAlpha(sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, su.uv0).r,
-                               su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0));
-        if (mask < u_material.alphaCutoff) { discard; }
+    // One mask fetch for both of its uses: a cutout, or a transparent surface's opacity map (coverageMaps bit 2), which
+    // does not cut. One fetch, not two: a second inlined sampleSurface is compile time under WebGL2.
+    var maskValue = 1.0;
+    let maskIsOpacity = (u_material.coverageMaps & 2) != 0;
+    if (u_material.hasMaskMap != 0 && (u_material.alphaCutoff > 0.0 || maskIsOpacity)) {
+        maskValue = sampleSurface(u_material_maskMap_texture, u_material_maskMap_sampler, su, su.uv0).r;
+        if (!maskIsOpacity && u_material.alphaCutoff > 0.0
+            && cutoutAlpha(maskValue, su.dx0, su.dy0, textureDimensions(u_material_maskMap_texture, 0)) < u_material.alphaCutoff) { discard; }
     }
 #if CLEO_EXTRAS
     // Dissolve (chunks/materialExtras.wgsl): its discard with the others, before any further work.
@@ -370,9 +380,17 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
 
     // Decode the sRGB base colour once to linear; reuse it for both diffuse and ambient tints.
     var baseTex = vec3<f32>(1.0);
+    var baseAlpha = 1.0;
     if (u_material.hasBaseTexture != 0) {
-        baseTex = toLinear(sampleSurface(u_material_baseTexture_texture, u_material_baseTexture_sampler, su, su.uv0).rgb);
+        let baseTexel = sampleSurface(u_material_baseTexture_texture, u_material_baseTexture_sampler, su, su.uv0);
+        baseTex = toLinear(baseTexel.rgb);
+        baseAlpha = baseTexel.a;
     }
+    // How much of a TRANSPARENT surface is there (graphics/materialCoverage.ts): its opacity, times its base
+    // texture's alpha and its opacity map where the material says so. `coverageMaps` is 0 on every opaque draw.
+    var surfCoverage = u_material.opacity;
+    if ((u_material.coverageMaps & 1) != 0) { surfCoverage *= baseAlpha; }
+    if (maskIsOpacity) { surfCoverage *= maskValue; }
 
     var matAmbient = u_material.ambient * baseTex;
     var matDiffuse = u_material.diffuse * baseTex;
@@ -406,8 +424,9 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     }
     // The TRANSPARENCY extras (chunks/materialExtrasTransparency.wgsl): the share of the surface its own colour
     // covers; a refracting surface's bands scaled by it, so its highlight and rim stay whole.
-    let xCoverage = extrasCoverage(u_material.opacity, normal, viewDir);
-    let xTint = matDiffuse;
+    let xCoverage = extrasCoverage(surfCoverage, normal, viewDir);
+    // Tinted by the diffuse colour as much as Refraction's `refractBaseTint` says (1 glTF-style, 0 a glass of its own colour).
+    let xTint = mix(vec3<f32>(1.0), matDiffuse, clamp(u_material.refractBaseTint, 0.0, 1.0));
     if (extrasRefracts()) {
         matDiffuse *= xCoverage;
         matAmbient *= xCoverage;
@@ -491,6 +510,6 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
         result += textureSampleLevel(u_sceneColor_texture, u_sceneColor_sampler, vec2<f32>(0.5), 0.0).rgb
                 * textureSampleLevel(u_sceneDepth_texture, u_sceneDepth_sampler, vec2<f32>(0.5), 0);
     }
-    return vec4<f32>(transparentFogApply(result, fogHere), u_material.opacity);
+    return vec4<f32>(transparentFogApply(result, fogHere), surfCoverage);
 #endif
 }

@@ -40,7 +40,10 @@ describe('every CelMaterial member is written by Material.Cel', () => {
         expect(struct, 'CelMaterial not found').toBeTruthy();
 
         const written = Material.Cel({}).properties;
-        const missing = struct!.map(m => m.name).filter(n => !written.has(n));
+        // Written by MaterialBinder for every material instead (derived from its config and maps, never stored):
+        // graphics/materialCoverage.ts.
+        const BINDER_WRITTEN = new Set(['coverageMaps']);
+        const missing = struct!.map(m => m.name).filter(n => !written.has(n) && !BINDER_WRITTEN.has(n));
         expect(missing, `CelMaterial members Material.Cel never writes: ${missing.join(', ')}`).toEqual([]);
     });
 

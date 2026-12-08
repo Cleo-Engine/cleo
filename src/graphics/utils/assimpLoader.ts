@@ -7,6 +7,7 @@ import { Logger } from "../../core/logger";
 // split this multi-MB emscripten blob into a second chunk nothing loads it from.
 // @ts-ignore -- emscripten UMD artifact, no declarations
 import assimpjs from './assimpjs';
+import type { ObjPbr } from './objMaterials';
 
 // aiTextureType. A `$tex.file` property carries its type in `semantic`, and a material may well use more
 // than one of these for the same slot, so each slot below is a PREFERENCE LIST tried in order.
@@ -174,6 +175,8 @@ export interface AssimpTextureSlots {
     normalMap?: string;
     occlusionMap?: string;
     metallicRoughnessTexture?: string;
+    /** A Phong specular map, read as a specular LEVEL (Material.PBR `specularMap`). */
+    specularMap?: string;
 }
 
 /**
@@ -185,9 +188,43 @@ export interface AssimpTextureSlots {
  * maps, not to fail the import.
  */
 async function readAssimpTextureSlots(files: File[]): Promise<AssimpTextureSlots[]> {
+    return (await readAssimpMaterials(files)).slots;
+}
+
+/**
+ * One material's transparency as assimp's own reading of the source has it, in an FBX material's terms
+ * (fbxEmbedded.ts `applyFbxMaterials` reads them): an ASCII .fbx has no binary records to read them from.
+ */
+export interface AssimpMaterialProps {
+    name: string;
+    slots: Record<string, string>;
+    props: Record<string, number | number[]>;
+}
+
+/**
+ * The texture slots and the transparency of every material, from ONE assjson pass (see
+ * {@link readAssimpTextureSlots}). Never throws.
+ */
+async function readAssimpMaterials(files: File[]): Promise<{ slots: AssimpTextureSlots[]; materials: AssimpMaterialProps[] }> {
     try {
         const { materials } = await loadAssimpModelFromFiles(files);
-        return (materials ?? []).map((mat: any): AssimpTextureSlots => {
+        const props = (materials ?? []).map((mat: any): AssimpMaterialProps => {
+            const list: AiMaterialProperties[] = mat?.properties ?? [];
+            const value = (key: string) => list.find(p => p.key === key && (p.semantic ?? 0) === 0)?.value;
+            const out: Record<string, number | number[]> = {};
+            const n = (v: unknown) => Array.isArray(v) && v.length === 1 ? Number(v[0]) : Number(v);
+            const opacity = value('$mat.opacity'), factor = value('$mat.transparencyfactor'), colour = value('$clr.transparent');
+            if (opacity !== undefined && Number.isFinite(n(opacity))) out.Opacity = n(opacity);
+            if (factor !== undefined && Number.isFinite(n(factor))) out.TransparencyFactor = n(factor);
+            if (Array.isArray(colour) && colour.length >= 3) out.TransparentColor = colour.slice(0, 3).map(Number);
+            const ior = value('$mat.refracti');
+            if (ior !== undefined && Number.isFinite(n(ior)) && n(ior) > 1) out.IOR = n(ior);
+            const transmission = value('$mat.transmission.factor');
+            if (transmission !== undefined && Number.isFinite(n(transmission))) out.transmission = n(transmission);
+            const mask = list.find(p => p.key === '$tex.file' && p.semantic === MASK_TEXTURE)?.value;
+            return { name: String(value('?mat.name') ?? ''), slots: typeof mask === 'string' && mask ? { TransparentColor: mask.split(/[\\/]/).pop()! } : {}, props: out };
+        });
+        const slots = (materials ?? []).map((mat: any): AssimpTextureSlots => {
             const props: AiMaterialProperties[] = mat?.properties ?? [];
             const texFiles = props.filter(p => p.key === '$tex.file');
             const pick = (types: number[]): string | undefined => {
@@ -198,12 +235,14 @@ async function readAssimpTextureSlots(files: File[]): Promise<AssimpTextureSlots
             return {
                 normalMap: pick(NORMAL_SLOT),
                 occlusionMap: pick([AMBIENT_TEXTURE]),
-                metallicRoughnessTexture: pick([SPECULAR_TEXTURE]),
+                // A specular LEVEL, as Unreal's FBX import reads it: not a metal/roughness map.
+                specularMap: pick([SPECULAR_TEXTURE]),
             };
         });
+        return { slots, materials: props };
     } catch (error) {
         Logger.print('warn', ['Could not read assimp material slots:', error], 'Import');
-        return [];
+        return { slots: [], materials: [] };
     }
 }
 
@@ -386,6 +425,11 @@ export interface ParsedMesh {
 export interface AssimpParseResult {
     meshes: ParsedMesh[];
     materials: { name: string; material: OutputMaterial }[];
+    /**
+     * The same materials described as PBR (utils/objMaterials.ts), refined by the import rules: what the assembler
+     * builds when it is present. Set by the importer, not by `parseAssimpFiles`.
+     */
+    pbr?: ObjPbr;
 }
 
 // Parse model files into plain data. PURE — no DOM, no WebGL, no engine imports — which is what lets
@@ -422,11 +466,13 @@ async function parseAssimpFiles(files: File[]): Promise<AssimpParseResult> {
 // The buffers in `result` that can be transferred rather than copied across a worker boundary.
 // Transferring DETACHES them in the sender, so only use these when it is done with the result.
 function parseResultTransferables(result: AssimpParseResult): ArrayBuffer[] {
-    const out: ArrayBuffer[] = [];
+    const out = new Set<ArrayBuffer>();
     for (const m of result.meshes)
         for (const a of [m.positions, m.normals, m.uvs, m.tangents, m.bitangents, m.indices])
-            if (a.byteLength > 0) out.push(a.buffer as ArrayBuffer);
-    return out;
+            if (a.byteLength > 0) out.add(a.buffer as ArrayBuffer);
+    for (const image of result.pbr?.images ?? [])
+        if (image.kind === 'bytes' && image.bytes.byteLength > 0) out.add(image.bytes.buffer as ArrayBuffer);
+    return [...out];
 }
 
-export { loadAssimpModel, loadAssimpModelFromFiles, parseMaterial, convertToGltf2FromFiles, readAssimpTextureSlots, parseAssimpFiles, parseResultTransferables };
+export { loadAssimpModel, loadAssimpModelFromFiles, parseMaterial, convertToGltf2FromFiles, readAssimpTextureSlots, readAssimpMaterials, parseAssimpFiles, parseResultTransferables };

@@ -43,6 +43,14 @@ const MAX_BONE_INFLUENCE: i32 = 4;
 @group(0) @binding(4) var u_tintDepth_texture: texture_depth_2d_array;
 @group(0) @binding(5) var u_tintDepth_sampler: sampler_comparison;
 #endif
+// A transparent surface's opacity map (graphics/materialCoverage.ts): its red scales the coverage, as the surface's
+// does. White when it has none.
+@group(0) @binding(6) var u_tintOpacity_texture: texture_2d<f32>;
+@group(0) @binding(7) var u_tintOpacity_sampler: sampler;
+// The PBR surface's packed ORM texture (systems/texturePacker.ts), for a MAPPED metallic (blue): a glass sharing a
+// metal's ARM atlas is metal only where its map says so. White when it has none.
+@group(0) @binding(8) var u_tintOrm_texture: texture_2d<f32>;
+@group(0) @binding(9) var u_tintOrm_sampler: sampler;
 
 // Two blocks, one per stage: a block both stages read becomes two GLSL blocks sharing member names, which
 // does not link (tests/glslProgramLinkability.test.ts). What the fragment stage needs of the view rides varyings.
@@ -78,7 +86,10 @@ struct TintCasterUniforms {
     u_tintTranslucency: vec4<f32>,
     /** x = translucency, y = metallic, z = cutoff, w = 1 when the cutout reads red. */
     u_tintParams: vec4<f32>,
-    /** x = 1: a colour texture; y = 1: its alpha scales the coverage; z = 1: Fresnel opacity; w = 1: refraction. */
+    /**
+     * x = 1: a colour texture; y = which textures scale the coverage, as the surface's `coverageMaps` (1 the colour
+     * texture's alpha, 2 the opacity map's red); z = 1: Fresnel opacity; w = 1: refraction.
+     */
     u_tintFlags: vec4<f32>,
     /** x = Fresnel opacity's edge opacity, y = its power, z = index of refraction (this draw's), w = 1: lenses. */
     u_tintFresnel: vec4<f32>,
@@ -86,7 +97,11 @@ struct TintCasterUniforms {
     u_tintAbsorb: vec4<f32>,
     /** Dissolve: amount, noise size, edge width, 1 when on (lit only). */
     u_tintDissolve: vec4<f32>,
-    /** x = the tint atlas's resolution, yzw unused. */
+    /**
+     * x = the tint atlas's resolution; y = where metallic comes from: 0 the scalar, 1 the map instead, 2 the map times
+     * the scalar (Material.PBR `factorsScaleMaps`); z = how much the base colour tints what refracts through
+     * (Refraction's `refractBaseTint`); w unused.
+     */
     u_tintTarget: vec4<f32>,
 };
 @group(1) @binding(1) var<uniform> u_tintCaster: TintCasterUniforms;
@@ -280,6 +295,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let xtCutTexel = textureSample(u_texture_texture, u_texture_sampler, in.uv);
     let xtCut = cutoutAlpha(select(xtCutTexel.a, xtCutTexel.r, u_tintCaster.u_tintParams.w > 0.5),
                             dpdx(in.uv), dpdy(in.uv), textureDimensions(u_texture_texture, 0));
+    let xtOpacity = textureSample(u_tintOpacity_texture, u_tintOpacity_sampler, in.uv).r;
+    let xtOrmMetal = textureSample(u_tintOrm_texture, u_tintOrm_sampler, in.uv).b;
 #if TINT_CAUSTIC
     let xtDx = dpdx(in.origUv);
     let xtDy = dpdy(in.origUv);
@@ -297,10 +314,14 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     var xtBase = u_tintCaster.u_tintBase.rgb;
     var xtA = u_tintCaster.u_tintBase.a;
+    let xtAlphaBits = u32(u_tintCaster.u_tintFlags.y + 0.5);
     if (u_tintCaster.u_tintFlags.x > 0.5) {
         xtBase *= pow(max(xtColor.rgb, vec3<f32>(0.0)), vec3<f32>(2.2));
-        if (u_tintCaster.u_tintFlags.y > 0.5) { xtA *= xtColor.a; }
+        if ((xtAlphaBits & 1u) != 0u) { xtA *= xtColor.a; }
     }
+    if ((xtAlphaBits & 2u) != 0u) { xtA *= xtOpacity; }
+    // What refracts through is tinted by the base colour as much as the surface's is (Refraction's `refractBaseTint`).
+    let xtTint = mix(vec3<f32>(1.0), xtBase, clamp(u_tintCaster.u_tintTarget.z, 0.0, 1.0));
     var xtCos = 1.0;
 #if !TINT_BASIC
     xtCos = clamp(abs(dot(normalize(in.normal), normalize(in.travel))), 0.0, 1.0);
@@ -309,7 +330,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         xtA = clamp(mix(xtA, u_tintCaster.u_tintFresnel.x, xtF), 0.0, 1.0);
     }
 #endif
-    let xtMetal = u_tintCaster.u_tintParams.y;
+    var xtMetal = u_tintCaster.u_tintParams.y;
+    if (u_tintCaster.u_tintTarget.y > 1.5) { xtMetal *= xtOrmMetal; }
+    else if (u_tintCaster.u_tintTarget.y > 0.5) { xtMetal = xtOrmMetal; }
 
 #if TINT_CAUSTIC
     let xtK = (1.0 - xtA) * (1.0 - in.fresnel) * (1.0 - xtMetal);
@@ -319,7 +342,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Light grazing the rim gets in at a slant, and its vertices' bends run wild there: faded out over the last
     // stretch toward the silhouette rather than thrown across the floor in streaks.
     let xtRim = smoothstep(0.0, 0.2, in.facing);
-    return vec4<f32>(u_tintCaster.u_tintAbsorb.rgb * xtBase * (xtK * xtRatio * xtRim) * xtChannel, in.lightDepth);
+    return vec4<f32>(u_tintCaster.u_tintAbsorb.rgb * xtTint * (xtK * xtRatio * xtRim) * xtChannel, in.lightDepth);
 #else
     // Through the covered part: what its Translucency lets through, in its own colour.
     var xtT = transmissionAlbedo(xtBase, u_tintCaster.u_tintTranslucency.rgb, u_tintCaster.u_tintTranslucency.a)
@@ -331,7 +354,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             let xtIor = max(u_tintCaster.u_tintFresnel.z, 1.0);
             let xtF0 = pow((xtIor - 1.0) / (xtIor + 1.0), 2.0);
             let xtFr = xtF0 + (1.0 - xtF0) * pow(1.0 - xtCos, 5.0);
-            xtT += u_tintCaster.u_tintAbsorb.rgb * xtBase * ((1.0 - xtA) * (1.0 - xtFr) * (1.0 - xtMetal));
+            xtT += u_tintCaster.u_tintAbsorb.rgb * xtTint * ((1.0 - xtA) * (1.0 - xtFr) * (1.0 - xtMetal));
         }
     } else {
         xtT += vec3<f32>(1.0 - xtA);
