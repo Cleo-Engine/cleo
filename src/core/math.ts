@@ -1356,6 +1356,16 @@ export function floatToHalf(v: number): number {
     return (mant & 0x1000) ? h + 1 : h;
 }
 
+/** The number binary16 bits `h` hold: {@link floatToHalf}'s inverse. */
+export function halfToFloat(h: number): number {
+    const sign = h & 0x8000 ? -1 : 1;
+    const exp = (h >> 10) & 0x1f;
+    const mant = h & 0x3ff;
+    if (exp === 0) return sign * mant * 2 ** -24;
+    if (exp === 31) return mant ? NaN : sign * Infinity;
+    return sign * (1 + mant / 1024) * 2 ** (exp - 15);
+}
+
 /** Convert a float array to binary16 bits, element for element. */
 export function floatsToHalves(src: Float32Array, dst: Uint16Array): void {
     const n = Math.min(src.length, dst.length);

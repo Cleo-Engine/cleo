@@ -432,6 +432,7 @@ export class Renderer {
             lightGrid: () => this._lighting.activeLightGrid.texture,
             weatherShelter: () => this._shadows.shelterFBO.texture,
             bakedOcclusion: () => this._gi.occlusionTexture,
+            bakedLighting: () => this._gi.bakedLightingTexture,
             occluders2D: () => this._lighting.occluders2D.texture,
             fogVolume: () => this._transparentFog.texture,
             // Translucent Shadow's tint atlas (render/translucentShadows.ts), or its 1x1 white stand-in.

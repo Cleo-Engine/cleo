@@ -121,6 +121,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (mode == 6) {
         return vec4<f32>(toSrgb(toneCurve(t.rgb * u_debug.u_exposure, u_debug.u_toneMapper)), 1.0);
     }
+    // Baked light (chunks/bakedLighting.wgsl): its magnitude, as an additive volume's is stored negative.
+    if (mode == 11) {
+        return vec4<f32>(toSrgb(toneCurve(abs(t.rgb) * u_debug.u_exposure, u_debug.u_toneMapper)), 1.0);
+    }
     if (mode == 7) { return vec4<f32>(heatMap(t.r), 1.0); }
     // The albedo target's SIGNED alpha: metallic as greyscale, and a translucent dielectric's
     // `-translucency` (pbrGBuffer.wgsl) as green, so the two packed meanings stay apart on screen.
@@ -135,7 +139,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // elsewhere a hue per extras-table slot, brightened by the per-pixel values (thickness, clearcoat mask)
     // so a mask map reads on it. The slot is r / 255, far too dim to show as it is.
     if (mode == 10) {
-        let slot = round(t.r * 255.0);
+        // Bit 7 is a texel's baked light (chunks/bakedLighting.wgsl), not part of the slot.
+        let slotRaw = round(t.r * 255.0);
+        let slot = select(slotRaw, slotRaw - 128.0, slotRaw >= 128.0);
         if (slot < 0.5) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
         let hue = fract(slot * 0.618034);
         let rgb = clamp(abs(fract(vec3<f32>(hue) + vec3<f32>(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0,

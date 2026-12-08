@@ -75,6 +75,10 @@ fn vs_main(
 #if CLEO_LIGHTMAP_UV
     let lightmap = objectLightmap(objectIndex);
     out.lightmapUv = vec3<f32>(texCoord1 * lightmap.xy + lightmap.zw, objectLightmapLayer(objectIndex));
+    // The baked light's map shares the occlusion map's scale (its map and page are both smaller by the same
+    // ratio): only where it sits differs (t7.yzw), and its multiplier rides in t4.w.
+    let baked = objectBakedLight(objectIndex);
+    out.bakedLightUv = vec4<f32>(texCoord1 * lightmap.xy + baked.xy, baked.z, params.w);
 #endif
     out.lodFade = dissolveLodFade(vec2<f32>(params.x, u_transform.u_ditherPhase));
     cameraHoleVarying(&out, u_transform.u_camHole,

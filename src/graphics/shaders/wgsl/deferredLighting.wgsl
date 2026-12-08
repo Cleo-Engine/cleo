@@ -548,14 +548,19 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // programs that shade no extras, so every variant's bind group has the same entries.
     // The extras table likewise, behind a test no texel passes.
     let extrasKeep = select(0.0, u_extrasTable.u_extrasRecords[0].x, gExtrasTexel.r < -1.0);
-    let emissive = emissiveAO.rgb * u_lighting.u_preExposure + vec3<f32>(min(gExtrasTexel.r, 0.0) + extrasKeep);
+    // A texel wearing BAKED LIGHT (a GI Volume's lighting bake, chunks/bakedLighting.wgsl) has bit 7 of the extras
+    // slot set, and its emissive channel holds the baked E/pi instead (absolute). It glows nothing: the bake is
+    // taken where the material has no emission (pbrGBuffer.wgsl).
+    let bakedLight = gExtrasTexel.r > 0.45;
+    let emissive = select(emissiveAO.rgb * u_lighting.u_preExposure, vec3<f32>(0.0), bakedLight)
+                 + vec3<f32>(min(gExtrasTexel.r, 0.0) + extrasKeep);
     let ao = emissiveAO.a;
 
     let worldPos = reconstructWorldPos(uv, depth);
     let V = normalize(u_lighting.u_viewPos - worldPos);
 #if CLEO_EXTRAS
     // The material LIGHTING extras of this texel: its slot in the frame's table (0 = none), see extrasLitOfTexel.
-    let extrasSlot = i32(round(gExtrasTexel.x * 255.0));
+    let extrasSlot = i32(round(gExtrasTexel.x * 255.0)) & 127;   // bit 7 is baked light's
     var extrasLit: ExtrasLit;
     extrasLit.mask = 0;
     if (extrasSlot > 0) { extrasLit = extrasLitOfTexel(extrasSlot, gExtrasTexel, N, V); }
@@ -633,7 +638,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // The GI Volumes claim FIRST: theirs is the most specific light there is, per point inside the box
     // rather than one value for it. What they leave the probes share as before.
     // An ADDITIVE volume's claim is not in `a`: its light goes on top of the fill rather than in its place.
-    let gi = sampleGI(uv, depth, N);            // rgb = sum of claim x E/pi (pre-exposed, x intensity), a = share replaced
+    var gi = sampleGI(uv, depth, N);            // rgb = sum of claim x E/pi (pre-exposed, x intensity), a = share replaced
+    // Baked light stands in for the volumes' light, per texel; the share of the fill they replace stays theirs (all of
+    // it, or none under an additive volume).
+    if (bakedLight) { gi = vec4<f32>(max(emissiveAO.rgb, vec3<f32>(0.0)) * u_lighting.u_preExposure, gi.a); }
     var fallbackShare = 1.0 - gi.a;
     var probeDiffuse = gi.rgb;
     var probeBack = gi.rgb;                  // a translucent surface's back takes the front's GI (v1)

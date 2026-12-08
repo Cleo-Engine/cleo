@@ -183,6 +183,7 @@ export class DebugViews {
         }
 
         // mode: 0 passthrough RGB · 1 normal remap · 2 alpha->grayscale · 3 depth · 4 red->grayscale · 8 signed metallic · 9 black · 10 extras
+        //       · 11 |rgb| through the image's curve
         let tex: Texture;
         let mode = 0;
         switch (this.debugView) {
@@ -228,6 +229,10 @@ export class DebugViews {
                 else { tex = gi; mode = this.debugView === 'gi' ? 6 : 2; }
                 break;
             }
+            // A GI Volume's baked light where a texel wears it (chunks/bakedLighting.wgsl: the emissive channel, an
+            // additive volume's stored negative), on the GI channel's grey card so the two compare; a glowing
+            // surface shows its own glow, as in Emissive.
+            case 'bakedLight': tex = this._targets.gBuffer.colors[2]; mode = 11; break;
             case 'bloom':     tex = this._post.bloomMips[0].colors[0];  mode = 6; break;
             // The bloom-eligibility mask itself: the scene buffer's ALPHA, as greyscale. White blooms,
             // black cannot. Exists because "bloom does nothing" is otherwise indistinguishable between
@@ -260,7 +265,9 @@ export class DebugViews {
         // here on purpose — a debug channel is a picture of a BUFFER, and a grade would misreport it.
         this._shaderManager.setUniform('u_toneMapper', this._post.toneMapperId());
         // Used by the tonemapped channels; the GI channel's light lands on an 18% grey card.
-        this._shaderManager.setUniform('u_exposure', displayExposure(this._view) * (this.debugView === 'gi' ? 0.18 : 1));
+        // The baked light is stored absolute (the deferred pass pre-exposes it), the GI's pre-exposed.
+        const card = this.debugView === 'gi' ? 0.18 : this.debugView === 'bakedLight' ? 0.18 * this._view.preExposure : 1;
+        this._shaderManager.setUniform('u_exposure', displayExposure(this._view) * card);
         // The depth attachment rides along on every channel, because WebGPU requires every binding the
         // shader declares to be present and only mode 3 actually reads it.
         this._passes.drawFullscreenAndEnd(pass);

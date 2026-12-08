@@ -146,6 +146,8 @@ export class MaterialBinder {
         // the deferred geometry stage binds no lighting block. `setUniform` no-ops on the material
         // types that do not declare it (basic, blinn-phong), which is what keeps this one line enough.
         this._shaderManager.setUniform('u_material.specularAA', this._host.specularAa());
+        // Baked light (chunks/bakedLighting.wgsl): renderer state again, off while a probe captures.
+        this._shaderManager.setUniform('u_material.bakedLighting', this._bakedLighting());
     }
 
     /**
@@ -228,7 +230,14 @@ export class MaterialBinder {
         view[22] = this._host.specularAa() ? 1 : 0;
         // The overlay draws the same materials at pre-exposure 1, so it must not skip their write.
         view[23] = this._view.drawPreExposure;
+        // A capture draws them with baked light off (see `bakedLighting` in applyProperties).
+        view[24] = this._bakedLighting();
         return view;
+    }
+
+    /** 1 when the static G-buffer takes a GI Volume's baked light: never in a capture (a probe would give it back). */
+    private _bakedLighting(): number {
+        return this._view.capturing || this._view.cubeFace ? 0 : 1;
     }
 
     /**

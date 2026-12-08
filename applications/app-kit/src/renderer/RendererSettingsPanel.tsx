@@ -31,6 +31,7 @@ const CHANNELS: { key: string; label: string }[] = [
   { key: 'ssrConfidence', label: 'Refl. Share' },
   { key: 'gi',        label: 'GI' },
   { key: 'giCoverage', label: 'GI Share' },
+  { key: 'bakedLight', label: 'Baked Light' },
   { key: 'shadow',    label: 'Shadow' },
   { key: 'cascades',  label: 'Cascades' },
   { key: 'bloom',     label: 'Bloom' },

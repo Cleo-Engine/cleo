@@ -33,6 +33,9 @@ export const SCENE_COLOR_FIELD = 'u_sceneColor';
  */
 export const BAKED_OCCLUSION_FIELD = 'u_bakedOcclusion';
 
+/** Beside it, the scene's baked LIGHTING maps (chunks/bakedLighting.wgsl): the frame's texture array too. */
+export const BAKED_LIGHTING_FIELD = 'u_bakedLighting';
+
 /** One owner's last bind group for a pipeline and group index. See `BindGroupCache._lastGroups`. */
 interface LastGroup {
     readonly pipeline: RenderPipeline;
@@ -75,6 +78,8 @@ export interface BindGroupHost {
     shadowTint(): Texture;
     /** The baked occlusion maps' texture array (render/gi/occlusionMaps.ts), or null for the 1-layer fallback. */
     bakedOcclusion(): Texture | null;
+    /** The baked lighting maps' texture array (render/gi/occlusionMaps.ts), or null for the 1-layer fallback. */
+    bakedLighting(): Texture | null;
 }
 
 /**
@@ -297,6 +302,7 @@ export class BindGroupCache {
             if (field === FOG_VOLUME_FIELD) { textures.push(this._host.fogVolume()); continue; }
             if (field === SCENE_COLOR_FIELD) { textures.push(this._targets.refraction?.colors[0] ?? this.fallbackTexture); continue; }
             if (field === BAKED_OCCLUSION_FIELD) { textures.push(this._host.bakedOcclusion() ?? this.fallbackFor('texture_2d_array')); continue; }
+            if (field === BAKED_LIGHTING_FIELD) { textures.push(this._host.bakedLighting() ?? this.fallbackFor('texture_2d_array')); continue; }
             // A cutout's edge-padded base colour stands in for the authored one (TexturePacker
             // `_syncDilation`); until it is baked, or once it is swept, the authored map draws.
             const dilated = field === 'baseColorTexture' ? material.textures.get(DILATED_BASE_SLOT) : undefined;
@@ -326,6 +332,7 @@ export class BindGroupCache {
             if (resource.glslName === FOG_VOLUME_FIELD) { textures.push(this._host.fogVolume()); continue; }
             if (resource.glslName === SCENE_COLOR_FIELD) { textures.push(this._targets.refraction?.colors[0] ?? this.fallbackTexture); continue; }
             if (resource.glslName === BAKED_OCCLUSION_FIELD) { textures.push(this._host.bakedOcclusion() ?? this.fallbackFor(resource.type)); continue; }
+            if (resource.glslName === BAKED_LIGHTING_FIELD) { textures.push(this._host.bakedLighting() ?? this.fallbackFor(resource.type)); continue; }
             textures.push(resource.glslName === 'u_envMap' ? this.fallbackCube : this.fallbackFor(resource.type));
         }
         return this.textureGroup(pipeline, 0, textures, bindings);

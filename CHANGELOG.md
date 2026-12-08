@@ -122,8 +122,18 @@ Sections written before that are generated commit lists.
   Material editor: **Use texture alpha**, **Write depth**, the Mask's **Cutout / Opacity** use, **Sliders scale
   maps**, the **Specular** slot, and Refraction's **Tint by base colour**; materials made before keep their look.
   Player contract 80.
+- **Baked indirect lighting:** for scenes whose lighting stays as it is, a GI Volume also bakes each static model's
+  indirect light (Baked maps ▸ **Bake indirect lighting**, off by default). Each lighting texel casts rays into the
+  scene and what they meet is lit on the GPU by the same code that lights the volume's probes, so baked surfaces and
+  moving characters match; the lamps' bounce comes as photons shot from each lamp, so it stays even rather than
+  speckled, and glowing materials join in with **Glowing surfaces light**. The light that leaked through thin walls
+  and blurred into corners stays where it belongs. It is used in the probes' place per texel, through the G-buffer,
+  with the surface's albedo and occlusion and the screen-space shading applied, and the new **Baked Light** debug
+  channel shows it. When a baked lamp or the sun changes, the models drop it at once and the probes light them until
+  the next bake, which keeps the occlusion when nothing it covers changed. The probes' relight and the gather now
+  share one lighting chunk. Player contract 82.
 - **Baked occlusion maps:** a GI Volume bakes ambient occlusion per texel for the static PBR models in its box
-  (**Bake occlusion**, cancellable), traced against every static model and the landscape round it on a pool of
+  (**Bake maps**, cancellable), traced against every static model and the landscape round it on a pool of
   workers. The foot of a wall, the floor under a crate and the joints between stones darken; direct light and
   emission do not, and it holds as the sun moves. It is applied in the G-buffer's AO, so the probes, the ambient,
   the sky and the screen-space bounce all take it, and the AO debug channel shows it. A model's second uv set is

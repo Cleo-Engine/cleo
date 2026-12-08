@@ -38,6 +38,9 @@ fn objectLightmap(i: u32) -> vec4<f32> { return objectTexel((i << OBJECT_RECORD_
 /** A MODEL's baked occlusion atlas layer + 1 (t7.x): 0 when it has no map. */
 fn objectLightmapLayer(i: u32) -> f32 { return objectTexel((i << OBJECT_RECORD_SHIFT) + 7u).x; }
 
+/** A MODEL's baked LIGHTING map (t7.yzw): its offset.xy in the lighting atlas and its layer + 1 (0: none). */
+fn objectBakedLight(i: u32) -> vec3<f32> { return objectTexel((i << OBJECT_RECORD_SHIFT) + 7u).yzw; }
+
 /** A sprite's (intensity, lit ambient r, g, b). Its soft fade is objectParams().w. Zero for a model. */
 fn objectSpriteExtra(i: u32) -> vec4<f32> { return objectTexel((i << OBJECT_RECORD_SHIFT) + 7u); }
 
