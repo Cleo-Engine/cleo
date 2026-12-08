@@ -8,16 +8,32 @@
 import playerContract from './playerContract.json';
 // The container primitives (alignment, chunk refs, byte hashing) are shared with the project export's
 // assets.bin — see utils/chunkBlob.ts.
-import { ChunkWriter, align4, asBytes, hashBytes, FNV_OFFSET, type ChunkRef } from '@cleo/app-kit/utils/chunkBlob';
+import { align4, asBytes, hashBytes, FNV_OFFSET, type ChunkRef } from '@cleo/app-kit/utils/chunkBlob';
+import { deflateBytes } from '@cleo/app-kit/utils/bytes';
 import { serializedTerrainFoliageRules } from '../../utils/terrainJson';
+import { packPayloads, type GeometryRecord, type PayloadSink } from '../../utils/payloads';
+// Types only: the encoder (meshoptimizer's, with its WASM) is handed in by the publish job, because the player
+// imports this module for the format's constants and must not carry it (vite.player.config.ts).
+import type { ChunkKind, EncodedChunk } from './chunkCodec';
 
-/** File layout, version 1:
+/** Compresses one chunk: publish/chunkCodec.ts's encodeChunk. */
+export type ChunkEncoder = (view: ArrayBufferView, how: ChunkKind) => Promise<EncodedChunk>;
+
+/** File layout, versions 1 and 2:
  *
  *   0   magic "CLEOPAK1"   8 bytes ASCII
- *   8   uint32 LE  version         format version (1)
- *   12  uint32 LE  manifestLength  byte length of the JSON manifest
- *   16  manifest            UTF-8 JSON, zero-padded to the next 4-byte boundary
+ *   8   uint32 LE  version         format version (1, or 2: compressed)
+ *   12  uint32 LE  manifestLength  byte length of the manifest as stored
+ *   16  manifest            UTF-8 JSON (version 2: DEFLATEd), zero-padded to the next 4-byte boundary
  *   ..  blob region         concatenated chunks, each zero-padded to a 4-byte boundary
+ *
+ * Version 2 is what a publish writes (packGameBinCompressed), losslessly smaller: the manifest is DEFLATEd, the
+ * bulk payloads that rode inside it as number arrays and data URLs (animation samplers, skins, foliage instances,
+ * thumbnails, skybox faces) move into ONE chunk, `payloads`, behind the payload markers of utils/payloads.ts
+ * (their references are offsets into that chunk), and each chunk is compressed on its own (publish/chunkCodec.ts),
+ * saying how on its reference. The player puts every marker back as it reads the manifest, so what the engine sees
+ * is exactly what version 1 carries. Version 1 (packGameBin) is Play in window's: no time spent compressing what
+ * is read once from a local Blob.
  *
  * New optional manifest fields are added without a version bump; a reader that does not know a field
  * ignores it and an older file simply lacks it.
@@ -31,7 +47,14 @@ import { serializedTerrainFoliageRules } from '../../utils/terrainJson';
  */
 export const PACK_MAGIC = 'CLEOPAK1';
 export const PACK_VERSION = 1;
+/** The compressed layout a publish writes (see above). */
+export const PACK_VERSION_COMPRESSED = 2;
 export const PACK_HEADER_BYTES = 16;
+/**
+ * In a compressed pack, payloads under this many bytes stay in the manifest (which is DEFLATEd as a whole): below
+ * it a marker weighs about what the numbers do in the JSON.
+ */
+const PAYLOAD_MIN_BYTES = 64;
 
 /**
  * Player contract — a SECOND version number, orthogonal to PACK_VERSION above.
@@ -145,6 +168,11 @@ export interface PackManifest {
   sounds?: PackedSound[];
   /** GI Volume bakes (`.cgib`), by bake id. Absent on older games and on games with none. */
   giBakes?: { id: string; o: number; l: number }[];
+  /**
+   * A compressed pack's payloads (layout version 2): the one chunk every payload marker in the manifest points
+   * into, read with the manifest. Absent from version 1 and when nothing was big enough to move.
+   */
+  payloads?: ChunkRef;
 }
 
 export interface PackStats {
@@ -152,6 +180,50 @@ export interface PackStats {
   textures: number;
   sounds: number;
   bytes: number;
+  /** A compressed pack: what its chunks and manifest weigh decoded, for the log. */
+  decodedBytes?: number;
+}
+
+/**
+ * The blob being built: chunks queued with their references, laid out once everything is in -- raw (version 1)
+ * or each compressed on its own (version 2), which is why an offset is only known at the end. A reference is
+ * filled in IN PLACE, so every manifest field holding it sees its final offset, length and codec.
+ */
+class PackWriter {
+  private readonly queue: { view: ArrayBufferView; ref: ChunkRef; how: ChunkKind }[] = [];
+
+  add(view: ArrayBufferView, how: ChunkKind = { kind: 'store' }): ChunkRef {
+    const ref: ChunkRef = { o: 0, l: view.byteLength };
+    this.queue.push({ view, ref, how });
+    return ref;
+  }
+
+  /** Every chunk as it is, at 4-byte boundaries. */
+  layoutRaw(): Uint8Array {
+    let length = 0;
+    for (const q of this.queue) { q.ref.o = length; q.ref.l = q.view.byteLength; length = align4(length + q.view.byteLength); }
+    const out = new Uint8Array(length);
+    for (const q of this.queue) out.set(new Uint8Array(q.view.buffer, q.view.byteOffset, q.view.byteLength), q.ref.o);
+    return out;
+  }
+
+  /** Every chunk compressed as its kind allows (or as it is, when that saves nothing), at 4-byte boundaries. */
+  async layoutCompressed(encodeChunk: ChunkEncoder): Promise<{ blob: Uint8Array; decodedBytes: number }> {
+    const stored: Uint8Array[] = [];
+    let length = 0, decodedBytes = 0;
+    for (const q of this.queue) {
+      const e = await encodeChunk(q.view, q.how);
+      q.ref.o = length;
+      q.ref.l = e.bytes.byteLength;
+      if (e.c) { q.ref.c = e.c; q.ref.u = e.u; if (e.s !== undefined) q.ref.s = e.s; }
+      stored.push(e.bytes);
+      decodedBytes += q.view.byteLength;
+      length = align4(length + e.bytes.byteLength);
+    }
+    const blob = new Uint8Array(length);
+    this.queue.forEach((q, i) => blob.set(stored[i], q.ref.o));
+    return { blob, decodedBytes };
+  }
 }
 
 /**
@@ -231,10 +303,106 @@ function sameGeometry(a: GeoArrays, b: GeoArrays): boolean {
  * geometry table. Safe because the caller sends the object into the worker by structured clone.
  */
 export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats } {
-  // Plain `add`, not `addInterned`: this format dedupes one level up, at the GEOMETRY (see intern below),
-  // so two meshes sharing only their normals still get their own contiguous records.
-  const blob = new ChunkWriter();
-  const addChunk = (view: ArrayBufferView): ChunkRef => blob.add(view);
+  const { manifest, writer, finish, counter } = assemble(data);
+  const blobBytes = writer.layoutRaw();
+  finish();
+  return writeContainer(manifest, blobBytes, new TextEncoder().encode(JSON.stringify(withHash(manifest, blobBytes))),
+                        PACK_VERSION, counter);
+}
+
+/**
+ * Pack `data` as a COMPRESSED `game.bin` (version 2, see the layout above): what a publish writes. Lossless: the
+ * player gets back exactly the manifest and the chunks {@link packGameBin} would have written. Mutates `data` as
+ * packGameBin does. `encode` is chunkCodec.ts's encodeChunk (see the import above for why it is passed in).
+ */
+export async function packGameBinCompressed(data: any, encode: ChunkEncoder): Promise<{ buffer: ArrayBuffer; stats: PackStats }> {
+  const { manifest, writer, finish, counter } = assemble(data);
+  // The bulk payloads left in the manifest (now plain arrays and strings, see assemble) move into one chunk, which
+  // the player reads, and inflates, once: thousands of small chunks would each cost a read and a decompressor.
+  const arena = new PayloadArena();
+  const sink: PayloadSink<ChunkRef> = {
+    minBytes: PAYLOAD_MIN_BYTES,
+    // The arena is DEFLATEd as a whole; DEFLATE within it would only stop that from finding anything.
+    deflate: false,
+    add(view, extra) {
+      const ref = arena.add(view);
+      if (extra) Object.assign(ref, extra);
+      return ref;
+    },
+    // Meshes were interned into the geometry table above; one that is still here is kept inline.
+    geometry: (record: GeometryRecord<ChunkRef>) => record,
+  };
+  await packPayloads(PAYLOAD_ROOTS(manifest), sink);
+  if (arena.length) manifest.payloads = writer.add(arena.bytes(), { kind: 'bytes' });
+  const { blob: blobBytes, decodedBytes } = await writer.layoutCompressed(encode);
+  finish();
+  const json = new TextEncoder().encode(JSON.stringify(withHash(manifest, blobBytes)));
+  const packed = await deflateBytes(json);
+  const out = writeContainer(manifest, blobBytes, packed, PACK_VERSION_COMPRESSED, counter);
+  out.stats.decodedBytes = decodedBytes + json.byteLength;
+  return out;
+}
+
+/** The parts of a manifest whose payloads a compressed pack moves into its `payloads` chunk; unpack.ts restores them. */
+export const PAYLOAD_ROOTS = (m: PackManifest): unknown[] => [m.scenes, m.templates, m.animations, m.assets];
+
+/** Payloads laid end to end, each at an 8-byte boundary (a float64 view needs it): offsets into one chunk. */
+class PayloadArena {
+  private readonly parts: { view: ArrayBufferView; at: number }[] = [];
+  length = 0;
+
+  add(view: ArrayBufferView): ChunkRef {
+    const at = (this.length + 7) & ~7;
+    this.parts.push({ view, at });
+    this.length = at + view.byteLength;
+    return { o: at, l: view.byteLength };
+  }
+
+  bytes(): Uint8Array {
+    const out = new Uint8Array(this.length);
+    for (const p of this.parts) out.set(new Uint8Array(p.view.buffer, p.view.byteOffset, p.view.byteLength), p.at);
+    return out;
+  }
+}
+
+/** The manifest with its fingerprint (see PackManifest.contentHash) over the manifest as it stands and every chunk. */
+function withHash(manifest: PackManifest, blobBytes: Uint8Array): PackManifest {
+  // Chunk references are offsets and lengths, so the manifest alone would not see an edit that moves bytes
+  // without resizing them.
+  manifest.contentHash = contentHashOf(new TextEncoder().encode(JSON.stringify(manifest)), blobBytes);
+  return manifest;
+}
+
+/** Header, manifest (as stored) and blob, in one buffer. */
+function writeContainer(manifest: PackManifest, blobBytes: Uint8Array, manifestBytes: Uint8Array, version: number,
+                        geometries: number): { buffer: ArrayBuffer; stats: PackStats } {
+  const blobStart = align4(PACK_HEADER_BYTES + manifestBytes.length);
+  const buffer = new ArrayBuffer(blobStart + blobBytes.byteLength);
+  const out = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+
+  for (let i = 0; i < PACK_MAGIC.length; i++) view.setUint8(i, PACK_MAGIC.charCodeAt(i));
+  view.setUint32(8, version, true);
+  view.setUint32(12, manifestBytes.length, true);
+  out.set(manifestBytes, PACK_HEADER_BYTES);
+  out.set(blobBytes, blobStart);
+
+  return {
+    buffer,
+    stats: { geometries, textures: manifest.textures.length, sounds: manifest.sounds?.length ?? 0, bytes: buffer.byteLength },
+  };
+}
+
+/**
+ * The manifest of `data` and the chunks it references, queued on a writer and not yet laid out: `finish` copies the
+ * final offsets onto the records that keep their own (textures, sounds, GI bakes), once the writer has laid out.
+ */
+function assemble(data: any): { manifest: PackManifest; writer: PackWriter; finish: () => void; counter: number } {
+  // This format dedupes one level up, at the GEOMETRY (see intern below), so two meshes sharing only their normals
+  // still get their own contiguous records.
+  const writer = new PackWriter();
+  const addChunk = (view: ArrayBufferView, how?: ChunkKind): ChunkRef => writer.add(view, how);
+  const fixups: (() => void)[] = [];
 
   // --- Geometry: collect, dedupe, lay out -------------------------------------------------------
 
@@ -267,11 +435,14 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
     const packed: PackedGeometry = {};
     for (const name of ATTRS) {
       const floats = arrays.attrs[name];
-      if (floats) packed[name] = addChunk(floats);
+      if (floats) packed[name] = addChunk(floats, { kind: 'vertices', stride: ATTR_STRIDE[name] * 4 });
     }
     if (arrays.indices) {
       const bits = arrays.indices instanceof Uint32Array ? 32 : 16;
-      packed.indices = { ...addChunk(arrays.indices), bits };
+      // The reference itself, not a copy: the writer fills its offset in when it lays the blob out.
+      const ref = addChunk(arrays.indices, { kind: 'indices', size: bits === 32 ? 4 : 2 }) as ChunkRef & { bits: 16 | 32 };
+      ref.bits = bits;
+      packed.indices = ref;
     }
     geometries[id] = packed;
 
@@ -292,7 +463,7 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
     for (const name of ['jointIndices', 'jointWeights'] as const) {
       const value = model[name];
       if (value && value.length > 0) {
-        model[`${name}Chunk`] = addChunk(toFloats(value, 4));
+        model[`${name}Chunk`] = addChunk(toFloats(value, 4), { kind: 'vertices', stride: 16 });
         delete model[name];
       }
     }
@@ -349,12 +520,18 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
 
   // --- Textures: original compressed bytes, no base64 anywhere ----------------------------------
 
+  // Their records keep `o`/`l` of their own (not a reference): copied in once the blob is laid out.
+  const own = <T extends { o: number; l: number }>(record: T, ref: ChunkRef): T => {
+    fixups.push(() => { record.o = ref.o; record.l = ref.l; });
+    return record;
+  };
+
   const textures: PackedTexture[] = [];
   for (const t of (data?.textureBytes ?? [])) {
     if (!t?.bytes || t.bytes.length === 0) continue;
     const bytes: Uint8Array = t.bytes instanceof Uint8Array ? t.bytes : new Uint8Array(t.bytes);
     const ref = addChunk(bytes);
-    textures.push({ id: t.id, mime: t.mime || 'image/png', config: t.config, o: ref.o, l: ref.l });
+    textures.push(own({ id: t.id, mime: t.mime || 'image/png', config: t.config, o: 0, l: 0 }, ref));
   }
 
   // --- Sounds: original compressed bytes, exactly like the textures above -------------------------
@@ -364,7 +541,7 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
     if (!a?.bytes || a.bytes.length === 0) continue;
     const bytes: Uint8Array = a.bytes instanceof Uint8Array ? a.bytes : new Uint8Array(a.bytes);
     const ref = addChunk(bytes);
-    sounds.push({ id: a.id, mime: a.mime || 'audio/mpeg', settings: a.settings, o: ref.o, l: ref.l });
+    sounds.push(own({ id: a.id, mime: a.mime || 'audio/mpeg', settings: a.settings, o: 0, l: 0 }, ref));
   }
 
   // --- GI Volume bakes: their .cgib bytes, aligned like every chunk (the player maps them in place) ---
@@ -374,7 +551,7 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
     if (!b?.bytes || b.bytes.length === 0) continue;
     const bytes: Uint8Array = b.bytes instanceof Uint8Array ? b.bytes : new Uint8Array(b.bytes);
     const ref = addChunk(bytes);
-    giBakes.push({ id: b.id, o: ref.o, l: ref.l });
+    giBakes.push(own({ id: b.id, o: 0, l: 0 }, ref));
   }
 
   // --- Assemble ---------------------------------------------------------------------------------
@@ -408,30 +585,7 @@ export function packGameBin(data: any): { buffer: ArrayBuffer; stats: PackStats 
   // so a plain array is the right shape for it.
   plainifyBuffers(manifest);
 
-  // The game's fingerprint (see PackManifest.contentHash): over the manifest as it stands and every chunk, then
-  // written into the manifest itself. Chunk references are offsets and lengths, so the manifest alone would not
-  // see an edit that moves bytes without resizing them.
-  const blobBytes = new Uint8Array(blob.byteLength);
-  blob.writeInto(blobBytes, 0);
-  manifest.contentHash = contentHashOf(new TextEncoder().encode(JSON.stringify(manifest)), blobBytes);
-
-  const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
-  const blobStart = align4(PACK_HEADER_BYTES + manifestBytes.length);
-  const buffer = new ArrayBuffer(blobStart + blob.byteLength);
-  const out = new Uint8Array(buffer);
-  const view = new DataView(buffer);
-
-  for (let i = 0; i < PACK_MAGIC.length; i++) view.setUint8(i, PACK_MAGIC.charCodeAt(i));
-  view.setUint32(8, PACK_VERSION, true);
-  view.setUint32(12, manifestBytes.length, true);
-  out.set(manifestBytes, PACK_HEADER_BYTES);
-
-  out.set(blobBytes, blobStart);
-
-  return {
-    buffer,
-    stats: { geometries: counter, textures: textures.length, sounds: sounds.length, bytes: buffer.byteLength },
-  };
+  return { manifest, writer, finish: () => { for (const f of fixups) f(); }, counter };
 }
 
 /**

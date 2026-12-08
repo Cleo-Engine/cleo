@@ -2,7 +2,7 @@
 // One long-lived worker, spawned lazily and reused; falls back to running the identical job inline
 // via runJob() when the worker cannot be created or dies.
 
-import { runJob, ProjectJob, ProjectJobResult, PublishFiles, PlayerTemplates } from './projectJobs';
+import { runJob, ProjectJob, ProjectJobResult, PublishFiles, PlayerTemplates, type JobProgress } from './projectJobs';
 import type { BundleData } from '../utils/bundle';
 import type { SimplifyBuffers } from '../utils/simplify';
 import type { EncodedFolderAsset } from './projectJobs';
@@ -14,12 +14,15 @@ interface Response {
   ok: boolean;
   result?: ProjectJobResult;
   error?: string;
+  /** Set on a progress message, which comes before the job's reply (and is not one). */
+  progress?: string;
 }
 
 interface Pending {
   job: ProjectJob;
   resolve: (r: ProjectJobResult) => void;
   reject: (e: Error) => void;
+  progress?: JobProgress;
 }
 
 let worker: Worker | null = null;
@@ -44,9 +47,10 @@ function getWorker(): Worker | null {
   }
 
   worker.onmessage = (event: MessageEvent<Response>) => {
-    const { id, ok, result, error } = event.data;
+    const { id, ok, result, error, progress } = event.data;
     const entry = pending.get(id);
     if (!entry) return;
+    if (progress !== undefined) { entry.progress?.(progress); return; }
     pending.delete(id);
     if (ok && result) entry.resolve(result);
     else entry.reject(new Error(error || 'Project worker job failed'));
@@ -62,19 +66,19 @@ function getWorker(): Worker | null {
     unavailable = true;
 
     for (const entry of stranded)
-      runJob(entry.job).then(outcome => entry.resolve(outcome.result), entry.reject);
+      runJob(entry.job, entry.progress).then(outcome => entry.resolve(outcome.result), entry.reject);
   };
 
   return worker;
 }
 
-function dispatch(job: ProjectJob, transfer: Transferable[] = []): Promise<ProjectJobResult> {
+function dispatch(job: ProjectJob, transfer: Transferable[] = [], progress?: JobProgress): Promise<ProjectJobResult> {
   const w = getWorker();
-  if (!w) return runJob(job).then(outcome => outcome.result);
+  if (!w) return runJob(job, progress).then(outcome => outcome.result);
 
   return new Promise<ProjectJobResult>((resolve, reject) => {
     const id = nextId++;
-    pending.set(id, { job, resolve, reject });
+    pending.set(id, { job, resolve, reject, progress });
     try {
       w.postMessage({ id, job }, transfer);
     } catch (e) {
@@ -89,7 +93,7 @@ function dispatch(job: ProjectJob, transfer: Transferable[] = []): Promise<Proje
       //
       // The worker itself is fine, so `unavailable` stays false — only this payload was too big.
       pending.delete(id);
-      runJob(job).then(outcome => resolve(outcome.result), reject);
+      runJob(job, progress).then(outcome => resolve(outcome.result), reject);
     }
   });
 }
@@ -149,16 +153,18 @@ export interface PublishJobOutput {
   files?: PublishFiles;
   zip?: ArrayBuffer;
   warnings: string[];
+  /** What the publish did worth a line in the log (projectJobs.ts). */
+  notes?: string[];
 }
 
 /**
  * Run the publish assembly (geometry packing into game.bin, script obfuscation and — optionally —
  * zipping) off the main thread.
  */
-export async function runPublishJob(input: PublishJobInput): Promise<PublishJobOutput> {
-  const result = await dispatch({ kind: 'publish', ...input });
+export async function runPublishJob(input: PublishJobInput, progress?: JobProgress): Promise<PublishJobOutput> {
+  const result = await dispatch({ kind: 'publish', ...input }, [], progress);
   if (result.kind !== 'publish') throw new Error('Unexpected job result');
-  return { files: result.files, zip: result.zip, warnings: result.warnings };
+  return { files: result.files, zip: result.zip, warnings: result.warnings, notes: result.notes };
 }
 
 /**

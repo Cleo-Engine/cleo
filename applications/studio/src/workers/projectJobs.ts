@@ -3,9 +3,11 @@
 // projectWorker.ts or inline. Scene.serialize() and buildScriptsSource() stay with the caller.
 
 import JSZip from 'jszip';
-import { packGameBin } from '../features/publish/pack';
+import { packGameBin, packGameBinCompressed } from '../features/publish/pack';
+import { encodeChunk } from '../features/publish/chunkCodec';
+import { convertTexturesToWebp, type WebpCache } from '../features/publish/losslessTextures';
 import { obfuscateScripts } from '../features/publish/obfuscate';
-import { idbSet } from '@cleo/app-kit/utils/idb';
+import { idbSet, idbStoreGet, idbStorePrune, idbStoreSet, PUBLISH_CACHE_STORE } from '@cleo/app-kit/utils/idb';
 import { putPlaySession } from '../features/playWindow/sessionStore';
 import { BundleData, BUNDLE_PATHS } from '../utils/bundle';
 import { BundleSource, bundleEntries, readBundle } from '../utils/bundleRead';
@@ -79,7 +81,8 @@ export type ProjectJobResult =
   | { kind: 'stringify'; bytes: ArrayBuffer }
   | { kind: 'parse'; data: any }
   // `files` is omitted when zipping: the archive already contains them.
-  | { kind: 'publish'; files?: PublishFiles; zip?: ArrayBuffer; warnings: string[] }
+  // `notes`: what the publish did that is worth a line in the log (how much compression saved).
+  | { kind: 'publish'; files?: PublishFiles; zip?: ArrayBuffer; warnings: string[]; notes?: string[] }
   | { kind: 'exportBundle'; zip: ArrayBuffer }
   | { kind: 'importBundle'; bundle: BundleData }
   | { kind: 'decimate'; buffers: SimplifyBuffers }
@@ -127,12 +130,24 @@ export interface JobOutcome {
   transfer: Transferable[];
 }
 
-async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>): Promise<JobOutcome> {
-  const warnings: string[] = [];
+/** What a long job is doing, for its caller to show (a publish: "Compressing textures (3/12)"). */
+export type JobProgress = (detail: string) => void;
 
-  // Scripts were already stripped from `data` by the caller (extractScripts). packGameBin mutates
-  // `data` (geometry -> refs), which is safe: it is the worker's own structured-clone copy.
-  const { buffer: gameBin } = packGameBin(job.data);
+async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progress?: JobProgress): Promise<JobOutcome> {
+  const warnings: string[] = [];
+  const notes: string[] = [];
+
+  // A publish ships compressed, losslessly: opaque PNG textures as lossless WebP when that is smaller and decodes
+  // to the same pixels (publish/losslessTextures.ts), then every chunk of game.bin compressed on its own
+  // (pack.ts, version 2). Scripts were already stripped from `data` by the caller (extractScripts). Both steps
+  // mutate `data` (texture bytes, geometry -> refs), which is safe: it is the worker's own structured-clone copy.
+  const textures = Array.isArray(job.data?.textureBytes) ? job.data.textureBytes : [];
+  const webpSaved = await convertTexturesToWebp(textures, publishWebpCache(),
+    (done, total) => progress?.(`Compressing textures (${done}/${total})`)).catch(() => 0);
+  progress?.('Compressing meshes and data');
+  const { buffer: gameBin, stats } = await packGameBinCompressed(job.data, encodeChunk);
+  progress?.('Obfuscating scripts');
+  notes.push(compressionNote(stats.bytes, stats.decodedBytes, webpSaved));
 
   const { code: scriptsJs, warning } = await obfuscateScripts(job.scriptsSource);
   if (warning) warnings.push(warning);
@@ -146,21 +161,70 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>): Promis
     ...(job.images ? { images: job.images } : {}),
   };
 
-  if (!job.zip) return { result: { kind: 'publish', files, warnings }, transfer: [gameBin] };
+  if (!job.zip) return { result: { kind: 'publish', files, warnings, notes }, transfer: [gameBin] };
 
+  // Text is DEFLATEd in the archive; game.bin (its chunks already compressed) and the images are stored.
   const archive = new JSZip();
-  archive.file('index.html', files.indexHtml);
-  for (const [file, text] of Object.entries(files.playerFiles)) archive.file(file, text);
-  archive.file('game.scripts.js', files.scriptsJs);
-  archive.file('game.bin', gameBin);
+  archive.file('index.html', files.indexHtml, ZIP_TEXT);
+  for (const [file, text] of Object.entries(files.playerFiles)) archive.file(file, text, ZIP_TEXT);
+  archive.file('game.scripts.js', files.scriptsJs, ZIP_TEXT);
+  archive.file('game.bin', gameBin, ZIP_STORE);
   if (job.icons) {
-    archive.file('icon.png', job.icons.png);
-    archive.file('icon.ico', job.icons.ico);
+    archive.file('icon.png', job.icons.png, ZIP_STORE);
+    archive.file('icon.ico', job.icons.ico, ZIP_STORE);
   }
-  for (const [file, bytes] of Object.entries(job.images ?? {})) archive.file(file, bytes);
+  for (const [file, bytes] of Object.entries(job.images ?? {})) archive.file(file, bytes, zipOptionsFor(file));
   const zipped = await archive.generateAsync({ type: 'arraybuffer' });
 
-  return { result: { kind: 'publish', zip: zipped, warnings }, transfer: [zipped] };
+  return { result: { kind: 'publish', zip: zipped, warnings, notes }, transfer: [zipped] };
+}
+
+const ZIP_TEXT = { compression: 'DEFLATE', compressionOptions: { level: 6 } } as const;
+const ZIP_STORE = { compression: 'STORE' } as const;
+/** A splash file's archive entry: stored when it is compressed already (an image), DEFLATEd otherwise (a font, a licence). */
+const zipOptionsFor = (file: string) => (/\.(png|jpe?g|webp|gif|avif|ico)$/i.test(file) ? ZIP_STORE : ZIP_TEXT);
+
+/** A cached WebP is forgotten once no publish has used it for this long. */
+const WEBP_CACHE_DAYS = 60;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** One remembered conversion: the WebP (null: the PNG does not convert) and when a publish last used it. */
+interface CachedWebp { webp: Uint8Array | null; used: number }
+
+/**
+ * The lossless-WebP cache of publishes, in IndexedDB: a texture is encoded once, not on every publish. An entry is
+ * re-stamped when used at most once a day, and entries unused for {@link WEBP_CACHE_DAYS} are dropped once per
+ * publish. Any failure (no IndexedDB in this context, quota) only means encoding again.
+ */
+function publishWebpCache(): WebpCache {
+  const now = Date.now();
+  let pruned = false;
+  const prune = () => {
+    if (pruned) return;
+    pruned = true;
+    void idbStorePrune(PUBLISH_CACHE_STORE, v => !((v as CachedWebp)?.used > now - WEBP_CACHE_DAYS * DAY_MS)).catch(() => {});
+  };
+  return {
+    async get(key) {
+      prune();
+      const hit = await idbStoreGet<CachedWebp>(PUBLISH_CACHE_STORE, key);
+      if (!hit || !('webp' in hit)) return undefined;
+      if (hit.used < now - DAY_MS) await idbStoreSet(PUBLISH_CACHE_STORE, key, { ...hit, used: now }).catch(() => {});
+      return hit.webp;
+    },
+    async set(key, webp) {
+      await idbStoreSet(PUBLISH_CACHE_STORE, key, { webp, used: now } satisfies CachedWebp);
+    },
+  };
+}
+
+/** The log line of what compression saved: game.bin's size against its uncompressed size, and the WebP share. */
+function compressionNote(bytes: number, decodedBytes: number | undefined, webpSaved: number): string {
+  const mb = (n: number) => `${(n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 2 : 1)} MB`;
+  const before = (decodedBytes ?? bytes) + webpSaved;
+  const saved = before > 0 ? Math.round((1 - bytes / before) * 100) : 0;
+  const webp = webpSaved > 0 ? `, ${mb(webpSaved)} of it from textures re-encoded as lossless WebP` : '';
+  return `game.bin is ${mb(bytes)}, ${saved}% smaller than uncompressed (${mb(before)})${webp}`;
 }
 
 // Zip up a fully-gathered bundle; which entries it is made of is bundleRead.ts's business.
@@ -201,7 +265,7 @@ async function runImportBundle(job: Extract<ProjectJob, { kind: 'importBundle' }
 }
 
 /** Execute one job. Safe to call on either thread. */
-export async function runJob(job: ProjectJob): Promise<JobOutcome> {
+export async function runJob(job: ProjectJob, progress?: JobProgress): Promise<JobOutcome> {
   switch (job.kind) {
     case 'save':
       await idbSet(job.key, job.payload);
@@ -235,7 +299,7 @@ export async function runJob(job: ProjectJob): Promise<JobOutcome> {
     }
 
     case 'publish':
-      return runPublish(job);
+      return runPublish(job, progress);
 
     case 'exportBundle':
       return runExportBundle(job);

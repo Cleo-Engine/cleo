@@ -9,8 +9,18 @@
 //
 // Must stay free of DOM, WebGL and `cleo` imports: this is pulled into projectWorker.ts.
 
-/** Where a chunk sits in the blob region: byte offset (blob-relative) and byte length. */
-export interface ChunkRef { o: number; l: number }
+/**
+ * How a chunk's bytes were compressed (a published game.bin, features/publish/chunkCodec.ts): DEFLATE, or a
+ * meshoptimizer codec (index sequence, vertex buffer) followed by DEFLATE. Absent: the bytes as they are.
+ */
+export type ChunkCodec = 'z' | 'mi' | 'mv';
+
+/**
+ * Where a chunk sits in the blob region: byte offset (blob-relative) and byte length. A compressed chunk also says
+ * how (`c`), how long it is decoded (`u`), and, for a meshopt codec, its element size (`s`); `l` is then its
+ * STORED length. Every reader of a chunk that may be compressed decodes it first (player/chunkDecode.ts).
+ */
+export interface ChunkRef { o: number; l: number; c?: ChunkCodec; u?: number; s?: number }
 
 /** Round up to the next 4-byte boundary. */
 export const align4 = (n: number): number => (n + 3) & ~3;

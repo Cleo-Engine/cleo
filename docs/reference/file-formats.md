@@ -153,7 +153,8 @@ machine and reads unchanged.
 
 What **Publish** writes alongside `index.html` and `game.js`.
 
-- Magic `CLEOPAK1`, `PACK_VERSION = 1`.
+- Magic `CLEOPAK1`, then the layout version: `PACK_VERSION = 1` (uncompressed: Play in window, tests, tools) or
+  `PACK_VERSION_COMPRESSED = 2` (what a publish writes).
 - A 4-byte-aligned chunk blob with a JSON manifest.
 - Every chunk sits at a 4-byte-aligned offset, so a typed array maps straight onto the bytes read, with no parse
   step.
@@ -161,7 +162,26 @@ What **Publish** writes alongside `index.html` and `game.js`.
   each texture and sound once, a scene's chunks when that scene loads. A scene's chunks are named by the refs in
   its own JSON (`geometryRef`, `*Chunk`, `giVolume.bakeId`), so the manifest carries no per-scene index.
 
-`PACK_VERSION` governs the **container layout** and stays at 1 so old bundles keep loading.
+`PACK_VERSION` governs the **container layout**. A player reads both versions, so games published as version 1
+keep loading.
+
+**Version 2** is version 1 compressed losslessly, so the reader ends with what version 1 carries:
+
+- The manifest is DEFLATEd (zlib).
+- The bulk payloads that rode inside it as number arrays and data URLs move into one chunk, the manifest's
+  `payloads`. This covers animation samplers, skins, foliage instances and asset thumbnails of 64 bytes or more,
+  each at an 8-byte boundary. In the JSON, a payload marker stands in for each one: `$f32`, `$f64`, `$idx`, `$b64`
+  or `$url`, the same markers a project bundle uses, with the payload's offset and length inside that chunk. The
+  player reads the chunk with the manifest, puts every payload back and drops `payloads`.
+- A chunk reference can say how its bytes were compressed: `{ o, l, c, u, s }`. Here `l` is the stored length, `u`
+  the decoded length, and `s` the element size of a meshopt codec. `c` is one of:
+  - `z`: DEFLATE.
+  - `mi`: meshoptimizer's index-sequence codec, then DEFLATE.
+  - `mv`: meshoptimizer's vertex codec, then DEFLATE.
+
+  A reference without `c` is stored as it is. Textures, sounds and GI bakes always are, because the player reads
+  them by range straight into a `Blob`.
+- A texture may be `image/webp`: a PNG re-encoded losslessly, and only when it decodes to the same pixels.
 
 ### Player contract
 

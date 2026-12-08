@@ -366,6 +366,17 @@ export async function packPayloads<R>(roots: unknown[], sink: PayloadSink<R>): P
 // Inflating
 // ---------------------------------------------------------------------------------------------------
 
+/**
+ * A typed array's numbers as a plain array: what a payload that was a plain array comes back as. A loop, not
+ * Array.from, which walks the iterator protocol and takes about ten times as long (a game's clips are millions of
+ * numbers, restored as its manifest is read).
+ */
+function plainArray(values: ArrayLike<number>): number[] {
+  const out: number[] = []
+  for (let i = 0; i < values.length; i++) out.push(values[i])
+  return out
+}
+
 /** Replace every marker under each root with the payload it points at, IN PLACE. */
 export async function inflatePayloads<R>(roots: unknown[], source: PayloadSource<R>): Promise<void> {
   // Copied out, not viewed: Float64Array needs 8-byte alignment and a bundle blob aligns to 4.
@@ -389,11 +400,11 @@ export async function inflatePayloads<R>(roots: unknown[], source: PayloadSource
       // would pin the entire container in memory behind one attribute.
       out[name] = record.nested ? toTuples(flat, ATTR_STRIDE[name])
         : record.typed ? new Float32Array(flat)
-        : Array.from(flat)
+        : plainArray(flat)
     }
     if (record.indices) {
       const array = readIndices(record.indices)
-      out.indices = record.typed ? new Uint32Array(array) : Array.from(array)
+      out.indices = record.typed ? new Uint32Array(array) : plainArray(array)
     }
     return out
   }
@@ -404,11 +415,12 @@ export async function inflatePayloads<R>(roots: unknown[], source: PayloadSource
     // `t` says the value was a typed array before it was packed. Restoring the ORIGINAL container is the
     // round-trip rule (see rule 2 at the top): a model's joint attributes are Float32Array, while an
     // animation sampler and a baked foliage grid are plain arrays, and both must come back as they went.
-    if ('$f32' in marker) return marker.t ? new Float32Array(readFloats(marker.$f32)) : Array.from(readFloats(marker.$f32))
-    if ('$f64' in marker) return marker.t ? new Float32Array(readDoubles(marker.$f64)) : Array.from(readDoubles(marker.$f64))
+    if ('$f32' in marker) return marker.t ? new Float32Array(readFloats(marker.$f32)) : plainArray(readFloats(marker.$f32))
+    // A typed float64 payload was a Float64Array (a Float32Array's values always fit $f32): it comes back as one.
+    if ('$f64' in marker) return marker.t ? new Float64Array(readDoubles(marker.$f64)) : plainArray(readDoubles(marker.$f64))
     if ('$idx' in marker) {
       const array = readIndices(marker.$idx)
-      return marker.t ? new Float32Array(array) : Array.from(array)
+      return marker.t ? new Float32Array(array) : plainArray(array)
     }
     if ('$url' in marker) return bytesToDataUrl(need(source.bytes(marker.$url)), marker.mime)
     return undefined

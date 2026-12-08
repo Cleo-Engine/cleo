@@ -313,7 +313,7 @@ export default function MenuBar() {
   // (script obfuscation, asset packing, zipping), which runs in the project worker.
   const runPublish = async (
     title: string,
-    ship: (data: any, icons: GameIconFiles | null, splash: SplashFiles) => Promise<string>,
+    ship: (data: any, icons: GameIconFiles | null, splash: SplashFiles, onProgress: (detail: string) => void) => Promise<string>,
   ) => {
     setPublishing(title);
     const task = startTask({ title, steps: ['Serializing scene', 'Building & writing files'] });
@@ -390,7 +390,8 @@ export default function MenuBar() {
         // and version in Cleo's look, or the project's, and the images it shows.
         const splash = await splashFiles(projectSettings, game, textures);
         for (const warning of splash.warnings) Logger.warn(warning, 'Publish');
-        message = await ship(data, icon.files, splash.files);
+        // The build says what it is on (compressing textures can take a while the first time), under this step.
+        message = await ship(data, icon.files, splash.files, detail => task.setStep(1, { status: 'running', detail }));
       } catch (e: any) {
         task.setStep(1, { status: 'failed', error: String(e?.message ?? e) });
         throw e;
@@ -411,13 +412,13 @@ export default function MenuBar() {
   const gameName = projectSettings.publish.title.trim() || projectName.trim();
   const publishTo = (target: PublishTarget) => target === 'web'
     ? runPublish('Publishing web build',
-      (data, icons, splash) => publishWeb(data, gameName || undefined, { icons, splash }))
+      (data, icons, splash, onProgress) => publishWeb(data, gameName || undefined, { icons, splash, onProgress }))
     : runPublish(target === 'installer' ? 'Publishing desktop installer' : 'Publishing desktop build',
-      (data, icons, splash) => publishDesktop(data, {
+      (data, icons, splash, onProgress) => publishDesktop(data, {
         installer: target === 'installer', name: gameName || undefined, window: projectSettings.publish,
         savesFolder: resolveSaveFolder(projectSettings, projectName),
         appId: data.game?.appId, version: data.game?.version,
-      }, { icons, splash }));
+      }, { icons, splash, onProgress }));
 
   // Every publish opens on its settings first (publish/PublishSettingsModal.tsx): the Published game options, checked,
   // for the developer to accept or stop. Accepting builds from the NEXT render (publishGo), so the build reads the

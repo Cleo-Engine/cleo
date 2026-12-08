@@ -6,11 +6,13 @@
 // The inflate* functions put a scene's arrays back into its JSON from either.
 // Kept free of DOM and engine imports so it can be unit-tested against the packer under vitest.
 
-import { PACK_MAGIC, PACK_HEADER_BYTES, ATTRS } from '../features/publish/pack';
+import { PACK_MAGIC, PACK_HEADER_BYTES, PACK_VERSION, PACK_VERSION_COMPRESSED, PAYLOAD_ROOTS, ATTRS } from '../features/publish/pack';
 import type { PackManifest, PackedTexture, PackedSound } from '../features/publish/pack';
 import { ChunkReader, align4, isChunkRef, type ChunkRef } from '@cleo/app-kit/utils/chunkBlob';
 import { serializedTerrainFoliageRules } from '../utils/terrainJson';
+import { inflatePayloads, type GeometryRecord, type PayloadSource } from '../utils/payloads';
 import { PROBE_BYTES, type GameSource } from './gameSource';
+import { decodeChunk, inflate } from './chunkDecode';
 
 /** The shape Model.parse reads out of `model.geometry`. */
 export interface GeometryArrays {
@@ -65,8 +67,8 @@ export interface GameHeader {
   size: number;
 }
 
-/** Check the fixed header (the first {@link PACK_HEADER_BYTES}); the manifest's length. */
-export function readHeaderPrefix(bytes: Uint8Array): { manifestLength: number } {
+/** Check the fixed header (the first {@link PACK_HEADER_BYTES}); the manifest's stored length and the layout version. */
+export function readHeaderPrefix(bytes: Uint8Array): { manifestLength: number; version: number } {
   if (bytes.byteLength < PACK_HEADER_BYTES) throw new Error('game.bin is truncated (no header)');
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -75,9 +77,9 @@ export function readHeaderPrefix(bytes: Uint8Array): { manifestLength: number } 
   if (magic !== PACK_MAGIC) throw new Error(`Not a Cleo game pack (magic "${magic}")`);
 
   const version = view.getUint32(8, true);
-  if (version !== 1) throw new Error(`Unsupported game pack version ${version}`);
+  if (version !== PACK_VERSION && version !== PACK_VERSION_COMPRESSED) throw new Error(`Unsupported game pack version ${version}`);
 
-  return { manifestLength: view.getUint32(12, true) };
+  return { manifestLength: view.getUint32(12, true), version };
 }
 
 /** The manifest's UTF-8 JSON. */
@@ -86,7 +88,9 @@ export function parseManifest(bytes: Uint8Array): PackManifest {
 }
 
 function readHeader(buffer: ArrayBuffer): { manifest: PackManifest; blobStart: number } {
-  const { manifestLength } = readHeaderPrefix(new Uint8Array(buffer, 0, Math.min(buffer.byteLength, PACK_HEADER_BYTES)));
+  const { manifestLength, version } = readHeaderPrefix(new Uint8Array(buffer, 0, Math.min(buffer.byteLength, PACK_HEADER_BYTES)));
+  // Synchronous: a compressed pack is read through readGameHeader, which can wait for its DEFLATE.
+  if (version !== PACK_VERSION) throw new Error('A compressed game.bin is read with readGameHeader/readChunkSet, not unpackGameBin');
   const manifestEnd = PACK_HEADER_BYTES + manifestLength;
   if (manifestEnd > buffer.byteLength) throw new Error('game.bin is truncated (manifest)');
   return { manifest: parseManifest(new Uint8Array(buffer, PACK_HEADER_BYTES, manifestLength)), blobStart: align4(manifestEnd) };
@@ -100,13 +104,46 @@ export async function readGameHeader(source: GameSource, prefix?: Uint8Array | n
   const head = prefix && prefix.byteLength >= PACK_HEADER_BYTES
     ? prefix
     : await source.read(0, Math.min(source.size, PROBE_BYTES));
-  const { manifestLength } = readHeaderPrefix(head);
+  const { manifestLength, version } = readHeaderPrefix(head);
   const manifestEnd = PACK_HEADER_BYTES + manifestLength;
   if (manifestEnd > source.size) throw new Error('game.bin is truncated (manifest)');
-  const manifestBytes = head.byteLength >= manifestEnd
+  const stored = head.byteLength >= manifestEnd
     ? head.subarray(PACK_HEADER_BYTES, manifestEnd)
     : await source.read(PACK_HEADER_BYTES, manifestLength);
-  return { manifest: parseManifest(manifestBytes), blobStart: align4(manifestEnd), size: source.size };
+  const blobStart = align4(manifestEnd);
+  if (version === PACK_VERSION) return { manifest: parseManifest(stored), blobStart, size: source.size };
+  // A compressed pack: its manifest DEFLATEd, and its bulk payloads in one chunk behind markers, read and put back
+  // here so everything after sees exactly the manifest an uncompressed pack carries.
+  const manifest = parseManifest(await inflate(stored));
+  await restoreManifestPayloads(manifest, source, blobStart);
+  return { manifest, blobStart, size: source.size };
+}
+
+/** Read a compressed manifest's `payloads` chunk, decode it, and put every payload its markers name back, in place. */
+async function restoreManifestPayloads(manifest: PackManifest, source: GameSource, blobStart: number): Promise<void> {
+  const ref = manifest.payloads;
+  if (!ref) return;
+  const stored = await source.read(blobStart + ref.o, ref.l);
+  // Offsets in the arena are 8-byte aligned (pack.ts PayloadArena): so must the arena be, for a float64 view.
+  let arena = await decodeChunk(stored, ref);
+  if (arena.byteOffset % 8 !== 0) arena = arena.slice();
+  await inflatePayloads(PAYLOAD_ROOTS(manifest), payloadSourceOf(arena));
+  delete manifest.payloads;
+}
+
+/** Payloads answered from the decoded arena (payloads.ts's reader); a reference out of its bounds has none. */
+function payloadSourceOf(arena: Uint8Array): PayloadSource<ChunkRef> {
+  const view = <T>(ref: ChunkRef, size: number, make: (buffer: ArrayBufferLike, offset: number, length: number) => T): T | undefined => {
+    if (!ref || ref.o < 0 || ref.o + ref.l > arena.byteLength || ref.o % size !== 0 || ref.l % size !== 0) return undefined;
+    return make(arena.buffer, arena.byteOffset + ref.o, ref.l / size);
+  };
+  return {
+    bytes: ref => view(ref, 1, (b, o, n) => new Uint8Array(b, o, n)),
+    floats: ref => view(ref, 4, (b, o, n) => new Float32Array(b, o, n)),
+    u16: ref => view(ref, 2, (b, o, n) => new Uint16Array(b, o, n)),
+    u32: ref => view(ref, 4, (b, o, n) => new Uint32Array(b, o, n)),
+    geometry: value => (typeof value === 'object' ? value as GeometryRecord<ChunkRef> : undefined),
+  };
 }
 
 export function unpackGameBin(buffer: ArrayBuffer): UnpackedGame {
@@ -287,7 +324,8 @@ export interface SceneRefs {
 }
 
 function addRef(out: ChunkRef[], ref: unknown): void {
-  if (isChunkRef(ref)) out.push({ o: ref.o, l: ref.l });
+  // The whole reference: a compressed pack's says how its chunk decodes.
+  if (isChunkRef(ref)) out.push(ref);
 }
 
 /** Mirrors inflateModelJson: the geometry a `geometryRef` names, and the skinned half's chunks. */
@@ -389,8 +427,10 @@ export async function readChunkSet(source: GameSource, header: GameHeader, refs:
 
   const list = [...unique.values()];
   const read = await source.readMany(list.map(r => ({ o: blobStart + r.o, l: r.l })));
-  const got = new Map<string, Uint8Array>();
-  list.forEach((r, i) => got.set(key(r), read[i]));
+  // A compressed chunk (a published game.bin) decodes to a buffer of its own; the claim rules below hold for it
+  // as for any read.
+  const decoded = await Promise.all(list.map((r, i) => decodeChunk(read[i], r)));
+  const got = new Map<string, Uint8Array>(list.map((r, i) => [key(r), decoded[i]]));
 
   const bytesOf = (ref: { o: number; l: number }): Uint8Array => {
     const b = got.get(key(ref));
