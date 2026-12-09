@@ -19,11 +19,10 @@ export class SourceUnavailableError extends Error {
 }
 
 /** A request's answer from the desktop process: status and headers first, the body as events after. */
-interface BridgeHead {
-  readonly status: number
-  readonly statusText: string
-  readonly headers: Readonly<Record<string, string>>
-}
+/** The answer's status and headers, or `aborted` when the request was cancelled before it came. */
+type BridgeHead =
+  | { readonly status: number; readonly statusText: string; readonly headers: Readonly<Record<string, string>>; readonly aborted?: undefined }
+  | { readonly aborted: true }
 
 type BridgeEvent =
   | { readonly id: string; readonly type: 'chunk'; readonly data: Uint8Array }
@@ -109,6 +108,11 @@ export async function bridgedFetch(bridge: DesktopSourceFetch, url: string, init
     signal?.removeEventListener('abort', onAbort)
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     throw e instanceof Error ? e : new Error(String(e))
+  }
+  if (head.aborted) {
+    if (!settled) { settled = true; stop() }
+    signal?.removeEventListener('abort', onAbort)
+    throw new DOMException('Aborted', 'AbortError')
   }
   // A Response cannot carry a 1xx, 204 or 304 with a body; the bridge only answers final statuses.
   return new Response(body, { status: head.status, statusText: head.statusText, headers: head.headers })

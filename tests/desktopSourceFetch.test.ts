@@ -108,6 +108,20 @@ describe('the desktop source fetch', () => {
     expect(events.at(-1)).toMatchObject({ type: 'error' });
   });
 
+  it('answers a request cancelled before its headers as aborted, not as an error (nothing to log)', async () => {
+    let release!: () => void;
+    const fn = (_url: string, init: { signal: AbortSignal }) => new Promise<Response>((_, reject) => {
+      release = () => reject(new DOMException('Aborted', 'AbortError'));
+      init.signal.addEventListener('abort', () => release());
+    });
+    const fetcher = createSourceFetch({ fetchFn: fn, lookup: publicDns });
+    fetcher.allow(['ambientcg.com']);
+    const head = fetcher.start('typed-over', 'https://ambientcg.com/api/v3/assets?q=b', {}, () => {});
+    await new Promise(r => setTimeout(r, 0));
+    fetcher.abort('typed-over');
+    await expect(head).resolves.toEqual({ aborted: true });
+  });
+
   it('knows public addresses from private ones', () => {
     for (const ip of ['93.184.216.34', '1.1.1.1', '2606:4700:4700::1111']) expect(isPublicAddress(ip), ip).toBe(true);
     for (const ip of ['10.1.2.3', '127.0.0.1', '169.254.1.1', '172.20.0.1', '192.168.0.1', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:192.168.1.1', 'not-an-ip'])

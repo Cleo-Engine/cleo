@@ -120,7 +120,10 @@ function createSourceFetch({ fetchFn = fetch, lookup = dns.promises.lookup, user
       return [...allowed];
     },
 
-    /** GET `url` (following up to five redirects, each one checked), answering its status and headers. */
+    /**
+     * GET `url` (following up to five redirects, each one checked), answering its status and headers, or
+     * `{ aborted: true }` when it was cancelled first (a search typed over): that is no error, so nothing is logged.
+     */
     async start(id, url, headers, emit) {
       if (typeof id !== 'string' || !ID.test(id)) throw new Error('Not a request id');
       if (active.has(id)) throw new Error('That request is running');
@@ -155,7 +158,8 @@ function createSourceFetch({ fetchFn = fetch, lookup = dns.promises.lookup, user
         return head;
       } catch (e) {
         active.delete(id);
-        throw new Error(controller.signal.aborted ? 'Aborted' : String((e && e.message) || e));
+        if (controller.signal.aborted) return { aborted: true };
+        throw new Error(String((e && e.message) || e));
       }
     },
 

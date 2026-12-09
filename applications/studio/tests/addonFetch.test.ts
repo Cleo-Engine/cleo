@@ -73,6 +73,14 @@ describe("an addon's fetch", () => {
     expect(listeners.size).toBe(0)
   })
 
+  it('turns a request the desktop app answers as aborted into an AbortError, and stops listening', async () => {
+    const { bridge, listeners } = fakeBridge(new Uint8Array(4))
+    bridge.start = async () => ({ aborted: true })
+    const controller = new AbortController()
+    await expect(bridgedFetch(bridge, 'https://ambientcg.com/a', { signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(listeners.size).toBe(0)
+  })
+
   it('goes through the desktop app for its declared hosts, registering them once, and plain fetch otherwise', async () => {
     const { bridge, allowed } = fakeBridge(new Uint8Array([1, 2, 3]))
     setDesktop(bridge)
