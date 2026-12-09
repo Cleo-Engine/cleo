@@ -19,11 +19,12 @@ const isSourceId = (id) => typeof id === 'string' && SOURCE_ID.test(id);
 
 /**
  * The store over `file`, encrypting with `safeStorage` (Electron's, or a stand-in with the same calls in tests).
- * Never throws for a bad file: a token that cannot be read is no token.
+ * Never throws for a bad file: a token that cannot be read is no token. Every call answers a promise: it uses
+ * safeStorage's async API (the sync one is deprecated since Electron 45, and decrypts what it encrypted).
  */
 function createSourceTokens(file, safeStorage) {
-  const encryption = () => {
-    try { return !!safeStorage.isEncryptionAvailable(); } catch { return false; }
+  const encryption = async () => {
+    try { return !!(await safeStorage.isAsyncEncryptionAvailable()); } catch { return false; }
   };
   const readAll = () => {
     try {
@@ -44,26 +45,37 @@ function createSourceTokens(file, safeStorage) {
     persistent: encryption,
 
     /** The token kept for `id`, or null. */
-    get(id) {
-      if (!isSourceId(id) || !encryption()) return null;
+    async get(id) {
+      if (!isSourceId(id) || !(await encryption())) return null;
       const sealed = readAll()[id];
       if (typeof sealed !== 'string' || !sealed) return null;
       try {
-        const token = safeStorage.decryptString(Buffer.from(sealed, 'base64'));
-        return isToken(token) ? token : null;
+        const { result: token, shouldReEncrypt } = await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'));
+        if (!isToken(token)) return null;
+        // The key store's key was rotated (or a stronger one is there): seal it again under the current one. Best
+        // effort: the token read is good either way.
+        if (shouldReEncrypt) {
+          try {
+            const all = readAll();
+            all[id] = (await safeStorage.encryptStringAsync(token)).toString('base64');
+            writeAll(all);
+          } catch { /* kept as it was */ }
+        }
+        return token;
       } catch {
         return null;
       }
     },
 
     /** Keep `token` for `id`: `{ ok, persistent }`, ok false (and nothing written) without a key store. */
-    set(id, token) {
+    async set(id, token) {
       if (!isSourceId(id)) return { ok: false, persistent: false, error: 'Not a source id' };
       if (!isToken(token)) return { ok: false, persistent: false, error: 'Not a token' };
-      if (!encryption()) return { ok: false, persistent: false, error: 'This system keeps no encrypted secrets' };
+      if (!(await encryption())) return { ok: false, persistent: false, error: 'This system keeps no encrypted secrets' };
       try {
+        const sealed = (await safeStorage.encryptStringAsync(token)).toString('base64');
         const all = readAll();
-        all[id] = safeStorage.encryptString(token).toString('base64');
+        all[id] = sealed;
         writeAll(all);
         return { ok: true, persistent: true };
       } catch (e) {
