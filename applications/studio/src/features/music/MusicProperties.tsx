@@ -7,12 +7,10 @@ import {
 import { useCleoEngine } from '../EngineContext'
 import { useMusic } from './MusicEditorContext'
 import TempoFields from './TempoFields'
-import { ChartsCard, NoteCard } from './ChartCards'
 import { EventCard, EventTracksCard } from './EventCards'
 
-// The music inspector, hosted in Properties: the song's clock (with its tempo and meter changes), its rhythm charts
-// and the notes selected, its event tracks and the events selected, its stems, the selected section, the moves
-// between sections and its stingers.
+// The music inspector, hosted in Properties: the song's clock (with its tempo and meter changes), its event tracks and
+// the events selected, its stems, the selected section, the moves between sections and its stingers.
 // Every edit is an undo step; documented in music.md.
 
 const card = 'w-full p-2 flex flex-col gap-1'
@@ -58,8 +56,6 @@ export default function MusicProperties() {
           </div>
         </Collapsable>
 
-        <ChartsCard />
-        <NoteCard />
         <EventTracksCard />
         <EventCard />
 

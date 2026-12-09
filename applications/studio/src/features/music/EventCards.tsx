@@ -2,10 +2,9 @@ import { Collapsable, Field, NumberInput, Select, TextInput, CloseIcon, ChevronL
 import { MAX_EVENT_TRACKS } from 'cleo'
 import type { MusicData } from 'cleo'
 import { useMusic } from './MusicEditorContext'
-import { snapBeat } from './chartEdit'
 import {
   addTrack, eventAt, eventKey, moveEvents, moveTrack, removeEvents, removeTrack, renameEvent, renameTrack, setEventLength,
-  setEventTrack, setEventValue, setTrackChannel,
+  setEventTrack, setEventValue, setTrackChannel, snapBeat,
 } from './eventEdit'
 
 // The music inspector's event-track cards: the song's event tracks (each a lane of events fired on one channel), and

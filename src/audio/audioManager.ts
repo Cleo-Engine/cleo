@@ -20,7 +20,6 @@ import { surfaceLibrary } from "./surfaces";
 import type { MusicPlayerHost } from "./music/musicPlayer";
 import { configureCaptions } from "./captionsApi";
 import { AudioClock } from "./audioClock";
-import { configureRhythm } from "./rhythm/rhythmApi";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -66,15 +65,15 @@ export class AudioManager {
         this._mixer.onRoutesChanged(() => { for (const sound of this._sounds.values()) sound.rewire(); });
         // Howler suspends the context 30 s after its last voice stops, counting only its own voices: music stems and
         // stingers are buffer sources of their own, so a game whose only sound is music went silent half a minute in,
-        // its clock (and every beat, marker and rhythm note on it) stopped with it.
+        // its clock (and every beat and event on it) stopped with it.
         Howler.autoSuspend = false;
     }
 
     private _clock: AudioClock | null = null;
     /**
      * The audio clock as heard (audioClock.ts): what context time is leaving the speakers now, and the context time
-     * heard at any `performance.now()` moment (an input event's `timeStamp`). What music events, songTime and rhythm
-     * judging run on.
+     * heard at any `performance.now()` moment (an input event's `timeStamp`). What music events and songTime run on,
+     * and what a script times a press against the music with.
      */
     public get clock(): AudioClock {
         return this._clock ??= new AudioClock(() => (this.hasWebAudio ? Howler.ctx : null));
@@ -104,8 +103,6 @@ export class AudioManager {
         else surfaceLibrary.setDefault(this._settings.defaultSurface);
         // The project's caption defaults; the player's own choice still wins (captionsApi.ts).
         configureCaptions(this._settings.captions);
-        // And its rhythm calibration defaults, under each player's own (rhythmApi.ts).
-        configureRhythm(this._settings.rhythm);
     }
 
     private readonly _oneShots = new OneShots(id => this._sounds.get(id));

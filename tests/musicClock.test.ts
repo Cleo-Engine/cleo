@@ -6,8 +6,8 @@ import { getChannel } from '../src/core/events/hub';
 import { FakeAudioContext, FakeBuffer, type FakeNode } from './helpers/fakeAudioContext';
 
 // The song's clock as heard: song time across loops and moves, the playback timeline (scheduled, then predicted)
-// that a rhythm chart lays its notes on, segment serials and pass numbers kept through a pause, events fired when
-// heard rather than when rendered, and starting from a song time.
+// that a script lays what it shows ahead of the music on, segment serials and pass numbers kept through a pause,
+// events fired when heard rather than when rendered, and starting from a song time.
 
 // 120 bpm, 4/4: a beat is 0.5 s, a bar 2 s.
 const song = (): MusicData => parseMusic({

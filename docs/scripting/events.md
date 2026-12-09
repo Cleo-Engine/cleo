@@ -37,7 +37,7 @@ An event belongs to a **channel**, and only that channel's listeners hear it. Wr
 | `animator` | Commands to animators, sent down from a node: `SetTrigger`, `SetParam`, `PlayAction` and the rest (see [Commanding the animator](#commanding-the-animator)). |
 | `engine` | The engine's own traffic: `SCENE_CHANGED`, `LOG`, `NODE_DIRTY` and the rest. `engineEventBus` is this channel. |
 | `ui` | What game UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted`, `Focused`, `Blurred`, `Cancel`, `ScreenOpened`, `ScreenClosed`, `Selected`, `Rebound` (see [UI → Widget events](ui.md#widget-events)). Delivered while the game is paused too. |
-| `music`, `rhythm`, `dialogue` | What the Music, Rhythm and Dialogue nodes fire (see [Music, rhythm, dialogue and clip events](#music-rhythm-dialogue-and-clip-events)). Each node can name another channel. |
+| `music`, `dialogue` | What the Music and Dialogue nodes fire (see [Music, dialogue and clip events](#music-dialogue-and-clip-events)). Each node can name another channel. |
 | any other name | Made the first time it is used: `'combat:Hit'`, `'quest:Started'`. |
 
 ```ts
@@ -219,7 +219,7 @@ The event is `<field>Changed` unless you name it.
 Only a new value counts. An array or object changed in place is the same value, so assign a new one:
 `this.items = [...this.items, item]`.
 
-## Music, rhythm, dialogue and clip events
+## Music, dialogue and clip events
 
 The nodes that play sound fire events at themselves, on a channel of their own. A script hears them with
 `@onEvent` and `@eventListener`, as it hears any other event:
@@ -227,7 +227,6 @@ The nodes that play sound fire events at themselves, on a channel of their own. 
 | Node | Channel | Events |
 |---|---|---|
 | Music | `music` | `Section` (each section as it starts), `Transition`, `Bar`, `Beat`, `Stinger`, `Loop`, `MusicStart`, `MusicEnd`; and each event of the song's event tracks, by its name, on its track's channel (see [Music → Event tracks and channels](../studio/music.md#event-tracks-and-channels)). Fired as the audio clock passes them. |
-| Rhythm | `rhythm` | `Hit`, `Miss`, `Judgement` (each hit and each miss), `ComboBreak`, `HoldStart`, `HoldEnd`, `ChartStart`, `ChartEnd`. Fired before scripts update, the frame the press or the miss is read. |
 | Dialogue | `dialogue` | `DialogueStart`, `Line` (each line as it starts), each line's own event, `LineEnd`, `DialogueEnd`. |
 | An animator | `animation` | Each clip marker by its own name, and the machine's events (see [Animation events](#animation-events)). |
 
@@ -237,12 +236,11 @@ from another's of the same kind. A radio's song on `radio` and the level's song 
 ```ts
 @onEvent('music:Beat') pulse() { this.flash() }                   // the level's song
 @onEvent('radio:*') radio(info) { this.dial.show(info.event) }     // everything the radio's song does
-@onEvent('rhythm:Miss', { where: { lane: 0 } }) missLeft() { … }   // only lane 0
 @onEvent('dialogue:Line', { where: { speaker: 'Mara' } }) mara(info) { this.portrait.show('Mara') }
 @onEvent('music:Bar', { where: { section: 'Combat' } }) bar(info) { … }
 ```
 
-`@eventListener` hears only the music, chart or dialogue that this node, or a node beneath it, plays:
+`@eventListener` hears only the music or dialogue that this node, or a node beneath it, plays:
 `@eventListener('music:Section')` on a radio hears only the radio's song.
 
 `where` narrows by any field of what the event carries:
@@ -250,7 +248,6 @@ from another's of the same kind. A radio's song on `radio` and the level's song 
 | Node | Each event carries |
 |---|---|
 | Music | `{ event, music, section, bar, beat, time, name, from, to, node }`; a track event adds `track`, `songBeat`, `value`, `length` (beats) and `duration` (s) |
-| Rhythm | `{ event, rhythm, chart, lane, beat, judgement, offset, combo, score, accuracy, time, note, tag, node }` (`offset` in ms, negative early) |
 | Dialogue | `{ event, dialogue, line, index, speaker, text, node }` |
 | A clip marker | `{ event, clip, state, layer, node, animator }` |
 
@@ -263,7 +260,7 @@ whose event is `fx:Reveal` fires `Reveal` on the `fx` channel.
 @onEvent('fx:Reveal') reveal() { this.door.open() }
 ```
 
-See [Music](../studio/music.md), [Rhythm](../studio/rhythm.md) and [Dialogue](../studio/dialogue.md).
+See [Music](../studio/music.md) and [Dialogue](../studio/dialogue.md).
 
 ## Without decorators
 

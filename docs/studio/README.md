@@ -35,7 +35,6 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Audio](audio.md) | Sound samples, emitters, buses, effects |
 | [Dialogue and captions](dialogue.md) | Conversations and barks, captions timed over their voices, sound captions |
 | [Music](music.md) | Adaptive music: stems, sections that move on the beat or the bar, stingers, markers |
-| [Rhythm](rhythm.md) | Rhythm games: a song's charts judged against the player's presses, calibration |
 | [Surfaces](surfaces.md) | What things are made of: footsteps that follow the ground, impacts as hard as the hit |
 | [Particles](particles.md) | `.vfx` effects, the module stack, collision, force fields, sub-emitters, custom code |
 

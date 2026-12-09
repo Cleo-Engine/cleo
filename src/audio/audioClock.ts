@@ -4,8 +4,8 @@
  *
  * `AudioContext.currentTime` is not what is heard. It is how far the audio thread has rendered, which is ahead of
  * the speakers by the output latency (a few ms on a wired output, 100-250 ms on Bluetooth), and it moves in chunks
- * (one render callback at a time), so read once a frame it stands still for a frame and then jumps. A rhythm game
- * judging a press against it is wrong by the latency and jittery by the chunk.
+ * (one render callback at a time), so read once a frame it stands still for a frame and then jumps. A press timed
+ * against it is wrong by the latency and jittery by the chunk.
  *
  * `getOutputTimestamp()` answers the real question: which context time is leaving the speakers, and at what
  * `performance.now()` moment. Their difference is one OFFSET between the two clocks, and with it any moment on one

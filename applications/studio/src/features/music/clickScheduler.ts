@@ -1,10 +1,9 @@
 /**
- * Clicks on the audio clock: a metronome tick, an assist tick on a rhythm note, a calibration beat. Each is a buffer
- * source started at an exact context time (`start(when)`), so it lands on the music sample-accurately, never a frame
- * late as a sound played "now" from a script would.
+ * The music tab's metronome clicks, on the audio clock. Each is a buffer source started at an exact context time
+ * (`start(when)`), so it lands on the music sample-accurately, never a frame late as a sound played "now" would.
  *
  * Scheduled by key, so asking again for the same click each frame is free, and a click whose reason went away (a move
- * replaced the notes it ticked) can be taken back before it sounds. The click itself is synthesized (a short decaying
+ * replaced the beats it ticked) can be taken back before it sounds. The click itself is synthesized (a short decaying
  * tone) unless a sample is given.
  */
 

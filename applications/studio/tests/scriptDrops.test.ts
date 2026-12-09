@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DialogueNode, MusicNode, Node, RhythmNode, Scene } from 'cleo'
+import { DialogueNode, MusicNode, Node, Scene } from 'cleo'
 import type { CursorContext, StringArgument } from '@cleo/app-kit/code/cleoTsAnalysis'
 import { applyEdits, fieldNameFor, pathFrom, planAssetDrop, planNodeDrop, quote } from '../src/features/nodeInspector/scriptEditor/scriptDrops'
 import { chooseAnchor, eventCallOf, kindOf, stringChoices, usersOf } from '../src/features/nodeInspector/scriptEditor/scriptAnchors'
@@ -244,13 +244,12 @@ describe('names inside a string argument', () => {
       { id: 'o', name: 'Own', channel: '', events: [{ beat: 2, name: 'Drop' }] },
     ] } as any })
     scene.root.addChild(music)
-    music.addChild(new RhythmNode('Chart'))
     scene.root.addChild(new DialogueNode('Talk', { dialogue: { lines: [{ id: 'a', speaker: '', text: 'Hi', event: 'Wave' }] } as any }))
     const listen = stringChoices(arg('onEvent', { decorator: true }), player, null, scene)
     const values = listen.map(c => c.value)
     expect(values).toEqual(expect.arrayContaining([
-      'score:Beat', 'score:Section', 'lights:Flash', 'fx:Burst', 'score:Drop', 'rhythm:Hit', 'rhythm:ChartEnd',
-      'dialogue:Line', 'dialogue:Wave', 'lights:*', 'score:*', 'rhythm:*',
+      'score:Beat', 'score:Section', 'lights:Flash', 'fx:Burst', 'score:Drop',
+      'dialogue:Line', 'dialogue:Wave', 'lights:*', 'score:*', 'dialogue:*',
     ]))
     expect(listen.find(c => c.value === 'lights:Flash')?.detail).toBe('Score · Lights')
     expect(new Set(values).size).toBe(values.length)

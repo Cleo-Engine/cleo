@@ -11,8 +11,8 @@
  * `start(when)` takes.
  *
  * Every segment (a section started at an audio time) has a serial, and every pass of a looping one a number, so a
- * moment of the song is the same `serial.pass` however it is looked at: a rhythm chart keys its notes by them, and a
- * pause and resume carries them on.
+ * moment of the song is the same `serial.pass` however it is looked at: a script can key what it shows for a moment
+ * of the song by them, and a pause and resume carries them on.
  */
 
 import { eventChannelOr, fireAudioEvent, MUSIC_CHANNEL, type MusicEventInfo } from '../audioEvents';
@@ -380,7 +380,7 @@ export class MusicPlayer {
 
     /**
      * Hold where it is (a game paused): resumes from the same place, as the same segment and pass, so whatever keys
-     * moments of the song by them (a rhythm chart's notes) finds them again.
+     * moments of the song by them finds them again.
      */
     public pause(): void {
         const now = this._now();

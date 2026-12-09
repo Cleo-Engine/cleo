@@ -296,14 +296,10 @@ types under their historical `Animation*` names.
 `BusId`, `SoundEffect`, `EffectKind`, `SoundSettings`, `SpatialSettings`, `DistanceModel`, `FilterKind`, `Oversample`,
 `MixerConfig`, `BusConfig`, `BusSend`, `DuckRule`, `SnapshotConfig`, `AudioProjectSettings`, `MeterReading`.
 
-**Rhythm:** `RhythmNode`, `Rhythm` (the player's calibration), `configureRhythm`, `parseRhythmSettings`, `rhythmOffsets`,
-`DEFAULT_RHYTHM_SETTINGS`, `DEFAULT_RHYTHM_WINDOWS_MS`, `tempoMap`, `judgeFrame`, `judgementFor`, `accuracyOf`,
-`createJudgeState`, `DEFAULT_JUDGE_WINDOWS`, `JUDGEMENTS`, `JUDGEMENT_WEIGHT`, `noteInstances`, `chartTimes`,
-`ClickScheduler`, `clickBuffer`, `CalibrationSession`, `tapOffset`, `FLASH_SECONDS`, `MAX_TAP_SPREAD`, `defaultChartLanes`, `MAX_CHART_LANES`, `MAX_CHART_NOTES`, `MAX_CHARTS`. Types:
-`RhythmNodeOptions`, `RhythmNoteView`, `RhythmWindowsMs`, `RhythmEventName`, `RhythmEventInfo`, `RhythmSettings`,
-`TempoMap`, `TempoSource`, `Judgement`, `JudgeWindows`, `JudgeState`, `JudgeEvent`, `JudgeEventKind`, `JudgedNote`,
-`NoteInstance`, `NoteState`, `LanePress`, `ChartTimes`, `RhythmCalibrateOptions`, `CalibrationOptions`, `CalibrationStep`, `TapFit`, `ClickHost`, `ClickOptions`, `MusicChart`, `MusicChartLane`,
-`MusicNote`, `MusicTempoChange`, `MusicMeterChange`. See [Rhythm](../studio/rhythm.md).
+**Music:** `tempoMap` (a song's beats and bars against its seconds, tempo and meter changes included), `eventTrackTimes`
+(each event track's events in song seconds), `musicTrackCrossings`, `MUSIC_CHANNEL`, `MUSIC_EVENTS`, `eventChannelOr`,
+`MAX_EVENT_TRACKS`, `MAX_TRACK_EVENTS`. Types: `TempoMap`, `TempoSource`, `MusicTempoChange`, `MusicMeterChange`,
+`MusicEventTrack`, `MusicTrackEvent`, `MusicEventInfo`. See [Audio](../scripting/audio.md#the-music-clock).
 
 ## Terrain
 

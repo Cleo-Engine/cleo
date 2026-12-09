@@ -210,10 +210,6 @@ export const DialogueIcon = () => (
 export const MusicIcon = () => (
   <S><path d="M9 17.5V6l10-2v11" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15" r="2.5" /></S>
 );
-/** Rhythm: three lanes, notes falling to the hit line. */
-export const RhythmIcon = () => (
-  <S><path d="M7 3v18M12 3v18M17 3v18" strokeOpacity="0.5" /><path d="M3.5 17.5h17" /><rect x="5" y="6.5" width="4" height="2.5" rx="0.8" fill="currentColor" stroke="none" /><rect x="10" y="11.5" width="4" height="2.5" rx="0.8" fill="currentColor" stroke="none" /><rect x="15" y="3.5" width="4" height="2.5" rx="0.8" fill="currentColor" stroke="none" /></S>
-);
 /** Footsteps: two footprints on the ground. */
 export const FootstepsIcon = () => (
   <S><path d="M8 3.5c1.8 0 2.7 1.9 2.7 4.1s-1 3.6-2.7 3.6-2.7-1.5-2.7-3.6S6.2 3.5 8 3.5z" /><path d="M15.5 10.5c1.6 0 2.4 1.7 2.4 3.6s-.8 3.2-2.4 3.2-2.4-1.3-2.4-3.2.8-3.6 2.4-3.6z" /><path d="M3.5 20.5h17" strokeOpacity="0.55" /></S>

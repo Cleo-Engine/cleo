@@ -20,6 +20,12 @@ export function parseEventKey(key: string): { trackId: string; beat: number; nam
 /** Beats kept to a millionth, as the song keeps them. */
 const beatOf = (v: number): number => Math.round(v * 1e6) / 1e6
 
+/** A song beat snapped to the nearest 1/`division` of a beat. */
+export function snapBeat(beat: number, division: number): number {
+  const d = Math.max(1, Math.round(division))
+  return beatOf(Math.round(beat * d) / d)
+}
+
 const tracksOf = (m: MusicData): MusicEventTrack[] => m.eventTracks ?? []
 
 /** The song with track `id` changed by `fn`. */

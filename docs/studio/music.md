@@ -16,7 +16,6 @@ the asset is saved.
 - the ruler counts bars;
 - the sections lane holds the **sections**: drag one to move it, its edges to resize it (in whole bars), across empty
   lane to make one, double-click its name to rename it; a looping section is marked ↻;
-- a lane per lane of the [chart](#rhythm-charts) being edited holds its notes;
 - a lane per [event track](#event-tracks-and-channels) holds its events, each named on it; **+** under them adds a
   track;
 - a lane per **stem** shows its sample's waveform on the song's clock.
@@ -27,20 +26,17 @@ the start section, ■ to stop, or click the ruler to play from there. Click a s
 over the music. **Intensity** previews which stems an intensity brings in. The settings are in Properties; every change
 is an undo step, and **Ctrl+S** saves the song into every Music node that plays it.
 
-In the chart lanes: click an empty spot for a tap, drag along a lane for a hold, drag notes to move them in time and
-across lanes, drag a hold's end to stretch it, Shift-click or Shift-drag to select several, and right-click or press
-**Delete** to remove them. Notes snap to the toolbar's **Snap**. The event track lanes work the same way: a click adds
-an event (named as the track's last one), a drag one that lasts, and dragging one across lanes moves it to that track.
+In the event track lanes: click an empty spot for an event (named as the track's last one), drag along a lane for one
+that lasts, drag events to move them in time and across lanes (to another track), drag a lasting event's end to stretch
+it, Shift-click or Shift-drag to select several, and right-click or press **Delete** to remove them. Events snap to the
+toolbar's **Snap**.
 
 | Setting | Meaning |
 |---|---|
 | **Intensity** | 0 to 100%: hear the stems that have an intensity range at this intensity, as a game sets `music.intensity`. |
-| **Chart** | The chart edited in the lanes. Properties ▸ Charts adds one, or **+** beside the lanes. |
-| **Snap** | How finely notes snap: a whole beat down to an eighth of one, or a third or a sixth for triplets. |
-| **Record** | While the song plays, the keys 1 to 9 add notes to the chart's first nine lanes where you hear them (your timing calibration taken off), snapped; a key held for a grid step or more makes a hold. A take is one undo step. |
+| **Snap** | How finely events snap: a whole beat down to an eighth of one, or a third or a sixth for triplets. |
 | **Metronome** | A tick on every beat while the song plays, the first of each bar higher. |
-| **Assist** | A tick on every note of the chart while the song plays: to hear the chart against the music. |
-| **Onsets** | Marks on each stem where a sound in it starts, to line notes and beats up with. |
+| **Onsets** | Marks on each stem where a sound in it starts, to line beats and events up with. |
 
 ### Song
 
@@ -56,27 +52,6 @@ The song's clock: what a bar and a beat are, and where the first one falls.
 | **Fit offset** | Sets **Offset** to where the first sound of the first stem starts. |
 | **Tempo changes** | From a song beat (counted from 0 at bar 1), another tempo. |
 | **Meter changes** | From a bar, another number of beats per bar. |
-
-### Charts
-
-The song's [rhythm charts](#rhythm-charts), one per difficulty: + adds one, the dot picks the one edited in the lanes,
-the copy button starts a new one from it. Under them, the lanes of the chart edited.
-
-| Setting | Meaning |
-|---|---|
-| **Name** | The chart's name, which a Rhythm node picks it by: a difficulty. |
-| **Lanes** | Its lanes, in order: rename one, add one (up to 16), or remove one with its notes. The number is the key that records into it. |
-
-### Note
-
-The notes selected in the lanes: one to set exactly, or several to remove together.
-
-| Setting | Meaning |
-|---|---|
-| **Beat** | The song beat it is on, from 0 at bar 1. |
-| **Lane** | Its lane, from 1. |
-| **Length** | Beats it is held for; 0 for a tap. |
-| **Tag** | A word of the game's own for it (a kind of note), passed on with its events. |
 
 ### Event tracks
 
@@ -151,25 +126,16 @@ the preview.
 ## Tempo and meter changes
 
 A song whose tempo or meter changes along the way keeps every beat where it is heard: from a given beat the tempo is
-another, and from a given bar the meter is. Sections, transitions, beats, event tracks and charts all follow. A song with
-none keeps one tempo and one meter throughout.
-
-## Rhythm charts
-
-A chart is a rhythm game's notes for the song: lanes (the columns notes fall in), and in them notes at a song beat
-(fractional: 4.5 is halfway between the fifth and sixth beat), each a tap or a hold of some beats. A song can hold
-several, one per difficulty ('Easy', 'Hard'); a [Rhythm node](rhythm.md) plays one of them over the Music node.
-
-Notes are written on the song's own beats, so a chart follows the music: a looping section replays its notes every
-pass, and a move to another section brings that section's notes.
+another, and from a given bar the meter is. Sections, transitions, beats and event tracks all follow. A song with none
+keeps one tempo and one meter throughout.
 
 ## Event tracks and channels
 
 An event track is a lane of the song's own events, sent on one event channel: a light show on `lights`, enemy spawns
-on `enemies`, camera shakes on `camera`. Each event sits at a song beat (fractional, like a note), has a name, and may
-last some beats or carry a value of the game's own (a colour, an intensity, which enemy). As the music passes an
-event, it fires by its name on its track's channel, at the Music node, as the player hears it. A track with no channel
-fires on the Music node's own.
+on `enemies`, camera shakes on `camera`. Each event sits at a song beat (fractional: 4.5 is halfway between the fifth
+and sixth beat), has a name, and may last some beats or carry a value of the game's own (a colour, an intensity, which
+enemy). As the music passes an event, it fires by its name on its track's channel, at the Music node, as the player
+hears it. A track with no channel fires on the Music node's own.
 
 ```ts
 @onEvent('lights:*') light(info) {                       // everything the song does to the lights
@@ -179,9 +145,13 @@ fires on the Music node's own.
 @onEvent('enemies:Spawn') spawn(info) { this.spawner.spawn(info.value) }
 ```
 
-An event follows the music as a note does: a looping section fires its events on every pass, and a move to another
-section brings that section's. An event's name can say a channel of its own (`fx:Burst`), as an animation marker's
-can. Each carries `{ event, track, music, section, bar, beat, songBeat, time, value, length, duration, node }`.
+An event follows the music: a looping section fires its events on every pass, and a move to another section brings
+that section's. An event's name can say a channel of its own (`fx:Burst`), as an animation marker's can. Each carries
+`{ event, track, music, section, bar, beat, songBeat, time, value, length, duration, node }`.
+
+A game whose play keeps time with the music (a press on the beat, cues to hit as they come) lays those cues out as
+events too, and times the player's presses against the song's clock: see
+[The music clock](../scripting/audio.md#the-music-clock).
 
 A song from before event tracks had markers, named points at a bar and beat: they read as a **Markers** track on the
 Music node's channel, so `@onEvent('music:Drop')` still hears the marker named Drop.
@@ -206,7 +176,7 @@ As the music plays it fires, at the Music node, on its channel (`music` unless i
 **Section** (each section as it starts), **Transition**, **Bar**, **Beat**, **Stinger**, **Loop**, **MusicStart** and
 **MusicEnd**, and each [event track](#event-tracks-and-channels)'s events on their own channels, each as the player
 hears it: the output delay (a few ms on wired speakers, far more on Bluetooth) after the audio is made. A script listens with `@onEvent('music:Beat')`, or
-`@onEvent('music:*')` for all of them (see [Events](../scripting/events.md#music-rhythm-dialogue-and-clip-events)).
+`@onEvent('music:*')` for all of them (see [Events](../scripting/events.md#music-dialogue-and-clip-events)).
 
 ## From a script
 

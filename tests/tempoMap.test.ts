@@ -23,7 +23,6 @@ describe('a song without tempo changes', () => {
     it('keeps files without changes as they were', () => {
         expect('tempoChanges' in d).toBe(false);
         expect('meterChanges' in d).toBe(false);
-        expect('charts' in d).toBe(false);
     });
 
     it('is cached per song object', () => {
@@ -95,35 +94,5 @@ describe('tempo and meter changes', () => {
         });
         expect(m.tempoChanges).toEqual([{ beat: 4, bpm: 80 }, { beat: 16, bpm: 400 }]);
         expect(m.meterChanges).toEqual([{ bar: 5, beatsPerBar: 16 }]);
-    });
-});
-
-describe('charts in a song', () => {
-    it('reads a chart from anything: four lanes by default, notes in order, one per beat and lane, lanes in range', () => {
-        const m = parseMusic({
-            charts: [{
-                name: 'Hard',
-                notes: [
-                    { beat: 2, lane: 1 }, { beat: 0.30000000000000004, lane: 9 }, { beat: 2, lane: 1, length: 1 },
-                    { beat: -1, lane: 0 }, { beat: 1, lane: 0, length: 0.5, tag: 'flick' }, { beat: 'x' },
-                ],
-            }, { lanes: [{ name: 'Only' }] }],
-        });
-        const [hard, plain] = m.charts!;
-        expect(hard.name).toBe('Hard');
-        expect(hard.lanes.map(l => l.name)).toEqual(['Lane 1', 'Lane 2', 'Lane 3', 'Lane 4']);
-        expect(hard.notes).toEqual([
-            { beat: 0.3, lane: 3 },
-            { beat: 1, lane: 0, length: 0.5, tag: 'flick' },
-            { beat: 2, lane: 1 },
-        ]);
-        expect(plain.name).toBe('Chart');
-        expect(plain.lanes).toHaveLength(1);
-        expect(new Set([hard.id, plain.id, ...hard.lanes.map(l => l.id)]).size).toBe(6);
-    });
-
-    it('survives a save as it was', () => {
-        const once = parseMusic({ charts: [{ id: 'c', name: 'Easy', lanes: [{ id: 'a', name: 'A' }], notes: [{ beat: 1, lane: 0 }] }] });
-        expect(parseMusic(JSON.parse(JSON.stringify(once)))).toEqual(once);
     });
 });

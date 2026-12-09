@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { musicBarSeconds, musicPartId, sectionStart, sectionLength, tempoMap } from 'cleo'
 import type { MusicData, TempoMap } from 'cleo'
 import {
-  DocScope, Select, Slider, cn, PlayIcon, StopIcon, StingerIcon, MetronomeIcon, RecordIcon, NoteTickIcon, OnsetIcon,
+  DocScope, Select, Slider, cn, PlayIcon, StopIcon, StingerIcon, MetronomeIcon, OnsetIcon,
   JOINED_GROUP_CLASS, JOINED_DIVIDER_CLASS,
 } from '@cleo/app-kit/ui'
 import { NoteLanes, RegionLane, TimeRuler } from '@cleo/app-kit/timeline'
@@ -11,20 +11,18 @@ import { useCleoEngine } from '../EngineContext'
 import { useSamplePeaks } from '../sound/samplePeaks'
 import { detectOnsets } from '../sound/sliceDetect'
 import { SNAP_DIVISIONS, useMusic } from './MusicEditorContext'
-import { addChart, addNote, moveNotes, noteKey, removeNotes, setNoteLength, snapBeat } from './chartEdit'
-import { addEvent, addTrack, eventKey, moveEvents, nextEventName, removeEvents, setEventLength } from './eventEdit'
+import { addEvent, addTrack, eventKey, moveEvents, nextEventName, removeEvents, setEventLength, snapBeat } from './eventEdit'
 
 // The music tab's arrangement, in the viewport's place: the song along bars — its sections (drag to move and resize,
-// across empty lane to make one, double-click to rename), the lanes of the chart being edited (click for a tap, drag
-// for a hold, drag notes to move them), its event tracks (a lane each, its events named on it, edited as notes are),
-// a lane per stem with its waveform placed on the song's clock (and, on demand, where each sound in it starts) — with
-// the preview's transport, its sections and stingers to play, its metronome and assist ticks, recording by playing
-// along, and its intensity. Its settings are in Properties. Every bar and beat follows the song's tempo map.
+// across empty lane to make one, double-click to rename), its event tracks (a lane each, its events named on it: click
+// for an event, drag for one that lasts, drag events to move them), a lane per stem with its waveform placed on the
+// song's clock (and, on demand, where each sound in it starts) — with the preview's transport, its sections and
+// stingers to play, its metronome, and its intensity. Its settings are in Properties. Every bar and beat follows the
+// song's tempo map.
 
 const HEADER = 150
 const RULER = 22
 const LANE = 26
-const NOTE_LANE = 22
 const EVENT_LANE = 22
 const TRACK_COLORS = ['#e0b24a', '#5bb0d0', '#d06a5b', '#9a7cf0', '#6cc08a', '#d08ac0']
 const STEM = 46
@@ -40,7 +38,7 @@ function barClock(map: TempoMap) {
 
 export default function MusicTabView() {
   const { editorMode, soundSamples } = useCleoEngine()
-  const { asset, music, edit, rename, selection, select, preview, chart, chartId, setChartId, snap, setSnap } = useMusic()
+  const { asset, music, edit, rename, selection, select, preview, snap, setSnap } = useMusic()
   const [pxPerBar, setPxPerBar] = useState(48)
   const [showOnsets, setShowOnsets] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -70,7 +68,7 @@ export default function MusicTabView() {
   const end = secondsAtBar(lastBar + 1)
   const width = end * pxPerSec
   const snapBar = (t: number) => secondsAtBar(Math.max(1, Math.round(barAtSeconds(t))))
-  const snapNote = (t: number) => map.secondsAtBeat(snapBeat(map.beatAtSeconds(Math.max(0, t)), snap))
+  const snapTime = (t: number) => map.secondsAtBeat(snapBeat(map.beatAtSeconds(Math.max(0, t)), snap))
   const sampleName = (id: string) => soundSamples.find(s => s.id === id)?.name ?? 'missing sample'
 
   const regions = music.sections.map((s, i) => ({
@@ -83,12 +81,6 @@ export default function MusicTabView() {
     (m: MusicData) => ({ ...m, sections: m.sections.map(s => (s.id === id ? { ...s, startBar, bars } : s)) }),
     { label: 'Move section', ...(final ? {} : { coalesce: `section:${id}` }) })
 
-  // The chart's notes in seconds, for the note lanes; selected ones by their keys.
-  const selectedKeys = new Set(selection?.kind === 'note' ? selection.keys : [])
-  const laneNotes = (chart?.notes ?? []).map(n => {
-    const t = map.secondsAtBeat(n.beat)
-    return { id: noteKey(n), t, lane: n.lane, length: n.length ? map.secondsAtBeat(n.beat + n.length) - t : 0, selected: selectedKeys.has(noteKey(n)) }
-  })
   const beatOfTime = (t: number) => snapBeat(map.beatAtSeconds(Math.max(0, t)), snap)
   // The event tracks' events in seconds, a lane per track; selected ones by their keys.
   const tracks = music.eventTracks ?? []
@@ -112,7 +104,7 @@ export default function MusicTabView() {
   return (
     <DocScope page='studio/music'>
       <div className='absolute inset-0 flex flex-col bg-surface-sunken text-fg'>
-        {/* Toolbar: the transport, the sections and stingers to play, the chart and its tools, the intensity, the zoom. */}
+        {/* Toolbar: the transport, the sections and stingers to play, the snap and the tools, the intensity, the zoom. */}
         <div className='flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-2 py-1.5'>
           <input className='w-36 rounded border border-border bg-control px-1.5 py-0.5 text-ui-sm' value={asset.name}
             onChange={e => rename(e.target.value)} title='The song’s name, which its events carry' />
@@ -141,26 +133,15 @@ export default function MusicTabView() {
               ))}
             </div>
           )}
-          {/* The chart being edited, the grid its notes snap to, and the tools for it. */}
-          <Select className='w-28' value={chartId ?? ''} title='The chart being edited (Properties ▸ Charts adds one)'
-            onChange={e => setChartId(e.target.value || null)} disabled={!(music.charts?.length)}>
-            {(music.charts ?? []).length === 0 && <option value=''>No chart</option>}
-            {(music.charts ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </Select>
-          <Select className='w-24' value={String(snap)} title='Notes snap to this much of a beat'
+          {/* The grid events snap to, and the tools. */}
+          <Select className='w-24' value={String(snap)} title='Events snap to this much of a beat'
             onChange={e => setSnap(Number(e.target.value))}>
             {SNAP_DIVISIONS.map(d => <option key={d} value={d}>{SNAP_LABEL[d]}</option>)}
           </Select>
           <div className={JOINED_GROUP_CLASS}>
-            <button type='button' className={toggle(preview.recording)} disabled={!chart}
-              title='Record: while it plays, keys 1 to 9 add notes to the chart’s lanes where you hear them (held: a hold)'
-              onClick={() => preview.setRecording(!preview.recording)}><span className='block h-3.5 w-3.5'><RecordIcon /></span></button>
-            <button type='button' className={cn(JOINED_DIVIDER_CLASS, toggle(preview.metronome))}
+            <button type='button' className={toggle(preview.metronome)}
               title='Metronome: a tick on every beat while it plays' onClick={() => preview.setMetronome(!preview.metronome)}>
               <span className='block h-3.5 w-3.5'><MetronomeIcon /></span></button>
-            <button type='button' className={cn(JOINED_DIVIDER_CLASS, toggle(preview.assist))} disabled={!chart}
-              title='Assist: a tick on every note of the chart while it plays' onClick={() => preview.setAssist(!preview.assist)}>
-              <span className='block h-3.5 w-3.5'><NoteTickIcon /></span></button>
             <button type='button' className={cn(JOINED_DIVIDER_CLASS, toggle(showOnsets))}
               title='Onsets: mark where each sound in the stems starts' onClick={() => setShowOnsets(v => !v)}>
               <span className='block h-3.5 w-3.5'><OnsetIcon /></span></button>
@@ -181,19 +162,6 @@ export default function MusicTabView() {
           <div className='shrink-0 border-r border-border' style={{ width: HEADER }}>
             <div style={{ height: RULER }} />
             <div className='flex items-center px-2 text-ui-xs text-dim' style={{ height: LANE }} title='The song’s sections: drag across the lane to add one'>Sections</div>
-            {chart ? chart.lanes.map((lane, i) => (
-              <div key={lane.id} className='flex items-center border-t border-border/60 px-2 text-ui-xs' style={{ height: NOTE_LANE }}
-                title={`${chart.name}: ${lane.name}. Click for a tap, drag for a hold${i < 9 ? `; key ${i + 1} records into it` : ''}`}>
-                <span className='truncate'>{lane.name}</span>
-              </div>
-            )) : (
-              <button type='button' className='flex w-full items-center border-t border-border/60 px-2 text-left text-ui-xs text-dim hover:text-fg' style={{ height: NOTE_LANE }}
-                title='Add a rhythm chart to the song' onClick={() => {
-                  let made = ''
-                  edit(m => { const r = addChart(m); made = r.id; return r.music }, { label: 'Add chart' })
-                  if (made) setChartId(made)
-                }}>+</button>
-            )}
             {tracks.map((track, i) => (
               <div key={track.id} className='flex items-center gap-1 border-t border-border/60 px-2 text-ui-xs' style={{ height: EVENT_LANE }}
                 title={`${track.name}: its events fire on the ${track.channel || 'Music node’s'} channel. Click for an event, drag for one that lasts`}>
@@ -238,33 +206,8 @@ export default function MusicTabView() {
                 }}
                 onRename={(id, label) => edit(m => ({ ...m, sections: m.sections.map(s => (s.id === id ? { ...s, name: label.replace(/ ↻$/, '') || s.name } : s)) }), { label: 'Rename section' })}
                 regionTitle={r => `${r.label.replace(/ ↻$/, '')}: bars ${Math.round(barAtSeconds(r.start))}–${Math.round(barAtSeconds(r.end)) - 1}`} />
-              {chart ? (
-                <NoteLanes lanes={chart.lanes} notes={laneNotes} pxPerSec={pxPerSec} laneHeight={NOTE_LANE} width={width} snap={snapNote}
-                  onAdd={(t, lane, length) => {
-                    const beat = beatOfTime(t)
-                    const beats = length > 0 ? beatOfTime(t + length) - beat : 0
-                    edit(m => addNote(m, chart.id, { beat, lane, ...(beats > 0 ? { length: beats } : {}) }), { label: 'Add note' })
-                    select({ kind: 'note', keys: [noteKey({ beat, lane })] })
-                  }}
-                  onMove={(ids, dt, dLane) => {
-                    const first = laneNotes.find(n => ids.includes(n.id))
-                    if (!first) return
-                    const beats = beatOfTime(first.t + dt) - map.beatAtSeconds(first.t)
-                    let moved: string[] = []
-                    edit(m => { const r = moveNotes(m, chart.id, ids, beats, dLane); moved = r.keys; return r.music }, { label: 'Move notes' })
-                    select({ kind: 'note', keys: moved })
-                  }}
-                  onResize={(id, length) => {
-                    const n = laneNotes.find(x => x.id === id)
-                    if (!n) return
-                    const beats = length > 0 ? beatOfTime(n.t + length) - map.beatAtSeconds(n.t) : 0
-                    edit(m => setNoteLength(m, chart.id, id, beats), { label: 'Note length' })
-                  }}
-                  onSelect={ids => select(ids.length ? { kind: 'note', keys: [...ids] } : null)}
-                  onDelete={ids => { edit(m => removeNotes(m, chart.id, ids), { label: 'Delete notes' }); select(null) }} />
-              ) : <div className='border-t border-border/60' style={{ height: NOTE_LANE, width }} />}
               {tracks.length > 0 && (
-                <NoteLanes lanes={trackLanes} notes={trackEvents} pxPerSec={pxPerSec} laneHeight={EVENT_LANE} width={width} snap={snapNote}
+                <NoteLanes lanes={trackLanes} notes={trackEvents} pxPerSec={pxPerSec} laneHeight={EVENT_LANE} width={width} snap={snapTime}
                   colors={TRACK_COLORS}
                   onAdd={(t, lane, length) => {
                     const track = tracks[lane]

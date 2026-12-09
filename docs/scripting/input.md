@@ -47,13 +47,13 @@ between two frames reads as `started` (and `pressed`) on the next frame and `rel
 
 ## Exact press times
 
-`started` says which frame a press landed in, and a frame is 16 ms or more. A rhythm game, a timed
-parry or a "hit it on the beat" mechanic needs the moment itself: `Input.presses` lists the action's
-presses and releases this frame, each dated to when the device reported it.
+`started` says which frame a press landed in, and a frame is 16 ms or more. A timed parry, a "hit it
+on the beat" mechanic or a game played to music needs the moment itself: `Input.presses` lists the
+action's presses and releases this frame, each dated to when the device reported it.
 
 ```ts
-for (const press of Input.presses('Lane1')) {
-  if (press.down) this.judge(press.time)      // ms on the performance.now() clock
+for (const press of Input.presses('Parry')) {
+  if (press.down) this.tryParry(press.time)   // ms on the performance.now() clock
 }
 ```
 

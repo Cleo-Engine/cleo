@@ -78,21 +78,6 @@ export function finiteOrUndefined(v: unknown): number | undefined {
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 }
 
-/** The middle value (the mean of the two middle ones for an even count); 0 for none. Leaves `values` as it was. */
-export function median(values: readonly number[]): number {
-    if (values.length === 0) return 0;
-    const sorted = [...values].sort((a, b) => a - b);
-    const mid = sorted.length >> 1;
-    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-/** The median absolute deviation from the median: how spread `values` are, unmoved by a few wild ones. 0 for none. */
-export function mad(values: readonly number[]): number {
-    if (values.length === 0) return 0;
-    const m = median(values);
-    return median(values.map(v => Math.abs(v - m)));
-}
-
 /** The first index of ascending `sorted` whose value is >= `value` (`sorted.length` when none is). A binary search. */
 export function lowerBound(sorted: ArrayLike<number>, value: number): number {
     let lo = 0, hi = sorted.length;

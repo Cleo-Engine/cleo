@@ -206,7 +206,7 @@ export class MusicNode extends Node {
 
     /**
      * Seconds from the beat nearest a press to the press: negative early, positive late, null when silent. A
-     * rhythm-action game's "on the beat" test: `Math.abs(music.offBeat(press) ?? 1) < 0.08`.
+     * press "on the beat": `Math.abs(music.offBeat(press) ?? 1) < 0.08`.
      */
     public offBeat(press: { time: number }): number | null {
         const t = this.timeOfPress(press);

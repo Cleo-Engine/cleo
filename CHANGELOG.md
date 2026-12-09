@@ -18,54 +18,37 @@ Sections written before that are generated commit lists.
   with no whole-channel listener costs what it did before.
 - **Event names in the script editor:** inside `@onEvent('…')`, `@eventListener('…')`, `Events.on('…')`,
   `this.listen('…')` and the calls that send an event, the completion list offers the events the scene fires as
-  `channel:Name` (its Music nodes' events and event tracks, its Rhythm and Dialogue nodes', its animators' events and
-  clip markers), and `channel:*` where a listener can take a whole channel; a string inside a list is offered the
-  same, which also brings typed names (`ClipName[]`) to lists.
+  `channel:Name` (its Music nodes' events and event tracks, its Dialogue nodes', its animators' events and clip
+  markers), and `channel:*` where a listener can take a whole channel; a string inside a list is offered the same,
+  which also brings typed names (`ClipName[]`) to lists.
 - **Event tracks in songs:** a song (`.music`) holds event tracks, each a lane of events sent on a channel of its
   choosing: a light show on `lights`, spawns on `enemies`. Each event sits at any beat, has a name and may last some
   beats or carry a value; it fires as the music is heard passing it, on every pass of a looping section, and a script
   hears it with `@onEvent('lights:Flash')` or the whole track with `@onEvent('lights:*')`. The Music tab draws a lane
-  per track under the chart (click for an event, drag for one that lasts, drag across lanes to move it to another
+  per track under the sections (click for an event, drag for one that lasts, drag across lanes to move it to another
   track), and Properties gains the Event tracks and Event cards. Markers are gone: an older song's markers read as a
   Markers track on the Music node's channel, so `@onEvent('music:Drop')` still hears them. Player contract 84.
-- **Sound nodes fire on channels of their own:** the Music, Rhythm and Dialogue nodes fire on `music`, `rhythm` and
-  `dialogue` (the shared `audio` channel is gone), or on the channel their new **Channel** field names, so two songs
-  playing at once each keep to their own; a dialogue line's event can name one itself (`fx:Reveal`). Scripts hear
-  them with `@onEvent` and `@eventListener` and narrow them with `where`: `@onEvent('rhythm:Miss', { where: { lane: 0
+- **Sound nodes fire on channels of their own:** the Music and Dialogue nodes fire on `music` and `dialogue` (the
+  shared `audio` channel is gone), or on the channel their new **Channel** field names, so two songs playing at once
+  each keep to their own; a dialogue line's event can name one itself (`fx:Reveal`). Scripts hear them with
+  `@onEvent` and `@eventListener` and narrow them with `where`: `@onEvent('music:Bar', { where: { section: 'Combat'
   } })`.
-- **Removed: `@onClipEvent`** (and the unreleased `@onMusicEvent`, `@onRhythmEvent` and `@onDialogueEvent`). They
-  were `@eventListener` and `@onEvent` with a channel and a filter: write `@eventListener('animation:hit')`, and for
-  one clip `@eventListener('animation:hit', { where: { clip: 'Swing' } })`.
-- **Charting in the Music tab:** a song's rhythm charts are edited in its arrangement, a lane per chart lane under
-  the sections: click for a tap, drag for a hold, drag notes in time and across lanes, stretch a hold, Shift to select
-  several, Delete or right-click to remove, every note on the toolbar's snap (a beat down to an eighth, or triplets).
-  **Record** turns the keys 1 to 9 into notes where you hear them while the song plays (a take is one undo step),
-  **Metronome** and **Assist** tick every beat and every note on the audio clock, **Onsets** marks where each stem's
-  sounds start, and a click on the ruler plays from there. Properties gains the Charts card (difficulties, copy,
-  lanes), the Note card, tap tempo, Fit offset and the tempo and meter change lists; the ruler, sections and markers
-  follow the tempo map. The playhead no longer jumps back when a loop goes round.
-- **Rhythm calibration:** `Rhythm.calibrate()` opens a calibration screen built in to the engine (UI nodes, styled by
-  the project's UI theme, over the paused game with its music held): the player taps along with a click track on
-  the audio clock for their audio offset (warm-up and wild taps left out; uneven taps start the step over), then
-  matches a flash to the click with a slider for their visual offset, and Done keeps both in their preferences. Its
-  words are string-table keys. A project sets a new player's offsets in Options ▸ Project ▸ Audio ▸ Rhythm
-  (`config.audio.rhythm` in a published game).
-- **Rhythm charts and the Rhythm node:** a song (`.music`) can hold rhythm charts, one per difficulty, each with its
-  lanes and notes (taps and holds) on the song's beats, and its tempo and meter can change along the way (every beat,
-  bar, section, marker and note follows). The new **Rhythm** node (Audio ▸ Rhythm) plays a chart over a Music node:
-  it judges each lane's input action presses at their own times against the notes on the audio clock as heard
-  (Perfect, Great, Good, Bad, Miss, with windows of its own), keeps combo, score and accuracy, follows the music
-  through loops and moves, and fires `Hit`, `Miss`, `Judgement`, `ComboBreak`, `HoldStart`, `HoldEnd`, `ChartStart`
-  and `ChartEnd` on its channel (`@onEvent('rhythm:Hit')`); `upcoming()` hands a game the notes to draw, and an
-  optional tick sounds on every note. `Rhythm.audioOffset` and `Rhythm.visualOffset` keep the player's calibration. Player contract 84.
+- **Removed: `@onClipEvent`** (and the unreleased `@onMusicEvent` and `@onDialogueEvent`). They were `@eventListener`
+  and `@onEvent` with a channel and a filter: write `@eventListener('animation:hit')`, and for one clip
+  `@eventListener('animation:hit', { where: { clip: 'Swing' } })`.
+- **Tempo and meter changes, and music tools:** a song's tempo and meter can change along the way (Properties ▸ Song
+  lists the changes; every beat, bar, section and event follows), **Tap tempo** sets the tempo from taps and **Fit
+  offset** puts bar 1 on the first sound. In the Music tab, **Metronome** ticks every beat on the audio clock,
+  **Onsets** marks where each stem's sounds start, a click on the ruler plays from there, and the ruler follows the
+  tempo map. The playhead no longer jumps back when a loop goes round. Player contract 84.
 - **Presses at their own time, music as heard:** a key, mouse button or on-screen button tapped and let go between two
   frames is no longer lost (it starts on the next frame and releases on the one after; a rebind capture takes it too),
   and `Input.presses(action)` lists each press and release of the frame with the moment the device reported it, so a
-  rhythm game or a timed parry judges the press, not the frame. Music now keeps time by the audio clock as the player
-  hears it (the new `AudioClock`, from the output timestamp, smooth and never running back): its events fire when heard,
-  a few ms (wired) to 100 ms or more (Bluetooth) later than before, and the Music node reads `songTime`, `songBeat`,
-  `beatPhase`, `timeline()`, `timeOfPress(press)` and `offBeat(press)`. A game whose only sound is music no longer
-  falls silent after 30 seconds (Howler suspended the context under it).
+  timed parry or a press on the beat is judged by the press, not the frame. Music now keeps time by the audio clock as
+  the player hears it (the new `AudioClock`, from the output timestamp, smooth and never running back): its events fire
+  when heard, a few ms (wired) to 100 ms or more (Bluetooth) later than before, and the Music node reads `songTime`,
+  `songBeat`, `beatPhase`, `timeline()`, `timeOfPress(press)` and `offBeat(press)`. A game whose only sound is music
+  no longer falls silent after 30 seconds (Howler suspended the context under it).
 - **Creator foliage arrives ready:** a Cleo Creator tree, bush or grass reaches Studio as a model wearing its own
   material instance of each Creator material (the parents read-only in /Creator, the instances in Material Instances,
   kept with what was changed on them across re-publishes); projects synced before upgrade on their own. Far levels

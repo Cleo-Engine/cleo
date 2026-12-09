@@ -1,6 +1,6 @@
 import {
-  ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, MusicNode, RhythmNode, DialogueNode, ownedSoundsGroup, isEditorOwnedName,
-  splitEventName, eventChannelOr, MUSIC_EVENTS, RHYTHM_EVENTS, DIALOGUE_EVENTS, ANIMATION_CHANNEL,
+  ModelNode, AnimatedModel, AnimatedSpriteNode, SoundNode, MusicNode, DialogueNode, ownedSoundsGroup, isEditorOwnedName,
+  splitEventName, eventChannelOr, MUSIC_EVENTS, DIALOGUE_EVENTS, ANIMATION_CHANNEL,
   type Node, type AnimationStateMachine, type NameKind,
 } from 'cleo'
 import { skinnedModelNodeOf } from '../../../utils/models'
@@ -237,7 +237,7 @@ const ANIMATION_EVENTS = ['StateEnter', 'StateExit', 'ActionFinished', 'ClipFini
 
 /**
  * The events a script can listen to (or send), as `channel:Name`, from what the tree under `root` holds: each Music
- * node's events and its song's event-track events, each Rhythm and Dialogue node's (a line's own event too), the
+ * node's events and its song's event-track events, each Dialogue node's (a line's own event too), the
  * animators' events and their clips' markers. Grouped by the node they come from. With `listening`, each channel's
  * `channel:*` too (sending `*` is refused).
  */
@@ -263,8 +263,6 @@ export function eventChoices(root: Node, listening: boolean): PickChoice[] {
         const tch = eventChannelOr(track.channel, ch)
         for (const e of track.events) add(tch, e.name, `${n.name} · ${track.name}`)
       }
-    } else if (n instanceof RhythmNode) {
-      for (const e of RHYTHM_EVENTS) add(n.eventChannel, e, n.name)
     } else if (n instanceof DialogueNode) {
       for (const e of DIALOGUE_EVENTS) add(n.eventChannel, e, n.name)
       for (const line of n.dialogue.lines) if (line.event) add(n.eventChannel, line.event, n.name)

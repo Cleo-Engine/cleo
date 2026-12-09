@@ -5,16 +5,16 @@ import type { InputActionMap } from '../src/input/actionMap';
 import { GamepadSampler } from '../src/input/gamepadSampler';
 
 // Input.presses: each press and release of an action's buttons this frame, at the time the device reported it.
-// What a rhythm game judges by; a frame is 16 ms or more, so `started` alone cannot tell a Perfect from a Great.
+// What a timed press is judged by; a frame is 16 ms or more, so `started` alone cannot tell 5 ms early from 20 ms.
 
 const FRAME = 1 / 60;
 
-const LANES: InputActionMap = {
-    name: 'Rhythm',
+const MAP: InputActionMap = {
+    name: 'Play',
     enabled: true,
     actions: [
         {
-            name: 'Lane1', kind: 'button', bindings: [
+            name: 'Strike', kind: 'button', bindings: [
                 { id: 'd', source: { device: 'key', code: 'KeyD' } },
                 { id: 'f', source: { device: 'key', code: 'KeyF' } },
                 { id: 'pad', source: { device: 'gamepad', button: 'dpadLeft' } },
@@ -37,21 +37,21 @@ const LANES: InputActionMap = {
 
 const edge = (code: string, down: boolean, time: number): InputEdge => ({ source: { device: 'key', code }, down, time });
 
-function frame(edges: InputEdge[], held: string[] = [], enabled = ['Rhythm'], consumed?: Set<string>) {
+function frame(edges: InputEdge[], held: string[] = [], enabled = ['Play'], consumed?: Set<string>) {
     const pressed = new Set(edges.filter(e => e.down && e.source.device === 'key').map(e => (e.source as { code: string }).code));
     const snap: DeviceSnapshot = { ...createDeviceSnapshot(), keys: new Set(held), keysPressed: pressed, edges };
-    return resolveFrame([LANES], new Set(enabled), snap, createResolveState(), FRAME, consumed);
+    return resolveFrame([MAP], new Set(enabled), snap, createResolveState(), FRAME, consumed);
 }
 
 describe('presses per action', () => {
     it('reports every press of every key bound to the action, in time order', () => {
         const result = frame([edge('KeyF', true, 12), edge('KeyD', true, 10), edge('KeyD', false, 14)], ['KeyF']);
-        expect(result.presses.get('Lane1')).toEqual([
+        expect(result.presses.get('Strike')).toEqual([
             { time: 10, down: true, device: 'key' },
             { time: 12, down: true, device: 'key' },
             { time: 14, down: false, device: 'key' },
         ]);
-        expect(result.presses.get('Rhythm/Lane1')).toBe(result.presses.get('Lane1'));
+        expect(result.presses.get('Play/Strike')).toBe(result.presses.get('Strike'));
     });
 
     it('carries the composite part a press came through', () => {
@@ -73,8 +73,8 @@ describe('presses per action', () => {
     });
 
     it('a consumed source reports nothing until let go', () => {
-        const result = frame([edge('KeyD', true, 5)], ['KeyD'], ['Rhythm'], new Set(['key:KeyD']));
-        expect(result.presses.get('Lane1')).toBeUndefined();
+        const result = frame([edge('KeyD', true, 5)], ['KeyD'], ['Play'], new Set(['key:KeyD']));
+        expect(result.presses.get('Strike')).toBeUndefined();
     });
 
     it('a disabled map reports nothing', () => {
@@ -119,8 +119,8 @@ describe('gamepad edges', () => {
             gamepads: [{ connected: true, buttons: Object.assign(new Array(17).fill(0), { 14: 1 }), axes: [] }],
             edges: [{ source: { device: 'gamepad', button: 'dpadLeft', player: 0 }, down: true, time: 42 }],
         };
-        const result = resolveFrame([LANES], new Set(['Rhythm']), snap, createResolveState(), FRAME);
-        expect(result.presses.get('Lane1')).toEqual([{ time: 42, down: true, device: 'gamepad' }]);
-        expect(result.states.get('Lane1')!.started).toBe(true);
+        const result = resolveFrame([MAP], new Set(['Play']), snap, createResolveState(), FRAME);
+        expect(result.presses.get('Strike')).toEqual([{ time: 42, down: true, device: 'gamepad' }]);
+        expect(result.states.get('Strike')!.started).toBe(true);
     });
 });

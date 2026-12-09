@@ -20,7 +20,6 @@ import { ExposureVolumeNode } from "./exposureVolumeNode";
 import { ReverbZoneNode } from "./reverbZoneNode";
 import { FootstepsNode } from "./footstepsNode";
 import { MusicNode } from "./musicNode";
-import { RhythmNode } from "./rhythmNode";
 import { DialogueNode } from "./dialogueNode";
 import { ColliderNode } from "./colliderNode";
 import { TriggerNode } from "./triggerNode";
@@ -63,7 +62,6 @@ export function parseNodeJson(parent: Node, json: any): void {
     case 'reverbZone': ReverbZoneNode.parse(parent, json); break;
     case 'footsteps': FootstepsNode.parse(parent, json); break;
     case 'music': MusicNode.parse(parent, json); break;
-    case 'rhythm': RhythmNode.parse(parent, json); break;
     case 'dialogue': DialogueNode.parse(parent, json); break;
     case 'collider': ColliderNode.parse(parent, json); break;
     case 'trigger': TriggerNode.parse(parent, json); break;

@@ -446,7 +446,7 @@ export class DeviceSampler {
     private _onBlur = (): void => {
         // Everything held is now un-releasable, so let it all go. The resolver turns each of these into
         // a one-frame `canceled`, which is exactly what a script wants on alt-tab. Each is a release now, too,
-        // so whatever a press began (a rhythm game's hold note) ends.
+        // so whatever a press began (a charge, a hold) ends.
         const time = eventTime(null);
         for (const code of this._keys) {
             this._keysReleased.add(code);

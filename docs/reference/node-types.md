@@ -12,7 +12,7 @@ type NodeType =
   | 'landscape' | 'tilemap' | 'volumetricClouds' | 'skyAtmosphere' | 'skyLight' | 'wind' | 'weather' | 'lodGroup'
   | 'cameraRig' | 'sound' | 'character' | 'controller' | 'navMesh' | 'decal'
   | 'particleSystem' | 'forceField' | 'waterVolume' | 'occlusionVolume' | 'exposureVolume' | 'volumetricFog'
-  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'rhythm' | 'dialogue' | 'sequence'
+  | 'fluidVolume' | 'cloth' | 'giVolume' | 'reverbZone' | 'footsteps' | 'music' | 'dialogue' | 'sequence'
   | 'camera2D' | 'room2D' | 'parallaxLayer' | 'lightOccluder2D' | 'characterBody2D' | 'body2D' | 'area2D'
   | 'collider' | 'trigger' | 'vehicle' | 'wheel' | 'playerSpawn'
   | 'uiRoot' | 'uiPanel' | 'uiText' | 'uiImage' | 'uiButton' | 'uiStack' | 'uiSpacer'
@@ -1076,24 +1076,6 @@ get isPlaying ; get isPaused ; get section: string ; get bar: number ; get beat:
 get heardTime ; get songTime ; get songBeat ; get beatPhase   // on the audio clock as heard
 timeline(from?, to?): MusicSpan[] ; timeOfPress(press): number ; offBeat(press): number | null
 frame(gamePaused)               // run by the scene's audio pass
-```
-
-### RhythmNode — `'rhythm'`
-
-A rhythm chart over a Music node's song (audio/rhythm): lays the chart's notes on the song's playback timeline (each
-note in each pass of a loop), judges each lane's `Input.presses` against them on the heard clock with the player's
-calibration taken off, keeps the score and fires its events at itself on its channel (`rhythm` unless `channel` names
-another). Draws nothing.
-
-```ts
-musicNodeId: string | null ; chart: string ; laneActions: string[] ; channel: string ; get eventChannel: string
-windows: { perfect, great, good, bad, holdRelease }       // ms
-lookahead: number ; assistTick: boolean ; assistSound: string | null ; assistVolume: number
-get music: MusicNode | null ; get chartData: MusicChart | null ; get lanes: number
-upcoming(seconds?, lane?): RhythmNoteView[]
-get combo ; get maxCombo ; get score ; get accuracy ; get counts ; get judged
-press(lane, perfMs?) ; release(lane, perfMs?) ; reset()
-judgeFrame()                    // run by the scene's rhythm pass, before scripts update
 ```
 
 ### FootstepsNode — `'footsteps'`

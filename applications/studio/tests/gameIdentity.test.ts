@@ -101,7 +101,7 @@ describe('the game in game.bin', () => {
     // drawn into the frame (depthComposite); 76 keyed Text with values (textParams); 77 a LOD group's impostor; 78 a
     // particle flipbook baked from several views (render.views); 79 a billboard's aspect; 80 a compressed game.bin
     // (layout version 2) and the imported-material switches; 81 baked occlusion maps; 82 baked lighting maps; 83 light probes captured
-    // with occlusion, their own shadows and the GI Volumes; 84 rhythm charts and the tempo map. The game's identity itself bumped nothing.
+    // with occlusion, their own shadows and the GI Volumes; 84 a song's tempo and meter changes, its event tracks and the sound nodes' own channels. The game's identity itself bumped nothing.
     expect(PLAYER_CONTRACT).toBe(84);
   });
 

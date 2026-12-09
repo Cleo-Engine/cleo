@@ -104,8 +104,7 @@ while the game is paused. They need no timer of your own: no `heldSeconds` copy 
 @eventListener('Shot') shot(result) { … }      // a 'Shot' dispatched at this node or beneath it
 @eventDispatch('Shot') fire() { return hit }   // each call sends 'Shot' with what it returned
 @eventListener('animation:footstep') step(i) { … } // a marker on a clip this character's animator plays
-@onEvent('music:Bar') pulse(info) { … }        // each bar of the music playing (sections, beats, markers too)
-@onEvent('rhythm:Hit') hit(info) { … }         // each note a Rhythm node judges hit (misses, combo breaks too)
+@onEvent('music:Bar') pulse(info) { … }        // each bar of the music playing (sections, beats, event tracks too)
 @onEvent('dialogue:Line') said(info) { … }     // each line said (a dialogue's start, end and line events too)
 @onEvent('lights:*') light(info) { … }         // every event on the lights channel
 @observable hp = 100                           // setting it sends 'hpChanged' (value, previous)
@@ -118,8 +117,8 @@ while the game is paused. They need no timer of your own: no `heldSeconds` copy 
 `@onEvent` hears an event sent anywhere on its channel. `@eventListener` hears only what is dispatched
 at its node or bubbles up from beneath it, so a character's script hears its own gun and animator and no
 one else's. Both take options: `once`, `priority`, `where` (fields the first argument must have) and a
-channel (`'combat:Hit'`). Both take a whole channel (`'lights:*'`) or a list of names too. The Music,
-Rhythm and Dialogue nodes and the animators fire on their own channels, so the same two hear them.
+channel (`'combat:Hit'`). Both take a whole channel (`'lights:*'`) or a list of names too. The Music
+and Dialogue nodes and the animators fire on their own channels, so the same two hear them.
 [Events](events.md) explains channels, how an event travels through the tree, and sync, async and
 deferred delivery.
 

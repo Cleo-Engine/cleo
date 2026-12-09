@@ -62,7 +62,7 @@ export interface PointerReading {
 /**
  * A button-like source going down or coming up, at the moment the device reported it: the input event's own
  * `timeStamp` (keys, mouse buttons, touches on on-screen buttons) or the pad's `timestamp`, on the
- * `performance.now()` clock. What a rhythm game judges a press by, rather than the frame it was read in.
+ * `performance.now()` clock. What a timed press is judged by, rather than the frame it was read in.
  */
 export interface InputEdge {
     source: BindingSource;
@@ -391,8 +391,8 @@ function resolveAction(
         // Held through a menu opening or closing (InputSystem.consumeHeld): it reads nothing until let go.
         if (consumed.size > 0 && consumed.has(sourceKey(binding.source))) continue;
 
-        // Every physical press and release counts, even one on a second key while the first is held: two keys on
-        // one lane of a rhythm game are two hits.
+        // Every physical press and release counts, even one on a second key while the first is held: two keys bound
+        // to one action are two presses.
         if (presses)
             for (const edge of snapshot.edges) {
                 if (!edgeMatches(binding.source, edge.source)) continue;

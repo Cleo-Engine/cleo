@@ -157,7 +157,7 @@ export function stringChoices(arg: StringArgument, anchor: Node | null, ctx: Pic
     return nodesOf(anchor).filter(n => n !== anchor).map(n => ({ value: relativeNodePath(anchor, n) ?? n.name, detail: nodeClassName(n) }))
   }
 
-  // An event's name: what the tree's music, rhythm, dialogue and animators fire.
+  // An event's name: what the tree's music, dialogue and animators fire.
   const eventCall = eventCallOf(arg)
   if (eventCall) return root ? eventChoices(root, eventCall === 'listen').map(c => ({ value: c.value, label: c.label, detail: c.group })) : []
 

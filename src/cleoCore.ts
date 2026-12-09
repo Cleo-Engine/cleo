@@ -104,38 +104,21 @@ export { mountCaptions } from "./core/screens/captionsOverlay";
 export { loadPlayerPrefs, playerPref, setPlayerPref, hasPlayerPref, onPlayerPrefs, resetPlayerPrefs, PLAYER_PREFS_SLOT } from "./core/save/playerPrefs";
 export type { MusicNodeOptions } from "./core/scene/nodes/musicNode";
 // Music: the song data, its clock and the player (a MusicNode plays one; Studio previews one).
-export { parseMusic, defaultMusic, musicSampleIds, musicPartId, MUSIC_QUANTIZE, defaultChartLanes, MAX_CHART_LANES, MAX_CHART_NOTES, MAX_CHARTS, MAX_EVENT_TRACKS, MAX_TRACK_EVENTS } from "./audio/music/musicData";
+export { parseMusic, defaultMusic, musicSampleIds, musicPartId, MUSIC_QUANTIZE, MAX_EVENT_TRACKS, MAX_TRACK_EVENTS } from "./audio/music/musicData";
 export type {
     MusicData, MusicStem, MusicSection, MusicTransition, MusicStinger, MusicQuantize,
-    MusicTempoChange, MusicMeterChange, MusicChart, MusicChartLane, MusicNote, MusicEventTrack, MusicTrackEvent,
+    MusicTempoChange, MusicMeterChange, MusicEventTrack, MusicTrackEvent,
 } from "./audio/music/musicData";
 export { tempoMap } from "./audio/music/tempoMap";
 export type { TempoMap, TempoSource } from "./audio/music/tempoMap";
-// Rhythm: a chart's notes on the audio clock, judged; the Rhythm node plays one over a Music node.
-export { RhythmNode, DEFAULT_RHYTHM_WINDOWS_MS } from "./core/scene/nodes/rhythmNode";
-export type { RhythmNodeOptions, RhythmNoteView, RhythmWindowsMs, RhythmEventName } from "./core/scene/nodes/rhythmNode";
-export {
-    judgeFrame, judgementFor, accuracyOf, createJudgeState, DEFAULT_JUDGE_WINDOWS, JUDGEMENTS, JUDGEMENT_WEIGHT,
-} from "./audio/rhythm/judge";
-export type {
-    Judgement, JudgeWindows, JudgeState, JudgeEvent, JudgeEventKind, JudgedNote, NoteInstance, NoteState, LanePress,
-} from "./audio/rhythm/judge";
-export { noteInstances, chartTimes } from "./audio/rhythm/rhythmNotes";
-export type { ChartTimes } from "./audio/rhythm/rhythmNotes";
-export { ClickScheduler, clickBuffer } from "./audio/rhythm/clickScheduler";
-export type { ClickHost, ClickOptions } from "./audio/rhythm/clickScheduler";
-export { Rhythm, configureRhythm, parseRhythmSettings, rhythmOffsets, DEFAULT_RHYTHM_SETTINGS } from "./audio/rhythm/rhythmApi";
-export type { RhythmSettings, RhythmCalibrateOptions } from "./audio/rhythm/rhythmApi";
-export { CalibrationSession, tapOffset, FLASH_SECONDS, MAX_TAP_SPREAD } from "./audio/rhythm/calibration";
-export type { CalibrationOptions, CalibrationStep, TapFit } from "./audio/rhythm/calibration";
 export { beatSeconds as musicBeatSeconds, barSeconds as musicBarSeconds, sectionStart, sectionLength, sectionNamed, firstSection, barBeatAt, transitionFor, untilBoundary, crossings as musicCrossings, trackCrossings as musicTrackCrossings, eventTrackTimes } from "./audio/music/musicTime";
 export { MusicPlayer, MUSIC_LEAD } from "./audio/music/musicPlayer";
 export type { MusicPlayerHost, MusicSpan } from "./audio/music/musicPlayer";
 // The audio clock as heard: context time leaving the speakers, mapped onto performance.now() (input, frames).
 export { AudioClock } from "./audio/audioClock";
 export type { AudioClockContext } from "./audio/audioClock";
-export { MUSIC_CHANNEL, RHYTHM_CHANNEL, DIALOGUE_CHANNEL, MUSIC_EVENTS, RHYTHM_EVENTS, DIALOGUE_EVENTS, eventChannelOr, fireAudioEvent } from "./audio/audioEvents";
-export type { MusicEventInfo, MusicEventName, DialogueEventInfo, DialogueEventName, RhythmEventInfo } from "./audio/audioEvents";
+export { MUSIC_CHANNEL, DIALOGUE_CHANNEL, MUSIC_EVENTS, DIALOGUE_EVENTS, eventChannelOr, fireAudioEvent } from "./audio/audioEvents";
+export type { MusicEventInfo, MusicEventName, DialogueEventInfo, DialogueEventName } from "./audio/audioEvents";
 export type { ExposureOverrides } from "./core/scene/nodes/exposureVolumeNode";
 export type { SkinnedClothData } from "./physics/cloth/skinnedClothData";
 export { parseSkinnedCloth } from "./physics/cloth/skinnedClothData";

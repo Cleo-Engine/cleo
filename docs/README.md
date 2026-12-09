@@ -43,7 +43,6 @@ After that the two halves are independent, and you can read either first:
 | [Audio](studio/audio.md) | Sound samples, emitters, buses, effects |
 | [Dialogue and captions](studio/dialogue.md) | Lines, voices and captions |
 | [Music](studio/music.md) | Adaptive music that moves with the play |
-| [Rhythm](studio/rhythm.md) | Rhythm games: charts, judging and calibration |
 | [Surfaces](studio/surfaces.md) | Footsteps and impacts by what things are made of |
 | [Rendering](studio/rendering.md) | Every render setting, debug channels, the performance HUD |
 | [Scripting workflow](studio/scripting-workflow.md) | Script assets, the code editor, editing in VS Code |

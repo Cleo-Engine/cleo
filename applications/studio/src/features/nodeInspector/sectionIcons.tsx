@@ -25,8 +25,6 @@ export const CloudsIcon = () => (<S><path d='M6 16a4 4 0 0 1 .6-7.9A5 5 0 0 1 16
 export const VolumetricFogIcon = () => (<S><path d='M3.5 3.5h17v17h-17Z' strokeDasharray='2.6 2.2' /><path d='M6 10.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0M6 14.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0' /></S>);
 export const DialogueIcon = () => (<S><path d='M4 5.5h11a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3H4A1.5 1.5 0 0 1 2.5 12V7A1.5 1.5 0 0 1 4 5.5z' /><path d='M18.5 9.5h1.5A1.5 1.5 0 0 1 21.5 11v5a1.5 1.5 0 0 1-1.5 1.5h-.5v3l-3.5-3h-4a1.5 1.5 0 0 1-1.5-1.5' /></S>);
 export const MusicIcon = () => (<S><path d='M9 17.5V6l10-2v11' /><circle cx='6.5' cy='17.5' r='2.5' /><circle cx='16.5' cy='15' r='2.5' /></S>);
-/** Rhythm: three lanes, notes falling to the hit line. */
-export const RhythmIcon = () => (<S><path d='M7 3v18M12 3v18M17 3v18' strokeOpacity='0.5' /><path d='M3.5 17.5h17' /><rect x='5' y='6.5' width='4' height='2.5' rx='0.8' fill='currentColor' stroke='none' /><rect x='10' y='11.5' width='4' height='2.5' rx='0.8' fill='currentColor' stroke='none' /><rect x='15' y='3.5' width='4' height='2.5' rx='0.8' fill='currentColor' stroke='none' /></S>);
 export const FootstepsIcon = () => (<S><path d='M8 3.5c1.8 0 2.7 1.9 2.7 4.1s-1 3.6-2.7 3.6-2.7-1.5-2.7-3.6S6.2 3.5 8 3.5z' /><path d='M15.5 10.5c1.6 0 2.4 1.7 2.4 3.6s-.8 3.2-2.4 3.2-2.4-1.3-2.4-3.2.8-3.6 2.4-3.6z' /><path d='M3.5 20.5h17' strokeOpacity='0.55' /></S>);
 /** A surface: the ground, a footprint and the sound it makes. */
 export const SurfaceIcon = () => (<S><path d='M3 17.5h18' /><path d='M8.5 6c1.6 0 2.5 1.6 2.5 3.5s-.9 3.1-2.5 3.1-2.5-1.3-2.5-3.1.9-3.5 2.5-3.5z' /><path d='M14.5 8a3 3 0 0 1 0 3.6M17 6.5a5.4 5.4 0 0 1 0 6.6' strokeOpacity='0.6' /></S>);

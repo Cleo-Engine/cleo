@@ -139,55 +139,33 @@ music.timeOfPress(press)                  // the audio-clock time it was heard a
 
 `AudioManager.Instance.clock` is the clock itself (`heardNow()`, `ctxAtPerf(ms)`, `perfAtCtx(t)`, `outputDelay`):
 what maps an input event's time onto the audio clock and back. The music clock does not follow `Game.timeScale`: a
-hit-stop or slow motion slows the game, never the song.
+hit-stop or slow motion slows the game, never the song. The tempo map behind every beat is `tempoMap(song)`
+(`secondsAtBeat`, `beatAtSeconds`, `beatAtBar`, `barAt`).
 
-## Rhythm
-
-A [Rhythm](../studio/rhythm.md) node plays one of a song's charts over a Music node: it judges each lane's presses (its
-input action's `Input.presses`, at their own times) against the chart's notes on the heard clock, and keeps the score.
-It draws nothing; a game reads the notes ahead and draws them.
+A game played to the music (presses on the beat, cues to hit as they come) is made of these pieces and the song's
+[event tracks](../studio/music.md#event-tracks-and-channels): lay the cues out as events (a track per kind, a lasting
+event for a held one, its value for anything else), hear them as they pass with `@onEvent('cues:*')`, and show the ones
+coming up from the playback ahead, each at the heard time it will sound:
 
 ```ts
-import { RhythmNode, Rhythm } from 'cleo'
-import { onEvent } from 'cleo/decorators'
+import { eventTrackTimes } from 'cleo'
 
-const rhythm = this.findNode('Chart') as RhythmNode
-for (const note of rhythm.upcoming()) {         // within `lookahead` s, and those just past still within reach
-  note.id ; note.lane ; note.beat               // the note in this pass of the song; its lane; its song beat
-  note.timeUntil ; note.endUntil                // s until it (and a hold's tail) should cross the hit line, as seen
-  note.hold ; note.state                        // 'pending' | 'held' | 'hit' | 'missed' | 'dropped'
-  note.judgement ; note.offset                  // once judged: 'Perfect'…'Miss', and ms off (negative early)
+const now = music.heardTime, ahead = 2
+const times = eventTrackTimes(music.music)              // per track: its events' song seconds, in order
+for (const span of music.timeline(now, now + ahead)) {  // the playback ahead, a loop going round included
+  const end = span.songStart + (span.ctxEnd - span.ctxStart)
+  times.forEach(({ track, secs }) => secs.forEach((s, i) => {
+    if (s < span.songStart || s >= end) return
+    const at = span.ctxStart + (s - span.songStart)     // the heard time it sounds at
+    if (at < now || at >= now + ahead) return
+    this.showCue(`${span.serial}.${span.pass}.${track.id}.${i}`, track.events[i], at - now)   // id, event, s until
+  }))
 }
-rhythm.upcoming(2, 0)                           // 2 s ahead, the first lane only
-rhythm.combo ; rhythm.maxCombo ; rhythm.score ; rhythm.accuracy ; rhythm.counts ; rhythm.judged
-rhythm.press(lane) ; rhythm.release(lane)       // a lane pressed by the game's own input (now, or at a perf time)
-rhythm.reset()                                  // the score over
-rhythm.chart = 'Hard' ; rhythm.laneActions = ['Left', 'Down', 'Up', 'Right']
-rhythm.windows = { perfect: 30 }                // ms, either way
-rhythm.music ; rhythm.chartData ; rhythm.lanes
-
-@onEvent('rhythm:Hit') hit(info) { this.flash(info.lane, info.judgement) }
-@onEvent('rhythm:Miss', { where: { lane: 0 } }) missLeft() { … }
-@onEvent('rhythm:ChartEnd') done(info) { this.showResults(info.score, info.accuracy) }
 ```
 
-The events are **Hit**, **Miss**, **Judgement** (each hit and miss), **ComboBreak**, **HoldStart**, **HoldEnd**,
-**ChartStart** and **ChartEnd**, each with `{ lane, beat, judgement, offset, combo, score, accuracy, time, note,
-chart, rhythm }`, on the `rhythm` channel unless the node's **Channel** names another.
-
-The player's calibration is `Rhythm`: `Rhythm.audioOffset` (ms taken off every press: the delay between hearing and
-pressing the engine cannot see) and `Rhythm.visualOffset` (ms ahead notes are placed, so they reach the eye as their
-sound reaches the ear), kept in the player's preferences over the project's defaults; `Rhythm.reset()` goes back to
-those. The tempo map behind every beat is `tempoMap(song)` (`secondsAtBeat`, `beatAtSeconds`, `beatAtBar`, `barAt`).
-
-```ts
-// From a settings menu: the built-in calibration screen (needs the Game UI feature). Saves both offsets on Done.
-const saved = await Rhythm.calibrate()          // { audioOffset, visualOffset } in ms, or null when cancelled
-Rhythm.calibrate({ steps: ['audio'], taps: 20, bpm: 90, styles: { panel: 'Card' } })
-```
-
-The arithmetic behind it is `CalibrationSession` and `tapOffset(clicks, taps)` (audio-clock seconds in, the median
-lateness out, the warm-up and wild taps left out), for a game that builds a calibration of its own.
+Each press is then `music.timeOfPress(press)` against that time: how early or late the player was, exact whatever the
+frame rate. A delay the engine cannot see (a TV's picture, a wireless pad) is the game's to take off: an offset the
+player sets in its options, kept in their [save](save-game.md).
 
 ## Surfaces
 
