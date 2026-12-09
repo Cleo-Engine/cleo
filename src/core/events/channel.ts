@@ -13,10 +13,13 @@
 // What it costs: an emit nobody listens to is a map lookup; one that someone does allocates nothing of its own (see
 // dispatcher.ts). A dispatch at a node looks at the node's ancestors only when some node listens to that event.
 //
+// A listener of `'*'` hears every event of the channel (or, at a node, every event reaching the node), at the same
+// stage as the event's own listeners. `'*'` itself is never sent: every way to send refuses it.
+//
 // A leaf: imports only within src/core/events.
-import { Emitter, type EventListenerFn, type EventWhere, type ListenOptions, type ListenerList } from './emitter';
+import { ANY_EVENT, Emitter, type EventListenerFn, type EventWhere, type ListenOptions, type ListenerList } from './emitter';
 import { CleoEvent, type DispatchFrame, type EventPhase } from './event';
-import { deliver, deliverAsync, deliverList, eventOf, newFrame, popFrame, pushFrame, reportListenerError } from './dispatcher';
+import { deliver, deliverAcquired, deliverAsync, deliverList, eventOf, newFrame, popFrame, pushFrame, reportListenerError } from './dispatcher';
 import { childrenOf, countChannelListeners, parentOf, targetCountsFor, targetEmitter, type TargetCounts } from './eventTarget';
 import { ValueSubject } from './subject';
 
@@ -81,6 +84,11 @@ export interface QueuedEvent {
 /** Deferred events one channel holds before it warns and drops: a queue no frame ever flushes. */
 const MAX_QUEUED = 50_000;
 
+/** Refuse to send `'*'`: it is what a listener of every event listens to, never an event of its own. */
+export function notAny(channel: string, name: string): void {
+    if (name === ANY_EVENT) throw new TypeError(`'${channel}:*' cannot be sent: '*' listens to every event of the channel, it is not one`);
+}
+
 export class EventChannel {
     /** The channel's own (broadcast) listeners: `@onEvent`, `Events.on`, `channel.on`. */
     public readonly listeners: Emitter;
@@ -106,21 +114,25 @@ export class EventChannel {
         this._targets = targetCountsFor(name);
     }
 
-    /** How many node-target listeners `name` has on this channel (all of them, without a name). */
+    /**
+     * How many node-target listeners hear `name` on this channel: its own and the wildcard ones (all of them,
+     * without a name).
+     */
     private _targetCount(name?: string): number {
         const t = this._targets;
         if (t.total === 0 || name === undefined) return t.total;
-        return t.byName.get(name) ?? 0;
+        return (t.byName.get(name) ?? 0) + t.wild;
     }
 
     // ---- listening ---------------------------------------------------------------------------------------------
 
     /**
-     * Whether anyone listens to `name` (or, without one, to anything) on this channel: its own listeners or any
-     * node's. O(1): callers on hot paths ask before building an event's arguments.
+     * Whether anyone hears `name` (or, without one, anything) on this channel: its own listeners or any node's, the
+     * wildcard ones included. O(1): callers on hot paths ask before building an event's arguments.
      */
     public hasListeners(name?: string): boolean {
-        return this.listeners.count(name) > 0 || this._targetCount(name) > 0;
+        if (name === undefined) return this.listeners.count() > 0 || this._targets.total > 0;
+        return this.listeners.reach(name) > 0 || this._targetCount(name) > 0;
     }
 
     /** Listen to `name`. Returns the function that stops listening. */
@@ -153,9 +165,10 @@ export class EventChannel {
     /** Call every listener of `name` with `args`, now. Returns whether there was one. */
     public emit(name: string, ...args: unknown[]): boolean;
     public emit(name: string): boolean {
+        notAny(this.name, name);
         // `arguments`, not a rest parameter: an emit nobody listens to builds no argument array.
         const list = this.listeners.acquire(name);
-        if (list === undefined) return false;
+        if (list === undefined && this.listeners.wild === 0) return false;
         const count = arguments.length - 1;
         let args: unknown[];
         if (count === 1) args = [arguments[1]];
@@ -168,25 +181,33 @@ export class EventChannel {
 
     /** Call every listener of `name` with the one `payload`, now: `emit(name, payload)` without its argument list. */
     public emitOne(name: string, payload: unknown): boolean {
+        notAny(this.name, name);
         const list = this.listeners.acquire(name);
-        if (list === undefined) return false;
+        if (list === undefined && this.listeners.wild === 0) return false;
         this._broadcast(list, name, [payload]);
         return true;
     }
 
     /** Call every listener of `name` with `args` (an array the caller made), now. Returns whether there was one. */
     public emitArgs(name: string, args: readonly unknown[]): boolean {
+        notAny(this.name, name);
         const list = this.listeners.acquire(name);
-        if (list === undefined) return false;
+        if (list === undefined && this.listeners.wild === 0) return false;
         this._broadcast(list, name, args);
         return true;
     }
 
-    /** Deliver to the channel's own listeners, from a list already acquired. */
-    private _broadcast(list: ListenerList, name: string, args: readonly unknown[]): void {
+    /**
+     * Deliver to the channel's own listeners, from `name`'s list already acquired (undefined when it has none but
+     * the channel has wildcard listeners).
+     */
+    private _broadcast(list: ListenerList | undefined, name: string, args: readonly unknown[]): void {
         const frame = pushFrame(this.name, name, args, null);
-        if (frame === null) { this.listeners.release(list); return; }
-        try { deliverList(this.listeners, list, frame, this.isolateErrors); }
+        if (frame === null) { if (list !== undefined) this.listeners.release(list); return; }
+        try {
+            if (this.listeners.wild === 0) deliverList(this.listeners, list!, frame, this.isolateErrors);
+            else deliverAcquired(this.listeners, list, frame, this.isolateErrors);
+        }
         finally { popFrame(); }
     }
 
@@ -195,16 +216,21 @@ export class EventChannel {
      * that do not read the event back. Allocates no event unless a listener asks for `Events.current`.
      */
     public fire(name: string, args: readonly unknown[], target: object | null, options?: DispatchOptions): void {
+        notAny(this.name, name);
         if (options?.down && target !== null) { this.fireDown(target, name, args, options); return; }
         if (target === null || this._targetCount(name) === 0) {
             // The common case, a broadcast: straight to the channel's own listeners.
             if (options?.broadcast === false) return;
             const list = this.listeners.acquire(name);
-            if (list === undefined) return;
+            if (list === undefined && this.listeners.wild === 0) return;
             if (target === null) { this._broadcast(list, name, args); return; }
             const frame = pushFrame(this.name, name, args, target);
-            if (frame === null) { this.listeners.release(list); return; }
-            try { frame.phase = 'broadcast'; deliverList(this.listeners, list, frame, this.isolateErrors); }
+            if (frame === null) { if (list !== undefined) this.listeners.release(list); return; }
+            try {
+                frame.phase = 'broadcast';
+                if (this.listeners.wild === 0) deliverList(this.listeners, list!, frame, this.isolateErrors);
+                else deliverAcquired(this.listeners, list, frame, this.isolateErrors);
+            }
             finally { popFrame(); }
             return;
         }
@@ -216,6 +242,7 @@ export class EventChannel {
 
     /** As {@link emit}, returning the event: its `results`, and whether a listener cancelled it. */
     public publish(name: string, args: unknown[] = [], target: object | null = null, options?: DispatchOptions): CleoEvent {
+        notAny(this.name, name);
         if (options?.down && target !== null) return this.dispatchDown(target, name, args, options);
         if (!this._reaches(name, target)) return new CleoEvent(this.name, name, args, target);
         const frame = pushFrame(this.name, name, args, target);
@@ -239,6 +266,7 @@ export class EventChannel {
      * anywhere listens to `name`, nothing beneath is walked. Returns the event (its `results`).
      */
     public dispatchDown(target: object, name: string, args: unknown[] = [], options?: DispatchOptions): CleoEvent {
+        notAny(this.name, name);
         if (!this._reachesDown(name)) return new CleoEvent(this.name, name, args, target);
         const frame = pushFrame(this.name, name, args, target);
         if (frame === null) return new CleoEvent(this.name, name, args, target);
@@ -250,6 +278,7 @@ export class EventChannel {
 
     /** As {@link dispatchDown}, keeping nothing: no event object unless a listener asks for `Events.current`. */
     public fireDown(target: object, name: string, args: readonly unknown[], options?: DispatchOptions): void {
+        notAny(this.name, name);
         if (!this._reachesDown(name)) return;
         const frame = pushFrame(this.name, name, args, target);
         if (frame === null) return;
@@ -259,7 +288,8 @@ export class EventChannel {
 
     /** The first result a listener of `name` returns for `args` (`undefined` results skipped), or undefined. */
     public request(name: string, ...args: unknown[]): unknown {
-        if (this.listeners.count(name) === 0) return undefined;
+        notAny(this.name, name);
+        if (this.listeners.reach(name) === 0) return undefined;
         return this.publish(name, args).results[0];
     }
 
@@ -277,12 +307,14 @@ export class EventChannel {
 
     /** As {@link request}, awaiting the listeners. */
     public async requestAsync(name: string, ...args: unknown[]): Promise<unknown> {
-        if (this.listeners.count(name) === 0) return undefined;
+        notAny(this.name, name);
+        if (this.listeners.reach(name) === 0) return undefined;
         return (await this.publishAsync(name, args)).results[0];
     }
 
     /** The async form of {@link publish} / {@link dispatchAt}. */
     public async publishAsync(name: string, args: unknown[] = [], target: object | null = null, options: DispatchOptions & { parallel?: boolean } = {}): Promise<CleoEvent> {
+        notAny(this.name, name);
         if (options.down && target !== null) {
             // Sent down, the listeners are called in turn; what they return that is a promise is then awaited.
             const sent = this.dispatchDown(target, name, args, options);
@@ -303,13 +335,13 @@ export class EventChannel {
             }
             for (const [node, phase] of stops) {
                 const emitter = targetEmitter(node, this.name);
-                if (!emitter || emitter.count(name) === 0) continue;
+                if (!emitter || emitter.reach(name) === 0) continue;
                 frame.phase = phase;
                 frame.currentTarget = node;
                 await deliverAsync(emitter, name, frame, this.isolateErrors, parallel);
                 if (frame.stopped) return event;
             }
-            if (options.broadcast !== false && this.listeners.count(name) > 0) {
+            if (options.broadcast !== false && this.listeners.reach(name) > 0) {
                 frame.phase = 'broadcast';
                 frame.currentTarget = null;
                 await deliverAsync(this.listeners, name, frame, this.isolateErrors, parallel);
@@ -343,6 +375,7 @@ export class EventChannel {
 
     /** Queue an event with options: a target to dispatch at, a coalescing key. */
     public defer(name: string, args: unknown[] = [], options: PostOptions = {}): void {
+        notAny(this.name, name);
         const key = options.coalesce;
         if (key !== undefined) {
             const queued = this._coalesced.get(key);
@@ -415,6 +448,7 @@ export class EventChannel {
      * For states rather than moments — "the level is loaded", "the boss is awake".
      */
     public emitSticky(name: string, ...args: unknown[]): boolean {
+        notAny(this.name, name);
         let subject = this._sticky.get(name);
         if (!subject) { subject = new ValueSubject<unknown[] | undefined>(undefined); this._sticky.set(name, subject); }
         subject.set(args, true);
@@ -447,7 +481,7 @@ export class EventChannel {
 
     /** Whether an event sent down can reach anyone: a node listening to it anywhere, or the channel itself. */
     private _reachesDown(name: string): boolean {
-        return this._targetCount(name) > 0 || this.listeners.count(name) > 0;
+        return this._targetCount(name) > 0 || this.listeners.reach(name) > 0;
     }
 
     /** The downward walk: the target and everything beneath it, depth first, then the broadcast. */
@@ -460,7 +494,7 @@ export class EventChannel {
             while (stack.length > 0) {
                 const node = stack.pop()!;
                 const emitter = targetEmitter(node, this.name);
-                if (emitter !== undefined && emitter.count(name) > 0) {
+                if (emitter !== undefined && emitter.reach(name) > 0) {
                     frame.phase = first ? 'target' : 'descend';
                     frame.currentTarget = node;
                     deliver(emitter, name, frame, this.isolateErrors);
@@ -471,7 +505,7 @@ export class EventChannel {
                 for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
             }
         }
-        if (options?.broadcast === false || this.listeners.count(name) === 0) return;
+        if (options?.broadcast === false || this.listeners.reach(name) === 0) return;
         frame.phase = 'broadcast';
         frame.currentTarget = null;
         deliver(this.listeners, name, frame, this.isolateErrors);
@@ -479,7 +513,7 @@ export class EventChannel {
 
     /** Whether a dispatch of `name` (at `target`, if given) can reach anyone at all. */
     private _reaches(name: string, target: object | null): boolean {
-        return this.listeners.count(name) > 0 || (target !== null && this._targetCount(name) > 0);
+        return this.listeners.reach(name) > 0 || (target !== null && this._targetCount(name) > 0);
     }
 
     /**
@@ -490,7 +524,7 @@ export class EventChannel {
         let path: (object | Emitter)[] | null = null;
         for (let n = parentOf(target); n !== null; n = parentOf(n)) {
             const emitter = targetEmitter(n, this.name);
-            if (emitter !== undefined && emitter.count(name) > 0) (path ??= []).push(n, emitter);
+            if (emitter !== undefined && emitter.reach(name) > 0) (path ??= []).push(n, emitter);
         }
         return path;
     }
@@ -501,7 +535,7 @@ export class EventChannel {
         let length = 0;
         for (let n = parentOf(target); n !== null; n = parentOf(n)) {
             const emitter = targetEmitter(n, this.name);
-            if (emitter !== undefined && emitter.count(name) > 0) { path[length++] = n; path[length++] = emitter; }
+            if (emitter !== undefined && emitter.reach(name) > 0) { path[length++] = n; path[length++] = emitter; }
         }
         frame.pathLength = length;
         return length;
@@ -518,16 +552,16 @@ export class EventChannel {
             // it has others.
             for (let i = length - 2; i >= 0; i -= 2) {
                 const emitter = path[i + 1] as Emitter;
-                if (emitter.captureCount(name) > 0 && this._at(path[i] as object, emitter, 'capture', frame)) return;
+                if (emitter.reachCapture(name) > 0 && this._at(path[i] as object, emitter, 'capture', frame)) return;
             }
             const own = targetEmitter(target, this.name);
-            if (own !== undefined && own.count(name) > 0 && this._at(target, own, 'target', frame)) return;
+            if (own !== undefined && own.reach(name) > 0 && this._at(target, own, 'target', frame)) return;
             if (options?.bubbles !== false) for (let i = 0; i < length; i += 2) {
                 const emitter = path[i + 1] as Emitter;
-                if (emitter.count(name) > emitter.captureCount(name) && this._at(path[i] as object, emitter, 'bubble', frame)) return;
+                if (emitter.reach(name) > emitter.reachCapture(name) && this._at(path[i] as object, emitter, 'bubble', frame)) return;
             }
         }
-        if (options?.broadcast === false || this.listeners.count(name) === 0) return;
+        if (options?.broadcast === false || this.listeners.reach(name) === 0) return;
         frame.phase = 'broadcast';
         frame.currentTarget = null;
         deliver(this.listeners, name, frame, this.isolateErrors);

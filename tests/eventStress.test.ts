@@ -72,6 +72,42 @@ describe('the listener store, against a model', () => {
         }
     });
 
+    it('agrees with the model when wildcard listeners are mixed in', () => {
+        for (const seed of [3, 99]) {
+            const random = rng(seed);
+            const channel = new EventChannel(`fuzzwild${seed}`);
+            type M = { id: number; priority: number; once: boolean; wild: boolean; off: () => void };
+            let model: M[] = [];
+            let nextId = 0;
+            const calls: number[] = [];
+            for (let step = 0; step < 3000; step++) {
+                const r = random();
+                if (r < 0.45 || model.length === 0) {
+                    const id = nextId++;
+                    const priority = random() < 0.3 ? Math.floor(random() * 5) - 2 : 0;
+                    const once = random() < 0.1;
+                    const wild = random() < 0.4;
+                    const off = channel.on(wild ? '*' : 'E', () => { calls.push(id); }, { priority, once });
+                    model.push({ id, priority, once, wild, off });
+                } else if (r < 0.85) {
+                    const k = Math.floor(random() * model.length);
+                    model[k].off();
+                    model.splice(k, 1);
+                } else {
+                    calls.length = 0;
+                    channel.emit('E');
+                    // By priority; on a tie the event's own listeners before the wildcard ones; then subscription order.
+                    const expected = [...model].sort((a, b) => b.priority - a.priority || Number(a.wild) - Number(b.wild) || a.id - b.id);
+                    expect(calls, `seed ${seed} step ${step}`).toEqual(expected.map(m => m.id));
+                    model = model.filter(m => !m.once);
+                }
+                expect(channel.listeners.count('E')).toBe(model.filter(m => !m.wild).length);
+                expect(channel.listeners.wild).toBe(model.filter(m => m.wild).length);
+                expect(channel.hasListeners('E')).toBe(model.length > 0);
+            }
+        }
+    });
+
     it('skips a listener removed during delivery and does not call one added during it', () => {
         const c = new EventChannel('during');
         const order: string[] = [];

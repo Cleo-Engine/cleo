@@ -182,6 +182,60 @@ describe('@onEvent options', () => {
     });
 });
 
+describe('several names and whole channels', () => {
+    it('@onEvent hears each name of a list, and every event of a channel with channel:*', () => {
+        const { node } = setup(`
+            export default class Rig extends Node {
+              log = []
+              @onEvent(['lights:Flash', 'fx:Flash']) flash(v) { this.log.push('flash ' + Events.current.qualifiedName + ' ' + v) }
+              @onEvent('stage:*', { where: { on: true } }) stage(p) { this.log.push('stage ' + Events.current.name) }
+            }`);
+        Events.emit('lights:Flash', 1);
+        Events.emit('fx:Flash', 2);
+        Events.emit('game:Flash', 3);
+        Events.emit('stage:Spot', { on: true });
+        Events.emit('stage:Fog', { on: false });
+        Events.emit('stage:Haze', { on: true });
+        expect(node.log).toEqual(['flash lights:Flash 1', 'flash fx:Flash 2', 'stage Spot', 'stage Haze']);
+        node.despawn({ immediate: true });
+        Events.emit('stage:Spot', { on: true });
+        expect(node.log).toHaveLength(4);
+    });
+
+    it('@eventListener with a list or a whole channel hears only its own subtree', () => {
+        const { node, parent } = setup(`
+            export default class Body extends Node {
+              @eventDispatch('hits:Punch') punch() { return 1 }
+              @eventDispatch('hits:Kick') kick() { return 2 }
+            }`, `
+            export default class Owner extends Node {
+              all = []
+              some = []
+              @eventListener('hits:*') any(v) { this.all.push(Events.current.name + v) }
+              @eventListener(['hits:Kick', 'other:Kick']) kicks(v) { this.some.push(v) }
+            }`);
+        node.punch();
+        node.kick();
+        expect(parent.all).toEqual(['Punch1', 'Kick2']);
+        expect(parent.some).toEqual([2]);
+    });
+
+    it('record one member per name, and a whole channel takes in that channel’s other names', () => {
+        const { node } = setup(`
+            export default class R extends Node {
+              @onEvent(['A', 'combat:Hit', 'combat:*', 'combat:Miss', 'A']) any() {}
+            }`);
+        const events = membersOfNode(node).filter(m => m.kind === 'event').map(m => `${(m as any).channel}:${(m as any).name}`);
+        expect(events).toEqual(['game:A', 'combat:*']);
+    });
+
+    it('refuse sending a whole channel', () => {
+        expect(() => eventDispatch('x:*')).toThrow(/cannot be sent/);
+        const field = { kind: 'field', name: 'hp', static: false, private: false, metadata: {}, addInitializer() {} };
+        expect(() => (observable('x:*') as any)(undefined, field)).toThrow(/cannot be sent/);
+    });
+});
+
 describe('@observable', () => {
     it('sends <field>Changed at the node on a new value, with the old one', () => {
         const { node, parent } = setup(`

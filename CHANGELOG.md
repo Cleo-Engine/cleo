@@ -10,6 +10,12 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Listen to a whole channel, or several events at once:** `'lights:*'` hears every event on the lights channel
+  (`Events.current.name` says which), and a list hears each of its names: `@onEvent(['lights:Flash', 'fx:Flash'])`.
+  Both work in `@onEvent`, `@eventListener`, `Events.on` / `once` / `off`, `this.listen`, `this.addEventListener` and
+  `GameEvents.on`. Whole-channel listeners run with the event's own listeners by priority (the event's own first on a
+  tie). `'*'` itself can't be sent, and `Events.route('lights:*', 'stage:*')` forwards a whole channel. A channel
+  with no whole-channel listener costs what it did before.
 - **Charting in the Music tab:** a song's rhythm charts are edited in its arrangement, a lane per chart lane under
   the sections: click for a tap, drag for a hold, drag notes in time and across lanes, stretch a hold, Shift to select
   several, Delete or right-click to remove, every note on the toolbar's snap (a beat down to an eighth, or triplets).

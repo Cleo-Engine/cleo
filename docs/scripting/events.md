@@ -81,6 +81,42 @@ shield(amount) {
 `currentTarget` (the node listening now), `phase`, `results` (what earlier listeners returned),
 `stopPropagation()` and `stopImmediatePropagation()`.
 
+## Listening to a whole channel, or several events
+
+A listener can hear every event on a channel. Write `'channel:*'`, and read the event's name from
+`Events.current.name`:
+
+```ts
+@onEvent('lights:*') light(info) {
+  if (Events.current.name === 'Flash') this.flash(info)
+  else this.dim(info)
+}
+```
+
+A listener can also hear several events, on one channel or on several. Give it a list:
+
+```ts
+@onEvent(['lights:Flash', 'fx:Flash']) flash(info) { … }
+@eventListener(['hits:Punch', 'hits:Kick']) struck(info) { … }
+const stop = Events.on(['Won', 'quest:Won'], info => { … })   // stop() ends both
+```
+
+Both work with every way to listen: `@onEvent`, `@eventListener`, `Events.on`, `Events.once`,
+`Events.off`, `this.listen`, `this.addEventListener` and `GameEvents.on`.
+
+- **Order.** A whole-channel listener hears an event at the same point as the event's own listeners,
+  ordered with them by `priority`. When the priorities are equal, the event's own listeners run first.
+- **The options are per name.** `once` hears each name once. `where` checks each event, as for one
+  name. A name that is in the list twice is heard once.
+- **A list that holds `'lights:*'` already hears every `lights` event.** Other `lights` names in the
+  same list are dropped, so no event is heard twice.
+- **`'*'` is never sent.** `Events.emit('lights:*')`, `@eventDispatch('lights:*')` and every other
+  way to send throw an error. Only the whole name `*` is special: `'a*b'` is an ordinary name.
+
+A route can forward a whole channel. `Events.route('lights:*', 'stage:*')` sends each `lights` event
+on to `stage` under its own name. `Events.route('lights:*', 'log:Light')` sends each one as `Light`.
+A channel can't be routed onto itself.
+
 ## Sync, async and deferred
 
 Each event is delivered in one of three ways. All three reach the same listeners.
@@ -126,6 +162,8 @@ Hears an event on its channel, sent from anywhere. The method is called with the
 @onEvent('Died', { where: { team: 'red' } }) redDied(info) { … }  // only when info.team is 'red'
 @onEvent('Died', { once: true }) firstBlood(info) { … }           // once per life of the node
 @onEvent('Hit', { channel: 'combat', priority: 10 }) early() { … } // before priority-0 listeners
+@onEvent('lights:*') light(info) { … }                             // every event on the lights channel
+@onEvent(['lights:Flash', 'fx:Flash']) flash(info) { … }           // either one
 ```
 
 ### `@eventListener(name, options?)`
@@ -233,11 +271,11 @@ one beneath it plays. The method gets `{ event, dialogue, line, index, speaker, 
 | Code | Does |
 |---|---|
 | `Events.emit / publish / emitAsync / emitParallel / post` | Send on a channel (`publish` returns the event, with its `results`). |
-| `Events.on(name, fn, options?)` | Listen. Returns the function that stops listening. Options: `once`, `priority`, `where`, `replay`. |
-| `Events.once / off / next / request / requestAsync` | The rest. |
+| `Events.on(name, fn, options?)` | Listen. Returns the function that stops listening. Options: `once`, `priority`, `where`, `replay`. `name` can be `'channel:*'`, or a list of names. |
+| `Events.once / off / next / request / requestAsync` | The rest. `once` and `off` take a list too. |
 | `Events.emitSticky(name, ...args)` | Send, and keep the arguments: a listener added later with `{ replay: true }` hears them at once. Use it for states such as "the level is loaded". |
 | `Events.send(name, args, { mode, to })` | Send with every option. |
-| `Events.route('animation:footstep', 'audio:step')` | Forward one channel's event to another, or to a function. |
+| `Events.route('animation:footstep', 'sfx:step')` | Forward one channel's event to another, or to a function. `'lights:*'` forwards a whole channel. |
 | `Events.channel('combat')` | A channel itself: the same methods, without the `channel:` prefix. |
 | `this.dispatchEvent(name, ...args)` | Dispatch at this node, now. `dispatchEventAsync` awaits the listeners. |
 | `this.sendEvent(name, args, options)` | Dispatch at this node with every option. |
@@ -385,6 +423,11 @@ against the engine before this event system:
 | A dispatch at a node 8 deep, with one listening ancestor | About 200 ns. A dispatch nobody listens to at any node costs the same as a broadcast. |
 | A frame of 2000 nodes, or of 200 animators | The same as before. |
 | Subscribing and unsubscribing 10,000 listeners | Faster than before. Removing a listener is O(1). |
+
+A whole-channel listener (`'lights:*'`) costs only the channel it is on, and the nodes it is on. A channel
+with none takes the same path as before, which was checked against the engine before whole-channel
+listeners. Listening to `'engine:*'` makes the engine build every one of its event payloads, so that
+one is costly.
 
 A dispatch allocates nothing of its own. The event object is made only if a listener reads
 `Events.current`, or if the caller asks for it back (`publish`, `dispatchEvent`). The results array

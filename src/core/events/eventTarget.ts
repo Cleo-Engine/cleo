@@ -9,7 +9,7 @@
 // Typed structurally — a target is anything with a `parent` — so this module needs no Node import.
 //
 // A leaf: imports only within src/core/events.
-import { Emitter } from './emitter';
+import { ANY_EVENT, Emitter } from './emitter';
 
 /** What can be a target: a scene node, or anything else with a parent chain (and, to be sent down, children). */
 export interface EventTargetLike {
@@ -36,15 +36,18 @@ function byChannelOf(target: object): Map<string, Emitter> | undefined {
     return targets.get(target);
 }
 
-/** One channel's target listeners, on all targets together: in total, and per event name. */
-export interface TargetCounts { total: number; byName: Map<string, number> }
+/**
+ * One channel's target listeners, on all targets together: in total, per event name, and those of every event
+ * (`wild`, the `'*'` listeners, which `byName` leaves out).
+ */
+export interface TargetCounts { total: number; byName: Map<string, number>; wild: number }
 /** Per channel. */
 const counts = new Map<string, TargetCounts>();
 
 /** `channel`'s counts, made on first use: a channel keeps a reference, so asking costs no channel lookup. */
 export function targetCountsFor(channel: string): TargetCounts {
     let c = counts.get(channel);
-    if (!c) { c = { total: 0, byName: new Map() }; counts.set(channel, c); }
+    if (!c) { c = { total: 0, byName: new Map(), wild: 0 }; counts.set(channel, c); }
     return c;
 }
 
@@ -62,16 +65,23 @@ export function countChannelListeners(channel: string, delta: number, system = f
 function countTarget(channel: string, name: string, delta: number, system: boolean): void {
     const c = targetCountsFor(channel);
     c.total += delta;
-    const n = (c.byName.get(name) ?? 0) + delta;
-    if (n === 0) c.byName.delete(name); else c.byName.set(name, n);
+    if (name === ANY_EVENT) c.wild += delta;
+    else {
+        const n = (c.byName.get(name) ?? 0) + delta;
+        if (n === 0) c.byName.delete(name); else c.byName.set(name, n);
+    }
     if (channel !== ENGINE && !system) scriptListeners += delta;
 }
 
-/** How many node-target listeners `channel` has on all targets together: for `name`, or for any event. */
+/**
+ * How many node-target listeners `channel` has on all targets together: that hear `name` (its own and the
+ * wildcard ones), or, without a name, all of them.
+ */
 export function targetListenerCount(channel: string, name?: string): number {
     const c = counts.get(channel);
     if (!c) return 0;
-    return name === undefined ? c.total : (c.byName.get(name) ?? 0);
+    if (name === undefined) return c.total;
+    return name === ANY_EVENT ? c.wild : (c.byName.get(name) ?? 0) + c.wild;
 }
 
 /** `target`'s listeners on `channel`, if it has any. */
