@@ -103,7 +103,9 @@ const stop = Events.on(['Won', 'quest:Won'], info => { … })   // stop() ends b
 ```
 
 Both work with every way to listen: `@onEvent`, `@eventListener`, `Events.on`, `Events.once`,
-`Events.off`, `this.listen`, `this.addEventListener` and `GameEvents.on`.
+`Events.off`, `this.listen`, `this.addEventListener` and `GameEvents.on`. In Studio's script editor, the
+completion list inside the quotes offers the events the scene fires, each channel's `channel:*` included (see
+[Scripting workflow](../studio/scripting-workflow.md)).
 
 - **Order.** A whole-channel listener hears an event at the same point as the event's own listeners,
   ordered with them by `priority`. When the priorities are equal, the event's own listeners run first.

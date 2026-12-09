@@ -16,6 +16,11 @@ Sections written before that are generated commit lists.
   `GameEvents.on`. Whole-channel listeners run with the event's own listeners by priority (the event's own first on a
   tie). `'*'` itself can't be sent, and `Events.route('lights:*', 'stage:*')` forwards a whole channel. A channel
   with no whole-channel listener costs what it did before.
+- **Event names in the script editor:** inside `@onEvent('…')`, `@eventListener('…')`, `Events.on('…')`,
+  `this.listen('…')` and the calls that send an event, the completion list offers the events the scene fires as
+  `channel:Name` (its Music nodes' events and event tracks, its Rhythm and Dialogue nodes', its animators' events and
+  clip markers), and `channel:*` where a listener can take a whole channel; a string inside a list is offered the
+  same, which also brings typed names (`ClipName[]`) to lists.
 - **Event tracks in songs:** a song (`.music`) holds event tracks, each a lane of events sent on a channel of its
   choosing: a light show on `lights`, spawns on `enemies`. Each event sits at any beat, has a name and may last some
   beats or carry a value; it fires as the music is heard passing it, on every pass of a looping section, and a script

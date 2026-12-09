@@ -15,6 +15,7 @@ export declare class Node {
   position: number[];
   findNode(name: string): Node | undefined;
   play(clip: ClipName): void;
+  playAll(clips: ClipName[]): void;
   /** Once, on the first spawn. */
   onStart(): void;
   onUpdate(delta: number, time: number): void;
@@ -28,9 +29,10 @@ export declare class SoundNode extends Node {
 }
 export declare const Game: { loadScene(name: string): void };
 `;
-const DECORATORS = `export declare function child(name: string): any;`;
+const DECORATORS = `export declare function child(name: string): any;
+export declare function onEvent(name: string | readonly string[]): any;`;
 const SCRIPT = `import { Node, LightNode, Game } from 'cleo'
-import { child } from 'cleo/decorators'
+import { child, onEvent } from 'cleo/decorators'
 
 class Helper {}
 
@@ -53,6 +55,8 @@ export default class Player extends Node {
 
   jump() {}
   onHit() {}
+  @onEvent(['lights:Flash', 'fx:B']) light() {}
+  many() { this.playAll(['', 'b']) }
 }
 `;
 
@@ -210,6 +214,14 @@ describe('cursor context', () => {
     const scene = cursorContext(ts, prog, file, at("loadScene('"), EDITOR_ORIGINS, HANDLERS).string;
     expect(scene).toMatchObject({ callee: 'loadScene', receiver: 'Game', engine: true });
     expect(scene!.pick).toBeUndefined();
+  });
+
+  it('reads a string inside an array argument as that argument', () => {
+    const second = cursorContext(ts, prog, file, at("'fx:"), EDITOR_ORIGINS, HANDLERS).string;
+    expect(second).toMatchObject({ callee: 'onEvent', decorator: true, engine: true, argIndex: 0, inArray: true, text: 'fx:B' });
+    const clip = cursorContext(ts, prog, file, at("this.playAll(['"), EDITOR_ORIGINS, HANDLERS).string;
+    expect(clip).toMatchObject({ callee: 'playAll', receiver: 'this', argIndex: 0, inArray: true, pick: 'clip' });
+    expect(cursorContext(ts, prog, file, at("this.play('"), EDITOR_ORIGINS, HANDLERS).string?.inArray).toBeUndefined();
   });
 });
 

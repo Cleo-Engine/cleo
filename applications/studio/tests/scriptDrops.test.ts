@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { Node, Scene } from 'cleo'
+import { DialogueNode, MusicNode, Node, RhythmNode, Scene } from 'cleo'
 import type { CursorContext, StringArgument } from '@cleo/app-kit/code/cleoTsAnalysis'
 import { applyEdits, fieldNameFor, pathFrom, planAssetDrop, planNodeDrop, quote } from '../src/features/nodeInspector/scriptEditor/scriptDrops'
-import { chooseAnchor, kindOf, stringChoices, usersOf } from '../src/features/nodeInspector/scriptEditor/scriptAnchors'
+import { chooseAnchor, eventCallOf, kindOf, stringChoices, usersOf } from '../src/features/nodeInspector/scriptEditor/scriptAnchors'
 import { SCRIPT_ID_VAR } from '../src/utils/scripts'
 import { TEMPLATE_ID_VAR } from '../src/utils/templates'
 
@@ -235,5 +235,35 @@ describe('names inside a string argument', () => {
     const { scene } = world()
     const ctx = { sceneRoot: scene.root, rigs: [], animations: [], templates: [], actions: ['Jump', 'Fire'] }
     expect(stringChoices(arg('started', { receiver: 'Input' }), null, ctx, scene).map(c => c.value)).toEqual(['Jump', 'Fire'])
+  })
+
+  it('offers the events the tree fires for a name an event call listens to or sends', () => {
+    const { scene, player } = world()
+    const music = new MusicNode('Score', { channel: 'score', music: { eventTracks: [
+      { id: 'l', name: 'Lights', channel: 'lights', events: [{ beat: 0, name: 'Flash' }, { beat: 1, name: 'fx:Burst' }] },
+      { id: 'o', name: 'Own', channel: '', events: [{ beat: 2, name: 'Drop' }] },
+    ] } as any })
+    scene.root.addChild(music)
+    music.addChild(new RhythmNode('Chart'))
+    scene.root.addChild(new DialogueNode('Talk', { dialogue: { lines: [{ id: 'a', speaker: '', text: 'Hi', event: 'Wave' }] } as any }))
+    const listen = stringChoices(arg('onEvent', { decorator: true }), player, null, scene)
+    const values = listen.map(c => c.value)
+    expect(values).toEqual(expect.arrayContaining([
+      'score:Beat', 'score:Section', 'lights:Flash', 'fx:Burst', 'score:Drop', 'rhythm:Hit', 'rhythm:ChartEnd',
+      'dialogue:Line', 'dialogue:Wave', 'lights:*', 'score:*', 'rhythm:*',
+    ]))
+    expect(listen.find(c => c.value === 'lights:Flash')?.detail).toBe('Score · Lights')
+    expect(new Set(values).size).toBe(values.length)
+    // Sending: no whole channels.
+    const send = stringChoices(arg('emit', { receiver: 'Events' }), player, null, scene).map(c => c.value)
+    expect(send).toContain('lights:Flash')
+    expect(send.some(v => v.endsWith(':*'))).toBe(false)
+    // Which calls take an event's name.
+    expect(eventCallOf(arg('on', { receiver: 'Events' }))).toBe('listen')
+    expect(eventCallOf(arg('listen', { receiver: 'this' }))).toBe('listen')
+    expect(eventCallOf(arg('eventDispatch', { decorator: true }))).toBe('send')
+    expect(eventCallOf(arg('on', { receiver: 'Events', argIndex: 1 }))).toBeNull()
+    expect(eventCallOf(arg('onEvent', { decorator: true, engine: false }))).toBeNull()
+    expect(eventCallOf(arg('findNode'))).toBeNull()
   })
 })
