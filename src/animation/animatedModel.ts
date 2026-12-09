@@ -270,9 +270,9 @@ export class AnimatedModel {
                     displacementMap: texData.displacementMap
                 }
             }, config);
-        } else {
+        } else { // 'blinn_phong', or no type at all: saved content keeps its look
             const texData = m.textures || {};
-            material = Material.Default({
+            material = Material.BlinnPhong({
                 diffuse: m.diffuse,
                 specular: m.specular,
                 ambient: m.ambient,

@@ -810,8 +810,8 @@ will do.
 
 > **Known limits.**
 >
-> - **No surface decals on forward-shaded surfaces.** Blinn-Phong (`Material.Default`, which every
->   Add-catalog primitive starts with), Cel and forward custom materials are lit straight into the
+> - **No surface decals on forward-shaded surfaces.** Blinn-Phong (`Material.BlinnPhong`; the
+>   Add-catalog primitives start with PBR, `Material.Default`, and take them), Cel and forward custom materials are lit straight into the
 >   image after the G-buffer is resolved, so there is nothing for the decal to write into. They
 >   still receive the emissive route. Unlit Basic surfaces are skipped by the surface route as
 >   well: zero albedo is how the G-buffer marks a pixel unlit, and a decal giving it albedo would

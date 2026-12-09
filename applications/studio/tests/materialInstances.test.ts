@@ -20,7 +20,7 @@ const SAMPLES: Record<string, () => Material> = {
   pbr: () => Material.PBR({ baseColor: [0.8, 0.2, 0.1], metallic: 0.3, roughness: 0.55, textures: { baseColorTexture: 'texA', normalMap: 'texN' } } as any),
   foliage: () => Material.Foliage({ baseColor: [0.2, 0.6, 0.2], roughness: 0.7 } as any),
   cel: () => Material.Cel({ diffuse: [0.9, 0.4, 0.3], bands: 3 } as any),
-  blinn: () => Material.Default({ diffuse: [0.3, 0.3, 0.9], shininess: 24 } as any),
+  blinn: () => Material.BlinnPhong({ diffuse: [0.3, 0.3, 0.9], shininess: 24 } as any),
   basic: () => Material.Basic({ color: [1, 0.5, 0.25], opacity: 0.75 } as any),
 }
 
