@@ -1,6 +1,6 @@
 import type {
   AssetAuthor, AssetLicense, ItemLicense, SourceCategory, SourceFact, SourceFilter, SourceItem, SourceOption, SourceSort,
-} from '../assetSources/types'
+} from '../api'
 import { SKETCHFAB_ID, type SfArchive, type SfArchives, type SfCategory, type SfImage, type SfLicense, type SfModel, type SfSort, type SfUser } from './api'
 
 // Sketchfab's catalogue as the asset-source browser shows it: cards, licenses, the detail pane's facts, the sorts

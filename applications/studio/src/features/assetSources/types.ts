@@ -3,8 +3,9 @@
 // addon only answers these calls, and everything else is Studio's (features/assetSources): the browser in
 // the addon's dock tab, the drag onto the viewport or the Assets explorer, the download with its progress card,
 // the import (the model import wizard for models), placing the result, and the provenance each imported asset
-// keeps. Poly Haven (features/polyHaven) is the first source; Sketchfab (features/sketchfab) the second, the one
-// whose downloads need the user's own account and whose assets each carry their own license.
+// keeps. The sources are addons in src/addons, which see this contract through src/addons/api: Poly Haven is the
+// first; Sketchfab the second, whose downloads need the user's own account and whose assets each carry their own
+// license; ambientCG the third, whose servers only the desktop app can reach (AddonNetwork).
 
 /** What a source offers: models (imported through the model import wizard), PBR materials and HDRI skies. */
 export type SourceAssetKind = 'model' | 'material' | 'hdri';
@@ -84,8 +85,11 @@ export interface SourceCategory {
   readonly count?: number;
 }
 
-/** The orders a browser can ask for. `popular` is the source's own measure (downloads, likes). */
-export type SourceSort = 'popular' | 'newest' | 'name' | 'relevance' | 'viewed';
+/**
+ * The orders a browser can ask for. `popular` is the source's own measure (downloads, likes); `downloads` is all-time
+ * downloads, for a source whose own measure is something else.
+ */
+export type SourceSort = 'popular' | 'newest' | 'name' | 'relevance' | 'viewed' | 'downloads';
 
 /** One choice of a sort or a filter, as the browser lists it. */
 export interface SourceOption<T extends string = string> {
@@ -185,15 +189,19 @@ export interface SourceRequest {
   readonly variant: string;
 }
 
-/** The material maps a texture download can bring. `orm` is one image packing occlusion, roughness, metalness in R, G, B. */
-export type MaterialMapSlot = 'baseColor' | 'normal' | 'orm' | 'roughness' | 'metallic' | 'occlusion' | 'displacement';
+/**
+ * The material maps a texture download can bring. `orm` is one image packing occlusion, roughness, metalness in R, G, B;
+ * `normal` is OpenGL-style (green up); `emissive` glows at its colour; `opacity` is a grayscale cutout (white kept).
+ */
+export type MaterialMapSlot =
+  | 'baseColor' | 'normal' | 'orm' | 'roughness' | 'metallic' | 'occlusion' | 'displacement' | 'emissive' | 'opacity';
 
 /**
  * A finished download, normalised for Studio's importers:
  * - a model is the files of one model (a .gltf, its .bin and its textures), each with its folder-relative path in
  *   `relativePath` (as a dropped folder gives it), so the model importer keeps them together;
  * - a material is one image per map, and the real-world size one repeat of it covers (metres), when known;
- * - an HDRI is one Radiance .hdr equirectangular panorama, and the exposure to bake its sky at.
+ * - an HDRI is one equirectangular panorama, a Radiance .hdr or an OpenEXR .exr, and the exposure to bake its sky at.
  */
 export type SourceDownload = (
   | {

@@ -3,7 +3,8 @@
 An asset source is an online asset library that Studio browses, downloads from and imports. It works the way
 Unreal's Bridge (Megascans) and Fab do. An addon brings each source, and the source gets a dock tab of its own. You
 drag a card from that tab onto the viewport or the Assets explorer, and Studio downloads the asset, imports it
-and places it. [Poly Haven](poly-haven.md) is the first source and [Sketchfab](sketchfab.md) the second.
+and places it. [Poly Haven](poly-haven.md) is the first source, [Sketchfab](sketchfab.md) the second and
+[ambientCG](ambientcg.md) the third.
 
 ## The browser
 
@@ -18,7 +19,7 @@ clicking a card opens its details on the right.
 - **Filters** — narrowings a source offers beyond these, one list each (Sketchfab's license, triangle budget and
   animation). Each starts on "any".
 - **Order** — the orders the source offers: most downloaded or liked, newest, by name. "Best match" is the default
-  while there is a search.
+  while there is a search, for a source that ranks by meaning; ambientCG keeps its own popular order.
 - **Account** — the person icon at the right, for a source whose downloads need your account. See
   [Signing in](#signing-in).
 
@@ -88,8 +89,8 @@ Hold a dragged card over a dock tab for a moment and that tab comes to the front
 the source's tab to the Assets tab beside it.
 
 A model always goes through the [model import wizard](models-and-materials.md#the-review-modal) first, as any model
-file does. **Normalize size** starts off there for Poly Haven, whose models are already in metres, and on for
-Sketchfab, whose models come at any scale. The download runs on a progress card that can be cancelled. If you switch tabs, close the scene or start a game while it downloads, the
+file does. **Normalize size** starts off there for Poly Haven and ambientCG, whose models are already in metres, and on
+for Sketchfab, whose models come at any scale. The download runs on a progress card that can be cancelled. If you switch tabs, close the scene or start a game while it downloads, the
 asset stays in the library and is not placed.
 
 Dropping an asset the project already has (the same asset at the same resolution) places the copy in the project, with
@@ -105,15 +106,18 @@ stays apart from the game's own assets until you move it in. A drop on one of th
 files are ordinary assets after that: move them into the game's folders, rename or edit them like any other (nothing
 can be moved back in). In a desktop project they are written into the project folder like everything else.
 
-- **A model** — what the model import wizard makes from the downloaded glTF: a model asset, its materials and its
+- **A model** — what the model import wizard makes from the downloaded glTF or OBJ: a model asset, its materials and its
   textures, laid out as every model import is: a folder per material holding the material, the textures only it
   reads and its instances, and **Shared/Textures** for the ones several read. See
   [Where an import puts things](models-and-materials.md#where-an-import-puts-things).
 - **A material** — a PBR material asset over the texture set's maps: base colour, normal, the packed occlusion,
-  roughness and metalness map (or separate ones), and a height map for parallax. When the source gives the real size
+  roughness and metalness map (or separate ones), and a height map for parallax. A set that has them adds an emission
+  map, which makes the material glow in the map's colours, and an opacity map, which cuts the surface away where the
+  map is darker than mid-grey (a grate, a leaf). When the source gives the real size
   that one repeat of the texture covers, the material is box-projected at that size, so a 2 m plank texture shows at
   2 m on any shape.
-- **An HDRI sky** — the panorama is cut into the six faces of a Skybox and kept as six textures. The sky is stored in
+- **An HDRI sky** — the panorama, a Radiance `.hdr` or an OpenEXR `.exr`, is cut into the six faces of a Skybox and
+  kept as six textures. The sky is stored in
   8 bits, so its brightest parts are eased under white rather than clipped. A Skybox node with those faces becomes the
   scene's sky and its environment map.
 
@@ -149,3 +153,8 @@ The browser reads the source's catalogue and images, and downloads its files, st
 the web and in the desktop app alike, Studio sends nothing about you or your project; a source you signed in to gets
 your key with the requests that need it (a download), and no other. Each download is checked against the size the
 source gave before it is imported, and a ZIP is checked file by file before anything is taken from it.
+
+A web page can only read a server that allows it (CORS). A source whose servers do not, such as ambientCG, works in
+the desktop app only, and its tab in a browser says so. In the desktop app, the app itself makes that source's
+requests: only to the servers its addon names, only over https, never to an address on your own network, and without
+your cookies.

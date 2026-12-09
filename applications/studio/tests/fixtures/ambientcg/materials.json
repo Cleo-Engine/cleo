@@ -1,0 +1,281 @@
+{
+  "totalResults": 2062,
+  "nextPageHttp": "https://ambientcg.com/api/v3/assets?type=material&sort=popular&limit=3&offset=3&include=title%2Ctype%2Ctags%2Curl%2Cdownloads%2Cthumbnails%2Cdimensions%2Cmaps%2Ctechnique%2CreleaseDate%2CdownloadStatistics",
+  "currentPageHttp": "https://ambientcg.com/api/v3/assets?type=material&sort=popular&limit=3&include=title%2Ctype%2Ctags%2Curl%2Cdownloads%2Cthumbnails%2Cdimensions%2Cmaps%2Ctechnique%2CreleaseDate%2CdownloadStatistics",
+  "previousPageHttp": null,
+  "assets": [
+    {
+      "id": "Facade021A",
+      "title": "Facade 021 A",
+      "type": "material",
+      "tags": [
+        "021",
+        "21",
+        "facade",
+        "facade021a",
+        "glass",
+        "modern",
+        "skyscraper",
+        "stone"
+      ],
+      "url": "https://ambientcg.com/a/Facade021A",
+      "downloads": [
+        {
+          "attributes": "1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Facade021A_1K-JPG.zip",
+          "size": 5683438
+        },
+        {
+          "attributes": "2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Facade021A_2K-JPG.zip",
+          "size": 14113149
+        },
+        {
+          "attributes": "4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Facade021A_4K-JPG.zip",
+          "size": 41810198
+        },
+        {
+          "attributes": "8K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Facade021A_8K-JPG.zip",
+          "size": 120694350
+        },
+        {
+          "attributes": "1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Facade021A_1K-PNG.zip",
+          "size": 3511181
+        },
+        {
+          "attributes": "2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Facade021A_2K-PNG.zip",
+          "size": 7077329
+        },
+        {
+          "attributes": "4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Facade021A_4K-PNG.zip",
+          "size": 19928900
+        },
+        {
+          "attributes": "8K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Facade021A_8K-PNG.zip",
+          "size": 57866441
+        }
+      ],
+      "thumbnails": {
+        "128-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/128-PNG/Facade021A.png",
+        "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/Facade021A.png",
+        "512-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/512-PNG/Facade021A.png",
+        "1024-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/1024-PNG/Facade021A.png"
+      },
+      "dimensions": {
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "maps": [
+        "color",
+        "displacement",
+        "normal",
+        "roughness",
+        "emission",
+        "ambient-occlusion",
+        "metalness"
+      ],
+      "technique": "surface-fully-procedural",
+      "releaseDate": "2026-12-07",
+      "downloadStatistics": {
+        "total": 1164,
+        "lastMonth": 1164,
+        "lastWeek": 1164,
+        "lastDay": 819
+      }
+    },
+    {
+      "id": "Fabric087",
+      "title": "Fabric 087",
+      "type": "material",
+      "tags": [
+        "087",
+        "87",
+        "fabric",
+        "fabric087"
+      ],
+      "url": "https://ambientcg.com/a/Fabric087",
+      "downloads": [
+        {
+          "attributes": "1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Fabric087_1K-JPG.zip",
+          "size": 10132372
+        },
+        {
+          "attributes": "2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Fabric087_2K-JPG.zip",
+          "size": 33474556
+        },
+        {
+          "attributes": "4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Fabric087_4K-JPG.zip",
+          "size": 114481540
+        },
+        {
+          "attributes": "8K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Fabric087_8K-JPG.zip",
+          "size": 396605088
+        },
+        {
+          "attributes": "1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Fabric087_1K-PNG.zip",
+          "size": 20196061
+        },
+        {
+          "attributes": "2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Fabric087_2K-PNG.zip",
+          "size": 72332428
+        },
+        {
+          "attributes": "4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Fabric087_4K-PNG.zip",
+          "size": 270896628
+        },
+        {
+          "attributes": "8K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Fabric087_8K-PNG.zip",
+          "size": 1032890114
+        }
+      ],
+      "thumbnails": {
+        "128-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/128-PNG/Fabric087.png",
+        "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/Fabric087.png",
+        "512-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/512-PNG/Fabric087.png",
+        "1024-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/1024-PNG/Fabric087.png"
+      },
+      "dimensions": {
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "maps": [
+        "color",
+        "displacement",
+        "normal",
+        "roughness",
+        "opacity"
+      ],
+      "technique": "surface-photometric-stereo",
+      "releaseDate": "2026-11-25",
+      "downloadStatistics": {
+        "total": 14182,
+        "lastMonth": 14182,
+        "lastWeek": 7890,
+        "lastDay": 746
+      }
+    },
+    {
+      "id": "Concrete049",
+      "title": "Concrete 049",
+      "type": "material",
+      "tags": [
+        "049",
+        "49",
+        "asphalt",
+        "concrete",
+        "concrete049",
+        "pebbles",
+        "stones"
+      ],
+      "url": "https://ambientcg.com/a/Concrete049",
+      "downloads": [
+        {
+          "attributes": "1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Concrete049_1K-JPG.zip",
+          "size": 10406004
+        },
+        {
+          "attributes": "2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Concrete049_2K-JPG.zip",
+          "size": 36432631
+        },
+        {
+          "attributes": "4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Concrete049_4K-JPG.zip",
+          "size": 131410218
+        },
+        {
+          "attributes": "8K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Concrete049_8K-JPG.zip",
+          "size": 471858618
+        },
+        {
+          "attributes": "1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Concrete049_1K-PNG.zip",
+          "size": 20841602
+        },
+        {
+          "attributes": "2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Concrete049_2K-PNG.zip",
+          "size": 77792375
+        },
+        {
+          "attributes": "4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Concrete049_4K-PNG.zip",
+          "size": 298063378
+        },
+        {
+          "attributes": "8K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Concrete049_8K-PNG.zip",
+          "size": 1153782498
+        }
+      ],
+      "thumbnails": {
+        "128-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/128-PNG/Concrete049.png",
+        "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/Concrete049.png",
+        "512-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/512-PNG/Concrete049.png",
+        "1024-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/1024-PNG/Concrete049.png"
+      },
+      "dimensions": {
+        "width": 110,
+        "height": 110,
+        "depth": 0
+      },
+      "maps": [
+        "color",
+        "displacement",
+        "normal",
+        "roughness",
+        "ambient-occlusion"
+      ],
+      "technique": "surface-photogrammetry",
+      "releaseDate": "2026-11-04",
+      "downloadStatistics": {
+        "total": 44087,
+        "lastMonth": 41712,
+        "lastWeek": 5944,
+        "lastDay": 872
+      }
+    }
+  ]
+}

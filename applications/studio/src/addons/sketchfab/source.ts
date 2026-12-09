@@ -1,8 +1,8 @@
-import type { AddonContext } from '../addons/types'
-import type { AssetSource, SourceDownload, SourceItem, SourceItemDetails, SourcePage, SourceQuery } from '../assetSources/types'
-import { SignInRequiredError } from '../assetSources/types'
-import { fetchWithProgress, inParallel } from '../assetSources/download'
-import { browserCodec, capModelTextures, type ImageCodec } from '../assetSources/textureCap'
+import {
+  SignInRequiredError, browserCodec, capModelTextures, fetchWithProgress, inParallel,
+  type AddonContext, type AssetSource, type ImageCodec, type SourceDownload, type SourceItem, type SourceItemDetails,
+  type SourcePage, type SourceQuery,
+} from '../api'
 import {
   SEARCH_PAGE, SKETCHFAB_ID, SKETCHFAB_SITE, SKETCHFAB_TOKEN_PAGE, SketchfabApi, SketchfabError,
   type SfDownloadLink, type SfDownloadLinks, type SfModel, type SfSearchParams,
@@ -15,9 +15,9 @@ import {
 import { parseSketchfabSettings, type SketchfabSettings } from './settings'
 import { capNote, capSide, pickVariant, variantsFor } from './variants'
 
-// Sketchfab as an asset source (features/assetSources/types.ts): its downloadable models, each under its own
+// Sketchfab as an asset source (the asset-source contract, addons/api): its downloadable models, each under its own
 // license, searched on Sketchfab's servers, downloaded with the user's own API token (Studio keeps it:
-// assetSources/sourceAccounts.ts) as a ZIP (archive.ts) whose textures are capped at the size picked
+// its sourceAccounts.ts) as a ZIP (archive.ts) whose textures are capped at the size picked
 // (variants.ts) before the import wizard opens, with Normalize size on: Sketchfab's models come at any scale.
 //
 // A search page is SEARCH_PAGE (24) models; the browser asks for two at a time, fetched side by side, since

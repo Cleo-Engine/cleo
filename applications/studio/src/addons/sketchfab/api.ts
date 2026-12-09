@@ -1,5 +1,4 @@
-import { abortable } from '../assetSources/download'
-import { SignInRequiredError } from '../assetSources/types'
+import { SignInRequiredError, abortable } from '../api'
 
 // Sketchfab's Data API v3 (https://api.sketchfab.com/v3, documented at sketchfab.com/developers/data-api/v3) and
 // its Download API (sketchfab.com/developers/download-api). Searching, a model's details, the categories and the

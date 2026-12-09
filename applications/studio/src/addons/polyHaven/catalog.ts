@@ -1,4 +1,4 @@
-import type { AssetAuthor, AssetLicense, SourceAssetKind, SourceCategory, SourceFact, SourceItem, SourceSort } from '../assetSources/types'
+import type { AssetAuthor, AssetLicense, SourceAssetKind, SourceCategory, SourceFact, SourceItem, SourceSort } from '../api'
 import { POLY_HAVEN_SITE, type PhAsset, type PhType } from './api'
 
 // Poly Haven's catalogue as the asset-source browser shows it: items, the search filter, sorting, categories and

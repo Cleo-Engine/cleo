@@ -116,6 +116,7 @@ mediabunny is used unmodified, as an npm package; its source is available at the
 
 | What | Where | From | Licence |
 |---|---|---|---|
+| OpenEXR reader (single-part scanline images; NONE, RLE, ZIPS, ZIP and PIZ compression) | `applications/studio/src/utils/hdri/exr.ts` | three.js's `EXRLoader` (`examples/jsm/loaders/EXRLoader.js`), which ports the [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) library's decompressors (ImfZip, ImfRle, ImfPizCompressor, ImfHuf, ImfWav) | MIT, © three.js authors; BSD-3-Clause, © Contributors to the OpenEXR Project |
 | Advanced Terrain Erosion Filter and Phacelle Noise | `applications/creator/src/world/erosionFilter.ts`, `applications/creator/src/world/shaders/erosionFilterCommon.wgsl` | Rune Skovbo Johansen (Johansen, 2026a), ported to TypeScript and WGSL from Luke Mitchell's C# port ([lpmitchell/AdvancedTerrainErosion](https://github.com/lpmitchell/AdvancedTerrainErosion)) | MPL-2.0, © 2025 Rune Skovbo Johansen. Both files carry the MPL-2.0 notice; their source is in this repository. |
 
 ### Fonts and icons
@@ -333,8 +334,9 @@ Sketchfab. Scaled to 0.83 of its size and mirrored to left-hand drive for the Sa
 
 | Service | Used by | Terms |
 |---|---|---|
-| [Poly Haven](https://polyhaven.com) API and CDN (`api.polyhaven.com`, `cdn.polyhaven.com`, `dl.polyhaven.org`) | Studio's asset sources | Assets CC0. Poly Haven asks that its API is credited where what it brings is shown: **Powered by Poly Haven**. Requests name the software making them (`CleoEngine` user agent). Logo: the Colored Icon of the [Poly Haven Logo Kit](https://polyhaven.com/logo), unaltered (`applications/studio/src/features/addons/logos/poly-haven.svg`), shown only beside Poly Haven's name to credit it. The logo is not CC0: attribution use only, its shape and colours unchanged. |
-| [Sketchfab](https://sketchfab.com) Data and Download APIs (`api.sketchfab.com`, `sketchfab.com/settings/password` for the user's own token) | Studio's asset sources (the Sketchfab addon) | [Sketchfab API Agreement](https://sketchfab.com/developers/terms) and [Download API guidelines](https://sketchfab.com/developers/download-api/guidelines): each model's license and author shown, and **Models provided by Sketchfab**. Each model keeps its own license (Publish writes CREDITS.txt). Logo: `sketchfab-logo.svg` from the [Sketchfab press kit](https://sketchfab.com/press), unaltered (`applications/studio/src/features/addons/logos/sketchfab.svg`), shown only beside Sketchfab's name to credit it, as the press page allows. |
+| [ambientCG](https://ambientcg.com) API v3 and downloads (`ambientcg.com`, `acg-download.struffelproductions.com`, card images from `acg-media.struffelproductions.com`) | Studio's asset sources (the ambientCG addon, desktop app only: the API and download links send no CORS headers, so the desktop app makes the requests) | Assets CC0 ([license](https://docs.ambientcg.com/license/)). No credit is required; the browser shows the one ambientCG suggests, **Created using resources from ambientCG**. Requests name the software making them (`CleoEngine` user agent), one page at a time. Logo: the sphere symbol of the full-colour logo on ambientCG's [brand page](https://docs.ambientcg.com/brand/), cropped to the symbol and otherwise unaltered (`applications/studio/src/addons/ambientCg/logo.png`), shown only beside ambientCG's name to refer to it, implying no endorsement, as the brand page allows. |
+| [Poly Haven](https://polyhaven.com) API and CDN (`api.polyhaven.com`, `cdn.polyhaven.com`, `dl.polyhaven.org`) | Studio's asset sources | Assets CC0. Poly Haven asks that its API is credited where what it brings is shown: **Powered by Poly Haven**. Requests name the software making them (`CleoEngine` user agent). Logo: the Colored Icon of the [Poly Haven Logo Kit](https://polyhaven.com/logo), unaltered (`applications/studio/src/addons/polyHaven/logo.svg`), shown only beside Poly Haven's name to credit it. The logo is not CC0: attribution use only, its shape and colours unchanged. |
+| [Sketchfab](https://sketchfab.com) Data and Download APIs (`api.sketchfab.com`, `sketchfab.com/settings/password` for the user's own token) | Studio's asset sources (the Sketchfab addon) | [Sketchfab API Agreement](https://sketchfab.com/developers/terms) and [Download API guidelines](https://sketchfab.com/developers/download-api/guidelines): each model's license and author shown, and **Models provided by Sketchfab**. Each model keeps its own license (Publish writes CREDITS.txt). Logo: `sketchfab-logo.svg` from the [Sketchfab press kit](https://sketchfab.com/press), unaltered (`applications/studio/src/addons/sketchfab/logo.svg`), shown only beside Sketchfab's name to credit it, as the press page allows. |
 | [GitHub](https://github.com) Releases and API | Desktop and Companion updates, example data, CI releases | GitHub Terms of Service |
 | [Cloudflare Workers](https://workers.cloudflare.com) | The examples download worker | Cloudflare Terms of Service |
 | [Firebase Hosting](https://firebase.google.com/products/hosting) | studio.cleoengine.com and creator.cleoengine.com | Google / Firebase Terms of Service |
@@ -999,6 +1001,42 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+```
+
+### three.js and OpenEXR: the OpenEXR reader (`applications/studio/src/utils/hdri/exr.ts`)
+
+The decompressors of Studio's OpenEXR reader follow three.js's `EXRLoader` (`examples/jsm/loaders/EXRLoader.js`), which is under the MIT licence printed above for three.js (© three.js authors). EXRLoader ports them from the OpenEXR library, which is under the BSD 3-Clause licence:
+
+```
+BSD 3-Clause License
+
+Copyright (c) Contributors to the OpenEXR Project.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### afl_ext: ocean waves (`src/physics/water/waves.ts`, `src/graphics/shaders/wgsl/water.wgsl`)

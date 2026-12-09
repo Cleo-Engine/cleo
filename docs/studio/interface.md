@@ -294,6 +294,7 @@ disturb your layout.
 | **Debugger** | Stop, step and continue a game playing in a window; its call stack, variables and every breakpoint. Shown while a game plays in a window or a script is open in a tab. Desktop app. See [Debugging scripts](debugging.md). |
 | **Saves** | The saves the game wrote while it played in Studio, newest first: inspect one, play from it, export, import or delete. The tab after the Add palettes, and shown where they are. See [Saves](saves.md). |
 | **Mixer** | The project's buses as channel strips: inserts, sends, output, mute, solo, fader and a live meter each, Master on the right. See [Audio](audio.md#mixer). |
+| **ambientCG** | ambientCG's free CC0 materials, HDRI skies and models, to drag onto the viewport or the Assets explorer. In the desktop app only. Shown while the project has the ambientCG addon on. See [ambientCG](ambientcg.md). |
 | **Poly Haven** | Poly Haven's free models, materials and HDRI skies, to drag onto the viewport or the Assets explorer. Shown while the project has the Poly Haven addon on. See [Poly Haven](poly-haven.md). |
 | **Sketchfab** | Sketchfab's downloadable models, each under its own license, to drag onto the viewport or the Assets explorer. Shown while the project has the Sketchfab addon on. See [Sketchfab](sketchfab.md). |
 | **Sequencer** | The timeline of the sequence asset the tab edits: tracks, sections and keys, a scrubbable preview over the open scene. Sequencer mode only. See [Sequencer](sequencer.md). |

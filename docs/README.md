@@ -53,8 +53,10 @@ After that the two halves are independent, and you can read either first:
 | [Project features](studio/project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
 | [Addons](studio/addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
 | [Asset sources](studio/asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
+| [ambientCG](studio/ambientcg.md) | The ambientCG addon: free CC0 materials, HDRI skies and models, in the desktop app |
 | [Poly Haven](studio/poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
 | [Sketchfab](studio/sketchfab.md) | The Sketchfab addon: downloadable models, each under its own license, with your API token |
+| [Writing an addon](studio/writing-addons.md) | For developers: an addon's folder, the addon API and the asset-source contract |
 
 ## The scripting guide
 

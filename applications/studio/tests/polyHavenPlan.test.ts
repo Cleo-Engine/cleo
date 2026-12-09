@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { pickResolution, planDownload, resolutionsOf, variantsFor } from '../src/features/polyHaven/plan'
-import type { PhFiles } from '../src/features/polyHaven/api'
+import { pickResolution, planDownload, resolutionsOf, variantsFor } from '../src/addons/polyHaven/plan'
+import type { PhFiles } from '../src/addons/polyHaven/api'
 
-// Which of a Poly Haven asset's files a download fetches (features/polyHaven/plan.ts), over /files trees trimmed
+// Which of a Poly Haven asset's files a download fetches (addons/polyHaven/plan.ts), over /files trees trimmed
 // from the live API (tests/fixtures/polyhaven): a model (wooden_stool_02), a texture (brown_planks_03) and an HDRI
 // (kloofendal_48d_partly_cloudy_puresky).
 

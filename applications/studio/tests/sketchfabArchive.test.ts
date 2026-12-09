@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import JSZip from 'jszip'
-import { ArchiveError, safeArchivePath, sharedTopFolder, unzipModelArchive } from '../src/features/sketchfab/archive'
+import { ArchiveError, safeArchivePath, sharedTopFolder } from '../src/features/assetSources/archive'
+import { unzipModelArchive } from '../src/addons/sketchfab/archive'
 import { capModelTextures, cappedSize, imageSize, type ImageCodec } from '../src/features/assetSources/textureCap'
 import { downloadedFile } from '../src/features/assetSources/download'
 import { groupImportFiles } from '../src/utils/importGrouping'

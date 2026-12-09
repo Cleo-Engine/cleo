@@ -61,8 +61,10 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Project features](project-features.md) | Which engine features a project's games ship: presets for 2D, 3D and more |
 | [Addons](addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
 | [Asset sources](asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
+| [ambientCG](ambientcg.md) | The ambientCG addon: free CC0 materials, HDRI skies and models, in the desktop app |
 | [Poly Haven](poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
 | [Sketchfab](sketchfab.md) | The Sketchfab addon: downloadable models, each under its own license, with your API token |
+| [Writing an addon](writing-addons.md) | For developers: an addon's folder, the addon API and the asset-source contract |
 
 ## A first pass through Studio
 

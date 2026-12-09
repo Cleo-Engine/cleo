@@ -1,0 +1,157 @@
+{
+  "totalResults": 440,
+  "nextPageHttp": "https://ambientcg.com/api/v3/assets?type=hdri&sort=popular&limit=2&offset=2&include=title%2Ctype%2Ctags%2Curl%2Cdownloads%2Cthumbnails%2Cdimensions%2Cmaps%2Ctechnique%2CreleaseDate%2CdownloadStatistics",
+  "currentPageHttp": "https://ambientcg.com/api/v3/assets?type=hdri&sort=popular&limit=2&include=title%2Ctype%2Ctags%2Curl%2Cdownloads%2Cthumbnails%2Cdimensions%2Cmaps%2Ctechnique%2CreleaseDate%2CdownloadStatistics",
+  "previousPageHttp": null,
+  "assets": [
+    {
+      "id": "NightEnvironmentHDRI011",
+      "title": "Night Environment HDRI 011",
+      "type": "hdri",
+      "tags": [
+        "011",
+        "11",
+        "environment",
+        "forest",
+        "garden",
+        "hdri",
+        "house",
+        "moon",
+        "night",
+        "nightenvironmenthdri011"
+      ],
+      "url": "https://ambientcg.com/a/NightEnvironmentHDRI011",
+      "downloads": [
+        {
+          "attributes": "1K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=NightEnvironmentHDRI011_1K.zip",
+          "size": 4220841
+        },
+        {
+          "attributes": "2K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=NightEnvironmentHDRI011_2K.zip",
+          "size": 11632069
+        },
+        {
+          "attributes": "4K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=NightEnvironmentHDRI011_4K.zip",
+          "size": 41171305
+        },
+        {
+          "attributes": "8K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=NightEnvironmentHDRI011_8K.zip",
+          "size": 159529885
+        },
+        {
+          "attributes": "12K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=NightEnvironmentHDRI011_12K.zip",
+          "size": 348451813
+        },
+        {
+          "attributes": "16K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=NightEnvironmentHDRI011_16K.zip",
+          "size": 641484994
+        }
+      ],
+      "thumbnails": {
+        "128-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/128-PNG/NightEnvironmentHDRI011.png",
+        "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/NightEnvironmentHDRI011.png",
+        "512-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/512-PNG/NightEnvironmentHDRI011.png",
+        "1024-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/1024-PNG/NightEnvironmentHDRI011.png"
+      },
+      "dimensions": {
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "maps": [],
+      "technique": "hdri-bracketed-panorama",
+      "releaseDate": "2026-11-17",
+      "downloadStatistics": {
+        "total": 2303,
+        "lastMonth": 2303,
+        "lastWeek": 737,
+        "lastDay": 154
+      }
+    },
+    {
+      "id": "EveningSkyHDRI049B",
+      "title": "Evening Sky HDRI 049 B",
+      "type": "hdri",
+      "tags": [
+        "049",
+        "49",
+        "evening",
+        "eveningskyhdri049b",
+        "hdri",
+        "sky",
+        "sunset"
+      ],
+      "url": "https://ambientcg.com/a/EveningSkyHDRI049B",
+      "downloads": [
+        {
+          "attributes": "1K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=EveningSkyHDRI049B_1K.zip",
+          "size": 2558998
+        },
+        {
+          "attributes": "2K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=EveningSkyHDRI049B_2K.zip",
+          "size": 5297271
+        },
+        {
+          "attributes": "4K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=EveningSkyHDRI049B_4K.zip",
+          "size": 16142352
+        },
+        {
+          "attributes": "8K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=EveningSkyHDRI049B_8K.zip",
+          "size": 59774151
+        },
+        {
+          "attributes": "12K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=EveningSkyHDRI049B_12K.zip",
+          "size": 129335206
+        },
+        {
+          "attributes": "16K",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=EveningSkyHDRI049B_16K.zip",
+          "size": 228136585
+        }
+      ],
+      "thumbnails": {
+        "128-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/128-PNG/EveningSkyHDRI049B.png",
+        "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/EveningSkyHDRI049B.png",
+        "512-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/512-PNG/EveningSkyHDRI049B.png",
+        "1024-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/1024-PNG/EveningSkyHDRI049B.png"
+      },
+      "dimensions": {
+        "width": 0,
+        "height": 0,
+        "depth": 0
+      },
+      "maps": [],
+      "technique": "hdri-bracketed-panorama-horizon-clearing",
+      "releaseDate": "2026-11-13",
+      "downloadStatistics": {
+        "total": 2140,
+        "lastMonth": 2140,
+        "lastWeek": 512,
+        "lastDay": 64
+      }
+    }
+  ]
+}

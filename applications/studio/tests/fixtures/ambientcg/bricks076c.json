@@ -1,0 +1,97 @@
+{
+  "totalResults": 1,
+  "nextPageHttp": null,
+  "currentPageHttp": "https://ambientcg.com/api/v3/assets?id=bricks076c&sort=popular&limit=100&include=title%2Ctype%2Ctags%2Curl%2Cdownloads%2Cthumbnails%2Cdimensions%2Cmaps%2Ctechnique%2CreleaseDate%2CdownloadStatistics",
+  "previousPageHttp": null,
+  "assets": [
+    {
+      "id": "Bricks076C",
+      "title": "Bricks 076 C",
+      "type": "material",
+      "tags": [
+        "76",
+        "bricks",
+        "dirty",
+        "medieval",
+        "old"
+      ],
+      "url": "https://ambientcg.com/a/Bricks076C",
+      "downloads": [
+        {
+          "attributes": "1K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Bricks076C_1K-JPG.zip",
+          "size": 9041171
+        },
+        {
+          "attributes": "2K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Bricks076C_2K-JPG.zip",
+          "size": 30504743
+        },
+        {
+          "attributes": "4K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Bricks076C_4K-JPG.zip",
+          "size": 108522774
+        },
+        {
+          "attributes": "8K-JPG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Bricks076C_8K-JPG.zip",
+          "size": 374937734
+        },
+        {
+          "attributes": "1K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Bricks076C_1K-PNG.zip",
+          "size": 18104455
+        },
+        {
+          "attributes": "2K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Bricks076C_2K-PNG.zip",
+          "size": 66934265
+        },
+        {
+          "attributes": "4K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Bricks076C_4K-PNG.zip",
+          "size": 255447807
+        },
+        {
+          "attributes": "8K-PNG",
+          "extension": "zip",
+          "url": "https://ambientcg.com/get?file=Bricks076C_8K-PNG.zip",
+          "size": 958383787
+        }
+      ],
+      "thumbnails": {
+        "128-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/128-PNG/Bricks076C.png",
+        "256-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/Bricks076C.png",
+        "512-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/512-PNG/Bricks076C.png",
+        "1024-PNG": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/1024-PNG/Bricks076C.png"
+      },
+      "dimensions": {
+        "width": 200,
+        "height": 200,
+        "depth": 0
+      },
+      "maps": [
+        "color",
+        "displacement",
+        "normal",
+        "roughness",
+        "ambient-occlusion"
+      ],
+      "technique": "surface-fully-procedural",
+      "releaseDate": "2021-12-05",
+      "downloadStatistics": {
+        "total": 54415,
+        "lastMonth": 5557,
+        "lastWeek": 1483,
+        "lastDay": 227
+      }
+    }
+  ]
+}

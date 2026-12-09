@@ -75,7 +75,7 @@ import { DocScope, useDocEntry } from '@cleo/app-kit/docs/DocScope';
 import { useDocTargetRef } from '@cleo/app-kit/docs/docTargets';
 import { PANEL_TAB_DOC_PAGE, PANEL_TAB_DOC_SECTION, panelDocPage } from './panelTitles';
 import { parseAddonPanelId, type AddonPanelParams } from './addonPanels';
-import { AddonLogo } from '../addons/logos';
+import { AddonLogo } from '../addons/AddonLogo';
 import ProvenanceSection from '../assetSources/ProvenanceSection';
 import { useAddonPanel } from '../addons/AddonHost';
 import { addonById } from '../addons/registry';

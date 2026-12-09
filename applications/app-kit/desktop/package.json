@@ -35,6 +35,8 @@
       "desktopUpdater.js",
       "dataLocation.js",
       "dialogFolders.js",
+      "sourceTokens.js",
+      "sourceFetch.js",
       "dxcompiler.js",
       "icons/**",
       "!node_modules/app-builder-bin/!(${os})/**",

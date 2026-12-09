@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   collectPublishedAssetIds, creditEntry, creditsText, licenseChecks, shippedIdsFromGraph, sourceCredits,
 } from '../src/features/assetSources/credits'
-import { licenseOf } from '../src/features/sketchfab/catalog'
+import { licenseOf } from '../src/addons/sketchfab/catalog'
 import { checkPublishSettings, type PublishCheckInput } from '../src/features/publish/publishChecks'
 import { parseProjectSettings } from '../src/features/options/projectSettings'
 import type { AssetProvenance } from '../src/features/assetSources/types'
