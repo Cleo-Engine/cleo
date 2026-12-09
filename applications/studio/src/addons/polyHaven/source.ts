@@ -1,8 +1,8 @@
-import type { AddonContext } from '../addons/types'
-import type {
-  AssetSource, MaterialMapSlot, SourceAssetKind, SourceDownload, SourceItemDetails, SourcePage, SourceQuery,
-} from '../assetSources/types'
-import { downloadedFile, fetchWithProgress, inParallel } from '../assetSources/download'
+import {
+  downloadedFile, fetchWithProgress, inParallel,
+  type AddonContext, type AssetSource, type MaterialMapSlot, type SourceAssetKind, type SourceDownload,
+  type SourceItemDetails, type SourcePage, type SourceQuery,
+} from '../api'
 import { PolyHavenApi, POLY_HAVEN_SITE, type PhAsset } from './api'
 import {
   CC0, PH_TYPE, POLY_HAVEN_ID, POLY_HAVEN_NAME, authorsOf, categoriesFrom, factsFor, filterItems, pageUrl, previewUrl,
@@ -11,7 +11,7 @@ import {
 import { pickResolution, planDownload, resolutionsOf, variantsFor } from './plan'
 import { parsePolyHavenSettings, type PolyHavenSettings } from './settings'
 
-// Poly Haven as an asset source (features/assetSources/types.ts): its catalogue, details and downloads. Everything
+// Poly Haven as an asset source (the asset-source contract, addons/api): its catalogue, details and downloads. Everything
 // it returns is CC0. The project's preferred resolutions live in the addon's settings (settings.ts).
 
 /** Files downloaded at once: enough to fill a connection, few enough not to starve Studio's own requests. */

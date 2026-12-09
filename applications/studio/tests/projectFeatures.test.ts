@@ -168,8 +168,9 @@ describe('the built-in addons', () => {
     const withLogo = BUILT_IN_ADDONS.filter(a => a.logo).map(a => a.id).sort();
     expect(withLogo).toEqual(['claude-code', 'poly-haven', 'sketchfab']);
     // The vendors' own files, unaltered: a symbol (no wordmark) in the vendor's colours, and nothing that runs or fetches.
-    for (const [file, colour] of [['poly-haven.svg', '#3abbd9'], ['sketchfab.svg', '#1faad8']]) {
-      const svg = readFileSync(path.join(__dirname, '../src/features/addons/logos', file), 'utf8');
+    // Each lives in its addon's own folder (src/addons/<addon>/logo.*).
+    for (const [file, colour] of [['polyHaven/logo.svg', '#3abbd9'], ['sketchfab/logo.svg', '#1faad8']]) {
+      const svg = readFileSync(path.join(__dirname, '../src/addons', file), 'utf8');
       expect(svg, file).toContain(colour);
       expect(svg, file).not.toMatch(/<script|<image|<foreignObject|href="http/i);
     }

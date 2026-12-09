@@ -1,9 +1,9 @@
-import type { SourceVariant } from '../assetSources/types'
+import type { SourceVariant } from '../api'
 import type { SfArchive } from './api'
 
 // The downloads of a Sketchfab model to choose from. Sketchfab hands over a model's glTF with the textures it was
 // uploaded with, often 4K or 8K each; a variant is the size Studio caps those textures at once the download is in
-// (assetSources/textureCap.ts), or `original` to keep them as they came. Only caps below the model's largest
+// (capModelTextures, addons/api), or `original` to keep them as they came. Only caps below the model's largest
 // texture are offered: capping a 2K model at 4K would change nothing.
 
 export const CAPS = ['4k', '2k', '1k'] as const

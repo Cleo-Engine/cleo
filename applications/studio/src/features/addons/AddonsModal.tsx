@@ -7,7 +7,7 @@ import ExperimentalTag from '../projectFeatures/ExperimentalTag'
 import { addonsByCategory } from './registry'
 import { addonOffPrompt, dependentsOf, missingRequirements, withAddon, withoutAddon } from './dependencies'
 import type { AddonManifest } from './types'
-import { AddonLogo } from './logos'
+import { AddonLogo } from './AddonLogo'
 
 // Project ▸ Addons: Studio addons this project turns on (Project Settings ▸ addons, so the choice travels
 // with the project). A change applies at once: AddonHost loads or stops the addon.

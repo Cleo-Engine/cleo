@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import {
   CheckCircleIcon, CloseIcon, DownloadIcon, ExternalLinkIcon, ImageIcon, JOINED_DIVIDER_CLASS, JOINED_GROUP_CLASS, PlaceIcon,
   PropertyRow, PropertyTable, RestartIcon, SearchIcon, SectionTitle, SegmentedControl, Select, TextInput, WarningIcon, cn,
@@ -7,8 +7,7 @@ import { useCleoEngine } from '../EngineContext'
 import { ModelIcon, SkyboxIcon } from '../sceneInspector/nodeIcons'
 import { MaterialIcon } from '../nodeInspector/sectionIcons'
 import ExperimentalTag from '../projectFeatures/ExperimentalTag'
-import { AddonLogo } from '../addons/logos'
-import { addonById } from '../addons/registry'
+import { LogoBox } from '../addons/AddonLogo'
 import { PLACE_SOURCE_ASSET, encodeSourceDrag, type SourceDragPayload } from './dragPayload'
 import { licenseLimits, licenseRestrictionSummary, licenseRestricts } from './licenseText'
 import { countLabel, hasMore } from './paging'
@@ -58,11 +57,13 @@ const memory = new Map<string, { kind: SourceAssetKind; text: string; category: 
 
 const NO_FILTERS: Record<string, string> = {}
 
-export default function AssetSourceBrowser({ source, active = true, experimental = false }: {
+export default function AssetSourceBrowser({ source, active = true, experimental = false, logo }: {
   source: AssetSource
   /** Whether its tab is the one showing: a hidden browser fetches nothing. */
   active?: boolean
   experimental?: boolean
+  /** The source's mark, beside its credit at the foot (its addon's logo). */
+  logo?: ComponentType<{ className?: string }>
 }) {
   const { models, materials, textures, eventEmitter } = useCleoEngine()
   const ensureSourceAsset = useSourceIngest()
@@ -247,9 +248,9 @@ export default function AssetSourceBrowser({ source, active = true, experimental
       </div>
 
       <div className='h-[22px] shrink-0 flex items-center px-2 border-t border-border-subtle bg-surface-sunken text-ui-xs text-dim'>
-        {/* The source's own mark beside its credit, as its integration guidelines ask (the addon's logo: same id). */}
+        {/* The source's own mark beside its credit, as its integration guidelines ask (its addon's logo). */}
         <a href={source.homepage} target='_blank' rel='noreferrer noopener' className='inline-flex items-center gap-1.5 hover:text-fg hover:underline'
-          title={`Open ${source.homepage}`}><AddonLogo addon={addonById(source.id)} className='w-3 h-3' />{source.credit}</a>
+          title={`Open ${source.homepage}`}><LogoBox logo={logo} className='w-3 h-3' />{source.credit}</a>
         <span className='ml-auto'>Drag onto the viewport or the Assets explorer</span>
       </div>
     </div>

@@ -5,7 +5,9 @@ import type { AssetSource } from '../assetSources/types'
 // in its Project Settings, so it travels with the project, as Godot's editor plugins do). It is loaded only
 // while on: its module, and everything that module imports, stays out of Studio until then.
 //
-// Built-in addons only for now (registry.ts): the contract is what an addon from elsewhere would implement.
+// Studio's own addons (the MCP server, Claude Code) are listed in registry.ts; every other addon is a folder of
+// src/addons, found there by its manifest (src/addons/index.ts) and written against src/addons/api only (see
+// docs/studio/writing-addons.md). All of them ship with Studio.
 
 /** Where an addon's components go in Studio. */
 export type AddonSlotName =
@@ -42,7 +44,16 @@ export interface AddonContext {
   /** The addon's own settings in the project (Project Settings ▸ addons.settings[id]). */
   readonly settings: unknown
   saveSettings(next: unknown): void
+  /**
+   * `fetch`, except that a URL on one of the hosts its manifest declares (AddonManifest.network) goes through the
+   * desktop app, which can reach a server that sends no CORS headers; in a browser such a URL rejects with
+   * `SourceUnavailableError`. Any other URL is plain `fetch`.
+   */
+  fetch(url: string, init?: AddonFetchInit): Promise<Response>
 }
+
+/** What `AddonContext.fetch` takes: a GET, cancellable, with headers (as `fetch` takes them). */
+export type AddonFetchInit = Pick<RequestInit, 'signal' | 'headers'>
 
 /**
  * Why an addon is stopped:
@@ -108,9 +119,24 @@ export interface AddonManifest {
   /** The dock panels it brings while it runs. */
   readonly panels?: readonly AddonPanelSpec[]
   /**
-   * The official mark of the service it is built on, unaltered (addons/logos.tsx): drawn beside its name in
-   * Project ▸ Addons, the new-project list and its dock tabs. Sized by its container.
+   * The official mark of the service it is built on, unaltered (its folder's logo, `imageLogo` in addons/api): drawn
+   * beside its name in Project ▸ Addons, the new-project list, its dock tabs and its asset browser's credit. Sized by
+   * its container.
    */
   readonly logo?: ComponentType<{ className?: string }>
+  /** What it reaches over the network that a page cannot (AddonNetwork). */
+  readonly network?: AddonNetwork
   load(): Promise<AddonModule>
+}
+
+/**
+ * Servers an addon reads that send no CORS headers, so a page cannot fetch from them (ambientCG's API). In the
+ * desktop app `AddonContext.fetch` reaches them through the app itself (app-kit/desktop/sourceFetch.js): https only,
+ * these hosts (and their subdomains) only, never a private address. In a browser they cannot be reached at all.
+ */
+export interface AddonNetwork {
+  /** Host names, e.g. `ambientcg.com`. A subdomain of one is allowed too. */
+  readonly hosts: readonly string[]
+  /** It cannot work without them: in a browser its panels say it needs the desktop app, and Addons tags it so. */
+  readonly desktopOnly?: boolean
 }

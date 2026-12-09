@@ -5,7 +5,7 @@
 // the desktop app sets a User-Agent for Poly Haven's hosts (app-kit/desktop/main.js). No custom request header is
 // sent from here, which also keeps every request free of a CORS preflight.
 
-import { abortable } from '../assetSources/download'
+import { abortable } from '../api'
 
 export const POLY_HAVEN_API = 'https://api.polyhaven.com'
 export const POLY_HAVEN_SITE = 'https://polyhaven.com'

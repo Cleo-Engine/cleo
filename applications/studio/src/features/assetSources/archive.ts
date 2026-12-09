@@ -1,28 +1,27 @@
-import { downloadedFile } from '../assetSources/download'
+import { downloadedFile } from './download'
 
-// A Sketchfab download is a ZIP: `scene.gltf`, `scene.bin` and a `textures/` folder (sometimes inside one top
-// folder, sometimes with a license.txt beside them). Unpacked here into the Files the model importer takes, each
-// with its path under a folder named for the model (`<uid>/textures/…`), as a dropped folder gives them, so the
-// importer bundles them into one model and finds each texture by the path the glTF names.
+// A download that comes as a ZIP (a Sketchfab model, an ambientCG material, sky or model), unpacked into the Files
+// the importers take, each with its path under a folder named for the asset (`<id>/textures/…`), as a dropped folder
+// gives them: the model importer bundles them into one model and finds each texture by the path its file names.
 //
 // The ZIP comes from a server, so every entry's path is checked before it is used (no `..`, no absolute path, no
 // drive, no URL), as Sketchfab's own Blender add-on does, and its size is counted while it is unpacked: a ZIP
 // claiming more than the cap is refused rather than filling memory.
 
-/** What a model download keeps: the model files and their images. Anything else in the ZIP is left out. */
-const KEEP = /\.(gltf|glb|bin|png|jpe?g|webp|ktx2)$/i
-const MODEL = /\.(gltf|glb)$/i
-
 export interface UnzipOptions {
-  /** The folder every file goes under (the model's uid). */
+  /** The folder every file goes under (the asset's id). */
   readonly root: string
+  /** The files kept, by path; anything else in the ZIP is left out. */
+  readonly keep: RegExp
+  /** A file the ZIP must hold (a model's glTF), with the message when it does not. */
+  readonly require?: { readonly pattern: RegExp; readonly message: string }
   /** The most entries a ZIP may hold. */
   readonly maxEntries?: number
   /** The most bytes it may unpack to, all files together. */
   readonly maxBytes?: number
 }
 
-/** Thrown for a ZIP that is not a model download Studio can take. */
+/** Thrown for a ZIP that is not a download Studio can take. */
 export class ArchiveError extends Error {
   constructor(message: string) { super(message); this.name = 'ArchiveError' }
 }
@@ -50,9 +49,12 @@ export function sharedTopFolder(paths: readonly string[]): string {
   return paths.every(p => p.startsWith(top) && p.length > top.length) ? top : ''
 }
 
-/** The model files of the ZIP `blob`, each a File with its path under `root`. */
-export async function unzipModelArchive(blob: Blob, { root, maxEntries = 4000, maxBytes = 2 * 1024 ** 3 }: UnzipOptions): Promise<File[]> {
-  // Loaded on first use: only a Sketchfab download needs the reader.
+/** The files of the ZIP `blob` that `keep` names, each a File with its path under `root`. */
+export async function unzipArchive(
+  blob: Blob,
+  { root, keep, require, maxEntries = 4000, maxBytes = 2 * 1024 ** 3 }: UnzipOptions,
+): Promise<File[]> {
+  // Loaded on first use: only a download that comes zipped needs the reader.
   const { default: JSZip } = await import('jszip')
   let zip: InstanceType<typeof JSZip>
   try {
@@ -70,15 +72,15 @@ export async function unzipModelArchive(blob: Blob, { root, maxEntries = 4000, m
     const original = (entry as { unsafeOriginalName?: string }).unsafeOriginalName ?? name
     const path = safeArchivePath(original)
     if (!path) throw new ArchiveError(`The download holds a file Studio will not unpack: "${original}".`)
-    if (KEEP.test(path)) entries.push({ path, entry })
+    if (keep.test(path)) entries.push({ path, entry })
   }
-  if (!entries.some(e => MODEL.test(e.path))) throw new ArchiveError('The download holds no glTF model.')
+  if (require && !entries.some(e => require.pattern.test(e.path))) throw new ArchiveError(require.message)
   // The sizes the ZIP's directory claims, before anything is inflated (JSZip keeps them on each entry).
   const claimed = entries.reduce((n, e) => n + ((e.entry as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0), 0)
   if (claimed > maxBytes) throw new ArchiveError(`The download unpacks to more than ${Math.round(maxBytes / 1048576)} MB.`)
 
   const top = sharedTopFolder(entries.map(e => e.path))
-  const cleanRoot = root.replace(/[^\w.-]+/g, '_') || 'model'
+  const cleanRoot = root.replace(/[^\w.-]+/g, '_') || 'asset'
   const files: File[] = []
   let bytes = 0
   for (const { path, entry } of entries) {

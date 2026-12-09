@@ -2,7 +2,7 @@ import { CAPS } from './variants'
 
 // The Sketchfab addon's own settings in the project (Project Settings ▸ addons.settings['sketchfab']): the size a
 // download's textures start capped at (the last one picked in the browser's detail pane). The account is NOT here:
-// a project travels, and the API token stays on the computer it was entered on (assetSources/sourceAccounts.ts).
+// a project travels, and the API token stays on the computer it was entered on (Studio's sourceAccounts.ts).
 
 export interface SketchfabSettings {
   /** 'original', or a cap ('2k'). */

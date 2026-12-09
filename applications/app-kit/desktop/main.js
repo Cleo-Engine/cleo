@@ -11,6 +11,7 @@ const projectFolder = require('./projectFolder');
 const controlPipe = require('./controlPipe');
 const movieFiles = require('./movieFiles');
 const sourceTokens = require('./sourceTokens');
+const sourceFetch = require('./sourceFetch');
 const playWindow = require('./playWindow');
 const devHostProcess = require('./devHostProcess');
 const agentCompanion = require('./agentCompanion');
@@ -801,6 +802,8 @@ movieFiles.registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory, app, fol
 // sourceTokens.js.
 
 sourceTokens.registerIpc({ ipcMain, app, safeStorage, appOrigin });
+// Addons' requests to servers a page cannot read (no CORS: ambientCG), naming Cleo as Poly Haven's terms ask of all.
+sourceFetch.registerIpc({ ipcMain, appOrigin, userAgent: `CleoEngine/${app.getVersion()} (+https://cleoengine.com)` });
 
 // --- Window controls IPC -----------------------------------------------------------------------
 //

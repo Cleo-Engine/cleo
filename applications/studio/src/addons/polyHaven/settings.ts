@@ -1,4 +1,4 @@
-import type { SourceAssetKind } from '../assetSources/types'
+import type { SourceAssetKind } from '../api'
 import { RESOLUTIONS } from './plan'
 
 // The Poly Haven addon's own settings in the project (Project Settings ▸ addons.settings['poly-haven']): which

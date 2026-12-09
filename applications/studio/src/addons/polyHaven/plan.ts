@@ -1,4 +1,4 @@
-import type { MaterialMapSlot, SourceAssetKind, SourceVariant } from '../assetSources/types'
+import type { MaterialMapSlot, SourceAssetKind, SourceVariant } from '../api'
 import type { PhFile, PhFiles } from './api'
 
 // Which of an asset's files a download fetches, for a resolution: pure, over /files/<id> (api.ts).

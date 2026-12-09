@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { searchUrl, type SfLicense, type SfModel } from '../src/features/sketchfab/api'
+import { searchUrl, type SfLicense, type SfModel } from '../src/addons/sketchfab/api'
 import {
   FILTERS, LICENSES, SORTS, archivesOf, authorsOf, categoriesFrom, factsFor, gltfArchive, itemLicenseOf, licenseOf,
   licenseSlug, pickThumbnail, toItem,
-} from '../src/features/sketchfab/catalog'
-import { capNote, capSide, pickVariant, variantsFor } from '../src/features/sketchfab/variants'
-import { DEFAULT_SKETCHFAB_SETTINGS, parseSketchfabSettings } from '../src/features/sketchfab/settings'
+} from '../src/addons/sketchfab/catalog'
+import { capNote, capSide, pickVariant, variantsFor } from '../src/addons/sketchfab/variants'
+import { DEFAULT_SKETCHFAB_SETTINGS, parseSketchfabSettings } from '../src/addons/sketchfab/settings'
 import { licenseLimits, licenseRestricts } from '../src/features/assetSources/licenseText'
 
 // Sketchfab's catalogue as the browser shows it. The fixtures are trimmed answers of the live API (2026-12-08):

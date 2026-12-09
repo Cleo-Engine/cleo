@@ -10,7 +10,7 @@ import FeaturePicker, { presetChoice, type FeatureChoice } from '../projectFeatu
 import { useFeatureSizes } from '../projectFeatures/featureSizes'
 import { BUILT_IN_ADDONS, addonsByCategory } from '../addons/registry'
 import ExperimentalTag from '../projectFeatures/ExperimentalTag'
-import { AddonLogo } from '../addons/logos'
+import { AddonLogo } from '../addons/AddonLogo'
 import { missingRequirements, withAddon, withoutAddon } from '../addons/dependencies'
 
 // The new-project dialog: a name, the engine features its games ship (a preset to start from, every box

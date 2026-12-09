@@ -66,6 +66,20 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
     persistent: () => ipcRenderer.invoke('source-tokens:persistent'),
   },
 
+  // Fetches for addons from servers a page cannot read (no CORS headers: ambientCG), made by the main process
+  // (sourceFetch.js) on the hosts the addons declared, https only, never a private address. `start` answers the
+  // status and headers; the body follows as `onEvent` chunks, then end or error. Returns an unsubscribe.
+  sourceFetch: {
+    allow: (hosts) => ipcRenderer.invoke('source-fetch:allow', hosts),
+    start: (id, url, headers) => ipcRenderer.invoke('source-fetch:start', id, url, headers),
+    abort: (id) => ipcRenderer.invoke('source-fetch:abort', id),
+    onEvent: (listener) => {
+      const handler = (_event, message) => listener(message);
+      ipcRenderer.on('source-fetch:event', handler);
+      return () => ipcRenderer.removeListener('source-fetch:event', handler);
+    },
+  },
+
   // Play in window: the game in a window -- and a renderer process -- of its own, which the main process
   // creates (playWindow.js) from a session id; the URL is built there. `onEvent` reports the window's
   // process, its closing and a crash, and the script debugger's protocol events. Returns an unsubscribe --

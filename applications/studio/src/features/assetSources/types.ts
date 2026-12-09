@@ -3,8 +3,9 @@
 // addon only answers these calls, and everything else is Studio's (features/assetSources): the browser in
 // the addon's dock tab, the drag onto the viewport or the Assets explorer, the download with its progress card,
 // the import (the model import wizard for models), placing the result, and the provenance each imported asset
-// keeps. Poly Haven (features/polyHaven) is the first source; Sketchfab (features/sketchfab) the second, the one
-// whose downloads need the user's own account and whose assets each carry their own license.
+// keeps. The sources are addons in src/addons, which see this contract through src/addons/api: Poly Haven is the
+// first; Sketchfab the second, whose downloads need the user's own account and whose assets each carry their own
+// license; ambientCG the third, whose servers only the desktop app can reach (AddonNetwork).
 
 /** What a source offers: models (imported through the model import wizard), PBR materials and HDRI skies. */
 export type SourceAssetKind = 'model' | 'material' | 'hdri';
