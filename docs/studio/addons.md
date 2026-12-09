@@ -15,8 +15,11 @@ asking.
 An addon marked **Experimental** works, but what it does may still change in a later version.
 
 An addon built on another company's service shows that service's own logo beside its name: in Project ▸ Addons, the
-new-project list and its dock tab. Poly Haven, Sketchfab and Claude Code do. Each logo is the one its owner publishes,
-unchanged.
+new-project list and its dock tab. ambientCG, Poly Haven, Sketchfab and Claude Code do. Each logo is the one its owner
+publishes, unchanged.
+
+An addon marked with a monitor works in the desktop app only: the servers it reads do not answer web pages. In a
+browser it can be turned on, but its tab says that it needs the desktop app.
 
 ## Built-in addons
 
@@ -26,6 +29,10 @@ The addons that come with Studio, grouped the way Project ▸ Addons lists them.
 
 Addons that add to Studio itself: its panels, its tools and where its assets come from.
 
+- **ambientCG** *(experimental, desktop app)* — ambientCG's free CC0 materials, HDRI skies and models in an
+  **ambientCG** dock tab. Drag one onto the viewport or the Assets explorer and it is downloaded, imported and placed.
+  It works in the desktop app only. Off until a project turns it on. See [ambientCG](ambientcg.md) and
+  [Asset sources](asset-sources.md).
 - **Poly Haven** *(experimental)* — Poly Haven's free CC0 models, materials and HDRI skies in a **Poly Haven** dock tab.
   Drag one onto the viewport or the Assets explorer and it is downloaded, imported and placed. Off until a project
   turns it on. See [Poly Haven](poly-haven.md) and [Asset sources](asset-sources.md).
@@ -49,7 +56,7 @@ Addons that let an AI agent work on the project.
 
 A project made before addons existed has both AI addons on, and so does a project whose Claude Code was on before the
 MCP server became an addon of its own. A new project chooses in the new-project dialog; the AI addons start on there
-and Poly Haven and Sketchfab start off.
+and ambientCG, Poly Haven and Sketchfab start off.
 
 ## Addon dock tabs
 
@@ -57,6 +64,6 @@ An addon's dock tab opens beside the panel it belongs with the first time the ad
 stays where you put it, like any other panel. It hides while a game plays and in Options mode, the way the Logger
 does, and Reset Layout puts it back in its first place. Turning the addon off closes its tab.
 
-Addons come with Studio for now. The addon contract (`features/addons/types.ts` in Studio) is what
-an addon from elsewhere would implement: a manifest (name, category, docs page, the dock tabs it brings) and a module
-that, turned on, hands Studio its components and its asset sources.
+Addons come with Studio. Each one other than Studio's own is a folder of Studio's source, written against one public
+module, the addon API: a manifest (name, category, docs page, the dock tabs it brings) and a module that, turned on,
+hands Studio its components and its asset sources. See [Writing an addon](writing-addons.md).

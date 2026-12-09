@@ -40,7 +40,7 @@ describe('the addons of src/addons', () => {
     expect(offenders).toEqual([])
   })
 
-  it('are each found by their manifest, with a unique id, an existing docs page and a logo', () => {
+  it('are each found by their manifest, with a unique id and an existing docs page', () => {
     const folders = addonFolders()
     expect(folders.length).toBeGreaterThan(0)
     for (const folder of folders) expect(existsSync(path.join(ADDONS, folder, 'manifest.ts')), `${folder}/manifest.ts`).toBe(true)
@@ -50,7 +50,8 @@ describe('the addons of src/addons', () => {
     for (const a of DISCOVERED_ADDONS) {
       expect(existsSync(path.join(DOCS, `${a.docPage}.md`)), a.docPage).toBe(true)
       for (const p of a.panels ?? []) expect(existsSync(path.join(DOCS, `${p.docPage}.md`)), p.docPage).toBe(true)
-      expect(typeof a.logo, `${a.id} logo`).toBe('function')
+      // A logo is only for an addon built on another company's service (projectFeatures.test.ts lists them).
+      if (a.logo) expect(typeof a.logo, `${a.id} logo`).toBe('function')
       expect(typeof a.load).toBe('function')
     }
     // Discovered addons follow Studio's own, by name.

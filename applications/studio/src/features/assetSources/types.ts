@@ -85,8 +85,11 @@ export interface SourceCategory {
   readonly count?: number;
 }
 
-/** The orders a browser can ask for. `popular` is the source's own measure (downloads, likes). */
-export type SourceSort = 'popular' | 'newest' | 'name' | 'relevance' | 'viewed';
+/**
+ * The orders a browser can ask for. `popular` is the source's own measure (downloads, likes); `downloads` is all-time
+ * downloads, for a source whose own measure is something else.
+ */
+export type SourceSort = 'popular' | 'newest' | 'name' | 'relevance' | 'viewed' | 'downloads';
 
 /** One choice of a sort or a filter, as the browser lists it. */
 export interface SourceOption<T extends string = string> {

@@ -4,7 +4,7 @@ import { findSourceAssets, provenanceIndex, provenanceKey } from '../src/feature
 import { parseSourcePayload, draggedSourceKind, sourceKindMime, SOURCE_ASSET_MIME, isSourceDrag } from '../src/features/assetSources/dragPayload'
 import { DownloadError, downloadedFile, fetchWithProgress, inParallel } from '../src/features/assetSources/download'
 import { defaultIngestFolder, folderSegment } from '../src/features/assetSources/ingestFolders'
-import { reliefDepth } from '../src/features/assetSources/materialFromMaps'
+import { materialFromMaps, reliefDepth } from '../src/features/assetSources/materialFromMaps'
 import { registerAssetSource, assetSourceById, assetSources } from '../src/features/assetSources/registry'
 import { withTextureHint, hintTexture } from '../src/features/assetSources/textureHints'
 import type { AssetProvenance, AssetSource } from '../src/features/assetSources/types'
@@ -212,6 +212,18 @@ describe('a material from a texture set', () => {
     expect(reliefDepth(0.05)).toBe(0.005)
     expect(reliefDepth(10)).toBe(0.05)
     expect(reliefDepth(undefined)).toBeCloseTo(0.02)
+  })
+
+  it('glows at an emissive map and cuts out at an opacity map', () => {
+    const lit = materialFromMaps({ baseColor: 'c', emissive: 'e', opacity: 'o' })
+    expect(lit.textures.get('emissiveMap')).toBe('e')
+    expect(lit.properties.get('emissiveFactor')).toEqual([1, 1, 1])
+    expect(lit.textures.get('maskMap')).toBe('o')
+    expect(lit.properties.get('alphaCutoff')).toBe(0.5)
+    const plain = materialFromMaps({ baseColor: 'c' })
+    expect(plain.textures.has('emissiveMap')).toBe(false)
+    expect(plain.textures.has('maskMap')).toBe(false)
+    expect(plain.properties.get('alphaCutoff') ?? 0).toBe(0)
   })
 })
 

@@ -205,6 +205,11 @@ export const DownloadIcon = (props: IconProps) => (
   <Glyph {...props}><path d='M12 4v11' /><path d='M7.5 10.5 12 15l4.5-4.5' /><path d='M4.5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3' /></Glyph>
 );
 
+/** A monitor on its stand: the desktop app (something that works there only). */
+export const DesktopIcon = (props: IconProps) => (
+  <Glyph {...props}><rect x='3' y='4' width='18' height='12' rx='1.5' /><path d='M9 20h6' /><path d='M12 16v4' /></Glyph>
+);
+
 /** A crosshair over a point: place in the scene. */
 export const PlaceIcon = (props: IconProps) => (
   <Glyph {...props}><circle cx='12' cy='12' r='6.5' /><path d='M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4' /><circle cx='12' cy='12' r='1.6' fill='currentColor' stroke='none' /></Glyph>

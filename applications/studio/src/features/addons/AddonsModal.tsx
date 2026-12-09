@@ -4,6 +4,7 @@ import { openDocs } from '@cleo/app-kit/docs/viewer/docsViewerStore'
 import { BookIcon } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import ExperimentalTag from '../projectFeatures/ExperimentalTag'
+import DesktopOnlyTag from './DesktopOnlyTag'
 import { addonsByCategory } from './registry'
 import { addonOffPrompt, dependentsOf, missingRequirements, withAddon, withoutAddon } from './dependencies'
 import type { AddonManifest } from './types'
@@ -68,6 +69,7 @@ function AddonRow({ addon, enabled, onSet }: {
           <span className='text-ui font-semibold text-fg'>{addon.name}</span>
           <span className='text-ui-xs text-dim'>{addon.version} · {addon.author}</span>
           {addon.experimental && <ExperimentalTag />}
+          <DesktopOnlyTag addon={addon} className='self-center' />
         </div>
         <div className='text-ui-sm text-muted'>{addon.description}</div>
         {missing.length > 0 && <div className='text-ui-xs text-dim'>Needs the {missing.map(m => m.name).join(' and ')} addon.</div>}

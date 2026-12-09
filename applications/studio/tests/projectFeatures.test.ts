@@ -166,7 +166,7 @@ describe('the built-in addons', () => {
 
   it('shows the official mark of the service an addon is built on, and only then', () => {
     const withLogo = BUILT_IN_ADDONS.filter(a => a.logo).map(a => a.id).sort();
-    expect(withLogo).toEqual(['claude-code', 'poly-haven', 'sketchfab']);
+    expect(withLogo).toEqual(['ambientcg', 'claude-code', 'poly-haven', 'sketchfab']);
     // The vendors' own files, unaltered: a symbol (no wordmark) in the vendor's colours, and nothing that runs or fetches.
     // Each lives in its addon's own folder (src/addons/<addon>/logo.*).
     for (const [file, colour] of [['polyHaven/logo.svg', '#3abbd9'], ['sketchfab/logo.svg', '#1faad8']]) {
@@ -174,5 +174,16 @@ describe('the built-in addons', () => {
       expect(svg, file).toContain(colour);
       expect(svg, file).not.toMatch(/<script|<image|<foreignObject|href="http/i);
     }
+    // ambientCG publishes its logo as an image only: its sphere symbol, cropped from it, as a PNG.
+    const png = readFileSync(path.join(__dirname, '../src/addons/ambientCg/logo.png'));
+    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  });
+
+  it('keeps ambientCG an experimental Studio addon for the desktop app, off in a new project', () => {
+    const acg = BUILT_IN_ADDONS.find(a => a.id === 'ambientcg');
+    expect(acg).toMatchObject({ category: 'editor', experimental: true, defaultOn: false });
+    expect(acg?.panels?.map(p => p.title)).toEqual(['ambientCG']);
+    // Its API and download links send no CORS headers: the desktop app reaches them, a web page cannot.
+    expect(acg?.network).toEqual({ hosts: ['ambientcg.com', 'acg-download.struffelproductions.com'], desktopOnly: true });
   });
 });
