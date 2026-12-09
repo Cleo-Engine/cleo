@@ -19,6 +19,7 @@ import type { MusicData, MusicQuantize, MusicSection, MusicStem } from './musicD
 import {
     barSeconds, beatSeconds, crossings, firstSection, sectionLength, sectionNamed, sectionStart, transitionFor, untilBoundary,
 } from './musicTime';
+import { tempoMap } from './tempoMap';
 
 /** What the player plays through: the context, each sample's decoded buffer and where its audio goes in. */
 export interface MusicPlayerHost {
@@ -134,8 +135,23 @@ export class MusicPlayer {
     /** Seconds into the section heard now. */
     public get position(): number { const t = this._heardNow(), seg = this._segmentAt(t); return seg ? this._posAt(seg, t) : 0; }
     /** 1-based bar and beat within the section heard now. */
-    public get bar(): number { return Math.floor(this.position / barSeconds(this._data) + 1e-6) + 1; }
-    public get beat(): number { return Math.floor((this.position % barSeconds(this._data)) / beatSeconds(this._data) + 1e-6) + 1; }
+    public get bar(): number { return this._barBeat().bar; }
+    public get beat(): number { return this._barBeat().beat; }
+
+    private _barBeat(): { bar: number; beat: number } {
+        const d = this._data, map = tempoMap(d);
+        if (map.constant) {
+            const pos = this.position;
+            return {
+                bar: Math.floor(pos / barSeconds(d) + 1e-6) + 1,
+                beat: Math.floor((pos % barSeconds(d)) / beatSeconds(d) + 1e-6) + 1,
+            };
+        }
+        const t = this._heardNow(), seg = this._segmentAt(t);
+        if (!seg) return { bar: 1, beat: 1 };
+        const where = map.barAt(map.beatAtSeconds(sectionStart(d, seg.section) + this._posAt(seg, t)) + 1e-6);
+        return { bar: where.bar - seg.section.startBar + 1, beat: Math.floor(where.beatInBar + 1e-6) + 1 };
+    }
 
     /**
      * The song time (seconds from bar 1 beat 1) playing at audio time `t`, or null when nothing plays then. A loop
@@ -153,8 +169,9 @@ export class MusicPlayer {
     public nearestBeat(t: number): number | null {
         const seg = this._segmentAt(t);
         if (!seg) return null;
-        const spb = beatSeconds(this._data), pos = this._posAt(seg, t);
-        return t + (Math.round(pos / spb) * spb - pos);
+        const d = this._data, map = tempoMap(d);
+        const start = sectionStart(d, seg.section), song = start + this._posAt(seg, t);
+        return t + (map.secondsAtBeat(Math.round(map.beatAtSeconds(song))) - song);
     }
 
     /**

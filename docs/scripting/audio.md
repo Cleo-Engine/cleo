@@ -135,6 +135,45 @@ music.timeOfPress(press)                  // the audio-clock time it was heard a
 what maps an input event's time onto the audio clock and back. The music clock does not follow `Game.timeScale`: a
 hit-stop or slow motion slows the game, never the song.
 
+## Rhythm
+
+A [Rhythm](../studio/rhythm.md) node plays one of a song's charts over a Music node: it judges each lane's presses (its
+input action's `Input.presses`, at their own times) against the chart's notes on the heard clock, and keeps the score.
+It draws nothing; a game reads the notes ahead and draws them.
+
+```ts
+import { RhythmNode, Rhythm } from 'cleo'
+import { onRhythmEvent } from 'cleo/decorators'
+
+const rhythm = this.findNode('Chart') as RhythmNode
+for (const note of rhythm.upcoming()) {         // within `lookahead` s, and those just past still within reach
+  note.id ; note.lane ; note.beat               // the note in this pass of the song; its lane; its song beat
+  note.timeUntil ; note.endUntil                // s until it (and a hold's tail) should cross the hit line, as seen
+  note.hold ; note.state                        // 'pending' | 'held' | 'hit' | 'missed' | 'dropped'
+  note.judgement ; note.offset                  // once judged: 'Perfect'…'Miss', and ms off (negative early)
+}
+rhythm.upcoming(2, 0)                           // 2 s ahead, the first lane only
+rhythm.combo ; rhythm.maxCombo ; rhythm.score ; rhythm.accuracy ; rhythm.counts ; rhythm.judged
+rhythm.press(lane) ; rhythm.release(lane)       // a lane pressed by the game's own input (now, or at a perf time)
+rhythm.reset()                                  // the score over
+rhythm.chart = 'Hard' ; rhythm.laneActions = ['Left', 'Down', 'Up', 'Right']
+rhythm.windows = { perfect: 30 }                // ms, either way
+rhythm.music ; rhythm.chartData ; rhythm.lanes
+
+@onRhythmEvent('Hit') hit(info) { this.flash(info.lane, info.judgement) }
+@onRhythmEvent('Miss', { lane: 0 }) missLeft() { … }
+@onRhythmEvent('ChartEnd') done(info) { this.showResults(info.score, info.accuracy) }
+```
+
+The events are **Hit**, **Miss**, **Judgement** (each hit and miss), **ComboBreak**, **HoldStart**, **HoldEnd**,
+**ChartStart** and **ChartEnd**, each with `{ lane, beat, judgement, offset, combo, score, accuracy, time, note,
+chart, rhythm }`.
+
+The player's calibration is `Rhythm`: `Rhythm.audioOffset` (ms taken off every press: the delay between hearing and
+pressing the engine cannot see) and `Rhythm.visualOffset` (ms ahead notes are placed, so they reach the eye as their
+sound reaches the ear), kept in the player's preferences over the project's defaults; `Rhythm.reset()` goes back to
+those. The tempo map behind every beat is `tempoMap(song)` (`secondsAtBeat`, `beatAtSeconds`, `beatAtBar`, `barAt`).
+
 ## Surfaces
 
 What things are made of, for sound (see [Surfaces](../studio/surfaces.md)): footsteps and impacts by surface.

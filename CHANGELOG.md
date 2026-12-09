@@ -10,6 +10,14 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Rhythm charts and the Rhythm node:** a song (`.music`) can hold rhythm charts, one per difficulty, each with its
+  lanes and notes (taps and holds) on the song's beats, and its tempo and meter can change along the way (every beat,
+  bar, section, marker and note follows). The new **Rhythm** node (Audio ▸ Rhythm) plays a chart over a Music node:
+  it judges each lane's input action presses at their own times against the notes on the audio clock as heard
+  (Perfect, Great, Good, Bad, Miss, with windows of its own), keeps combo, score and accuracy, follows the music
+  through loops and moves, and fires `@onRhythmEvent('Hit' | 'Miss' | 'Judgement' | 'ComboBreak' | 'HoldStart' |
+  'HoldEnd' | 'ChartStart' | 'ChartEnd')`; `upcoming()` hands a game the notes to draw, and an optional tick sounds on
+  every note. `Rhythm.audioOffset` and `Rhythm.visualOffset` keep the player's calibration. Player contract 83.
 - **Presses at their own time, music as heard:** a key, mouse button or on-screen button tapped and let go between two
   frames is no longer lost (it starts on the next frame and releases on the one after; a rebind capture takes it too),
   and `Input.presses(action)` lists each press and release of the frame with the moment the device reported it, so a

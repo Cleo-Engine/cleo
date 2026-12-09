@@ -38,6 +38,7 @@ export const DECORATORS: readonly DecoratorEntry[] = [
   { name: 'eventDispatch', target: 'method', snippet: "eventDispatch('${1:Name}')" },
   { name: 'onClipEvent', target: 'method', snippet: "onClipEvent('${1:footstep}')" },
   { name: 'onMusicEvent', target: 'method', snippet: "onMusicEvent('${1:Section}')" },
+  { name: 'onRhythmEvent', target: 'method', snippet: "onRhythmEvent('${1:Hit}')" },
   { name: 'onDialogueEvent', target: 'method', snippet: "onDialogueEvent('${1:Line}')" },
   { name: 'animTrigger', target: 'method', snippet: "animTrigger('$1')", suggestInside: true },
   { name: 'animAction', target: 'method', snippet: "animAction('${1:clip}')" },

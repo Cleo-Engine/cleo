@@ -152,6 +152,7 @@ Sound in the world, the music and the spoken lines. See [Audio](audio.md).
 | **Reverb Zone** | A `10 × 4 × 10` box whose echo every sound heard inside takes on: a room, a cave, a hall. See [Reverb zones](audio.md#reverb-zones). |
 | **Footsteps** | Plays the steps of the characters under it, the sound picked by the surface each foot lands on. See [Footsteps](surfaces.md#footsteps-node). |
 | **Music** | Plays a music asset's tracks and moves between them as the game asks. Scene-wide, so it is not placed. See [The Music node](music.md#the-music-node). |
+| **Rhythm** | Plays one of a song's rhythm charts over a Music node and judges the lanes' presses against its notes. Draws nothing, so it is not placed. See [The Rhythm node](rhythm.md#the-rhythm-node). |
 | **Dialogue** | Plays a dialogue asset's lines, with captions. See [The Dialogue node](dialogue.md#the-dialogue-node). |
 
 ### 2D

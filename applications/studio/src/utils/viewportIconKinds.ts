@@ -33,7 +33,7 @@ export const ICON_KIND_CATEGORY = {
   volumetricFog: 'environment', skyAtmosphere: 'environment', skybox: 'environment', skyLight: 'environment',
   volumetricClouds: 'environment', wind: 'environment', weather: 'environment',
   navMesh: 'gameplay', trigger: 'gameplay',
-  sound: 'audio', ambientSound: 'audio', reverbZone: 'audio', footsteps: 'audio', music: 'audio', dialogue: 'audio',
+  sound: 'audio', ambientSound: 'audio', reverbZone: 'audio', footsteps: 'audio', music: 'audio', rhythm: 'audio', dialogue: 'audio',
   particleSystem: 'effects', forceField: 'effects', decal: 'effects',
 } as const satisfies Record<string, IconCategory>
 

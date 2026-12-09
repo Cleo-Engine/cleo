@@ -202,6 +202,20 @@ it plays. The method gets `{ event, music, section, bar, beat, time, name, from,
 @onMusicEvent('Drop') drop() { this.confetti() }       // the marker named Drop
 ```
 
+### `@onRhythmEvent(name, options?)`
+
+Hears a Rhythm node judge its chart, on the `audio` channel: `Hit`, `Miss`, `Judgement` (each hit and each miss),
+`ComboBreak`, `HoldStart`, `HoldEnd`, `ChartStart`, `ChartEnd`. `options`: `lane` (an index), `judgement` and `chart`
+narrow it; `local: true` hears only the Rhythm node this node is or one beneath it. The method gets `{ event, rhythm,
+chart, lane, beat, judgement, offset, combo, score, accuracy, time, note, node }` (`offset` in ms, negative early). It
+runs before scripts update, the frame the press or the miss is read. See [Rhythm](../studio/rhythm.md).
+
+```ts
+@onRhythmEvent('Hit') hit(info) { this.flash(info.lane, info.judgement) }
+@onRhythmEvent('Miss', { lane: 2 }) missed() { this.shake() }
+@onRhythmEvent('ChartEnd') done(info) { this.results(info.accuracy) }
+```
+
 ### `@onDialogueEvent(name, options?)`
 
 Hears dialogue, on the `audio` channel: `DialogueStart`, `Line` (each line as it starts), `LineEnd`, `DialogueEnd`, or a

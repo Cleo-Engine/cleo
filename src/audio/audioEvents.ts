@@ -54,11 +54,43 @@ export interface DialogueEventInfo {
     text: string;
 }
 
+/** What a rhythm event carries (a Rhythm node judging a chart). */
+export interface RhythmEventInfo {
+    source: 'rhythm';
+    /** The event's name ('Hit', 'Miss', 'ComboBreak'...). */
+    event: string;
+    /** The Rhythm node's name, and the node. */
+    rhythm: string;
+    node: object | null;
+    /** The chart's name. */
+    chart: string;
+    /** The note's lane (its index), -1 for an event of the whole chart. */
+    lane: number;
+    /** The note's song beat. */
+    beat: number;
+    /** Perfect, Great, Good, Bad or Miss; null where there is none (ChartStart, a dropped hold's end). */
+    judgement: 'Perfect' | 'Great' | 'Good' | 'Bad' | 'Miss' | null;
+    /** Milliseconds the press was off (negative early), for a hit. */
+    offset: number | null;
+    /** The combo after it (ComboBreak: the combo that was broken), the score and the accuracy (0..1) so far. */
+    combo: number;
+    score: number;
+    accuracy: number;
+    /** Audio-clock seconds it happened at. */
+    time: number;
+    /** The note's id in this pass of the song, '' for an event of the whole chart. */
+    note: string;
+    /** HoldEnd: whether the hold was completed rather than dropped. */
+    completed?: boolean;
+    /** The note's tag, when it has one. */
+    tag?: string;
+}
+
 /**
  * Fire an audio event at `target` (bubbling, then broadcast). Builds nothing when no script listens: the info is
  * made by `info()` only for a listener.
  */
-export function fireAudioEvent(name: string, target: object | null, info: () => MusicEventInfo | DialogueEventInfo): void {
+export function fireAudioEvent(name: string, target: object | null, info: () => MusicEventInfo | DialogueEventInfo | RhythmEventInfo): void {
     if (!hasScriptListeners()) return;
     const channel = getChannel(AUDIO_CHANNEL);
     if (!channel.hasListeners(name)) return;

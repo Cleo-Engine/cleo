@@ -66,6 +66,7 @@ import { createNullWaterSpray, type SceneWaterSpray } from "./sceneWaterSpray";
 import type { SequenceNode } from "./nodes/sequenceNode";
 import type { ReverbZoneNode } from "./nodes/reverbZoneNode";
 import type { MusicNode } from "./nodes/musicNode";
+import type { RhythmNode } from "./nodes/rhythmNode";
 import type { DialogueNode } from "./nodes/dialogueNode";
 import type { Camera2DNode } from "./nodes/camera2DNode";
 import type { Room2DNode } from "./nodes/room2DNode";
@@ -306,6 +307,7 @@ export class Scene {
     /** Reverb zones, kept by `nodeType` (the kind mask is full): see reverbZonesAt. */
     private _reverbZones: Set<ReverbZoneNode> = new Set();
     private _musics: Set<MusicNode> = new Set();
+    private _rhythms: Set<RhythmNode> = new Set();
     private _dialogues: Set<DialogueNode> = new Set();
     // The 2D cameras (a CameraNode kind, told apart by node type) and the rooms they confine to, likewise.
     private _cameras2D: Set<Camera2DNode> = new Set();
@@ -902,6 +904,18 @@ export class Scene {
                 }
             }
 
+            // THE RHYTHM PASS. Each Rhythm node judges this frame's presses (read at the top of the frame) against its
+            // chart BEFORE the node loop, so a Hit or Miss handler and every onUpdate this frame see the same score.
+            if (live && this._rhythms.size > 0 && !CleoEngine.authoringMode) {
+                const rhythmStart = performance.now();
+                for (const rhythm of this._rhythms) {
+                    if (!runs(rhythm)) continue;
+                    try { rhythm.judgeFrame(); }
+                    catch (error) { logScriptError(`Error in rhythm ${rhythm.name}`, error, 'Script'); }
+                }
+                sceneStats.scriptMs += performance.now() - rhythmStart;
+            }
+
             const loopStart = performance.now();
             // Must read the GETTER: this loop owns the removal sweep and every onUpdate, so running it
             // against a stale set would skip a just-added node. Light indices are a function of the node
@@ -1489,6 +1503,7 @@ export class Scene {
         this._sequences = new Set();
         this._reverbZones = new Set();
         this._musics = new Set();
+        this._rhythms = new Set();
         this._dialogues = new Set();
         this._cameras2D = new Set();
         this._rooms2D = new Set();
@@ -1520,6 +1535,7 @@ export class Scene {
             if (kinds === 0 && node.nodeType === 'sequence') { this._sequences.add(node as SequenceNode); continue; }
             if (kinds === 0 && node.nodeType === 'reverbZone') { this._reverbZones.add(node as ReverbZoneNode); continue; }
             if (kinds === 0 && node.nodeType === 'music') { this._musics.add(node as MusicNode); continue; }
+            if (kinds === 0 && node.nodeType === 'rhythm') { this._rhythms.add(node as RhythmNode); continue; }
             if (kinds === 0 && node.nodeType === 'dialogue') { this._dialogues.add(node as DialogueNode); continue; }
             if (kinds === 0 && node.nodeType === 'room2D') { this._rooms2D.add(node as Room2DNode); continue; }
             if (kinds === 0 && node.nodeType === 'lightOccluder2D') { this._lightOccluders2D.add(node as LightOccluder2DNode); continue; }
@@ -1831,6 +1847,13 @@ export class Scene {
         if (this._dirty)
             this._breadthFirstTraversal();
         return this._musics;
+    }
+
+    /** Every RhythmNode in the scene. */
+    public get rhythms(): Set<RhythmNode> {
+        if (this._dirty)
+            this._breadthFirstTraversal();
+        return this._rhythms;
     }
 
     /** Every {@link SequenceNode} in the scene. */

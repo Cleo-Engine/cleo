@@ -32,8 +32,8 @@ The song's clock: what a bar and a beat are, and where the first one falls.
 
 | Setting | Meaning |
 |---|---|
-| **Tempo** | Beats per minute. Constant through the song. |
-| **Beats per bar** | The meter: 4 for 4/4, 3 for a waltz. |
+| **Tempo** | Beats per minute at the start; [tempo changes](#tempo-and-meter-changes) move it along the song. |
+| **Beats per bar** | The meter at the start: 4 for 4/4, 3 for a waltz. |
 | **Offset** | Seconds into every stem the first beat of bar 1 falls at: the silence or pickup before it. |
 | **Start** | The section a play starts from. |
 
@@ -89,6 +89,21 @@ the preview.
 
 Named points of the song, at a bar and beat: each fires an event by its own name as the music passes it
 (`@onMusicEvent('Drop')`).
+
+## Tempo and meter changes
+
+A song whose tempo or meter changes along the way keeps every beat where it is heard: from a given beat the tempo is
+another, and from a given bar the meter is. Sections, transitions, beats, markers and charts all follow. A song with
+none keeps one tempo and one meter throughout.
+
+## Charts
+
+A chart is a rhythm game's notes for the song: lanes (the columns notes fall in), and in them notes at a song beat
+(fractional: 4.5 is halfway between the fifth and sixth beat), each a tap or a hold of some beats. A song can hold
+several, one per difficulty ('Easy', 'Hard'); a [Rhythm node](rhythm.md) plays one of them over the Music node.
+
+Notes are written on the song's own beats, so a chart follows the music: a looping section replays its notes every
+pass, and a move to another section brings that section's notes.
 
 ## The Music node
 

@@ -4,7 +4,7 @@ import { Node } from "./node";
 import { AudioManager } from "../../../audio/audioManager";
 import { MusicPlayer, type MusicSpan } from "../../../audio/music/musicPlayer";
 import { defaultMusic, parseMusic, type MusicData, type MusicQuantize } from "../../../audio/music/musicData";
-import { beatSeconds } from "../../../audio/music/musicTime";
+import { tempoMap } from "../../../audio/music/tempoMap";
 import { clamp01, finiteOr } from "../../math";
 
 export interface MusicNodeOptions {
@@ -144,6 +144,8 @@ export class MusicNode extends Node {
     }
 
     public get isPlaying(): boolean { return !!this._player?.isPlaying; }
+    /** Held by {@link pause} (or the game's pause), to go on from the same place. */
+    public get isPaused(): boolean { return !!this._player?.isPaused; }
     /** The section heard now (its name), '' when silent. */
     public get section(): string { return this._player?.section ?? ''; }
     /** 1-based bar and beat within the section heard now. */
@@ -164,7 +166,7 @@ export class MusicNode extends Node {
      */
     public get songTime(): number { return this._player?.songTime ?? 0; }
     /** Beats from bar 1 beat 1 heard now, with the fraction: 4.5 is halfway between the fifth and sixth beat. */
-    public get songBeat(): number { return this.songTime / beatSeconds(this._music); }
+    public get songBeat(): number { return tempoMap(this._music).beatAtSeconds(this.songTime); }
     /** 0..1 through the beat heard now: 0 on the beat. What a pulse, a bob or a flash on the beat animates by. */
     public get beatPhase(): number { const b = this.songBeat; return b - Math.floor(b); }
 

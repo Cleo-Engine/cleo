@@ -1,4 +1,4 @@
-import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, MusicNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode } from 'cleo'
+import { Node, SkyboxNode, LightNode, LightProbeNode, DecalNode, CameraNode, CameraRigNode, SpriteNode, TilemapNode, LandscapeNode, VolumetricCloudsNode, SkyAtmosphereNode, UINode, UIRootNode, isUINodeType, SkyLightNode, WindNode, WeatherNode, SoundNode, CharacterNode, ControllerNode, NavMeshNode, ParticleSystemNode, ForceFieldNode, WaterVolumeNode, OcclusionVolumeNode, ExposureVolumeNode, ReverbZoneNode, FootstepsNode, MusicNode, RhythmNode, DialogueNode, GIVolumeNode, VolumetricFogNode, ClothNode, SequenceNode, Camera2DNode, Room2DNode, ParallaxLayerNode, CharacterBody2DNode, Body2DNode, LightOccluder2DNode, ColliderNode, TriggerNode, VehicleNode, WheelNode, PlayerSpawnNode } from 'cleo'
 import MaterialSlot from './MaterialSlot'
 import RigSlot from './RigSlot';
 import ModelSlot from './ModelSlot'
@@ -34,6 +34,7 @@ import ExposureVolumeEditor from './ExposureVolumeEditor'
 import ReverbZoneEditor from './ReverbZoneEditor'
 import FootstepsEditor from './FootstepsEditor'
 import MusicNodeEditor from './MusicNodeEditor'
+import RhythmNodeEditor from './RhythmNodeEditor'
 import DialogueNodeEditor from './DialogueNodeEditor'
 import GIVolumeEditor from './GIVolumeEditor'
 import SequenceEditor from './SequenceEditor'
@@ -124,6 +125,7 @@ export default function PropertyEditor(props: {node: Node, readOnly?: boolean}) 
           { props.node.nodeType === 'reverbZone' && <ReverbZoneEditor key={props.node.id} node={props.node as ReverbZoneNode} /> }
           { props.node.nodeType === 'footsteps' && <FootstepsEditor key={props.node.id} node={props.node as FootstepsNode} /> }
           { props.node.nodeType === 'music' && <MusicNodeEditor key={props.node.id} node={props.node as MusicNode} /> }
+          { props.node.nodeType === 'rhythm' && <RhythmNodeEditor key={props.node.id} node={props.node as RhythmNode} /> }
           { props.node.nodeType === 'dialogue' && <DialogueNodeEditor key={props.node.id} node={props.node as DialogueNode} /> }
           { props.node.nodeType === 'giVolume' && <GIVolumeEditor key={props.node.id} node={props.node as GIVolumeNode} /> }
           { props.node.nodeType === 'volumetricFog' && <VolumetricFogEditor key={props.node.id} node={props.node as VolumetricFogNode} /> }

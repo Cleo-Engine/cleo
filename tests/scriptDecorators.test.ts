@@ -622,7 +622,7 @@ describe('@attribute', () => {
 });
 
 describe("the 'cleo/decorators' module", () => {
-    const NAMES = ['animAction', 'animParam', 'animTrigger', 'attribute', 'bind', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'node', 'observable', 'onAction', 'onClipEvent', 'onDialogueEvent', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onMusicEvent', 'onTap', 'options', 'save', 'synced'];
+    const NAMES = ['animAction', 'animParam', 'animTrigger', 'attribute', 'bind', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'node', 'observable', 'onAction', 'onClipEvent', 'onDialogueEvent', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onMusicEvent', 'onRhythmEvent', 'onTap', 'options', 'save', 'synced'];
 
     it('is what scripts import the decorators from', () => {
         expect(Object.keys(resolveScriptModule('cleo/decorators')).sort()).toEqual(NAMES);

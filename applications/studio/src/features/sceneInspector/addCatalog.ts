@@ -11,6 +11,7 @@ import {
   ReverbZoneNode,
   FootstepsNode,
   MusicNode,
+  RhythmNode,
   DialogueNode,
   GIVolumeNode,
   DEFAULT_NEW_GI_PROBE_INSET,
@@ -89,7 +90,7 @@ import {
 } from './primitiveIcons'
 import {
   EmptyIcon, TriggerIcon, PlayerSpawnIcon, CameraIcon, CameraRigIcon, CharacterAddIcon, ControllerAddIcon,
-  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, MusicIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
+  DirectionalLightIcon, PointLightIcon, SpotlightIcon, AreaLightIcon, LightProbeIcon, ExposureVolumeIcon, ReverbZoneIcon, FootstepsIcon, MusicIcon, RhythmIcon, DialogueIcon, GiVolumeIcon, VolumetricFogIcon,
   SpriteIcon, AnimatedSpriteIcon, TilemapIcon, NavMeshIcon,
   SkyboxIcon, SkyAtmosphereIcon, SkyLightIcon, CloudsIcon, LandscapeIcon, WindIcon, WeatherIcon,
   SoundIcon, AmbientSoundIcon, DecalIcon, ParticlesIcon, ForceFieldIcon, WaterVolumeIcon, OcclusionVolumeIcon, ClothIcon, VehicleIcon,
@@ -567,6 +568,12 @@ export const ADD_ITEMS: AddItem[] = [
     // the beat or the bar. Not placed: it is heard everywhere, through its stems' buses.
     id: 'music', label: 'Music', icon: MusicIcon, category: 'audio', placeable: false,
     create: async () => new MusicNode('music'),
+  },
+  {
+    // A rhythm chart over a Music node's song: judges the lanes' presses against the chart's notes, on the audio clock
+    // as heard. Not placed: it draws nothing, a game reads its notes and draws them itself.
+    id: 'rhythm', label: 'Rhythm', icon: RhythmIcon, category: 'audio', placeable: false,
+    create: async () => new RhythmNode('rhythm'),
   },
   {
     // Dialogue: plays a conversation (a .dialogue asset, picked in its card) a line at a time, each voice at its

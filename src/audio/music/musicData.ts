@@ -63,8 +63,50 @@ export interface MusicStinger {
     volume: number;
 }
 
+/**
+ * The tempo changing along the song: from song beat `beat` (counted from 0 at bar 1 beat 1, fractional allowed) it
+ * plays at `bpm`. The song's own `tempo` is the opening one.
+ */
+export interface MusicTempoChange {
+    beat: number;
+    bpm: number;
+}
+
+/** The meter changing along the song: from bar `bar` (1-based, at least 2) a bar has `beatsPerBar` beats. */
+export interface MusicMeterChange {
+    bar: number;
+    beatsPerBar: number;
+}
+
+/** One lane of a rhythm chart: a column notes fall in, played with one input (the Rhythm node says which). */
+export interface MusicChartLane {
+    id: string;
+    name: string;
+}
+
+/** One note of a rhythm chart. */
+export interface MusicNote {
+    /** Song beat (from 0 at bar 1 beat 1; 4.5 is halfway between the fifth and sixth beat). */
+    beat: number;
+    /** Its lane's index. */
+    lane: number;
+    /** Beats a hold lasts; absent: a tap. */
+    length?: number;
+    /** A game's own label for it (a note kind, a colour), passed on with its events. */
+    tag?: string;
+}
+
+/** A rhythm chart: the notes of one difficulty of the song, in lanes. Notes are kept in time order. */
+export interface MusicChart {
+    id: string;
+    /** Its name: a difficulty ('Easy', 'Hard'), say. */
+    name: string;
+    lanes: MusicChartLane[];
+    notes: MusicNote[];
+}
+
 export interface MusicData {
-    /** Beats per minute. */
+    /** Beats per minute (at the start, when the tempo changes). */
     tempo: number;
     beatsPerBar: number;
     /** Seconds into every stem bar 1 beat 1 is at. */
@@ -76,7 +118,26 @@ export interface MusicData {
     markers: MusicMarker[];
     transitions: MusicTransition[];
     stingers: MusicStinger[];
+    /** Where the tempo changes, in song order; absent: one tempo all song. */
+    tempoChanges?: MusicTempoChange[];
+    /** Where the meter changes, in bar order; absent: one meter all song. */
+    meterChanges?: MusicMeterChange[];
+    /** Rhythm charts of the song (a Rhythm node plays one); absent: none. */
+    charts?: MusicChart[];
 }
+
+/** At most this many lanes in a chart, notes in a chart and charts in a song. */
+export const MAX_CHART_LANES = 16;
+export const MAX_CHART_NOTES = 50_000;
+export const MAX_CHARTS = 32;
+
+/** A chart's lanes when it says none: four, named by number. */
+export function defaultChartLanes(count = 4): MusicChartLane[] {
+    return Array.from({ length: Math.max(1, Math.min(MAX_CHART_LANES, count)) }, (_, i) => ({ id: `lane-${i + 1}`, name: `Lane ${i + 1}` }));
+}
+
+/** Beats are kept to a millionth: what a grid places lands exactly, and a file never shows 0.30000000000000004. */
+const beatOf = (v: number): number => Math.round(v * 1e6) / 1e6;
 
 let counter = 0;
 /** A short id for a new part of a song. */
@@ -142,12 +203,68 @@ export function parseMusic(raw: unknown): MusicData {
         volume: clamp(finiteOr(s.volume, 0), -60, 12),
     }));
     const start = typeof r.start === 'string' && sectionIds.has(r.start) ? r.start : (sections[0]?.id ?? null);
+    const tempoChanges = parseTempoChanges(r.tempoChanges);
+    const meterChanges = parseMeterChanges(r.meterChanges);
+    const charts = list(r.charts).filter(c => c && typeof c === 'object').slice(0, MAX_CHARTS).map(c => parseChart(c, id));
     return {
         tempo: clamp(finiteOr(r.tempo, 120), 20, 400),
         beatsPerBar: Math.round(clamp(finiteOr(r.beatsPerBar, 4), 1, 16)),
         offset: clamp(finiteOr(r.offset, 0), 0, 600),
         start, stems, sections, markers, transitions, stingers,
+        // Written only when there are some: a song without them keeps exactly the file it had.
+        ...(tempoChanges.length ? { tempoChanges } : {}),
+        ...(meterChanges.length ? { meterChanges } : {}),
+        ...(charts.length ? { charts } : {}),
     };
+}
+
+/** Tempo changes after beat 0, in order, one per beat (the last given wins), every tempo clamped. */
+function parseTempoChanges(raw: unknown): MusicTempoChange[] {
+    const out: MusicTempoChange[] = [];
+    for (const c of list(raw)) {
+        if (!c || typeof c !== 'object') continue;
+        const beat = Number(c.beat), bpm = Number(c.bpm);
+        if (!Number.isFinite(beat) || !(beat > 0) || !Number.isFinite(bpm)) continue;
+        out.push({ beat: beatOf(beat), bpm: clamp(bpm, 20, 400) });
+    }
+    out.sort((a, b) => a.beat - b.beat);
+    return out.filter((c, i) => i === out.length - 1 || out[i + 1].beat !== c.beat);
+}
+
+/** Meter changes from bar 2 on, in order, one per bar (the last given wins). */
+function parseMeterChanges(raw: unknown): MusicMeterChange[] {
+    const out: MusicMeterChange[] = [];
+    for (const c of list(raw)) {
+        if (!c || typeof c !== 'object') continue;
+        const bar = Math.round(Number(c.bar)), per = Number(c.beatsPerBar);
+        if (!Number.isFinite(bar) || bar < 2 || !Number.isFinite(per)) continue;
+        out.push({ bar, beatsPerBar: Math.round(clamp(per, 1, 16)) });
+    }
+    out.sort((a, b) => a.bar - b.bar);
+    return out.filter((c, i) => i === out.length - 1 || out[i + 1].bar !== c.bar);
+}
+
+/** A chart from anything: at least one lane, its notes in time order with each lane in range, one note per beat and lane. */
+function parseChart(c: Record<string, any>, id: (v: unknown, prefix: string) => string): MusicChart {
+    const lanes: MusicChartLane[] = list(c.lanes).filter(l => l && typeof l === 'object').slice(0, MAX_CHART_LANES)
+        .map((l, i) => ({ id: id(l.id, 'lane'), name: str(l.name, `Lane ${i + 1}`) || `Lane ${i + 1}` }));
+    if (!lanes.length) for (const l of defaultChartLanes()) lanes.push({ id: id(l.id, 'lane'), name: l.name });
+    const notes: MusicNote[] = [];
+    for (const n of list(c.notes)) {
+        if (notes.length >= MAX_CHART_NOTES) break;
+        if (!n || typeof n !== 'object') continue;
+        const beat = Number(n.beat);
+        if (!Number.isFinite(beat) || beat < 0) continue;
+        const lane = Math.round(clamp(finiteOr(n.lane, 0), 0, lanes.length - 1));
+        const length = Number(n.length);
+        const note: MusicNote = { beat: beatOf(beat), lane };
+        if (Number.isFinite(length) && length > 0) note.length = beatOf(Math.min(length, 100_000));
+        if (typeof n.tag === 'string' && n.tag) note.tag = n.tag;
+        notes.push(note);
+    }
+    notes.sort((a, b) => a.beat - b.beat || a.lane - b.lane);
+    const unique = notes.filter((n, i) => i === 0 || n.beat !== notes[i - 1].beat || n.lane !== notes[i - 1].lane);
+    return { id: id(c.id, 'chart'), name: str(c.name, 'Chart') || 'Chart', lanes, notes: unique };
 }
 
 /** Every sample a song plays: its stems and stingers. */

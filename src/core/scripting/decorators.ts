@@ -403,6 +403,49 @@ export function onMusicEvent(name: string, options: MusicEventOptions = {}): Met
   };
 }
 
+/** What `@onRhythmEvent` takes besides the event's name. */
+export interface RhythmEventOptions {
+    /** Only notes in this lane (its index). */
+    lane?: number;
+    /** Only this judgement: 'Perfect', 'Great', 'Good', 'Bad' or 'Miss'. */
+    judgement?: 'Perfect' | 'Great' | 'Good' | 'Bad' | 'Miss';
+    /** Only this chart (its name). */
+    chart?: string;
+    /** Only the Rhythm node this node is, or one beneath it; otherwise any Rhythm node anywhere. */
+    local?: boolean;
+}
+
+/**
+ * Calls the method when a Rhythm node judges its chart: a note hit or missed, a combo broken, a hold begun or ended,
+ * the chart starting or ending. On the `audio` event channel, while the node is awake; before scripts update, the
+ * frame the press or the miss is read.
+ *
+ * The method gets `{ event, rhythm, chart, lane, beat, judgement, offset, combo, score, accuracy, time, note }`
+ * (`offset` in ms, negative early).
+ *
+ * - `@onRhythmEvent('Hit') hit(info) { … }` — every note hit (`info.judgement`, `info.lane`)
+ * - `@onRhythmEvent('Miss', { lane: 0 }) missLeft() { … }` — notes missed in the first lane
+ * - `@onRhythmEvent('Judgement') show(info) { … }` — every hit and every miss
+ * - `@onRhythmEvent('ChartEnd') results(info) { … }` — the song over, every note judged
+ *
+ * @param name `Hit`, `Miss`, `Judgement` (a hit or a miss), `ComboBreak`, `HoldStart`, `HoldEnd`, `ChartStart`,
+ *   `ChartEnd`.
+ * @param options `lane`, `judgement`, `chart`, and `local`.
+ */
+export function onRhythmEvent(name: string, options: RhythmEventOptions = {}): MethodDecorator<[info: any]> {
+  const where: EventWhereLiteral = {
+    source: 'rhythm',
+    ...(typeof options.lane === 'number' ? { lane: options.lane } : {}),
+    ...(options.judgement ? { judgement: options.judgement } : {}),
+    ...(options.chart ? { chart: options.chart } : {}),
+  };
+  return function <This>(_method: (this: This, info: any) => unknown, context: ClassMethodDecoratorContext<This>): void {
+    const method = memberName('@onRhythmEvent', context, 'method');
+    if (options.local) record('@onRhythmEvent', context, { kind: 'targetEvent', method, name, channel: AUDIO_CHANNEL, capture: false, once: false, priority: 0, where });
+    else record('@onRhythmEvent', context, { kind: 'event', method, name, channel: AUDIO_CHANNEL, once: false, priority: 0, where });
+  };
+}
+
 /** What `@onDialogueEvent` takes besides the event's name. */
 export interface DialogueEventOptions {
     /** Only this dialogue (its asset's name). */

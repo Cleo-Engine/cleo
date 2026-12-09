@@ -5,13 +5,15 @@ import { Choice, Integer } from '../core/properties/types';
 import { MIN_SOUND_AREA_SIZE, RANDOM_SLICE, SoundNode } from '../core/scene/nodes/soundNode';
 import { FootstepsNode } from '../core/scene/nodes/footstepsNode';
 import { MusicNode } from '../core/scene/nodes/musicNode';
+import { RhythmNode, type RhythmWindowsMs } from '../core/scene/nodes/rhythmNode';
+import { Sound } from '../audio/sound';
 import { DialogueNode } from '../core/scene/nodes/dialogueNode';
 import { ParticleSystemNode } from '../core/scene/nodes/particleSystemNode';
 import { ForceFieldNode } from '../core/scene/nodes/forceFieldNode';
 import { ClothNode, type ClothOptions } from '../core/scene/nodes/clothNode';
 import { MIN_REVERB_ZONE_SIZE, REVERB_ZONE_PRESETS, ReverbZoneNode } from '../core/scene/nodes/reverbZoneNode';
 import { REVERB_PRESETS } from '../audio/reverbPresets';
-import { declareProperties, type PropertyDeclaration } from './declare';
+import { assetIdAccess, declareProperties, nodeIdAccess, type PropertyDeclaration } from './declare';
 
 // Documented in Audio › Sound nodes, whose rows are these fields' tooltips. The Falloff card shows its section.
 declareProperties(SoundNode, 'Sound', [
@@ -98,6 +100,29 @@ declareProperties(MusicNode, 'Music', [
         { key: 'pausesWithGame', label: 'Pauses with game', type: Boolean },
     ] },
 ], { docs: 'studio/music', section: 'the-music-node' });
+
+// Documented in Rhythm › The Rhythm node. The card picks the chart and each lane's action; these are how it judges.
+// The windows are milliseconds (the docs rows say so): the property units have none finer than seconds.
+const rhythmWindow = (key: keyof RhythmWindowsMs, label: string, divider = true): PropertyDeclaration<RhythmNode> => ({
+    key: `windows.${key}`, label, type: Number, min: key === 'holdRelease' ? 0 : 1, max: key === 'holdRelease' ? 2000 : 500,
+    step: 1, divider,
+    get: n => n.windows[key], set: (n, v) => { n.windows = { [key]: Number(v) }; },
+});
+declareProperties(RhythmNode, 'Rhythm', [
+    { title: '', props: [
+        { key: 'musicNodeId', label: 'Music', type: MusicNode, divider: true, ...nodeIdAccess<RhythmNode>('musicNodeId') },
+        { key: 'lookahead', type: Number, min: 0.25, max: 30, step: 0.25, unit: 's' },
+    ] },
+    { title: 'Timing', props: [
+        rhythmWindow('perfect', 'Perfect'), rhythmWindow('great', 'Great'), rhythmWindow('good', 'Good'),
+        rhythmWindow('bad', 'Bad'), rhythmWindow('holdRelease', 'Hold release', false),
+    ] },
+    { title: 'Assist', props: [
+        { key: 'assistTick', label: 'Tick on notes', type: Boolean, divider: true },
+        { key: 'assistSound', label: 'Sound', type: Sound, divider: true, when: n => n.assistTick, ...assetIdAccess<RhythmNode>('sound', 'assistSound') },
+        { key: 'assistVolume', label: 'Volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db', when: n => n.assistTick },
+    ] },
+], { docs: 'studio/rhythm', section: 'the-rhythm-node' });
 
 // Documented in Dialogue and captions › The Dialogue node. The card's slot picks the dialogue.
 declareProperties(DialogueNode, 'Dialogue', [
