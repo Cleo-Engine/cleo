@@ -95,7 +95,7 @@ export type GiSubsystem = Pick<GiSystem,
     'shadowMaxSize' | 'fillDrawsPerFrame' | 'multiBounce' | 'texture' | 'targetWidth' | 'targetHeight' | 'supported' |
     'settled' | 'staleBakes' | 'outdatedBakes' | 'update' | 'resolve' | 'drawProbeOverlay' | 'lightingAt' | 'ambientAt' |
     'isCaptured' | 'exportBake' | 'describe' | 'releaseAll' | 'occlusionTexture' | 'occlusionStatus'
-    | 'bakedLightingTexture' | 'lightInputs' | 'gatherLightmap' | 'cancelLightmapGathers'>;
+    | 'bakedLightingTexture' | 'lightInputs' | 'gatherLightmap' | 'cancelLightmapGathers' | 'resolveProbeFace' | 'lightSignature' | 'lightSettled'>;
 
 export function createNullGi(): GiSubsystem {
     const t = GI_TIERS.high;
@@ -110,6 +110,7 @@ export function createNullGi(): GiSubsystem {
         occlusionTexture: null, occlusionStatus: () => null, bakedLightingTexture: null,
         lightInputs: () => ({ sunDir: null, sunIntensity: 0, skyL0: 0, lightSignature: 0 }),
         gatherLightmap: () => Promise.reject(new Error('GI is not part of this build')), cancelLightmapGathers: () => {},
+        resolveProbeFace: () => null, lightSignature: () => 0, lightSettled: () => true,
     };
 }
 

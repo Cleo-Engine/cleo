@@ -62,7 +62,8 @@ export {
     type MovieResult, type MovieEndReason, type MovieRunControls,
 } from "./sequencer/movie/renderMovie";
 export { beginMovieEngine, type MovieEngineHandle, type MovieEngineOptions } from "./sequencer/movie/movieEngine";
-export { movieRenderSettings, type MovieQuality } from "./sequencer/movie/movieSettings";
+export { movieRenderSettings, maxStillSettings, MAX_STILL, type MovieQuality, type StillFrame } from "./sequencer/movie/movieSettings";
+export { MAX_NODE_QUALITY, type NodeQualityOverride } from "./graphics/render/nodeQuality";
 // One frame captured the way a movie frame is: full detail, nothing of Studio in it (a project's cover).
 export {
     renderStill, captureStill, StillCancelledError,

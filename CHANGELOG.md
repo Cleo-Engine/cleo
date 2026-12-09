@@ -31,7 +31,7 @@ Sections written before that are generated commit lists.
   (Perfect, Great, Good, Bad, Miss, with windows of its own), keeps combo, score and accuracy, follows the music
   through loops and moves, and fires `@onRhythmEvent('Hit' | 'Miss' | 'Judgement' | 'ComboBreak' | 'HoldStart' |
   'HoldEnd' | 'ChartStart' | 'ChartEnd')`; `upcoming()` hands a game the notes to draw, and an optional tick sounds on
-  every note. `Rhythm.audioOffset` and `Rhythm.visualOffset` keep the player's calibration. Player contract 83.
+  every note. `Rhythm.audioOffset` and `Rhythm.visualOffset` keep the player's calibration. Player contract 84.
 - **Presses at their own time, music as heard:** a key, mouse button or on-screen button tapped and let go between two
   frames is no longer lost (it starts on the next frame and releases on the one after; a rebind capture takes it too),
   and `Input.presses(action)` lists each press and release of the frame with the moment the device reported it, so a
@@ -152,6 +152,21 @@ Sections written before that are generated commit lists.
   Material editor: **Use texture alpha**, **Write depth**, the Mask's **Cutout / Opacity** use, **Sliders scale
   maps**, the **Specular** slot, and Refraction's **Tint by base colour**; materials made before keep their look.
   Player contract 80.
+- **Light probes captured as the view is lit:** a Light Probe's capture gets three switches, all on by default.
+  **Capture Shadows** shadows it from the sun and from the spot and point lights that reach the probe, through maps of
+  its own, whether or not the camera is near those lamps. **Capture Occlusion** traces ambient occlusion on each face,
+  as SSAO does on screen. **Capture Indirect Light** lights it with the GI Volumes as the view is lit: a volume that
+  replaces the sky and ambient fill replaces them in the capture too, and metal in the capture reflects the volume's
+  light rather than the sky. The probe relights by itself once the volumes in its box have relit. A room seen in a
+  mirror is now as dark, and as shadowed, as the room, so the probe's reflection meets the screen-space reflection at
+  its edge. A large probe spreads the extra work over two or three frames. Player contract 83.
+- **High-fidelity screenshots:** View ▸ **High-Fidelity Screenshot** renders the view being edited at 1080p, 1440p,
+  4K (the default) or 8K in the view's shape, picked under **Screenshot Size**, and saves it as a PNG. Nothing of
+  Studio is in it. Everything that only costs time is at its ceiling: resolution scales, the volumetric fog's grid,
+  SSR and ambient occlusion, every shadow map, the clouds' march (192 steps, 12 light steps, full resolution), the god
+  rays and fluid volumes, detail distances. The light settles before 64 jittered renders are averaged. The look and
+  which effects are on stay the scene's, and the scene's nodes and settings are not changed. A volumetric fog grid too
+  fine for the GPU at a large size is made coarser instead of failing.
 - **Baked indirect lighting:** for scenes whose lighting stays as it is, a GI Volume also bakes each static model's
   indirect light (Baked maps ▸ **Bake indirect lighting**, off by default). Each lighting texel casts rays into the
   scene and what they meet is lit on the GPU by the same code that lights the volume's probes, so baked surfaces and

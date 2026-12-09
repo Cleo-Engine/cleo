@@ -47,7 +47,7 @@ contextBridge.exposeInMainWorld('cleoDesktop', {
   // Movie output (the Sequencer's Render Movie): a save dialog and a file written at byte offsets, or a folder of
   // numbered frames. Paths come only from the dialogs in movieFiles.js.
   movie: {
-    pickFile: (suggestedName, extension) => ipcRenderer.invoke('movie:pick-file', suggestedName, extension),
+    pickFile: (suggestedName, extension, purpose) => ipcRenderer.invoke('movie:pick-file', suggestedName, extension, purpose),
     pickFolder: () => ipcRenderer.invoke('movie:pick-folder'),
     open: (target, name) => ipcRenderer.invoke('movie:open', target, name),
     write: (handle, position, data) => ipcRenderer.invoke('movie:write', handle, position, data),

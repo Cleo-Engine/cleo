@@ -32,7 +32,7 @@ screen's pixel scan across it, and its tooltip names the open project.
 |---|---|
 | **File** | **Save** (Ctrl+S) the active tab, **Save All** (Ctrl+Shift+S) every tab with unsaved changes, **New 3D Scene** (a sun, the free-fly view) and **New 2D Scene** (a [Camera 2D](tilemap-2d.md#camera-2d), the 2D view). |
 | **Edit** | **Undo** and **Redo** (named after what they undo), **Delete** the selected node. |
-| **View** | **Frame Selected** (F), **Saved Views** (the camera views kept with Ctrl+1…9: go to one, save the current one, clear them; see [Saved views](scene-authoring.md#selecting-and-moving)), **Reset Layout** and, in the desktop app, **Reload Studio** (it asks about unsaved changes first; the desktop app has no Ctrl+R). |
+| **View** | **Frame Selected** (F), **Saved Views** (the camera views kept with Ctrl+1…9: go to one, save the current one, clear them; see [Saved views](scene-authoring.md#selecting-and-moving)), **High-Fidelity Screenshot** and its **Screenshot Size** (see [High-fidelity screenshots](#high-fidelity-screenshots)), **Reset Layout** and, in the desktop app, **Reload Studio** (it asks about unsaved changes first; the desktop app has no Ctrl+R). |
 | **Project** | **Import Project…** (a project `.zip`), **Export Project** (the whole project to a `.zip`), **Features…** (the engine features the games ship, see [Project features](project-features.md)), **Addons…** (editor addons: the MCP server and Claude Code, see [Addons](addons.md)), and **Publish ▸** Web (HTML), Desktop (Electron) or Desktop installer. See [Projects](projects.md) and [Publishing](publishing.md). |
 | **Help** | **Documentation** (F1), **What's This?** (Shift+F1), **Keyboard Shortcuts…** (the table below), **Check for Updates…** (desktop, see [Updates](#updates)) and **About Cleo Engine…** (the version and what changed in it). See [Help and the docs](#help-and-the-docs). |
 
@@ -49,6 +49,37 @@ nothing during Play.
 
 **Frame All** (**Home** in the viewport) does the same for everything in the scene, leaving out Studio's own
 nodes, hidden ones and those picked by their icon (the sky, a volume, a light), whose reach is not where they are.
+
+### High-fidelity screenshots
+
+**High-Fidelity Screenshot** renders the view being edited as one picture at the highest quality the renderer
+has, and saves it as a PNG where you choose. The save dialog comes first; cancelling it takes nothing. In a
+[split viewport](scene-authoring.md#split-viewport) it is the pane being edited, through its camera and in its
+shape. Nothing of Studio is in it: no grid, gizmos, icons, helpers or selection outline.
+
+**Screenshot Size** picks how large: 1080p, 1440p, 4K (the default) or 8K, by height, the width following the
+view's shape. A size larger than the GPU can render in one picture is not offered. The size is kept for the next
+screenshot.
+
+The picture is rendered the way a [movie](sequencer.md) frame is, with everything that only costs time at its
+ceiling:
+
+- every resolution scale at 1;
+- the volumetric fog's grid as fine as the GPU holds at that size;
+- the screen-space reflection march at 128 steps and ambient occlusion at 64 samples;
+- the sun, spot, point and translucent shadow maps at their largest;
+- the volumetric clouds at 192 steps with 12 light steps, at full resolution;
+- the god rays at 128 samples, and the fluid volumes in finer steps;
+- particle and terrain detail out to four times as far, and grass never thinned.
+
+The light settles for 48 renders, then 64 jittered renders are averaged, which anti-aliases the picture and
+smooths every effect that samples. A 4K screenshot takes seconds; an 8K one of a heavy scene can take a minute
+or more. Its progress shows in the progress panel, where it can be cancelled.
+
+What the picture looks like stays the scene's: which effects are on, exposure, grading, fog distance, the
+shadows' softness and draw distances. The scene and its render settings are not changed; the raised settings
+apply only while the screenshot renders. It is unavailable during Play, while a movie renders, and while the
+open tab shows something other than the viewport.
 
 After the menus come, when there is something to say:
 

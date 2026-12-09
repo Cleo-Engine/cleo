@@ -53,8 +53,12 @@ import {
   SpinnerIcon, CheckIcon, AlertIcon, LayoutIcon, ReloadIcon,
   PlayGlyph, SimulateGlyph, PauseGlyph, StopGlyph, RestartGlyph, PlayWindowIcon, PlayEditorIcon,
   FrameIcon, DeleteIcon, KeyboardIcon, InfoIcon, WebIcon, DesktopIcon, InstallerIcon, FeaturesIcon, AddonsIcon,
-  SavedViewsIcon,
+  SavedViewsIcon, ScreenshotIcon,
 } from "./topbarIcons";
+import {
+  SCREENSHOT_SIZES, screenshotBlocked, screenshotSizeFor, setScreenshotHeight, takeHighFidelityScreenshot,
+  useScreenshotHeight, useScreenshotRunning,
+} from "./viewport/highFidelityScreenshot";
 import { clearBookmarks, listBookmarks, recallView, saveView, subscribeBookmarks, viewScopeKey } from "./viewport/cameraBookmarks";
 import ProjectFeaturesModal from "./projectFeatures/ProjectFeaturesModal";
 import { featureOfAddItem, featureOfMode, useProjectFeatures } from "./projectFeatures/featureUi";
@@ -128,6 +132,18 @@ export default function MenuBar() {
   const viewScope = viewScopeKey(editingTemplate, activeTab.id, openSceneId);
   const canViews = !!viewScope && !isPlayMode && (editorMode === 'scene' || editorMode === 'template');
   const keptViews = viewScope ? listBookmarks(viewScope) : [];
+  // View ▸ High-Fidelity Screenshot (viewport/highFidelityScreenshot.ts): the pane being edited, at the size picked.
+  const screenshotHeight = useScreenshotHeight();
+  const screenshotRunning = useScreenshotRunning();
+  const screenshotWhy = screenshotRunning ? 'A screenshot is being taken'
+    : screenshotBlocked({ engine: instance, scene: editorScene, isPlayMode });
+  const screenshotDims = (height: number) => screenshotSizeFor(instance, editorScene, height);
+  const shotSize = screenshotDims(screenshotHeight);
+  const takeScreenshot = () => {
+    if (!instance) return;
+    const sceneName = activeTab.kind === 'scene' ? sceneList.find(s => s.id === openSceneId)?.name ?? activeTab.title : activeTab.title;
+    void takeHighFidelityScreenshot({ engine: instance, scene: editorScene, name: sceneName, height: screenshotHeight, isPlayMode });
+  };
   // Edit's node rows (Duplicate, Copy, Paste, Group, Swap with parent), and their shortcuts away from the Scene panel
   // (which takes its own, on its own selection): in the viewport, or with nothing focused.
   const nodeActions = useSceneNodeActions();
@@ -574,6 +590,21 @@ export default function MenuBar() {
               title: 'Forget every view kept for this scene or template',
               onSelect: () => { if (viewScope) clearBookmarks(viewScope); } },
           ] },
+        { kind: 'separator' },
+        { kind: 'item', label: `High-Fidelity Screenshot (${shotSize.width} × ${shotSize.height})`, icon: <ScreenshotIcon />,
+          title: screenshotWhy ?? 'Render the view being edited at the highest quality the renderer has, every effect at its most rays and steps, and save it as a PNG',
+          disabled: !!screenshotWhy, onSelect: takeScreenshot },
+        { kind: 'submenu', label: 'Screenshot Size', icon: <ScreenshotIcon />,
+          title: "How large High-Fidelity Screenshot renders, in the view's own shape",
+          items: SCREENSHOT_SIZES.map(s => {
+            const dims = screenshotDims(s.height);
+            return {
+              kind: 'item' as const, label: `${s.label} (${dims.width} × ${dims.height})`, checked: s.height === screenshotHeight,
+              disabled: !dims.fits,
+              title: dims.fits ? `Take screenshots at ${dims.width} × ${dims.height}` : 'Larger than this GPU can render in one picture',
+              onSelect: () => setScreenshotHeight(s.height),
+            };
+          }) },
         { kind: 'separator' },
         { kind: 'item', label: 'Reset Layout', icon: <LayoutIcon />, title: 'Restore the default panel layout',
           disabled: !stopped, onSelect: () => eventEmitter.emit('RESET_DOCK_LAYOUT') },

@@ -39,6 +39,18 @@ export function probeBakeReach(probe: LightProbeNode): number {
 }
 
 /**
+ * How far round a light probe the GI Volumes that light its capture are watched (LightProbeNode.captureIndirect):
+ * a bounded probe's own box (its half-diagonal: the volumes it overlaps or touches), an unbounded one's whole reach.
+ * The volumes further out light only what the probe glimpses through a doorway, and a scene still settling its far
+ * rooms' light would otherwise relight the probe again and again for nothing it shows.
+ */
+export function probeGiReach(probe: LightProbeNode): number {
+    if (!probe.bounded) return PROBE_REACH_UNBOUNDED;
+    const s = probe.size, k = probe.worldScale;
+    return 0.5 * Math.hypot(s[0] * Math.abs(k[0]), s[1] * Math.abs(k[1]), s[2] * Math.abs(k[2]));
+}
+
+/**
  * Whether a light can matter to a probe's bake: a sun always; a point or spot light when its range reaches
  * the probe's surroundings. A torch across the valley changing does not make the cave's probe out of date.
  */

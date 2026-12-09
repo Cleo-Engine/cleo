@@ -150,6 +150,7 @@ export class RenderStats {
         bytes += this._shadows.shadowCascadeFBO.texture.byteSize; // one array texture, layers included
         bytes += this._shadows.spotShadowFBO.texture.byteSize;
         bytes += this._shadows.pointShadowFBO.texture.byteSize;
+        bytes += this._shadows.probePunctualShadows.byteSize;   // a light probe's own spot and point maps, once drawn
         bytes += this._shadows.tint.byteSize;   // Translucent Shadow's tint atlas, when a material casts one
         for (const m of this._post.bloomMips) addFbo(m);
         // The cloud temporal targets and baked noise volumes belong here too — an 8MB volume absent

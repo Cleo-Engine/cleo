@@ -23,7 +23,8 @@ import type { RenderPipeline } from '../rhi/resources';
 import { ADDITIVE_BLEND } from '../rhi/types';
 import type { DepthStencilState, CullMode } from '../rhi/types';
 import { TerrainFloorGrid, ShadowLayerCache, shadowReach, sliceCornerFactor, cascadeSphereAroundEye, staggeredCascadeDue, EYE_FIT_MARGIN, receiverInnerRadius, isFreeShadowSlot } from '../shadowCasters';
-import { AREA_SHADOW_HALF_FOV, MAX_CASCADES, CascadeSphere, ShadowCasterBounds, SpotShadowSlots, MAX_POINT_SHADOWS, PointShadowCache, CasterMotion, lightViewMatrix, mixNumber, HASH_SEED, pushCasterBounds, mixTransform, spotShadowFar, pointShadowFov, POINT_SHADOW_FACES, mixString, computeCascadeSplits, staleCascadeCovers, STAGGER_MARGIN, quantizeRadius, cascadeDepthScale, cascadeSphereFromPerspective, cascadeSphereFromCorners, buildCascadeMatrix, SHADOW_DEPTH_BIAS_DEFAULT, SHADOW_NORMAL_BIAS_DEFAULT } from '../shadowMath';
+import { AREA_SHADOW_HALF_FOV, MAX_CASCADES, CascadeSphere, ShadowCasterBounds, SpotShadowSlots, MAX_POINT_SHADOWS, PointShadowCache, CasterMotion, lightViewMatrix, mixNumber, HASH_SEED, pushCasterBounds, mixTransform, spotShadowFar, pointShadowFov, POINT_SHADOW_FACES, assignProbeShadowSlots, type ProbeShadowCandidate, mixString, computeCascadeSplits, staleCascadeCovers, STAGGER_MARGIN, quantizeRadius, cascadeDepthScale, cascadeSphereFromPerspective, cascadeSphereFromCorners, buildCascadeMatrix, SHADOW_DEPTH_BIAS_DEFAULT, SHADOW_NORMAL_BIAS_DEFAULT } from '../shadowMath';
+import { godRaySamples } from './nodeQuality';
 import { keyLight } from '../skyNight';
 import { TextureManager } from '../systems/textureManager';
 import { Texture } from '../texture';
@@ -192,6 +193,51 @@ export class ProbeShadowMap {
     public delete(): void {
         this.fbo?.delete();
         this.fbo = null;
+        this.ready = false;
+    }
+}
+
+/**
+ * The spot and point shadow maps of a light-probe capture's own (ShadowPasses.renderProbePunctualShadows): one map
+ * per spot light and an unwrapped cube per point light that reaches the probe, nearest first, in the main atlases'
+ * layout but apart from them. The main atlases belong to the lights the CAMERA is among; a probe in the next room
+ * needs its own lamps' shadows, and drawing them into the camera's layers would throw away those layers' caches.
+ */
+export class ProbePunctualShadows {
+    public spotFbo: LayeredDepthFramebuffer | null = null;
+    public pointFbo: LayeredDepthFramebuffer | null = null;
+    /** Layer (spot) or slot (point, six layers each) per light id. */
+    public readonly spotSlots = new Map<string, number>();
+    public readonly pointSlots = new Map<string, number>();
+    public readonly spotMatPacked: Float32Array;
+    public readonly spotTexelScalePacked: Float32Array;
+    public readonly pointMatPacked: Float32Array;
+    public pointTexelScale = 0;
+    /** Texels on a side of each atlas as last drawn. */
+    public spotSize = 1;
+    public pointSize = 1;
+    /** Whether the last `renderProbePunctualShadows` drew them (with no light to shadow, it drew none). */
+    public ready = false;
+    /** Times drawn (tests, the profiler). */
+    public draws = 0;
+
+    constructor(public readonly maxSpot: number, public readonly maxPoint: number) {
+        this.spotMatPacked = new Float32Array(maxSpot * 16);
+        this.spotTexelScalePacked = new Float32Array(maxSpot);
+        this.pointMatPacked = new Float32Array(maxPoint * 6 * 16);
+    }
+
+    public get spotCount(): number { return this.spotSlots.size; }
+    public get pointCount(): number { return this.pointSlots.size; }
+
+    public get byteSize(): number { return (this.spotFbo?.texture.byteSize ?? 0) + (this.pointFbo?.texture.byteSize ?? 0); }
+
+    public delete(): void {
+        this.spotFbo?.delete();
+        this.pointFbo?.delete();
+        this.spotFbo = this.pointFbo = null;
+        this.spotSlots.clear();
+        this.pointSlots.clear();
         this.ready = false;
     }
 }
@@ -736,25 +782,30 @@ export class ShadowPasses {
         // here as well would put the array on two units.
 
 
-        // --- spot shadows ---
-        this._shaderManager.setUniform('u_spotShadowsEnabled', this.spotShadowsActive && !this.punctualShadowsSuppressed);
+        // --- spot shadows --- (a probe capture's own maps while one reads them: `activateProbePunctualShadows`)
+        const pp = this._activePunctual;
+        const spotOn = !this.punctualShadowsSuppressed && (pp ? pp.spotCount > 0 : this.spotShadowsActive);
+        this._shaderManager.setUniform('u_spotShadowsEnabled', spotOn);
 
-        this._shaderManager.setUniform('u_spotShadowTexel', [1 / this.spotShadowResolution, 1 / this.spotShadowResolution]);
+        const spotTexel = 1 / (pp ? pp.spotSize : this.spotShadowResolution);
+        this._shaderManager.setUniform('u_spotShadowTexel', [spotTexel, spotTexel]);
         this._shaderManager.setUniform('u_spotShadowBias', this.spotShadowBias);
-        this._shaderManager.setUniform('u_spotShadowMatrices', this._spotShadowMatPacked);
-        this._shaderManager.setUniform('u_spotShadowTexelScale', this._spotShadowTexelScalePacked);
+        this._shaderManager.setUniform('u_spotShadowMatrices', pp ? pp.spotMatPacked : this._spotShadowMatPacked);
+        this._shaderManager.setUniform('u_spotShadowTexelScale', pp ? pp.spotTexelScalePacked : this._spotShadowTexelScalePacked);
 
         // --- point shadows ---
-        this._shaderManager.setUniform('u_pointShadowsEnabled', this.pointShadowsActive && !this.punctualShadowsSuppressed);
+        const pointOn = !this.punctualShadowsSuppressed && (pp ? pp.pointCount > 0 : this.pointShadowsActive);
+        this._shaderManager.setUniform('u_pointShadowsEnabled', pointOn);
 
-        this._shaderManager.setUniform('u_pointShadowTexel',
-                                       [1 / this.pointShadowResolution, 1 / this.pointShadowResolution]);
+        const pointTexel = 1 / (pp ? pp.pointSize : this.pointShadowResolution);
+        this._shaderManager.setUniform('u_pointShadowTexel', [pointTexel, pointTexel]);
         this._shaderManager.setUniform('u_pointShadowBias', this.pointShadowBias);
-        this._shaderManager.setUniform('u_pointShadowTexelScale', this._pointShadowTexelScale);
-        this._shaderManager.setUniform('u_pointShadowMatrices', this._pointShadowMatPacked);
+        this._shaderManager.setUniform('u_pointShadowTexelScale', pp ? pp.pointTexelScale : this._pointShadowTexelScale);
+        this._shaderManager.setUniform('u_pointShadowMatrices', pp ? pp.pointMatPacked : this._pointShadowMatPacked);
 
-        // --- translucent shadows (chunks/shadowTint.wgsl): none while a probe reads its own map ---
-        this.tint.upload(this._shaderManager, !probe && active, this.spotShadowsActive && !this.punctualShadowsSuppressed);
+        // --- translucent shadows (chunks/shadowTint.wgsl): none while a probe reads its own map; the spot
+        // tint layers belong to the camera's spot maps, so none while a probe reads its own spot maps either ---
+        this.tint.upload(this._shaderManager, !probe && active, !pp && spotOn);
     }
 
     /**
@@ -836,7 +887,7 @@ export class ShadowPasses {
         this._shaderManager.setUniform('u_density', node.godRayDensity);
         this._shaderManager.setUniform('u_anisotropy', node.godRayAnisotropy);
         this._shaderManager.setUniform('u_maxDistance', node.godRayMaxDistance);
-        this._shaderManager.setUniform('u_steps', node.godRaySamples);
+        this._shaderManager.setUniform('u_steps', godRaySamples(node.godRaySamples, this._view.nodeQuality));
         this._shaderManager.setUniform('u_view', this._view.camera.viewMatrix);
         // With no caster the cascade lookups all return "lit" and the shafts degrade to uniform haze,
         // which is why this pass needs no shadow-present branch of its own any more.
@@ -1475,23 +1526,8 @@ export class ShadowPasses {
             // catches up on whatever changed the frame it is seen again.
             if (this._sys.visibility.volumeCulled(node)) continue;
 
-            const light = node.light as Spotlight | AreaLight;
             const pos = node.worldPosition;
-            const fwd = node.worldForward;
-            // A cone pointing straight down is parallel to the default up; lookAt would go NaN.
-            const up = Math.abs(fwd[1]) > 0.99 ? vec3.set(this._spotUp, 0, 0, 1) : vec3.set(this._spotUp, 0, 1, 0);
-            vec3.add(this._spotTarget, pos, fwd);
-            mat4.lookAt(this._spotView, pos, this._spotTarget, up);
-
-            // Widen slightly past the outer cone so the falloff's last degree is not clipped by the
-            // map's own edge (which the shader treats as "unshadowed").
-            // A one-sided area light lights its whole half-space; a perspective map holds AREA_SHADOW_HALF_FOV
-            // of it, and the grazing rest goes unshadowed.
-            const halfFov = light instanceof AreaLight ? AREA_SHADOW_HALF_FOV * Math.PI / 180
-                : Math.min(89, light.outerCutOff * 1.05) * Math.PI / 180;
-            const far = spotShadowFar(light.range, this.spotShadowDistance);
-            mat4.perspective(this._spotProj, halfFov * 2, 1, 0.1, far);
-            mat4.multiply(this.spotShadowMatrices[layer], this._spotProj, this._spotView);
+            const { halfFov, far } = this._spotLightMatrix(node, this.spotShadowMatrices[layer]);
 
             // `_projection.uvProducing` for the same reason the cascade matrices take it: the spot lookup in
             // `chunks/shadows.wgsl` turns this into a texture coordinate, and that step is mirrored on
@@ -1525,6 +1561,58 @@ export class ShadowPasses {
         this.spotShadowsActive = true;
         this.spotShadowsDirty = true;
 
+    }
+
+    /** Scratch result of `_spotLightMatrix`. */
+    private readonly _spotFit = { halfFov: 0, far: 0 };
+
+    /**
+     * A spot-mapped light's shadow matrix (projection times view) into `out`: the camera's spot maps and a light
+     * probe's own (`renderProbePunctualShadows`) both build it here, so the two cannot drift apart.
+     */
+    private _spotLightMatrix(node: LightNode, out: mat4): { halfFov: number; far: number } {
+        const light = node.light as Spotlight | AreaLight;
+        const pos = node.worldPosition;
+        const fwd = node.worldForward;
+        // A cone pointing straight down is parallel to the default up; lookAt would go NaN.
+        const up = Math.abs(fwd[1]) > 0.99 ? vec3.set(this._spotUp, 0, 0, 1) : vec3.set(this._spotUp, 0, 1, 0);
+        vec3.add(this._spotTarget, pos, fwd);
+        mat4.lookAt(this._spotView, pos, this._spotTarget, up);
+
+        // Widen slightly past the outer cone so the falloff's last degree is not clipped by the
+        // map's own edge (which the shader treats as "unshadowed").
+        // A one-sided area light lights its whole half-space; a perspective map holds AREA_SHADOW_HALF_FOV
+        // of it, and the grazing rest goes unshadowed.
+        const halfFov = light instanceof AreaLight ? AREA_SHADOW_HALF_FOV * Math.PI / 180
+            : Math.min(89, light.outerCutOff * 1.05) * Math.PI / 180;
+        const far = spotShadowFar(light.range, this.spotShadowDistance);
+        mat4.perspective(this._spotProj, halfFov * 2, 1, 0.1, far);
+        mat4.multiply(out, this._spotProj, this._spotView);
+        this._spotFit.halfFov = halfFov;
+        this._spotFit.far = far;
+        return this._spotFit;
+    }
+
+    /**
+     * A point-mapped light's face projection into `out` (`fov` the widened face angle): the near plane kept off the
+     * bulb, the far plane from its range. Returns the far plane. Shared by the camera's maps and a probe's own.
+     */
+    private _pointLightProjection(node: LightNode, fov: number, out: mat4): number {
+        const light = node.light as PointLight;
+        const far = spotShadowFar(light.range, this.pointShadowDistance);
+        // Nothing inside the bulb casts, and a near plane kept well under `far` is what buys the
+        // depth precision a constant bias depends on.
+        const near = Math.max(0.05, Math.min(0.5, light.sourceRadius));
+        mat4.perspective(out, fov, 1, near, far);
+        return far;
+    }
+
+    /** Face `f` of a point-mapped light's unwrapped cube: its projection `proj` times the face's view, into `out`. */
+    private _pointFaceMatrix(pos: ArrayLike<number>, f: number, proj: mat4, out: mat4): mat4 {
+        const face = POINT_SHADOW_FACES[f];
+        vec3.add(this._pointTarget, pos as vec3, face.dir);
+        mat4.lookAt(this._pointView, pos as vec3, this._pointTarget, face.up);
+        return mat4.multiply(out, proj, this._pointView);
     }
 
     /**
@@ -1607,22 +1695,14 @@ export class ShadowPasses {
             // full update, which nothing would repeat for it later.
             if (!this.pointShadowFullUpdate && this._sys.visibility.volumeCulled(node)) continue;
 
-            const light = node.light as PointLight;
             const pos = node.worldPosition;
-            const far = spotShadowFar(light.range, this.pointShadowDistance);
-            // Nothing inside the bulb casts, and a near plane kept well under `far` is what buys the
-            // depth precision a constant bias depends on.
-            const near = Math.max(0.05, Math.min(0.5, light.sourceRadius));
-            mat4.perspective(this._pointProj, fov, 1, near, far);
+            const far = this._pointLightProjection(node, fov, this._pointProj);
 
             const full = this.pointShadowFullUpdate;
 
             for (let f = 0; f < 6; f++) {
                 const layer = slot * 6 + f;
-                const face = POINT_SHADOW_FACES[f];
-                vec3.add(this._pointTarget, pos, face.dir);
-                mat4.lookAt(this._pointView, pos, this._pointTarget, face.up);
-                mat4.multiply(this.pointShadowMatrices[layer], this._pointProj, this._pointView);
+                this._pointFaceMatrix(pos, f, this._pointProj, this.pointShadowMatrices[layer]);
 
                 // Rebuilt even for a cached face, and identically so: the cache key covers everything
                 // that moves this matrix, so the recomputed value is the one the layer was drawn with.
@@ -2211,8 +2291,151 @@ export class ShadowPasses {
         return this._activeProbeMap !== null;
     }
 
-    /** Stop reading the probe's map: the forward lighting goes back to the frame's cascades. */
-    public endProbeShadows(): void { this._activeProbeMap = null; }
+    /** Stop reading the probe's maps: the lighting goes back to the frame's cascades and punctual atlases. */
+    public endProbeShadows(): void { this._activeProbeMap = null; this._activePunctual = null; }
+
+    // ---- Light-probe capture: the spot and point lights' own maps ------------------------------------
+    // The camera's spot and point atlases hold the lights the CAMERA is among, nearest first: a probe in the
+    // next room, or one the camera has walked away from, finds its own lamps holding no slot and lit its
+    // capture unshadowed — walls lit through, a room brighter in a mirror than it is. So a capture draws maps of
+    // its own for the lights set to bake that reach it, nearest the probe first, into a small atlas pair that
+    // nothing else draws into; the lighting reads them in the main atlases' place between
+    // `activateProbePunctualShadows` and `endProbeShadows`.
+
+    /** The light probes' own spot and point maps (one probe job runs at a time). */
+    private readonly _probePunctual = new ProbePunctualShadows(ShadowPasses.MAX_SPOT_SHADOWS, MAX_POINT_SHADOWS);
+    /** The maps the lighting reads in the main spot and point atlases' place, while a capture reads them. */
+    private _activePunctual: ProbePunctualShadows | null = null;
+    /** Texels on a side of a probe capture's spot maps (capped at the camera's own). */
+    public probeSpotShadowResolution: number = 512;
+    /** Texels on a side of a probe capture's point-map faces (capped at the camera's own). */
+    public probePointShadowResolution: number = 256;
+    private readonly _probeLightMatrix = mat4.create();
+    private readonly _probePointProj = mat4.create();
+
+    /** The probe captures' own spot and point maps (tests, the profiler, the memory count). */
+    public get probePunctualShadows(): ProbePunctualShadows { return this._probePunctual; }
+    /** True between `activateProbePunctualShadows` and `endProbeShadows`. */
+    public get probePunctualShadowsActive(): boolean { return this._activePunctual !== null; }
+
+    /** The spot atlas the lighting binds: a probe capture's own while it reads them, else the camera's. */
+    public get spotShadowTexture(): Texture {
+        const pp = this._activePunctual;
+        return pp && pp.spotFbo ? pp.spotFbo.texture : this.spotShadowFBO.texture;
+    }
+
+    /** The point atlas the lighting binds: a probe capture's own while it reads them, else the camera's. */
+    public get pointShadowTexture(): Texture {
+        const pp = this._activePunctual;
+        return pp && pp.pointFbo ? pp.pointFbo.texture : this.pointShadowFBO.texture;
+    }
+
+    /** The spot-map layer light `id` is shadowed from now (-1: none), in whichever atlas the lighting reads. */
+    public spotLayerOf(id: string): number {
+        const pp = this._activePunctual;
+        return pp ? (pp.spotSlots.get(id) ?? -1) : this.spotSlots.layerOf(id);
+    }
+
+    /** The point-map slot light `id` is shadowed from now (-1: none), in whichever atlas the lighting reads. */
+    public pointLayerOf(id: string): number {
+        const pp = this._activePunctual;
+        return pp ? (pp.pointSlots.get(id) ?? -1) : this.pointSlots.layerOf(id);
+    }
+
+    /**
+     * Draw the shadow maps of the spot and point lights set to bake that cast shadows and `reach` a light probe at
+     * `centre`, nearest first, up to the camera atlases' counts, into the probes' own atlas pair; a time-sliced bake
+     * draws them one frame (`ProbeJobStep` 'punctualShadow') and lights with them the next. Every caster, as for the
+     * probe's sun map (no occlusion volume of the camera's drops one). Call it OUTSIDE the capture state: the casters
+     * draw from the lights with the frame's own pipelines. True when the maps were drawn (none needed counts);
+     * false, and nothing to read, with shadows off.
+     */
+    public renderProbePunctualShadows(scene: Scene, centre: ArrayLike<number>, reaches: (light: LightNode) => boolean): boolean {
+        const pp = this._probePunctual;
+        if (this._activePunctual === pp) this._activePunctual = null;
+        pp.ready = false;
+        pp.spotSlots.clear();
+        pp.pointSlots.clear();
+        if (!this.shadowsEnabled || !this._host.deviceReady) return false;
+
+        const candidates: ProbeShadowCandidate[] = [];
+        const byId = new Map<string, LightNode>();
+        for (const node of scene.lights) {
+            if (!node.bake || !node.castShadows || node.index < 0) continue;
+            const spot = castsSpotShadow(node), point = castsPointShadow(node);
+            if (!(spot && this.spotShadowsEnabled) && !(point && this.pointShadowsEnabled)) continue;
+            if (!reaches(node)) continue;
+            const p = node.worldPosition;
+            candidates.push({ id: node.id, kind: spot ? 'spot' : 'point', distance: Math.hypot(p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]) });
+            byId.set(node.id, node);
+        }
+        const slots = assignProbeShadowSlots(candidates, pp.maxSpot, pp.maxPoint);
+        for (const [id, slot] of slots.spot) pp.spotSlots.set(id, slot);
+        for (const [id, slot] of slots.point) pp.pointSlots.set(id, slot);
+        if (pp.spotCount === 0 && pp.pointCount === 0) { pp.ready = true; return true; }
+
+        const pow2 = (n: number) => Math.max(64, 1 << Math.round(Math.log2(Math.max(1, n))));
+        this._captureCasters = true;
+        this._castersFrame = -1;
+        try {
+            this._ensureShadowCasters(scene);
+            const m = this._probeLightMatrix;
+            if (pp.spotCount > 0) {
+                const size = Math.min(pow2(this.probeSpotShadowResolution), pow2(this.spotShadowResolution));
+                pp.spotFbo ??= new LayeredDepthFramebuffer();
+                pp.spotFbo.create(size, pp.maxSpot);
+                pp.spotSize = size;
+                for (const [id, layer] of pp.spotSlots) {
+                    const { halfFov } = this._spotLightMatrix(byId.get(id)!, m);
+                    this._drawProbeLayer(pp.spotFbo, 'spotShadow', layer, m);
+                    pp.spotMatPacked.set(this._projection.uvProducing(m), layer * 16);
+                    pp.spotTexelScalePacked[layer] = (2 * Math.tan(halfFov)) / size;
+                }
+            }
+            if (pp.pointCount > 0) {
+                const size = Math.min(pow2(this.probePointShadowResolution), pow2(this.pointShadowResolution));
+                pp.pointFbo ??= new LayeredDepthFramebuffer();
+                pp.pointFbo.create(size, pp.maxPoint * 6);
+                pp.pointSize = size;
+                // The camera's border rule (see `renderPointShadows`): the filter kernel must not reach past the face.
+                const border = Math.ceil(Math.max(0, this.shadowFilterRadius)) + 1;
+                const fov = pointShadowFov(size, border);
+                pp.pointTexelScale = (2 * Math.tan(fov * 0.5)) / size;
+                for (const [id, slot] of pp.pointSlots) {
+                    const node = byId.get(id)!;
+                    this._pointLightProjection(node, fov, this._probePointProj);
+                    for (let f = 0; f < 6; f++) {
+                        const layer = slot * 6 + f;
+                        this._pointFaceMatrix(node.worldPosition, f, this._probePointProj, m);
+                        this._drawProbeLayer(pp.pointFbo, 'pointShadow', layer, m);
+                        pp.pointMatPacked.set(this._projection.uvProducing(m), layer * 16);
+                    }
+                }
+            }
+            pp.ready = true;
+            pp.draws++;
+        } finally {
+            this._captureCasters = false;
+            // The frame's own passes gather their casters again, through the camera's occlusion volumes.
+            this._castersFrame = -1;
+        }
+        return true;
+    }
+
+    /** One layer of a probe capture's own atlas: every caster in its frustum, still and moving, uncached. */
+    private _drawProbeLayer(fbo: LayeredDepthFramebuffer, label: string, layer: number, matrix: mat4): void {
+        const lists = this._frustumCasters(matrix);
+        const pass = this._passes.beginDepthPass(fbo.renderTarget, label, layer);
+        this._renderShadowCasters(pass, lists.statics, lists.staticCount, matrix);
+        this._renderShadowCasters(pass, lists.dynamics, lists.dynamicCount, matrix);
+        this._passes.endDepthPass(pass);
+    }
+
+    /** Read the probe captures' own spot and point maps, as the last `renderProbePunctualShadows` drew them. */
+    public activateProbePunctualShadows(): boolean {
+        this._activePunctual = this._probePunctual.ready ? this._probePunctual : null;
+        return this._activePunctual !== null;
+    }
 
     /** The probe map's reach: a bounded probe's volume half-diagonal and a margin, or a wide disc unbounded. */
     public probeShadowRadius(bounded: boolean, size: ArrayLike<number>, scale: ArrayLike<number>): number {

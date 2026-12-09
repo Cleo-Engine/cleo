@@ -407,6 +407,8 @@ resolution: number ; mode: 'baked' | 'realtime' ; updateFrequency: number
 intensity: number ; size: vec3 ; blendDistance: number
 affectsLighting: boolean ; affectsReflections: boolean   // both true by default
 boxProjection: boolean                 // parallax-correct the reflections against the box (bounded)
+captureShadows: boolean ; captureOcclusion: boolean ; captureIndirect: boolean
+                                       // what lights the capture; true by default, each a relight
 get bounded: boolean ; get invVolumeMatrix: mat4 ; get volumeBlend: number
 probeWeight(p: vec3): number
 distanceToVolume(p: vec3): number      // 0 inside the box (or unbounded)
@@ -424,8 +426,15 @@ get shStale: boolean ; setIrradianceSH(sh: Float32Array): void
 
 Probes saved before volumes existed deserialize as unbounded.
 
-A capture is shadowed by the key light through a map of its own, fit round the probe
-(`ShadowPasses.renderProbeShadows`), and lit only by the lights whose `bake` is on. One probe job runs at
+A capture is lit only by the lights whose `bake` is on. With `captureShadows` it is shadowed by the key
+light through a map of its own, fit round the probe (`ShadowPasses.renderProbeShadows`), and by the spot
+and point lights that reach the probe through a small atlas of its own (`renderProbePunctualShadows`,
+nearest first, up to four of each), whatever the main camera sees. With `captureOcclusion` (and the view's
+SSAO on) each face is traced for ambient occlusion (`SsilPasses.probeOcclusion`). With `captureIndirect`
+the GI Volumes are resolved on each face (`GiSystem.resolveProbeFace`) and claim the sky and ambient fill
+there as they do on screen; the probe relights when the light of the volumes in its box changes
+(`GiSystem.lightSignature`, `probeGiReach`), once they have settled (`GiSystem.lightSettled`) or every five
+seconds while they keep changing (`probesToRelightForGi`). One probe job runs at
 a time (`nextProbeJob`: never baked, then a reflection lost to a regrown atlas, then a bake asked for, then
 a relight, then a realtime refresh, nearest first).
 
