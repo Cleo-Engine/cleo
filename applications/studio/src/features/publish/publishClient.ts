@@ -46,6 +46,11 @@ export interface PublishExtras {
   splash?: SplashFiles | null;
   /** What the build is doing while it runs ("Compressing textures (3/12)"), for the publish task's step. */
   onProgress?: (detail: string) => void;
+  /**
+   * CREDITS.txt, written beside index.html (and beside a desktop game's executable): who made the downloaded
+   * assets the game ships (features/assetSources/credits.ts). Absent or empty: no file.
+   */
+  credits?: string;
 }
 
 // Exposed by the Electron preload (window.cleoDesktop) when running in the desktop app.
@@ -148,8 +153,11 @@ async function assemble(data: any, zip: boolean, extras: PublishExtras = {}) {
   const { scripts, paths, modules } = extractScripts(data); // strips node scripts and modules out of `data`
   const scriptsSource = buildScriptsSource(scripts, paths, modules);
 
-  const output = await runPublishJob({ data, scriptsSource, templates, zip, images: splash.images, ...(icons ? { icons } : {}) },
-                                     extras.onProgress);
+  const output = await runPublishJob({
+    data, scriptsSource, templates, zip, images: splash.images,
+    ...(icons ? { icons } : {}),
+    ...(extras.credits ? { credits: extras.credits } : {}),
+  }, extras.onProgress);
   for (const warning of output.warnings) Logger.warn(warning, 'Publish');
   for (const note of output.notes ?? []) Logger.info(note, 'Publish');
   return output;
@@ -195,7 +203,7 @@ export async function publishWeb(data: any, name?: string, extras: PublishExtras
 export async function publishDesktop(
   data: any,
   options: DesktopPublishOptions,
-  extras: Pick<PublishExtras, 'icons' | 'splash' | 'onProgress'> = {},
+  extras: Pick<PublishExtras, 'icons' | 'splash' | 'onProgress' | 'credits'> = {},
 ): Promise<string> {
   const bridge = getDesktopBridge();
   if (!bridge) throw new Error('Desktop publishing is only available in the Cleo desktop app.');

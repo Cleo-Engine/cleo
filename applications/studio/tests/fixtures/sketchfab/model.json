@@ -1,0 +1,91 @@
+{
+  "animationCount": 0,
+  "categories": [
+    {
+      "uid": "f825c721edb541dbbc8cd210123616c7",
+      "name": "Architecture",
+      "slug": "architecture"
+    },
+    {
+      "uid": "e56c5de1e9344241909de76c5886f551",
+      "name": "Art & Abstract",
+      "slug": "art-abstract"
+    }
+  ],
+  "commentCount": 0,
+  "createdAt": "2024-07-07T10:29:51.249725",
+  "embedUrl": "https://sketchfab.com/models/f49ef941f78b47d4b401a4191d0d7fdc/embed",
+  "faceCount": 73302,
+  "isAgeRestricted": false,
+  "license": {
+    "uri": "https://api.sketchfab.com/v3/licenses/322a749bcfa841b29dff1e8a1bb74b0b",
+    "label": "CC Attribution",
+    "fullName": "Creative Commons Attribution",
+    "requirements": "Author must be credited. Commercial use is allowed.",
+    "url": "http://creativecommons.org/licenses/by/4.0/",
+    "slug": "by"
+  },
+  "likeCount": 188,
+  "name": "Wooden Chair - 9MB",
+  "publishedAt": "2024-07-07T10:40:52.054830",
+  "soundCount": 0,
+  "staffpickedAt": null,
+  "tags": [
+    {
+      "name": "wooden",
+      "slug": "wooden",
+      "uri": "https://api.sketchfab.com/v3/tags/wooden"
+    },
+    {
+      "name": "chair",
+      "slug": "chair",
+      "uri": "https://api.sketchfab.com/v3/tags/chair"
+    }
+  ],
+  "thumbnails": {
+    "images": [
+      {
+        "uid": "08251cc23f78433ea9fa11290fc91325",
+        "width": 256,
+        "height": 144,
+        "size": 8000,
+        "url": "https://media.sketchfab.com/models/f49ef941f78b47d4b401a4191d0d7fdc/thumbnails/34aadfe3bad2466394f3aa81327ac249/cfac795531f244ddafe45554af9a7e99.jpeg"
+      },
+      {
+        "uid": "67ce50f98eed4d6b9d96dc69906560ca",
+        "width": 720,
+        "height": 405,
+        "size": 35788,
+        "url": "https://media.sketchfab.com/models/f49ef941f78b47d4b401a4191d0d7fdc/thumbnails/34aadfe3bad2466394f3aa81327ac249/6ccdceb48c1e40c19eec6e0c468624df.jpeg"
+      }
+    ]
+  },
+  "uid": "f49ef941f78b47d4b401a4191d0d7fdc",
+  "uri": "https://api.sketchfab.com/v3/models/f49ef941f78b47d4b401a4191d0d7fdc",
+  "user": {
+    "username": "ahmagh2e",
+    "displayName": "Mehdi Shahsavan",
+    "profileUrl": "https://sketchfab.com/ahmagh2e",
+    "account": "basic",
+    "uid": "73d81967384b423cb9b298dc4612e70c"
+  },
+  "vertexCount": 37497,
+  "viewCount": 2779,
+  "viewerUrl": "https://sketchfab.com/3d-models/wooden-chair-9mb-f49ef941f78b47d4b401a4191d0d7fdc",
+  "isDownloadable": true,
+  "isProtected": false,
+  "description": "Wooden\nchair",
+  "price": null,
+  "downloadCount": 1303,
+  "editorUrl": "https://sketchfab.com/models/f49ef941f78b47d4b401a4191d0d7fdc/edit",
+  "status": {
+    "warning": {},
+    "processing": "SUCCEEDED"
+  },
+  "source": "website",
+  "hasCommentsDisabled": false,
+  "updatedAt": "2024-07-07T13:58:01.049209",
+  "pbrType": null,
+  "textureCount": 2,
+  "materialCount": 1
+}

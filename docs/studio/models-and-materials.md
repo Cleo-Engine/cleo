@@ -38,6 +38,31 @@ The review step shows as *paused*, which is how you tell "waiting on you" from "
 Import creates **material assets** automatically, one per material the file declares, named as the file names
 them (a tool's bare default, like `Material.001`, gets the model's name in front).
 
+### Where an import puts things
+
+Every model gets a folder of its own: imported while you browse **Props**, `Chair.fbx` makes **Props/Chair**.
+A model from an [asset source](asset-sources.md#where-the-files-go) lands in that source's folder for it, or in a
+new folder named after it where you drop it. Inside, each material has a folder named after it, holding the
+material, the textures only it reads, and its instances:
+
+```
+Props/Chair/
+  Chair.model
+  Oak Wood/
+    Oak Wood.mat
+    Textures/            oak_diff.tex, oak_rough.tex (their images in Textures/Source)
+    MaterialInstances/   Oak Wood · Chair.mati
+  Brass/
+    Brass.mat
+    Textures/
+    MaterialInstances/
+  Shared/
+    Textures/            textures two or more of the materials read, or none does
+```
+
+Two materials with one name get **Wood** and **Wood (2)**. A character's new clips and skeleton sit beside the
+model; clips and a skeleton the project already had stay where they are. All of it is yours to move afterwards.
+
 ### How materials are imported
 
 Each format's materials are read the way the format's own standard, and the importers of other engines,
@@ -756,9 +781,12 @@ properties it changes. It is how one model gets its own look without changing th
 uses: a red crate and a blue crate are two instances of one crate material. Every model that uses an instance
 changes with it, and every instance changes with its parent wherever it has not changed that property itself.
 
-An instance is an asset of its own, `.mati`, with a material sphere in front of a faded one as its icon. It
-sits beside its parent in the explorer. A parent in **Poly Haven** or **Creator** keeps its folder as it came,
-so its instances go in **Material Instances** at the top of the game's files instead.
+An instance is an asset of its own, `.mati`, with a material sphere in front of a faded one as its icon. A new
+one goes in a **MaterialInstances** folder beside its parent in the explorer: an instance of **Props/Oak Wood.mat**
+lands in **Props/MaterialInstances**. A parent in **Poly Haven** or **Creator** keeps its folder as it came, so
+instances made for it later go in **Material Instances** at the top of the game's files instead (the ones a model
+import makes stay with the model, in its material's folder: see
+[Where an import puts things](#where-an-import-puts-things)). An instance you have moved stays where you put it.
 
 **Every model wears an instance.** Linking a material to a model — picking it in the model's material slot,
 dropping it on the slot or on the model in the viewport, **+ Create Material** in the slot, or importing a

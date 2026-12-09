@@ -7,6 +7,7 @@ import ExperimentalTag from '../projectFeatures/ExperimentalTag'
 import { addonsByCategory } from './registry'
 import { addonOffPrompt, dependentsOf, missingRequirements, withAddon, withoutAddon } from './dependencies'
 import type { AddonManifest } from './types'
+import { AddonLogo } from './logos'
 
 // Project ▸ Addons: Studio addons this project turns on (Project Settings ▸ addons, so the choice travels
 // with the project). A change applies at once: AddonHost loads or stops the addon.
@@ -63,6 +64,7 @@ function AddonRow({ addon, enabled, onSet }: {
           : on ? `Turn ${addon.name} off for this project` : `Turn ${addon.name} on for this project`} />
       <div className='flex-1 min-w-0'>
         <div className='flex items-baseline gap-2'>
+          {addon.logo && <AddonLogo addon={addon} className='w-3.5 h-3.5 self-center -mr-0.5' />}
           <span className='text-ui font-semibold text-fg'>{addon.name}</span>
           <span className='text-ui-xs text-dim'>{addon.version} · {addon.author}</span>
           {addon.experimental && <ExperimentalTag />}

@@ -54,6 +54,7 @@ After that the two halves are independent, and you can read either first:
 | [Addons](studio/addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
 | [Asset sources](studio/asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
 | [Poly Haven](studio/poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
+| [Sketchfab](studio/sketchfab.md) | The Sketchfab addon: downloadable models, each under its own license, with your API token |
 
 ## The scripting guide
 

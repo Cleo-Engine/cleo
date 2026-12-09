@@ -62,6 +62,7 @@ If you are new, read [Core concepts](../concepts.md) first, then
 | [Addons](addons.md) | Editor addons a project turns on, such as Claude Code and Poly Haven |
 | [Asset sources](asset-sources.md) | Online asset libraries in a dock tab: drag a model, material or sky onto the scene to download, import and place it |
 | [Poly Haven](poly-haven.md) | The Poly Haven addon: free CC0 models, materials and HDRI skies |
+| [Sketchfab](sketchfab.md) | The Sketchfab addon: downloadable models, each under its own license, with your API token |
 
 ## A first pass through Studio
 

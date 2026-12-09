@@ -5,6 +5,8 @@
 // the desktop app sets a User-Agent for Poly Haven's hosts (app-kit/desktop/main.js). No custom request header is
 // sent from here, which also keeps every request free of a CORS preflight.
 
+import { abortable } from '../assetSources/download'
+
 export const POLY_HAVEN_API = 'https://api.polyhaven.com'
 export const POLY_HAVEN_SITE = 'https://polyhaven.com'
 
@@ -53,20 +55,6 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 /** A request that failed, with what to tell the user. */
 export class PolyHavenError extends Error {
   constructor(message: string, readonly status?: number) { super(message); this.name = 'PolyHavenError' }
-}
-
-/** Rejects with an AbortError as soon as `signal` aborts, otherwise settles as `promise` does. */
-export function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return promise
-  if (signal.aborted) return Promise.reject(new DOMException('Aborted', 'AbortError'))
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(new DOMException('Aborted', 'AbortError'))
-    signal.addEventListener('abort', onAbort, { once: true })
-    promise.then(
-      v => { signal.removeEventListener('abort', onAbort); resolve(v) },
-      e => { signal.removeEventListener('abort', onAbort); reject(e) },
-    )
-  })
 }
 
 /**

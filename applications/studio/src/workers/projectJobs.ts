@@ -33,6 +33,11 @@ export interface PublishFiles {
    * splash pictures (splash/<texture id>.<ext>).
    */
   images?: Record<string, ArrayBuffer>;
+  /**
+   * CREDITS.txt: who made the downloaded assets the game ships, under which license (features/assetSources/
+   * credits.ts). Absent when it ships none that came from an asset source.
+   */
+  credits?: string;
 }
 
 /** Player templates are fetched same-origin on the main thread and handed to the job. */
@@ -57,6 +62,8 @@ export type ProjectJob =
       icons?: { png: ArrayBuffer; ico: ArrayBuffer };
       /** The splash's image files (PublishFiles.images). */
       images?: Record<string, ArrayBuffer>;
+      /** CREDITS.txt (PublishFiles.credits). */
+      credits?: string;
     }
   | { kind: 'exportBundle'; bundle: BundleData }
   | { kind: 'importBundle'; buffer: ArrayBuffer }
@@ -159,6 +166,7 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progres
     scriptsJs,
     ...(job.icons ? { icons: job.icons } : {}),
     ...(job.images ? { images: job.images } : {}),
+    ...(job.credits ? { credits: job.credits } : {}),
   };
 
   if (!job.zip) return { result: { kind: 'publish', files, warnings, notes }, transfer: [gameBin] };
@@ -174,10 +182,14 @@ async function runPublish(job: Extract<ProjectJob, { kind: 'publish' }>, progres
     archive.file('icon.ico', job.icons.ico, ZIP_STORE);
   }
   for (const [file, bytes] of Object.entries(job.images ?? {})) archive.file(file, bytes, zipOptionsFor(file));
+  if (job.credits) archive.file(CREDITS_FILE, job.credits, ZIP_TEXT);
   const zipped = await archive.generateAsync({ type: 'arraybuffer' });
 
   return { result: { kind: 'publish', zip: zipped, warnings, notes }, transfer: [zipped] };
 }
+
+/** The credits' file beside index.html (PublishFiles.credits). */
+export const CREDITS_FILE = 'CREDITS.txt';
 
 const ZIP_TEXT = { compression: 'DEFLATE', compressionOptions: { level: 6 } } as const;
 const ZIP_STORE = { compression: 'STORE' } as const;

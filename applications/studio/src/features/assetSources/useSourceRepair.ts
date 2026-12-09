@@ -12,6 +12,7 @@ import { committedVfs } from '../assets/VfsContext'
 import { assetSourceById } from './registry'
 import { facePng } from './skyFaces'
 import { fileForTexture, missingSourceTextures, type MissingSourceGroup } from './repair'
+import { withSourceCredentials } from './sourceAccounts'
 
 // Getting back the bytes of downloaded textures the project lost (repair.ts says which and why): each download is
 // made again and every missing texture registered from its file under its own id. The texture reconciler then turns
@@ -87,7 +88,8 @@ export async function restoreSourceTextures(groups: readonly MissingSourceGroup[
 async function restoreGroup(g: MissingSourceGroup, signal: AbortSignal, onProgress: (loaded: number, total: number) => void): Promise<number> {
   const source = assetSourceById(g.sourceId)
   if (!source) throw new Error(`${g.sourceName} is not on in this project (Project ▸ Addons)`)
-  const download = await source.download({ kind: g.kind, itemId: g.assetId, variant: g.variant }, onProgress, signal)
+  const download = await withSourceCredentials(source, credentials =>
+    source.download({ kind: g.kind, itemId: g.assetId, variant: g.variant }, onProgress, signal, credentials), signal)
   const tm = TextureManager.Instance
   const entries = committedVfs()?.vfs.entries ?? []
   const register = (t: TextureAsset, file: File) => {

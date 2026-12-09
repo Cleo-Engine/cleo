@@ -295,6 +295,7 @@ disturb your layout.
 | **Saves** | The saves the game wrote while it played in Studio, newest first: inspect one, play from it, export, import or delete. The tab after the Add palettes, and shown where they are. See [Saves](saves.md). |
 | **Mixer** | The project's buses as channel strips: inserts, sends, output, mute, solo, fader and a live meter each, Master on the right. See [Audio](audio.md#mixer). |
 | **Poly Haven** | Poly Haven's free models, materials and HDRI skies, to drag onto the viewport or the Assets explorer. Shown while the project has the Poly Haven addon on. See [Poly Haven](poly-haven.md). |
+| **Sketchfab** | Sketchfab's downloadable models, each under its own license, to drag onto the viewport or the Assets explorer. Shown while the project has the Sketchfab addon on. See [Sketchfab](sketchfab.md). |
 | **Sequencer** | The timeline of the sequence asset the tab edits: tracks, sections and keys, a scrubbable preview over the open scene. Sequencer mode only. See [Sequencer](sequencer.md). |
 | **Clips** | The animator's clips (animator mode). |
 | **Parameters** | The animator's parameters, events and action slots (animator mode). |

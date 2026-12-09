@@ -3,6 +3,7 @@
 // window shows. Each line says what the game will do, the way the build decides it (publishChoices.ts, MenuBar's
 // runPublish, the desktop shell's fallbacks), not only what is wrong.
 
+import { licenseChecks, type SourceCredit } from '../assetSources/credits'
 import { iconWarnings } from './gameIcons'
 import { publishedStartScene } from './publishChoices'
 import {
@@ -40,6 +41,11 @@ export interface PublishCheckInput {
   /** The graphics API this Studio runs on, which "Same as Studio" publishes with. */
   editorBackend: 'webgpu' | 'webgl2'
   icon: PublishIconState
+  /**
+   * The downloaded assets of the project (features/assetSources/credits.ts), marked by whether the game ships them:
+   * their licenses' limits, and the CREDITS.txt the publish writes.
+   */
+  sourceCredits?: readonly SourceCredit[]
 }
 
 /** The version a desktop build is given when the project's is not one (app-kit/desktop/main.js). */
@@ -111,6 +117,9 @@ export function checkPublishSettings(input: PublishCheckInput): PublishCheck[] {
     warning(`Online play's player template "${net.playerTemplate}" is gone: joining players get the level's own player characters.`)
   if (net.enabled && !net.allocator.trim())
     info('Online play has no allocator: the published page joins only a host named in its address (?join=…).')
+
+  // Downloaded assets: licenses that limit what the game may be, and the credits it carries.
+  if (input.sourceCredits) out.push(...licenseChecks(input.sourceCredits))
 
   // Notes on what a publish fills in.
   const name = resolveGameName(settings, input.projectName)

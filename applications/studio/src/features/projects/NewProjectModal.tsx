@@ -10,6 +10,7 @@ import FeaturePicker, { presetChoice, type FeatureChoice } from '../projectFeatu
 import { useFeatureSizes } from '../projectFeatures/featureSizes'
 import { BUILT_IN_ADDONS, addonsByCategory } from '../addons/registry'
 import ExperimentalTag from '../projectFeatures/ExperimentalTag'
+import { AddonLogo } from '../addons/logos'
 import { missingRequirements, withAddon, withoutAddon } from '../addons/dependencies'
 
 // The new-project dialog: a name, the engine features its games ship (a preset to start from, every box
@@ -79,7 +80,7 @@ export default function NewProjectModal({ onClose, onCreated }: { onClose: () =>
                     title={missing.length > 0 ? `Needs the ${missing.map(m => m.name).join(' and ')} addon` : a.description}
                     onChange={on => setAddons(list => on ? withAddon(list, a.id) : withoutAddon(list, a.id))} />
                   <div className='min-w-0'>
-                    <div className='flex items-center gap-1.5 text-ui text-fg'>{a.name}{a.experimental && <ExperimentalTag variant='icon' />}</div>
+                    <div className='flex items-center gap-1.5 text-ui text-fg'><AddonLogo addon={a} />{a.name}{a.experimental && <ExperimentalTag variant='icon' />}</div>
                     <div className='text-ui-xs text-muted'>{a.description}</div>
                     {missing.length > 0 && <div className='text-ui-xs text-dim'>Needs the {missing.map(m => m.name).join(' and ')} addon.</div>}
                   </div>

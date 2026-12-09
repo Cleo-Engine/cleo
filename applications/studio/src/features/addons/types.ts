@@ -107,5 +107,10 @@ export interface AddonManifest {
   readonly requires?: readonly string[]
   /** The dock panels it brings while it runs. */
   readonly panels?: readonly AddonPanelSpec[]
+  /**
+   * The official mark of the service it is built on, unaltered (addons/logos.tsx): drawn beside its name in
+   * Project ▸ Addons, the new-project list and its dock tabs. Sized by its container.
+   */
+  readonly logo?: ComponentType<{ className?: string }>
   load(): Promise<AddonModule>
 }

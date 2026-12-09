@@ -147,6 +147,8 @@ export interface PublishJobInput {
   icons?: { png: ArrayBuffer; ico: ArrayBuffer };
   /** The splash's image files (features/publish/splashFiles.ts), by their path beside index.html. */
   images?: Record<string, ArrayBuffer>;
+  /** CREDITS.txt (features/assetSources/credits.ts), when the game ships downloaded assets. */
+  credits?: string;
 }
 
 export interface PublishJobOutput {

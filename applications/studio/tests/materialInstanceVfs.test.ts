@@ -43,14 +43,14 @@ describe('the .mati extension', () => {
 })
 
 describe('reconcile', () => {
-  it('indexes an instance under .mati, beside its parent when asked where its parent is', () => {
+  it('indexes an instance under .mati, in a MaterialInstances folder beside its parent', () => {
     const first = reconcileVfs(EMPTY, libs({ materials: [parent] }), { landingFolder: '/Walls' }).next
     expect(first.entries[0].path).toBe('/Walls/Bricks.mat')
     const second = reconcileVfs(first, libs({ materials: [parent, inst] }), {
       landingFolder: '/Elsewhere',
       placeFolder: (kind, id, folderOf) => kind === 'material' && id === 'i' ? materialInstanceHome(folderOf('material', 'p'), []) : undefined,
     }).next
-    expect(second.entries.find(e => e.assetId === 'i')?.path).toBe('/Walls/Bricks · Crate.mati')
+    expect(second.entries.find(e => e.assetId === 'i')?.path).toBe('/Walls/MaterialInstances/Bricks · Crate.mati')
     expect(second.entries.find(e => e.assetId === 'i')?.kind).toBe('material')
   })
 
@@ -59,7 +59,7 @@ describe('reconcile', () => {
       landingFolder: '/',
       placeFolder: (_kind, id, folderOf) => id === 'p' ? '/Walls' : id === 'i' ? materialInstanceHome(folderOf('material', 'p'), []) : undefined,
     }).next
-    expect(out.entries.map(e => e.path).sort()).toEqual(['/Walls/Bricks · Crate.mati', '/Walls/Bricks.mat'])
+    expect(out.entries.map(e => e.path).sort()).toEqual(['/Walls/Bricks.mat', '/Walls/MaterialInstances/Bricks · Crate.mati'])
   })
 
   it('renames a flattened instance to .mat in the same folder, never moving it', () => {
@@ -73,7 +73,8 @@ describe('reconcile', () => {
   it('keeps instances of an external root\'s material out of it', () => {
     expect(materialInstanceHome('/Poly Haven/Bricks', ['/Poly Haven', '/Creator'])).toBe(MATERIAL_INSTANCES_FOLDER)
     expect(materialInstanceHome('/Creator/Foliage/Oak', ['/Poly Haven', '/Creator'])).toBe(MATERIAL_INSTANCES_FOLDER)
-    expect(materialInstanceHome('/Walls', ['/Poly Haven'])).toBe('/Walls')
+    expect(materialInstanceHome('/Walls', ['/Poly Haven'])).toBe('/Walls/MaterialInstances')
+    expect(materialInstanceHome('/', [])).toBe('/MaterialInstances')
     expect(materialInstanceHome(undefined, [])).toBeUndefined()
   })
 })

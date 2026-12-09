@@ -42,8 +42,9 @@ export type ModelImportOptions = {
   /** Whether the review modal's "Normalize size" starts on (default on). */
   normalizeByDefault?: boolean;
   /**
-   * The asset-explorer folder the import's models, materials and textures first appear in, in place of the one
-   * being browsed (utils/vfsPlacements.ts).
+   * The model's own asset-explorer folder, laid out by utils/importLayout.ts (a folder per material, Shared), in
+   * place of a new one named after the model inside the folder being browsed. An import of several models makes a
+   * folder for each inside it.
    */
   folder?: string;
 };
