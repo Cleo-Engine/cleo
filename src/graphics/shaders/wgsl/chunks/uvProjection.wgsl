@@ -158,7 +158,7 @@ fn chartFrame(N: vec3<f32>, dpx: vec3<f32>, dpy: vec3<f32>, dux: vec2<f32>, duy:
 
 /** Decode one normal-map texel through `frame`. */
 fn decodeNormal(texel: vec3<f32>, frame: mat3x3<f32>) -> vec3<f32> {
-    return normalize(frame * normalize(texel * 2.0 - 1.0));
+    return normalize(frame * normalize(normalMapDeadZone(texel * 2.0 - 1.0)));
 }
 
 /**

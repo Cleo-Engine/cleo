@@ -295,10 +295,12 @@ fn resolveTerrainSurface(fragPos: vec3<f32>, baseUv: vec2<f32>, tbn: mat3x3<f32>
             // Strength scales the tangent-plane tilt; 0 leaves the geometric normal.
             if (flags.z > 0.5) {
                 let tn = texel.rgb * 2.0 - 1.0;
-                n = normalize(tbn * vec3<f32>(tn.xy * blend.z, tn.z));
+                let flatN = normalMapDeadZone(tn);  // an 8-bit flat (127 or 128) read as flat
+                n = normalize(tbn * vec3<f32>(flatN.xy * blend.z, flatN.z));
                 // What a far mip averages out of this surface's bumps goes into its roughness, before the
                 // blend: see normalMapRoughness (chunks/modelVarying.wgsl).
-                surfRoughness = normalMapRoughness(surfRoughness, length(tn), blend.z, u_terrain.u_specularAA);
+                let mipWeight = normalMapMipWeight(gx, gy, vec2<f32>(textureDimensions(u_surfNormal_texture, 0)));
+                surfRoughness = normalMapRoughness(surfRoughness, length(tn), blend.z, mipWeight, u_terrain.u_specularAA);
             }
             if (flags.w > 0.5) { height = select(texel.a, 1.0 - texel.a, color.a > 0.5); }
         }

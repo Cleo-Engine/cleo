@@ -363,7 +363,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     if (u_material.hasNormalMap != 0) {
         if (su.mode == UV_MESH) {
             var n = sampleSurface(u_material_normalMap_texture, u_material_normalMap_sampler, su, su.uv0).rgb;
-            n = normalize(n * 2.0 - 1.0);
+            n = normalize(normalMapDeadZone(n * 2.0 - 1.0));
             normal = normalize(tbn * n);
         } else {
             normal = projectedNormal(u_material_normalMap_texture, u_material_normalMap_sampler, su, su.uv0, tbn[2]);

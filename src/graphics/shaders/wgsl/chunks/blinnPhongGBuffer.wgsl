@@ -101,7 +101,7 @@ fn fs_main(in: VertexOutput) -> GBuffer {
     if (u_material.hasNormalMap != 0) {
         if (su.mode == UV_MESH) {
             var n = sampleSurface(u_material_normalMap_texture, u_material_normalMap_sampler, su, su.uv0).rgb;
-            n = normalize(n * 2.0 - 1.0);
+            n = normalize(normalMapDeadZone(n * 2.0 - 1.0));
             N = normalize(tbn * n);
             // Never let a degenerate frame (or map texel) make the normal NaN: see safeNormalize.
             N = select(tbn[2], N, dot(N, N) > 1e-12);

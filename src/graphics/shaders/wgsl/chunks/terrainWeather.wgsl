@@ -249,7 +249,7 @@ fn applyTerrainWeather(surface: ptr<function, TerrainSurface>, p: vec3<f32>, tbn
                 }
                 if (flags.z > 0.5) {
                     let texel = sampleSurfaceArray(u_surfNormal_texture, u_surfNormal_sampler, uv, layer, gx, gy, at);
-                    let tn = texel.rgb * 2.0 - 1.0;
+                    let tn = normalMapDeadZone(texel.rgb * 2.0 - 1.0);
                     snowN = normalize(tbn * vec3<f32>(tn.xy * blend.z, tn.z));
                 }
                 snowReflect = u_terrain.u_surfShade[layer].x;

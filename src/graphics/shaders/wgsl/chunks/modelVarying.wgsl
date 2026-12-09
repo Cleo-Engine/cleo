@@ -135,16 +135,57 @@ fn filterSpecularRoughness(perceptualRoughness: f32, N: vec3<f32>, enabled: i32)
  * into the lobe the same way the geometric variance is, in alpha, with the same threshold.
  *
  * `rawLength` is the UN-normalised length of the decoded map texel (`texel * 2 - 1`), `strength` the
- * normal strength applied to its tilt (the variance scales with its square). At full resolution a map's
- * texels are unit length, so up close nothing changes.
+ * normal strength applied to its tilt (the variance scales with its square), `mipWeight` how far into its
+ * mips the sample reads (`normalMapMipWeight`).
+ *
+ * ONLY WHAT A MIP AVERAGED AWAY COUNTS. A full-resolution texel of a real map is NOT unit length: 8 bits
+ * round it, and JPEG moves it further (a "flat" texel's blue at 254 instead of 255 is length 0.992). Read as
+ * lost spread, that rounding widened a mirror's roughness from 0 to 0.35 texel by texel, in JPEG's 8x8
+ * blocks: a polished surface broke into hard-edged patches of sharp and blurred reflection. So nothing is
+ * added up close (`mipWeight` 0), and in a mip a length within the encoding's own error of unit counts as
+ * unit (`NORMAL_MAP_LENGTH_TOLERANCE`), the shortening measured only from there: a mip's average keeps that
+ * error, since JPEG never rounds blue above 255. Near roughness 0 the fourth root turns any variance left
+ * over into a visible blur, so the tolerance is a length, which leaves none, not a variance subtracted.
+ * Three steps clears an 8-bit JPEG mirror's whole mip chain and keeps a carved frame's spread.
  */
-fn normalMapRoughness(perceptualRoughness: f32, rawLength: f32, strength: f32, enabled: i32) -> f32 {
-    let r = clamp(rawLength, 1e-3, 1.0);
-    let variance = (1.0 - r) / r * strength * strength;
+const NORMAL_MAP_LENGTH_TOLERANCE: f32 = 6.0 / 255.0;  // three 8-bit steps of the stored z
+
+fn normalMapRoughness(perceptualRoughness: f32, rawLength: f32, strength: f32, mipWeight: f32, enabled: i32) -> f32 {
+    let r = clamp(rawLength / (1.0 - NORMAL_MAP_LENGTH_TOLERANCE), 1e-3, 1.0);
+    let variance = (1.0 - r) / r * strength * strength * mipWeight;
     let kernel = min(2.0 * variance, SPECULAR_AA_THRESHOLD);
     let alpha = perceptualRoughness * perceptualRoughness;
     let filtered = sqrt(sqrt(clamp(alpha * alpha + kernel, 0.0, 1.0)));
     return select(perceptualRoughness, filtered, enabled != 0);
+}
+
+/**
+ * How far a map sample reads into its mips, for `normalMapRoughness`: 0 at full resolution or magnified (a
+ * surface seen up close), 1 from the first mip on, between the two where trilinear filtering blends them.
+ * The level is the one `textureSampleGrad` picks from the same uv gradients (`dx`, `dy`) on a map of `size`.
+ */
+fn normalMapMipWeight(dx: vec2<f32>, dy: vec2<f32>, size: vec2<f32>) -> f32 {
+    let tx = dx * size;
+    let ty = dy * size;
+    let footprint = max(dot(tx, tx), dot(ty, ty));
+    return clamp(0.5 * log2(max(footprint, 1e-8)), 0.0, 1.0);
+}
+
+/**
+ * A decoded normal-map texel (`texel * 2 - 1`) with an 8-bit map's "flat" read as flat.
+ *
+ * An 8-bit channel cannot store 0: flat is 127.5, which a map rounds to 127 or to 128 (decoded -1/255 or +1/255,
+ * a 0.22 degree tilt each way), and JPEG flips a texel between the two in its 8x8 blocks. On a mirror, which
+ * doubles a tilt, neighbouring blocks then reflect about a degree apart, and a flat glass breaks its reflection up
+ * into patches (Poly Haven's Ornate Mirror 01). So both read as 0 here: the tangent-plane components inside
+ * `NORMAL_MAP_FLAT_ZONE` are 0, and those beyond it move in by it, so the mapping stays continuous. Real detail
+ * loses that half-step, a 0.22 degree tilt nothing but a mirror shows. z is left alone; normalise after.
+ */
+const NORMAL_MAP_FLAT_ZONE: f32 = 1.0 / 255.0;
+
+fn normalMapDeadZone(n: vec3<f32>) -> vec3<f32> {
+    let xy = sign(n.xy) * max(abs(n.xy) - vec2<f32>(NORMAL_MAP_FLAT_ZONE), vec2<f32>(0.0));
+    return vec3<f32>(xy, n.z);
 }
 /** Rebuild the TBN basis from the three varyings. Columns are tangent, bitangent, normal. */
 fn tbnOf(in: VertexOutput) -> mat3x3<f32> {
