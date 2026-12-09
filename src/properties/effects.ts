@@ -97,7 +97,8 @@ declareProperties(MusicNode, 'Music', [
         { key: 'playOnStart', label: 'Play on start', type: Boolean, divider: true },
         { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db', divider: true },
         { key: 'intensity', type: Number, min: 0, max: 1, step: 0.01, unit: '%', divider: true },
-        { key: 'pausesWithGame', label: 'Pauses with game', type: Boolean },
+        { key: 'pausesWithGame', label: 'Pauses with game', type: Boolean, divider: true },
+        { key: 'channel', type: String },
     ] },
 ], { docs: 'studio/music', section: 'the-music-node' });
 
@@ -111,7 +112,8 @@ const rhythmWindow = (key: keyof RhythmWindowsMs, label: string, divider = true)
 declareProperties(RhythmNode, 'Rhythm', [
     { title: '', props: [
         { key: 'musicNodeId', label: 'Music', type: MusicNode, divider: true, ...nodeIdAccess<RhythmNode>('musicNodeId') },
-        { key: 'lookahead', type: Number, min: 0.25, max: 30, step: 0.25, unit: 's' },
+        { key: 'lookahead', type: Number, min: 0.25, max: 30, step: 0.25, unit: 's', divider: true },
+        { key: 'channel', type: String },
     ] },
     { title: 'Timing', props: [
         rhythmWindow('perfect', 'Perfect'), rhythmWindow('great', 'Great'), rhythmWindow('good', 'Good'),
@@ -130,7 +132,8 @@ declareProperties(DialogueNode, 'Dialogue', [
         { key: 'playOnStart', label: 'Play on start', type: Boolean, divider: true },
         { key: 'spatial', type: Boolean, divider: true },
         { key: 'captions', type: Boolean, divider: true },
-        { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db' },
+        { key: 'volume', type: Number, min: 0, max: 1, step: 0.01, display: 'db', divider: true },
+        { key: 'channel', type: String },
     ] },
 ], { docs: 'studio/dialogue', section: 'the-dialogue-node' });
 

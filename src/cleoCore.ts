@@ -134,7 +134,7 @@ export type { MusicPlayerHost, MusicSpan } from "./audio/music/musicPlayer";
 // The audio clock as heard: context time leaving the speakers, mapped onto performance.now() (input, frames).
 export { AudioClock } from "./audio/audioClock";
 export type { AudioClockContext } from "./audio/audioClock";
-export { AUDIO_CHANNEL, fireAudioEvent } from "./audio/audioEvents";
+export { MUSIC_CHANNEL, RHYTHM_CHANNEL, DIALOGUE_CHANNEL, MUSIC_EVENTS, RHYTHM_EVENTS, DIALOGUE_EVENTS, eventChannelOr, fireAudioEvent } from "./audio/audioEvents";
 export type { MusicEventInfo, MusicEventName, DialogueEventInfo, DialogueEventName, RhythmEventInfo } from "./audio/audioEvents";
 export type { ExposureOverrides } from "./core/scene/nodes/exposureVolumeNode";
 export type { SkinnedClothData } from "./physics/cloth/skinnedClothData";
@@ -702,10 +702,16 @@ registerCore('cleo', CleoCoreAPI);
 // `import { attribute, onAction } from 'cleo/decorators'`: the script decorators, kept out of the barrel. Here
 // rather than in cleo.ts so the published player has them too; the full engine adds nothing to them.
 import * as CleoDecoratorsAPI from "./decorators";
-// `@pick` is gone: a field's type says what it names. An old script importing it fails as it loads, saying so.
+// Decorators that are gone: an old script importing one fails as it loads, saying what to write instead.
 const CleoDecoratorsModule: Record<string, unknown> = { ...CleoDecoratorsAPI };
-Object.defineProperty(CleoDecoratorsModule, 'pick', {
-    enumerable: false, configurable: true,
-    get() { throw new Error("'@pick' is gone: a field's type says what it names now -- `clip: ClipName`, `cue: SoundName`, `next: NodeName` (docs/scripting/attribute-types.md)"); },
-});
+const GONE_DECORATORS: Record<string, string> = {
+    pick: "'@pick' is gone: a field's type says what it names now -- `clip: ClipName`, `cue: SoundName`, `next: NodeName` (docs/scripting/attribute-types.md)",
+    onClipEvent: "'@onClipEvent' is gone: listen on the animation channel at the node -- `@eventListener('animation:hit')`, and for one clip `@eventListener('animation:hit', { where: { clip: 'Swing' } })` (docs/scripting/events.md)",
+    onMusicEvent: "'@onMusicEvent' is gone: a Music node fires on its channel -- `@onEvent('music:Beat')`, `@onEvent('music:Bar', { where: { section: 'Combat' } })`; `@eventListener('music:Beat')` for only the music this node or one beneath it plays (docs/scripting/events.md)",
+    onRhythmEvent: "'@onRhythmEvent' is gone: a Rhythm node fires on its channel -- `@onEvent('rhythm:Hit')`, `@onEvent('rhythm:Miss', { where: { lane: 0 } })`; `@eventListener('rhythm:Hit')` for only this node's or one beneath it (docs/scripting/events.md)",
+    onDialogueEvent: "'@onDialogueEvent' is gone: a Dialogue node fires on its channel -- `@onEvent('dialogue:Line')`, `@onEvent('dialogue:Line', { where: { speaker: 'Mara' } })`; `@eventListener('dialogue:Line')` for only this node's or one beneath it (docs/scripting/events.md)",
+};
+for (const [name, message] of Object.entries(GONE_DECORATORS)) {
+    Object.defineProperty(CleoDecoratorsModule, name, { enumerable: false, configurable: true, get() { throw new Error(message); } });
+}
 registerCore('cleo/decorators', CleoDecoratorsModule);

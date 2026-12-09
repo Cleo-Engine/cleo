@@ -4,7 +4,7 @@ import { Node } from "./node";
 import { MusicNode } from "./musicNode";
 import { AudioManager } from "../../../audio/audioManager";
 import { InputSystem } from "../../../input/inputSystem";
-import { fireAudioEvent, type RhythmEventInfo } from "../../../audio/audioEvents";
+import { eventChannelOr, fireAudioEvent, RHYTHM_CHANNEL, type RhythmEventInfo, type RhythmEventName } from "../../../audio/audioEvents";
 import type { MusicChart } from "../../../audio/music/musicData";
 import { tempoMap } from "../../../audio/music/tempoMap";
 import {
@@ -47,6 +47,8 @@ export interface RhythmNodeOptions {
     /** The sample the assist plays (its id); absent: a synthesized tick. */
     assistSound?: string | null;
     assistVolume?: number;
+    /** The event channel it fires on; absent, empty or not a channel name: `rhythm`. */
+    channel?: string;
 }
 
 /** A note as a game draws it: where it is in time from what the player sees and hears now, and how it went. */
@@ -72,7 +74,7 @@ export interface RhythmNoteView {
 }
 
 /** The rhythm events: also fired, each, as `Judgement` for a hit or a miss. */
-export type RhythmEventName = 'Hit' | 'Miss' | 'Judgement' | 'ComboBreak' | 'HoldStart' | 'HoldEnd' | 'ChartStart' | 'ChartEnd';
+export type { RhythmEventName };
 
 const toWindows = (ms: RhythmWindowsMs): JudgeWindows => ({
     perfect: ms.perfect / 1000, great: ms.great / 1000, good: ms.good / 1000, bad: ms.bad / 1000, holdRelease: ms.holdRelease / 1000,
@@ -95,10 +97,10 @@ const sameWindows = (a: RhythmWindowsMs, b: RhythmWindowsMs): boolean =>
  * Plays a rhythm chart over a Music node's song: the notes of one of the song's charts, judged against the player's
  * presses on each lane's input action, on the audio clock as heard (each press at the moment it was made, the
  * player's calibration taken off). Draws nothing: a game reads `upcoming()` and draws its own notes, and listens for
- * `@onRhythmEvent('Hit')`, `'Miss'`, `'ComboBreak'`... at this node.
+ * `Hit`, `Miss`, `ComboBreak`... fired at this node on its event channel (`rhythm` unless it names another).
  *
  *   for (const note of rhythm.upcoming()) drawNote(note.lane, note.timeUntil * speed)
- *   @onRhythmEvent('Hit') hit(info) { this.flash(info.lane, info.judgement) }
+ *   @onEvent('rhythm:Hit') hit(info) { this.flash(info.lane, info.judgement) }
  *
  * It judges while the scene plays, before scripts update, so a handler and `onUpdate` see this frame's results. The
  * chart follows the music: a looping section replays its notes each pass, a move brings the new section's notes.
@@ -112,6 +114,7 @@ export class RhythmNode extends Node {
     public assistTick: boolean;
     public assistSound: string | null;
     public assistVolume: number;
+    private _channel: string;
 
     private _state: JudgeState | null = null;
     private _instances: NoteInstance[] = [];
@@ -131,7 +134,14 @@ export class RhythmNode extends Node {
         this.assistTick = options.assistTick === true;
         this.assistSound = typeof options.assistSound === 'string' && options.assistSound ? options.assistSound : null;
         this.assistVolume = clamp01(finiteOr(options.assistVolume, 0.8));
+        this._channel = typeof options.channel === 'string' ? options.channel : '';
     }
+
+    /** The event channel it fires on, as typed: '' (or a name that can't be a channel) fires on `rhythm`. */
+    public get channel(): string { return this._channel; }
+    public set channel(v: string) { this._channel = typeof v === 'string' ? v.trim() : ''; }
+    /** The channel its events are on now: {@link channel} when it names one, else `rhythm`. */
+    public get eventChannel(): string { return eventChannelOr(this._channel, RHYTHM_CHANNEL); }
 
     // -----------------------------------------------------------------------------------------------
     // What it plays
@@ -346,8 +356,8 @@ export class RhythmNode extends Node {
     }
 
     private _fire(name: RhythmEventName, e: JudgeEvent | null, chart: MusicChart | null, time: number): void {
-        fireAudioEvent(name, this, (): RhythmEventInfo => ({
-            source: 'rhythm', event: name, rhythm: this.name, node: this, chart: chart?.name ?? '',
+        fireAudioEvent(name, this.eventChannel, this, (event): RhythmEventInfo => ({
+            source: 'rhythm', event, rhythm: this.name, node: this, chart: chart?.name ?? '',
             lane: e?.lane ?? -1, beat: e?.note?.beat ?? 0, judgement: e?.judgement ?? null,
             offset: e?.offset === null || e?.offset === undefined ? null : e.offset * 1000,
             combo: e ? e.combo : this.combo, score: this.score, accuracy: this.accuracy, time,
@@ -372,6 +382,7 @@ export class RhythmNode extends Node {
                 ...(this.assistTick ? { assistTick: true } : {}),
                 ...(this.assistSound ? { assistSound: this.assistSound } : {}),
                 assistVolume: this.assistVolume,
+                ...(this._channel ? { channel: this._channel } : {}),
             },
         };
     }

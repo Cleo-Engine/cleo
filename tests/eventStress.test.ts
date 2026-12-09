@@ -411,14 +411,15 @@ describe('memory', () => {
     });
 
     const ALL = `import { Node, Events } from 'cleo'
-import { onEvent, eventListener, eventDispatch, observable, onClipEvent } from 'cleo/decorators'
+import { onEvent, eventListener, eventDispatch, observable } from 'cleo/decorators'
 export default class Everything extends Node {
   blob = new Array(512).fill(1)
   @observable hp = 10
   @onEvent('Tick') tick() {}
   @onEvent('combat:Hit', { once: true }) hit() {}
   @eventListener('Ping') ping() {}
-  @onClipEvent('step') step() {}
+  @eventListener('animation:step') step() {}
+  @onEvent(['lights:*', 'fx:Flash']) lights() {}
   @eventDispatch({ name: 'Later', mode: 'deferred' }) later() { return this.blob }
   onStart() {
     this.listen('Manual', () => this.blob)

@@ -31,7 +31,7 @@ export interface DialogueLine {
     slice: string;
     /** The caption in parts over the voice; empty: the whole text for the whole line. */
     segments: DialogueSegment[];
-    /** An event the line fires as it starts (on the `audio` channel, at the node), '' none. */
+    /** An event the line fires as it starts (at the node, on its channel; `'fx:Reveal'` on fx), '' none. */
     event: string;
     /** Seconds a line without a voice shows for; also the least a voiced line shows. */
     hold: number;

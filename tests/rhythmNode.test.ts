@@ -21,7 +21,7 @@ import { RhythmNode } from '../src/core/scene/nodes/rhythmNode';
 import { Node } from '../src/core/scene/nodes/node';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { parseMusic, type MusicData } from '../src/audio/music/musicData';
-import { AUDIO_CHANNEL } from '../src/audio/audioEvents';
+import { RHYTHM_CHANNEL } from '../src/audio/audioEvents';
 import { getChannel } from '../src/core/events/hub';
 import { Rhythm } from '../src/audio/rhythm/rhythmApi';
 import { resetPlayerPrefs } from '../src/core/save/playerPrefs';
@@ -73,7 +73,7 @@ function setup(loop = true) {
 const offs: (() => void)[] = [];
 function listen(names: string[]) {
     const log: string[] = [];
-    for (const name of names) offs.push(getChannel(AUDIO_CHANNEL).on(name, (info: any) => log.push(`${name}:${info.lane}:${info.judgement ?? '-'}`)));
+    for (const name of names) offs.push(getChannel(RHYTHM_CHANNEL).on(name, (info: any) => log.push(`${name}:${info.lane}:${info.judgement ?? '-'}`)));
     return log;
 }
 
@@ -186,6 +186,24 @@ describe('a Rhythm node', () => {
         expect([back.musicNodeId, back.chart, back.laneActions, back.lookahead, back.assistTick, back.assistVolume])
             .toEqual(['score', 'Hard', ['A', '', 'C'], 2, true, 0.5]);
         expect(back.windows).toMatchObject({ perfect: 30, bad: 150 });
+    });
+
+    it('fires on the channel it names, else on rhythm, and keeps it through a save', async () => {
+        const { music, rhythm } = setup();
+        rhythm.channel = 'drums';
+        const heard: string[] = [];
+        offs.push(getChannel('drums').on('*', (info: any) => heard.push(`${info.event}:${info.lane}`)));
+        const onRhythm = listen(['Hit']);
+        frame(music, rhythm, 0.06, { Left: [0.058] });
+        expect(heard).toEqual(['ChartStart:-1', 'Hit:0', 'Judgement:0']);
+        expect(onRhythm).toEqual([]);
+        rhythm.channel = 'not a channel';
+        expect(rhythm.eventChannel).toBe(RHYTHM_CHANNEL);
+        rhythm.channel = 'drums';
+        const root = new Node('root');
+        parseNodeJson(root, await rhythm.serialize());
+        expect((root.children[0] as RhythmNode).channel).toBe('drums');
+        expect(((await new RhythmNode('Plain').serialize()) as any).rhythm.channel).toBeUndefined();
     });
 
     it('keeps its windows in order', () => {

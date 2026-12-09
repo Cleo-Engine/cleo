@@ -5,6 +5,7 @@ import { AudioManager } from "../../../audio/audioManager";
 import { MusicPlayer, type MusicSpan } from "../../../audio/music/musicPlayer";
 import { defaultMusic, parseMusic, type MusicData, type MusicQuantize } from "../../../audio/music/musicData";
 import { tempoMap } from "../../../audio/music/tempoMap";
+import { eventChannelOr, MUSIC_CHANNEL } from "../../../audio/audioEvents";
 import { clamp01, finiteOr } from "../../math";
 
 export interface MusicNodeOptions {
@@ -20,13 +21,15 @@ export interface MusicNodeOptions {
     intensity?: number;
     /** Holds while the game is paused, and goes on when it resumes. */
     pausesWithGame?: boolean;
+    /** The event channel it fires on; absent, empty or not a channel name: `music`. */
+    channel?: string;
 }
 
 /**
  * Adaptive music: plays a song (a `.music` asset, embedded like a sequence: `musicId` records where the copy came from)
  * on the audio clock — sections that loop or lead on, moves between them on the beat or the bar by the song's rules,
  * stems faded in by `intensity` or by script, stingers on the beat — and fires its sections, bars, beats and markers
- * on the `audio` event channel at itself (`@onMusicEvent`).
+ * at itself on its event channel (`music` unless it names another): `@onEvent('music:Beat')`.
  *
  *   music.goTo('Combat')          // when the song's rule from the section playing says (the next bar, say)
  *   music.intensity = 0.8         // the stems for a tense moment
@@ -38,6 +41,7 @@ export class MusicNode extends Node {
     public musicName: string;
     public playOnStart: boolean;
     public pausesWithGame: boolean;
+    private _channel: string;
     private _volume: number;
     private _intensity: number;
     private _player: MusicPlayer | null = null;
@@ -51,9 +55,22 @@ export class MusicNode extends Node {
         this.musicName = typeof options.musicName === 'string' && options.musicName ? options.musicName : name;
         this.playOnStart = options.playOnStart !== false;
         this.pausesWithGame = options.pausesWithGame === true;
+        this._channel = typeof options.channel === 'string' ? options.channel : '';
         this._volume = clamp01(finiteOr(options.volume, 1));
         this._intensity = clamp01(finiteOr(options.intensity, 1));
     }
+
+    /**
+     * The event channel it fires on, as typed: '' (or a name that can't be a channel) fires on `music`. Two songs
+     * playing at once each on a channel of their own are told apart by their listeners: `@onEvent('radio:Beat')`.
+     */
+    public get channel(): string { return this._channel; }
+    public set channel(v: string) {
+        this._channel = typeof v === 'string' ? v.trim() : '';
+        if (this._player) this._player.channel = this.eventChannel;
+    }
+    /** The channel its events are on now: {@link channel} when it names one, else `music`. */
+    public get eventChannel(): string { return eventChannelOr(this._channel, MUSIC_CHANNEL); }
 
     /** The song it plays (its own copy). Setting it takes effect at the next change; what plays goes on. */
     public get music(): MusicData { return this._music; }
@@ -66,6 +83,7 @@ export class MusicNode extends Node {
     private _ensurePlayer(): MusicPlayer {
         if (!this._player) {
             this._player = new MusicPlayer(this._music, AudioManager.Instance.musicHost(), this.musicName, this);
+            this._player.channel = this.eventChannel;
             this._player.volume = this._volume;
             this._player.intensity = this._intensity;
         }
@@ -206,6 +224,7 @@ export class MusicNode extends Node {
                 musicId: this.musicId, musicName: this.musicName, music: structuredClone(this._music),
                 playOnStart: this.playOnStart, volume: this._volume, intensity: this._intensity,
                 ...(this.pausesWithGame ? { pausesWithGame: true } : {}),
+                ...(this._channel ? { channel: this._channel } : {}),
             },
         };
     }

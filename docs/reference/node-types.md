@@ -1048,11 +1048,13 @@ weightAt(p: vec3): number            // 0..1, 0 when disabled
 
 Dialogue (audio/dialogue): plays its lines (`dialogue`, an embedded copy; `dialogueId` the `.dialogue` asset) one at a
 time — each voice a one-shot at its speaker's node (by name) or this node, its caption following the voice's segments —
-or, in random mode, one bark a play. Fires DialogueStart, Line, each line's event, LineEnd, DialogueEnd on `audio`.
+or, in random mode, one bark a play. Fires DialogueStart, Line, each line's event, LineEnd, DialogueEnd at itself on
+its channel (`dialogue` unless `channel` names another; a line's event can name one itself, `'fx:Reveal'`).
 
 ```ts
 dialogue: DialogueData ; dialogueId: string | null ; dialogueName: string
 playOnStart: boolean ; spatial: boolean ; captions: boolean ; volume: number
+channel: string ; get eventChannel: string   // as typed; the one it fires on ('dialogue' when channel names none)
 play(from?: string | number) ; playLine(which) ; skip() ; stop(announce?) ; audition(from?)
 get isPlaying ; get finished ; get currentLine: DialogueLine | null
 frame(gamePaused)               // run by the scene's audio pass
@@ -1061,11 +1063,13 @@ frame(gamePaused)               // run by the scene's audio pass
 ### MusicNode — `'music'`
 
 Adaptive music (audio/music): plays its song (`music`, an embedded copy; `musicId` the `.music` asset it came from) on
-the audio clock, each stem a buffer source into its sample's rack, and fires its events on the `audio` channel at itself.
+the audio clock, each stem a buffer source into its sample's rack, and fires its events at itself on its channel
+(`music` unless `channel` names another).
 
 ```ts
 music: MusicData ; musicId: string | null ; musicName: string
 playOnStart: boolean ; volume: number ; intensity: number ; pausesWithGame: boolean
+channel: string ; get eventChannel: string   // as typed; the one it fires on ('music' when channel names none)
 play(section?) ; audition(section?) ; stop(fade?) ; pause() ; resume()
 goTo(section, { at?: 'now' | 'beat' | 'bar' | 'end', fade? }) ; stinger(name): boolean ; setLayer(stem, dB, seconds?)
 get isPlaying ; get isPaused ; get section: string ; get bar: number ; get beat: number ; get sectionTime: number
@@ -1078,10 +1082,11 @@ frame(gamePaused)               // run by the scene's audio pass
 
 A rhythm chart over a Music node's song (audio/rhythm): lays the chart's notes on the song's playback timeline (each
 note in each pass of a loop), judges each lane's `Input.presses` against them on the heard clock with the player's
-calibration taken off, keeps the score and fires its events on the `audio` channel at itself. Draws nothing.
+calibration taken off, keeps the score and fires its events at itself on its channel (`rhythm` unless `channel` names
+another). Draws nothing.
 
 ```ts
-musicNodeId: string | null ; chart: string ; laneActions: string[]
+musicNodeId: string | null ; chart: string ; laneActions: string[] ; channel: string ; get eventChannel: string
 windows: { perfect, great, good, bad, holdRelease }       // ms
 lookahead: number ; assistTick: boolean ; assistSound: string | null ; assistVolume: number
 get music: MusicNode | null ; get chartData: MusicChart | null ; get lanes: number

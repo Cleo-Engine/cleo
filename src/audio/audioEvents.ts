@@ -1,17 +1,39 @@
 /**
- * The `audio` event channel: what the sound does that game logic follows. Music fires its sections, bars, beats,
- * markers and stingers here; dialogue its lines. Each is fired AT the node that plays it (so `@eventListener` on it or
- * an ancestor hears it), then broadcast to the channel's own listeners (`@onEvent('audio:Bar')`, `@onMusicEvent`).
+ * What the sound does that game logic follows, as events: a Music node's sections, bars, beats and stingers, a Rhythm
+ * node's judgements, a Dialogue node's lines. Each node fires on a channel of its own choosing (`channel`; by default
+ * `music`, `rhythm` and `dialogue`): AT the node (so `@eventListener` on it or an ancestor hears it), then to the
+ * channel's own listeners (`@onEvent('music:Bar')`, `@onEvent('rhythm:*')`). A name an author wrote (a dialogue
+ * line's event) may say another channel: `'fx:Reveal'`.
  *
  * A leaf: it imports only the event hub, so the music player and the nodes can both use it.
  */
 
-import { getChannel, hasScriptListeners } from '../core/events/hub';
+import { ANY_EVENT } from '../core/events/emitter';
+import { isChannelName, resolveEvent, hasScriptListeners } from '../core/events/hub';
 
-export const AUDIO_CHANNEL = 'audio';
+/** The channel a Music node fires on unless it names another. */
+export const MUSIC_CHANNEL = 'music';
+/** The channel a Rhythm node fires on unless it names another. */
+export const RHYTHM_CHANNEL = 'rhythm';
+/** The channel a Dialogue node fires on unless it names another. */
+export const DIALOGUE_CHANNEL = 'dialogue';
 
-/** The music events: also each marker's own name, fired as itself. */
-export type MusicEventName = 'MusicStart' | 'MusicEnd' | 'Section' | 'Transition' | 'Bar' | 'Beat' | 'Marker' | 'Stinger' | 'Loop';
+/** The events a Music node fires of its own (an event track's events are named by the song). */
+export const MUSIC_EVENTS = ['MusicStart', 'MusicEnd', 'Section', 'Transition', 'Bar', 'Beat', 'Marker', 'Stinger', 'Loop'] as const;
+export type MusicEventName = typeof MUSIC_EVENTS[number];
+
+/** The events a Rhythm node fires. */
+export const RHYTHM_EVENTS = ['Hit', 'Miss', 'Judgement', 'ComboBreak', 'HoldStart', 'HoldEnd', 'ChartStart', 'ChartEnd'] as const;
+export type RhythmEventName = typeof RHYTHM_EVENTS[number];
+
+/** The events a Dialogue node fires of its own (a line's own event is named by the dialogue). */
+export const DIALOGUE_EVENTS = ['DialogueStart', 'Line', 'LineEnd', 'DialogueEnd'] as const;
+export type DialogueEventName = typeof DIALOGUE_EVENTS[number];
+
+/** The channel `raw` names when it can name one, else `fallback`: how a node reads the Channel typed into it. */
+export function eventChannelOr(raw: string | null | undefined, fallback: string): string {
+    return typeof raw === 'string' && raw !== '' && isChannelName(raw) ? raw : fallback;
+}
 
 /** What a music event carries. */
 export interface MusicEventInfo {
@@ -34,9 +56,6 @@ export interface MusicEventInfo {
     to?: string;
     name?: string;
 }
-
-/** The dialogue events: also each line's own event name. */
-export type DialogueEventName = 'DialogueStart' | 'DialogueEnd' | 'Line' | 'LineEnd';
 
 /** What a dialogue event carries. */
 export interface DialogueEventInfo {
@@ -87,12 +106,13 @@ export interface RhythmEventInfo {
 }
 
 /**
- * Fire an audio event at `target` (bubbling, then broadcast). Builds nothing when no script listens: the info is
- * made by `info()` only for a listener.
+ * Fire an audio event at `target` (bubbling, then broadcast) on `channel`, or on the channel `name` itself says
+ * (`'fx:Reveal'`). Builds nothing when no script listens: the info is made by `info(plainName)` only for a listener.
+ * A name that is just `'*'` (an author's typo: it can't be sent) fires nothing.
  */
-export function fireAudioEvent(name: string, target: object | null, info: () => MusicEventInfo | DialogueEventInfo | RhythmEventInfo): void {
+export function fireAudioEvent(name: string, channel: string, target: object | null, info: (event: string) => MusicEventInfo | DialogueEventInfo | RhythmEventInfo): void {
     if (!hasScriptListeners()) return;
-    const channel = getChannel(AUDIO_CHANNEL);
-    if (!channel.hasListeners(name)) return;
-    channel.fire(name, [info()], target);
+    const [ch, plain] = resolveEvent(name, channel);
+    if (plain === ANY_EVENT || !ch.hasListeners(plain)) return;
+    ch.fire(plain, [info(plain)], target);
 }

@@ -78,7 +78,7 @@ A [Dialogue](../studio/dialogue.md) node plays lines with voices and captions; `
 
 ```ts
 import { DialogueNode, Captions } from 'cleo'
-import { onDialogueEvent } from 'cleo/decorators'
+import { onEvent } from 'cleo/decorators'
 
 const talk = this.findNode('Intro Talk') as DialogueNode
 talk.play() ; talk.playLine('greet') ; talk.skip() ; talk.stop()
@@ -87,9 +87,12 @@ talk.isPlaying ; talk.currentLine ; talk.finished
 Captions.enabled = true ; Captions.sfx = false ; Captions.size = 'large'   // kept between sessions
 Captions.show('The radio crackles', { seconds: 3 })
 
-@onDialogueEvent('Line') said(info) { this.portrait.show(info.speaker) }
-@onDialogueEvent('DialogueEnd', { dialogue: 'Intro' }) done() { this.openGate() }
+@onEvent('dialogue:Line') said(info) { this.portrait.show(info.speaker) }
+@onEvent('dialogue:DialogueEnd', { where: { dialogue: 'Intro' } }) done() { this.openGate() }
 ```
+
+A Dialogue node fires on the `dialogue` channel unless its **Channel** names another. A line's event can name
+one itself: `fx:Reveal` fires `Reveal` on `fx`.
 
 ## Music
 
@@ -97,7 +100,7 @@ A [Music](../studio/music.md) node plays a song: sections on the audio clock, mo
 
 ```ts
 import { MusicNode } from 'cleo'
-import { onMusicEvent } from 'cleo/decorators'
+import { onEvent } from 'cleo/decorators'
 
 const music = this.findNode('Score') as MusicNode
 music.play() ; music.stop(1)                 // from the start section; a 1 s fade out
@@ -106,8 +109,11 @@ music.stinger('Victory') ; music.intensity = 0.8 ; music.setLayer('Drums', -12, 
 music.section ; music.bar ; music.beat ; music.isPlaying
 music.songTime ; music.songBeat ; music.beatPhase   // as heard, smooth from frame to frame
 
-@onMusicEvent('Beat', { section: 'Combat' }) pulse(info) { this.light.intensity = 2 }
+@onEvent('music:Beat', { where: { section: 'Combat' } }) pulse(info) { this.light.intensity = 2 }
 ```
+
+A Music node fires on the `music` channel unless its **Channel** names another: two songs playing at once, each on a
+channel of its own, are told apart that way.
 
 ### The music clock
 
@@ -143,7 +149,7 @@ It draws nothing; a game reads the notes ahead and draws them.
 
 ```ts
 import { RhythmNode, Rhythm } from 'cleo'
-import { onRhythmEvent } from 'cleo/decorators'
+import { onEvent } from 'cleo/decorators'
 
 const rhythm = this.findNode('Chart') as RhythmNode
 for (const note of rhythm.upcoming()) {         // within `lookahead` s, and those just past still within reach
@@ -160,14 +166,14 @@ rhythm.chart = 'Hard' ; rhythm.laneActions = ['Left', 'Down', 'Up', 'Right']
 rhythm.windows = { perfect: 30 }                // ms, either way
 rhythm.music ; rhythm.chartData ; rhythm.lanes
 
-@onRhythmEvent('Hit') hit(info) { this.flash(info.lane, info.judgement) }
-@onRhythmEvent('Miss', { lane: 0 }) missLeft() { … }
-@onRhythmEvent('ChartEnd') done(info) { this.showResults(info.score, info.accuracy) }
+@onEvent('rhythm:Hit') hit(info) { this.flash(info.lane, info.judgement) }
+@onEvent('rhythm:Miss', { where: { lane: 0 } }) missLeft() { … }
+@onEvent('rhythm:ChartEnd') done(info) { this.showResults(info.score, info.accuracy) }
 ```
 
 The events are **Hit**, **Miss**, **Judgement** (each hit and miss), **ComboBreak**, **HoldStart**, **HoldEnd**,
 **ChartStart** and **ChartEnd**, each with `{ lane, beat, judgement, offset, combo, score, accuracy, time, note,
-chart, rhythm }`.
+chart, rhythm }`, on the `rhythm` channel unless the node's **Channel** names another.
 
 The player's calibration is `Rhythm`: `Rhythm.audioOffset` (ms taken off every press: the delay between hearing and
 pressing the engine cannot see) and `Rhythm.visualOffset` (ms ahead notes are placed, so they reach the eye as their

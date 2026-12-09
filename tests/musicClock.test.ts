@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseMusic, type MusicData } from '../src/audio/music/musicData';
 import { MusicPlayer, MUSIC_LEAD, type MusicPlayerHost } from '../src/audio/music/musicPlayer';
-import { AUDIO_CHANNEL } from '../src/audio/audioEvents';
+import { MUSIC_CHANNEL } from '../src/audio/audioEvents';
 import { getChannel } from '../src/core/events/hub';
 import { FakeAudioContext, FakeBuffer, type FakeNode } from './helpers/fakeAudioContext';
 
@@ -123,7 +123,7 @@ describe('heard, not rendered', () => {
 
     it('fires a beat when it is heard: the output delay after it is rendered', () => {
         const fired: number[] = [];
-        offs.push(getChannel(AUDIO_CHANNEL).on('Bar', (info: any) => fired.push(info.time)));
+        offs.push(getChannel(MUSIC_CHANNEL).on('Bar', (info: any) => fired.push(info.time)));
         const ctx = new FakeAudioContext();
         const player = new MusicPlayer(song(), host(ctx, 0.2));
         player.play();

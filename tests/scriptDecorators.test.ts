@@ -622,7 +622,7 @@ describe('@attribute', () => {
 });
 
 describe("the 'cleo/decorators' module", () => {
-    const NAMES = ['animAction', 'animParam', 'animTrigger', 'attribute', 'bind', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'node', 'observable', 'onAction', 'onClipEvent', 'onDialogueEvent', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onMusicEvent', 'onRhythmEvent', 'onTap', 'options', 'save', 'synced'];
+    const NAMES = ['animAction', 'animParam', 'animTrigger', 'attribute', 'bind', 'child', 'eventDispatch', 'eventListener', 'every', 'find', 'netcall', 'node', 'observable', 'onAction', 'onEnter', 'onEvent', 'onExit', 'onHold', 'onTap', 'options', 'save', 'synced'];
 
     it('is what scripts import the decorators from', () => {
         expect(Object.keys(resolveScriptModule('cleo/decorators')).sort()).toEqual(NAMES);
@@ -641,5 +641,21 @@ describe("the 'cleo/decorators' module", () => {
             import { Node, save } from 'cleo'
             export default class A extends Node { @save kills = 0 }`)))
             .toThrow(`'save' is imported from 'cleo/decorators' now, not 'cleo': import { save } from 'cleo/decorators'`);
+    });
+
+    it.each([
+        ['onClipEvent', "@eventListener('animation:hit'"],
+        ['onMusicEvent', "@onEvent('music:Beat')"],
+        ['onRhythmEvent', "@onEvent('rhythm:Miss', { where: { lane: 0 } })"],
+        ['onDialogueEvent', "@onEvent('dialogue:Line')"],
+        ['pick', 'ClipName'],
+    ])('fails a script importing the removed @%s as it loads, naming what to write instead', (name, replacement) => {
+        expect(() => resolveScriptModule('cleo/decorators')[name]).toThrow(replacement);
+        const node = new Node('n');
+        expect(() => attachScriptFactory(node, compileScript(`
+            import { Node } from 'cleo'
+            import { ${name} } from 'cleo/decorators'
+            export default class A extends Node { @${name}('x') m() {} }`)))
+            .toThrow(replacement);
     });
 });

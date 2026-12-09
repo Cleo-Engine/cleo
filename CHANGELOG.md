@@ -16,6 +16,15 @@ Sections written before that are generated commit lists.
   `GameEvents.on`. Whole-channel listeners run with the event's own listeners by priority (the event's own first on a
   tie). `'*'` itself can't be sent, and `Events.route('lights:*', 'stage:*')` forwards a whole channel. A channel
   with no whole-channel listener costs what it did before.
+- **Sound nodes fire on channels of their own:** the Music, Rhythm and Dialogue nodes fire on `music`, `rhythm` and
+  `dialogue` (the shared `audio` channel is gone), or on the channel their new **Channel** field names, so two songs
+  playing at once each keep to their own; a dialogue line's event can name one itself (`fx:Reveal`). Scripts hear
+  them with `@onEvent` and `@eventListener` and narrow them with `where`: `@onEvent('rhythm:Miss', { where: { lane: 0
+  } })`.
+- **Removed: `@onClipEvent`** (and the unreleased `@onMusicEvent`, `@onRhythmEvent` and `@onDialogueEvent`). They
+  were `@eventListener` and `@onEvent` with a channel and a filter: write `@eventListener('animation:hit')`, and for
+  one clip `@eventListener('animation:hit', { where: { clip: 'Swing' } })`. A script still importing one fails as it
+  loads, saying what to write instead.
 - **Charting in the Music tab:** a song's rhythm charts are edited in its arrangement, a lane per chart lane under
   the sections: click for a tap, drag for a hold, drag notes in time and across lanes, stretch a hold, Shift to select
   several, Delete or right-click to remove, every note on the toolbar's snap (a beat down to an eighth, or triplets).
@@ -35,9 +44,9 @@ Sections written before that are generated commit lists.
   bar, section, marker and note follows). The new **Rhythm** node (Audio ▸ Rhythm) plays a chart over a Music node:
   it judges each lane's input action presses at their own times against the notes on the audio clock as heard
   (Perfect, Great, Good, Bad, Miss, with windows of its own), keeps combo, score and accuracy, follows the music
-  through loops and moves, and fires `@onRhythmEvent('Hit' | 'Miss' | 'Judgement' | 'ComboBreak' | 'HoldStart' |
-  'HoldEnd' | 'ChartStart' | 'ChartEnd')`; `upcoming()` hands a game the notes to draw, and an optional tick sounds on
-  every note. `Rhythm.audioOffset` and `Rhythm.visualOffset` keep the player's calibration. Player contract 84.
+  through loops and moves, and fires `Hit`, `Miss`, `Judgement`, `ComboBreak`, `HoldStart`, `HoldEnd`, `ChartStart`
+  and `ChartEnd` on its channel (`@onEvent('rhythm:Hit')`); `upcoming()` hands a game the notes to draw, and an
+  optional tick sounds on every note. `Rhythm.audioOffset` and `Rhythm.visualOffset` keep the player's calibration. Player contract 84.
 - **Presses at their own time, music as heard:** a key, mouse button or on-screen button tapped and let go between two
   frames is no longer lost (it starts on the next frame and releases on the one after; a rebind capture takes it too),
   and `Input.presses(action)` lists each press and release of the frame with the moment the device reported it, so a
@@ -305,7 +314,7 @@ Sections written before that are generated commit lists.
   barks: lines with speakers, captions and the recorded voices that say them. Its tab lists the lines (type them in
   place, drag to reorder, hear one) and lays the selected line's caption over its voice in timed parts (✂ cuts it at
   its sentences). A new **Dialogue** node (Audio ▸ Dialogue) plays one, each voice at its speaker, and fires its lines
-  as events (`@onDialogueEvent`). **Captions** show what is said and, from a sample's new **Caption**, what is heard
+  as events on its channel (`@onEvent('dialogue:Line')`). **Captions** show what is said and, from a sample's new **Caption**, what is heard
   ("[door creaks]", with the side it came from and a count when it repeats). The project sets how they start (Options ▸
   Project ▸ Audio ▸ Captions); the player's own choice is kept in the game's save storage, and a settings menu changes
   it through `Captions`. Player contract 64.
@@ -314,8 +323,8 @@ Sections written before that are generated commit lists.
   fade), stingers laid over on the beat, and markers. Its tab lays the song out along its bars: drag sections to shape
   them, hear it from any section, move between them as a game would, try the stingers and the intensity. A new
   **Music** node (Audio ▸ Music) plays one; scripts move it (`goTo`, `stinger`, `intensity`, `setLayer`), and follow it
-  with `@onMusicEvent`: its sections, bars, beats, markers and stingers fire on the new `audio` event channel as the
-  audio clock passes them. Stems play through their samples' buses, so the mixer and its ducking apply. Player
+  with `@onEvent('music:Beat')`: its sections, bars, beats, markers and stingers fire on its channel as the audio
+  clock passes them. Stems play through their samples' buses, so the mixer and its ducking apply. Player
   contract 63.
 - **Surfaces, footsteps and impacts:** a new **Surface** asset (Assets ▸ + Add ▸ Surface) says what something is
   made of, for sound: the footstep a step on it makes and the knock something hitting it makes, each a sample (or a

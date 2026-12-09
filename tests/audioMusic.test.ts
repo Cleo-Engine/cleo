@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { defaultMusic, musicSampleIds, parseMusic, type MusicData } from '../src/audio/music/musicData';
 import { barBeatAt, crossings, sectionNamed, transitionFor, untilBoundary } from '../src/audio/music/musicTime';
 import { MusicPlayer, MUSIC_LEAD, type MusicPlayerHost } from '../src/audio/music/musicPlayer';
-import { AUDIO_CHANNEL } from '../src/audio/audioEvents';
+import { MUSIC_CHANNEL } from '../src/audio/audioEvents';
 import { getChannel } from '../src/core/events/hub';
 import { MusicNode } from '../src/core/scene/nodes/musicNode';
 import { Node } from '../src/core/scene/nodes/node';
@@ -100,7 +100,7 @@ describe('the music player', () => {
     afterEach(() => { for (const off of offs.splice(0)) off(); });
     const listen = (names: string[]) => {
         const log: string[] = [];
-        for (const name of names) offs.push(getChannel(AUDIO_CHANNEL).on(name, (info: any) => log.push(`${name}:${info.section}@${info.bar}.${info.beat}`)));
+        for (const name of names) offs.push(getChannel(MUSIC_CHANNEL).on(name, (info: any) => log.push(`${name}:${info.section}@${info.bar}.${info.beat}`)));
         return log;
     };
 
@@ -220,5 +220,25 @@ describe('a Music node', () => {
         expect(back).toBeInstanceOf(MusicNode);
         expect([back.musicId, back.musicName, back.playOnStart, back.volume, back.intensity, back.pausesWithGame]).toEqual(['theme', 'Theme', false, 0.5, 0.3, true]);
         expect(back.music.sections.map(s => s.name)).toEqual(['Calm', 'Combat', 'Outro', 'Intro']);
+        expect((json.music as any).channel).toBeUndefined();
+    });
+
+    it('fires on the channel it names, else on music, and keeps it through a save', async () => {
+        const node = new MusicNode('Radio', { music: song(), playOnStart: false, channel: 'radio' });
+        expect(node.eventChannel).toBe('radio');
+        const root = new Node('root');
+        parseNodeJson(root, await node.serialize());
+        expect((root.children[0] as MusicNode).channel).toBe('radio');
+        node.channel = 'two words';
+        expect(node.eventChannel).toBe(MUSIC_CHANNEL);
+        const ctx = new FakeAudioContext();
+        const player = new MusicPlayer(song(), host(ctx), 'Theme');
+        player.channel = 'radio';
+        const heard: string[] = [];
+        const offs = [getChannel('radio').on('Bar', (i: any) => heard.push(`radio ${i.event}`)), getChannel(MUSIC_CHANNEL).on('Bar', () => heard.push('music'))];
+        player.play();
+        for (let t = 0; t <= 0.2; t += 0.05) { ctx.currentTime = t; player.update(); }
+        expect(heard).toEqual(['radio Bar']);
+        for (const off of offs) off();
     });
 });

@@ -27,14 +27,13 @@
 //
 // A leaf: type-only imports, bar the event system (src/core/events), which imports nothing outside itself.
 import type { NetCallOptions, NetCallTarget, SceneNet } from '../net/sceneNet';
-import { ANIMATION_CHANNEL, CANCEL_EVENT, DEFAULT_CHANNEL, fireEvent, splitEventName } from '../events/hub';
+import { CANCEL_EVENT, DEFAULT_CHANNEL, fireEvent, splitEventName } from '../events/hub';
 import { ANY_EVENT } from '../events/emitter';
 import type { EventDestination } from '../events/broker';
 import type { Node } from '../scene/nodes/node';
 import type { ActionState } from '../../input/actionMap';
 import type { ActionName, TriggerName } from './fieldTypes';
 import { ANIMATOR_CHANNEL } from '../../animation/animatorCommands';
-import { AUDIO_CHANNEL } from '../../audio/audioEvents';
 
 /**
  * Where a class keeps its decorator metadata: the standard `Symbol.metadata`, or, while the JS engine has
@@ -277,10 +276,6 @@ export interface TargetListenerOptions extends EventListenerOptions {
     capture?: boolean;
 }
 
-function splitListened(label: string, name: string, options: EventListenerOptions | undefined, fallback: string): [channel: string, name: string] {
-    return splitAll(label, name, options, fallback)[0];
-}
-
 /**
  * The channel and plain name of each name a listening decorator was given (one, or a list), each pair once. A
  * whole channel (`'lights:*'`) takes in the other names of that channel in the same list: they would be heard twice.
@@ -359,149 +354,6 @@ export function eventListener(name: string | readonly string[], options?: Target
     for (const [channel, event] of pairs) record('@eventListener', context, {
       kind: 'targetEvent', method, name: event, channel, capture: !!options?.capture, ...listenerFields(options),
     });
-  };
-}
-
-/**
- * Calls the method when this node's animator, or one beneath it (the character's model), reaches an event marker
- * on a clip, while the node is awake.
- *
- * The method gets what the marker fired with: `{ event, clip, state, layer, node, animator }`. No subscribing in
- * `onStart`, no unsubscribing in `onDespawn`: a pooled character that respawns hears each marker once.
- *
- * - `@onClipEvent('hit') land(info) { … }` — every clip's `hit` marker
- * - `@onClipEvent('footstep', 'Run') step(info) { … }` — only the Run clip's
- *
- * @param name The marker's name, as the clip's events track shows it.
- * @param clip Only this clip's marker. Empty (the default) for any clip.
- */
-export function onClipEvent(name: string, clip: string = ''): MethodDecorator<[info: any]> {
-  const [channel, event] = splitListened('@onClipEvent', name, undefined, ANIMATION_CHANNEL);
-  return function <This>(_method: (this: This, info: any) => unknown, context: ClassMethodDecoratorContext<This>): void {
-    record('@onClipEvent', context, {
-      kind: 'targetEvent', method: memberName('@onClipEvent', context, 'method'), name: event, channel,
-      capture: false, once: false, priority: 0, ...(clip ? { where: { clip } } : {}),
-    });
-  };
-}
-
-/** What `@onMusicEvent` takes besides the event's name. */
-export interface MusicEventOptions {
-    /** Only while this section (its name) plays. */
-    section?: string;
-    /** Only this song (its asset's name). */
-    music?: string;
-    /**
-     * Only music played by this node or one beneath it (the level's own music, a radio in a room); otherwise any
-     * music anywhere.
-     */
-    local?: boolean;
-}
-
-/**
- * Calls the method when music reaches a point: a section starting, a bar, a beat, a marker by its name, a stinger, a
- * transition, the song starting or ending. Heard as the audio clock passes it, on the `audio` event channel, while the
- * node is awake.
- *
- * The method gets `{ event, music, section, bar, beat, time, name, from, to, node }`.
- *
- * - `@onMusicEvent('Section') section(info) { … }` — each section as it starts (`info.section`)
- * - `@onMusicEvent('Bar', { section: 'Combat' }) pulse(info) { … }` — each bar of the Combat section
- * - `@onMusicEvent('Drop') drop() { … }` — the marker named Drop
- * - `@onMusicEvent('Beat', { local: true }) bob() { … }` — beats of the music this node (or one beneath it) plays
- *
- * @param name `Section`, `Transition`, `Bar`, `Beat`, `Marker` (any marker), `Stinger`, `Loop`, `MusicStart`,
- *   `MusicEnd`, or a marker's own name.
- * @param options `section`, `music`, and `local`.
- */
-export function onMusicEvent(name: string, options: MusicEventOptions = {}): MethodDecorator<[info: any]> {
-  const where: EventWhereLiteral = {
-    source: 'music', ...(options.section ? { section: options.section } : {}), ...(options.music ? { music: options.music } : {}),
-  };
-  return function <This>(_method: (this: This, info: any) => unknown, context: ClassMethodDecoratorContext<This>): void {
-    const method = memberName('@onMusicEvent', context, 'method');
-    if (options.local) record('@onMusicEvent', context, { kind: 'targetEvent', method, name, channel: AUDIO_CHANNEL, capture: false, once: false, priority: 0, where });
-    else record('@onMusicEvent', context, { kind: 'event', method, name, channel: AUDIO_CHANNEL, once: false, priority: 0, where });
-  };
-}
-
-/** What `@onRhythmEvent` takes besides the event's name. */
-export interface RhythmEventOptions {
-    /** Only notes in this lane (its index). */
-    lane?: number;
-    /** Only this judgement: 'Perfect', 'Great', 'Good', 'Bad' or 'Miss'. */
-    judgement?: 'Perfect' | 'Great' | 'Good' | 'Bad' | 'Miss';
-    /** Only this chart (its name). */
-    chart?: string;
-    /** Only the Rhythm node this node is, or one beneath it; otherwise any Rhythm node anywhere. */
-    local?: boolean;
-}
-
-/**
- * Calls the method when a Rhythm node judges its chart: a note hit or missed, a combo broken, a hold begun or ended,
- * the chart starting or ending. On the `audio` event channel, while the node is awake; before scripts update, the
- * frame the press or the miss is read.
- *
- * The method gets `{ event, rhythm, chart, lane, beat, judgement, offset, combo, score, accuracy, time, note }`
- * (`offset` in ms, negative early).
- *
- * - `@onRhythmEvent('Hit') hit(info) { … }` — every note hit (`info.judgement`, `info.lane`)
- * - `@onRhythmEvent('Miss', { lane: 0 }) missLeft() { … }` — notes missed in the first lane
- * - `@onRhythmEvent('Judgement') show(info) { … }` — every hit and every miss
- * - `@onRhythmEvent('ChartEnd') results(info) { … }` — the song over, every note judged
- *
- * @param name `Hit`, `Miss`, `Judgement` (a hit or a miss), `ComboBreak`, `HoldStart`, `HoldEnd`, `ChartStart`,
- *   `ChartEnd`.
- * @param options `lane`, `judgement`, `chart`, and `local`.
- */
-export function onRhythmEvent(name: string, options: RhythmEventOptions = {}): MethodDecorator<[info: any]> {
-  const where: EventWhereLiteral = {
-    source: 'rhythm',
-    ...(typeof options.lane === 'number' ? { lane: options.lane } : {}),
-    ...(options.judgement ? { judgement: options.judgement } : {}),
-    ...(options.chart ? { chart: options.chart } : {}),
-  };
-  return function <This>(_method: (this: This, info: any) => unknown, context: ClassMethodDecoratorContext<This>): void {
-    const method = memberName('@onRhythmEvent', context, 'method');
-    if (options.local) record('@onRhythmEvent', context, { kind: 'targetEvent', method, name, channel: AUDIO_CHANNEL, capture: false, once: false, priority: 0, where });
-    else record('@onRhythmEvent', context, { kind: 'event', method, name, channel: AUDIO_CHANNEL, once: false, priority: 0, where });
-  };
-}
-
-/** What `@onDialogueEvent` takes besides the event's name. */
-export interface DialogueEventOptions {
-    /** Only this dialogue (its asset's name). */
-    dialogue?: string;
-    /** Only lines this speaker (their name) says. */
-    speaker?: string;
-    /** Only this line (its id). */
-    line?: string;
-    /** Only dialogue played by this node or one beneath it. */
-    local?: boolean;
-}
-
-/**
- * Calls the method when dialogue reaches a point: it starting, a line starting or ending, a line's own event, the
- * dialogue ending. On the `audio` event channel, while the node is awake.
- *
- * The method gets `{ event, dialogue, line, index, speaker, text, node }`.
- *
- * - `@onDialogueEvent('Line') line(info) { … }` — each line as it starts (`info.speaker`, `info.text`)
- * - `@onDialogueEvent('Reveal') reveal() { … }` — the line whose event is Reveal
- * - `@onDialogueEvent('DialogueEnd', { dialogue: 'Intro' }) done() { … }` — the Intro conversation finished
- *
- * @param name `DialogueStart`, `Line`, `LineEnd`, `DialogueEnd`, or a line's own event.
- * @param options `dialogue`, `speaker`, `line`, and `local`.
- */
-export function onDialogueEvent(name: string, options: DialogueEventOptions = {}): MethodDecorator<[info: any]> {
-  const where: EventWhereLiteral = {
-    source: 'dialogue', ...(options.dialogue ? { dialogue: options.dialogue } : {}),
-    ...(options.speaker ? { speaker: options.speaker } : {}), ...(options.line ? { line: options.line } : {}),
-  };
-  return function <This>(_method: (this: This, info: any) => unknown, context: ClassMethodDecoratorContext<This>): void {
-    const method = memberName('@onDialogueEvent', context, 'method');
-    if (options.local) record('@onDialogueEvent', context, { kind: 'targetEvent', method, name, channel: AUDIO_CHANNEL, capture: false, once: false, priority: 0, where });
-    else record('@onDialogueEvent', context, { kind: 'event', method, name, channel: AUDIO_CHANNEL, once: false, priority: 0, where });
   };
 }
 

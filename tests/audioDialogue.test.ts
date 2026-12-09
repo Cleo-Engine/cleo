@@ -7,7 +7,7 @@ import { DialogueNode } from '../src/core/scene/nodes/dialogueNode';
 import { Node } from '../src/core/scene/nodes/node';
 import { parseNodeJson } from '../src/core/scene/nodes/parseNodeJson';
 import { AudioManager } from '../src/audio/audioManager';
-import { AUDIO_CHANNEL } from '../src/audio/audioEvents';
+import { DIALOGUE_CHANNEL } from '../src/audio/audioEvents';
 import { getChannel } from '../src/core/events/hub';
 import { resetPlayerPrefs, playerPref } from '../src/core/save/playerPrefs';
 
@@ -136,7 +136,7 @@ describe('a Dialogue node', () => {
 
     it('plays its lines in order, captioned as the voice goes, and fires its events', () => {
         const log: string[] = [];
-        const offs = ['DialogueStart', 'Line', 'Wave', 'LineEnd', 'DialogueEnd'].map(n => getChannel(AUDIO_CHANNEL).on(n, (i: any) => log.push(`${n}:${i.line}`)));
+        const offs = ['DialogueStart', 'Line', 'Wave', 'LineEnd', 'DialogueEnd'].map(n => getChannel(DIALOGUE_CHANNEL).on(n, (i: any) => log.push(`${n}:${i.line}`)));
         const node = talk();
         node.frame(false);
         node.play();
@@ -169,5 +169,27 @@ describe('a Dialogue node', () => {
         parseNodeJson(root, await node.serialize());
         const back = root.children[0] as DialogueNode;
         expect([back.dialogueName, back.spatial, back.dialogue.lines.length, back.dialogue.gap]).toEqual(['Intro', false, 2, 0.5]);
+    });
+
+    it('fires on the channel it names, and a line event that names one goes there', async () => {
+        const log: string[] = [];
+        const offs = [
+            getChannel('cutscene').on('*', (i: any) => log.push(`cutscene ${i.event}`)),
+            getChannel('fx').on('Wave', (i: any) => log.push(`fx ${i.event}:${i.line}`)),
+            getChannel(DIALOGUE_CHANNEL).on('Line', () => log.push('dialogue Line')),
+        ];
+        const node = talk();
+        node.dialogue = { ...node.dialogue, lines: node.dialogue.lines.map(l => l.id === 'l1' ? { ...l, event: 'fx:Wave' } : l) };
+        node.channel = 'cutscene';
+        node.frame(false);
+        node.play();
+        expect(log).toEqual(['cutscene DialogueStart', 'cutscene Line', 'fx Wave:l1']);
+        const root = new Node('root');
+        parseNodeJson(root, await node.serialize());
+        expect((root.children[0] as DialogueNode).eventChannel).toBe('cutscene');
+        node.channel = '';
+        expect(node.eventChannel).toBe(DIALOGUE_CHANNEL);
+        node.stop();
+        for (const off of offs) off();
     });
 });

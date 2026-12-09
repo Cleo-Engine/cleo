@@ -14,7 +14,7 @@
  * pause and resume carries them on.
  */
 
-import { fireAudioEvent, type MusicEventInfo } from '../audioEvents';
+import { fireAudioEvent, MUSIC_CHANNEL, type MusicEventInfo } from '../audioEvents';
 import type { MusicData, MusicQuantize, MusicSection, MusicStem } from './musicData';
 import {
     barSeconds, beatSeconds, crossings, firstSection, sectionLength, sectionNamed, sectionStart, transitionFor, untilBoundary,
@@ -87,6 +87,8 @@ export class MusicPlayer {
     private _paused: { section: string; pos: number; serial: number; passBase: number } | null = null;
     /** The last segment serial handed out. */
     private _serial = 0;
+    /** The event channel it fires on (a valid channel name: the Music node keeps it so). */
+    public channel: string = MUSIC_CHANNEL;
 
     constructor(private _data: MusicData, private readonly _host: MusicPlayerHost,
                 public name = 'Music', public node: object | null = null) {}
@@ -549,8 +551,8 @@ export class MusicPlayer {
     }
 
     private _fire(name: string, at: number, section: MusicSection | null, extra: Partial<MusicEventInfo>, bar = 1, beat = 1): void {
-        fireAudioEvent(name, this.node, () => ({
-            source: 'music', event: name, music: this.name, node: this.node, section: section?.name ?? '', bar, beat, time: at, ...extra,
+        fireAudioEvent(name, this.channel, this.node, event => ({
+            source: 'music', event, music: this.name, node: this.node, section: section?.name ?? '', bar, beat, time: at, ...extra,
         }));
     }
 

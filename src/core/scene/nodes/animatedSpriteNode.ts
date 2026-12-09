@@ -347,7 +347,7 @@ export class AnimatedSpriteNode extends SpriteNode {
             this.onAnimationEvent(event, clip.name);
             if (this.parent) this.parent.onAnimationEvent(event, clip.name);
             // And the event system, as a clip marker on a skeletal animator: at this sprite, bubbling up to its parent
-            // (`@onClipEvent` there), then the `animation` channel. `'channel:name'` picks another channel.
+            // (`@eventListener('animation:…')` there), then the `animation` channel. `'channel:name'` picks another channel.
             if (hasScriptListeners()) {
                 const [channel, name] = resolveEvent(event, ANIMATION_CHANNEL);
                 if (channel.hasListeners(name)) channel.fire(name, [{ event: name, clip: clip.name, state: this.state, layer: null, node: this, frame: index }], this);

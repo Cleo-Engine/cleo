@@ -23,6 +23,7 @@ plays, the header shows the combo and the accuracy.
 | **Lanes** | The input action each lane of the chart is played with. A lane without one takes only a script's presses. |
 | **Music** | The Music node whose song it follows. Empty: its parent when that is a Music node, else the scene's first. |
 | **Lookahead** | Seconds ahead `upcoming()` lists notes by default: how far up the lane a game shows them. |
+| **Channel** | The event channel it fires on. Empty: `rhythm`. Give two players' charts a channel each to keep their events apart. |
 
 ### Timing
 
@@ -64,10 +65,18 @@ follow `Game.timeScale`: a hit-stop or slow motion slows the game, never the son
 
 ## Events
 
-At the Rhythm node, on the `audio` channel, a script hears **Hit**, **Miss**, **Judgement** (each hit and each miss),
-**ComboBreak**, **HoldStart**, **HoldEnd**, **ChartStart** and **ChartEnd** (the song over and every note judged)
-with `@onRhythmEvent` (see [Events](../scripting/events.md)). Each carries the lane, the judgement, how far off the
-press was (`offset`, ms, negative early), the combo, the score and the accuracy so far.
+At the Rhythm node, on its channel (`rhythm` unless its **Channel** names another), a script hears **Hit**, **Miss**,
+**Judgement** (each hit and each miss), **ComboBreak**, **HoldStart**, **HoldEnd**, **ChartStart** and **ChartEnd**
+(the song over and every note judged). Each carries the lane, the judgement, how far off the press was (`offset`, ms,
+negative early), the combo, the score and the accuracy so far, so `where` picks the ones a script wants:
+
+```ts
+@onEvent('rhythm:Hit') hit(info) { this.flash(info.lane, info.judgement) }
+@onEvent('rhythm:Miss', { where: { lane: 0 } }) missLeft() { this.shake() }
+@onEvent('rhythm:*') any(info) { this.log(info.event) }
+```
+
+See [Events](../scripting/events.md#music-rhythm-dialogue-and-clip-events).
 
 ## From a script
 

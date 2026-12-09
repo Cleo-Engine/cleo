@@ -116,7 +116,7 @@ one from there fails to load, with an error saying where it went.
 | `child`, `find`, `node` | Fill a field with a node found by name (under this one, or anywhere in the scene) or by a path from this one. |
 | `onAction`, `onHold`, `onTap` | Call a method on an input action: a press (or another change), a hold, a tap. |
 | `onEvent`, `every` | Call a method on an event sent anywhere on its channel, or every so many seconds of game time. |
-| `eventListener`, `onClipEvent` | Call a method on an event dispatched at this node or beneath it; on a clip's event marker. |
+| `eventListener` | Call a method on an event dispatched at this node or beneath it: a clip's event marker (`'animation:hit'`), a Music node's beat (`'music:Beat'`). |
 | `eventDispatch`, `observable` | Send an event with a method's result each time it runs; when a field takes a new value. |
 | `animTrigger`, `animAction`, `animParam` | Command the animators under this node: fire a trigger, play a one-shot, keep a parameter set. |
 | `onEnter`, `onExit` | Call a method when a trigger overlap begins or ends. |

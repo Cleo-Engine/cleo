@@ -37,6 +37,7 @@ An event belongs to a **channel**, and only that channel's listeners hear it. Wr
 | `animator` | Commands to animators, sent down from a node: `SetTrigger`, `SetParam`, `PlayAction` and the rest (see [Commanding the animator](#commanding-the-animator)). |
 | `engine` | The engine's own traffic: `SCENE_CHANGED`, `LOG`, `NODE_DIRTY` and the rest. `engineEventBus` is this channel. |
 | `ui` | What game UI sends at its widgets and screens: `Pressed`, `ValueChanged`, `Submitted`, `Focused`, `Blurred`, `Cancel`, `ScreenOpened`, `ScreenClosed`, `Selected`, `Rebound` (see [UI → Widget events](ui.md#widget-events)). Delivered while the game is paused too. |
+| `music`, `rhythm`, `dialogue` | What the Music, Rhythm and Dialogue nodes fire (see [Music, rhythm, dialogue and clip events](#music-rhythm-dialogue-and-clip-events)). Each node can name another channel. |
 | any other name | Made the first time it is used: `'combat:Hit'`, `'quest:Started'`. |
 
 ```ts
@@ -216,55 +217,51 @@ The event is `<field>Changed` unless you name it.
 Only a new value counts. An array or object changed in place is the same value, so assign a new one:
 `this.items = [...this.items, item]`.
 
-### `@onClipEvent(name, clip?)`
+## Music, rhythm, dialogue and clip events
 
-Hears an animation event marker on a clip, reached by this node's animator or by an animator beneath
-it (the character's model). See [Animation](animation.md#events).
+The nodes that play sound fire events at themselves, on a channel of their own. A script hears them with
+`@onEvent` and `@eventListener`, as it hears any other event:
 
-```ts
-@onClipEvent('footstep') step(info) { this.playFootstep(info.clip) }
-@onClipEvent('hit', 'Heavy Attack') heavyHit(info) { … }
-```
+| Node | Channel | Events |
+|---|---|---|
+| Music | `music` | `Section` (each section as it starts), `Transition`, `Bar`, `Beat`, `Marker` (any marker), each marker by its own name, `Stinger`, `Loop`, `MusicStart`, `MusicEnd`. Fired as the audio clock passes them. |
+| Rhythm | `rhythm` | `Hit`, `Miss`, `Judgement` (each hit and each miss), `ComboBreak`, `HoldStart`, `HoldEnd`, `ChartStart`, `ChartEnd`. Fired before scripts update, the frame the press or the miss is read. |
+| Dialogue | `dialogue` | `DialogueStart`, `Line` (each line as it starts), each line's own event, `LineEnd`, `DialogueEnd`. |
+| An animator | `animation` | Each clip marker by its own name, and the machine's events (see [Animation events](#animation-events)). |
 
-### `@onMusicEvent(name, options?)`
-
-Hears music reach a point, as the audio clock passes it, on the `audio` channel: `Section` (each section as it starts),
-`Transition`, `Bar`, `Beat`, `Marker` (any marker), a marker by its own name, `Stinger`, `Loop`, `MusicStart`,
-`MusicEnd`. `options`: `section` and `music` (names) narrow it; `local: true` hears only music this node or one beneath
-it plays. The method gets `{ event, music, section, bar, beat, time, name, from, to, node }`. See
-[Music](../studio/music.md).
+Each of these nodes has a **Channel** field. Give a node a channel of its own to keep its events apart
+from another's of the same kind. A radio's song on `radio` and the level's song on `music` never mix:
 
 ```ts
-@onMusicEvent('Section') section(info) { this.lights.mood = info.section }
-@onMusicEvent('Beat', { section: 'Combat' }) pulse() { this.flash() }
-@onMusicEvent('Drop') drop() { this.confetti() }       // the marker named Drop
+@onEvent('music:Beat') pulse() { this.flash() }                   // the level's song
+@onEvent('radio:*') radio(info) { this.dial.show(info.event) }     // everything the radio's song does
+@onEvent('rhythm:Miss', { where: { lane: 0 } }) missLeft() { … }   // only lane 0
+@onEvent('dialogue:Line', { where: { speaker: 'Mara' } }) mara(info) { this.portrait.show('Mara') }
+@onEvent('music:Bar', { where: { section: 'Combat' } }) bar(info) { … }
 ```
 
-### `@onRhythmEvent(name, options?)`
+`@eventListener` hears only the music, chart or dialogue that this node, or a node beneath it, plays:
+`@eventListener('music:Section')` on a radio hears only the radio's song.
 
-Hears a Rhythm node judge its chart, on the `audio` channel: `Hit`, `Miss`, `Judgement` (each hit and each miss),
-`ComboBreak`, `HoldStart`, `HoldEnd`, `ChartStart`, `ChartEnd`. `options`: `lane` (an index), `judgement` and `chart`
-narrow it; `local: true` hears only the Rhythm node this node is or one beneath it. The method gets `{ event, rhythm,
-chart, lane, beat, judgement, offset, combo, score, accuracy, time, note, node }` (`offset` in ms, negative early). It
-runs before scripts update, the frame the press or the miss is read. See [Rhythm](../studio/rhythm.md).
+`where` narrows by any field of what the event carries:
+
+| Node | Each event carries |
+|---|---|
+| Music | `{ event, music, section, bar, beat, time, name, from, to, node }` |
+| Rhythm | `{ event, rhythm, chart, lane, beat, judgement, offset, combo, score, accuracy, time, note, tag, node }` (`offset` in ms, negative early) |
+| Dialogue | `{ event, dialogue, line, index, speaker, text, node }` |
+| A clip marker | `{ event, clip, state, layer, node, animator }` |
+
+A name an author writes can say a channel of its own, as an animation marker can: a dialogue line
+whose event is `fx:Reveal` fires `Reveal` on the `fx` channel.
 
 ```ts
-@onRhythmEvent('Hit') hit(info) { this.flash(info.lane, info.judgement) }
-@onRhythmEvent('Miss', { lane: 2 }) missed() { this.shake() }
-@onRhythmEvent('ChartEnd') done(info) { this.results(info.accuracy) }
+@eventListener('animation:footstep') step(info) { this.playFootstep(info.clip) }
+@eventListener('animation:hit', { where: { clip: 'Heavy Attack' } }) heavyHit(info) { … }
+@onEvent('fx:Reveal') reveal() { this.door.open() }
 ```
 
-### `@onDialogueEvent(name, options?)`
-
-Hears dialogue, on the `audio` channel: `DialogueStart`, `Line` (each line as it starts), `LineEnd`, `DialogueEnd`, or a
-line's own event. `options`: `dialogue`, `speaker` and `line` narrow it; `local: true` hears only dialogue this node or
-one beneath it plays. The method gets `{ event, dialogue, line, index, speaker, text, node }`. See
-[Dialogue](../studio/dialogue.md).
-
-```ts
-@onDialogueEvent('Line', { speaker: 'Mara' }) maraSays(info) { this.portrait.show('Mara') }
-@onDialogueEvent('Reveal') reveal() { this.door.open() }
-```
+See [Music](../studio/music.md), [Rhythm](../studio/rhythm.md) and [Dialogue](../studio/dialogue.md).
 
 ## Without decorators
 

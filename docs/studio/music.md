@@ -125,7 +125,7 @@ the preview.
 ### Markers
 
 Named points of the song, at a bar and beat: each fires an event by its own name as the music passes it
-(`@onMusicEvent('Drop')`).
+(`@onEvent('music:Drop')`).
 
 ## Tempo and meter changes
 
@@ -154,13 +154,15 @@ header shows the section and bar heard.
 | **Volume** | Its level over every stem and stinger. |
 | **Intensity** | Which stems with an intensity range are heard. |
 | **Pauses with game** | Holds while the game is paused, and goes on from the same place. Off: it plays on under a pause menu. |
+| **Channel** | The event channel it fires on. Empty: `music`. Give two songs that play at once a channel each to keep their events apart. |
 
 ## Events
 
-As the music plays it fires, on the `audio` channel, at the Music node: **Section** (each section as it starts),
-**Transition**, **Bar**, **Beat**, **Marker** (and each marker by its own name), **Stinger**, **Loop**, **MusicStart**
-and **MusicEnd**, each as the player hears it: the output delay (a few ms on wired speakers, far more on Bluetooth)
-after the audio is made. A script listens with `@onMusicEvent` (see [Events](../scripting/events.md)).
+As the music plays it fires, at the Music node, on its channel (`music` unless its **Channel** names another):
+**Section** (each section as it starts), **Transition**, **Bar**, **Beat**, **Marker** (and each marker by its own
+name), **Stinger**, **Loop**, **MusicStart** and **MusicEnd**, each as the player hears it: the output delay (a few ms
+on wired speakers, far more on Bluetooth) after the audio is made. A script listens with `@onEvent('music:Beat')`, or
+`@onEvent('music:*')` for all of them (see [Events](../scripting/events.md#music-rhythm-dialogue-and-clip-events)).
 
 ## From a script
 
@@ -185,4 +187,4 @@ music yet.
 ## See also
 
 - [Audio](audio.md) — samples, buses and the mixer the stems play through.
-- [Events](../scripting/events.md) — `@onMusicEvent`.
+- [Events](../scripting/events.md) — listening on a channel, `@onEvent('music:Beat')`.
