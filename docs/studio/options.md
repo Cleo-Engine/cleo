@@ -308,6 +308,16 @@ screen with made-up progress, then the cards; **Reset splash** goes back to Cleo
 - **Startup script** — a script run as the game starts, before anything has loaded: it can restyle the
   screens, put up its own, and choose the cards. A script that fails is reported and skipped.
 
+### Credits
+
+Every asset the project downloaded from an [asset source](asset-sources.md) (Poly Haven, Sketchfab): its name, linked
+to its page, who made it and its license. A tick marks the ones the published game ships, read from the scenes it
+ships and every template; the others are dimmed. A warning triangle marks a license that limits the game (not for
+commercial use, no changed versions, editorial only), with the limits in its tooltip.
+
+The copy button at the right of the title puts the credits the game carries on the clipboard: the text a publish
+writes into [CREDITS.txt](publishing.md#credits).
+
 ### NetSync
 
 Online play: the game runs on a dedicated host its players join (see [NetSync](../design/netsync.md)).

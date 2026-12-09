@@ -6,6 +6,7 @@ import { useAssetLibrary } from '../AssetLibraryContext'
 import PublishedGameOptions, { useProjectName } from '../options/PublishedGameOptions'
 import { AlertIcon, DesktopIcon, InfoIcon, InstallerIcon, WebIcon } from '../topbarIcons'
 import { awaitTextureImage, textureImage } from '../../utils/textureReady'
+import { useSourceCredits } from '../assetSources/useSourceCredits'
 import {
   checkPublishSettings, publishAllowed, type PublishCheck, type PublishIconState, type PublishTarget,
 } from './publishChecks'
@@ -65,11 +66,12 @@ export default function PublishSettingsModal({ target, onAnswer }: PublishSettin
   const { templates } = useAssetLibrary()
   const projectName = useProjectName()
   const icon = useIconState(projectSettings.identity.icon)
+  const sourceCredits = useSourceCredits()
 
   const checks = useMemo(() => checkPublishSettings({
     target, scenes: sceneList, hasOpenScene: !!editorScene, mainSceneId, settings: projectSettings, projectName,
-    scripts: scriptAssets, templates, editorBackend: readBackendPreference(), icon,
-  }), [target, sceneList, editorScene, mainSceneId, projectSettings, projectName, scriptAssets, templates, icon])
+    scripts: scriptAssets, templates, editorBackend: readBackendPreference(), icon, sourceCredits,
+  }), [target, sceneList, editorScene, mainSceneId, projectSettings, projectName, scriptAssets, templates, icon, sourceCredits])
   const allowed = publishAllowed(checks)
   const errors = checks.filter(c => c.severity === 'error').length
   const warnings = checks.filter(c => c.severity === 'warning').length

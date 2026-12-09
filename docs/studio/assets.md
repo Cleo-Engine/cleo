@@ -20,7 +20,8 @@ A single toolbar row:
 
 Drop OS files on the panel to import them. Drop a **scene node** on it to save that node as a
 template. Right-click empty space for **New folder**, or a template for **Create Variant** (a template
-that inherits it — see [Template variants](scene-authoring.md#template-variants)).
+that inherits it — see [Template variants](scene-authoring.md#template-variants)). Right-click any asset or folder,
+or a selection of them, for **Duplicate** (Ctrl+D): see [Operations](#operations).
 
 Folders are yours to arrange: assets name each other by id, so moving or renaming one breaks nothing. Scripts are
 the one kind that name each other by path (`import { lerp } from '@/Shared/Math'`), so moving or renaming a
@@ -99,8 +100,16 @@ system: nodes keep playing the effect they copied. A bone mask or a pose does
 not — a layer whose mask is deleted stops affecting anything, and a state holding a deleted pose
 holds nothing.
 
-**Duplicate** copies the record. Textures and sound samples share the underlying bytes with their
-original (two textures with different sampling over one image); images and audio sources copy the
+**Duplicate** (right-click, or Ctrl+D in the explorer) copies the record and puts the copy beside the original,
+named with the first free number: **Rock.mat** becomes **Rock (2).mat**, a copy of **Rock (2)** becomes **Rock (3)**.
+A selection duplicates every asset in it; a folder duplicates whole, as **Props (2)** with a copy of everything
+inside. A copy of something in **Poly Haven** or **Creator** lands in the folder you are browsing, or the game's root,
+since nothing is made inside those roots. A scene copies with fresh node ids. Copy then Paste does the same into
+another folder.
+
+A copy is the original's twin, not a deep copy: it uses the same assets the original does. A duplicated model wears
+the same materials, a duplicated material reads the same textures. Textures and sound samples share the underlying
+bytes with their original (two textures with different sampling over one image); images and audio sources copy the
 bytes.
 
 **Thumbnails** are generated for materials, terrain materials and models — the kinds that have

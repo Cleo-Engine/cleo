@@ -89,7 +89,11 @@ import type { ImageAsset } from "../utils/images";
 import type { AudioSourceAsset } from "../utils/audioSources";
 import type { SoundSampleAsset } from "../utils/soundSamples";
 import { toTextureConfig, carryTextureAssetFields } from "../utils/textureAssets";
-import { placeAssetsIn } from "../utils/vfsPlacements";
+import { childFolderNames, landingFolder, normalizeFolder, placeAssetsIn, relocateAssets, uniqueChildFolder } from "../utils/vfsPlacements";
+import { importLayout, SHARED_FOLDER, TEXTURES_FOLDER, type ImportLayout } from "../utils/importLayout";
+import { baseOf, joinPath } from "../utils/vfs";
+import { folderSegment } from "./assetSources/ingestFolders";
+import { copyBaseName } from "./assets/duplicatePlan";
 import type { TextureAsset } from "../utils/textureAssets";
 import { groupImportFiles } from "../utils/importGrouping";
 import {
@@ -782,7 +786,7 @@ const EngineContext = createContext<{
   renameScene: (sceneId: string, name: string) => void;
   /** Returns null on success, or a human-readable reason the scene cannot be deleted. */
   deleteScene: (sceneId: string) => Promise<string | null>;
-  duplicateScene: (sceneId: string) => Promise<string | null>;
+  duplicateScene: (sceneId: string, opts?: { folder?: string }) => Promise<string | null>;
   setMainScene: (sceneId: string) => void;
   /**
    * What the open scene IS: 2D is authored with tilemaps, 3D with landscapes. Persisted on SceneMeta and
@@ -5975,9 +5979,29 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // A source's name for its one model ("Wooden Stool 02"), in place of the file's ("wooden_stool_02_1k").
     if (options?.name && bundles.length === 1) bundles = [{ ...bundles[0], name: options.name }];
     const provenance = options?.provenance;
-    // Asked for a folder: say so before each asset reaches its library, whose reconcile indexes it next render.
-    const folder = options?.folder;
-    const placeTextures = (ids: readonly string[] | undefined) => { if (folder && ids?.length) placeAssetsIn(folder, 'texture', ids); };
+    // Every model goes in a folder of its own, laid out by utils/importLayout.ts: its materials each in a folder named
+    // after them (with their textures and instances), what several share in Shared. The folder asked for (a download's
+    // `/Poly Haven/Models/<Name>`, or one made where it was dropped), else a new one named after the model inside the
+    // folder being browsed — decided now, so browsing elsewhere during the review moves nothing.
+    // Each placement is said before its asset reaches its library, whose reconcile indexes it next render.
+    const claimed: string[] = [];
+    const bases = bundles.map(b => {
+      const parent = options?.folder && bundles.length === 1 ? null : (options?.folder ?? landingFolder());
+      const base = parent === null ? normalizeFolder(options!.folder!) : uniqueChildFolder(parent, folderSegment(b.name), claimed);
+      claimed.push(baseOf(base));
+      return base;
+    });
+    // A bundle's textures are registered while the file is read, before the import knows which material reads which,
+    // under ids it cannot foresee ("oak_diff.png (2)" when a project has one already; an embedded image's own name).
+    // So each parse's are found by what it added, and sent to Shared/Textures at once, before the explorer indexes
+    // them where the user is browsing; one no material reads stays there, and the rest move to their materials'
+    // folders once the materials exist (relocateAssets: a move, should the explorer have indexed one already).
+    const sharedTextures = (i: number) => joinPath(joinPath(bases[i], SHARED_FOLDER), TEXTURES_FOLDER);
+    const textureIdsNow = () => new Set(TextureManager.Instance.textures.keys());
+    const seatNewTextures = (i: number, before: ReadonlySet<string>) => {
+      const added = [...TextureManager.Instance.textures.keys()].filter(id => !before.has(id));
+      if (added.length) relocateAssets(sharedTextures(i), 'texture', added);
+    };
 
     const task = startTask({
       title: 'Importing models',
@@ -6000,20 +6024,25 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     // The library is threaded through a local: setAnimations does not land between two bundles of one
     // import, so reading the ref again would drop the previous bundle's extractions.
     let animLib = animationsRef.current;
-    const commitModels = (imported: ModelAsset[]) => {
+    const commitModels = (imported: ModelAsset[], layout: ImportLayout) => {
       // Every model wears instances of its materials (materialMigration.ts), an imported one from the start: one
-      // instance per material the import made, owned by the model, beside the material.
+      // instance per material the import made, owned by the model, in that material's MaterialInstances folder.
       const known = new Set(materialsRef.current.map(m => m.id));
       const library = [...materialsRef.current, ...result.materials.filter(m => !known.has(m.id))];
       const migrated = migrateLibraries({ materials: library, models: imported, templates: [] });
       const fresh = migrated.materials.filter(m => !library.some(x => x.id === m.id));
       if (fresh.length) {
+        for (const inst of fresh)
+          if (isMaterialInstance(inst)) placeAssetsIn(layout.instanceFolder(inst.instance.parentMaterialId), 'material', [inst.id]);
         materialsRef.current = [...materialsRef.current, ...fresh];
         setMaterials(prev => [...prev, ...fresh]);
       }
       const assets = migrated.models;
       const r = extractEmbeddedClips(assets, animLib, skinnedModelJsonOf, assetWithoutEmbeddedClips);
       if (r.extracted || r.shared) {
+        // The clips this import lifted out sit beside the model; ones shared with a model already here stay put.
+        const had = new Set(animLib.map(a => a.id));
+        placeAssetsIn(layout.base, 'animation', r.animations.filter(a => !had.has(a.id)).map(a => a.id));
         animLib = r.animations;
         setAnimations(r.animations);
         Logger.info(`Stored ${r.extracted} clip${r.extracted === 1 ? '' : 's'} as animation assets` +
@@ -6024,7 +6053,10 @@ export function EngineProvider(props: { children: React.ReactNode }) {
       // exactly the v1->v2 mistake the comment above records.
       for (const asset of r.models) {
         const skin = skinnedModelJsonsOf(asset.nodeJson)[0]?.skin;
+        const rigsBefore = new Set(rigsRef.current.map(x => x.id));
         const rig = ensureRig(storeSkin(skin), asset.name);
+        // A skeleton new to the project sits beside its model; one it shares with another stays where it is.
+        if (rig && !rigsBefore.has(rig.id)) placeAssetsIn(layout.base, 'rig', [rig.id]);
         // The lifted clips come back as links on the MODEL (`extractEmbeddedClips` is shared with the load
         // migration, which moves them later). The skeleton is the only clip owner now, so they go there at
         // once: left on the model they would be read by nothing and the character would import clip-less.
@@ -6039,8 +6071,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           setAnimations(animLib);
         }
         const stored: ModelAsset = { ...(rig ? { ...model, rigId: rig.id } : model), ...(provenance ? { provenance } : {}) };
-        if (folder) placeAssetsIn(folder, 'model', [stored.id]);
-        placeTextures(stored.textureIds);
+        placeAssetsIn(layout.base, 'model', [stored.id]);
+        // Every texture it reads, into its material's folder or Shared (one none of its materials reads goes to Shared).
+        for (const t of stored.textureIds ?? []) relocateAssets(layout.textureFolder(t), 'texture', [t]);
         addModel(stored);
         result.models.push(stored);
       }
@@ -6077,9 +6110,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // Parse for review (registers textures; broken slots for any files missing from the upload).
         setStage(i, 'parsing', `Reading ${bundle.files.length} file${bundle.files.length === 1 ? '' : 's'}`);
         let parsedResult: Awaited<ReturnType<typeof parseBundleToRoot>>;
+        const texturesBefore = textureIdsNow();
         try {
           parsedResult = await parseBundleToRoot(bundle.files, bundle.name,
             (fraction, stage) => setStage(i, 'parsing', stage || undefined, undefined, fraction));
+          seatNewTextures(i, texturesBefore);
         }
         catch (e) {
           // A cancel terminates the worker, which rejects whatever it was parsing — report that as
@@ -6152,7 +6187,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // The user uploaded previously-missing textures → re-parse so they wire into the materials.
         if (decision.extraFiles.length) {
           setStage(i, 'reparsing', `Linking ${decision.extraFiles.length} texture${decision.extraFiles.length === 1 ? '' : 's'}`);
+          const before = textureIdsNow();
           ({ root, children, materialNames } = await parseBundleToRoot([...bundle.files, ...decision.extraFiles], bundle.name));
+          seatNewTextures(i, before);
         }
         if (decision.normalize) {
           setStage(i, 'scaling', `Fitting to ${decision.targetSize} units`);
@@ -6169,28 +6206,38 @@ export function EngineProvider(props: { children: React.ReactNode }) {
         // with an empty thumbnail; the real preview is rendered on first open (see captureAssetThumbnail).
         const materialIds: string[] = [];
         const assetByKey = new Map<string, MaterialAsset>();
+        const keyOfChild = new Map<ModelNode, string>();
         // Which material asset each sub-mesh ended up on — a separated asset must list only the materials
         // ITS own mesh uses, not every material in the file.
         const materialIdOfChild = new Map<ModelNode, string>();
         const materialAssetOfChild = new Map<ModelNode, MaterialAsset>();
+        // First every distinct material's asset, so the layout sees which textures each reads (one only its
+        // material reads goes in that material's folder, one several read in Shared).
         for (const child of children) {
           const mat = (child.model as any).material as Material;
           if (!mat) continue;
           const key = JSON.stringify(mat.serialize());
-          let asset = assetByKey.get(key);
-          if (!asset) {
-            // Named as the file names it, as every engine's importer does; the bundle and type when it names none.
-            const sourceName = materialNames.get(child);
-            asset = buildMaterialAsset(mat, sourceName ? materialAssetName(bundle.name, sourceName) : `${bundle.name} ${mat.type}`, '');
-            if (provenance) asset = { ...asset, provenance };
-            if (folder) placeAssetsIn(folder, 'material', [asset.id]);
-            placeTextures(asset.textureIds);
-            assetByKey.set(key, asset);
-            addMaterial(asset);
-            result.materials.push(asset);
-            materialIds.push(asset.id);
-            setStage(i, 'materials', `Registering material ${materialIds.length} of ${matKeys.length}`);
-          }
+          keyOfChild.set(child, key);
+          if (assetByKey.has(key)) continue;
+          // Named as the file names it, as every engine's importer does; the bundle and type when it names none.
+          const sourceName = materialNames.get(child);
+          const asset = buildMaterialAsset(mat, sourceName ? materialAssetName(bundle.name, sourceName) : `${bundle.name} ${mat.type}`, '');
+          assetByKey.set(key, provenance ? { ...asset, provenance } : asset);
+        }
+        const layout = importLayout(bases[i], [...assetByKey.values()].map(a => ({ id: a.id, name: a.name, textureIds: a.textureIds ?? [] })),
+          { taken: childFolderNames(bases[i]) });
+        for (const asset of assetByKey.values()) {
+          placeAssetsIn(layout.materialFolder(asset.id) ?? layout.base, 'material', [asset.id]);
+          for (const t of asset.textureIds ?? []) relocateAssets(layout.textureFolder(t), 'texture', [t]);
+          addMaterial(asset);
+          result.materials.push(asset);
+          materialIds.push(asset.id);
+        }
+        if (materialIds.length) setStage(i, 'materials', `Registered ${materialIds.length} material${materialIds.length === 1 ? '' : 's'}`);
+        for (const child of children) {
+          const key = keyOfChild.get(child);
+          const asset = key ? assetByKey.get(key) : undefined;
+          if (!asset) continue;
           applyMaterialAsset(child, asset); // stamps __materialId + rebuilds the node's material
           materialIdOfChild.set(child, asset.id);
           materialAssetOfChild.set(child, asset);
@@ -6209,7 +6256,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // each submesh has to carry its own __materialId into the merged node.
           setStage(i, 'saving', `Building ${groups.length} model${groups.length === 1 ? '' : 's'} from ${children.length} sub-meshes`);
           const assets = await groupSubModels(root, children, bundle.name, groups, materialIdOfChild, materialAssetOfChild);
-          commitModels(assets);
+          commitModels(assets, layout);
           eventEmitter.current.emit('TEXTURES_CHANGED');
 
           const summary = `${assets.length} grouped model${assets.length === 1 ? '' : 's'}`;
@@ -6233,7 +6280,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
 
         if (separate) {
           const assets = await separateSubModels(root, children, bundle.name, materialIdOfChild);
-          commitModels(assets);
+          commitModels(assets, layout);
           eventEmitter.current.emit('TEXTURES_CHANGED');
 
           const summary = `${assets.length} separate model${assets.length === 1 ? '' : 's'}`;
@@ -6247,7 +6294,7 @@ export function EngineProvider(props: { children: React.ReactNode }) {
           // Collapse the import's holder into its single ModelNode, so a one-part model is ONE row in the
           // Scene panel instead of two identically-named ones. A multi-part model keeps its holder.
           const modelAsset = flattenModelAsset(await buildModelAsset(root, materialIds, ''));
-          commitModels([modelAsset]);
+          commitModels([modelAsset], layout);
           eventEmitter.current.emit('TEXTURES_CHANGED');
 
           const summary = `${children.length} sub-mesh${children.length === 1 ? '' : 'es'}, ${materialIds.length} material${materialIds.length === 1 ? '' : 's'}`;
@@ -7250,8 +7297,11 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     return null;
   };
 
-  /** Duplicate a scene asset (fresh node ids so scripts publish per-node without collisions). */
-  const duplicateScene = async (sceneId: string): Promise<string | null> => {
+  /**
+   * Duplicate a scene asset (fresh node ids so scripts publish per-node without collisions). `folder`: where its
+   * entry lands in the asset explorer (the explorer's Duplicate puts it beside the original).
+   */
+  const duplicateScene = async (sceneId: string, opts?: { folder?: string }): Promise<string | null> => {
     const meta = projectMetaRef.current;
     if (!meta) return null;
     const entry = meta.scenes.find(s => s.id === sceneId);
@@ -7267,7 +7317,9 @@ export function EngineProvider(props: { children: React.ReactNode }) {
     expandStoredScene(clone, { templates: templatesRef.current, materials: materialsRef.current });
     regenerateIds(clone.scene, new Map());
     const id = cryptoRandomId();
-    const name = uniqueSceneName(entry.name, meta.scenes);
+    const name = uniqueSceneName(copyBaseName(entry.name), meta.scenes);
+    // Before the scene list changes: the reconcile that indexes the copy reads it.
+    if (opts?.folder) placeAssetsIn(opts.folder, 'scene', [id]);
     await saveSceneData(id, { ...clone, savedAt: Date.now() });
     await updateProjectMeta(m => ({ ...m, scenes: [...m.scenes, { id, name, updatedAt: Date.now() }] }));
     return id;

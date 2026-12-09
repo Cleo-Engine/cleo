@@ -253,17 +253,22 @@ export function extForEntry(kind: Exclude<AssetKind, RawByteKind>, path: string)
 }
 
 /**
- * Where a new material instance lands: beside its parent, or in `/Material Instances` when the parent sits in an
- * external root (Poly Haven, Creator), which holds only what came from there. Undefined while the parent has no
- * folder yet, which means the landing folder, where the parent lands too.
+ * Where a new material instance lands: in a `MaterialInstances` folder beside its parent (the layout a model import
+ * makes: `Oak/Oak.mat`, `Oak/MaterialInstances/`), or in `/Material Instances` when the parent sits in an external
+ * root (Poly Haven, Creator), which holds only what came from there. Undefined while the parent has no folder yet,
+ * which means the landing folder, where the parent lands too.
  */
 export function materialInstanceHome(parentFolder: string | undefined, externalRoots: readonly string[]): string | undefined {
   if (parentFolder === undefined) return undefined
-  return externalRoots.some(root => isUnder(parentFolder, root)) ? MATERIAL_INSTANCES_FOLDER : parentFolder
+  return externalRoots.some(root => isUnder(parentFolder, root))
+    ? MATERIAL_INSTANCES_FOLDER
+    : joinPath(parentFolder, MATERIAL_INSTANCES_SUBFOLDER)
 }
 
 /** Where the instances of a material in an external root are kept. */
 export const MATERIAL_INSTANCES_FOLDER = '/Material Instances'
+/** The folder beside a material that holds its instances. */
+export const MATERIAL_INSTANCES_SUBFOLDER = 'MaterialInstances'
 
 /** A path in `dir` for `stem`+`ext` that isn't already in `taken`, suffixing ' (2)', ' (3)', … */
 export function uniquePath(taken: Set<string>, dir: string, stem: string, ext: string): string {
@@ -512,6 +517,13 @@ type ReconcileOpts = {
    * wherever the user moves it, unlike a pin. Raw-byte kinds go into its `Source` subfolder.
    */
   placeFolder?: (kind: AssetKind, assetId: string, folderOf: (kind: AssetKind, assetId: string) => string | undefined) => string | undefined
+  /**
+   * The folder an asset is to be MOVED to, indexed or not (utils/vfsPlacements.ts relocateAssets: a model import
+   * sorting the textures it registered while reading the file into its materials' folders). The caller forgets it
+   * once the asset is there (settleRelocations), so it moves an asset once and never fights the user. Raw-byte
+   * kinds go into its `Source` subfolder. A pin wins over it.
+   */
+  relocate?: (kind: AssetKind, assetId: string) => string | undefined
 }
 
 /**
@@ -565,9 +577,12 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
     const existing = byAsset.get(assetKey(kind, assetId))
     const pin = pinOf(kind, assetId)
 
+    const relocation = opts.relocate?.(kind, assetId)
+
     if (!existing) {
       const stem = isRawByteKind(kind) ? stemOf(name) : name
-      const path = uniquePath(taken, pin ?? placeOf(kind, assetId) ?? landingFor(kind), stem, ext)
+      const moveTo = relocation === undefined ? undefined : isRawByteKind(kind) ? joinPath(relocation, SOURCE_FOLDER) : relocation
+      const path = uniquePath(taken, pin ?? moveTo ?? placeOf(kind, assetId) ?? landingFor(kind), stem, ext)
       taken.add(path)
       pathNow.set(assetKey(kind, assetId), path)
       entries.push({ path, kind, assetId, created: Date.now(), size: opts.sizeOf?.(kind, assetId) })
@@ -585,6 +600,20 @@ export function reconcileVfs(prev: VfsIndex, libs: LibSnapshot, opts: ReconcileO
       entries.push({ ...existing, path })
       changed = true
       return
+    }
+    // Asked to move once (a model import sorting what it registered early): to its folder, under its current name.
+    if (relocation !== undefined && !pin) {
+      const folder = isRawByteKind(kind) ? joinPath(relocation, SOURCE_FOLDER) : relocation
+      if (dirOf(existing.path) !== folder) {
+        taken.delete(existing.path)
+        const stem = isRawByteKind(kind) ? stemOf(name) : name
+        const path = uniquePath(taken, folder, stem, ext)
+        taken.add(path)
+        pathNow.set(assetKey(kind, assetId), path)
+        entries.push({ ...existing, path })
+        changed = true
+        return
+      }
     }
     // A material that became an instance, or an instance flattened when its parent was deleted: the same file
     // under the other extension, in the same folder (the folder sink sees a rename, never a delete and an add).

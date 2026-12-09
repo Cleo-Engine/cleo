@@ -12,6 +12,7 @@ import BackgroundWorkReporter from "./backgroundWork/BackgroundWorkReporter";
 import AnimationImportModal from "./animation/AnimationImportModal";
 import RigPickerModal from "./animation/RigPickerModal";
 import UnsavedSceneModal from "./dialogs/UnsavedSceneModal";
+import SourceSignInModal from "./assetSources/SourceSignInModal";
 import { StateMachineProvider } from "./animation/StateMachineContext";
 import { AnimationFieldProvider } from "./animationField/AnimationFieldContext";
 import { TilesetProvider } from "./tileset/TilesetContext";
@@ -137,6 +138,8 @@ function Shell() {
       <AnimationImportModal />
       {/* Save/Discard/Cancel prompt when unsaved edits would be lost (scene switch, or closing a tab). */}
       <UnsavedSceneModal />
+      {/* An asset source's sign-in, asked for by a download that needs the user's account (Sketchfab). */}
+      <SourceSignInModal />
       {/* Warns when switching a scene's dimension would strand the other dimension's authoring. */}
       <DimensionSwitchModal />
       {/* The addons' background services: the Claude Code addon's link to a Cleo MCP server (applications/mcp),

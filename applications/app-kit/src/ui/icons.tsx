@@ -170,6 +170,21 @@ export const CopyIcon = (props: IconProps) => (
   <Glyph {...props}><rect x='8.5' y='8.5' width='11' height='11' rx='1.5' /><path d='M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5' /></Glyph>
 );
 
+/** A head and shoulders: an account on an online service (signed in or not). */
+export const AccountIcon = (props: IconProps) => (
+  <Glyph {...props}><circle cx='12' cy='8.5' r='3.5' /><path d='M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5' /></Glyph>
+);
+
+/** An arrow leaving a door: sign out. */
+export const SignOutIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M10 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H10' /><path d='M14 8l4 4-4 4M18 12H9' /></Glyph>
+);
+
+/** A triangle with an exclamation mark: a caution (a license that limits what a game may do with an asset). */
+export const WarningIcon = (props: IconProps) => (
+  <Glyph {...props}><path d='M12 3.5 21 19.5H3Z' /><path d='M12 10v4' /><path d='M12 17h.01' /></Glyph>
+);
+
 /** A magnifying glass: search. */
 export const SearchIcon = (props: IconProps) => (
   <Glyph {...props}><circle cx='10.5' cy='10.5' r='6' /><path d='M15 15l5 5' /></Glyph>

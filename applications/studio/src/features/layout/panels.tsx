@@ -74,7 +74,8 @@ import { DocHover } from '@cleo/app-kit/ui/DocTooltip';
 import { DocScope, useDocEntry } from '@cleo/app-kit/docs/DocScope';
 import { useDocTargetRef } from '@cleo/app-kit/docs/docTargets';
 import { PANEL_TAB_DOC_PAGE, PANEL_TAB_DOC_SECTION, panelDocPage } from './panelTitles';
-import type { AddonPanelParams } from './addonPanels';
+import { parseAddonPanelId, type AddonPanelParams } from './addonPanels';
+import { AddonLogo } from '../addons/logos';
 import ProvenanceSection from '../assetSources/ProvenanceSection';
 import { useAddonPanel } from '../addons/AddonHost';
 import { addonById } from '../addons/registry';
@@ -429,9 +430,13 @@ export function PanelTab(props: IDockviewPanelHeaderProps) {
   const entry = useDocEntry(undefined, `${PANEL_TAB_DOC_PAGE}#${PANEL_TAB_DOC_SECTION}::${title}`);
   // The whole tab answers What's This? / F1, its padding included, not only the title text.
   const targetRef = useDocTargetRef<HTMLDivElement>(entry);
+  // An addon's tab carries the mark of the service it is built on (Poly Haven, Sketchfab) before its title.
+  const addonPanel = parseAddonPanelId(props.api.id);
+  const addon = addonPanel ? addonById(addonPanel.addonId) : undefined;
   return (
     // data-dock-panel-id: a drag of an asset hovering the tab brings its panel up (DockLayout's useDragHoverActivatesTabs).
-    <div ref={targetRef} data-dock-panel-id={props.api.id} className="flex items-center h-full px-2 text-ui whitespace-nowrap select-none">
+    <div ref={targetRef} data-dock-panel-id={props.api.id} className="flex items-center gap-1.5 h-full px-2 text-ui whitespace-nowrap select-none">
+      <AddonLogo addon={addon} />
       <DocHover entry={entry}>{title}</DocHover>
     </div>
   );

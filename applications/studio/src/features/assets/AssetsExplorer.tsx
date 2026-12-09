@@ -84,7 +84,7 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   const vfsRef = useRef(vfs)
   vfsRef.current = vfs
 
-  const { init, apiRef } = useFileManagerBridge()
+  const { init, apiRef, duplicate } = useFileManagerBridge()
   useDragOutPatch(wrapperRef, vfsRef, pathIndexRef, apiRef, externalRootsRef)
   // An asset-source card dropped here is downloaded and imported into the folder it is dropped on.
   const ensureSourceAsset = useSourceIngest()
@@ -132,9 +132,16 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   // file manager's live store — the two can disagree, and which one dropped the asset is the useful part.
   const [missingOpen, setMissingOpen] = useState(false)
   const missingMenuRef = useRef<HTMLDivElement>(null)
-  const missing = useMemo(() => {
-    const treeIds = new Set(apiRef.current ? serializeAll(apiRef.current).map(e => e.id) : [])
-    return findMissingFromExplorer(vfs, libs, treeIds.size ? treeIds : undefined)
+  // Counted a frame after the index changes: the store sync pushes a change into the tree in an effect, and counting
+  // before it (in render) reported every asset an import had just moved (its textures, sorted into their materials'
+  // folders) as missing until something else changed.
+  const [missing, setMissing] = useState<ReturnType<typeof findMissingFromExplorer>>([])
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const treeIds = new Set(apiRef.current ? serializeAll(apiRef.current).map(e => e.id) : [])
+      setMissing(findMissingFromExplorer(vfs, libs, treeIds.size ? treeIds : undefined))
+    })
+    return () => cancelAnimationFrame(frame)
   }, [vfs, libs, apiRef, missingOpen])
 
   // The opposite direction: entries pointing at an asset that does not exist. They keep their path
@@ -382,6 +389,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
   const menuTemplateRef = useRef<string | null>(null)
   // The material a "Create Instance" or "Open Parent Material" click applies to (materialInstances.ts).
   const menuMaterialRef = useRef<{ id: string; parentId: string | null } | null>(null)
+  // What a "Duplicate" click copies: the item the menu was opened on, or the whole selection.
+  const menuDuplicateRef = useRef<string[]>([])
   const menuOptions = useCallback((mode: TContextMenuType, item?: { id: string }): IFileMenuOption[] => {
     // Paste lands in the folder right-clicked, else the one browsed: never into Poly Haven or Creator.
     const pasteTarget = mode === 'folder' && item ? item.id : browsedFolder()
@@ -400,17 +409,32 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     menuMaterialRef.current = material ? { id: material.id, parentId: isMaterialInstance(material) ? material.instance.parentMaterialId : null } : null
     // Something downloaded whose images are gone offers to download them again.
     menuRepairRef.current = item && mode !== 'multiselect' ? missingUnder(item.id, mode === 'folder') : []
+    // Duplicate copies what was right-clicked, or the selection; never a root (Poly Haven, Creator, the game's).
+    const state = apiRef.current?.getState()
+    menuDuplicateRef.current = mode === 'multiselect'
+      ? [...(state?.panels?.[state.activePanel ?? 0]?.selected ?? [])]
+      : item ? [item.id] : []
+    const duplicable = menuDuplicateRef.current.some(p => p !== '/' && !externalRootsRef.current.includes(p))
     const extra: IFileMenuOption[] = []
     if (menuTemplateRef.current) extra.push({ id: 'cleo-create-variant', icon: 'wxi-plus', text: 'Create Variant' })
-    // A material offers an instance of itself (beside it); an instance, the material it comes from.
+    // A material offers an instance of itself (in the MaterialInstances folder beside it); an instance, the material
+    // it comes from.
     if (menuMaterialRef.current && !menuMaterialRef.current.parentId) extra.push({ id: 'cleo-create-instance', icon: 'wxi-plus', text: 'Create Instance' })
     if (menuMaterialRef.current?.parentId) extra.push({ id: 'cleo-open-parent', icon: 'wxi-folder', text: 'Open Parent Material' })
     if (menuRepairRef.current.length) {
       const n = menuRepairRef.current.reduce((sum, g) => sum + g.textures.length, 0)
       extra.push({ id: 'cleo-download-missing', icon: 'wxi-download', text: `Download ${n} missing file${n === 1 ? '' : 's'} again` })
     }
+    // Beside SVAR's Copy. Its Ctrl+D is what makes SVAR's hotkey fire at all (as a download, which
+    // useFileManagerBridge turns into Duplicate).
+    if (duplicable) {
+      const at = options.findIndex(o => o.id === 'copy')
+      const item: IFileMenuOption = { id: 'cleo-duplicate', icon: 'wxi-cleo-duplicate', text: 'Duplicate', hotkey: 'Ctrl+D' }
+      if (at >= 0) options.splice(at, 0, item)
+      else options.unshift(item)
+    }
     return extra.length ? [...extra, ...options] : options
-  }, [pathIndexRef, missingUnder, browsedFolder, externalRootsRef, depsRef])
+  }, [pathIndexRef, missingUnder, browsedFolder, externalRootsRef, depsRef, apiRef])
 
   // SVAR's performAction is a closed switch over built-in action ids, so a custom option's click runs
   // through the shared view's document-level catch (AssetExplorer `menuActions`).
@@ -424,7 +448,8 @@ function AssetsExplorerHost({ active }: { active: boolean }) {
     },
     'cleo-open-parent': () => { const parentId = menuMaterialRef.current?.parentId; if (parentId) enterMaterialEditor(parentId) },
     'cleo-download-missing': () => { const groups = menuRepairRef.current; if (groups.length) void repairSource(groups) },
-  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor])
+    'cleo-duplicate': () => { if (menuDuplicateRef.current.length) duplicate(menuDuplicateRef.current) },
+  }), [newFolder, depsRef, repairSource, createMaterialInstance, enterMaterialEditor, duplicate])
 
   // The explorer's entire chrome is ONE 28px row; every saved pixel goes to the card area below, which at
   // a 30vh bottom bar has only ~130px for a full card row.

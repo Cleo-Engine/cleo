@@ -1,4 +1,6 @@
 import type { AddonCategory, AddonManifest } from './types'
+import { ClaudeIcon } from '../agentChat/chatIcons'
+import { PolyHavenLogo, SketchfabLogo } from './logos'
 
 // The addons Studio ships with. Each loads its module only when a project turns it on (Project ▸ Addons).
 // An addon that `requires` another runs only while that one is on too (dependencies.ts).
@@ -28,6 +30,7 @@ export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
     experimental: true,
     confirmDisable: 'Turning Claude Code off ends its running session.',
     requires: ['mcp-server'],
+    logo: ClaudeIcon,
     load: () => import('../agentChat/addon').then(m => m.default),
   },
   {
@@ -41,7 +44,22 @@ export const BUILT_IN_ADDONS: readonly AddonManifest[] = [
     defaultOn: false,
     experimental: true,
     panels: [{ id: 'browser', title: 'Poly Haven', docPage: 'studio/poly-haven', dock: 'bottom', renderer: 'always' }],
+    logo: PolyHavenLogo,
     load: () => import('../polyHaven/addon').then(m => m.default),
+  },
+  {
+    id: 'sketchfab',
+    name: 'Sketchfab',
+    description: "Sketchfab's downloadable models in a dock tab, each under its own license: drag one onto the viewport or the Assets explorer to download, import and place it. Downloading needs your Sketchfab API token, kept on this computer only.",
+    version: '1.0.0',
+    author: 'Cleo',
+    category: 'editor',
+    docPage: 'studio/sketchfab',
+    defaultOn: false,
+    experimental: true,
+    panels: [{ id: 'browser', title: 'Sketchfab', docPage: 'studio/sketchfab', dock: 'bottom', renderer: 'always' }],
+    logo: SketchfabLogo,
+    load: () => import('../sketchfab/addon').then(m => m.default),
   },
 ]
 

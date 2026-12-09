@@ -15,7 +15,7 @@ import { isLodTextureId } from '../../utils/lodTextures'
 import type { LiveTexture } from '../../utils/textureAssets'
 import { reconcileSoundAssets } from '../../utils/soundSamples'
 import type { LiveSound } from '../../utils/soundSamples'
-import { placementFor } from '../../utils/vfsPlacements'
+import { placementFor, registerVfsView, relocationFor, settleRelocations } from '../../utils/vfsPlacements'
 import { isMaterialInstance } from '../../utils/materialInstances'
 import { withTextureHint } from '../assetSources/textureHints'
 import { useAssetSources } from '../assetSources/registry'
@@ -395,8 +395,9 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
       const wanted = browsedFolderRef.current?.() ?? landingFolderRef.current
       const roots = externalRootsOf(prev.folders, sourceNamesRef.current)
       const landingFolder = landingFolderFor(wanted === '/' || prev.folders.includes(wanted) ? wanted : '/', roots)
-      // A new material instance lands beside its parent (or in /Material Instances when the parent is in Poly Haven
-      // or Creator). Resolved here, in the pass that indexes it, so a parent made in the same batch is found too.
+      // A new material instance lands in the MaterialInstances folder beside its parent (or in /Material Instances
+      // when the parent is in Poly Haven or Creator). Resolved here, in the pass that indexes it, so a parent made in
+      // the same batch is found too.
       const materialById = new Map(libs.materials.map(m => [m.id, m]))
       const instanceHome = (kind: AssetKind, id: string, folderOf: (kind: AssetKind, id: string) => string | undefined) => {
         if (kind !== 'material') return undefined
@@ -416,6 +417,8 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
         pinnedFolder: (kind: AssetKind, assetId: string) => creatorPins.folders.get(pinKey(kind, assetId)),
         // A new asset whose maker asked for a folder (an asset-source download, utils/vfsPlacements.ts).
         placeFolder: (kind, id, folderOf) => placementFor(kind, id) ?? instanceHome(kind, id, folderOf),
+        // An asset its maker sorted after it was indexed (a model import's textures).
+        relocate: relocationFor,
       })
       return changed ? next : prev
     })
@@ -476,6 +479,24 @@ export function VfsProvider({ children }: { children: React.ReactNode }) {
   const externalRoots = useMemo<readonly string[]>(() => rootsKey ? rootsKey.split('\n') : [], [rootsKey])
   const externalRootsRef = useRef(externalRoots)
   externalRootsRef.current = externalRoots
+
+  // A relocation (a model import sorting its textures into their materials' folders) is forgotten once its asset is
+  // there, in a committed index: from then on the asset stays wherever the user moves it.
+  useEffect(() => { settleRelocations(vfs.entries) }, [vfs.entries])
+
+  // The model importer (in EngineContext, above this provider) names its folders apart from the ones here, and puts a
+  // model from the computer in a folder of its own inside the one being browsed.
+  useEffect(() => {
+    registerVfsView({
+      folders: () => vfsRef.current.folders,
+      landing: () => {
+        const wanted = browsedFolderRef.current?.() ?? landingFolderRef.current
+        const folders = vfsRef.current.folders
+        return landingFolderFor(wanted === '/' || folders.includes(wanted) ? wanted : '/', externalRootsRef.current)
+      },
+    })
+    return () => registerVfsView(null)
+  }, [])
 
   const value: VfsContextValue = {
     vfs, setVfs, libs, pathIndex, pathIndexRef, folderKindsRef, landingFolderRef, browsedFolderRef, explorerPathRef,

@@ -145,7 +145,7 @@ export type AssetDeps = {
   createScene: (name?: string) => Promise<string>
   renameScene: (sceneId: string, name: string) => void
   deleteScene: (sceneId: string) => Promise<string | null>
-  duplicateScene: (sceneId: string) => Promise<string | null>
+  duplicateScene: (sceneId: string, opts?: { folder?: string }) => Promise<string | null>
   openScene: (sceneId: string) => Promise<boolean>
   setMainScene: (sceneId: string) => void
 

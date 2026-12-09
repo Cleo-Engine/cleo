@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog, protocol, net, shell, screen, utilityProcess, session } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, protocol, net, shell, screen, utilityProcess, session, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -10,6 +10,7 @@ const {
 const projectFolder = require('./projectFolder');
 const controlPipe = require('./controlPipe');
 const movieFiles = require('./movieFiles');
+const sourceTokens = require('./sourceTokens');
 const playWindow = require('./playWindow');
 const devHostProcess = require('./devHostProcess');
 const agentCompanion = require('./agentCompanion');
@@ -514,6 +515,20 @@ async function writeWebFiles(dir, files) {
     await fsp.mkdir(path.dirname(target), { recursive: true });
     await fsp.writeFile(target, bytes);
   }
+  // Who made the downloaded assets the game ships, and under which license (Studio's assetSources/credits.ts).
+  const credits = creditsText(files.credits);
+  if (credits) await fsp.writeFile(path.join(dir, CREDITS_FILE), credits, 'utf-8');
+}
+
+/** The credits' file beside index.html (and, in an installed game, beside its executable). */
+const CREDITS_FILE = 'CREDITS.txt';
+const CREDITS_MAX_BYTES = 1024 * 1024;
+
+/** The credits a publish writes, or null: plain text under a megabyte. Checked: it arrives over IPC. */
+function creditsText(text) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  if (Buffer.byteLength(text, 'utf-8') > CREDITS_MAX_BYTES || text.includes('\0')) throw new Error('Refusing credits that are not plain text');
+  return text;
 }
 
 /** Where a splash image may go: cleo/ or splash/, one plain name, an image type's extension. */
@@ -592,7 +607,11 @@ ipcMain.handle('publish:web', async (event, files, options) => {
       '  Cross-Origin-Opener-Policy: same-origin\n' +
       '  Cross-Origin-Embedder-Policy: credentialless\n' +
       'Netlify and Cloudflare Pages read them from the _headers file in this folder. Without them the\n' +
-      'game runs all the same.\n',
+      'game runs all the same.\n' +
+      (creditsText(files.credits)
+        ? '\nCREDITS.txt names who made the downloaded assets the game uses and their licenses. Keep it with\n' +
+          'the game wherever it is hosted: those licenses ask that players can read it.\n'
+        : ''),
       'utf-8',
     );
     return { ok: true, path: dir };
@@ -665,6 +684,7 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
         const hasIcon = (file) => fs.existsSync(path.join(stage, file));
         const winIcon = hasIcon('icon.ico') ? path.join(stage, 'icon.ico') : undefined;
         const pngIcon = hasIcon('icon.png') ? path.join(stage, 'icon.png') : undefined;
+        const hasCredits = hasIcon(CREDITS_FILE);
         await builder.build({
           projectDir: stage,
           // Nothing is uploaded from here: the publish block below exists so electron-builder writes the update
@@ -680,6 +700,8 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
             // A plain file beside app.asar, not an entry inside it: gameProtocol.js reads byte ranges of it, which
             // a file inside the archive does not reliably give.
             asarUnpack: ['game.bin'],
+            // The credits beside the installed executable, where a player can open them (not only inside app.asar).
+            ...(hasCredits ? { extraFiles: [{ from: CREDITS_FILE, to: CREDITS_FILE }] } : {}),
             // Windows: a wizard, not one-click — the player picks the install folder, then which shortcuts
             // to create (installer.nsh). electron-builder creates both; the page's choice prunes them.
             nsis: {
@@ -724,6 +746,8 @@ ipcMain.handle('publish:desktop', async (event, files, options) => {
       if (!setup) return { ok: false, error: 'Installer packaging produced no installer.' };
       await fsp.mkdir(dir, { recursive: true });
       for (const f of artifacts) await fsp.copyFile(path.join(outDir, f), path.join(dir, f));
+      // And beside the installer, for wherever it is offered from.
+      if (fs.existsSync(path.join(stage, CREDITS_FILE))) await fsp.copyFile(path.join(stage, CREDITS_FILE), path.join(dir, CREDITS_FILE));
       return { ok: true, path: path.join(dir, setup) };
     } finally {
       if (installer) await fsp.rm(stage, { recursive: true, force: true }).catch(() => {});
@@ -770,6 +794,13 @@ projectFolder.registerIpc({
 // Studio's Render Movie streams its file (or folder of frames) through here; see movieFiles.js.
 
 movieFiles.registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory, app, folders: dialogFolders });
+
+// --- Asset source tokens IPC -------------------------------------------------------------------
+//
+// The tokens Studio signs in to asset sources with (Sketchfab), encrypted per user on this computer; see
+// sourceTokens.js.
+
+sourceTokens.registerIpc({ ipcMain, app, safeStorage, appOrigin });
 
 // --- Window controls IPC -----------------------------------------------------------------------
 //

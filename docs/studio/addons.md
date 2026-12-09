@@ -14,6 +14,10 @@ asking.
 
 An addon marked **Experimental** works, but what it does may still change in a later version.
 
+An addon built on another company's service shows that service's own logo beside its name: in Project ▸ Addons, the
+new-project list and its dock tab. Poly Haven, Sketchfab and Claude Code do. Each logo is the one its owner publishes,
+unchanged.
+
 ## Built-in addons
 
 The addons that come with Studio, grouped the way Project ▸ Addons lists them.
@@ -25,6 +29,10 @@ Addons that add to Studio itself: its panels, its tools and where its assets com
 - **Poly Haven** *(experimental)* — Poly Haven's free CC0 models, materials and HDRI skies in a **Poly Haven** dock tab.
   Drag one onto the viewport or the Assets explorer and it is downloaded, imported and placed. Off until a project
   turns it on. See [Poly Haven](poly-haven.md) and [Asset sources](asset-sources.md).
+- **Sketchfab** *(experimental)* — Sketchfab's downloadable models, each under its own license, in a **Sketchfab** dock
+  tab. Drag one onto the viewport or the Assets explorer and it is downloaded, imported and placed; downloading needs
+  your Sketchfab API token, kept on this computer only. Off until a project turns it on. See [Sketchfab](sketchfab.md)
+  and [Asset sources](asset-sources.md).
 
 ### AI
 
@@ -41,7 +49,7 @@ Addons that let an AI agent work on the project.
 
 A project made before addons existed has both AI addons on, and so does a project whose Claude Code was on before the
 MCP server became an addon of its own. A new project chooses in the new-project dialog; the AI addons start on there
-and Poly Haven starts off.
+and Poly Haven and Sketchfab start off.
 
 ## Addon dock tabs
 

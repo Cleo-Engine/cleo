@@ -22,7 +22,7 @@ describe('Options sections', () => {
     expect(sectionsOf('EngineOptionsPanel.tsx').map(s => s.value)).toEqual(['renderer', 'performance', 'runtime'])
     expect(sectionsOf('EditorOptionsPanel.tsx').map(s => s.value)).toEqual(['scripts', 'viewport', 'keyboard', 'interface'])
     expect(sectionsOf('ProjectOptionsPanel.tsx').map(s => s.value))
-      .toEqual(['general', 'publish', 'netsync', 'input', 'layers', 'audio', 'uiTheme', 'text'])
+      .toEqual(['general', 'publish', 'credits', 'netsync', 'input', 'layers', 'audio', 'uiTheme', 'text'])
     for (const file of ['EngineOptionsPanel.tsx', 'EditorOptionsPanel.tsx', 'ProjectOptionsPanel.tsx'])
       for (const s of sectionsOf(file)) expect(s.doc).toMatch(/^studio\/options#[a-z-]+$/)
   })
