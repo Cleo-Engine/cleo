@@ -163,6 +163,11 @@ struct Lighting {
      * absolute, so this pass scales those two itself.
      */
     u_preExposure: f32,
+    /**
+     * 1 in a light probe's relight lit by the GI Volumes (LightingPasses.relightProbeFace, Capture Indirect
+     * Light): the share of the reflections the volumes claim reflects their light, not the open sky.
+     */
+    u_captureIndirectSpecular: i32,
 };
 @group(1) @binding(0) var<uniform> u_lighting: Lighting;
 
@@ -703,6 +708,16 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         if (open > 0.0) { envNorm = mix(1.0, clamp(giLum / open, 0.0, 1.0), gi.a); }
     }
     indirect.specular = indirect.specular * (envShare * envNorm) + probeSpecular;
+    // A light-probe capture lit by the GI Volumes: no probe and no screen-space reflection reach it, so a glossy
+    // floor there mirrored the open sky, and a room in a mirror shone where the room itself is dark. Where the
+    // volumes claim the point, its surroundings are taken to be their light (E/pi as a uniform radiance), as a
+    // reflection of a room most nearly is; the rest keeps the sky.
+    if (u_lighting.u_captureIndirectSpecular != 0 && gi.a > 1e-3) {
+        let cNoV = max(dot(N, V), 0.0);
+        let cBrdf = textureSampleLevel(u_brdfLUT_texture, u_brdfLUT_sampler, vec2<f32>(cNoV, roughness), 0.0).rg;
+        indirect.specular = indirect.specular * (1.0 - gi.a)
+                          + gi.rgb * envSplitSum(F0, cBrdf) * energyCompensation(F0, cNoV, roughness);
+    }
 #if CLEO_EXTRAS
     if (extrasLighting) {
         let xNoV = max(dot(N, V), 0.0);

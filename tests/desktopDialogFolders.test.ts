@@ -46,12 +46,16 @@ describe('dialog folders', () => {
         expect(JSON.parse(readFileSync(file, 'utf-8'))).toEqual({ publish: dir });
     });
 
-    it('is what the publish and movie dialogs start in, and what they remember', () => {
+    it('is what the publish, movie and screenshot dialogs start in, and what they remember', () => {
         const main = read('main.js'), movie = read('movieFiles.js');
         expect(main).toMatch(/pickDirectory\(win, `Choose where to save the \$\{kind\} build[^`]*`, dialogFolders\(\)\.get\('publish'\)\)/);
         expect(main).toContain("if (parent) dialogFolders().set('publish', parent);");
         expect(main).toContain('movieFiles.registerIpc({ ipcMain, BrowserWindow, dialog, pickDirectory, app, folders: dialogFolders });');
-        expect(movie).toContain("defaultPath: path.join(startIn, path.basename(String(suggestedName || `movie.${ext}`))),");
+        expect(movie).toContain("defaultPath: path.join(startIn, path.basename(String(suggestedName || `${still ? 'screenshot' : 'movie'}.${ext}`))),");
+        // A screenshot (View > High-Fidelity Screenshot) keeps a folder of its own, Pictures to start.
+        expect(movie).toContain("const key = still ? 'screenshot-file' : 'movie-file';");
+        expect(movie).toContain("(folders && folders().get(key)) || (app ? app.getPath(still ? 'pictures' : 'videos') : '')");
+        expect(movie).toContain('if (folders) folders().set(key, path.dirname(res.filePath));');
         expect(movie).toContain("folders().get('movie-frames')");
     });
 });

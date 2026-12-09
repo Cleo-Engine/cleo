@@ -1,6 +1,6 @@
 import { mat4, vec3 } from 'gl-matrix';
 import { Frustum } from '../../core/frustum';
-import { lightReachesProbe } from '../../core/scene/probeBakeState';
+import { lightReachesProbe, probeGiReach } from '../../core/scene/probeBakeState';
 import { Logger } from '../../core/logger';
 import { isEditorOnlyNode, isSpawnWarmupCopy } from '../../core/scene/editorNodes';
 import type { LightBakeSnapshot } from '../../core/scene/nodes/lightNode';
@@ -12,8 +12,8 @@ import { createGBuffer } from './gBufferLayout';
 import { device } from '../rhi/deviceHandle';
 import { Texture } from '../texture';
 import { PrefilterOctProgram } from './programs';
-import { nextProbeJob, probeJobSteps, probesToRelightForSun } from './probeJobs';
-import type { ProbeJobKind, ProbeJobStep } from './probeJobs';
+import { captureOptionsOf, litWithGi, nextProbeJob, probeJobPlan, probeJobSteps, probesToRelightForGi, probesToRelightForSun } from './probeJobs';
+import type { GiFollowState, ProbeCaptureOptions, ProbeJobKind, ProbeJobStep } from './probeJobs';
 import { REFLECTION_MIPS, ReflectionAtlas } from './reflectionAtlas';
 import { SkyPasses } from './sky';
 import type { FrameView } from './frameView';
@@ -63,7 +63,15 @@ interface ProbeJob {
     /** The G-buffer capture's progress: the face, and how many of its nodes are drawn. */
     face: number;
     cursor: number;
+    /** What lights the capture besides its lights and the sky, as the probe said when the job started. */
+    options: ProbeCaptureOptions;
 }
+
+/**
+ * When a probe relights for its GI Volumes' light (`probesToRelightForGi`): once it has held still for a second and a
+ * half with the volumes settled, or five seconds after it changed while it keeps changing.
+ */
+const GI_RELIGHT_TIMING = { quietMs: 1500, maxWaitMs: 5000 };
 
 /**
  * Nodes a G-buffer capture draws per frame. A face that sees more is finished the next frame: a horizontal
@@ -78,6 +86,10 @@ export const GBUFFER_DRAWS_PER_FRAME = 48;
  * samples, well under a millisecond.
  */
 const FILTER_SAMPLES = [1, 384, 384, 256, 256];
+
+/** Every face, and every capture term: a relight called without a step's. */
+const ALL_FACES: readonly number[] = [0, 1, 2, 3, 4, 5];
+const ALL_TERMS: ProbeCaptureOptions = { occlusion: true, shadows: true, indirect: true };
 
 /**
  * Light probe bakes, time-sliced and relightable (render/probeJobs.ts has the plan, this the GPU work):
@@ -149,6 +161,10 @@ export class ProbeBaker {
     /** Run ONE step of probe work for `scene`. Called once a frame, before any pass. */
     /** The sun direction each sun-following probe was last lit with (LightProbeNode.relightDegrees). */
     private readonly _litWithSun = new WeakMap<LightProbeNode, [number, number, number]>();
+    /** The GI Volumes' light each probe was last lit with (GiSystem.lightSignature), and what it has seen since. */
+    private readonly _giFollow = new WeakMap<LightProbeNode, GiFollowState>();
+    /** Whether a volume's box is in the face the capture camera looks down now (`_aimFace` fits `_frustum`). */
+    private readonly _faceInView = (min: ArrayLike<number>, max: ArrayLike<number>) => this._frustum.intersectsAABB(min, max);
 
     public update(scene: Scene): void {
         if (this._view.capturing) return;
@@ -159,6 +175,12 @@ export class ProbeBaker {
         let sun: ArrayLike<number> | null = null;
         for (const light of scene.lights) if (light.type === 'directional') { sun = light.worldForward; break; }
         for (const probe of probesToRelightForSun(scene.lightProbes, sun, this._litWithSun)) probe.relight();
+        // Probes lit by the GI Volumes relight once a volume within their reach has relit (the sun moved, a lamp
+        // changed, its bake landed): their capture's indirect light is the volumes' as it was when they were lit.
+        const busy = (p: LightProbeNode) => p.needsBake || p.needsRelight || this._job?.probe === p;
+        const settled = (p: LightProbeNode) => this._sys.gi.lightSettled(p.worldPosition, probeGiReach(p));
+        for (const probe of probesToRelightForGi(scene.lightProbes, p => this._giSignature(p), this._giFollow, busy,
+                                                  renderNow(), { ...GI_RELIGHT_TIMING, settled })) probe.relight();
         let job = this._job;
         if (job && (job.scene !== scene || !scene.lightProbes.has(job.probe))) {
             this._abort(job);
@@ -170,9 +192,13 @@ export class ProbeBaker {
             if (!choice) return;
             // Taken now, so a request made while the job runs queues another.
             choice.probe.takeBakeRequests();
+            // The capture options too: a change made while the job runs relights it again afterwards (the setter
+            // asks for a relight), so one job never lights some faces one way and the rest another.
+            const options = captureOptionsOf(choice.probe);
             job = this._job = {
-                probe: choice.probe, scene, kind: choice.kind, steps: probeJobSteps(choice.kind),
-                index: 0, layer: -1, generation: this.atlas.generation, lights: null, face: 0, cursor: 0,
+                probe: choice.probe, scene, kind: choice.kind,
+                steps: probeJobSteps(choice.kind, probeJobPlan(options, choice.probe.resolution)),
+                index: 0, layer: -1, generation: this.atlas.generation, lights: null, face: 0, cursor: 0, options,
             };
         }
         const step = job.steps[job.index++];
@@ -297,11 +323,20 @@ export class ProbeBaker {
                 this._shadows.renderProbeShadows(scene, probe.worldPosition,
                     this._shadows.probeShadowRadius(probe.bounded, probe.size, probe.worldScale));
                 break;
+            case 'punctualShadow':
+                // The spot and point lights that reach the probe, into maps of its own: also before the capture
+                // state, so their casters do not take the cube face's Y inversion.
+                this._shadows.renderProbePunctualShadows(scene, probe.worldPosition, light => lightReachesProbe(light, probe));
+                break;
             case 'relight': {
                 const gpu = this._gpu.get(probe);
                 if (!gpu || !gpu.captured) throw new Error('no captured scene to relight');
-                job.lights = bakedLightSnapshots(scene, probe);
-                this._relight(scene, probe, gpu);
+                if (step.faces[0] === 0) {
+                    job.lights = bakedLightSnapshots(scene, probe);
+                    // The volumes' light this relight is lit with: the next change to it relights the probe again.
+                    litWithGi(this._giFollow, probe, this._giSignature(probe), renderNow());
+                }
+                this._relight(scene, probe, gpu, step.faces, job.options);
                 break;
             }
             case 'filter': {
@@ -396,14 +431,27 @@ export class ProbeBaker {
         return true;
     }
 
-    /** Light the six captured faces into the source cube, over the sky, then its mips. */
-    private _relight(scene: Scene, probe: LightProbeNode, gpu: ProbeGpu): void {
+    /**
+     * Light captured `faces` into the source cube, over the sky (its mips follow in the first filter step). With
+     * `options`: the probe's own shadow maps (drawn the frame before, steps 'shadow' and 'punctualShadow') or none,
+     * each face's ambient occlusion, and the GI Volumes resolved on each face.
+     */
+    private _relight(scene: Scene, probe: LightProbeNode, gpu: ProbeGpu,
+                     faces: readonly number[] = ALL_FACES, options: ProbeCaptureOptions = ALL_TERMS): void {
         const lighting = this._lighting;
         const forwardOnly = this._forwardOnlyModels(scene);
         this._withCaptureState(gpu.res, () => {
             // The probe's sun shadow, drawn last frame (step 'shadow'), read in the cascades' place; the
-            // frame's own cascades are fit to the main camera. Point and spot shadows are world-space.
-            this._shadows.activateProbeShadows();
+            // frame's own cascades are fit to the main camera. Its spot and point shadows, from maps of its own
+            // (step 'punctualShadow'): the camera's hold the lights the CAMERA is among. Only with Capture
+            // Shadows on (a map left `ready` by an earlier job must not light a capture asked to be unshadowed),
+            // and then nothing punctual either.
+            if (options.shadows) {
+                this._shadows.activateProbeShadows();
+                this._shadows.activateProbePunctualShadows();
+            } else {
+                this._shadows.punctualShadowsSuppressed = true;
+            }
             this._shadows.shadowsSuppressed = true;
             try {
                 // The BAKE light grid: one cluster holding every light set to bake. The frame's grid
@@ -413,7 +461,7 @@ export class ProbeBaker {
 
                 const cam = this._sky.captureCamera;
                 const clear = this._host.clearColor;
-                for (let face = 0; face < 6; face++) {
+                for (const face of faces) {
                     this._aimFace(probe, face);
                     const target = this._sky.cubeFBO.targetFor(gpu.source, face, 0, true, gpu.res);
                     // The sky first, at depth 1.0: the lighting pass discards the background and leaves it.
@@ -421,12 +469,20 @@ export class ProbeBaker {
                     this._sky.renderSky(sky, scene, cam);
                     this._passes.endFullscreenPass(sky);
                     // The G-buffer face was rasterized with the cube face's Y inversion on WebGPU, which is
-                    // exactly the uv mirror `uvConsuming` would undo: the two cancel, on both backends.
+                    // exactly the uv mirror `uvConsuming` would undo: the two cancel, on both backends. The face's
+                    // occlusion and GI resolve take the same raw matrices for the same reason.
                     mat4.invert(this._invViewProj, this._viewProj);
-                    lighting.relightProbeFace(scene, gpu.faces[face], target, this._invViewProj, probe.worldPosition, cam.viewMatrix);
+                    const terms = {
+                        occlusion: options.occlusion ? lighting.probeFaceOcclusion(gpu.faces[face], cam.viewMatrix, cam.projectionMatrix) : null,
+                        indirect: options.indirect
+                            ? this._sys.gi.resolveProbeFace(gpu.faces[face], this._invViewProj, probe.worldPosition, this._faceInView)
+                            : null,
+                    };
+                    lighting.relightProbeFace(scene, gpu.faces[face], target, this._invViewProj, probe.worldPosition, cam.viewMatrix, terms);
                     if (forwardOnly.length > 0) this._drawForwardOnly(gpu, face, forwardOnly);
                 }
             } finally {
+                this._shadows.punctualShadowsSuppressed = false;
                 this._shadows.shadowsSuppressed = false;
                 this._shadows.endProbeShadows();
                 // The forward programs hold the capture's shadow state only if forward models were drawn.
@@ -478,6 +534,11 @@ export class ProbeBaker {
             this._forward.forwardDepthWrite = write;
             this._passes.endFullscreenPass(pass);
         }
+    }
+
+    /** The GI Volumes' light as `probe` sees it: the volumes within its reach. */
+    private _giSignature(probe: LightProbeNode): number {
+        return this._sys.gi.lightSignature(probe.worldPosition, probeGiReach(probe));
     }
 
     /** GGX-prefilter `source` into atlas `layer` at `mips`. */

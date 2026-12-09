@@ -2959,3 +2959,17 @@ export function segmentDistance2D(x: number, y: number, ax: number, ay: number, 
     const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
     return Math.hypot(x - ax - dx * t, y - ay - dy * t);
 }
+
+/**
+ * The smallest froxel tile (screen pixels per froxel column, at least `tile`) whose volumetric-fog atlas fits a
+ * `maxTexture` texture for a `width` x `height` frame: the atlas is ceil(width/tile) x `columns` wide and
+ * ceil(height/tile) x (slices/columns) tall (render/volumetricFog.ts). A fine grid on a large frame (a 4K or 8K
+ * still) would otherwise ask for a texture the device cannot make.
+ */
+export function fogTileToFit(tile: number, width: number, height: number, slices: number, columns: number, maxTexture: number): number {
+    let t = Math.max(1, Math.round(tile));
+    const rows = Math.max(1, Math.ceil(slices / columns));
+    const limit = Math.max(1, maxTexture);
+    while (t < 4096 && (Math.ceil(width / t) * columns > limit || Math.ceil(height / t) * rows > limit)) t++;
+    return t;
+}

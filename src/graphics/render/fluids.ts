@@ -17,6 +17,7 @@ import type { ViewProjection } from './viewProjection';
 import { ShaderManager } from '../systems/shaderManager';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { RenderSubsystems } from './subsystems';
+import { fluidQuality } from './nodeQuality';
 
 /** What FluidVolumePasses reads from the renderer that owns it: its own state, not another subsystem's. */
 export interface FluidVolumePassesHost {
@@ -63,8 +64,10 @@ export class FluidVolumePasses {
     public renderFluidVolumes(scene: Scene, volumes: readonly FluidVolumeNode[] = this.visibleVolumes(scene)): void {
         if (volumes.length === 0) return;
         const lead = volumes[0];
-        const scale = Math.min(1, Math.max(0.125, lead.resolutionScale || 1));
-        const temporal = lead.temporal;
+        // The lead volume's, or a high-fidelity still's raise of it (render/nodeQuality.ts).
+        const leadQuality = fluidQuality(lead, this._view.nodeQuality);
+        const scale = Math.min(1, Math.max(0.125, leadQuality.resolutionScale || 1));
+        const temporal = leadQuality.temporal;
         const w = Math.max(1, Math.ceil(this._host.renderWidth * scale));
         const h = Math.max(1, Math.ceil(this._host.renderHeight * scale));
         const history = this._historyFor(scene, volumes);
@@ -96,7 +99,7 @@ export class FluidVolumePasses {
             trace.setPipeline(pipeline);
             const cheap = moving || node.interacting;
             // Temporal volumes take longer steps every frame; accumulation recovers the detail.
-            const step = node.stepScale * (temporal ? 1.6 : 1) * (cheap ? node.interactiveStepScale : 1);
+            const step = fluidQuality(node, this._view.nodeQuality).stepScale * (temporal ? 1.6 : 1) * (cheap ? node.interactiveStepScale : 1);
             sm.setUniform('u_model', node.volumeMatrix);
             sm.setUniform('u_view', cam.viewMatrix);
             sm.setUniform('u_projection', this._projection.rasterProjection(cam.projectionMatrix));

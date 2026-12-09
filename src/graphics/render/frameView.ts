@@ -4,6 +4,7 @@ import type { Scene } from '../../core/scene/scene';
 import type { PaneCulling } from './viewLayout';
 import type { WeatherPack } from './weatherPack';
 import { ExtrasTable } from './extrasTable';
+import type { NodeQualityOverride } from './nodeQuality';
 
 /**
  * The renderer's per-frame view state, one object shared by reference between `Renderer` and the
@@ -53,6 +54,11 @@ export interface FrameView {
      * its samples instead, and everything in the picture has to be sampled the same way.
      */
     movieJitter: [number, number] | null;
+    /**
+     * Raises of the quality settings that live on scene nodes (render/nodeQuality.ts: the clouds' march, the god
+     * rays, the fluid volumes), or null for the nodes' own. A high-fidelity still sets it for its renders.
+     */
+    nodeQuality: NodeQualityOverride | null;
     /**
      * The UNJITTERED view-projection: the culling frustum is built from it, and it is both sides of every
      * motion-vector subtraction, where a jitter on one side only would read as motion.
@@ -152,6 +158,7 @@ export function createFrameView(): FrameView {
         cubeFace: false,
         taaJitterActive: false,
         movieJitter: null,
+        nodeQuality: null,
         viewProj: mat4.create(),
         invViewProj: mat4.create(),
         invViewProjStable: mat4.create(),

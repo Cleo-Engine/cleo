@@ -23,8 +23,11 @@ export interface MovieFolder {
   openFile(name: string): Promise<MovieFile>
 }
 
+/** What a picked file is for: its dialog's title and the folder it opens in follow it (desktop). */
+export type SaveFilePurpose = 'movie' | 'screenshot'
+
 interface DesktopMovieBridge {
-  pickFile(suggestedName: string, extension: string): Promise<{ ok: boolean; canceled?: boolean; path?: string; name?: string }>
+  pickFile(suggestedName: string, extension: string, purpose?: SaveFilePurpose): Promise<{ ok: boolean; canceled?: boolean; path?: string; name?: string }>
   pickFolder(): Promise<{ ok: boolean; canceled?: boolean; path?: string; name?: string }>
   open(target: string, name?: string): Promise<{ ok: boolean; handle?: number; error?: string }>
   write(handle: number, position: number, data: Uint8Array): Promise<{ ok: boolean; error?: string }>
@@ -79,21 +82,27 @@ async function browserFile(handle: any): Promise<MovieFile> {
   return { name: handle.name, writable, discard: async () => { if (!done) { done = true; await stream.abort().catch(() => undefined) } } }
 }
 
-/** Ask where to save the movie. Null when the user cancels. */
-export async function pickMovieFile(suggestedName: string, extension: string): Promise<MovieFile | null> {
+/** The type a browser save picker offers for a file of `extension`. */
+export function saveFileType(extension: string): { description: string; accept: Record<string, string[]> } {
+  const mime = extension === 'wav' ? 'audio/wav' : extension === 'png' ? 'image/png' : extension === 'jpg' ? 'image/jpeg' : 'video/mp4'
+  return { description: extension.toUpperCase(), accept: { [mime]: [`.${extension}`] } }
+}
+
+/**
+ * Ask where to save the movie (or, with `purpose` 'screenshot', a still). Null when the user cancels. In a browser this
+ * must run in the click that asked for it: the save picker needs the user's gesture, which a long render outlasts.
+ */
+export async function pickMovieFile(suggestedName: string, extension: string, purpose: SaveFilePurpose = 'movie'): Promise<MovieFile | null> {
   const bridge = desktopMovie()
   if (bridge) {
-    const picked = await bridge.pickFile(suggestedName, extension)
+    const picked = await bridge.pickFile(suggestedName, extension, purpose)
     if (!picked.ok || !picked.path) return null
     return desktopFile(bridge, picked.path, picked.name ?? suggestedName)
   }
   const picker = (window as any).showSaveFilePicker
   if (typeof picker !== 'function') throw new Error('This browser cannot save a file to disk (no File System Access). Use Chrome or Edge, or desktop Studio.')
   try {
-    const handle = await picker({
-      suggestedName,
-      types: [{ description: extension.toUpperCase(), accept: { [extension === 'wav' ? 'audio/wav' : 'video/mp4']: [`.${extension}`] } }],
-    })
+    const handle = await picker({ suggestedName, types: [saveFileType(extension)] })
     return browserFile(handle)
   } catch (e) {
     if ((e as DOMException)?.name === 'AbortError') return null
