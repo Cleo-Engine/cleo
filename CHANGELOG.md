@@ -35,8 +35,7 @@ Sections written before that are generated commit lists.
   } })`.
 - **Removed: `@onClipEvent`** (and the unreleased `@onMusicEvent`, `@onRhythmEvent` and `@onDialogueEvent`). They
   were `@eventListener` and `@onEvent` with a channel and a filter: write `@eventListener('animation:hit')`, and for
-  one clip `@eventListener('animation:hit', { where: { clip: 'Swing' } })`. A script still importing one fails as it
-  loads, saying what to write instead.
+  one clip `@eventListener('animation:hit', { where: { clip: 'Swing' } })`.
 - **Charting in the Music tab:** a song's rhythm charts are edited in its arrangement, a lane per chart lane under
   the sections: click for a tap, drag for a hold, drag notes in time and across lanes, stretch a hold, Shift to select
   several, Delete or right-click to remove, every note on the toolbar's snap (a beat down to an eighth, or triplets).
