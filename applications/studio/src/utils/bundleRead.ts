@@ -95,7 +95,7 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
   // The fixed JSON entries are already read by the time the total is known (the libraries, the image and
   // texture records, the input map and the settings); report against the full set or the progress bar
   // jumps backwards.
-  const total = 17 + scenePaths.length + (format === 2 ? 2 : texIndex.length);
+  const total = 17 + scenePaths.length + (format === 1 ? texIndex.length : 2);
   let done = 17;
   src.onEntry?.(done, total);
 
@@ -107,7 +107,8 @@ export async function readBundle(src: BundleSource): Promise<ReadBundleResult> {
     src.onEntry?.(++done, total);
   }
 
-  if (format === 2) {
+  // Format 3 is format 2 whose scenes may keep placed copies as links: the same assets.bin.
+  if (format === 2 || format === 3) {
     const bundle: BundleData = { manifest, scenes, libraries, vfs, textures: [], audio: [] };
     const index = (await src.json(BUNDLE_PATHS.assetsIndex)) as BundleAssetIndex | null;
     src.onEntry?.(++done, total);
