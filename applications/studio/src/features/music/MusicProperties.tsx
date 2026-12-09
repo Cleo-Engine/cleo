@@ -6,9 +6,12 @@ import {
 } from '@cleo/app-kit/ui'
 import { useCleoEngine } from '../EngineContext'
 import { useMusic } from './MusicEditorContext'
+import TempoFields from './TempoFields'
+import { ChartsCard, NoteCard } from './ChartCards'
 
-// The music inspector, hosted in Properties: the song's clock, its stems, the selected section, the moves between
-// sections, its stingers and markers. Every edit is an undo step; documented in music.md.
+// The music inspector, hosted in Properties: the song's clock (with its tempo and meter changes), its rhythm charts
+// and the notes selected, its stems, the selected section, the moves between sections, its stingers and markers.
+// Every edit is an undo step; documented in music.md.
 
 const card = 'w-full p-2 flex flex-col gap-1'
 const AT_LABEL: Record<MusicQuantize, string> = { now: 'At once', beat: 'Next beat', bar: 'Next bar', end: 'Section end' }
@@ -49,8 +52,12 @@ export default function MusicProperties() {
                 {music.sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </Select>
             </Field>
+            <TempoFields />
           </div>
         </Collapsable>
+
+        <ChartsCard />
+        <NoteCard />
 
         <Collapsable title='Stems' persistKey='music.stems' badge={music.stems.length || undefined}
           right={<Add title='Add a stem' onClick={() => {

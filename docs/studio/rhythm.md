@@ -1,7 +1,7 @@
 # Rhythm
 
 A rhythm game in Cleo is a song with a chart and a Rhythm node that judges it. The chart (the notes, in lanes) is part
-of the song: a `.music` asset can hold several, one per difficulty (see [Charts](music.md#charts)). The Rhythm node
+of the song: a `.music` asset can hold several, one per difficulty (see [Rhythm charts](music.md#rhythm-charts)). The Rhythm node
 plays one of them over a [Music](music.md#the-music-node) node, judges each lane's presses against its notes, and
 keeps the score. It draws nothing: a game reads the notes coming up and draws them its own way, with sprites, UI nodes
 or models, and reacts to the judgements as events.

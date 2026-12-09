@@ -10,6 +10,14 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Charting in the Music tab:** a song's rhythm charts are edited in its arrangement, a lane per chart lane under
+  the sections: click for a tap, drag for a hold, drag notes in time and across lanes, stretch a hold, Shift to select
+  several, Delete or right-click to remove, every note on the toolbar's snap (a beat down to an eighth, or triplets).
+  **Record** turns the keys 1 to 9 into notes where you hear them while the song plays (a take is one undo step),
+  **Metronome** and **Assist** tick every beat and every note on the audio clock, **Onsets** marks where each stem's
+  sounds start, and a click on the ruler plays from there. Properties gains the Charts card (difficulties, copy,
+  lanes), the Note card, tap tempo, Fit offset and the tempo and meter change lists; the ruler, sections and markers
+  follow the tempo map. The playhead no longer jumps back when a loop goes round.
 - **Rhythm calibration:** `Rhythm.calibrate()` opens a calibration screen built in to the engine (UI nodes, styled by
   the project's UI theme, over the paused game with its music held): the player taps along with a click track on
   the audio clock for their audio offset (warm-up and wild taps left out; uneven taps start the step over), then

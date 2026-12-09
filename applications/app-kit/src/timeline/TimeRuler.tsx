@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '../ui/cn';
-import { barTicks, FINE_RULER_STEPS, formatTick, formatTickFine, rulerTicks, timeToX, type BarGrid } from './timelineMath';
+import { barTicks, beatClockTicks, FINE_RULER_STEPS, formatTick, formatTickFine, rulerTicks, timeToX, type BarGrid, type BeatClock } from './timelineMath';
 
 export interface TimeRulerProps {
   /** The visible time range: only its ticks are drawn. */
@@ -12,9 +12,10 @@ export interface TimeRulerProps {
   height?: number;
   /**
    * What the ticks count: seconds (the default; `fine` goes down to milliseconds, for a waveform zoomed to its
-   * samples), or bars and beats on a tempo grid (labelled with bar numbers).
+   * samples), or bars and beats on a tempo grid (labelled with bar numbers), or on a beat clock whose tempo and
+   * meter may change along the way (a song's tempo map).
    */
-  grid?: { mode: 'seconds'; fine?: boolean } | ({ mode: 'bars' } & BarGrid);
+  grid?: { mode: 'seconds'; fine?: boolean } | ({ mode: 'bars' } & BarGrid) | { mode: 'beats'; clock: BeatClock };
   /** The label of a major tick in seconds mode; absent: "2s", "0.25s". */
   format?: (t: number) => string;
   /** Pressed on the ruler: start a scrub (the caller follows the drag). */
@@ -33,6 +34,7 @@ export interface TimeRulerProps {
 export function TimeRuler({ from, to, pxPerSec, gutter = 0, height = 22, grid, format, onPointerDown, markers, onMarkerPointerDown, className }: TimeRulerProps) {
   const ticks: { t: number; major: boolean; label?: string }[] = grid?.mode === 'bars'
     ? barTicks(grid, Math.max(0, from), to, pxPerSec)
+    : grid?.mode === 'beats' ? beatClockTicks(grid.clock, Math.max(0, from), to, pxPerSec)
     : rulerTicks(Math.max(0, from), to, pxPerSec, 70, grid?.fine ? FINE_RULER_STEPS : undefined)
       .map(tick => ({ ...tick, label: tick.major ? (format ?? (grid?.fine ? formatTickFine : formatTick))(tick.t) : undefined }));
   return (
