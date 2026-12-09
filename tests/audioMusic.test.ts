@@ -73,10 +73,10 @@ describe('the music clock', () => {
         expect(transitionFor(d, 'combat', 'calm')).toEqual({ at: 'bar', fade: 0 });
     });
 
-    it('lists the beats, bars and markers a stretch passes, in order', () => {
+    it('lists the beats and bars a stretch passes, in order', () => {
         const passed = crossings(d, calm, 1.9, 3.1);
-        expect(passed.map(c => `${c.kind}${c.name ? ':' + c.name : ''}@${c.bar}.${c.beat}`))
-            .toEqual(['Bar@2.1', 'Beat@2.1', 'Beat@2.2', 'Beat@2.3', 'Marker:Drop@2.3']);
+        expect(passed.map(c => `${c.kind}@${c.bar}.${c.beat}`))
+            .toEqual(['Bar@2.1', 'Beat@2.1', 'Beat@2.2', 'Beat@2.3']);
         expect(crossings(d, calm, 0, 0.1, true).map(c => c.kind)).toEqual(['Bar', 'Beat']);
         expect(crossings(d, calm, 0, 0.1).map(c => c.kind)).toEqual([]);
     });
@@ -130,15 +130,15 @@ describe('the music player', () => {
         expect(sources(ctx)).toHaveLength(2);
     });
 
-    it('fires the sections, bars, beats and markers as the clock passes them', () => {
+    it('fires the sections, bars, beats and the old markers (now track events) as the clock passes them', () => {
         const ctx = new FakeAudioContext();
         const log = listen(['MusicStart', 'Section', 'Bar', 'Marker', 'Drop', 'Loop']);
         const player = new MusicPlayer(song(), host(ctx), 'Theme');
         player.play();
         for (let t = 0; t <= 8.2; t += 0.05) { ctx.currentTime = t; player.update(); }
         expect(log.slice(0, 3)).toEqual(['MusicStart:Calm@1.1', 'Section:Calm@1.1', 'Bar:Calm@1.1']);
-        expect(log).toContain('Marker:Calm@2.3');
-        expect(log).toContain('Drop:Calm@2.3');
+        expect(log).not.toContain('Marker:Calm@2.3');
+        expect(log.filter(e => e.startsWith('Drop'))).toEqual(['Drop:Calm@2.3']);
         expect(log.filter(e => e.startsWith('Bar:'))).toEqual(['Bar:Calm@1.1', 'Bar:Calm@2.1', 'Bar:Calm@3.1', 'Bar:Calm@4.1', 'Bar:Calm@1.1']);
         expect(log).toContain('Loop:Calm@1.1');
         expect(player.section).toBe('Calm');

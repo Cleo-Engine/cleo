@@ -12,18 +12,21 @@ import { useSamplePeaks } from '../sound/samplePeaks'
 import { detectOnsets } from '../sound/sliceDetect'
 import { SNAP_DIVISIONS, useMusic } from './MusicEditorContext'
 import { addChart, addNote, moveNotes, noteKey, removeNotes, setNoteLength, snapBeat } from './chartEdit'
+import { addEvent, addTrack, eventKey, moveEvents, nextEventName, removeEvents, setEventLength } from './eventEdit'
 
 // The music tab's arrangement, in the viewport's place: the song along bars — its sections (drag to move and resize,
-// across empty lane to make one, double-click to rename), its markers on the ruler, the lanes of the chart being
-// edited (click for a tap, drag for a hold, drag notes to move them), a lane per stem with its waveform placed on the
-// song's clock (and, on demand, where each sound in it starts) — with the preview's transport, its sections and
-// stingers to play, its metronome and assist ticks, recording by playing along, and its intensity. Its settings are
-// in Properties. Every bar and beat follows the song's tempo map.
+// across empty lane to make one, double-click to rename), the lanes of the chart being edited (click for a tap, drag
+// for a hold, drag notes to move them), its event tracks (a lane each, its events named on it, edited as notes are),
+// a lane per stem with its waveform placed on the song's clock (and, on demand, where each sound in it starts) — with
+// the preview's transport, its sections and stingers to play, its metronome and assist ticks, recording by playing
+// along, and its intensity. Its settings are in Properties. Every bar and beat follows the song's tempo map.
 
 const HEADER = 150
 const RULER = 22
 const LANE = 26
 const NOTE_LANE = 22
+const EVENT_LANE = 22
+const TRACK_COLORS = ['#e0b24a', '#5bb0d0', '#d06a5b', '#9a7cf0', '#6cc08a', '#d08ac0']
 const STEM = 46
 const SECTION_COLORS = ['#7c6cf0', '#3fa7a0', '#d0884a', '#c25b8e', '#5b8fd0', '#8fae4a']
 const SNAP_LABEL: Record<number, string> = { 1: '1 beat', 2: '1/2 beat', 3: '1/3 beat', 4: '1/4 beat', 6: '1/6 beat', 8: '1/8 beat' }
@@ -76,10 +79,6 @@ export default function MusicTabView() {
     color: SECTION_COLORS[i % SECTION_COLORS.length],
     selected: selection?.kind === 'section' && selection.id === s.id,
   }))
-  const markers = music.markers.map(m => ({
-    t: map.secondsAtBeat(map.beatAtBar(m.bar) + (m.beat - 1)), name: m.name,
-    selected: selection?.kind === 'marker' && selection.id === m.id,
-  }))
   const setSection = (id: string, startBar: number, bars: number, final: boolean) => edit(
     (m: MusicData) => ({ ...m, sections: m.sections.map(s => (s.id === id ? { ...s, startBar, bars } : s)) }),
     { label: 'Move section', ...(final ? {} : { coalesce: `section:${id}` }) })
@@ -91,6 +90,19 @@ export default function MusicTabView() {
     return { id: noteKey(n), t, lane: n.lane, length: n.length ? map.secondsAtBeat(n.beat + n.length) - t : 0, selected: selectedKeys.has(noteKey(n)) }
   })
   const beatOfTime = (t: number) => snapBeat(map.beatAtSeconds(Math.max(0, t)), snap)
+  // The event tracks' events in seconds, a lane per track; selected ones by their keys.
+  const tracks = music.eventTracks ?? []
+  const selectedEvents = new Set(selection?.kind === 'event' ? selection.keys : [])
+  const trackEvents = tracks.flatMap((track, lane) => track.events.map(e => {
+    const t = map.secondsAtBeat(e.beat), key = eventKey(track.id, e)
+    return { id: key, t, lane, label: e.name, length: e.length ? map.secondsAtBeat(e.beat + e.length) - t : 0, selected: selectedEvents.has(key) }
+  }))
+  const trackLanes = tracks.map(t => ({ id: t.id, name: t.name }))
+  const newTrack = () => {
+    let made = ''
+    edit(m => { const r = addTrack(m); made = r.id; return r.music }, { label: 'Add event track' })
+    return made
+  }
   const rulerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     preview.playFrom(Math.max(0, (e.clientX - r.left) / pxPerSec))
@@ -180,8 +192,18 @@ export default function MusicTabView() {
                   let made = ''
                   edit(m => { const r = addChart(m); made = r.id; return r.music }, { label: 'Add chart' })
                   if (made) setChartId(made)
-                }}>+ Chart</button>
+                }}>+</button>
             )}
+            {tracks.map((track, i) => (
+              <div key={track.id} className='flex items-center gap-1 border-t border-border/60 px-2 text-ui-xs' style={{ height: EVENT_LANE }}
+                title={`${track.name}: its events fire on the ${track.channel || 'Music node’s'} channel. Click for an event, drag for one that lasts`}>
+                <span className='block h-2 w-2 shrink-0 rounded-full' style={{ background: TRACK_COLORS[i % TRACK_COLORS.length] }} />
+                <span className='truncate'>{track.name}</span>
+                <span className='ml-auto truncate text-ui-2xs text-dim'>{track.channel}</span>
+              </div>
+            ))}
+            <button type='button' className='flex w-full items-center border-t border-border/60 px-2 text-left text-ui-xs text-dim hover:text-fg' style={{ height: EVENT_LANE }}
+              title='Add an event track: a lane of events the song fires on one channel' onClick={() => newTrack()}>+</button>
             {music.stems.map(stem => (
               <button key={stem.id} type='button' style={{ height: STEM }}
                 className={cn('flex w-full flex-col justify-center border-t border-border px-2 text-left',
@@ -197,9 +219,8 @@ export default function MusicTabView() {
             <div className='relative' style={{ width }}>
               {/* The ruler draws itself over its box (absolute): this is its box. A click plays from there. */}
               <div className='relative' style={{ height: RULER }}>
-                <TimeRuler from={0} to={end} pxPerSec={pxPerSec} height={RULER} grid={{ mode: 'beats', clock: map }} markers={markers}
-                  onPointerDown={rulerDown}
-                  onMarkerPointerDown={i => select({ kind: 'marker', id: music.markers[i].id })} />
+                <TimeRuler from={0} to={end} pxPerSec={pxPerSec} height={RULER} grid={{ mode: 'beats', clock: map }}
+                  onPointerDown={rulerDown} />
               </div>
               <RegionLane regions={regions} pxPerSec={pxPerSec} height={LANE}
                 limits={{ min: 0, minLength: secondsAtBar(2) - secondsAtBar(1), snap: snapBar }}
@@ -242,6 +263,36 @@ export default function MusicTabView() {
                   onSelect={ids => select(ids.length ? { kind: 'note', keys: [...ids] } : null)}
                   onDelete={ids => { edit(m => removeNotes(m, chart.id, ids), { label: 'Delete notes' }); select(null) }} />
               ) : <div className='border-t border-border/60' style={{ height: NOTE_LANE, width }} />}
+              {tracks.length > 0 && (
+                <NoteLanes lanes={trackLanes} notes={trackEvents} pxPerSec={pxPerSec} laneHeight={EVENT_LANE} width={width} snap={snapNote}
+                  colors={TRACK_COLORS}
+                  onAdd={(t, lane, length) => {
+                    const track = tracks[lane]
+                    if (!track) return
+                    const beat = beatOfTime(t)
+                    const beats = length > 0 ? beatOfTime(t + length) - beat : 0
+                    let key = ''
+                    edit(m => { const r = addEvent(m, track.id, { beat, name: nextEventName(track), ...(beats > 0 ? { length: beats } : {}) }); key = r.key; return r.music }, { label: 'Add event' })
+                    select({ kind: 'event', keys: [key] })
+                  }}
+                  onMove={(ids, dt, dLane) => {
+                    const first = trackEvents.find(n => ids.includes(n.id))
+                    if (!first) return
+                    const beats = beatOfTime(first.t + dt) - map.beatAtSeconds(first.t)
+                    let moved: string[] = []
+                    edit(m => { const r = moveEvents(m, ids, beats, dLane); moved = r.keys; return r.music }, { label: 'Move events' })
+                    select({ kind: 'event', keys: moved })
+                  }}
+                  onResize={(id, length) => {
+                    const n = trackEvents.find(x => x.id === id)
+                    if (!n) return
+                    const beats = length > 0 ? beatOfTime(n.t + length) - map.beatAtSeconds(n.t) : 0
+                    edit(m => setEventLength(m, id, beats), { label: 'Event length' })
+                  }}
+                  onSelect={ids => select(ids.length ? { kind: 'event', keys: [...ids] } : null)}
+                  onDelete={ids => { edit(m => removeEvents(m, ids), { label: 'Delete events' }); select(null) }} />
+              )}
+              <div className='border-t border-border/60' style={{ height: EVENT_LANE, width }} />
               {music.stems.map(stem => (
                 <StemLane key={stem.id} sampleId={stem.sampleId} offset={-music.offset} pxPerSec={pxPerSec} width={width} onsets={showOnsets}
                   selected={selection?.kind === 'stem' && selection.id === stem.id} onSelect={() => select({ kind: 'stem', id: stem.id })} />

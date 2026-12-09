@@ -19,7 +19,7 @@ export const RHYTHM_CHANNEL = 'rhythm';
 export const DIALOGUE_CHANNEL = 'dialogue';
 
 /** The events a Music node fires of its own (an event track's events are named by the song). */
-export const MUSIC_EVENTS = ['MusicStart', 'MusicEnd', 'Section', 'Transition', 'Bar', 'Beat', 'Marker', 'Stinger', 'Loop'] as const;
+export const MUSIC_EVENTS = ['MusicStart', 'MusicEnd', 'Section', 'Transition', 'Bar', 'Beat', 'Stinger', 'Loop'] as const;
 export type MusicEventName = typeof MUSIC_EVENTS[number];
 
 /** The events a Rhythm node fires. */
@@ -38,7 +38,7 @@ export function eventChannelOr(raw: string | null | undefined, fallback: string)
 /** What a music event carries. */
 export interface MusicEventInfo {
     source: 'music';
-    /** The event's name ('Bar', 'Section', a marker's name…). */
+    /** The event's name ('Bar', 'Section', an event track's event…). */
     event: string;
     /** The music asset's name. */
     music: string;
@@ -51,10 +51,17 @@ export interface MusicEventInfo {
     beat: number;
     /** Audio-clock seconds it happened at. */
     time: number;
-    /** A transition's sections, a stinger's or marker's name. */
+    /** A transition's sections, a stinger's name. */
     from?: string;
     to?: string;
     name?: string;
+    /** An event track's event: its track (the name), its song beat (from 0 at bar 1), its value. */
+    track?: string;
+    songBeat?: number;
+    value?: string | number;
+    /** An event track's event that lasts: in beats, and in seconds. */
+    length?: number;
+    duration?: number;
 }
 
 /** What a dialogue event carries. */

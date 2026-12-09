@@ -14,13 +14,16 @@ import { previewTicks } from './previewClicks'
 // whatever the scene's sound setting, so a section, a move or a stinger can be heard while it is being shaped. The
 // chart being edited is picked here too, with the preview's metronome and assist ticks and recording by playing along.
 
-/** What is selected in the arrangement, for the Properties cards. Notes by their keys (`beat:lane`). */
+/**
+ * What is selected in the arrangement, for the Properties cards. Notes by their keys (`beat:lane`), event-track events
+ * by theirs (eventEdit.ts: track, beat and name).
+ */
 export type MusicSelection =
   | { kind: 'section'; id: string }
   | { kind: 'stem'; id: string }
-  | { kind: 'marker'; id: string }
   | { kind: 'stinger'; id: string }
   | { kind: 'note'; keys: string[] }
+  | { kind: 'event'; keys: string[] }
   | null
 
 /** The divisions of a beat notes snap to: whole beats to eighths of a beat (32nd notes in 4/4), triplets too. */

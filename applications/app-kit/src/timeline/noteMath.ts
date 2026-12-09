@@ -11,6 +11,8 @@ export interface LaneNote {
   /** Seconds; absent or 0: a tap. */
   length?: number;
   selected?: boolean;
+  /** Written beside it (inside a hold): an event's name. Draws only; hits are the note's own box. */
+  label?: string;
 }
 
 export interface NoteLayout {

@@ -104,10 +104,10 @@ export { mountCaptions } from "./core/screens/captionsOverlay";
 export { loadPlayerPrefs, playerPref, setPlayerPref, hasPlayerPref, onPlayerPrefs, resetPlayerPrefs, PLAYER_PREFS_SLOT } from "./core/save/playerPrefs";
 export type { MusicNodeOptions } from "./core/scene/nodes/musicNode";
 // Music: the song data, its clock and the player (a MusicNode plays one; Studio previews one).
-export { parseMusic, defaultMusic, musicSampleIds, musicPartId, MUSIC_QUANTIZE, defaultChartLanes, MAX_CHART_LANES, MAX_CHART_NOTES, MAX_CHARTS } from "./audio/music/musicData";
+export { parseMusic, defaultMusic, musicSampleIds, musicPartId, MUSIC_QUANTIZE, defaultChartLanes, MAX_CHART_LANES, MAX_CHART_NOTES, MAX_CHARTS, MAX_EVENT_TRACKS, MAX_TRACK_EVENTS } from "./audio/music/musicData";
 export type {
-    MusicData, MusicStem, MusicSection, MusicMarker, MusicTransition, MusicStinger, MusicQuantize,
-    MusicTempoChange, MusicMeterChange, MusicChart, MusicChartLane, MusicNote,
+    MusicData, MusicStem, MusicSection, MusicTransition, MusicStinger, MusicQuantize,
+    MusicTempoChange, MusicMeterChange, MusicChart, MusicChartLane, MusicNote, MusicEventTrack, MusicTrackEvent,
 } from "./audio/music/musicData";
 export { tempoMap } from "./audio/music/tempoMap";
 export type { TempoMap, TempoSource } from "./audio/music/tempoMap";
@@ -128,7 +128,7 @@ export { Rhythm, configureRhythm, parseRhythmSettings, rhythmOffsets, DEFAULT_RH
 export type { RhythmSettings, RhythmCalibrateOptions } from "./audio/rhythm/rhythmApi";
 export { CalibrationSession, tapOffset, FLASH_SECONDS, MAX_TAP_SPREAD } from "./audio/rhythm/calibration";
 export type { CalibrationOptions, CalibrationStep, TapFit } from "./audio/rhythm/calibration";
-export { beatSeconds as musicBeatSeconds, barSeconds as musicBarSeconds, sectionStart, sectionLength, sectionNamed, firstSection, barBeatAt, transitionFor, untilBoundary, crossings as musicCrossings } from "./audio/music/musicTime";
+export { beatSeconds as musicBeatSeconds, barSeconds as musicBarSeconds, sectionStart, sectionLength, sectionNamed, firstSection, barBeatAt, transitionFor, untilBoundary, crossings as musicCrossings, trackCrossings as musicTrackCrossings, eventTrackTimes } from "./audio/music/musicTime";
 export { MusicPlayer, MUSIC_LEAD } from "./audio/music/musicPlayer";
 export type { MusicPlayerHost, MusicSpan } from "./audio/music/musicPlayer";
 // The audio clock as heard: context time leaving the speakers, mapped onto performance.now() (input, frames).

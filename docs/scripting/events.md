@@ -224,7 +224,7 @@ The nodes that play sound fire events at themselves, on a channel of their own. 
 
 | Node | Channel | Events |
 |---|---|---|
-| Music | `music` | `Section` (each section as it starts), `Transition`, `Bar`, `Beat`, `Marker` (any marker), each marker by its own name, `Stinger`, `Loop`, `MusicStart`, `MusicEnd`. Fired as the audio clock passes them. |
+| Music | `music` | `Section` (each section as it starts), `Transition`, `Bar`, `Beat`, `Stinger`, `Loop`, `MusicStart`, `MusicEnd`; and each event of the song's event tracks, by its name, on its track's channel (see [Music → Event tracks and channels](../studio/music.md#event-tracks-and-channels)). Fired as the audio clock passes them. |
 | Rhythm | `rhythm` | `Hit`, `Miss`, `Judgement` (each hit and each miss), `ComboBreak`, `HoldStart`, `HoldEnd`, `ChartStart`, `ChartEnd`. Fired before scripts update, the frame the press or the miss is read. |
 | Dialogue | `dialogue` | `DialogueStart`, `Line` (each line as it starts), each line's own event, `LineEnd`, `DialogueEnd`. |
 | An animator | `animation` | Each clip marker by its own name, and the machine's events (see [Animation events](#animation-events)). |
@@ -247,7 +247,7 @@ from another's of the same kind. A radio's song on `radio` and the level's song 
 
 | Node | Each event carries |
 |---|---|
-| Music | `{ event, music, section, bar, beat, time, name, from, to, node }` |
+| Music | `{ event, music, section, bar, beat, time, name, from, to, node }`; a track event adds `track`, `songBeat`, `value`, `length` (beats) and `duration` (s) |
 | Rhythm | `{ event, rhythm, chart, lane, beat, judgement, offset, combo, score, accuracy, time, note, tag, node }` (`offset` in ms, negative early) |
 | Dialogue | `{ event, dialogue, line, index, speaker, text, node }` |
 | A clip marker | `{ event, clip, state, layer, node, animator }` |

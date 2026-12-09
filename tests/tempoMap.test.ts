@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseMusic } from '../src/audio/music/musicData';
 import { tempoMap } from '../src/audio/music/tempoMap';
-import { barBeatAt, crossings, sectionLength, sectionStart, untilBoundary } from '../src/audio/music/musicTime';
+import { barBeatAt, crossings, sectionLength, sectionStart, trackCrossings, untilBoundary } from '../src/audio/music/musicTime';
 
 // The tempo map: where beats and bars fall when the tempo or the meter changes. Without changes it is the constant
 // arithmetic the music clock always used.
@@ -66,13 +66,17 @@ describe('tempo and meter changes', () => {
         expect(sectionLength(d, b)).toBeCloseTo(6, 12);               // two bars of 3 beats at 60 bpm
     });
 
-    it('lists the beats, bars and markers a stretch of a section passes, by its own tempo and meter', () => {
+    it('lists the beats, bars and track events a stretch of a section passes, by its own tempo and meter', () => {
         const b = d.sections[1];
         const passed = crossings(d, b, 0, 4.5, true);
-        expect(passed.map(c => `${c.kind}${c.name ? ':' + c.name : ''}@${c.bar}.${c.beat}+${c.at}`)).toEqual([
+        expect(passed.map(c => `${c.kind}@${c.bar}.${c.beat}+${c.at}`)).toEqual([
             'Bar@1.1+0', 'Beat@1.1+0', 'Beat@1.2+1', 'Beat@1.3+2',
-            'Bar@2.1+3', 'Beat@2.1+3', 'Beat@2.2+4', 'Marker:Drop@2.2+4',
+            'Bar@2.1+3', 'Beat@2.1+3', 'Beat@2.2+4',
         ]);
+        // The old marker at bar 4 beat 2 is song beat 12, now an event of the Markers track: 4 s into section B.
+        expect(d.eventTracks![0].events).toEqual([{ beat: 12, name: 'Drop' }]);
+        const events = trackCrossings(d, b, 0, 4.5, true);
+        expect(events.map(e => [e.track, e.index, +e.at.toFixed(9)])).toEqual([[0, 0, 4]]);
     });
 
     it('waits for the next beat or bar of the meter and tempo in force', () => {

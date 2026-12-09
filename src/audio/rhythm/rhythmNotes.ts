@@ -9,6 +9,7 @@
  * Pure: the tempo map turns beats into seconds, the spans come from `MusicPlayer.timeline`.
  */
 
+import { lowerBound } from '../../core/math';
 import type { MusicChart } from '../music/musicData';
 import type { MusicSpan } from '../music/musicPlayer';
 import type { TempoMap } from '../music/tempoMap';
@@ -42,16 +43,6 @@ export function chartTimes(chart: MusicChart, map: TempoMap): ChartTimes {
     return times;
 }
 
-/** The first index whose start is >= `t` (the notes are in time order). */
-function firstAtOrAfter(start: Float64Array, t: number): number {
-    let lo = 0, hi = start.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (start[mid] < t) lo = mid + 1; else hi = mid;
-    }
-    return lo;
-}
-
 /**
  * Every instance of the chart's notes heard between audio times `from` and `to` (and holds that started earlier and
  * still sound at `from`), in time order.
@@ -66,7 +57,7 @@ export function noteInstances(chart: MusicChart, map: TempoMap, spans: readonly 
         const lo = Math.max(span.songStart, span.songStart + (from - span.ctxStart) - times.longest - 1e-9);
         const hi = Math.min(songEnd, span.songStart + (to - span.ctxStart));
         if (!(hi >= lo)) continue;
-        for (let i = firstAtOrAfter(times.start, lo); i < chart.notes.length && times.start[i] <= hi; i++) {
+        for (let i = lowerBound(times.start, lo); i < chart.notes.length && times.start[i] <= hi; i++) {
             if (times.start[i] >= songEnd) break;
             const note = chart.notes[i];
             const at = span.ctxStart + (times.start[i] - span.songStart);

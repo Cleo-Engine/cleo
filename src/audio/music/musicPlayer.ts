@@ -5,19 +5,22 @@
  * laid over on the beat. Each stem plays into its sample's own effect rack, so its bus, the ducking and the mixer apply.
  *
  * Events (audioEvents.ts) fire as the HEARD clock passes them (audioClock.ts: what is leaving the speakers, not
- * what the audio thread has rendered): Section, Transition, Bar, Beat, each marker (as 'Marker' and as its own
- * name), Stinger, Loop, MusicStart, MusicEnd. Driven by `update()` once a frame. Scheduling stays on the rendered
- * clock (`currentTime`), which is what `start(when)` takes.
+ * what the audio thread has rendered), on the player's channel: Section, Transition, Bar, Beat, Stinger, Loop,
+ * MusicStart, MusicEnd; and each event-track event by its name, on its track's channel (or the one its name says).
+ * Driven by `update()` once a frame. Scheduling stays on the rendered clock (`currentTime`), which is what
+ * `start(when)` takes.
  *
  * Every segment (a section started at an audio time) has a serial, and every pass of a looping one a number, so a
  * moment of the song is the same `serial.pass` however it is looked at: a rhythm chart keys its notes by them, and a
  * pause and resume carries them on.
  */
 
-import { fireAudioEvent, MUSIC_CHANNEL, type MusicEventInfo } from '../audioEvents';
+import { eventChannelOr, fireAudioEvent, MUSIC_CHANNEL, type MusicEventInfo } from '../audioEvents';
+import { hasScriptListeners } from '../../core/events/hub';
 import type { MusicData, MusicQuantize, MusicSection, MusicStem } from './musicData';
 import {
-    barSeconds, beatSeconds, crossings, firstSection, sectionLength, sectionNamed, sectionStart, transitionFor, untilBoundary,
+    barSeconds, beatSeconds, crossings, eventTrackTimes, firstSection, sectionLength, sectionNamed, sectionStart, trackCrossings,
+    transitionFor, untilBoundary,
 } from './musicTime';
 import { tempoMap } from './tempoMap';
 
@@ -556,8 +559,30 @@ export class MusicPlayer {
         }));
     }
 
-    /** Fire, in time order, everything heard in (a, b]: scheduled events, and the beats, bars and markers passed. */
+    /** An event-track event, by its name, on its track's channel (or the one its name says). */
+    private _fireTrack(track: number, index: number, at: number, section: MusicSection): void {
+        const d = this._data;
+        const t = eventTrackTimes(d)[track];
+        if (!t) return;
+        const ev = t.track.events[index];
+        const map = tempoMap(d);
+        const where = map.barAt(ev.beat);
+        const bar = where.bar - section.startBar + 1, beat = Math.floor(where.beatInBar + 1e-6) + 1;
+        fireAudioEvent(ev.name, eventChannelOr(t.track.channel, this.channel), this.node, event => ({
+            source: 'music', event, music: this.name, node: this.node, section: section.name, bar, beat, time: at,
+            track: t.track.name, songBeat: ev.beat,
+            ...(ev.value !== undefined ? { value: ev.value } : {}),
+            ...(ev.length ? { length: ev.length, duration: map.secondsAtBeat(ev.beat + ev.length) - map.secondsAtBeat(ev.beat) } : {}),
+        }));
+    }
+
+    /** Fire, in time order, everything heard in (a, b]: scheduled events, and the beats, bars and track events passed. */
     private _fireBetween(a: number, b: number): void {
+        // Nobody listens to anything: nothing to build (what was queued for this stretch is let go).
+        if (!hasScriptListeners()) {
+            if (this._events.length) this._events = this._events.filter(e => e.at > b);
+            return;
+        }
         const d = this._data;
         const out: { at: number; order: number; fire: () => void }[] = [];
         for (const e of this._events) {
@@ -581,11 +606,12 @@ export class MusicPlayer {
                 }
                 for (const c of crossings(d, seg.section, x, y, inclusive)) {
                     const at = seg.startedAt + (k * length + c.at - seg.startPos);
-                    const order = c.kind === 'Bar' ? 1 : c.kind === 'Beat' ? 2 : 3;
-                    out.push({ at, order, fire: () => {
-                        this._fire(c.kind, at, seg.section, c.name ? { name: c.name } : {}, c.bar, c.beat);
-                        if (c.kind === 'Marker' && c.name) this._fire(c.name, at, seg.section, { name: c.name }, c.bar, c.beat);
-                    } });
+                    out.push({ at, order: c.kind === 'Bar' ? 1 : 2, fire: () => this._fire(c.kind, at, seg.section, {}, c.bar, c.beat) });
+                }
+                // The event tracks' events, after the bar and beat they fall on.
+                for (const c of trackCrossings(d, seg.section, x, y, inclusive)) {
+                    const at = seg.startedAt + (k * length + c.at - seg.startPos);
+                    out.push({ at, order: 3, fire: () => this._fireTrack(c.track, c.index, at, seg.section) });
                 }
             }
         }

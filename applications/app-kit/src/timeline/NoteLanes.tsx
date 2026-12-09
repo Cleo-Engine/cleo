@@ -147,8 +147,14 @@ export function NoteLanes(props: NoteLanesProps) {
         const hold = (n.length ?? 0) > 0;
         const color = colors[n.lane % colors.length];
         return (
-          <div key={n.id} className={cn('pointer-events-none absolute rounded-sm', n.selected && 'ring-2 ring-highlight')}
-            style={{ left: r.x, top: r.y, width: r.w, height: r.h, background: hold ? `${color}66` : color, borderLeft: hold ? `4px solid ${color}` : undefined }} />
+          <React.Fragment key={n.id}>
+            <div className={cn('pointer-events-none absolute rounded-sm', n.selected && 'ring-2 ring-highlight')}
+              style={{ left: r.x, top: r.y, width: r.w, height: r.h, background: hold ? `${color}66` : color, borderLeft: hold ? `4px solid ${color}` : undefined }} />
+            {n.label && (
+              <span className='pointer-events-none absolute truncate text-ui-2xs leading-none text-fg'
+                style={{ left: hold ? r.x + 6 : r.x + r.w + 2, top: r.y + (r.h - 10) / 2, maxWidth: hold ? Math.max(0, r.w - 8) : 96 }}>{n.label}</span>
+            )}
+          </React.Fragment>
         );
       })}
       {ghost && (() => {

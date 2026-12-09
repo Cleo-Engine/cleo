@@ -16,6 +16,13 @@ Sections written before that are generated commit lists.
   `GameEvents.on`. Whole-channel listeners run with the event's own listeners by priority (the event's own first on a
   tie). `'*'` itself can't be sent, and `Events.route('lights:*', 'stage:*')` forwards a whole channel. A channel
   with no whole-channel listener costs what it did before.
+- **Event tracks in songs:** a song (`.music`) holds event tracks, each a lane of events sent on a channel of its
+  choosing: a light show on `lights`, spawns on `enemies`. Each event sits at any beat, has a name and may last some
+  beats or carry a value; it fires as the music is heard passing it, on every pass of a looping section, and a script
+  hears it with `@onEvent('lights:Flash')` or the whole track with `@onEvent('lights:*')`. The Music tab draws a lane
+  per track under the chart (click for an event, drag for one that lasts, drag across lanes to move it to another
+  track), and Properties gains the Event tracks and Event cards. Markers are gone: an older song's markers read as a
+  Markers track on the Music node's channel, so `@onEvent('music:Drop')` still hears them. Player contract 84.
 - **Sound nodes fire on channels of their own:** the Music, Rhythm and Dialogue nodes fire on `music`, `rhythm` and
   `dialogue` (the shared `audio` channel is gone), or on the channel their new **Channel** field names, so two songs
   playing at once each keep to their own; a dialogue line's event can name one itself (`fx:Reveal`). Scripts hear
