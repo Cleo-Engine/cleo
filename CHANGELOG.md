@@ -10,6 +10,12 @@ Sections written before that are generated commit lists.
 
 ## Unreleased
 
+- **Rhythm calibration:** `Rhythm.calibrate()` opens a calibration screen built in to the engine (UI nodes, styled by
+  the project's UI theme, over the paused game with its music held): the player taps along with a click track on
+  the audio clock for their audio offset (warm-up and wild taps left out; uneven taps start the step over), then
+  matches a flash to the click with a slider for their visual offset, and Done keeps both in their preferences. Its
+  words are string-table keys. A project sets a new player's offsets in Options ▸ Project ▸ Audio ▸ Rhythm
+  (`config.audio.rhythm` in a published game).
 - **Rhythm charts and the Rhythm node:** a song (`.music`) can hold rhythm charts, one per difficulty, each with its
   lanes and notes (taps and holds) on the song's beats, and its tempo and meter can change along the way (every beat,
   bar, section, marker and note follows). The new **Rhythm** node (Audio ▸ Rhythm) plays a chart over a Music node:

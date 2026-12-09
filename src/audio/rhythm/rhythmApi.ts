@@ -13,6 +13,14 @@
 
 import { onPlayerPrefs, playerPref, setPlayerPref } from '../../core/save/playerPrefs';
 import { clamp, finiteOr } from '../../core/math';
+import { featureFactory } from '../../core/features/registry';
+import { Logger } from '../../core/logger';
+import type { CalibrationOptions } from './calibration';
+
+/** What `Rhythm.calibrate` takes: the session's options, and the theme styles its screen's parts take. */
+export interface RhythmCalibrateOptions extends CalibrationOptions {
+    styles?: { panel?: string; title?: string; text?: string; button?: string };
+}
 
 /** The project's defaults for the player's calibration (`config.audio.rhythm`). */
 export interface RhythmSettings {
@@ -71,4 +79,18 @@ export const Rhythm = {
     get settings(): RhythmSettings { return { ...current }; },
     /** The project's defaults, the player's own choices forgotten. */
     reset(): void { setPlayerPref(PREF.audioOffset, undefined); setPlayerPref(PREF.visualOffset, undefined); apply(); },
+    /**
+     * Open the built-in calibration screen over the game (paused): the player taps along with a click track for the
+     * audio offset, then matches a flash to the click for the visual one. Resolves with both (ms), saved, on Done; null
+     * when they cancel, or when the game has no Game UI or no Web Audio. Call it from a menu: the browser lets sound
+     * start only after the player has pressed something.
+     */
+    calibrate(options: RhythmCalibrateOptions = {}): Promise<{ audioOffset: number; visualOffset: number } | null> {
+        const start = featureFactory<(o: RhythmCalibrateOptions) => Promise<{ audioOffset: number; visualOffset: number } | null>>('rhythmCalibration');
+        if (!start) {
+            Logger.warn('Rhythm.calibrate needs the Game UI feature (Options ▸ Project ▸ Features)', 'Audio');
+            return Promise.resolve(null);
+        }
+        return start(options);
+    },
 };

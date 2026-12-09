@@ -88,7 +88,30 @@ See [Audio](../scripting/audio.md#rhythm) for every member.
 The player's delays the engine cannot see (a TV's picture, a Bluetooth headset the browser under-reports, the
 controller itself) are taken off by the player's calibration, kept with their own preferences: an **audio offset**
 taken off every press, and a **visual offset** that moves where notes are drawn. `Rhythm.audioOffset` and
-`Rhythm.visualOffset` (milliseconds) read and set them.
+`Rhythm.visualOffset` (milliseconds) read and set them; a project's defaults for a new player are in
+[Options ▸ Project ▸ Audio](options.md#audio).
+
+`Rhythm.calibrate()` opens a calibration screen of its own over the game (paused, its music held), made of UI
+nodes and styled by the project's [UI theme](options.md#ui-theme) when it has the usual styles (**Panel**,
+**Title**, **Text**, **Button**). It takes two steps:
+
+- **Audio** — a click track plays; the player taps any key or pad button (or the screen) along with it. The first
+  taps are warm-up; the rest, each at the moment it was made, give how late the player lands. Taps too uneven to
+  trust start the step over.
+- **Visual** — a flash lights with each click as the player sees it; they move the slider (or press left and right)
+  until the flash lands with the click.
+
+**Done** saves both; **Cancel** (or Escape, pad B) leaves them as they were; **Skip** passes a step. Call it from a
+menu: a browser starts sound only after the player has pressed something. It resolves with the offsets saved, or
+null when cancelled (or when the game has no Game UI feature or no Web Audio):
+
+```ts
+const saved = await Rhythm.calibrate({ bpm: 100, taps: 16, steps: ['audio', 'visual'] })
+```
+
+The screen's words are string-table keys (`rhythm.calibrate.title`, `rhythm.calibrate.audio`, …), so a game's own
+[Text](options.md#text) translates them. The visual step measures how late the page shows a picture; a game that
+draws its notes on the 3D canvas rather than with UI nodes can be up to a frame different.
 
 ## Publishing
 

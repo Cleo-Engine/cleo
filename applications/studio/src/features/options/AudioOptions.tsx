@@ -20,6 +20,8 @@ export default function AudioOptions() {
   }))
   const setCaptions = (patch: Partial<CaptionSettings>) =>
     setAudioSettings(prev => ({ ...prev, captions: { ...prev.captions, ...patch } }))
+  const setRhythm = (patch: Partial<typeof audioSettings.rhythm>) =>
+    setAudioSettings(prev => ({ ...prev, rhythm: { ...prev.rhythm, ...patch } }))
   const setSpatial = (patch: Partial<typeof audioSettings.spatial>) =>
     setAudioSettings(prev => ({ ...prev, spatial: { ...prev.spatial, ...patch } }))
 
@@ -73,6 +75,16 @@ export default function AudioOptions() {
         <Field label='Max lines' labelClassName={OPTION_LABEL}>
           <NumberInput value={audioSettings.captions.maxLines} min={1} max={8} step={1}
             onChange={v => setCaptions({ maxLines: Math.max(1, Math.min(8, Math.round(v))) })} />
+        </Field>
+      </Section>
+      <Section title='Rhythm'>
+        <Field label='Audio offset' labelClassName={OPTION_LABEL}>
+          <NumberInput value={audioSettings.rhythm.audioOffset} min={-500} max={500} step={1}
+            onChange={v => setRhythm({ audioOffset: Math.max(-500, Math.min(500, Math.round(v))) })} />
+        </Field>
+        <Field label='Visual offset' labelClassName={OPTION_LABEL}>
+          <NumberInput value={audioSettings.rhythm.visualOffset} min={-500} max={500} step={1}
+            onChange={v => setRhythm({ visualOffset: Math.max(-500, Math.min(500, Math.round(v))) })} />
         </Field>
       </Section>
       <Section title='Spatial voices'>

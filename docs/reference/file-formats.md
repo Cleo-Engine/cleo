@@ -100,7 +100,8 @@ file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** a
   "spatial": { "maxHrtfVoices": 24, "occlusionRaysPerFrame": 8 },
   "environment": { "preset": "custom", "params": { "decay": 1.4, "preDelay": 0.02, "damping": 6000, "wet": -14 } },
   "defaultSurface": "b1f0…",
-  "captions": { "enabled": true, "sfx": true, "size": "medium", "background": 0.6, "speakerNames": true, "maxLines": 3 }
+  "captions": { "enabled": true, "sfx": true, "size": "medium", "background": 0.6, "speakerNames": true, "maxLines": 3 },
+  "rhythm": { "audioOffset": 0, "visualOffset": 0 }
 }
 ```
 
@@ -120,6 +121,8 @@ file has the four built-in buses at 0 dB, a **Voice** bus, the **Environment** a
 - `defaultSurface` is the [surface](../studio/surfaces.md) (an id) wherever nothing names one.
 - `captions` is how captions start for a new player (each player's own choice is kept in their save storage, slot
   `player-prefs`, which no save menu lists).
+- `rhythm` is a new player's timing calibration for rhythm games, in ms (-500 to 500; each player's own is kept in
+  the same slot); a published game gets it as `config.audio.rhythm`.
 
 A published game gets `mixer`, `spatial` and `environment` as `config.audio.mixer`, `config.audio.spatial` and
 `config.audio.environment`; and, whenever the project has surfaces, every surface as `config.audio.surfaces` with

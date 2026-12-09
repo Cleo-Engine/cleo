@@ -20,6 +20,7 @@ import { surfaceLibrary } from "./surfaces";
 import type { MusicPlayerHost } from "./music/musicPlayer";
 import { configureCaptions } from "./captionsApi";
 import { AudioClock } from "./audioClock";
+import { configureRhythm } from "./rhythm/rhythmApi";
 
 /**
  * The runtime registry of playable samples, and the audio stack's single entry point.
@@ -103,6 +104,8 @@ export class AudioManager {
         else surfaceLibrary.setDefault(this._settings.defaultSurface);
         // The project's caption defaults; the player's own choice still wins (captionsApi.ts).
         configureCaptions(this._settings.captions);
+        // And its rhythm calibration defaults, under each player's own (rhythmApi.ts).
+        configureRhythm(this._settings.rhythm);
     }
 
     private readonly _oneShots = new OneShots(id => this._sounds.get(id));

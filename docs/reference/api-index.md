@@ -299,10 +299,10 @@ types under their historical `Animation*` names.
 **Rhythm:** `RhythmNode`, `Rhythm` (the player's calibration), `configureRhythm`, `parseRhythmSettings`, `rhythmOffsets`,
 `DEFAULT_RHYTHM_SETTINGS`, `DEFAULT_RHYTHM_WINDOWS_MS`, `tempoMap`, `judgeFrame`, `judgementFor`, `accuracyOf`,
 `createJudgeState`, `DEFAULT_JUDGE_WINDOWS`, `JUDGEMENTS`, `JUDGEMENT_WEIGHT`, `noteInstances`, `chartTimes`,
-`ClickScheduler`, `clickBuffer`, `defaultChartLanes`, `MAX_CHART_LANES`, `MAX_CHART_NOTES`, `MAX_CHARTS`. Types:
+`ClickScheduler`, `clickBuffer`, `CalibrationSession`, `tapOffset`, `FLASH_SECONDS`, `MAX_TAP_SPREAD`, `defaultChartLanes`, `MAX_CHART_LANES`, `MAX_CHART_NOTES`, `MAX_CHARTS`. Types:
 `RhythmNodeOptions`, `RhythmNoteView`, `RhythmWindowsMs`, `RhythmEventName`, `RhythmEventInfo`, `RhythmSettings`,
 `TempoMap`, `TempoSource`, `Judgement`, `JudgeWindows`, `JudgeState`, `JudgeEvent`, `JudgeEventKind`, `JudgedNote`,
-`NoteInstance`, `NoteState`, `LanePress`, `ChartTimes`, `ClickHost`, `ClickOptions`, `MusicChart`, `MusicChartLane`,
+`NoteInstance`, `NoteState`, `LanePress`, `ChartTimes`, `RhythmCalibrateOptions`, `CalibrationOptions`, `CalibrationStep`, `TapFit`, `ClickHost`, `ClickOptions`, `MusicChart`, `MusicChartLane`,
 `MusicNote`, `MusicTempoChange`, `MusicMeterChange`. See [Rhythm](../studio/rhythm.md).
 
 ## Terrain

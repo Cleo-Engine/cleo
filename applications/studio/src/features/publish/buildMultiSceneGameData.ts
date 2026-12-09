@@ -290,7 +290,7 @@ export async function buildMultiSceneGameData(src: MultiSceneSources): Promise<a
   if (src.projectSettings) Object.assign(config, projectSettingsConfig(src.projectSettings))
   // The mixer and the spatial budget. Absent, the player configures the defaults: the four built-in buses at unity.
   if (src.audio && !isDefaultAudioProjectSettings(src.audio)) {
-    config.audio = { ...(config.audio ?? {}), mixer: src.audio.mixer, spatial: src.audio.spatial, environment: src.audio.environment, captions: src.audio.captions }
+    config.audio = { ...(config.audio ?? {}), mixer: src.audio.mixer, spatial: src.audio.spatial, environment: src.audio.environment, captions: src.audio.captions, rhythm: src.audio.rhythm }
   }
   // The sound surfaces and the default, whenever there are any: the player configures its surface library from them.
   if (surfaces.length) {

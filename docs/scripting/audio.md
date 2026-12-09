@@ -174,6 +174,15 @@ pressing the engine cannot see) and `Rhythm.visualOffset` (ms ahead notes are pl
 sound reaches the ear), kept in the player's preferences over the project's defaults; `Rhythm.reset()` goes back to
 those. The tempo map behind every beat is `tempoMap(song)` (`secondsAtBeat`, `beatAtSeconds`, `beatAtBar`, `barAt`).
 
+```ts
+// From a settings menu: the built-in calibration screen (needs the Game UI feature). Saves both offsets on Done.
+const saved = await Rhythm.calibrate()          // { audioOffset, visualOffset } in ms, or null when cancelled
+Rhythm.calibrate({ steps: ['audio'], taps: 20, bpm: 90, styles: { panel: 'Card' } })
+```
+
+The arithmetic behind it is `CalibrationSession` and `tapOffset(clicks, taps)` (audio-clock seconds in, the median
+lateness out, the warm-up and wild taps left out), for a game that builds a calibration of its own.
+
 ## Surfaces
 
 What things are made of, for sound (see [Surfaces](../studio/surfaces.md)): footsteps and impacts by surface.

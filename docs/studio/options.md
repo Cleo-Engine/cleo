@@ -369,6 +369,15 @@ their save storage. See [Dialogue and captions](dialogue.md#captions).
 - **Speaker names** — each line starts with who says it.
 - **Max lines** — the most on screen at once, dialogue first.
 
+**Rhythm**
+
+A new player's timing calibration for rhythm games; each player's own (from `Rhythm.calibrate()` or a game's
+settings menu) is kept in their save storage. See [Rhythm](rhythm.md#calibration).
+
+- **Audio offset** — milliseconds taken off every press before it is judged: for a platform known to add a delay
+  between the sound and the press. 0 by default.
+- **Visual offset** — milliseconds ahead notes are placed: for a display known to show frames late. 0 by default.
+
 **Surfaces**
 
 - **Default surface** — the [surface](surfaces.md) wherever nothing else says what the ground or a thing is made

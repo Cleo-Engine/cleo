@@ -17,6 +17,7 @@ import { setUIReducedMotion } from "../../core/scene/nodes/ui/uiAnimate";
 import {
     inputLabel, isRTL, matchUILocale, setUIHostLocale, setUIStrings, uiStringsVersion, uiTextScale, type UIStringTables,
 } from "../../core/scene/nodes/ui/uiStrings";
+import { startRhythmCalibration } from "./rhythmCalibration";
 
 /**
  * What the UI layer reads of this feature as it draws (the theme, the strings, the text size, rich text), handed over
@@ -71,6 +72,8 @@ const feature: FeatureModule = {
             setUIStrings(tables);
             setUIHostLocale(matchUILocale(languages));
         });
+        // Rhythm.calibrate's screen (src/audio, which does not import this): made of UI nodes, so it ships with them.
+        reg.factory('rhythmCalibration', startRhythmCalibration);
     },
 };
 
