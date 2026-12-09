@@ -230,6 +230,8 @@ struct ForwardLighting {
  * one): the spread a far mip averaged out of the bumps, which `normalMapRoughness` folds into the lobe.
  */
 var<private> cleoNormalMapLength: f32 = 1.0;
+/** How far into its mips that texel was read (normalMapMipWeight): 0 up close, where nothing is added. */
+var<private> cleoNormalMapMip: f32 = 0.0;
 
 #if CLEO_EXTRAS
 /** The environment along `xDir` at roughness `xRough`, decoded and pre-exposed as the plain reflection below. */
@@ -255,8 +257,12 @@ fn getNormal(in: VertexOutput, front: bool, su: SurfaceUv, uv: vec2<f32>) -> vec
                                   uv, ddx, ddy).rgb;
         n = n * 2.0 - 1.0;
         // Its length before normalising: what a far mip averaged away (see normalMapRoughness).
-        if (su.mode == UV_MESH) { cleoNormalMapLength = length(n); }
-        n = normalize(n);
+        if (su.mode == UV_MESH) {
+            cleoNormalMapLength = length(n);
+            cleoNormalMapMip = normalMapMipWeight(ddx, ddy, vec2<f32>(textureDimensions(u_material_normalMap_texture, 0)));
+        }
+        // An 8-bit map's flat (127 or 128) read as flat: see normalMapDeadZone.
+        n = normalize(normalMapDeadZone(n));
         N = normalize(tbn * n);
         // Never let a degenerate frame (or map texel) make the normal NaN: see safeNormalize.
         N = select(tbn[2], N, dot(N, N) > 1e-12);
@@ -436,7 +442,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> @location(0)
     let N = getNormal(in, front, su, uv);
     // Inline, where the deferred twin bakes it into the G-buffer instead. Same filters, same constants,
     // so a surface still shades identically down both paths: the normal map's own mips, then the geometry.
-    roughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, u_material.specularAA);
+    roughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, cleoNormalMapMip, u_material.specularAA);
     roughness = filterSpecularRoughness(roughness, N, u_material.specularAA);
     let V = normalize(u_lighting.u_viewPos - fragPos);
     var reflectance = u_material.reflectance * specularLevel;

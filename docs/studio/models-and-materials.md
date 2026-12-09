@@ -740,6 +740,11 @@ Opening a texture asset gives wrap, filter, mipmaps, anisotropy and colour space
 audit** — see [Assets → Textures](assets.md#textures). That audit catches the most common material
 bug there is: a normal map imported as sRGB.
 
+An 8-bit normal map cannot store an exactly flat surface: flat falls between 127 and 128, which a map
+rounds either way, and JPEG flips texels between the two in blocks. Studio reads both as flat, so a
+mirror whose normal map is a compressed image does not break its reflection up into patches. For a
+perfect mirror a lossless (PNG) normal map is still the best source.
+
 ## Custom materials
 
 **Custom (shader)** mode gives you a fragment-shader source editor with syntax highlighting, a

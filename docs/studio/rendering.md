@@ -609,7 +609,10 @@ doing.
   flickering as they move. MSAA cannot fix that, because the aliasing is in the shading rather than
   the coverage. It also adds back the bumps a normal map's far mips average away (Toksvig): a mip
   texel's normal comes back shorter than unit length, and that loss goes into the roughness, so rock
-  across a valley stays as rough as it is up close. PBR and terrain only.
+  across a valley stays as rough as it is up close. Only what a far mip averaged away counts: a map
+  seen up close adds nothing, and the few steps 8-bit and JPEG maps round every texel by are not read
+  as bumps, so a mirror's normal map never breaks its reflection into sharp and blurred patches.
+  PBR and terrain only.
 - **Horizon occlusion** — drops indirect specular where the reflection ray points into the surface.
   This is the fix for the wet-looking rim on strongly normal-mapped surfaces at glancing angles.
 

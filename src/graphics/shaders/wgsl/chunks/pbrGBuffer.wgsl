@@ -249,6 +249,8 @@ struct GBuffer {
  * one): the spread a far mip averaged out of the bumps, which `normalMapRoughness` folds into the lobe.
  */
 var<private> cleoNormalMapLength: f32 = 1.0;
+/** How far into its mips that texel was read (normalMapMipWeight): 0 up close, where nothing is added. */
+var<private> cleoNormalMapMip: f32 = 0.0;
 
 /**
  * The shading normal, flipped for a BACK face.
@@ -277,8 +279,12 @@ fn getNormal(in: VertexOutput, front: bool, su: SurfaceUv, uv: vec2<f32>) -> vec
                                   uv, ddx, ddy).rgb;
         n = n * 2.0 - 1.0;
         // Its length before normalising: what a far mip averaged away (see normalMapRoughness).
-        if (su.mode == UV_MESH) { cleoNormalMapLength = length(n); }
-        n = normalize(n);
+        if (su.mode == UV_MESH) {
+            cleoNormalMapLength = length(n);
+            cleoNormalMapMip = normalMapMipWeight(ddx, ddy, vec2<f32>(textureDimensions(u_material_normalMap_texture, 0)));
+        }
+        // An 8-bit map's flat (127 or 128) read as flat: see normalMapDeadZone.
+        n = normalize(normalMapDeadZone(n));
         N = normalize(tbn * n);
         // Never let a degenerate frame (or map texel) make the normal NaN: see safeNormalize.
         N = select(tbn[2], N, dot(N, N) > 1e-12);
@@ -547,7 +553,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front: bool) -> GBuffer {
     out.gNormalRoughness = vec4<f32>(octN.x, octN.y, reflectanceOrTint, roughness);
 #else
     // The normal map's own mips first (what a far texel averaged out of the bumps), then the geometry's.
-    let mapRoughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, u_material.specularAA);
+    let mapRoughness = normalMapRoughness(roughness, cleoNormalMapLength, 1.0, cleoNormalMapMip, u_material.specularAA);
     out.gNormalRoughness = vec4<f32>(octN.x, octN.y, reflectanceOrTint,
                                      filterSpecularRoughness(mapRoughness, N, u_material.specularAA));
 #endif
