@@ -122,6 +122,21 @@ Sections written before that are generated commit lists.
   Material editor: **Use texture alpha**, **Write depth**, the Mask's **Cutout / Opacity** use, **Sliders scale
   maps**, the **Specular** slot, and Refraction's **Tint by base colour**; materials made before keep their look.
   Player contract 80.
+- **Light probes captured as the view is lit:** a Light Probe's capture gets three switches, all on by default.
+  **Capture Shadows** shadows it from the sun and from the spot and point lights that reach the probe, through maps of
+  its own, whether or not the camera is near those lamps. **Capture Occlusion** traces ambient occlusion on each face,
+  as SSAO does on screen. **Capture Indirect Light** lights it with the GI Volumes as the view is lit: a volume that
+  replaces the sky and ambient fill replaces them in the capture too, and metal in the capture reflects the volume's
+  light rather than the sky. The probe relights by itself once the volumes in its box have relit. A room seen in a
+  mirror is now as dark, and as shadowed, as the room, so the probe's reflection meets the screen-space reflection at
+  its edge. A large probe spreads the extra work over two or three frames. Player contract 83.
+- **High-fidelity screenshots:** View ▸ **High-Fidelity Screenshot** renders the view being edited at 1080p, 1440p,
+  4K (the default) or 8K in the view's shape, picked under **Screenshot Size**, and saves it as a PNG. Nothing of
+  Studio is in it. Everything that only costs time is at its ceiling: resolution scales, the volumetric fog's grid,
+  SSR and ambient occlusion, every shadow map, the clouds' march (192 steps, 12 light steps, full resolution), the god
+  rays and fluid volumes, detail distances. The light settles before 64 jittered renders are averaged. The look and
+  which effects are on stay the scene's, and the scene's nodes and settings are not changed. A volumetric fog grid too
+  fine for the GPU at a large size is made coarser instead of failing.
 - **Baked indirect lighting:** for scenes whose lighting stays as it is, a GI Volume also bakes each static model's
   indirect light (Baked maps ▸ **Bake indirect lighting**, off by default). Each lighting texel casts rays into the
   scene and what they meet is lit on the GPU by the same code that lights the volume's probes, so baked surfaces and

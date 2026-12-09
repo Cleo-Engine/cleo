@@ -17,6 +17,8 @@ import type { BindGroupCache } from './bindGroups';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { ViewProjection } from './viewProjection';
 import type { RenderSubsystems } from './subsystems';
+import { device } from '../rhi/deviceHandle';
+import { fogTileToFit } from '../../core/math';
 
 /** What the fog reads from the renderer that owns it. */
 export interface VolumetricFogHost {
@@ -89,6 +91,8 @@ export class VolumetricFogPasses {
     private _atlasW = 0;
     private _atlasH = 0;
     private _grid: [number, number, number] = [0, 0, 0];
+    /** The tile the grid was last sized with: `tileSize`, or coarser where the atlas would not fit (`_ensure`). */
+    private _tile = 16;
 
     /** Whether the fog drew this frame (Studio's status line, and tests). */
     public producedThisFrame = false;
@@ -137,7 +141,7 @@ export class VolumetricFogPasses {
             grid: [this._grid[0], this._grid[1], this._grid[2], ATLAS_COLUMNS],
             near: froxelNearOf(camera.near),
             far: Math.max(1, this.distance),
-            tileSize: Math.max(4, Math.round(this.tileSize)),
+            tileSize: this._tile,
         };
     }
 
@@ -304,10 +308,13 @@ export class VolumetricFogPasses {
 
     /** Size the grid from the render size and the settings, and the atlases to hold it. */
     private _ensure(): void {
-        const tile = Math.max(4, Math.round(this.tileSize));
+        const n = Math.max(ATLAS_COLUMNS, Math.min(128, Math.round(this.slices / ATLAS_COLUMNS) * ATLAS_COLUMNS));
+        // Coarser than asked when the atlas would not fit the device (a fine grid on a 4K or 8K still).
+        const tile = fogTileToFit(Math.max(4, Math.round(this.tileSize)), this._host.renderWidth, this._host.renderHeight,
+                                  n, ATLAS_COLUMNS, device.capabilities?.maxTextureSize ?? 8192);
+        this._tile = tile;
         const w = Math.max(1, Math.ceil(this._host.renderWidth / tile));
         const h = Math.max(1, Math.ceil(this._host.renderHeight / tile));
-        const n = Math.max(ATLAS_COLUMNS, Math.min(128, Math.round(this.slices / ATLAS_COLUMNS) * ATLAS_COLUMNS));
         const atlasW = w * ATLAS_COLUMNS, atlasH = h * (n / ATLAS_COLUMNS);
         while (this._inject.length < 2)
             this._inject.push(new Framebuffer({ colorTextureOptions: { mipMap: false, precision: 'high' }, depth: false }));

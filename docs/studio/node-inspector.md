@@ -279,6 +279,9 @@ without changing how the sky and ambient light it.
 | **Affects Lighting** | The light the probe bounces onto the surfaces inside its box. Off keeps the area lit by the sky light and ambient (or another probe). No re-bake needed. |
 | **Affects Reflections** | What the surfaces inside its box mirror. |
 | **Box Projection** | Parallax-correct the reflections against the box. Bounded probes only. |
+| **Capture Shadows** | Light the capture with shadows: the sun's, from a map fit round the probe, and those of the spot and point lights set to Bake that reach it, from maps of the probe's own. Off, the captured scene is lit unshadowed. On by default; a relight, not a re-bake. |
+| **Capture Occlusion** | Darken the captured scene's corners and the feet of its walls with ambient occlusion traced on each face, as SSAO darkens them on screen. Only while SSAO is on. On by default. |
+| **Capture Indirect Light** | Light the captured scene with the GI Volumes' bounce light, as the view is lit: where a volume replaces the sky and ambient fill it does so in the capture too, and metal in the capture reflects the volume's light rather than the sky, so a room seen in a mirror is as dark as the room itself (an Additive volume only adds its light). The probe relights by itself once the volumes in its box have finished relighting (every five seconds at most while their light keeps changing). On by default. |
 | **Size** | The box the probe lights, in metres, moving and rotating with the node. Any size at 0 leaves the probe unbounded: it affects the whole scene. |
 | **Blend Distance** | How far a bounded probe's light feathers out at the edge of its box, in metres. |
 
@@ -295,8 +298,11 @@ or wet floor. For rooms and corridors; leave it off for open ground, whose horiz
 probes only.
 
 A bake captures the probe's scene once, as a G-buffer, a few dozen objects a frame, and then lights it:
-the sun's shadow from a map of the probe's own (a probe in a room, or under a cliff, sees shade where
-there is shade), the lights set to **Bake**, the sky. A **relight** lights that captured scene again
+the lights set to **Bake** and the sky, and with them what the three **Capture** options add — shadows
+from maps of the probe's own (the sun's fit round the probe, and the spot and point lights that reach it,
+whether or not the camera sees them), ambient occlusion traced on each face, and the GI Volumes' bounce
+light where the view has it. With all three on, what a mirror shows through the probe matches what it
+shows through screen-space reflections at its edge. A **relight** lights that captured scene again
 without drawing it — what **Follow the sun** does as the sun moves, a few frames per probe and no frame
 over about 2 ms. One probe is worked on at a time, a step a frame, those never baked first and then the
 nearest, and a probe keeps lighting and reflecting with its previous bake until the new one is complete.

@@ -45,6 +45,7 @@ import { TERRAIN_LAYER_TEXTURE_SIZES, DEFAULT_TERRAIN_LAYER_TEXTURE_SIZE } from 
 
 import { ScreenProgram } from './render/programs';
 import { createFrameView, type FrameView } from './render/frameView';
+import type { NodeQualityOverride } from './render/nodeQuality';
 import { FrameTargets } from './render/frameTargets';
 import { PassEncoder } from './render/passEncoder';
 import { PipelineCache, type PipelineReflection } from './render/pipelineCache';
@@ -427,8 +428,9 @@ export class Renderer {
         this._bindGroups = new BindGroupCache({
             // The frame's cascades, or a light-probe capture's own map while one is being baked.
             shadowCascades: () => this._shadows.cascadeTexture,
-            spotShadows: () => this._shadows.spotShadowFBO.texture,
-            pointShadows: () => this._shadows.pointShadowFBO.texture,
+            // The camera's spot and point atlases, or a light-probe capture's own while it reads them.
+            spotShadows: () => this._shadows.spotShadowTexture,
+            pointShadows: () => this._shadows.pointShadowTexture,
             lightGrid: () => this._lighting.activeLightGrid.texture,
             weatherShelter: () => this._shadows.shelterFBO.texture,
             bakedOcclusion: () => this._gi.occlusionTexture,
@@ -1736,6 +1738,13 @@ export class Renderer {
 
     /** True between {@link beginMovie} and {@link endMovie}. */
     public get movieActive(): boolean { return this._movie.active; }
+    /**
+     * Raises of the quality settings that live on scene nodes (render/nodeQuality.ts: the clouds' march, the god
+     * rays, the fluid volumes), read at render time so the nodes are never edited; null for their own. A
+     * high-fidelity still (captureStill, quality 'max') sets it for its renders and puts it back.
+     */
+    public get nodeQuality(): NodeQualityOverride | null { return this._view.nodeQuality; }
+    public set nodeQuality(o: NodeQualityOverride | null) { this._view.nodeQuality = o; }
 
     /**
      * Start drawing a movie: every frame at `width` x `height` into a target of its own (the canvas is

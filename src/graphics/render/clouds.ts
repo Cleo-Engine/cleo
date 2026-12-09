@@ -25,6 +25,7 @@ import { ShaderManager } from '../systems/shaderManager';
 import type { FullscreenPasses } from './fullscreenPasses';
 import type { RenderSubsystems } from './subsystems';
 import { smoothstep } from '../../core/math';
+import { cloudQuality } from './nodeQuality';
 
 /** What VolumetricCloudPasses reads from the renderer that owns it: its own state, not another subsystem's. */
 /**
@@ -298,9 +299,10 @@ export class VolumetricCloudPasses {
         this._shaderManager.setUniform('u_wind', windOffset);
         this._shaderManager.setUniform('u_windSpeed', windSpeed);
         this._shaderManager.setUniform('u_detailWindFactor', node.detailWindFactor);
-        // Quality
-        this._shaderManager.setUniform('u_steps', node.steps);
-        this._shaderManager.setUniform('u_lightSteps', node.lightSteps);
+        // Quality: the node's, or a high-fidelity still's raise of it (render/nodeQuality.ts).
+        const quality = cloudQuality(node, this._view.nodeQuality);
+        this._shaderManager.setUniform('u_steps', quality.steps);
+        this._shaderManager.setUniform('u_lightSteps', quality.lightSteps);
         this._shaderManager.setUniform('u_maxDistance', node.maxDistance);
         this._shaderManager.setUniform('u_jitter', node.jitter);
         // Render
@@ -436,11 +438,12 @@ export class VolumetricCloudPasses {
         this._shaderManager.setUniform('u_ignoreDepth', false);
         this._shaderManager.setUniform('u_preExposure', this._view.preExposure);
 
-        const scale = node.resolutionScale;
+        const quality = cloudQuality(node, this._view.nodeQuality);
+        const scale = quality.resolutionScale;
         // Temporal reprojection is bypassed at full resolution (nothing to reconstruct), while
         // capturing a thumbnail (a one-shot offscreen render has no history to draw on), and when the
         // node/quality tier turns it off.
-        const temporal = node.temporalUpscale && scale < 0.999 && !this._host.thumbnailMode;
+        const temporal = quality.temporalUpscale && scale < 0.999 && !this._host.thumbnailMode;
         // At reduced resolution the upsample takes the sun disc back, per full-resolution pixel.
         if (scale < 0.999) this.setSunDiscUniforms(scene, false);
 

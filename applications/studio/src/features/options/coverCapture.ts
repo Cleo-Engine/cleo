@@ -5,6 +5,7 @@ import { applyAdd, applyDelete, joinPath, KIND_EXT, SOURCE_FOLDER, uniquePath, t
 import { deleteTextures } from '../../utils/textureStore'
 import { textureSourceBlob } from '../publish/gameIcons'
 import type { TextureAsset } from '../../utils/textureAssets'
+import { encodeRgba } from '../../utils/encodeImage'
 
 // Options ▸ Project ▸ Published game ▸ Cover: the project's picture, captured from the editing view.
 //
@@ -58,16 +59,6 @@ export function coverCaptureBlocked(opts: { engine: CleoEngine | null; scene: Sc
   return null
 }
 
-/** RGBA (top row first) as compressed image bytes. */
-async function encodeRgba(rgba: Uint8Array, width: number, height: number, mime = COVER_MIME, quality = COVER_QUALITY): Promise<Uint8Array> {
-  const canvas = new OffscreenCanvas(width, height)
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('No 2D canvas to encode the capture with')
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba), width, height), 0, 0)
-  const blob = await canvas.convertToBlob({ type: mime, quality })
-  return new Uint8Array(await blob.arrayBuffer())
-}
-
 /** A fresh capture id: `cover-1a2b3c4d.jpg` (a texture id is a filename; this one says what made it). */
 function newCaptureId(): string {
   const bytes = new Uint8Array(4)
@@ -97,7 +88,7 @@ export async function captureCover(deps: CoverCaptureDeps): Promise<string> {
     onProgress: p => deps.onProgress?.(p.phase === 'warmup' ? 'Converging lighting' : `Sampling ${p.sample}/${p.samples}`),
   })
   deps.onProgress?.('Encoding')
-  const bytes = await encodeRgba(rgba, COVER_WIDTH, COVER_HEIGHT)
+  const bytes = await encodeRgba(rgba, COVER_WIDTH, COVER_HEIGHT, COVER_MIME, COVER_QUALITY)
   const id = newCaptureId()
   // Bytes retained, so the texture store and a folder project's Assets/ keep it; the reconciler (VfsContext)
   // then mints its image and texture records, named after the entries placed here first.

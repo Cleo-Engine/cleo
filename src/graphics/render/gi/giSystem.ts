@@ -178,6 +178,11 @@ interface VolumeGpu {
     loading: boolean;
     /** An inflated bake to apply at the next update (uploads belong inside a frame). */
     pendingBake: GiBake | null;
+    /**
+     * Bumped (from the system's epoch, so a rebuilt volume never repeats a number) whenever the volume's light
+     * changes: a sweep ended, a bake landed. What a light probe lit by the volumes (`lightSignature`) watches.
+     */
+    lightVersion: number;
     /** A saved bake whose signature has not matched the scene yet (see `_recheckBakes`). */
     bakeCheck: { bytes: Uint8Array; signature: [number, number]; packed: boolean; version: number; until: number; next: number; late: boolean } | null;
 }
@@ -216,6 +221,10 @@ export class GiSystem {
     private _classifying = 0;
     private _batch: CaptureBatch | null = null;
     private _target: Framebuffer | null = null;
+    /** A light-probe face's resolve (`resolveProbeFace`), the face's size. */
+    private _probeTarget: Framebuffer | null = null;
+    /** The last `VolumeGpu.lightVersion` handed out. */
+    private _lightEpoch = 0;
     private _scale = 0;
     private _lastLight: GiLightInputs | null = null;
     private readonly _camera = new Camera({ type: 'perspective', fov: 90, near: 0.05, far: 50 });
@@ -251,7 +260,7 @@ export class GiSystem {
      */
     public readonly debug = { ignoreBakes: false, reduceSubSamples: 0 };
     /** Counters for tests and the harness. */
-    public readonly stats = { capturedProbes: 0, captureDraws: 0, relitProbes: 0, sweeps: 0, shadowDraws: 0, resolves: 0, loadedBakes: 0, rescales: 0 };
+    public readonly stats = { capturedProbes: 0, captureDraws: 0, relitProbes: 0, sweeps: 0, shadowDraws: 0, resolves: 0, probeResolves: 0, loadedBakes: 0, rescales: 0 };
 
     constructor(private readonly _host: GiSystemHost,
                 private readonly _view: FrameView,
@@ -353,23 +362,81 @@ export class GiSystem {
         this._target ??= new Framebuffer({ colorAttachments: 1, colorTextureOptions: { precision: 'high', mipMap: false }, depth: false });
         if (this._target.width !== w || this._target.height !== h) this._target.create(w, h);
 
-        const pass = this._passes.beginFullscreenPass(this._target.renderTarget, 'gi', true, [0, 0, 0, 0], false);
-        const g = this._targets.gBuffer;
-        const pipeline = this._fullscreen.bind(pass, 'giResolve', GiResolveProgram, [g.colors[1], g.depth]);
-        pass.setBindGroup(2, this._atlasGroup(pipeline));
-        this._shaderManager.bind('giResolve');
         const invVP = mat4.multiply(this._invScratch, cam.projectionMatrix, cam.viewMatrix);
         mat4.invert(invVP, invVP);
-        this._shaderManager.setUniform('u_invViewProj', this._projection.uvConsuming(this._invScratch, invVP));
-        this._shaderManager.setUniform('u_viewPos', cam.position);
-        this._shaderManager.setUniform('u_sizes', [this._host.renderWidth, this._host.renderHeight, w, h]);
+        this._resolveInto(this._target, this._targets.gBuffer, this._projection.uvConsuming(this._invScratch, invVP),
+                          cam.position, list, this._host.renderWidth, this._host.renderHeight);
+        this.producedThisFrame = true;
+        this.stats.resolves++;
+        return true;
+    }
+
+    /**
+     * The apply for one face of a light probe's capture (render/probeBaker.ts): every lit volume the face can see a
+     * point of, resolved over the face's G-buffer into a texture the face's size, which the probe's relight reads as
+     * the deferred pass reads `texture` (LightingPasses.relightProbeFace). `invViewProj` is the face's own, raw: its
+     * G-buffer was drawn with the cube face's Y inversion, which cancels the uv flip `resolve` takes. Null when no
+     * volume is lit in view of it (or GI is off). Called inside the capture state (pre-exposure 1), with last frame's
+     * light: GI relights after the probes, at the start of the frame. Never touches the frame's own result.
+     */
+    public resolveProbeFace(gBuffer: Framebuffer, invViewProj: mat4, viewPos: ArrayLike<number>,
+                            inView: (min: ArrayLike<number>, max: ArrayLike<number>) => boolean): Texture | null {
+        if (!this.enabled || !this._irradiance || this._volumes.size === 0 || !this.supported) return null;
+        const lit = this._litNodes;
+        lit.length = 0;
+        for (const [node, v] of this._volumes) if (v.states.includes(GI_PROBE_ACTIVE)) lit.push(node);
+        const list = orderGiVolumes(lit, viewPos, inView);
+        if (list.length === 0) return null;
+        const size = gBuffer.width;
+        this._probeTarget ??= new Framebuffer({ colorAttachments: 1, colorTextureOptions: { precision: 'high', mipMap: false }, depth: false });
+        if (this._probeTarget.width !== size || this._probeTarget.height !== size) this._probeTarget.create(size, size);
+        this._resolveInto(this._probeTarget, gBuffer, invViewProj, viewPos, list, size, size);
+        this.stats.probeResolves++;
+        return this._probeTarget.colors[0];
+    }
+
+    /**
+     * The volumes' light as a light probe within `reach` metres of `p` sees it: a hash of every volume in reach, on
+     * or off, and its `lightVersion`. Changes when one of them finishes a relight, loads a bake, appears or goes;
+     * render/probeJobs.ts `probesToRelightForGi` relights the probes lit by them when it does. 0 with GI off.
+     */
+    public lightSignature(p: ArrayLike<number>, reach: number): number {
+        if (!this.enabled || !this.supported) return 0;
+        let h = 0x811c9dc5;
+        const mix = (x: number) => { h = Math.imul(h ^ (x | 0), 0x01000193) >>> 0; };
+        for (const [node, v] of this._volumes) {
+            if (node.distanceToVolume(p as vec3) > reach) continue;
+            for (let i = 0; i < node.id.length; i++) mix(node.id.charCodeAt(i));
+            mix(node.enabled ? 1 : 2);
+            mix(v.lightVersion);
+        }
+        return h || 1;
+    }
+
+    /** Whether every volume within `reach` metres of `p` has finished relighting (none sweeping or waiting to). */
+    public lightSettled(p: ArrayLike<number>, reach: number): boolean {
+        for (const [node, v] of this._volumes) {
+            if (node.distanceToVolume(p as vec3) > reach) continue;
+            if (!v.sweep.idle) return false;
+        }
+        return true;
+    }
+
+    /** The resolve pass: `list`'s volumes over `gBuffer` (normal and depth) into `target`. */
+    private _resolveInto(target: Framebuffer, gBuffer: Framebuffer, invViewProj: mat4, viewPos: ArrayLike<number>,
+                         list: readonly GIVolumeNode[], sourceWidth: number, sourceHeight: number): void {
+        const w = target.width, h = target.height;
+        const pass = this._passes.beginFullscreenPass(target.renderTarget, 'gi', true, [0, 0, 0, 0], false);
+        const pipeline = this._fullscreen.bind(pass, 'giResolve', GiResolveProgram, [gBuffer.colors[1], gBuffer.depth]);
+        pass.setBindGroup(2, this._atlasGroup(pipeline));
+        this._shaderManager.bind('giResolve');
+        this._shaderManager.setUniform('u_invViewProj', invViewProj);
+        this._shaderManager.setUniform('u_viewPos', viewPos);
+        this._shaderManager.setUniform('u_sizes', [sourceWidth, sourceHeight, w, h]);
         this._uploadVolumes(list, this._view.preExposure / this._scaleOrOne());
         this._passes.setViewport(w, h);
         this._passes.drawFullscreenAndEnd(pass);
         this._passes.setViewport(this._host.renderWidth, this._host.renderHeight);
-        this.producedThisFrame = true;
-        this.stats.resolves++;
-        return true;
     }
 
     // --- Studio's probe overlay ----------------------------------------------------------------------
@@ -643,6 +710,7 @@ export class GiSystem {
         v.visibilityDirty = [0, v.probes - 1];
         this._updateVisibility(v);
         v.sweep.request('reset');
+        v.lightVersion = ++this._lightEpoch;
         this.stats.loadedBakes++;
     }
 
@@ -763,7 +831,7 @@ export class GiSystem {
         this._view.drawPreExposure = k;
         this._view.capturing = true;
         this._shadows.shadowsSuppressed = true;
-        this._lighting.beginBakeLights(scene);
+        this._lighting.beginBakeLights(scene, this._lighting.giBakeLightGrid);
         try {
             const lit = [...this._volumes.values()].filter(o => o.states.some(s => s === GI_PROBE_ACTIVE)).map(o => o.node);
             const ordered = orderGiVolumes(lit, cam);
@@ -885,7 +953,7 @@ export class GiSystem {
             node, key, counts, rays, side, probes, base: 0, hit, radiance,
             states, positions, sweep, shadow: new ProbeShadowMap(), lit: null,
             visibilityDirty: null, gridToWorld, worldToGrid, ambient, ambientDirty: false, ambientValid: false, cubes, cpu,
-            loading: false, pendingBake: null, bakeCheck: null,
+            loading: false, pendingBake: null, bakeCheck: null, lightVersion: ++this._lightEpoch,
         };
     }
 
@@ -1406,7 +1474,7 @@ export class GiSystem {
         this._view.drawPreExposure = k;
         this._view.capturing = true;
         this._shadows.shadowsSuppressed = true;
-        this._lighting.beginBakeLights(scene);
+        this._lighting.beginBakeLights(scene, this._lighting.giBakeLightGrid);
         try {
             const ordered = orderGiVolumes(vols.map(v => v.node), cam);
             for (const b of batches) {
@@ -1415,7 +1483,7 @@ export class GiSystem {
                 this._radiance(scene, v, b.first, b.count, b.bounce, ordered);
                 this._integrate(v, b.first, b.count, b.hysteresis);
                 this.stats.relitProbes += b.count;
-                if (b.endsSweep) { this.stats.sweeps++; v.ambientDirty = true; }
+                if (b.endsSweep) { this.stats.sweeps++; v.ambientDirty = true; v.lightVersion = ++this._lightEpoch; }
             }
         } finally {
             this._lighting.endBakeLights();
